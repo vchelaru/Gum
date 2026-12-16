@@ -130,8 +130,8 @@ public class StandardMenuModelBuilder
             }
         }) { IconKey = ContextMenuIconKeys.CloseProject });
         file.Items.Add(MenuItemModel.Separator());
-        file.Items.Add(new MenuItemModel("Save Project", () => SaveProject(saveAll: false)) { IconKey = ContextMenuIconKeys.Save });
-        file.Items.Add(new MenuItemModel("Save All", () => SaveProject(saveAll: true)) { IconKey = ContextMenuIconKeys.SaveAll });
+        file.Items.Add(new MenuItemModel("Save Project", SaveProject) { IconKey = ContextMenuIconKeys.Save });
+        file.Items.Add(new MenuItemModel("Save All", _fileCommands.SaveAll) { Gesture = _hotkeyManager.SaveAll, IconKey = ContextMenuIconKeys.SaveAll });
         file.Items.Add(MenuItemModel.Separator());
         file.Items.Add(new MenuItemModel("Export") { IconKey = ContextMenuIconKeys.Export });
 
@@ -302,16 +302,16 @@ public class StandardMenuModelBuilder
         }
     }
 
-    private void SaveProject(bool saveAll)
+    private void SaveProject()
     {
         if (ObjectFinder.Self.GumProjectSave == null)
         {
-            _dialogService.ShowMessage("There is no project loaded.  Either load a project or create a new project before saving");
+            _dialogService.ShowMessage(FileCommands.NoProjectToSaveMessage);
         }
         else
         {
             // Don't do an auto save, force it!
-            _fileCommands.ForceSaveProject(saveAll);
+            _fileCommands.ForceSaveProject(forceSaveContainedElements: false);
         }
     }
 

@@ -7,6 +7,7 @@ using Gum.Services.Dialogs;
 using Gum.ToolCommands;
 using Gum.ToolStates;
 using GumFormsPlugin.Services;
+using System;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -70,6 +71,10 @@ public class NewProjectLogic : INewProjectLogic
             EnsureProjectLoaded();
             return;
         }
+
+        // Creating a project asks for its files to exist, so every step below saves even with Auto Save off;
+        // otherwise nothing reaches disk and the new project stays empty.
+        using IDisposable? creationSaves = _projectManager.ForceAutoSave();
 
         if (viewModel.IsCodeProjectCreated && viewModel.CreatedGumProjectPath is { } createdProjectPath)
         {

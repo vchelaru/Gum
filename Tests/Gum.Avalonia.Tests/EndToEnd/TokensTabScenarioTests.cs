@@ -123,6 +123,56 @@ public class TokensTabScenarioTests
     }
 
     [AvaloniaFact]
+    public void TypingANumber_WithAutoSaveOff_WritesTheTokenFile_AndTheRebakedElementWaitsForSaveAll()
+    {
+        using ToolProjectFixture fixture = new ToolProjectFixture("GumTokensTabAutoSaveOff");
+        string tokenPath = Path.Combine(fixture.ProjectFolder, "Brand.tokens.json");
+        File.WriteAllText(tokenPath, """
+            {
+              "numbers": { "$type": "number", "gap": { "$value": 8 } }
+            }
+            """);
+        fixture.Project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Brand", Path = "Brand.tokens.json" });
+        ComponentSave card = fixture.AddComponent("Card");
+        card.DefaultState!.VariableLists.Add(new VariableListSave<string>
+        {
+            Name = "VariableReferences",
+            Type = "string",
+            Value = new List<string> { "Width = {Brand:numbers.gap}" },
+        });
+        fixture.SaveAndReload();
+        IProjectManager projectManager = TestAppBuilder.Services.GetRequiredService<IProjectManager>();
+        IUnsavedChangesTracker tracker = TestAppBuilder.Services.GetRequiredService<IUnsavedChangesTracker>();
+        AvaloniaTabManager tabs = TestAppBuilder.Services.GetRequiredService<AvaloniaTabManager>();
+        TokensTabView view = tabs.RightBottom.Single(tab => tab.Title == "Tokens").Content.ShouldBeOfType<TokensTabView>();
+        HeadlessWindowDriver.DetachFromHost(view);
+        using HeadlessWindowDriver input = new HeadlessWindowDriver(view, width: 700, height: 240, framesFolderName: "GumTokensTabAutoSaveOff");
+        object? SavedCardWidth() => GumProjectSave.Load(fixture.ProjectFilePath, out _)!.Components
+            .Single(item => item.Name == "Card").DefaultState!.GetValue("Width");
+        object? widthBefore = SavedCardWidth();
+        bool autoSave = projectManager.AutoSave;
+        try
+        {
+            projectManager.AutoSave = false;
+
+            input.TypeAndEnter(ValueBox(view, "8"), "32");
+
+            File.ReadAllText(tokenPath).ShouldContain("\"$value\": 32", customMessage: "the token file is its own file and is written at once");
+            tracker.HasAnyUnsavedChanges(fixture.Project).ShouldBeTrue("the rebaked Card waits for Save All");
+            SavedCardWidth().ShouldBe(widthBefore);
+
+            TestAppBuilder.Services.GetRequiredService<Gum.Commands.IFileCommands>().SaveAll();
+
+            tracker.HasAnyUnsavedChanges(fixture.Project).ShouldBeFalse();
+            SavedCardWidth().ShouldBe(32f);
+        }
+        finally
+        {
+            projectManager.AutoSave = autoSave;
+        }
+    }
+
+    [AvaloniaFact]
     public void ColorRow_PickerDrag_PreviewsEachStepWithThePickerOpen_AndTheWholePickIsOneUndoStep()
     {
         using ToolProjectFixture fixture = new ToolProjectFixture("GumTokensTabColor9018");

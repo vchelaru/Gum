@@ -29,6 +29,11 @@ internal static class AppWideWindowInput
             {
                 return;
             }
+            // Ctrl+S saves what was typed into the focused field too.
+            if (e.Source is AvaloniaDataUi.Controls.EditTrackingTextBox field && hotkeyManager.SaveAll.IsPressed(keyArgs))
+            {
+                field.CommitPendingEdit();
+            }
             // Ctrl+= / Ctrl+- zoom the whole app unless a canvas that owns them has focus (phase 50).
             // Undo and redo step the history of the view holding focus when it has one, such as the Tokens tab (#9018).
             hotkeyManager.PreviewKeyDownAppWide(keyArgs, enableEntireAppZoom: CameraZoomScope.IsEntireAppZoomEnabledFor(e.Source),

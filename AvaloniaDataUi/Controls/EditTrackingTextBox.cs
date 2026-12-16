@@ -83,6 +83,15 @@ public class EditTrackingTextBox : TextBox
     {
         base.OnLostFocus(e);
 
+        CommitPendingEdit();
+    }
+
+    /// <summary>
+    /// Commits the typed text as leaving the field would, so a command run with focus still here (Ctrl+S)
+    /// acts on it. Does nothing when there is no <see cref="HasPendingEdit"/>.
+    /// </summary>
+    public void CommitPendingEdit()
+    {
         if (HasPendingEdit)
         {
             AcceptText();

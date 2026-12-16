@@ -89,7 +89,8 @@ public sealed class MainWindow : Window, IRecipient<CloseMainWindowMessage>
         ISelectionHistory selectionHistory,
         IProjectFileDropLogic projectFileDropLogic,
         IDialogService dialogService,
-        IUndoContext undoContext)
+        IUndoContext undoContext,
+        Gum.Commands.IFileCommands fileCommands)
     {
         _shell = shell;
         BeginWindowMove = BeginMoveDrag;
@@ -100,6 +101,7 @@ public sealed class MainWindow : Window, IRecipient<CloseMainWindowMessage>
         messenger.RegisterAll(this);
         AppWideWindowGestures.RouteSelectionHistoryButtons(this, selectionHistory);
         AppWideWindowGestures.OpenDroppedProjects(this, projectFileDropLogic, dialogService);
+        UnsavedChangesClosePrompt.Attach(this, fileCommands);
 
         Title = shell.Title;
         Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://Gum/GumIcon.ico")));

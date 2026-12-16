@@ -268,6 +268,11 @@ public class FileCommands : IFileCommands
 
     public async Task NewProjectAsync()
     {
+        if (!ConfirmDiscardUnsavedChanges())
+        {
+            return;
+        }
+
         await _newProjectLogic.CreateNewProjectAsync();
 
         _guiCommands.RefreshStateTreeView();
@@ -276,6 +281,11 @@ public class FileCommands : IFileCommands
 
     public async Task CloseProjectAsync()
     {
+        if (!ConfirmDiscardUnsavedChanges())
+        {
+            return;
+        }
+
         await _newProjectLogic.CloseProjectAsync();
 
         _guiCommands.RefreshStateTreeView();
@@ -350,6 +360,112 @@ public class FileCommands : IFileCommands
         }
 
         CreateDefaultFontCharacterFile();
+    }
+
+    /// <summary>Shown when Save Project or Save All is asked for with no project loaded.</summary>
+    public const string NoProjectToSaveMessage =
+        "There is no project loaded.  Either load a project or create a new project before saving";
+
+    /// <inheritdoc/>
+    public void SaveAll()
+    {
+        if (_projectState.GumProjectSave == null)
+        {
+            _dialogService.ShowMessage(NoProjectToSaveMessage);
+            return;
+        }
+
+        ForceSaveProject(forceSaveContainedElements: true);
+    }
+
+    /// <inheritdoc/>
+    public bool ConfirmDiscardUnsavedChanges()
+    {
+        if (_projectState.GumProjectSave is not { } project || !_unsavedChangesTracker.HasAnyUnsavedChanges(project))
+        {
+            return true;
+        }
+
+        string projectName = string.IsNullOrEmpty(project.FullFileName)
+            ? "the new project"
+            : Path.GetFileNameWithoutExtension(project.FullFileName);
+        MessageDialogResult result = _dialogService.ShowMessage(
+            $"Save changes to {projectName}?\n\nChanges that are not saved will be lost.",
+            UnsavedChangesTitle,
+            new MessageDialogStyle { AffirmativeText = "Save", AlternativeText = "Don't Save", NegativeText = "Cancel" });
+
+        switch (result)
+        {
+            case MessageDialogResult.Affirmative:
+                SaveAll();
+                // A canceled location picker, a read-only file, a load error or a missing source file leaves
+                // something unsaved. Say what, and let the user go on without it instead of being stuck.
+                if (!_unsavedChangesTracker.HasAnyUnsavedChanges(project))
+                {
+                    return true;
+                }
+                return _dialogService.ShowMessage(
+                    BuildSaveFailedMessage(project),
+                    UnsavedChangesTitle,
+                    new MessageDialogStyle { AffirmativeText = "Don't Save", NegativeText = "Cancel" }) == MessageDialogResult.Affirmative;
+            case MessageDialogResult.Alternative:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /// <inheritdoc/>
+    public bool SaveUnsavedChangesBefore(string actionName)
+    {
+        if (_projectState.GumProjectSave is not { } project || !_unsavedChangesTracker.HasAnyUnsavedChanges(project))
+        {
+            return true;
+        }
+
+        MessageDialogResult result = _dialogService.ShowMessage(
+            $"{actionName} works from the saved files, so your unsaved changes are saved first.\n\nSave them now?",
+            UnsavedChangesTitle,
+            new MessageDialogStyle { AffirmativeText = "Save", NegativeText = "Cancel" });
+        if (result != MessageDialogResult.Affirmative)
+        {
+            return false;
+        }
+
+        SaveAll();
+        if (!_unsavedChangesTracker.HasAnyUnsavedChanges(project))
+        {
+            return true;
+        }
+        _dialogService.ShowMessage($"{BuildSaveFailedList(project)}\n\n{actionName} was not started.", UnsavedChangesTitle);
+        return false;
+    }
+
+    /// <summary>The title of the Save / Don't Save / Cancel prompt.</summary>
+    public const string UnsavedChangesTitle = "Unsaved Changes";
+
+    /// <summary>The first line of the follow-up shown when Save in the prompt leaves something unsaved.</summary>
+    public const string SaveFailedHeading = "Some changes could not be saved:";
+
+    private string BuildSaveFailedMessage(GumProjectSave project) =>
+        $"{BuildSaveFailedList(project)}\n\nThey stay unsaved. Continue without saving them?";
+
+    private string BuildSaveFailedList(GumProjectSave project)
+    {
+        List<string> names = project.AllElements.Where(_unsavedChangesTracker.HasUnsavedChanges).Select(element => element.Name)
+            .Concat(project.Behaviors.Where(behavior => behavior != null && _unsavedChangesTracker.HasUnsavedChanges(behavior)).Select(behavior => behavior.Name))
+            .ToList();
+        if (names.Count == 0)
+        {
+            names.Add("the project file");
+        }
+        const int shown = 10;
+        string list = string.Join("\n", names.Take(shown).Select(name => "  " + name));
+        if (names.Count > shown)
+        {
+            list += $"\n  and {names.Count - shown} more";
+        }
+        return $"{SaveFailedHeading}\n{list}";
     }
 
     /// <summary>
@@ -488,6 +604,16 @@ public class FileCommands : IFileCommands
         {
             fileName = Path.GetFullPath(fileName);
         }
+
+        // Every load replaces the open project, so its unsaved changes are asked about first.
+        // Asked before anything changes, so Cancel leaves the project and its selection as they were.
+        if (!ConfirmDiscardUnsavedChanges())
+        {
+            return Task.CompletedTask;
+        }
+
+        _selectedState.SelectedInstance = null;
+        _selectedState.SelectedElement = null;
 
         return _projectManager.LoadProjectAsync(fileName);
     }

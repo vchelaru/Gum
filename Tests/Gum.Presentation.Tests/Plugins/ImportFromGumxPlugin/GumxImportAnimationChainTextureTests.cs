@@ -275,6 +275,9 @@ public class GumxImportAnimationChainTextureTests : IDisposable
         public Task NewProjectAsync() => Task.CompletedTask;
         public Task CloseProjectAsync() => Task.CompletedTask;
         public void ForceSaveProject(bool forceSaveContainedElements = false) { }
+        public void SaveAll() { }
+        public bool ConfirmDiscardUnsavedChanges() => true;
+        public bool SaveUnsavedChangesBefore(string actionName) => true;
         public void ForceSaveElement(ElementSave element) { }
         public FilePath GetFullFileName(ElementSave element) => new FilePath(string.Empty);
         public void LoadLocalizationFile() { }

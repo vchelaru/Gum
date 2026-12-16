@@ -489,6 +489,36 @@ public class FileChangeReactionLogicTests : BaseTestClass
         }
     }
 
+    [Theory]
+    [InlineData(MessageDialogResult.Affirmative, false)]
+    [InlineData(MessageDialogResult.Negative, true)]
+    public void ReactToFileChanged_ProjectReloadChosen_ForgetsTheUnsavedMarks_SoTheLoadDoesNotAskAgain(
+        MessageDialogResult answer, bool expectStillUnsaved)
+    {
+        Mock<IDialogService> dialogServiceMock = new Mock<IDialogService>();
+        dialogServiceMock
+            .Setup(d => d.ShowMessage(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<MessageDialogStyle?>()))
+            .Returns(answer);
+        UnsavedChangesTracker tracker = new UnsavedChangesTracker();
+        FileChangeReactionLogic sut = BuildReloadSut(dialogServiceMock.Object, tracker,
+            out _, out _, out Mock<IFileCommands> fileCommandsMock, out string tempDir, out GumProjectSave project);
+        fileCommandsMock.Setup(f => f.LoadProjectAsync(It.IsAny<string>())).Returns(Task.CompletedTask);
+        ComponentSave component = new ComponentSave { Name = "MyButton" };
+        project.Components.Add(component);
+        tracker.MarkUnsaved(component);
+        tracker.MarkUnsaved(project);
+        try
+        {
+            sut.ReactToFileChanged(new FilePath(project.FullFileName!));
+
+            tracker.HasAnyUnsavedChanges(project).ShouldBe(expectStillUnsaved);
+        }
+        finally
+        {
+            ObjectFinder.Self.GumProjectSave = null;
+        }
+    }
+
     [Fact]
     public void ReactToFileChanged_ShouldReloadTheProjectWithoutAsking_WhenNothingIsUnsaved()
     {

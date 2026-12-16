@@ -25,6 +25,7 @@ public enum GumKey
     D = 0x44,
     E = 0x45,
     F = 0x46,
+    S = 0x53,
     V = 0x56,
     X = 0x58,
     Y = 0x59,

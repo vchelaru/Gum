@@ -41,6 +41,12 @@ public interface IUnsavedChangesTracker
     /// are not on disk, so reloading the whole project would lose them.
     /// </summary>
     bool HasAnyUnsavedChanges(GumProjectSave project);
+
+    /// <summary>
+    /// Forgets every unsaved mark on <paramref name="project"/>, its elements and its behaviors, for
+    /// when the user chose to throw those edits away and the project is about to be reloaded.
+    /// </summary>
+    void DiscardAll(GumProjectSave project);
 }
 
 /// <inheritdoc/>
@@ -85,4 +91,21 @@ public class UnsavedChangesTracker : IUnsavedChangesTracker
         _unsaved.TryGetValue(project, out _) ||
         project.AllElements.Any(HasUnsavedChanges) ||
         project.Behaviors.Any(behavior => behavior != null && HasUnsavedChanges(behavior));
+
+    /// <inheritdoc/>
+    public void DiscardAll(GumProjectSave project)
+    {
+        _unsaved.Remove(project);
+        foreach (ElementSave element in project.AllElements)
+        {
+            _unsaved.Remove(element);
+        }
+        foreach (BehaviorSave behavior in project.Behaviors)
+        {
+            if (behavior != null)
+            {
+                _unsaved.Remove(behavior);
+            }
+        }
+    }
 }

@@ -135,17 +135,14 @@ internal sealed class ScriptedDialogService : IDialogService
         {
             throw new InvalidOperationException($"No answer was queued for the message \"{message}\".");
         }
-        // As the head's dialog service builds it.
-        style ??= MessageDialogStyle.Ok;
-        MessageDialogViewModel viewModel = new MessageDialogViewModel
-        {
-            AffirmativeText = style.AffirmativeText,
-            NegativeText = style.NegativeText,
-            Title = title,
-            Message = message,
-        };
+        MessageDialogViewModel viewModel = Gum.Avalonia.Dialogs.AvaloniaDialogService.CreateMessageViewModel(
+            message, title, style ?? MessageDialogStyle.Ok);
+        LastMessage = viewModel;
         return _messageAnswers.Dequeue()(viewModel);
     }
+
+    /// <summary>The last message box, built as the head's dialog service builds it (title and buttons included).</summary>
+    public MessageDialogViewModel? LastMessage { get; private set; }
 
     /// <inheritdoc/>
     public bool Show<T>(T dialogViewModel) where T : DialogViewModel

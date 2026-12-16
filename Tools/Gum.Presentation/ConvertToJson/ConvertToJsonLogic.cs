@@ -68,7 +68,9 @@ public class ConvertToJsonLogic
         string jsonFileName = Path.ChangeExtension(xmlFileName, GumProjectSave.ProjectJsonExtension);
 
         ConvertToJsonDialogViewModel dialog = new ConvertToJsonDialogViewModel(xmlFileName, jsonFileName);
-        if (!_dialogService.Show(dialog))
+        // Conversion reads the files on disk and then reopens the project, so unsaved edits are saved first,
+        // asked once here rather than by the reopen halfway through.
+        if (!_dialogService.Show(dialog) || !_fileCommands.SaveUnsavedChangesBefore("Convert to JSON"))
         {
             return;
         }

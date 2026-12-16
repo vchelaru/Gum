@@ -41,6 +41,22 @@ public class HotkeyManagerTests
     }
 
     [Theory]
+    [InlineData(true, false, true)]
+    [InlineData(false, false, false)]
+    [InlineData(true, true, false)]
+    public void PreviewKeyDownAppWide_CtrlS_SavesAll(bool ctrl, bool shift, bool expectSave)
+    {
+        AutoMocker mocker = new AutoMocker();
+        HotkeyManager hotkeyManager = mocker.CreateInstance<HotkeyManager>();
+        GumKeyEventArgs e = new() { Key = GumKey.S, IsCtrlDown = ctrl, IsShiftDown = shift };
+
+        bool handled = hotkeyManager.PreviewKeyDownAppWide(e);
+
+        handled.ShouldBe(expectSave);
+        mocker.GetMock<IFileCommands>().Verify(f => f.SaveAll(), expectSave ? Times.Once() : Times.Never());
+    }
+
+    [Theory]
     [InlineData(false, GumKey.Y, false, GumKey.Z, true)]
     [InlineData(true, GumKey.Z, true, GumKey.Y, false)]
     public void Redo_IsCtrlY_ExceptOnMacOS_WhereItIsShiftCmdZ(bool isMacOS,
