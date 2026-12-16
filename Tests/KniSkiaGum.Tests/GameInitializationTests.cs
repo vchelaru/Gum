@@ -9,7 +9,10 @@ using RenderingLibrary;
 using Shouldly;
 using SkiaHostTests;
 using SkiaSharp;
+using XnaButtonState = Microsoft.Xna.Framework.Input.ButtonState;
 using XnaGameTime = Microsoft.Xna.Framework.GameTime;
+using XnaMouseState = Microsoft.Xna.Framework.Input.MouseState;
+using XnaViewport = Microsoft.Xna.Framework.Graphics.Viewport;
 
 namespace KniSkiaGum.Tests;
 
@@ -249,7 +252,7 @@ public class GameInitializationTests : BaseTestClass
         try
         {
             ReinitializeWithoutCanvas();
-            GumService.Default.WindowSizeOverride = () => (1000, 500);
+            GumService.Default.ViewportOverride = () => new XnaViewport(0, 0, 1000, 500);
 
             GumService.Default.EnableExpandToWindow();
             GumService.Default.Update(new XnaGameTime(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(0.016)));
@@ -259,7 +262,83 @@ public class GameInitializationTests : BaseTestClass
         }
         finally
         {
-            GumService.Default.WindowSizeOverride = null;
+            GumService.Default.ViewportOverride = null;
+            RestoreSharedService();
+        }
+    }
+
+    // A viewport adapter (MonoGame.Extended's BoxingViewportAdapter) letterboxes by setting the viewport
+    // smaller than the back buffer and offset from it. Gum lays out, draws and hit-tests inside it.
+    [Fact]
+    public void EnableZoomToWindow_LetterboxedViewport_FitsTheCanvasInsideTheViewport()
+    {
+        try
+        {
+            ReinitializeWithoutCanvas();
+            // An 800x480 back buffer pillarboxed to a 4:3 box, then resized to 1600x960.
+            XnaViewport viewport = new XnaViewport(80, 0, 640, 480);
+            GumService.Default.ViewportOverride = () => viewport;
+            GumService.Default.EnableZoomToWindow();
+
+            viewport = new XnaViewport(160, 0, 1280, 960);
+            GumService.Default.Update(new XnaGameTime(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(0.016)));
+
+            GumService.Default.SystemManagers.Renderer.Camera.Zoom.ShouldBe(2f);
+            GraphicalUiElement.CanvasWidth.ShouldBe(640);
+            GraphicalUiElement.CanvasHeight.ShouldBe(480);
+        }
+        finally
+        {
+            GumService.Default.ViewportOverride = null;
+            GumService.Default.SystemManagers.Renderer.Camera.Zoom = 1;
+            RestoreSharedService();
+        }
+    }
+
+    // Pins the no-adapter case: the viewport is the whole back buffer, so there is no offset.
+    [Fact]
+    public void Cursor_ViewportAtTheOrigin_ReportsTheMousePosition()
+    {
+        try
+        {
+            ReinitializeWithoutCanvas();
+            GumService.Default.ViewportOverride = () => new XnaViewport(0, 0, Width, Height);
+            GumService.Default.Cursor.ReadMouse = () => new XnaMouseState(
+                100, 50, 0, XnaButtonState.Released, XnaButtonState.Released, XnaButtonState.Released,
+                XnaButtonState.Released, XnaButtonState.Released);
+
+            GumService.Default.Cursor.Activity(0);
+
+            GumService.Default.Cursor.XRespectingGumZoomAndBounds().ShouldBe(100);
+            GumService.Default.Cursor.YRespectingGumZoomAndBounds().ShouldBe(50);
+        }
+        finally
+        {
+            GumService.Default.ViewportOverride = null;
+            RestoreSharedService();
+        }
+    }
+
+    [Fact]
+    public void Cursor_LetterboxedViewport_SubtractsTheViewportOffset()
+    {
+        try
+        {
+            ReinitializeWithoutCanvas();
+            GumService.Default.ViewportOverride = () => new XnaViewport(160, 40, Width, Height);
+            GumService.Default.Cursor.ReadMouse = () => new XnaMouseState(
+                260, 90, 0, XnaButtonState.Released, XnaButtonState.Released, XnaButtonState.Released,
+                XnaButtonState.Released, XnaButtonState.Released);
+
+            GumService.Default.Cursor.Activity(0);
+
+            GumService.Default.Cursor.X.ShouldBe(260);
+            GumService.Default.Cursor.XRespectingGumZoomAndBounds().ShouldBe(100);
+            GumService.Default.Cursor.YRespectingGumZoomAndBounds().ShouldBe(50);
+        }
+        finally
+        {
+            GumService.Default.ViewportOverride = null;
             RestoreSharedService();
         }
     }

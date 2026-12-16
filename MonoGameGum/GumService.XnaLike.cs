@@ -438,9 +438,10 @@ public partial class GumService
 
     private (int width, int height) GetWindowSize()
     {
-        // BackBufferWidth/Height is always physical pixels - XNA has no separate logical/DPI-scaled size.
-        var pp = Game.GraphicsDevice.PresentationParameters;
-        return (pp.BackBufferWidth, pp.BackBufferHeight);
+        // The viewport, not the back buffer: the renderer draws into the viewport, which a viewport adapter
+        // (letterbox/pillarbox) or split screen makes smaller and offset. Both are physical pixels.
+        Viewport viewport = Game.GraphicsDevice.Viewport;
+        return (viewport.Width, viewport.Height);
     }
 
     // MonoGame/KNI ship the OS-provided *modal* text-entry dialog (the iOS soft-keyboard popup /

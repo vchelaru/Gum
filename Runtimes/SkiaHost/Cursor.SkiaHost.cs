@@ -52,8 +52,23 @@ public partial class Cursor : IDisposable
         return _hostTouches;
     }
 
-    // Skia hosts draw into a canvas that fills the window, so there is no viewport inset.
-    private int? GetViewportLeft() => 0;
+    // Most Skia hosts draw into a canvas that fills the window, so there is no viewport inset. A host
+    // whose engine has a viewport (KNI) implements this to report its top-left.
+    partial void ReadHostViewportOrigin(ref int left, ref int top);
 
-    private int? GetViewportTop() => 0;
+    private int? GetViewportLeft()
+    {
+        int left = 0;
+        int top = 0;
+        ReadHostViewportOrigin(ref left, ref top);
+        return left;
+    }
+
+    private int? GetViewportTop()
+    {
+        int left = 0;
+        int top = 0;
+        ReadHostViewportOrigin(ref left, ref top);
+        return top;
+    }
 }
