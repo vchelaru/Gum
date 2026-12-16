@@ -29,14 +29,16 @@ public class AnimationErrorTests
         editor.AddStateKeyframe($"{Category}/Pressed");
         ErrorChecker.GetErrorsFor(button, editor.Project).ShouldBeEmpty();
 
-        editor.TypeAndEnter(editor.StateComboTextBox, $"{Category}/Gone");
+        // A stale name, as a state renamed outside the tool leaves it.
+        editor.ViewModel.SelectedAnimation!.SelectedKeyframe!.StateName = $"{Category}/Gone";
+        editor.Layout();
 
         ErrorViewModel error = ErrorChecker.GetErrorsFor(button, editor.Project).ShouldHaveSingleItem();
         error.ElementName.ShouldBe("Button");
         error.Message.ShouldContain("Walk");
         error.Message.ShouldContain($"{Category}/Gone");
 
-        editor.DetailCombos[0].SelectedItem = $"{Category}/Released";
+        editor.PickState($"{Category}/Released");
         editor.Layout();
 
         ErrorChecker.GetErrorsFor(button, editor.Project).ShouldBeEmpty();

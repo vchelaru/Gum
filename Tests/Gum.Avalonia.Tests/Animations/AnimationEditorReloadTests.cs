@@ -34,8 +34,8 @@ public class AnimationEditorReloadTests
         editor.AddAnimation("Blink");
         AnimatedKeyframeViewModel bouncy = editor.AddStateKeyframe($"{Category}/Pressed");
         editor.AddStateKeyframe($"{Category}/Released");
-        editor.DetailCombos[1].SelectedItem = InterpolationType.Bounce;
-        editor.DetailCombos[2].SelectedItem = Easing.InOut;
+        editor.ClickAt(editor.KeyframeMarkerCenter(bouncy));
+        editor.PickEasing(InterpolationType.Bounce, Easing.InOut);
         editor.Layout();
         editor.AddAnimation("Walk", loops: true);
         editor.AddStateKeyframe($"{Category}/Pressed");
@@ -59,8 +59,8 @@ public class AnimationEditorReloadTests
         editor.ViewModel.Animations.Select(animation => (animation.Name, animation.Loops)).ShouldBe(new[] { ("Blink", false), ("Walk", true) });
         AnimationViewModel blink = editor.ViewModel.Animations[0];
         blink.Keyframes.Select(keyframe => (keyframe.StateName, keyframe.Time)).ShouldBe(new[] { ($"{Category}/Pressed", 0f), ($"{Category}/Released", 1f) });
-        blink.Keyframes[1].InterpolationType.ShouldBe(InterpolationType.Bounce);
-        blink.Keyframes[1].Easing.ShouldBe(Easing.InOut);
+        blink.Keyframes[0].InterpolationType.ShouldBe(InterpolationType.Bounce);
+        blink.Keyframes[0].Easing.ShouldBe(Easing.InOut);
         AnimationViewModel walk = editor.ViewModel.Animations[1];
         walk.Keyframes.Select(keyframe => keyframe.DisplayString).ShouldBe(new[] { $"{Category}/Pressed (0.00)", "Footstep (1.00)", "Blink (2.00)" });
         walk.Keyframes[2].SubAnimationViewModel.ShouldNotBeNull().Keyframes.Count.ShouldBe(2);

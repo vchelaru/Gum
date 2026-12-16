@@ -62,12 +62,12 @@ The animation can now be played or previewed:
 
 <figure><img src="../../../.gitbook/assets/06_11 42 21.gif" alt=""><figcaption></figcaption></figure>
 
-## Adjusting Interpolation Type
+## Adjusting Easing
 
-The **Interpolation Type** value sets how one keyframe blends to another. By default keyframes use **Linear** interpolation, which is a constant change from one state to another. When interpolating from one keyframe to another, the first keyframe defines the interpolation type. In our case the **Hidden** frame defines the interpolation type. **In/Out** below it sets whether the easing applies at the start, the end, or both. We can change the Interpolation Type and preview the animation:
+The **Easing** row sets how one keyframe blends to the next keyframe in the same category, which the **Transition to** row names. By default keyframes use **Linear**, a constant change from one state to another. The first of the two keyframes defines the easing, so in our case the **Hidden** keyframe does. The **In**, **Out** and **In-Out** buttons under the type pick whether the easing applies at the start, the end, or both.
 
 1. Select the **Hidden** keyframe
-2. Change **Interpolation Type** to **Elastic**
+2. Change **Easing** to **Elastic**
 
 Playing the animation will reflect these changes.
 

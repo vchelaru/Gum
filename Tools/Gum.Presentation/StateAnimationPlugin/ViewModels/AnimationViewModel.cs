@@ -331,6 +331,7 @@ public partial class AnimationViewModel : ViewModel
 
     private void NotifyKeyframesChanged()
     {
+        RefreshTransitionTargets();
         NotifyPropertyChanged(nameof(Length));
 
         NotifyPropertyChanged(nameof(Keyframes));
@@ -342,6 +343,38 @@ public partial class AnimationViewModel : ViewModel
             RefreshCumulativeStates(_selectedState.SelectedElement);
         }
 
+    }
+
+    /// <summary>
+    /// Points each state keyframe at the keyframe its easing runs toward: the next keyframe, in list
+    /// (time) order, whose state is in the same category. This is the track <c>AnimationRuntime</c>
+    /// builds per category; uncategorized states are in no track, so they get none.
+    /// </summary>
+    private void RefreshTransitionTargets()
+    {
+        for (int i = 0; i < Keyframes.Count; i++)
+        {
+            AnimatedKeyframeViewModel keyframe = Keyframes[i];
+            string? category = TrackOf(keyframe);
+            AnimatedKeyframeViewModel? target = null;
+            if (category != null)
+            {
+                for (int j = i + 1; j < Keyframes.Count; j++)
+                {
+                    if (TrackOf(Keyframes[j]) == category)
+                    {
+                        target = Keyframes[j];
+                        break;
+                    }
+                }
+            }
+            keyframe.TransitionTarget = target;
+            // The target may be the same keyframe under a new name.
+            keyframe.NotifyTransitionTextChanged();
+        }
+
+        static string? TrackOf(AnimatedKeyframeViewModel keyframe) =>
+            keyframe.StateName is { } name && name.IndexOf('/') is var slash and >= 0 ? name.Substring(0, slash) : null;
     }
 
     private void HandleAnimatedKeyframePropertyChange(object? sender, PropertyChangedEventArgs e)
@@ -360,10 +393,11 @@ public partial class AnimationViewModel : ViewModel
                 }
                 break;
             case nameof(AnimatedKeyframeViewModel.StateName):
+                RefreshTransitionTargets();
                 if (_selectedState.SelectedElement != null)
                 {
-                    // The state box is editable, so the new name may not be a state at all; flag it
-                    // now rather than on the next reload.
+                    // A rename or an external edit may name a state that does not exist; flag it now
+                    // rather than on the next reload.
                     RefreshErrors(_selectedState.SelectedElement);
                     RefreshCumulativeStates(_selectedState.SelectedElement);
                 }

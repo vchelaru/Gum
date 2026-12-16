@@ -183,6 +183,6 @@ public class ElementLifecycleTests
         editor.Layout();
 
         keyframe.AvailableStates.ShouldContain($"{Category}/Hover");
-        editor.DetailCombos[0].Items.Cast<string>().ShouldContain($"{Category}/Hover");
+        editor.StatePicker.Items.Cast<StatePickerRow>().Select(row => row.StateName).ShouldContain($"{Category}/Hover");
     }
 }
