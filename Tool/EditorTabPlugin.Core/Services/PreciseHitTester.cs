@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using RenderingLibrary;
 using RenderingLibrary.Graphics;
@@ -58,6 +59,7 @@ public class PreciseHitTester : IPreciseHitTester
 
     // The world-space region the element can draw in: the intersection of the bounds of every
     // ClipsChildren ancestor. Like the renderer's scissor, each clip is the ancestor's unrotated box.
+    // An element the render walk skips under a ClipMode.Bounds clipper gets an empty region.
     private static void GetClipBounds(GraphicalUiElement element, out float left, out float top, out float right, out float bottom)
     {
         left = float.NegativeInfinity;
@@ -65,16 +67,48 @@ public class PreciseHitTester : IPreciseHitTester
         right = float.PositiveInfinity;
         bottom = float.PositiveInfinity;
 
-        for (IRenderableIpso? ancestor = element.Parent; ancestor != null; ancestor = ancestor.Parent)
+        List<IRenderableIpso> path = new List<IRenderableIpso>();
+        for (IRenderableIpso? node = element; node != null; node = node.Parent)
         {
-            if (ancestor.ClipsChildren)
+            path.Add(node);
+        }
+
+        // Walk root to element, as HierarchicalOrderer.AppendRenderables does.
+        bool insideBoundsClip = false;
+        for (int i = path.Count - 1; i >= 0; i--)
+        {
+            IRenderableIpso node = path[i];
+            if (insideBoundsClip)
             {
-                left = MathF.Max(left, ancestor.GetAbsoluteLeft());
-                top = MathF.Max(top, ancestor.GetAbsoluteTop());
-                right = MathF.Min(right, ancestor.GetAbsoluteRight());
-                bottom = MathF.Min(bottom, ancestor.GetAbsoluteBottom());
+                BoundsClipResult result = CameraScissorExtensions.GetBoundsClipResult(
+                    ToRectangle(node.GetAbsoluteLeft(), node.GetAbsoluteTop(), node.GetAbsoluteRight(), node.GetAbsoluteBottom()),
+                    ToRectangle(left, top, right, bottom));
+                if (result == BoundsClipResult.Skip || (result == BoundsClipResult.WalkChildrenOnly && i == 0))
+                {
+                    left = top = float.PositiveInfinity;
+                    right = bottom = float.NegativeInfinity;
+                    return;
+                }
+            }
+
+            if (i > 0 && node.ClipsChildren)
+            {
+                left = MathF.Max(left, node.GetAbsoluteLeft());
+                top = MathF.Max(top, node.GetAbsoluteTop());
+                right = MathF.Min(right, node.GetAbsoluteRight());
+                bottom = MathF.Min(bottom, node.GetAbsoluteBottom());
+                // A scissor clipper inside a Bounds clip cuts its own children instead.
+                insideBoundsClip = CameraScissorExtensions.ClipsByBounds(node);
             }
         }
+    }
+
+    private static System.Drawing.Rectangle ToRectangle(float left, float top, float right, float bottom)
+    {
+        int roundedLeft = (int)MathF.Round(left);
+        int roundedTop = (int)MathF.Round(top);
+        return new System.Drawing.Rectangle(roundedLeft, roundedTop,
+            (int)MathF.Round(right) - roundedLeft, (int)MathF.Round(bottom) - roundedTop);
     }
 
     // Separating-axis test between the element's rotated box (rotated about its top-left, the

@@ -144,6 +144,65 @@ public class PreciseHitTesterClipTests : BaseTestClass
     }
 
     [Fact]
+    public void BoundsClip_ChildCrossingTheEdge_IsNotHitAnywhere()
+    {
+        GraphicalUiElement parent = CreateBox(100, 100, 200, 200);
+        parent.ClipsChildren = true;
+        parent.SetProperty("ClipMode", ClipMode.Bounds);
+        // Spans y 270-330: crosses the bottom edge at 300, so the renderer skips it whole.
+        GraphicalUiElement crossing = CreateBox(0, 170, 200, 60, parent);
+        GraphicalUiElement inside = CreateBox(0, 0, 200, 60, parent);
+        PreciseHitTester tester = new PreciseHitTester();
+
+        tester.HasCursorOver(inside, 200, 130).ShouldBeTrue();
+        tester.IntersectsRectangle(inside, 150, 120, 250, 140).ShouldBeTrue();
+        tester.HasCursorOver(crossing, 200, 280).ShouldBeFalse();
+        tester.IntersectsRectangle(crossing, 150, 260, 250, 290).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void BoundsClip_GrandchildOfASkippedChild_IsNotHit()
+    {
+        GraphicalUiElement parent = CreateBox(100, 100, 200, 200);
+        parent.ClipsChildren = true;
+        parent.SetProperty("ClipMode", ClipMode.Bounds);
+        GraphicalUiElement crossing = CreateBox(0, 170, 200, 60, parent);
+        // Inside the clip itself, but its parent is skipped with its whole subtree.
+        GraphicalUiElement grandchild = CreateBox(0, 0, 50, 20, crossing);
+
+        new PreciseHitTester().HasCursorOver(grandchild, 125, 280).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void BoundsClip_ChildLargerThanTheClip_IsNotHit_ButItsInsideChildrenAre()
+    {
+        GraphicalUiElement parent = CreateBox(100, 100, 200, 200);
+        parent.ClipsChildren = true;
+        parent.SetProperty("ClipMode", ClipMode.Bounds);
+        // Taller than the clip: not drawn itself, children tested one by one (a scrolling panel).
+        GraphicalUiElement panel = CreateBox(0, 0, 200, 400, parent);
+        GraphicalUiElement row = CreateBox(0, 10, 200, 50, panel);
+        PreciseHitTester tester = new PreciseHitTester();
+
+        tester.HasCursorOver(panel, 200, 280).ShouldBeFalse();
+        tester.HasCursorOver(row, 200, 130).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void ComponentInstanceClipper_ClipsItsChildren()
+    {
+        // A component instance's internal children have the instance as their parent visual.
+        GraphicalUiElement componentInstance = CreateBox(100, 100, 200, 200);
+        componentInstance.ElementSave = new ComponentSave { Name = "ScrollView" };
+        componentInstance.ClipsChildren = true;
+        GraphicalUiElement internalChild = CreateBox(0, 210, 200, 60, componentInstance);
+        internalChild.ElementGueContainingThis = componentInstance;
+
+        new PreciseHitTester().HasCursorOver(internalChild, 200, 340).ShouldBeFalse();
+        new PreciseHitTester().HasCursorOver(componentInstance, 200, 200).ShouldBeTrue();
+    }
+
+    [Fact]
     public void GetRepresentationAt_ClickWhereClippedItemWouldBe_SelectsNothing_AndInvisibleFallbackStillWorks()
     {
         ScreenSave screen = new ScreenSave { Name = "TestScreen" };
