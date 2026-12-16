@@ -60,6 +60,14 @@ public class TooltipTests : BaseTestClass
     }
 
     [Fact]
+    public void Constructor_ShouldNotAddTooltipCategory()
+    {
+        Gum.Forms.DefaultVisuals.V3.TooltipVisual visual = new();
+
+        visual.Categories.ShouldNotContainKey("TooltipCategory");
+    }
+
+    [Fact]
     public void Hover_AfterInitialShowDelay_AddsVisualToPopupRoot()
     {
         Button button = new Button();
