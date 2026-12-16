@@ -437,6 +437,48 @@ public class CodeGeneratorFormsPropertyTests : BaseTestClass
         code.ShouldContain("this.LargeChange = 25d;");
     }
 
+    // Generated code picks the Forms control from the behavior alone; the component carries no category.
+    [Theory]
+    [InlineData("ButtonBehavior", "Gum.Forms.Controls.Button")]
+    [InlineData("CheckBoxBehavior", "Gum.Forms.Controls.CheckBox")]
+    [InlineData("ColorPickerBehavior", "Gum.Forms.Controls.ColorPicker")]
+    [InlineData("ComboBoxBehavior", "Gum.Forms.Controls.ComboBox")]
+    [InlineData("DialogBoxBehavior", "Gum.Forms.Controls.Games.DialogBox")]
+    [InlineData("ExpanderBehavior", "Gum.Forms.Controls.Expander")]
+    [InlineData("ItemsControlBehavior", "Gum.Forms.Controls.ItemsControl")]
+    [InlineData("LabelBehavior", "Gum.Forms.Controls.Label")]
+    [InlineData("ListBoxBehavior", "Gum.Forms.Controls.ListBox")]
+    [InlineData("ListBoxItemBehavior", "Gum.Forms.Controls.ListBoxItem")]
+    [InlineData("MenuBehavior", "Gum.Forms.Controls.Menu")]
+    [InlineData("MenuItemBehavior", "Gum.Forms.Controls.MenuItem")]
+    [InlineData("PanelBehavior", "Gum.Forms.Controls.Panel")]
+    [InlineData("PasswordBoxBehavior", "Gum.Forms.Controls.PasswordBox")]
+    [InlineData("ProgressBarBehavior", "Gum.Forms.Controls.ProgressBar")]
+    [InlineData("RadioButtonBehavior", "Gum.Forms.Controls.RadioButton")]
+    [InlineData("ScrollBarBehavior", "Gum.Forms.Controls.ScrollBar")]
+    [InlineData("ScrollViewerBehavior", "Gum.Forms.Controls.ScrollViewer")]
+    [InlineData("SliderBehavior", "Gum.Forms.Controls.Slider")]
+    [InlineData("SplitterBehavior", "Gum.Forms.Controls.Splitter")]
+    [InlineData("StackPanelBehavior", "Gum.Forms.Controls.StackPanel")]
+    [InlineData("TabControlBehavior", "Gum.Forms.Controls.TabControl")]
+    [InlineData("TabItemBehavior", "Gum.Forms.Controls.TabItem")]
+    [InlineData("TabPageBehavior", "Gum.Forms.Controls.TabPage")]
+    [InlineData("TextBoxBehavior", "Gum.Forms.Controls.TextBox")]
+    [InlineData("ToggleBehavior", "Gum.Forms.Controls.ToggleButton")]
+    [InlineData("TooltipBehavior", "Gum.Forms.Controls.Tooltip")]
+    [InlineData("UserControlBehavior", "Gum.Forms.Controls.UserControl")]
+    [InlineData("WindowBehavior", "Gum.Forms.Window")]
+    public void GetGeneratedCodeForElement_BehaviorWithNoCategory_DerivesFromItsFormsControl(string behaviorName, string formsType)
+    {
+        AddBehavior(behaviorName);
+        ComponentSave component = AddComponent("ControlStandard", "Container", behaviorName);
+
+        string code = GenerateElement(component);
+
+        component.Categories.ShouldBeEmpty();
+        code.ShouldContain($"partial class ControlStandard : global::{formsType}");
+    }
+
     [Fact]
     public void GetGeneratedCodeForElement_ComponentDeclaredButNothingAuthored_EmitsNoAssignment()
     {

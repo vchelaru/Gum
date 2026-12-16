@@ -723,19 +723,10 @@ public class FormsUtilities
                 "ObjectFinder.Self.GumProjectSave before making this call");
         }
 #endif
-        // Some thoughts about this method:
-        // 1. We can probably be more efficient 
-        //    here by doing a single loop for categories
-        //    and behaviors rather than calling Any multiple
-        //    times.
-        // 2. I believe Gum Forms was written before behaviors
-        //    were used. Therefore a lot here use categories instead
-        //    of behaviors. New items (like Menu) are using behaviors
-        //    and old controls should proably be migrated over if we have
-        //    any conflicts.
+        // A component's behavior picks its Forms control. A category decides only for a component with no
+        // standard Forms behavior (RegisterFromLegacyCategory).
         foreach (var component in ObjectFinder.Self.GumProjectSave.Components)
         {
-            var categoryNames = component.Categories.Select(item => item.Name).ToList();
             var behaviorNames = component.Behaviors.Select(item => item.BehaviorName).ToList();
             string? rootStandard = ObjectFinder.Self.GetRootStandardElementSave(component)?.Name;
             if (behaviorNames.Contains(StandardFormsBehaviorNames.ButtonBehaviorName))
@@ -746,7 +737,7 @@ public class FormsUtilities
             {
                 RegisterFromFileRuntime<CheckBox>(component, rootStandard, typeof(DefaultFromFileCheckBoxRuntime));
             }
-            else if (categoryNames.Contains("ComboBoxCategory") || behaviorNames.Contains(StandardFormsBehaviorNames.ComboBoxBehaviorName))
+            else if (behaviorNames.Contains(StandardFormsBehaviorNames.ComboBoxBehaviorName))
             {
                 RegisterFromFileRuntime<ComboBox>(component, rootStandard, typeof(DefaultFromFileComboBoxRuntime));
             }
@@ -758,7 +749,7 @@ public class FormsUtilities
             {
                 RegisterFromFileRuntime<ItemsControl>(component, rootStandard, typeof(DefaultFromFileItemsControlRuntime));
             }
-            else if (categoryNames.Contains("LabelCategory") || behaviorNames.Contains(StandardFormsBehaviorNames.LabelBehaviorName))
+            else if (behaviorNames.Contains(StandardFormsBehaviorNames.LabelBehaviorName))
             {
                 RegisterFromFileRuntime<Label>(component, rootStandard, typeof(DefaultFromFileLabelRuntime));
             }
@@ -862,11 +853,33 @@ public class FormsUtilities
             {
                 RegisterFromFileRuntime<Window>(component, rootStandard, typeof(DefaultFromFileWindowRuntime));
             }
+            else
+            {
+                RegisterFromLegacyCategory(component, rootStandard);
+            }
         }
 
         RegisterFromFileTooltipTemplate(ObjectFinder.Self.GumProjectSave);
         RegisterFromFilePopupTemplates(ObjectFinder.Self.GumProjectSave);
     }
+
+    #region Legacy category-based detection
+
+    // Added for projects created before behaviors, when a ComboBox or Label component was recognized by its
+    // category alone. Obsoleted December 2026; remove no earlier than December 2027.
+    private static void RegisterFromLegacyCategory(ComponentSave component, string? rootStandard)
+    {
+        if (component.Categories.Any(item => item.Name == "ComboBoxCategory"))
+        {
+            RegisterFromFileRuntime<ComboBox>(component, rootStandard, typeof(DefaultFromFileComboBoxRuntime));
+        }
+        else if (component.Categories.Any(item => item.Name == "LabelCategory"))
+        {
+            RegisterFromFileRuntime<Label>(component, rootStandard, typeof(DefaultFromFileLabelRuntime));
+        }
+    }
+
+    #endregion
 
     // A MenuItem shows its sub-items in the project's MenuItemSubmenuPopupBehavior component (#6720), and a
     // ComboBox with no ListBoxInstance child shows its drop-down in the project's ListBox component (#6728).

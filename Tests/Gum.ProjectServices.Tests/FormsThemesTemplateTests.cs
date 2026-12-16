@@ -605,6 +605,31 @@ public class FormsThemesTemplateTests
         }
     }
 
+    // A Forms control is picked by its behavior, never by a category, so a category with no states
+    // (ScrollBarCategory once was one) does nothing but clutter every project the content is copied into.
+    [Fact]
+    public void ShippedFormsContent_ShouldNotDeclareEmptyCategories()
+    {
+        string templatesDir = Path.Combine(FindRepoRoot(), "Tools", "Gum.ProjectServices", "Templates");
+        string[] extensions = { ".behx", ".gucx", ".gusx", ".gutx" };
+
+        List<string> emptyCategories = new List<string>();
+        foreach (string path in Directory.GetFiles(templatesDir, "*.*", SearchOption.AllDirectories)
+            .Where(file => extensions.Contains(Path.GetExtension(file))))
+        {
+            System.Xml.Linq.XElement root = System.Xml.Linq.XDocument.Load(path).Root!;
+            foreach (System.Xml.Linq.XElement category in root.Elements("Category"))
+            {
+                if (!category.Elements("State").Any())
+                {
+                    emptyCategories.Add(Path.GetRelativePath(templatesDir, path) + ": " + category.Element("Name")?.Value);
+                }
+            }
+        }
+
+        emptyCategories.ShouldBeEmpty();
+    }
+
     private static string FindRepoRoot()
     {
         string current = AppContext.BaseDirectory;
