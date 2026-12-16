@@ -14,7 +14,7 @@ namespace Gum;
 /// </summary>
 internal interface IKniSkiaTarget : ISkiaHostTarget
 {
-    /// <summary>Ends the pass and composites the target onto the back buffer at the origin, at native size.</summary>
+    /// <summary>Ends the pass and composites the target at the viewport's top-left, at native size.</summary>
     void End();
 }
 

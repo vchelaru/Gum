@@ -5,7 +5,7 @@
 // the rest come from GumServiceSkiaBase. It follows MonoGameGum's shape: Initialize(game) reads the
 // size from the game and needs no canvas, Update takes a GameTime, and GameTime exposes the last one.
 // Draw() has no arguments either: the service owns the SkiaGameRendering render target (see
-// KniSkiaTarget), recreates it when the back buffer size changes, and composites it onto the back
+// KniSkiaTarget), recreates it when the viewport size changes, and composites it onto the back
 // buffer, so a game never touches a Skia or SkiaGameRendering type.
 //
 // Not mirrored from KniGum: Initialize(game, SystemManagers). Skia has one global
@@ -29,6 +29,7 @@ using XnaGame = Microsoft.Xna.Framework.Game;
 using XnaGameTime = Microsoft.Xna.Framework.GameTime;
 using XnaGameWindow = Microsoft.Xna.Framework.GameWindow;
 using XnaGraphicsDevice = Microsoft.Xna.Framework.Graphics.GraphicsDevice;
+using XnaViewport = Microsoft.Xna.Framework.Graphics.Viewport;
 using ICursor = Gum.Wireframe.ICursor;
 
 namespace Gum;
@@ -57,7 +58,7 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService, Ba
     public XnaGame Game => _game ?? throw new InvalidOperationException(
         "GumService has not been initialized. Call GumService.Initialize(game) first.");
 
-    private partial Cursor CreateHostCursor() => new Cursor(_window);
+    private partial Cursor CreateHostCursor() => new Cursor(_window) { ReadViewport = GetViewport };
 
     private partial Keyboard? CreateHostKeyboard() => new Keyboard(_window);
 
@@ -194,29 +195,28 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService, Ba
     #endregion
 
     /// <summary>
-    /// Replaces the window size read from the game's back buffer. Set by tests, which have no game.
+    /// Replaces the graphics device's viewport. Set by tests, which have no graphics device.
     /// </summary>
-    internal Func<(int width, int height)>? WindowSizeOverride { get; set; }
+    internal Func<XnaViewport>? ViewportOverride { get; set; }
+
+    // The viewport Gum draws into, or null with no graphics device. A viewport adapter (letterbox or
+    // pillarbox) or split screen makes it smaller than the back buffer and offset from it.
+    private XnaViewport? GetViewport() =>
+        ViewportOverride != null
+            ? ViewportOverride()
+            : (_game?.GraphicsDevice ?? _graphicsDevice)?.Viewport;
 
     /// <summary>
-    /// The back buffer size, as in MonoGameGum, so <see cref="GumServiceSkiaExtensions.EnableZoomToWindow{T}"/>
-    /// and <see cref="GumServiceSkiaExtensions.EnableExpandToWindow{T}"/> follow the window.
+    /// The viewport size, as in MonoGameGum, so <see cref="GumServiceSkiaExtensions.EnableZoomToWindow{T}"/>
+    /// and <see cref="GumServiceSkiaExtensions.EnableExpandToWindow{T}"/> lay out inside it. The render
+    /// target is this size too: its composite draws at the viewport's top-left, so it fills the viewport.
     /// </summary>
     protected override (int width, int height) GetWindowSize()
     {
-        if (WindowSizeOverride != null)
-        {
-            return WindowSizeOverride();
-        }
-
-        XnaGraphicsDevice? graphicsDevice = _game?.GraphicsDevice ?? _graphicsDevice;
-        if (graphicsDevice == null)
-        {
-            return base.GetWindowSize();
-        }
-
-        Microsoft.Xna.Framework.Graphics.PresentationParameters presentation = graphicsDevice.PresentationParameters;
-        return (presentation.BackBufferWidth, presentation.BackBufferHeight);
+        XnaViewport? viewport = GetViewport();
+        return viewport != null
+            ? (viewport.Value.Width, viewport.Value.Height)
+            : base.GetWindowSize();
     }
 
     #region Update
@@ -305,7 +305,7 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService, Ba
     /// <summary>
     /// Draws Gum and composites it onto the back buffer, as <c>GumService.Draw()</c> does in MonoGameGum.
     /// The service creates its SkiaGameRendering render target on the first call, recreates it (and
-    /// re-runs layout through <see cref="GumServiceSkiaBase.HandleResize"/>) whenever the back buffer
+    /// re-runs layout through <see cref="GumServiceSkiaBase.HandleResize"/>) whenever the viewport
     /// size changes, and clears it to transparent each frame, so clear the back buffer first.
     /// </summary>
     /// <remarks>
@@ -341,7 +341,7 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService, Ba
             throw;
         }
 
-        // Composites the target onto the back buffer at the origin, at native size.
+        // Composites the target at the viewport's top-left, at native size.
         CloseFrame(present: true);
     }
 

@@ -5,12 +5,13 @@ using RenderingLibrary.Graphics;
 using Shouldly;
 using SkiaSharp;
 using XnaGameTime = Microsoft.Xna.Framework.GameTime;
+using XnaViewport = Microsoft.Xna.Framework.Graphics.Viewport;
 
 namespace KniSkiaGum.Tests;
 
 /// <summary>
 /// <c>GumService.Draw()</c> owns the render target like MonoGameGum's Draw owns its pass: it creates the
-/// target at the back buffer size, recreates it when the size changes, clears and presents it. The target
+/// target at the viewport size, recreates it when the size changes, clears and presents it. The target
 /// is a fake because a real one needs a GPU device. These tests re-initialize the assembly-wide service,
 /// so each one puts it back.
 /// </summary>
@@ -72,6 +73,7 @@ public class ManagedRenderTargetTests : BaseTestClass
 
     private readonly List<FakeTarget> _created = new();
     private (int width, int height) _windowSize = (640, 480);
+    private (int x, int y) _viewportOrigin = (0, 0);
 
     private void Reinitialize()
     {
@@ -79,7 +81,8 @@ public class ManagedRenderTargetTests : BaseTestClass
         GumService.Default.InitializeWithoutWindow(_windowSize.width, _windowSize.height);
         GumService.Default.Cursor.ReadMouse = () => default;
         GumService.Default.Keyboard.ReadKeyboard = () => default;
-        GumService.Default.WindowSizeOverride = () => _windowSize;
+        GumService.Default.ViewportOverride = () => new XnaViewport(
+            _viewportOrigin.x, _viewportOrigin.y, _windowSize.width, _windowSize.height);
         GumService.Default.TargetFactoryOverride = (w, h) =>
         {
             FakeTarget target = new FakeTarget(w, h);
@@ -90,7 +93,7 @@ public class ManagedRenderTargetTests : BaseTestClass
 
     private static void RestoreSharedService()
     {
-        GumService.Default.WindowSizeOverride = null;
+        GumService.Default.ViewportOverride = null;
         GumService.Default.TargetFactoryOverride = null;
         GumService.Default.Uninitialize();
 
@@ -131,6 +134,29 @@ public class ManagedRenderTargetTests : BaseTestClass
             target.Height.ShouldBe(480);
             target.PresentCount.ShouldBe(1);
             target.PixelAt(25, 25).Red.ShouldBe((byte)255);
+        }
+        finally
+        {
+            RestoreSharedService();
+        }
+    }
+
+    // The composite draws the target at the viewport's top-left, clipped to the viewport, so a target the
+    // size of the viewport is what keeps a letterboxed UI whole.
+    [Fact]
+    public void Draw_LetterboxedViewport_CreatesTheTargetAtTheViewportSize()
+    {
+        try
+        {
+            Reinitialize();
+            _viewportOrigin = (160, 40);
+            _windowSize = (480, 400);
+
+            GumService.Default.Draw();
+
+            _created.Count.ShouldBe(1);
+            _created[0].Width.ShouldBe(480);
+            _created[0].Height.ShouldBe(400);
         }
         finally
         {
