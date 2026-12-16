@@ -90,6 +90,13 @@ public interface IFileCommands
     /// </summary>
     bool ConfirmDiscardUnsavedChanges();
 
+    /// <summary>
+    /// For an action that reads the project from disk and then reopens it (Convert to JSON, Import HTML): asks
+    /// Save / Cancel once, before the action starts, when the project holds unsaved changes. Returns true when
+    /// nothing was unsaved or Save wrote everything; Cancel, or a save that left anything unsaved, returns false.
+    /// </summary>
+    bool SaveUnsavedChangesBefore(string actionName);
+
     void ForceSaveElement(ElementSave element);
 
 

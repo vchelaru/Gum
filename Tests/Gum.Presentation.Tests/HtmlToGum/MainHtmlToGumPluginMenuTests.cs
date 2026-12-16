@@ -121,7 +121,8 @@ public class MainHtmlToGumPluginMenuTests
             Mock.Of<ISelectedState>(),
             Mock.Of<IDialogService>(),
             Mock.Of<IGuiCommands>(),
-            TestProjectRestrictions.Create())
+            TestProjectRestrictions.Create(),
+            Mock.Of<Gum.Managers.IProjectManager>())
         {
             Menu = menu,
         };

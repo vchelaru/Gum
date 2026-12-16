@@ -415,13 +415,42 @@ public class FileCommands : IFileCommands
         }
     }
 
+    /// <inheritdoc/>
+    public bool SaveUnsavedChangesBefore(string actionName)
+    {
+        if (_projectState.GumProjectSave is not { } project || !_unsavedChangesTracker.HasAnyUnsavedChanges(project))
+        {
+            return true;
+        }
+
+        MessageDialogResult result = _dialogService.ShowMessage(
+            $"{actionName} works from the saved files, so your unsaved changes are saved first.\n\nSave them now?",
+            UnsavedChangesTitle,
+            new MessageDialogStyle { AffirmativeText = "Save", NegativeText = "Cancel" });
+        if (result != MessageDialogResult.Affirmative)
+        {
+            return false;
+        }
+
+        SaveAll();
+        if (!_unsavedChangesTracker.HasAnyUnsavedChanges(project))
+        {
+            return true;
+        }
+        _dialogService.ShowMessage($"{BuildSaveFailedList(project)}\n\n{actionName} was not started.", UnsavedChangesTitle);
+        return false;
+    }
+
     /// <summary>The title of the Save / Don't Save / Cancel prompt.</summary>
     public const string UnsavedChangesTitle = "Unsaved Changes";
 
     /// <summary>The first line of the follow-up shown when Save in the prompt leaves something unsaved.</summary>
     public const string SaveFailedHeading = "Some changes could not be saved:";
 
-    private string BuildSaveFailedMessage(GumProjectSave project)
+    private string BuildSaveFailedMessage(GumProjectSave project) =>
+        $"{BuildSaveFailedList(project)}\n\nThey stay unsaved. Continue without saving them?";
+
+    private string BuildSaveFailedList(GumProjectSave project)
     {
         List<string> names = project.AllElements.Where(_unsavedChangesTracker.HasUnsavedChanges).Select(element => element.Name)
             .Concat(project.Behaviors.Where(behavior => behavior != null && _unsavedChangesTracker.HasUnsavedChanges(behavior)).Select(behavior => behavior.Name))
@@ -436,7 +465,7 @@ public class FileCommands : IFileCommands
         {
             list += $"\n  and {names.Count - shown} more";
         }
-        return $"{SaveFailedHeading}\n{list}\n\nThey stay unsaved. Continue without saving them?";
+        return $"{SaveFailedHeading}\n{list}";
     }
 
     /// <summary>

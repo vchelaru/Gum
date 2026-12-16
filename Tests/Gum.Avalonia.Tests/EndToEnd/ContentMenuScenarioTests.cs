@@ -280,6 +280,38 @@ public class ContentMenuScenarioTests
     }
 
     [AvaloniaFact]
+    public void ConvertToJson_WithAutoSaveOffAndUnsavedEdits_AsksToSaveOnceBeforeConverting_AndConvertsTheEdits()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave card = tree.Project.AddComponent("Card");
+        tree.SaveAll();
+        string jsonProject = Path.ChangeExtension(tree.Project.ProjectFilePath, GumProjectSave.ProjectJsonExtension);
+        bool autoSave = ProjectManager.AutoSave;
+        try
+        {
+            ProjectManager.AutoSave = false;
+            tree.Project.AddInstance(card, "Subtitle", "Text");
+            tree.Dialogs.AnswerNextInWindow<ConvertToJsonDialogViewModel>(window => window.Click(window.AffirmativeButton));
+            tree.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+            tree.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+
+            tree.PickMainMenu("Content", "Convert to JSON…");
+            tree.WaitUntil(() => tree.Dialogs.Messages.Any(message => message.StartsWith("Converted", StringComparison.Ordinal)), AsyncWork, "the conversion to finish");
+        }
+        finally
+        {
+            ProjectManager.AutoSave = autoSave;
+        }
+
+        tree.Dialogs.Messages.Count(message => !message.StartsWith("Converted", StringComparison.Ordinal))
+            .ShouldBe(1, "one Save / Cancel before the conversion, nothing halfway through: " + string.Join(" | ", tree.Dialogs.Messages));
+        tree.Dialogs.Messages[0].ShouldStartWith("Convert to JSON works from the saved files");
+        new FilePath(ProjectManager.GumProjectSave!.FullFileName!).ShouldBe(new FilePath(jsonProject));
+        GumProjectSave.Load(jsonProject, out _)!.Components.Single().Instances.Single().Name.ShouldBe("Subtitle");
+        tree.ThrowIfCrashed();
+    }
+
+    [AvaloniaFact]
     [Trait("Feature", "DLG-025")]
     public void ImportHtml_OptionsWindow_BrowsesForTheFile_RemembersTheChoices_AndSaysWhenTheConverterIsMissing()
     {
@@ -336,13 +368,73 @@ public class ContentMenuScenarioTests
     public void ImportHtml_ImportsTheConvertedScreenAndItsImages_SelectsIt_AndShowsTheResult()
     {
         using ProjectTreeHarness tree = new ProjectTreeHarness();
+        byte[] logo = { 0x89, 0x50, 0x4E, 0x47, 1, 2, 3 };
+
+        HtmlImportRun run = ImportHtmlThroughTheMenu(tree, logo);
+
+        tree.Dialogs.Messages.ShouldBeEmpty();
+        run.ConverterArguments.ShouldContain(run.Page);
+        ScreenSave imported = ObjectFinder.Self.GumProjectSave!.Screens.ShouldHaveSingleItem();
+        imported.Name.ShouldBe("landing_page");
+        imported.Instances.ShouldHaveSingleItem().Name.ShouldBe("Title");
+        tree.SelectedState.SelectedScreen.ShouldBe(imported);
+        tree.ChildTexts(tree.RootNode("Screens")).ShouldBe(new[] { "landing_page" });
+        File.ReadAllBytes(Path.Combine(tree.Project.ProjectFolder, "Images", "logo.png")).ShouldBe(logo);
+        File.Exists(Path.Combine(tree.Project.ProjectFolder, "Screens", "landing_page.gusx")).ShouldBeTrue();
+        run.Message.ShouldContain("Imported and selected screen \"landing_page\".");
+        run.Title.ShouldBe("Import HTML");
+        run.Details.ShouldContain("converted Welcome");
+
+        // Adding a whole screen records no undo step.
+        ProjectFileSnapshot afterImport = tree.SnapshotFiles();
+        tree.Undo();
+        tree.SnapshotFiles().ShouldMatch(afterImport, "undo after an import should leave the files alone");
+        tree.AssertOracles();
+    }
+
+    [AvaloniaFact]
+    public void ImportHtml_WithAutoSaveOffAndUnsavedEdits_AsksToSaveOnceBeforeImporting_AndKeepsTheEditsAndTheScreen()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave card = tree.Project.AddComponent("Card");
+        tree.SaveAll();
+        bool autoSave = ProjectManager.AutoSave;
+        HtmlImportRun run;
+        try
+        {
+            ProjectManager.AutoSave = false;
+            tree.Project.AddInstance(card, "Subtitle", "Text");
+            tree.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+
+            run = ImportHtmlThroughTheMenu(tree, new byte[] { 1, 2, 3 });
+        }
+        finally
+        {
+            ProjectManager.AutoSave = autoSave;
+        }
+
+        tree.Dialogs.Messages.ShouldHaveSingleItem("one Save / Cancel before the import, nothing halfway through")
+            .ShouldStartWith("Import HTML works from the saved files");
+        run.Message.ShouldContain("Imported and selected screen \"landing_page\".");
+        GumProjectSave saved = GumProjectSave.Load(tree.Project.ProjectFilePath, out _)!;
+        saved.ScreenReferences.Select(item => item.Name).ShouldBe(new[] { "landing_page" });
+        File.Exists(Path.Combine(tree.Project.ProjectFolder, "Screens", "landing_page.gusx")).ShouldBeTrue();
+        ObjectFinder.Self.GumProjectSave!.Components.Single().Instances.Select(item => item.Name).ShouldBe(new[] { "Subtitle" });
+        Services.GetRequiredService<IUnsavedChangesTracker>().HasAnyUnsavedChanges(ObjectFinder.Self.GumProjectSave).ShouldBeFalse();
+        tree.AssertOracles();
+    }
+
+    private sealed record HtmlImportRun(string? Title, string Message, string Details, string ConverterArguments, string Page);
+
+    // Picks Content > Import > HTML… with a fake converter standing in for Node.js, and reads the result dialog.
+    private static HtmlImportRun ImportHtmlThroughTheMenu(ProjectTreeHarness tree, byte[] logo)
+    {
         string folder = Path.Combine(Path.GetTempPath(), "GumHtmlImportScenario", Guid.NewGuid().ToString("N"));
         string converter = Path.Combine(folder, "Converter");
         Directory.CreateDirectory(converter);
         File.WriteAllText(Path.Combine(converter, "convert.mjs"), "");
         string page = Path.Combine(folder, "landing-page.html");
         File.WriteAllText(page, "<html><body><h1>Hi</h1></body></html>");
-        byte[] logo = { 0x89, 0x50, 0x4E, 0x47, 1, 2, 3 };
         FakeHtmlConverter fake = new FakeHtmlConverter(titleText: "Welcome", logo);
         MainHtmlToGumPlugin plugin = HtmlPlugin;
         IHtmlConverterProcessRunner originalRunner = plugin.ProcessRunner;
@@ -366,11 +458,11 @@ public class ContentMenuScenarioTests
             {
                 resultTitle = window.Title;
                 resultMessage = window.Text();
-                window.ClickButton("Show details ▾");
+                window.ClickButton("Show details \u25be");
                 resultDetails = window.Find<TextBox>(box => box.IsEffectivelyVisible).Text ?? "";
                 window.Click(window.AffirmativeButton);
             });
-            tree.PickMainMenu("Content", "Import", "HTML…");
+            tree.PickMainMenu("Content", "Import", "HTML\u2026");
             tree.WaitUntil(() => resultTitle != null, AsyncWork, "the import's result dialog");
         }
         finally
@@ -379,25 +471,7 @@ public class ContentMenuScenarioTests
             Environment.SetEnvironmentVariable("HTMLTOGUM_CONVERTER", originalConverter);
             TryDeleteFolder(folder);
         }
-
-        tree.Dialogs.Messages.ShouldBeEmpty();
-        fake.ConverterArguments.ShouldContain(page);
-        ScreenSave imported = ObjectFinder.Self.GumProjectSave!.Screens.ShouldHaveSingleItem();
-        imported.Name.ShouldBe("landing_page");
-        imported.Instances.ShouldHaveSingleItem().Name.ShouldBe("Title");
-        tree.SelectedState.SelectedScreen.ShouldBe(imported);
-        tree.ChildTexts(tree.RootNode("Screens")).ShouldBe(new[] { "landing_page" });
-        File.ReadAllBytes(Path.Combine(tree.Project.ProjectFolder, "Images", "logo.png")).ShouldBe(logo);
-        File.Exists(Path.Combine(tree.Project.ProjectFolder, "Screens", "landing_page.gusx")).ShouldBeTrue();
-        resultMessage.ShouldContain("Imported and selected screen \"landing_page\".");
-        resultTitle.ShouldBe("Import HTML");
-        resultDetails.ShouldContain("converted Welcome");
-
-        // Adding a whole screen records no undo step.
-        ProjectFileSnapshot afterImport = tree.SnapshotFiles();
-        tree.Undo();
-        tree.SnapshotFiles().ShouldMatch(afterImport, "undo after an import should leave the files alone");
-        tree.AssertOracles();
+        return new HtmlImportRun(resultTitle, resultMessage, resultDetails, fake.ConverterArguments, page);
     }
 
     // Stands in for Node.js and converter/convert.mjs: writes the screen and an image into the

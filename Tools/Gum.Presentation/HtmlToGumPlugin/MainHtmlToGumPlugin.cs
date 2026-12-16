@@ -35,6 +35,7 @@ public class MainHtmlToGumPlugin : PluginBase
     private readonly IImportLogic _importLogic;
     private readonly ISelectedState _selectedState;
     private readonly IProjectRestrictions _projectRestrictions;
+    private readonly IProjectManager _projectManager;
 
     [ImportingConstructor]
     public MainHtmlToGumPlugin(
@@ -44,9 +45,11 @@ public class MainHtmlToGumPlugin : PluginBase
         ISelectedState selectedState,
         IDialogService dialogService,
         IGuiCommands guiCommands,
-        IProjectRestrictions projectRestrictions)
+        IProjectRestrictions projectRestrictions,
+        IProjectManager projectManager)
     {
         _projectRestrictions = projectRestrictions;
+        _projectManager = projectManager;
         _projectState = projectState;
         _importLogic = importLogic;
         _fileCommands = fileCommands;
@@ -103,6 +106,12 @@ public class MainHtmlToGumPlugin : PluginBase
         if (_projectState.NeedsToSaveProject)
         {
             _dialogService.ShowMessage("Save the Gum project before importing HTML.");
+            return;
+        }
+
+        // The import reopens the project from disk at the end, so unsaved edits are saved first, asked once here.
+        if (!_fileCommands.SaveUnsavedChangesBefore("Import HTML"))
+        {
             return;
         }
 
@@ -257,6 +266,8 @@ public class MainHtmlToGumPlugin : PluginBase
                 screenSave.Name = HtmlImportNaming.QualifyScreenName(screenSave.Name, subfolder);
             }
             string qualifiedScreenName = screenSave.Name;
+            // The project is reopened from disk below, so the imported screen is written whatever the Auto Save setting.
+            using IDisposable importSaves = _projectManager.ForceAutoSave();
             ScreenSave? imported = recorder.Measure(
                 "ImportScreen", () => _importLogic.ImportScreen(screenSave, saveProject: false));
             if (imported is null)
@@ -269,6 +280,7 @@ public class MainHtmlToGumPlugin : PluginBase
             // The remaining phases run on the UI thread, which is why the result dialog can come
             // up unresponsive; keep them separately timed rather than lumped into one number.
             recorder.Measure("TryAutoSaveProject", () => { _fileCommands.TryAutoSaveProject(); });
+            importSaves.Dispose();
             string? gumxPath = _projectState.GumProjectSave?.FullFileName;
             if (!string.IsNullOrEmpty(gumxPath))
             {

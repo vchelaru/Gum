@@ -1775,6 +1775,7 @@ public class GumxImportServiceTests : IDisposable
         public void ForceSaveProject(bool forceSaveContainedElements = false) { }
         public void SaveAll() { }
         public bool ConfirmDiscardUnsavedChanges() => true;
+        public bool SaveUnsavedChangesBefore(string actionName) => true;
         public void ForceSaveElement(ElementSave element) { }
         public FilePath GetFullFileName(ElementSave element) => new FilePath(string.Empty);
         public void LoadLocalizationFile() { }

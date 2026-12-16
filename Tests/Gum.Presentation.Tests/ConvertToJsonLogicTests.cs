@@ -34,6 +34,7 @@ public class ConvertToJsonLogicTests
     {
         // Records which files the file watcher was told to ignore before anything was trashed, so a
         // trashed .gucx isn't treated as an external delete (issue #4926).
+        _fileCommands.Setup(x => x.SaveUnsavedChangesBefore(It.IsAny<string>())).Returns(true);
         bool recycled = false;
         _fileCommands
             .Setup(x => x.MoveToRecycleBin(It.IsAny<IReadOnlyList<FilePath>>()))
@@ -194,6 +195,21 @@ public class ConvertToJsonLogicTests
         _fileCommands.Verify(x => x.LoadProjectAsync(It.IsAny<string>()), Times.Never);
     }
 
+
+    [Fact]
+    public async Task ConvertCurrentProjectAsync_UnsavedChangesNotSaved_StopsBeforeConverting()
+    {
+        GumProjectSave project = new GumProjectSave { FullFileName = "/Projects/MyProject.gumx" };
+        _projectState.Setup(x => x.GumProjectSave).Returns(project);
+        _projectState.Setup(x => x.NeedsToSaveProject).Returns(false);
+        SetUpConfirmation(confirmed: true, recycleXmlFiles: false);
+        _fileCommands.Setup(x => x.SaveUnsavedChangesBefore("Convert to JSON")).Returns(false);
+
+        await _logic.ConvertCurrentProjectAsync();
+
+        _convertService.Verify(x => x.ConvertToJson(It.IsAny<GumProjectSave>()), Times.Never);
+        _fileCommands.Verify(x => x.LoadProjectAsync(It.IsAny<string>()), Times.Never);
+    }
     private void CaptureSummary()
     {
         _dialogService
