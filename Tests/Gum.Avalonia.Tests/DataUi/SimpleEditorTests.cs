@@ -329,6 +329,7 @@ public class SimpleEditorTests
 
         // At its default ~50px the slider leaves the labels floating far below the track.
         display.Slider.DesiredSize.Height.ShouldBeLessThanOrEqualTo(30);
+        window.Close();
     }
 
     [AvaloniaFact]
@@ -347,6 +348,7 @@ public class SimpleEditorTests
         window.Resources["Frb.FontSize.Caption"] = 18.0;
 
         maxLabel.FontSize.ShouldBe(18);
+        window.Close();
     }
 
     [AvaloniaFact]

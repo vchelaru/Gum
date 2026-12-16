@@ -36,6 +36,7 @@ public class UiSettleTests
         await UiSettle.SettleAsync(window);
 
         DarkPixelCount(window).ShouldBeGreaterThan(20, "the glyph must be drawn once the UI has settled");
+        window.Close();
     }
 
     [AvaloniaFact]
@@ -45,6 +46,7 @@ public class UiSettleTests
         window.Show();
 
         await UiSettle.SettleAsync(window).WaitAsync(TimeSpan.FromSeconds(10));
+        window.Close();
     }
 
     private static int DarkPixelCount(Window window)

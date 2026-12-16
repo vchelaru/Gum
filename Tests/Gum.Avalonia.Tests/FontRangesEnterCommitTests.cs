@@ -28,5 +28,6 @@ public class FontRangesEnterCommitTests
         Dispatcher.UIThread.RunJobs();
 
         box.IsFocused.ShouldBeFalse();
+        window.Close();
     }
 }
