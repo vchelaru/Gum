@@ -40,7 +40,7 @@ public class WindowFitTests : BaseTestClass
 
             GraphicalUiElement.CanvasWidth.ShouldBe(1000);
             GraphicalUiElement.CanvasHeight.ShouldBe(400);
-            GumService.Default.Root.GetAbsoluteWidth().ShouldBe(1000);
+            GumService.Default.Root.AbsoluteWidth.ShouldBe(1000);
             SystemManagers.Default.Renderer.Camera.Zoom.ShouldBe(1.5f);
         });
     }
@@ -66,7 +66,7 @@ public class WindowFitTests : BaseTestClass
             SystemManagers.Default.Renderer.Camera.Zoom.ShouldBe(expectedZoom);
             GraphicalUiElement.CanvasWidth.ShouldBe(expectedCanvasWidth);
             GraphicalUiElement.CanvasHeight.ShouldBe(expectedCanvasHeight);
-            GumService.Default.Root.GetAbsoluteHeight().ShouldBe(expectedCanvasHeight);
+            GumService.Default.Root.AbsoluteHeight.ShouldBe(expectedCanvasHeight);
         });
     }
 

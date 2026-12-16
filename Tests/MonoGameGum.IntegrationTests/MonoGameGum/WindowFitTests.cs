@@ -71,12 +71,12 @@ public class WindowFitTests : BaseTestClass
         game.GumService.Renderer.Camera.Zoom.ShouldBe(expectedZoom, 0.0001f);
         GraphicalUiElement.CanvasWidth.ShouldBe(expectedCanvasWidth, 0.01f);
         GraphicalUiElement.CanvasHeight.ShouldBe(expectedCanvasHeight, 0.01f);
-        game.GumService.Root.GetAbsoluteWidth().ShouldBe(expectedCanvasWidth, 0.01f);
-        game.GumService.Root.GetAbsoluteHeight().ShouldBe(expectedCanvasHeight, 0.01f);
-        FrameworkElement.PopupRoot.GetAbsoluteWidth().ShouldBe(expectedCanvasWidth, 0.01f);
-        FrameworkElement.PopupRoot.GetAbsoluteHeight().ShouldBe(expectedCanvasHeight, 0.01f);
-        FrameworkElement.ModalRoot.GetAbsoluteWidth().ShouldBe(expectedCanvasWidth, 0.01f);
-        FrameworkElement.ModalRoot.GetAbsoluteHeight().ShouldBe(expectedCanvasHeight, 0.01f);
+        game.GumService.Root.AbsoluteWidth.ShouldBe(expectedCanvasWidth, 0.01f);
+        game.GumService.Root.AbsoluteHeight.ShouldBe(expectedCanvasHeight, 0.01f);
+        FrameworkElement.PopupRoot.AbsoluteWidth.ShouldBe(expectedCanvasWidth, 0.01f);
+        FrameworkElement.PopupRoot.AbsoluteHeight.ShouldBe(expectedCanvasHeight, 0.01f);
+        FrameworkElement.ModalRoot.AbsoluteWidth.ShouldBe(expectedCanvasWidth, 0.01f);
+        FrameworkElement.ModalRoot.AbsoluteHeight.ShouldBe(expectedCanvasHeight, 0.01f);
     }
 
     public static TheoryData<FitKind, int, int, int, int, int, int> AnchorCases => new()
@@ -116,8 +116,8 @@ public class WindowFitTests : BaseTestClass
         {
             float left = viewport.X + element.AbsoluteLeft * zoom;
             float top = viewport.Y + element.AbsoluteTop * zoom;
-            float right = viewport.X + (element.AbsoluteLeft + element.GetAbsoluteWidth()) * zoom;
-            float bottom = viewport.Y + (element.AbsoluteTop + element.GetAbsoluteHeight()) * zoom;
+            float right = viewport.X + (element.AbsoluteLeft + element.AbsoluteWidth) * zoom;
+            float bottom = viewport.Y + (element.AbsoluteTop + element.AbsoluteHeight) * zoom;
 
             string name = anchor.ToString();
             if (name.EndsWith("Left") || anchor == Anchor.Left)
@@ -149,9 +149,9 @@ public class WindowFitTests : BaseTestClass
 
         (viewport.X + filled.AbsoluteLeft * zoom).ShouldBe(viewport.X, 0.5f, "Dock.Fill left");
         (viewport.Y + filled.AbsoluteTop * zoom).ShouldBe(viewport.Y, 0.5f, "Dock.Fill top");
-        (viewport.X + (filled.AbsoluteLeft + filled.GetAbsoluteWidth()) * zoom)
+        (viewport.X + (filled.AbsoluteLeft + filled.AbsoluteWidth) * zoom)
             .ShouldBe(viewport.Bounds.Right, 0.5f, "Dock.Fill right");
-        (viewport.Y + (filled.AbsoluteTop + filled.GetAbsoluteHeight()) * zoom)
+        (viewport.Y + (filled.AbsoluteTop + filled.AbsoluteHeight) * zoom)
             .ShouldBe(viewport.Bounds.Bottom, 0.5f, "Dock.Fill bottom");
     }
 
