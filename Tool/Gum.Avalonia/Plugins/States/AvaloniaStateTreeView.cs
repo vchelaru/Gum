@@ -48,7 +48,7 @@ public sealed class AvaloniaStateTreeView : DockPanel
         _tree = new global::Avalonia.Controls.TreeView
         {
             ItemTemplate = new FuncTreeDataTemplate<StateTreeViewItem>(
-                (item, _) => BuildRow(item),
+                (item, _) => BuildRow(item, viewModel),
                 item => item is CategoryViewModel category ? category.States : (IEnumerable)Array.Empty<StateViewModel>()),
             [!ItemsControl.ItemsSourceProperty] = new Binding(nameof(StateTreeViewModel.Items)),
         };
@@ -130,7 +130,7 @@ public sealed class AvaloniaStateTreeView : DockPanel
 
     // As the WPF States tree: the category or state icon, the title, the required-by-behavior and
     // edits-the-selected-instance markers, and a category's add-state button.
-    private static Control BuildRow(StateTreeViewItem? item)
+    private static Control BuildRow(StateTreeViewItem? item, StateTreeViewModel tree)
     {
         Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto,Auto") };
 
@@ -146,11 +146,9 @@ public sealed class AvaloniaStateTreeView : DockPanel
             new Thickness(0, 0, 4, 0), column: 1));
         row.Children.Add(title);
 
-        if (item is CategoryViewModel)
-        {
-            // The dot is always laid out, transparent when uncolored, so titles stay aligned.
-            row.Children.Add(CreateColorDot(title, row));
-        }
+        // Every row leaves room for the dot once any category has a color, so icons and titles stay
+        // in one column; with no colors there is no slot at all. Only a category's dot gets painted.
+        row.Children.Add(CreateColorDot(title, row, tree, paintsColor: item is CategoryViewModel));
 
         FluentIcon requiredByBehavior = CreateIcon(title, FluentIcons.Common.Icon.PuzzlePiece, new Thickness(4, 0, 0, 0), column: 3);
         requiredByBehavior.Bind(FluentIcon.ForegroundProperty, new DynamicResourceExtension("Frb.Brushes.Icon.Manilla"));
@@ -184,8 +182,9 @@ public sealed class AvaloniaStateTreeView : DockPanel
         return row;
     }
 
-    // A dot in the category's palette color, before the category icon.
-    private static Border CreateColorDot(TextBlock title, Control host)
+    // A dot in the category's palette color, before the category icon. Laid out only while the tree
+    // reserves the slot; transparent on states and on uncolored categories.
+    private static Border CreateColorDot(TextBlock title, Control host, StateTreeViewModel tree, bool paintsColor)
     {
         Border dot = new Border
         {
@@ -195,8 +194,12 @@ public sealed class AvaloniaStateTreeView : DockPanel
         };
         dot.Bind(Layoutable.WidthProperty, new Binding(nameof(TextBlock.FontSize)) { Source = title, Converter = ColorDotSize });
         dot.Bind(Layoutable.HeightProperty, new Binding(nameof(TextBlock.FontSize)) { Source = title, Converter = ColorDotSize });
-        CategoryColorBrushes.Follow(host, dot, Border.BackgroundProperty, nameof(CategoryViewModel.ColorName),
-            context => (context as CategoryViewModel)?.ColorName);
+        dot.Bind(Visual.IsVisibleProperty, new Binding(nameof(StateTreeViewModel.ReserveColorDotSlot)) { Source = tree });
+        if (paintsColor)
+        {
+            CategoryColorBrushes.Follow(host, dot, Border.BackgroundProperty, nameof(CategoryViewModel.ColorName),
+                context => (context as CategoryViewModel)?.ColorName);
+        }
         Grid.SetColumn(dot, 0);
         return dot;
     }
