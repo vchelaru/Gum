@@ -48,7 +48,7 @@ public class CodeFileMigratorTests : IDisposable
             "Controls/Button", CodeFileMigrationAction.RemoveGenerated, new FilePath(_codeRoot + "ButtonRuntime.Generated.cs")),
             isTruncated: true);
         CodeFileBackup backup = new CodeFileBackup(Path.Combine(_tempDirectory, "Backups", "1"), _projectFile,
-            Array.Empty<CodeFileBackupEntry>(), Array.Empty<CodeFileCreatedEntry>());
+            Array.Empty<CodeFileBackupEntry>(), Array.Empty<CodeFileCreatedEntry>(), CodeFileBackupOrigin.MigrateCommand);
         _applier.Setup(a => a.Apply(_projectFile, _settings, It.IsAny<CodeFileMigrationPlan>(), CodeFileBackupOrigin.MigrateCommand))
             .Returns(new CodeFileMigrationResult(backup, null));
         _dialogService.Setup(d => d.ShowMessage(It.IsAny<string>(), "Migrate Code Files", It.Is<MessageDialogStyle>(s => s != null && s.AffirmativeText == "Migrate")))
@@ -125,7 +125,7 @@ public class CodeFileMigratorTests : IDisposable
         string edited = _codeRoot + "IconRuntime.cs";
         File.WriteAllText(removed, "generated");
         File.WriteAllText(edited, "original");
-        _backupService.Create(_projectFile, new[] { new FilePath(removed), new FilePath(edited) });
+        _backupService.Create(_projectFile, new[] { new FilePath(removed), new FilePath(edited) }, CodeFileBackupOrigin.MigrateCommand);
         File.Delete(removed);
         File.WriteAllText(edited, "edited since");
         _dialogService.Setup(d => d.ShowMessage(It.IsAny<string>(), "Restore Last Code File Migration", It.Is<MessageDialogStyle>(s => s != null)))
@@ -156,7 +156,7 @@ public class CodeFileMigratorTests : IDisposable
         Directory.CreateDirectory(_codeRoot);
         string handStarted = _codeRoot + "IconRuntime.Generated.cs";
         File.WriteAllText(handStarted, "icon");
-        _backupService.Create(_projectFile, new[] { new FilePath(handStarted) });
+        _backupService.Create(_projectFile, new[] { new FilePath(handStarted) }, CodeFileBackupOrigin.MigrateCommand);
         File.Delete(handStarted);
         string settingsDriven = _codeRoot + "ButtonRuntime.Generated.cs";
         File.WriteAllText(settingsDriven, "button");
@@ -212,8 +212,8 @@ public class CodeFileMigratorTests : IDisposable
         {
             File.WriteAllText(file, "namespace UI; partial class X {}");
         }
-        CodeFileBackup unrecorded = RewriteInPlace(files, "namespace UI;", "namespace Game;");
-        RemoveRecordedOrigin(unrecorded, "20000101-000000-000");
+        string older = RemoveRecordedOrigin(RewriteInPlace(files, "partial class X", "partial class X"), "19990101-000000-000");
+        string newest = RemoveRecordedOrigin(RewriteInPlace(files, "namespace UI;", "namespace Game;"), "20000101-000000-000");
         RewriteInPlace(new[] { files[0] }, "namespace Game;", "namespace Game.Screens;");
         List<string> shown = CaptureDialogs();
 
@@ -227,8 +227,10 @@ public class CodeFileMigratorTests : IDisposable
         });
         string message = shown.ShouldHaveSingleItem();
         message.ShouldStartWith("This project has no code file migration to restore.");
-        message.ShouldContain(Path.GetDirectoryName(unrecorded.Folder)!);
-        _backupService.List(_projectFile).Count.ShouldBe(2);
+        message.ShouldContain("The newest one is in:\n" + newest + "\n");
+        message.ShouldNotContain(older);
+        message.ShouldContain("manifest.json");
+        _backupService.List(_projectFile).Count.ShouldBe(3);
     }
 
     [Fact]
@@ -260,7 +262,7 @@ public class CodeFileMigratorTests : IDisposable
         Directory.CreateDirectory(_codeRoot);
         string removed = _codeRoot + "ButtonRuntime.Generated.cs";
         File.WriteAllText(removed, "generated");
-        _backupService.Create(_projectFile, new[] { new FilePath(removed) });
+        _backupService.Create(_projectFile, new[] { new FilePath(removed) }, CodeFileBackupOrigin.MigrateCommand);
         File.Delete(removed);
         _dialogService.Setup(d => d.ShowMessage(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<MessageDialogStyle?>()))
             .Returns(MessageDialogResult.Negative);
@@ -307,13 +309,15 @@ public class CodeFileMigratorTests : IDisposable
         return backup;
     }
 
-    // Makes a backup look like one written before the origin was recorded, renamed so it sorts by folderName.
-    private static void RemoveRecordedOrigin(CodeFileBackup backup, string folderName)
+    // Makes a backup look like one written before the origin was recorded, renamed so it sorts by folderName; returns its new folder.
+    private static string RemoveRecordedOrigin(CodeFileBackup backup, string folderName)
     {
         string manifestPath = Path.Combine(backup.Folder, "manifest.json");
         File.WriteAllText(manifestPath, System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(manifestPath), "\"Origin\": \"\\w+\",", ""));
         File.ReadAllText(manifestPath).ShouldNotContain("\"Origin\"");
-        Directory.Move(backup.Folder, Path.Combine(Path.GetDirectoryName(backup.Folder)!, folderName));
+        string folder = Path.Combine(Path.GetDirectoryName(backup.Folder)!, folderName);
+        Directory.Move(backup.Folder, folder);
+        return folder;
     }
 
     private List<string> CaptureDialogs()

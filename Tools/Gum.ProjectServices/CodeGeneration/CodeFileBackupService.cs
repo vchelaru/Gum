@@ -50,7 +50,7 @@ public class CodeFileBackup
     public IReadOnlyList<CodeFileCreatedEntry> CreatedFiles => _createdFiles;
 
     public CodeFileBackup(string folder, FilePath projectFile, IReadOnlyList<CodeFileBackupEntry> entries,
-        IEnumerable<CodeFileCreatedEntry> createdFiles, CodeFileBackupOrigin origin = CodeFileBackupOrigin.MigrateCommand)
+        IEnumerable<CodeFileCreatedEntry> createdFiles, CodeFileBackupOrigin origin)
     {
         Folder = folder;
         Origin = origin;
@@ -144,7 +144,7 @@ public class CodeFileBackupService
     /// deletes that project's backups beyond the newest <see cref="MaxBackupsPerProject"/>.
     /// </summary>
     public CodeFileBackup Create(FilePath projectFile, IReadOnlyList<FilePath> files,
-        CodeFileBackupOrigin origin = CodeFileBackupOrigin.MigrateCommand)
+        CodeFileBackupOrigin origin)
     {
         string projectFolder = GetProjectFolder(projectFile);
         string folder = CreateUniqueFolder(projectFolder, _utcNow().ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture));

@@ -34,7 +34,7 @@ public class CodeFileBackupServiceTests : IDisposable
         FilePath custom = WriteFile("Game/Components/Controls/ButtonRuntime.cs", "partial class ButtonRuntime { int x; }");
         CodeFileBackupService service = CreateService();
 
-        CodeFileBackup backup = service.Create(_projectFile, new[] { generated, custom });
+        CodeFileBackup backup = service.Create(_projectFile, new[] { generated, custom }, CodeFileBackupOrigin.MigrateCommand);
         Directory.Delete(Path.Combine(_tempDirectory, "Game", "Components"), recursive: true);
         CodeFileRestoreResult result = service.Restore(backup);
 
@@ -50,7 +50,7 @@ public class CodeFileBackupServiceTests : IDisposable
         // A Custom Code Folder can sit anywhere; undoing a move out of it must recreate the folder.
         FilePath file = WriteFile("Outside/Components/Button.cs", "user code");
         CodeFileBackupService service = CreateService();
-        CodeFileBackup backup = service.Create(_projectFile, new[] { file });
+        CodeFileBackup backup = service.Create(_projectFile, new[] { file }, CodeFileBackupOrigin.MigrateCommand);
         Directory.Delete(Path.Combine(_tempDirectory, "Outside"), recursive: true);
 
         service.Restore(backup).Restored.ShouldBe(new[] { file });
@@ -65,7 +65,7 @@ public class CodeFileBackupServiceTests : IDisposable
         FilePath unchanged = WriteFile("Game/Components/IconRuntime.cs", "same");
         CodeFileBackupService service = CreateService();
 
-        CodeFileBackup backup = service.Create(_projectFile, new[] { custom, unchanged });
+        CodeFileBackup backup = service.Create(_projectFile, new[] { custom, unchanged }, CodeFileBackupOrigin.MigrateCommand);
         File.WriteAllText(custom.FullPath, "edited after the migration");
         CodeFileRestoreResult result = service.Restore(backup);
 
@@ -81,7 +81,7 @@ public class CodeFileBackupServiceTests : IDisposable
         // A move: the old file is backed up, the new copy is recorded as created.
         FilePath oldPath = WriteFile("Game/ButtonRuntime.cs", "partial class ButtonRuntime { int x; }");
         CodeFileBackupService service = CreateService();
-        CodeFileBackup backup = service.Create(_projectFile, new[] { oldPath });
+        CodeFileBackup backup = service.Create(_projectFile, new[] { oldPath }, CodeFileBackupOrigin.MigrateCommand);
         FilePath moved = WriteFile("Game/Button.cs", "partial class Button { int x; }");
         File.Delete(oldPath.FullPath);
         service.AddCreatedFile(backup, moved);
@@ -104,13 +104,13 @@ public class CodeFileBackupServiceTests : IDisposable
         FilePath file = WriteFile("Game/A.cs", "a");
         FilePath otherProject = new FilePath(Path.Combine(_tempDirectory, "Other", "Other.gumx"));
         CodeFileBackupService service = CreateService();
-        CodeFileBackup otherBackup = service.Create(otherProject, new[] { file });
+        CodeFileBackup otherBackup = service.Create(otherProject, new[] { file }, CodeFileBackupOrigin.MigrateCommand);
 
         List<CodeFileBackup> created = new List<CodeFileBackup>();
         for (int i = 0; i < 11; i++)
         {
             _now = _now.AddMinutes(1);
-            created.Add(service.Create(_projectFile, new[] { file }));
+            created.Add(service.Create(_projectFile, new[] { file }, CodeFileBackupOrigin.MigrateCommand));
         }
 
         IReadOnlyList<CodeFileBackup> kept = service.List(_projectFile);
@@ -125,8 +125,8 @@ public class CodeFileBackupServiceTests : IDisposable
         FilePath file = WriteFile("Game/A.cs", "a");
         CodeFileBackupService service = CreateService();
 
-        CodeFileBackup first = service.Create(_projectFile, new[] { file });
-        CodeFileBackup second = service.Create(_projectFile, new[] { file });
+        CodeFileBackup first = service.Create(_projectFile, new[] { file }, CodeFileBackupOrigin.MigrateCommand);
+        CodeFileBackup second = service.Create(_projectFile, new[] { file }, CodeFileBackupOrigin.MigrateCommand);
 
         second.Folder.ShouldNotBe(first.Folder);
         service.List(_projectFile).Count.ShouldBe(2);
@@ -191,7 +191,7 @@ public class CodeFileBackupServiceTests : IDisposable
     {
         FilePath file = WriteFile("Game/A.cs", "a");
         CodeFileBackupService service = CreateService();
-        CodeFileBackup broken = service.Create(_projectFile, new[] { file });
+        CodeFileBackup broken = service.Create(_projectFile, new[] { file }, CodeFileBackupOrigin.MigrateCommand);
         string manifestPath = Path.Combine(broken.Folder, "manifest.json");
         if (manifestText == null)
         {
@@ -202,7 +202,7 @@ public class CodeFileBackupServiceTests : IDisposable
             File.WriteAllText(manifestPath, manifestText);
         }
         _now = _now.AddMinutes(1);
-        CodeFileBackup readable = service.Create(_projectFile, new[] { file });
+        CodeFileBackup readable = service.Create(_projectFile, new[] { file }, CodeFileBackupOrigin.MigrateCommand);
 
         service.List(_projectFile).Select(backup => backup.Folder).ShouldBe(new[] { readable.Folder });
     }
@@ -220,7 +220,7 @@ public class CodeFileBackupServiceTests : IDisposable
         FilePath moved = WriteFile("Game/Old/Button.cs", "button");
         FilePath notReached = WriteFile("Game/Old/Icon.cs", "icon");
         CodeFileBackupService service = CreateService();
-        CodeFileBackup backup = service.Create(_projectFile, new[] { moved, notReached });
+        CodeFileBackup backup = service.Create(_projectFile, new[] { moved, notReached }, CodeFileBackupOrigin.MigrateCommand);
         FilePath destination = WriteFile("Game/New/Button.cs", "button");
         service.AddCreatedFile(backup, destination);
         File.Delete(moved.FullPath);
@@ -240,7 +240,7 @@ public class CodeFileBackupServiceTests : IDisposable
         FilePath screen = WriteFile("Game/Screens/Main.cs", "screen");
         FilePath component = WriteFile("Game/Components/Main.cs", "component");
         CodeFileBackupService service = CreateService();
-        CodeFileBackup backup = service.Create(_projectFile, new[] { screen, component });
+        CodeFileBackup backup = service.Create(_projectFile, new[] { screen, component }, CodeFileBackupOrigin.MigrateCommand);
         File.Delete(screen.FullPath);
         File.Delete(component.FullPath);
 
@@ -256,7 +256,7 @@ public class CodeFileBackupServiceTests : IDisposable
     {
         FilePath file = WriteFile("Game/Title.cs", "namespace UI;");
         CodeFileBackupService service = CreateService();
-        CodeFileBackup backup = service.Create(_projectFile, new[] { file });
+        CodeFileBackup backup = service.Create(_projectFile, new[] { file }, CodeFileBackupOrigin.MigrateCommand);
         RewriteInPlace(service, backup, file, "namespace Game;");
         File.WriteAllText(file.FullPath, "namespace Game; int edited;");
 
