@@ -107,6 +107,7 @@ public class StateSelectionCanvasTests : BaseTestClass
         GraphicalUiElement root = button.ToGraphicalUiElement(systemManagers: null!, addToManagers: false);
         Mock<ISelectedState> selectedState = new Mock<ISelectedState>();
         selectedState.SetupGet(x => x.SelectedStateSave).Returns(disabled);
+        selectedState.SetupGet(x => x.ShownStateSave).Returns(disabled);
         WireframeObjectManager wireframeObjectManager = new WireframeObjectManager(
             Mock.Of<IFontManager>(), selectedState.Object, Mock.Of<IDialogService>(), Mock.Of<IGuiCommands>(),
             new LocalizationService(), Mock.Of<IPluginManager>(), Mock.Of<IProjectState>());

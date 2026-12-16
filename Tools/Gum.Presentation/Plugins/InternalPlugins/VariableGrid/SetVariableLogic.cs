@@ -203,6 +203,13 @@ public class SetVariableLogic : ISetVariableLogic
     public GeneralResponse ReactToPropertyValueChanged(string unqualifiedMember, object? oldValue, IInstanceContainer? instanceContainer,
         InstanceSave? instance, StateSave? currentState, bool refresh, bool recordUndo = true, bool trySave = true, bool isFullCommit = true)
     {
+        // A preview (SelectedState.CustomCurrentStateSave) is thrown away when it ends, so a write into it must
+        // not be saved, recorded for undo or spread into a category as if it were a real state.
+        if (currentState != null && currentState == _selectedState.CustomCurrentStateSave)
+        {
+            return GeneralResponse.UnsuccessfulWith("An animation preview is showing; its state is not edited.");
+        }
+
         GeneralResponse response = GeneralResponse.SuccessfulResponse;
         using ToolLog.Scope commitLog = ToolLog.Begin("ReactToPropertyValueChanged", detail: unqualifiedMember);
         ObjectFinder.Self.EnableCache();

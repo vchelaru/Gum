@@ -1774,7 +1774,7 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
         }
 
         List<ElementWithState> elementStack = new List<ElementWithState>();
-        elementStack.Add(new ElementWithState(_selectedState.SelectedElement) { StateName = _selectedState.SelectedStateSave!.Name });
+        elementStack.Add(new ElementWithState(_selectedState.SelectedElement) { StateName = _selectedState.ShownStateSave?.Name });
 
         IPositionedSizedObject? ipsoOver = _selectionManager.GetRepresentationAt(position.Value.X, position.Value.Y, IsComponentNoInstanceSelected, elementStack);
 
