@@ -18,16 +18,22 @@ public class FontRangesEnterCommitTests
         TextBox box = new TextBox();
         Window window = new Window { Content = box };
         window.Show();
-        box.Focus();
-        Dispatcher.UIThread.RunJobs();
-        box.IsFocused.ShouldBeTrue("setup: the box should hold the focus");
-        typeof(FontRangesDisplay).GetMethod("CommitOnEnter", BindingFlags.NonPublic | BindingFlags.Static)!
-            .Invoke(null, new object[] { box });
+        try
+        {
+            box.Focus();
+            Dispatcher.UIThread.RunJobs();
+            box.IsFocused.ShouldBeTrue("setup: the box should hold the focus");
+            typeof(FontRangesDisplay).GetMethod("CommitOnEnter", BindingFlags.NonPublic | BindingFlags.Static)!
+                .Invoke(null, new object[] { box });
 
-        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-        Dispatcher.UIThread.RunJobs();
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
 
-        box.IsFocused.ShouldBeFalse();
-        window.Close();
+            box.IsFocused.ShouldBeFalse();
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 }

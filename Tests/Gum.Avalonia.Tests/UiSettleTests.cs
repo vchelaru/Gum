@@ -29,14 +29,20 @@ public class UiSettleTests
             RequestedThemeVariant = global::Avalonia.Styling.ThemeVariant.Light,
         };
         window.Show();
-        await UiSettle.SettleAsync(window);
+        try
+        {
+            await UiSettle.SettleAsync(window);
 
-        // The tree's expander arrows and the States icon are created like this: after the window is up.
-        host.Children.Add(new FluentIcon { Icon = Icon.Add, FontSize = 48, Width = 48, Height = 48, Foreground = Brushes.Black });
-        await UiSettle.SettleAsync(window);
+            // The tree's expander arrows and the States icon are created like this: after the window is up.
+            host.Children.Add(new FluentIcon { Icon = Icon.Add, FontSize = 48, Width = 48, Height = 48, Foreground = Brushes.Black });
+            await UiSettle.SettleAsync(window);
 
-        DarkPixelCount(window).ShouldBeGreaterThan(20, "the glyph must be drawn once the UI has settled");
-        window.Close();
+            DarkPixelCount(window).ShouldBeGreaterThan(20, "the glyph must be drawn once the UI has settled");
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaFact]
@@ -44,9 +50,14 @@ public class UiSettleTests
     {
         Window window = new Window { Width = 100, Height = 100, Content = new Border() };
         window.Show();
-
-        await UiSettle.SettleAsync(window).WaitAsync(TimeSpan.FromSeconds(10));
-        window.Close();
+        try
+        {
+            await UiSettle.SettleAsync(window).WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     private static int DarkPixelCount(Window window)
