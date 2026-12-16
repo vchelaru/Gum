@@ -54,7 +54,6 @@ public class AvaloniaStateAnimationPlugin : StateAnimationPluginBase
     protected override object CreateAnimationTabContent(AnimationPluginSettings settings)
     {
         AnimationsView view = new AnimationsView(KeyHandler, (double)settings.FirstToSecondColumnRatio);
-        view.AddStateKeyframeRequested += AddStateKeyframe;
         view.KeyframePasted += AddPastedKeyframe;
         view.ColumnsResized += SaveColumnRatio;
         _view = view;

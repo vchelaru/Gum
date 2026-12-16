@@ -39,8 +39,7 @@ Now we have all of the states and animations that we'll use as keyframes in our 
 3. Click the **+** button next to **Animations** (**Add Animation**)
 4. Name the animation "ShowAll"
 5. Select the ShowAll animation
-6. Click the **+** button above the keyframe list and select **State**
-7. Select "ScreenCategory/AllInvisible" and click OK
+6. Click the **+** button above the keyframe list and select **State** > **ScreenCategory** > **AllInvisible**
 
 The animation now sets all TextComponents to their Hidden state initially.
 

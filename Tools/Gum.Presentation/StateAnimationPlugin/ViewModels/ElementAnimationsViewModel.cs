@@ -1,4 +1,5 @@
 using Gum.DataTypes;
+using Gum.DataTypes.Variables;
 using Gum.ToolStates;
 using StateAnimationPlugin.Managers;
 using Gum.StateAnimation.SaveClasses;
@@ -192,7 +193,8 @@ public partial class ElementAnimationsViewModel : ViewModel
 
     //public event EventHandler SelectedItemPropertyChanged;
 
-    public event EventHandler? AddStateKeyframeRequested;
+    /// <summary>Raised with a "Category/State" (or uncategorized) name when a State menu item is picked.</summary>
+    public event Action<string>? AddStateKeyframeRequested;
 
     #endregion
 
@@ -355,7 +357,43 @@ public partial class ElementAnimationsViewModel : ViewModel
         }
     }
 
-    private void RefreshAnimationStatesRightClickMenuitems()
+    /// <summary>
+    /// The State submenu of the add-keyframe menus: the element's uncategorized states (Default), then
+    /// one submenu per category listing its states, each in the element's order. Picking a state raises
+    /// <see cref="AddStateKeyframeRequested"/>.
+    /// </summary>
+    public ContextMenuItemViewModel CreateStateKeyframeMenuItem()
+    {
+        ContextMenuItemViewModel stateItem = new ContextMenuItemViewModel { Text = "State", IconKey = ContextMenuIconKeys.State };
+        if (Element == null)
+        {
+            return stateItem;
+        }
+        foreach (StateSave state in Element.States)
+        {
+            stateItem.Children.Add(CreateStateItem(state.Name, state.Name));
+        }
+        foreach (StateSaveCategory category in Element.Categories)
+        {
+            ContextMenuItemViewModel categoryItem = new ContextMenuItemViewModel { Text = category.Name, IconKey = ContextMenuIconKeys.Category };
+            foreach (StateSave state in category.States)
+            {
+                categoryItem.Children.Add(CreateStateItem(state.Name, $"{category.Name}/{state.Name}"));
+            }
+            stateItem.Children.Add(categoryItem);
+        }
+        return stateItem;
+
+        ContextMenuItemViewModel CreateStateItem(string text, string stateName) => new ContextMenuItemViewModel
+        {
+            Text = text,
+            IconKey = ContextMenuIconKeys.State,
+            Action = () => AddStateKeyframeRequested?.Invoke(stateName),
+        };
+    }
+
+    /// <summary>Rebuilds <see cref="AnimationStateRightClickItems"/>, so the State submenu shows the element's current states.</summary>
+    public void RefreshAnimationStatesRightClickMenuitems()
     {
         AnimationStateRightClickItems.Clear();
 
@@ -363,12 +401,7 @@ public partial class ElementAnimationsViewModel : ViewModel
         {
             var addKeyframe = new ContextMenuItemViewModel { Text = "Add Keyframe", IconKey = ContextMenuIconKeys.Add };
 
-            addKeyframe.Children.Add(new ContextMenuItemViewModel
-            {
-                Text = "State",
-                IconKey = ContextMenuIconKeys.State,
-                Action = () => AddStateKeyframeRequested?.Invoke(this, EventArgs.Empty)
-            });
+            addKeyframe.Children.Add(CreateStateKeyframeMenuItem());
 
             addKeyframe.Children.Add(new ContextMenuItemViewModel
             {

@@ -421,15 +421,17 @@ internal sealed class AnimationEditorHarness : IDisposable
     }
 
     /// <summary>
-    /// Opens the keyframe column's + menu and picks <paramref name="header"/> (State, Sub-Animation
-    /// or Named Event); the action runs after the menu closes, as in the head.
+    /// Opens the keyframe column's + menu and picks the item at <paramref name="path"/> (Sub-Animation,
+    /// Named Event, or State followed by its submenu headers, such as State, Size, Large); the action
+    /// runs after the menu closes, as in the head.
     /// </summary>
-    public void PickAddKeyframe(string header)
+    public void PickAddKeyframe(params string[] path)
     {
-        Click(AddKeyframeButton);
+        MenuItem item = OpenAddKeyframeMenuItem(path);
         MenuFlyout flyout = (MenuFlyout)AddKeyframeButton.Flyout!;
-        MenuItem item = flyout.Items.OfType<MenuItem>().Single(candidate => (string)candidate.Header! == header);
-        MenuItem? visual = Window.GetVisualDescendants().OfType<MenuItem>().FirstOrDefault(candidate => candidate == item);
+        MenuItem? visual = path.Length == 1
+            ? Window.GetVisualDescendants().OfType<MenuItem>().FirstOrDefault(candidate => candidate == item)
+            : null;
         if (visual != null && visual.IsEffectivelyVisible)
         {
             Click(visual);
@@ -440,6 +442,25 @@ internal sealed class AnimationEditorHarness : IDisposable
         }
         flyout.Hide();
         Layout();
+    }
+
+    /// <summary>
+    /// Clicks the keyframe column's + button, which opens its menu, and returns the item at
+    /// <paramref name="path"/>; each header but the last names a submenu. The menu stays open.
+    /// </summary>
+    public MenuItem OpenAddKeyframeMenuItem(params string[] path)
+    {
+        Click(AddKeyframeButton);
+        MenuFlyout flyout = (MenuFlyout)AddKeyframeButton.Flyout!;
+        IEnumerable<object?> items = flyout.Items;
+        MenuItem? item = null;
+        foreach (string header in path)
+        {
+            item = items.OfType<MenuItem>().SingleOrDefault(candidate => candidate.Header as string == header)
+                ?? throw new InvalidOperationException($"The + menu has no '{header}' item in [{string.Join(", ", items.OfType<MenuItem>().Select(candidate => candidate.Header))}].");
+            items = item.Items;
+        }
+        return item ?? throw new ArgumentException("The path is empty.", nameof(path));
     }
 
     /// <summary>Clicks + above the animation list and fills the dialog in.</summary>
@@ -470,15 +491,13 @@ internal sealed class AnimationEditorHarness : IDisposable
         return $"at {point} the window hit-tests {hit?.GetType().Name ?? "nothing"}{(hit == control ? " (the control)" : "")}; control bounds {control.Bounds}, visible {control.IsEffectivelyVisible}, enabled {control.IsEffectivelyEnabled}, DataContext {(View.DataContext == null ? "null" : "set")}";
     }
 
-    /// <summary>Adds a state keyframe through the + menu, picking <paramref name="stateName"/> in the dialog.</summary>
+    /// <summary>
+    /// Adds a state keyframe through the + menu's State submenu: "Category/State" picks the state
+    /// in the category's submenu, an uncategorized name (Default) picks it directly.
+    /// </summary>
     public AnimatedKeyframeViewModel AddStateKeyframe(string stateName)
     {
-        Dialogs.AnswerNext<AddStateKeyframeDialog>(dialog =>
-        {
-            dialog.SelectedState = stateName;
-            return true;
-        });
-        PickAddKeyframe("State");
+        PickAddKeyframe(["State", .. stateName.Split('/')]);
         return ViewModel.SelectedAnimation!.SelectedKeyframe ?? throw new InvalidOperationException("No keyframe was added.");
     }
 

@@ -442,7 +442,7 @@ public class AnimationTabController
                 ViewModel.IsPlaying = false;
                 ViewModel.PropertyChanged -= HandlePropertyChanged;
                 ViewModel.AnyChange -= HandleDataChange;
-                ViewModel.AddStateKeyframeRequested -= HandleAddStateKeyframe;
+                ViewModel.AddStateKeyframeRequested -= AddStateKeyframe;
             }
 
             if (_projectState.GumProjectSave?.FullFileName == null)
@@ -460,7 +460,7 @@ public class AnimationTabController
             {
                 ViewModel.PropertyChanged += HandlePropertyChanged;
                 ViewModel.AnyChange += HandleDataChange;
-                ViewModel.AddStateKeyframeRequested += HandleAddStateKeyframe;
+                ViewModel.AddStateKeyframeRequested += AddStateKeyframe;
 
                 foreach (var item in ViewModel.Animations)
                 {
@@ -604,23 +604,14 @@ public class AnimationTabController
     }
 
     /// <summary>
-    /// Wired to the "add state keyframe" request (the WPF window's button and the view model's own
-    /// <c>AddStateKeyframeRequested</c>): validates the current selection, prompts for the new
-    /// keyframe's state via <see cref="AddStateKeyframeDialog"/>, and inserts it in time order.
+    /// Wired to the WPF window's "add state keyframe" button: prompts for the new keyframe's state via
+    /// <see cref="AddStateKeyframeDialog"/>, then adds it as <see cref="AddStateKeyframe"/> does. The
+    /// Avalonia head picks the state from the add-keyframe menus' State submenu instead.
     /// </summary>
     public void HandleAddStateKeyframe(object? sender, EventArgs e)
     {
-        string? whyIsntValid = GetWhyAddingTimedStateIsInvalid();
-
-        var selectedAnimation = ViewModel?.SelectedAnimation;
-        if (selectedAnimation == null)
+        if (!CanAddStateKeyframe())
         {
-            return;
-        }
-
-        if (!string.IsNullOrEmpty(whyIsntValid))
-        {
-            _dialogService.ShowMessage(whyIsntValid);
             return;
         }
 
@@ -631,25 +622,64 @@ public class AnimationTabController
 
         _dialogService.Show(dialog);
 
-        if (dialog.Result is { } newVm)
+        if (dialog.Result != null && dialog.SelectedState is { } stateName)
         {
-            if (selectedAnimation.SelectedKeyframe != null)
-            {
-                // put this after the current animation
-                newVm.Time = selectedAnimation.SelectedKeyframe.Time + 1f;
-            }
-            else if (selectedAnimation.Keyframes.Count != 0)
-            {
-                newVm.Time = selectedAnimation.Keyframes.Last().Time + 1f;
-            }
-
-            selectedAnimation.AddKeyframe(newVm);
-            // Call this *before* setting SelectedKeyframe so the available
-            // states are assigned. Otherwise
-            // StateName will be nulled out.
-            HandleAnimationKeyrameAdded(newVm);
-            selectedAnimation.SelectedKeyframe = newVm;
+            AddStateKeyframe(stateName);
         }
+    }
+
+    /// <summary>
+    /// Wired to the view model's <c>AddStateKeyframeRequested</c> (a State submenu item): validates the
+    /// current selection, then inserts a keyframe for <paramref name="stateName"/> after the selected
+    /// keyframe (else after the last one) and selects it.
+    /// </summary>
+    public void AddStateKeyframe(string stateName)
+    {
+        var selectedAnimation = ViewModel?.SelectedAnimation;
+        if (selectedAnimation == null || !CanAddStateKeyframe())
+        {
+            return;
+        }
+
+        AnimatedKeyframeViewModel newVm = new AnimatedKeyframeViewModel
+        {
+            StateName = stateName,
+            HasValidState = true,
+            InterpolationType = FlatRedBall.Glue.StateInterpolation.InterpolationType.Linear,
+            Easing = FlatRedBall.Glue.StateInterpolation.Easing.Out,
+        };
+        if (selectedAnimation.SelectedKeyframe != null)
+        {
+            // put this after the current animation
+            newVm.Time = selectedAnimation.SelectedKeyframe.Time + 1f;
+        }
+        else if (selectedAnimation.Keyframes.Count != 0)
+        {
+            newVm.Time = selectedAnimation.Keyframes.Last().Time + 1f;
+        }
+
+        selectedAnimation.AddKeyframe(newVm);
+        // Call this *before* setting SelectedKeyframe so the available
+        // states are assigned. Otherwise
+        // StateName will be nulled out.
+        HandleAnimationKeyrameAdded(newVm);
+        selectedAnimation.SelectedKeyframe = newVm;
+    }
+
+    // A keyframe needs a selected animation and element; says why not when one is missing.
+    private bool CanAddStateKeyframe()
+    {
+        if (ViewModel?.SelectedAnimation == null)
+        {
+            return false;
+        }
+        string? whyIsntValid = GetWhyAddingTimedStateIsInvalid();
+        if (!string.IsNullOrEmpty(whyIsntValid))
+        {
+            _dialogService.ShowMessage(whyIsntValid);
+            return false;
+        }
+        return true;
     }
 
     /// <summary>

@@ -73,9 +73,6 @@ public sealed class AnimationsView : Grid
     private readonly AnimationTabKeyHandler _keyHandler;
     private readonly Grid _columns;
 
-    /// <summary>Raised when the user picks Add &gt; State; the plugin opens the state picker.</summary>
-    public event Action? AddStateKeyframeRequested;
-
     /// <summary>Raised after a keyframe is pasted into the keyframe list.</summary>
     public event Action<AnimatedKeyframeViewModel>? KeyframePasted;
 
@@ -227,9 +224,13 @@ public sealed class AnimationsView : Grid
         Button add = new Button { Content = "+", Padding = new Thickness(6, 0) };
         ToolTip.SetTip(add, "Add a keyframe");
         MenuFlyout addMenu = new MenuFlyout();
-        addMenu.Items.Add(CreateMenuItem("State", ContextMenuIconKeys.State, () => AddStateKeyframeRequested?.Invoke()));
+        addMenu.Items.Add(new MenuItem { Header = "State", Icon = AvaloniaContextMenus.CreateIcon(ContextMenuIconKeys.State, AvaloniaContextMenus.DefaultIconSize) });
         addMenu.Items.Add(CreateMenuItem("Sub-Animation", ContextMenuIconKeys.Animations, () => ViewModel?.AddSubAnimation()));
         addMenu.Items.Add(CreateMenuItem("Named Event", ContextMenuIconKeys.NamedEvent, () => ViewModel?.AddNamedEvent()));
+        // The State submenu lists the element's current states, so it is rebuilt each time the menu opens.
+        addMenu.Opening += (_, _) => addMenu.Items[0] = ViewModel is { } viewModel
+            ? AvaloniaContextMenus.ToMenuItem(viewModel.CreateStateKeyframeMenuItem())
+            : new MenuItem { Header = "State", IsEnabled = false, Icon = AvaloniaContextMenus.CreateIcon(ContextMenuIconKeys.State, AvaloniaContextMenus.DefaultIconSize) };
         add.Flyout = addMenu;
 
         ListBox keyframes = new ListBox
@@ -239,7 +240,12 @@ public sealed class AnimationsView : Grid
         };
         keyframes.Bind(ItemsControl.ItemsSourceProperty, new Binding("SelectedAnimation.Keyframes"));
         keyframes.Bind(SelectingItemsControl.SelectedItemProperty, new Binding("SelectedAnimation.SelectedKeyframe") { Mode = BindingMode.TwoWay });
-        keyframes.ContextMenu = AvaloniaContextMenus.CreateRebuildingMenu(() => ViewModel?.AnimationStateRightClickItems);
+        keyframes.ContextMenu = AvaloniaContextMenus.CreateRebuildingMenu(() =>
+        {
+            // Rebuilt on open, so Add Keyframe > State lists the element's current states.
+            ViewModel?.RefreshAnimationStatesRightClickMenuitems();
+            return ViewModel?.AnimationStateRightClickItems;
+        });
         keyframes.AddHandler(KeyDownEvent, (_, e) =>
         {
             bool hadFocus = keyframes.IsKeyboardFocusWithin;
