@@ -43,6 +43,41 @@ public class CategoryColorWiringTests : BaseTestClass
     }
 
     [Fact]
+    public void StateTree_ReserveColorDotSlot_FollowsWhetherAnyCategoryHasAColor()
+    {
+        Mock<ISelectedState> selectedState = new();
+        StateTreeViewModel viewModel = new(Mock.Of<IStateTreeViewRightClickService>(), selectedState.Object, Mock.Of<IDialogService>());
+        ComponentSave component = new() { Name = "Screen1" };
+        component.States.Add(new StateSave { Name = "Default" });
+        StateSaveCategory players = new() { Name = "NumberOfPlayers" };
+        StateSaveCategory size = new() { Name = "Size" };
+        component.Categories.Add(players);
+        component.Categories.Add(size);
+        List<string?> raised = new();
+        viewModel.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        viewModel.RefreshTo(component, selectedState.Object, new ObjectFinder());
+        viewModel.ReserveColorDotSlot.ShouldBeFalse();
+
+        size.ColorName = "Teal";
+        raised.Clear();
+        viewModel.RefreshTo(component, selectedState.Object, new ObjectFinder());
+        viewModel.ReserveColorDotSlot.ShouldBeTrue();
+        raised.ShouldContain(nameof(StateTreeViewModel.ReserveColorDotSlot));
+
+        size.ColorName = null;
+        raised.Clear();
+        viewModel.RefreshTo(component, selectedState.Object, new ObjectFinder());
+        viewModel.ReserveColorDotSlot.ShouldBeFalse();
+        raised.ShouldContain(nameof(StateTreeViewModel.ReserveColorDotSlot));
+
+        size.ColorName = "Teal";
+        viewModel.RefreshTo(component, selectedState.Object, new ObjectFinder());
+        viewModel.RefreshTo(null, selectedState.Object, new ObjectFinder());
+        viewModel.ReserveColorDotSlot.ShouldBeFalse();
+    }
+
+    [Fact]
     public void Keyframe_Clone_KeepsTheCategoryColor()
     {
         AnimatedKeyframeViewModel keyframe = new() { StateName = "Size/Small", CategoryColorName = "Indigo" };

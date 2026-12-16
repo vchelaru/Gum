@@ -42,6 +42,16 @@ public class StateTreeViewModel : ViewModel
         set => Set(value);
     }
 
+    /// <summary>
+    /// True when any category has a color, so every row leaves room for the color dot and the
+    /// icons stay in one column. Updated by <see cref="RefreshTo"/>.
+    /// </summary>
+    public bool ReserveColorDotSlot
+    {
+        get => Get<bool>();
+        private set => Set(value);
+    }
+
 
     #endregion
     
@@ -138,6 +148,7 @@ public class StateTreeViewModel : ViewModel
             {
                 categoryViewModel.RefreshColor();
             }
+            ReserveColorDotSlot = Categories.Any(category => category.ColorName != null);
 
             RestoreExpandedCategories();
 
@@ -148,6 +159,7 @@ public class StateTreeViewModel : ViewModel
         {
             Categories.Clear();
             States.Clear();
+            ReserveColorDotSlot = false;
         }
     }
 
