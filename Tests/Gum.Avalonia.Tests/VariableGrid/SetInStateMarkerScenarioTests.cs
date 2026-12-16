@@ -51,6 +51,45 @@ public class SetInStateMarkerScenarioTests
     }
 
     [AvaloniaFact]
+    public void Marker_InCategoryState_ToolTipNamesTheState()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        (ComponentSave button, InstanceSave background, StateSave enabled) = BuildButton(grid);
+        grid.Select(button);
+        grid.Select(background);
+        grid.Select(enabled);
+
+        grid.SetMarkerToolTip("Background.X").ShouldBe("Set in Enabled state");
+    }
+
+    [AvaloniaFact]
+    public void Marker_InDefaultState_ToolTipNamesTheState_AndAnUnsetRowHasNone()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        (ComponentSave button, InstanceSave background, _) = BuildButton(grid);
+        grid.Select(button);
+        grid.Select(background);
+
+        grid.SetMarkerToolTip("Background.X").ShouldBe("Set in Default state");
+        grid.SetMarkerToolTip("Background.Width").ShouldBeNull();
+    }
+
+    [AvaloniaFact]
+    public void Marker_RightClick_OffersTheRowMenu_AndMakeDefaultWorks()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        (ComponentSave button, InstanceSave background, StateSave enabled) = BuildButton(grid);
+        grid.Select(button);
+        grid.Select(background);
+        grid.Select(enabled);
+
+        grid.PickSetMarkerMenuItem("Background.X", "Make Default");
+
+        // A category's states all keep the variable, so Make Default copies the default state's value.
+        VariableGridHarness.StoredValue(button, "Background.X", enabled).ShouldBe(10f);
+    }
+
+    [AvaloniaFact]
     public void InstancePropertyRow_InDefaultState_ShowsMarker()
     {
         using VariableGridHarness grid = new VariableGridHarness();

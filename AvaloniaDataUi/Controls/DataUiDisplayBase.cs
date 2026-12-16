@@ -600,13 +600,20 @@ public static class DataUiContextMenus
     /// Gives <paramref name="target"/> a menu of <paramref name="dataUi"/>'s entries, rebuilt when it
     /// opens so it always reflects the current member.
     /// </summary>
-    public static void Attach(Control target, IDataUi dataUi)
+    public static void Attach(Control target, IDataUi dataUi) => Attach(target, () => dataUi);
+
+    /// <summary>
+    /// Gives <paramref name="target"/> the menu of the displayer <paramref name="getDataUi"/> returns when the menu opens,
+    /// so a row's frame (its set-value marker) offers the same menu as its editor, even after the editor is swapped.
+    /// </summary>
+    public static void Attach(Control target, Func<IDataUi?> getDataUi)
     {
         ContextMenu menu = new ContextMenu();
         menu.Opening += (_, e) =>
         {
             menu.Items.Clear();
-            List<DataUiContextMenuEntry> entries = dataUi.GetContextMenuEntries();
+            IDataUi? dataUi = getDataUi();
+            List<DataUiContextMenuEntry> entries = dataUi == null ? new List<DataUiContextMenuEntry>() : dataUi.GetContextMenuEntries();
             foreach (DataUiContextMenuEntry entry in entries)
             {
                 MenuItem item = new MenuItem { Header = entry.Header, IsEnabled = entry.IsEnabled, Icon = CreateIcon(entry.IconKey) };

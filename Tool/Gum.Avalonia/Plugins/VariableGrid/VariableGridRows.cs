@@ -1,13 +1,17 @@
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Data.Converters;
 using Avalonia.Layout;
+using Avalonia.Media;
 using AvaloniaDataUi;
+using AvaloniaDataUi.Controls;
 using FluentIcons.Avalonia;
 using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.Avalonia.Plugins.TreeView;
 using Gum.Avalonia.Themes;
+using WpfDataUi;
 using WpfDataUi.DataTypes;
 
 namespace Gum.Avalonia.Plugins.VariableGrid;
@@ -20,6 +24,9 @@ namespace Gum.Avalonia.Plugins.VariableGrid;
 /// </summary>
 internal static class VariableGridRows
 {
+    private static readonly IMultiValueConverter MarkerToolTip = new FuncMultiValueConverter<object?, string?>(
+        values => SetMarkerToolTip.For(values.FirstOrDefault() as InstanceMember));
+
     private static readonly IValueConverter DefaultToOpacity = new FuncValueConverter<bool, double>(isDefault => isDefault ? 0 : 1);
 
     /// <summary>
@@ -80,7 +87,14 @@ internal static class VariableGridRows
             Padding = new Thickness(2, 0, 4, 0),
             BorderThickness = new Thickness(0, 0, 1, 0),
             Child = setMarker,
+            // Hit-testable across the whole cell, not only the glyph, for the tooltip and the row menu.
+            Background = Brushes.Transparent,
         }.WithThemeResource(Border.BorderBrushProperty, "Frb.Brushes.Contrast.Subtle");
+        markerCell.Bind(ToolTip.TipProperty, new MultiBinding
+        {
+            Bindings = { new Binding(), new Binding(nameof(InstanceMember.IsDefault)) },
+            Converter = MarkerToolTip,
+        });
 
         Border editorCell = new Border { Margin = new Thickness(0, 0, 6, 0), Child = editor };
         Grid.SetColumn(editorCell, 2);
@@ -99,6 +113,9 @@ internal static class VariableGridRows
             BorderThickness = new Thickness(0, 0, 0, 1),
             Child = columns,
         }.WithThemeResource(Border.BorderBrushProperty, "Frb.Brushes.Contrast.Subtle");
+        // The editor carries the row's menu; the frame around it (marker, category bar, separators) offers the same one.
+        row.Background = Brushes.Transparent;
+        DataUiContextMenus.Attach(row, () => (editor as SingleDataUiContainer)?.Displayer as IDataUi ?? editor as IDataUi);
         if (tokenPicker != null)
         {
             DesignTokenChip.Attach(row, columns, markerColumn: 1, setMarker, tokenPicker);
