@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using RenderingLibrary;
+using RenderingLibrary.Graphics;
 using RenderingLibrary.Math.Geometry;
 
 namespace Gum.Wireframe;
@@ -10,6 +11,12 @@ public class PreciseHitTester : IPreciseHitTester
 {
     public bool HasCursorOver(GraphicalUiElement element, float x, float y)
     {
+        GetClipBounds(element, out float clipLeft, out float clipTop, out float clipRight, out float clipBottom);
+        if (x < clipLeft || x > clipRight || y < clipTop || y > clipBottom)
+        {
+            return false;
+        }
+
         if (element.GetOutlinePolygon() is LinePolygon linePolygon)
         {
             return linePolygon.IsPointInside(x, y);
@@ -20,6 +27,18 @@ public class PreciseHitTester : IPreciseHitTester
 
     public bool IntersectsRectangle(GraphicalUiElement element, float left, float top, float right, float bottom)
     {
+        // Only the part of the element inside its ancestors' clip can be selected, so test against
+        // the marquee cut down to that clip.
+        GetClipBounds(element, out float clipLeft, out float clipTop, out float clipRight, out float clipBottom);
+        left = MathF.Max(left, clipLeft);
+        top = MathF.Max(top, clipTop);
+        right = MathF.Min(right, clipRight);
+        bottom = MathF.Min(bottom, clipBottom);
+        if (left > right || top > bottom)
+        {
+            return false;
+        }
+
         if (element.GetOutlinePolygon() is LinePolygon linePolygon)
         {
             return linePolygon.IntersectsRectangle(left, top, right, bottom);
@@ -35,6 +54,27 @@ public class PreciseHitTester : IPreciseHitTester
                  element.GetAbsoluteLeft() > right ||
                  element.GetAbsoluteBottom() < top ||
                  element.GetAbsoluteTop() > bottom);
+    }
+
+    // The world-space region the element can draw in: the intersection of the bounds of every
+    // ClipsChildren ancestor. Like the renderer's scissor, each clip is the ancestor's unrotated box.
+    private static void GetClipBounds(GraphicalUiElement element, out float left, out float top, out float right, out float bottom)
+    {
+        left = float.NegativeInfinity;
+        top = float.NegativeInfinity;
+        right = float.PositiveInfinity;
+        bottom = float.PositiveInfinity;
+
+        for (IRenderableIpso? ancestor = element.Parent; ancestor != null; ancestor = ancestor.Parent)
+        {
+            if (ancestor.ClipsChildren)
+            {
+                left = MathF.Max(left, ancestor.GetAbsoluteLeft());
+                top = MathF.Max(top, ancestor.GetAbsoluteTop());
+                right = MathF.Min(right, ancestor.GetAbsoluteRight());
+                bottom = MathF.Min(bottom, ancestor.GetAbsoluteBottom());
+            }
+        }
     }
 
     // Separating-axis test between the element's rotated box (rotated about its top-left, the

@@ -83,6 +83,51 @@ public class CanvasScenarioTests
         });
     }
 
+    [Fact]
+    [Trait("Feature", "CANV-001")]
+    [Trait("Feature", "CANV-003")]
+    public void ClickAndMarquee_IgnoreWhatAClippingParentCutsAway()
+    {
+        OnCanvas(canvas =>
+        {
+            ComponentSave component = canvas.Project.AddComponent("List");
+            canvas.AddInstance(component, "ScrollView", "Container", x: 100, y: 100, width: 200, height: 200);
+            List<InstanceSave> items = new List<InstanceSave>();
+            for (int i = 0; i < 6; i++)
+            {
+                items.Add(canvas.AddInstance(component, $"Item{i + 1}", "Rectangle", x: 0, y: i * 70, width: 200, height: 60));
+            }
+            using (canvas.Project.UndoManager.RequestLock(component))
+            {
+                component.DefaultState!.SetValue("ScrollView.ClipsChildren", true, "bool");
+                foreach (InstanceSave item in items)
+                {
+                    component.DefaultState!.SetValue($"{item.Name}.Parent", "ScrollView", "string");
+                }
+            }
+            canvas.Tree.SaveAll();
+            TestAppBuilder.Services.GetRequiredService<Gum.Commands.IGuiCommands>().RefreshElementTreeView(component);
+            canvas.Wireframe.RefreshAll(forceLayout: true);
+            canvas.Tree.Click(canvas.Tree.NodeFor(component));
+
+            // Item5 spans y 380-440, below the clip's bottom edge at 300.
+            canvas.Click(canvas.WindowPointOf(200, 410));
+            canvas.Input.SaveFrame("9299-click-where-item5-would-be");
+            canvas.Project.SelectedState.SelectedInstance.ShouldBeNull(canvas.Describe());
+
+            // Item3 spans y 240-300: its visible part is still clickable.
+            canvas.Click(canvas.WindowPointOf(200, 270));
+            canvas.Project.SelectedState.SelectedInstance.ShouldBeSameAs(items[2], canvas.Describe());
+
+            // A marquee around only clipped-away content selects none of it.
+            canvas.Click(canvas.WindowPointOf(500, 500));
+            canvas.Drag(canvas.WindowPointOf(150, 320), canvas.WindowPointOf(250, 460));
+            canvas.Project.SelectedState.SelectedInstances.ShouldBeEmpty(canvas.Describe());
+
+            canvas.AssertOracles();
+        });
+    }
+
     #endregion
 
     #region Moving

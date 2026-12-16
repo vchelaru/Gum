@@ -7,6 +7,7 @@ namespace Gum.Wireframe;
 /// point-in-polygon test (<c>LinePolygon.IsPointInside</c>) — a concrete, XNALIKE-only type
 /// unreachable from headless <c>Gum.Presentation</c>, so that distinction is pushed behind this
 /// seam instead of <c>SelectionManager</c> type-checking for <c>LinePolygon</c> directly.
+/// Both tests ignore any part of the element that a <c>ClipsChildren</c> ancestor cuts away.
 /// </summary>
 public interface IPreciseHitTester
 {
