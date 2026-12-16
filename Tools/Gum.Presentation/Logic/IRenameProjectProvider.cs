@@ -12,4 +12,7 @@ namespace Gum.Logic;
 public interface IRenameProjectProvider
 {
     GumProjectSave? GumProjectSave { get; }
+
+    /// <summary>See <see cref="Gum.Managers.IProjectManager.ForceAutoSave"/>.</summary>
+    System.IDisposable ForceAutoSave();
 }

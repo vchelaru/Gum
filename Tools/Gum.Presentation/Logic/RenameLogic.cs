@@ -302,6 +302,11 @@ public class RenameLogic : IRenameLogic, IUndoRenameLogic
                 // into the same undo action as the rename (#5248). The undo system replays element
                 // renames through this method, so only instance renames take it.
                 using var undoLock = instance != null ? _undoManager.Value.RequestLock() : null;
+                // Renaming an element renames its file, so the rename is written whatever the Auto Save
+                // setting: the old file is deleted below, and an unsaved new one would lose the element.
+                using IDisposable? fileRenameSaves = isRenamingXmlFile && elementSave != null
+                    ? _renameProjectProvider.ForceAutoSave()
+                    : null;
 
                 if (elementSave != null)
                 {
