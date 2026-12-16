@@ -101,6 +101,10 @@ A tab whose view the head builds once (the Variables tab, the Project tree) outl
 test showed and closed) before hosting it, and detaches it again on dispose, so the next window can
 host it. The shared application keeps each control's template across windows.
 
+Create every harness with `using`. A driver left open keeps its view parented, and a main window a
+later test shows then fails to put that view in its tab. `LeakedWindowGuardAttribute` fails the test
+that leaves a driver open and closes it.
+
 ## End-to-end suite (`../EndToEnd/`)
 
 The regression pass from #5141: scenarios that drive whole tool features with real input, tagged

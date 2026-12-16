@@ -29,6 +29,19 @@ public class MainWindowAutomationTreeTests
         // own menu builder too: building the shared one again drops the items plugins added to it.
         StandardMenuModelBuilder menuBuilder = ActivatorUtilities.CreateInstance<StandardMenuModelBuilder>(TestAppBuilder.Services);
         MainWindow window = ActivatorUtilities.CreateInstance<MainWindow>(TestAppBuilder.Services, menuBuilder);
+        try
+        {
+            ShowAndWalkPeerTree(window);
+        }
+        finally
+        {
+            // A window left open after a failure would keep the tab content parented and fail the next test too.
+            window.Close();
+        }
+    }
+
+    private static void ShowAndWalkPeerTree(MainWindow window)
+    {
         window.Show();
         window.IsVisible.ShouldBeTrue();
         window.Title.ShouldNotBeNullOrEmpty();
@@ -64,6 +77,5 @@ public class MainWindowAutomationTreeTests
         Names(AutomationControlType.Button).ShouldContain("Preview in runtime");
         Names(AutomationControlType.Text).ShouldContain("Components");
         peers.Count(peer => peer.IsControlElement()).ShouldBeGreaterThan(50);
-        window.Close();
     }
 }
