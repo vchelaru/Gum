@@ -1512,7 +1512,7 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
                 string? baseType = GetBaseTypeForExtension(fileName);
                 string addNewLabel = "Add new " + (baseType ?? "Sprite");
 
-                string message = $"What do you want to do with the file \"{fileName}\"?";
+                string message = $"What do you want to do with the file \"{fileName}\"";
 
                 if (isFontFile)
                 {
@@ -1616,7 +1616,7 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
             string? baseType = GetBaseTypeForExtension(fileName);
             string addNewLabel = "Add new " + (baseType ?? "Sprite");
 
-            string message = $"What do you want to do with the file \"{fileName}\"?";
+            string message = $"What do you want to do with the file \"{fileName}\"";
 
             if (isFontFile)
             {

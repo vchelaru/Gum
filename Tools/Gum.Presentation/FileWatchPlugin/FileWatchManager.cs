@@ -363,7 +363,7 @@ public class FileWatchManager : IFileWatchManager
 
         if (IsGumFileExtension(fileName.Extension))
         {
-            _guiCommands.PrintOutput($"File change skipped ({reason}): {fileName}");
+            _guiCommands.PrintOutput($"File change skipped ({reason}): \"{fileName}\"");
             return;
         }
 

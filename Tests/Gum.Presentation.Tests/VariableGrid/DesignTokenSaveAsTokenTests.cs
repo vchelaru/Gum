@@ -355,7 +355,7 @@ public class DesignTokenSaveAsTokenTests : BaseTestClass
 
         IReadOnlyList<DesignTokenMenuItem> menu = _sut.BuildMenu(ColorRow());
 
-        menu.Select(item => item.Header).ShouldBe(new[] { "primary", "", DesignTokenPicker.SaveAsTokenHeader, "Open Brand.tokens.json in Editor" });
+        menu.Select(item => item.Header).ShouldBe(new[] { "primary", "", DesignTokenPicker.SaveAsTokenHeader, "Open \"Brand.tokens.json\" in Editor" });
     }
 
     // The right-click menu adds the item only when CanSaveAsToken is true (CompositeMemberLogicApplyTests), so this hides it there too.
@@ -382,7 +382,7 @@ public class DesignTokenSaveAsTokenTests : BaseTestClass
 
         IReadOnlyList<DesignTokenMenuItem> menu = _sut.BuildMenu(new DesignTokenRow("X", new[] { "number", "dimension" }, _button, _label, _button.DefaultState!));
 
-        menu.Select(item => item.Header).ShouldBe(new[] { "md", "", DesignTokenPicker.SaveAsTokenHeader, "Open Brand.tokens.json in Editor" });
+        menu.Select(item => item.Header).ShouldBe(new[] { "md", "", DesignTokenPicker.SaveAsTokenHeader, "Open \"Brand.tokens.json\" in Editor" });
     }
 
     [Fact]

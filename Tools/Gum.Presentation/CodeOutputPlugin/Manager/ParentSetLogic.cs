@@ -225,8 +225,8 @@ public class ParentSetLogic
 
                 // they don't match, and it's not a Gum object in skia canvas:
                 var message = childVisualApi == VisualApi.Gum
-                    ? $"Can't add \"{childName}\" to parent \"{parentName}\" because \"{parentName}\" needs to either be a SkiaGumCanvasView, or contained in a SkiaGumCanvasView"
-                    : $"Can't add \"{childName}\" to parent \"{parentName}\" because \"{parentName}\" is in a Skia canvas and \"{childName}\" is a Xamarin Forms object.";
+                    ? $"Can't add \"{childName}\" to parent \"{parentName}\" because the \"{parentName}\" needs to either be a SkiaGumCanvasView, or contained in a SkiaGumCanvasView"
+                    : $"Can't add \"{childName}\" to parent \"{parentName}\" because the \"{parentName}\" is in a Skia canvas and the \"{childName}\" is a Xamarin Forms object.";
                 return GeneralResponse.UnsuccessfulWith(message);
             }
         }

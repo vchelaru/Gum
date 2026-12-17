@@ -307,7 +307,7 @@ public partial class ElementTreeViewManager
                         if ((containerBase is ScreenSave || containerBase is ComponentSave) &&
                             CanMoveToBase(_selectedState.SelectedInstances, containerElement!))
                         {
-                            AddMenuItem($"Add \"{_selectedState.SelectedInstance.Name}\" to base \"{containerBase.Name}\"",
+                            AddMenuItem($"Add \"{_selectedState.SelectedInstance.Name}\" to base {Gum.Logic.ElementDisplayText.QuotedWithBaseType(containerBase)}",
                                 () => HandleMoveToBase(_selectedState.SelectedInstances, containerElement, containerBase), iconKey: ContextMenuIconKeys.MoveToBase);
                         }
                     }
@@ -354,7 +354,7 @@ public partial class ElementTreeViewManager
                 }
                 else
                 {
-                    elementDeleteText = $"Delete \"{selectedElement.Name}\"";
+                    elementDeleteText = $"Delete {Gum.Logic.ElementDisplayText.QuotedWithBaseType(selectedElement)}";
                 }
                 AddMenuItem(elementDeleteText, HandleDeleteObject, _hotkeyManager.Delete, ContextMenuIconKeys.Delete);
 

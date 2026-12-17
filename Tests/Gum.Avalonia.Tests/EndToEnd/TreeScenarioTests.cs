@@ -879,7 +879,7 @@ public class TreeScenarioTests
         tree.RightClick(tree.NodeFor(Component(tree, "Button")));
         tree.PickMenu("View References");
 
-        message.ShouldBe("The following files reference \"Button\"");
+        message.ShouldBe("The following files reference \"Button\" (Container)");
         references.ShouldHaveSingleItem().ShouldContain("Title");
     }
 

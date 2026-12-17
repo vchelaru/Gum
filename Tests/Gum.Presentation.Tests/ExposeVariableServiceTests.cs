@@ -273,7 +273,7 @@ public class ExposeVariableServiceTests : BaseTestClass
         _service.HandleUnexposeVariableClick(variable, component);
 
         _dialogService.Verify(x => x.ShowMessage(
-            "Cannot unexpose variable MyExposedVisible because it is referenced by:\n\n" +
+            "Cannot unexpose variable \"MyExposedVisible\" because it is referenced by:\n\n" +
             "SomeInstance.Visible = true in SomeVariableReferences (MyComponent)\n",
             It.IsAny<string?>(), It.IsAny<MessageDialogStyle?>()), Times.Once);
     }

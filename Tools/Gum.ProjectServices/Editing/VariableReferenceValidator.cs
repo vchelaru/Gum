@@ -367,7 +367,7 @@ public class VariableReferenceValidator : IVariableReferenceValidator
             if (rightSideType != "string")
             {
                 return GeneralResponse.UnsuccessfulWith(
-                    $"Left side is a state of category \"{category.Name}\" but right side is of type \"{rightSideType}\"");
+                    $"Left side is a state of category \"{category.Name}\" but right side is of type {rightSideType}");
             }
 
             var isStringLiteral = assignment.SyntaxNode is LiteralExpressionSyntax literal
@@ -398,7 +398,7 @@ public class VariableReferenceValidator : IVariableReferenceValidator
 
         if (!areEqual)
         {
-            return GeneralResponse.UnsuccessfulWith($"Left side is of type \"{leftSideType}\" but right side is of type \"{rightSideType}\"");
+            return GeneralResponse.UnsuccessfulWith($"Left side is of type {leftSideType} but right side is of type {rightSideType}");
         }
 
         // special case, some variable types like XUnits vs YUnits use the same 

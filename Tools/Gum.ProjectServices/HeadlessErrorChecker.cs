@@ -449,7 +449,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                             ElementName = element.Name,
                             Code = "GUM0052",
                             Severity = ErrorSeverity.Warning,
-                            Message = $"{state.Name}: the {variableList.Name} list has more than one row setting \"{left}\", so which one applies depends on their order. Remove all but one.",
+                            Message = $"\"{state.Name}\": the {variableList.Name} list has more than one row setting \"{left}\", so which one applies depends on their order. Remove all but one.",
                             Details = new VariableReferenceLineDetails { StateName = state.Name, VariableListName = variableList.Name, Line = line }
                         });
                     }
@@ -501,7 +501,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                     ElementName = element.Name,
                     Code = "GUM0013",
                     Severity = ErrorSeverity.Warning,
-                    Message = $"{state.Name}: Circular variable reference: {path}. These rows are not evaluated and keep their stored values.",
+                    Message = $"\"{state.Name}\": Circular variable reference: {path}. These rows are not evaluated and keep their stored values.",
                     Details = new CycleDetails
                     {
                         Path = loop.Concat(new[] { loop[0] }).Select(row => element.Name + "." + row.WrittenName).ToList(),
@@ -677,7 +677,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                                 ElementName = element.Name,
                                 Code = "GUM0051",
                                 Severity = ErrorSeverity.Warning,
-                                Message = $"{state.Name}: the {variableList.Name} line \"{line}\" reads {tokenFailure.Reference}, which gives no value: {tokenFailure.Message}",
+                                Message = $"\"{state.Name}\": the {variableList.Name} line \"{line}\" reads {tokenFailure.Reference}, which gives no value: {tokenFailure.Message}",
                                 Details = new DesignTokenDetails
                                 {
                                     StateName = state.Name, VariableListName = variableList.Name, Line = line,
@@ -703,7 +703,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                                 ElementName = element.Name,
                                 Code = "GUM0047",
                                 Severity = ErrorSeverity.Warning,
-                                Message = $"{state.Name}: the {variableList.Name} line \"{line}\" {evaluationProblem}, so it never applies.",
+                                Message = $"\"{state.Name}\": the {variableList.Name} line \"{line}\" {evaluationProblem}, so it never applies.",
                                 Details = new VariableReferenceLineDetails { StateName = state.Name, VariableListName = variableList.Name, Line = line }
                             });
                         }
@@ -714,7 +714,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                         ElementName = element.Name,
                         Code = "GUM0009",
                         Severity = ErrorSeverity.Warning,
-                        Message = $"{state.Name}: the {variableList.Name} line \"{line}\" reads {problem}, so it never applies.",
+                        Message = $"\"{state.Name}\": the {variableList.Name} line \"{line}\" reads {problem}, so it never applies.",
                         Details = new VariableReferenceLineDetails { StateName = state.Name, VariableListName = variableList.Name, Line = line }
                     });
                 }

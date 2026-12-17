@@ -28,7 +28,7 @@ public class ForcedCategoryRowScenarioTests
 
         InstanceMember visible = grid.Member("Visible");
         visible.IsReadOnly.ShouldBeTrue();
-        visible.ToolTipText.ShouldNotBeNull().ShouldContain("Edit it in the ButtonCategory states");
+        visible.ToolTipText.ShouldNotBeNull().ShouldContain("Edit it in the \"ButtonCategory\" states");
         ToolTip.GetTip(grid.Row("Visible")).ShouldBe(visible.ToolTipText);
     }
 

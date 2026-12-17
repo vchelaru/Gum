@@ -105,7 +105,7 @@ public class CodeOutputProjectSettingsManager
         catch (Exception e)
         {
             loadError = e.Message;
-            _logger.PrintError($"Error loading project code settings from {fileName}: {e.Message}");
+            _logger.PrintError($"Error loading project code settings from \"{fileName}\": {e.Message}");
         }
 
         if (toReturn != null)
