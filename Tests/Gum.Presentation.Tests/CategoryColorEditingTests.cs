@@ -75,7 +75,8 @@ public class CategoryColorEditingTests : BaseTestClass
             Mock.Of<IGuiCommands>(),
             Mock.Of<IFileCommands>(),
             copyPaste.Object,
-            _undoManager);
+            _undoManager,
+            Mock.Of<IPluginManager>());
     }
 
     private ContextMenuItemViewModel ColorMenu(StateTreeRightClickViewModel viewModel) =>

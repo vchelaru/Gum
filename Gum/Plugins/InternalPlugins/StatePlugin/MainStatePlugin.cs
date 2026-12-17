@@ -25,9 +25,9 @@ public class MainStatePlugin : StateTreePluginBase
     public MainStatePlugin(ISelectedState selectedState, IGuiCommands guiCommands, IFileCommands fileCommands,
         IElementCommands elementCommands, IEditCommands editCommands, IDialogService dialogService,
         IHotkeyManager hotkeyManager, IVariableInCategoryPropagationLogic variableInCategoryPropagationLogic,
-        ICopyPasteLogic copyPasteLogic, IUndoManager undoManager)
+        ICopyPasteLogic copyPasteLogic, IUndoManager undoManager, IPluginManager pluginManager)
         : base(selectedState, guiCommands, fileCommands, elementCommands, editCommands, dialogService,
-            hotkeyManager, variableInCategoryPropagationLogic, copyPasteLogic, undoManager)
+            hotkeyManager, variableInCategoryPropagationLogic, copyPasteLogic, undoManager, pluginManager)
     {
     }
 

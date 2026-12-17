@@ -265,6 +265,9 @@ public abstract class StateAnimationPluginBase : PluginBase, IAnimationUndoProvi
 
         this.StateAdd += _controller.HandleStateAdd;
         this.StateDelete += _controller.HandleStateDelete;
+        // The keyframe State box lists states in category order.
+        this.StatesReordered += _ => _controller.RefreshViewModel();
+        this.StateMovedToCategory += (_, _, _) => _controller.RefreshViewModel();
 
         this.VariableSet += _controller.HandleVariableSet;
 

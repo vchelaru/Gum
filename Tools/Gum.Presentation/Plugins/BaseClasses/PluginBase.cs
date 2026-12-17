@@ -212,6 +212,11 @@ public abstract class PluginBase : IPlugin
     /// Event raised when a state is moved to a new category. First argument is the state, second is the new category, third is the old category.
     /// </summary>
     public event Action<StateSave, StateSaveCategory, StateSaveCategory>? StateMovedToCategory;
+    /// <summary>
+    /// Event raised after the states of a category were put in a new order (drag/drop, Move Up/Down, sort).
+    /// The argument is the category, or null for the uncategorized states.
+    /// </summary>
+    public event Action<StateSaveCategory?>? StatesReordered;
     public event Action<StateSave>? StateDelete;
     public event Action<StateSave?>? ReactToStateSaveSelected;
     public event Action<StateSave?>? ReactToCustomStateSaveSelected;
@@ -564,6 +569,7 @@ public abstract class PluginBase : IPlugin
     public void CallStateAdd(StateSave stateSave) => StateAdd?.Invoke(stateSave);
     public void CallStateMovedToCategory(StateSave stateSave, StateSaveCategory newCategory, StateSaveCategory oldCategory) =>
         StateMovedToCategory?.Invoke(stateSave, newCategory, oldCategory);
+    public void CallStatesReordered(StateSaveCategory? category) => StatesReordered?.Invoke(category);
     public void CallStateDelete(StateSave stateSave) => StateDelete?.Invoke(stateSave);
 
     public void CallRefreshStateTreeView() => RefreshStateTreeView?.Invoke();
