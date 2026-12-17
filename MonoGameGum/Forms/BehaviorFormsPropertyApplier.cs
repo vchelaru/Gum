@@ -278,7 +278,11 @@ internal static class BehaviorFormsPropertyApplier
             string variable = category.Name + "State";
             string? authoredState = Effective(visual, newContainer, newOwn, variable) as string;
             string? previousState = Effective(visual, oldContainer, oldOwn, variable) as string;
-            if (!wroteAProperty && authoredState == previousState)
+            // A property write matters only when a setter moved the category off the file's state; if the
+            // visual is still in it, the hot reload's own state pass already re-applied what changed, and
+            // re-setting the whole state would replace values set in code (#9308).
+            if (authoredState == previousState
+                && (!wroteAProperty || visual.GetAppliedState(category.Name) == authoredState))
             {
                 continue;
             }
