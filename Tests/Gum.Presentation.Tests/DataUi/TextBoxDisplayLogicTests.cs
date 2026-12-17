@@ -149,45 +149,36 @@ public class TextBoxDisplayLogicTests
     }
 
     [Theory]
-    [InlineData("1e309", typeof(float), float.MaxValue)]
-    [InlineData("-1e309", typeof(float), float.MinValue)]
-    [InlineData("1e309", typeof(double), double.MaxValue)]
-    [InlineData("-1e309", typeof(double), double.MinValue)]
-    public void TryParseNumeric_OverflowingInput_ClampsInsteadOfReturningInfinity(
-        string input, Type targetType, object expected)
+    [InlineData("1e40", typeof(float))]
+    [InlineData("-1e40", typeof(float))]
+    [InlineData("1e309", typeof(double))]
+    [InlineData("-1e309", typeof(double))]
+    public void TryParseNumeric_OverflowingInput_IsRefused(string input, Type targetType)
     {
         // .NET Core 3.0+ float/double.TryParse succeeds on overflow and yields
-        // Infinity/-Infinity instead of failing (FlatRedBall#2150).
+        // Infinity/-Infinity (FlatRedBall#2150); clamping to MaxValue still broke rendering (#9313).
         bool succeeded = TextBoxDisplayLogic.TryParseNumeric(input, targetType, out object? result);
 
-        succeeded.ShouldBeTrue();
-        result.ShouldBe(expected);
-    }
-
-    public static IEnumerable<object[]> OverflowingIntegerData()
-    {
-        yield return new object[] { "1e30", typeof(long), long.MaxValue };
-        yield return new object[] { "-1e30", typeof(long), long.MinValue };
-        yield return new object[] { "1e30", typeof(decimal), decimal.MaxValue };
-        yield return new object[] { "-1e30", typeof(decimal), decimal.MinValue };
-        yield return new object[] { "300", typeof(byte), byte.MaxValue };
-        yield return new object[] { "-5", typeof(byte), byte.MinValue };
-        yield return new object[] { "40000", typeof(short), short.MaxValue };
-        yield return new object[] { "-40000", typeof(short), short.MinValue };
+        succeeded.ShouldBeFalse();
+        result.ShouldBeNull();
     }
 
     [Theory]
-    [MemberData(nameof(OverflowingIntegerData))]
-    public void TryParseNumeric_OverflowingIntegerInput_ClampsInsteadOfRejecting(
-        string input, Type targetType, object expected)
+    [InlineData("1e30", typeof(long))]
+    [InlineData("-1e30", typeof(long))]
+    [InlineData("1e30", typeof(decimal))]
+    [InlineData("-1e30", typeof(decimal))]
+    [InlineData("300", typeof(byte))]
+    [InlineData("-5", typeof(byte))]
+    [InlineData("40000", typeof(short))]
+    [InlineData("-40000", typeof(short))]
+    public void TryParseNumeric_OverflowingIntegerInput_IsRefused(string input, Type targetType)
     {
-        // long/decimal/byte/short.TryParse fail outright on overflow (no Infinity concept
-        // for these types) - clamp through a double intermediate instead of rejecting the
-        // input, mirroring the pre-existing int-overflow clamp (FlatRedBall#2150 follow-up).
+        // A number that does not fit the type is refused, as float overflow is (#9313).
         bool succeeded = TextBoxDisplayLogic.TryParseNumeric(input, targetType, out object? result);
 
-        succeeded.ShouldBeTrue();
-        result.ShouldBe(expected);
+        succeeded.ShouldBeFalse();
+        result.ShouldBeNull();
     }
 
     [Fact]

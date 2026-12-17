@@ -79,6 +79,21 @@ public class AnimatedKeyframeViewModel : ViewModel, IComparable
         set { Set(value); }
     }
 
+    /// <summary>
+    /// Reads a time typed into the keyframe's Time box. A negative time is raised to 0 (an animation
+    /// starts at 0); text that is not a finite number is refused.
+    /// </summary>
+    public static bool TryParseTypedTime(string? text, IFormatProvider? culture, out float time)
+    {
+        if (float.TryParse(text, System.Globalization.NumberStyles.Float | System.Globalization.NumberStyles.AllowThousands, culture, out time) && float.IsFinite(time))
+        {
+            time = Math.Max(0, time);
+            return true;
+        }
+        time = 0;
+        return false;
+    }
+
     public float Length
     {
         get

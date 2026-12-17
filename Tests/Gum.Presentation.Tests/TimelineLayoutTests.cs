@@ -127,6 +127,40 @@ public class TimelineLayoutTests
         TimelineLayout.TickPositions(length: 2, interval: 0.5, width: 100).ShouldBe(new double[] { 0, 25, 50, 75, 100 });
     }
 
+    [Theory]
+    [InlineData(1e40)]
+    [InlineData(1e6)]
+    [InlineData(double.PositiveInfinity)]
+    public void TickPositions_DrawNone_WhenTicksWouldBeCloserThanTheMinimumSpacing(double length)
+    {
+        TimelineLayout.TickPositions(length, interval: 0.25, width: 400).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void TickPositions_DrawAll_WhenTicksAreExactlyTheMinimumSpacingApart()
+    {
+        // 100 seconds on 400 pixels puts a 0.5 s tick every 2 pixels.
+        TimelineLayout.TickPositions(length: 100, interval: 0.5, width: 400).Count().ShouldBe(201);
+    }
+
+    [Fact]
+    public void TickInterval_KeepsThePreferredInterval_WhenItsTicksAreFarEnoughApart()
+    {
+        TimelineLayout.TickInterval(preferred: 0.25, length: 4, width: 400).ShouldBe(0.25);
+    }
+
+    [Theory]
+    [InlineData(300, 2)]
+    [InlineData(3600, 30)]
+    [InlineData(1e40, 1e38)]
+    public void TickInterval_StepsUp_SoALongAnimationStillDrawsTicks(double length, double expectedInterval)
+    {
+        double interval = TimelineLayout.TickInterval(preferred: 0.25, length, width: 400);
+
+        interval.ShouldBe(expectedInterval, tolerance: expectedInterval * 1e-9);
+        TimelineLayout.TickPositions(length, interval, width: 400).Count().ShouldBeInRange(2, 201);
+    }
+
     [Fact]
     public void TimeToX_IsZero_ForAnEmptyAnimation()
     {

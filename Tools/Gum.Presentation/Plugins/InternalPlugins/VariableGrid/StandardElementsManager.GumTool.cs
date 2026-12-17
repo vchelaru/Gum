@@ -183,6 +183,11 @@ public class StandardElementsManagerGumTool : IStandardElementsManagerGumTool
                 // a radius; the runtime already clamps it, and this stops the tool from storing negatives.
                 variable.PropertiesToSetOnDisplayer["MinValue"] = 0.0;
             }
+            else if (variable.Name == "FontSize")
+            {
+                // A font has no size below 1 point.
+                variable.PropertiesToSetOnDisplayer["MinValue"] = 1.0;
+            }
         }
         foreach (var variableList in state.VariableLists)
         {

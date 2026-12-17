@@ -52,12 +52,15 @@ public class TextBoxDisplayLogicEditingTests
     private sealed class Target
     {
         public float Width { get; set; }
+        public int Count { get; set; }
+        public byte Alpha { get; set; }
+        public long Ticks { get; set; }
     }
 
-    private static FakeDataUi CreateBoundTo(Target target, FakeTextBox textBox)
+    private static FakeDataUi CreateBoundTo(Target target, FakeTextBox textBox, string memberName = nameof(Target.Width))
     {
         FakeDataUi dataUi = new FakeDataUi(textBox);
-        InstanceMember member = new InstanceMember(nameof(Target.Width), target);
+        InstanceMember member = new InstanceMember(memberName, target);
         dataUi.InstanceMember = member;
         dataUi.Logic.InstanceMember = member;
         dataUi.Logic.RefreshDisplay(out _);
@@ -96,6 +99,62 @@ public class TextBoxDisplayLogicEditingTests
         dataUi.Logic.HandleEnterKey();
 
         target.Width.ShouldBe(120f);
+    }
+
+    [Theory]
+    [InlineData("NaN")]
+    [InlineData("1e40")]
+    [InlineData("-1e40")]
+    [InlineData("1e30*1e30")]
+    [InlineData("-1e30*1e30")]
+    public void HandleEnterKey_RefusesANonFiniteNumber_AndRestoresTheText(string typed)
+    {
+        Target target = new Target { Width = 5 };
+        FakeTextBox textBox = new FakeTextBox();
+        FakeDataUi dataUi = CreateBoundTo(target, textBox);
+        dataUi.Logic.HandleGotFocus();
+
+        textBox.Text = typed;
+        dataUi.Logic.HandleTextChanged();
+        dataUi.Logic.HandleEnterKey();
+
+        target.Width.ShouldBe(5f);
+        textBox.Text.ShouldBe("5");
+    }
+
+    [Theory]
+    [InlineData(nameof(Target.Count), "3000000000")]
+    [InlineData(nameof(Target.Count), "1e30")]
+    [InlineData(nameof(Target.Alpha), "300")]
+    [InlineData(nameof(Target.Ticks), "1e30")]
+    public void HandleEnterKey_RefusesANumberTooLargeForAnIntegerType_AndRestoresTheText(string memberName, string typed)
+    {
+        Target target = new Target { Count = 5, Alpha = 5, Ticks = 5 };
+        FakeTextBox textBox = new FakeTextBox();
+        FakeDataUi dataUi = CreateBoundTo(target, textBox, memberName);
+        dataUi.Logic.HandleGotFocus();
+
+        textBox.Text = typed;
+        dataUi.Logic.HandleTextChanged();
+        dataUi.Logic.HandleEnterKey();
+
+        (target.Count, target.Alpha, target.Ticks).ShouldBe((5, (byte)5, 5L));
+        textBox.Text.ShouldBe("5");
+    }
+
+    [Fact]
+    public void HandleEnterKey_TruncatesAFractionTypedIntoAnInt()
+    {
+        Target target = new Target { Count = 5 };
+        FakeTextBox textBox = new FakeTextBox();
+        FakeDataUi dataUi = CreateBoundTo(target, textBox, nameof(Target.Count));
+        dataUi.Logic.HandleGotFocus();
+
+        textBox.Text = "12.7";
+        dataUi.Logic.HandleTextChanged();
+        dataUi.Logic.HandleEnterKey();
+
+        target.Count.ShouldBe(12);
     }
 
     [Fact]

@@ -456,6 +456,14 @@ namespace WpfDataUi.Controls
                 }
             }
 
+            // NaN and infinity (typed as "NaN", or produced by math such as 1e30*1e30) break layout
+            // and rendering, so they are refused like any other invalid entry.
+            if (result == ApplyValueResult.Success && value is float or double && !double.IsFinite(Convert.ToDouble(value)))
+            {
+                value = null;
+                result = ApplyValueResult.InvalidSyntax;
+            }
+
             return result;
         }
 
@@ -469,26 +477,15 @@ namespace WpfDataUi.Controls
 
                 try
                 {
-                    if (doubleConverter.ConvertFromString(usableString) is not double doubleValue)
+                    // A fraction truncates; a number too large for an int is refused (#9313).
+                    if (doubleConverter.ConvertFromString(usableString) is not double doubleValue ||
+                        !(doubleValue >= int.MinValue && doubleValue <= int.MaxValue))
                     {
                         return false;
                     }
 
-                    if (doubleValue > int.MaxValue)
-                    {
-                        value = int.MaxValue;
-                        result = ApplyValueResult.Success;
-                    }
-                    else if (doubleValue < int.MinValue)
-                    {
-                        value = int.MinValue;
-                        result = ApplyValueResult.Success;
-                    }
-                    else
-                    {
-                        value = (int)doubleValue;
-                        result = ApplyValueResult.Success;
-                    }
+                    value = (int)doubleValue;
+                    result = ApplyValueResult.Success;
                     succeeded = true;
                 }
                 catch
@@ -582,19 +579,11 @@ namespace WpfDataUi.Controls
 
             if (targetType == typeof(float) || targetType == typeof(float?))
             {
-                if (float.TryParse(text, out float f))
+                // Since .NET Core 3.0, float.TryParse succeeds on overflow and returns +/-Infinity.
+                // Overflow is refused rather than stored: even float.MaxValue overflows in layout
+                // and rendering (FlatRedBall#2150, Gum#9313).
+                if (float.TryParse(text, out float f) && float.IsFinite(f))
                 {
-                    // Since .NET Core 3.0, float.TryParse succeeds on overflow and returns
-                    // +/-Infinity instead of failing. Clamp to a real value rather than letting
-                    // Infinity flow onto the bound property (FlatRedBall#2150).
-                    if (float.IsPositiveInfinity(f))
-                    {
-                        f = float.MaxValue;
-                    }
-                    else if (float.IsNegativeInfinity(f))
-                    {
-                        f = float.MinValue;
-                    }
                     result = f;
                     return true;
                 }
@@ -609,34 +598,19 @@ namespace WpfDataUi.Controls
             }
             else if (targetType == typeof(double) || targetType == typeof(double?))
             {
-                if (double.TryParse(text, out double d))
+                // Overflow is refused, as for float above.
+                if (double.TryParse(text, out double d) && double.IsFinite(d))
                 {
-                    // Same overflow-to-Infinity behavior as float.TryParse above (FlatRedBall#2150).
-                    if (double.IsPositiveInfinity(d))
-                    {
-                        d = double.MaxValue;
-                    }
-                    else if (double.IsNegativeInfinity(d))
-                    {
-                        d = double.MinValue;
-                    }
                     result = d;
                     return true;
                 }
             }
             else if (targetType == typeof(long) || targetType == typeof(long?))
             {
+                // A number outside the type's range fails here and is refused like a float overflow.
                 if (long.TryParse(text, out long l))
                 {
                     result = l;
-                    return true;
-                }
-                // long.TryParse fails outright on overflow (no Infinity concept for integer
-                // types). Only clamp when the text is a genuinely-overflowing number - a
-                // malformed value like "123.5" must still be rejected (FlatRedBall#2150).
-                else if (IsOverflowingNumber(text, long.MinValue, long.MaxValue, out double asDouble))
-                {
-                    result = asDouble > 0 ? (object)long.MaxValue : (object)long.MinValue;
                     return true;
                 }
             }
@@ -647,22 +621,12 @@ namespace WpfDataUi.Controls
                     result = m;
                     return true;
                 }
-                else if (IsOverflowingNumber(text, (double)decimal.MinValue, (double)decimal.MaxValue, out double asDouble))
-                {
-                    result = asDouble > 0 ? (object)decimal.MaxValue : (object)decimal.MinValue;
-                    return true;
-                }
             }
             else if (targetType == typeof(short) || targetType == typeof(short?))
             {
                 if (short.TryParse(text, out short s))
                 {
                     result = s;
-                    return true;
-                }
-                else if (IsOverflowingNumber(text, short.MinValue, short.MaxValue, out double asDouble))
-                {
-                    result = asDouble > 0 ? (object)short.MaxValue : (object)short.MinValue;
                     return true;
                 }
             }
@@ -673,25 +637,9 @@ namespace WpfDataUi.Controls
                     result = b;
                     return true;
                 }
-                else if (IsOverflowingNumber(text, byte.MinValue, byte.MaxValue, out double asDouble))
-                {
-                    result = asDouble > 0 ? (object)byte.MaxValue : (object)byte.MinValue;
-                    return true;
-                }
             }
 
             return false;
-        }
-
-        /// <summary>
-        /// Detects a number whose magnitude is outside [min, max] by parsing through double
-        /// (which has far more range than the integer/decimal types this backs). Used to tell
-        /// a genuine overflow apart from other TryParse failures (e.g. non-numeric or
-        /// fractional text) so only real overflows get clamped rather than silently accepted.
-        /// </summary>
-        private static bool IsOverflowingNumber(string text, double min, double max, out double asDouble)
-        {
-            return double.TryParse(text, out asDouble) && (asDouble < min || asDouble > max);
         }
 
         private static bool ContainsMathOperator(string text)
