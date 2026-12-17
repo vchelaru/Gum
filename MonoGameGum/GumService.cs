@@ -446,7 +446,8 @@ public partial class GumService : IGumService
         {
             LocalizationServiceProvider = () => CustomSetPropertyOnRenderable.LocalizationService,
             ReplaceCachedImage = ReplaceCachedImageForHotReload,
-            ReparseTextMarkup = ReparseTextMarkupForHotReload
+            ReparseTextMarkup = ReparseTextMarkupForHotReload,
+            RegisterProjectRuntimeTypes = Gum.Forms.FormsUtilities.ReregisterFromFileFormRuntimeDefaults
         };
         _hotReloadManager.ReloadCompleted += () => HotReloadCompleted?.Invoke();
         _hotReloadManager.ReloadFinished += result => HotReloadFinished?.Invoke(result);

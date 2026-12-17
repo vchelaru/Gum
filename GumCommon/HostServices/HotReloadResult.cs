@@ -114,7 +114,8 @@ public sealed class HotReloadIssue
         or HotReloadIssueKind.ComponentBaseTypeChanged
         or HotReloadIssueKind.ExposedVariableChanged
         or HotReloadIssueKind.StandardElementChanged
-        or HotReloadIssueKind.BaseElementMissing;
+        or HotReloadIssueKind.BaseElementMissing
+        or HotReloadIssueKind.BehaviorsChanged;
 }
 
 /// <summary>The outcome of one reload attempt, raised through <see cref="IGumHotReloadManager.ReloadFinished"/>.</summary>
