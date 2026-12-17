@@ -45,8 +45,8 @@ public class EditVariableService : IEditVariableService
         {
             // Exposing only renames the exposed name; the full type/value edit is not available, so
             // don't promise "Edit", and show the exposed name (what's actually being renamed).
-            VariableEditMode.ExposedName => $"Rename Variable [{variableSave.ExposedAsName}]",
-            VariableEditMode.FullEdit => $"Edit Variable [{variableSave.Name}]",
+            VariableEditMode.ExposedName => $"Rename Variable \"{variableSave.ExposedAsName}\"",
+            VariableEditMode.FullEdit => $"Edit Variable \"{variableSave.Name}\"",
             _ => null
         };
     }

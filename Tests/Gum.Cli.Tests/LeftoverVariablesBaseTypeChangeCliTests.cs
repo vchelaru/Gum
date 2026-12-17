@@ -74,7 +74,7 @@ public class LeftoverVariablesBaseTypeChangeCliTests : BaseTestClass
         List<(string Element, string? Code, string Severity)> results = CheckResults(gumx);
         results.ShouldBe(new[] { ("Reader", (string?)"GUM0009", "Warning") });
         CliTestHelper.Run("check", gumx).StandardOutput
-            .ShouldContain("which exposes Caption.Text, but Caption's type (Container) has no Text variable");
+            .ShouldContain("which exposes \"Caption.Text\", but \"Caption\"'s type (\"Container\") has no \"Text\" variable");
         GumProjectSave.Load(gumx, out _)!.Components.Single(c => c.Name == "Card")
             .DefaultState!.Variables.ShouldContain(variable => variable.ExposedAsName == "CaptionText");
     }

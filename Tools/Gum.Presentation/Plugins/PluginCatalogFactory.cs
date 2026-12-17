@@ -77,13 +77,13 @@ internal class PluginCatalogFactory
         catch (Exception exception)
         {
             _scans.Add(new PluginFileScan(fileName, PluginFileOutcome.LoadFailed, false, exception.Message));
-            _outputManager.AddError($"Failed to load plugin assembly '{dllPath}':\n{exception}");
+            _outputManager.AddError($"Failed to load plugin assembly \"{dllPath}\":\n{exception}");
             return null;
         }
         if (host != null && !host.CanHostExternalAssembly(assembly, out string? reason))
         {
             _scans.Add(new PluginFileScan(fileName, PluginFileOutcome.NotHostable, CouldContainPlugins(assembly), reason));
-            _outputManager.AddError($"Skipped plugin assembly '{fileName}': {reason}.");
+            _outputManager.AddError($"Skipped plugin assembly \"{fileName}\": {reason}.");
             return null;
         }
 
@@ -115,7 +115,7 @@ internal class PluginCatalogFactory
         foreach (PluginFileDuplicates duplicates in FindMismatchedDuplicates(hashed))
         {
             StringBuilder report = new();
-            report.AppendLine($"'{duplicates.FileName}' appears {duplicates.Paths.Count} times in the plugin folder with differing contents. " +
+            report.AppendLine($"\"{duplicates.FileName}\" appears {duplicates.Paths.Count} times in the plugin folder with differing contents. " +
                 "Gum loads only the first copy, so a plugin built against another may fail to load. " +
                 "Delete a stale copy, or ship the same build of the file with every plugin that needs it:");
             foreach (string path in duplicates.Paths)
@@ -260,7 +260,7 @@ internal class PluginCatalogFactory
         int skippedCount, int totalCount, IEnumerable<string> toolAssemblyNames)
     {
         StringBuilder report = new();
-        report.AppendLine($"Plugin assembly '{assemblyName}' loaded, but {skippedCount} of its " +
+        report.AppendLine($"Plugin assembly \"{assemblyName}\" loaded, but {skippedCount} of its " +
             $"{totalCount} types could not be loaded and were skipped. Any plugin among them will " +
             "not appear in Gum:");
 

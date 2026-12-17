@@ -120,11 +120,11 @@ public class ScreenshotScaleAndOverrideTests : BaseTestClass
     }
 
     [Theory]
-    [InlineData("Frame.Missing.Fill.Visible=false", "Frame has no instance named Missing.")]
-    [InlineData("Frame.Inner.Missing.Visible=false", "Panel has no instance named Missing.")]
-    [InlineData("Frame.Inner.Fill.Bogus=5", "Rectangle has no variable named Bogus, so Frame.Inner.Fill.Bogus cannot be set.")]
-    [InlineData("Frame.Inner.Bogus=5", "Panel has no variable named Bogus, so Frame.Inner.Bogus cannot be set.")]
-    [InlineData("Frame.Inner.SizeState=Huge", "Huge is not a state of category Size, so Frame.Inner.SizeState cannot be set.")]
+    [InlineData("Frame.Missing.Fill.Visible=false", "\"Frame\" has no instance named \"Missing\".")]
+    [InlineData("Frame.Inner.Missing.Visible=false", "\"Panel\" has no instance named \"Missing\".")]
+    [InlineData("Frame.Inner.Fill.Bogus=5", "\"Rectangle\" has no variable named \"Bogus\", so \"Frame.Inner.Fill.Bogus\" cannot be set.")]
+    [InlineData("Frame.Inner.Bogus=5", "\"Panel\" has no variable named \"Bogus\", so \"Frame.Inner.Bogus\" cannot be set.")]
+    [InlineData("Frame.Inner.SizeState=Huge", "\"Huge\" is not a state of category \"Size\", so \"Frame.Inner.SizeState\" cannot be set.")]
     public void Screenshot_WithNestedSetThatCannotApply_NamesTheBadSegment(string set, string expectedError)
     {
         string projectPath = CreatePanelProject(withReference: false);
@@ -175,12 +175,12 @@ public class ScreenshotScaleAndOverrideTests : BaseTestClass
     }
 
     [Theory]
-    [InlineData("Missing.Width=5", "Panel has no instance named Missing.")]
-    [InlineData("Bogus=5", "Panel has no variable named Bogus.")]
-    [InlineData("Fill.Bogus=5", "Rectangle has no variable named Bogus, so Fill.Bogus cannot be set.")]
-    [InlineData("Width=wide", "\"wide\" is not a valid float value for Width.")]
-    [InlineData("SizeState=Huge", "Huge is not a state of category Size, so SizeState cannot be set.")]
-    [InlineData("State=Typo", "Panel has no uncategorized state named Typo, so State cannot be set.")]
+    [InlineData("Missing.Width=5", "\"Panel\" has no instance named \"Missing\".")]
+    [InlineData("Bogus=5", "\"Panel\" has no variable named \"Bogus\".")]
+    [InlineData("Fill.Bogus=5", "\"Rectangle\" has no variable named \"Bogus\", so \"Fill.Bogus\" cannot be set.")]
+    [InlineData("Width=wide", "\"wide\" is not a valid float value for \"Width\".")]
+    [InlineData("SizeState=Huge", "\"Huge\" is not a state of category \"Size\", so \"SizeState\" cannot be set.")]
+    [InlineData("State=Typo", "\"Panel\" has no uncategorized state named \"Typo\", so \"State\" cannot be set.")]
     public void Screenshot_WithSetThatCannotApply_ReturnsExitCode1(string set, string expectedError)
     {
         string projectPath = CreatePanelProject(withReference: false);

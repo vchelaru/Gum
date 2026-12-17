@@ -251,7 +251,7 @@ internal sealed class ProjectTreeHarness : IDisposable
         foreach (string header in path)
         {
             List<MenuItem> candidates = items.OfType<MenuItem>().ToList();
-            // An exact header, else the one item that starts with it ("Delete" for "Delete Button (Container)").
+            // An exact header, else the one item that starts with it ("Delete" for "Delete \"Button\"").
             item = candidates.SingleOrDefault(candidate => candidate.Header?.ToString() == header)
                 ?? (candidates.Count(candidate => candidate.Header?.ToString()?.StartsWith(header + " ", StringComparison.Ordinal) == true) == 1
                     ? candidates.Single(candidate => candidate.Header?.ToString()?.StartsWith(header + " ", StringComparison.Ordinal) == true)

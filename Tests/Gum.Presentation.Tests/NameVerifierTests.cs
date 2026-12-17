@@ -63,7 +63,7 @@ public class NameVerifierTests : BaseTestClass
 
         var isValid = _nameVerifier.IsElementNameValid("ElementName", "Folder", null, out string? whyNotValid);
         isValid.ShouldBeFalse();
-        whyNotValid.ShouldBe("There is a component named Folder/ElementName so this name can't be used.");
+        whyNotValid.ShouldBe("There is a component named \"Folder/ElementName\" so this name can't be used.");
     }
 
     #endregion
@@ -91,7 +91,7 @@ public class NameVerifierTests : BaseTestClass
         bool isValid = _nameVerifier.IsVariableNameValid("ExistingVar", element, new VariableSave(), out string whyNotValid);
 
         isValid.ShouldBeFalse("Because the element's type already defines the variable.");
-        whyNotValid.ShouldBe("The variable name ExistingVar is already used");
+        whyNotValid.ShouldBe("The variable name \"ExistingVar\" is already used");
     }
 
     [Fact]
@@ -213,7 +213,7 @@ public class NameVerifierTests : BaseTestClass
         component.Categories.Add(new StateSaveCategory { Name = "ExistingCategory" });
         var isValid = _nameVerifier.IsCategoryNameValid("ExistingCategory", component, out string whyNotValid);
         isValid.ShouldBeFalse();
-        whyNotValid.ShouldBe("A category with the name ExistingCategory is already defined in TestComponent");
+        whyNotValid.ShouldBe("A category with the name \"ExistingCategory\" is already defined in \"TestComponent\"");
     }
 
     [Fact]
@@ -224,7 +224,7 @@ public class NameVerifierTests : BaseTestClass
         behavior.Categories.Add(new StateSaveCategory { Name = "ExistingCategory" });
         var isValid = _nameVerifier.IsCategoryNameValid("ExistingCategory", behavior, out string whyNotValid);
         isValid.ShouldBeFalse();
-        whyNotValid.ShouldBe("A category with the name ExistingCategory is already defined in TestComponent");
+        whyNotValid.ShouldBe("A category with the name \"ExistingCategory\" is already defined in \"TestComponent\"");
     }
 
     [Fact]
@@ -333,7 +333,7 @@ public class NameVerifierTests : BaseTestClass
         var isValid = _nameVerifier.IsCategoryNameValid("Anim1", element, out string whyNotValid);
 
         isValid.ShouldBeFalse();
-        whyNotValid.ShouldBe("The name Anim1 is already used by a(n) Animation");
+        whyNotValid.ShouldBe("The name \"Anim1\" is already used by a(n) Animation");
     }
 
     [Fact]
@@ -345,7 +345,7 @@ public class NameVerifierTests : BaseTestClass
         var isValid = _nameVerifier.IsInstanceNameValid("Category1", new InstanceSave(), element, out string whyNotValid);
 
         isValid.ShouldBeFalse();
-        whyNotValid.ShouldBe("The name Category1 is already used by a(n) Category");
+        whyNotValid.ShouldBe("The name \"Category1\" is already used by a(n) Category");
     }
 
     [Theory]
@@ -359,7 +359,7 @@ public class NameVerifierTests : BaseTestClass
         var isValid = _nameVerifier.IsInstanceNameValid(instanceName, null, element, out string whyNotValid);
 
         isValid.ShouldBeFalse();
-        whyNotValid.ShouldBe($"The element is named '{expectedName}', so choose a different name.");
+        whyNotValid.ShouldBe($"The element is named \"{expectedName}\", so choose a different name.");
     }
 
     [Fact]
@@ -371,7 +371,7 @@ public class NameVerifierTests : BaseTestClass
         var isValid = _nameVerifier.IsElementNameValid("Score", "Hud", element, out string? whyNotValid);
 
         isValid.ShouldBeFalse();
-        whyNotValid.ShouldBe("The element has an instance named 'Score', so rename or delete the instance first.");
+        whyNotValid.ShouldBe("The element has an instance named \"Score\", so rename or delete the instance first.");
     }
 
     [Fact]
@@ -387,7 +387,7 @@ public class NameVerifierTests : BaseTestClass
         var isValid = _nameVerifier.IsVariableNameValid("Anim1", element, new VariableSave(), out string whyNotValid);
 
         isValid.ShouldBeFalse();
-        whyNotValid.ShouldBe("The name Anim1 is already used by a(n) Animation");
+        whyNotValid.ShouldBe("The name \"Anim1\" is already used by a(n) Animation");
     }
 
     #endregion

@@ -382,7 +382,7 @@ public class CodeOutputTabController
         {
             return null;
         }
-        return $"the Namespace of {element.Name} from {Shown(oldNamespace)} to {Shown(newNamespace)}";
+        return $"the Namespace of \"{element.Name}\" from {Shown(oldNamespace)} to {Shown(newNamespace)}";
     }
 
     private static string Shown(string namespaceName) => namespaceName.Length == 0 ? "(none)" : namespaceName;

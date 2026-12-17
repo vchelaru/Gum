@@ -66,7 +66,7 @@ public class HeadlessMissingReferenceTests : BaseTestClass
         ErrorResult error = sut.GetErrorsFor(screen, Project).Single(e => e.Code == "GUM0027");
 
         error.Severity.ShouldBe(ErrorSeverity.Warning);
-        error.Message.ShouldBe("MyScreen sets Bar.FillArea.Visible in state Default, but Bar's type (MyBar) has no instance named FillArea. The value is ignored.");
+        error.Message.ShouldBe("\"MyScreen\" sets \"Bar.FillArea.Visible\" in state \"Default\", but \"Bar\"'s type (\"MyBar\") has no instance named \"FillArea\". The value is ignored.");
         error.Details.ShouldBeOfType<StateVariableDetails>().VariableName.ShouldBe("Bar.FillArea.Visible");
     }
 

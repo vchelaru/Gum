@@ -57,12 +57,12 @@ public class NewElementCodeSettingsService
         {
             _fileCommands.MoveToRecycleBin(settingsFile);
             _outputManager.AddOutput(
-                $"Moved leftover code settings file {settingsFile.FullPath} to the recycle bin; the new element {element.Name} starts from default code settings.");
+                $"Moved leftover code settings file \"{settingsFile.FullPath}\" to the recycle bin; the new element \"{element.Name}\" starts from default code settings.");
         }
         catch (Exception exception)
         {
             _outputManager.AddError(
-                $"Could not remove leftover code settings file {settingsFile.FullPath}, so the new element {element.Name} uses its settings: {exception.Message}");
+                $"Could not remove leftover code settings file \"{settingsFile.FullPath}\", so the new element \"{element.Name}\" uses its settings: {exception.Message}");
         }
     }
 }

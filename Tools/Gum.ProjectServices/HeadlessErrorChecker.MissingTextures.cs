@@ -52,7 +52,7 @@ public partial class HeadlessErrorChecker
             if (standardType != null && DrawsWithoutTexture(state, instance.Name + ".", standardType))
             {
                 errors.Add(Error(element, "GUM0050",
-                    $"{element.Name}'s {instance.Name} is a visible {standardType} with no Source File, so it draws nothing.",
+                    $"\"{element.Name}\"'s \"{instance.Name}\" is a visible {standardType} with no Source File, so it draws nothing.",
                     new MissingTextureDetails { InstanceName = instance.Name, StandardType = standardType },
                     ErrorSeverity.Warning));
             }

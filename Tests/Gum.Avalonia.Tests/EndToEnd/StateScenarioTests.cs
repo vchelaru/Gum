@@ -61,13 +61,13 @@ public class StateScenarioTests
         tree.SelectedState.SelectedStateSave.ShouldNotBeNull().Name.ShouldBe("Hover");
         grid.TypeAndEnter("Width", "200");
         states.RightClick(states.ItemFor("Looks", "Hover"));
-        states.PickMenu("Duplicate [Hover]");
+        states.PickMenu("Duplicate \"Hover\"");
         states.Shown().ShouldBe(new[] { "Looks: Pressed, Hover, Hover1", "Size: " });
         VariableGridHarness.StoredValue(Component(tree, "Button"), "Width", State(tree, "Looks", "Hover1")).ShouldBe(200f);
 
         tree.Dialogs.AnswerNextUserString("Disabled");
         states.RightClick(states.ItemFor("Looks", "Hover1"));
-        states.PickMenu("Rename [Hover1]");
+        states.PickMenu("Rename \"Hover1\"");
         states.RightClick(states.ItemFor("Looks", "Disabled"));
         states.PickMenu("^ Move Up");
         states.Shown().ShouldBe(new[] { "Looks: Pressed, Disabled, Hover", "Size: " });
@@ -153,7 +153,7 @@ public class StateScenarioTests
         ProjectFileSnapshot start = tree.SnapshotFiles();
 
         states.RightClick(states.ItemFor("Looks", "Pressed"));
-        states.PickMenu("Set [Pressed] variables to default");
+        states.PickMenu("Set \"Pressed\" variables to default");
         VariableGridHarness.StoredValue(Component(tree, "Button"), "Width", State(tree, "Looks", "Pressed")).ShouldBe(120f);
         grid.FieldText("Width").ShouldBe("120");
 
@@ -167,7 +167,7 @@ public class StateScenarioTests
         states.Shown().ShouldBe(new[] { "Looks: Pressed", "Size: Hover" });
 
         states.RightClick(states.ItemFor("Looks"));
-        states.PickMenu("Copy [Looks]");
+        states.PickMenu("Copy \"Looks\"");
         tree.Click(tree.NodeFor(Component(tree, "Panel")));
         states.RightClick(states.ItemFor("Other"));
         states.PickMenu("Paste Category");
@@ -185,7 +185,7 @@ public class StateScenarioTests
         tree.Click(tree.NodeFor(Component(tree, "Button")));
         tree.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
         states.RightClick(states.ItemFor("Looks"));
-        states.PickMenu("Delete [Looks]");
+        states.PickMenu("Delete \"Looks\"");
         tree.Dialogs.Messages.Last().ShouldContain("OkButton");
         states.Shown().ShouldBe(new[] { "Size: Hover" });
         VariableGridHarness.StoredValue(grid.ReadSaved(Screen(tree, "Title")), "OkButton.LooksState").ShouldBeNull();

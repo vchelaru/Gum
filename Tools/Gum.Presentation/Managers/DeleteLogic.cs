@@ -131,7 +131,7 @@ public class DeleteLogic : IDeleteLogic
 
             if (selectedInstance.DefinedByBase)
             {
-                _dialogService.ShowMessage($"The instance {selectedInstance.Name} cannot be deleted because it is defined in a base object.", "Delete Instance");
+                _dialogService.ShowMessage($"The instance \"{selectedInstance.Name}\" cannot be deleted because it is defined in a base object.", "Delete Instance");
             }
             else
             {
@@ -592,7 +592,7 @@ public class DeleteLogic : IDeleteLogic
         message += "\n";
         if (multipleItems)
         {
-            message += $"\nImpact of deleting {itemName}:\n{impactDetails}";
+            message += $"\nImpact of deleting \"{itemName}\":\n{impactDetails}";
         }
         else
         {
@@ -926,9 +926,9 @@ public class DeleteLogic : IDeleteLogic
                     catch (Exception exception)
                     {
                         _guiCommands.PrintOutput(
-                            $"Exception attempting to delete folder {node.Text}:\n{exception}");
+                            $"Exception attempting to delete folder \"{node.Text}\":\n{exception}");
                         _dialogService.ShowMessage(
-                            "Could not delete folder " + node.Text
+                            "Could not delete folder \"" + node.Text + "\""
                             + "\nSee the output tab for more info",
                             "Delete Folder");
                     }
@@ -1009,7 +1009,7 @@ public class DeleteLogic : IDeleteLogic
     {
         if (deletable.Count == 1)
         {
-            return "Delete folder " + deletable[0].node.Text + "?";
+            return "Delete folder \"" + deletable[0].node.Text + "\"?";
         }
 
         string message = "Delete " + deletable.Count + " folders?\n";

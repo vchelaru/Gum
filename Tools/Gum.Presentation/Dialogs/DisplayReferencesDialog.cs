@@ -54,7 +54,7 @@ public class DisplayReferencesDialog : DialogViewModel
 
     [DependsOn(nameof(ElementSave))]
     [DependsOn(nameof(References))]
-    public string Message => References.Count > 0 ? $"The following files reference {ElementSave}" : $"{ElementSave} is not referenced by any other Screen/Component";
+    public string Message => References.Count > 0 ? $"The following files reference \"{ElementSave?.Name}\"" : $"\"{ElementSave?.Name}\" is not referenced by any other Screen/Component";
 
     public DisplayReferencesDialog(ISelectedState selectedState)
     {

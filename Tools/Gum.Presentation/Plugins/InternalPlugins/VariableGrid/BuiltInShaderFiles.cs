@@ -145,7 +145,7 @@ public class BuiltInShaderFiles : IBuiltInShaderFiles
             [ReplaceKey] = "Replace with built-in",
         };
         string message =
-            $"Your project's {relativePath} differs from the built-in {name}.\n\n" +
+            $"Your project's \"{relativePath}\" differs from the built-in \"{name}\".\n\n" +
             "Replace with built-in: overwrites your file with the built-in one.\n" +
             "Keep my copy: uses your file as it is.\n\n" +
             "The shader is assigned either way.";

@@ -651,7 +651,7 @@ public class NewCommandTests : BaseTestClass
         CliTestHelper result = CliTestHelper.Run("new", Path.Combine(TempDirectory, "9bad"), "--platform", "monogame", "--no-restore");
 
         result.ExitCode.ShouldBe(2);
-        result.StandardError.ShouldContain("'9bad' is not a valid project name.");
+        result.StandardError.ShouldContain("\"9bad\" is not a valid project name.");
         Directory.Exists(Path.Combine(TempDirectory, "9bad")).ShouldBeFalse();
     }
 

@@ -236,7 +236,7 @@ public class GumxImportService : IGumxImportService
             foreach (ElementSave element in allCandidateElements.Where(e => !skippedElements.Contains(e)))
             {
                 foreach (string path in CollectUnrecognizedSourceFiles(element))
-                    result.AddSkipped(path, $"Source File used by {element.Name} has an unrecognized extension, so it was not copied");
+                    result.AddSkipped(path, $"Source File used by \"{element.Name}\" has an unrecognized extension, so it was not copied");
             }
 
             foreach (string chainPath in CollectReferencedAssetPaths(allCandidateElements.Where(e => !skippedElements.Contains(e))))
@@ -567,9 +567,9 @@ public class GumxImportService : IGumxImportService
         if (chain.LoadFailure != null)
             result.AddSkipped(chainPath, $"animation chain could not be read, so its textures were not copied ({chain.LoadFailure})");
         foreach ((string name, string reason) in chain.Refused)
-            result.AddSkipped(name, $"used by {chainName}: {reason}");
+            result.AddSkipped(name, $"used by \"{chainName}\": {reason}");
         foreach (string texture in chain.Textures.Where(pair => pair.Value == null).Select(pair => pair.Key))
-            result.AddSkipped(texture, $"texture used by {chainName} not found");
+            result.AddSkipped(texture, $"texture used by \"{chainName}\" not found");
     }
 
     /// <summary>Writes the textures of every animation chain the imported elements reference, each once.</summary>

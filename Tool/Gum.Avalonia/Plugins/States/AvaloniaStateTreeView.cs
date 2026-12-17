@@ -319,7 +319,7 @@ public sealed class AvaloniaStateTreeView : DockPanel
                 Classes = { GumChromeStyles.FlatButtonClass },
                 [!Button.CommandProperty] = new Binding(nameof(CategoryViewModel.AddStateCommand)),
             }.WithThemeResource(TemplatedControl.ForegroundProperty, "Frb.Brushes.Foreground.Subtle");
-            ToolTip.SetTip(addState, $"Add state to {item.Title}");
+            ToolTip.SetTip(addState, $"Add state to \"{item.Title}\"");
             Grid.SetColumn(addState, 4);
             row.Children.Add(addState);
         }

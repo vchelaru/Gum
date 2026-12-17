@@ -194,7 +194,7 @@ public class NameRules
         whyReserved = null;
         if (name != null && InvalidWindowsFileNames.Contains(name.ToLowerInvariant()))
         {
-            whyReserved = $"The name {name} is a reserved file name in Windows";
+            whyReserved = $"The name \"{name}\" is a reserved file name in Windows";
             return true;
         }
         return false;
@@ -240,7 +240,7 @@ public class NameRules
             item != behaviorSave && Standardize(item.Name) == standardizedName);
         if (existing != null)
         {
-            whyNotValid = $"There is already a behavior named {existing.Name} so this name can't be used.";
+            whyNotValid = $"There is already a behavior named \"{existing.Name}\" so this name can't be used.";
             return false;
         }
 

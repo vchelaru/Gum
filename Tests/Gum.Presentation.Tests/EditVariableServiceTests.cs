@@ -60,7 +60,7 @@ public class EditVariableServiceTests : BaseTestClass
 
         string label = _service.GetEditVariableMenuLabel(variable, component);
 
-        label.ShouldBe("Edit Variable [MyCustomVar]");
+        label.ShouldBe("Edit Variable \"MyCustomVar\"");
     }
 
     [Fact]
@@ -91,7 +91,7 @@ public class EditVariableServiceTests : BaseTestClass
 
         string label = _service.GetEditVariableMenuLabel(variable, component);
 
-        label.ShouldBe("Rename Variable [MyExposedName]");
+        label.ShouldBe("Rename Variable \"MyExposedName\"");
     }
 
     [Fact]

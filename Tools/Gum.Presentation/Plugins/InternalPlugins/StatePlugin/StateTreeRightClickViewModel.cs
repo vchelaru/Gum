@@ -117,25 +117,25 @@ public class StateTreeRightClickViewModel
 
                 items.Add(new ContextMenuItemViewModel
                 {
-                    Text = "Rename [" + _selectedState.SelectedStateSave.Name + "]",
+                    Text = "Rename \"" + _selectedState.SelectedStateSave.Name + "\"",
                     IconKey = ContextMenuIconKeys.Rename,
                     Action = RenameStateClick
                 });
                 items.Add(new ContextMenuItemViewModel
                 {
-                    Text = "Delete [" + _selectedState.SelectedStateSave.Name + "]",
+                    Text = "Delete \"" + _selectedState.SelectedStateSave.Name + "\"",
                     IconKey = ContextMenuIconKeys.Delete,
                     Action = DeleteStateClick
                 });
                 items.Add(new ContextMenuItemViewModel
                 {
-                    Text = "Duplicate [" + _selectedState.SelectedStateSave.Name + "]",
+                    Text = "Duplicate \"" + _selectedState.SelectedStateSave.Name + "\"",
                     IconKey = ContextMenuIconKeys.Duplicate,
                     Action = DuplicateStateClick
                 });
                 items.Add(new ContextMenuItemViewModel
                 {
-                    Text = "Set [" + _selectedState.SelectedStateSave.Name + "] variables to default",
+                    Text = "Set \"" + _selectedState.SelectedStateSave.Name + "\" variables to default",
                     IconKey = ContextMenuIconKeys.ResetToDefault,
                     Action = AssignToDefault
                 });
@@ -188,13 +188,13 @@ public class StateTreeRightClickViewModel
             });
             items.Add(new ContextMenuItemViewModel
             {
-                Text = "Copy [" + _selectedState.SelectedStateCategorySave.Name + "]",
+                Text = "Copy \"" + _selectedState.SelectedStateCategorySave.Name + "\"",
                 IconKey = ContextMenuIconKeys.Copy,
                 Action = () => _copyPasteLogic.OnCopy(CopyType.Category)
             });
             items.Add(new ContextMenuItemViewModel
             {
-                Text = "Delete [" + _selectedState.SelectedStateCategorySave.Name + "]",
+                Text = "Delete \"" + _selectedState.SelectedStateCategorySave.Name + "\"",
                 IconKey = ContextMenuIconKeys.Delete,
                 Action = DeleteCategoryClick
             });

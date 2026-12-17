@@ -61,11 +61,11 @@ public class RenameService
         }
         catch (FileOperationException e)
         {
-            _dialogService.ShowMessage(e.Message, $"Error moving code for {element}");
+            _dialogService.ShowMessage(e.Message, $"Error moving code for \"{element}\"");
         }
         catch (Exception e)
         {
-            _dialogService.ShowMessage(e.ToString(), $"Error moving code for {element}");
+            _dialogService.ShowMessage(e.ToString(), $"Error moving code for \"{element}\"");
         }
     }
 
@@ -256,7 +256,7 @@ public class RenameService
             }
             catch (FileOperationException e)
             {
-                _dialogService.ShowMessage(e.Message, $"Error moving code for {element}");
+                _dialogService.ShowMessage(e.Message, $"Error moving code for \"{element}\"");
             }
         }
     }

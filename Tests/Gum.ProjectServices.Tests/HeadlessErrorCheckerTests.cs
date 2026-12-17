@@ -2528,7 +2528,7 @@ public class HeadlessErrorCheckerTests : BaseTestClass
 
         IReadOnlyList<ErrorResult> errors = _sut.GetErrorsFor(component, Project);
 
-        errors.ShouldHaveSingleItem().Message.ShouldContain("from Components/Styles, which the project does not have");
+        errors.ShouldHaveSingleItem().Message.ShouldContain("from \"Components/Styles\", which the project does not have");
     }
 
     private ComponentSave AddLabelReadingShaderParameter(string line, string? marker, bool saved = true, string? exposedAs = null)
@@ -2665,7 +2665,7 @@ public class HeadlessErrorCheckerTests : BaseTestClass
     {
         string message = GetGum0009Message("Text = Components/Card.CaptionText");
 
-        message.ShouldBe("Default: the VariableReferences line \"Text = Components/Card.CaptionText\" reads from Components/Card, which the project does not have, so it never applies.");
+        message.ShouldBe("Default: the VariableReferences line \"Text = Components/Card.CaptionText\" reads from \"Components/Card\", which the project does not have, so it never applies.");
     }
 
     [Fact]
@@ -2675,7 +2675,7 @@ public class HeadlessErrorCheckerTests : BaseTestClass
 
         string message = GetGum0009Message("Text = Components/Card.Nope");
 
-        message.ShouldBe("Default: the VariableReferences line \"Text = Components/Card.Nope\" reads \"Nope\" from Components/Card, which has no such variable, so it never applies.");
+        message.ShouldBe("Default: the VariableReferences line \"Text = Components/Card.Nope\" reads \"Nope\" from \"Components/Card\", which has no such variable, so it never applies.");
     }
 
     [Fact]
@@ -2685,7 +2685,7 @@ public class HeadlessErrorCheckerTests : BaseTestClass
 
         string message = GetGum0009Message("Text = Components/Card.CaptionText");
 
-        message.ShouldBe("Default: the VariableReferences line \"Text = Components/Card.CaptionText\" reads \"CaptionText\" from Components/Card, which exposes Caption.Text, but Caption's type (Container) has no Text variable, so it never applies.");
+        message.ShouldBe("Default: the VariableReferences line \"Text = Components/Card.CaptionText\" reads \"CaptionText\" from \"Components/Card\", which exposes \"Caption.Text\", but \"Caption\"'s type (\"Container\") has no \"Text\" variable, so it never applies.");
     }
 
     [Fact]
@@ -2695,7 +2695,7 @@ public class HeadlessErrorCheckerTests : BaseTestClass
 
         string message = GetGum0009Message("Text = Components/Card.CaptionText");
 
-        message.ShouldBe("Default: the VariableReferences line \"Text = Components/Card.CaptionText\" reads \"CaptionText\" from Components/Card, which exposes Caption.Text, but Card has no instance Caption, so it never applies.");
+        message.ShouldBe("Default: the VariableReferences line \"Text = Components/Card.CaptionText\" reads \"CaptionText\" from \"Components/Card\", which exposes \"Caption.Text\", but \"Card\" has no instance \"Caption\", so it never applies.");
     }
 
     [Fact]
@@ -2706,7 +2706,7 @@ public class HeadlessErrorCheckerTests : BaseTestClass
 
         string message = GetGum0009Message("Text = Components/Card.CaptionText");
 
-        message.ShouldBe("Default: the VariableReferences line \"Text = Components/Card.CaptionText\" reads \"CaptionText\" from Components/Card, which exposes Caption.Text, and Caption's type (Inner) exposes Sub.Text, but Sub's type (Container) has no Text variable, so it never applies.");
+        message.ShouldBe("Default: the VariableReferences line \"Text = Components/Card.CaptionText\" reads \"CaptionText\" from \"Components/Card\", which exposes \"Caption.Text\", and \"Caption\"'s type (\"Inner\") exposes \"Sub.Text\", but \"Sub\"'s type (\"Container\") has no \"Text\" variable, so it never applies.");
     }
 
     [Fact]
@@ -2719,7 +2719,7 @@ public class HeadlessErrorCheckerTests : BaseTestClass
 
         string message = GetGum0009Message("Text = Components/FancyCard.CaptionText");
 
-        message.ShouldBe("Default: the VariableReferences line \"Text = Components/FancyCard.CaptionText\" reads \"CaptionText\" from Components/FancyCard, which exposes Caption.Text, but Caption's type (Container) has no Text variable, so it never applies.");
+        message.ShouldBe("Default: the VariableReferences line \"Text = Components/FancyCard.CaptionText\" reads \"CaptionText\" from \"Components/FancyCard\", which exposes \"Caption.Text\", but \"Caption\"'s type (\"Container\") has no \"Text\" variable, so it never applies.");
     }
 
     [Fact]
@@ -2732,7 +2732,7 @@ public class HeadlessErrorCheckerTests : BaseTestClass
 
         string message = _sut.GetErrorsFor(card, Project).ShouldHaveSingleItem().Message;
 
-        message.ShouldBe("Default: the VariableReferences line \"Width = CaptionText\" reads \"CaptionText\", which Card exposes as Caption.Text, but Caption's type (Container) has no Text variable, so it never applies.");
+        message.ShouldBe("Default: the VariableReferences line \"Width = CaptionText\" reads \"CaptionText\", which \"Card\" exposes as \"Caption.Text\", but \"Caption\"'s type (\"Container\") has no \"Text\" variable, so it never applies.");
     }
 
     [Fact]

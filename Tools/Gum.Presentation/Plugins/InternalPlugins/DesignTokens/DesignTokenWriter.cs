@@ -139,8 +139,8 @@ public class DesignTokenWriter : IDesignTokenWriter
             _fileWatchIgnoreList.RecordWrittenContent(filePath);
             string name = Path.GetFileName(fullPath);
             error = exception is UnauthorizedAccessException
-                ? $"Could not write {name}: it is read-only or Gum may not write it."
-                : $"Could not write {name}: {exception.Message}";
+                ? $"Could not write \"{name}\": it is read-only or Gum may not write it."
+                : $"Could not write \"{name}\": {exception.Message}";
             return false;
         }
     }
@@ -152,7 +152,7 @@ public class DesignTokenWriter : IDesignTokenWriter
         bool unchanged = current == null ? expected == null : expected != null && current.AsSpan().SequenceEqual(expected);
         if (!unchanged)
         {
-            _outputManager.AddOutput($"Kept {Path.GetFileName(fullPath)}: it changed outside Gum since the token was saved.");
+            _outputManager.AddOutput($"Kept \"{Path.GetFileName(fullPath)}\": it changed outside Gum since the token was saved.");
             return false;
         }
         if (!TryWriteFile(fullPath, replacement, out string? error))

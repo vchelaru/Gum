@@ -17,7 +17,7 @@ public class FormsThemeBehaviorStagingService : IFormsThemeBehaviorStagingServic
         if (!result.Success || result.Project == null)
         {
             throw new InvalidOperationException(
-                $"Could not load project '{projectGumxPath}': {result.ErrorMessage}");
+                $"Could not load project \"{projectGumxPath}\": {result.ErrorMessage}");
         }
 
         Directory.CreateDirectory(destinationBehaviorsDirectory);

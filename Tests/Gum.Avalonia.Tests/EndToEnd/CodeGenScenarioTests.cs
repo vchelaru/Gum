@@ -411,7 +411,7 @@ public class CodeGenScenarioTests
 
         tree.Dialogs.AnswerNextUserString("CardCopy");
         tree.RightClick(tree.NodeFor(card));
-        tree.PickMenu("Duplicate Card");
+        tree.PickMenu("Duplicate \"Card\"");
 
         ComponentSave copy = code.Project.Project.Components.Single(item => item.Name == "CardCopy");
         File.ReadAllText(cardFile).ShouldContain("partial class Card ", customMessage: "the copy must not generate into the Card's file");

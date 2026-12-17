@@ -308,7 +308,7 @@ public class AnimationTabController
         if (isTaken)
         {
             _dialogService.ShowMessage(
-                $"Cannot undo or redo the animation rename because {element.Name} already has another animation named {toName}. Rename or remove that animation first.");
+                $"Cannot undo or redo the animation rename because \"{element.Name}\" already has another animation named \"{toName}\". Rename or remove that animation first.");
         }
         return !isTaken;
     }
@@ -592,7 +592,7 @@ public class AnimationTabController
             }
             catch (Exception exc)
             {
-                _guiCommands.PrintOutput($"Could not save animations for {ViewModel?.Element}:\n{exc}");
+                _guiCommands.PrintOutput($"Could not save animations for \"{ViewModel?.Element}\":\n{exc}");
             }
 
             // Fold this animation edit into the selected element's undo timeline. Opening and disposing

@@ -134,8 +134,8 @@ public class StateTreeRightClickViewModelTests
 
         result.Any(item => item.Text == "Rename Category").ShouldBeTrue();
         result.Any(item => item.Text == "Sort Alphabetically").ShouldBeTrue();
-        result.Any(item => item.Text == "Copy [Visibility]").ShouldBeTrue();
-        result.Any(item => item.Text == "Delete [Visibility]").ShouldBeTrue();
+        result.Any(item => item.Text == "Copy \"Visibility\"").ShouldBeTrue();
+        result.Any(item => item.Text == "Delete \"Visibility\"").ShouldBeTrue();
     }
 
     [Fact]
@@ -206,10 +206,10 @@ public class StateTreeRightClickViewModelTests
 
         List<ContextMenuItemViewModel> result = _sut.GetMenuItems();
 
-        result.Any(item => item.Text == "Rename [Hovered]").ShouldBeTrue();
-        result.Any(item => item.Text == "Delete [Hovered]").ShouldBeTrue();
-        result.Any(item => item.Text == "Duplicate [Hovered]").ShouldBeTrue();
-        result.Any(item => item.Text == "Set [Hovered] variables to default").ShouldBeTrue();
+        result.Any(item => item.Text == "Rename \"Hovered\"").ShouldBeTrue();
+        result.Any(item => item.Text == "Delete \"Hovered\"").ShouldBeTrue();
+        result.Any(item => item.Text == "Duplicate \"Hovered\"").ShouldBeTrue();
+        result.Any(item => item.Text == "Set \"Hovered\" variables to default").ShouldBeTrue();
     }
 
     [Fact]
@@ -224,8 +224,8 @@ public class StateTreeRightClickViewModelTests
 
         List<ContextMenuItemViewModel> result = _sut.GetMenuItems();
 
-        result.Any(item => item.Text.StartsWith("Rename [")).ShouldBeFalse();
-        result.Any(item => item.Text.StartsWith("Delete [")).ShouldBeFalse();
+        result.Any(item => item.Text.StartsWith("Rename \"")).ShouldBeFalse();
+        result.Any(item => item.Text.StartsWith("Delete \"")).ShouldBeFalse();
     }
 
     [Fact]

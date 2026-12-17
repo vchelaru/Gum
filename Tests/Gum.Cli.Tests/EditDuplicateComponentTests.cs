@@ -129,9 +129,9 @@ public class EditDuplicateComponentTests : BaseTestClass
     }
 
     [Theory]
-    [InlineData("""{ "op": "duplicateComponent", "name": "Nope", "newName": "Other" }""", "no Component named Nope")]
+    [InlineData("""{ "op": "duplicateComponent", "name": "Nope", "newName": "Other" }""", "no Component named \"Nope\"")]
     [InlineData("""{ "op": "duplicateComponent", "name": "Card", "newName": "Taken" }""", "Taken")]
-    [InlineData("""{ "op": "duplicateComponent", "name": "Menu", "newName": "Other" }""", "no Component named Menu")]
+    [InlineData("""{ "op": "duplicateComponent", "name": "Menu", "newName": "Other" }""", "no Component named \"Menu\"")]
     [InlineData("""{ "op": "duplicateComponent", "name": "Text", "newName": "Other" }""", "Standard elements cannot be duplicated")]
     public void DuplicateComponent_BadInput_IsRefusedAndWritesNothing(string operation, string expected)
     {

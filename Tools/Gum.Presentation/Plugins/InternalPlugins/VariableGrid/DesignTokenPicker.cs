@@ -325,7 +325,7 @@ public class DesignTokenPicker : IDesignTokenPicker
         {
             foreach ((string _, string fullPath) in files)
             {
-                items.Add(new DesignTokenMenuItem($"Open {Path.GetFileName(fullPath)} in Editor", () => _revealService.OpenFile(fullPath)) { IconKey = ContextMenuIconKeys.ImportCode });
+                items.Add(new DesignTokenMenuItem($"Open \"{Path.GetFileName(fullPath)}\" in Editor", () => _revealService.OpenFile(fullPath)) { IconKey = ContextMenuIconKeys.ImportCode });
             }
         }
         return items;
@@ -506,7 +506,7 @@ public class DesignTokenPicker : IDesignTokenPicker
 
         // A token goes in its type's top-level group, so the prompt asks for the name inside it.
         string group = DesignTokenTypeGroups.GroupOf(type) + ".";
-        string message = $"Name of the token in the {DesignTokenTypeGroups.GroupOf(type)} group of {Path.GetFileName(fullPath)}.";
+        string message = $"Name of the token in the {DesignTokenTypeGroups.GroupOf(type)} group of \"{Path.GetFileName(fullPath)}\".";
         string? name = _dialogService.GetUserString(message, "Save as Token",
             new GetUserStringOptions
             {

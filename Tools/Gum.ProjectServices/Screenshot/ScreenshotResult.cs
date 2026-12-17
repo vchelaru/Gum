@@ -30,5 +30,5 @@ public class ScreenshotResult
     /// Creates the failed result for a project that has no element named <paramref name="elementName"/>.
     /// </summary>
     public static ScreenshotResult ElementNotFound(string elementName) =>
-        Failed($"Element '{elementName}' not found in project.");
+        Failed($"Element \"{elementName}\" not found in project.");
 }

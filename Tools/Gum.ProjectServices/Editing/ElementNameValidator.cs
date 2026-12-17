@@ -93,7 +93,7 @@ public class ElementNameValidator : IElementNameValidator
                 _rules.Standardize(item.Name) == _rules.Standardize(nameWithoutFolder));
             if (sameNamed != null)
             {
-                whyNotValid = $"The element has an instance named '{sameNamed.Name}', so rename or delete the instance first.";
+                whyNotValid = $"The element has an instance named \"{sameNamed.Name}\", so rename or delete the instance first.";
             }
         }
         return string.IsNullOrEmpty(whyNotValid);
@@ -135,7 +135,7 @@ public class ElementNameValidator : IElementNameValidator
         });
         if (existingName != null)
         {
-            whyNotValid = $"A category with the name {existingName} is already defined in {container.Name}";
+            whyNotValid = $"A category with the name \"{existingName}\" is already defined in \"{container.Name}\"";
             return false;
         }
 
@@ -166,7 +166,7 @@ public class ElementNameValidator : IElementNameValidator
         var existing = category?.States.Find(item => _rules.Standardize(item.Name) == _rules.Standardize(name) && item != state);
         if (category != null && existing != null)
         {
-            whyNotValid = $"The category {category.Name} already has a state named {name}";
+            whyNotValid = $"The category \"{category.Name}\" already has a state named \"{name}\"";
             return false;
         }
 
@@ -229,7 +229,7 @@ public class ElementNameValidator : IElementNameValidator
 
         if (match != null)
         {
-            whyNotValid = $"The name {name} is already used by a(n) {match.Type}";
+            whyNotValid = $"The name \"{name}\" is already used by a(n) {match.Type}";
             return false;
         }
 
@@ -263,7 +263,7 @@ public class ElementNameValidator : IElementNameValidator
         if (string.IsNullOrEmpty(whyNotValid) && !isEditedVariablesOwnName && element != null &&
             _variableDefinedByType.GetVariablesDefinedByType(element).Any(item => _rules.Standardize(item.Name) == standardizedName))
         {
-            whyNotValid = $"The variable name {name} is already used";
+            whyNotValid = $"The variable name \"{name}\" is already used";
         }
 
         if (string.IsNullOrEmpty(whyNotValid) && element != null)
@@ -295,7 +295,7 @@ public class ElementNameValidator : IElementNameValidator
         whyNotValid = null;
         if (names.Contains(nameToCheck))
         {
-            whyNotValid = $"The name {nameToCheck} cannot be used because it is a reserved variable name";
+            whyNotValid = $"The name \"{nameToCheck}\" cannot be used because it is a reserved variable name";
         }
         else if (nameToCheck == "Name")
         {
@@ -310,18 +310,18 @@ public class ElementNameValidator : IElementNameValidator
         string containerNameWithoutFolder = container.Name.Substring(container.Name.LastIndexOfAny(new[] { '/', '\\' }) + 1);
         if (objectToIgnore != container && _rules.Standardize(name) == _rules.Standardize(containerNameWithoutFolder))
         {
-            whyNotValid = $"The element is named '{containerNameWithoutFolder}', so choose a different name.";
+            whyNotValid = $"The element is named \"{containerNameWithoutFolder}\", so choose a different name.";
         }
         var instance = container.Instances.FirstOrDefault(item => item != objectToIgnore && _rules.Standardize(item.Name) == _rules.Standardize(name));
         if (instance != null)
         {
-            whyNotValid = $"There is already an instance named '{instance.Name}'";
+            whyNotValid = $"There is already an instance named \"{instance.Name}\"";
         }
         var stateContainer = container as IStateContainer;
         var state = stateContainer?.AllStates.FirstOrDefault(item => item != objectToIgnore && _rules.Standardize(item.Name) == _rules.Standardize(name));
         if (state != null)
         {
-            whyNotValid = $"There is already a state named '{state.Name}'";
+            whyNotValid = $"There is already a state named \"{state.Name}\"";
         }
 
         var variable = stateContainer?.AllStates
@@ -329,7 +329,7 @@ public class ElementNameValidator : IElementNameValidator
             .FirstOrDefault(item => item != objectToIgnore && _rules.Standardize(item.ExposedAsName) == _rules.Standardize(name));
         if (variable != null)
         {
-            whyNotValid = $"There is already a variable named '{variable.Name}'";
+            whyNotValid = $"There is already a variable named \"{variable.Name}\"";
         }
     }
 
@@ -350,19 +350,19 @@ public class ElementNameValidator : IElementNameValidator
         {
             // An instance stores only its type's name, so a Screen or Component with a standard's name could not be
             // told apart from the standard.
-            whyNotValid = "There is a standard element named " + standardElement.Name + " so this name can't be used. Choose a different name.";
+            whyNotValid = "There is a standard element named \"" + standardElement.Name + "\" so this name can't be used. Choose a different name.";
         }
         var component = ObjectFinder.Self.GumProjectSave?.Components.FirstOrDefault(item =>
             item != objectToIgnore && _rules.Standardize(item.Name) == newStandardizedNameWithFolder);
         if (component != null)
         {
-            whyNotValid = "There is a component named " + component.Name + " so this name can't be used.";
+            whyNotValid = "There is a component named \"" + component.Name + "\" so this name can't be used.";
         }
         var screen = ObjectFinder.Self.GumProjectSave?.Screens.FirstOrDefault(item =>
             item != objectToIgnore && _rules.Standardize(item.Name) == newStandardizedNameWithFolder);
         if (screen != null)
         {
-            whyNotValid = "There is a screen named " + screen.Name + " so this name can't be used.";
+            whyNotValid = "There is a screen named \"" + screen.Name + "\" so this name can't be used.";
         }
     }
 }

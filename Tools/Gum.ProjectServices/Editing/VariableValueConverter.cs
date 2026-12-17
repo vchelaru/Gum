@@ -36,8 +36,8 @@ internal class VariableValueConverter
         {
             ElementSave typeElement = GetInstanceType(element, instanceName);
             string innerVariable = VariableSave.GetRootName(requestedName);
-            throw new EditException($"{requestedName} cannot be {verb}: {innerName} is an instance inside {instanceName}. "
-                + $"To change it for every {typeElement.Name}, set {innerVariable} on {typeElement.Name}.");
+            throw new EditException($"\"{requestedName}\" cannot be {verb}: \"{innerName}\" is an instance inside \"{instanceName}\". "
+                + $"To change it for every \"{typeElement.Name}\", set \"{innerVariable}\" on \"{typeElement.Name}\".");
         }
         return ResolveOnElement(element, requestedName, requestedName, verb);
     }
@@ -75,14 +75,14 @@ internal class VariableValueConverter
             string rootName = VariableSave.GetRootName(requestedName);
             if (!_variableDefinedByType.GetIfVariableIsDefinedByType(rootName, typeElement))
             {
-                throw new EditException($"{typeElement.Name} has no variable named {rootName}, so {fullName} cannot be {verb}.");
+                throw new EditException($"\"{typeElement.Name}\" has no variable named \"{rootName}\", so \"{fullName}\" cannot be {verb}.");
             }
             return (requestedName, instance);
         }
 
         if (!_variableDefinedByType.GetIfVariableIsDefinedByType(requestedName, element))
         {
-            throw new EditException($"{element.Name} has no variable named {requestedName}.");
+            throw new EditException($"\"{element.Name}\" has no variable named \"{requestedName}\".");
         }
         // An element's own exposed variable is stored under its instance's name.
         if (element.DefaultState?.Variables.FirstOrDefault(item => item.ExposedAsName == requestedName
@@ -94,13 +94,13 @@ internal class VariableValueConverter
     }
 
     private static InstanceSave GetInstance(ElementSave element, string instanceName) =>
-        element.GetInstance(instanceName) ?? throw new EditException($"{element.Name} has no instance named {instanceName}.");
+        element.GetInstance(instanceName) ?? throw new EditException($"\"{element.Name}\" has no instance named \"{instanceName}\".");
 
     private static ElementSave GetInstanceType(ElementSave element, string instanceName)
     {
         InstanceSave instance = GetInstance(element, instanceName);
         return ObjectFinder.Self.GetElementSave(instance)
-            ?? throw new EditException($"{instanceName}'s type {instance.BaseType} is not in the project.");
+            ?? throw new EditException($"\"{instanceName}\"'s type \"{instance.BaseType}\" is not in the project.");
     }
 
     /// <summary>
@@ -143,7 +143,7 @@ internal class VariableValueConverter
         {
             JsonValueKind.Null => null,
             JsonValueKind.String => value.GetString(),
-            _ => throw new EditException($"{value.GetRawText()} is not a state name, so {displayName} cannot be set to it.")
+            _ => throw new EditException($"{value.GetRawText()} is not a state name, so \"{displayName}\" cannot be set to it.")
         };
     }
 
@@ -181,7 +181,7 @@ internal class VariableValueConverter
             _ => ConvertOtherType(value, valueType)
         };
 
-        return converted ?? throw new EditException($"{value.GetRawText()} is not a valid {type} value for {variableName}.");
+        return converted ?? throw new EditException($"{value.GetRawText()} is not a valid {type} value for \"{variableName}\".");
     }
 
     private object? ConvertOtherType(JsonElement value, string type)

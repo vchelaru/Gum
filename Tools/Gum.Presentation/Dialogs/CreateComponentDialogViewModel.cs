@@ -38,7 +38,7 @@ public class CreateComponentDialogViewModel : GetUserStringDialogBaseViewModel
             Value = value == null ? null : $"{value.Name}Component";
             CheckboxText = value == null
                 ? null
-                : $"Replace {value.Name} and all children with an instance of the new component";
+                : $"Replace \"{value.Name}\" and all children with an instance of the new component";
         }
     }
 

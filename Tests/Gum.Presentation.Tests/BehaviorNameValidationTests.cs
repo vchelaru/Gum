@@ -35,14 +35,14 @@ public class BehaviorNameValidationTests : BaseTestClass
     public void IsBehaviorNameValid_OnAnotherBehaviorsName_IsRejected(string name)
     {
         _nameVerifier.IsBehaviorNameValid(name, _clickable, out string? whyNotValid).ShouldBeFalse();
-        whyNotValid.ShouldBe("There is already a behavior named Other so this name can't be used.");
+        whyNotValid.ShouldBe("There is already a behavior named \"Other\" so this name can't be used.");
     }
 
     [Fact]
     public void IsBehaviorNameValid_WhenAddingAnExistingName_IsRejected()
     {
         _nameVerifier.IsBehaviorNameValid("Clickable", null, out string? whyNotValid).ShouldBeFalse();
-        whyNotValid.ShouldBe("There is already a behavior named Clickable so this name can't be used.");
+        whyNotValid.ShouldBe("There is already a behavior named \"Clickable\" so this name can't be used.");
     }
 
     [Theory]

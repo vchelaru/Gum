@@ -410,7 +410,7 @@ internal sealed class CanvasHarness : IDisposable
 
     /// <summary>
     /// Picks the item at <paramref name="path"/> in the open canvas menu, one header per level
-    /// ("Add child object to 'Box'", "Rectangle"), as a click on it does.
+    /// ("Add child object to \"Box\"", "Rectangle"), as a click on it does.
     /// </summary>
     public void PickMenu(params string[] path)
     {

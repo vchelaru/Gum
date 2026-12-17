@@ -36,7 +36,7 @@ public class ComboCanvasScenarioTests
             canvas.Click(canvas.WindowPointOf(70, 60));
             canvas.Project.SelectedState.SelectedInstance.ShouldNotBeNull().Name.ShouldBe("Box", canvas.Describe());
             tree.RightClick(tree.NodeFor(Instance(button, "Box")));
-            tree.PickMenu("Lock Box");
+            tree.PickMenu("Lock \"Box\"");
             Instance(button, "Box").Locked.ShouldBeTrue();
             ProjectFileSnapshot locked = tree.SnapshotFiles();
 
@@ -57,7 +57,7 @@ public class ComboCanvasScenarioTests
 
             // Unlocked, the same nudge moves it.
             tree.RightClick(tree.NodeFor(Instance(button, "Box")));
-            tree.PickMenu("Unlock Box");
+            tree.PickMenu("Unlock \"Box\"");
             canvas.Click(canvas.WindowPointOf(70, 60));
             canvas.Press(Key.Right, PhysicalKey.ArrowRight);
             canvas.SavedValue(button, "Box.X").ShouldBe(41f);

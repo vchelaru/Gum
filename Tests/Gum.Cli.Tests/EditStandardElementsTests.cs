@@ -220,7 +220,7 @@ public class EditStandardElementsTests : BaseTestClass
             """);
 
         result.ExitCode.ShouldBe(1);
-        result.StandardError.ShouldContain("no Screen, Component or standard element named Nope");
+        result.StandardError.ShouldContain("no Screen, Component or standard element named \"Nope\"");
     }
 
     [Fact]

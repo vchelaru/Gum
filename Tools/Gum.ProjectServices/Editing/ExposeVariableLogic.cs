@@ -97,7 +97,7 @@ public class ExposeVariableLogic : IExposeVariableLogic
         valuesToClear = new List<VariableChange>();
         if (references.VariableReferenceChanges.Count > 0)
         {
-            string message = $"Cannot unexpose variable {exposedName} because it is referenced by:\n\n";
+            string message = $"Cannot unexpose variable \"{exposedName}\" because it is referenced by:\n\n";
             foreach (VariableReferenceChange item in references.VariableReferenceChanges)
             {
                 message += $"{item.VariableReferenceList.ValueAsIList[item.LineIndex]} in {item.VariableReferenceList.Name} ({item.Container})\n";

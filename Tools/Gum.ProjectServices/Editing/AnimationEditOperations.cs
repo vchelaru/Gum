@@ -43,7 +43,7 @@ public class AnimationEditOperations
         string name = ProjectEditService.GetString(operation, "name");
         if (!_logic.RemoveAnimation(animations, name))
         {
-            throw new EditException($"{element.Name} has no animation named {name}.");
+            throw new EditException($"\"{element.Name}\" has no animation named \"{name}\".");
         }
     }
 
@@ -79,7 +79,7 @@ public class AnimationEditOperations
         float time = GetTime(operation);
         if (!_logic.RemoveKeyframe(animation, state, time))
         {
-            throw new EditException($"{animation.Name} has no keyframe for {state} at time {time}.");
+            throw new EditException($"\"{animation.Name}\" has no keyframe for \"{state}\" at time {time}.");
         }
     }
 
@@ -93,7 +93,7 @@ public class AnimationEditOperations
     {
         string name = ProjectEditService.GetString(operation, "animation");
         return animations.Animations.FirstOrDefault(item => item.Name == name)
-            ?? throw new EditException($"{element.Name} has no animation named {name}.");
+            ?? throw new EditException($"\"{element.Name}\" has no animation named \"{name}\".");
     }
 
     private static bool? GetOptionalBool(JsonElement operation, string field) =>

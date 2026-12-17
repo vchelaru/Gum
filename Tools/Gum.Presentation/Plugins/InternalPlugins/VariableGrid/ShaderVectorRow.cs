@@ -98,7 +98,7 @@ public class ShaderVectorRow
                     exposedBase = exposedBase.Substring(0, exposedBase.Length - suffix.Length);
                 }
             }
-            row.AddContextMenuItem($"Un-expose {exposedBase}", (_, _) => Unexpose(exposed), ContextMenuIconKeys.Unexpose);
+            row.AddContextMenuItem($"Un-expose \"{exposedBase}\"", (_, _) => Unexpose(exposed), ContextMenuIconKeys.Unexpose);
         }
         else if (element != null)
         {

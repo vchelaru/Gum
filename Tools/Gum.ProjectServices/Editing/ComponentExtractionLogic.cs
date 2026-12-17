@@ -119,7 +119,7 @@ public class ComponentExtractionLogic : IComponentExtractionLogic
         {
             if (getWhyVariableNameInvalid(variable.ExposedAsName!, scratch) is { } why)
             {
-                return $"{variable.Name} is exposed as {variable.ExposedAsName}, which the new component cannot expose: {why}";
+                return $"\"{variable.Name}\" is exposed as \"{variable.ExposedAsName}\", which the new component cannot expose: {why}";
             }
         }
         return null;
@@ -130,7 +130,7 @@ public class ComponentExtractionLogic : IComponentExtractionLogic
     {
         ElementSave sourceElement = instance.ParentContainer
             ?? throw new InvalidOperationException(
-                $"The instance {instance.Name} must have a ParentContainer to be promoted into a component.");
+                $"The instance \"{instance.Name}\" must have a ParentContainer to be promoted into a component.");
         StateSave sourceDefault = sourceElement.GetDefaultStateOrThrow();
 
         ComponentSave component = new ComponentSave();

@@ -659,7 +659,7 @@ public class PackCommandTests : BaseTestClass
         CliTestHelper result = CliTestHelper.Run("pack", projectPath, "-o", outputPath, "--shake", "--keep", "Kep");
 
         result.ExitCode.ShouldBe(2);
-        result.StandardError.ShouldContain("'Kep'");
+        result.StandardError.ShouldContain("\"Kep\"");
         File.Exists(outputPath).ShouldBeFalse();
     }
 

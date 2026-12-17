@@ -67,7 +67,7 @@ public class StateEditingIndicatorServiceTests : BaseTestClass
         var info = service.GetInfo();
 
         info.HasStateInformation.ShouldBeTrue();
-        info.StateInformation.ShouldBe("Editing state MyState");
+        info.StateInformation.ShouldBe("Editing state \"MyState\"");
         info.StateBackground.ShouldBe(Color.Yellow);
     }
 
@@ -85,6 +85,6 @@ public class StateEditingIndicatorServiceTests : BaseTestClass
 
         var info = service.GetInfo();
 
-        info.StateInformation.ShouldBe("Editing state MyCategory/MyState");
+        info.StateInformation.ShouldBe("Editing state \"MyCategory/MyState\"");
     }
 }

@@ -946,7 +946,7 @@ public class PropertyGridManagerShaderParameterVariableRowsTests : BaseTestClass
         CompositeInstanceMember row = BuildRows().Members.OfType<CompositeInstanceMember>().Single();
 
         row.ContextMenuEvents.Keys.ShouldNotContain("Expose Variable");
-        row.ContextMenuEvents["Un-expose Tint"].Invoke(row, EventArgs.Empty);
+        row.ContextMenuEvents["Un-expose \"Tint\""].Invoke(row, EventArgs.Empty);
 
         _component.DefaultState.GetVariableSave(TintX)?.ExposedAsName.ShouldBeNull();
         _component.DefaultState.GetVariableSave(TintY)?.ExposedAsName.ShouldBeNull();

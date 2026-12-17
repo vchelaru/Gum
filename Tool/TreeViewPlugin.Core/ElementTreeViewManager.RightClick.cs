@@ -275,17 +275,17 @@ public partial class ElementTreeViewManager
                 var allLocked = instances.All(i => i.Locked);
                 var lockText = instances.Count > 1
                     ? (allLocked ? $"Unlock {instances.Count} instances" : $"Lock {instances.Count} instances")
-                    : (allLocked ? $"Unlock {_selectedState.SelectedInstance.Name}" : $"Lock {_selectedState.SelectedInstance.Name}");
+                    : (allLocked ? $"Unlock \"{_selectedState.SelectedInstance.Name}\"" : $"Lock \"{_selectedState.SelectedInstance.Name}\"");
                 AddMenuItem(lockText, HandleToggleLock, iconKey: allLocked ? ContextMenuIconKeys.Unlock : ContextMenuIconKeys.Lock);
 
                 var duplicateText = instances.Count > 1
                     ? $"Duplicate {instances.Count} instances"
-                    : $"Duplicate {_selectedState.SelectedInstance.Name}";
+                    : $"Duplicate \"{_selectedState.SelectedInstance.Name}\"";
                 AddMenuItem(duplicateText, HandleDuplicateInstance, _hotkeyManager.Duplicate, ContextMenuIconKeys.Duplicate);
 
                 var deleteText = instances.Count > 1
                     ? $"Delete {instances.Count} instances"
-                    : $"Delete {_selectedState.SelectedInstance.Name}";
+                    : $"Delete \"{_selectedState.SelectedInstance.Name}\"";
                 AddMenuItem(deleteText, () => _editCommands.DeleteSelection(), _hotkeyManager.Delete, ContextMenuIconKeys.Delete);
 
                 if (containerElement != null)
@@ -294,9 +294,9 @@ public partial class ElementTreeViewManager
 
                     if (!_projectRestrictions.IsHierarchyBlocked)
                     {
-                        AddCreateInstanceMenuItems($"Add child object to '{_selectedState.SelectedInstance.Name}'", containerElement);
+                        AddCreateInstanceMenuItems($"Add child object to \"{_selectedState.SelectedInstance.Name}\"", containerElement);
 
-                        AddMenuItem($"Add parent object to '{_selectedState.SelectedInstance.Name}'",
+                        AddMenuItem($"Add parent object to \"{_selectedState.SelectedInstance.Name}\"",
                             () => _dialogService.Show<AddInstanceDialogViewModel>(x => x.IsAddingAsParentToSelectedInstance = true), iconKey: ContextMenuIconKeys.AddParent);
                     }
 
@@ -307,7 +307,7 @@ public partial class ElementTreeViewManager
                         if ((containerBase is ScreenSave || containerBase is ComponentSave) &&
                             CanMoveToBase(_selectedState.SelectedInstances, containerElement!))
                         {
-                            AddMenuItem($"Add {_selectedState.SelectedInstance.Name} to base {containerBase}",
+                            AddMenuItem($"Add \"{_selectedState.SelectedInstance.Name}\" to base \"{containerBase.Name}\"",
                                 () => HandleMoveToBase(_selectedState.SelectedInstances, containerElement, containerBase), iconKey: ContextMenuIconKeys.MoveToBase);
                         }
                     }
@@ -332,9 +332,9 @@ public partial class ElementTreeViewManager
 
                 AddSeparator();
 
-                AddCreateInstanceMenuItems("Add object to " + selectedElement.Name, selectedElement);
+                AddCreateInstanceMenuItems($"Add object to \"{selectedElement.Name}\"", selectedElement);
 
-                var duplicateText = $"Duplicate {selectedElement.Name}";
+                var duplicateText = $"Duplicate \"{selectedElement.Name}\"";
                 AddMenuItem(duplicateText, HandleDuplicateElement, _hotkeyManager.Duplicate, ContextMenuIconKeys.Duplicate);
 
                 AddSeparator();
@@ -354,7 +354,7 @@ public partial class ElementTreeViewManager
                 }
                 else
                 {
-                    elementDeleteText = "Delete " + selectedElement.ToString();
+                    elementDeleteText = $"Delete \"{selectedElement.Name}\"";
                 }
                 AddMenuItem(elementDeleteText, HandleDeleteObject, _hotkeyManager.Delete, ContextMenuIconKeys.Delete);
 
@@ -389,12 +389,12 @@ public partial class ElementTreeViewManager
                 {
                     AddMenuItem("Rename", () => _editCommands.AskToRenameBehavior(_selectedState.SelectedBehavior), _hotkeyManager.Rename, ContextMenuIconKeys.Rename);
                     AddSeparator();
-                    AddCreateBehaviorInstanceMenuItems("Add object to " + _selectedState.SelectedBehavior.Name);
+                    AddCreateBehaviorInstanceMenuItems($"Add object to \"{_selectedState.SelectedBehavior.Name}\"");
                 }
                 AddSeparator();
                 var behaviorDeleteText = selectedBehaviors.Count > 1
                     ? $"Delete {selectedBehaviors.Count} Behaviors"
-                    : "Delete " + _selectedState.SelectedBehavior.ToString();
+                    : $"Delete \"{_selectedState.SelectedBehavior.Name}\"";
                 AddMenuItem(behaviorDeleteText, HandleDeleteObject, _hotkeyManager.Delete, ContextMenuIconKeys.Delete);
             }
 

@@ -590,7 +590,7 @@ public class DisplayPropertiesScenarioTests
         ProjectFileSnapshot start = tree.SnapshotFiles();
 
         tree.Input.RightClick(Chip(tree, "Text"));
-        tree.Input.ContextMenuHeaders().ShouldBe(new[] { "Add to Button", "Edit defaults..." });
+        tree.Input.ContextMenuHeaders().ShouldBe(new[] { "Add to \"Button\"", "Edit defaults..." });
         tree.Input.PickContextMenuItem("Edit defaults...");
         tree.ThrowIfCrashed();
 
@@ -742,8 +742,8 @@ public class DisplayPropertiesScenarioTests
         tree.Click(tree.NodeFor(behavior));
 
         tree.Input.RightClick(Chip(tree, "Sprite"));
-        tree.Input.ContextMenuHeaders().ShouldBe(new[] { "Add to Clickable", "Edit defaults..." });
-        tree.Input.PickContextMenuItem("Add to Clickable");
+        tree.Input.ContextMenuHeaders().ShouldBe(new[] { "Add to \"Clickable\"", "Edit defaults..." });
+        tree.Input.PickContextMenuItem("Add to \"Clickable\"");
         tree.ThrowIfCrashed();
 
         behavior.RequiredInstances.ShouldHaveSingleItem().BaseType.ShouldBe("Sprite");
@@ -760,7 +760,7 @@ public class DisplayPropertiesScenarioTests
         tree.Click(tree.NodeFor(behavior));
 
         tree.RightClick(tree.NodeFor(behavior));
-        tree.PickMenu("Add object to Clickable", "Circle");
+        tree.PickMenu("Add object to \"Clickable\"", "Circle");
         behavior.RequiredInstances.ShouldHaveSingleItem().BaseType.ShouldBe("Circle");
 
         tree.Click(tree.NodeFor(behavior));
@@ -808,7 +808,7 @@ public class DisplayPropertiesScenarioTests
         ProjectFileSnapshot start = tree.SnapshotFiles();
 
         tree.Input.RightClick(Chip(tree, "Sprite"));
-        tree.Input.PickContextMenuItem("Add to Button");
+        tree.Input.PickContextMenuItem("Add to \"Button\"");
         tree.ThrowIfCrashed();
 
         InstanceSave added = Component(tree, "Button").Instances.ShouldHaveSingleItem();

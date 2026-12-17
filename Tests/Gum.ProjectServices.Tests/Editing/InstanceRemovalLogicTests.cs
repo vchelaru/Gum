@@ -47,7 +47,7 @@ public class InstanceRemovalLogicTests : BaseTestClass
         InstanceSave own = EditingTestProject.AddInstance(hud, "Label", "Text");
         InstanceRemovalLogic logic = CreateLogic();
 
-        logic.GetWhyCannotRemove(inherited).ShouldBe("The instance Background cannot be deleted because it is defined in a base object.");
+        logic.GetWhyCannotRemove(inherited).ShouldBe("The instance \"Background\" cannot be deleted because it is defined in a base object.");
         logic.GetWhyCannotRemove(own).ShouldBeNull();
     }
 }

@@ -34,7 +34,7 @@ public class VariableClearLogicTests : BaseTestClass
         custom.Value.ShouldBe(0);
         bigHeight.Value.ShouldBe(50f);
         size.States[0].Variables.ShouldContain(bigHeight);
-        categoryResult.Message.ShouldBe("The variable Height is part of the category Size so it cannot be removed. Instead, the value has been set to the value in the default state");
+        categoryResult.Message.ShouldBe("The variable \"Height\" is part of the category \"Size\" so it cannot be removed. Instead, the value has been set to the value in the default state");
     }
 
     [Fact]

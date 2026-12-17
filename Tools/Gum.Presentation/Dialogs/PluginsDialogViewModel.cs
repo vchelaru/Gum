@@ -164,7 +164,7 @@ public class PluginItemViewModel : Mvvm.ViewModel
         if (summary.HasFailureDetails)
         {
             shouldEnable = dialogService.ShowYesNoMessage(
-                "The plugin " + summary.Name + " has crashed so" +
+                "The plugin \"" + summary.Name + "\" has crashed so" +
                 " it was disabled.  Are you sure you want to re-enable it?",
                 "Re-enable crashed plugin?");
         }

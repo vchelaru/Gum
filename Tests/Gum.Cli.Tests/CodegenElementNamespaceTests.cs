@@ -185,7 +185,7 @@ public class CodegenElementNamespaceTests : GeneratedGameFolderTestBase
         File.ReadAllText(Path.Combine(TempDirectory, "Screens", "TitleScreen.cs")).ShouldContain("namespace MyGame.Screens");
         File.ReadAllText(Path.Combine(TempDirectory, "Screens", "TitleScreen.Generated.cs")).ShouldContain("namespace UI");
         result.StandardError.ShouldContain(
-            "warning: Screens/TitleScreen.cs declares namespace MyGame.Screens, but the generated code for TitleScreen is in namespace UI");
+            "warning: Screens/TitleScreen.cs declares namespace MyGame.Screens, but the generated code for \"TitleScreen\" is in namespace UI");
         result.StandardError.ShouldContain("Change the file's namespace to UI.");
     }
 
@@ -201,7 +201,7 @@ public class CodegenElementNamespaceTests : GeneratedGameFolderTestBase
         CliTestHelper result = Codegen(gumx);
 
         result.StandardError.ShouldContain(
-            "warning: Screens/TitleScreen.cs has no namespace declaration, but the generated code for TitleScreen is in namespace MyGame.Screens");
+            "warning: Screens/TitleScreen.cs has no namespace declaration, but the generated code for \"TitleScreen\" is in namespace MyGame.Screens");
     }
 
     // Which namespace applies depends on the build's symbols, so codegen cannot tell and says nothing.

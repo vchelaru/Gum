@@ -571,7 +571,7 @@ public class Game1 : Game, IPreviewDefaultsTarget
         if (selectionChanged)
         {
             // A throwing build must not escape Update; the last good frame stays, reported once.
-            _failureLog.TryRun(ShowElement, $"could not show '{_selection.ElementName}'", Console.Error, _debugLog);
+            _failureLog.TryRun(ShowElement, $"could not show \"{_selection.ElementName}\"", Console.Error, _debugLog);
         }
     }
 
@@ -699,7 +699,7 @@ public class Game1 : Game, IPreviewDefaultsTarget
             _isElementMissing = true;
             UpdateWindowTitle(missingElement: true);
             _debugLog?.LogException("rebuild after a reload", exception);
-            Console.Error.WriteLine($"GumPreview: could not rebuild '{_selection.ElementName}' after a reload: {exception.Message}");
+            Console.Error.WriteLine($"GumPreview: could not rebuild \"{_selection.ElementName}\" after a reload: {exception.Message}");
         }
     }
 

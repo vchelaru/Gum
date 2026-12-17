@@ -46,12 +46,12 @@ public class UserProjectSettingsManager : IUserProjectSettingsManager
             if (_currentSettings == null)
             {
                 _currentSettings = new UserProjectSettings();
-                _outputManager.AddOutput($"Failed to deserialize user settings from {_currentFilePath}. Using defaults.");
+                _outputManager.AddOutput($"Failed to deserialize user settings from \"{_currentFilePath}\". Using defaults.");
             }
         }
         catch (Exception ex)
         {
-            _outputManager.AddError($"Error loading user settings from {_currentFilePath}: {ex.Message}. Using defaults.");
+            _outputManager.AddError($"Error loading user settings from \"{_currentFilePath}\": {ex.Message}. Using defaults.");
             _currentSettings = new UserProjectSettings();
         }
     }
@@ -78,7 +78,7 @@ public class UserProjectSettingsManager : IUserProjectSettingsManager
         }
         catch (Exception ex)
         {
-            _outputManager.AddError($"Error saving user settings to {_currentFilePath}: {ex.Message}");
+            _outputManager.AddError($"Error saving user settings to \"{_currentFilePath}\": {ex.Message}");
         }
     }
 

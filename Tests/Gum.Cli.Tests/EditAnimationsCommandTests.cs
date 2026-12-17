@@ -219,7 +219,7 @@ public class EditAnimationsCommandTests : BaseTestClass
             """);
 
         result.ExitCode.ShouldBe(1, result.StandardOutput + result.StandardError);
-        result.StandardOutput.ShouldContain("references state 'Pressed'");
+        result.StandardOutput.ShouldContain("references state \"Pressed\"");
         ReadProjectFiles(projectPath).ShouldBe(before);
     }
 

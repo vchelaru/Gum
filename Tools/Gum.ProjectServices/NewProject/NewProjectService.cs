@@ -136,7 +136,7 @@ public class NewProjectService : INewProjectService
         if (string.IsNullOrEmpty(targets.Name))
         {
             return Fail(NewProjectErrorKind.InvalidProjectName,
-                $"'{request.Path}' has no folder name to name the project after. Give a folder or project name.");
+                $"\"{request.Path}\" has no folder name to name the project after. Give a folder or project name.");
         }
 
         string? nameProblem = NewProjectNameRules.GetProblem(targets.Name, includeCodeProject: options.Platform != null);

@@ -340,7 +340,7 @@ public class BehaviorUndoStrategy : IUndoStrategy
 
         if (before.Name != after.Name)
         {
-            parts.Add($"Rename behavior: {before.Name} to {after.Name}");
+            parts.Add($"Rename behavior: \"{before.Name}\" to \"{after.Name}\"");
         }
 
         var beforeCategoryNames = before.Categories.Select(c => c.Name).ToHashSet();

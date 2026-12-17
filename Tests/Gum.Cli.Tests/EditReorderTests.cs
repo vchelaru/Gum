@@ -165,7 +165,7 @@ public class EditReorderTests : BaseTestClass
             """);
 
         result.ExitCode.ShouldNotBe(0);
-        (result.StandardOutput + result.StandardError).ShouldContain("Move it in Panel");
+        (result.StandardOutput + result.StandardError).ShouldContain("Move it in \"Panel\"");
     }
 
     [Fact]
@@ -189,10 +189,10 @@ public class EditReorderTests : BaseTestClass
     [InlineData("\"name\": \"A\"", "needs one of")]
     [InlineData("\"name\": \"A\", \"before\": \"B\", \"toFront\": true", "only one of")]
     [InlineData("\"name\": \"A\", \"before\": \"A\"", "itself")]
-    [InlineData("\"name\": \"A\", \"after\": \"Nope\"", "no instance named Nope")]
+    [InlineData("\"name\": \"A\", \"after\": \"Nope\"", "no instance named \"Nope\"")]
     [InlineData("\"name\": \"A\", \"toFront\": false", "must be true")]
-    [InlineData("\"name\": \"Nope\", \"toFront\": true", "no instance named Nope")]
-    [InlineData("\"name\": \"A\", \"index\": 4", "index 4 is out of range: A has 4 siblings counting itself, so use 0 to 3")]
+    [InlineData("\"name\": \"Nope\", \"toFront\": true", "no instance named \"Nope\"")]
+    [InlineData("\"name\": \"A\", \"index\": 4", "index 4 is out of range: \"A\" has 4 siblings counting itself, so use 0 to 3")]
     [InlineData("\"name\": \"A\", \"index\": -1", "out of range")]
     [InlineData("\"name\": \"A\", \"index\": 1, \"toBack\": true", "only one of before, after, toFront, toBack, index")]
     [InlineData("\"name\": \"A\", \"index\": 1.5", "\"index\" must be a whole number")]
@@ -344,15 +344,15 @@ public class EditReorderTests : BaseTestClass
             """);
 
         result.ExitCode.ShouldNotBe(0);
-        (result.StandardOutput + result.StandardError).ShouldContain("cannot move to Mood");
+        (result.StandardOutput + result.StandardError).ShouldContain("cannot move to \"Mood\"");
     }
 
     [Theory]
     [InlineData("\"name\": \"Small\", \"category\": \"Size\"", "needs one of")]
     [InlineData("\"name\": \"Small\", \"category\": \"Size\", \"after\": \"Medium\", \"toEnd\": true", "only one of")]
-    [InlineData("\"name\": \"Small\", \"category\": \"Size\", \"after\": \"Happy\"", "has no state named Happy")]
-    [InlineData("\"name\": \"Small\", \"category\": \"Size\", \"toCategory\": \"Nope\"", "no category named Nope")]
-    [InlineData("\"name\": \"Small\", \"category\": \"Mood\", \"toStart\": true", "has no state named Small")]
+    [InlineData("\"name\": \"Small\", \"category\": \"Size\", \"after\": \"Happy\"", "has no state named \"Happy\"")]
+    [InlineData("\"name\": \"Small\", \"category\": \"Size\", \"toCategory\": \"Nope\"", "no category named \"Nope\"")]
+    [InlineData("\"name\": \"Small\", \"category\": \"Mood\", \"toStart\": true", "has no state named \"Small\"")]
     [InlineData("\"name\": \"Small\", \"category\": \"Size\", \"after\": \"Small\"", "itself")]
     public void MoveState_BadInput_IsRefusedWithAMessage(string fields, string expected)
     {

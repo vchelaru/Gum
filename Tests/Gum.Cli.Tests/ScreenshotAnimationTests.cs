@@ -79,7 +79,7 @@ public class ScreenshotAnimationTests : BaseTestClass
             "--backend", "skia", "--animation", "Shrink");
 
         result.ExitCode.ShouldBe(1, result.Transcript);
-        result.StandardError.ShouldContain("Bar has no animation named Shrink. Its animations: Grow.");
+        result.StandardError.ShouldContain("\"Bar\" has no animation named \"Shrink\". Its animations: Grow.");
     }
 
     [Theory]

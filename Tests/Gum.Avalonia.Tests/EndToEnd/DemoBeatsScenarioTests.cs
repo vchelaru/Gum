@@ -51,7 +51,7 @@ public class DemoBeatsScenarioTests
 
         // A Container from the screen's menu, then a Button, Label and TextBox dragged from the Components list.
         tree.RightClick(tree.NodeFor(screen));
-        tree.PickMenu("Add object to MainMenu", "Container");
+        tree.PickMenu("Add object to \"MainMenu\"", "Container");
         InstanceSave container = screen.Instances.Single();
         container.BaseType.ShouldBe("Container");
 

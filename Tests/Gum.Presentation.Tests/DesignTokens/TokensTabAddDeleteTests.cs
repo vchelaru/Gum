@@ -111,7 +111,7 @@ public class TokensTabAddDeleteTests : BaseTestClass
         _sut.AddToken(type);
 
         _promptTitle.ShouldBe(title);
-        _promptMessage.ShouldBe($"Name of the token in the {path.Substring(0, path.IndexOf('.'))} group of Design.tokens.json.");
+        _promptMessage.ShouldBe($"Name of the token in the {path.Substring(0, path.IndexOf('.'))} group of \"Design.tokens.json\".");
         File.ReadAllText(_tokenPath).ShouldContain(written);
         _sut.SelectedRow!.Path.ShouldBe(path);
         _sut.HistoryItems.ShouldBe(new[] { "Add " + path });
@@ -139,7 +139,7 @@ public class TokensTabAddDeleteTests : BaseTestClass
 
         _sut.DeleteToken(Row("numbers.padding"));
 
-        _shownMessage.ShouldBe("Delete numbers.padding? These rows will lose their value and show GUM0051:\n" +
+        _shownMessage.ShouldBe("Delete \"numbers.padding\"? These rows will lose their value and show GUM0051:\n" +
             "• Components/Card · Background.Width\n• Components/Card · Height");
         File.ReadAllText(_tokenPath).ShouldBe(Tokens);
 

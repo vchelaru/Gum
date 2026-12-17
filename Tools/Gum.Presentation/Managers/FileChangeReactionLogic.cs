@@ -831,7 +831,7 @@ namespace Gum.Managers
             }
             catch (Exception ex)
             {
-                _guiCommands.PrintOutput($"Error reloading project after external change to {file}: {ex.Message}");
+                _guiCommands.PrintOutput($"Error reloading project after external change to \"{file}\": {ex.Message}");
                 return;
             }
 
@@ -1284,7 +1284,7 @@ namespace Gum.Managers
         /// unsaved edits in the tool (Auto Save off).
         /// </summary>
         public static string BuildUnsavedChangesPromptMessage(string name, string relativeFile) =>
-            $"{relativeFile} was changed outside Gum, and {name} has unsaved changes.\n\n" +
+            $"\"{relativeFile}\" was changed outside Gum, and \"{name}\" has unsaved changes.\n\n" +
             "Reload it from disk and lose your changes, or keep your version? " +
             "If you keep it, your next save overwrites the change made outside Gum.";
 

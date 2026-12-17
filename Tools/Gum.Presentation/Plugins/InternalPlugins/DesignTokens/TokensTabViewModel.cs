@@ -414,7 +414,7 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
             !string.IsNullOrEmpty(file.Path) && string.Equals(FullPathOf(project, file.Path), fullPath, comparison));
         if (listed != null)
         {
-            _dialogService.ShowMessage($"{Path.GetFileName(listed.Path)} is already in the project as {listed.Alias}.");
+            _dialogService.ShowMessage($"\"{Path.GetFileName(listed.Path)}\" is already in the project as \"{listed.Alias}\".");
             return;
         }
         if (!FileManager.IsRelativeTo(fullPath, directory + Path.DirectorySeparatorChar))
@@ -435,7 +435,7 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
                 string copy = Path.Combine(directory, Path.GetFileName(fullPath));
                 if (File.Exists(copy))
                 {
-                    _dialogService.ShowMessage($"The project folder already has a file named {Path.GetFileName(copy)}. Pick that file, or rename one of them.");
+                    _dialogService.ShowMessage($"The project folder already has a file named \"{Path.GetFileName(copy)}\". Pick that file, or rename one of them.");
                     return;
                 }
                 byte[] bytes;
@@ -445,7 +445,7 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
                 {
-                    _dialogService.ShowMessage($"Could not read {Path.GetFileName(fullPath)}: {exception.Message}");
+                    _dialogService.ShowMessage($"Could not read \"{Path.GetFileName(fullPath)}\": {exception.Message}");
                     return;
                 }
                 if (!_writer.TryWriteFile(copy, bytes, out string? error))
@@ -460,7 +460,7 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
         string defaultAlias = fileName.EndsWith(".tokens.json", StringComparison.OrdinalIgnoreCase)
             ? fileName.Substring(0, fileName.Length - ".tokens.json".Length)
             : Path.GetFileNameWithoutExtension(fileName);
-        string? alias = _dialogService.GetUserString($"Alias for {fileName}. Rows use it as {{Alias:colors.primary}}.", "Add Token File",
+        string? alias = _dialogService.GetUserString($"Alias for \"{fileName}\". Rows use it as {{Alias:colors.primary}}.", "Add Token File",
             new GetUserStringOptions
             {
                 InitialValue = defaultAlias,
@@ -761,7 +761,7 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
         };
         Func<TokenDocument, TokenEditResult> Add(string name) => document => DesignTokenTypeGroups.AddToken(document, type, group + "." + name, valueJson);
         string fullPath = SelectedFile.FullPath;
-        string? name = _dialogService.GetUserString($"Name of the token in the {group} group of {Path.GetFileName(SelectedFile.Path)}.",
+        string? name = _dialogService.GetUserString($"Name of the token in the {group} group of \"{Path.GetFileName(SelectedFile.Path)}\".",
             $"New {header} Token", new GetUserStringOptions
             {
                 InitialValue = string.Empty,
@@ -795,7 +795,7 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
         List<string> aliases = _allRows.Where(item => item.IsToken && item.AliasTarget == row.Path).Select(item => item.Path).ToList();
         if (aliases.Count > 0)
         {
-            sections.Add($"The following aliases in {Path.GetFileName(SelectedFile.Path)} will be updated:" +
+            sections.Add($"The following aliases in \"{Path.GetFileName(SelectedFile.Path)}\" will be updated:" +
                 string.Concat(aliases.Select(alias => "\n• " + alias)));
         }
         return string.Join("\n\n", sections);
@@ -870,7 +870,7 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
             sections.Add($"{Path.GetFileName(SelectedFile.FullPath)} is outside the project folder, so other projects that use it are not rewritten.");
         }
         return sections.Count == 0 ||
-            _dialogService.ShowYesNoMessage($"Are you sure you want to {verb} {row.Path} to {newPath}?\n\n{string.Join("\n\n", sections)}",
+            _dialogService.ShowYesNoMessage($"Are you sure you want to {verb} \"{row.Path}\" to \"{newPath}\"?\n\n{string.Join("\n\n", sections)}",
                 verb == "move" ? "Move Token?" : "Rename Token?");
     }
 
@@ -1019,7 +1019,7 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
         IReadOnlyList<DesignTokenUsage> usages = Usages(row);
         if (usages.Count > 0)
         {
-            string message = $"Delete {row.Path}? These rows will lose their value and show GUM0051:\n" +
+            string message = $"Delete \"{row.Path}\"? These rows will lose their value and show GUM0051:\n" +
                 string.Join("\n", usages.Select(usage => "• " + usage.Describe()));
             MessageDialogStyle style = new MessageDialogStyle { AffirmativeText = "Delete", NegativeText = "Cancel" };
             if (_dialogService.ShowMessage(message, "Delete Token", style) != MessageDialogResult.Affirmative)

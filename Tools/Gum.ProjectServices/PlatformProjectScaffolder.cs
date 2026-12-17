@@ -220,25 +220,25 @@ public class PlatformProjectScaffolder : IPlatformProjectScaffolder
     {
         if (!ValidProjectName.IsMatch(projectName))
         {
-            return $"'{projectName}' is not a valid project name. Use letters, digits, '_', '-' and '.', starting with a letter or '_'.";
+            return $"\"{projectName}\" is not a valid project name. Use letters, digits, '_', '-' and '.', starting with a letter or '_'.";
         }
 
         if (ReservedProjectNames.Contains(projectName, StringComparer.OrdinalIgnoreCase))
         {
-            return $"'{projectName}' is a Gum package name. Pick another project name.";
+            return $"\"{projectName}\" is a Gum package name. Pick another project name.";
         }
 
         // The Program class that top-level statements create in the global namespace clashes (CS0101) with a
         // root namespace of the same name.
         if (NameRules.ToCSharpIdentifier(projectName) == "Program")
         {
-            return $"'{projectName}' is reserved. Pick another project name.";
+            return $"\"{projectName}\" is reserved. Pick another project name.";
         }
 
         // A project named like a package it references fails to restore with NU1108 (a cycle).
         if (GetReferencedPackageIds(platform).Contains(projectName, StringComparer.OrdinalIgnoreCase))
         {
-            return $"'{projectName}' is a package the project uses. Pick another project name.";
+            return $"\"{projectName}\" is a package the project uses. Pick another project name.";
         }
 
         return null;

@@ -71,7 +71,7 @@ public class FormsTemplateCreator : IFormsTemplateCreator
 
         if (!File.Exists(themeProjectPath))
         {
-            throw new InvalidOperationException($"Theme project not found: '{themeProjectPath}'.");
+            throw new InvalidOperationException($"Theme project not found: \"{themeProjectPath}\".");
         }
 
         List<string> copiedPaths = new List<string>();

@@ -42,15 +42,15 @@ public partial class ProjectEditService
             ?? project.Components.FirstOrDefault(item => item.Name == name)
             ?? throw (project.StandardElements.Any(item => item.Name == name)
                 ? new EditException($"{name} is a standard element, which cannot be renamed.")
-                : new EditException($"The project has no Screen or Component named {name}."));
+                : new EditException($"The project has no Screen or Component named \"{name}\"."));
 
         if (newName == name)
         {
-            throw new EditException($"{name} is already named {newName}.");
+            throw new EditException($"\"{name}\" is already named \"{newName}\".");
         }
         if (string.Equals(newName, name, StringComparison.OrdinalIgnoreCase))
         {
-            throw new EditException($"{newName} differs from {name} only in letter case, which file systems that ignore case cannot rename in one step. Rename it to a different name first.");
+            throw new EditException($"\"{newName}\" differs from \"{name}\" only in letter case, which file systems that ignore case cannot rename in one step. Rename it to a different name first.");
         }
 
         int slash = newName.LastIndexOf('/');
@@ -69,15 +69,15 @@ public partial class ProjectEditService
         string name = GetString(operation, "name");
         string newName = GetString(operation, "newName");
         InstanceSave instance = element.GetInstance(name)
-            ?? throw new EditException($"{element.Name} has no instance named {name}.");
+            ?? throw new EditException($"\"{element.Name}\" has no instance named \"{name}\".");
 
         if (instance.DefinedByBase)
         {
-            throw new EditException($"{name} is defined by {element.BaseType}. Rename it there and {element.Name} follows.");
+            throw new EditException($"\"{name}\" is defined by \"{element.BaseType}\". Rename it there and \"{element.Name}\" follows.");
         }
         if (newName == name)
         {
-            throw new EditException($"{name} is already named {newName}.");
+            throw new EditException($"\"{name}\" is already named \"{newName}\".");
         }
         if (!_nameValidator.IsInstanceNameValid(newName, instance, element, out string? whyNotValid))
         {
@@ -97,16 +97,16 @@ public partial class ProjectEditService
             : null;
         StateSave state = (category?.States ?? element.States).FirstOrDefault(item => item.Name == name)
             ?? throw new EditException(category == null
-                ? $"{element.Name} has no uncategorized state named {name}."
-                : $"{element.Name}'s category {category.Name} has no state named {name}.");
+                ? $"\"{element.Name}\" has no uncategorized state named \"{name}\"."
+                : $"\"{element.Name}\"'s category \"{category.Name}\" has no state named \"{name}\".");
 
         if (state == element.DefaultState)
         {
-            throw new EditException($"{name} is the default state of {element.Name}, which cannot be renamed.");
+            throw new EditException($"\"{name}\" is the default state of \"{element.Name}\", which cannot be renamed.");
         }
         if (newName == name)
         {
-            throw new EditException($"{name} is already named {newName}.");
+            throw new EditException($"\"{name}\" is already named \"{newName}\".");
         }
         if (!_nameValidator.IsStateNameValid(newName, category, state, out string? whyNotValid))
         {
@@ -125,7 +125,7 @@ public partial class ProjectEditService
 
         if (newName == name)
         {
-            throw new EditException($"{name} is already named {newName}.");
+            throw new EditException($"\"{name}\" is already named \"{newName}\".");
         }
         if (ProjectRenamer.GetWhyCategoryCannotBeRenamed(category, _stateRemoval.GetBehaviorsNeedingCategory(category, element as ComponentSave)) is { } whyNot)
         {
@@ -151,11 +151,11 @@ public partial class ProjectEditService
         VariableSave? custom = variables.FirstOrDefault(item => item.Name == name && item.IsCustomVariable);
         VariableSave? exposed = custom == null ? variables.FirstOrDefault(item => item.ExposedAsName == name) : null;
         VariableSave variable = custom ?? exposed
-            ?? throw new EditException($"{element.Name} has no custom variable or exposed variable named {name}.");
+            ?? throw new EditException($"\"{element.Name}\" has no custom variable or exposed variable named \"{name}\".");
 
         if (newName == name)
         {
-            throw new EditException($"{name} is already named {newName}.");
+            throw new EditException($"\"{name}\" is already named \"{newName}\".");
         }
         if (!_nameValidator.IsVariableNameValid(newName, element, variable, out string? whyNotValid))
         {
@@ -170,7 +170,7 @@ public partial class ProjectEditService
         string name = GetString(operation, "name");
         string newName = GetString(operation, "newName");
         BehaviorSave behavior = project.Behaviors.FirstOrDefault(item => item.Name == name)
-            ?? throw new EditException($"The project has no behavior named {name}.");
+            ?? throw new EditException($"The project has no behavior named \"{name}\".");
 
         if (StandardFormsBehaviorNames.All.Contains(name))
         {
@@ -183,7 +183,7 @@ public partial class ProjectEditService
         }
         if (newName == name)
         {
-            throw new EditException($"{name} is already named {newName}.");
+            throw new EditException($"\"{name}\" is already named \"{newName}\".");
         }
         if (!new NameRules().IsBehaviorNameValid(newName, behavior, project.Behaviors, out string? whyNotValid))
         {

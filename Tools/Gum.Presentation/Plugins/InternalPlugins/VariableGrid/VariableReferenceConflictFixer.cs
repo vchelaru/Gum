@@ -97,8 +97,8 @@ public class VariableReferenceConflictFixer : IVariableReferenceConflictFixer
     /// <inheritdoc/>
     public string GetActionLabel(VariableReferenceConflict conflict)
     {
-        string label = $"Set {GetUnqualifiedName(conflict)} to {FormatValue(conflict.NewValue)}";
-        return conflict.State.Name == "Default" ? label : $"{label} in {conflict.State.Name}";
+        string label = $"Set \"{GetUnqualifiedName(conflict)}\" to {FormatValue(conflict.NewValue)}";
+        return conflict.State.Name == "Default" ? label : $"{label} in \"{conflict.State.Name}\"";
     }
 
     private static string GetUnqualifiedName(VariableReferenceConflict conflict) =>

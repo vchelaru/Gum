@@ -57,7 +57,7 @@ public class HeadlessCodeGenerationService : IHeadlessCodeGenerationService
 
         if (generatedFileName == null)
         {
-            _logger.PrintError($"Generated file name could not be determined for {element.Name}");
+            _logger.PrintError($"Generated file name could not be determined for \"{element.Name}\"");
             return false;
         }
 

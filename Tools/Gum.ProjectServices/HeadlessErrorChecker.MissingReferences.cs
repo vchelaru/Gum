@@ -40,7 +40,7 @@ public partial class HeadlessErrorChecker
                 string reportKey = instanceName!;
                 if (FindInstanceInInheritance(element, instanceName!) == null)
                 {
-                    missingText = $"{element.Name} has no instance named {instanceName}";
+                    missingText = $"\"{element.Name}\" has no instance named \"{instanceName}\"";
                 }
                 else
                 {
@@ -57,7 +57,7 @@ public partial class HeadlessErrorChecker
                 if (missingText != null && reported.Add(reportKey))
                 {
                     errors.Add(Error(element, "GUM0027",
-                        $"{element.Name} sets {variable.Name} in state {state.Name}, but {missingText}. The value is ignored.",
+                        $"\"{element.Name}\" sets \"{variable.Name}\" in state \"{state.Name}\", but {missingText}. The value is ignored.",
                         new StateVariableDetails { StateName = state.Name, VariableName = variable.Name, VariableType = variable.Type },
                         ErrorSeverity.Warning));
                 }
@@ -186,7 +186,7 @@ public partial class HeadlessErrorChecker
                 if (reported.Add(variable.Name + "|" + type))
                 {
                     errors.Add(Error(element, "GUM0028",
-                        $"{variable.Name} in state {state.Name} has the type {type}, which is not a known type or state category.",
+                        $"\"{variable.Name}\" in state \"{state.Name}\" has the type {type}, which is not a known type or state category.",
                         new StateVariableDetails { StateName = state.Name, VariableName = variable.Name, VariableType = type },
                         ErrorSeverity.Warning));
                 }
@@ -213,7 +213,7 @@ public partial class HeadlessErrorChecker
                     && ComponentVariableType.IsComponentVariable(element, variable))
                 {
                     errors.Add(Error(element, "GUM0049",
-                        $"{variable.Name} in state {state.Name} names the component {componentName}, which the project does not have.",
+                        $"\"{variable.Name}\" in state \"{state.Name}\" names the component \"{componentName}\", which the project does not have.",
                         new StateVariableDetails { StateName = state.Name, VariableName = variable.Name, VariableType = variable.Type },
                         ErrorSeverity.Warning));
                 }

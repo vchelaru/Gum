@@ -140,6 +140,33 @@ public class EditCommandsTests : BaseTestClass
     }
 
     [Fact]
+    public void AskToDeleteState_ShouldQuoteTheStateNameInTheConfirmation()
+    {
+        ComponentSave component = new ComponentSave { Name = "MyComponent" };
+        component.States.Add(new StateSave { Name = "Default", ParentContainer = component });
+        StateSave hover = new StateSave { Name = "Hover", ParentContainer = component };
+        StateSaveCategory category = new StateSaveCategory { Name = "Interaction" };
+        category.States.Add(hover);
+        component.Categories.Add(category);
+
+        _mocker.GetMock<Gum.Plugins.IPluginManager>()
+            .Setup(p => p.GetDeleteStateResponse(hover, component))
+            .Returns(new Gum.Responses.DeleteResponse { ShouldDelete = true });
+        _referenceFinder
+            .Setup(r => r.GetReferencesToState(hover, "Hover", component, category))
+            .Returns(new StateReferences());
+        string? shown = null;
+        _dialogService
+            .Setup(d => d.ShowMessage(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<MessageDialogStyle?>()))
+            .Callback<string, string?, MessageDialogStyle?>((message, _, _) => shown = message)
+            .Returns(MessageDialogResult.Negative);
+
+        _editCommands.AskToDeleteState(hover, component);
+
+        shown.ShouldBe("Are you sure you want to delete the state \"Hover\"?");
+    }
+
+    [Fact]
     public void AskToRenameState_PassesValidatorThatUsesNameVerifier()
     {
         // Rename state must validate as the user types, like Rename Behavior/Rename Instance --

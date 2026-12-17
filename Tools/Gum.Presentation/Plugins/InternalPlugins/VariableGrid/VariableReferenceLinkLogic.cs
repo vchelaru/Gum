@@ -107,7 +107,7 @@ public class VariableReferenceLinkLogic : IVariableReferenceLinkLogic
         {
             _selectedState.SelectedStateSave = setting.FirstState;
             _focusRow?.Invoke(memberName);
-        }, ToolTip: $"Select {setting.Category.Name}/{setting.FirstState.Name}", Start: starts[index])).ToList();
+        }, ToolTip: $"Select \"{setting.Category.Name}/{setting.FirstState.Name}\"", Start: starts[index])).ToList();
     }
 
     /// <inheritdoc/>
@@ -199,7 +199,7 @@ public class VariableReferenceLinkLogic : IVariableReferenceLinkLogic
             _selectedState.SelectElementAndInstance(element, instance);
             _selectedState.SelectedStateSave = state;
             _focusRow?.Invoke(instance == null ? variableName : instance.Name + "." + variableName);
-        }, ToolTip: $"Select {element.Name}/{state.Name}", Start: prefix.Length);
+        }, ToolTip: $"Select \"{element.Name}/{state.Name}\"", Start: prefix.Length);
         return new ReferenceDeclaration(prefix + location, link);
     }
 

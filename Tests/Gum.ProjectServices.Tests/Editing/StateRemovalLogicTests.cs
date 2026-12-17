@@ -67,10 +67,10 @@ public class StateRemovalLogicTests : BaseTestClass
         logic.GetWhyCannotRemoveState(button.GetDefaultStateOrThrow(), button)
             .ShouldBe("This state cannot be removed because it is the default state.");
         logic.GetWhyCannotRemoveState(buttonCategory.States[0], button)
-            .ShouldBe("The state Pushed cannot be removed because it is needed by the behavior \"ButtonBehavior\"");
+            .ShouldBe("The state \"Pushed\" cannot be removed because it is needed by the behavior \"ButtonBehavior\"");
         logic.GetWhyCannotRemoveState(buttonCategory.States[1], button).ShouldBeNull();
         logic.GetWhyCannotRemoveCategory(buttonCategory, button)
-            .ShouldBe("The category ButtonCategory cannot be removed because it is needed by the behavior \"ButtonBehavior\"");
+            .ShouldBe("The category \"ButtonCategory\" cannot be removed because it is needed by the behavior \"ButtonBehavior\"");
         logic.GetWhyCannotRemoveCategory(looks, button).ShouldBeNull();
     }
 
@@ -89,7 +89,7 @@ public class StateRemovalLogicTests : BaseTestClass
         StateSaveCategory buttonCategory = EditingTestProject.AddCategory(button, "ButtonCategory", "Pushed");
 
         CreateLogic().GetWhyCannotRemoveState(buttonCategory.States[0], button)
-            .ShouldBe("The state Pushed cannot be removed because it is needed by the following behavior(s):\nButtonBehavior\nToggleBehavior");
+            .ShouldBe("The state \"Pushed\" cannot be removed because it is needed by the following behavior(s):\nButtonBehavior\nToggleBehavior");
     }
 
 }

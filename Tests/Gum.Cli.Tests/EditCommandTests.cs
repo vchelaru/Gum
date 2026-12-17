@@ -392,7 +392,24 @@ public class EditCommandTests : BaseTestClass
         CliTestHelper result = CliTestHelper.Run("edit", projectPath, operations);
 
         result.ExitCode.ShouldBe(1);
-        (result.StandardOutput + result.StandardError).ShouldContain("Size comes from Hud; edit it there");
+        (result.StandardOutput + result.StandardError).ShouldContain("\"Size\" comes from \"Hud\"; edit it there");
+    }
+
+    [Fact]
+    public void Edit_InstanceTheElementLacks_QuotesBothNamesInTheError()
+    {
+        string projectPath = CreateEmptyProject();
+        string operations = WriteOperations("""
+            { "version": 1, "operations": [
+              { "op": "addComponent", "name": "Hud", "baseType": "Container" },
+              { "op": "removeInstance", "element": "Hud", "name": "Missing" }
+            ] }
+            """);
+
+        CliTestHelper result = CliTestHelper.Run("edit", projectPath, operations);
+
+        result.ExitCode.ShouldBe(1);
+        (result.StandardOutput + result.StandardError).ShouldContain("\"Hud\" has no instance named \"Missing\".");
     }
 
     [Fact]
@@ -913,24 +930,24 @@ public class EditCommandTests : BaseTestClass
     [InlineData("""{ "op": "exposeVariable", "element": "Hud", "instance": "Label", "variable": "Nope", "name": "LabelNope" }""", "Nope")]
     [InlineData("""{ "op": "exposeVariable", "element": "Hud", "instance": "Label", "variable": "Text", "name": "Name" }""", "Name cannot be used because it is a built-in Gum property")]
     [InlineData("""{ "op": "exposeVariable", "element": "Hud", "instance": "Label", "variable": "Text", "name": "locked" }""", "locked cannot be used because it is a built-in Gum property")]
-    [InlineData("""{ "op": "exposeVariable", "element": "Hud", "instance": "Label", "variable": "Text", "name": "Parent" }""", "The variable name Parent is already used")]
-    [InlineData("""{ "op": "exposeVariable", "element": "Hud", "instance": "Label", "variable": "Text", "name": "Width" }""", "The variable name Width is already used")]
-    [InlineData("""{ "op": "exposeVariable", "element": "Hud", "instance": "Label", "variable": "Text", "name": "X" }""", "The variable name X is already used")]
-    [InlineData("""{ "op": "exposeVariable", "element": "Hud", "instance": "Label", "variable": "Text", "name": "Visible" }""", "The variable name Visible is already used")]
-    [InlineData("""{ "op": "exposeVariable", "element": "Hud", "instance": "Label", "variable": "Text", "name": "State" }""", "The variable name State is already used")]
+    [InlineData("""{ "op": "exposeVariable", "element": "Hud", "instance": "Label", "variable": "Text", "name": "Parent" }""", "The variable name \"Parent\" is already used")]
+    [InlineData("""{ "op": "exposeVariable", "element": "Hud", "instance": "Label", "variable": "Text", "name": "Width" }""", "The variable name \"Width\" is already used")]
+    [InlineData("""{ "op": "exposeVariable", "element": "Hud", "instance": "Label", "variable": "Text", "name": "X" }""", "The variable name \"X\" is already used")]
+    [InlineData("""{ "op": "exposeVariable", "element": "Hud", "instance": "Label", "variable": "Text", "name": "Visible" }""", "The variable name \"Visible\" is already used")]
+    [InlineData("""{ "op": "exposeVariable", "element": "Hud", "instance": "Label", "variable": "Text", "name": "State" }""", "The variable name \"State\" is already used")]
     [InlineData("""{ "op": "exposeVariable", "element": "Hud", "instance": "Label", "variable": "Text", "name": "DefaultChildContainer" }""", "DefaultChildContainer cannot be used because it is a built-in Gum property")]
-    [InlineData("""{ "op": "addVariable", "element": "Hud", "name": "Width", "type": "float" }""", "Hud already has a variable named Width; use setVariable to set it.")]
+    [InlineData("""{ "op": "addVariable", "element": "Hud", "name": "Width", "type": "float" }""", "\"Hud\" already has a variable named \"Width\"; use setVariable to set it.")]
     [InlineData("""{ "op": "addVariable", "element": "Hud", "name": "Speed", "type": "Vector2" }""", "Vector2")]
     [InlineData("""{ "op": "setVariable", "element": "Hud", "name": "Label.Widht", "value": 1 }""", "Label.Widht")]
     [InlineData("""{ "op": "setVariable", "element": "Hud", "name": "State", "value": 5 }""", "5 is not a state name")]
     [InlineData("""{ "op": "removeInstance", "element": "Hud", "name": "Nope" }""", "Nope")]
-    [InlineData("""{ "op": "removeScreen", "name": "Hud" }""", "no Screen named Hud")]
-    [InlineData("""{ "op": "removeComponent", "name": "Nope" }""", "no Component named Nope")]
+    [InlineData("""{ "op": "removeScreen", "name": "Hud" }""", "no Screen named \"Hud\"")]
+    [InlineData("""{ "op": "removeComponent", "name": "Nope" }""", "no Component named \"Nope\"")]
     [InlineData("""{ "op": "removeState", "element": "Hud", "name": "Default" }""", "default state")]
     [InlineData("""{ "op": "removeCategory", "element": "Hud", "name": "Size" }""", "Size")]
     [InlineData("""{ "op": "removeVariable", "element": "Hud", "name": "Width" }""", "custom variable")]
     [InlineData("""{ "op": "clearVariable", "element": "Hud", "name": "Height" }""", "Height")]
-    [InlineData("""{ "op": "unexposeVariable", "element": "Hud", "name": "Nope" }""", "no variable exposed as Nope")]
+    [InlineData("""{ "op": "unexposeVariable", "element": "Hud", "name": "Nope" }""", "no variable exposed as \"Nope\"")]
     [InlineData("""{ "op": "extractToComponent", "element": "Hud", "instance": "Nope", "name": "NopeComponent", "replace": true }""", "Nope")]
     [InlineData("""{ "op": "extractToComponent", "element": "Hud", "instance": "Label", "name": "Text", "replace": true }""", "Text")]
     [InlineData("""{ "op": "setVariableReferences", "element": "Hud", "instance": "Label", "lines": [ "Widht = 4" ] }""", "Widht")]
@@ -991,7 +1008,7 @@ public class EditCommandTests : BaseTestClass
         // A variable on an instance inside another instance is not something the tool stores, so it is refused.
         result.ExitCode.ShouldBe(1);
         result.StandardError.ShouldContain("HudInstance.Label.Text");
-        result.StandardError.ShouldContain("set Label.Text on Hud");
+        result.StandardError.ShouldContain("set \"Label.Text\" on \"Hud\"");
         ReadProjectFiles(projectPath).ShouldBe(before);
     }
 }

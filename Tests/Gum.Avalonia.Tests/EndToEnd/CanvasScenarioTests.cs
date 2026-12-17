@@ -1010,7 +1010,7 @@ public class CanvasScenarioTests
 
             canvas.Project.Dialogs.AnswerNext<ChoiceDialogViewModel>(dialog =>
             {
-                dialog.SelectedValue = dialog.OptionValues.Single(option => option.StartsWith("Set source file on Existing", StringComparison.Ordinal));
+                dialog.SelectedValue = dialog.OptionValues.Single(option => option.StartsWith("Set source file on \"Existing", StringComparison.Ordinal));
                 return true;
             });
             canvas.DropOnCanvas(canvas.WindowPointOf(330, 330), FileDrop(texture));
@@ -1040,7 +1040,7 @@ public class CanvasScenarioTests
 
             canvas.Project.Dialogs.AnswerNext<ChoiceDialogViewModel>(dialog =>
             {
-                dialog.SelectedValue = dialog.OptionValues.Single(option => option.StartsWith("Set source file on Existing", StringComparison.Ordinal));
+                dialog.SelectedValue = dialog.OptionValues.Single(option => option.StartsWith("Set source file on \"Existing", StringComparison.Ordinal));
                 return true;
             });
             canvas.DropOnCanvas(canvas.WindowPointOf(330, 330), FileDrop(texture));

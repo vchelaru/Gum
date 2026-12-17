@@ -52,7 +52,7 @@ internal class MainSvgExportPlugin : CorePriorityPlugin
     {
         bool isExportable = _svgExportMenuLogic.GetIsExportable(out var element);
 
-        _exportSvgMenuItem.Header = isExportable ? $"Export {element!.Name} to SVG" : "Export to SVG";
+        _exportSvgMenuItem.Header = isExportable ? $"Export \"{element!.Name}\" to SVG" : "Export to SVG";
         _exportSvgMenuItem.IsEnabled = isExportable;
     }
 

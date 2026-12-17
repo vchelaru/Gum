@@ -390,7 +390,7 @@ public class FileCommands : IFileCommands
             ? "the new project"
             : Path.GetFileNameWithoutExtension(project.FullFileName);
         MessageDialogResult result = _dialogService.ShowMessage(
-            $"Save changes to {projectName}?\n\nChanges that are not saved will be lost.",
+            $"Save changes to \"{projectName}\"?\n\nChanges that are not saved will be lost.",
             UnsavedChangesTitle,
             new MessageDialogStyle { AffirmativeText = "Save", AlternativeText = "Don't Save", NegativeText = "Cancel" });
 

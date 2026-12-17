@@ -429,7 +429,7 @@ public class ProjectManager : IProjectManager, IDeleteProjectProvider, ICopyPast
 
         if (!string.IsNullOrEmpty(errors))
         {
-            _dialogService.ShowMessage("Errors loading " + fileName + "\n\n" + errors);
+            _dialogService.ShowMessage("Errors loading \"" + fileName + "\"\n\n" + errors);
 
             // If the file doesn't exist, that's okay we will let the user still work - it's not like they can overwrite a file that doesn't exist
             // But if it does exist, we want to be careful and not allow overwriting because they could be wiping out good data
@@ -688,7 +688,7 @@ public class ProjectManager : IProjectManager, IDeleteProjectProvider, ICopyPast
             }
 
             var result = _dialogService.ShowYesNoMessage(
-                "The following standard is missing: " + element.Name + "  Recreate it?", "Recreate " + element.Name + "?");
+                "The following standard is missing: \"" + element.Name + "\"  Recreate it?", "Recreate \"" + element.Name + "\"?");
 
             if (result)
             {

@@ -40,7 +40,7 @@ public class ComponentDuplicateScenarioTests
 
         tree.Dialogs.AnswerNextUserString("CardCopy");
         tree.RightClick(tree.NodeFor(card));
-        tree.PickMenu("Duplicate Card");
+        tree.PickMenu("Duplicate \"Card\"");
 
         ComponentSave copy = tree.Project.Project.Components.Single(component => component.Name == "CardCopy");
         Serialize(copy).ShouldBe(Serialize(card).Replace("<Name>Card</Name>", "<Name>CardCopy</Name>"));

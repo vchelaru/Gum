@@ -99,11 +99,11 @@ public class AddInstanceLogic : IAddInstanceLogic
     {
         if (_projectRestrictions.IsInstanceTypeBlocked(elementToAdd))
         {
-            return $"The project does not support {elementToAdd.Name} objects";
+            return $"The project does not support \"{elementToAdd.Name}\" objects";
         }
         if (asChild && _projectRestrictions.IsHierarchyBlockedFor(elementToAdd))
         {
-            return $"The project does not support parenting {elementToAdd.Name} objects";
+            return $"The project does not support parenting \"{elementToAdd.Name}\" objects";
         }
         return null;
     }
