@@ -17,6 +17,9 @@ internal sealed class RecordingFilePickers : IFilePickers
 
     public List<string> Answer { get; set; }
 
+    /// <summary>When set, every picker fails with this, as Avalonia's picker does on a selection it cannot wrap.</summary>
+    public Exception? Throw { get; set; }
+
     /// <summary>The window each picker was opened over, in order.</summary>
     public List<TopLevel> Owners { get; }
 
@@ -30,20 +33,20 @@ internal sealed class RecordingFilePickers : IFilePickers
     {
         Owners.Add(owner);
         LastOpenFile = request;
-        return Task.FromResult<IReadOnlyList<string>>(Answer.ToList());
+        return Throw == null ? Task.FromResult<IReadOnlyList<string>>(Answer.ToList()) : Task.FromException<IReadOnlyList<string>>(Throw);
     }
 
     public Task<string?> SaveFileAsync(TopLevel owner, SaveFilePickerRequest request)
     {
         Owners.Add(owner);
         LastSaveFile = request;
-        return Task.FromResult(Answer.FirstOrDefault());
+        return Throw == null ? Task.FromResult(Answer.FirstOrDefault()) : Task.FromException<string?>(Throw);
     }
 
     public Task<string?> OpenFolderAsync(TopLevel owner, OpenFolderPickerRequest request)
     {
         Owners.Add(owner);
         LastOpenFolder = request;
-        return Task.FromResult(Answer.FirstOrDefault());
+        return Throw == null ? Task.FromResult(Answer.FirstOrDefault()) : Task.FromException<string?>(Throw);
     }
 }
