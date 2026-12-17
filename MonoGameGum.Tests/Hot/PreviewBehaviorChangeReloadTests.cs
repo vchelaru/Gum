@@ -85,6 +85,49 @@ public class PreviewBehaviorChangeReloadTests : BaseTestClass
         FormsControlOf(world).ShouldBeOfType<Button>();
     }
 
+    private class GameWidgetRuntime : Gum.GueDeriving.ContainerRuntime
+    {
+        public GameWidgetRuntime(bool fullInstantiation = true, bool tryCreateFormsObject = true)
+            : base()
+        {
+        }
+    }
+
+    [Fact]
+    public void ButtonBehaviorRemoved_ARuntimeTypeTheGameRegistered_IsKeptByTheRebuild()
+    {
+        PreviewAccuracy3World world = Boot(widgetIsButton: true);
+        ElementSaveExtensions.RegisterGueInstantiationType("Widgets/Widget", typeof(GameWidgetRuntime), overwriteIfAlreadyExists: true);
+
+        world.Save(project => Component(project, "Widgets/Widget").Behaviors.Clear());
+
+        world.Find("Widget1").ShouldBeOfType<GameWidgetRuntime>();
+    }
+
+    [Fact]
+    public void ReloadThatThrowsAfterTheProjectSwap_PutsThePreviousProjectsRegistrationsBack()
+    {
+        PreviewAccuracy3World world = Boot(widgetIsButton: true);
+        GumProjectSave before = ObjectFinder.Self.GumProjectSave!;
+        world.Manager = new GumHotReloadManager(
+            GumService.ApplyProjectTextureFilter,
+            (_, _) => throw new System.InvalidOperationException("animation boom"),
+            _ => { },
+            () => world.Now)
+        {
+            RegisterProjectRuntimeTypes = Gum.Forms.FormsUtilities.ReregisterFromFileFormRuntimeDefaults
+        };
+        world.Manager.Start(world.Gumx);
+        world.Manager.Stop();
+
+        world.Save(project => Component(project, "Widgets/Widget").Behaviors.Clear());
+        world.Settle();
+
+        ObjectFinder.Self.GumProjectSave.ShouldBeSameAs(before);
+        (Component(before, "Widgets/Widget").ToGraphicalUiElement() as InteractiveGue)!.FormsControlAsObject
+            .ShouldBeOfType<Button>("the project in the finder still has the behavior, so the registrations must match it");
+    }
+
     [Fact]
     public void UnrelatedEdit_OfAButtonComponent_DoesNotRebuild()
     {
