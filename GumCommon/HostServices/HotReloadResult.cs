@@ -70,7 +70,13 @@ public enum HotReloadIssueKind
     /// An instance is of a component that already contains it, directly or through other components.
     /// It was not created, as a restart would not create it.
     /// </summary>
-    InstanceLoop
+    InstanceLoop,
+
+    /// <summary>
+    /// A screen or component gained or lost a Forms behavior. Visuals already on screen keep the Forms
+    /// control they were built with until a restart.
+    /// </summary>
+    BehaviorsChanged
 }
 
 /// <summary>One thing a reload reported, with the same text that is written to the console.</summary>

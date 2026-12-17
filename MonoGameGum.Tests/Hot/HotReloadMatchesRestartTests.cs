@@ -209,6 +209,67 @@ public class HotReloadMatchesRestartTests : BaseTestClass
         result.IsClean.ShouldBeTrue();
     }
 
+    private static readonly string[] Button = { Gum.DataTypes.Behaviors.StandardFormsBehaviorNames.ButtonBehaviorName };
+
+    // Widget1 is an instance of Widgets/Widget on the shown screen, so each of these is also the
+    // "instance on a screen of a component whose behavior changed" case.
+    [Fact]
+    public void BehaviorRemoved_IsListed_BecauseTheVisualKeepsTheFormsControlItWasBuiltWith()
+    {
+        HotReloadResult result = Edit(new SweepSpec { WidgetBehaviors = Button }, new SweepSpec());
+
+        HotReloadIssue issue = ShouldHaveOneIssue(result, HotReloadIssueKind.BehaviorsChanged);
+        issue.ElementName.ShouldBe("Widgets/Widget");
+        issue.Message.ShouldBe(
+            "Hot reload: 'Widgets/Widget' changed its behaviors; visuals already on screen keep the behaviors they were built with until you restart.");
+        _printed.ShouldBe(new[] { issue.Message });
+    }
+
+    [Fact]
+    public void BehaviorAdded_IsListed() =>
+        ShouldHaveOneIssue(Edit(new SweepSpec(), new SweepSpec { WidgetBehaviors = Button }), HotReloadIssueKind.BehaviorsChanged)
+            .ElementName.ShouldBe("Widgets/Widget");
+
+    [Fact]
+    public void BehaviorRemoved_IsListedEveryReloadWhileItStaysStale_AndNotOnceItIsPutBack()
+    {
+        Edit(new SweepSpec { WidgetBehaviors = Button }, new SweepSpec());
+
+        SaveAndReload(new SweepSpec { BoxX = 9 });
+
+        ShouldHaveOneIssue(_results.Last(), HotReloadIssueKind.BehaviorsChanged);
+        _printed.Count.ShouldBe(1, "printed once, but the second result still lists it");
+
+        SaveAndReload(new SweepSpec { BoxX = 9, WidgetBehaviors = Button });
+
+        _results.Last().IsClean.ShouldBeTrue("the behaviors are back to the ones the visuals were built with");
+    }
+
+    [Fact]
+    public void BehaviorsReordered_IsClean()
+    {
+        string[] both = { Button[0], Gum.DataTypes.Behaviors.StandardFormsBehaviorNames.ToggleBehaviorName };
+
+        Edit(new SweepSpec { WidgetBehaviors = both }, new SweepSpec { WidgetBehaviors = both.Reverse().ToArray() })
+            .IsClean.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void NonFormsBehaviorAdded_IsClean_BecauseOnlyFormsBehaviorsDecideHowAVisualIsBuilt() =>
+        Edit(new SweepSpec(), new SweepSpec { WidgetBehaviors = new[] { "SomeBehavior" } }).IsClean.ShouldBeTrue();
+
+    [Fact]
+    public void UnrelatedEdit_OfAComponentWithABehavior_IsClean() =>
+        Edit(new SweepSpec { WidgetBehaviors = Button }, new SweepSpec { WidgetBehaviors = Button, BoxX = 33, WidgetRed = 31 })
+            .IsClean.ShouldBeTrue();
+
+    // A base component's behaviors do not pick the derived component's Forms control, but the walk
+    // reports each layer of the shown visual, so the change is listed (one needless rebuild in Preview).
+    [Fact]
+    public void BehaviorAddedToABaseComponent_IsListedForTheBase() =>
+        ShouldHaveOneIssue(Edit(new SweepSpec(), new SweepSpec { BaseBehaviors = Button }), HotReloadIssueKind.BehaviorsChanged)
+            .ElementName.ShouldBe("Widgets/Base");
+
     private static SweepSpec Screens(string? screenBase, bool baseBLikeA = false) =>
         new SweepSpec { WithBaseScreens = true, ScreenBase = screenBase, BaseBLikeA = baseBLikeA };
 
