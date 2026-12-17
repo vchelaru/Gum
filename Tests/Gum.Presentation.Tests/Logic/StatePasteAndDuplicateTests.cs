@@ -5,6 +5,7 @@ using Gum.Logic;
 using Gum.Managers;
 using Gum.Plugins;
 using Gum.ProjectServices.Editing;
+using Gum.PropertyGridHelpers;
 using Gum.Services;
 using Gum.ToolCommands;
 using Gum.ToolStates;
@@ -45,6 +46,8 @@ public class StatePasteAndDuplicateTests : BaseTestClass
         _mocker.Use<ICircularReferenceManager>(new CircularReferenceManager(ObjectFinder.Self));
         _mocker.Use<IStateCreationLogic>(new StateCreationLogic());
         _mocker.Use<IInstanceCreationLogic>(new InstanceCreationLogic());
+        _mocker.Use<ICategoryVariablePropagator>(new CategoryVariablePropagator());
+        _mocker.Use<IVariableInCategoryPropagationLogic>(_mocker.CreateInstance<VariableInCategoryPropagationLogic>());
         _mocker.Use<IElementCommands>(_mocker.CreateInstance<ElementCommands>());
 
         _copyPasteLogic = _mocker.CreateInstance<CopyPasteLogic>();
@@ -153,6 +156,26 @@ public class StatePasteAndDuplicateTests : BaseTestClass
         fromCategory.States.Single().Variables.Count.ShouldBe(2, "the source keeps its variables");
         _lastSelectedState.ShouldBe(pasted);
         _mocker.GetMock<IUndoManager>().Verify(x => x.RequestLock(), Times.Once);
+    }
+
+    [Fact]
+    public void Paste_FillsInVariablesTheTargetCategorySets_AtTheirDefault_AndKeepsItsOwnValues()
+    {
+        StateSave source = State("Hover", null, 10);
+        ComponentSave from = Component("From", out StateSaveCategory fromCategory, source);
+        StateSave first = State("A", null, 1);
+        first.Variables.Add(new VariableSave { Name = "Height", Type = "float", Value = 4f, SetsValue = true });
+        ComponentSave to = Component("To", out StateSaveCategory toCategory, first);
+        to.DefaultState.GetVariableSave("Height")!.Value = 7f;
+        Select(from, fromCategory, source);
+        _copyPasteLogic.OnCopy(CopyType.State);
+        Select(to, toCategory, first);
+
+        _copyPasteLogic.OnPaste(CopyType.State);
+
+        StateSave pasted = toCategory.States.Single(item => item.Name == "Hover");
+        pasted.GetValue("Height").ShouldBe(7f, "a variable the category sets is added at the element's default");
+        pasted.GetValue("Width").ShouldBe(10f, "the pasted state's own value is kept");
     }
 
     [Theory]
