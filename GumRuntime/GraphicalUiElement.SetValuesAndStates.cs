@@ -2148,11 +2148,18 @@ public partial class GraphicalUiElement
     /// States are looked up by name in the current categories, so a state the edited file changed
     /// applies its new values, and a state or category that no longer exists is skipped.
     /// </summary>
-    internal void ReapplyAppliedCategoryStatesRecursive(bool skipCodeCreated = false)
+    /// <param name="skipCodeCreated">Skips visuals made in code (no element, no instance).</param>
+    /// <param name="reapplies">
+    /// When given, only the state variables it accepts are applied again (and only their explicit values put back
+    /// over them); the rest keep their live values, such as one set in code. A state with an <c>Apply</c> delegate
+    /// is applied in full.
+    /// </param>
+    internal void ReapplyAppliedCategoryStatesRecursive(bool skipCodeCreated = false,
+        Func<GraphicalUiElement, string, StateSave, VariableSave, bool>? reapplies = null)
     {
         for (int i = 0; i < Children.Count; i++)
         {
-            Children[i].ReapplyAppliedCategoryStatesRecursive(skipCodeCreated);
+            Children[i].ReapplyAppliedCategoryStatesRecursive(skipCodeCreated, reapplies);
         }
 
         // A visual made in code (no element, no instance) took its states from code, which a reload does not touch.
@@ -2165,6 +2172,25 @@ public partial class GraphicalUiElement
             {
                 // Re-applying is not a new decision about the state, so a build-time state stays one.
                 bool isBuildTime = _buildTimeCategoryStates?.Contains(applied.Key) == true;
+                if (reapplies != null && TryGetCategory(applied.Key, out StateSaveCategory? category)
+                    && category.States.FindByName(applied.Value) is { Apply: null } state)
+                {
+                    StateSave subset = new StateSave { Name = state.Name, ParentContainer = state.ParentContainer };
+                    foreach (VariableSave variable in state.Variables)
+                    {
+                        if (reapplies(this, applied.Key, state, variable))
+                        {
+                            subset.Variables.Add(variable);
+                        }
+                    }
+                    subset.VariableLists.AddRange(state.VariableLists);
+                    if (subset.Variables.Count > 0 || subset.VariableLists.Count > 0)
+                    {
+                        ApplyState(subset);
+                        ReassertContainerOverrides(applied.Key, applied.Value, subset);
+                    }
+                    continue;
+                }
                 ApplyState(applied.Key, applied.Value);
                 if (isBuildTime) { _buildTimeCategoryStates!.Add(applied.Key); }
                 ReassertContainerOverrides(applied.Key, applied.Value);
@@ -2181,13 +2207,15 @@ public partial class GraphicalUiElement
     // A state code applied at runtime (Highlighted on hover) is neither, and keeps beating those values.
     private HashSet<string>? _buildTimeCategoryStates;
 
-    internal void ReassertContainerOverrides(string categoryName, string stateName)
+    // appliedVariables, when given, is the part of the state that was applied; only its values are put back.
+    internal void ReassertContainerOverrides(string categoryName, string stateName, StateSave? appliedVariables = null)
     {
         if (mCategories == null || !mCategories.TryGetValue(categoryName, out StateSaveCategory? category)
-            || category.States.FindByName(stateName) is not { } state)
+            || category.States.FindByName(stateName) is not { } fullState)
         {
             return;
         }
+        StateSave state = appliedVariables ?? fullState;
 
         string stateVariable = categoryName + "State";
         bool reassert = false;
