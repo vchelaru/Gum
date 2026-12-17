@@ -307,6 +307,40 @@ public class FileChangeReloadDependentsTests : BaseTestClass
         GetValue(ReaderComponent, "Background.Red").ShouldBe(200);
     }
 
+    // leftSideStored: the reference's left side has a stored value, so reading it reaches the right side's
+    // RecursiveVariableFinder (the GUM-5 stack) instead of looking the left side's type up on the instance.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DeferDependentUpdates_BeforeTheScopeCloses_ShouldLetTheBackgroundCheckReadTheReloadedElement(bool leftSideStored)
+    {
+        // Sentry GUM-5. The unsaved-changes prompt for a later file in the batch pumps the dispatcher, so the
+        // background error check can collect fonts from an element reloaded earlier in the same batch.
+        ElementSave styles = BuildSource(isScreen: false, "Styles", fillRed: 21);
+        if (leftSideStored)
+        {
+            styles.DefaultState!.Variables.Add(new VariableSave { Name = "Primary.FillGreen", Type = "int", Value = 21, SetsValue = true });
+        }
+        // A reference reading the element's own state, which the collector resolves through that state.
+        styles.DefaultState!.VariableLists.Add(new VariableListSave<string>
+        {
+            Name = "Primary.VariableReferences",
+            Type = "string",
+            Value = new List<string> { "FillGreen = Primary.FillRed" },
+        });
+        Arrange(styles);
+        EditFillRedOnDisk(styles, 7);
+        Gum.Bundle.FontReferenceCollector collector = new(instance => ObjectFinder.Self.GetElementSave(instance));
+
+        using (_reaction.DeferDependentUpdates())
+        {
+            Reload(styles);
+
+            ElementSave reloaded = ObjectFinder.Self.GetElementSave("Styles")!;
+            Should.NotThrow(() => collector.Collect(_project, new[] { reloaded }));
+        }
+    }
+
     private sealed class SynchronousDispatcher : IDispatcher
     {
         public void Invoke(Action action) => action();
