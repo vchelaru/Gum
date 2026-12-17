@@ -69,6 +69,31 @@ public class InstancePropertyInCategoryStateScenarioTests
         Flag(button.GetInstance("Background")!, memberName).ShouldBeTrue();
     }
 
+    [AvaloniaTheory]
+    [InlineData("Locked")]
+    [InlineData("IsSlot")]
+    public void TogglingInstanceFlag_WithTwoInstancesInCategoryState_SetsBoth_AndOneUndoRevertsBoth(string memberName)
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        (ComponentSave button, InstanceSave background, StateSave enabled) = SetInStateMarkerScenarioTests.BuildButton(grid);
+        InstanceSave label = grid.Project.AddInstance(button, "Label", "Text");
+        grid.Select(button);
+        grid.Select(background, label);
+        grid.Select(enabled);
+
+        grid.Member(memberName).IsReadOnly.ShouldBeFalse();
+        grid.Editor<AvaloniaDataUi.Controls.CheckBoxDisplay>(memberName).CheckBox.IsChecked = true;
+        grid.Settle();
+
+        Flag(background, memberName).ShouldBeTrue();
+        Flag(label, memberName).ShouldBeTrue();
+
+        grid.Undo();
+
+        Flag(button.GetInstance("Background")!, memberName).ShouldBeFalse();
+        Flag(button.GetInstance("Label")!, memberName).ShouldBeFalse();
+    }
+
     private static bool Flag(InstanceSave instance, string memberName) =>
         memberName == "Locked" ? instance.Locked : instance.IsSlot;
 }
