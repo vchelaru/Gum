@@ -1173,6 +1173,7 @@ public class GumProjectSave
                     Screens.Remove(oldScreen);
                 }
                 Screens.Add(newScreen);
+                                SetParentContainers(newScreen);
             }
         }
         else if (element is ComponentSave oldComponent)
@@ -1186,6 +1187,7 @@ public class GumProjectSave
             {
                 Components.Remove(oldComponent);
                 Components.Add(newComonent);
+                                SetParentContainers(newComonent);
             }
         }
         else if (element is StandardElementSave oldStandardElement)
@@ -1199,7 +1201,24 @@ public class GumProjectSave
             {
                 StandardElements.Remove(oldStandardElement);
                 StandardElements.Add(newStandardElement);
+                                SetParentContainers(newStandardElement);
             }
+        }
+    }
+
+    /// <summary>
+    /// Points a reloaded element's states and instances at it, so code reading the project before the
+    /// next <c>Initialize</c> (a file-watch batch defers it) can resolve their variables.
+    /// </summary>
+    private static void SetParentContainers(ElementSave element)
+    {
+        foreach (Variables.StateSave state in element.AllStates)
+        {
+            state.ParentContainer = element;
+        }
+        foreach (InstanceSave instance in element.Instances)
+        {
+            instance.ParentContainer = element;
         }
     }
 
