@@ -300,18 +300,24 @@ public class PluginManager : IPluginManager, IUndoPluginNotifier, IDeletePluginN
     public void ProjectSave(GumProjectSave savedProject) =>
         CallMethodOnPlugin(plugin => plugin.CallProjectSave(savedProject));
 
+    /// <summary>
+    /// Builds the canvas object for an element. A throw here comes from the element's data (a value
+    /// the runtime object cannot take), not from a broken plugin, so it is not caught: it reaches the
+    /// caller, which reports it, and the plugin stays enabled to build the element again once the
+    /// value is fixed (#9336).
+    /// </summary>
     public GraphicalUiElement? CreateGraphicalUiElement(ElementSave elementSave)
     {
         GraphicalUiElement? toReturn = null;
-        CallMethodOnPlugin(plugin =>
+#if !TEST
+        foreach (PluginBase plugin in InitializedPlugins.OrderBy(item => !(item is IPriorityPlugin)).ToArray())
         {
-            var internalGue = plugin.CallCreateGraphicalUiElement(elementSave);
-
-            if(internalGue != null)
+            if (PluginContainers.TryGetValue(plugin, out PluginContainer? container) && container.IsEnabled)
             {
-                toReturn = internalGue;
+                toReturn = plugin.CallCreateGraphicalUiElement(elementSave) ?? toReturn;
             }
-        });
+        }
+#endif
         return toReturn;
     }
 

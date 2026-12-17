@@ -270,6 +270,7 @@ public class StateScenarioTests
         tree.ThrowIfCrashed();
         states.Shown().ShouldBe(new[] { "Size: Big, Small", "Looks: Pressed" });
         states.ShowsBehaviorMarker(states.ItemFor("Looks")).ShouldBeFalse();
+        Tabs.Select(Tab("Behaviors"));
         behaviors.SelectedBehavior = behaviors.AddedBehaviors.Single();
         states.Input.Layout();
 
@@ -280,6 +281,61 @@ public class StateScenarioTests
 
         tree.AssertOracles();
     }
+
+    [AvaloniaFact]
+    [Trait("Feature", "STATE-017")]
+    public void TheBehaviorMarkers_ShowOnlyWhileTheBehaviorsTabIsInFront()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        tree.Dialogs.AnswerNextUserString("Clickable");
+        tree.RightClick(tree.RootNode("Behaviors"));
+        tree.PickMenu("Add Behavior");
+        StatesTabHarness states = tree.States;
+        tree.Dialogs.AnswerNext<AddCategoryDialogViewModel>(dialog => { dialog.Value = "Looks"; return true; });
+        states.ClickNewCategory();
+        tree.Dialogs.AnswerNext<AddStateDialogViewModel>(dialog => { dialog.Value = "Pressed"; return true; });
+        states.ClickAddState(states.ItemFor("Looks"));
+
+        ComponentSave button = tree.Project.AddComponent("Button");
+        ComponentSave other = tree.Project.AddComponent("Other");
+        tree.Click(tree.NodeFor(button));
+        BehaviorsViewModel behaviors = BehaviorsTab();
+        behaviors.EditCommand.Execute(null);
+        behaviors.AllBehaviors.Single(item => item.Name == "Clickable").IsChecked = true;
+        behaviors.ConfirmEditCommand.Execute(null);
+        tree.ThrowIfCrashed();
+
+        AvaloniaPluginTab behaviorsTab = Tab("Behaviors");
+        AvaloniaPluginTab variablesTab = Tab("Variables");
+        behaviorsTab.Location.ShouldBe(variablesTab.Location, "the two tabs share a region, so one hides the other");
+        Tabs.Select(behaviorsTab);
+        behaviors.SelectedBehavior = behaviors.AddedBehaviors.Single();
+        states.Input.Layout();
+        states.ShowsBehaviorMarker(states.ItemFor("Looks")).ShouldBeTrue();
+        states.ShowsBehaviorMarker(states.ItemFor("Looks", "Pressed")).ShouldBeTrue();
+
+        Tabs.Select(variablesTab);
+        states.Input.Layout();
+        states.ShowsBehaviorMarker(states.ItemFor("Looks")).ShouldBeFalse("the Behaviors tab is behind the Variables tab");
+        states.ShowsBehaviorMarker(states.ItemFor("Looks", "Pressed")).ShouldBeFalse();
+
+        Tabs.Select(behaviorsTab);
+        states.Input.Layout();
+        behaviors.SelectedBehavior.ShouldBe(behaviors.AddedBehaviors.Single(), "leaving the tab keeps the behavior selected");
+        states.ShowsBehaviorMarker(states.ItemFor("Looks")).ShouldBeTrue("back on the Behaviors tab");
+        states.ShowsBehaviorMarker(states.ItemFor("Looks", "Pressed")).ShouldBeTrue();
+
+        tree.Click(tree.NodeFor(other));
+        tree.Click(tree.NodeFor(button));
+        states.Input.Layout();
+        states.ShowsBehaviorMarker(states.ItemFor("Looks")).ShouldBeFalse("selecting another element clears the behavior selection");
+
+        tree.AssertOracles();
+    }
+
+    private static AvaloniaTabManager Tabs => (AvaloniaTabManager)TestAppBuilder.Services.GetRequiredService<ITabManager>();
+
+    private static AvaloniaPluginTab Tab(string title) => Tabs.AllTabs.Single(tab => tab.Title == title);
 
     /// <summary>The view model behind the head's Behaviors tab.</summary>
     private static BehaviorsViewModel BehaviorsTab() =>

@@ -65,6 +65,7 @@ Hot reload is focused on Gum element definitions. The following are **not** auto
 * **Shader files**: when a file that a container's `SourceShaderFile` points at changes (any extension), the shader is compiled again and assigned to every container using it. The element tree is not rebuilt. A file the shader `#include`s reloads it too, when the shader loads through `UseShadowDusk()` on MonoGame, KNI, FNA or Skia (raylib and Slang `import` are not tracked). When a save does not compile, or the file is empty, locked or deleted, Gum reports a `ReloadFailed` issue and the containers keep the last shader that loaded. Saving a fixed file applies it.
 * **Images that changed size**: an image replaced with one of another size keeps showing the old art until the game restarts. So does a compressed image such as `.dds`, and any image when `LoaderManager.Self.CacheTextures` is `false`. Gum reports the file as a `ReloadFailed` issue, so `MatchesRestart` is `false`, and lists it in every later result until the game restarts.
 * **SVG and Lottie files (Skia)**: a changed `.svg` that an SvgRuntime shows, or a Lottie `.json` that a LottieAnimationRuntime plays, keeps showing the old document until the game restarts. Gum reports it as a `ReloadFailed` issue.
+* **Forms behaviors on existing visuals**: a visual already on screen keeps the Forms control it was built with when its component gains or loses a behavior such as `ButtonBehavior`. A visual created after the reload uses the saved behaviors. Gum reports a `BehaviorsChanged` issue.
 * **Animation files**: `.ganx` animation definitions are not reloaded.
 * **Runtime state on existing instances**: a reload applies the variables the project changed and leaves the rest alone, so a value your code set (e.g., `Text` or `Width`) stays unless the project changed that variable. See [Preserving Runtime State](#preserving-runtime-state) below.
 
@@ -179,6 +180,7 @@ Every reload's result lists every issue that reload had, including one an earlie
 | `BaseElementMissing` | A screen or component derives from an element that is not in the project. Visuals already on screen keep what they inherited from it. | `false` |
 | `ExposedVariableChanged` | A component changed which variables it exposes. Instances already on screen keep the exposure they were built with. | `false` |
 | `StandardElementChanged` | The default state of a standard element changed. Instances already on screen keep their old values. | `false` |
+| `BehaviorsChanged` | A screen or component gained or lost a Forms behavior. Visuals already on screen keep the Forms control they were built with. Visuals created after the reload get the new one. | `false` |
 
 An issue that makes `MatchesRestart` `false` because the running tree is stale, such as `ShownElementGone` or `ComponentBaseTypeChanged`, is listed in every result until a restart or until an edit puts the definition back.
 

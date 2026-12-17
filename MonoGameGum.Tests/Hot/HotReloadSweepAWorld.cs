@@ -50,6 +50,8 @@ internal sealed record SweepSpec
     public bool OmitBaseComponent { get; init; }
     public bool WithMid { get; init; }
     public bool WithNewBase { get; init; }
+    public string[] WidgetBehaviors { get; init; } = Array.Empty<string>();
+    public string[] BaseBehaviors { get; init; } = Array.Empty<string>();
 }
 
 /// <summary>
@@ -142,6 +144,10 @@ internal sealed class SweepWorld : IDisposable
             AddInstance(baseComponent, "BaseDot", "ColoredRectangle");
             SetRed(baseComponent.DefaultState!, "BaseDot", 77);
         }
+        foreach (string behavior in spec.BaseBehaviors)
+        {
+            baseComponent.Behaviors.Add(new ElementBehaviorReference { BehaviorName = behavior });
+        }
         if (!spec.OmitBaseComponent)
         {
             project.Components.Add(baseComponent);
@@ -180,6 +186,10 @@ internal sealed class SweepWorld : IDisposable
                 look.States.Add(highlighted);
             }
             widget.Categories.Add(look);
+            foreach (string behavior in spec.WidgetBehaviors)
+            {
+                widget.Behaviors.Add(new ElementBehaviorReference { BehaviorName = behavior });
+            }
             project.Components.Add(widget);
         }
 

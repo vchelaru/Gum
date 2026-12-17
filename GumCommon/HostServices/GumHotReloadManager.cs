@@ -2,6 +2,7 @@
 #define XNALIKE
 #endif
 using Gum.DataTypes;
+using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Localization;
 using Gum.Managers;
@@ -223,6 +224,14 @@ public class GumHotReloadManager : IGumHotReloadManager
     /// whose tags use a design token (<c>[Color={Design:colors.level}]</c>) keeps the old token values after a reload.
     /// </summary>
     public Action<IText, GraphicalUiElement>? ReparseTextMarkup { get; set; }
+
+    /// <summary>
+    /// Registers again the runtime types the project in <see cref="ObjectFinder"/> picks for its elements (the Forms
+    /// control each component's behaviors choose). Called whenever a reload swaps the project in or back out, so a
+    /// visual built after the reload uses the saved behaviors. The registrations are host types, so each host
+    /// supplies it; without it a behavior change reaches new visuals only after a restart.
+    /// </summary>
+    public Action? RegisterProjectRuntimeTypes { get; set; }
 
     /// <inheritdoc/>
     public event Action? ReloadCompleted;
@@ -1279,6 +1288,18 @@ public class GumHotReloadManager : IGumHotReloadManager
         return applied;
     }
 
+    // Puts back the previous project's registrations after a failed apply; the failure being reported is the useful one.
+    private void TryRegisterProjectRuntimeTypes()
+    {
+        try
+        {
+            RegisterProjectRuntimeTypes?.Invoke();
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+        }
+    }
+
     private bool TryApplyReload(
         List<GraphicalUiElement> rootList, IReadOnlyCollection<string> changedFiles, List<HotReloadIssue> issues,
         string? fontFailure, bool fontsEvicted, out bool willRetry)
@@ -1301,6 +1322,8 @@ public class GumHotReloadManager : IGumHotReloadManager
         {
             newProject.Initialize();
             ObjectFinder.Self.GumProjectSave = newProject;
+            // Before the diff, so an instance it creates gets the control its component's saved behaviors pick.
+            RegisterProjectRuntimeTypes?.Invoke();
 
             // Re-apply the project's texture filter so editing it in the tool carries over on reload
             // (issue #3199). On XNALIKE this takes effect on the next Draw; on raylib it affects
@@ -1339,6 +1362,7 @@ public class GumHotReloadManager : IGumHotReloadManager
             if (previousProject != null)
             {
                 _applyProjectTextureFilter(previousProject);
+                TryRegisterProjectRuntimeTypes();
             }
 
             // What the walk found before it threw was not printed yet.
@@ -2373,7 +2397,7 @@ public class GumHotReloadManager : IGumHotReloadManager
     /// <summary>What the manager remembers between reloads about definitions the diff cannot apply.</summary>
     private sealed class ReloadMemory
     {
-        // The base type and exposed variables each changed element's visuals were built with. The diff re-points a visual at the new element, so without this the next reload
+        // The base type, exposed variables and Forms behaviors each changed element's visuals were built with. The diff re-points a visual at the new element, so without this the next reload
         // would see no change and stop listing a tree that is still stale.
         public Dictionary<string, DefinitionShape> BuiltShapes { get; } = new Dictionary<string, DefinitionShape>();
 
@@ -2381,19 +2405,26 @@ public class GumHotReloadManager : IGumHotReloadManager
         public HashSet<string> MissingElements { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     }
 
-    /// <summary>What a reload cannot apply to visuals that already exist: the base type and exposed variables.</summary>
-    private sealed record DefinitionShape(string BaseType, string Exposed)
+    /// <summary>
+    /// What a reload cannot apply to visuals that already exist: the base type, the exposed variables, and the
+    /// Forms behaviors (which pick the Forms control a visual is built with).
+    /// </summary>
+    private sealed record DefinitionShape(string BaseType, string Exposed, string Behaviors)
     {
         public static DefinitionShape Of(ElementSave element) => new DefinitionShape(
             element.BaseType ?? "",
             string.Join(";", (element.DefaultState?.Variables ?? new List<VariableSave>())
                 .Where(variable => !string.IsNullOrEmpty(variable.ExposedAsName))
                 .Select(variable => variable.Name + "=" + variable.ExposedAsName)
-                .OrderBy(entry => entry, StringComparer.Ordinal)));
+                .OrderBy(entry => entry, StringComparer.Ordinal)),
+            string.Join(";", element.Behaviors
+                .Select(behavior => behavior.BehaviorName)
+                .Where(name => name != null && StandardFormsBehaviorNames.All.Contains(name))
+                .OrderBy(name => name, StringComparer.Ordinal)));
     }
 
-    // Visuals are built with the element's base type and exposed variables, and the diff does not
-    // rebuild them. The element is listed for as long as its definition differs from the one the
+    // Visuals are built with the element's base type, exposed variables and Forms behaviors, and the
+    // diff does not rebuild them. The element is listed for as long as its definition differs from the one the
     // visuals were built with, and dropped from the list when an edit puts it back. Any change of the
     // base type counts, whatever the two bases contain: deciding that two bases are equivalent has
     // missed real differences, and a needless report costs one reload on a rare edit.
@@ -2415,7 +2446,8 @@ public class GumHotReloadManager : IGumHotReloadManager
         bool baseChanged = builtFrom.BaseType != now.BaseType
             && !IsPureRename(builtFrom.BaseType, now.BaseType, context);
         bool exposedChanged = builtFrom.Exposed != now.Exposed;
-        if (!baseGone && !baseChanged && !exposedChanged)
+        bool behaviorsChanged = builtFrom.Behaviors != now.Behaviors;
+        if (!baseGone && !baseChanged && !exposedChanged && !behaviorsChanged)
         {
             context.Memory.BuiltShapes.Remove(current.Name);
             return;
@@ -2450,6 +2482,14 @@ public class GumHotReloadManager : IGumHotReloadManager
                 HotReloadIssueKind.ExposedVariableChanged,
                 $"Hot reload: '{current.Name}' changed which variables it exposes; instances already on screen " +
                 "keep the exposure they were built with until you restart.",
+                current.Name));
+        }
+        if (behaviorsChanged)
+        {
+            context.ReportOnce("behaviors:" + current.Name, new HotReloadIssue(
+                HotReloadIssueKind.BehaviorsChanged,
+                $"Hot reload: '{current.Name}' changed its behaviors; visuals already on screen keep the behaviors " +
+                "they were built with until you restart.",
                 current.Name));
         }
     }

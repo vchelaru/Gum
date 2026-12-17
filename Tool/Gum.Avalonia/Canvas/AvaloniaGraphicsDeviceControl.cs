@@ -379,21 +379,7 @@ public class AvaloniaGraphicsDeviceControl : Grid, IDisposable, IRenderTargetFra
         double scale = RenderScaling;
         int width = ToPhysicalPixelSize(Bounds.Width, scale);
         int height = ToPhysicalPixelSize(Bounds.Height, scale);
-        float desiredFramesPerSecond = _frameLoop!.DesiredFramesPerSecond;
-        _frameLoop.DesiredFramesPerSecond = 0;
-        bool rendered;
-        try
-        {
-            rendered = _frameLoop.TryRenderFrame(width, height, this);
-        }
-        finally
-        {
-            // A failed frame drops the loop to its slow retry rate, which must stand.
-            if (!_frameLoop.Error.HasErrors)
-            {
-                _frameLoop.DesiredFramesPerSecond = desiredFramesPerSecond;
-            }
-        }
+        bool rendered = _frameLoop!.RenderFrameNow(width, height, this);
         if (rendered)
         {
             _frameGate.MarkDrawn(width, height);
@@ -401,6 +387,9 @@ public class AvaloniaGraphicsDeviceControl : Grid, IDisposable, IRenderTargetFra
         }
         return rendered;
     }
+
+    /// <summary>The error shown over the canvas, or null when none is.</summary>
+    internal string? ShownErrorMessage => _errorTextBlock.IsVisible ? _errorTextBlock.Text : null;
 
     /// <summary>Raised after each frame is drawn and pushed to the displayed bitmap.</summary>
     public event Action? FramePresented;

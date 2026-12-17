@@ -91,13 +91,48 @@ public static class TimelineLayout
         return itemWidth > 0 ? x - itemWidth / 2 : x;
     }
 
+    /// <summary>The closest two ticks are drawn, in pixels; denser ticks would fill the track solid.</summary>
+    public const double MinimumTickSpacing = 2;
+
+    private static readonly double[] TickIntervalSteps = { 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600 };
+
+    /// <summary>
+    /// The tick interval to draw: the smallest step of at least <paramref name="preferred"/> seconds
+    /// (0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600, then powers of ten beyond) that
+    /// keeps ticks <see cref="MinimumTickSpacing"/> pixels apart, so a long animation still shows ticks.
+    /// </summary>
+    public static double TickInterval(double preferred, double length, double width)
+    {
+        if (!double.IsFinite(length) || length <= 0 || width <= 0)
+        {
+            return preferred;
+        }
+        double minimum = Math.Max(preferred, MinimumTickSpacing * length / width);
+        foreach (double step in TickIntervalSteps)
+        {
+            if (step >= minimum)
+            {
+                return step;
+            }
+        }
+        // Past an hour, step by powers of ten; this runs at most a few hundred times for any finite length.
+        double interval = 10_000;
+        while (interval < minimum)
+        {
+            interval *= 10;
+        }
+        return interval;
+    }
+
     /// <summary>
     /// The x of each tick every <paramref name="interval"/> seconds from 0 to <paramref name="length"/>.
-    /// None when the interval is not positive or is not shorter than the animation.
+    /// None when the interval is not positive, is not shorter than the animation, or would put ticks
+    /// closer than <see cref="MinimumTickSpacing"/> pixels, so the count never exceeds the track's pixel
+    /// width however long the animation is.
     /// </summary>
     public static IEnumerable<double> TickPositions(double length, double interval, double width)
     {
-        if (interval <= 0 || length <= 0 || interval >= length)
+        if (interval <= 0 || length <= 0 || interval >= length || interval * width / length < MinimumTickSpacing)
         {
             yield break;
         }

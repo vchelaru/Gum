@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.Input;
 using Gum.DataTypes;
+using Gum.DataTypes.Behaviors;
 using Gum.Managers;
 using Gum.Mvvm;
 using Gum.ToolStates;
@@ -27,12 +28,43 @@ namespace Gum.Plugins.Behaviors
             get => Get<CheckListBehaviorItem?>();
             set
             {
-                if(Set(value) && ElementSave != null)
+                if (Set(value))
                 {
-                    var behaviorReference = ElementSave.Behaviors.FirstOrDefault(item => item.BehaviorName == value?.Name);
-
-                    _selectedState.SelectedBehaviorReference = behaviorReference;
+                    PublishSelectedBehaviorReference();
                 }
+            }
+        }
+
+        /// <summary>
+        /// Whether the Behaviors tab is in front. The States tab marks what the selected behavior
+        /// requires only while it is; the list keeps its selection either way.
+        /// </summary>
+        public bool IsTabInFront
+        {
+            get => Get<bool>();
+            set
+            {
+                if (Set(value))
+                {
+                    PublishSelectedBehaviorReference();
+                }
+            }
+        }
+
+        private void PublishSelectedBehaviorReference()
+        {
+            if (ElementSave == null)
+            {
+                return;
+            }
+
+            ElementBehaviorReference? reference = IsTabInFront
+                ? ElementSave.Behaviors.FirstOrDefault(item => item.BehaviorName == SelectedBehavior?.Name)
+                : null;
+
+            if (_selectedState.SelectedBehaviorReference != reference)
+            {
+                _selectedState.SelectedBehaviorReference = reference;
             }
         }
 

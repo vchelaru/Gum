@@ -44,7 +44,7 @@ internal sealed class CanvasHarness : IDisposable
     private static bool _isXnaInitialized;
 
     private readonly HeadlessWindowDriver _driver;
-    private Exception? _frameError;
+    private readonly List<Exception> _frameErrors = new List<Exception>();
     private Point _pointer;
 
     /// <summary>True when the canvas can be built here.</summary>
@@ -221,11 +221,25 @@ internal sealed class CanvasHarness : IDisposable
     {
         _driver.Layout();
         Canvas.RenderFrameNow();
-        if (_frameError != null)
+        if (_frameErrors.Count > 0)
         {
-            throw new InvalidOperationException("A canvas frame failed.", _frameError);
+            throw new InvalidOperationException("A canvas frame failed.", _frameErrors[0]);
         }
         Tree.ThrowIfCrashed();
+    }
+
+    /// <summary>
+    /// Draws one frame that is allowed to fail and returns the errors the canvas reported during it.
+    /// Unlike <see cref="Frame"/>, a failure here does not fail the next frame.
+    /// </summary>
+    public IReadOnlyList<Exception> FrameAllowingErrors()
+    {
+        _driver.Layout();
+        Canvas.RenderFrameNow();
+        List<Exception> errors = new List<Exception>(_frameErrors);
+        _frameErrors.Clear();
+        Tree.ThrowIfCrashed();
+        return errors;
     }
 
     /// <summary>The window point showing world position (<paramref name="worldX"/>, <paramref name="worldY"/>).</summary>
@@ -511,7 +525,7 @@ internal sealed class CanvasHarness : IDisposable
         Frame();
     }
 
-    private void HandleFrameError(Exception exception) => _frameError ??= exception;
+    private void HandleFrameError(Exception exception) => _frameErrors.Add(exception);
 
     // The rest of GumStartupSequence that ToolStartup leaves out: the wireframe's process-wide
     // settings, then the render surface. The tool gets there after the startup project has

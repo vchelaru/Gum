@@ -82,6 +82,59 @@ public class CanvasHostTests
         });
     }
 
+    // Lets every frame through and records the rate each one was checked against.
+    private sealed class RecordingThrottle : IFrameRateThrottle
+    {
+        public List<float> Rates { get; } = new List<float>();
+
+        public bool ShouldRenderFrame(double millisecondsSinceLastFrame, float desiredFramesPerSecond)
+        {
+            Rates.Add(desiredFramesPerSecond);
+            return true;
+        }
+    }
+
+    private sealed class ThrowingClient : IRenderTargetFrameClient
+    {
+        public bool IsThrowing = true;
+        public void PreDrawUpdate() { }
+        public void Draw()
+        {
+            if (IsThrowing)
+            {
+                throw new InvalidOperationException("draw failed");
+            }
+        }
+        public void Present(RenderTarget2D renderTarget) { }
+        public void ShowError(string? message) { }
+        public void ReportError(Exception exception) { }
+    }
+
+    // #9312: a failed draw retries at the slow rate, and the frame after it draws again returns to
+    // the desired rate.
+    [Fact]
+    public void FrameLoop_RetriesSlowlyWhileADrawFails_ThenReturnsToTheDesiredRate()
+    {
+        Assert.SkipUnless(HasDisplay, SkipReason);
+
+        OnUiThread(() =>
+        {
+            using GameRenderDeviceHost host = new GameRenderDeviceHost();
+            RecordingThrottle throttle = new RecordingThrottle();
+            RenderTargetFrameLoop loop = new RenderTargetFrameLoop(host, throttle) { DesiredFramesPerSecond = 30 };
+            ThrowingClient client = new ThrowingClient();
+
+            loop.TryRenderFrame(64, 48, client).ShouldBeFalse();
+            loop.TryRenderFrame(64, 48, client).ShouldBeFalse();
+            client.IsThrowing = false;
+            loop.TryRenderFrame(64, 48, client).ShouldBeTrue();
+            loop.TryRenderFrame(64, 48, client).ShouldBeTrue();
+
+            throttle.Rates.ShouldBe(new[] { 30f, 0.5f, 0.5f, 30f });
+            loop.DesiredFramesPerSecond.ShouldBe(30f);
+        });
+    }
+
     [Fact]
     public void TwoHosts_ShareOneDevice()
     {
