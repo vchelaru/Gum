@@ -58,7 +58,7 @@ public class BaseTypeChangeLogic : IBaseTypeChangeLogic
     {
         if (element is StandardElementSave)
         {
-            return $"{element.Name} is a standard element, which has no base type.";
+            return $"\"{element.Name}\" is a standard element, which has no base type.";
         }
         if (element.IsSourceFileMissing)
         {

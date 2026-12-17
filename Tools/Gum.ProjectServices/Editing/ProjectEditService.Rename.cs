@@ -41,7 +41,7 @@ public partial class ProjectEditService
         ElementSave element = (ElementSave?)project.Screens.FirstOrDefault(item => item.Name == name)
             ?? project.Components.FirstOrDefault(item => item.Name == name)
             ?? throw (project.StandardElements.Any(item => item.Name == name)
-                ? new EditException($"{name} is a standard element, which cannot be renamed.")
+                ? new EditException($"\"{name}\" is a standard element, which cannot be renamed.")
                 : new EditException($"The project has no Screen or Component named \"{name}\"."));
 
         if (newName == name)

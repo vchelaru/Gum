@@ -326,7 +326,7 @@ public partial class ProjectEditService : IProjectEditService
             && ProjectElementFinder.Find(project, element.GetString()!) is StandardElementSave standard)
         {
             throw new EditException(
-                $"{standard.Name} is a standard element, which has no instances or custom variables. Apply {op} to a Screen or Component.");
+                $"\"{standard.Name}\" is a standard element, which has no instances or custom variables. Apply {op} to a Screen or Component.");
         }
     }
 
@@ -646,7 +646,7 @@ public partial class ProjectEditService : IProjectEditService
         string newName = GetString(operation, "newName");
         if (project.StandardElements.Any(item => item.Name == name))
         {
-            throw new EditException($"{name} is a standard element. Standard elements cannot be duplicated.");
+            throw new EditException($"\"{name}\" is a standard element. Standard elements cannot be duplicated.");
         }
         ComponentSave source = project.Components.FirstOrDefault(item => item.Name == name)
             ?? throw new EditException($"The project has no Component named \"{name}\".");
@@ -861,7 +861,7 @@ public partial class ProjectEditService : IProjectEditService
         if (instanceName != null && element is StandardElementSave)
         {
             throw new EditException(
-                $"{element.Name} is a standard element, which has no instances. Remove \"instance\" to set the element's own references.");
+                $"\"{element.Name}\" is a standard element, which has no instances. Remove \"instance\" to set the element's own references.");
         }
         if (instanceName != null)
         {
@@ -937,7 +937,7 @@ public partial class ProjectEditService : IProjectEditService
 
     private static EditException MissingElement(GumProjectSave project, string name, string kind) =>
         new EditException(project.StandardElements.Any(item => item.Name == name)
-            ? $"{name} is a standard element, which cannot be removed."
+            ? $"\"{name}\" is a standard element, which cannot be removed."
             : $"The project has no {kind} named \"{name}\".");
 
     private static StateSaveCategory GetCategory(ElementSave element, string categoryName) =>
