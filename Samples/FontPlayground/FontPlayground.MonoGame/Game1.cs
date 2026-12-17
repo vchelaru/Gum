@@ -25,7 +25,7 @@ public class Game1 : Game
     // Issue #4317 manual-test rig: mouse wheel zooms the shared camera, magnifying both preview texts
     // uniformly (same as any zoomed Gum UI). _oversampledZoomPreviewText re-rasterizes itself
     // automatically at render time (TextRuntime.UpdateAutomaticFontOversampling, wired to Text.OnPreRender)
-    // and stays crisp at every zoom level with no input required, while _plainZoomPreviewText -- an
+    // once the zoom stops changing, with no input required, while _plainZoomPreviewText -- an
     // ordinary Text with no oversampling -- visibly blurs/pixelates under the same zoom, for comparison.
     // (#4302's original version of this rig required manually pressing R; that trigger no longer exists.)
     private TextRuntime _plainZoomPreviewText = null!;
@@ -191,8 +191,8 @@ public class Game1 : Game
             ApplyFractionalFontSize();
         }
 
-        // No manual trigger needed here -- _oversampledZoomPreviewText re-rasterizes itself every
-        // frame via TextRuntime.UpdateAutomaticFontOversampling, wired to Text.OnPreRender, which
+        // No manual trigger needed here -- _oversampledZoomPreviewText re-rasterizes itself once the
+        // zoom settles via TextRuntime.UpdateAutomaticFontOversampling, wired to Text.OnPreRender, which
         // reads this same camera's Zoom (issue #4317).
     }
 

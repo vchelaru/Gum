@@ -37,7 +37,7 @@ public class TextRuntimeOversampledFontCacheTests : BaseTestClass
     {
         // The shared oversampled fonts are static and keyed by name, so texts still using one would
         // hand it to the next test. Turning oversampling off puts each text back on its native font.
-        TextRuntime.PrebuiltFontClock = () => DateTime.UtcNow;
+        TextRuntime.OversamplingClock = () => DateTime.UtcNow;
         TextRuntime.UseFontOversampling = false;
         foreach (TextRuntime textRuntime in _texts)
         {
@@ -210,7 +210,7 @@ public class TextRuntimeOversampledFontCacheTests : BaseTestClass
     public void RegenerateOversampledFont_SizeMissingFromFontCache_ProbesOncePerSecondNotOncePerCall()
     {
         DateTime now = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-        TextRuntime.PrebuiltFontClock = () => now;
+        TextRuntime.OversamplingClock = () => now;
         int probes = 0;
         global::ToolsUtilities.FileManager.CustomGetStreamFromFile = name =>
         {
@@ -241,7 +241,7 @@ public class TextRuntimeOversampledFontCacheTests : BaseTestClass
     [Fact]
     public void RegenerateOversampledFont_MoreMissingSizesThanTheMissLimit_StillRemembersALaterMiss()
     {
-        TextRuntime.PrebuiltFontClock = () => new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        TextRuntime.OversamplingClock = () => new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         int lastSizeProbes = 0;
         global::ToolsUtilities.FileManager.CustomGetStreamFromFile = name =>
         {
@@ -267,7 +267,7 @@ public class TextRuntimeOversampledFontCacheTests : BaseTestClass
     public void RegenerateOversampledFont_SizeAppearsInFontCacheAfterTheRetryDelay_IsUsed()
     {
         DateTime now = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-        TextRuntime.PrebuiltFontClock = () => now;
+        TextRuntime.OversamplingClock = () => now;
         TextRuntime textRuntime = CreateText();
         textRuntime.RegenerateOversampledFont(2f).ShouldBeFalse();
 

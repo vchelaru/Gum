@@ -968,10 +968,10 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         && CustomSetPropertyOnRenderableType.InMemoryFontCreator != null;
 #endif
 
-#if XNALIKE
-    // Test seam for the retry delay below.
-    internal static Func<DateTime> PrebuiltFontClock = () => DateTime.UtcNow;
+    // Test seam for the zoom settle delay and the pre-built font retry delay.
+    internal static Func<DateTime> OversamplingClock = () => DateTime.UtcNow;
 
+#if XNALIKE
     // Paths with no usable pre-built font, and when each was found missing or broken. Automatic
     // oversampling asks every frame for every zoomed text, so without this each one would probe the disk
     // (or, on KNI, throw) per frame. Retried after a second because a font written later, such as by hot
@@ -990,7 +990,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     BitmapFont? TryLoadPrebuiltOversampledFont(string fontCacheFileName)
     {
         string fullFileName = ToolsUtilities.FileManager.Standardize(fontCacheFileName, preserveCase: true, makeAbsolute: true);
-        DateTime now = PrebuiltFontClock();
+        DateTime now = OversamplingClock();
         lock (_prebuiltFontMisses)
         {
             if (_prebuiltFontMisses.TryGetValue(fullFileName, out DateTime missedAt) && now - missedAt < PrebuiltFontRetryDelay)
@@ -1053,6 +1053,14 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     // native font. Automatic oversampling compares against it, and glyph growth bakes at it.
     float? _oversampledRasterFontSize;
 
+    // How long the zoom must hold still before automatic oversampling rebuilds. Time, not frames: a
+    // wheel zoom changes the zoom only on frames with a wheel notch.
+    static readonly TimeSpan OversamplingSettleDelay = TimeSpan.FromMilliseconds(250);
+    float? _lastAutomaticOversamplingZoom;
+    DateTime _automaticOversamplingZoomChangedAt;
+    // Set by a font property change, which rebuilds without waiting for the zoom to settle.
+    bool _isFontChangeRebuildPending;
+
     /// <summary>
     /// The raster size for <paramref name="oversampleRatio"/> (the zoom): <see cref="FontSize"/> times
     /// GlobalFontScale times the ratio, below FontSize too, clamped to 1 px so a near-zero zoom never
@@ -1079,9 +1087,9 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
 
     /// <summary>
     /// Given the current effective screen scale (see <see cref="GetEffectiveZoom"/>), re-rasterizes
-    /// this Text's font only when the requested raster pixel size would move by at least
-    /// <see cref="OversamplingRegenerateThresholdPixels"/> from what it was last rasterized at -- so
-    /// continuously zooming doesn't regenerate every frame for imperceptible deltas. Split out from
+    /// this Text's font once the zoom has settled and the raster size moved by at least
+    /// <see cref="OversamplingRegenerateThresholdPixels"/> from what it was last rasterized at. Never
+    /// rebuilds while the zoom is changing. Split out from
     /// the parameterless <see cref="UpdateAutomaticFontOversampling()"/> so the decision logic is
     /// testable without a real Camera/Layer/SystemManagers graph.
     /// </summary>
@@ -1104,6 +1112,23 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             }
             return false;
         }
+
+        // A font is never rebuilt while the zoom is changing: one rebuild stalls frames. Until the zoom
+        // holds still for OversamplingSettleDelay the text keeps its current font, so a
+        // gradual zoom in either direction makes no intermediate fonts. The first frame has no previous
+        // zoom to compare against, so it counts as settled. A font change is not a zoom step, so it
+        // rebuilds once at the current zoom even mid-zoom.
+        DateTime now = OversamplingClock();
+        if (_lastAutomaticOversamplingZoom != null && _lastAutomaticOversamplingZoom != effectiveZoom)
+        {
+            _automaticOversamplingZoomChangedAt = now;
+        }
+        _lastAutomaticOversamplingZoom = effectiveZoom;
+        if (!_isFontChangeRebuildPending && now - _automaticOversamplingZoomChangedAt < OversamplingSettleDelay)
+        {
+            return false;
+        }
+        _isFontChangeRebuildPending = false;
 
         float rasterFontSize = GetOversampleRasterFontSize(effectiveZoom);
         float currentRasterFontSize = _oversampledRasterFontSize ?? FontSize;
@@ -1146,6 +1171,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     internal void ResetAutomaticOversamplingState()
     {
         _oversampledRasterFontSize = null;
+        _isFontChangeRebuildPending = true;
         // The caller is about to put this text back on its native font. The font is not disposed here,
         // since this runs before the native font replaces it on the renderable.
         ReleaseSharedOversampledFont(disposeWhenUnused: false);
@@ -2086,11 +2112,10 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     public static bool UseFontOversampling = false;
 
     /// <summary>
-    /// How far, in raster pixels, the requested oversampled size must move from what a Text was last
-    /// rasterized at before automatic oversampling regenerates its font
-    /// again. Debounces continuous zooming so it doesn't rebuild a font atlas every frame for
-    /// imperceptible deltas -- callers who want a different regenerate-vs-smoothness tradeoff (e.g. a
-    /// lower threshold so small FontSizes re-crisp sooner) can change this project-wide. Defaults to 1.
+    /// How far, in raster pixels, the settled oversampled size must be from what a Text was last
+    /// rasterized at before automatic oversampling regenerates its font. Automatic oversampling never
+    /// rebuilds while the zoom is changing; once the zoom holds still it rebuilds once, if the size moved
+    /// at least this much. Defaults to 1.
     /// </summary>
     public static float OversamplingRegenerateThresholdPixels = 1f;
 

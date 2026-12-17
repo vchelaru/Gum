@@ -56,10 +56,6 @@ public class Game1 : Game
         GumUI.UseKernSmith();
 
         TextRuntime.UseFontOversampling = true;
-        // The default 1px regenerate threshold is a much bigger fraction of this demo's small 14px
-        // preview than it would be of a large FontSize -- 0 means "regenerate on any change" so the
-        // preview re-crisps immediately instead of staying stuck at the native raster.
-        TextRuntime.OversamplingRegenerateThresholdPixels = 0f;
 
         // Reference resolution is the window size at this call (DefaultWidth x DefaultHeight).
         // Height drives the zoom by default (WindowZoomMode.HeightDominant).

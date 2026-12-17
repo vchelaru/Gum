@@ -248,8 +248,11 @@ public class TextRuntimeFontOversamplingTests : BaseTestClass
     {
         bool savedUseFontOversampling = TextRuntime.UseFontOversampling;
         IRaylibFontCreator? savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
+        Func<DateTime> savedClock = TextRuntime.OversamplingClock;
         try
         {
+            DateTime now = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            TextRuntime.OversamplingClock = () => now;
             TextRuntime.UseFontOversampling = true;
             CustomSetPropertyOnRenderable.InMemoryFontCreator = new KernSmithRaylibFontCreator();
 
@@ -258,15 +261,19 @@ public class TextRuntimeFontOversamplingTests : BaseTestClass
             textRuntime.FontSize = 20;
             textRuntime.UpdateAutomaticFontOversampling(2.5f).ShouldBeTrue(); // raster = 50px
 
-            // 20 * 2.52 = 50.4 -- less than 1px away from the 50px already rasterized.
+            // 20 * 2.52 = 50.4 -- less than 1px away from the 50px already rasterized. The zoom settles
+            // first, since nothing is rebuilt while it is still changing.
+            textRuntime.UpdateAutomaticFontOversampling(2.52f);
+            now += TimeSpan.FromSeconds(1);
             bool result = textRuntime.UpdateAutomaticFontOversampling(2.52f);
 
-            result.ShouldBeFalse("because continuous zooming must not re-rasterize every frame for imperceptible deltas");
+            result.ShouldBeFalse("because a settled zoom must not re-rasterize for imperceptible deltas");
         }
         finally
         {
             TextRuntime.UseFontOversampling = savedUseFontOversampling;
             CustomSetPropertyOnRenderable.InMemoryFontCreator = savedCreator;
+            TextRuntime.OversamplingClock = savedClock;
         }
     }
 
@@ -275,8 +282,11 @@ public class TextRuntimeFontOversamplingTests : BaseTestClass
     {
         bool savedUseFontOversampling = TextRuntime.UseFontOversampling;
         IRaylibFontCreator? savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
+        Func<DateTime> savedClock = TextRuntime.OversamplingClock;
         try
         {
+            DateTime now = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            TextRuntime.OversamplingClock = () => now;
             TextRuntime.UseFontOversampling = true;
             CustomSetPropertyOnRenderable.InMemoryFontCreator = new KernSmithRaylibFontCreator();
 
@@ -285,7 +295,9 @@ public class TextRuntimeFontOversamplingTests : BaseTestClass
             textRuntime.FontSize = 20;
             textRuntime.UpdateAutomaticFontOversampling(2.5f).ShouldBeTrue(); // raster = 50px
 
-            // 20 * 3.0 = 60 -- 10px past the 50px already rasterized.
+            // 20 * 3.0 = 60 -- 10px past the 50px already rasterized. Rebuilt once the zoom settles.
+            textRuntime.UpdateAutomaticFontOversampling(3.0f).ShouldBeFalse("because the zoom is still changing");
+            now += TimeSpan.FromSeconds(1);
             bool result = textRuntime.UpdateAutomaticFontOversampling(3.0f);
 
             result.ShouldBeTrue();
@@ -296,6 +308,7 @@ public class TextRuntimeFontOversamplingTests : BaseTestClass
         {
             TextRuntime.UseFontOversampling = savedUseFontOversampling;
             CustomSetPropertyOnRenderable.InMemoryFontCreator = savedCreator;
+            TextRuntime.OversamplingClock = savedClock;
         }
     }
 
