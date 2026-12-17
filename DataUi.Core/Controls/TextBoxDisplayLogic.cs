@@ -456,6 +456,14 @@ namespace WpfDataUi.Controls
                 }
             }
 
+            // NaN and infinity (typed as "NaN", or produced by math such as 1e30*1e30) break layout
+            // and rendering, so they are refused like any other invalid entry.
+            if (result == ApplyValueResult.Success && value is float or double && !double.IsFinite(Convert.ToDouble(value)))
+            {
+                value = null;
+                result = ApplyValueResult.InvalidSyntax;
+            }
+
             return result;
         }
 

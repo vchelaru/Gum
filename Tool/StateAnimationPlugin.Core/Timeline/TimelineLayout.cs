@@ -91,13 +91,18 @@ public static class TimelineLayout
         return itemWidth > 0 ? x - itemWidth / 2 : x;
     }
 
+    /// <summary>The closest two ticks are drawn, in pixels; denser ticks would fill the track solid.</summary>
+    public const double MinimumTickSpacing = 2;
+
     /// <summary>
     /// The x of each tick every <paramref name="interval"/> seconds from 0 to <paramref name="length"/>.
-    /// None when the interval is not positive or is not shorter than the animation.
+    /// None when the interval is not positive, is not shorter than the animation, or would put ticks
+    /// closer than <see cref="MinimumTickSpacing"/> pixels, so the count never exceeds the track's pixel
+    /// width however long the animation is.
     /// </summary>
     public static IEnumerable<double> TickPositions(double length, double interval, double width)
     {
-        if (interval <= 0 || length <= 0 || interval >= length)
+        if (interval <= 0 || length <= 0 || interval >= length || interval * width / length < MinimumTickSpacing)
         {
             yield break;
         }

@@ -98,6 +98,25 @@ public class TextBoxDisplayLogicEditingTests
         target.Width.ShouldBe(120f);
     }
 
+    [Theory]
+    [InlineData("NaN")]
+    [InlineData("1e30*1e30")]
+    [InlineData("-1e30*1e30")]
+    public void HandleEnterKey_RefusesANonFiniteNumber_AndRestoresTheText(string typed)
+    {
+        Target target = new Target { Width = 5 };
+        FakeTextBox textBox = new FakeTextBox();
+        FakeDataUi dataUi = CreateBoundTo(target, textBox);
+        dataUi.Logic.HandleGotFocus();
+
+        textBox.Text = typed;
+        dataUi.Logic.HandleTextChanged();
+        dataUi.Logic.HandleEnterKey();
+
+        target.Width.ShouldBe(5f);
+        textBox.Text.ShouldBe("5");
+    }
+
     [Fact]
     public void HandleEnterKey_DoesNothing_WhenTheFieldDoesNotHandleEnter()
     {
