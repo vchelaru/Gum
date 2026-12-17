@@ -27,12 +27,25 @@ public class DimensionGuidePlacementScreenshotTests
     [Fact]
     public void HeightGuide() => Render("Height", "dimguide-height");
 
-    private static void Render(string row, string prefix) => PrScreenshot.Run(() =>
+    [Fact]
+    public void RotatedGuides()
+    {
+        Render("Width", "dimguide-rotated-width", rotation: 30, onlyScenario: "on-screen");
+        Render("Height", "dimguide-rotated-height", rotation: 30, onlyScenario: "on-screen");
+    }
+
+    private static void Render(string row, string prefix, float? rotation = null, string? onlyScenario = null) => PrScreenshot.Run(() =>
     {
         Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);
         using CanvasHarness canvas = new CanvasHarness();
         ComponentSave button = canvas.Project.AddComponent("Button");
         InstanceSave box = canvas.AddInstance(button, "Background", "Rectangle", x: BoxX, y: BoxY, width: BoxWidth, height: BoxHeight);
+        if (rotation != null)
+        {
+            button.DefaultState!.SetValue("Background.Rotation", rotation.Value, "float");
+            canvas.Wireframe.RefreshAll(forceLayout: true);
+            canvas.Frame();
+        }
         canvas.Tree.Click(canvas.Tree.NodeFor(box));
         VariableGridHarness grid = canvas.Tree.Grid;
         grid.Settle();
@@ -57,9 +70,11 @@ public class DimensionGuidePlacementScreenshotTests
                 ("near-top", centeredLeft, BoxY - 20),
                 ("past-top", centeredLeft, BoxY + BoxHeight * 0.6f),
                 ("above-top", centeredLeft, BoxY + BoxHeight + 60),
+                ("fully-left", BoxX + BoxWidth + 60, centeredTop),
+                ("fully-right", BoxX - 60 - viewWidth, centeredTop),
             ];
 
-            foreach ((string name, float left, float top) in scenarios)
+            foreach ((string name, float left, float top) in scenarios.Where(scenario => onlyScenario == null || scenario.Name == onlyScenario))
             {
                 camera.X = left;
                 camera.Y = top;

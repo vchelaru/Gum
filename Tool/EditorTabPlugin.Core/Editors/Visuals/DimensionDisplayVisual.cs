@@ -206,8 +206,14 @@ public class DimensionDisplayVisual : EditorVisualBase
         var textSize = new Vector2(text.WrappedTextWidth, text.WrappedTextHeight);
 
         GuideLayout preferred = GuideLayout.Create(topLeft, along, outward, length, fromBodyOffset, endCapLength, textOffset, textSize);
-        // The opposite edge, with the guide pointing the other way.
-        GuideLayout flipped = GuideLayout.Create(topLeft - outward * depth, along, -outward, length, fromBodyOffset, endCapLength, textOffset, textSize);
+        // The opposite edge, with the guide pointing the other way. On the right, the height guide
+        // also clears the rotation handle, which sits off the object's right edge.
+        float flippedLineOffset = isWidth
+            ? fromBodyOffset
+            : Math.Max(fromBodyOffset,
+                ToWorldOverlaySize(RotationHandleVisual.MinimumOffsetAtNoZoom + RotationHandleVisual.RadiusAtNoZoom) + endCapLength / 2);
+        GuideLayout flipped = GuideLayout.Create(topLeft - outward * depth, along, -outward, length, flippedLineOffset, endCapLength,
+            textOffset - fromBodyOffset + flippedLineOffset, textSize);
 
         // The guide moves as a whole across its line (Y for the width guide, X for the height guide);
         // along its line only the text slides, so the line and end caps stay at the object's edges.
@@ -228,9 +234,19 @@ public class DimensionDisplayVisual : EditorVisualBase
         (float layoutMin, float layoutMax) = layout.GetSpan(acrossAxis);
         layout = layout.Offset(acrossAxis * GetShiftIntoCamera(layoutMin, layoutMax, cameraAcrossMin, cameraAcrossMax, rulerPadding));
 
-        float textAlongMin = Vector2.Dot(layout.TextPosition, alongAxis);
-        Vector2 textPosition = layout.TextPosition + alongAxis *
-            GetShiftIntoCamera(textAlongMin, textAlongMin + Vector2.Dot(textSize, alongAxis), cameraAlongMin, cameraAlongMax, rulerPadding);
+        // The text slides only while part of the line is on screen; past that it leaves with the line
+        // instead of floating alone at the edge.
+        float lineAlongStart = Vector2.Dot(layout.LineStart, alongAxis);
+        float lineAlongEnd = Vector2.Dot(layout.LineStart + layout.LineVector, alongAxis);
+        bool isLineOnScreen = Math.Max(lineAlongStart, lineAlongEnd) >= cameraAlongMin
+            && Math.Min(lineAlongStart, lineAlongEnd) <= cameraAlongMax;
+        Vector2 textPosition = layout.TextPosition;
+        if (isLineOnScreen)
+        {
+            float textAlongMin = Vector2.Dot(textPosition, alongAxis);
+            textPosition += alongAxis *
+                GetShiftIntoCamera(textAlongMin, textAlongMin + Vector2.Dot(textSize, alongAxis), cameraAlongMin, cameraAlongMax, rulerPadding);
+        }
 
 #pragma warning disable CS0618 // these are plain renderables, not GraphicalUiElements, so the X/Y ambiguity does not apply
         guide.MiddleLine.SetPosition(layout.LineStart);

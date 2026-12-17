@@ -33,6 +33,7 @@ public class DimensionGuidePlacementTests : BaseTestClass
     private readonly Camera _camera;
     private readonly DimensionDisplayVisual _widthDisplay;
     private readonly DimensionDisplayVisual _heightDisplay;
+    private readonly GraphicalUiElement _element;
 
     public DimensionGuidePlacementTests()
     {
@@ -55,11 +56,11 @@ public class DimensionGuidePlacementTests : BaseTestClass
         _heightDisplay = new DimensionDisplayVisual(_context, WidthOrHeight.Height, resizeInputHandler, Mock.Of<IToolFontService>(), matcher);
 
         InstanceSave box = new InstanceSave { Name = "Box" };
-        GraphicalUiElement element = new GraphicalUiElement(new InvisibleRenderable())
+        _element = new GraphicalUiElement(new InvisibleRenderable())
         {
             Tag = box, X = BoxX, Y = BoxY, Width = BoxWidth, Height = BoxHeight
         };
-        _context.SelectedObjects.Add(element);
+        _context.SelectedObjects.Add(_element);
         _highlightState.SetFocused("row", new[] { new HighlightedVariable(box, "Width"), new HighlightedVariable(box, "Height") });
     }
 
@@ -176,12 +177,70 @@ public class DimensionGuidePlacementTests : BaseTestClass
     [Theory]
     // Camera right at 200, object right of it: the guide slides left, still left of the object.
     [InlineData(-600f, 194f, 190f)]
-    // Camera left at 260: the guide flips to the right of the object.
-    [InlineData(260f, 526f, 530f)]
+    // Camera left at 260: the guide flips to the right of the object, past the rotation handle (24 out,
+    // radius 8) plus half an end cap (6), so 38 out.
+    [InlineData(260f, 538f, 542f)]
     // Camera left at 600, object left of it: right of the object, sliding to the ruler padding.
     [InlineData(600f, 618f, 622f)]
     public void HeightGuideOffAlongX_TheWholeGuideMovesToTheSideThatAvoidsTheObject(float cameraLeft, float expectedLineX, float expectedTextX)
     {
         ShouldMeasureHeightAt(ShowGuide(WidthOrHeight.Height, cameraLeft, 0), expectedLineX, expectedTextX, textY: BoxY + BoxHeight / 2);
+    }
+
+    [Theory]
+    // Object fully left of the camera (left at 600) or fully right of it (right edge at -100): the
+    // text stays at the middle of the line instead of floating alone at the edge.
+    [InlineData(600f, 400f)]
+    [InlineData(-900f, 400f)]
+    // The line's right end on the camera's left edge still counts as on screen, so the text slides.
+    [InlineData(500f, 512f)]
+    public void WidthGuideFullyOffAlongX_TheTextStaysWithTheLine(float cameraLeft, float expectedTextX)
+    {
+        ShouldMeasureWidthAt(ShowGuide(WidthOrHeight.Width, cameraLeft, 0), lineY: BoxY - 26, textX: expectedTextX, textY: BoxY - 30);
+    }
+
+    [Theory]
+    // Object fully above the camera (top at 500) or fully below it (bottom edge at -100).
+    [InlineData(500f, 340f)]
+    [InlineData(-700f, 340f)]
+    // The line's bottom end on the camera's top edge still counts as on screen.
+    [InlineData(380f, 392f)]
+    public void HeightGuideFullyOffAlongY_TheTextStaysWithTheLine(float cameraTop, float expectedTextY)
+    {
+        ShouldMeasureHeightAt(ShowGuide(WidthOrHeight.Height, 0, cameraTop), lineX: BoxX - 26, textX: BoxX - 30, expectedTextY);
+    }
+
+    [Fact]
+    public void RotatedObjectOnScreen_GuidesMatchTheUnrotatedLayoutTurnedWithTheObject()
+    {
+        // Rotated 90 degrees counterclockwise about its top-left corner: the object's "right" points
+        // up the screen (0, -1) and its "up" points left (-1, 0).
+        _element.Rotation = 90;
+
+        Guide width = ShowGuide(WidthOrHeight.Width, 0, 0);
+        width.Line.X.ShouldBe(274, 0.01f);
+        width.Line.Y.ShouldBe(300, 0.01f);
+        width.Line.RelativePoint.X.ShouldBe(0, 0.01f);
+        width.Line.RelativePoint.Y.ShouldBe(-200, 0.01f);
+        width.Cap1.X.ShouldBe(268, 0.01f);
+        width.Cap1.Y.ShouldBe(300, 0.01f);
+        width.Cap1.RelativePoint.X.ShouldBe(12, 0.01f);
+        width.Cap2.X.ShouldBe(268, 0.01f);
+        width.Cap2.Y.ShouldBe(100, 0.01f);
+        width.Text.X.ShouldBe(270, 0.01f);
+        width.Text.Y.ShouldBe(200, 0.01f);
+
+        Guide height = ShowGuide(WidthOrHeight.Height, 0, 0);
+        height.Line.X.ShouldBe(300, 0.01f);
+        height.Line.Y.ShouldBe(326, 0.01f);
+        height.Line.RelativePoint.X.ShouldBe(80, 0.01f);
+        height.Line.RelativePoint.Y.ShouldBe(0, 0.01f);
+        height.Cap1.X.ShouldBe(300, 0.01f);
+        height.Cap1.Y.ShouldBe(332, 0.01f);
+        height.Cap1.RelativePoint.Y.ShouldBe(-12, 0.01f);
+        height.Cap2.X.ShouldBe(380, 0.01f);
+        height.Cap2.Y.ShouldBe(332, 0.01f);
+        height.Text.X.ShouldBe(340, 0.01f);
+        height.Text.Y.ShouldBe(330, 0.01f);
     }
 }
