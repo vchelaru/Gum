@@ -36,6 +36,24 @@ public class KeyframeEditingTests
     }
 
     [AvaloniaFact]
+    public void TypingAnOverflowingTime_IsRefused_AndTheBoxShowsTheOldTime()
+    {
+        using AnimationEditorHarness editor = new AnimationEditorHarness();
+        ComponentSave button = editor.AddComponent("Button", Category, "Pressed", "Released");
+        editor.Select(button);
+        editor.AddAnimation("Walk");
+        editor.AddStateKeyframe($"{Category}/Pressed");
+        AnimatedKeyframeViewModel released = editor.AddStateKeyframe($"{Category}/Released");
+
+        editor.TypeAndEnter(editor.DetailTimeBox, "1e40");
+
+        editor.ThrowIfPluginFailed();
+        released.Time.ShouldBe(1f);
+        editor.DetailTimeBox.Text.ShouldBe(1f.ToString("0.00"));
+        editor.ReadSavedAnimations(button).ShouldNotBeNull().Animations.Single().States.Select(state => state.Time).ShouldBe(new[] { 0f, 1f });
+    }
+
+    [AvaloniaFact]
     public void TypingANegativeTime_DoesNotBreakTheTab()
     {
         using AnimationEditorHarness editor = new AnimationEditorHarness();
@@ -47,7 +65,9 @@ public class KeyframeEditingTests
         editor.TypeAndEnter(editor.DetailTimeBox, "-1");
 
         editor.ThrowIfPluginFailed();
-        released.Time.ShouldBe(-1f);
+        // A negative time is raised to the start of the animation (#9313).
+        released.Time.ShouldBe(0f);
+        editor.DetailTimeBox.Text.ShouldBe(0f.ToString("0.00"));
         editor.Timeline.Rows[0].Items.ShouldBe(new[] { released });
         // The marker stays at the start of the track rather than off to the left of it.
         editor.KeyframeMarkerCenter(released).X.ShouldBeGreaterThan(0);

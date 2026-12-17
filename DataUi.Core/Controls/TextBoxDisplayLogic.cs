@@ -590,19 +590,11 @@ namespace WpfDataUi.Controls
 
             if (targetType == typeof(float) || targetType == typeof(float?))
             {
-                if (float.TryParse(text, out float f))
+                // Since .NET Core 3.0, float.TryParse succeeds on overflow and returns +/-Infinity.
+                // Overflow is refused rather than stored: even float.MaxValue overflows in layout
+                // and rendering (FlatRedBall#2150, Gum#9313).
+                if (float.TryParse(text, out float f) && float.IsFinite(f))
                 {
-                    // Since .NET Core 3.0, float.TryParse succeeds on overflow and returns
-                    // +/-Infinity instead of failing. Clamp to a real value rather than letting
-                    // Infinity flow onto the bound property (FlatRedBall#2150).
-                    if (float.IsPositiveInfinity(f))
-                    {
-                        f = float.MaxValue;
-                    }
-                    else if (float.IsNegativeInfinity(f))
-                    {
-                        f = float.MinValue;
-                    }
                     result = f;
                     return true;
                 }
@@ -617,17 +609,9 @@ namespace WpfDataUi.Controls
             }
             else if (targetType == typeof(double) || targetType == typeof(double?))
             {
-                if (double.TryParse(text, out double d))
+                // Overflow is refused, as for float above.
+                if (double.TryParse(text, out double d) && double.IsFinite(d))
                 {
-                    // Same overflow-to-Infinity behavior as float.TryParse above (FlatRedBall#2150).
-                    if (double.IsPositiveInfinity(d))
-                    {
-                        d = double.MaxValue;
-                    }
-                    else if (double.IsNegativeInfinity(d))
-                    {
-                        d = double.MinValue;
-                    }
                     result = d;
                     return true;
                 }

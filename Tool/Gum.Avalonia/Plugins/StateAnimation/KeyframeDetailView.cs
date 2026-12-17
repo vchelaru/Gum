@@ -191,19 +191,46 @@ public sealed class KeyframeDetailView : ScrollViewer
         time.Bind(TextBox.TextProperty, new Binding(nameof(AnimatedKeyframeViewModel.Time))
         {
             Mode = BindingMode.TwoWay,
-            UpdateSourceTrigger = UpdateSourceTrigger.LostFocus,
-            StringFormat = "0.00",
+            UpdateSourceTrigger = UpdateSourceTrigger.Explicit,
+            Converter = KeyframeTimeConverter.Instance,
         });
-        // Enter applies the typed time without leaving the box.
+        // Enter applies the typed time without leaving the box; so does leaving it. Either way the box
+        // then shows the stored time, so a refused or raised entry does not linger.
+        void Apply()
+        {
+            BindingOperations.GetBindingExpressionBase(time, TextBox.TextProperty)?.UpdateSource();
+            if (time.DataContext is AnimatedKeyframeViewModel keyframe)
+            {
+                time.Text = KeyframeTimeConverter.Format(keyframe.Time, null);
+            }
+        }
         time.KeyDown += (_, e) =>
         {
             if (e.Key == Key.Enter)
             {
-                BindingOperations.GetBindingExpressionBase(time, TextBox.TextProperty)?.UpdateSource();
+                Apply();
                 e.Handled = true;
             }
         };
+        time.LostFocus += (_, _) => Apply();
         return time;
+    }
+
+    /// <summary>The Time box's text: the keyframe list's number format; typed text goes through <see cref="AnimatedKeyframeViewModel.TryParseTypedTime"/>.</summary>
+    private sealed class KeyframeTimeConverter : global::Avalonia.Data.Converters.IValueConverter
+    {
+        public static readonly KeyframeTimeConverter Instance = new KeyframeTimeConverter();
+
+        public static string Format(float time, System.Globalization.CultureInfo? culture) =>
+            time.ToString("0.00", culture ?? System.Globalization.CultureInfo.CurrentCulture);
+
+        public object? Convert(object? value, Type targetType, object? parameter, System.Globalization.CultureInfo culture) =>
+            value is float time ? Format(time, culture) : null;
+
+        public object? ConvertBack(object? value, Type targetType, object? parameter, System.Globalization.CultureInfo culture) =>
+            AnimatedKeyframeViewModel.TryParseTypedTime(value as string, culture, out float time)
+                ? time
+                : BindingOperations.DoNothing;
     }
 
     private Control CreateTransition()

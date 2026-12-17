@@ -100,6 +100,8 @@ public class TextBoxDisplayLogicEditingTests
 
     [Theory]
     [InlineData("NaN")]
+    [InlineData("1e40")]
+    [InlineData("-1e40")]
     [InlineData("1e30*1e30")]
     [InlineData("-1e30*1e30")]
     public void HandleEnterKey_RefusesANonFiniteNumber_AndRestoresTheText(string typed)

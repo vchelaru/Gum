@@ -149,19 +149,18 @@ public class TextBoxDisplayLogicTests
     }
 
     [Theory]
-    [InlineData("1e309", typeof(float), float.MaxValue)]
-    [InlineData("-1e309", typeof(float), float.MinValue)]
-    [InlineData("1e309", typeof(double), double.MaxValue)]
-    [InlineData("-1e309", typeof(double), double.MinValue)]
-    public void TryParseNumeric_OverflowingInput_ClampsInsteadOfReturningInfinity(
-        string input, Type targetType, object expected)
+    [InlineData("1e40", typeof(float))]
+    [InlineData("-1e40", typeof(float))]
+    [InlineData("1e309", typeof(double))]
+    [InlineData("-1e309", typeof(double))]
+    public void TryParseNumeric_OverflowingInput_IsRefused(string input, Type targetType)
     {
         // .NET Core 3.0+ float/double.TryParse succeeds on overflow and yields
-        // Infinity/-Infinity instead of failing (FlatRedBall#2150).
+        // Infinity/-Infinity (FlatRedBall#2150); clamping to MaxValue still broke rendering (#9313).
         bool succeeded = TextBoxDisplayLogic.TryParseNumeric(input, targetType, out object? result);
 
-        succeeded.ShouldBeTrue();
-        result.ShouldBe(expected);
+        succeeded.ShouldBeFalse();
+        result.ShouldBeNull();
     }
 
     public static IEnumerable<object[]> OverflowingIntegerData()
