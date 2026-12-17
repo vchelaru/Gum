@@ -7,6 +7,8 @@ using CommunityToolkit.Mvvm.Messaging;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
+using Gum.Plugins;
+using Gum.Services.Dialogs;
 using Gum.Plugins.InternalPlugins.EditorTab.Services;
 using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.Plugins.PropertiesWindowPlugin;
@@ -622,6 +624,38 @@ public class CanvasMenuAndToolbarScenarioTests
             }
 
             canvas.AssertOracles();
+        });
+    }
+
+    [Fact]
+    public void ValueTheCanvasCannotApply_IsReported_AndTheCanvasRecoversWhenItIsFixed()
+    {
+        OnCanvas(canvas =>
+        {
+            ComponentSave button = canvas.Project.AddComponent("Button");
+            canvas.AddInstance(button, "Label", "Text", x: 40, y: 40);
+            InstanceSave label = button.GetInstance("Label")!;
+            canvas.Tree.Click(canvas.Tree.NodeFor(label));
+            canvas.Wireframe.GetRepresentation(label).ShouldNotBeNull();
+
+            ISetVariableLogic setVariableLogic = Services.GetRequiredService<ISetVariableLogic>();
+            PluginManager pluginManager = Services.GetRequiredService<PluginManager>();
+            StateSave state = button.DefaultState!;
+
+            canvas.Project.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+            state.SetValue("Label.FontScale", float.PositiveInfinity, "float");
+            setVariableLogic.PropertyValueChanged("FontScale", 1f, label, state);
+            canvas.Frame();
+
+            pluginManager.PluginContainers[canvas.Plugin].IsEnabled.ShouldBeTrue(
+                pluginManager.PluginContainers[canvas.Plugin].FailureDetails);
+            canvas.Project.Dialogs.Messages.ShouldContain(message => message.StartsWith("Error loading"));
+
+            state.SetValue("Label.FontScale", 1f, "float");
+            setVariableLogic.PropertyValueChanged("FontScale", float.PositiveInfinity, label, state);
+            canvas.Frame();
+
+            canvas.Wireframe.GetRepresentation(label).ShouldNotBeNull("the canvas should build the element again once the value is fixed");
         });
     }
 
