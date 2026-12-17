@@ -1,4 +1,5 @@
 using Gum.Plugins.BaseClasses;
+using System.ComponentModel;
 using System.ComponentModel.Composition;
 using Gum.ToolStates;
 using Gum.Undo;
@@ -49,6 +50,19 @@ public class MainBehaviorsPlugin : CorePriorityPlugin
         // Each head resolves the view model to its own view (TabViewRegistry).
         IPluginTab behaviorsTab = _tabManager.AddControl(_viewModel, "Behaviors", TabLocation.CenterBottom);
         behaviorsTab.Hide();
+
+        // Both heads' tabs raise PropertyChanged; IsSelected turns false when another tab in the
+        // region comes to the front or the tab is hidden.
+        if (behaviorsTab is INotifyPropertyChanged observableTab)
+        {
+            observableTab.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(IPluginTab.IsSelected))
+                {
+                    _viewModel.IsTabInFront = behaviorsTab.IsSelected;
+                }
+            };
+        }
 
         _behaviorsLogic = new BehaviorsLogic(
             _selectedState, _elementCommands, _undoManager, _pluginManager,
