@@ -43,8 +43,9 @@ public class MultiLineTextBoxDisplay : DataUiDisplayBase
         _textBox = new TextBox
         {
             MinWidth = 60,
-            // Grows with its text from four lines (its old fixed 65 px) to MaxVisibleLines, then scrolls.
-            MinLines = 4,
+            // Grows with its text from its old fixed height to MaxVisibleLines, then scrolls. The
+            // minimum is in pixels because line height differs per OS font.
+            MinHeight = 65,
             MaxLines = MaxVisibleLines,
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,

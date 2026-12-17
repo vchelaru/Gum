@@ -481,7 +481,7 @@ public class StringListTextBoxDisplay : MultiLineTextBoxDisplay
     {
         _listLogic = new StringListLogic();
         // Its old fixed 150 px; grows from there like the base editor.
-        EditorTextBox.MinLines = 9;
+        EditorTextBox.MinHeight = 150;
         // A wrapped line would read as two entries.
         EditorTextBox.TextWrapping = TextWrapping.NoWrap;
     }

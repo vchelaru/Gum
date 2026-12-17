@@ -16,7 +16,8 @@ public class MultiLineTextBoxSizingTests
         window.Show();
         window.UpdateLayout();
         ScrollViewer scroller = display.EditorTextBox.GetVisualDescendants().OfType<ScrollViewer>().First();
-        (double, bool) result = (display.EditorTextBox.Bounds.Height, scroller.Extent.Height > scroller.Viewport.Height + 0.5);
+        // The size the editor asks for; the grid's layout rounding can arrange it a pixel taller.
+        (double, bool) result = (display.EditorTextBox.DesiredSize.Height, scroller.Extent.Height > scroller.Viewport.Height + 0.5);
         window.Content = null;
         window.Close();
         return result;
@@ -34,7 +35,8 @@ public class MultiLineTextBoxSizingTests
         (double pastMax, bool pastMaxScrolls) = Measure(display, 40);
 
         // The minimum stays at the old fixed height.
-        oneLine.ShouldBe(65, 5);
+        display.EditorTextBox.MinHeight.ShouldBe(65);
+        oneLine.ShouldBe(65, 0.5);
         oneLineScrolls.ShouldBeFalse();
         sixLinesScrolls.ShouldBeFalse();
         sixLines.ShouldBeGreaterThan(oneLine);
@@ -51,10 +53,12 @@ public class MultiLineTextBoxSizingTests
         StringListTextBoxDisplay display = new StringListTextBoxDisplay { InstanceMember = fixture.Member(nameof(EditorFixture.Lines)) };
 
         (double oneLine, _) = Measure(display, 1);
-        (double twelveLines, bool twelveLinesScrolls) = Measure(display, 12);
+        // Fewer than the 15-line cap, and taller than the minimum at any OS font size.
+        (double fourteenLines, bool fourteenLinesScrolls) = Measure(display, 14);
 
-        oneLine.ShouldBe(150, 5);
-        twelveLinesScrolls.ShouldBeFalse();
-        twelveLines.ShouldBeGreaterThan(oneLine);
+        display.EditorTextBox.MinHeight.ShouldBe(150);
+        oneLine.ShouldBe(150, 0.5);
+        fourteenLinesScrolls.ShouldBeFalse();
+        fourteenLines.ShouldBeGreaterThan(oneLine);
     }
 }
