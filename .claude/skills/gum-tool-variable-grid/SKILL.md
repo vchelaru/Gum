@@ -202,7 +202,7 @@ When an instance is selected, two events fire in sequence: the default state is 
 ```
 Selection changed (instance)
   → HandleStateSelected()       (state force-selected first)
-  → RefreshEntireGrid(force: true) + the selection coordinator notes the instance
+  → RefreshEntireGrid(force: true) + the selection coordinator notes the SelectedInstances list
   → HandleInstanceSelected()    (fires second)
   → ShouldRefreshOnInstanceSelected is false → skip redundant refresh
 ```

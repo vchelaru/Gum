@@ -200,9 +200,9 @@ public abstract class VariableGridPluginBase : PluginBase, IPriorityPlugin
     {
         RefreshAddVariableButtonVisibility();
 
-        if (!_selectionCoordinator.ShouldRefreshOnInstanceSelected(instance))
+        if (!_selectionCoordinator.ShouldRefreshOnInstanceSelected(_selectedState.SelectedInstances))
         {
-            // HandleStateSelected already refreshed the grid for this instance
+            // HandleStateSelected already refreshed the grid for these instances
             // during the synchronous selection cascade.
             return;
         }
@@ -225,12 +225,11 @@ public abstract class VariableGridPluginBase : PluginBase, IPriorityPlugin
     private void HandleStateSelected(StateSave? save)
     {
         _propertyGridManager.RefreshEntireGrid(force: true);
-        // Record which instance the grid was just refreshed for, so that if
+        // Record which instances the grid was just refreshed for, so that if
         // HandleInstanceSelected fires next in the same synchronous cascade for
-        // that same instance it can skip its refresh. A later instance change
-        // (e.g. user clicks a sibling instance after a state-pane click) won't
-        // match and will refresh - see issue #2615.
-        _selectionCoordinator.OnStateRefreshed(_selectedState.SelectedInstance);
+        // the same instances it can skip its refresh. A later selection change
+        // won't match and will refresh (issues #2615, #9317).
+        _selectionCoordinator.OnStateRefreshed(_selectedState.SelectedInstances);
     }
 
     private void HandleTreeNodeSelected(ITreeNode? node)

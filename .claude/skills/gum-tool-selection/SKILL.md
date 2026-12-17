@@ -111,7 +111,7 @@ User selects instance
 
 **Key behaviors:**
 - State selection fires BEFORE instance selection (from inside `PerformAfterSelectInstanceLogic`). State is only force-selected when the current state doesn't belong to the new element (checked via `AllStates.Contains`).
-- Both events trigger `RefreshEntireGrid` in `VariableGridPluginBase`. `VariableGridSelectionCoordinator.ShouldRefreshOnInstanceSelected` (headless, tested) prevents the double refresh: `HandleStateSelected` records the instance it refreshed for, and `HandleInstanceSelected` skips when it matches.
+- Both events trigger `RefreshEntireGrid` in `VariableGridPluginBase`. `VariableGridSelectionCoordinator.ShouldRefreshOnInstanceSelected` (headless, tested) prevents the double refresh: `HandleStateSelected` records the whole `SelectedInstances` list it refreshed for, and `HandleInstanceSelected` skips only when the list still matches. Comparing only the first instance missed shift+click add or remove after a state click.
 - `MainTreeViewPlugin` responds to `InstanceSelected` by syncing the tree view node. It sets `SuppressCallAfterClickSelect` on `ElementTreeViewManager` so the `Select` methods update the visual tree node without re-firing `CallAfterClickSelect`, which would cause a redundant plugin cascade.
 
 **`IsInUiInitiatedSelection` vs `SuppressCallAfterClickSelect`:** `IsInUiInitiatedSelection` is set during `OnSelect` to prevent programmatic `Select` calls from re-entering while the tree view processes a user-initiated selection — but it's cleared before plugin events fire, so it doesn't prevent the `MainTreeViewPlugin` sync path. `SuppressCallAfterClickSelect` handles that case specifically.
