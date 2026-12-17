@@ -55,6 +55,8 @@ public abstract class VariableGridPluginBase : PluginBase, IPriorityPlugin
         this.ReactToStateSaveSelected += HandleStateSelected;
         this.ReactToStateSaveCategorySelected += HandleStateSaveCategorySelected;
         this.StateMovedToCategory += HandleStateMovedToCategory;
+        // A "Set by" category link selects the category's first state setting the variable, in state order.
+        this.StatesReordered += _ => _propertyGridManager.RefreshEntireGrid(force: true);
         this.InstanceSelected += HandleInstanceSelected;
         this.ElementSelected += HandleElementSelected;
         this.ElementDelete += HandleElementDeleted;
