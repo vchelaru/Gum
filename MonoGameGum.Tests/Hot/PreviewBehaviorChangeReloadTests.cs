@@ -33,7 +33,7 @@ public class PreviewBehaviorChangeReloadTests : BaseTestClass
         base.Dispose();
     }
 
-    private PreviewAccuracy3World Boot(bool widgetIsButton)
+    private PreviewAccuracy3World Boot(bool widgetIsButton, string shown = "MainScreen")
     {
         PreviewAccuracy3World world = new PreviewAccuracy3World();
         _worlds.Add(world);
@@ -42,7 +42,7 @@ public class PreviewBehaviorChangeReloadTests : BaseTestClass
         {
             AddButtonBehavior(project);
         }
-        world.Boot(project, "MainScreen");
+        world.Boot(project, shown);
         return world;
     }
 
@@ -84,6 +84,65 @@ public class PreviewBehaviorChangeReloadTests : BaseTestClass
         verdict.Result!.MatchesRestart.ShouldBeFalse();
         FormsControlOf(world).ShouldBeOfType<Button>();
     }
+
+    [Fact]
+    public void ButtonBehaviorRemovedThenAddedBack_PreviewRebuildsBothTimes_AndTheInstanceIsAButtonAgain()
+    {
+        PreviewAccuracy3World world = Boot(widgetIsButton: true);
+        world.Save(project => Component(project, "Widgets/Widget").Behaviors.Clear());
+        FormsControlOf(world).ShouldBeNull("sanity: the removal rebuilt the screen");
+        GraphicalUiElement afterRemoval = world.Screen;
+
+        PreviewVerdict2 verdict = world.Save(AddButtonBehavior);
+
+        verdict.Result!.MatchesRestart.ShouldBeFalse("the screen on display was built without the behavior");
+        world.Screen.ShouldNotBeSameAs(afterRemoval);
+        FormsControlOf(world).ShouldBeOfType<Button>();
+    }
+
+    [Fact]
+    public void ButtonBehaviorRemovedThenAddedBack_ComponentShownDirectly_IsAButtonAgain()
+    {
+        PreviewAccuracy3World world = Boot(widgetIsButton: true, shown: "Widgets/Widget");
+        world.Save(project => Component(project, "Widgets/Widget").Behaviors.Clear());
+        (world.Screen as InteractiveGue)?.FormsControlAsObject.ShouldBeNull("sanity: the removal rebuilt the component");
+
+        PreviewVerdict2 verdict = world.Save(AddButtonBehavior);
+
+        verdict.Result!.MatchesRestart.ShouldBeFalse();
+        (world.Screen as InteractiveGue)?.FormsControlAsObject.ShouldBeOfType<Button>();
+    }
+
+    [Fact]
+    public void BaseTypeChangedThenChangedBack_PreviewRebuildsBothTimes()
+    {
+        PreviewAccuracy3World world = Boot(widgetIsButton: false);
+        world.Save(project => Component(project, "Widgets/Widget").BaseType = "Container")
+            .Result!.MatchesRestart.ShouldBeFalse("sanity: a base type change is reported");
+        GraphicalUiElement afterChange = world.Screen;
+
+        PreviewVerdict2 verdict = world.Save(project => Component(project, "Widgets/Widget").BaseType = "Widgets/Base");
+
+        verdict.Result!.MatchesRestart.ShouldBeFalse("the screen on display was built with the Container base");
+        world.Screen.ShouldNotBeSameAs(afterChange);
+    }
+
+    [Fact]
+    public void ExposedVariableAddedThenRemoved_PreviewRebuildsBothTimes()
+    {
+        PreviewAccuracy3World world = Boot(widgetIsButton: false);
+        world.Save(project => CaptionText(project).ExposedAsName = "CaptionText")
+            .Result!.MatchesRestart.ShouldBeFalse("sanity: exposing a variable is reported");
+        GraphicalUiElement afterExposing = world.Screen;
+
+        PreviewVerdict2 verdict = world.Save(project => CaptionText(project).ExposedAsName = null);
+
+        verdict.Result!.MatchesRestart.ShouldBeFalse("the screen on display was built with the variable exposed");
+        world.Screen.ShouldNotBeSameAs(afterExposing);
+    }
+
+    private static Gum.DataTypes.Variables.VariableSave CaptionText(GumProjectSave project) =>
+        Component(project, "Widgets/Widget").DefaultState.Variables.Find(variable => variable.Name == "Caption.Text")!;
 
     private class GameWidgetRuntime : Gum.GueDeriving.ContainerRuntime
     {

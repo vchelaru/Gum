@@ -2219,8 +2219,45 @@ public class GumHotReloadManager : IGumHotReloadManager
         // See the manager's _memory; a static ApplyDiff call gets a fresh one.
         public ReloadMemory Memory { get; }
 
-        // Elements whose definition was already compared in this walk.
+        // Standard elements whose defaults were already compared in this walk.
         public HashSet<string> CheckedDefinitions { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        // The element layers of each visual whose definition was already compared in this walk.
+        private readonly Dictionary<GraphicalUiElement, HashSet<string>> _checkedLayers =
+            new Dictionary<GraphicalUiElement, HashSet<string>>();
+        private readonly Dictionary<ElementSave, DefinitionShape> _shapes = new Dictionary<ElementSave, DefinitionShape>();
+        private readonly Dictionary<(string, string), bool> _pureRenames = new Dictionary<(string, string), bool>();
+
+        public bool MarkLayerChecked(GraphicalUiElement visual, string elementName)
+        {
+            if (!_checkedLayers.TryGetValue(visual, out HashSet<string>? layers))
+            {
+                layers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                _checkedLayers[visual] = layers;
+            }
+            return layers.Add(elementName);
+        }
+
+        // Many visuals share an element, so its shape and each rename check are worked out once per walk.
+        public DefinitionShape ShapeOf(ElementSave element)
+        {
+            if (!_shapes.TryGetValue(element, out DefinitionShape? shape))
+            {
+                shape = DefinitionShape.Of(element);
+                _shapes[element] = shape;
+            }
+            return shape;
+        }
+
+        public bool IsPureRenameOnce(string oldBase, string newBase)
+        {
+            if (!_pureRenames.TryGetValue((oldBase, newBase), out bool isRename))
+            {
+                isRename = IsPureRename(oldBase, newBase, this);
+                _pureRenames[(oldBase, newBase)] = isRename;
+            }
+            return isRename;
+        }
         private readonly HashSet<string> _issueKeys = new HashSet<string>();
 
         public Dictionary<GraphicalUiElement, HashSet<string>> Applied { get; } =
@@ -2346,7 +2383,7 @@ public class GumHotReloadManager : IGumHotReloadManager
             if (context.OldByName.TryGetValue(es.Name, out ElementSave? oldEs)
                 && !ReferenceEquals(oldEs, es))
             {
-                ReportDefinitionChanges(oldEs, es, context);
+                ReportDefinitionChanges(element, oldEs, es, context);
                 oldState = oldEs.DefaultState;
                 // Lower layers were applied first, so a variable this layer dropped falls back to
                 // what the layers below it say.
@@ -2371,10 +2408,10 @@ public class GumHotReloadManager : IGumHotReloadManager
                 }
             }
 
-            if (es is not StandardElementSave && context.Memory.BuiltShapes.ContainsKey(es.Name))
+            if (es is not StandardElementSave && context.Memory.HasBuiltShape(element, es.Name))
             {
-                // Edited back or not, the check compares with what the visuals were built from.
-                ReportDefinitionChanges(null, es, context);
+                // Edited back or not, the check compares with what the visual was built from.
+                ReportDefinitionChanges(element, null, es, context);
             }
 
             element.ApplyVariableReferences(state);
@@ -2397,9 +2434,31 @@ public class GumHotReloadManager : IGumHotReloadManager
     /// <summary>What the manager remembers between reloads about definitions the diff cannot apply.</summary>
     private sealed class ReloadMemory
     {
-        // The base type, exposed variables and Forms behaviors each changed element's visuals were built with. The diff re-points a visual at the new element, so without this the next reload
-        // would see no change and stop listing a tree that is still stale.
-        public Dictionary<string, DefinitionShape> BuiltShapes { get; } = new Dictionary<string, DefinitionShape>();
+        // The base type, exposed variables and Forms behaviors a visual was built with, per element layer,
+        // kept while they differ from the project. The diff re-points a visual at the new element, so without
+        // this the next reload would see no change and stop listing a tree that is still stale. It is kept per
+        // visual: a visual built after a reload (Preview's rebuild, a screen the game shows next) has no entry,
+        // because it was built from the project that reload loaded.
+        private readonly System.Runtime.CompilerServices.ConditionalWeakTable<GraphicalUiElement, Dictionary<string, DefinitionShape>> _builtShapes =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<GraphicalUiElement, Dictionary<string, DefinitionShape>>();
+
+        public bool HasBuiltShape(GraphicalUiElement visual, string elementName) =>
+            _builtShapes.TryGetValue(visual, out Dictionary<string, DefinitionShape>? shapes) && shapes.ContainsKey(elementName);
+
+        public DefinitionShape? GetBuiltShape(GraphicalUiElement visual, string elementName) =>
+            _builtShapes.TryGetValue(visual, out Dictionary<string, DefinitionShape>? shapes)
+                && shapes.TryGetValue(elementName, out DefinitionShape? shape) ? shape : null;
+
+        public void SetBuiltShape(GraphicalUiElement visual, string elementName, DefinitionShape shape) =>
+            _builtShapes.GetValue(visual, _ => new Dictionary<string, DefinitionShape>(StringComparer.OrdinalIgnoreCase))[elementName] = shape;
+
+        public void ForgetBuiltShape(GraphicalUiElement visual, string elementName)
+        {
+            if (_builtShapes.TryGetValue(visual, out Dictionary<string, DefinitionShape>? shapes))
+            {
+                shapes.Remove(elementName);
+            }
+        }
 
         // Elements whose file is missing in the reload being applied; the missing file is their one issue.
         public HashSet<string> MissingElements { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -2428,32 +2487,34 @@ public class GumHotReloadManager : IGumHotReloadManager
     // visuals were built with, and dropped from the list when an edit puts it back. Any change of the
     // base type counts, whatever the two bases contain: deciding that two bases are equivalent has
     // missed real differences, and a needless report costs one reload on a rare edit.
-    private static void ReportDefinitionChanges(ElementSave? previous, ElementSave current, ReloadContext context)
+    private static void ReportDefinitionChanges(
+        GraphicalUiElement visual, ElementSave? previous, ElementSave current, ReloadContext context)
     {
-        if (!context.CheckedDefinitions.Add(current.Name))
+        if (!context.MarkLayerChecked(visual, current.Name))
         {
             return;
         }
 
-        DefinitionShape now = DefinitionShape.Of(current);
-        bool wasListed = context.Memory.BuiltShapes.TryGetValue(current.Name, out DefinitionShape? kept);
-        DefinitionShape builtFrom = kept ?? (previous != null ? DefinitionShape.Of(previous) : now);
+        DefinitionShape now = context.ShapeOf(current);
+        DefinitionShape? kept = context.Memory.GetBuiltShape(visual, current.Name);
+        bool wasListed = kept != null;
+        DefinitionShape builtFrom = kept ?? (previous != null ? context.ShapeOf(previous) : now);
 
         // A base that is missing now but that the visuals were built with (the old project had it).
         bool baseGone = now.BaseType.Length > 0
             && ObjectFinder.Self.GetElementSave(now.BaseType) == null
             && (wasListed || context.OldByName.ContainsKey(now.BaseType));
         bool baseChanged = builtFrom.BaseType != now.BaseType
-            && !IsPureRename(builtFrom.BaseType, now.BaseType, context);
+            && !context.IsPureRenameOnce(builtFrom.BaseType, now.BaseType);
         bool exposedChanged = builtFrom.Exposed != now.Exposed;
         bool behaviorsChanged = builtFrom.Behaviors != now.Behaviors;
         if (!baseGone && !baseChanged && !exposedChanged && !behaviorsChanged)
         {
-            context.Memory.BuiltShapes.Remove(current.Name);
+            context.Memory.ForgetBuiltShape(visual, current.Name);
             return;
         }
 
-        context.Memory.BuiltShapes[current.Name] = builtFrom;
+        context.Memory.SetBuiltShape(visual, current.Name, builtFrom);
         if (context.Memory.MissingElements.Contains(current.Name))
         {
             // Emptied because its file is missing; the missing file is the one issue.
