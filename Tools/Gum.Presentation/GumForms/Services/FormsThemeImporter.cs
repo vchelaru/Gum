@@ -110,7 +110,7 @@ public class FormsThemeImporter : IFormsThemeImporter
         GumProjectSave? theme = await _sourceService.LoadProjectAsync(themeProjectPath);
         if (theme == null)
         {
-            _dialogService.ShowMessage($"The {themeName} theme could not be loaded from {themeProjectPath}.");
+            _dialogService.ShowMessage($"The \"{themeName}\" theme could not be loaded from \"{themeProjectPath}\".");
             return false;
         }
 
@@ -128,7 +128,7 @@ public class FormsThemeImporter : IFormsThemeImporter
         if (unloadable.Count > 0)
         {
             _dialogService.ShowMessage(
-                $"The {themeName} theme is incomplete, so nothing was added:\n\n" + ImportResult.CapLines(unloadable));
+                $"The \"{themeName}\" theme is incomplete, so nothing was added:\n\n" + ImportResult.CapLines(unloadable));
             return false;
         }
 

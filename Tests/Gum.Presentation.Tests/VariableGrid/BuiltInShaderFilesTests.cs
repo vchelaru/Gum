@@ -434,7 +434,7 @@ public class BuiltInShaderFilesTests : BaseTestClass
         ChoiceDialogViewModel dialog = _shown.Single();
         dialog.Title.ShouldBe("Built-in shader differs");
         dialog.Message.ShouldBe(
-            "Your project's Shaders/Blur.slang differs from the built-in Blur.slang.\n\n" +
+            "Your project's \"Shaders/Blur.slang\" differs from the built-in \"Blur.slang\".\n\n" +
             "Replace with built-in: overwrites your file with the built-in one.\n" +
             "Keep my copy: uses your file as it is.\n\n" +
             "The shader is assigned either way.");

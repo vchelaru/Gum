@@ -93,7 +93,7 @@ public class FullyInCodeParentPathTests : GeneratedFormsConstructionHarness
 
         CliTestHelper.Run("codegen-init", gumxPath).ExitCode.ShouldBe(0);
         CliTestHelper codegen = CliTestHelper.Run("codegen", gumxPath);
-        codegen.StandardError.ShouldContain("Paths/BrokenHolder: MissingSegment has a parent set to Middle.Nope.Slot");
+        codegen.StandardError.ShouldContain("Paths/BrokenHolder: \"MissingSegment\" has a parent set to \"Middle.Nope.Slot\"");
         codegen.StandardError.ShouldContain("skipped due to errors");
         Directory.GetFiles(TempDirectory, "BrokenHolder.Generated.cs", SearchOption.AllDirectories).ShouldBeEmpty();
         Directory.GetFiles(TempDirectory, "Middle.Generated.cs", SearchOption.AllDirectories).ShouldNotBeEmpty();

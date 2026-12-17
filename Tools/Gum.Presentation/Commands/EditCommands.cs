@@ -127,7 +127,7 @@ public class EditCommands : IEditCommands
             StateReferences stateChanges = _referenceFinder.GetReferencesToState(stateSave, stateSave.Name, stateContainer, category);
             string impactDetails = stateChanges.GetDeleteImpactDetails();
 
-            string confirmMessage = $"Are you sure you want to delete the state {stateSave.Name}?";
+            string confirmMessage = $"Are you sure you want to delete the state \"{stateSave.Name}\"?";
             if (!string.IsNullOrEmpty(impactDetails))
             {
                 confirmMessage += "\n\n" + impactDetails;
@@ -148,7 +148,7 @@ public class EditCommands : IEditCommands
         if (behaviorNeedingState.Any())
         {
             _dialogService.ShowMessage(BehaviorNeedsMessage.Build(
-                $"state {stateSave.Name}", "renamed", behaviorNeedingState.Select(behavior => behavior.Name)));
+                "state", stateSave.Name, "renamed", behaviorNeedingState.Select(behavior => behavior.Name)));
         }
         else
         {
@@ -257,7 +257,7 @@ public class EditCommands : IEditCommands
         if (behaviorsNeedingState.Count > 0)
         {
             _dialogService.ShowMessage(BehaviorNeedsMessage.Build(
-                $"state {stateToMove.Name}", "moved to a different category", behaviorsNeedingState.Select(behavior => behavior.Name)));
+                "state", stateToMove.Name, "moved to a different category", behaviorsNeedingState.Select(behavior => behavior.Name)));
             return;
         }
 
@@ -320,7 +320,7 @@ public class EditCommands : IEditCommands
                 stateCategoryListContainer, category, category.Name);
             string impactDetails = categoryChanges.GetDeleteImpactDetails();
 
-            string confirmMessage = $"Are you sure you want to delete the category {category.Name}?";
+            string confirmMessage = $"Are you sure you want to delete the category \"{category.Name}\"?";
             if (!string.IsNullOrEmpty(impactDetails))
             {
                 confirmMessage += "\n\n" + impactDetails;

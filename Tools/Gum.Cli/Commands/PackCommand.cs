@@ -187,7 +187,7 @@ public static class PackCommand
             {
                 foreach (string unknownRoot in reachability.UnknownRoots)
                 {
-                    Console.Error.WriteLine($"Root '{unknownRoot}' names no Screen or Component in the project.");
+                    Console.Error.WriteLine($"Root \"{unknownRoot}\" names no Screen or Component in the project.");
                 }
                 return 2;
             }
@@ -370,8 +370,8 @@ public static class PackCommand
                 .FirstOrDefault(name => !string.IsNullOrEmpty(name) && debugOnly.Contains(name!));
             if (used != null)
             {
-                error = $"'{element.Name}' uses the Debug Only element '{used}', which --skip-debug-only leaves out. " +
-                    $"Mark '{element.Name}' Debug Only too, or remove the use.";
+                error = $"\"{element.Name}\" uses the Debug Only element \"{used}\", which --skip-debug-only leaves out. " +
+                    $"Mark \"{element.Name}\" Debug Only too, or remove the use.";
                 return true;
             }
         }
@@ -425,7 +425,7 @@ public static class PackCommand
         {
             if (!File.Exists(rootFile))
             {
-                error = $"Roots file '{rootFile}' was not found.";
+                error = $"Roots file \"{rootFile}\" was not found.";
                 return false;
             }
             foreach (string line in File.ReadAllLines(rootFile))
@@ -441,7 +441,7 @@ public static class PackCommand
         {
             if (!File.Exists(rootAssembly))
             {
-                error = $"Roots assembly '{rootAssembly}' was not found.";
+                error = $"Roots assembly \"{rootAssembly}\" was not found.";
                 return false;
             }
             roots.AddRange(GumElementRootAssemblyReader.Read(rootAssembly));

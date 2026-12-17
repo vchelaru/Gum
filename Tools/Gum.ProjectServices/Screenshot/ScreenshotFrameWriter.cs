@@ -87,7 +87,7 @@ public static class ScreenshotFrameWriter
                 ? "It has no animations."
                 : $"Its animations: {string.Join(", ", names)}.";
             return ScreenshotResult.Failed(
-                $"{request.ElementName} has no animation named {request.AnimationName}. {available}");
+                $"\"{request.ElementName}\" has no animation named \"{request.AnimationName}\". {available}");
         }
 
         List<byte[]> frames = new List<byte[]>();

@@ -291,7 +291,7 @@ public class SharedFontAtlasGenerator
             _callbacks.OnOutput($"KernSmith: the font \"{font.FontName}\" is not installed on this machine; generating with \"{substitute}\" instead.");
             result = LoadInstalledFamily(substitute, font.IsBold, font.IsItalic);
         }
-        return result ?? throw new FontParsingException($"Font family '{font.FontName}' is not installed.");
+        return result ?? throw new FontParsingException($"Font family \"{font.FontName}\" is not installed.");
     }
 
     private static readonly Lazy<DefaultSystemFontProvider> SystemFonts = new(() => new DefaultSystemFontProvider());

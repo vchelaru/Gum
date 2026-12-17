@@ -29,7 +29,7 @@ public static class FormsThemeBehaviorStagingRunner
         try
         {
             int stagedCount = stagingService.Stage(fullProjectPath, Path.GetFullPath(destinationBehaviorsDirectory));
-            Console.WriteLine($"Staged {stagedCount} behavior(s) to {destinationBehaviorsDirectory}");
+            Console.WriteLine($"Staged {stagedCount} behavior(s) to \"{destinationBehaviorsDirectory}\"");
             return 0;
         }
         catch (InvalidOperationException ex)

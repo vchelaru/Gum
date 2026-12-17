@@ -160,7 +160,7 @@ public class PreviewLauncher : IPreviewLauncher
 
         _shownElement = element;
         _launchedProjectPath = project.FullFileName;
-        _outputManager.AddOutput($"Launched preview for {element.Name}.");
+        _outputManager.AddOutput($"Launched preview for \"{element.Name}\".");
         WatchForExit(_process);
     }
 

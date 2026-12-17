@@ -290,7 +290,7 @@ public class CopyPasteRenameScenarioTests
 
         tree.Press(Key.V, PhysicalKey.V, RawInputModifiers.Control);
 
-        tree.OutputWritten.ShouldContain("Cut Toggle was deleted, so there is nothing to paste.");
+        tree.OutputWritten.ShouldContain("Cut \"Toggle\" was deleted, so there is nothing to paste.");
         // The cut is used up, so pasting again must not add a copy either.
         tree.Press(Key.V, PhysicalKey.V, RawInputModifiers.Control);
         tree.Project.Project.Components.Select(component => component.Name).ShouldBe(new[] { "Panel" });
@@ -312,13 +312,13 @@ public class CopyPasteRenameScenarioTests
         tree.Press(Key.X, PhysicalKey.X, RawInputModifiers.Control);
         tree.Click(tree.FolderNode("Components", "Controls"));
         tree.Press(Key.V, PhysicalKey.V, RawInputModifiers.Control);
-        tree.OutputWritten.ShouldContain("Cut Controls/Toggle is already in Components/Controls.");
+        tree.OutputWritten.ShouldContain("Cut \"Controls/Toggle\" is already in Components/Controls.");
         tree.Click(tree.NodeFor(Component(tree, "Panel")));
         tree.Press(Key.V, PhysicalKey.V, RawInputModifiers.Control);
-        tree.OutputWritten.ShouldContain("Cut Controls/Toggle can only be pasted on a Components folder.");
+        tree.OutputWritten.ShouldContain("Cut \"Controls/Toggle\" can only be pasted on a Components folder.");
         tree.Click(tree.RootNode("Screens"));
         tree.Press(Key.V, PhysicalKey.V, RawInputModifiers.Control);
-        tree.OutputWritten.ShouldContain("Cut Controls/Toggle is a component, so it can only be pasted on a Components folder, not on Screens.");
+        tree.OutputWritten.ShouldContain("Cut \"Controls/Toggle\" is a component, so it can only be pasted on a Components folder, not on Screens.");
 
         // Its own folder, a component and the Screens folder are not somewhere to move it, and a
         // cut never copies.
@@ -679,7 +679,7 @@ public class CopyPasteRenameScenarioTests
 
         tree.Dialogs.AnswerNextUserString("ButtonCopy");
         tree.RightClick(tree.NodeFor(Component(tree, "Button")));
-        tree.PickMenu("Duplicate Button");
+        tree.PickMenu("Duplicate \"Button\"");
 
         ComponentSave copy = Component(tree, "ButtonCopy");
         copy.Categories.Single().States.Select(state => state.Name).ShouldBe(new[] { "Pressed" });

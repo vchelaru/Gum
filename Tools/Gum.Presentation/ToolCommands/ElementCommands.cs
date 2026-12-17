@@ -774,7 +774,7 @@ public class ElementCommands : IElementCommands
 
             _pluginManager.BehaviorReferencesChanged(componentSave);
 
-            _guiCommands.PrintOutput($"Added behavior {behaviorName} to {componentSave}");
+            _guiCommands.PrintOutput($"Added behavior \"{behaviorName}\" to \"{componentSave}\"");
 
             if (performSave)
             {

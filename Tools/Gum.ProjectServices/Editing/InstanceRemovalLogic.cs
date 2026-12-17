@@ -45,7 +45,7 @@ public class InstanceRemovalLogic : IInstanceRemovalLogic
 
     /// <inheritdoc/>
     public string? GetWhyCannotRemove(InstanceSave instance) => instance.DefinedByBase
-        ? $"The instance {instance.Name} cannot be deleted because it is defined in a base object."
+        ? $"The instance \"{instance.Name}\" cannot be deleted because it is defined in a base object."
         : null;
 
     /// <inheritdoc/>

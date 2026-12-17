@@ -108,7 +108,7 @@ public class CheckMissingBaseInstanceTests : CheckHandWrittenFileHarness
         CheckEntry entry = Check(project).Entries.ShouldHaveSingleItem();
 
         entry.Code.ShouldBe("GUM0016");
-        entry.Message.ShouldContain("'TextInstance'");
+        entry.Message.ShouldContain("\"TextInstance\"");
     }
 
     [Fact]

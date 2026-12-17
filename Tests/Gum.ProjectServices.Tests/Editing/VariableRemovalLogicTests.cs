@@ -29,7 +29,7 @@ public class VariableRemovalLogicTests : BaseTestClass
 
         string? whyNot = logic.GetWhyCannotRemoveCustomVariable(score, hud, out cascading);
         whyNot.ShouldNotBeNull();
-        whyNot.ShouldStartWith("Cannot delete variable Score because it is referenced by other elements.");
+        whyNot.ShouldStartWith("Cannot delete variable \"Score\" because it is referenced by other elements.");
         whyNot.ShouldContain("Width = Score in Hud");
     }
 

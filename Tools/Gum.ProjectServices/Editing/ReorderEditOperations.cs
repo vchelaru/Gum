@@ -37,11 +37,11 @@ internal sealed class ReorderEditOperations
         ElementSave element = GetElement(project, operation);
         string name = GetString(operation, "name");
         InstanceSave instance = element.GetInstance(name)
-            ?? throw new EditException($"{element.Name} has no instance named {name}.");
+            ?? throw new EditException($"\"{element.Name}\" has no instance named \"{name}\".");
         if (instance.DefinedByBase)
         {
             throw new EditException(
-                $"{name} comes from {element.Name}'s base type, so its order follows the base. Move it in {element.BaseType}.");
+                $"\"{name}\" comes from \"{element.Name}\"'s base type, so its order follows the base. Move it in \"{element.BaseType}\".");
         }
 
         // Front is drawn last, so it is the end of the list; the same meaning the tool's Bring to Front has.
@@ -57,7 +57,7 @@ internal sealed class ReorderEditOperations
         else if (anchorName != null)
         {
             anchor = element.GetInstance(anchorName)
-                ?? throw new EditException($"{element.Name} has no instance named {anchorName}.");
+                ?? throw new EditException($"\"{element.Name}\" has no instance named \"{anchorName}\".");
             if (anchor == instance)
             {
                 throw new EditException($"{name} cannot be placed before or after itself; name a different instance.");
@@ -66,8 +66,8 @@ internal sealed class ReorderEditOperations
             if (!siblings.Contains(anchor))
             {
                 throw new EditException(
-                    $"{name} and {anchorName} have different parents, so they cannot be ordered against each other. "
-                    + $"The instances that share {name}'s parent: {string.Join(", ", siblings.Where(item => item != instance).Select(item => item.Name))}.");
+                    $"\"{name}\" and \"{anchorName}\" have different parents, so they cannot be ordered against each other. "
+                    + $"The instances that share \"{name}\"'s parent: {string.Join(", ", siblings.Where(item => item != instance).Select(item => item.Name))}.");
             }
         }
 
@@ -83,7 +83,7 @@ internal sealed class ReorderEditOperations
         if (index < 0 || index >= siblings.Count)
         {
             throw new EditException(
-                $"index {index} is out of range: {instance.Name} has {siblings.Count} siblings counting itself, so use 0 to {siblings.Count - 1}.");
+                $"index {index} is out of range: \"{instance.Name}\" has {siblings.Count} siblings counting itself, so use 0 to {siblings.Count - 1}.");
         }
         List<InstanceSave> others = siblings.Where(item => item != instance).ToList();
         if (others.Count == 0)
@@ -103,8 +103,8 @@ internal sealed class ReorderEditOperations
         IList<StateSave> fromList = from?.States ?? ((IStateContainer)element).UncategorizedStates;
         StateSave state = fromList.FirstOrDefault(item => item.Name == name)
             ?? throw new EditException(from == null
-                ? $"{element.Name} has no uncategorized state named {name}."
-                : $"{element.Name}'s category {from.Name} has no state named {name}.");
+                ? $"\"{element.Name}\" has no uncategorized state named \"{name}\"."
+                : $"\"{element.Name}\"'s category \"{from.Name}\" has no state named \"{name}\".");
 
         StateSaveCategory? to = from;
         if (GetOptionalString(operation, "toCategory") is { } toName)
@@ -133,8 +133,8 @@ internal sealed class ReorderEditOperations
         {
             anchor = toList.FirstOrDefault(item => item.Name == anchorName)
                 ?? throw new EditException(to == null
-                    ? $"{element.Name} has no uncategorized state named {anchorName}."
-                    : $"{element.Name}'s category {to.Name} has no state named {anchorName}.");
+                    ? $"\"{element.Name}\" has no uncategorized state named \"{anchorName}\"."
+                    : $"\"{element.Name}\"'s category \"{to.Name}\" has no state named \"{anchorName}\".");
             if (anchor == state)
             {
                 throw new EditException($"{name} cannot be placed before or after itself; name a different state.");
@@ -163,17 +163,17 @@ internal sealed class ReorderEditOperations
         if (from == null)
         {
             throw new EditException(
-                $"{state.Name} is not in a category; the tool moves states only between categories. Add the state to {to.Name} with addState and remove this one.");
+                $"\"{state.Name}\" is not in a category; the tool moves states only between categories. Add the state to \"{to.Name}\" with addState and remove this one.");
         }
         List<BehaviorSave> behaviors = _stateRemoval.GetBehaviorsNeedingState(state, element);
         if (behaviors.Count > 0)
         {
             throw new EditException(BehaviorNeedsMessage.Build(
-                $"state {state.Name}", "moved to a different category", behaviors.Select(behavior => behavior.Name)));
+                "state", state.Name, "moved to a different category", behaviors.Select(behavior => behavior.Name)));
         }
         if (!_nameValidator.IsStateNameValid(state.Name, to, null, out string? whyNotValid))
         {
-            throw new EditException($"{state.Name} cannot move to {to.Name}: {whyNotValid}");
+            throw new EditException($"\"{state.Name}\" cannot move to \"{to.Name}\": {whyNotValid}");
         }
     }
 
@@ -226,12 +226,12 @@ internal sealed class ReorderEditOperations
     {
         string name = GetString(operation, "element");
         return ProjectElementFinder.Find(project, name)
-            ?? throw new EditException($"The project has no Screen, Component or standard element named {name}.");
+            ?? throw new EditException($"The project has no Screen, Component or standard element named \"{name}\".");
     }
 
     private static StateSaveCategory GetCategory(ElementSave element, string categoryName) =>
         element.Categories.FirstOrDefault(item => item.Name == categoryName)
-            ?? throw new EditException($"{element.Name} has no category named {categoryName}.");
+            ?? throw new EditException($"\"{element.Name}\" has no category named \"{categoryName}\".");
 
     private static string GetString(JsonElement operation, string field) => operation.GetProperty(field).GetString()!;
 

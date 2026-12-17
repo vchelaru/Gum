@@ -140,6 +140,6 @@ public class TokensTabAddExistingTests
         viewModel.AddExistingTokenFileCommand.Execute(null);
 
         fixture.Project.DesignTokenFiles.ShouldHaveSingleItem().Alias.ShouldBe("Design");
-        fixture.Dialogs.Messages.ShouldContain("Design.tokens.json is already in the project as Design.");
+        fixture.Dialogs.Messages.ShouldContain("\"Design.tokens.json\" is already in the project as \"Design\".");
     }
 }

@@ -485,7 +485,7 @@ public class SetVariableLogic : ISetVariableLogic
                 {
                     _dialogService.ShowMessage(whyNotInstance);
                     instance.BaseType = (string?)oldValue ?? string.Empty;
-                    _guiCommands.PrintOutput($"BaseType assignment on {instance.Name} is not allowed - reverting to previous value");
+                    _guiCommands.PrintOutput($"BaseType assignment on \"{instance.Name}\" is not allowed - reverting to previous value");
                     _guiCommands.RefreshVariables(force: true);
                 }
 
@@ -500,7 +500,7 @@ public class SetVariableLogic : ISetVariableLogic
                 // The base picker leaves out elements deriving from this one, but its box accepts typed names.
                 _dialogService.ShowMessage(whyNot);
                 element.BaseType = string.IsNullOrEmpty((string?)oldValue) ? null : (string?)oldValue;
-                _guiCommands.PrintOutput($"BaseType assignment on {element.Name} is not allowed - reverting to previous value");
+                _guiCommands.PrintOutput($"BaseType assignment on \"{element.Name}\" is not allowed - reverting to previous value");
                 _guiCommands.RefreshVariables(force: true);
             }
         }
@@ -1112,7 +1112,7 @@ public class SetVariableLogic : ISetVariableLogic
                 if(instance != null && newName == instance.Name)
                 {
                     response.Succeeded = false;
-                    response.Message = $"The instance {newName} cannot set itself as its parent";
+                    response.Message = $"The instance \"{newName}\" cannot set itself as its parent";
                 }
 
                 if(response.Succeeded && instance != null)
@@ -1242,7 +1242,7 @@ public class SetVariableLogic : ISetVariableLogic
 
                             if (failure != null)
                             {
-                                _outputManager.AddError($"Could not read the size of {sourceFile} ({failure}), so the texture coordinates were left unchanged. Set them manually or add an IImageDecoder for this format.");
+                                _outputManager.AddError($"Could not read the size of \"{sourceFile}\" ({failure}), so the texture coordinates were left unchanged. Set them manually or add an IImageDecoder for this format.");
                             }
 
                             if (size != null && instance != null)

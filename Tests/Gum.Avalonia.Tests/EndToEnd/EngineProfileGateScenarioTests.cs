@@ -52,7 +52,7 @@ public class EngineProfileGateScenarioTests
 
         tree.RightClick(tree.NodeFor(glow));
 
-        tree.MenuHeaders().ShouldContain(header => header.StartsWith("Add Glow to base Button"));
+        tree.MenuHeaders().ShouldContain(header => header.StartsWith("Add \"Glow\" to base \"Button\""));
     }
 
     [AvaloniaFact]
@@ -67,7 +67,7 @@ public class EngineProfileGateScenarioTests
 
         tree.RightClick(tree.NodeFor(glow));
 
-        tree.MenuHeaders().ShouldNotContain(header => header.StartsWith("Add Glow to base"));
+        tree.MenuHeaders().ShouldNotContain(header => header.StartsWith("Add \"Glow\" to base"));
     }
 
     [AvaloniaFact]
@@ -83,7 +83,7 @@ public class EngineProfileGateScenarioTests
 
         tree.RightClick(tree.NodeFor(glow));
 
-        tree.MenuHeaders().ShouldNotContain(header => header.StartsWith("Add Glow to base"));
+        tree.MenuHeaders().ShouldNotContain(header => header.StartsWith("Add \"Glow\" to base"));
     }
 
     #endregion
@@ -247,7 +247,7 @@ public class EngineProfileGateScenarioTests
 
         tree.Dialogs.AnswerNextUserString("MainCopy");
         tree.RightClick(tree.NodeFor(main));
-        tree.PickMenu("Duplicate Main");
+        tree.PickMenu("Duplicate \"Main\"");
 
         ScreenSave copy = tree.Project.Project.Screens.Single(screen => screen.Name == "MainCopy");
         copy.DefaultState!.GetValue("Glow.Parent").ShouldBe("Frame");
@@ -265,7 +265,7 @@ public class EngineProfileGateScenarioTests
         tree.Dialogs.AnswerNextUserString("MainCopy");
         tree.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
         tree.RightClick(tree.NodeFor(main));
-        tree.PickMenu("Duplicate Main");
+        tree.PickMenu("Duplicate \"Main\"");
 
         tree.Project.Project.Screens.ShouldNotContain(screen => screen.Name == "MainCopy");
         tree.Dialogs.Messages.ShouldContain(message => message.Contains("Sprite"));
@@ -282,7 +282,7 @@ public class EngineProfileGateScenarioTests
 
         tree.Dialogs.AnswerNextUserString("MainCopy");
         tree.RightClick(tree.NodeFor(main));
-        tree.PickMenu("Duplicate Main");
+        tree.PickMenu("Duplicate \"Main\"");
 
         ScreenSave copy = tree.Project.Project.Screens.Single(screen => screen.Name == "MainCopy");
         copy.Instances.Select(instance => instance.Name).ShouldBe(new[] { "Frame", "Glow" });

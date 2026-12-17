@@ -41,7 +41,7 @@ public class CategoryColorBannerAndRowTests : BaseTestClass
         StateEditingIndicatorInfo info = BannerFor("Indigo");
 
         info.CategoryColorName.ShouldBe("Indigo");
-        info.StateInformation.ShouldBe("Editing state Size/Large");
+        info.StateInformation.ShouldBe("Editing state \"Size/Large\"");
     }
 
     [Fact]

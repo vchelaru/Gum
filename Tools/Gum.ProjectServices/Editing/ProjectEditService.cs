@@ -326,7 +326,7 @@ public partial class ProjectEditService : IProjectEditService
             && ProjectElementFinder.Find(project, element.GetString()!) is StandardElementSave standard)
         {
             throw new EditException(
-                $"{standard.Name} is a standard element, which has no instances or custom variables. Apply {op} to a Screen or Component.");
+                $"\"{standard.Name}\" is a standard element, which has no instances or custom variables. Apply {op} to a Screen or Component.");
         }
     }
 
@@ -491,7 +491,7 @@ public partial class ProjectEditService : IProjectEditService
         // Checked before the name rules, which refuse the same name without saying the variable can be set.
         if (_variableDefinedByType.GetIfVariableIsDefinedByType(name, element))
         {
-            throw new EditException($"{element.Name} already has a variable named {name}; use setVariable to set it.");
+            throw new EditException($"\"{element.Name}\" already has a variable named \"{name}\"; use setVariable to set it.");
         }
         if (!_nameValidator.IsVariableNameValid(name, element, null, out string? whyNotValid))
         {
@@ -513,7 +513,7 @@ public partial class ProjectEditService : IProjectEditService
         (string variableName, InstanceSave? instance) = _values.ResolveVariable(element, requestedName, "set");
         if (category != null && OwnCategorySelector.IsOwnSelector(element, state, variableName))
         {
-            throw new EditException($"{requestedName} picks a state of {category.Name}, so a state of {category.Name} cannot set it (GUM0003).");
+            throw new EditException($"\"{requestedName}\" picks a state of \"{category.Name}\", so a state of \"{category.Name}\" cannot set it (GUM0003).");
         }
 
         ElementSave? typeElement = instance == null ? element : ObjectFinder.Self.GetElementSave(instance);
@@ -525,7 +525,7 @@ public partial class ProjectEditService : IProjectEditService
         }
 
         string type = _values.ResolveType(_variableWriter, element, state, variableName)
-            ?? throw new EditException($"The type of {requestedName} could not be found.");
+            ?? throw new EditException($"The type of \"{requestedName}\" could not be found.");
         object? value = _values.ConvertVariableValue(operation.GetProperty("value"), element, variableName, type, requestedName);
 
         Dictionary<string, object?> valuesBefore = VariableReferenceCascade.SnapshotValues(state);
@@ -587,12 +587,12 @@ public partial class ProjectEditService : IProjectEditService
         string rootName = GetString(operation, "variable");
         string exposedName = GetString(operation, "name");
         InstanceSave instance = element.GetInstance(instanceName)
-            ?? throw new EditException($"{element.Name} has no instance named {instanceName}.");
+            ?? throw new EditException($"\"{element.Name}\" has no instance named \"{instanceName}\".");
 
         VariableSave? existing = element.DefaultState?.GetVariableSave(instanceName + "." + rootName);
         if (existing == null && _exposeVariables.GetUnauthoredVariableType(instance, rootName, element) == null)
         {
-            throw new EditException($"{instanceName} has no variable named {rootName} to expose.");
+            throw new EditException($"\"{instanceName}\" has no variable named \"{rootName}\" to expose.");
         }
         if (!_nameValidator.IsVariableNameValid(exposedName, element, existing, out string? whyNotValid))
         {
@@ -609,7 +609,7 @@ public partial class ProjectEditService : IProjectEditService
         string exposedName = GetString(operation, "name");
         VariableSave variable = element.GetDefaultStateOrThrow().Variables
             .FirstOrDefault(item => item.ExposedAsName == exposedName)
-            ?? throw new EditException($"{element.Name} has no variable exposed as {exposedName}.");
+            ?? throw new EditException($"\"{element.Name}\" has no variable exposed as \"{exposedName}\".");
 
         VariableChangeResponse references = _referenceFinder.GetReferencesToVariable(element, variable.Name, exposedName);
         if (_exposeVariables.GetWhyCannotUnexpose(references, exposedName, out List<VariableChange> valuesToClear) is { } whyNot)
@@ -646,10 +646,10 @@ public partial class ProjectEditService : IProjectEditService
         string newName = GetString(operation, "newName");
         if (project.StandardElements.Any(item => item.Name == name))
         {
-            throw new EditException($"{name} is a standard element. Standard elements cannot be duplicated.");
+            throw new EditException($"\"{name}\" is a standard element. Standard elements cannot be duplicated.");
         }
         ComponentSave source = project.Components.FirstOrDefault(item => item.Name == name)
-            ?? throw new EditException($"The project has no Component named {name}.");
+            ?? throw new EditException($"The project has no Component named \"{name}\".");
         ValidateNewElementName(newName);
 
         ComponentSave copy = ElementDuplication.CopyComponent(source, newName);
@@ -662,7 +662,7 @@ public partial class ProjectEditService : IProjectEditService
         ElementSave element = GetElement(project, operation);
         string name = GetString(operation, "name");
         InstanceSave instance = element.GetInstance(name)
-            ?? throw new EditException($"{element.Name} has no instance named {name}.");
+            ?? throw new EditException($"\"{element.Name}\" has no instance named \"{name}\".");
         if (_instanceRemoval.GetWhyCannotRemove(instance) is { } whyNot)
         {
             throw new EditException(whyNot);
@@ -682,7 +682,7 @@ public partial class ProjectEditService : IProjectEditService
         if (GetOptionalString(operation, "instance") is { } instanceName)
         {
             InstanceSave instance = element.GetInstance(instanceName)
-                ?? throw new EditException($"{element.Name} has no instance named {instanceName}.");
+                ?? throw new EditException($"\"{element.Name}\" has no instance named \"{instanceName}\".");
             if (_baseTypeChange.GetWhyCannotSetInstanceBaseType(element, instance, baseType) is { } whyNotInstance)
             {
                 throw new EditException(whyNotInstance);
@@ -705,7 +705,7 @@ public partial class ProjectEditService : IProjectEditService
         string instanceName = GetString(operation, "instance");
         string property = GetString(operation, "property");
         InstanceSave instance = element.GetInstance(instanceName)
-            ?? throw new EditException($"{element.Name} has no instance named {instanceName}.");
+            ?? throw new EditException($"\"{element.Name}\" has no instance named \"{instanceName}\".");
         if (_instanceProperties.GetWhyCannotSet(element, instance, property) is { } whyNot)
         {
             throw new EditException(whyNot);
@@ -721,12 +721,12 @@ public partial class ProjectEditService : IProjectEditService
         if (GetOptionalString(operation, "category") is { } categoryName)
         {
             state = GetCategory(element, categoryName).States.FirstOrDefault(item => item.Name == name)
-                ?? throw new EditException($"{element.Name}'s category {categoryName} has no state named {name}.");
+                ?? throw new EditException($"\"{element.Name}\"'s category \"{categoryName}\" has no state named \"{name}\".");
         }
         else
         {
             state = element.States.FirstOrDefault(item => item.Name == name)
-                ?? throw new EditException($"{element.Name} has no uncategorized state named {name}.");
+                ?? throw new EditException($"\"{element.Name}\" has no uncategorized state named \"{name}\".");
         }
         if (_stateRemoval.GetWhyCannotRemoveState(state, element) is { } whyNot)
         {
@@ -754,7 +754,7 @@ public partial class ProjectEditService : IProjectEditService
         string name = GetString(operation, "name");
         VariableSave variable = element.GetDefaultStateOrThrow().Variables
             .FirstOrDefault(item => item.Name == name && item.IsCustomVariable)
-            ?? throw new EditException($"{element.Name} has no custom variable named {name}.");
+            ?? throw new EditException($"\"{element.Name}\" has no custom variable named \"{name}\".");
         if (_variableRemoval.GetWhyCannotRemoveCustomVariable(variable, element, out List<VariableChange> cascading) is { } whyNot)
         {
             throw new EditException(whyNot);
@@ -776,7 +776,7 @@ public partial class ProjectEditService : IProjectEditService
             (string categoryVariableName, _) = _values.ResolveVariable(element, requestedName, "cleared");
             if (_propagator.RemoveVariableFromCategory(categoryVariableName, wholeCategory).Count == 0)
             {
-                throw new EditException($"{element.Name}'s category {categoryName} does not set {requestedName}.");
+                throw new EditException($"\"{element.Name}\"'s category \"{categoryName}\" does not set \"{requestedName}\".");
             }
             return;
         }
@@ -785,7 +785,7 @@ public partial class ProjectEditService : IProjectEditService
         (string variableName, InstanceSave? instance) = _values.ResolveVariable(element, requestedName, "cleared");
 
         VariableSave variable = state.GetVariableSave(variableName)
-            ?? throw new EditException($"{element.Name}'s state {state.Name} does not set {requestedName}.");
+            ?? throw new EditException($"\"{element.Name}\"'s state \"{state.Name}\" does not set \"{requestedName}\".");
         Dictionary<string, object?> valuesBefore = VariableReferenceCascade.SnapshotValues(state);
         _variableClear.ClearVariable(element, state, variable, isPartOfCategory: category != null);
         ReactToEdit(element, state, valuesBefore, instance, variableName);
@@ -824,7 +824,7 @@ public partial class ProjectEditService : IProjectEditService
         string name = GetString(operation, "name");
         bool replace = operation.GetProperty("replace").GetBoolean();
         InstanceSave instance = element.GetInstance(instanceName)
-            ?? throw new EditException($"{element.Name} has no instance named {instanceName}.");
+            ?? throw new EditException($"\"{element.Name}\" has no instance named \"{instanceName}\".");
         ValidateNewElementName(name);
         if (_componentExtraction.GetWhyCannotCreateComponent(instance, (exposedName, component) =>
                 _nameValidator.IsVariableNameValid(exposedName, component, null, out string? why) ? null : why) is { } whyCannotCreate)
@@ -861,12 +861,12 @@ public partial class ProjectEditService : IProjectEditService
         if (instanceName != null && element is StandardElementSave)
         {
             throw new EditException(
-                $"{element.Name} is a standard element, which has no instances. Remove \"instance\" to set the element's own references.");
+                $"\"{element.Name}\" is a standard element, which has no instances. Remove \"instance\" to set the element's own references.");
         }
         if (instanceName != null)
         {
             instance = element.GetInstance(instanceName)
-                ?? throw new EditException($"{element.Name} has no instance named {instanceName}.");
+                ?? throw new EditException($"\"{element.Name}\" has no instance named \"{instanceName}\".");
         }
         (StateSave state, _) = GetState(element, operation);
         string listName = instance == null ? "VariableReferences" : instance.Name + ".VariableReferences";
@@ -932,13 +932,13 @@ public partial class ProjectEditService : IProjectEditService
     {
         string name = GetString(operation, "element");
         return ProjectElementFinder.Find(project, name)
-            ?? throw new EditException($"The project has no Screen, Component or standard element named {name}.");
+            ?? throw new EditException($"The project has no Screen, Component or standard element named \"{name}\".");
     }
 
     private static EditException MissingElement(GumProjectSave project, string name, string kind) =>
         new EditException(project.StandardElements.Any(item => item.Name == name)
-            ? $"{name} is a standard element, which cannot be removed."
-            : $"The project has no {kind} named {name}.");
+            ? $"\"{name}\" is a standard element, which cannot be removed."
+            : $"The project has no {kind} named \"{name}\".");
 
     private static StateSaveCategory GetCategory(ElementSave element, string categoryName) =>
         element.Categories.FirstOrDefault(item => item.Name == categoryName)
@@ -956,7 +956,7 @@ public partial class ProjectEditService : IProjectEditService
                 throw new EditException("category needs state.");
             }
             StateSave categoryState = category.States.FirstOrDefault(item => item.Name == stateName)
-                ?? throw new EditException($"{element.Name}'s category {categoryName} has no state named {stateName}.");
+                ?? throw new EditException($"\"{element.Name}\"'s category \"{categoryName}\" has no state named \"{stateName}\".");
             return (categoryState, category);
         }
 
@@ -966,7 +966,7 @@ public partial class ProjectEditService : IProjectEditService
         }
 
         StateSave state = element.States.FirstOrDefault(item => item.Name == stateName)
-            ?? throw new EditException($"{element.Name} has no uncategorized state named {stateName}.");
+            ?? throw new EditException($"\"{element.Name}\" has no uncategorized state named \"{stateName}\".");
         return (state, null);
     }
 

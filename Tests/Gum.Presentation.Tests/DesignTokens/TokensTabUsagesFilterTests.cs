@@ -156,7 +156,7 @@ public class TokensTabUsagesFilterTests : BaseTestClass
         // Nothing in this project reads Shared:numbers.gap, but another project may.
         _sut.RenameToken(Row("numbers.gap"));
 
-        confirmation.ShouldBe("Are you sure you want to rename numbers.gap to numbers.spacing?\n\n" +
+        confirmation.ShouldBe("Are you sure you want to rename \"numbers.gap\" to \"numbers.spacing\"?\n\n" +
             "Shared.tokens.json is outside the project folder, so other projects that use it are not rewritten.");
         File.ReadAllText(outside).ShouldContain("\"spacing\"");
     }

@@ -229,7 +229,7 @@ public class RightClickViewModelTests : BaseTestClass
         var result = _sut.GetMenuItems();
 
         var lockItem = result.First(i => i.Text.StartsWith("Lock ") || i.Text.StartsWith("Unlock "));
-        lockItem.Text.ShouldBe("Lock InstanceA");
+        lockItem.Text.ShouldBe("Lock \"InstanceA\"");
         lockItem.Action.ShouldNotBeNull();
     }
 
@@ -246,7 +246,7 @@ public class RightClickViewModelTests : BaseTestClass
         var result = _sut.GetMenuItems();
 
         var lockItem = result.First(i => i.Text.StartsWith("Lock ") || i.Text.StartsWith("Unlock "));
-        lockItem.Text.ShouldBe("Unlock InstanceA");
+        lockItem.Text.ShouldBe("Unlock \"InstanceA\"");
     }
 
     [Fact]

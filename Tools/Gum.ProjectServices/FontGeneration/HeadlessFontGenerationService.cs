@@ -493,7 +493,7 @@ public class HeadlessFontGenerationService : IHeadlessFontGenerationService
                     Succeeded = false,
                     DidAttempt = false,
                     IsInProgress = true,
-                    Message = $"Font {bmfcSave.FontName} size {bmfcSave.FontSize} is already being generated."
+                    Message = $"Font \"{bmfcSave.FontName}\" size {bmfcSave.FontSize} is already being generated."
                 };
             }
 
@@ -522,7 +522,7 @@ public class HeadlessFontGenerationService : IHeadlessFontGenerationService
             {
                 Succeeded = false,
                 DidAttempt = false,
-                Message = $"Skipping retry for font {bmfcSave.FontName} size {bmfcSave.FontSize} — a previous attempt failed recently."
+                Message = $"Skipping retry for font \"{bmfcSave.FontName}\" size {bmfcSave.FontSize} — a previous attempt failed recently."
             };
         }
 
@@ -645,11 +645,11 @@ public class HeadlessFontGenerationService : IHeadlessFontGenerationService
         catch (IOException ex)
         {
             // Without a stamp the font is just treated as current; generation itself succeeded.
-            _callbacks.OnOutput($"Could not record font ranges in {fntFile.FileNameNoPath}: {ex.Message}");
+            _callbacks.OnOutput($"Could not record font ranges in \"{fntFile.FileNameNoPath}\": {ex.Message}");
         }
         catch (UnauthorizedAccessException ex)
         {
-            _callbacks.OnOutput($"Could not record font ranges in {fntFile.FileNameNoPath}: {ex.Message}");
+            _callbacks.OnOutput($"Could not record font ranges in \"{fntFile.FileNameNoPath}\": {ex.Message}");
         }
     }
 

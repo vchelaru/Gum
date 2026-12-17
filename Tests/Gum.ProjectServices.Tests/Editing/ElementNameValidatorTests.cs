@@ -119,7 +119,7 @@ public class ElementNameValidatorTests : BaseTestClass
         ElementNameValidator validator = new ElementNameValidator(topLevelNameSource: null);
 
         validator.IsVariableNameValid(name, hud, null, out string? whyNotValid).ShouldBeFalse();
-        whyNotValid.ShouldBe($"The variable name {name} is already used");
+        whyNotValid.ShouldBe($"The variable name \"{name}\" is already used");
     }
 
     [Theory]

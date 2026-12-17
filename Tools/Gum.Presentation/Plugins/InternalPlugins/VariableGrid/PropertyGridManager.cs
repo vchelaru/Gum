@@ -693,7 +693,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
             _objectFinder.DisableCache();
         }
 
-        string message = $"Copied {copied.Values.Count} value(s) from {copied.CategoryName}";
+        string message = $"Copied {copied.Values.Count} value(s) from \"{copied.CategoryName}\"";
         if (copied.IndeterminateVariableNames.Count > 0)
         {
             message += $". Not copied (differs across selection): {string.Join(", ", copied.IndeterminateVariableNames)}";
@@ -717,7 +717,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
         }
 
         string sourceName = _variableCategoryCopyPasteService.CopiedCategory?.CategoryName ?? "?";
-        string message = $"Pasted {result.AppliedVariableNames.Count} {sourceName} value(s) into {category.Name}";
+        string message = $"Pasted {result.AppliedVariableNames.Count} {sourceName} value(s) into \"{category.Name}\"";
         if (result.AlreadyMatchedVariableNames.Count > 0)
         {
             message += $", {result.AlreadyMatchedVariableNames.Count} already matched";
@@ -877,7 +877,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
 
                         if(!existsInComponent)
                         {
-                            message += $"Variable {requiredVariable.Name} of type {requiredVariable.Type} is required.\n";
+                            message += $"Variable \"{requiredVariable.Name}\" of type {requiredVariable.Type} is required.\n";
                         }
                     }
                 }

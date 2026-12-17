@@ -97,12 +97,12 @@ public class AnimationEditLogic : IAnimationEditLogic
         }
         if (!AnimationStateLookup.StateExists(categorizedStateName, element))
         {
-            return $"{element.Name} has no state named {categorizedStateName}; a state in a category is written Category/State. " +
+            return $"\"{element.Name}\" has no state named \"{categorizedStateName}\"; a state in a category is written Category/State. " +
                 "Add the state first.";
         }
         if (animation.States.Any(item => item.StateName == categorizedStateName && item.Time == time))
         {
-            return $"{animation.Name} already has a keyframe for {categorizedStateName} at time {time}.";
+            return $"\"{animation.Name}\" already has a keyframe for \"{categorizedStateName}\" at time {time}.";
         }
         return null;
     }

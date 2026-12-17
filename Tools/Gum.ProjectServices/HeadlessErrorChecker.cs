@@ -449,7 +449,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                             ElementName = element.Name,
                             Code = "GUM0052",
                             Severity = ErrorSeverity.Warning,
-                            Message = $"{state.Name}: the {variableList.Name} list has more than one row setting {left}, so which one applies depends on their order. Remove all but one.",
+                            Message = $"\"{state.Name}\": the {variableList.Name} list has more than one row setting \"{left}\", so which one applies depends on their order. Remove all but one.",
                             Details = new VariableReferenceLineDetails { StateName = state.Name, VariableListName = variableList.Name, Line = line }
                         });
                     }
@@ -501,7 +501,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                     ElementName = element.Name,
                     Code = "GUM0013",
                     Severity = ErrorSeverity.Warning,
-                    Message = $"{state.Name}: Circular variable reference: {path}. These rows are not evaluated and keep their stored values.",
+                    Message = $"\"{state.Name}\": Circular variable reference: {path}. These rows are not evaluated and keep their stored values.",
                     Details = new CycleDetails
                     {
                         Path = loop.Concat(new[] { loop[0] }).Select(row => element.Name + "." + row.WrittenName).ToList(),
@@ -677,7 +677,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                                 ElementName = element.Name,
                                 Code = "GUM0051",
                                 Severity = ErrorSeverity.Warning,
-                                Message = $"{state.Name}: the {variableList.Name} line \"{line}\" reads {tokenFailure.Reference}, which gives no value: {tokenFailure.Message}",
+                                Message = $"\"{state.Name}\": the {variableList.Name} line \"{line}\" reads {tokenFailure.Reference}, which gives no value: {tokenFailure.Message}",
                                 Details = new DesignTokenDetails
                                 {
                                     StateName = state.Name, VariableListName = variableList.Name, Line = line,
@@ -703,7 +703,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                                 ElementName = element.Name,
                                 Code = "GUM0047",
                                 Severity = ErrorSeverity.Warning,
-                                Message = $"{state.Name}: the {variableList.Name} line \"{line}\" {evaluationProblem}, so it never applies.",
+                                Message = $"\"{state.Name}\": the {variableList.Name} line \"{line}\" {evaluationProblem}, so it never applies.",
                                 Details = new VariableReferenceLineDetails { StateName = state.Name, VariableListName = variableList.Name, Line = line }
                             });
                         }
@@ -714,7 +714,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                         ElementName = element.Name,
                         Code = "GUM0009",
                         Severity = ErrorSeverity.Warning,
-                        Message = $"{state.Name}: the {variableList.Name} line \"{line}\" reads {problem}, so it never applies.",
+                        Message = $"\"{state.Name}\": the {variableList.Name} line \"{line}\" reads {problem}, so it never applies.",
                         Details = new VariableReferenceLineDetails { StateName = state.Name, VariableListName = variableList.Name, Line = line }
                     });
                 }
@@ -912,13 +912,13 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                 ElementSave? referencedElement = ObjectFinder.Self.GetElementSave(elementName);
                 if (referencedElement == null || referencedElement.IsSourceFileMissing)
                 {
-                    problem = $"from {qualifiedElementName}, which the project does not have";
+                    problem = $"from \"{qualifiedElementName}\", which the project does not have";
                 }
                 else if (variablePath.Length > 0 && !VariableExists(referencedElement, variablePath))
                 {
                     string cause = DescribeBrokenExposedVariable(referencedElement, variablePath)
                         ?? "has no such variable" + GetSavedShaderNameHint(referencedElement, variablePath);
-                    problem = $"\"{variablePath}\" from {qualifiedElementName}, which {cause}";
+                    problem = $"\"{variablePath}\" from \"{qualifiedElementName}\", which {cause}";
                 }
             }
             return " ";
@@ -937,8 +937,8 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
             {
                 string? brokenCause = DescribeBrokenExposedVariable(owner, referencedName);
                 return brokenCause != null
-                    ? $"\"{referencedName}\", which {owner.Name} exposes as {brokenCause.Substring("exposes ".Length)}"
-                    : $"\"{referencedName}\", which {owner.Name} does not have{GetSavedShaderNameHint(owner, referencedName)}";
+                    ? $"\"{referencedName}\", which \"{owner.Name}\" exposes as {brokenCause.Substring("exposes ".Length)}"
+                    : $"\"{referencedName}\", which \"{owner.Name}\" does not have{GetSavedShaderNameHint(owner, referencedName)}";
             }
         }
         return null;
@@ -1088,14 +1088,14 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
         InstanceSave? instance = FindInstanceInInheritance(element, instanceName);
         if (instance == null)
         {
-            return $"exposes {target}, but {element.Name} has no instance {instanceName}";
+            return $"exposes \"{target}\", but \"{element.Name}\" has no instance \"{instanceName}\"";
         }
         ElementSave? instanceType = ObjectFinder.Self.GetElementSave(instance);
         string? nested = instanceType == null ? null : DescribeBrokenExposedVariable(instanceType, instanceVariable);
-        string typeText = $"{instanceName}'s type ({instance.BaseType})";
+        string typeText = $"\"{instanceName}\"'s type (\"{instance.BaseType}\")";
         return nested != null
-            ? $"exposes {target}, and {typeText} {nested}"
-            : $"exposes {target}, but {typeText} has no {instanceVariable} variable";
+            ? $"exposes \"{target}\", and {typeText} {nested}"
+            : $"exposes \"{target}\", but {typeText} has no \"{instanceVariable}\" variable";
     }
 
     /// <summary>
@@ -1230,7 +1230,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                 {
                     ElementName = component.Name,
                     Code = "GUM0032",
-                    Message = $"Missing reference to behavior {behaviorReference.BehaviorName}",
+                    Message = $"Missing reference to behavior \"{behaviorReference.BehaviorName}\"",
                     Details = new MissingBehaviorDetails { BehaviorName = behaviorReference.BehaviorName }
                 });
             }
@@ -1267,8 +1267,8 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
             {
                 ElementName = component.Name,
                 Code = "GUM0033",
-                Message = $"The behavior {behavior} " +
-                        $"requires a variable named {behaviorVariable.Name} but this variable doesn't exist. " +
+                Message = $"The behavior \"{behavior}\" " +
+                        $"requires a variable named \"{behaviorVariable.Name}\" but this variable doesn't exist. " +
                         $"Add a custom variable or expose a variable and give it the required name to solve this error.",
                 Details = new BehaviorVariableRequirementDetails
                 {
@@ -1284,8 +1284,8 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
             {
                 ElementName = component.Name,
                 Code = "GUM0033",
-                Message = $"The behavior {behavior} " +
-                        $"requires a variable named {behaviorVariable.Name} with type {behaviorVariable.Type}. " +
+                Message = $"The behavior \"{behavior}\" " +
+                        $"requires a variable named \"{behaviorVariable.Name}\" with type {behaviorVariable.Type}. " +
                         $"This variable exists but it has the wrong type {variable.Type};",
                 Details = new BehaviorVariableRequirementDetails
                 {
@@ -1323,10 +1323,10 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
 
         if (!candidateInstances.Any())
         {
-            string message = $"Missing instance with name {behaviorInstance.Name}";
+            string message = $"Missing instance with name \"{behaviorInstance.Name}\"";
             if (!string.IsNullOrEmpty(behaviorInstance.BaseType))
             {
-                message += $" of type {behaviorInstance.BaseType}";
+                message += $" of type \"{behaviorInstance.BaseType}\"";
             }
             if (behaviorInstance.Behaviors.Any())
             {
@@ -1342,7 +1342,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                 message += behaviorsJoined;
             }
 
-            message += $" needed by behavior {behavior.Name}";
+            message += $" needed by behavior \"{behavior.Name}\"";
 
             errors.Add(new ErrorResult
             {
@@ -1397,7 +1397,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                                 {
                                     ElementName = elementSave.Name,
                                     Code = "GUM0048",
-                                    Message = $"{elementSave.Name} has a stale variable {variable.Name}: no instance {variable.SourceObject} exists in this element (state {state.Name})",
+                                    Message = $"\"{elementSave.Name}\" has a stale variable \"{variable.Name}\": no instance \"{variable.SourceObject}\" exists in this element (state \"{state.Name}\")",
                                     Details = new StaleVariableDetails
                                     {
                                         InstanceName = variable.SourceObject!,
@@ -1413,8 +1413,8 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                                 ElementName = elementSave.Name,
                                 Code = "GUM0034",
                                 Message = missingNested == null
-                                    ? $"{variable.SourceObject} has a parent set to {instanceName} which does not exist in the state {state.Name}"
-                                    : $"{variable.SourceObject} has a parent set to {value}, but {missingNested.Describe()}, in the state {state.Name}",
+                                    ? $"\"{variable.SourceObject}\" has a parent set to \"{instanceName}\" which does not exist in the state \"{state.Name}\""
+                                    : $"\"{variable.SourceObject}\" has a parent set to \"{value}\", but {missingNested.Describe()}, in the state \"{state.Name}\"",
                                 Details = new MissingParentDetails
                                 {
                                     InstanceName = variable.SourceObject!,
@@ -1445,7 +1445,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
             MissingName = missingName;
         }
 
-        public string Describe(string noun = "instance") => $"{OwnerPath}'s type ({OwnerType}) has no {noun} {MissingName}";
+        public string Describe(string noun = "instance") => $"\"{OwnerPath}\"'s type (\"{OwnerType}\") has no {noun} \"{MissingName}\"";
     }
 
     /// <summary>
@@ -1994,7 +1994,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                 ElementName = element.Name,
                 Code = "GUM0012",
                 Severity = ErrorSeverity.Warning,
-                Message = $"Text '{textName}' uses {characters}, which the ranges of font '{pair.Value.Font}' leave out, " +
+                Message = $"Text \"{textName}\" uses {characters}, which the ranges of font \"{pair.Value.Font}\" leave out, " +
                     $"so they draw as '?'. Add {codes} to the font's ranges on the Fonts page.",
                 Details = new FontRangeDetails
                 {
@@ -2025,7 +2025,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                 {
                     ElementName = elementSave.Name,
                     Code = "GUM0030",
-                    Message = $"{elementSave.Name} has a base type of {elementSave.BaseType} which does not exist",
+                    Message = $"\"{elementSave.Name}\" has a base type of \"{elementSave.BaseType}\" which does not exist",
                     Details = new TypeReferenceDetails { Type = elementSave.BaseType }
                 });
             }
@@ -2075,7 +2075,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                 ElementName = elementSave.Name,
                 Code = "GUM0015",
                 Severity = ErrorSeverity.Error,
-                Message = $"Component {elementSave.Name} has no BaseType, so generated code gives its class no base class. " +
+                Message = $"Component \"{elementSave.Name}\" has no BaseType, so generated code gives its class no base class. " +
                     $"In the Gum tool, pick a Base Type (for example Container) in the BaseType dropdown, or {fix} to Container or to the component it derives from."
             });
         }
@@ -2154,7 +2154,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                 {
                     ElementName = elementSave.Name,
                     Code = "GUM0035",
-                    Message = $"{instance.Name} references {instance.BaseType} which is an invalid element",
+                    Message = $"\"{instance.Name}\" references \"{instance.BaseType}\" which is an invalid element",
                     Details = new TypeReferenceDetails { InstanceName = instance.Name, Type = instance.BaseType }
                 });
             }
@@ -2208,7 +2208,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                     {
                         ElementName = elementSave.Name,
                         Message =
-                                $"The variable {variable.Name} uses a type of {variable.Type}. " +
+                                $"The variable \"{variable.Name}\" uses a type of {variable.Type}. " +
                                 $"This type is probably referencing a category, but the type should be {variableClone.Type} (with the word State suffix). " +
                                 $"This can cause code generation problems.",
                         Severity = ErrorSeverity.Warning,
@@ -2230,8 +2230,8 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                     {
                         ElementName = elementSave.Name,
                         Message =
-                                $"The variable {variable.Name} uses a type of {variable.Type}. " +
-                                $"This type is probably referencing a category, but name should be {variableClone.Name} (with the word State suffix). " +
+                                $"The variable \"{variable.Name}\" uses a type of {variable.Type}. " +
+                                $"This type is probably referencing a category, but name should be \"{variableClone.Name}\" (with the word State suffix). " +
                                 $"This can cause code generation problems.",
                         Severity = ErrorSeverity.Warning,
                         Code = "GUM0036",
@@ -2290,7 +2290,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                     Code = "GUM0007",
                     Severity = ErrorSeverity.Error,
                     Message =
-                        $"The variable {variable.Name} in state {state.Name} has a value of " +
+                        $"The variable \"{variable.Name}\" in state \"{state.Name}\" has a value of " +
                         $"{variable.Value}, which is not a valid {variableType.Name}.",
                     Details = new StateVariableDetails
                     {
@@ -2450,7 +2450,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
         {
             ElementName = elementSave.Name,
             Message =
-                $"Sprite {who} references an .achx ({sourceFile}) with per-frame offsets, " +
+                $"Sprite \"{who}\" references an .achx ({sourceFile}) with per-frame offsets, " +
                 $"but XOrigin/YOrigin is not Center. The FlatRedBall AnimationEditor authors " +
                 $"RelativeX/RelativeY values against a center-anchored Sprite, so a non-Center " +
                 $"origin will cause the animation to drift as frames change size. " +

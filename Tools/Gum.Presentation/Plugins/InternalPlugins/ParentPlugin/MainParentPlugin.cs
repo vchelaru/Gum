@@ -71,7 +71,7 @@ namespace Gum.Plugins.ParentPlugin
                         currentState.SetValue($"{instance.Name}.Parent", oldValue, "string");
 
                         _guiCommands.PrintOutput(
-                            $"The instance {newParent.Name} has a type restriction of {typeRestriction} so {instance.Name} cannot be added as a child.");
+                            $"The instance \"{newParent.Name}\" has a type restriction of {typeRestriction} so \"{instance.Name}\" cannot be added as a child.");
                     }
                 }
             }

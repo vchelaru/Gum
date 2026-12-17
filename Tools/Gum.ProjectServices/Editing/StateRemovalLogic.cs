@@ -110,7 +110,7 @@ public class StateRemovalLogic : IStateRemovalLogic
         List<BehaviorSave> behaviors = GetBehaviorsNeedingState(state, container as ElementSave ?? state.ParentContainer);
         if (behaviors.Count > 0)
         {
-            return BehaviorNeedsMessage.Build($"state {state.Name}", "removed", behaviors.Select(behavior => behavior.Name));
+            return BehaviorNeedsMessage.Build("state", state.Name, "removed", behaviors.Select(behavior => behavior.Name));
         }
         if (container is ElementSave element && element.DefaultState == state)
         {
@@ -124,7 +124,7 @@ public class StateRemovalLogic : IStateRemovalLogic
     {
         List<BehaviorSave> behaviors = GetBehaviorsNeedingCategory(category, container as ComponentSave);
         return behaviors.Count > 0
-            ? BehaviorNeedsMessage.Build($"category {category.Name}", "removed", behaviors.Select(behavior => behavior.Name))
+            ? BehaviorNeedsMessage.Build("category", category.Name, "removed", behaviors.Select(behavior => behavior.Name))
             : null;
     }
 

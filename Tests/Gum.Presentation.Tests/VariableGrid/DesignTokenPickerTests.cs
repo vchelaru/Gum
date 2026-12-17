@@ -108,7 +108,7 @@ public class DesignTokenPickerTests : BaseTestClass
         IReadOnlyList<DesignTokenMenuItem> menu = _sut.BuildMenu(Row("X", "number", "dimension"));
 
         // One source (Brand, spacing): no section header, no "No token", no "Used in this element", no submenu.
-        menu.Select(item => item.Header).ShouldBe(new[] { "md", "lg", "", "Show in Tokens tab", "Open Brand.tokens.json in Editor" });
+        menu.Select(item => item.Header).ShouldBe(new[] { "md", "lg", "", "Show in Tokens tab", "Open \"Brand.tokens.json\" in Editor" });
         menu[0].IsChecked.ShouldBeTrue();
         menu[1].IsChecked.ShouldBeFalse();
         menu[4].Execute!();
@@ -128,7 +128,7 @@ public class DesignTokenPickerTests : BaseTestClass
 
         IReadOnlyList<DesignTokenMenuItem> menu = _sut.BuildMenu(Row("X", "number", "dimension"));
 
-        menu.Select(item => item.Header).ShouldBe(new[] { "md", "lg", "", "Show in Tokens tab", "Open Brand.tokens.json in Editor" });
+        menu.Select(item => item.Header).ShouldBe(new[] { "md", "lg", "", "Show in Tokens tab", "Open \"Brand.tokens.json\" in Editor" });
         menu[3].Execute!();
         _tokensTab.Verify(tab => tab.ShowToken(It.Is<DesignTokenInfo>(token => token.Alias == "Brand" && token.Path == "spacing.md")), Times.Once);
 

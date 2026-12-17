@@ -60,7 +60,7 @@ public record ScreenshotVariableOverride(string Name, string Value)
     {
         (ElementSave owner, string variableName, InstanceSave? instance) = converter.ResolveNestedVariable(elementSave, Name, "set");
         string type = converter.ResolveType(writer, owner, owner.GetDefaultStateOrThrow(), variableName)
-            ?? throw new EditException($"The type of {Name} could not be found.");
+            ?? throw new EditException($"The type of \"{Name}\" could not be found.");
 
         object? value = ConvertText(converter, owner, variableName, type);
         ElementSave typeElement = instance == null ? owner : ObjectFinder.Self.GetElementSave(instance)!;
@@ -98,12 +98,12 @@ public record ScreenshotVariableOverride(string Name, string Value)
             .FirstOrDefault(variable => variable.Name == rootName);
         if (defined?.Category is { } category && category.States.All(state => state.Name != stateName))
         {
-            throw new EditException($"{stateName} is not a state of category {category.Name}, so {Name} cannot be set.");
+            throw new EditException($"\"{stateName}\" is not a state of category \"{category.Name}\", so \"{Name}\" cannot be set.");
         }
         if (rootName == "State" && new[] { typeElement }.Concat(ObjectFinder.Self.GetBaseElements(typeElement))
                 .SelectMany(inChain => inChain.States).All(state => state.Name != stateName))
         {
-            throw new EditException($"{typeElement.Name} has no uncategorized state named {stateName}, so {Name} cannot be set.");
+            throw new EditException($"\"{typeElement.Name}\" has no uncategorized state named \"{stateName}\", so \"{Name}\" cannot be set.");
         }
     }
 }

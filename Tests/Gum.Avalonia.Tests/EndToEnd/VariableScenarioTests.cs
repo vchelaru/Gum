@@ -476,7 +476,7 @@ public class VariableScenarioTests
             return true;
         });
 
-        grid.PickRowMenuItem("Text", "Un-expose Variable LabelText (Label.Text)");
+        grid.PickRowMenuItem("Text", "Un-expose Variable \"LabelText\" (Label.Text)");
 
         listedInstances.ShouldNotBeNull();
         listedInstances.ShouldContain("OkButton in Title");
@@ -512,7 +512,7 @@ public class VariableScenarioTests
             return true;
         });
 
-        grid.PickRowMenuItem("Text", "Un-expose Variable LabelText (Label.Text)");
+        grid.PickRowMenuItem("Text", "Un-expose Variable \"LabelText\" (Label.Text)");
 
         Component(tree, "Button").GetDefaultStateOrThrow().Variables.ShouldNotContain(variable => variable.ExposedAsName == "LabelText");
         VariableGridHarness.StoredValue(Screen(tree, "Title"), "OkButton.LabelText").ShouldBe("OK");
@@ -533,7 +533,7 @@ public class VariableScenarioTests
         ProjectFileSnapshot beforeUnexpose = tree.SnapshotFiles();
         tree.Dialogs.AnswerNext<ChoiceDialogViewModel>(_ => false);
 
-        grid.PickRowMenuItem("Text", "Un-expose Variable LabelText (Label.Text)");
+        grid.PickRowMenuItem("Text", "Un-expose Variable \"LabelText\" (Label.Text)");
 
         Component(tree, "Button").GetDefaultStateOrThrow().Variables.ShouldContain(variable => variable.ExposedAsName == "LabelText");
         VariableGridHarness.StoredValue(Screen(tree, "Title"), "OkButton.LabelText").ShouldBe("OK");
@@ -571,7 +571,7 @@ public class VariableScenarioTests
             return true;
         });
 
-        grid.PickRowMenuItem("Text", "Un-expose Variable LabelText (Label.Text)");
+        grid.PickRowMenuItem("Text", "Un-expose Variable \"LabelText\" (Label.Text)");
 
         listedUsers.ShouldNotBeNull().ShouldContain("FancyButton (derived)");
         VariableGridHarness.StoredValue(Component(tree, "FancyButton"), "LabelText").ShouldBeNull();
@@ -615,7 +615,7 @@ public class VariableScenarioTests
         ProjectFileSnapshot beforeDelete = tree.SnapshotFiles();
 
         tree.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
-        grid.PickRowMenuItem("Speed", "Delete Variable [Speed]");
+        grid.PickRowMenuItem("Speed", "Delete Variable \"Speed\"");
 
         Component(tree, "Button").GetDefaultStateOrThrow().GetVariableSave("Speed").ShouldBeNull();
         VariableGridHarness.StoredValue(Component(tree, "FancyButton"), "Speed").ShouldBeNull();
@@ -898,7 +898,7 @@ public class VariableScenarioTests
         ProjectFileSnapshot start = tree.SnapshotFiles();
 
         tree.Dialogs.AnswerNextUserString("Caption");
-        grid.PickRowMenuItem("Text", "Rename Variable [LabelText]");
+        grid.PickRowMenuItem("Text", "Rename Variable \"LabelText\"");
         Component(tree, "Button").GetDefaultStateOrThrow().Variables.ShouldContain(variable => variable.ExposedAsName == "Caption");
         VariableGridHarness.StoredValue(grid.ReadSaved(Screen(tree, "Title")), "OkButton.Caption").ShouldBe("OK");
 

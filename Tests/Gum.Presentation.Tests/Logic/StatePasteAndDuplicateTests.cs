@@ -71,7 +71,7 @@ public class StatePasteAndDuplicateTests : BaseTestClass
     }
 
     private void ClickDuplicate(StateSave state) =>
-        _rightClick.GetMenuItems().Single(item => item.Text == $"Duplicate [{state.Name}]").Action!();
+        _rightClick.GetMenuItems().Single(item => item.Text == $"Duplicate \"{state.Name}\"").Action!();
 
     private static ComponentSave Component(string name, out StateSaveCategory category, params StateSave[] states)
     {

@@ -453,8 +453,8 @@ public class RenameLogic : IRenameLogic, IUndoRenameLogic
         {
             string moveOrRename = action == NameChangeAction.Move ? "move" : "rename";
 
-            string message = $"Are you sure you want to {moveOrRename} {oldName}?\n\n" +
-                "This will change the file name for " + oldName + " which may break " +
+            string message = $"Are you sure you want to {moveOrRename} \"{oldName}\"?\n\n" +
+                "This will change the file name for \"" + oldName + "\" which may break " +
                 "external references to this object.";
 
             if (elementRenameChanges != null)
@@ -482,7 +482,7 @@ public class RenameLogic : IRenameLogic, IUndoRenameLogic
             // Pure renames with no external impact don't need user confirmation.
             if (!string.IsNullOrEmpty(changesDetails))
             {
-                string message = $"Are you sure you want to rename {oldName} to {instance.Name}?\n\n{changesDetails}";
+                string message = $"Are you sure you want to rename \"{oldName}\" to \"{instance.Name}\"?\n\n{changesDetails}";
                 shouldContinue = _dialogService.ShowYesNoMessage(message, "Rename Instance?");
             }
         }

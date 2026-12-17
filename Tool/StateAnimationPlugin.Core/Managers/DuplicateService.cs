@@ -48,7 +48,7 @@ namespace StateAnimationPlugin.Managers
                 bool shouldCopy = true;
                 if(newFile.Exists())
                 {
-                    shouldCopy = _dialogService.ShowYesNoMessage($"The animation file already exists:\n{newFile}\n\nDo you want to copy the animations from {oldElement.Name} over the existing file?");
+                    shouldCopy = _dialogService.ShowYesNoMessage($"The animation file already exists:\n{newFile}\n\nDo you want to copy the animations from \"{oldElement.Name}\" over the existing file?");
                 }
 
                 if(shouldCopy)

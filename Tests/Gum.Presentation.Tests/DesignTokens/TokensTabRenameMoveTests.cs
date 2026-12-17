@@ -91,7 +91,7 @@ public class TokensTabRenameMoveTests : BaseTestClass
     private string TitleText => (string)_screen.DefaultState!.Variables.Single().Value!;
 
     private const string PrimaryChanges = "The following rows will be updated:\n• Screens/Main · Title.Text (BBCode tag)\n• Components/Card · Red" +
-        "\n\nThe following aliases in Design.tokens.json will be updated:\n• colors.accent";
+        "\n\nThe following aliases in \"Design.tokens.json\" will be updated:\n• colors.accent";
 
     [Fact]
     public void ChangesDetails_ShouldListEachRowAndEachAlias_AndBeEmptyWhenNothingReadsTheToken()
@@ -166,7 +166,7 @@ public class TokensTabRenameMoveTests : BaseTestClass
         title.ShouldBe("Rename Token");
         initial.ShouldBe("primary");
         validated.ShouldBe(new[] { "colors already has a token named primaryDark.", null });
-        confirmation.ShouldBe("Are you sure you want to rename colors.primary to colors.base?\n\n" + PrimaryChanges);
+        confirmation.ShouldBe("Are you sure you want to rename \"colors.primary\" to \"colors.base\"?\n\n" + PrimaryChanges);
         CardLine.ShouldBe("Red = {Design:colors.base}.Red");
     }
 
@@ -211,7 +211,7 @@ public class TokensTabRenameMoveTests : BaseTestClass
 
         _sut.TryMove(Row("colors.primary"), "brand").ShouldBeTrue();
 
-        message.ShouldBe("Are you sure you want to move colors.primary to brand.primary?\n\n" + PrimaryChanges);
+        message.ShouldBe("Are you sure you want to move \"colors.primary\" to \"brand.primary\"?\n\n" + PrimaryChanges);
         File.ReadAllText(_tokenPath).ShouldContain("\"accent\": { \"$value\": \"{brand.primary}\" }");
         CardLine.ShouldBe("Red = {Design:brand.primary}.Red");
         TitleText.ShouldBe("[Color={Design:brand.primary}]Hi[/Color]");

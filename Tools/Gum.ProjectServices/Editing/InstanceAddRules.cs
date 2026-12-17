@@ -32,7 +32,7 @@ public class InstanceAddRules : IInstanceAddRules
     {
         if (target is StandardElementSave)
         {
-            return $"Standard type {target} cannot contain objects instances, so {elementToAdd} cannot be added here";
+            return $"Standard type \"{target}\" cannot contain objects instances, so \"{elementToAdd}\" cannot be added here";
         }
         if (elementToAdd is ScreenSave)
         {
@@ -40,11 +40,11 @@ public class InstanceAddRules : IInstanceAddRules
         }
         if (!_circularReferenceManager.CanTypeBeAddedToElement(target, elementToAdd.Name))
         {
-            return $"Cannot add {elementToAdd.Name} to {target.Name} because it would create a circular reference";
+            return $"Cannot add \"{elementToAdd.Name}\" to \"{target.Name}\" because it would create a circular reference";
         }
         if (target.IsSourceFileMissing)
         {
-            return $"The source file for {target.Name} is missing, so it cannot be edited";
+            return $"The source file for \"{target.Name}\" is missing, so it cannot be edited";
         }
         return null;
     }

@@ -111,7 +111,7 @@ public class ExposedFormsPropertyScenarioTests
 
         tree.Dialogs.AnswerNextUserString("RowCopy");
         tree.RightClick(tree.NodeFor(Component(tree, "Row")));
-        tree.PickMenu("Duplicate Row");
+        tree.PickMenu("Duplicate \"Row\"");
 
         ExposedVariable(Component(tree, "RowCopy")).Name.ShouldBe("Inner.IsEnabled");
         ExposedVariable(Component(tree, "Row")).Name.ShouldBe("Inner.IsEnabled");
@@ -185,7 +185,7 @@ public class ExposedFormsPropertyScenarioTests
             return true;
         });
 
-        tree.Grid.PickRowMenuItem("IsEnabled", "Un-expose Variable " + Exposed + " (Inner.IsEnabled)");
+        tree.Grid.PickRowMenuItem("IsEnabled", "Un-expose Variable \"" + Exposed + "\" (Inner.IsEnabled)");
 
         Component(tree, "Row").DefaultState!.Variables.ShouldNotContain(variable => variable.ExposedAsName == Exposed);
         Screen(tree, "Title").DefaultState!.Variables.ShouldNotContain(variable => variable.Name == "RowA." + Exposed && variable.SetsValue);
@@ -205,7 +205,7 @@ public class ExposedFormsPropertyScenarioTests
         ProjectFileSnapshot start = tree.SnapshotFiles();
 
         tree.Dialogs.AnswerNextUserString("Active");
-        tree.Grid.PickRowMenuItem("IsEnabled", "Rename Variable [" + Exposed + "]");
+        tree.Grid.PickRowMenuItem("IsEnabled", "Rename Variable \"" + Exposed + "\"");
 
         ExposedVariable_Named(Component(tree, "Row"), "Active").Name.ShouldBe("Inner.IsEnabled");
         VariableGridHarness_Stored(Screen(tree, "Title"), "RowA.Active").ShouldBe(false);

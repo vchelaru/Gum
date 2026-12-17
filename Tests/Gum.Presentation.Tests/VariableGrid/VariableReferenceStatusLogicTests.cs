@@ -170,7 +170,7 @@ public class VariableReferenceStatusLogicTests : BaseTestClass
         SetRows(_reader.DefaultState!, null, "Width = 100 / Ghost.Width");
 
         _status.GetNote("Width", null, _reader, _reader.DefaultState!)
-            .ShouldBe("Not updating: it reads \"Ghost.Width\", which Reader does not have.");
+            .ShouldBe("Not updating: it reads \"Ghost.Width\", which \"Reader\" does not have.");
     }
 
     [Fact]
@@ -179,7 +179,7 @@ public class VariableReferenceStatusLogicTests : BaseTestClass
         SetRows(_reader.DefaultState!, null, "Width = 100 / Inner.Nope");
 
         _status.GetNote("Width", null, _reader, _reader.DefaultState!)
-            .ShouldBe("Not updating: it reads \"Inner.Nope\", which Reader does not have.");
+            .ShouldBe("Not updating: it reads \"Inner.Nope\", which \"Reader\" does not have.");
     }
     [Fact]
     public void GetNote_ShouldBeNull_ForADesignTokenRowThatResolves()

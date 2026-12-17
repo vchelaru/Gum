@@ -180,7 +180,7 @@ public class NameRulesTests
     {
         _rules.IsFileNameWindowsReserved(name, out string? whyReserved).ShouldBeTrue();
 
-        whyReserved.ShouldBe($"The name {name} is a reserved file name in Windows");
+        whyReserved.ShouldBe($"The name \"{name}\" is a reserved file name in Windows");
     }
 
     [Theory]
@@ -235,7 +235,7 @@ public class NameRulesTests
 
         _rules.IsBehaviorNameValid(name, clickable, [clickable, other], out string? whyNotValid).ShouldBeFalse();
 
-        whyNotValid.ShouldBe("There is already a behavior named Other so this name can't be used.");
+        whyNotValid.ShouldBe("There is already a behavior named \"Other\" so this name can't be used.");
     }
 
     [Fact]
@@ -245,7 +245,7 @@ public class NameRulesTests
 
         _rules.IsBehaviorNameValid("Clickable", null, [clickable], out string? whyNotValid).ShouldBeFalse();
 
-        whyNotValid.ShouldBe("There is already a behavior named Clickable so this name can't be used.");
+        whyNotValid.ShouldBe("There is already a behavior named \"Clickable\" so this name can't be used.");
     }
 
     [Fact]

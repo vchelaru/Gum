@@ -1301,7 +1301,7 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
         {
             if (!_dragDropManager.IsValidExtensionForFileDrop(files[0]))
             {
-                _guiCommands.PrintOutput($"File drop ignored: '{System.IO.Path.GetFileName(files[0])}' is not a supported texture or font file.");
+                _guiCommands.PrintOutput($"File drop ignored: \"{System.IO.Path.GetFileName(files[0])}\" is not a supported texture or font file.");
                 handled = true;
             }
         }
@@ -1401,7 +1401,7 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
                 }
                 catch (Exception ex)
                 {
-                    _dialogService.ShowMessage($"Error copying {System.IO.Path.GetFileName(file)}:\n{ex.Message}");
+                    _dialogService.ShowMessage($"Error copying \"{System.IO.Path.GetFileName(file)}\":\n{ex.Message}");
                 }
             }
             validFiles = updatedFiles.ToArray();
@@ -1526,13 +1526,13 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
                 string? baseType = GetBaseTypeForExtension(fileName);
                 string addNewLabel = "Add new " + (baseType ?? "Sprite");
 
-                string message = "What do you want to do with the file " + fileName;
+                string message = $"What do you want to do with the file \"{fileName}\"";
 
                 if (isFontFile)
                 {
                     DialogChoices<string> choices = new()
                     {
-                        ["set-font"] = "Set font on " + component.Name,
+                        ["set-font"] = $"Set font on \"{component.Name}\"",
                         ["_"] = addNewLabel
                     };
 
@@ -1563,7 +1563,7 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
                 {
                     DialogChoices<string> choices = new()
                     {
-                        ["set-source"] = "Set source file on " + component.Name,
+                        ["set-source"] = $"Set source file on \"{component.Name}\"",
                         ["_"] = addNewLabel
                     };
 
@@ -1630,13 +1630,13 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
             string? baseType = GetBaseTypeForExtension(fileName);
             string addNewLabel = "Add new " + (baseType ?? "Sprite");
 
-            string message = "What do you want to do with the file " + fileName;
+            string message = $"What do you want to do with the file \"{fileName}\"";
 
             if (isFontFile)
             {
                 DialogChoices<string> choices = new()
                 {
-                    ["set-font"] = "Set font on " + instance.Name,
+                    ["set-font"] = $"Set font on \"{instance.Name}\"",
                     ["_"] = addNewLabel
                 };
 
@@ -1667,7 +1667,7 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
             {
                 DialogChoices<string> choices = new()
                 {
-                    ["set-source"] = "Set source file on " + instance.Name,
+                    ["set-source"] = $"Set source file on \"{instance.Name}\"",
                     ["_"] = addNewLabel
                 };
 

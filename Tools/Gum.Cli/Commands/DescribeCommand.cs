@@ -92,7 +92,7 @@ public static class DescribeCommand
         ElementSave? element = ProjectElementFinder.Find(project, elementName);
         if (element == null)
         {
-            Console.Error.WriteLine($"error: The project has no Screen, Component or standard element named {elementName}. Run gumcli describe <project> to list them.");
+            Console.Error.WriteLine($"error: The project has no Screen, Component or standard element named \"{elementName}\". Run gumcli describe <project> to list them.");
             return 2;
         }
 
@@ -102,12 +102,12 @@ public static class DescribeCommand
             instance = element.GetInstance(instanceName);
             if (instance == null)
             {
-                Console.Error.WriteLine($"error: {elementName} has no instance named {instanceName}.");
+                Console.Error.WriteLine($"error: \"{elementName}\" has no instance named \"{instanceName}\".");
                 return 2;
             }
             if (ObjectFinder.Self.GetElementSave(instance) == null)
             {
-                Console.Error.WriteLine($"error: {instanceName}'s type {instance.BaseType} is not in the project.");
+                Console.Error.WriteLine($"error: \"{instanceName}\"'s type \"{instance.BaseType}\" is not in the project.");
                 return 2;
             }
         }

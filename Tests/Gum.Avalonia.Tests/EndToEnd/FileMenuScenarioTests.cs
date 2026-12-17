@@ -285,7 +285,7 @@ public class FileMenuScenarioTests
             {
                 tree.Dialogs.AnswerNextSaveFile(svg);
 
-                tree.PickMainMenu("File", "Export", "Export Card to SVG");
+                tree.PickMainMenu("File", "Export", "Export \"Card\" to SVG");
 
                 File.Exists(svg).ShouldBeTrue(tree.OutputWritten);
                 File.ReadAllText(svg).ShouldContain("<svg");

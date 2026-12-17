@@ -116,7 +116,7 @@ public class SkiaGumScreenshotServiceTests : IDisposable
 
         result.Success.ShouldBeFalse();
         result.ErrorMessage.ShouldNotBeNull();
-        result.ErrorMessage.ShouldContain("'Missing' not found");
+        result.ErrorMessage.ShouldContain("\"Missing\" not found");
     }
 
     // Initialize applies its ThrowException default only while nothing is assigned (#7963), so a screenshot

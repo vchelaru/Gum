@@ -68,7 +68,7 @@ public static class CodegenInitCommand
 
         if (File.Exists(settingsFilePath) && !force)
         {
-            Console.Error.WriteLine($"warning: ProjectCodeSettings.codsj already exists at {settingsFilePath}.");
+            Console.Error.WriteLine($"warning: ProjectCodeSettings.codsj already exists at \"{settingsFilePath}\".");
             Console.Error.WriteLine("Use --force to overwrite the existing configuration.");
             return 2;
         }

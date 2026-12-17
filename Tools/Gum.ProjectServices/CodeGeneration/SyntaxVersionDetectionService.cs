@@ -314,7 +314,7 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
 
             if (!File.Exists(dllPath))
             {
-                _logger.PrintOutput($"Referenced {runtimeName} dll not found at {dllPath}.");
+                _logger.PrintOutput($"Referenced {runtimeName} dll not found at \"{dllPath}\".");
                 continue;
             }
 

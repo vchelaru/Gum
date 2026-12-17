@@ -141,8 +141,8 @@ public class VariableReferenceConflictFixerTests : BaseTestClass
         string label = _sut.GetActionLabel(conflict);
         _sut.Fix(conflict);
 
-        label.ShouldBe("Set X to 6");
-        _shownTitle.ShouldBe("Set X to 6?");
+        label.ShouldBe("Set \"X\" to 6");
+        _shownTitle.ShouldBe("Set \"X\" to 6?");
         _shownMessage.ShouldBe("Currently 255. The reference stays.");
     }
 
@@ -153,7 +153,7 @@ public class VariableReferenceConflictFixerTests : BaseTestClass
         VariableReferenceConflict conflict = new VariableReferenceConflict(
             component, component.GetDefaultStateOrThrow(), "Label.Width", instanceName: "Label", oldValue: 50f, newValue: 120f, referenceLine: "Width = Leader.Width");
 
-        _sut.GetActionLabel(conflict).ShouldBe("Set Width to 120");
+        _sut.GetActionLabel(conflict).ShouldBe("Set \"Width\" to 120");
     }
 
     [Fact]
@@ -167,7 +167,7 @@ public class VariableReferenceConflictFixerTests : BaseTestClass
         VariableReferenceConflict conflict = new VariableReferenceConflict(
             component, other, "X", instanceName: null, oldValue: 255f, newValue: 6f, referenceLine: "X = SourceX");
 
-        _sut.GetActionLabel(conflict).ShouldBe("Set X to 6 in Wide");
+        _sut.GetActionLabel(conflict).ShouldBe("Set \"X\" to 6 in \"Wide\"");
     }
 
     [Fact]

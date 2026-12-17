@@ -502,8 +502,8 @@ public class CopyPasteLogic : ICopyPasteLogic
         if (missingInstanceNames.Count > 0)
         {
             string message =
-                $"The category {newCategory.Name} was pasted, but the following instance(s) " +
-                $"referenced by its states do not exist on {targetElement.Name}. " +
+                $"The category \"{newCategory.Name}\" was pasted, but the following instance(s) " +
+                $"referenced by its states do not exist on \"{targetElement.Name}\". " +
                 $"These variables were copied but will not apply until matching instances exist:\n\n" +
                 string.Join("\n", missingInstanceNames);
 
@@ -594,7 +594,7 @@ public class CopyPasteLogic : ICopyPasteLogic
                 string variableVariables = newVariablesNotPresentInTarget.Length == 1 ? "variable" : "variables";
                 string isAre = newVariablesNotPresentInTarget.Length == 1 ? "is" : "are";
 
-                toReturn.Message = $"The state {newState.Name} can not be pasted in {targetCategory.Name} because " +
+                toReturn.Message = $"The state \"{newState.Name}\" can not be pasted in \"{targetCategory.Name}\" because " +
                     $"the state has the following {variableVariables} which {isAre} not already set in the category:\n";
 
                 foreach (var item in newVariablesNotPresentInTarget)
@@ -625,7 +625,7 @@ public class CopyPasteLogic : ICopyPasteLogic
             {
                 toReturn.Succeeded = false;
 
-                toReturn.Message = $"The state {newState.Name} can not be pasted in {targetCategory.Name} because " +
+                toReturn.Message = $"The state \"{newState.Name}\" can not be pasted in \"{targetCategory.Name}\" because " +
                     $"the state has the following unsupported variable(s):\n";
 
                 foreach (var variableName in newUnsupportedVariables)
@@ -667,7 +667,7 @@ public class CopyPasteLogic : ICopyPasteLogic
         /////////////////////////Early Out///////////////////////
         if (targetElement is StandardElementSave)
         {
-            _dialogService.ShowMessage($"Cannot create an instance in {targetElement} because it is a standard element");
+            _dialogService.ShowMessage($"Cannot create an instance in \"{targetElement}\" because it is a standard element");
             return new List<InstanceSave>();
         }
         // An instance of the target (or of anything containing it) would make the element contain itself.
@@ -675,7 +675,7 @@ public class CopyPasteLogic : ICopyPasteLogic
             !_circularReferenceManager.CanTypeBeAddedToElement(targetElement, instance.BaseType));
         if (circularInstance != null)
         {
-            _dialogService.ShowMessage($"Cannot paste {circularInstance.Name} ({circularInstance.BaseType}) into {targetElement.Name} because it would create a circular reference");
+            _dialogService.ShowMessage($"Cannot paste \"{circularInstance.Name}\" ({circularInstance.BaseType}) into \"{targetElement.Name}\" because it would create a circular reference");
             return new List<InstanceSave>();
         }
         InstanceSave? blockedInstance = instancesToCopy.FirstOrDefault(instance =>
@@ -683,7 +683,7 @@ public class CopyPasteLogic : ICopyPasteLogic
             _projectRestrictions.IsInstanceTypeBlocked(typeToPaste));
         if (blockedInstance != null)
         {
-            _dialogService.ShowMessage($"The project does not support {blockedInstance.BaseType} objects, so {blockedInstance.Name} cannot be pasted");
+            _dialogService.ShowMessage($"The project does not support {blockedInstance.BaseType} objects, so \"{blockedInstance.Name}\" cannot be pasted");
             return new List<InstanceSave>();
         }
         ///////////////////////End Early Out/////////////////////
@@ -1328,7 +1328,7 @@ public class CopyPasteLogic : ICopyPasteLogic
             // A cut never copies, so forget the clone too or the next paste would add it back.
             _cutElement = null;
             CopiedData.CopiedElement = null;
-            _outputManager.AddOutput($"Cut {element.Name} was deleted, so there is nothing to paste.");
+            _outputManager.AddOutput($"Cut \"{element.Name}\" was deleted, so there is nothing to paste.");
             return;
         }
 
@@ -1345,8 +1345,8 @@ public class CopyPasteLogic : ICopyPasteLogic
                 ? selectedNode.IsTopComponentContainerTreeNode() || selectedNode.IsComponentsFolderTreeNode()
                 : selectedNode.IsTopScreenContainerTreeNode() || selectedNode.IsScreensFolderTreeNode();
             _outputManager.AddOutput(isOtherKindFolder
-                ? $"Cut {element.Name} is a {(isScreen ? "screen" : "component")}, so it can only be pasted on a {kindFolder} folder, not on {selectedNode!.FullPath.Replace("\\", "/")}."
-                : $"Cut {element.Name} can only be pasted on a {kindFolder} folder.");
+                ? $"Cut \"{element.Name}\" is a {(isScreen ? "screen" : "component")}, so it can only be pasted on a {kindFolder} folder, not on {selectedNode!.FullPath.Replace("\\", "/")}."
+                : $"Cut \"{element.Name}\" can only be pasted on a {kindFolder} folder.");
             return;
         }
 
@@ -1355,7 +1355,7 @@ public class CopyPasteLogic : ICopyPasteLogic
             .Replace("\\", "/");
         if (newName == oldName)
         {
-            _outputManager.AddOutput($"Cut {element.Name} is already in {selectedNode!.FullPath.Replace("\\", "/")}.");
+            _outputManager.AddOutput($"Cut \"{element.Name}\" is already in {selectedNode!.FullPath.Replace("\\", "/")}.");
             return;
         }
 
@@ -1443,7 +1443,7 @@ public class CopyPasteLogic : ICopyPasteLogic
         }
         string movedNames = string.Join(", ", droppedReferences.Select(item => item.MovedInstanceName).Distinct());
         StringBuilder message = new StringBuilder();
-        message.Append($"{movedNames} moved into {component.Name}, so these references were dropped:");
+        message.Append($"{movedNames} moved into \"{component.Name}\", so these references were dropped:");
         foreach (MovedInstanceReference reference in droppedReferences)
         {
             message.AppendLine();

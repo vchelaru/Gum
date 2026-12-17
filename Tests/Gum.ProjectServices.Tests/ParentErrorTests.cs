@@ -51,8 +51,8 @@ public class ParentErrorTests : BaseTestClass
         details.InstanceName.ShouldBe("TopRow");
         details.VariableName.ShouldBe("TopRow.Parent");
         details.StateName.ShouldBe("Default");
-        error.Message.ShouldContain("stale variable TopRow.Parent");
-        error.Message.ShouldContain("no instance TopRow exists");
+        error.Message.ShouldContain("stale variable \"TopRow.Parent\"");
+        error.Message.ShouldContain("no instance \"TopRow\" exists");
     }
 
     [Fact]
@@ -87,7 +87,7 @@ public class ParentErrorTests : BaseTestClass
         ErrorResult error = _sut.GetErrorsFor(component, Project).ShouldHaveSingleItem();
 
         error.Code.ShouldBe("GUM0034");
-        error.Message.ShouldContain("Ghost ");
+        error.Message.ShouldContain("\"Ghost\" ");
         error.Message.ShouldNotContain("Inner");
         error.Details.ShouldBeOfType<MissingParentDetails>().ParentValue.ShouldBe("Ghost.Inner");
     }
@@ -141,7 +141,7 @@ public class ParentErrorTests : BaseTestClass
         ErrorResult error = _sut.GetErrorsFor(component, Project).ShouldHaveSingleItem();
 
         error.Code.ShouldBe("GUM0034");
-        error.Message.ShouldBe("Child has a parent set to Menu.FillArea, but Menu's type (Bar) has no instance FillArea, in the state Default");
+        error.Message.ShouldBe("\"Child\" has a parent set to \"Menu.FillArea\", but \"Menu\"'s type (\"Bar\") has no instance \"FillArea\", in the state \"Default\"");
         MissingParentDetails details = error.Details.ShouldBeOfType<MissingParentDetails>();
         details.InstanceName.ShouldBe("Child");
         details.ParentValue.ShouldBe("Menu.FillArea");

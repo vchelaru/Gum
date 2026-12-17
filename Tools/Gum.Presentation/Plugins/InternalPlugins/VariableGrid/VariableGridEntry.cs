@@ -1200,7 +1200,7 @@ public class VariableGridEntry
         if (VariableSave != null && _deleteVariableService.CanDeleteVariable(VariableSave))
         {
             var variableToDelete = VariableSave;
-            actions.Add(new VariableContextMenuAction($"Delete Variable [{variableToDelete.Name}]", () =>
+            actions.Add(new VariableContextMenuAction($"Delete Variable \"{variableToDelete.Name}\"", () =>
                 _deleteVariableService.DeleteVariable(variableToDelete, ElementSave!), ContextMenuIconKeys.Delete));
         }
     }
@@ -1284,7 +1284,7 @@ public class VariableGridEntry
         if (canUnExpose)
         {
             var variableToUnexpose = VariableSave!;
-            actions.Add(new VariableContextMenuAction($"Un-expose Variable {variableToUnexpose.ExposedAsName} ({variableToUnexpose.Name})", () =>
+            actions.Add(new VariableContextMenuAction($"Un-expose Variable \"{variableToUnexpose.ExposedAsName}\" ({variableToUnexpose.Name})", () =>
                 _exposeVariableService.HandleUnexposeVariableClick(variableToUnexpose, ElementSave!), ContextMenuIconKeys.Unexpose));
         }
     }

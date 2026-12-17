@@ -61,11 +61,11 @@ public class ComponentBehaviorLogic : IComponentBehaviorLogic
             string known = project.Behaviors.Count == 0
                 ? "The project has no behaviors."
                 : "The project's behaviors are: " + string.Join(", ", project.Behaviors.Select(item => item.Name)) + ".";
-            return $"The project has no behavior named {behaviorName}. {known}";
+            return $"The project has no behavior named \"{behaviorName}\". {known}";
         }
         if (component.Behaviors.Any(item => item.BehaviorName == behaviorName))
         {
-            return $"{component.Name} already has the behavior {behaviorName}.";
+            return $"\"{component.Name}\" already has the behavior \"{behaviorName}\".";
         }
         return null;
     }
@@ -107,7 +107,7 @@ public class ComponentBehaviorLogic : IComponentBehaviorLogic
     public string? GetWhyCannotRemove(ComponentSave component, string behaviorName) =>
         component.Behaviors.Any(item => item.BehaviorName == behaviorName)
             ? null
-            : $"{component.Name} does not have the behavior {behaviorName}.";
+            : $"\"{component.Name}\" does not have the behavior \"{behaviorName}\".";
 
     /// <inheritdoc/>
     public void RemoveBehavior(ComponentSave component, string behaviorName) =>

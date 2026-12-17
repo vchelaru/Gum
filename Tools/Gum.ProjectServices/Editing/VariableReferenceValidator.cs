@@ -367,7 +367,7 @@ public class VariableReferenceValidator : IVariableReferenceValidator
             if (rightSideType != "string")
             {
                 return GeneralResponse.UnsuccessfulWith(
-                    $"Left side is a state of category [{category.Name}] but right side is of type [{rightSideType}]");
+                    $"Left side is a state of category \"{category.Name}\" but right side is of type {rightSideType}");
             }
 
             var isStringLiteral = assignment.SyntaxNode is LiteralExpressionSyntax literal
@@ -379,7 +379,7 @@ public class VariableReferenceValidator : IVariableReferenceValidator
                 if (!stateExists)
                 {
                     return GeneralResponse.UnsuccessfulWith(
-                        $"Category [{category.Name}] has no state named [{stateName}]");
+                        $"Category \"{category.Name}\" has no state named \"{stateName}\"");
                 }
             }
 
@@ -398,7 +398,7 @@ public class VariableReferenceValidator : IVariableReferenceValidator
 
         if (!areEqual)
         {
-            return GeneralResponse.UnsuccessfulWith($"Left side is of type [{leftSideType}] but right side is of type [{rightSideType}]");
+            return GeneralResponse.UnsuccessfulWith($"Left side is of type {leftSideType} but right side is of type {rightSideType}");
         }
 
         // special case, some variable types like XUnits vs YUnits use the same 
@@ -445,7 +445,7 @@ public class VariableReferenceValidator : IVariableReferenceValidator
             if(leftSideRoot != null && rightSideRoot != null && leftSideRoot.Name != rightSideRoot.Name)
             {
                 // we found both, they don't match, don't allow it:
-                return GeneralResponse.UnsuccessfulWith($"Left side is [{leftSideRoot.Name}] but right side is [{rightSideRoot.Name}]");
+                return GeneralResponse.UnsuccessfulWith($"Left side is \"{leftSideRoot.Name}\" but right side is \"{rightSideRoot.Name}\"");
             }
         }
 
@@ -461,7 +461,7 @@ public class VariableReferenceValidator : IVariableReferenceValidator
         // An instance whose type is missing has no variables to assign.
         if (element == null)
         {
-            return GeneralResponse<VariableSave>.UnsuccessfulWith($"Could not find variable [{leftSide}]");
+            return GeneralResponse<VariableSave>.UnsuccessfulWith($"Could not find variable \"{leftSide}\"");
         }
 
         var rootVar = ObjectFinder.Self.GetRootVariable(leftSide, element);
@@ -500,7 +500,7 @@ public class VariableReferenceValidator : IVariableReferenceValidator
                     $"{leftSide} is computed from the layout and cannot be assigned in variable references");
             }
 
-            return GeneralResponse<VariableSave>.UnsuccessfulWith($"Could not find variable [{leftSide}]");
+            return GeneralResponse<VariableSave>.UnsuccessfulWith($"Could not find variable \"{leftSide}\"");
         }
 
         var toReturn = GeneralResponse<VariableSave>.SuccessfulResponse;

@@ -90,7 +90,7 @@ public class VariableClearLogic : IVariableClearLogic
             switch (reset.Source)
             {
                 case CategoryResetSource.DefaultState:
-                    message = $"The variable {variable.Name} is part of the category {categoryName} so it cannot be removed. Instead, the value has been set to the value in the default state";
+                    message = $"The variable \"{variable.Name}\" is part of the category \"{categoryName}\" so it cannot be removed. Instead, the value has been set to the value in the default state";
                     // The default state's entry can hold no value (an exposed variable), which a non-nullable
                     // variable stores as inheriting. The root standard's default recognizes an enum with no value.
                     if (reset.Value == null &&
@@ -106,11 +106,11 @@ public class VariableClearLogic : IVariableClearLogic
                     variable.SetsValue = true;
                     break;
                 case CategoryResetSource.Inherited:
-                    message = $"The variable {variable.Name} is part of the category {categoryName} so it cannot be removed. Instead, the value has been set to the value the default state inherits";
+                    message = $"The variable \"{variable.Name}\" is part of the category \"{categoryName}\" so it cannot be removed. Instead, the value has been set to the value the default state inherits";
                     variable.Value = reset.Value;
                     break;
                 default:
-                    message = $"Could not set {variable.Name} to default because neither the default state nor its base types set this value";
+                    message = $"Could not set \"{variable.Name}\" to default because neither the default state nor its base types set this value";
                     break;
             }
         }

@@ -73,7 +73,7 @@ public class VariableInCategoryPropagationLogic : IVariableInCategoryPropagation
     {
         foreach (PropagatedVariable addition in added)
         {
-            _guiCommands.PrintOutput($"Adding {addition.Name} to {addition.State.Name}");
+            _guiCommands.PrintOutput($"Adding \"{addition.Name}\" to \"{addition.State.Name}\"");
         }
     }
 
@@ -84,7 +84,7 @@ public class VariableInCategoryPropagationLogic : IVariableInCategoryPropagation
     public void AskRemoveVariablesFromAllStatesInCategory(string displayName, IReadOnlyList<string> variableNames, StateSaveCategory stateCategory)
     {
         string message =
-            $"Are you sure you want to remove {displayName} from all states in {stateCategory.Name}? The following states will be impacted:\n";
+            $"Are you sure you want to remove \"{displayName}\" from all states in \"{stateCategory.Name}\"? The following states will be impacted:\n";
 
         foreach (var state in stateCategory.States.Where(item =>
             item.Variables.Any(variable => variableNames.Contains(variable.Name)) ||

@@ -248,7 +248,7 @@ public sealed class AvaloniaStandardsPalette : Border
         {
             string? currentElementName = CurrentElementNameProvider?.Invoke();
             addToCurrent.IsEnabled = currentElementName != null;
-            addToCurrent.Header = currentElementName != null ? $"Add to {currentElementName}" : "Add to current element";
+            addToCurrent.Header = currentElementName != null ? $"Add to \"{currentElementName}\"" : "Add to current element";
         };
         menu.Items.Add(addToCurrent);
         menu.Items.Add(new Separator());

@@ -179,7 +179,7 @@ public class AddVariableViewModel : DialogViewModel
             if(Variable.IsCustomVariable == false && string.IsNullOrEmpty(Variable.ExposedAsName) && Element != null)
             {
                 return GeneralResponse.UnsuccessfulWith(
-                    $"The variable {Variable} cannot be changed because it is not an exposed or custom variable");
+                    $"The variable \"{Variable}\" cannot be changed because it is not an exposed or custom variable");
             }
         }
 

@@ -249,7 +249,7 @@ public class MainHtmlToGumPlugin : PluginBase
             {
                 spinner.Hide();
                 _dialogService.ShowMessage(
-                    $"Converter finished but {screenName}.gusx was not found in staging.\n\n" +
+                    $"Converter finished but \"{screenName}.gusx\" was not found in staging.\n\n" +
                     SummarizeConverterLog(stdout));
                 return;
             }

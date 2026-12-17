@@ -125,7 +125,7 @@ public class FileWatchManager : IFileWatchManager
             }
             catch (Exception e)
             {
-                _guiCommands.PrintOutput($"Error trying to watch {filePathAsString}:\n{e.Message}");
+                _guiCommands.PrintOutput($"Error trying to watch \"{filePathAsString}\":\n{e.Message}");
             }
         }
     }
@@ -253,7 +253,7 @@ public class FileWatchManager : IFileWatchManager
         try
         {
             _crashReporter?.ReportRecoverable(exception, "File watch");
-            _guiCommands.PrintOutput($"Error handling file change for {path}:\n{exception}");
+            _guiCommands.PrintOutput($"Error handling file change for \"{path}\":\n{exception}");
         }
         catch
         {
@@ -363,7 +363,7 @@ public class FileWatchManager : IFileWatchManager
 
         if (IsGumFileExtension(fileName.Extension))
         {
-            _guiCommands.PrintOutput($"File change skipped ({reason}): {fileName}");
+            _guiCommands.PrintOutput($"File change skipped ({reason}): \"{fileName}\"");
             return;
         }
 
@@ -592,7 +592,7 @@ public class FileWatchManager : IFileWatchManager
                         // diagnostics; otherwise it would just be noise.
                         if (PrintFileChangesToOutput)
                         {
-                            _guiCommands.PrintOutput($"Error reacting to file change for {file}: {ex.Message}");
+                            _guiCommands.PrintOutput($"Error reacting to file change for \"{file}\": {ex.Message}");
                         }
                     }
                 }
@@ -615,7 +615,7 @@ public class FileWatchManager : IFileWatchManager
                     {
                         if (PrintFileChangesToOutput)
                         {
-                            _guiCommands.PrintOutput($"Error reacting to file deletion for {file}: {ex.Message}");
+                            _guiCommands.PrintOutput($"Error reacting to file deletion for \"{file}\": {ex.Message}");
                         }
                     }
                 }

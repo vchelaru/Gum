@@ -80,7 +80,7 @@ public class ComboScenarioTests
         tree.Click(tree.NodeFor(Component(tree, "Button")));
         tree.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
         states.RightClick(states.ItemFor("Looks", "Pressed"));
-        states.PickMenu("Delete [Pressed]");
+        states.PickMenu("Delete \"Pressed\"");
         states.Shown().ShouldBe(new[] { "Looks: " });
         VariableGridHarness.StoredValue(grid.ReadSaved(Screen(tree, "Title")), "OkButton.LooksState").ShouldBeNull();
         tree.Undo();
@@ -615,7 +615,7 @@ public class ComboScenarioTests
         tree.Click(tree.NodeFor(Instance(Component(tree, "Card"), "Panel")));
         tree.Grid.TypeAndEnter("X", "25");
         tree.RightClick(tree.NodeFor(Instance(Component(tree, "Card"), "Panel")));
-        tree.PickMenu("Lock Panel");
+        tree.PickMenu("Lock \"Panel\"");
         ProjectFileSnapshot locked = tree.SnapshotFiles();
         global::Avalonia.Controls.Control alignmentView = (global::Avalonia.Controls.Control)
             ((AvaloniaTabManager)TestAppBuilder.Services.GetRequiredService<ITabManager>()).AllTabs.Single(tab => tab.Title == "Alignment").Content;
@@ -676,7 +676,7 @@ public class ComboScenarioTests
         ProjectFileSnapshot withBehavior = tree.SnapshotFiles();
         tree.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
         states.RightClick(states.ItemFor("Looks", "Pressed"));
-        states.PickMenu("Delete [Pressed]");
+        states.PickMenu("Delete \"Pressed\"");
         tree.Dialogs.Messages.Last().ShouldContain("Clickable");
         states.Shown().ShouldBe(new[] { "Looks: Pressed" });
         tree.SnapshotFiles().ShouldMatch(withBehavior, "a refused delete should change no file");
@@ -689,7 +689,7 @@ public class ComboScenarioTests
         Component(tree, "Button").Behaviors.ShouldBeEmpty();
         tree.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
         states.RightClick(states.ItemFor("Looks", "Pressed"));
-        states.PickMenu("Delete [Pressed]");
+        states.PickMenu("Delete \"Pressed\"");
         states.Shown().ShouldBe(new[] { "Looks: " });
         ProjectFileSnapshot finished = tree.SnapshotFiles();
 
@@ -743,7 +743,7 @@ public class ComboScenarioTests
         // Duplicate: the copy has Button's states, animations and element code settings.
         tree.Dialogs.AnswerNextUserString("ButtonCopy");
         tree.RightClick(tree.NodeFor(Component(tree, "Button")));
-        tree.PickMenu("Duplicate Button");
+        tree.PickMenu("Duplicate \"Button\"");
         ComponentSave copy = Component(tree, "ButtonCopy");
         copy.Categories.Single().States.Select(state => state.Name).ShouldBe(new[] { "Pressed" });
         copy.Instances.Select(instance => instance.Name).ShouldBe(new[] { "Label" });
@@ -759,7 +759,7 @@ public class ComboScenarioTests
         // Move the copy into the Controls folder with a drag, then generate: the code moves with it.
         tree.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
         tree.Drag(tree.NodeFor(copy), tree.FolderNode("Components", "Controls"));
-        tree.Dialogs.Messages.Last().ShouldContain("Are you sure you want to move ButtonCopy?");
+        tree.Dialogs.Messages.Last().ShouldContain("Are you sure you want to move \"ButtonCopy\"?");
         copy.Name.ShouldBe("Controls/ButtonCopy");
         File.ReadAllText(Path.Combine(components, "Controls", "ButtonCopyAnimations.ganx")).ShouldContain("<StateName>Looks/Pressed</StateName>");
         File.Exists(Path.Combine(components, "Controls", "ButtonCopy.codsj")).ShouldBeTrue();
@@ -816,7 +816,7 @@ public class ComboScenarioTests
 
         tree.Dialogs.AnswerNextUserString("ButtonCopy");
         tree.RightClick(tree.NodeFor(Component(tree, "Button")));
-        tree.PickMenu("Duplicate Button");
+        tree.PickMenu("Duplicate \"Button\"");
 
         ComponentSave copy = Component(tree, "ButtonCopy");
         copy.Categories.Single().States.Select(state => state.Name).ShouldBe(new[] { "Pressed" });
@@ -882,7 +882,7 @@ public class ComboScenarioTests
     private static InstanceSave AddObject(ProjectTreeHarness tree, ElementSave element, string type, string name)
     {
         tree.RightClick(tree.NodeFor(element));
-        tree.PickMenu($"Add object to {element.Name}", type);
+        tree.PickMenu($"Add object to \"{element.Name}\"", type);
         tree.Dialogs.AnswerNextUserString(name);
         tree.Press(Key.F2, PhysicalKey.F2);
         return Instance(element, name);

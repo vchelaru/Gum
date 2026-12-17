@@ -80,7 +80,7 @@ public class EditClearCategoryVariableTests : BaseTestClass
 
     [Theory]
     [InlineData("""{ "op": "clearVariable", "element": "Hud", "category": "Nope", "name": "Width" }""", "Nope")]
-    [InlineData("""{ "op": "clearVariable", "element": "Hud", "category": "Size", "name": "Height" }""", "Size does not set Height")]
+    [InlineData("""{ "op": "clearVariable", "element": "Hud", "category": "Size", "name": "Height" }""", "\"Size\" does not set \"Height\"")]
     public void ClearVariable_CategoryWithoutState_ThatCannotApply_FailsAndNamesTheProblem(string operation, string expectedInMessage)
     {
         string projectPath = CreateHudProject();

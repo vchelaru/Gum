@@ -681,7 +681,7 @@ public class CodeOutputTabControllerTests : BaseTestClass
         EditNamespace(controller, settings, "UI");
 
         _headerDialog.Verify(d => d.ShowMessage(
-            It.Is<string>(text => text.StartsWith("You changed the Namespace of Widget from MyGame.Components to UI.")
+            It.Is<string>(text => text.StartsWith("You changed the Namespace of \"Widget\" from MyGame.Components to UI.")
                 && text.Contains("  Components/WidgetRuntime.cs")),
             UpdateTitle, It.Is<MessageDialogStyle?>(style => style != null)), Times.Once);
         File.ReadAllText(GeneratedFile("Components", "Widget")).ShouldContain("namespace UI");
@@ -720,7 +720,7 @@ public class CodeOutputTabControllerTests : BaseTestClass
         EditNamespace(controller, settings, "UI");
         File.ReadAllText(customFile).ShouldContain("namespace UI;");
         _headerDialog.Verify(d => d.ShowMessage(
-            It.Is<string>(text => text.StartsWith("You changed the Namespace of Widget from UI to MyGame.Components.")),
+            It.Is<string>(text => text.StartsWith("You changed the Namespace of \"Widget\" from UI to MyGame.Components.")),
             UpdateTitle, It.Is<MessageDialogStyle?>(style => style != null)), Times.Once);
     }
 

@@ -92,6 +92,6 @@ public class BehaviorUndoFieldsTests : BaseTestClass
             RedoState = new BehaviorSnapshot { Behavior = new BehaviorSave { Name = "New" } }
         };
 
-        BehaviorUndoStrategy.GetBehaviorActionDescription(action).ShouldBe("Rename behavior: Old to New");
+        BehaviorUndoStrategy.GetBehaviorActionDescription(action).ShouldBe("Rename behavior: \"Old\" to \"New\"");
     }
 }

@@ -34,7 +34,7 @@ public class TreeScenarioTests
         ProjectFileSnapshot start = tree.SnapshotFiles();
 
         tree.RightClick(tree.NodeFor(button));
-        tree.PickMenu("Add object to Button", "Sprite");
+        tree.PickMenu("Add object to \"Button\"", "Sprite");
 
         InstanceSave sprite = button.Instances.ShouldHaveSingleItem();
         sprite.BaseType.ShouldBe("Sprite");
@@ -114,7 +114,7 @@ public class TreeScenarioTests
         tree.Press(Key.D, PhysicalKey.D, RawInputModifiers.Control);
         tree.Click(tree.NodeFor(label));
         tree.RightClick(tree.NodeFor(label));
-        tree.PickMenu("Duplicate Label");
+        tree.PickMenu("Duplicate \"Label\"");
 
         button.Instances.Count.ShouldBe(3);
         button.Instances.ShouldAllBe(instance => instance.BaseType == "Text");
@@ -145,7 +145,7 @@ public class TreeScenarioTests
 
         tree.Dialogs.AnswerNextUserString("ButtonCopy");
         tree.RightClick(tree.NodeFor(button));
-        tree.PickMenu("Duplicate Button");
+        tree.PickMenu("Duplicate \"Button\"");
 
         ComponentSave copy = tree.Project.Project.Components.Single(component => component.Name == "ButtonCopy");
         copy.Instances.Select(instance => instance.Name).ShouldBe(new[] { "Label" });
@@ -238,7 +238,7 @@ public class TreeScenarioTests
         tree.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
         tree.Press(Key.F2, PhysicalKey.F2);
 
-        tree.Dialogs.Messages.ShouldHaveSingleItem().ShouldStartWith("Are you sure you want to rename Button?");
+        tree.Dialogs.Messages.ShouldHaveSingleItem().ShouldStartWith("Are you sure you want to rename \"Button\"?");
         button.Name.ShouldBe("PrimaryButton");
         tree.ChildTexts(tree.RootNode("Components")).ShouldBe(new[] { "PrimaryButton" });
         File.Exists(Path.Combine(tree.Project.ProjectFolder, "Components", "PrimaryButton.gucx")).ShouldBeTrue();
@@ -443,13 +443,13 @@ public class TreeScenarioTests
         ProjectFileSnapshot start = tree.SnapshotFiles();
 
         tree.RightClick(tree.NodeFor(label));
-        tree.PickMenu("Lock Label");
+        tree.PickMenu("Lock \"Label\"");
 
         Component(tree, "Button").Instances.Single().Locked.ShouldBeTrue();
         File.ReadAllText(Path.Combine(tree.Project.ProjectFolder, "Components", "Button.gucx")).ShouldContain("Locked=\"true\"");
         tree.RightClick(tree.NodeFor(Component(tree, "Button").Instances.Single()));
-        tree.MenuHeaders().ShouldContain("Unlock Label");
-        tree.PickMenu("Unlock Label");
+        tree.MenuHeaders().ShouldContain("Unlock \"Label\"");
+        tree.PickMenu("Unlock \"Label\"");
         Component(tree, "Button").Instances.Single().Locked.ShouldBeFalse();
 
         tree.Undo();
@@ -496,7 +496,7 @@ public class TreeScenarioTests
 
         tree.Dialogs.AnswerNext<AddInstanceDialogViewModel>(dialog => { dialog.Value = "Frame"; return true; });
         tree.RightClick(tree.NodeFor(label));
-        tree.PickMenu("Add parent object to 'Label'");
+        tree.PickMenu("Add parent object to \"Label\"");
 
         ComponentSave edited = Component(tree, "Button");
         edited.Instances.Select(instance => instance.Name).ShouldBe(new[] { "Label", "Frame" }, ignoreOrder: true);
@@ -527,7 +527,7 @@ public class TreeScenarioTests
         ProjectFileSnapshot start = tree.SnapshotFiles();
 
         tree.RightClick(tree.NodeFor(glow));
-        tree.PickMenu("Add Glow to base Button");
+        tree.PickMenu("Add \"Glow\" to base \"Button\"");
 
         Component(tree, "Button").Instances.Select(instance => instance.Name).ShouldBe(new[] { "Glow" });
         Component(tree, "Button").Instances.Single().BaseType.ShouldBe("Sprite");
@@ -749,7 +749,7 @@ public class TreeScenarioTests
         tree.PickMenu("Add to Favorites");
         tree.Click(tree.NodeFor(Component(tree, "Panel")));
         tree.RightClick(tree.NodeFor(Component(tree, "Panel")));
-        tree.PickMenu("Add object to Panel", "Button");
+        tree.PickMenu("Add object to \"Panel\"", "Button");
 
         Component(tree, "Panel").Instances.ShouldHaveSingleItem().BaseType.ShouldBe("Button");
 
@@ -811,7 +811,7 @@ public class TreeScenarioTests
         tree.RightClick(tree.NodeFor(Component(tree, "Button").Instances.First(instance => instance.Name == "Box")));
         tree.PickMenu("Create Component");
 
-        tree.OutputWritten.ShouldContain("Label moved into BoxComponent, so these references were dropped:");
+        tree.OutputWritten.ShouldContain("Label moved into \"BoxComponent\", so these references were dropped:");
         tree.OutputWritten.ShouldContain("Button (Default): Caption.VariableReferences line \"X = Label.X\", kept Caption.X = 12");
         Component(tree, "Button").GetDefaultStateOrThrow().VariableLists.ShouldNotContain(list => list.Name == "Caption.VariableReferences");
         VariableGridHarness.StoredValue(Component(tree, "Button"), "Caption.X").ShouldBe(12f);
@@ -879,7 +879,7 @@ public class TreeScenarioTests
         tree.RightClick(tree.NodeFor(Component(tree, "Button")));
         tree.PickMenu("View References");
 
-        message.ShouldBe("The following files reference Button (Container)");
+        message.ShouldBe("The following files reference \"Button\" (Container)");
         references.ShouldHaveSingleItem().ShouldContain("Title");
     }
 

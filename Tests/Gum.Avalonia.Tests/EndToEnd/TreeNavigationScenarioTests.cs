@@ -318,7 +318,7 @@ public class TreeNavigationScenarioTests
         tree.Click(tree.NodeFor(list));
 
         tree.RightClick(tree.NodeFor(list));
-        tree.PickMenu("Add object to List", "Sprite");
+        tree.PickMenu("Add object to \"List\"", "Sprite");
         InstanceSave sprite = list.Instances.Last();
         sprite.BaseType.ShouldBe("Sprite");
         tree.SelectedState.SelectedInstance.ShouldBeSameAs(sprite);

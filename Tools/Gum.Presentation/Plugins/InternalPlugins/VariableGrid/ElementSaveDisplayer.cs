@@ -385,8 +385,8 @@ public class ElementSaveDisplayer
                 propertyList[i] = property with
                 {
                     IsReadOnly = true,
-                    ToolTipText = $"A {category.Name} state is always applied on top of this state and sets this variable, " +
-                        $"so a value here never shows. Edit it in the {category.Name} states."
+                    ToolTipText = $"A \"{category.Name}\" state is always applied on top of this state and sets this variable, " +
+                        $"so a value here never shows. Edit it in the \"{category.Name}\" states."
                 };
             }
         }

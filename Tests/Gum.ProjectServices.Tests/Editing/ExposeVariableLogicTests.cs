@@ -72,7 +72,7 @@ public class ExposeVariableLogicTests : BaseTestClass
 
         string? whyNot = new ExposeVariableLogic().GetWhyCannotUnexpose(references, "LabelText", out List<VariableChange> valuesToClear);
 
-        whyNot.ShouldBe("Cannot unexpose variable LabelText because it is referenced by:\n\n" +
+        whyNot.ShouldBe("Cannot unexpose variable \"LabelText\" because it is referenced by:\n\n" +
             "LabelText = Title.Text in HudInstance.VariableReferences (Game)\n");
         valuesToClear.ShouldBeEmpty();
     }

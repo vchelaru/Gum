@@ -218,7 +218,7 @@ public class CodeGenerationService
             }
             catch (Exception e)
             {
-                _guiCommands.PrintOutput($"Error creating directory {codeDirectory}:\n{e.Message}");
+                _guiCommands.PrintOutput($"Error creating directory \"{codeDirectory}\":\n{e.Message}");
             }
         }
 
@@ -226,7 +226,7 @@ public class CodeGenerationService
         {
             _retryService.TryMultipleTimes(() => System.IO.File.WriteAllText(generatedFileName.FullPath, contents));
 
-            message += $"Generated code to {FileManager.RemovePath(generatedFileName.FullPath)}";
+            message += $"Generated code to \"{FileManager.RemovePath(generatedFileName.FullPath)}\"";
 
             if (!string.IsNullOrEmpty(codeOutputProjectSettings.CodeProjectRoot))
             {

@@ -37,7 +37,7 @@ public class CopyPasteLogicCutElementTests : BaseTestClass
 
         Paste(on: panelNode);
 
-        VerifyOutput("Cut Toggle can only be pasted on a Components folder.");
+        VerifyOutput("Cut \"Toggle\" can only be pasted on a Components folder.");
     }
 
     [Fact]
@@ -50,7 +50,7 @@ public class CopyPasteLogicCutElementTests : BaseTestClass
 
         Paste(on: controlsFolder);
 
-        VerifyOutput("Cut MainMenu is a screen, so it can only be pasted on a Screens folder, not on Components/Controls.");
+        VerifyOutput("Cut \"MainMenu\" is a screen, so it can only be pasted on a Screens folder, not on Components/Controls.");
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public class CopyPasteLogicCutElementTests : BaseTestClass
 
         Paste(on: controlsFolder);
 
-        VerifyOutput("Cut Controls/Toggle is already in Components/Controls.");
+        VerifyOutput("Cut \"Controls/Toggle\" is already in Components/Controls.");
     }
 
     [Fact]
@@ -74,7 +74,7 @@ public class CopyPasteLogicCutElementTests : BaseTestClass
 
         Paste(on: _componentsRoot);
 
-        VerifyOutput("Cut Toggle was deleted, so there is nothing to paste.");
+        VerifyOutput("Cut \"Toggle\" was deleted, so there is nothing to paste.");
         // A cut never copies, so a later paste must not bring the deleted component back.
         _copyPasteLogic.CopiedData.CopiedElement.ShouldBeNull();
     }

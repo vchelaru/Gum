@@ -69,7 +69,7 @@ public class CanvasMenuAndToolbarScenarioTests
             canvas.RightClick(overA);
             canvas.Project.SelectedState.SelectedInstance.ShouldNotBeNull(canvas.Describe()).Name.ShouldBe("A", canvas.Describe());
             canvas.ContextMenu.IsOpen.ShouldBeTrue();
-            canvas.MenuHeaders().ShouldBe(new[] { "Bring to Front", "Move Forward", "Move In Front Of", "Move Backward", "Send to Back", "Add child object to 'A'", "Lock A" });
+            canvas.MenuHeaders().ShouldBe(new[] { "Bring to Front", "Move Forward", "Move In Front Of", "Move Backward", "Send to Back", "Add child object to \"A\"", "Lock \"A\"" });
 
             canvas.PickMenu("Bring to Front");
             SavedOrder(canvas, button).ShouldBe(new[] { "B", "C", "A" });
@@ -96,7 +96,7 @@ public class CanvasMenuAndToolbarScenarioTests
 
             // Locked, A can't be dragged, and a click on it doesn't select it.
             canvas.RightClick(overA);
-            canvas.PickMenu("Lock A");
+            canvas.PickMenu("Lock \"A\"");
             canvas.SavedElement(button).GetInstance("A")!.Locked.ShouldBeTrue();
             canvas.Drag(overA, overA + new Point(30, 30));
             canvas.SavedValue(button, "A.X").ShouldBe(20f);
@@ -108,8 +108,8 @@ public class CanvasMenuAndToolbarScenarioTests
             // Selected from the tree, it unlocks from the menu and moves again.
             canvas.Tree.Click(canvas.Tree.NodeFor(button.GetInstance("A")!));
             canvas.RightClick(overA);
-            canvas.MenuHeaders().Last().ShouldBe("Unlock A");
-            canvas.PickMenu("Unlock A");
+            canvas.MenuHeaders().Last().ShouldBe("Unlock \"A\"");
+            canvas.PickMenu("Unlock \"A\"");
             canvas.SavedElement(button).GetInstance("A")!.Locked.ShouldBeFalse();
             canvas.Drag(overA, overA + new Point(30, 30));
             canvas.SavedValue(button, "A.X").ShouldBe(50f);
@@ -137,7 +137,7 @@ public class CanvasMenuAndToolbarScenarioTests
             ProjectFileSnapshot start = canvas.Tree.SnapshotFiles();
 
             canvas.RightClick(overPanel);
-            canvas.PickMenu("Add child object to 'Panel'", "Rectangle");
+            canvas.PickMenu("Add child object to \"Panel\"", "Rectangle");
 
             InstanceSave rectangle = button.Instances.Single(instance => instance.BaseType == "Rectangle");
             canvas.SavedValue(button, $"{rectangle.Name}.Parent").ShouldBe("Panel");
@@ -146,7 +146,7 @@ public class CanvasMenuAndToolbarScenarioTests
 
             canvas.Tree.Click(canvas.Tree.NodeFor(button.GetInstance("Panel")!));
             canvas.RightClick(overPanel);
-            canvas.PickMenu("Add child object to 'Panel'", "Favorited Components", "Icon");
+            canvas.PickMenu("Add child object to \"Panel\"", "Favorited Components", "Icon");
 
             InstanceSave added = button.Instances.Single(instance => instance.BaseType == "Icon");
             canvas.SavedValue(button, $"{added.Name}.Parent").ShouldBe("Panel");
@@ -760,7 +760,7 @@ public class CanvasMenuAndToolbarScenarioTests
                 canvas.Input.Click(canvas.PreviewButton);
                 preview.Started.Count.ShouldBe(2);
                 preview.Argument(1, "--element").ShouldBe("MainMenu");
-                canvas.Tree.OutputWritten.ShouldContain("Launched preview for MainMenu.");
+                canvas.Tree.OutputWritten.ShouldContain("Launched preview for \"MainMenu\".");
             }
             finally
             {

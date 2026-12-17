@@ -151,7 +151,7 @@ public class PluginManager : IPluginManager, IUndoPluginNotifier, IDeletePluginN
         try
         {
             _outputManager.AddError(
-                $"{details} (plugin {container.Name}). This plugin is disabled for the rest of this session; " +
+                $"{details} (plugin \"{container.Name}\"). This plugin is disabled for the rest of this session; " +
                 $"restart Gum to re-enable it.\n{exception}");
         }
         catch (Exception reportingException)
@@ -1454,7 +1454,7 @@ public class PluginManager : IPluginManager, IUndoPluginNotifier, IDeletePluginN
         }
         catch (Exception exception)
         {
-            outputManager.AddError($"Could not search '{folder}' for plugins:\n{exception}");
+            outputManager.AddError($"Could not search \"{folder}\" for plugins:\n{exception}");
             return [];
         }
     }

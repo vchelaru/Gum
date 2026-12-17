@@ -139,7 +139,7 @@ public class EditStandardElementsTests : BaseTestClass
         CliTestHelper result = Edit(projectPath, "{ \"version\": 1, \"operations\": [ " + operation + " ] }");
 
         result.ExitCode.ShouldBe(1);
-        result.StandardError.ShouldContain("Text is a standard element");
+        result.StandardError.ShouldContain("\"Text\" is a standard element");
         result.StandardError.ShouldContain("Screen or Component");
         File.ReadAllText(TextFile(projectPath)).ShouldBe(before);
     }
@@ -181,7 +181,7 @@ public class EditStandardElementsTests : BaseTestClass
             """);
 
         result.ExitCode.ShouldBe(1);
-        result.StandardError.ShouldContain("Text is a standard element, which has no instances");
+        result.StandardError.ShouldContain("\"Text\" is a standard element, which has no instances");
         File.ReadAllText(TextFile(projectPath)).ShouldBe(before);
     }
 
@@ -195,7 +195,7 @@ public class EditStandardElementsTests : BaseTestClass
             """);
 
         result.ExitCode.ShouldBe(1);
-        result.StandardError.ShouldContain("Text is a standard element");
+        result.StandardError.ShouldContain("\"Text\" is a standard element");
     }
 
     [Fact]
@@ -220,7 +220,7 @@ public class EditStandardElementsTests : BaseTestClass
             """);
 
         result.ExitCode.ShouldBe(1);
-        result.StandardError.ShouldContain("no Screen, Component or standard element named Nope");
+        result.StandardError.ShouldContain("no Screen, Component or standard element named \"Nope\"");
     }
 
     [Fact]

@@ -19,12 +19,12 @@ public static class PreviewInteraction
         GraphicalUiElement? visual = root.GetGraphicalUiElementByName(focusName);
         if (visual is not InteractiveGue interactive || interactive.FormsControlAsObject is not FrameworkElement control)
         {
-            return $"no Forms control named '{focusName}' was found.";
+            return $"no Forms control named \"{focusName}\" was found.";
         }
 
         if ((!string.IsNullOrEmpty(text) || selectAll) && control is not TextBoxBase)
         {
-            return $"'{focusName}' is not a text box, so --type and --select-all cannot be used on it.";
+            return $"\"{focusName}\" is not a text box, so --type and --select-all cannot be used on it.";
         }
 
         control.IsFocused = true;

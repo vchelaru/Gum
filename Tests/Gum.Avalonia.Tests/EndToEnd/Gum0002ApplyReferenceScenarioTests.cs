@@ -101,5 +101,5 @@ public class Gum0002ApplyReferenceScenarioTests
         new HeadlessWindowDriver((Control)ErrorsTab().Content, 700, 400, framesFolderName: "GumApplyReferenceScenarios");
 
     private static Button ApplyButton(HeadlessWindowDriver window) =>
-        window.Window.GetVisualDescendants().OfType<Button>().Single(button => button.IsEffectivelyVisible && button.Content as string == "Set Width to 120\n(match reference)");
+        window.Window.GetVisualDescendants().OfType<Button>().Single(button => button.IsEffectivelyVisible && button.Content as string == "Set \"Width\" to 120\n(match reference)");
 }

@@ -66,8 +66,8 @@ public class AnimationKeyframeErrorSource : IAdditionalErrorSource
                     yield return new ErrorResult
                     {
                         ElementName = element.Name,
-                        Message = $"Animation '{animation.Name}' keyframe at time {keyframe.Time} " +
-                                  $"references state '{keyframe.StateName}' which does not exist.",
+                        Message = $"Animation \"{animation.Name}\" keyframe at time {keyframe.Time} " +
+                                  $"references state \"{keyframe.StateName}\" which does not exist.",
                         Severity = ErrorSeverity.Error,
                         Code = "GUM0043",
                         Details = new KeyframeMissingStateDetails
@@ -87,8 +87,8 @@ public class AnimationKeyframeErrorSource : IAdditionalErrorSource
                     yield return new ErrorResult
                     {
                         ElementName = element.Name,
-                        Message = $"Animation '{animation.Name}' keyframe at time {keyframe.Time} " +
-                                  $"plays animation '{keyframe.Name}' which does not exist.",
+                        Message = $"Animation \"{animation.Name}\" keyframe at time {keyframe.Time} " +
+                                  $"plays animation \"{keyframe.Name}\" which does not exist.",
                         Severity = ErrorSeverity.Error,
                         Code = "GUM0044",
                         Details = new KeyframeMissingAnimationDetails

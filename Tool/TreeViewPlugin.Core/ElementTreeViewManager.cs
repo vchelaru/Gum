@@ -1868,7 +1868,7 @@ public partial class ElementTreeViewManager : IRecipient<ThemeChangedMessage>, I
             else
             {
                 // One misplaced instance must not take the whole tree down.
-                _guiCommands.PrintOutput($"The tree could not find {instance.Name} among the instances of {elementSave.Name}; it is left where it is.");
+                _guiCommands.PrintOutput($"The tree could not find \"{instance.Name}\" among the instances of \"{elementSave.Name}\"; it is left where it is.");
             }
 
             var element = ObjectFinder.Self.GetElementSave(instance);

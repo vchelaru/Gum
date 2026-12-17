@@ -138,8 +138,8 @@ public class EditFormsPropertiesTests : BaseTestClass
     [InlineData("VolumeSlider.Maximum", "\"loud\"", "double")]
     [InlineData("MuteCheck.IsChecked", "1", "bool")]
     [InlineData("NameBox.MaxLength", "1.5", "int")]
-    [InlineData("VolumeSlider.Nope", "1", "Controls/Slider has no variable named Nope")]
-    [InlineData("MuteCheck.Maximum", "1", "Controls/CheckBox has no variable named Maximum")]
+    [InlineData("VolumeSlider.Nope", "1", "\"Controls/Slider\" has no variable named \"Nope\"")]
+    [InlineData("MuteCheck.Maximum", "1", "\"Controls/CheckBox\" has no variable named \"Maximum\"")]
     public void Edit_FormsPropertyThatCannotApply_FailsAndWritesNothing(string name, string value, string expectedInMessage)
     {
         string projectPath = CreateFormsProject();

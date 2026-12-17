@@ -77,7 +77,7 @@ namespace Gum.Plugins.InternalPlugins.DuplicateVariablePlugin
             string message = string.Empty;
             if (duplicateVariables.Count > 0) 
             {
-                message += $"The default state for {element} has the following duplicate variables. Open the XML file and correct these:";
+                message += $"The default state for \"{element}\" has the following duplicate variables. Open the XML file and correct these:";
                 foreach(var variable in duplicateVariables)
                 {
                     message += "\n" + variable;
@@ -87,7 +87,7 @@ namespace Gum.Plugins.InternalPlugins.DuplicateVariablePlugin
 
             if(duplicateVariableLists.Count > 0)
             {
-                message += $"The default state for {element} has the following duplicate variable lists. Open the XML file and correct these:";
+                message += $"The default state for \"{element}\" has the following duplicate variable lists. Open the XML file and correct these:";
                 foreach (var variable in duplicateVariableLists)
                 {
                     message += "\n" + variable;

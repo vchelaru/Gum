@@ -164,7 +164,7 @@ public class DragDropManager : IDragDropManager
         }
         else
         {
-            _dialogService.ShowMessage("You must drop " + draggedAsElementSave.Name + " on either a Screen or an Component");
+            _dialogService.ShowMessage("You must drop \"" + draggedAsElementSave.Name + "\" on either a Screen or an Component");
         }
     }
 
@@ -320,8 +320,8 @@ public class DragDropManager : IDragDropManager
 
             if (!canBeAdded)
             {
-                _dialogService.ShowMessage($"Cannot add {draggedAsInstanceSave.Name} " +
-                    $"to {targetElementSave.Name} because it would create a circular reference");
+                _dialogService.ShowMessage($"Cannot add \"{draggedAsInstanceSave.Name}\" " +
+                    $"to \"{targetElementSave.Name}\" because it would create a circular reference");
                 return;
             }
 
@@ -417,7 +417,7 @@ public class DragDropManager : IDragDropManager
         if (dragDroppedInstance.DefinedByBase)
         {
             object describedTarget = (object?)dropTarget.ParentInstance ?? dropTarget.ParentElement;
-            _dialogService.ShowMessage($"{dragDroppedInstance.Name} cannot be added as a child of {describedTarget} because it is defined in a base element");
+            _dialogService.ShowMessage($"\"{dragDroppedInstance.Name}\" cannot be added as a child of {describedTarget} because it is defined in a base element");
             return;
         }
 
@@ -445,7 +445,7 @@ public class DragDropManager : IDragDropManager
             _projectRestrictions.IsVariableHidden(dragDroppedInstance, "Parent") &&
             !ParentVariableAlreadyMatches(targetElementSave, dragDroppedInstance, parentName))
         {
-            _dialogService.ShowMessage($"The project does not support parenting, so {dragDroppedInstance.Name} cannot become a child of {parentInstance.Name}");
+            _dialogService.ShowMessage($"The project does not support parenting, so \"{dragDroppedInstance.Name}\" cannot become a child of \"{parentInstance.Name}\"");
             return;
         }
 
@@ -847,7 +847,7 @@ public class DragDropManager : IDragDropManager
         if (Directory.Exists(newFullPath))
         {
             _dialogService.ShowMessage(
-                $"A folder named '{folderName}' already exists at the destination.");
+                $"A folder named \"{folderName}\" already exists at the destination.");
             return;
         }
 

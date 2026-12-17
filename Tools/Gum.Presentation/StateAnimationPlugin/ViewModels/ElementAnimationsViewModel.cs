@@ -517,7 +517,7 @@ public partial class ElementAnimationsViewModel : ViewModel
         {
             return;
         }
-        if (_dialogService.ShowYesNoMessage("Delete animation " + SelectedAnimation.Name + "?", "Delete?"))
+        if (_dialogService.ShowYesNoMessage("Delete animation \"" + SelectedAnimation.Name + "\"?", "Delete?"))
         {
             Animations.Remove(SelectedAnimation);
         }
@@ -920,7 +920,7 @@ public partial class ElementAnimationsViewModel : ViewModel
     public void DeleteSelectedAnimation()
     {
         if (SelectedAnimation == null) return;
-        if (_dialogService.ShowYesNoMessage($"Delete animation {SelectedAnimation.Name}?", "Delete?"))
+        if (_dialogService.ShowYesNoMessage($"Delete animation \"{SelectedAnimation.Name}\"?", "Delete?"))
         {
             Animations.Remove(SelectedAnimation);
             SelectedAnimation = null;

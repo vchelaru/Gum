@@ -45,7 +45,7 @@ public class VariableMenuScenarioTests
         grid.Dialogs.AnswerNextUserString("LabelText");
         grid.PickRowMenuItem("Text", "Expose Variable");
 
-        grid.PickRowMenuItem("Text", "Un-expose Variable LabelText (Label.Text)");
+        grid.PickRowMenuItem("Text", "Un-expose Variable \"LabelText\" (Label.Text)");
 
         button.GetDefaultStateOrThrow().Variables.ShouldNotContain(variable => variable.ExposedAsName == "LabelText");
         grid.RowMenu("Text").ShouldContain("Expose Variable");
@@ -67,7 +67,7 @@ public class VariableMenuScenarioTests
         grid.Settle();
 
         grid.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
-        grid.PickRowMenuItem("Speed", "Delete Variable [Speed]");
+        grid.PickRowMenuItem("Speed", "Delete Variable \"Speed\"");
 
         button.GetDefaultStateOrThrow().GetVariableSave("Speed").ShouldBeNull();
         grid.ShownMemberNames().ShouldNotContain("Speed");

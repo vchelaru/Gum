@@ -44,7 +44,7 @@ public class DesignTokenStateEditScenarioTests
     {
         using ProjectTreeHarness tree = CreateBoundBigState();
         tree.States.RightClick(tree.States.ItemFor("Look", "Big"));
-        tree.States.PickMenu("Duplicate [Big]");
+        tree.States.PickMenu("Duplicate \"Big\"");
 
         StateSave copy = Button(tree).Categories.Single().States.Single(state => state.Name != "Big");
         copy.GetVariableListSave("VariableReferences")!.ValueAsIList.Cast<string>().ShouldBe(new[] { "Width = {Brand:spacing.md} * 2" });

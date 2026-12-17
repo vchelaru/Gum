@@ -152,7 +152,7 @@ public class DialogWindowScenarioTests
         tree.RightClick(tree.NodeFor(button));
         tree.PickMenu("View References");
 
-        shown.ShouldContain("The following files reference Button");
+        shown.ShouldContain("The following files reference \"Button\"");
         tree.SelectedState.SelectedInstance.ShouldBeSameAs(okButton, "clicking the reference selects the instance that makes it");
 
         tree.AssertOracles();

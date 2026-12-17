@@ -98,7 +98,7 @@ public class RightClickViewModel
         });
 
 
-        ContextMenuItemViewModel addChildItem = AddCreateInstanceMenuItems($"Add child object to '{_selectedState.SelectedInstance.Name}'");
+        ContextMenuItemViewModel addChildItem = AddCreateInstanceMenuItems($"Add child object to \"{_selectedState.SelectedInstance.Name}\"");
         if (addChildItem.Children.Count > 0)
         {
             items.Add(addChildItem);
@@ -108,7 +108,7 @@ public class RightClickViewModel
         var instance = _selectedState.SelectedInstance;
         items.Add(new ContextMenuItemViewModel
         {
-            Text = instance.Locked ? $"Unlock {instance.Name}" : $"Lock {instance.Name}",
+            Text = instance.Locked ? $"Unlock \"{instance.Name}\"" : $"Lock \"{instance.Name}\"",
             IconKey = instance.Locked ? ContextMenuIconKeys.Unlock : ContextMenuIconKeys.Lock,
             Action = () =>
             {

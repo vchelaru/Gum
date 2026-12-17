@@ -60,7 +60,7 @@ public class ImportLogic : IImportLogic
         var result = _screenImportService.ImportScreen(project, screenSave);
         if (!result.Success)
         {
-            _dialogService.ShowMessage($"This project already has a screen named {result.ConflictingScreenName}");
+            _dialogService.ShowMessage($"This project already has a screen named \"{result.ConflictingScreenName}\"");
             return null;
         }
 
@@ -91,7 +91,7 @@ public class ImportLogic : IImportLogic
 
         if (ObjectFinder.Self.GetElementSave(componentSave.Name) != null)
         {
-            _dialogService.ShowMessage($"This project already contains a component named {componentSave.Name}");
+            _dialogService.ShowMessage($"This project already contains a component named \"{componentSave.Name}\"");
             return null;
         }
 
@@ -150,7 +150,7 @@ public class ImportLogic : IImportLogic
         {
             string fileNameWithoutPath = FileManager.RemovePath(filePath.FullPath);
 
-            var copyResult = _dialogService.ShowYesNoMessage("The file " + fileNameWithoutPath + $" must be in the Gum project's {screensOrComponents} folder.  " +
+            var copyResult = _dialogService.ShowYesNoMessage("The file \"" + fileNameWithoutPath + $"\" must be in the Gum project's {screensOrComponents} folder.  " +
                 "Would you like to copy the file?.", "Copy?");
 
             shouldAdd = copyResult;
@@ -217,7 +217,7 @@ public class ImportLogic : IImportLogic
         {
             string fileNameWithoutPath = filePath.FileNameNoPath;
 
-            var copyResult = _dialogService.ShowYesNoMessage("The file " + fileNameWithoutPath + " must be in the Gum project's Behaviors folder. " +
+            var copyResult = _dialogService.ShowYesNoMessage("The file \"" + fileNameWithoutPath + "\" must be in the Gum project's Behaviors folder. " +
                 "Would you like to copy the file?", "Copy?");
 
             shouldAdd = copyResult;

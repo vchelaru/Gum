@@ -80,7 +80,7 @@ public class HeadlessCodegenRunner : IHeadlessCodegenRunner
             CodeOutputProjectSettings? loaded = projectSettingsManager.TryLoadSettingsForProject();
             if (loaded == null)
             {
-                error.WriteLine($"error: could not read code generation settings from {settingsFilePath}. " +
+                error.WriteLine($"error: could not read code generation settings from \"{settingsFilePath}\". " +
                     "Fix or delete the file and run codegen again; it was left unchanged.");
                 return 2;
             }
@@ -149,7 +149,7 @@ public class HeadlessCodegenRunner : IHeadlessCodegenRunner
                 resolvedOutputFolder += Path.DirectorySeparatorChar;
             }
         }
-        output.WriteLine($"Generating code into {resolvedOutputFolder}");
+        output.WriteLine($"Generating code into \"{resolvedOutputFolder}\"");
         if (!string.IsNullOrEmpty(projectSettings.CustomCodeFolder))
         {
             string customCodeFolder = projectSettings.CustomCodeFolder.Replace('\\', Path.DirectorySeparatorChar);
@@ -327,7 +327,7 @@ public class HeadlessCodegenRunner : IHeadlessCodegenRunner
             }
             catch (Exception e)
             {
-                error.WriteLine($"error: could not prune {orphan.FilePath.FullPath}: {e.Message}");
+                error.WriteLine($"error: could not prune \"{orphan.FilePath.FullPath}\": {e.Message}");
             }
         }
 
@@ -373,7 +373,7 @@ public class HeadlessCodegenRunner : IHeadlessCodegenRunner
 
             if (element == null)
             {
-                error.WriteLine($"error: Element '{name}' not found in the project.");
+                error.WriteLine($"error: Element \"{name}\" not found in the project.");
             }
             else
             {

@@ -201,7 +201,7 @@ public class DesignTokenWriterTests : BaseTestClass
         Should.NotThrow(() => applied = sut.TryEdit(_tokenPath, "Set numbers.padding", document => document.SetValue("numbers.padding", 32.0), out refusal));
 
         applied.ShouldBeFalse();
-        refusal.ShouldBe("Could not write Design.tokens.json: it is read-only or Gum may not write it.");
+        refusal.ShouldBe("Could not write \"Design.tokens.json\": it is read-only or Gum may not write it.");
         sut.CanUndo(_tokenPath).ShouldBeFalse();
         File.SetAttributes(_tokenPath, FileAttributes.Normal);
         File.WriteAllText(_tokenPath, Tokens.Replace("24", "60"));

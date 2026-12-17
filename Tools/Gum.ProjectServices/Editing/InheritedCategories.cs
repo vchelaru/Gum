@@ -18,8 +18,8 @@ public static class InheritedCategories
         ElementSave? owner = ObjectFinder.Self.GetBaseElements(element)
             .FirstOrDefault(item => item.Categories.Any(category => category.Name == categoryName));
         return owner == null
-            ? $"{element.Name} has no category named {categoryName}."
-            : $"{element.Name} has no category named {categoryName}; {categoryName} comes from {owner.Name}; edit it there.";
+            ? $"\"{element.Name}\" has no category named \"{categoryName}\"."
+            : $"\"{element.Name}\" has no category named \"{categoryName}\"; \"{categoryName}\" comes from \"{owner.Name}\"; edit it there.";
     }
 
     /// <summary>

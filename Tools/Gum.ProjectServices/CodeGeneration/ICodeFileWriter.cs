@@ -44,7 +44,7 @@ public class DirectCodeFileWriter : ICodeFileWriter
         }
         catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException)
         {
-            _logger.PrintError($"Error writing {filePath}: {e.Message}");
+            _logger.PrintError($"Error writing \"{filePath}\": {e.Message}");
             return false;
         }
     }

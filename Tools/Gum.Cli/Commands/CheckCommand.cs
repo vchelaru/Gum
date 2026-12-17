@@ -141,7 +141,7 @@ public static class CheckCommand
                     || file.EndsWith("." + GumProjectSave.ProjectJsonExtension, StringComparison.OrdinalIgnoreCase));
             if (projectFile != null)
             {
-                return message + $" The project file is probably {projectFile}.";
+                return message + $" The project file is probably \"{projectFile}\".";
             }
         }
 

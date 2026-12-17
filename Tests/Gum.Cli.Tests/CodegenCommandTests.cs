@@ -280,7 +280,7 @@ public class CodegenCommandTests : BaseTestClass
         CliTestHelper result = CliTestHelper.Run("codegen", gumxPath);
 
         string expectedRoot = Path.Combine(TempDirectory, "Output") + Path.DirectorySeparatorChar;
-        result.StandardOutput.ShouldContain("Generating code into " + expectedRoot);
+        result.StandardOutput.ShouldContain("Generating code into \"" + expectedRoot + "\"");
     }
 
     [Fact]
@@ -303,7 +303,7 @@ public class CodegenCommandTests : BaseTestClass
         CliTestHelper result = CliTestHelper.Run("codegen", gumxPath);
 
         string expectedFolder = Path.Combine(TempDirectory, "Output", "Gum", "Generated") + Path.DirectorySeparatorChar;
-        result.StandardOutput.ShouldContain("Generating code into " + expectedFolder);
+        result.StandardOutput.ShouldContain("Generating code into \"" + expectedFolder + "\"");
         File.Exists(Path.Combine(expectedFolder, "StandardElements.Generated.cs")).ShouldBeTrue();
     }
 

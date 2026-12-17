@@ -165,7 +165,7 @@ public partial class WireframeObjectManager : IWireframeObjectManager
             ClearAll();
             RootGue = null;
             DisposeCachedContentIfReloading(forceReloadTextures);
-            _guiCommands.PrintOutput($"Error - cannot create representation for Component {elementSave.Name} because its BaseType is not set.");
+            _guiCommands.PrintOutput($"Error - cannot create representation for Component \"{elementSave.Name}\" because its BaseType is not set.");
         }
         else if (forceLayout || forceReloadTextures)
         {
@@ -262,7 +262,7 @@ public partial class WireframeObjectManager : IWireframeObjectManager
         }
         _lastReportedBuildError = (elementSave, error);
         _guiCommands.PrintOutput(exception.ToString());
-        _dialogService.ShowMessage($"Error loading {elementSave}. See output window for more details");
+        _dialogService.ShowMessage($"Error loading \"{elementSave}\". See output window for more details");
     }
 
     private void FinishBuild(GraphicalUiElement root, ElementSave elementSave)

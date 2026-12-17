@@ -1060,7 +1060,7 @@ public class VariableReferenceLogicTests : BaseTestClass
 
         varList.Value[0].ShouldStartWith("//");
         shownMessage.ShouldNotBeNull();
-        shownMessage.ShouldContain("The right side reads \"Item1.Index\", which TestScreen does not have.");
+        shownMessage.ShouldContain("The right side reads \"Item1.Index\", which \"TestScreen\" does not have.");
     }
 
     [Theory]
@@ -1136,7 +1136,7 @@ public class VariableReferenceLogicTests : BaseTestClass
         string? shownMessage = ReactToLineAndGetShownMessage("Width = 5 / Missing", out _);
 
         shownMessage.ShouldNotBeNull();
-        shownMessage.ShouldContain("The right side reads \"Missing\", which TestScreen does not have.");
+        shownMessage.ShouldContain("The right side reads \"Missing\", which \"TestScreen\" does not have.");
     }
 
     [Fact]
@@ -1145,7 +1145,7 @@ public class VariableReferenceLogicTests : BaseTestClass
         string? shownMessage = ReactToLineAndGetShownMessage("Width = Zero + Ghost.Text", out _);
 
         shownMessage.ShouldNotBeNull();
-        shownMessage.ShouldContain("The right side reads \"Ghost.Text\", which TestScreen does not have.");
+        shownMessage.ShouldContain("The right side reads \"Ghost.Text\", which \"TestScreen\" does not have.");
         shownMessage.ShouldNotContain("cannot be evaluated");
     }
 
@@ -1165,7 +1165,7 @@ public class VariableReferenceLogicTests : BaseTestClass
         string? shownMessage = ReactToLineAndGetShownMessage("Width = Components/Nope.Width", out _);
 
         shownMessage.ShouldNotBeNull();
-        shownMessage.ShouldContain("The right side reads from Components/Nope, which the project does not have.");
+        shownMessage.ShouldContain("The right side reads from \"Components/Nope\", which the project does not have.");
     }
 
     [Fact]

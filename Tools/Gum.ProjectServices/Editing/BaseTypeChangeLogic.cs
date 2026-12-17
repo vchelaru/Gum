@@ -58,11 +58,11 @@ public class BaseTypeChangeLogic : IBaseTypeChangeLogic
     {
         if (element is StandardElementSave)
         {
-            return $"{element.Name} is a standard element, which has no base type.";
+            return $"\"{element.Name}\" is a standard element, which has no base type.";
         }
         if (element.IsSourceFileMissing)
         {
-            return $"The source file for {element.Name} is missing, so it cannot be edited";
+            return $"The source file for \"{element.Name}\" is missing, so it cannot be edited";
         }
 
         if (string.IsNullOrEmpty(newBaseType))
@@ -91,7 +91,7 @@ public class BaseTypeChangeLogic : IBaseTypeChangeLogic
 
         if (DerivesFrom(newBase, element))
         {
-            return $"Setting {element.Name}'s base type to {newBaseType} would create a circular reference";
+            return $"Setting \"{element.Name}\"'s base type to \"{newBaseType}\" would create a circular reference";
         }
         return null;
     }

@@ -51,7 +51,7 @@ public class VariableRemovalLogic : IVariableRemovalLogic
         };
         if (!isVariableContained)
         {
-            return $"The variable {variable} is not contained in {container}";
+            return $"The variable \"{variable}\" is not contained in \"{container}\"";
         }
 
         VariableChangeResponse references =
@@ -66,7 +66,7 @@ public class VariableRemovalLogic : IVariableRemovalLogic
             blocking.VariableChanges.AddRange(blockingChanges);
             blocking.VariableReferenceChanges.AddRange(references.VariableReferenceChanges);
 
-            return $"Cannot delete variable {variable.Name} because it is referenced by other elements.\n\n{blocking.GetChangesDetails()}";
+            return $"Cannot delete variable \"{variable.Name}\" because it is referenced by other elements.\n\n{blocking.GetChangesDetails()}";
         }
 
         cascadingOverrides = references.VariableChanges.Where(c => c.IsRemovableValue).ToList();
