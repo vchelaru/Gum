@@ -637,13 +637,29 @@ public class FormsUtilities
     /// </summary>
     internal static void UnregisterFromFileFormRuntimeDefaults()
     {
-        string? fromFileNamespace = typeof(DefaultFromFileButtonRuntime).Namespace;
-        ElementSaveExtensions.UnregisterGueInstantiationTypes(type => type.Namespace == fromFileNamespace);
+        UnregisterFromFileRuntimes();
         ElementSaveExtensions.InitialStateAppliedNotifier = null;
         ElementSaveExtensions.InitialFormsPropertiesNotifier = null;
         GraphicalUiElement.ReapplyChangedFormsPropertiesAction = null;
         MenuItem.FromFileSubmenuPopupTemplate = null;
         ComboBox.FromFileDropDownTemplate = null;
+    }
+
+    /// <summary>
+    /// Registers the project in <see cref="ObjectFinder"/> again from scratch: a component whose behaviors changed
+    /// since the last registration builds with the control they pick now (#9325). Hot reload calls it after
+    /// each project swap. Runtime types registered by game code are kept, as on the first registration.
+    /// </summary>
+    internal static void ReregisterFromFileFormRuntimeDefaults()
+    {
+        UnregisterFromFileRuntimes();
+        RegisterFromFileFormRuntimeDefaults();
+    }
+
+    private static void UnregisterFromFileRuntimes()
+    {
+        string? fromFileNamespace = typeof(DefaultFromFileButtonRuntime).Namespace;
+        ElementSaveExtensions.UnregisterGueInstantiationTypes(type => type.Namespace == fromFileNamespace);
     }
 
     private static VisualTemplate? _processWideDefaultTooltipTemplate;

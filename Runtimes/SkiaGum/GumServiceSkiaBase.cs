@@ -361,7 +361,8 @@ public abstract class GumServiceSkiaBase : IGumService
         {
             LocalizationServiceProvider = () => CustomSetPropertyOnRenderable.LocalizationService,
             ReplaceCachedImage = global::RenderingLibrary.Content.ContentLoader.ReplaceCachedBitmap,
-            ReparseTextMarkup = CustomSetPropertyOnRenderable.ReparseTextMarkup
+            ReparseTextMarkup = CustomSetPropertyOnRenderable.ReparseTextMarkup,
+            RegisterProjectRuntimeTypes = FormsUtilities.ReregisterFromFileFormRuntimeDefaults
         };
         _hotReloadManager.ReloadCompleted += () => HotReloadCompleted?.Invoke();
         _hotReloadManager.ReloadFinished += result => HotReloadFinished?.Invoke(result);

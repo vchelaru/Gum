@@ -77,7 +77,11 @@ internal sealed class PreviewAccuracy3World : IDisposable
             GumService.ApplyProjectTextureFilter,
             GumAnimationLoader.LoadAnimationsFromProvider,
             path => LoaderManager.Self.Dispose(path),
-            () => Now);
+            () => Now)
+        {
+            // As GumService.EnableHotReload wires it.
+            RegisterProjectRuntimeTypes = Gum.Forms.FormsUtilities.ReregisterFromFileFormRuntimeDefaults
+        };
         Manager.ReloadFinished += Results.Add;
         // Preview's policy decides, from each finished reload, whether the shown element is rebuilt (Game1.HandleHotReloadFinished).
         Manager.ReloadFinished += result => _policy.OnReloadFinished(result, isStateSelected: Selection != null && PreviewReloadPolicy.IsStateSelected(Selection));
