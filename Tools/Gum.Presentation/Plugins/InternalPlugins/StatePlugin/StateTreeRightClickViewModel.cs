@@ -8,6 +8,7 @@ using Gum.Dialogs;
 using Gum.Input;
 using Gum.Logic;
 using Gum.Managers;
+using Gum.Plugins;
 using Gum.Plugins.InternalPlugins.StatePlugin;
 using Gum.ProjectServices.Editing;
 using Gum.Services.Dialogs;
@@ -15,7 +16,6 @@ using Gum.ToolCommands;
 using Gum.ToolStates;
 using Gum.Undo;
 using Gum.ViewModels;
-using ToolsUtilities;
 
 namespace Gum.Managers;
 
@@ -37,6 +37,7 @@ public class StateTreeRightClickViewModel
     private readonly IFileCommands _fileCommands;
     private readonly ICopyPasteLogic _copyPasteLogic;
     private readonly IUndoManager _undoManager;
+    private readonly IPluginManager _pluginManager;
 
     public StateTreeRightClickViewModel(
         ISelectedState selectedState,
@@ -46,7 +47,8 @@ public class StateTreeRightClickViewModel
         IGuiCommands guiCommands,
         IFileCommands fileCommands,
         ICopyPasteLogic copyPasteLogic,
-        IUndoManager undoManager)
+        IUndoManager undoManager,
+        IPluginManager pluginManager)
     {
         _selectedState = selectedState;
         _elementCommands = elementCommands;
@@ -56,6 +58,7 @@ public class StateTreeRightClickViewModel
         _fileCommands = fileCommands;
         _copyPasteLogic = copyPasteLogic;
         _undoManager = undoManager;
+        _pluginManager = pluginManager;
     }
 
     /// <summary>
@@ -293,6 +296,7 @@ public class StateTreeRightClickViewModel
         {
             return false;
         }
+        StateSaveCategory? category = _selectedState.SelectedStateContainer!.Categories.FirstOrDefault(item => item.States == list);
 
         using var undoLock = _undoManager.RequestLock();
         int oldIndex = list.IndexOf(state);
@@ -303,6 +307,7 @@ public class StateTreeRightClickViewModel
         }
 
         _guiCommands.RefreshStateTreeView();
+        _pluginManager.StatesReordered(category);
         _fileCommands.TryAutoSaveCurrentObject();
         return true;
     }
@@ -398,25 +403,11 @@ public class StateTreeRightClickViewModel
         ////////End Early Out///////////////
 
         using var undoLock = _undoManager.RequestLock();
-        StateSave newState = selectedStateSave.Clone();
-
-        // A behavior's states have no element, so their ParentContainer stays null.
-        newState.ParentContainer = _selectedState.SelectedElement!;
-
+        // The copy goes right after its source; AddCopyOfState refreshes the tree and saves.
         int index = category.States.IndexOf(selectedStateSave);
-
-        while (stateContainer.AllStates.Any(item => item != newState && item.Name == newState.Name))
-        {
-            newState.Name = StringFunctions.IncrementNumberAtEnd(newState.Name);
-        }
-
-        _elementCommands.AddState(stateContainer, category, newState, index + 1);
-
-        _guiCommands.RefreshStateTreeView();
+        StateSave newState = _elementCommands.AddCopyOfState(stateContainer, category, selectedStateSave, index + 1);
 
         _selectedState.SelectedStateSave = newState;
-
-        _fileCommands.TryAutoSaveCurrentElement();
     }
 
     public void RenameStateClick()
@@ -452,6 +443,7 @@ public class StateTreeRightClickViewModel
         category.States.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
 
         _guiCommands.RefreshStateTreeView();
+        _pluginManager.StatesReordered(category);
         _fileCommands.TryAutoSaveCurrentObject();
     }
 

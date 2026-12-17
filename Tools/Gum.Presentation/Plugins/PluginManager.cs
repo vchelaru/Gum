@@ -406,6 +406,9 @@ public class PluginManager : IPluginManager, IUndoPluginNotifier, IDeletePluginN
     public void StateMovedToCategory(StateSave stateSave, StateSaveCategory newCategory, StateSaveCategory oldCategory) =>
         CallMethodOnPlugin(plugin => plugin.CallStateMovedToCategory(stateSave, newCategory, oldCategory));
 
+    public void StatesReordered(StateSaveCategory? category) =>
+        CallMethodOnPlugin(plugin => plugin.CallStatesReordered(category));
+
     public void StateDelete(StateSave stateSave) =>
         CallMethodOnPlugin((plugin) => plugin.CallStateDelete(stateSave));
 

@@ -560,9 +560,9 @@ public class CopyPasteLogic : ICopyPasteLogic
         }
         //////////////////End Early Out////////////////
 
-        StateSave newStateSave = CopiedData.CopiedStates.First().Clone();
+        StateSave copiedState = CopiedData.CopiedStates.First();
 
-        var validationResponse = ValidateStatePaste(targetCategory, container, newStateSave);
+        var validationResponse = ValidateStatePaste(targetCategory, container, copiedState);
 
         if (validationResponse.Succeeded == false)
         {
@@ -570,33 +570,8 @@ public class CopyPasteLogic : ICopyPasteLogic
         }
         else
         {
-
-            newStateSave.Variables.RemoveAll(item => item.CanOnlyBeSetInDefaultState);
-
-
-            newStateSave.ParentContainer = container;
-
-            string name = CopiedData.CopiedStates.First().Name;
-
-
-
-            if (targetCategory.States.Any(item => item.Name == name))
-            {
-                name = name + "Copy";
-            }
-
-            name = StringFunctions.MakeStringUnique(name, targetCategory.States.Select(item => item.Name));
-            newStateSave.Name = name;
-
-            targetCategory.States.Add(newStateSave);
-            _copyPastePluginNotifier.StateAdd(newStateSave);
-
-            _guiCommands.RefreshStateTreeView();
-
-            //_selectedState.SelectedInstance = targetInstance;
-            _selectedState.SelectedStateSave = newStateSave;
-
-            _fileCommands.TryAutoSaveElement(container);
+            // Duplicate shares this routine; a paste adds at the end because the source may be in another category.
+            _selectedState.SelectedStateSave = _elementCommands.AddCopyOfState(container, targetCategory, copiedState);
         }
     }
 

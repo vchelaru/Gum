@@ -420,7 +420,18 @@ public class AnimationTabController
 
     private void RefreshAvailableStates()
     {
-        _availableStates.ReplaceWith(AnimationTabRefreshLogic.GetAvailableStates(_selectedState.SelectedElement, ViewModel));
+        List<string> states = AnimationTabRefreshLogic.GetAvailableStates(_selectedState.SelectedElement, ViewModel);
+        _availableStates.ReplaceWith(states);
+        // ReplaceWith keeps the old order; follow a reorder with moves, since an item leaving the list
+        // would clear a keyframe ComboBox bound to it.
+        for (int i = 0; i < states.Count; i++)
+        {
+            int current = _availableStates.IndexOf(states[i]);
+            if (current != i)
+            {
+                _availableStates.Move(current, i);
+            }
+        }
     }
 
     private void CreateViewModel(bool forceReload = false)

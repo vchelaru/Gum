@@ -61,6 +61,8 @@ public interface IPluginManager : Gum.ProjectServices.Editing.ITopLevelNameSourc
 
     void StateMovedToCategory(StateSave stateSave, StateSaveCategory newCategory, StateSaveCategory oldCategory);
 
+    void StatesReordered(StateSaveCategory? category);
+
     void StateDelete(StateSave stateSave);
 
     void ReactToStateSaveSelected(StateSave? stateSave);

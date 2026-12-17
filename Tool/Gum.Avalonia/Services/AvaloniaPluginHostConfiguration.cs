@@ -59,6 +59,7 @@ public class AvaloniaPluginHostConfiguration : IPluginHostConfiguration
         batch.AddExportedValue<ElementTreeViewManager>(_services.GetRequiredService<ElementTreeViewManager>());
         batch.AddExportedValue<IToolsVisibility>(_services.GetRequiredService<AvaloniaTabManager>());
         batch.AddExportedValue<ICanvasRedrawScheduler>(_services.GetRequiredService<ICanvasRedrawScheduler>());
+        batch.AddExportedValue<Gum.Diagnostics.CanvasRenderErrorReporter>(_services.GetRequiredService<Gum.Diagnostics.CanvasRenderErrorReporter>());
         // Only this head has the Tokens tab (#9018); the WPF head is frozen.
         batch.AddExportedValue<Gum.Plugins.InternalPlugins.DesignTokens.TokensTabViewModel>(
             _services.GetRequiredService<Gum.Plugins.InternalPlugins.DesignTokens.TokensTabViewModel>());

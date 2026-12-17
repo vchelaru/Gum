@@ -12,6 +12,7 @@ using Gum.Input;
 using Gum.Avalonia.Plugins.States;
 using Gum.Commands;
 using Gum.Logic;
+using Gum.Plugins;
 using Gum.Managers;
 using Gum.Plugins.InternalPlugins.StatePlugin.ViewModels;
 using Gum.PropertyGridHelpers;
@@ -224,7 +225,8 @@ public class StateTreeViewTests
             guiCommands.Object,
             Mock.Of<IFileCommands>(),
             copyPasteLogic.Object,
-            Mock.Of<IUndoManager>());
+            Mock.Of<IUndoManager>(),
+            Mock.Of<IPluginManager>());
         StateTreeKeyboardHandler keyboardHandler = new StateTreeKeyboardHandler(
             rightClickService, hotkeyManager.Object, selectedState.Object, copyPasteLogic.Object);
         controller = new StateTreeController(

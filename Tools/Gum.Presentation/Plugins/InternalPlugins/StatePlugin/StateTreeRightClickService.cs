@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Gum.Commands;
 using Gum.DataTypes.Variables;
 using Gum.Logic;
+using Gum.Plugins;
 using Gum.ProjectServices.Editing;
 using Gum.Services.Dialogs;
 using Gum.ToolCommands;
@@ -30,7 +31,8 @@ public class StateTreeRightClickService : IStateTreeViewRightClickService
         IGuiCommands guiCommands,
         IFileCommands fileCommands,
         ICopyPasteLogic copyPasteLogic,
-        IUndoManager undoManager)
+        IUndoManager undoManager,
+        IPluginManager pluginManager)
     {
         _viewModel = new StateTreeRightClickViewModel(
             selectedState,
@@ -40,7 +42,8 @@ public class StateTreeRightClickService : IStateTreeViewRightClickService
             guiCommands,
             fileCommands,
             copyPasteLogic,
-            undoManager);
+            undoManager,
+            pluginManager);
         MenuItems = Array.Empty<ContextMenuItemViewModel>();
     }
 

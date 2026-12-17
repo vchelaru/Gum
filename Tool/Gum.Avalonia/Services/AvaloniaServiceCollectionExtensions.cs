@@ -46,6 +46,8 @@ public static class AvaloniaServiceCollectionExtensions
             provider.GetRequiredService<Gum.ToolStates.IVariableHighlightState>().Changed += scheduler.RequestRedraw;
             return scheduler;
         });
+        // Null-safe: a test host or a run without crash reporting registers no ICrashReporter.
+        services.AddSingleton(provider => new Gum.Diagnostics.CanvasRenderErrorReporter(provider.GetService<Gum.Diagnostics.ICrashReporter>()));
 
         // Dialogs.
         services.AddSingleton<DialogViewRegistry>();

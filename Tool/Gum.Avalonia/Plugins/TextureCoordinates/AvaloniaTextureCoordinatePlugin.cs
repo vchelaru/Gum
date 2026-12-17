@@ -2,6 +2,7 @@ using System.ComponentModel.Composition;
 using CommunityToolkit.Mvvm.Messaging;
 using Gum.Avalonia.Canvas;
 using Gum.Commands;
+using Gum.Diagnostics;
 using Gum.Dialogs;
 using Gum.Logic.FileWatch;
 using Gum.Managers;
@@ -23,6 +24,7 @@ namespace Gum.Avalonia.Plugins.TextureCoordinates;
 public class AvaloniaTextureCoordinatePlugin : TextureCoordinatePluginBase
 {
     private readonly ICanvasRedrawScheduler _canvasRedrawScheduler;
+    private readonly CanvasRenderErrorReporter _canvasRenderErrorReporter;
 
     [ImportingConstructor]
     public AvaloniaTextureCoordinatePlugin(
@@ -39,13 +41,20 @@ public class AvaloniaTextureCoordinatePlugin : TextureCoordinatePluginBase
         IMessenger messenger,
         IThemingService themingService,
         ICanvasRedrawScheduler canvasRedrawScheduler,
-        IPluginManager pluginManager)
+        IPluginManager pluginManager,
+        CanvasRenderErrorReporter canvasRenderErrorReporter)
         : base(selectedState, wireframeCommands, undoManager, guiCommands, fileCommands, setVariableLogic,
             tabManager, hotkeyManager, projectManager, fileWatchManager, messenger, themingService, pluginManager)
     {
         _canvasRedrawScheduler = canvasRedrawScheduler;
+        _canvasRenderErrorReporter = canvasRenderErrorReporter;
     }
 
     /// <inheritdoc/>
-    protected override ITextureCoordinateView CreateView() => new TextureCoordinateView(_canvasRedrawScheduler);
+    protected override ITextureCoordinateView CreateView()
+    {
+        TextureCoordinateView view = new TextureCoordinateView(_canvasRedrawScheduler);
+        view.CanvasErrorOccurred += _canvasRenderErrorReporter.Report;
+        return view;
+    }
 }

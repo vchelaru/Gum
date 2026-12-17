@@ -27,7 +27,7 @@ public abstract class StateTreePluginBase : PluginBase, IPriorityPlugin
     protected StateTreePluginBase(ISelectedState selectedState, IGuiCommands guiCommands, IFileCommands fileCommands,
         IElementCommands elementCommands, IEditCommands editCommands, IDialogService dialogService,
         IHotkeyManager hotkeyManager, IVariableInCategoryPropagationLogic variableInCategoryPropagationLogic,
-        ICopyPasteLogic copyPasteLogic, IUndoManager undoManager)
+        ICopyPasteLogic copyPasteLogic, IUndoManager undoManager, IPluginManager pluginManager)
     {
         RightClickService = new StateTreeRightClickService(
             selectedState,
@@ -37,7 +37,8 @@ public abstract class StateTreePluginBase : PluginBase, IPriorityPlugin
             guiCommands,
             fileCommands,
             copyPasteLogic,
-            undoManager);
+            undoManager,
+            pluginManager);
         KeyboardHandler = new StateTreeKeyboardHandler(RightClickService, hotkeyManager, selectedState, copyPasteLogic);
         _controller = new StateTreeController(
             RightClickService,

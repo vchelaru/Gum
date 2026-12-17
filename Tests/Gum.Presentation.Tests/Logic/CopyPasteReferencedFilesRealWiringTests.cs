@@ -8,7 +8,9 @@ using Gum.Menus;
 using Gum.Plugins;
 using Gum.Plugins.BaseClasses;
 using Gum.Plugins.FileWatchPlugin;
+using Gum.ProjectServices.Editing;
 using Gum.Services;
+using Gum.ToolCommands;
 using Gum.ToolStates;
 using Gum.ViewModels;
 using Microsoft.Extensions.Logging;
@@ -35,7 +37,6 @@ public class CopyPasteReferencedFilesRealWiringTests : BaseTestClass
         public PluginBase Plugin = null!;
         public void InstanceAdd(ElementSave element, InstanceSave instance) { }
         public void ElementDuplicate(ElementSave oldElement, ElementSave newElement) { }
-        public void StateAdd(StateSave stateSave) => Plugin.CallStateAdd(stateSave);
         public void CategoryAdd(StateSaveCategory category) => Plugin.CallStateCategoryAdd(category);
     }
 
@@ -104,6 +105,12 @@ public class CopyPasteReferencedFilesRealWiringTests : BaseTestClass
             };
             plugin.StartUp();
             mocker.Use<ICopyPastePluginNotifier>(new ForwardingToPlugin { Plugin = plugin });
+            // A pasted state reaches plugins through ElementCommands, which tells the PluginManager.
+            mocker.GetMock<IPluginManager>()
+                .Setup(m => m.StateAdd(It.IsAny<StateSave>()))
+                .Callback<StateSave>(plugin.CallStateAdd);
+            mocker.Use<IStateCreationLogic>(new StateCreationLogic());
+            mocker.Use<IElementCommands>(mocker.CreateInstance<ElementCommands>());
             CopyPasteLogic copyPasteLogic = mocker.CreateInstance<CopyPasteLogic>();
 
             // Copy the original, remove it, and build the set without its picture; the paste brings it back.

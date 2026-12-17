@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Gum.Diagnostics;
 
 namespace Gum.Avalonia.Diagnostics.CrashReporting;
@@ -80,6 +81,33 @@ public class SentryCrashReporter : ICrashReporter
     /// <inheritdoc/>
     public string? LogRecoverable(Exception exception, string source) =>
         TryInner(() => _inner.LogRecoverable(exception, source));
+
+    /// <inheritdoc/>
+    public string? ReportRecoverableSilently(Exception exception, string source)
+    {
+        // Ask each time is not asked here: without a message there is no moment to ask, so it stays local.
+        TrySend(exception, source, isFatal: false);
+        return TryInner(() => _inner.ReportRecoverableSilently(exception, source));
+    }
+
+    /// <inheritdoc/>
+    public AutomaticReport ReportFreeze(IReadOnlyList<string> diagnosticFiles)
+    {
+        try
+        {
+            if (_choice() != CrashReportingChoice.Send)
+            {
+                return AutomaticReport.NotSent;
+            }
+
+            _sender.SendFreeze(diagnosticFiles);
+            return AutomaticReport.Sent;
+        }
+        catch
+        {
+            return AutomaticReport.Failed;
+        }
+    }
 
     /// <inheritdoc/>
     public string? ReportFatal(Exception exception, string source)

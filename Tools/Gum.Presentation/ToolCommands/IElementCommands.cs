@@ -27,6 +27,15 @@ public interface IElementCommands
 
     void AddState(IStateContainer stateContainer, StateSaveCategory? category, StateSave stateSave, int? desiredIndex = null);
 
+    /// <summary>
+    /// Adds a copy of <paramref name="source"/> to <paramref name="category"/> through <see cref="AddState(IStateContainer, StateSaveCategory?, StateSave, int?)"/>,
+    /// the routine behind both pasting and duplicating a state. The copy's name is the source's with its
+    /// trailing number raised until no state in <paramref name="stateContainer"/> has it, and the copy drops
+    /// variables only the default state can set.
+    /// </summary>
+    /// <param name="desiredIndex">Where in the category the copy goes; the end when null.</param>
+    StateSave AddCopyOfState(IStateContainer stateContainer, StateSaveCategory category, StateSave source, int? desiredIndex = null);
+
     #endregion
 
     #region Variables
