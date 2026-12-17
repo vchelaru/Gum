@@ -3,7 +3,10 @@ using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Logic;
 using Gum.Managers;
+using Gum.Plugins;
+using Gum.ProjectServices.Editing;
 using Gum.Services;
+using Gum.ToolCommands;
 using Gum.ToolStates;
 using Moq;
 using Moq.AutoMock;
@@ -56,6 +59,9 @@ public class CopyPasteLogicReferencedFilesTests : BaseTestClass
 
         _mocker.Use(new Lazy<IElementTreeRoots>(() => _mocker.GetMock<IElementTreeRoots>().Object));
         _mocker.Use<ICircularReferenceManager>(new CircularReferenceManager(ObjectFinder.Self));
+        // A pasted state is added, and plugins told, by ElementCommands.AddCopyOfState.
+        _mocker.Use<IStateCreationLogic>(new StateCreationLogic());
+        _mocker.Use<IElementCommands>(_mocker.CreateInstance<ElementCommands>());
         _copyPasteLogic = _mocker.CreateInstance<CopyPasteLogic>();
     }
 
@@ -80,7 +86,7 @@ public class CopyPasteLogicReferencedFilesTests : BaseTestClass
     public void PastingAState_TellsPluginsAStateWasAdded_AfterItIsInTheCategory()
     {
         bool wasInCategoryWhenTold = false;
-        _mocker.GetMock<ICopyPastePluginNotifier>()
+        _mocker.GetMock<IPluginManager>()
             .Setup(x => x.StateAdd(It.IsAny<StateSave>()))
             .Callback<StateSave>(state => wasInCategoryWhenTold = _category.States.Contains(state));
         _copyPasteLogic.OnCopy(CopyType.State);
@@ -88,7 +94,7 @@ public class CopyPasteLogicReferencedFilesTests : BaseTestClass
         _copyPasteLogic.OnPaste(CopyType.State);
 
         _category.States.Count.ShouldBe(2);
-        _mocker.GetMock<ICopyPastePluginNotifier>().Verify(
+        _mocker.GetMock<IPluginManager>().Verify(
             x => x.StateAdd(It.Is<StateSave>(state => state != _state)), Times.Once);
         wasInCategoryWhenTold.ShouldBeTrue();
     }
@@ -104,6 +110,6 @@ public class CopyPasteLogicReferencedFilesTests : BaseTestClass
 
         _copyPasteLogic.OnPaste(CopyType.State);
 
-        _mocker.GetMock<ICopyPastePluginNotifier>().Verify(x => x.StateAdd(It.IsAny<StateSave>()), Times.Never);
+        _mocker.GetMock<IPluginManager>().Verify(x => x.StateAdd(It.IsAny<StateSave>()), Times.Never);
     }
 }

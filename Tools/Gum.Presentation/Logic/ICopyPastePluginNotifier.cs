@@ -16,9 +16,6 @@ public interface ICopyPastePluginNotifier
 
     void ElementDuplicate(ElementSave oldElement, ElementSave newElement);
 
-    /// <summary>A state was pasted into a category.</summary>
-    void StateAdd(StateSave stateSave);
-
     /// <summary>A state category was pasted into an element.</summary>
     void CategoryAdd(StateSaveCategory category);
 }

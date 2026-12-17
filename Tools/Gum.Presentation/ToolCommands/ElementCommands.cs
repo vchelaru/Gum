@@ -187,6 +187,19 @@ public class ElementCommands : IElementCommands
         }
     }
 
+    /// <inheritdoc/>
+    public StateSave AddCopyOfState(IStateContainer stateContainer, StateSaveCategory category, StateSave source, int? desiredIndex = null)
+    {
+        StateSave copy = source.Clone();
+        // A copy of the default state can carry variables a categorized state may not set.
+        copy.Variables.RemoveAll(item => item.CanOnlyBeSetInDefaultState);
+        copy.Name = StringFunctions.MakeStringUnique(source.Name, stateContainer.AllStates.Select(item => item.Name));
+
+        AddState(stateContainer, category, copy, desiredIndex);
+
+        return copy;
+    }
+
     #endregion
 
     #region Variables
