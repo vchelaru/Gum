@@ -2172,35 +2172,50 @@ public partial class GraphicalUiElement
         }
     }
 
-    // A state applied by name overwrites the values the containing elements gave this instance (a ListBox
-    // sizing its ScrollBar, a screen sizing the ListBox). Building applies the state first and the
-    // containers' values after it, so re-applying the state must put those values back, innermost
-    // container first so the outermost one wins.
+    // A state applied by name overwrites the explicit values the elements gave this visual (a ListBox
+    // sizing its ScrollBar, a screen sizing the ListBox). Building applies a state first and the explicit
+    // values of the element that assigns it, and of every container outside that, after it. So re-applying
+    // the state must put those values back, innermost first so the outermost one wins. A build-time state
+    // (applied before the instance joined its container) is under every container; a state a project
+    // element assigns (`Widget1.LookState` in a screen) is under that element and the ones outside it (#9305).
+    // A state code applied at runtime (Highlighted on hover) is neither, and keeps beating those values.
     private HashSet<string>? _buildTimeCategoryStates;
 
     private void ReassertContainerOverrides(string categoryName, string stateName)
     {
-        if (Tag is not InstanceSave instance
-            || _buildTimeCategoryStates?.Contains(categoryName) != true
-            || mCategories == null || !mCategories.TryGetValue(categoryName, out StateSaveCategory? category)
+        if (mCategories == null || !mCategories.TryGetValue(categoryName, out StateSaveCategory? category)
             || category.States.FindByName(stateName) is not { } state)
         {
             return;
         }
 
+        string stateVariable = categoryName + "State";
+        bool reassert = false;
+        if (ElementSave != null && IsStateAssignedBy(ElementSave, stateVariable, stateName))
+        {
+            reassert = true;
+            ReassertExplicitValues(state, ElementSave, "");
+        }
+
+        if (Tag is not InstanceSave instance)
+        {
+            return;
+        }
+
+        reassert |= _buildTimeCategoryStates?.Contains(categoryName) == true;
         string path = instance.Name;
         GraphicalUiElement? container = ElementGueContainingThis;
         ElementSave? containerElement = container?.ElementSave ?? instance.ParentContainer;
         while (containerElement != null)
         {
-            foreach (VariableSave variable in state.Variables)
+            bool assignedHere = !reassert && IsStateAssignedBy(containerElement, path + "." + stateVariable, stateName);
+            reassert |= assignedHere;
+            // A build orders a state assignment before the element's other values only for a direct instance
+            // (StateApplyOrder); a nested one (Holder1.W.LookState) applies in list order, so the assigning
+            // element's values are left as the state set them.
+            if (reassert && !(assignedHere && path.Contains('.')))
             {
-                if (variable.IsAppliedWhenStateApplies(state)
-                    && FindExplicitVariable(containerElement, path + "." + variable.Name) is { } overridden)
-                {
-                    // An explicit nullable null is an override too (#7662).
-                    SetProperty(variable.Name, overridden.Value);
-                }
+                ReassertExplicitValues(state, containerElement, path + ".");
             }
 
             if (container?.Tag is not InstanceSave containerInstance)
@@ -2212,6 +2227,22 @@ public partial class GraphicalUiElement
             containerElement = container?.ElementSave ?? containerInstance.ParentContainer;
         }
     }
+
+    private void ReassertExplicitValues(StateSave state, ElementSave element, string prefix)
+    {
+        foreach (VariableSave variable in state.Variables)
+        {
+            if (variable.IsAppliedWhenStateApplies(state)
+                && FindExplicitVariable(element, prefix + variable.Name) is { } overridden)
+            {
+                // An explicit nullable null is an override too (#7662).
+                SetProperty(variable.Name, overridden.Value);
+            }
+        }
+    }
+
+    private static bool IsStateAssignedBy(ElementSave element, string name, string stateName) =>
+        FindExplicitVariable(element, name)?.Value as string == stateName;
 
     // Only a value an element (or one of its base types) writes for the path counts as an override. The
     // instance's own base component default, which GetValueRecursive falls back to, is not one: putting it
