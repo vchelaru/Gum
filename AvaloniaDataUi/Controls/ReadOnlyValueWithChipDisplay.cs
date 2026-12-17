@@ -9,7 +9,7 @@ using WpfDataUi.DataTypes;
 namespace AvaloniaDataUi.Controls;
 
 /// <summary>
-/// A label, then a read-only, muted field holding the member's value with a small chip after it
+/// A label, then a read-only, muted field holding the member's value (selectable, so it can be copied) with a small chip after it
 /// (<see cref="InstanceMember.ChipText"/>, such as where a detected value came from), then the hint.
 /// Shown for <see cref="StandardDisplayers.ReadOnlyValueWithChip"/>.
 /// </summary>
@@ -17,7 +17,7 @@ public class ReadOnlyValueWithChipDisplay : DataUiDisplayBase
 {
     private readonly Grid _grid;
     private readonly TextBlock _label;
-    private readonly TextBlock _value;
+    private readonly SelectableTextBlock _value;
     private readonly TextBlock _chipText;
     private readonly Border _chip;
     private readonly Border _field;
@@ -28,7 +28,11 @@ public class ReadOnlyValueWithChipDisplay : DataUiDisplayBase
     public ReadOnlyValueWithChipDisplay()
     {
         _label = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Padding = new Thickness(4, 0) };
-        _value = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Opacity = 0.7, TextTrimming = TextTrimming.CharacterEllipsis };
+        // Selectable, so a value that looks like a field can be copied (Ctrl+C or right-click Copy).
+        _value = new SelectableTextBlock { VerticalAlignment = VerticalAlignment.Center, Opacity = 0.7, TextTrimming = TextTrimming.CharacterEllipsis };
+        MenuItem copy = new MenuItem { Header = "Copy" };
+        copy.Click += (_, _) => CopyValue();
+        _value.ContextMenu = new ContextMenu { Items = { copy } };
         _chipText = new TextBlock { Opacity = 0.7 };
         _chipText.Bind(TextBlock.FontSizeProperty, _chipText.GetResourceObservable("Frb.FontSize.Caption"));
         _chip = new Border
@@ -94,6 +98,16 @@ public class ReadOnlyValueWithChipDisplay : DataUiDisplayBase
         _chipText.Text = InstanceMember.ChipText;
         _chip.IsVisible = !string.IsNullOrEmpty(InstanceMember.ChipText);
         RefreshHint(_hint);
+    }
+
+    // Copies the selection, or the whole value when nothing is selected.
+    private void CopyValue()
+    {
+        if (string.IsNullOrEmpty(_value.SelectedText))
+        {
+            _value.SelectAll();
+        }
+        _value.Copy();
     }
 
     /// <inheritdoc/>

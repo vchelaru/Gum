@@ -480,7 +480,7 @@ public class StringListTextBoxDisplay : MultiLineTextBoxDisplay
     public StringListTextBoxDisplay()
     {
         _listLogic = new StringListLogic();
-        EditorTextBox.Height = 150;
+        EditorTextBox.MinLines = 7;
         // A wrapped line would read as two entries.
         EditorTextBox.TextWrapping = TextWrapping.NoWrap;
     }

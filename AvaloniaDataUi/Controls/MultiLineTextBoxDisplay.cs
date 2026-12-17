@@ -43,7 +43,9 @@ public class MultiLineTextBoxDisplay : DataUiDisplayBase
         _textBox = new TextBox
         {
             MinWidth = 60,
-            Height = 65,
+            // Grows with its text from three lines to MaxVisibleLines, then scrolls.
+            MinLines = 3,
+            MaxLines = MaxVisibleLines,
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
             VerticalContentAlignment = VerticalAlignment.Top,
@@ -95,6 +97,9 @@ public class MultiLineTextBoxDisplay : DataUiDisplayBase
         _grid.Children.Add(_hint);
         Content = _grid;
     }
+
+    /// <summary>The most lines the editor grows to before it scrolls.</summary>
+    public const int MaxVisibleLines = 15;
 
     /// <summary>Applies unapplied edits; visible only while there are some.</summary>
     public Button ApplyButton { get; }
