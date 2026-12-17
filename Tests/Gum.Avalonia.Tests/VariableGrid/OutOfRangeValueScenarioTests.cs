@@ -43,7 +43,7 @@ public class OutOfRangeValueScenarioTests
         ComponentSave card = grid.Project.AddComponent("Card");
         grid.Project.AddInstance(card, "Label", "Text");
         card.GetDefaultStateOrThrow().SetValue("Label.FontSize", 18, "int");
-        card.GetDefaultStateOrThrow().GetVariableSave("Label.FontSize").ExposedAsName = "LabelFontSize";
+        card.GetDefaultStateOrThrow().GetVariableSave("Label.FontSize")!.ExposedAsName = "LabelFontSize";
         ScreenSave screen = grid.Project.AddScreen("MenuScreen");
         InstanceSave instance = grid.Project.AddInstance(screen, "CardInstance", "Card");
         grid.Select(screen);
