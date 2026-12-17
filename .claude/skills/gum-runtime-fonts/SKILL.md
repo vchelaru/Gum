@@ -11,6 +11,8 @@ Landmine: a font file path in `Font` (`Fonts/LiberationSans-Regular.ttf`, the ne
 
 For crisp text under camera/layer zoom, see `docs/code/files-and-fonts/font-oversampling.md` — `TextRuntime.UseFontOversampling` rebuilds the font bigger automatically when zoom changes; unrelated to the three loading paths below.
 
+Landmine: a font is never rebuilt while the zoom is changing. One rebuild costs tens of milliseconds, so rebuilding during a zoom stalls frames. The font is built at the largest size the zoom will reach: for a zoom-in, the end size is built before the zoom starts; for a zoom-out, the current larger font stays and is rebuilt once the zoom settles. `TextRuntime.UpdateAutomaticFontOversampling` does not follow this yet: it rebuilds whenever the raster size moves `OversamplingRegenerateThresholdPixels` (1 px), including mid-zoom.
+
 ## Oversampled text positions
 
 While oversampled, a Text draws from the bigger display font but lays out with the pinned native font, and the two fonts' whole-pixel advances add up to different widths. Layout (wrapping, sizing) uses `MeasureString`; a position within a line (caret, selection, click, alignment offset) uses `IFormsText.MeasureDrawnString` or `GetDrawnCharacterAdvance`. Never fit the drawn glyphs to the measured width: the exact inverse raster ratio keeps each atlas pixel on one screen pixel.
