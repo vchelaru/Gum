@@ -243,4 +243,40 @@ public class SentryCrashReporterTests
 
         result.ShouldBeOfType<SentryCrashReporter>();
     }
+
+    [Theory]
+    [InlineData(CrashReportingChoice.Send, 1)]
+    [InlineData(CrashReportingChoice.AskEachTime, 0)]
+    [InlineData(CrashReportingChoice.DontSend, 0)]
+    public void ReportRecoverableSilently_SendsOnlyWhenOptedInAndNeverTellsTheUser(CrashReportingChoice choice, int expectedSends)
+    {
+        _inner.Setup(x => x.ReportRecoverableSilently(_exception, "canvas render")).Returns("r.txt");
+        SentryCrashReporter reporter = new SentryCrashReporter(_inner.Object, _sender.Object, () => choice);
+
+        reporter.ReportRecoverableSilently(_exception, "canvas render").ShouldBe("r.txt");
+
+        _sender.Verify(x => x.Send(_exception, "canvas render", false), Times.Exactly(expectedSends));
+        _inner.Verify(x => x.ReportRecoverable(It.IsAny<Exception>(), It.IsAny<string>()), Times.Never);
+        _inner.Verify(x => x.ReportRecoverable(It.IsAny<Exception>(), It.IsAny<string>(), It.IsAny<AutomaticReport>()), Times.Never);
+        _inner.Verify(x => x.ReportRecoverableAskingToSend(It.IsAny<Exception>(), It.IsAny<string>(), It.IsAny<Action>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(CrashReportingChoice.Send, false, AutomaticReport.Sent)]
+    [InlineData(CrashReportingChoice.Send, true, AutomaticReport.Failed)]
+    [InlineData(CrashReportingChoice.AskEachTime, false, AutomaticReport.NotSent)]
+    [InlineData(CrashReportingChoice.DontSend, false, AutomaticReport.NotSent)]
+    public void ReportFreeze_SendsTheFilesOnlyWhenOptedIn(CrashReportingChoice choice, bool sendThrows, AutomaticReport expected)
+    {
+        List<string> files = new List<string> { "freeze-a.dmp", "freeze-a.txt" };
+        if (sendThrows)
+        {
+            _sender.Setup(x => x.SendFreeze(It.IsAny<IReadOnlyList<string>>())).Throws<HttpRequestException>();
+        }
+        SentryCrashReporter reporter = new SentryCrashReporter(_inner.Object, _sender.Object, () => choice);
+
+        reporter.ReportFreeze(files).ShouldBe(expected);
+
+        _sender.Verify(x => x.SendFreeze(files), Times.Exactly(choice == CrashReportingChoice.Send ? 1 : 0));
+    }
 }

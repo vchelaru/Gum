@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
 using Sentry;
 using Sentry.Extensibility;
 using Sentry.Protocol;
@@ -8,6 +10,9 @@ namespace Gum.Avalonia.Diagnostics.CrashReporting;
 /// <summary>Sends crash reports through a Sentry hub; <see cref="Start"/> initializes the SDK's.</summary>
 public class SentryCrashReportSender : ICrashReportSender
 {
+    /// <summary>The <c>source</c> tag of a freeze report, so freezes can be filtered in Sentry.</summary>
+    public const string FreezeSource = "freeze";
+
     private static readonly TimeSpan FatalFlushTimeout = TimeSpan.FromSeconds(2);
 
     private readonly IHub _hub;
@@ -90,6 +95,31 @@ public class SentryCrashReportSender : ICrashReportSender
             // The process is about to end; the flush puts the report in the offline cache or on the wire first.
             _hub.FlushAsync(FatalFlushTimeout).GetAwaiter().GetResult();
         }
+    }
+
+    /// <inheritdoc/>
+    public void SendFreeze(IReadOnlyList<string> files)
+    {
+        // Read now: the caller moves the files once this returns, before the SDK serializes the event.
+        List<(byte[] Bytes, string FileName)> attachments = new List<(byte[], string)>();
+        foreach (string file in files)
+        {
+            attachments.Add((File.ReadAllBytes(file), Path.GetFileName(file)));
+        }
+
+        _hub.CaptureEvent(new SentryEvent
+        {
+            Message = new SentryMessage { Message = "The UI thread froze and Gum was closed; the freeze watchdog's dump is attached." },
+            Level = SentryLevel.Fatal,
+        }, scope =>
+        {
+            scope.SetTag("source", FreezeSource);
+            scope.SetTag("fatal", "true");
+            foreach ((byte[] bytes, string fileName) in attachments)
+            {
+                scope.AddAttachment(bytes, fileName);
+            }
+        });
     }
 
     /// <inheritdoc/>

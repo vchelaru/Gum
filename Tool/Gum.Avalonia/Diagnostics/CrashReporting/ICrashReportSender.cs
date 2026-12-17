@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Gum.Avalonia.Diagnostics.CrashReporting;
 
@@ -16,4 +17,10 @@ public interface ICrashReportSender
     /// launch; the exception itself ended with that process. May throw.
     /// </summary>
     void SendCrashLog(string log);
+
+    /// <summary>
+    /// Sends a report of a freeze from an earlier session with the freeze watchdog's
+    /// <paramref name="files"/> (dump and recent steps) attached. Reads the files before returning. May throw.
+    /// </summary>
+    void SendFreeze(IReadOnlyList<string> files);
 }

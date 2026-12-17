@@ -146,6 +146,13 @@ public sealed class TextureCoordinateView : DockPanel, ITextureCoordinateView
     /// <inheritdoc/>
     public event Action? KeyboardFocusLost;
 
+    /// <summary>Raised when a canvas frame throws; the canvas also shows the error.</summary>
+    public event Action<Exception>? CanvasErrorOccurred
+    {
+        add => _canvasControl.ErrorOccurred += value;
+        remove => _canvasControl.ErrorOccurred -= value;
+    }
+
     /// <inheritdoc/>
     public event Action<GumMouseEventArgs>? MouseDown;
 

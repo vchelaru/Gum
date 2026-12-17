@@ -104,6 +104,14 @@ public sealed class CrashReporter : ICrashReporter
     }
 
     /// <inheritdoc/>
+    /// <remarks>This reporter sends nothing, so it only logs.</remarks>
+    public string? ReportRecoverableSilently(Exception exception, string source) => LogRecoverable(exception, source);
+
+    /// <inheritdoc/>
+    /// <remarks>This reporter sends nothing.</remarks>
+    public AutomaticReport ReportFreeze(IReadOnlyList<string> diagnosticFiles) => AutomaticReport.NotSent;
+
+    /// <inheritdoc/>
     public string? ReportFatal(Exception exception, string source)
     {
         lock (_lock)
