@@ -1058,6 +1058,8 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     static readonly TimeSpan OversamplingSettleDelay = TimeSpan.FromMilliseconds(250);
     float? _lastAutomaticOversamplingZoom;
     DateTime _automaticOversamplingZoomChangedAt;
+    // Set by a font property change, which rebuilds without waiting for the zoom to settle.
+    bool _isFontChangeRebuildPending;
 
     /// <summary>
     /// The raster size for <paramref name="oversampleRatio"/> (the zoom): <see cref="FontSize"/> times
@@ -1112,19 +1114,21 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         }
 
         // A font is never rebuilt while the zoom is changing: one rebuild stalls frames. Until the zoom
-        // holds still for OversamplingSettleDelay the text keeps the largest font built so far, so a
+        // holds still for OversamplingSettleDelay the text keeps its current font, so a
         // gradual zoom in either direction makes no intermediate fonts. The first frame has no previous
-        // zoom to compare against, so it counts as settled.
+        // zoom to compare against, so it counts as settled. A font change is not a zoom step, so it
+        // rebuilds once at the current zoom even mid-zoom.
         DateTime now = OversamplingClock();
         if (_lastAutomaticOversamplingZoom != null && _lastAutomaticOversamplingZoom != effectiveZoom)
         {
             _automaticOversamplingZoomChangedAt = now;
         }
         _lastAutomaticOversamplingZoom = effectiveZoom;
-        if (now - _automaticOversamplingZoomChangedAt < OversamplingSettleDelay)
+        if (!_isFontChangeRebuildPending && now - _automaticOversamplingZoomChangedAt < OversamplingSettleDelay)
         {
             return false;
         }
+        _isFontChangeRebuildPending = false;
 
         float rasterFontSize = GetOversampleRasterFontSize(effectiveZoom);
         float currentRasterFontSize = _oversampledRasterFontSize ?? FontSize;
@@ -1167,6 +1171,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     internal void ResetAutomaticOversamplingState()
     {
         _oversampledRasterFontSize = null;
+        _isFontChangeRebuildPending = true;
         // The caller is about to put this text back on its native font. The font is not disposed here,
         // since this runs before the native font replaces it on the renderable.
         ReleaseSharedOversampledFont(disposeWhenUnused: false);

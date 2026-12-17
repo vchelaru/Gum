@@ -11,7 +11,7 @@ using Xunit;
 namespace MonoGameGum.Tests.Runtimes;
 
 // Automatic oversampling never rebuilds a font while the zoom is changing. A gradual zoom, in or out,
-// keeps the largest font built so far and rebuilds once to the settled size.
+// keeps the current font and rebuilds once to the settled size.
 public class TextRuntimeOversamplingSettleTests : BaseTestClass
 {
     private static readonly TimeSpan Frame = TimeSpan.FromMilliseconds(16);
@@ -166,6 +166,23 @@ public class TextRuntimeOversamplingSettleTests : BaseTestClass
         RenderFrame(2f).ShouldBeFalse();
 
         _creator.RequestedSizes.ShouldBe(new[] { 40f });
+    }
+
+    [Fact]
+    public void UpdateAutomaticFontOversampling_FontSizeChangedMidZoom_RebuildsOnceAtCurrentZoom()
+    {
+        RenderFrame(2f); // first frame builds 40px
+        RenderFrame(2.5f);
+
+        _textRuntime.FontSize = 30;
+        // The creator also built the new native font; only oversampled builds count from here.
+        _creator.RequestedSizes.Clear();
+
+        RenderFrame(2.5f).ShouldBeTrue();
+        RenderFrame(3f).ShouldBeFalse();
+        RenderFrame(3.5f).ShouldBeFalse();
+
+        _creator.RequestedSizes.ShouldBe(new[] { 75f });
     }
 
     private bool RenderFrame(float zoom)
