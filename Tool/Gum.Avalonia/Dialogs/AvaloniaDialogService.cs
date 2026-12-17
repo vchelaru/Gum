@@ -9,6 +9,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Gum.Avalonia.Diagnostics;
+using Gum.Diagnostics;
 using Gum.Services.Dialogs;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -106,8 +107,8 @@ public class AvaloniaDialogService : IDialogService
             return null;
         }
 
-        IReadOnlyList<string> paths = RunOnUiThread(() => _filePickers.OpenFileAsync(owner, new OpenFilePickerRequest(
-            options.Title, options.Multiselect, ParseFilter(options.Filter), ExistingDirectory(options.InitialDirectory))));
+        IReadOnlyList<string> paths = RunPicker(() => _filePickers.OpenFileAsync(owner, new OpenFilePickerRequest(
+            options.Title, options.Multiselect, ParseFilter(options.Filter), ExistingDirectory(options.InitialDirectory))), Array.Empty<string>());
         return paths.Count == 0 ? null : paths.ToList();
     }
 
@@ -121,8 +122,8 @@ public class AvaloniaDialogService : IDialogService
             return null;
         }
 
-        return RunOnUiThread(() => _filePickers.SaveFileAsync(owner, new SaveFilePickerRequest(
-            options.Title, options.FileName, ParseFilter(options.Filter), ExistingDirectory(options.InitialDirectory))));
+        return RunPicker(() => _filePickers.SaveFileAsync(owner, new SaveFilePickerRequest(
+            options.Title, options.FileName, ParseFilter(options.Filter), ExistingDirectory(options.InitialDirectory))), null);
     }
 
     /// <inheritdoc/>
@@ -135,8 +136,8 @@ public class AvaloniaDialogService : IDialogService
             return null;
         }
 
-        return RunOnUiThread(() => _filePickers.OpenFolderAsync(owner, new OpenFolderPickerRequest(
-            options.Title, ExistingDirectory(options.InitialDirectory))));
+        return RunPicker(() => _filePickers.OpenFolderAsync(owner, new OpenFolderPickerRequest(
+            options.Title, ExistingDirectory(options.InitialDirectory))), null);
     }
 
     /// <summary>
@@ -208,16 +209,31 @@ public class AvaloniaDialogService : IDialogService
         return window.Result;
     }
 
-    private static T RunOnUiThread<T>(Func<Task<T>> start)
+    /// <summary>
+    /// Runs a picker to completion, answering <paramref name="cancelled"/> when Avalonia cannot turn the
+    /// selection into a storage item. Its Win32 picker throws ArgumentException ("Directory must exist")
+    /// for a shell location with no directory on disk, such as a library or a folder deleted meanwhile
+    /// (AvaloniaUI/Avalonia#17908).
+    /// </summary>
+    private static T RunPicker<T>(Func<Task<T>> start, T cancelled)
     {
-        Task<T> task = start();
-        using CancellationTokenSource done = new CancellationTokenSource();
-        task.ContinueWith(_ => done.Cancel(), TaskScheduler.FromCurrentSynchronizationContext());
-        if (!task.IsCompleted)
+        try
         {
-            Dispatcher.UIThread.MainLoop(done.Token);
+            Task<T> task = start();
+            using CancellationTokenSource done = new CancellationTokenSource();
+            task.ContinueWith(_ => done.Cancel(), TaskScheduler.FromCurrentSynchronizationContext());
+            if (!task.IsCompleted)
+            {
+                Dispatcher.UIThread.MainLoop(done.Token);
+            }
+            return task.GetAwaiter().GetResult();
         }
-        return task.GetAwaiter().GetResult();
+        catch (ArgumentException exception)
+        {
+            // Logged so a bug of ours (a bad filter) is not hidden behind the cancel.
+            ToolLog.WriteException("picker selection treated as cancel", exception);
+            return cancelled;
+        }
     }
 
     private static string? ExistingDirectory(string? directory) =>
