@@ -291,6 +291,8 @@ internal static class BehaviorFormsPropertyApplier
             if (authoredState != null && !settersDerivedTheState && category.States.Any(state => state.Name == authoredState))
             {
                 visual.SetProperty(variable, authoredState);
+                // A fresh load applies the state before the explicit values over it (a screen's Button1.Width), so they win (#9305).
+                visual.ReassertContainerOverrides(category.Name, authoredState);
             }
             else if (formsControl is TextBoxBase textBox && category.Name == "LineModeCategory")
             {
