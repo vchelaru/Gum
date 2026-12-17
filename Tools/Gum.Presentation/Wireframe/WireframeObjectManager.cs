@@ -214,8 +214,7 @@ public partial class WireframeObjectManager : IWireframeObjectManager
                     catch(Exception e)
                     {
                         RootGue = null;
-                        _guiCommands.PrintOutput(e.ToString());
-                        _dialogService.ShowMessage($"Error loading {elementSave}. See output window for more details");
+                        ReportBuildError(elementSave, e);
                     }
                 }
                 finally
@@ -225,34 +224,17 @@ public partial class WireframeObjectManager : IWireframeObjectManager
 
                 if(RootGue != null)
                 {
-                    // Font properties are set via SetProperty strings during SetVariablesRecursively
-                    // above. While IsAllLayoutSuspended was true those calls deferred the actual
-                    // disk read and set IsFontDirty on each text element instead of loading fonts
-                    // N times per element. UpdateFontRecursive performs the single deferred load
-                    // now that all properties are at their final values.
-                    RootGue.UpdateFontRecursive();
-                    RootGue.UpdateLayout();
-
-                    // Variable references that read an Absolute* property (AbsoluteWidth, AbsoluteX,
-                    // AbsoluteRight, ...) were already resolved during construction above, while
-                    // IsAllLayoutSuspended was true. Those getters read the underlying renderable's
-                    // geometry, which only UpdateLayout syncs - so under suspension they saw stale
-                    // (pre-layout) values and baked the wrong result. Now that UpdateLayout has caught
-                    // up, re-resolve the references so Absolute* reads correct geometry (#4015).
-                    var stateForReferences = GetStateForReferences(elementSave);
-                    if (stateForReferences != null)
+                    try
                     {
-                        ApplyReferencesInDependencyOrder(elementSave, RootGue, stateForReferences, GetStatesOnTopOfDefault(elementSave));
-                        _restrictedVariableResetter?.Reset(RootGue);
+                        FinishBuild(RootGue, elementSave);
+                        _lastReportedBuildError = null;
                     }
-
-                    gueManager.Add(RootGue);
-                    //FontManager.Self.CreateAllMissingFontFiles(ObjectFinder.Self.GumProjectSave);
-
-
-                    if(_localizationService.HasDatabase)
+                    catch (Exception e)
                     {
-                        ApplyLocalization();
+                        // Layout rejects a value the build accepted (a Height of infinity, #9336).
+                        ClearAll();
+                        RootGue = null;
+                        ReportBuildError(elementSave, e);
                     }
                 }
             }
@@ -264,6 +246,54 @@ public partial class WireframeObjectManager : IWireframeObjectManager
         }
         ElementShowing = elementSave;
 
+    }
+
+    // The last build error shown, so a rebuild that meets the same bad value does not show the dialog
+    // again on every edit. Cleared by a build that succeeds. It holds the element itself, so a project
+    // load (which makes new element objects) reports again.
+    private (ElementSave Element, string Error)? _lastReportedBuildError;
+
+    private void ReportBuildError(ElementSave elementSave, Exception exception)
+    {
+        string error = exception.GetType().FullName + ": " + exception.Message;
+        if (_lastReportedBuildError is { } last && ReferenceEquals(last.Element, elementSave) && last.Error == error)
+        {
+            return;
+        }
+        _lastReportedBuildError = (elementSave, error);
+        _guiCommands.PrintOutput(exception.ToString());
+        _dialogService.ShowMessage($"Error loading {elementSave}. See output window for more details");
+    }
+
+    private void FinishBuild(GraphicalUiElement root, ElementSave elementSave)
+    {
+        // Font properties are set via SetProperty strings during SetVariablesRecursively
+        // above. While IsAllLayoutSuspended was true those calls deferred the actual
+        // disk read and set IsFontDirty on each text element instead of loading fonts
+        // N times per element. UpdateFontRecursive performs the single deferred load
+        // now that all properties are at their final values.
+        root.UpdateFontRecursive();
+        root.UpdateLayout();
+
+        // Variable references that read an Absolute* property (AbsoluteWidth, AbsoluteX,
+        // AbsoluteRight, ...) were already resolved during construction above, while
+        // IsAllLayoutSuspended was true. Those getters read the underlying renderable's
+        // geometry, which only UpdateLayout syncs - so under suspension they saw stale
+        // (pre-layout) values and baked the wrong result. Now that UpdateLayout has caught
+        // up, re-resolve the references so Absolute* reads correct geometry (#4015).
+        var stateForReferences = GetStateForReferences(elementSave);
+        if (stateForReferences != null)
+        {
+            ApplyReferencesInDependencyOrder(elementSave, root, stateForReferences, GetStatesOnTopOfDefault(elementSave));
+            _restrictedVariableResetter?.Reset(root);
+        }
+
+        gueManager.Add(root);
+
+        if(_localizationService.HasDatabase)
+        {
+            ApplyLocalization();
+        }
     }
 
     /// <summary>

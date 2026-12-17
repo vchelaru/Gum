@@ -7,11 +7,14 @@ using CommunityToolkit.Mvvm.Messaging;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
+using Gum.Plugins;
+using Gum.Services.Dialogs;
 using Gum.Plugins.InternalPlugins.EditorTab.Services;
 using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.Plugins.PropertiesWindowPlugin;
 using Gum.Avalonia.Canvas;
 using Gum.Avalonia.Shell;
+using Gum.Avalonia.Tests.Harness;
 using Gum.Wireframe;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Xna.Framework.Graphics;
@@ -622,6 +625,64 @@ public class CanvasMenuAndToolbarScenarioTests
             }
 
             canvas.AssertOracles();
+        });
+    }
+
+    // Throws while the element is built.
+    [Fact]
+    public void FontScaleTheCanvasCannotApply_IsReportedOnce_AndTheCanvasRecoversWhenItIsFixed() =>
+        AssertUnappliableValueIsReportedOnceAndRecovers("Text", "FontScale", 1f);
+
+    // Throws when the value is pushed onto the live element, which lays it out.
+    [Fact]
+    public void HeightTheCanvasCannotApply_IsReportedOnce_AndTheCanvasRecoversWhenItIsFixed() =>
+        AssertUnappliableValueIsReportedOnceAndRecovers("Rectangle", "Height", 50f);
+
+    private static void AssertUnappliableValueIsReportedOnceAndRecovers(string type, string variable, float goodValue)
+    {
+        OnCanvas(canvas =>
+        {
+            ComponentSave button = canvas.Project.AddComponent("Button");
+            canvas.AddInstance(button, "Item", type, x: 40, y: 40);
+            InstanceSave item = button.GetInstance("Item")!;
+            canvas.Tree.Click(canvas.Tree.NodeFor(item));
+            canvas.Wireframe.GetRepresentation(item).ShouldNotBeNull();
+
+            ISetVariableLogic setVariableLogic = Services.GetRequiredService<ISetVariableLogic>();
+            PluginManager pluginManager = Services.GetRequiredService<PluginManager>();
+            StateSave state = button.DefaultState!;
+            ScriptedDialogService dialogs = canvas.Project.Dialogs;
+            int ErrorDialogCount() => dialogs.Messages.Count(message => message.StartsWith("Error loading"));
+
+            void Set(float value, float oldValue)
+            {
+                state.SetValue("Item." + variable, value, "float");
+                setVariableLogic.PropertyValueChanged(variable, oldValue, item, state);
+                canvas.Frame();
+            }
+
+            dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+            Set(float.PositiveInfinity, goodValue);
+
+            pluginManager.PluginContainers[canvas.Plugin].IsEnabled.ShouldBeTrue(
+                pluginManager.PluginContainers[canvas.Plugin].FailureDetails);
+            ErrorDialogCount().ShouldBe(1);
+
+            // The ScriptedDialogService throws on a dialog with no queued answer, so a repeat fails here too.
+            canvas.Wireframe.RefreshAll(forceLayout: true);
+            canvas.Wireframe.RefreshAll(forceLayout: true);
+            ErrorDialogCount().ShouldBe(1, "the same error should not show its dialog again on every rebuild");
+
+            Set(goodValue, float.PositiveInfinity);
+            canvas.Wireframe.GetRepresentation(item).ShouldNotBeNull("the canvas should build the element again once the value is fixed");
+
+            dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+            Set(float.PositiveInfinity, goodValue);
+            ErrorDialogCount().ShouldBe(2, "after a successful build the same error is new again");
+
+            Set(goodValue, float.PositiveInfinity);
+            pluginManager.PluginContainers[canvas.Plugin].IsEnabled.ShouldBeTrue(
+                pluginManager.PluginContainers[canvas.Plugin].FailureDetails);
         });
     }
 
