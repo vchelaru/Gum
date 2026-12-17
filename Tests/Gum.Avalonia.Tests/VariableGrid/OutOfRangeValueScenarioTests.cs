@@ -35,4 +35,22 @@ public class OutOfRangeValueScenarioTests
         VariableGridHarness.StoredValue(button, "Label.FontSize").ShouldBe(1);
         grid.FieldText("FontSize").ShouldBe("1");
     }
+
+    [AvaloniaFact]
+    public void TypingZero_IntoAnExposedFontSize_OnAComponentInstance_StoresOne()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave card = grid.Project.AddComponent("Card");
+        grid.Project.AddInstance(card, "Label", "Text");
+        card.GetDefaultStateOrThrow().SetValue("Label.FontSize", 18, "int");
+        card.GetDefaultStateOrThrow().GetVariableSave("Label.FontSize").ExposedAsName = "LabelFontSize";
+        ScreenSave screen = grid.Project.AddScreen("MenuScreen");
+        InstanceSave instance = grid.Project.AddInstance(screen, "CardInstance", "Card");
+        grid.Select(screen);
+        grid.Select(instance);
+
+        grid.TypeAndEnter("LabelFontSize", "0");
+
+        VariableGridHarness.StoredValue(screen, "CardInstance.LabelFontSize").ShouldBe(1);
+    }
 }

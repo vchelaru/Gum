@@ -163,30 +163,22 @@ public class TextBoxDisplayLogicTests
         result.ShouldBeNull();
     }
 
-    public static IEnumerable<object[]> OverflowingIntegerData()
-    {
-        yield return new object[] { "1e30", typeof(long), long.MaxValue };
-        yield return new object[] { "-1e30", typeof(long), long.MinValue };
-        yield return new object[] { "1e30", typeof(decimal), decimal.MaxValue };
-        yield return new object[] { "-1e30", typeof(decimal), decimal.MinValue };
-        yield return new object[] { "300", typeof(byte), byte.MaxValue };
-        yield return new object[] { "-5", typeof(byte), byte.MinValue };
-        yield return new object[] { "40000", typeof(short), short.MaxValue };
-        yield return new object[] { "-40000", typeof(short), short.MinValue };
-    }
-
     [Theory]
-    [MemberData(nameof(OverflowingIntegerData))]
-    public void TryParseNumeric_OverflowingIntegerInput_ClampsInsteadOfRejecting(
-        string input, Type targetType, object expected)
+    [InlineData("1e30", typeof(long))]
+    [InlineData("-1e30", typeof(long))]
+    [InlineData("1e30", typeof(decimal))]
+    [InlineData("-1e30", typeof(decimal))]
+    [InlineData("300", typeof(byte))]
+    [InlineData("-5", typeof(byte))]
+    [InlineData("40000", typeof(short))]
+    [InlineData("-40000", typeof(short))]
+    public void TryParseNumeric_OverflowingIntegerInput_IsRefused(string input, Type targetType)
     {
-        // long/decimal/byte/short.TryParse fail outright on overflow (no Infinity concept
-        // for these types) - clamp through a double intermediate instead of rejecting the
-        // input, mirroring the pre-existing int-overflow clamp (FlatRedBall#2150 follow-up).
+        // A number that does not fit the type is refused, as float overflow is (#9313).
         bool succeeded = TextBoxDisplayLogic.TryParseNumeric(input, targetType, out object? result);
 
-        succeeded.ShouldBeTrue();
-        result.ShouldBe(expected);
+        succeeded.ShouldBeFalse();
+        result.ShouldBeNull();
     }
 
     [Fact]

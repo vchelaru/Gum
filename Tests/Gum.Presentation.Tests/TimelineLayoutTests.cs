@@ -144,6 +144,24 @@ public class TimelineLayoutTests
     }
 
     [Fact]
+    public void TickInterval_KeepsThePreferredInterval_WhenItsTicksAreFarEnoughApart()
+    {
+        TimelineLayout.TickInterval(preferred: 0.25, length: 4, width: 400).ShouldBe(0.25);
+    }
+
+    [Theory]
+    [InlineData(300, 2)]
+    [InlineData(3600, 30)]
+    [InlineData(1e40, 1e38)]
+    public void TickInterval_StepsUp_SoALongAnimationStillDrawsTicks(double length, double expectedInterval)
+    {
+        double interval = TimelineLayout.TickInterval(preferred: 0.25, length, width: 400);
+
+        interval.ShouldBe(expectedInterval, tolerance: expectedInterval * 1e-9);
+        TimelineLayout.TickPositions(length, interval, width: 400).Count().ShouldBeInRange(2, 201);
+    }
+
+    [Fact]
     public void TimeToX_IsZero_ForAnEmptyAnimation()
     {
         TimelineLayout.TimeToX(time: 1, length: 0, width: 100).ShouldBe(0);

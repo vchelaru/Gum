@@ -85,7 +85,7 @@ public class AnimatedKeyframeViewModel : ViewModel, IComparable
     /// </summary>
     public static bool TryParseTypedTime(string? text, IFormatProvider? culture, out float time)
     {
-        if (float.TryParse(text, System.Globalization.NumberStyles.Float, culture, out time) && float.IsFinite(time))
+        if (float.TryParse(text, System.Globalization.NumberStyles.Float | System.Globalization.NumberStyles.AllowThousands, culture, out time) && float.IsFinite(time))
         {
             time = Math.Max(0, time);
             return true;

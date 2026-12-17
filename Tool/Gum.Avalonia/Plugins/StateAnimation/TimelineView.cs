@@ -381,11 +381,11 @@ internal sealed class TimelineTrack : Control
             return;
         }
 
-        foreach (double x in TimelineLayout.TickPositions(length, MinorTickSeconds, width))
+        foreach (double x in TimelineLayout.TickPositions(length, TimelineLayout.TickInterval(MinorTickSeconds, length, width), width))
         {
             context.DrawLine(MinorTickPen, new Point(x, 0), new Point(x, height));
         }
-        foreach (double x in TimelineLayout.TickPositions(length, MajorTickSeconds, width))
+        foreach (double x in TimelineLayout.TickPositions(length, TimelineLayout.TickInterval(MajorTickSeconds, length, width), width))
         {
             context.DrawLine(MajorTickPen, new Point(x, 0), new Point(x, height));
         }
