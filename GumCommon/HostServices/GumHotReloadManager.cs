@@ -2011,9 +2011,11 @@ public class GumHotReloadManager : IGumHotReloadManager
         // Re-applying a default state overwrites what a categorical state set, so each visual goes
         // back into the state it was in: first the ones code drove by name, then the Forms controls,
         // which work out their own state (disabled, hovered, checked) and restore what code assigned.
+        // Only what this reload could have changed is applied again; a value set in code stays (#9308).
         foreach (GraphicalUiElement root in rootList)
         {
-            root.ReapplyAppliedCategoryStatesRecursive(skipCodeCreated: true);
+            root.ReapplyAppliedCategoryStatesRecursive(skipCodeCreated: true,
+                (visual, category, state, variable) => StateVariableNeedsReapply(visual, category, state, variable, context));
         }
 
         // A Forms property the reload edited or removed (Placeholder, AcceptsReturn) is a control property, not a
@@ -2402,7 +2404,8 @@ public class GumHotReloadManager : IGumHotReloadManager
             {
                 StateSave changed = CreateChangedState(element, state, oldState, context);
                 element.ApplyState(changed);
-                foreach (VariableSave variable in changed.Variables)
+                // A variable that sets no value (a category's empty LookState) wrote nothing, so it reset nothing.
+                foreach (VariableSave variable in changed.Variables.Where(v => v.IsAppliedWhenStateApplies(changed)))
                 {
                     context.RecordApplied(element, variable);
                 }
@@ -2675,6 +2678,72 @@ public class GumHotReloadManager : IGumHotReloadManager
         // Lists (variable references) are applied as ever.
         changed.VariableLists.AddRange(state.VariableLists);
         return changed;
+    }
+
+    /// <summary>
+    /// Whether a state variable the visual is in must be applied again after the diff: the state's value
+    /// changed (or there is no previous version to compare), or this reload set the variable or applied the
+    /// state's assignment (<c>LookState</c>), on the visual or through a container's path to it, or rebuilt
+    /// something on that path. Otherwise the live value, the state's or one set in code, is what the
+    /// visual should keep (#6980, #9308).
+    /// </summary>
+    private static bool StateVariableNeedsReapply(GraphicalUiElement visual, string categoryName, StateSave state, VariableSave variable, ReloadContext context)
+    {
+        StateSave? oldState = FindOldState(state, context);
+        if (oldState == null || ReferenceEquals(oldState, state))
+        {
+            return true;
+        }
+
+        VariableSave? oldVariable = oldState.Variables.Find(candidate => candidate.Name == variable.Name);
+        if (oldVariable == null || oldVariable.SetsValue != variable.SetsValue || !ValuesMatch(oldVariable.Value, variable.Value))
+        {
+            return true;
+        }
+
+        GraphicalUiElement current = visual;
+        string name = variable.Name;
+        string assignment = categoryName + "State";
+        while (true)
+        {
+            if (context.Recreated.Contains(current) || WasResetThisReload(current, name, context)
+                || AppliedAssignment(current, assignment, state.Name, context))
+            {
+                return true;
+            }
+            if (current.Tag is not InstanceSave instance || current.ElementGueContainingThis is not { } container)
+            {
+                return false;
+            }
+            name = instance.Name + "." + name;
+            assignment = instance.Name + "." + assignment;
+            current = container;
+        }
+    }
+
+    // Whether this reload applied the element's own assignment of the state (an empty LookState applies nothing).
+    private static bool AppliedAssignment(GraphicalUiElement element, string assignment, string stateName, ReloadContext context) =>
+        context.Applied.TryGetValue(element, out HashSet<string>? applied) && applied.Contains(assignment)
+        && element.ElementSave?.DefaultState?.GetValueRecursive(assignment) as string == stateName;
+
+    // The same-named state of the same-named category in the previous project's version of the element
+    // that owns the state, or null when there is none to compare against.
+    private static StateSave? FindOldState(StateSave state, ReloadContext context)
+    {
+        if (state.ParentContainer is not { } owner || !context.OldByName.TryGetValue(owner.Name, out ElementSave? oldOwner))
+        {
+            return null;
+        }
+        foreach (StateSaveCategory newCategory in owner.Categories)
+        {
+            if (!newCategory.States.Contains(state))
+            {
+                continue;
+            }
+            StateSaveCategory? oldCategory = oldOwner.Categories.Find(candidate => candidate.Name == newCategory.Name);
+            return oldCategory?.States.FindByName(state.Name);
+        }
+        return null;
     }
 
     /// <summary>
