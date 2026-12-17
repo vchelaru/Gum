@@ -164,128 +164,112 @@ public class DimensionDisplayVisual : EditorVisualBase
     private void UpdateDimensionDisplay(DimensionGuide guide, GraphicalUiElement objectToUpdateTo)
     {
         var asIpso = objectToUpdateTo as IRenderableIpso;
+        bool isWidth = _dimensionType == WidthOrHeight.Width;
 
-        var left = asIpso.GetAbsoluteX();
-        var absoluteWidth = asIpso.Width;
-
-        var top = asIpso.GetAbsoluteY();
-        var absoluteHeight = asIpso.Height;
-
-        var topLeft = new Vector2(left, top);
+        var topLeft = new Vector2(asIpso.GetAbsoluteX(), asIpso.GetAbsoluteY());
+        float absoluteWidth = asIpso.Width;
+        float absoluteHeight = asIpso.Height;
 
         float adjustedScaleFactorWithEditorZoom = GetGuideTextScale();
 
         // Apply zoom factors combined to the offsets and font scale
         float fromBodyOffset = 26 * adjustedScaleFactorWithEditorZoom;
         float endCapLength = 12 * adjustedScaleFactorWithEditorZoom;
-        guide.Text.FontScale = adjustedScaleFactorWithEditorZoom;
+        float textOffset = fromBodyOffset + ToWorldOverlaySize(4);
+        Text text = guide.Text;
+        text.FontScale = adjustedScaleFactorWithEditorZoom;
 
         float lineWidth = Context.DisplayScale.DisplayScale;
         guide.MiddleLine.LinePixelWidth = lineWidth;
         guide.EndCap1.LinePixelWidth = lineWidth;
         guide.EndCap2.LinePixelWidth = lineWidth;
 
+        // Matrix Down() points up on screen and Up() down, since Gum's Y grows downward.
         var rotationMatrix = asIpso.GetAbsoluteRotationMatrix();
         var rotatedLeftDirection = new Vector2(rotationMatrix.Left().X, rotationMatrix.Left().Y);
         var rotatedRightDirection = new Vector2(rotationMatrix.Right().X, rotationMatrix.Right().Y);
         var rotatedUpDirection = new Vector2(rotationMatrix.Down().X, rotationMatrix.Down().Y);
         var rotatedDownDirection = new Vector2(rotationMatrix.Up().X, rotationMatrix.Up().Y);
-        var extraTextOffset = ToWorldOverlaySize(4);
 
-        if (_dimensionType == WidthOrHeight.Width)
-        {
-            UpdateWidthDisplay(guide, objectToUpdateTo, topLeft, absoluteWidth, fromBodyOffset,
-                endCapLength, extraTextOffset, rotatedUpDirection, rotatedRightDirection,
-                rotatedDownDirection);
-        }
-        else // height
-        {
-            UpdateHeightDisplay(guide, objectToUpdateTo, topLeft, absoluteHeight, fromBodyOffset,
-                endCapLength, extraTextOffset, rotatedLeftDirection, rotatedRightDirection,
-                rotatedDownDirection);
-        }
+        // The width guide runs along the top edge and sits above the object; the height guide runs
+        // along the left edge and sits to its left.
+        Vector2 along = isWidth ? rotatedRightDirection : rotatedDownDirection;
+        Vector2 outward = isWidth ? rotatedUpDirection : rotatedLeftDirection;
+        float length = isWidth ? absoluteWidth : absoluteHeight;
+        float depth = isWidth ? absoluteHeight : absoluteWidth;
+
+        string? suffix = GetDimensionSuffix(isWidth ? objectToUpdateTo.WidthUnits : objectToUpdateTo.HeightUnits, isWidth);
+        float shownValue = isWidth ? objectToUpdateTo.Width : objectToUpdateTo.Height;
+        text.RawText = suffix != null
+            ? $"{shownValue:0.0}{suffix}\n({length:0.0} px)"
+            : length.ToString("0.0");
+        var textSize = new Vector2(text.WrappedTextWidth, text.WrappedTextHeight);
+
+        GuideLayout preferred = GuideLayout.Create(topLeft, along, outward, length, fromBodyOffset, endCapLength, textOffset, textSize);
+        // The opposite edge, with the guide pointing the other way.
+        GuideLayout flipped = GuideLayout.Create(topLeft - outward * depth, along, -outward, length, fromBodyOffset, endCapLength, textOffset, textSize);
+
+        // The guide moves as a whole across its line (Y for the width guide, X for the height guide);
+        // along its line only the text slides, so the line and end caps stay at the object's edges.
+        Vector2 acrossAxis = isWidth ? Vector2.UnitY : Vector2.UnitX;
+        Vector2 alongAxis = isWidth ? Vector2.UnitX : Vector2.UnitY;
+        var camera = Context.Camera;
+        float cameraAcrossMin = isWidth ? camera.AbsoluteTop : camera.AbsoluteLeft;
+        float cameraAcrossMax = isWidth ? camera.AbsoluteBottom : camera.AbsoluteRight;
+        float cameraAlongMin = isWidth ? camera.AbsoluteLeft : camera.AbsoluteTop;
+        float cameraAlongMax = isWidth ? camera.AbsoluteRight : camera.AbsoluteBottom;
+        float rulerPadding = ToWorldOverlaySize(12);
+
+        (float preferredMin, float preferredMax) = preferred.GetSpan(acrossAxis);
+        (float flippedMin, float flippedMax) = flipped.GetSpan(acrossAxis);
+        GuideLayout layout = ChoosePreferredSide(preferredMin, flippedMax, cameraAcrossMin, cameraAcrossMax, rulerPadding)
+            ? preferred
+            : flipped;
+        (float layoutMin, float layoutMax) = layout.GetSpan(acrossAxis);
+        layout = layout.Offset(acrossAxis * GetShiftIntoCamera(layoutMin, layoutMax, cameraAcrossMin, cameraAcrossMax, rulerPadding));
+
+        float textAlongMin = Vector2.Dot(layout.TextPosition, alongAxis);
+        Vector2 textPosition = layout.TextPosition + alongAxis *
+            GetShiftIntoCamera(textAlongMin, textAlongMin + Vector2.Dot(textSize, alongAxis), cameraAlongMin, cameraAlongMax, rulerPadding);
+
+#pragma warning disable CS0618 // these are plain renderables, not GraphicalUiElements, so the X/Y ambiguity does not apply
+        guide.MiddleLine.SetPosition(layout.LineStart);
+        guide.MiddleLine.RelativePoint = layout.LineVector;
+        guide.EndCap1.SetPosition(layout.Cap1Start);
+        guide.EndCap1.RelativePoint = layout.CapVector;
+        guide.EndCap2.SetPosition(layout.Cap2Start);
+        guide.EndCap2.RelativePoint = layout.CapVector;
+        text.SetPosition(textPosition);
+#pragma warning restore CS0618
+        text.HorizontalAlignment = isWidth ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+        text.VerticalAlignment = VerticalAlignment.Center;
     }
 
-    private void UpdateWidthDisplay(DimensionGuide guide, GraphicalUiElement objectToUpdateTo, Vector2 topLeft,
-        float absoluteWidth, float fromBodyOffset, float endCapLength, float extraTextOffset,
-        Vector2 rotatedUpDirection, Vector2 rotatedRightDirection, Vector2 rotatedDownDirection)
+    /// <summary>
+    /// Whether the guide stays on its default side (above the object for width, left for height).
+    /// It flips to the other side only when the default side would pass the camera's top/left (plus
+    /// the ruler padding) and the other side fits before the camera's bottom/right; when neither side
+    /// fits, it stays on the default side and slides over the object.
+    /// </summary>
+    internal static bool ChoosePreferredSide(float preferredMin, float flippedMax, float cameraMin, float cameraMax, float rulerPadding) =>
+        preferredMin >= cameraMin + rulerPadding || flippedMax > cameraMax;
+
+    /// <summary>
+    /// How far to move a span so it ends inside the camera: no further than the camera's bottom/right
+    /// edge, and no closer to the top/left edge than the ruler padding, which wins when both apply.
+    /// </summary>
+    internal static float GetShiftIntoCamera(float min, float max, float cameraMin, float cameraMax, float rulerPadding)
     {
-        string? suffix = GetDimensionSuffix(objectToUpdateTo.WidthUnits, isWidth: true);
-        Text text = guide.Text;
-
-#pragma warning disable CS0618 // these are plain renderables, not GraphicalUiElements, so the X/Y ambiguity does not apply
-        guide.MiddleLine.SetPosition(topLeft + rotatedUpDirection * fromBodyOffset);
-#pragma warning restore CS0618
-        guide.MiddleLine.RelativePoint = rotatedRightDirection * absoluteWidth;
-
-        if (suffix != null)
+        float shift = 0;
+        if (max > cameraMax)
         {
-            text.RawText = $"{objectToUpdateTo.Width:0.0}{suffix}\n({absoluteWidth:0.0} px)";
+            shift = cameraMax - max;
         }
-        else
+        if (min + shift < cameraMin + rulerPadding)
         {
-            text.RawText = absoluteWidth.ToString("0.0");
+            shift = cameraMin + rulerPadding - min;
         }
-
-        var desiredPosition =
-            topLeft +
-            rotatedUpDirection * (fromBodyOffset + extraTextOffset + text.WrappedTextHeight) +
-            rotatedRightDirection * (-text.WrappedTextWidth / 2 + absoluteWidth / 2);
-
-        desiredPosition = ClampPositionToCamera(text, desiredPosition);
-
-#pragma warning disable CS0618 // these are plain renderables, not GraphicalUiElements, so the X/Y ambiguity does not apply
-        text.SetPosition(desiredPosition);
-        text.HorizontalAlignment = HorizontalAlignment.Center;
-        text.VerticalAlignment = VerticalAlignment.Center;
-
-        guide.EndCap1.SetPosition(guide.MiddleLine.GetPosition() + rotatedUpDirection * endCapLength / 2.0f);
-        guide.EndCap1.RelativePoint = rotatedDownDirection * endCapLength;
-
-        guide.EndCap2.SetPosition(guide.MiddleLine.GetPosition() + rotatedRightDirection * absoluteWidth + rotatedUpDirection * endCapLength / 2.0f);
-#pragma warning restore CS0618
-        guide.EndCap2.RelativePoint = rotatedDownDirection * endCapLength;
-    }
-
-    private void UpdateHeightDisplay(DimensionGuide guide, GraphicalUiElement objectToUpdateTo, Vector2 topLeft,
-        float absoluteHeight, float fromBodyOffset, float endCapLength, float extraTextOffset,
-        Vector2 rotatedLeftDirection, Vector2 rotatedRightDirection, Vector2 rotatedDownDirection)
-    {
-        string? suffix = GetDimensionSuffix(objectToUpdateTo.HeightUnits, isWidth: false);
-        Text text = guide.Text;
-
-        // up is 0,1,0, which is actually down for Gum. Confusing, I know, but this results in the correct math
-        guide.MiddleLine.X = (topLeft + rotatedLeftDirection * fromBodyOffset).X;
-        guide.MiddleLine.Y = (topLeft + rotatedLeftDirection * fromBodyOffset).Y;
-
-        guide.MiddleLine.RelativePoint = rotatedDownDirection * absoluteHeight;
-
-        if (suffix != null)
-        {
-            text.RawText = $"{objectToUpdateTo.Height:0.0}{suffix}\n({absoluteHeight:0.0} px)";
-        }
-        else
-        {
-            text.RawText = absoluteHeight.ToString("0.0");
-        }
-
-        var desiredPosition = topLeft + rotatedDownDirection * .5f * absoluteHeight + rotatedLeftDirection * (fromBodyOffset + extraTextOffset);
-
-        desiredPosition.X = desiredPosition.X - text.WrappedTextWidth;
-        desiredPosition.Y = desiredPosition.Y - text.WrappedTextHeight / 2.0f;
-
-        desiredPosition = ClampPositionToCamera(text, desiredPosition);
-
-        text.Position = desiredPosition;
-        text.VerticalAlignment = VerticalAlignment.Center;
-
-#pragma warning disable CS0618 // these are plain renderables, not GraphicalUiElements, so the X/Y ambiguity does not apply
-        guide.EndCap1.SetPosition(guide.MiddleLine.GetPosition() + rotatedLeftDirection * endCapLength / 2.0f);
-        guide.EndCap1.RelativePoint = rotatedRightDirection * endCapLength;
-
-        guide.EndCap2.SetPosition(guide.MiddleLine.GetPosition() + guide.MiddleLine.RelativePoint + rotatedLeftDirection * endCapLength / 2.0f);
-#pragma warning restore CS0618
-        guide.EndCap2.RelativePoint = rotatedRightDirection * endCapLength;
+        return shift;
     }
 
     internal static string? GetDimensionSuffix(DimensionUnitType unitType, bool isWidth)
@@ -305,35 +289,55 @@ public class DimensionDisplayVisual : EditorVisualBase
         };
     }
 
-    private Vector2 ClampPositionToCamera(Text text, Vector2 desiredPosition)
-    {
-        var camera = Renderer.Self.Camera;
-
-        if (desiredPosition.X + text.WrappedTextWidth > camera.AbsoluteRight)
-        {
-            desiredPosition.X = camera.AbsoluteRight - text.WrappedTextWidth;
-        }
-
-        float rulerPadding = ToWorldOverlaySize(12);
-
-        if (desiredPosition.X < camera.AbsoluteLeft + rulerPadding)
-        {
-            desiredPosition.X = camera.AbsoluteLeft + rulerPadding;
-        }
-
-        if (desiredPosition.Y < camera.AbsoluteTop + rulerPadding)
-        {
-            desiredPosition.Y = camera.AbsoluteTop + rulerPadding;
-        }
-        if (desiredPosition.Y + text.WrappedTextHeight > camera.AbsoluteBottom)
-        {
-            desiredPosition.Y = camera.AbsoluteBottom - text.WrappedTextHeight;
-        }
-
-        return desiredPosition;
-    }
-
     #endregion
+
+    /// <summary>Where one guide's line, end caps and text go, in world units.</summary>
+    private readonly record struct GuideLayout(Vector2 LineStart, Vector2 LineVector, Vector2 Cap1Start, Vector2 Cap2Start,
+        Vector2 CapVector, Vector2 TextPosition, Vector2 TextSize)
+    {
+        /// <summary>
+        /// A guide along the object edge that starts at <paramref name="edgeStart"/> and runs
+        /// <paramref name="length"/> along <paramref name="along"/>, drawn <paramref name="lineOffset"/>
+        /// out along <paramref name="outward"/>, with its text centered past the line.
+        /// </summary>
+        public static GuideLayout Create(Vector2 edgeStart, Vector2 along, Vector2 outward, float length,
+            float lineOffset, float endCapLength, float textOffset, Vector2 textSize)
+        {
+            Vector2 lineStart = edgeStart + outward * lineOffset;
+            Vector2 lineVector = along * length;
+            Vector2 cap1Start = lineStart + outward * endCapLength / 2;
+            float textDepth = Math.Abs(outward.X) * textSize.X + Math.Abs(outward.Y) * textSize.Y;
+            Vector2 textCenter = edgeStart + lineVector / 2 + outward * (textOffset + textDepth / 2);
+            return new GuideLayout(lineStart, lineVector, cap1Start, cap1Start + lineVector, -outward * endCapLength,
+                textCenter - textSize / 2, textSize);
+        }
+
+        /// <summary>The smallest and largest coordinate of the line, caps and text along <paramref name="axis"/>.</summary>
+        public (float Min, float Max) GetSpan(Vector2 axis)
+        {
+            float min = float.MaxValue;
+            float max = float.MinValue;
+            foreach (Vector2 point in new[]
+            {
+                LineStart, LineStart + LineVector, Cap1Start, Cap1Start + CapVector, Cap2Start, Cap2Start + CapVector,
+                TextPosition, TextPosition + TextSize
+            })
+            {
+                float value = Vector2.Dot(point, axis);
+                min = Math.Min(min, value);
+                max = Math.Max(max, value);
+            }
+            return (min, max);
+        }
+
+        public GuideLayout Offset(Vector2 offset) => this with
+        {
+            LineStart = LineStart + offset,
+            Cap1Start = Cap1Start + offset,
+            Cap2Start = Cap2Start + offset,
+            TextPosition = TextPosition + offset
+        };
+    }
 
     /// <summary>The line, end caps and text that measure one object.</summary>
     private sealed class DimensionGuide
