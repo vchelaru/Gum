@@ -258,13 +258,14 @@ public class PreviewBehaviorChangeReloadTests : BaseTestClass
         sequences.Add(("swap CheckBox / Toggle", "MainScreen", new[] { StandardFormsBehaviorNames.CheckBoxBehaviorName }, new[] { new[] { StandardFormsBehaviorNames.ToggleBehaviorName }, new[] { StandardFormsBehaviorNames.CheckBoxBehaviorName } }));
         sequences.Add(("swap ListBox / ItemsControl", "MainScreen", new[] { StandardFormsBehaviorNames.ListBoxBehaviorName }, new[] { new[] { StandardFormsBehaviorNames.ItemsControlBehaviorName }, new[] { StandardFormsBehaviorNames.ListBoxBehaviorName } }));
 
-        for (int index = 0; index < sequences.Count; index++)
+        // The full matrix takes about two minutes, so CI runs an evenly spaced sample (the stride steps through
+        // every kind of sequence); set GUM_FULL_SWEEPS=1 to run every row.
+        int cases = SweepScale.Cases(sequences.Count, runFull: System.Environment.GetEnvironmentVariable("GUM_FULL_SWEEPS") == "1");
+        double stride = (double)sequences.Count / cases;
+        for (int sample = 0; sample < cases; sample++)
         {
-            if (SweepScale.Includes(index))
-            {
-                (string name, string shown, string[] start, string[][] saves) = sequences[index];
-                yield return new object[] { name, shown, start, saves };
-            }
+            (string name, string shown, string[] start, string[][] saves) = sequences[(int)(sample * stride)];
+            yield return new object[] { name, shown, start, saves };
         }
     }
 
