@@ -142,7 +142,7 @@ public class PreviewBehaviorChangeReloadTests : BaseTestClass
     }
 
     private static Gum.DataTypes.Variables.VariableSave CaptionText(GumProjectSave project) =>
-        Component(project, "Widgets/Widget").DefaultState.Variables.Find(variable => variable.Name == "Caption.Text")!;
+        Component(project, "Widgets/Widget").DefaultState!.Variables.Find(variable => variable.Name == "Caption.Text")!;
 
     private class GameWidgetRuntime : Gum.GueDeriving.ContainerRuntime
     {
