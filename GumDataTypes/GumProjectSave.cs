@@ -1173,7 +1173,7 @@ public class GumProjectSave
                     Screens.Remove(oldScreen);
                 }
                 Screens.Add(newScreen);
-                                SetParentContainers(newScreen);
+                SetParentContainers(newScreen);
             }
         }
         else if (element is ComponentSave oldComponent)
@@ -1187,7 +1187,7 @@ public class GumProjectSave
             {
                 Components.Remove(oldComponent);
                 Components.Add(newComonent);
-                                SetParentContainers(newComonent);
+                SetParentContainers(newComonent);
             }
         }
         else if (element is StandardElementSave oldStandardElement)
@@ -1201,7 +1201,7 @@ public class GumProjectSave
             {
                 StandardElements.Remove(oldStandardElement);
                 StandardElements.Add(newStandardElement);
-                                SetParentContainers(newStandardElement);
+                SetParentContainers(newStandardElement);
             }
         }
     }
