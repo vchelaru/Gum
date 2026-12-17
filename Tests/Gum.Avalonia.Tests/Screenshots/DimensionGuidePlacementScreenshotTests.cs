@@ -53,7 +53,7 @@ public class DimensionGuidePlacementScreenshotTests
                 ("off-left", BoxX + BoxWidth * 0.6f, centeredTop),
                 ("off-right", BoxX + BoxWidth * 0.4f - viewWidth, centeredTop),
                 ("near-bottom", centeredLeft, BoxY + BoxHeight * 0.5f - viewHeight),
-                ("below-bottom", centeredLeft, BoxY + BoxHeight + 60 - viewHeight),
+                ("below-bottom", centeredLeft, BoxY - 60 - viewHeight),
                 ("near-top", centeredLeft, BoxY - 20),
                 ("past-top", centeredLeft, BoxY + BoxHeight * 0.6f),
                 ("above-top", centeredLeft, BoxY + BoxHeight + 60),
