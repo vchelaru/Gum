@@ -8,6 +8,7 @@ using Gum.Dialogs;
 using Gum.Input;
 using Gum.Logic;
 using Gum.Managers;
+using Gum.Plugins;
 using Gum.Plugins.InternalPlugins.StatePlugin;
 using Gum.ProjectServices.Editing;
 using Gum.Services.Dialogs;
@@ -37,6 +38,7 @@ public class StateTreeRightClickViewModel
     private readonly IFileCommands _fileCommands;
     private readonly ICopyPasteLogic _copyPasteLogic;
     private readonly IUndoManager _undoManager;
+    private readonly IPluginManager _pluginManager;
 
     public StateTreeRightClickViewModel(
         ISelectedState selectedState,
@@ -46,7 +48,8 @@ public class StateTreeRightClickViewModel
         IGuiCommands guiCommands,
         IFileCommands fileCommands,
         ICopyPasteLogic copyPasteLogic,
-        IUndoManager undoManager)
+        IUndoManager undoManager,
+        IPluginManager pluginManager)
     {
         _selectedState = selectedState;
         _elementCommands = elementCommands;
@@ -56,6 +59,7 @@ public class StateTreeRightClickViewModel
         _fileCommands = fileCommands;
         _copyPasteLogic = copyPasteLogic;
         _undoManager = undoManager;
+        _pluginManager = pluginManager;
     }
 
     /// <summary>
@@ -293,6 +297,7 @@ public class StateTreeRightClickViewModel
         {
             return false;
         }
+        StateSaveCategory? category = _selectedState.SelectedStateContainer!.Categories.FirstOrDefault(item => item.States == list);
 
         using var undoLock = _undoManager.RequestLock();
         int oldIndex = list.IndexOf(state);
@@ -303,6 +308,7 @@ public class StateTreeRightClickViewModel
         }
 
         _guiCommands.RefreshStateTreeView();
+        _pluginManager.StatesReordered(category);
         _fileCommands.TryAutoSaveCurrentObject();
         return true;
     }
@@ -452,6 +458,7 @@ public class StateTreeRightClickViewModel
         category.States.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
 
         _guiCommands.RefreshStateTreeView();
+        _pluginManager.StatesReordered(category);
         _fileCommands.TryAutoSaveCurrentObject();
     }
 

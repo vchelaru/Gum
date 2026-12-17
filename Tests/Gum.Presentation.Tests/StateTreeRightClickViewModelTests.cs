@@ -3,6 +3,7 @@ using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Logic;
 using Gum.Managers;
+using Gum.Plugins;
 using Gum.Services.Dialogs;
 using Gum.ProjectServices.Editing;
 using Gum.ToolCommands;
@@ -51,7 +52,8 @@ public class StateTreeRightClickViewModelTests
             _guiCommands.Object,
             _fileCommands.Object,
             _copyPasteLogic.Object,
-            Mock.Of<IUndoManager>());
+            Mock.Of<IUndoManager>(),
+            Mock.Of<IPluginManager>());
     }
 
     [Fact]

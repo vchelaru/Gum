@@ -265,6 +265,8 @@ public abstract class CodeOutputPluginBase : PluginBase
         this.StateRename += HandleStateRename;
         this.StateAdd += HandleStateAdd;
         this.StateDelete += HandleStateDelete;
+        this.StateMovedToCategory += (state, newCategory, oldCategory) => HandleRefreshAndExport();
+        this.StatesReordered += category => HandleRefreshAndExport();
 
         this.CategoryRename += (category,newName) => HandleRefreshAndExport();
         this.CategoryAdd += (category) => HandleRefreshAndExport();
