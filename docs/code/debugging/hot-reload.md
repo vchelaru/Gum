@@ -182,7 +182,7 @@ Every reload's result lists every issue that reload had, including one an earlie
 | `StandardElementChanged` | The default state of a standard element changed. Instances already on screen keep their old values. | `false` |
 | `BehaviorsChanged` | A screen or component gained or lost a Forms behavior. Visuals already on screen keep the Forms control they were built with. Visuals created after the reload get the new one. | `false` |
 
-An issue that makes `MatchesRestart` `false` because the running tree is stale, such as `ShownElementGone` or `ComponentBaseTypeChanged`, is listed in every result until a restart or until an edit puts the definition back.
+An issue that makes `MatchesRestart` `false` because the running tree is stale, such as `ShownElementGone` or `ComponentBaseTypeChanged`, is listed in every result while visuals built before the edit are still in the tree, until a restart or an edit puts the definition back. Visuals your code creates after the reload are built from the new definition, so once you replace the stale ones, editing the definition back is reported as a change too.
 
 `MatchesRestart` is `true` when the running tree equals what restarting the game with the same project would show. On the result it is `true` only if every issue's `MatchesRestart` is `true`, so a clean result matches. An issue with `MatchesRestart` set to `true` can still need attention from your code, for example `InstanceRebuilt`.
 
