@@ -15,7 +15,6 @@ using Gum.ToolCommands;
 using Gum.ToolStates;
 using Gum.Undo;
 using Gum.ViewModels;
-using ToolsUtilities;
 
 namespace Gum.Managers;
 
@@ -398,25 +397,11 @@ public class StateTreeRightClickViewModel
         ////////End Early Out///////////////
 
         using var undoLock = _undoManager.RequestLock();
-        StateSave newState = selectedStateSave.Clone();
-
-        // A behavior's states have no element, so their ParentContainer stays null.
-        newState.ParentContainer = _selectedState.SelectedElement!;
-
+        // The copy goes right after its source; AddCopyOfState refreshes the tree and saves.
         int index = category.States.IndexOf(selectedStateSave);
-
-        while (stateContainer.AllStates.Any(item => item != newState && item.Name == newState.Name))
-        {
-            newState.Name = StringFunctions.IncrementNumberAtEnd(newState.Name);
-        }
-
-        _elementCommands.AddState(stateContainer, category, newState, index + 1);
-
-        _guiCommands.RefreshStateTreeView();
+        StateSave newState = _elementCommands.AddCopyOfState(stateContainer, category, selectedStateSave, index + 1);
 
         _selectedState.SelectedStateSave = newState;
-
-        _fileCommands.TryAutoSaveCurrentElement();
     }
 
     public void RenameStateClick()
