@@ -19,8 +19,8 @@ public class RotationHandleVisual : EditorVisualBase, IRotationHandleVisual
 {
     private readonly LineCircle _rotationHandle;
 
-    private const float MinimumOffsetAtNoZoom = 24;
-    private const float RadiusAtNoZoom = 8;
+    internal const float MinimumOffsetAtNoZoom = 24;
+    internal const float RadiusAtNoZoom = 8;
 
     /// <summary>
     /// Gets the underlying rotation handle shape for input handling.
