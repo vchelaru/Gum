@@ -40,7 +40,11 @@ If a size is not in `FontCache`, that text keeps its normal font and is drawn la
 Bundling these sizes with `gumcli pack` is available in January 2027, or now if building Gum from source.
 {% endhint %}
 
-After that it runs on its own. Each frame, every text you can see checks the zoom of the `Layer` it sits on. If that zoom moved enough to change the font by a full pixel, the text builds its font again. You do not need to write any code that runs each frame.
+After that it runs on its own. Each frame, every text you can see checks the zoom of the `Layer` it sits on. Building a font takes long enough to drop frames, so a text never builds one while the zoom is changing. During a zoom in or out it keeps drawing from the largest font it already has, and once the zoom has held still for a quarter of a second it builds its font once at the new size. You do not need to write any code that runs each frame.
+
+{% hint style="info" %}
+**As of January 2027:** oversampling waits for the zoom to stop changing before it builds a font. Before this, it built a new font on every frame of a zoom. Available in January 2027, or now if building Gum from source.
+{% endhint %}
 
 The layer matters here. A layer with `LayerCameraSettings.IsInScreenSpace = true`, which is how most HUDs are set up, keeps its own `Zoom` (1 by default) no matter where the camera goes. Text on that layer never builds a new font, which is right, because it never looks zoomed. Only text on a layer that follows the camera zoom is oversampled. See [Layer, LayerCameraSettings](../gum-code-reference/layer.md#layercamerasettings).
 
@@ -56,7 +60,9 @@ Gum builds the oversampled font from `FontSize`, `GlobalFontScale` and the zoom.
 
 `RegenerateOversampledFont(oversampleRatio)` builds the font again at a size you pick, such as during a cut scene that zooms without touching `Camera.Zoom`. Gum builds the font at `FontSize` times `GlobalFontScale` times the ratio, so passing the zoom keeps each pixel of the font on one pixel of the screen when `FontScale` is 1. Inline `[FontScale]` runs still look enlarged, because a text has only one font size. It returns `false` and does nothing if `UseFontOversampling` is off, if `oversampleRatio` is zero or less, or if nothing can supply that size: no creator is set (Raylib), or the creator returned nothing and `FontCache` has no font of that size (MonoGame/KNI/FNA).
 
-The automatic path debounces continuous zooming: it only rebuilds a font's atlas once the requested size has moved `TextRuntime.OversamplingRegenerateThresholdPixels` (1 pixel by default) from what was last rasterized. That 1px absolute threshold is a bigger fraction of a small `FontSize` than a large one, so small text can stay noticeably blurry for longer while zooming. Lower the threshold (down to `0` to regenerate on any change) if you want small text to re-crisp sooner, at the cost of rebuilding the atlas more often.
+When you know where a zoom-in will end, such as an animated zoom to a fixed level, call `RegenerateOversampledFont` with the end zoom before the zoom starts. The text then draws from the end-size font for the whole zoom, and has nothing left to build when it settles.
+
+Once the zoom settles, the automatic path builds a font only if the size moved at least `TextRuntime.OversamplingRegenerateThresholdPixels` (1 pixel by default) from the font it has.
 
 With a creator that can add glyphs to a font, such as KernSmith's, oversampled text bakes only the characters it shows, at `FontSize` (used to measure) and at the zoomed size (used to draw). Other characters in the font's ranges are added the first time a text shows them. This keeps startup from rasterizing every character in the ranges twice. Characters outside the ranges are still missing.
 
@@ -78,7 +84,7 @@ On Raylib, oversampling builds the base font of a `TextRuntime` again. Runs that
 
 ## Try It
 
-Drag the **Zoom** slider to zoom the camera. The text stays sharp because it is oversampled. Turn off **Oversampling** to see how the same text looks without it. The font (`std/DroidSans.ttf`) ships with XnaFiddle, so there is nothing to upload. This sample is MonoGame-only, since it uses `Content.RootDirectory` and the MonoGame `KernSmithFontCreator`.
+Drag the **Zoom** slider to zoom the camera. The text sharpens once the slider stops moving, because it is oversampled. Turn off **Oversampling** to see how the same text looks without it. The font (`std/DroidSans.ttf`) ships with XnaFiddle, so there is nothing to upload. This sample is MonoGame-only, since it uses `Content.RootDirectory` and the MonoGame `KernSmithFontCreator`.
 
 ```csharp
 using Gum;

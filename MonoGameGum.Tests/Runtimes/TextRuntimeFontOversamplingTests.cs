@@ -410,8 +410,11 @@ public class TextRuntimeFontOversamplingTests : BaseTestClass
     {
         bool savedUseFontOversampling = TextRuntime.UseFontOversampling;
         IInMemoryFontCreator? savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
+        Func<DateTime> savedClock = TextRuntime.OversamplingClock;
         try
         {
+            DateTime now = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            TextRuntime.OversamplingClock = () => now;
             var stubFont = new BitmapFont((Texture2D)null!, StubFontData);
             stubFont.SetFontPattern(256, 256);
             var creator = new CapturingInMemoryFontCreator(stubFont);
@@ -424,16 +427,20 @@ public class TextRuntimeFontOversamplingTests : BaseTestClass
             textRuntime.UpdateAutomaticFontOversampling(2.5f).ShouldBeTrue(); // raster = 50px
             creator.ResetCallTracking();
 
-            // 20 * 2.52 = 50.4 -- less than 1px away from the 50px already rasterized.
+            // 20 * 2.52 = 50.4 -- less than 1px away from the 50px already rasterized. The zoom settles
+            // first, since nothing is rebuilt while it is still changing.
+            textRuntime.UpdateAutomaticFontOversampling(2.52f);
+            now += TimeSpan.FromSeconds(1);
             bool result = textRuntime.UpdateAutomaticFontOversampling(2.52f);
 
             result.ShouldBeFalse();
-            creator.WasCalled.ShouldBeFalse("because continuous zooming must not re-rasterize every frame for imperceptible deltas");
+            creator.WasCalled.ShouldBeFalse("because a settled zoom must not re-rasterize for imperceptible deltas");
         }
         finally
         {
             TextRuntime.UseFontOversampling = savedUseFontOversampling;
             CustomSetPropertyOnRenderable.InMemoryFontCreator = savedCreator;
+            TextRuntime.OversamplingClock = savedClock;
         }
     }
 
@@ -443,8 +450,11 @@ public class TextRuntimeFontOversamplingTests : BaseTestClass
         bool savedUseFontOversampling = TextRuntime.UseFontOversampling;
         float savedThreshold = TextRuntime.OversamplingRegenerateThresholdPixels;
         IInMemoryFontCreator? savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
+        Func<DateTime> savedClock = TextRuntime.OversamplingClock;
         try
         {
+            DateTime now = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            TextRuntime.OversamplingClock = () => now;
             BitmapFont stubFont = new BitmapFont((Texture2D)null!, StubFontData);
             stubFont.SetFontPattern(256, 256);
             CapturingInMemoryFontCreator creator = new CapturingInMemoryFontCreator(stubFont);
@@ -461,6 +471,8 @@ public class TextRuntimeFontOversamplingTests : BaseTestClass
             // 20 * 2.6 = 52 -- 2px past the 50px baseline. Under the default 1px threshold this would
             // regenerate (see UpdateAutomaticFontOversampling_WhenRasterPixelDeltaAtLeastOne_RegeneratesAgain
             // below), but a caller who raised the threshold to 3px must be honored instead.
+            textRuntime.UpdateAutomaticFontOversampling(2.6f);
+            now += TimeSpan.FromSeconds(1);
             bool result = textRuntime.UpdateAutomaticFontOversampling(2.6f);
 
             result.ShouldBeFalse();
@@ -471,6 +483,7 @@ public class TextRuntimeFontOversamplingTests : BaseTestClass
             TextRuntime.UseFontOversampling = savedUseFontOversampling;
             CustomSetPropertyOnRenderable.InMemoryFontCreator = savedCreator;
             TextRuntime.OversamplingRegenerateThresholdPixels = savedThreshold;
+            TextRuntime.OversamplingClock = savedClock;
         }
     }
 
@@ -479,8 +492,11 @@ public class TextRuntimeFontOversamplingTests : BaseTestClass
     {
         bool savedUseFontOversampling = TextRuntime.UseFontOversampling;
         IInMemoryFontCreator? savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
+        Func<DateTime> savedClock = TextRuntime.OversamplingClock;
         try
         {
+            DateTime now = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            TextRuntime.OversamplingClock = () => now;
             var stubFont = new BitmapFont((Texture2D)null!, StubFontData);
             stubFont.SetFontPattern(256, 256);
             var creator = new CapturingInMemoryFontCreator(stubFont);
@@ -493,7 +509,10 @@ public class TextRuntimeFontOversamplingTests : BaseTestClass
             textRuntime.UpdateAutomaticFontOversampling(2.5f).ShouldBeTrue(); // raster = 50px
             creator.ResetCallTracking();
 
-            // 20 * 3.0 = 60 -- 10px past the 50px already rasterized.
+            // 20 * 3.0 = 60 -- 10px past the 50px already rasterized. Rebuilt once the zoom settles.
+            textRuntime.UpdateAutomaticFontOversampling(3.0f).ShouldBeFalse("because the zoom is still changing");
+            creator.WasCalled.ShouldBeFalse();
+            now += TimeSpan.FromSeconds(1);
             bool result = textRuntime.UpdateAutomaticFontOversampling(3.0f);
 
             result.ShouldBeTrue();
@@ -504,6 +523,7 @@ public class TextRuntimeFontOversamplingTests : BaseTestClass
         {
             TextRuntime.UseFontOversampling = savedUseFontOversampling;
             CustomSetPropertyOnRenderable.InMemoryFontCreator = savedCreator;
+            TextRuntime.OversamplingClock = savedClock;
         }
     }
 

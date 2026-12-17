@@ -9,9 +9,9 @@ Gum renders text using **BitmapFont** — a `.fnt` descriptor file plus one or m
 
 Landmine: a font file path in `Font` (`Fonts/LiberationSans-Regular.ttf`, the new-project default; `BmfcSave.ResolveTtfSourcePath` loads it) is Gum's normal font source, and system font names are discouraged. Never treat a font file path as an edge case or leave it out of a feature.
 
-For crisp text under camera/layer zoom, see `docs/code/files-and-fonts/font-oversampling.md` — `TextRuntime.UseFontOversampling` rebuilds the font bigger automatically when zoom changes; unrelated to the three loading paths below.
+For crisp text under camera/layer zoom, see `docs/code/files-and-fonts/font-oversampling.md` — `TextRuntime.UseFontOversampling` rebuilds the font automatically once a zoom settles; unrelated to the three loading paths below.
 
-Landmine: a font is never rebuilt while the zoom is changing. One rebuild costs tens of milliseconds, so rebuilding during a zoom stalls frames. The font is built at the largest size the zoom will reach: for a zoom-in, the end size is built before the zoom starts; for a zoom-out, the current larger font stays and is rebuilt once the zoom settles. `TextRuntime.UpdateAutomaticFontOversampling` does not follow this yet: it rebuilds whenever the raster size moves `OversamplingRegenerateThresholdPixels` (1 px), including mid-zoom.
+Landmine: a font is never rebuilt while the zoom is changing. One rebuild costs tens of milliseconds, so rebuilding during a zoom stalls frames. Any gradual resize, zooming in or out, keeps the largest font built so far for the whole transition, so it never creates a run of "middle" fonts; once the zoom settles it rebuilds once to the settled size, up or down. For a zoom-in whose end is known, build the end size before the zoom starts with the public `RegenerateOversampledFont(endZoom)`. `TextRuntime.UpdateAutomaticFontOversampling(float)` enforces this with a time-based settle (`OversamplingSettleDelay`, read through the `OversamplingClock` test seam); a frame-count settle would rebuild between wheel notches.
 
 ## Oversampled text positions
 

@@ -76,9 +76,8 @@ public class TextRuntimeFontOversamplingRealFontTests : BaseTestClass
 
             foreach (float zoom in BuildContinuousZoomSequence())
             {
-                // Mirrors the real per-frame render hook (issue #4317), the same one a running game
-                // uses -- not a hand-picked call to RegenerateOversampledFont directly.
-                adjusted.UpdateAutomaticFontOversampling(zoom);
+                // The real per-frame render hook (issue #4317), not a direct RegenerateOversampledFont call.
+                UpdateAtSettledZoom(adjusted, zoom);
 
                 float width = adjustedText.WrappedTextWidth;
                 float height = adjustedText.WrappedTextHeight;
@@ -148,7 +147,7 @@ public class TextRuntimeFontOversamplingRealFontTests : BaseTestClass
 
             foreach (float zoom in BuildContinuousZoomSequence())
             {
-                textRuntime.UpdateAutomaticFontOversampling(zoom);
+                UpdateAtSettledZoom(textRuntime, zoom);
 
                 if (System.MathF.Abs(text.WrappedTextWidth - nativeWidth) > 0.01f ||
                     System.MathF.Abs(text.WrappedTextHeight - nativeHeight) > 0.01f)
@@ -340,6 +339,25 @@ public class TextRuntimeFontOversamplingRealFontTests : BaseTestClass
         textRuntime.Text = "Stack Ag 12pt";
         game.GumService.Root.Children.Add(textRuntime);
         return textRuntime;
+    }
+
+    // Automatic oversampling rebuilds only once the zoom holds still, so each step is held past the
+    // settle delay to rebuild at every zoom in the sequence.
+    private static void UpdateAtSettledZoom(TextRuntime textRuntime, float zoom)
+    {
+        System.Func<System.DateTime> savedClock = TextRuntime.OversamplingClock;
+        try
+        {
+            System.DateTime now = System.DateTime.UtcNow;
+            TextRuntime.OversamplingClock = () => now;
+            textRuntime.UpdateAutomaticFontOversampling(zoom);
+            now += System.TimeSpan.FromSeconds(1);
+            textRuntime.UpdateAutomaticFontOversampling(zoom);
+        }
+        finally
+        {
+            TextRuntime.OversamplingClock = savedClock;
+        }
     }
 
     private static IEnumerable<float> BuildContinuousZoomSequence()
