@@ -19,7 +19,11 @@ internal static class FreezeGuard
 {
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(100);
 
-    public static void Run(string label, Action action, TimeSpan freezeLimit, TimeSpan wallLimit, TimeSpan startLimit)
+    public static void Run(string label, Action action, TimeSpan freezeLimit, TimeSpan wallLimit, TimeSpan startLimit) =>
+        Run(label, action, freezeLimit, wallLimit, startLimit, GetThreadCpuTime);
+
+    internal static void Run(string label, Action action, TimeSpan freezeLimit, TimeSpan wallLimit, TimeSpan startLimit,
+        Func<int, TimeSpan?> readThreadCpuTime)
     {
         Exception? failure = null;
         long startedTicks = 0;
@@ -52,9 +56,15 @@ internal static class FreezeGuard
         while (!thread.Join(PollInterval))
         {
             TimeSpan running = Stopwatch.GetElapsedTime(Interlocked.Read(ref startedTicks));
-            TimeSpan? cpu = osThreadId is int id ? GetThreadCpuTime(id) : null;
+            TimeSpan? cpu = osThreadId is int id ? readThreadCpuTime(id) : null;
             if (cpu is TimeSpan used ? used >= freezeLimit : running >= freezeLimit)
             {
+                // A thread that exits after the poll's Join times out is gone from the process thread list,
+                // so its CPU time reads as unknown. Give it one more poll to finish before calling it a freeze.
+                if (cpu == null && thread.Join(PollInterval))
+                {
+                    break;
+                }
                 Assert.Fail(cpu == null
                     ? $"{label}: did not finish after {freezeLimit.TotalMilliseconds:F0} ms of wall time (freeze, wall time; CPU time unreadable); " + Describe(total, thread, running, cpu)
                     : $"{label}: did not finish after {freezeLimit.TotalMilliseconds:F0} ms of CPU time (freeze, CPU time); " + Describe(total, thread, running, cpu));

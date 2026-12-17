@@ -58,6 +58,26 @@ public class FreezeGuardTests
         FreezeGuard.Run("starved", () => Thread.Sleep(1500), FreezeLimit, WallLimit, StartLimit);
     }
 
+    [SkippableFact]
+    public void Run_ShouldPass_WhenTheThreadExitsBetweenThePollAndTheCpuRead()
+    {
+        Skip.IfNot(FreezeGuard.CanReadThreadCpuTime, "This OS doesn't expose a thread's CPU time, so the guard never reads it.");
+        // An exited thread is gone from the process thread list, so its CPU time reads as unknown.
+        using ManualResetEventSlim release = new ManualResetEventSlim();
+        Stopwatch stopwatch = Stopwatch.StartNew();
+        TimeSpan? ReadCpuTime(int osThreadId)
+        {
+            if (stopwatch.Elapsed < FreezeLimit)
+            {
+                return TimeSpan.Zero;
+            }
+            release.Set();
+            return null;
+        }
+
+        FreezeGuard.Run("exits", () => release.Wait(), FreezeLimit, WallLimit, StartLimit, ReadCpuTime);
+    }
+
     [Fact]
     public void Run_ShouldRethrow_WhenTheActionThrows()
     {
