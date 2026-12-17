@@ -1000,13 +1000,27 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
 
                 if (gue != null)
                 {
+                    try
+                    {
+                        handledByDirectSet = TryPushIncrementally(gue);
+                    }
+                    catch (Exception)
+                    {
+                        // A value the runtime object rejects (#9336). The rebuild below meets it again and
+                        // reports it, and this plugin stays enabled.
+                        handledByDirectSet = false;
+                    }
+                }
+
+                bool TryPushIncrementally(GraphicalUiElement target)
+                {
                     // The directly-changed member maps to a visual property only when it is itself
                     // incrementally supported; a Forms alias (e.g. Spacing) has no matching GUE property,
                     // so pushing it would be a no-op - skip it and push the underlying member(s) instead.
                     var didPush = false;
                     if (supportsIncrementalChange)
                     {
-                        gue.SetProperty(unqualifiedMember, value);
+                        target.SetProperty(unqualifiedMember, value);
                         didPush = true;
                     }
 
@@ -1020,7 +1034,7 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
                         var aliasValue = state.GetValue(aliasQualifiedName);
                         if (aliasValue != null)
                         {
-                            gue.SetProperty(aliasMember, aliasValue);
+                            target.SetProperty(aliasMember, aliasValue);
                             didPush = true;
                         }
                     }
@@ -1033,16 +1047,17 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
                     _wireframeObjectManager.RootGue?.ApplyVariableReferences(state);
                     _wireframeObjectManager.ResetRestrictedVariables();
 
-                    handledByDirectSet = didPush && !disposedFile;
+                    bool handled = didPush && !disposedFile;
 
                     if (unqualifiedMember == "SourceFile")
                     {
-                        gue.TryGetTexture(out object? shownTexture);
+                        target.TryGetTexture(out object? shownTexture);
                         Gum.Wireframe.TextureDiagnostics.Note(
                             $"SourceFile set on {qualifiedName} value='{value}' relativeDirectory='{ToolsUtilities.FileManager.RelativeDirectory}' " +
-                            $"disposedCachedFile={disposedFile} handledByDirectSet={handledByDirectSet} " +
-                            $"gueType={gue.GetType().Name} textureAfterSet={Gum.Wireframe.TextureDiagnostics.Describe(shownTexture)}");
+                            $"disposedCachedFile={disposedFile} handledByDirectSet={handled} " +
+                            $"gueType={target.GetType().Name} textureAfterSet={Gum.Wireframe.TextureDiagnostics.Describe(shownTexture)}");
                     }
+                    return handled;
                 }
             }
 
