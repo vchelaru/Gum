@@ -33,6 +33,8 @@ public class MultiLineTextBoxSizingTests
         (double atMax, bool atMaxScrolls) = Measure(display, MultiLineTextBoxDisplay.MaxVisibleLines);
         (double pastMax, bool pastMaxScrolls) = Measure(display, 40);
 
+        // The minimum stays at the old fixed height.
+        oneLine.ShouldBe(65, 5);
         oneLineScrolls.ShouldBeFalse();
         sixLinesScrolls.ShouldBeFalse();
         sixLines.ShouldBeGreaterThan(oneLine);
@@ -51,6 +53,7 @@ public class MultiLineTextBoxSizingTests
         (double oneLine, _) = Measure(display, 1);
         (double twelveLines, bool twelveLinesScrolls) = Measure(display, 12);
 
+        oneLine.ShouldBe(150, 5);
         twelveLinesScrolls.ShouldBeFalse();
         twelveLines.ShouldBeGreaterThan(oneLine);
     }
