@@ -628,11 +628,17 @@ public class CanvasMenuAndToolbarScenarioTests
         });
     }
 
-    // FontScale throws while the element is built; Height throws later, when the built element lays out.
-    [Theory]
-    [InlineData("Text", "FontScale", 1f)]
-    [InlineData("Rectangle", "Height", 50f)]
-    public void ValueTheCanvasCannotApply_IsReportedOnce_AndTheCanvasRecoversWhenItIsFixed(string type, string variable, float goodValue)
+    // Throws while the element is built.
+    [Fact]
+    public void FontScaleTheCanvasCannotApply_IsReportedOnce_AndTheCanvasRecoversWhenItIsFixed() =>
+        AssertUnappliableValueIsReportedOnceAndRecovers("Text", "FontScale", 1f);
+
+    // Throws when the value is pushed onto the live element, which lays it out.
+    [Fact]
+    public void HeightTheCanvasCannotApply_IsReportedOnce_AndTheCanvasRecoversWhenItIsFixed() =>
+        AssertUnappliableValueIsReportedOnceAndRecovers("Rectangle", "Height", 50f);
+
+    private static void AssertUnappliableValueIsReportedOnceAndRecovers(string type, string variable, float goodValue)
     {
         OnCanvas(canvas =>
         {

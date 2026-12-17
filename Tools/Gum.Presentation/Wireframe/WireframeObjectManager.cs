@@ -249,17 +249,18 @@ public partial class WireframeObjectManager : IWireframeObjectManager
     }
 
     // The last build error shown, so a rebuild that meets the same bad value does not show the dialog
-    // again on every edit. Cleared by a build that succeeds.
-    private string? _lastReportedBuildError;
+    // again on every edit. Cleared by a build that succeeds. It holds the element itself, so a project
+    // load (which makes new element objects) reports again.
+    private (ElementSave Element, string Error)? _lastReportedBuildError;
 
     private void ReportBuildError(ElementSave elementSave, Exception exception)
     {
-        string key = $"{elementSave}: {exception.GetType().FullName}: {exception.Message}";
-        if (key == _lastReportedBuildError)
+        string error = exception.GetType().FullName + ": " + exception.Message;
+        if (_lastReportedBuildError is { } last && ReferenceEquals(last.Element, elementSave) && last.Error == error)
         {
             return;
         }
-        _lastReportedBuildError = key;
+        _lastReportedBuildError = (elementSave, error);
         _guiCommands.PrintOutput(exception.ToString());
         _dialogService.ShowMessage($"Error loading {elementSave}. See output window for more details");
     }

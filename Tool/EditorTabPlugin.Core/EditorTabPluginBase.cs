@@ -1000,64 +1000,63 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
 
                 if (gue != null)
                 {
-                    try
-                    {
-                        handledByDirectSet = TryPushIncrementally(gue);
-                    }
-                    catch (Exception)
-                    {
-                        // A value the runtime object rejects (#9336). The rebuild below meets it again and
-                        // reports it, and this plugin stays enabled.
-                        handledByDirectSet = false;
-                    }
-                }
-
-                bool TryPushIncrementally(GraphicalUiElement target)
-                {
                     // The directly-changed member maps to a visual property only when it is itself
                     // incrementally supported; a Forms alias (e.g. Spacing) has no matching GUE property,
                     // so pushing it would be a no-op - skip it and push the underlying member(s) instead.
                     var didPush = false;
-                    if (supportsIncrementalChange)
+                    var pushFailed = false;
+                    try
                     {
-                        target.SetProperty(unqualifiedMember, value);
-                        didPush = true;
-                    }
-
-                    // Push each underlying visual variable the alias drives, using the value the
-                    // behavior applier already materialized into the state. If none resolved (e.g. the
-                    // edit was on a non-default state, where the applier doesn't materialize), didPush
-                    // stays false so we fall back to RefreshAll rather than silently skipping the update.
-                    foreach (var aliasMember in aliasDrivenMembers)
-                    {
-                        var aliasQualifiedName = instance != null ? instance.Name + "." + aliasMember : aliasMember;
-                        var aliasValue = state.GetValue(aliasQualifiedName);
-                        if (aliasValue != null)
+                        if (supportsIncrementalChange)
                         {
-                            target.SetProperty(aliasMember, aliasValue);
+                            gue.SetProperty(unqualifiedMember, value);
                             didPush = true;
                         }
-                    }
 
-                    // A state layered on the edited one (a forced category state, #9222) may set the same variable.
-                    if (didPush)
+                        // Push each underlying visual variable the alias drives, using the value the
+                        // behavior applier already materialized into the state. If none resolved (e.g. the
+                        // edit was on a non-default state, where the applier doesn't materialize), didPush
+                        // stays false so we fall back to RefreshAll rather than silently skipping the update.
+                        foreach (var aliasMember in aliasDrivenMembers)
+                        {
+                            var aliasQualifiedName = instance != null ? instance.Name + "." + aliasMember : aliasMember;
+                            var aliasValue = state.GetValue(aliasQualifiedName);
+                            if (aliasValue != null)
+                            {
+                                gue.SetProperty(aliasMember, aliasValue);
+                                didPush = true;
+                            }
+                        }
+                    }
+                    catch (Exception exception)
                     {
-                        _wireframeObjectManager.ReapplySelectedStateLayers();
+                        // A value the runtime object rejects (#9336). The rebuild below meets it again and
+                        // reports it, and this plugin stays enabled.
+                        Gum.Diagnostics.ToolLog.WriteException($"Pushing {qualifiedName} onto the canvas failed; rebuilding", exception);
+                        pushFailed = true;
                     }
-                    _wireframeObjectManager.RootGue?.ApplyVariableReferences(state);
-                    _wireframeObjectManager.ResetRestrictedVariables();
 
-                    bool handled = didPush && !disposedFile;
-
-                    if (unqualifiedMember == "SourceFile")
+                    if (!pushFailed)
                     {
-                        target.TryGetTexture(out object? shownTexture);
-                        Gum.Wireframe.TextureDiagnostics.Note(
-                            $"SourceFile set on {qualifiedName} value='{value}' relativeDirectory='{ToolsUtilities.FileManager.RelativeDirectory}' " +
-                            $"disposedCachedFile={disposedFile} handledByDirectSet={handled} " +
-                            $"gueType={target.GetType().Name} textureAfterSet={Gum.Wireframe.TextureDiagnostics.Describe(shownTexture)}");
+                        // A state layered on the edited one (a forced category state, #9222) may set the same variable.
+                        if (didPush)
+                        {
+                            _wireframeObjectManager.ReapplySelectedStateLayers();
+                        }
+                        _wireframeObjectManager.RootGue?.ApplyVariableReferences(state);
+                        _wireframeObjectManager.ResetRestrictedVariables();
+
+                        handledByDirectSet = didPush && !disposedFile;
+
+                        if (unqualifiedMember == "SourceFile")
+                        {
+                            gue.TryGetTexture(out object? shownTexture);
+                            Gum.Wireframe.TextureDiagnostics.Note(
+                                $"SourceFile set on {qualifiedName} value='{value}' relativeDirectory='{ToolsUtilities.FileManager.RelativeDirectory}' " +
+                                $"disposedCachedFile={disposedFile} handledByDirectSet={handledByDirectSet} " +
+                                $"gueType={gue.GetType().Name} textureAfterSet={Gum.Wireframe.TextureDiagnostics.Describe(shownTexture)}");
+                        }
                     }
-                    return handled;
                 }
             }
 
