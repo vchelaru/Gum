@@ -199,4 +199,166 @@ public class PreviewBehaviorChangeReloadTests : BaseTestClass
         world.Screen.ShouldBeSameAs(before);
         FormsControlOf(world).ShouldBeOfType<Button>();
     }
+
+    // ---- Matrix: every control behavior, added, removed, swapped and mixed, against a restart ----
+
+    private const string NonFormsBehavior = "SoundBehavior";
+
+    // Each control the test Widget (a container with a ColoredRectangle and a Text) can be built as. Excluded:
+    // the popup marker, which picks no control, and the controls that need named parts the Widget lacks
+    // (ComboBox, PasswordBox, Slider, TextBox, Window), which a restart cannot build either.
+    private static readonly string[] _controlBehaviors =
+    {
+        StandardFormsBehaviorNames.ButtonBehaviorName,
+        StandardFormsBehaviorNames.CheckBoxBehaviorName,
+        StandardFormsBehaviorNames.ColorPickerBehaviorName,
+        StandardFormsBehaviorNames.DialogBoxBehaviorName,
+        StandardFormsBehaviorNames.ExpanderBehaviorName,
+        StandardFormsBehaviorNames.ItemsControlBehaviorName,
+        StandardFormsBehaviorNames.LabelBehaviorName,
+        StandardFormsBehaviorNames.ListBoxBehaviorName,
+        StandardFormsBehaviorNames.ListBoxItemBehaviorName,
+        StandardFormsBehaviorNames.MenuBehaviorName,
+        StandardFormsBehaviorNames.MenuItemBehaviorName,
+        StandardFormsBehaviorNames.PanelBehaviorName,
+        StandardFormsBehaviorNames.ProgressBarBehaviorName,
+        StandardFormsBehaviorNames.RadioButtonBehaviorName,
+        StandardFormsBehaviorNames.ScrollBarBehaviorName,
+        StandardFormsBehaviorNames.ScrollViewerBehaviorName,
+        StandardFormsBehaviorNames.SplitterBehaviorName,
+        StandardFormsBehaviorNames.StackPanelBehaviorName,
+        StandardFormsBehaviorNames.TabControlBehaviorName,
+        StandardFormsBehaviorNames.TabItemBehaviorName,
+        StandardFormsBehaviorNames.TabPageBehaviorName,
+        StandardFormsBehaviorNames.ToggleBehaviorName,
+        StandardFormsBehaviorNames.TooltipBehaviorName,
+        StandardFormsBehaviorNames.UserControlBehaviorName,
+    };
+
+    /// <summary>
+    /// One row: the behaviors the Widget component starts with, then the behaviors of each save. Toggling runs
+    /// with the Widget shown directly and as an instance on a screen; the rest runs on the screen.
+    /// </summary>
+    public static IEnumerable<object[]> BehaviorSequences()
+    {
+        List<(string Name, string Shown, string[] Start, string[][] Saves)> sequences = new List<(string, string, string[], string[][])>();
+        string[] none = new string[0];
+        for (int i = 0; i < _controlBehaviors.Length; i++)
+        {
+            string x = _controlBehaviors[i];
+            string y = _controlBehaviors[(i + 1) % _controlBehaviors.Length];
+            foreach (string shown in new[] { "MainScreen", "Widgets/Widget" })
+            {
+                sequences.Add(("remove, re-add, toggle " + x, shown, new[] { x }, new[] { none, new[] { x }, none, new[] { x } }));
+            }
+            sequences.Add(("swap " + x + " / " + y, "MainScreen", new[] { x }, new[] { new[] { y }, new[] { x } }));
+            sequences.Add(("mix " + x + " + " + y, "MainScreen", new[] { x }, new[] { new[] { x, y }, new[] { y }, new[] { x, y }, new[] { x } }));
+            sequences.Add(("non-Forms beside " + x, "MainScreen", new[] { x }, new[] { new[] { x, NonFormsBehavior }, new[] { NonFormsBehavior }, new[] { x, NonFormsBehavior }, new[] { x } }));
+        }
+        sequences.Add(("swap CheckBox / Toggle", "MainScreen", new[] { StandardFormsBehaviorNames.CheckBoxBehaviorName }, new[] { new[] { StandardFormsBehaviorNames.ToggleBehaviorName }, new[] { StandardFormsBehaviorNames.CheckBoxBehaviorName } }));
+        sequences.Add(("swap ListBox / ItemsControl", "MainScreen", new[] { StandardFormsBehaviorNames.ListBoxBehaviorName }, new[] { new[] { StandardFormsBehaviorNames.ItemsControlBehaviorName }, new[] { StandardFormsBehaviorNames.ListBoxBehaviorName } }));
+
+        for (int index = 0; index < sequences.Count; index++)
+        {
+            if (SweepScale.Includes(index))
+            {
+                (string name, string shown, string[] start, string[][] saves) = sequences[index];
+                yield return new object[] { name, shown, start, saves };
+            }
+        }
+    }
+
+    /// <summary>
+    /// After every save the shown element's Widget is wrapped in the control a restart builds (or in none), and a
+    /// cursor over it hovers, and for a button clicks, what it does after a restart.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(BehaviorSequences))]
+    public void BehaviorSequence_EverySave_MatchesARestart(string sequence, string shown, string[] start, string[][] saves)
+    {
+        PreviewAccuracy3World world = new PreviewAccuracy3World();
+        _worlds.Add(world);
+        GumProjectSave project = Baseline();
+        SetWidgetBehaviors(project, start);
+        world.Boot(project, shown);
+        List<string> steps = new List<string> { Describe("boot", start, world, shown) };
+
+        foreach (string[] behaviors in saves)
+        {
+            world.Save(saved => SetWidgetBehaviors(saved, behaviors));
+            steps.Add(Describe("save", behaviors, world, shown));
+        }
+
+        List<string> wrong = steps.FindAll(step => step.StartsWith("WRONG"));
+        wrong.ShouldBeEmpty(sequence + " shown in " + shown + ":\n" + string.Join("\n", steps));
+    }
+
+    private static string Describe(string step, string[] behaviors, PreviewAccuracy3World world, string shown)
+    {
+        string running = Probe(world.Screen, shown);
+        string restart = world.OnAFreshLoad(fresh => Probe(fresh, shown), whenGone: "<gone>");
+        bool expectsControl = System.Array.Exists(behaviors, name => StandardFormsBehaviorNames.All.Contains(name));
+        bool ok = running == restart && (!expectsControl || !restart.StartsWith("none"));
+        return (ok ? "ok    " : "WRONG ") + step + " [" + string.Join(",", behaviors) + "]: running " + running + ", restart " + restart;
+    }
+
+    private static void SetWidgetBehaviors(GumProjectSave project, string[] behaviors)
+    {
+        ComponentSave widget = Component(project, "Widgets/Widget");
+        widget.Behaviors.Clear();
+        foreach (string name in behaviors)
+        {
+            if (!project.Behaviors.Exists(behavior => behavior.Name == name))
+            {
+                project.Behaviors.Add(new BehaviorSave { Name = name });
+            }
+            widget.Behaviors.Add(new ElementBehaviorReference { BehaviorName = name });
+        }
+    }
+
+    // The control the Widget is wrapped in, what a cursor over its middle hovers, and for a button whether a
+    // press there raises Click.
+    private static string Probe(GraphicalUiElement root, string shown)
+    {
+        GraphicalUiElement target = shown == "MainScreen" ? root.GetGraphicalUiElementByName("Widget1")! : root;
+        object? control = (target as InteractiveGue)?.FormsControlAsObject;
+        float x = target.AbsoluteLeft + target.GetAbsoluteWidth() / 2;
+        float y = target.AbsoluteTop + target.GetAbsoluteHeight() / 2;
+
+        Moq.Mock<Gum.Wireframe.ICursor> hover = Cursor(x, y, press: false);
+        Walk(root, hover);
+        string description = (control?.GetType().Name ?? "none") + ", hovers " + (hover.Object.VisualOver?.Name ?? "nothing");
+
+        if (control is Gum.Forms.Controls.Primitives.ButtonBase button)
+        {
+            int clicks = 0;
+            System.EventHandler count = (_, _) => clicks++;
+            button.Click += count;
+            Walk(root, Cursor(x, y, press: true));
+            button.Click -= count;
+            description += ", clicks " + clicks;
+        }
+        return description;
+    }
+
+    private static Moq.Mock<Gum.Wireframe.ICursor> Cursor(float x, float y, bool press)
+    {
+        Moq.Mock<Gum.Wireframe.ICursor> cursor = new Moq.Mock<Gum.Wireframe.ICursor>();
+        cursor.SetupProperty(c => c.VisualOver);
+        cursor.SetupProperty(c => c.WindowPushed);
+        cursor.SetupProperty(c => c.VisualRightPushed);
+        cursor.Setup(c => c.LastInputDevice).Returns(Gum.Wireframe.InputDevice.Mouse);
+        cursor.Setup(c => c.X).Returns((int)x);
+        cursor.Setup(c => c.Y).Returns((int)y);
+        cursor.Setup(c => c.XRespectingGumZoomAndBounds()).Returns(x);
+        cursor.Setup(c => c.YRespectingGumZoomAndBounds()).Returns(y);
+        cursor.Setup(c => c.PrimaryPush).Returns(press);
+        cursor.Setup(c => c.PrimaryDown).Returns(press);
+        cursor.Setup(c => c.PrimaryClick).Returns(press);
+        return cursor;
+    }
+
+    private static void Walk(GraphicalUiElement root, Moq.Mock<Gum.Wireframe.ICursor> cursor) =>
+        GueInteractiveExtensionMethods.DoUiActivityRecursively(
+            new List<GraphicalUiElement> { root }, cursor.Object, new Moq.Mock<IInputReceiverKeyboard>().Object, 0);
 }

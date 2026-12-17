@@ -223,7 +223,15 @@ internal sealed class PreviewAccuracy3World : IDisposable
     }
 
     /// <summary>A restart: a copy of the saved folder loaded into empty caches.</summary>
-    public string DescribeAFreshLoad()
+    public string DescribeAFreshLoad() =>
+        OnAFreshLoad(fresh => PreviewAccuracy2World.Describe(fresh) + Animations(), whenGone: "<gone>");
+
+    /// <summary>
+    /// A restart: builds the shown element from a copy of the saved folder loaded into empty caches and returns
+    /// what <paramref name="read"/> takes from it, or <paramref name="whenGone"/> when the saved project no
+    /// longer has the shown element. The running project's registrations are put back afterwards.
+    /// </summary>
+    public T OnAFreshLoad<T>(Func<GraphicalUiElement, T> read, T whenGone)
     {
         string copy = Dir + "_fresh" + (++_freshCounter);
         CopyFolder(Dir, copy);
@@ -235,7 +243,7 @@ internal sealed class PreviewAccuracy3World : IDisposable
             GumProjectSave probe = GumProjectSave.Load(Path.Combine(copy, "Proj.gumx"));
             if (!probe.AllElements.Any(candidate => candidate.Name == Screen.ElementSave!.Name))
             {
-                return "<gone>";
+                return whenGone;
             }
             GraphicalUiElement fresh = LoadAndBuild(Path.Combine(copy, "Proj.gumx"), Screen.ElementSave!.Name);
             // A game adds the screen to the root and lays it out in its first frame.
@@ -245,9 +253,9 @@ internal sealed class PreviewAccuracy3World : IDisposable
                 GumService.Default.Root.UpdateLayout();
             }
             ApplySelectedState(fresh);
-            string dump = PreviewAccuracy2World.Describe(fresh) + Animations();
+            T value = read(fresh);
             fresh.RemoveFromRoot();
-            return dump;
+            return value;
         }
         finally
         {
