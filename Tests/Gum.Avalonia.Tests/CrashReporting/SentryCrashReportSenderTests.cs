@@ -174,4 +174,34 @@ public class SentryCrashReportSenderTests
             }
         }
     }
+
+    [Fact]
+    public void SendFreeze_TagsTheEventAsAFreezeAndAttachesEveryFile()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "gum-9311-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            string dump = Path.Combine(folder, "freeze-a.dmp");
+            string note = Path.Combine(folder, "freeze-a.txt");
+            File.WriteAllBytes(dump, new byte[] { 1, 2, 3 });
+            File.WriteAllText(note, "12:00:00.000  rename state");
+            Mock<IHub> hub = new Mock<IHub>();
+            Action<Scope>? configureScope = null;
+            hub.Setup(x => x.CaptureEvent(It.IsAny<SentryEvent>(), It.IsAny<Action<Scope>>()))
+                .Callback<SentryEvent, Action<Scope>>((_, configure) => configureScope = configure);
+
+            new SentryCrashReportSender(hub.Object).SendFreeze(new List<string> { dump, note });
+
+            configureScope.ShouldNotBeNull();
+            Scope scope = new Scope(new SentryOptions());
+            configureScope(scope);
+            scope.Tags["source"].ShouldBe(SentryCrashReportSender.FreezeSource);
+            scope.Attachments.Select(attachment => attachment.FileName).ShouldBe(new[] { "freeze-a.dmp", "freeze-a.txt" }, ignoreOrder: true);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
 }

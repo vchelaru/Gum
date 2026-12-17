@@ -18,6 +18,7 @@ using Gum.Avalonia.Canvas;
 using Gum.Avalonia.Services;
 using Gum.Avalonia.Shell;
 using Gum.Commands;
+using Gum.Diagnostics;
 using Gum.Dialogs;
 using Gum.Localization;
 using Gum.Logic;
@@ -53,6 +54,7 @@ namespace Gum.Avalonia.Plugins.EditorTab;
 public class AvaloniaEditorTabPlugin : EditorTabPluginBase, IRecipient<EditorCanvasFrameRequestMessage>, IRecipient<EditorCanvasStateRequestMessage>
 {
     private readonly ICanvasRedrawScheduler _canvasRedrawScheduler;
+    private readonly CanvasRenderErrorReporter _canvasRenderErrorReporter;
     private readonly IWireframeObjectManager _wireframeObjectManager;
     private WireframeCanvasControl? _canvasControl;
     private EditorToolbar? _toolbar;
@@ -96,7 +98,8 @@ public class AvaloniaEditorTabPlugin : EditorTabPluginBase, IRecipient<EditorCan
         IProjectState projectState,
         INameVerifier nameVerifier,
         IVariableHighlightState variableHighlightState,
-        ICanvasRedrawScheduler canvasRedrawScheduler)
+        ICanvasRedrawScheduler canvasRedrawScheduler,
+        CanvasRenderErrorReporter canvasRenderErrorReporter)
         : base(selectedState, projectManager, guiCommands, outputManager, localizationService, reorderLogic,
             addInstanceLogic, variableInCategoryPropagationLogic, wireframeObjectManager, fileLocations, undoManager,
             dialogService, hotkeyManager, elementCommands, fileCommands, setVariableLogic, uiSettingsService,
@@ -104,6 +107,7 @@ public class AvaloniaEditorTabPlugin : EditorTabPluginBase, IRecipient<EditorCan
             favoriteComponentManager, pluginManager, fileWatchIgnoreList, projectState, nameVerifier, variableHighlightState)
     {
         _canvasRedrawScheduler = canvasRedrawScheduler;
+        _canvasRenderErrorReporter = canvasRenderErrorReporter;
         _wireframeObjectManager = wireframeObjectManager;
     }
 
@@ -111,6 +115,7 @@ public class AvaloniaEditorTabPlugin : EditorTabPluginBase, IRecipient<EditorCan
     protected override WireframeCanvasCore CreateCanvas(IDialogService dialogService, IOutputManager outputManager, IPluginManager pluginManager)
     {
         _canvasControl = new WireframeCanvasControl(dialogService, outputManager, pluginManager, _canvasRedrawScheduler);
+        _canvasControl.ErrorOccurred += _canvasRenderErrorReporter.Report;
         // Changes that arrive without input: a project load, a file changed on disk, an async
         // reload. All of them end in a wireframe refresh.
         WireframeRefreshed += _canvasRedrawScheduler.RequestRedraw;

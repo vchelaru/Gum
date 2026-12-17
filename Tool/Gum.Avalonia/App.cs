@@ -375,7 +375,8 @@ public sealed class App : Application
         new FreezeDiagnosticsPromptService(
                 _freezeDiagnostics,
                 _services.GetRequiredService<IDialogService>(),
-                _services.GetRequiredService<IFileSystemRevealService>())
+                _services.GetRequiredService<IFileSystemRevealService>(),
+                _services.GetService<ICrashReporter>())
             .PromptIfNeeded(_previousSessionEndedDirty);
     }
 

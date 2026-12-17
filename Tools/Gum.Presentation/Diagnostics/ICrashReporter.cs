@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Gum.Diagnostics;
 
@@ -36,6 +37,20 @@ public interface ICrashReporter
     /// that don't affect it. Returns the log's path, or null when none was written. Never throws.
     /// </summary>
     string? LogRecoverable(Exception exception, string source);
+
+    /// <summary>
+    /// Logs an exception Gum survived and sends it when the user opted in to automatic reports,
+    /// without telling the user, for an error already shown another way (the canvas draws its own).
+    /// A user who chose Ask each time is not asked, so nothing is sent. Returns the log's path, or
+    /// null when none was written. Never throws.
+    /// </summary>
+    string? ReportRecoverableSilently(Exception exception, string source);
+
+    /// <summary>
+    /// Sends the freeze watchdog's <paramref name="diagnosticFiles"/> from an earlier session when the
+    /// user opted in to automatic reports, and returns what happened to the report. Never throws.
+    /// </summary>
+    AutomaticReport ReportFreeze(IReadOnlyList<string> diagnosticFiles);
 
     /// <summary>
     /// Logs an exception that is about to end the process. The user is told at the next launch by

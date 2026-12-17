@@ -11,6 +11,7 @@ public class FreezeDiagnosticsPromptServiceTests
     private readonly Mock<IFreezeDiagnosticsInbox> _inbox;
     private readonly Mock<IDialogService> _dialogService;
     private readonly Mock<IFileSystemRevealService> _revealService;
+    private readonly Mock<ICrashReporter> _crashReporter;
     private readonly FreezeDiagnosticsPromptService _service;
     private FreezeDiagnosticsPromptViewModel? _shownViewModel;
 
@@ -19,6 +20,7 @@ public class FreezeDiagnosticsPromptServiceTests
         _inbox = new Mock<IFreezeDiagnosticsInbox>();
         _dialogService = new Mock<IDialogService>();
         _revealService = new Mock<IFileSystemRevealService>();
+        _crashReporter = new Mock<ICrashReporter>();
         _inbox.SetupGet(x => x.DirectoryPath).Returns(@"C:\Users\someone\AppData\Roaming\Gum\FreezeDiagnostics");
         _inbox.SetupGet(x => x.ReportedDirectoryPath).Returns(@"C:\Users\someone\AppData\Roaming\Gum\FreezeDiagnostics\Reported");
         _inbox.Setup(x => x.GetUnreportedFiles()).Returns(new List<string> { "freeze-a.dmp", "freeze-a.txt" });
@@ -27,7 +29,7 @@ public class FreezeDiagnosticsPromptServiceTests
             .Callback<FreezeDiagnosticsPromptViewModel>(viewModel => _shownViewModel = viewModel)
             .Returns(false);
 
-        _service = new FreezeDiagnosticsPromptService(_inbox.Object, _dialogService.Object, _revealService.Object);
+        _service = new FreezeDiagnosticsPromptService(_inbox.Object, _dialogService.Object, _revealService.Object, _crashReporter.Object);
     }
 
     [Fact]
@@ -120,5 +122,44 @@ public class FreezeDiagnosticsPromptServiceTests
 
         _inbox.Verify(x => x.SuppressPrompts(), Times.Once);
         _inbox.Verify(x => x.MarkReported(It.IsAny<IEnumerable<string>>()), Times.Once);
+    }
+
+    [Fact]
+    public void PromptIfNeeded_DirtyExitWithFiles_ReportsTheFreezeOnceAndMarksTheFilesReported()
+    {
+        List<string> calls = new List<string>();
+        _crashReporter.Setup(x => x.ReportFreeze(It.IsAny<IReadOnlyList<string>>()))
+            .Callback(() => calls.Add("report"))
+            .Returns(AutomaticReport.Sent);
+        _inbox.Setup(x => x.MarkReported(It.IsAny<IEnumerable<string>>())).Callback(() => calls.Add("move"));
+
+        _service.PromptIfNeeded(previousSessionEndedDirty: true);
+
+        _crashReporter.Verify(x => x.ReportFreeze(new List<string> { "freeze-a.dmp", "freeze-a.txt" }), Times.Once);
+        calls.ShouldBe(new[] { "report", "move" });
+    }
+
+    [Fact]
+    public void PromptIfNeeded_FreezeReportSent_MessageSaysSoInsteadOfAskingForAnIssue()
+    {
+        _crashReporter.Setup(x => x.ReportFreeze(It.IsAny<IReadOnlyList<string>>())).Returns(AutomaticReport.Sent);
+
+        _service.PromptIfNeeded(previousSessionEndedDirty: true);
+
+        _shownViewModel.ShouldNotBeNull();
+        _shownViewModel.Message.ShouldContain("sent to the Gum developers automatically");
+        _shownViewModel.Message.ShouldNotContain("github.com");
+    }
+
+    [Fact]
+    public void PromptIfNeeded_SuppressedAndReportSent_MarksTheFilesReportedWithoutPrompting()
+    {
+        _inbox.SetupGet(x => x.ArePromptsSuppressed).Returns(true);
+        _crashReporter.Setup(x => x.ReportFreeze(It.IsAny<IReadOnlyList<string>>())).Returns(AutomaticReport.Sent);
+
+        _service.PromptIfNeeded(previousSessionEndedDirty: true);
+
+        _dialogService.Verify(x => x.Show(It.IsAny<FreezeDiagnosticsPromptViewModel>()), Times.Never);
+        _inbox.Verify(x => x.MarkReported(new List<string> { "freeze-a.dmp", "freeze-a.txt" }), Times.Once);
     }
 }

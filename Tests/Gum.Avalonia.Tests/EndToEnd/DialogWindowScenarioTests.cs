@@ -313,7 +313,7 @@ public class DialogWindowScenarioTests
     {
         FreezeDiagnosticsInbox inbox = new FreezeDiagnosticsInbox(folder);
         bool previousSessionEndedDirty = inbox.BeginSession();
-        new FreezeDiagnosticsPromptService(inbox, dialogs, Services.GetRequiredService<IFileSystemRevealService>())
+        new FreezeDiagnosticsPromptService(inbox, dialogs, Services.GetRequiredService<IFileSystemRevealService>(), crashReporter: null)
             .PromptIfNeeded(previousSessionEndedDirty);
         inbox.ReleaseSessionLock();
     }

@@ -146,6 +146,11 @@ internal sealed class ToolExceptionWatch : IDisposable
             return null;
         }
 
+        public string? ReportRecoverableSilently(Exception exception, string source) =>
+            LogRecoverable(exception, source);
+
+        public AutomaticReport ReportFreeze(IReadOnlyList<string> diagnosticFiles) => AutomaticReport.NotSent;
+
         public string? ReportFatal(Exception exception, string source)
         {
             Reports.Add((exception, source));
