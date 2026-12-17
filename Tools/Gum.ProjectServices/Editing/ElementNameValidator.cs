@@ -122,6 +122,14 @@ public class ElementNameValidator : IElementNameValidator
         }
 
         string standardizedName = _rules.Standardize(name);
+
+        // The tool lists states without a category under "Default" (the Animations tab's State menu and rows).
+        if (standardizedName == "default")
+        {
+            whyNotValid = "Default is the name of the states that have no category, so choose a different name";
+            return false;
+        }
+
         string? existingName = null;
         container.GetStateSaveCategoryRecursively(item =>
         {

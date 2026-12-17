@@ -71,6 +71,24 @@ public class ElementNameValidatorTests : BaseTestClass
         validator.IsStateNameValid("Small", size, null, out _).ShouldBeTrue();
     }
 
+    [Fact]
+    public void IsCategoryNameValid_RejectsDefault_WhenAddingOrRenaming()
+    {
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+        StateSaveCategory size = new StateSaveCategory { Name = "Size" };
+        hud.Categories.Add(size);
+        BehaviorSave behavior = new BehaviorSave { Name = "ButtonBehavior" };
+        ElementNameValidator validator = new ElementNameValidator(topLevelNameSource: null);
+
+        validator.IsCategoryNameValid("Default", hud, out string? whyNotValid).ShouldBeFalse();
+        whyNotValid.ShouldContain("Default");
+        validator.IsCategoryNameValid("default", hud, out _).ShouldBeFalse();
+        validator.IsCategoryNameValid("Default", hud, out _, categoryToIgnore: size).ShouldBeFalse();
+        validator.IsCategoryNameValid("Default", behavior, out _).ShouldBeFalse();
+        validator.IsCategoryNameValid("Defaults", hud, out _).ShouldBeTrue();
+        validator.IsCategoryNameValid("Size", hud, out _, categoryToIgnore: size).ShouldBeTrue();
+    }
+
     [Theory]
     [InlineData("Name")]
     [InlineData("BaseType")]
