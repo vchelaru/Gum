@@ -2181,7 +2181,7 @@ public partial class GraphicalUiElement
     // A state code applied at runtime (Highlighted on hover) is neither, and keeps beating those values.
     private HashSet<string>? _buildTimeCategoryStates;
 
-    private void ReassertContainerOverrides(string categoryName, string stateName)
+    internal void ReassertContainerOverrides(string categoryName, string stateName)
     {
         if (mCategories == null || !mCategories.TryGetValue(categoryName, out StateSaveCategory? category)
             || category.States.FindByName(stateName) is not { } state)
