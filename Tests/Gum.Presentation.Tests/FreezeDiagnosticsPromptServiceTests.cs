@@ -162,4 +162,20 @@ public class FreezeDiagnosticsPromptServiceTests
         _dialogService.Verify(x => x.Show(It.IsAny<FreezeDiagnosticsPromptViewModel>()), Times.Never);
         _inbox.Verify(x => x.MarkReported(new List<string> { "freeze-a.dmp", "freeze-a.txt" }), Times.Once);
     }
+
+    [Fact]
+    public void PromptIfNeeded_FreezeReportSent_MovesTheFilesBeforeShowingThePrompt()
+    {
+        List<string> calls = new List<string>();
+        _crashReporter.Setup(x => x.ReportFreeze(It.IsAny<IReadOnlyList<string>>())).Returns(AutomaticReport.Sent);
+        _inbox.Setup(x => x.MarkReported(It.IsAny<IEnumerable<string>>())).Callback(() => calls.Add("move"));
+        _dialogService
+            .Setup(x => x.Show(It.IsAny<FreezeDiagnosticsPromptViewModel>()))
+            .Callback(() => calls.Add("show"))
+            .Returns(false);
+
+        _service.PromptIfNeeded(previousSessionEndedDirty: true);
+
+        calls.ShouldBe(new[] { "move", "show" });
+    }
 }

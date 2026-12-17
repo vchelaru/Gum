@@ -42,34 +42,38 @@ public class FreezeDiagnosticsPromptService : IFreezeDiagnosticsPromptService
             return;
         }
 
-        AutomaticReport automaticReport = _crashReporter?.ReportFreeze(files) ?? AutomaticReport.NotSent;
+        bool isSent = (_crashReporter?.ReportFreeze(files) ?? AutomaticReport.NotSent) == AutomaticReport.Sent;
+        if (isSent)
+        {
+            // Moved before any prompt, so a Gum closed with the prompt open does not send them again.
+            _inbox.MarkReported(files);
+        }
+
         if (_inbox.ArePromptsSuppressed)
         {
-            // Moved so the next launch does not send them again; unsent files stay for a later prompt.
-            if (automaticReport == AutomaticReport.Sent)
-            {
-                _inbox.MarkReported(files);
-            }
+            // Unsent files stay for a later prompt.
             return;
         }
 
-        string whatToDo = automaticReport == AutomaticReport.Sent
-            ? "A report with them was sent to the Gum developers automatically."
+        string whatToDo = isSent
+            ? "A report with them was sent to the Gum developers automatically. They were moved to this folder:\n"
             : "Please attach them to a GitHub issue at github.com/vchelaru/Gum/issues, or share " +
-              "them on the FlatRedBall Discord.";
+              "them on the FlatRedBall Discord. They are moved to this folder when you close this prompt:\n";
         FreezeDiagnosticsPromptViewModel viewModel = new FreezeDiagnosticsPromptViewModel
         {
             Message =
                 "Gum did not shut down cleanly last time, and its freeze watchdog captured " +
                 $"{files.Count} diagnostic files that can help find the cause.\n\n" +
-                whatToDo + " They are moved to this folder when you close " +
-                "this prompt:\n" + _inbox.ReportedDirectoryPath,
+                whatToDo + _inbox.ReportedDirectoryPath,
         };
 
         bool openFolder = _dialogService.Show(viewModel);
 
         // Move first, so the folder the user is sent to already holds the files.
-        _inbox.MarkReported(files);
+        if (!isSent)
+        {
+            _inbox.MarkReported(files);
+        }
 
         if (openFolder)
         {

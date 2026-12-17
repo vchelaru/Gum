@@ -53,4 +53,33 @@ public class CanvasRenderErrorReporterTests
 
         throw new InvalidOperationException("Expected a throw.");
     }
+
+    [Fact]
+    public void Report_TwoErrorsThrownThroughTheSameFrameworkHelper_AreEachReported()
+    {
+        CanvasRenderErrorReporter reporter = new CanvasRenderErrorReporter(_crashReporter.Object);
+
+        reporter.Report(CatchNull(ThrowNullFromScale));
+        reporter.Report(CatchNull(ThrowNullFromWidth));
+
+        _crashReporter.Verify(x => x.ReportRecoverableSilently(It.IsAny<ArgumentNullException>(), CanvasRenderErrorReporter.Source), Times.Exactly(2));
+    }
+
+    private static void ThrowNullFromScale() => ArgumentNullException.ThrowIfNull((object?)null, "scale");
+
+    private static void ThrowNullFromWidth() => ArgumentNullException.ThrowIfNull((object?)null, "width");
+
+    private static ArgumentNullException CatchNull(Action throwing)
+    {
+        try
+        {
+            throwing();
+        }
+        catch (ArgumentNullException exception)
+        {
+            return exception;
+        }
+
+        throw new InvalidOperationException("Expected a throw.");
+    }
 }

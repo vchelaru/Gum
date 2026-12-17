@@ -35,11 +35,19 @@ public sealed class CanvasRenderErrorReporter
     }
 
     // The message is left out: it can carry values (a size, a name) that differ between frames of one bug.
+    // Framework frames are skipped: a throw helper (ThrowHelper, ThrowIfNull) is the top frame of many
+    // unrelated Gum bugs, so the first frame outside System/Microsoft tells them apart.
     private static string GetKey(Exception exception)
     {
-        string? stackTrace = exception.StackTrace;
-        int lineEnd = stackTrace?.IndexOf('\n') ?? -1;
-        string topFrame = lineEnd >= 0 ? stackTrace!.Substring(0, lineEnd) : stackTrace ?? string.Empty;
-        return exception.GetType().FullName + "|" + topFrame.Trim();
+        string[] frames = (exception.StackTrace ?? string.Empty)
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        string? frame = Array.Find(frames, line => !IsFrameworkFrame(line)) ?? (frames.Length > 0 ? frames[0] : null);
+        return exception.GetType().FullName + "|" + frame;
+    }
+
+    private static bool IsFrameworkFrame(string frame)
+    {
+        string method = frame.StartsWith("at ", StringComparison.Ordinal) ? frame.Substring(3) : frame;
+        return method.StartsWith("System.", StringComparison.Ordinal) || method.StartsWith("Microsoft.", StringComparison.Ordinal);
     }
 }
