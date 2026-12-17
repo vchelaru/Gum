@@ -21,7 +21,8 @@ public sealed class RenderTargetFrameLoop
     private readonly Stopwatch _frameClock;
     private double _lastFrameMilliseconds;
     private bool _isRenderingFrame;
-    private bool _hasDrawError;
+    // Type and message of the error the last frame threw while drawing; null when it did not.
+    private string? _drawErrorKey;
 
     /// <summary>Creates the loop over the device host the canvas draws with.</summary>
     public RenderTargetFrameLoop(ISharedRenderDeviceHost deviceHost, IFrameRateThrottle frameRateThrottle)
@@ -92,12 +93,11 @@ public sealed class RenderTargetFrameLoop
 
         // A draw error comes from what is drawn, which may have changed since, so every frame
         // tries again. A device error stays until the device host clears it.
-        string? previousDrawError = null;
-        if (_hasDrawError)
+        string? previousDrawErrorKey = _drawErrorKey;
+        if (_drawErrorKey != null)
         {
-            previousDrawError = _renderError.Message;
             _renderError.Message = string.Empty;
-            _hasDrawError = false;
+            _drawErrorKey = null;
         }
 
         if (!_renderError.HasErrors)
@@ -120,14 +120,13 @@ public sealed class RenderTargetFrameLoop
         }
         catch (Exception exception)
         {
-            string message = exception.ToString();
             // The same error on every retry is reported once.
-            if (message != previousDrawError)
+            _drawErrorKey = exception.GetType().FullName + ": " + exception.Message;
+            if (_drawErrorKey != previousDrawErrorKey)
             {
                 client.ReportError(exception);
             }
-            _renderError.Message = message;
-            _hasDrawError = true;
+            _renderError.Message = exception.ToString();
             client.ShowError(_renderError.ProcessedMessage);
             return false;
         }
