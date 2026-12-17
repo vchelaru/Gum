@@ -8,8 +8,8 @@ namespace XnaAndWinforms;
 /// One frame of an editor canvas, independent of the UI framework that hosts it: throttles to the
 /// requested rate, keeps the shared device's render target sized to the surface, binds and clears
 /// it, runs the client's update and draw, and hands the target to the client to present. Errors
-/// are caught and displayed through the client instead of tearing the canvas down; after an error
-/// the loop drops to a slow retry rate.
+/// are caught and displayed through the client instead of tearing the canvas down; while an error
+/// stands the loop drops to a slow retry rate, and the first frame that draws clears it.
 /// </summary>
 public sealed class RenderTargetFrameLoop
 {
@@ -21,6 +21,7 @@ public sealed class RenderTargetFrameLoop
     private readonly Stopwatch _frameClock;
     private double _lastFrameMilliseconds;
     private bool _isRenderingFrame;
+    private bool _hasDrawError;
 
     /// <summary>Creates the loop over the device host the canvas draws with.</summary>
     public RenderTargetFrameLoop(ISharedRenderDeviceHost deviceHost, IFrameRateThrottle frameRateThrottle)
@@ -35,7 +36,8 @@ public sealed class RenderTargetFrameLoop
 
     /// <summary>
     /// The frame rate the canvas aims for. The host's render pass fires at its own cadence; passes
-    /// beyond this rate are skipped. Non-positive means every pass renders.
+    /// beyond this rate are skipped. Non-positive means every pass renders. While an error stands
+    /// the loop retries at a slow rate instead.
     /// </summary>
     public float DesiredFramesPerSecond { get; set; }
 
@@ -51,17 +53,27 @@ public sealed class RenderTargetFrameLoop
     /// </summary>
     public bool TryRenderFrame(int width, int height, IRenderTargetFrameClient client)
     {
-        if (_isRenderingFrame || width < 1 || height < 1)
+        double nowMilliseconds = _frameClock.Elapsed.TotalMilliseconds;
+        float framesPerSecond = _renderError.HasErrors ? ErrorRetryFramesPerSecond : DesiredFramesPerSecond;
+        if (!_frameRateThrottle.ShouldRenderFrame(nowMilliseconds - _lastFrameMilliseconds, framesPerSecond))
         {
             return false;
         }
 
-        double nowMilliseconds = _frameClock.Elapsed.TotalMilliseconds;
-        if (!_frameRateThrottle.ShouldRenderFrame(nowMilliseconds - _lastFrameMilliseconds, DesiredFramesPerSecond))
+        return RenderFrameNow(width, height, client);
+    }
+
+    /// <summary>
+    /// Renders one frame now whatever the throttle says, unless a frame is in progress. Returns true
+    /// when a frame was drawn and presented.
+    /// </summary>
+    public bool RenderFrameNow(int width, int height, IRenderTargetFrameClient client)
+    {
+        if (_isRenderingFrame || width < 1 || height < 1)
         {
             return false;
         }
-        _lastFrameMilliseconds = nowMilliseconds;
+        _lastFrameMilliseconds = _frameClock.Elapsed.TotalMilliseconds;
 
         _isRenderingFrame = true;
         try
@@ -78,6 +90,16 @@ public sealed class RenderTargetFrameLoop
     {
         client.PreDrawUpdate();
 
+        // A draw error comes from what is drawn, which may have changed since, so every frame
+        // tries again. A device error stays until the device host clears it.
+        string? previousDrawError = null;
+        if (_hasDrawError)
+        {
+            previousDrawError = _renderError.Message;
+            _renderError.Message = string.Empty;
+            _hasDrawError = false;
+        }
+
         if (!_renderError.HasErrors)
         {
             BeginDraw(width, height);
@@ -86,7 +108,6 @@ public sealed class RenderTargetFrameLoop
         if (_renderError.HasErrors)
         {
             client.ShowError(_renderError.ProcessedMessage);
-            DesiredFramesPerSecond = ErrorRetryFramesPerSecond;
             return false;
         }
 
@@ -99,8 +120,15 @@ public sealed class RenderTargetFrameLoop
         }
         catch (Exception exception)
         {
-            client.ReportError(exception);
-            _renderError.Message = exception.ToString();
+            string message = exception.ToString();
+            // The same error on every retry is reported once.
+            if (message != previousDrawError)
+            {
+                client.ReportError(exception);
+            }
+            _renderError.Message = message;
+            _hasDrawError = true;
+            client.ShowError(_renderError.ProcessedMessage);
             return false;
         }
     }
