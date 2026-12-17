@@ -182,12 +182,12 @@ public class ElementSaveDisplayer
 
         if (instanceSave != null)
         {
-            propertyList.Add(new PropertyData("Locked", typeof(bool), new Attribute[0], null, "", !isDefault, false, null,
+            propertyList.Add(new PropertyData("Locked", typeof(bool), new Attribute[0], null, "", false, false, null,
                 ToolTipText: "When locked, the instance cannot be selected in the editor by clicking on it, and variable editing is disabled."));
 
             if (instanceOwner is ComponentSave)
             {
-                propertyList.Add(new PropertyData("IsSlot", typeof(bool), new Attribute[0], null, "", !isDefault, false, null, DisplayName: "Is Slot",
+                propertyList.Add(new PropertyData("IsSlot", typeof(bool), new Attribute[0], null, "", false, false, null, DisplayName: "Is Slot",
                     ToolTipText: "Marks this instance as a slot — a designated area that can hold child instances when this component is placed inside another component or screen."));
             }
         }
