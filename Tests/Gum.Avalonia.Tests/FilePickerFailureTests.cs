@@ -51,6 +51,14 @@ public class FilePickerFailureTests
         CreateService(pickers).SaveFile().ShouldBeNull();
     }
 
+    [AvaloniaFact]
+    public void OpenFolder_PickerFailsOtherwise_Throws()
+    {
+        RecordingFilePickers pickers = new RecordingFilePickers { Throw = new InvalidOperationException("Picker broke") };
+
+        Should.Throw<InvalidOperationException>(() => CreateService(pickers).OpenFolder());
+    }
+
     private static AvaloniaDialogService CreateService(RecordingFilePickers pickers)
     {
         Window mainWindow = new Window();

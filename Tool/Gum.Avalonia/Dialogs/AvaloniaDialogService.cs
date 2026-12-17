@@ -9,6 +9,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Gum.Avalonia.Diagnostics;
+using Gum.Diagnostics;
 using Gum.Services.Dialogs;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -227,8 +228,10 @@ public class AvaloniaDialogService : IDialogService
             }
             return task.GetAwaiter().GetResult();
         }
-        catch (ArgumentException)
+        catch (ArgumentException exception)
         {
+            // Logged so a bug of ours (a bad filter) is not hidden behind the cancel.
+            ToolLog.WriteException("picker selection treated as cancel", exception);
             return cancelled;
         }
     }
