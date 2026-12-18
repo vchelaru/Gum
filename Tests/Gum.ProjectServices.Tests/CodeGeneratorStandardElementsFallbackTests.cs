@@ -15,7 +15,7 @@ namespace Gum.ProjectServices.Tests;
 
 /// <summary>
 /// Tests for <see cref="CodeGenerator.GenerateStandardElementsFallbackCode"/>: the per-project
-/// codegen that embeds a project's Standard Element definitions as XML and registers them with
+/// codegen that embeds a project's Standard Element definitions (JSON from syntax version 5, XML before) and registers them with
 /// <see cref="Gum.Managers.ObjectFinder.RegisterFallbackStandardElements"/> via a
 /// <c>[ModuleInitializer]</c>, so Standard-Element-owned category/state assignments (e.g. a
 /// NineSlice's ColorCategoryState) still work in code-only games (issue #3505).
@@ -237,14 +237,32 @@ public class CodeGeneratorStandardElementsFallbackTests : BaseTestClass
     }
 
     [Fact]
-    public void GenerateStandardElementsFallbackCode_XmlProject_KeepsXmlSerializer()
+    public void GenerateStandardElementsFallbackCode_XmlProject_EmbedsJsonReadByJsonSerializer()
+    {
+        // The embedded data need not match the project's file format; XmlSerializer crashes NativeAOT games before Main (#9357).
+        GumProjectSave project = Project;
+        project.FullFileName = "C:/MyGame/Content/GumProject.gumx";
+        AddNineSliceWithColorCategory(project);
+
+        string? code = CreateCodeGenerator().GenerateStandardElementsFallbackCode(
+            project,
+            new CodeOutputProjectSettings { OutputLibrary = OutputLibrary.GumForms, RootNamespace = "MyGame", SyntaxVersion = "8" });
+
+        code.ShouldNotBeNull();
+        code.ShouldContain("GumJsonFileSerializer.DeserializeElement<StandardElementSave>(");
+        code.ShouldNotContain("XmlSerializer");
+        code.ShouldNotContain("System.Xml");
+    }
+
+    [Fact]
+    public void GenerateStandardElementsFallbackCode_XmlProjectBelowSyntaxVersion5_KeepsXmlSerializer()
     {
         GumProjectSave project = Project;
         project.FullFileName = "C:/MyGame/Content/GumProject.gumx";
 
         string? code = CreateCodeGenerator().GenerateStandardElementsFallbackCode(
             project,
-            new CodeOutputProjectSettings { OutputLibrary = OutputLibrary.GumForms, RootNamespace = "MyGame", SyntaxVersion = "8" });
+            new CodeOutputProjectSettings { OutputLibrary = OutputLibrary.GumForms, RootNamespace = "MyGame", SyntaxVersion = "4" });
 
         code.ShouldNotBeNull();
         code.ShouldContain("GumFileSerializer.GetCompactSerializer(typeof(List<StandardElementSave>))");
