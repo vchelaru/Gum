@@ -65,6 +65,8 @@ MyButton.IsFocused = true;
 
 Note that TextBox and PasswordBox automatically have IsFocused set to true when clicked on.
 
+Each move raises LostFocus on the control losing focus and then GotFocus on the control receiving it. See [Focus Events](common-control-events.md#focus-events-all-controls).
+
 Controls can be skipped when tabbed by setting `GamepadTabbingFocusBehavior`. For example the following code results in a button being skipped if it receives focus from tabbing:
 
 ```csharp
