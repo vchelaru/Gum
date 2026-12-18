@@ -37,6 +37,7 @@ public class NewProjectLogicTests
     private readonly Mock<IDefaultFontBundler> _defaultFontBundler = new();
     private readonly Mock<IDeleteLogic> _deleteLogic = new();
     private readonly Mock<INewProjectLocationSettings> _locationSettings = new();
+    private readonly Mock<Gum.Undo.IUndoManager> _undoManager = new();
     private readonly NewProjectLogic _logic;
 
     public NewProjectLogicTests()
@@ -58,7 +59,8 @@ public class NewProjectLogicTests
             _selectedState.Object,
             _defaultFontBundler.Object,
             _deleteLogic.Object,
-            _locationSettings.Object);
+            _locationSettings.Object,
+            _undoManager.Object);
     }
 
     private Action<NewProjectDialogViewModel>? _dialogInitializer;
@@ -338,6 +340,37 @@ public class NewProjectLogicTests
 
         _themeImporter.Verify(x => x.ImportThemeAsync(It.IsAny<string>(), It.IsAny<bool>()), Times.Never);
         _projectCommands.Verify(x => x.AddScreen(It.IsAny<ScreenSave>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task CreateNewProjectAsync_ClearsTheUndoHistory_AfterAddingTheStartingScreen()
+    {
+        SetUpDialog(accepted: true);
+        List<string> calls = RecordStartingScreenAndHistoryCalls();
+
+        await _logic.CreateNewProjectAsync();
+
+        calls.ShouldBe(new[] { "AddScreen", "ClearAll", "Broadcast" });
+    }
+
+    [Fact]
+    public async Task CreateNewProjectAsync_WithACodeProject_ClearsTheUndoHistory_AfterAddingTheStartingScreen()
+    {
+        await SetUpCreatedCodeProject(new GumProjectSave { FullFileName = CreatedGumProject });
+        List<string> calls = RecordStartingScreenAndHistoryCalls();
+
+        await _logic.CreateNewProjectAsync();
+
+        calls.ShouldBe(new[] { "AddScreen", "ClearAll", "Broadcast" });
+    }
+
+    private List<string> RecordStartingScreenAndHistoryCalls()
+    {
+        List<string> calls = new List<string>();
+        _projectCommands.Setup(x => x.AddScreen(It.IsAny<ScreenSave>())).Callback(() => calls.Add("AddScreen"));
+        _undoManager.Setup(x => x.ClearAll()).Callback(() => calls.Add("ClearAll"));
+        _undoManager.Setup(x => x.BroadcastUndosChanged()).Callback(() => calls.Add("Broadcast"));
+        return calls;
     }
 
     [Fact]

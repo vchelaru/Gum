@@ -82,13 +82,20 @@ public class TreeScenarioTests
         tree.SelectedState.SelectedElement.ShouldBeSameAs(toggle);
         File.Exists(Path.Combine(tree.Project.ProjectFolder, "Components", "Controls", "Toggle.gucx")).ShouldBeTrue();
 
-        // Adding an element records no undo (per-element history starts with the element), so
-        // Ctrl+Z and Ctrl+Y must leave everything as it is.
+        // Adding an element is one undo step: Ctrl+Z removes Toggle from the tree and disk, Ctrl+Y
+        // brings both back, selected.
         ProjectFileSnapshot added = tree.SnapshotFiles();
         tree.Undo();
+        tree.Input.Layout();
+        tree.Project.Project.Components.ShouldBeEmpty();
+        tree.ChildTexts(tree.FolderNode("Components", "Controls")).ShouldBeEmpty();
+        File.Exists(Path.Combine(tree.Project.ProjectFolder, "Components", "Controls", "Toggle.gucx")).ShouldBeFalse();
         tree.Redo();
-        tree.SnapshotFiles().ShouldMatch(added, "an add with no undo history should survive Ctrl+Z");
+        tree.Input.Layout();
+        tree.SnapshotFiles().ShouldMatch(added, "redoing the add should restore its files");
         tree.Project.Project.Components.ShouldHaveSingleItem().ShouldBeSameAs(toggle);
+        tree.ChildTexts(tree.FolderNode("Components", "Controls")).ShouldBe(new[] { "Toggle" });
+        tree.SelectedState.SelectedElement.ShouldBeSameAs(toggle);
 
         tree.AssertOracles();
     }

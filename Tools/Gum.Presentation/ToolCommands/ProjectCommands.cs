@@ -7,6 +7,7 @@ using Gum.Services;
 using Gum.Plugins;
 using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.ProjectServices.Editing;
+using Gum.Undo;
 
 namespace Gum.ToolCommands;
 
@@ -22,6 +23,8 @@ public class ProjectCommands : ICopyPasteProjectCommands
     private readonly IStandardElementsManagerGumTool _standardElementsManagerGumTool;
     private readonly IPluginManager _pluginManager;
     private readonly IElementCreationLogic _elementCreationLogic;
+    private readonly IUndoManager _undoManager;
+    private readonly IDeleteLogic _deleteLogic;
 
     #endregion
 
@@ -32,7 +35,9 @@ public class ProjectCommands : ICopyPasteProjectCommands
         IProjectState projectState,
         IStandardElementsManagerGumTool standardElementsManagerGumTool,
         IPluginManager pluginManager,
-        IElementCreationLogic elementCreationLogic)
+        IElementCreationLogic elementCreationLogic,
+        IUndoManager undoManager,
+        IDeleteLogic deleteLogic)
     {
         _selectedState = selectedState;
         _guiCommands = guiCommands;
@@ -42,6 +47,8 @@ public class ProjectCommands : ICopyPasteProjectCommands
         _standardElementsManagerGumTool = standardElementsManagerGumTool;
         _pluginManager = pluginManager;
         _elementCreationLogic = elementCreationLogic;
+        _undoManager = undoManager;
+        _deleteLogic = deleteLogic;
     }
     
     #region Screens
@@ -60,8 +67,14 @@ public class ProjectCommands : ICopyPasteProjectCommands
         return screenSave;
     }
 
-    public void AddScreen(ScreenSave screenSave)
+    /// <inheritdoc/>
+    public void AddScreen(ScreenSave screenSave) => AddScreen(screenSave, "Add");
+
+    /// <inheritdoc/>
+    public void AddScreen(ScreenSave screenSave, string historyVerb)
     {
+        using UndoLock undoLock = _undoManager.RequestLock();
+        _deleteLogic.RecordUndoableAdd(screenSave, historyVerb);
         _elementCreationLogic.AddScreen(_projectManager.GetLoadedProject(), screenSave);
         _standardElementsManagerGumTool.FixCustomTypeConverters(screenSave);
 
@@ -75,8 +88,14 @@ public class ProjectCommands : ICopyPasteProjectCommands
 
     #region Component
 
-    public void AddComponent(ComponentSave componentSave)
+    /// <inheritdoc/>
+    public void AddComponent(ComponentSave componentSave) => AddComponent(componentSave, "Add");
+
+    /// <inheritdoc/>
+    public void AddComponent(ComponentSave componentSave, string historyVerb)
     {
+        using UndoLock undoLock = _undoManager.RequestLock();
+        _deleteLogic.RecordUndoableAdd(componentSave, historyVerb);
         _elementCreationLogic.AddComponent(_projectState.GetLoadedProject(), componentSave);
 
         _fileCommands.TryAutoSaveProject();

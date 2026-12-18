@@ -34,7 +34,7 @@ If a variable is set, then its value is updated and the icon appears. Variables 
 
 A changed variable can be restored to default.
 
-Any change can be undone with the CTRL+Z key combination if the variable was previously set to its default value. CTRL+Z undoes the newest change in the project, whatever is selected, and selects the element it changed. The History tab lists every change in the project, each row starting with the element or behavior it changed. Deleting a screen, component or behavior is a change too: Ctrl+Z brings it back, with the files the delete removed.
+Any change can be undone with the CTRL+Z key combination if the variable was previously set to its default value. CTRL+Z undoes the newest change in the project, whatever is selected, and selects the element it changed. The History tab lists every change in the project, each row starting with the element or behavior it changed. Adding, duplicating or deleting a screen, component or behavior is a change too: Ctrl+Z undoes it, removing or bringing back its files, and Ctrl+Y redoes it. Creating a new project starts with an empty history.
 
 <figure><img src="../../.gitbook/assets/15_04 27 13.gif" alt=""><figcaption><p>If a variable was previously its default value, an undo restores the default value</p></figcaption></figure>
 

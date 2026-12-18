@@ -6,6 +6,7 @@ using Gum.ProjectServices;
 using Gum.Services.Dialogs;
 using Gum.ToolCommands;
 using Gum.ToolStates;
+using Gum.Undo;
 using GumFormsPlugin.Services;
 using System;
 using System.IO;
@@ -35,6 +36,7 @@ public class NewProjectLogic : INewProjectLogic
     private readonly IDefaultFontBundler _defaultFontBundler;
     private readonly IDeleteLogic _deleteLogic;
     private readonly INewProjectLocationSettings _locationSettings;
+    private readonly IUndoManager _undoManager;
 
     public NewProjectLogic(
         IProjectManager projectManager,
@@ -45,7 +47,8 @@ public class NewProjectLogic : INewProjectLogic
         ISelectedState selectedState,
         IDefaultFontBundler defaultFontBundler,
         IDeleteLogic deleteLogic,
-        INewProjectLocationSettings locationSettings)
+        INewProjectLocationSettings locationSettings,
+        IUndoManager undoManager)
     {
         _projectManager = projectManager;
         _dialogService = dialogService;
@@ -56,6 +59,7 @@ public class NewProjectLogic : INewProjectLogic
         _defaultFontBundler = defaultFontBundler;
         _deleteLogic = deleteLogic;
         _locationSettings = locationSettings;
+        _undoManager = undoManager;
     }
 
     /// <inheritdoc/>
@@ -127,7 +131,15 @@ public class NewProjectLogic : INewProjectLogic
 
         ScreenSave startingScreen = new() { Name = StartingScreenName };
         _projectCommands.AddScreen(startingScreen);
+        StartWithEmptyHistory();
         _selectedState.SelectedScreen = startingScreen;
+    }
+
+    // Creating a project is not undoable, so the steps its own adds recorded (the starting screen) are dropped.
+    private void StartWithEmptyHistory()
+    {
+        _undoManager.ClearAll();
+        _undoManager.BroadcastUndosChanged();
     }
 
     // The project file at this path, in either format, if there is one.
@@ -187,6 +199,7 @@ public class NewProjectLogic : INewProjectLogic
         {
             _projectCommands.AddScreen(startingScreen);
         }
+        StartWithEmptyHistory();
         _selectedState.SelectedScreen = startingScreen;
     }
 

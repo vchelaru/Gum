@@ -44,7 +44,7 @@ public class DeleteUndoScreenshotTests
     });
 
     // The tree and History windows side by side under a banner naming the state.
-    private static void SaveLabeled(Window treeWindow, Window historyWindow, string label, string name)
+    internal static void SaveLabeled(Window treeWindow, Window historyWindow, string label, string name)
     {
         ScreenshotWindow.Pump(treeWindow);
         ScreenshotWindow.Pump(historyWindow);

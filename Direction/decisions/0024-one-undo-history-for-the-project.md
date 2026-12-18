@@ -32,5 +32,5 @@ The project has one time-ordered undo history (`UndoHistory`).
 Undo order matches the order of edits, and the attachment special cases are gone: per-target history
 dictionaries, the strategy dispatch on selection, and the behavior-rename snapshot rewrite. Rows in the
 History tab name their target. Deleting a screen, component or behavior is a project-only step in this history
-(#9327 phase 2); the deleted object's older steps stay, since only undoing the delete reaches them. The cap of 300 steps now covers the whole
+(#9327 phase 2), and so are adding and duplicating one (#9348); the deleted object's older steps stay, since only undoing the delete reaches them. The cap of 300 steps now covers the whole
 project instead of each element.

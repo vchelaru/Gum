@@ -93,20 +93,26 @@ public class FileCommands : IFileCommands
     public void MoveToRecycleBin(IReadOnlyList<FilePath> filePaths) =>
         MoveToRecycleBin(filePaths, () => _recycleBinService.MoveToRecycleBin(filePaths));
 
-    // How many RecordRecyclesForUndo scopes are open.
-    private int _undoableRecycleScopes;
+    // Where each recycled file's undo change goes, innermost scope last.
+    private readonly List<Action<ProjectUndoChange>> _recycleSinks = new List<Action<ProjectUndoChange>>();
 
-    public IDisposable RecordRecyclesForUndo()
+    public IDisposable RecordRecyclesForUndo() =>
+        CollectRecycles(change => _undoManager.Value.RecordProjectChange(change.Undo, change.Redo));
+
+    public IDisposable CollectRecycles(ICollection<ProjectUndoChange> recycled) => CollectRecycles(recycled.Add);
+
+    private IDisposable CollectRecycles(Action<ProjectUndoChange> sink)
     {
-        _undoableRecycleScopes++;
-        return new UndoLock(() => _undoableRecycleScopes--);
+        _recycleSinks.Add(sink);
+        return new UndoLock(() => _recycleSinks.Remove(sink));
     }
 
     // A head's trash can fail with any exception type (e.g. Win32Exception when Linux has no gio), so
     // failures are reported here and surfaced as IOException, the one type callers handle.
     private void MoveToRecycleBin(IReadOnlyList<FilePath> filePaths, Action moveToRecycleBin)
     {
-        List<RecycledFile> recycled = _undoableRecycleScopes > 0
+        Action<ProjectUndoChange>? sink = _recycleSinks.LastOrDefault();
+        List<RecycledFile> recycled = sink != null
             ? filePaths.Select(RecycledFile.Capture).OfType<RecycledFile>().ToList()
             : new List<RecycledFile>();
         try
@@ -114,9 +120,9 @@ public class FileCommands : IFileCommands
             moveToRecycleBin();
             foreach (RecycledFile file in recycled)
             {
-                _undoManager.Value.RecordProjectChange(
+                sink!(new ProjectUndoChange(
                     () => file.Restore(_fileWatchIgnoreList, _outputManager),
-                    () => file.RecycleAgain(MoveToRecycleBin));
+                    () => file.RecycleAgain(MoveToRecycleBin)));
             }
         }
         catch (Exception exception)

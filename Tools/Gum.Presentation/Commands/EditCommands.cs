@@ -411,6 +411,8 @@ public class EditCommands : IEditCommands
             var behavior = new BehaviorSave();
             behavior.Name = name;
 
+            using UndoLock undoLock = _undoManager.RequestLock();
+            _deleteLogic.RecordUndoableAdd(behavior);
             var gumProject = _projectManager.GetLoadedProject();
             gumProject.BehaviorReferences.Add(new BehaviorReference { Name = name });
             gumProject.Behaviors.Add(behavior);
@@ -516,7 +518,7 @@ public class EditCommands : IEditCommands
                 // Before the add, so the copy's sidecar files exist when ElementAdd handlers run.
                 _pluginManager.ElementDuplicate(element, newScreen);
 
-                _projectCommands.AddScreen(newScreen);
+                _projectCommands.AddScreen(newScreen, "Duplicate");
             }
         }
         else if (element is ComponentSave elementAsComponent)
@@ -552,7 +554,7 @@ public class EditCommands : IEditCommands
                 // Before the add, so the copy's sidecar files exist when ElementAdd handlers run.
                 _pluginManager.ElementDuplicate(element, newComponent);
 
-                _projectCommands.AddComponent(newComponent);
+                _projectCommands.AddComponent(newComponent, "Duplicate");
             }
         }
 

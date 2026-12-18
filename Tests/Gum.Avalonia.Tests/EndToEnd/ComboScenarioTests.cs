@@ -107,8 +107,8 @@ public class ComboScenarioTests
         RedoEverything(tree, undone);
         tree.SnapshotFiles().ShouldMatch(finished, "redoing every element should restore the finished files");
 
-        // IconButton derives from Button again, and then Button is deleted. Deleting an element
-        // records no undo, so this comes after the undo and redo checks.
+        // IconButton derives from Button again, and then Button is deleted. This comes after the undo
+        // and redo checks, which cover the edits above.
         tree.Click(tree.NodeFor(Component(tree, "IconButton")));
         grid.PickComboItem("BaseType", "Button");
         string? deleteMessage = null;
@@ -265,10 +265,10 @@ public class ComboScenarioTests
         VariableGridHarness.StoredValue(grid.ReadSaved(Screen(tree, "Menu")), "Box.X").ShouldBe(30f);
         ProjectOracles.AssertCheckClean(tree.Project.ProjectFilePath);
 
-        // The replacement is one undo step in Menu; the new component stays (adding an element
-        // records no undo).
+        // The replacement and the new component are one undo step.
         tree.Click(tree.NodeFor(Screen(tree, "Menu")));
         tree.Undo();
+        tree.Project.Project.Components.Select(component => component.Name).ShouldBe(new[] { "Card" });
         File.ReadAllText(menuFile).ShouldBe(menuBeforePromotion);
         tree.ChildTexts(tree.NodeFor(Screen(tree, "Menu"))).ShouldBe(new[] { "Box", "Caption" });
         tree.ChildTexts(tree.NodeFor(Instance(Screen(tree, "Menu"), "Box"))).ShouldBe(new[] { "Label" });

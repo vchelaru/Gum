@@ -11,9 +11,17 @@ namespace Gum.Logic;
 /// </summary>
 public interface ICopyPasteProjectCommands
 {
+    /// <summary>Adds the screen as one undo step (History text <c>Add screen: Name</c>) and saves it.</summary>
     void AddScreen(ScreenSave screenSave);
 
+    /// <summary>Adds the screen as one undo step whose History text starts with <paramref name="historyVerb"/>.</summary>
+    void AddScreen(ScreenSave screenSave, string historyVerb);
+
+    /// <summary>Adds the component as one undo step (History text <c>Add component: Name</c>), saves and selects it.</summary>
     void AddComponent(ComponentSave componentSave);
+
+    /// <summary>Adds the component as one undo step whose History text starts with <paramref name="historyVerb"/>.</summary>
+    void AddComponent(ComponentSave componentSave, string historyVerb);
 
     void PrepareNewComponentSave(ComponentSave componentSave, string componentName, string baseType = "Container");
 }

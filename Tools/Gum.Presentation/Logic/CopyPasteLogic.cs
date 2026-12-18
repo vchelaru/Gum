@@ -1283,11 +1283,11 @@ public class CopyPasteLogic : ICopyPasteLogic
 
         if (toAdd is ScreenSave screenToAdd)
         {
-            _projectCommands.AddScreen(screenToAdd);
+            _projectCommands.AddScreen(screenToAdd, "Paste");
         }
         else
         {
-            _projectCommands.AddComponent((ComponentSave)toAdd);
+            _projectCommands.AddComponent((ComponentSave)toAdd, "Paste");
         }
 
         _selectedState.SelectedElement = toAdd;
