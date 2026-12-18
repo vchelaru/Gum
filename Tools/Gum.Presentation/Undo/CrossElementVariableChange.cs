@@ -63,6 +63,14 @@ public class CrossElementVariableChange
     public string RootName => (BeforeList ?? AfterList)?.GetRootName() ?? (After ?? Before)!.GetRootName();
 
     /// <summary>
+    /// Whether the change did anything: its before and after copies differ. Queued changes that all did nothing make no
+    /// undo step of their own, so a cancelled or no-op action leaves no empty step.
+    /// </summary>
+    public bool ChangesAnything => BeforeList != null || AfterList != null
+        ? !ToolsUtilities.FileManager.AreSaveObjectsEqual(BeforeList, AfterList)
+        : !ToolsUtilities.FileManager.AreSaveObjectsEqual(Before, After);
+
+    /// <summary>
     /// Copies <paramref name="variable"/> as <see cref="Before"/>. Call before the change; a removal
     /// needs nothing more, a modification calls <see cref="CaptureAfter"/> once it is done.
     /// </summary>

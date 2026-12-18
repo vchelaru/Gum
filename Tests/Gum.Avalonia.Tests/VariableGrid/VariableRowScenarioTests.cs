@@ -101,13 +101,13 @@ public class VariableRowScenarioTests
         InstanceSave iconInstance = grid.Project.AddInstance(button, "IconInstance", "Icon");
         button.DefaultState!.SetValue("IconInstance.LooksState", "Deleted", "Looks");
         grid.Select(button);
-        int historyBefore = grid.UndoManager.CurrentElementHistory!.Actions.Count;
+        int historyBefore = grid.UndoManager.History.Actions.Count;
 
         grid.Select(iconInstance);
 
         grid.ComboText("LooksState").ShouldBe("Deleted");
         VariableGridHarness.StoredValue(button, "IconInstance.LooksState").ShouldBe("Deleted");
-        grid.UndoManager.CurrentElementHistory!.Actions.Count.ShouldBe(historyBefore);
+        grid.UndoManager.History.Actions.Count.ShouldBe(historyBefore);
 
         grid.PickComboItem("LooksState", "Small");
 
@@ -124,7 +124,7 @@ public class VariableRowScenarioTests
         InstanceSave label = grid.Project.AddInstance(button, "Label", "Text");
         button.DefaultState!.SetValue("Label.Font", "Not Installed Sans", "string");
         grid.Select(button);
-        int historyBefore = grid.UndoManager.CurrentElementHistory!.Actions.Count;
+        int historyBefore = grid.UndoManager.History.Actions.Count;
 
         grid.Select(label);
 
@@ -132,7 +132,7 @@ public class VariableRowScenarioTests
         // The font field is editable, so it shows the name as text and lists only installed families.
         grid.Combo("Font").Items.Cast<object?>().ShouldBe(new object?[] { "Arial", "Verdana" });
         VariableGridHarness.StoredValue(button, "Label.Font").ShouldBe("Not Installed Sans");
-        grid.UndoManager.CurrentElementHistory!.Actions.Count.ShouldBe(historyBefore);
+        grid.UndoManager.History.Actions.Count.ShouldBe(historyBefore);
 
         grid.PickComboItem("Font", "Verdana");
 
@@ -202,10 +202,10 @@ public class VariableRowScenarioTests
         ComponentSave button = grid.Project.AddComponent("Button");
         grid.Select(button);
         grid.TypeAndEnter("Height", "44");
-        int historyBefore = grid.UndoManager.CurrentElementHistory!.Actions.Count;
+        int historyBefore = grid.UndoManager.History.Actions.Count;
 
         grid.TypeAndEnter("Height", "44");
 
-        grid.UndoManager.CurrentElementHistory!.Actions.Count.ShouldBe(historyBefore);
+        grid.UndoManager.History.Actions.Count.ShouldBe(historyBefore);
     }
 }

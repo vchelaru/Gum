@@ -475,7 +475,7 @@ public class FileChangeReloadDependentsTests : BaseTestClass
         _undo = undoManager;
         RebuildReactionLogic();
 
-        // Other reads nothing; its own history holds the value it started with.
+        // Other reads nothing; its step holds the value it started with.
         using (undoManager.RequestLock(otherElement))
         {
             otherElement.DefaultState.Variables.Add(new VariableSave { Name = "Width", Type = "float", Value = 80f, SetsValue = true });
@@ -567,10 +567,11 @@ public class FileChangeReloadDependentsTests : BaseTestClass
             }
         }
 
-        // The element that reads nothing still undoes to its own value.
-        selected = otherElement;
-        undoManager.RecordState();
-        undoManager.PerformUndo();
+        // The element that reads nothing still undoes to its own value: its step is the oldest in the one history.
+        while (undoManager.CanUndo())
+        {
+            undoManager.PerformUndo();
+        }
         otherElement.DefaultState.Variables.Any(v => v.Name == "Width").ShouldBeFalse(description + ": " + steps);
         otherElement.DefaultState.Variables.First(v => v.Name == "Primary.FillRed").Value.ShouldBe(21, description + ": " + steps);
     }

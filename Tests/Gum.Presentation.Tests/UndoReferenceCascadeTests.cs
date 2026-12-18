@@ -249,7 +249,7 @@ public class UndoReferenceCascadeTests : BaseTestClass
         }
     }
 
-    private int HistoryCount => _undo.CurrentElementHistory?.Actions.Count ?? 0;
+    private int HistoryCount => _undo.History.Actions.Count;
 
     [Theory]
     [InlineData(true, true)]
@@ -928,7 +928,7 @@ public class UndoReferenceCascadeTests : BaseTestClass
         _undo.PerformRedo();
         _comp.DefaultState.Variables.First(item => item.Name == "Source.X").Value.ShouldBe(5f);
         HistoryCount.ShouldBe(1);
-        _undo.CurrentElementHistory!.UndoIndex.ShouldBe(0);
+        _undo.History.UndoIndex.ShouldBe(0);
     }
 
     [Fact]

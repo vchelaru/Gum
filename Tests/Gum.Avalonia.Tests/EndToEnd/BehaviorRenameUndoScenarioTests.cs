@@ -92,10 +92,13 @@ public class BehaviorRenameUndoScenarioTests
         Rename(tree, "B2");
         compA.Behaviors.Select(item => item.BehaviorName).ShouldBe(new[] { "B2" }, "the rename follows the reference");
 
+        // One history: the rename is the newest step, so it undoes before the two component steps.
         tree.Click(tree.NodeFor(compA));
         tree.Undo();
         tree.Undo();
+        tree.Undo();
         compA.Behaviors.ShouldBeEmpty("both component steps were undone");
+        tree.Redo();
         tree.Redo();
         tree.Redo();
 

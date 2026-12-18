@@ -6,7 +6,7 @@ using System.ComponentModel.Composition;
 namespace Gum.Plugins.Undos
 {
     /// <summary>
-    /// The History tab, shared by both heads: the selected element's undo history in an
+    /// The History tab, shared by both heads: the project's undo history in an
     /// <see cref="UndosViewModel"/>. Each head supplies the view (TabViewRegistry).
     /// </summary>
     [Export(typeof(PluginBase))]

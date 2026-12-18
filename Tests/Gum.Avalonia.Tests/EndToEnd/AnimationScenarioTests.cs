@@ -398,7 +398,7 @@ public class AnimationScenarioTests
         editor.AddStateKeyframe($"{Category}/Pressed");
         editor.AddStateKeyframe($"{Category}/Released");
         ProjectFileSnapshot start = editor.StartScenario();
-        int undoActions = editor.UndoManager.CurrentElementHistory.ShouldNotBeNull().Actions.Count;
+        int undoActions = editor.UndoManager.History.Actions.Count;
 
         editor.TypeAndEnter(editor.TimelineTimeBox, "0.25");
         editor.ViewModel.DisplayedAnimationTime.ShouldBe(0.25, tolerance: 0.0001);
@@ -414,7 +414,7 @@ public class AnimationScenarioTests
         editor.ViewModel.IsPlaying.ShouldBeFalse();
         editor.PlayButton.Content.ShouldBe("▶ Play");
         editor.SnapshotFiles().ShouldMatch(start, "scrubbing and playing are not edits");
-        editor.UndoManager.CurrentElementHistory!.Actions.Count.ShouldBe(undoActions, "scrubbing and playing record no undo");
+        editor.UndoManager.History.Actions.Count.ShouldBe(undoActions, "scrubbing and playing record no undo");
 
         editor.AssertOracles();
     }

@@ -85,7 +85,7 @@ public class TimelineEndToEndTests
         editor.Click(editor.RowFor(editor.KeyframeList, released));
         editor.TypeAndEnter(editor.DetailTimeBox, "2");
         released.Time.ShouldBe(2f);
-        int actionsAfterEdit = editor.UndoManager.CurrentElementHistory.ShouldNotBeNull().Actions.Count;
+        int actionsAfterEdit = editor.UndoManager.History.Actions.Count;
 
         editor.Click(editor.TimelineTimeBox);
         editor.TimelineTimeBox.SelectAll();
@@ -95,7 +95,7 @@ public class TimelineEndToEndTests
         }
         editor.Layout();
         editor.ViewModel.DisplayedAnimationTime.ShouldBe(0.5, tolerance: 0.0001);
-        editor.UndoManager.CurrentElementHistory!.Actions.Count.ShouldBe(actionsAfterEdit, "typing a time records no undo");
+        editor.UndoManager.History.Actions.Count.ShouldBe(actionsAfterEdit, "typing a time records no undo");
 
         editor.Press(Key.Z, PhysicalKey.Z, RawInputModifiers.Control);
 

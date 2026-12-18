@@ -9,11 +9,12 @@ using System.Threading.Tasks;
 namespace Gum.Undo;
 public interface IUndoManager
 {
-    ElementHistory? CurrentElementHistory { get; }
-    BehaviorHistory? CurrentBehaviorHistory { get; }
+    /// <summary>The project's one undo history, every element, behavior and project-only step in the order recorded.</summary>
+    UndoHistory History { get; }
 
     event EventHandler<UndoOperationEventArgs> UndosChanged;
 
+    /// <summary>Records a step for each element and behavior that changed since its baseline. A no-op while locks are held.</summary>
     void RecordUndo();
 
     void BroadcastUndosChanged();
@@ -23,28 +24,28 @@ public interface IUndoManager
     /// <summary>
     /// As <see cref="RequestLock()"/>, for a change made to <paramref name="element"/> while it is
     /// not necessarily the selected element (a tree drop into another element, say). The change
-    /// records in that element's own history when the lock is released. Must be requested before
+    /// records as a step of that element when the lock is released. Must be requested before
     /// the element is changed. For the selected element this is the same as a plain lock.
     /// </summary>
     UndoLock RequestLock(ElementSave element);
 
     void ClearAll();
 
-    /// <summary>Frees a deleted element's history.</summary>
+    /// <summary>Removes a deleted element's steps from the history.</summary>
     void DiscardHistory(ElementSave element);
 
-    /// <summary>Frees a deleted behavior's history.</summary>
+    /// <summary>Removes a deleted behavior's steps from the history.</summary>
     void DiscardHistory(BehaviorSave behavior);
 
     /// <summary>
     /// Reacts to a project load. Reopening the file that was already open (an import or Add Forms
-    /// saves and reopens the project) keeps the history of every element and behavior the reload
+    /// saves and reopens the project) keeps the steps of every element and behavior the reload
     /// left unchanged, moved onto the reloaded objects; anything else clears all history.
     /// </summary>
     void HandleProjectLoaded(GumProjectSave project);
 
+    /// <summary>Records the selected element's and behavior's baselines, which the next record compares against.</summary>
     void RecordState();
-    void RecordBehaviorState();
     /// <summary>
     /// Records the current state of a specific behavior for undo purposes, bypassing the
     /// undo lock. Use this when the caller is already inside an undo lock but must capture
@@ -52,16 +53,9 @@ public interface IUndoManager
     /// that may not be the currently selected one).
     /// </summary>
     void RecordBehaviorState(BehaviorSave behavior);
-    void RecordBehaviorUndo();
 
     void ApplyUndoSnapshotToElement(UndoSnapshot undoSnapshot, ElementSave toApplyTo, bool propagateNameChanges);
 
-    /// <summary>
-    /// Records variable changes made on OTHER elements as part of the selected element's current edit,
-    /// so undoing that edit reverses them and redoing it re-applies them. Call while holding the
-    /// <see cref="RequestLock()"/> that brackets the edit; the changes attach to the action recorded
-    /// when the lock is released. Ignored when no lock is held. See ADR 0016.
-    /// </summary>
     /// <summary>
     /// Brings every undo and redo snapshot of the changed elements up to date with values written outside
     /// an undoable edit (a reference re-evaluated after a reload from disk). The history stays; undoing an
@@ -76,14 +70,13 @@ public interface IUndoManager
     /// </summary>
     void RewriteTokenReferenceInSnapshots(string oldReference, string newReference);
 
-    void RecordCrossElementVariableChanges(IEnumerable<CrossElementVariableChange> changes);
-
     /// <summary>
-    /// As <see cref="RecordCrossElementVariableChanges"/>, but the changes make an action of the selected element
-    /// even when that element itself did not change, so a change that touches only other elements (a design token
-    /// re-bake) is still one undo step. Ignored when no lock is held or nothing is selected.
+    /// Records variable changes made on OTHER elements as part of the current edit, so undoing that edit reverses them
+    /// and redoing it re-applies them. Call while holding the <see cref="RequestLock()"/> that brackets the edit; the
+    /// changes join the first element step recorded when the lock is released, or, with none, make a project-only step
+    /// when any of them changed something. Ignored when no lock is held. See ADR 0016.
     /// </summary>
-    void RecordCrossElementVariableChangesAsAction(IEnumerable<CrossElementVariableChange> changes);
+    void RecordCrossElementVariableChanges(IEnumerable<CrossElementVariableChange> changes);
 
     /// <summary>
     /// Notes that the selected element's animation was renamed, so undoing the action recorded when the
@@ -94,8 +87,8 @@ public interface IUndoManager
 
     /// <summary>
     /// Notes a change to the project (not to an element) made under the held <see cref="RequestLock()"/>, so undoing the
-    /// action recorded when the lock is released runs <paramref name="undo"/> and redoing it runs <paramref name="redo"/>.
-    /// Ignored when no lock is held.
+    /// step recorded when the lock is released runs <paramref name="undo"/> and redoing it runs <paramref name="redo"/>. With no
+    /// element changed it is a project-only step. Ignored when no lock is held.
     /// </summary>
     void RecordProjectChange(System.Action undo, System.Action redo);
 

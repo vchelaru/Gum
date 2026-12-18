@@ -142,25 +142,25 @@ public class VariableFocusLossScenarioTests
         (string member, Func<Control> focusTarget, Action edit) = arm;
         string variableName = "Item." + member;
         object? before = Stored(grid, variableName);
-        int historyCount = grid.UndoManager.CurrentElementHistory?.Actions.Count ?? 0;
+        int historyCount = grid.UndoManager.History.Actions.Count;
 
         edit();
         object? edited = Stored(grid, variableName);
         edited.ShouldNotBe(before, $"the {editor} edit should store a value");
-        grid.UndoManager.CurrentElementHistory!.Actions.Count.ShouldBe(historyCount + 1, "the edit records one history entry");
+        grid.UndoManager.History.Actions.Count.ShouldBe(historyCount + 1, "the edit records one history entry");
 
         Focus(grid, focusTarget());
         grid.Undo();
         Leave(grid, leaveBy);
         Stored(grid, variableName).ShouldBe(before, "leaving the field after the undo should not write its text back");
-        grid.UndoManager.CurrentElementHistory!.Actions.Count.ShouldBe(historyCount + 1, "leaving records no history entry");
+        grid.UndoManager.History.Actions.Count.ShouldBe(historyCount + 1, "leaving records no history entry");
         grid.UndoManager.CanRedo().ShouldBeTrue("leaving should not discard the redo");
 
         Focus(grid, focusTarget());
         grid.Redo();
         Leave(grid, leaveBy);
         Stored(grid, variableName).ShouldBe(edited, "leaving the field after the redo should not write its text back");
-        grid.UndoManager.CurrentElementHistory!.Actions.Count.ShouldBe(historyCount + 1, "leaving records no history entry");
+        grid.UndoManager.History.Actions.Count.ShouldBe(historyCount + 1, "leaving records no history entry");
     }
 
     private static object? Stored(VariableGridHarness grid, string variableName) =>

@@ -146,7 +146,7 @@ public class CategoryColorEditingTests : BaseTestClass
         _editCommands.SetStateCategoryColor(_category, "Teal");
 
         _category.ColorName.ShouldBe("Teal");
-        _undoManager.CurrentElementHistory!.Actions.Count.ShouldBe(1);
+        _undoManager.History.Actions.Count.ShouldBe(1);
 
         _undoManager.PerformUndo();
 

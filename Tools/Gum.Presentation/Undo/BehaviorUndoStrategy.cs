@@ -11,11 +11,10 @@ using ToolsUtilities;
 namespace Gum.Undo;
 
 /// <summary>
-/// The behavior undo/redo track: whole-object clone snapshots, an <see cref="FileManager.AreSaveObjectsEqual"/>
-/// diff, and a wholesale apply. Redo uses the explicit per-action <see cref="BehaviorHistoryAction.RedoState"/>.
-/// Extracted verbatim from UndoManager's <c>#region Behavior Undo/Redo</c> in #3403.
+/// The behavior side of undo: whole-behavior clone baselines, an <see cref="FileManager.AreSaveObjectsEqual"/> diff,
+/// and a wholesale apply. Steps go into the project's one <see cref="UndoHistory"/>, which <see cref="UndoManager"/> owns.
 /// </summary>
-public class BehaviorUndoStrategy : IUndoStrategy
+public class BehaviorUndoStrategy
 {
     private readonly ISelectedState _selectedState;
     private readonly IGuiCommands _guiCommands;
@@ -25,28 +24,10 @@ public class BehaviorUndoStrategy : IUndoStrategy
     private readonly IUndoPluginNotifier _pluginNotifier;
     private readonly Func<bool> _areUndoLocksActive;
     private readonly Action<UndoOperation> _raiseUndosChanged;
-    private readonly Action<string, string> _renameBehaviorInElementSnapshots;
 
-    bool isRecordingUndos = true;
-
-    Dictionary<BehaviorSave, BehaviorHistory> _behaviorUndos = new Dictionary<BehaviorSave, BehaviorHistory>();
-
-    BehaviorSnapshot? _recordedBehaviorSnapshot;
-
-    public BehaviorHistory? CurrentBehaviorHistory
-    {
-        get
-        {
-            var behavior = _selectedState.SelectedBehavior;
-            if (behavior != null && _behaviorUndos.TryGetValue(behavior, out var history))
-            {
-                return history;
-            }
-            return null;
-        }
-    }
-
-    public bool AppliesToCurrentSelection => _selectedState.SelectedBehavior != null;
+    // The baseline of each behavior that may change before the next record: the selected one, and any a caller named
+    // with CaptureBaseline(behavior).
+    private readonly Dictionary<BehaviorSave, BehaviorSave> _baselines = new Dictionary<BehaviorSave, BehaviorSave>();
 
     public BehaviorUndoStrategy(ISelectedState selectedState,
         IGuiCommands guiCommands,
@@ -55,8 +36,7 @@ public class BehaviorUndoStrategy : IUndoStrategy
         IUndoRenameLogic renameLogic,
         IUndoPluginNotifier pluginNotifier,
         Func<bool> areUndoLocksActive,
-        Action<UndoOperation> raiseUndosChanged,
-        Action<string, string> renameBehaviorInElementSnapshots)
+        Action<UndoOperation> raiseUndosChanged)
     {
         _selectedState = selectedState;
         _guiCommands = guiCommands;
@@ -66,208 +46,62 @@ public class BehaviorUndoStrategy : IUndoStrategy
         _pluginNotifier = pluginNotifier;
         _areUndoLocksActive = areUndoLocksActive;
         _raiseUndosChanged = raiseUndosChanged;
-        _renameBehaviorInElementSnapshots = renameBehaviorInElementSnapshots;
     }
 
-    public void CaptureBaseline()
+    /// <summary>Starts over with the selected behavior's baseline. A no-op while undo locks are held.</summary>
+    public void CaptureSelectionBaseline()
     {
         if (_areUndoLocksActive())
         {
             return;
         }
 
-        _recordedBehaviorSnapshot = null;
-
-        var behavior = _selectedState.SelectedBehavior;
-        if (behavior != null)
+        _baselines.Clear();
+        if (_selectedState.SelectedBehavior is { } behavior)
         {
-            if (!_behaviorUndos.ContainsKey(behavior))
-            {
-                _behaviorUndos.Add(behavior, new BehaviorHistory());
-            }
-
-            _recordedBehaviorSnapshot = new BehaviorSnapshot
-            {
-                Behavior = CloneBehavior(behavior)
-            };
+            _baselines[behavior] = CloneBehavior(behavior);
         }
     }
 
     /// <inheritdoc cref="IUndoManager.RecordBehaviorState(BehaviorSave)"/>
     public void CaptureBaseline(BehaviorSave behavior)
     {
-        if (!_behaviorUndos.ContainsKey(behavior))
+        if (!_baselines.ContainsKey(behavior))
         {
-            _behaviorUndos.Add(behavior, new BehaviorHistory());
+            _baselines[behavior] = CloneBehavior(behavior);
         }
-
-        _recordedBehaviorSnapshot = new BehaviorSnapshot
-        {
-            Behavior = CloneBehavior(behavior)
-        };
     }
 
-    public void TryRecord()
+    /// <summary>Adds a step for each baseline behavior that changed, then starts over with the selected behavior's baseline.</summary>
+    public void CollectSteps(List<HistoryAction> steps)
     {
-        var canUndo = _recordedBehaviorSnapshot != null &&
-            _selectedState.SelectedBehavior != null &&
-            isRecordingUndos &&
-            !_areUndoLocksActive();
-
-        if (!canUndo)
+        foreach (KeyValuePair<BehaviorSave, BehaviorSave> pair in _baselines)
         {
-            return;
-        }
-
-        var behavior = _selectedState.SelectedBehavior!;
-        bool didChange = !FileManager.AreSaveObjectsEqual(_recordedBehaviorSnapshot!.Behavior, behavior);
-
-        if (didChange && _behaviorUndos.ContainsKey(behavior))
-        {
-            var history = _behaviorUndos[behavior];
-
-            var isAtEnd = history.UndoIndex == history.Actions.Count - 1;
-            if (!isAtEnd)
+            BehaviorSave behavior = pair.Key;
+            if (!FileManager.AreSaveObjectsEqual(pair.Value, behavior))
             {
-                while (history.Actions.Count > history.UndoIndex + 1)
+                HistoryAction step = new HistoryAction
                 {
-                    history.Actions.RemoveAt(history.Actions.Count - 1);
-                }
+                    Behavior = behavior,
+                    BehaviorUndoState = pair.Value,
+                    BehaviorRedoState = CloneBehavior(behavior),
+                };
+                step.Description = GetBehaviorActionDescription(step);
+                steps.Add(step);
             }
-
-            var action = new BehaviorHistoryAction
-            {
-                UndoState = new BehaviorSnapshot { Behavior = CloneBehavior(_recordedBehaviorSnapshot.Behavior) },
-                RedoState = new BehaviorSnapshot { Behavior = CloneBehavior(behavior) }
-            };
-
-            history.Actions.Add(action);
-            if (history.Actions.Count > ElementHistory.MaxActions)
-            {
-                history.Actions.RemoveRange(0, history.Actions.Count - ElementHistory.MaxActions);
-            }
-            history.UndoIndex = history.Actions.Count - 1;
-
-            // The rename already rewrote the elements' references; their stored history must follow.
-            if (_recordedBehaviorSnapshot.Behavior.Name != behavior.Name)
-            {
-                _renameBehaviorInElementSnapshots(_recordedBehaviorSnapshot.Behavior.Name, behavior.Name);
-            }
-
-            CaptureBaseline();
-
-            _raiseUndosChanged(UndoOperation.HistoryAppended);
         }
+        CaptureSelectionBaseline();
     }
 
-    public bool CanUndo()
+    /// <summary>Restores <paramref name="step"/>'s behavior as undo (or redo) leaves it.</summary>
+    public void Apply(HistoryAction step, bool isUndo)
     {
-        var behavior = _selectedState.SelectedBehavior;
-        if (behavior != null && _behaviorUndos.TryGetValue(behavior, out var history))
-        {
-            return history.Actions.Count > 0 && history.UndoIndex > -1;
-        }
-        return false;
-    }
+        BehaviorSave behavior = step.Behavior!;
+        ApplyBehaviorSnapshot((isUndo ? step.BehaviorUndoState : step.BehaviorRedoState)!, behavior);
 
-    public bool CanRedo()
-    {
-        var behavior = _selectedState.SelectedBehavior;
-        if (behavior != null && _behaviorUndos.TryGetValue(behavior, out var history))
-        {
-            var indexToApply = history.UndoIndex + 1;
-            return indexToApply < history.Actions.Count &&
-                   history.Actions[indexToApply].RedoState != null;
-        }
-        return false;
-    }
+        CaptureSelectionBaseline();
 
-    public void PerformUndo()
-    {
-        var behavior = _selectedState.SelectedBehavior;
-        if (behavior == null || !_behaviorUndos.TryGetValue(behavior, out var history))
-        {
-            return;
-        }
-
-        if (history.UndoIndex < 0)
-        {
-            return;
-        }
-
-        var action = history.Actions[history.UndoIndex];
-        ApplyBehaviorSnapshot(action.UndoState, behavior);
-        history.UndoIndex--;
-
-        DoAfterBehaviorUndoLogic(behavior, UndoOperation.Undo);
-    }
-
-    public void PerformRedo()
-    {
-        var behavior = _selectedState.SelectedBehavior;
-        if (behavior == null || !_behaviorUndos.TryGetValue(behavior, out var history))
-        {
-            return;
-        }
-
-        var indexToApply = history.UndoIndex + 1;
-        if (indexToApply >= history.Actions.Count)
-        {
-            return;
-        }
-
-        var action = history.Actions[indexToApply];
-        if (action.RedoState == null)
-        {
-            return;
-        }
-
-        ApplyBehaviorSnapshot(action.RedoState, behavior);
-        history.UndoIndex++;
-
-        DoAfterBehaviorUndoLogic(behavior, UndoOperation.Redo);
-    }
-
-    private void ApplyBehaviorSnapshot(BehaviorSnapshot snapshot, BehaviorSave target)
-    {
-        target.Categories.Clear();
-        foreach (var category in snapshot.Behavior.Categories)
-        {
-            target.Categories.Add(category);
-        }
-
-        UndoStateHelper.SetStateContentsFrom(target.RequiredVariables, snapshot.Behavior.RequiredVariables);
-
-        target.RequiredInstances.Clear();
-        foreach (var instance in snapshot.Behavior.RequiredInstances)
-        {
-            target.RequiredInstances.Add(instance);
-        }
-
-        // Every other field BehaviorSave serializes, so a change to one undoes like the rest (#7019).
-        target.FormsProperties.Clear();
-        target.FormsProperties.AddRange(snapshot.Behavior.FormsProperties);
-        target.ToolOnlyVariableReferences.Clear();
-        target.ToolOnlyVariableReferences.AddRange(snapshot.Behavior.ToolOnlyVariableReferences);
-        target.RequiredAnimations.Clear();
-        target.RequiredAnimations.AddRange(snapshot.Behavior.RequiredAnimations);
-        target.DefaultImplementation = snapshot.Behavior.DefaultImplementation;
-
-        // Last: renaming also renames what names the behavior (element references, the project's
-        // reference, the file), and saves it with the contents restored above.
-        if (target.Name != snapshot.Behavior.Name)
-        {
-            string oldName = target.Name;
-            _renameLogic.RenameBehavior(target, snapshot.Behavior.Name);
-            _renameBehaviorInElementSnapshots(oldName, snapshot.Behavior.Name);
-        }
-    }
-
-    private void DoAfterBehaviorUndoLogic(BehaviorSave behavior, UndoOperation operation)
-    {
-        CaptureBaseline();
-
-        _raiseUndosChanged(operation);
+        _raiseUndosChanged(isUndo ? UndoOperation.Undo : UndoOperation.Redo);
 
         _messenger.Send(new AfterUndoMessage());
 
@@ -278,58 +112,75 @@ public class BehaviorUndoStrategy : IUndoStrategy
         _fileCommands.TryAutoSaveBehavior(behavior);
     }
 
+    private void ApplyBehaviorSnapshot(BehaviorSave snapshot, BehaviorSave target)
+    {
+        // A copy, so undoing or redoing the same step again finds its snapshot unchanged.
+        snapshot = CloneBehavior(snapshot);
+
+        target.Categories.Clear();
+        foreach (var category in snapshot.Categories)
+        {
+            target.Categories.Add(category);
+        }
+
+        UndoStateHelper.SetStateContentsFrom(target.RequiredVariables, snapshot.RequiredVariables);
+
+        target.RequiredInstances.Clear();
+        foreach (var instance in snapshot.RequiredInstances)
+        {
+            target.RequiredInstances.Add(instance);
+        }
+
+        // Every other field BehaviorSave serializes, so a change to one undoes like the rest (#7019).
+        target.FormsProperties.Clear();
+        target.FormsProperties.AddRange(snapshot.FormsProperties);
+        target.ToolOnlyVariableReferences.Clear();
+        target.ToolOnlyVariableReferences.AddRange(snapshot.ToolOnlyVariableReferences);
+        target.RequiredAnimations.Clear();
+        target.RequiredAnimations.AddRange(snapshot.RequiredAnimations);
+        target.DefaultImplementation = snapshot.DefaultImplementation;
+
+        // Last: renaming also renames what names the behavior (element references, the project's
+        // reference, the file), and saves it with the contents restored above.
+        if (target.Name != snapshot.Name)
+        {
+            _renameLogic.RenameBehavior(target, snapshot.Name);
+        }
+    }
+
     private static BehaviorSave CloneBehavior(BehaviorSave behavior)
     {
         return FileManager.CloneSaveObject(behavior);
     }
 
-    public void Clear()
-    {
-        _behaviorUndos.Clear();
-        _recordedBehaviorSnapshot = null;
-    }
+    public void Clear() => _baselines.Clear();
 
-    /// <summary>Forgets <paramref name="behavior"/>'s history, as when the behavior is deleted.</summary>
-    public void DiscardHistory(BehaviorSave behavior) => _behaviorUndos.Remove(behavior);
+    /// <summary>Forgets <paramref name="behavior"/>'s baseline, as when the behavior is deleted.</summary>
+    public void DiscardBaseline(BehaviorSave behavior) => _baselines.Remove(behavior);
 
     /// <summary>
-    /// Moves each behavior's history onto the behavior of the same name in <paramref name="reloaded"/>,
-    /// the same project reopened, when the reload left it unchanged; drops the rest. Only behaviors
-    /// still in <paramref name="previous"/> carry over: one a reload from disk replaced left its
-    /// history behind, and would match the same reloaded behavior as its replacement.
+    /// The behavior in <paramref name="reloaded"/>, the same project reopened, that takes over <paramref name="old"/>'s
+    /// steps: the one of the same name, when the reload left it unchanged; else null. Only behaviors still in
+    /// <paramref name="previous"/> carry over: one a reload from disk replaced left its steps behind, and would match the
+    /// same reloaded behavior as its replacement.
     /// </summary>
-    public void CarryOverTo(GumProjectSave previous, GumProjectSave reloaded)
+    public static BehaviorSave? FindUnchangedMatch(BehaviorSave old, GumProjectSave previous, GumProjectSave reloaded)
     {
-        List<KeyValuePair<BehaviorSave, BehaviorHistory>> carried = new List<KeyValuePair<BehaviorSave, BehaviorHistory>>();
-        foreach (KeyValuePair<BehaviorSave, BehaviorHistory> pair in _behaviorUndos)
+        if (!previous.Behaviors.Contains(old))
         {
-            if (!previous.Behaviors.Contains(pair.Key))
-            {
-                continue;
-            }
-            BehaviorSave? match = reloaded.Behaviors.FirstOrDefault(behavior => behavior.Name == pair.Key.Name);
-            if (match != null && FileManager.AreSaveObjectsEqual(CloneBehavior(pair.Key), CloneBehavior(match)))
-            {
-                carried.Add(new KeyValuePair<BehaviorSave, BehaviorHistory>(match, pair.Value));
-            }
+            return null;
         }
-
-        Clear();
-        foreach (KeyValuePair<BehaviorSave, BehaviorHistory> pair in carried)
-        {
-            _behaviorUndos.Add(pair.Key, pair.Value);
-        }
+        BehaviorSave? match = reloaded.Behaviors.FirstOrDefault(behavior => behavior.Name == old.Name);
+        return match != null && FileManager.AreSaveObjectsEqual(CloneBehavior(old), CloneBehavior(match)) ? match : null;
     }
 
     /// <summary>
-    /// Builds the History-tab description for a single behavior undo action by diffing its before/after
-    /// snapshots. The behavior domain owns its own wording here (moved out of UndosViewModel in #3403)
-    /// so each domain's descriptions live next to its undo logic.
+    /// Builds the History-tab description for a behavior step by diffing its before and after copies.
     /// </summary>
-    public static string GetBehaviorActionDescription(BehaviorHistoryAction action)
+    public static string GetBehaviorActionDescription(HistoryAction action)
     {
-        var before = action.UndoState.Behavior;
-        var after = action.RedoState?.Behavior;
+        var before = action.BehaviorUndoState!;
+        var after = action.BehaviorRedoState;
 
         if (after == null)
         {

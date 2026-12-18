@@ -352,7 +352,7 @@ public sealed class UndoOracleWorld : BaseTestClass
 
     public void Undo() => _undo.PerformUndo();
     public void Redo() => _undo.PerformRedo();
-    public int HistoryCount => _undo.CurrentElementHistory?.Actions.Count ?? 0;
+    public int HistoryCount => _undo.History.Actions.Count;
     public bool CanRedo => _undo.CanRedo();
 
     public bool MemoryEqualsDisk()

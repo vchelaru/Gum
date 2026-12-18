@@ -9,7 +9,7 @@ namespace Gum.Avalonia.Services;
 
 /// <summary>
 /// Gives a view its own undo history: while focus is inside a control with a <see cref="TargetProperty"/>, the main
-/// window's undo and redo hotkeys step that target instead of the selected element's history. The property inherits,
+/// window's undo and redo hotkeys step that target instead of the project's history. The property inherits,
 /// so setting it on a tab's root covers every control in the tab. Built like <see cref="CameraZoomScope"/>.
 /// </summary>
 public static class UndoScope

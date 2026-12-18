@@ -59,7 +59,7 @@ public class PendingEditOnLabelPressScenarioTests
         VariableGridHarness.StoredValue(element, "Item.Text").ShouldBe(Typed);
         VariableGridHarness.StoredValue(element, "Item.Width").ShouldNotBeNull();
         grid.FieldText("Text").ShouldBe(Typed);
-        grid.UndoManager.CurrentElementHistory!.Actions.Count.ShouldBe(actionsBefore + 2, "the text, then the scrub");
+        grid.UndoManager.History.Actions.Count.ShouldBe(actionsBefore + 2, "the text, then the scrub");
     }
 
     [AvaloniaFact]
@@ -73,7 +73,7 @@ public class PendingEditOnLabelPressScenarioTests
 
         ElementSave element = grid.SelectedState.SelectedElement!;
         VariableGridHarness.StoredValue(element, "Item.Text").ShouldBe(Typed);
-        grid.UndoManager.CurrentElementHistory!.Actions.Count.ShouldBe(actionsBefore + 2, "the text, then the alignment");
+        grid.UndoManager.History.Actions.Count.ShouldBe(actionsBefore + 2, "the text, then the alignment");
     }
 
     // A canvas move refreshes the grid's values (MoveInputHandler -> RefreshVariableValues) while the
@@ -113,7 +113,7 @@ public class PendingEditOnLabelPressScenarioTests
 
         VariableGridHarness.StoredValue(grid.SelectedState.SelectedElement!, "Item.Text").ShouldBeNull();
         grid.FieldText("Text").ShouldNotBe(Typed);
-        grid.UndoManager.CurrentElementHistory!.Actions.Count.ShouldBe(actionsBefore);
+        grid.UndoManager.History.Actions.Count.ShouldBe(actionsBefore);
     }
 
     // Selection can move without focus leaving the box (keyboard, undo, a plugin): the typed text
@@ -196,7 +196,7 @@ public class PendingEditOnLabelPressScenarioTests
 
     private static int TypeIntoTextWithoutApplying(VariableGridHarness grid)
     {
-        int actionsBefore = grid.UndoManager.CurrentElementHistory.ShouldNotBeNull().Actions.Count;
+        int actionsBefore = grid.UndoManager.History.Actions.Count;
         TextBox field = grid.TextField("Text");
         grid.Input.Click(field);
         field.Focus();
@@ -213,6 +213,6 @@ public class PendingEditOnLabelPressScenarioTests
         ElementSave element = grid.SelectedState.SelectedElement!;
         VariableGridHarness.StoredValue(element, "Item.Text").ShouldBe(Typed);
         grid.FieldText("Text").ShouldBe(Typed);
-        grid.UndoManager.CurrentElementHistory!.Actions.Count.ShouldBe(actionsBefore + 1);
+        grid.UndoManager.History.Actions.Count.ShouldBe(actionsBefore + 1);
     }
 }

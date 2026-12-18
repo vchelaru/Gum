@@ -84,7 +84,6 @@ public abstract class RealUndoManagerTestBase : BaseTestClass
         _selectedElement = null;
         _selectedBehavior = behavior;
         UndoManager.RecordState();
-        UndoManager.RecordBehaviorState();
     }
 
     /// <summary>Makes a change the way feature code does: under one undo lock.</summary>
@@ -94,8 +93,8 @@ public abstract class RealUndoManagerTestBase : BaseTestClass
         change();
     }
 
-    /// <summary>The number of recorded undo steps the selected element can reach. The one place a test reads the history's size.</summary>
-    protected int StepCount => UndoManager.CurrentElementHistory?.Actions.Count ?? 0;
+    /// <summary>The number of steps in the project's undo history. The one place a test reads the history's size.</summary>
+    protected int StepCount => UndoManager.History.Actions.Count;
 
     protected static float? ValueOf(ElementSave element, string variableName) =>
         (float?)element.DefaultState.GetVariableSave(variableName)?.Value;

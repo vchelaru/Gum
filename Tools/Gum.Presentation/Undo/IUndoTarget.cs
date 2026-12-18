@@ -6,7 +6,7 @@ namespace Gum.Undo;
 /// <summary>
 /// A view with its own undo history, such as the Tokens tab's per-file history (#9018). While focus is inside it, the
 /// head passes it to <see cref="Gum.Managers.IHotkeyManager.PreviewKeyDownAppWide(Gum.Input.GumKeyEventArgs, bool, IUndoTarget?)"/>,
-/// so undo and redo step it instead of the selected element's history, and <see cref="IUndoContext"/> points Edit > Undo
+/// so undo and redo step it instead of the project's history, and <see cref="IUndoContext"/> points Edit > Undo
 /// and the History tab at it.
 /// </summary>
 public interface IUndoTarget

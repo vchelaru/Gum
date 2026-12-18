@@ -96,7 +96,7 @@ public sealed class DragWorld : BaseTestClass
     }
 
     public ComponentSave Comp => _comp;
-    public int HistoryCount => _undo.CurrentElementHistory?.Actions.Count ?? 0;
+    public int HistoryCount => _undo.History.Actions.Count;
 
     private static ComponentSave NewComponent(string name)
     {

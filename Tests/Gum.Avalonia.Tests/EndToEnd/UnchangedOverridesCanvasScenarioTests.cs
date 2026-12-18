@@ -49,7 +49,7 @@ public class UnchangedOverridesCanvasScenarioTests
     {
         OnCategoryState((canvas, button, up, down) =>
         {
-            int actionsBefore = canvas.Project.UndoManager.CurrentElementHistory!.Actions.Count;
+            int actionsBefore = canvas.Project.UndoManager.History.Actions.Count;
 
             canvas.PressButton(canvas.WindowPointOf(70, 60));
             canvas.DragTo(canvas.WindowPointOf(100, 80));
@@ -59,7 +59,7 @@ public class UnchangedOverridesCanvasScenarioTests
             up.Variables.Select(variable => variable.Name).ShouldBe(new[] { "Box.Y" }, canvas.Describe());
             up.GetValue("Box.Y").ShouldBe(40f);
             down.Variables.Select(variable => variable.Name).ShouldBe(new[] { "Box.Y" });
-            canvas.Project.UndoManager.CurrentElementHistory!.Actions.Count.ShouldBe(actionsBefore);
+            canvas.Project.UndoManager.History.Actions.Count.ShouldBe(actionsBefore);
             canvas.AssertOracles();
         });
     }

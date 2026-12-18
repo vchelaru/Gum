@@ -364,11 +364,11 @@ public class UndoManagerTests : BaseTestClass
             .Setup(x => x.SelectedBehavior)
             .Returns(behavior);
 
-        _undoManager.RecordBehaviorState();
+        _undoManager.RecordState();
 
         category.States.Add(new StateSave { Name = "State1" });
 
-        _undoManager.RecordBehaviorUndo();
+        _undoManager.RecordUndo();
         _undoManager.PerformUndo();
 
         _pluginNotifier.Verify(x => x.BehaviorSelected(behavior), Times.Once);
@@ -376,7 +376,7 @@ public class UndoManagerTests : BaseTestClass
 
 
     [Fact]
-    public void CurrentElementHistory_ShouldReportVariableChanges()
+    public void History_ShouldReportVariableChanges()
     {
         ComponentSave component = _selectedState.Object.SelectedComponent!;
 
@@ -388,18 +388,18 @@ public class UndoManagerTests : BaseTestClass
 
         _undoManager.RecordUndo();
 
-        var elementHistory = _undoManager.CurrentElementHistory;
+        var elementHistory = _undoManager.History;
         elementHistory.Actions.Count.ShouldBe(1);
 
         var comparisonInformation = UndoSnapshot.CompareAgainst(
             component,
-            elementHistory.Actions[0].UndoState.Element);
+            elementHistory.Actions[0].UndoState!.Element);
 
         comparisonInformation.ToString().ShouldBe("Variables in Default: X=10");
     }
 
     [Fact]
-    public void CurrentElementHistory_ShouldReportExposedVariables()
+    public void History_ShouldReportExposedVariables()
     {
         {
             ComponentSave component = _selectedState.Object.SelectedComponent!;
@@ -413,12 +413,12 @@ public class UndoManagerTests : BaseTestClass
 
             _undoManager.RecordUndo();
 
-            var elementHistory = _undoManager.CurrentElementHistory;
+            var elementHistory = _undoManager.History;
             elementHistory.Actions.Count.ShouldBe(1);
 
             var comparisonInformation = UndoSnapshot.CompareAgainst(
                 component,
-                elementHistory.Actions[0].UndoState.Element);
+                elementHistory.Actions[0].UndoState!.Element);
 
             comparisonInformation.ToString().ShouldBe("Un-exposed variables: X");
         }
@@ -508,10 +508,10 @@ public class UndoManagerTests : BaseTestClass
     }
 
     [Fact]
-    public void RequestLock_ForAnElementOtherThanTheSelectedOne_RecordsInThatElementsHistory()
+    public void RequestLock_ForAnElementOtherThanTheSelectedOne_RecordsAStepThatSelectsItOnUndo()
     {
-        // A tree drag/drop that reorders inside B while A stays selected (#4692): the change
-        // must land in B's history, where it undoes once B is selected.
+        // A tree drag/drop that reorders inside B while A stays selected (#4692): the change is a
+        // step of B, which undo selects before restoring it.
         ComponentSave other = CreateComponentWithTwoInstances("Other", out InstanceSave first, out InstanceSave second);
         _undoManager.RecordState();
 
@@ -521,10 +521,9 @@ public class UndoManagerTests : BaseTestClass
             other.Instances.Insert(0, second);
         }
 
-        _undoManager.CanUndo().ShouldBeFalse("the selected element did not change");
-        Select(other);
         _undoManager.CanUndo().ShouldBeTrue();
         _undoManager.PerformUndo();
+        _selectedState.VerifySet(x => x.SelectedElement = other, Times.Once);
         // Undo restores cloned instances, so compare by name rather than reference.
         other.Instances.Select(instance => instance.Name).ShouldBe(new[] { first.Name, second.Name });
     }
@@ -546,7 +545,7 @@ public class UndoManagerTests : BaseTestClass
             Select(other);
         }
 
-        _undoManager.CurrentElementHistory.Actions.Count.ShouldBe(1);
+        _undoManager.History.Actions.Count.ShouldBe(1);
         _undoManager.PerformUndo();
         other.Name.ShouldBe("Other");
         other.Instances.Select(instance => instance.Name).ShouldBe(new[] { first.Name, second.Name });
@@ -564,7 +563,7 @@ public class UndoManagerTests : BaseTestClass
             component.DefaultState.SetValue("X", 5f);
         }
 
-        _undoManager.CurrentElementHistory.Actions.Count.ShouldBe(1);
+        _undoManager.History.Actions.Count.ShouldBe(1);
     }
 
     private static ComponentSave CreateComponentWithTwoInstances(string name, out InstanceSave first, out InstanceSave second)
@@ -636,11 +635,11 @@ public class UndoManagerTests : BaseTestClass
             .Setup(x => x.SelectedBehavior)
             .Returns(behavior);
 
-        _undoManager.RecordBehaviorState();
+        _undoManager.RecordState();
 
         category.States.Add(new StateSave { Name = "State1" });
 
-        _undoManager.RecordBehaviorUndo();
+        _undoManager.RecordUndo();
         _undoManager.PerformUndo();
 
         behavior.Categories[0].States.Count.ShouldBe(0);
@@ -660,11 +659,11 @@ public class UndoManagerTests : BaseTestClass
             .Setup(x => x.SelectedBehavior)
             .Returns(behavior);
 
-        _undoManager.RecordBehaviorState();
+        _undoManager.RecordState();
 
         behavior.RequiredInstances.Add(new BehaviorInstanceSave { Name = "MyInstance", BaseType = "Sprite" });
 
-        _undoManager.RecordBehaviorUndo();
+        _undoManager.RecordUndo();
         _undoManager.PerformUndo();
 
         behavior.RequiredInstances.Count.ShouldBe(0);
@@ -736,11 +735,11 @@ public class UndoManagerTests : BaseTestClass
             .Setup(x => x.SelectedBehavior)
             .Returns(behavior);
 
-        _undoManager.RecordBehaviorState();
+        _undoManager.RecordState();
 
         category.States.Add(new StateSave { Name = "State1" });
 
-        _undoManager.RecordBehaviorUndo();
+        _undoManager.RecordUndo();
         _undoManager.PerformUndo();
 
         behavior.Categories[0].States.Count.ShouldBe(0);
@@ -869,9 +868,9 @@ public class UndoManagerTests : BaseTestClass
         foreach (BehaviorSave behavior in new[] { kept, changed })
         {
             _selectedState.Setup(x => x.SelectedBehavior).Returns(behavior);
-            _undoManager.RecordBehaviorState();
+            _undoManager.RecordState();
             behavior.Categories.Add(new StateSaveCategory { Name = "Added" });
-            _undoManager.RecordBehaviorUndo();
+            _undoManager.RecordUndo();
         }
 
         GumProjectSave reloaded = new GumProjectSave { FullFileName = "/game/Project.gumx" };
@@ -901,15 +900,15 @@ public class UndoManagerTests : BaseTestClass
         // The reload reads the file as it was before the edit below.
         BehaviorSave live = FileManager.CloneSaveObject(replaced);
         _selectedState.Setup(x => x.SelectedBehavior).Returns(replaced);
-        _undoManager.RecordBehaviorState();
+        _undoManager.RecordState();
         replaced.Categories.Add(new StateSaveCategory { Name = "Live" });
-        _undoManager.RecordBehaviorUndo();
+        _undoManager.RecordUndo();
         loaded.Behaviors.Remove(replaced);
         loaded.Behaviors.Add(live);
         _selectedState.Setup(x => x.SelectedBehavior).Returns(live);
-        _undoManager.RecordBehaviorState();
+        _undoManager.RecordState();
         live.Categories.Add(new StateSaveCategory { Name = "Live" });
-        _undoManager.RecordBehaviorUndo();
+        _undoManager.RecordUndo();
 
         GumProjectSave reloaded = new GumProjectSave { FullFileName = "/game/Project.gumx" };
         BehaviorSave reloadedBehavior = FileManager.CloneSaveObject(live);
@@ -1106,7 +1105,7 @@ public class UndoManagerTests : BaseTestClass
 
         // Disposing the last lock fires RecordUndo once, capturing the change as a single undo.
         _undoManager.CanUndo().ShouldBeTrue();
-        _undoManager.CurrentElementHistory.Actions.Count.ShouldBe(1);
+        _undoManager.History.Actions.Count.ShouldBe(1);
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -1131,10 +1130,10 @@ public class UndoManagerTests : BaseTestClass
         afterCategory.States.Add(new StateSave { Name = "State1" });
         after.Categories.Add(afterCategory);
 
-        var action = new BehaviorHistoryAction
+        var action = new HistoryAction
         {
-            UndoState = new BehaviorSnapshot { Behavior = before },
-            RedoState = new BehaviorSnapshot { Behavior = after }
+            BehaviorUndoState = before,
+            BehaviorRedoState = after
         };
 
         BehaviorUndoStrategy.GetBehaviorActionDescription(action).ShouldBe("Add states: State1");
@@ -1213,11 +1212,11 @@ public class UndoManagerTests : BaseTestClass
             .Setup(x => x.SelectedBehavior)
             .Returns(behavior);
 
-        _undoManager.RecordBehaviorState();
+        _undoManager.RecordState();
 
         behavior.RequiredVariables.Variables.Add(new VariableSave { Name = requiredVariableName, Type = "float" });
 
-        _undoManager.RecordBehaviorUndo();
+        _undoManager.RecordUndo();
         _undoManager.PerformUndo();
 
         behavior.RequiredVariables.Variables.Count.ShouldBe(0);
@@ -1330,7 +1329,7 @@ public class UndoManagerTests : BaseTestClass
         _undoManager.RecordUndo();
 
         // A single atomic action captures the coupled change.
-        _undoManager.CurrentElementHistory.Actions.Count.ShouldBe(1);
+        _undoManager.History.Actions.Count.ShouldBe(1);
 
         _undoManager.PerformUndo();
 
@@ -1472,7 +1471,7 @@ public class UndoManagerTests : BaseTestClass
         component.DefaultState.SetValue("X", 11f);
         _undoManager.RecordUndo();
 
-        var action = _undoManager.CurrentElementHistory.Actions.Single();
+        var action = _undoManager.History.Actions.Single();
         action.UndoState.Animations.ShouldBeNull();
         action.RedoState!.Animations.ShouldBeNull();
     }
@@ -1537,7 +1536,7 @@ public class UndoManagerTests : BaseTestClass
 
         RecordUndoWithCrossElementChanges();
 
-        _undoManager.CurrentElementHistory.Actions.Single().CrossElementVariableChanges.ShouldBeNull();
+        _undoManager.History.Actions.Single().CrossElementVariableChanges.ShouldBeNull();
     }
 
     [Fact]
@@ -1558,26 +1557,53 @@ public class UndoManagerTests : BaseTestClass
             component.DefaultState.SetValue("X", 11f);
         }
 
-        _undoManager.CurrentElementHistory.Actions.Single().CrossElementVariableChanges.ShouldBeNull();
+        _undoManager.History.Actions.Single().CrossElementVariableChanges.ShouldBeNull();
     }
 
     [Fact]
-    public void RecordCrossElementVariableChanges_WhenTheLockRecordsNoAction_ShouldBeDiscarded()
+    public void RecordCrossElementVariableChanges_WhenNoElementChangedAndNoneOfThemDidAnything_ShouldBeDiscarded()
     {
-        // The owner didn't change, so the lock records nothing; its queued changes must not carry over
+        // A cancelled or no-op action leaves no empty step, and its queued changes must not carry over
         // to the next action.
         ComponentSave component = _selectedState.Object.SelectedComponent!;
         var (otherScreen, instance, instanceVariable) = SetUpOtherElementWithAssignedVariable();
         _undoManager.RecordState();
 
-        RecordUndoWithCrossElementChanges(
-            new CrossElementVariableChange { Container = otherScreen, Instance = instance, State = otherScreen.DefaultState, Before = instanceVariable });
+        RecordUndoWithCrossElementChanges(new CrossElementVariableChange
+        {
+            Container = otherScreen, Instance = instance, State = otherScreen.DefaultState,
+            Before = instanceVariable.Clone(), After = instanceVariable.Clone(),
+        });
+        _undoManager.CanUndo().ShouldBeFalse();
         using (_undoManager.RequestLock())
         {
             component.DefaultState.SetValue("X", 11f);
         }
 
-        _undoManager.CurrentElementHistory.Actions.Single().CrossElementVariableChanges.ShouldBeNull();
+        _undoManager.History.Actions.Single().CrossElementVariableChanges.ShouldBeNull();
+    }
+
+    [Fact]
+    public void RecordCrossElementVariableChanges_WhenNoElementChanged_ShouldMakeAProjectOnlyStep()
+    {
+        var (otherScreen, instance, instanceVariable) = SetUpOtherElementWithAssignedVariable();
+        _undoManager.RecordState();
+
+        using (_undoManager.RequestLock())
+        {
+            otherScreen.DefaultState.Variables.Remove(instanceVariable);
+            _undoManager.RecordCrossElementVariableChanges(new[]
+            {
+                new CrossElementVariableChange { Container = otherScreen, Instance = instance, State = otherScreen.DefaultState, Before = instanceVariable }
+            });
+        }
+
+        HistoryAction step = _undoManager.History.Actions.Single();
+        step.Element.ShouldBeNull();
+        step.Description.ShouldBe("Modify variables in: Screen1");
+        _undoManager.PerformUndo();
+        otherScreen.DefaultState.GetValue(instanceVariable.Name).ShouldBe(7f);
+        _selectedState.VerifySet(x => x.SelectedElement = It.IsAny<ElementSave?>(), Times.Never);
     }
 
     [Fact]
@@ -1598,10 +1624,10 @@ public class UndoManagerTests : BaseTestClass
                     new CrossElementVariableChange { Container = otherScreen, Instance = instance, State = otherScreen.DefaultState, Before = instanceVariable }
                 });
             }
-            _undoManager.CurrentElementHistory.Actions.ShouldBeEmpty();
+            _undoManager.History.Actions.ShouldBeEmpty();
         }
 
-        _undoManager.CurrentElementHistory.Actions.Single().CrossElementVariableChanges!.Count.ShouldBe(1);
+        _undoManager.History.Actions.Single().CrossElementVariableChanges!.Count.ShouldBe(1);
         _undoManager.PerformUndo();
         otherScreen.DefaultState.GetValue(instanceVariable.Name).ShouldBe(7f);
     }

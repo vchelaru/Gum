@@ -103,7 +103,7 @@ public class VariableEditorGestureScenarioTests
         grid.PickComboItem("LooksState", "Small");
         grid.Settle();
         grid.Combo("LooksState").Focus();
-        int historyBefore = grid.UndoManager.CurrentElementHistory!.Actions.Count;
+        int historyBefore = grid.UndoManager.History.Actions.Count;
 
         grid.Input.Wheel(grid.Input.CenterOf(grid.Combo("LooksState")), -1);
         grid.Input.Wheel(grid.Input.CenterOf(grid.Combo("LooksState")), 1);
@@ -112,7 +112,7 @@ public class VariableEditorGestureScenarioTests
 
         VariableGridHarness.StoredValue(button, "IconInstance.LooksState").ShouldBe("Small");
         grid.ComboText("LooksState").ShouldBe("Small");
-        grid.UndoManager.CurrentElementHistory!.Actions.Count.ShouldBe(historyBefore);
+        grid.UndoManager.History.Actions.Count.ShouldBe(historyBefore);
     }
 
     [AvaloniaFact]
@@ -123,7 +123,7 @@ public class VariableEditorGestureScenarioTests
         grid.Select(button);
         Control label = grid.Editor<TextBoxDisplay>("X").LabelHost;
         Point start = grid.Input.CenterOf(label);
-        int historyBefore = grid.UndoManager.CurrentElementHistory!.Actions.Count;
+        int historyBefore = grid.UndoManager.History.Actions.Count;
 
         grid.Input.PressLeftAt(start);
         grid.Input.MoveWithLeftHeld(start + new Point(10, 0));
@@ -136,7 +136,7 @@ public class VariableEditorGestureScenarioTests
         committed.ShouldNotBeNull();
         committed.ShouldNotBe(0f);
         VariableGridHarness.StoredValue(grid.SelectedState.SelectedElement!, "X").ShouldBe(committed);
-        grid.UndoManager.CurrentElementHistory!.Actions.Count.ShouldBe(historyBefore + 1);
+        grid.UndoManager.History.Actions.Count.ShouldBe(historyBefore + 1);
     }
 
     [AvaloniaFact]
@@ -148,7 +148,7 @@ public class VariableEditorGestureScenarioTests
         grid.Select(icon);
         Control dial = grid.Editor<AngleSelectorDisplay>("Rotation").Dial;
         Point center = grid.Input.CenterOf(dial);
-        int historyBefore = grid.UndoManager.CurrentElementHistory!.Actions.Count;
+        int historyBefore = grid.UndoManager.History.Actions.Count;
 
         grid.Input.PressLeftAt(center + new Point(20, 0));
         grid.Input.MoveWithLeftHeld(center + new Point(0, -20));
@@ -156,7 +156,7 @@ public class VariableEditorGestureScenarioTests
         grid.Settle();
 
         VariableGridHarness.StoredValue(grid.SelectedState.SelectedElement!, "Icon.Rotation").ShouldBe(90f);
-        grid.UndoManager.CurrentElementHistory!.Actions.Count.ShouldBe(historyBefore + 1);
+        grid.UndoManager.History.Actions.Count.ShouldBe(historyBefore + 1);
     }
 
     [AvaloniaFact]
@@ -168,7 +168,7 @@ public class VariableEditorGestureScenarioTests
         grid.Select(background);
         Control label = grid.Editor<CornerRadiusDisplay>("CornerRadius").UniformLabel;
         Point start = grid.Input.CenterOf(label);
-        int historyBefore = grid.UndoManager.CurrentElementHistory!.Actions.Count;
+        int historyBefore = grid.UndoManager.History.Actions.Count;
 
         grid.Input.PressLeftAt(start);
         grid.Input.MoveWithLeftHeld(start + new Point(10, 0));
@@ -180,7 +180,7 @@ public class VariableEditorGestureScenarioTests
 
         committed.ShouldNotBeNull();
         VariableGridHarness.StoredValue(grid.SelectedState.SelectedElement!, "Background.CornerRadius").ShouldBe(committed);
-        grid.UndoManager.CurrentElementHistory!.Actions.Count.ShouldBe(historyBefore + 1);
+        grid.UndoManager.History.Actions.Count.ShouldBe(historyBefore + 1);
     }
 
     private static Slider AlphaSlider(VariableGridHarness grid) =>

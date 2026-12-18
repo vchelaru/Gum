@@ -14,7 +14,7 @@ computes exactly which instances would be affected, since that same enumeration 
 delete" message.
 
 The real blocker is undo, not the mutation. `UndoManager` scopes history strictly per element
-(`Dictionary<ElementSave, ElementHistory>`, see the `gum-tool-undo` skill), so there is no existing
+(`Dictionary<ElementSave, ElementHistory>` at the time; ADR 0024 later made it one history), so there is no existing
 way to record one undo entry that reverts changes spanning multiple `ElementSave`s.
 
 This shape isn't unique to variable deletion. State deletion (an instance elsewhere set to a state

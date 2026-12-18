@@ -3,14 +3,14 @@ using System;
 namespace Gum.Undo;
 
 /// <summary>
-/// Which history Edit > Undo, Edit > Redo and the History tab act on (#9018): the selected element's, or the
+/// Which history Edit > Undo, Edit > Redo and the History tab act on (#9018): the project's, or the
 /// <see cref="IUndoTarget"/> of the view that last held focus, such as the Tokens tab. The head sets
 /// <see cref="ActiveTarget"/> as focus moves; a menu or the History tab taking focus leaves it, so they act on the history
 /// the user was in.
 /// </summary>
 public interface IUndoContext
 {
-    /// <summary>The view history in use; null for the selected element's.</summary>
+    /// <summary>The view history in use; null for the project's.</summary>
     IUndoTarget? ActiveTarget { get; set; }
 
     /// <summary>Raised when <see cref="ActiveTarget"/> changes or its history does.</summary>
@@ -35,7 +35,7 @@ public class UndoContext : IUndoContext
     private readonly IUndoManager _undoManager;
     private IUndoTarget? _activeTarget;
 
-    /// <summary>Creates the context over the element history.</summary>
+    /// <summary>Creates the context over the project's history.</summary>
     public UndoContext(IUndoManager undoManager)
     {
         _undoManager = undoManager;

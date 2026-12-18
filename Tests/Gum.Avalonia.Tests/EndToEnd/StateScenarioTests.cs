@@ -129,7 +129,7 @@ public class StateScenarioTests
     [Trait("Feature", "STATE-016")]
     [Trait("Feature", "EDIT-001")]
     [Trait("Feature", "EDIT-002")]
-    public void MovingCopyingAndDeletingStates_AcrossElements_AndUndoingEachElementRestoresTheFiles()
+    public void MovingCopyingAndDeletingStates_AcrossElements_AndUndoingEveryStepRestoresTheFiles()
     {
         using ProjectTreeHarness tree = new ProjectTreeHarness();
         ComponentSave button = tree.Project.AddComponent("Button");
@@ -190,31 +190,29 @@ public class StateScenarioTests
         states.Shown().ShouldBe(new[] { "Size: Hover" });
         VariableGridHarness.StoredValue(grid.ReadSaved(Screen(tree, "Title")), "OkButton.LooksState").ShouldBeNull();
 
-        // Undo history is per element: Button's four steps, then Panel's two pastes.
+        // One history, newest first, each undo selecting the element it changes: Button's delete, Panel's two pastes,
+        // then Button's first three steps.
         tree.Undo();
         states.Shown().ShouldBe(new[] { "Looks: Pressed", "Size: Hover" });
         VariableGridHarness.StoredValue(Screen(tree, "Title"), "OkButton.LooksState").ShouldBe("Pressed");
+        tree.Undo();
+        states.Shown().ShouldBe(new[] { "Other: One", "Looks: Pressed" });
+        tree.Undo();
+        states.Shown().ShouldBe(new[] { "Other: One" });
         tree.Undo();
         states.Shown().ShouldBe(new[] { "Looks: Pressed", "Size: Big, Hover" });
         tree.Undo();
         states.Shown().ShouldBe(new[] { "Looks: Pressed, Hover", "Size: Big" });
         tree.Undo();
         VariableGridHarness.StoredValue(Component(tree, "Button"), "Width", State(tree, "Looks", "Pressed")).ShouldBe(210f);
-        tree.Click(tree.NodeFor(Component(tree, "Panel")));
-        tree.Undo();
-        tree.Undo();
-        states.Shown().ShouldBe(new[] { "Other: One" });
-        tree.SnapshotFiles().ShouldMatch(start, "undoing every step in each element should restore the files");
+        tree.SnapshotFiles().ShouldMatch(start, "undoing every step should restore the files");
 
-        tree.Redo();
-        tree.Redo();
-        // The pastes hold the categories as they were copied, after the move and the delete.
-        states.Shown().ShouldBe(new[] { "Other: One", "Looks: Pressed", "Size: Hover" });
-        tree.Click(tree.NodeFor(Component(tree, "Button")));
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 6; i++)
         {
             tree.Redo();
         }
+        // The pastes hold the categories as they were copied, after the move and the delete.
+        grid.ReadSaved(Component(tree, "Panel")).Categories.Select(category => category.Name).ShouldBe(new[] { "Other", "Looks", "Size" });
         states.Shown().ShouldBe(new[] { "Size: Hover" });
         VariableGridHarness.StoredValue(Screen(tree, "Title"), "OkButton.LooksState").ShouldBeNull();
 

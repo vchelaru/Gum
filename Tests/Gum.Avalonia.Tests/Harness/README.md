@@ -145,8 +145,9 @@ dotnet test Tests/Gum.Avalonia.Tests --filter "Category=EndToEnd"
 
 A scenario builds its project with the fixture, clicks the starting node, takes a snapshot, does
 the gesture with its dialogs queued, asserts the model and the tree, undoes back and compares the
-snapshot, redoes, then calls `AssertOracles()`. Undo history is per element, so a cross-element
-change is undone in each element. Adding or deleting a whole element records no undo; assert that
+snapshot, redoes, then calls `AssertOracles()`. The project has one undo history: Ctrl+Z undoes
+the newest step whatever is selected and selects its element, so a scenario undoes in the order it edited and
+setup recorded before its start snapshot is in that history too. Adding or deleting a whole element records no undo; assert that
 Ctrl+Z leaves the files alone instead. A Variables-tab scenario selects through the tree (`tree.Click`), edits
 through `tree.Grid`, and undoes with `tree.Undo()`.
 

@@ -134,7 +134,7 @@ public class BorderScaleDisplayTests
         grid.Select(AddNineSlice(grid));
         Control label = grid.Editor<BorderScaleDisplay>("BorderScale").UniformLabel;
         Point start = grid.Input.CenterOf(label);
-        int historyBefore = grid.UndoManager.CurrentElementHistory!.Actions.Count;
+        int historyBefore = grid.UndoManager.History.Actions.Count;
 
         grid.Input.PressLeftAt(start);
         grid.Input.MoveWithLeftHeld(start + new Point(10, 0));
@@ -144,7 +144,7 @@ public class BorderScaleDisplayTests
         object? committed = VariableGridHarness.StoredValue(grid.SelectedState.SelectedElement!, "Frame.BorderScale");
         committed.ShouldBeOfType<float>().ShouldBeGreaterThan(1f);
         ((float)committed! * 100f).ShouldBe((float)System.Math.Round((float)committed * 100f), 0.01f);
-        grid.UndoManager.CurrentElementHistory!.Actions.Count.ShouldBe(historyBefore + 1);
+        grid.UndoManager.History.Actions.Count.ShouldBe(historyBefore + 1);
     }
 
     [AvaloniaTheory]
