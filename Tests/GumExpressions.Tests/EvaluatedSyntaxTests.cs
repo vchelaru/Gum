@@ -1628,4 +1628,47 @@ public class EvaluatedSyntaxTests : BaseTestClass
     }
 
     #endregion
+
+    #region Operators without dynamic
+
+    // The C# runtime binder behind `dynamic` throws under NativeAOT, so the evaluator must not use it.
+    [Fact]
+    public void Evaluator_DoesNotReferenceTheRuntimeBinder()
+    {
+        typeof(EvaluatedSyntax).Assembly.GetReferencedAssemblies()
+            .Select(name => name.Name)
+            .ShouldNotContain("Microsoft.CSharp");
+    }
+
+    [Fact]
+    public void Operators_FollowCSharpResultTypes()
+    {
+        StateSave state = BuildState();
+
+        Evaluate("1u + 2u", state).Value.ShouldBe(3u);
+        Evaluate("-1u", state).Value.ShouldBe(-1L);
+        Evaluate("+1u", state).Value.ShouldBe(1u);
+        Evaluate("2L * 3", state).Value.ShouldBe(6L);
+        Evaluate("7m / 2m", state).Value.ShouldBe(3.5m);
+        Evaluate("7 % 4", state).Value.ShouldBe(3);
+        Evaluate("1.5 - 1", state).Value.ShouldBe(0.5);
+        Evaluate("1 <= 1.5f", state).Value.ShouldBe(true);
+        Evaluate("2147483647 + 1", state).Value.ShouldBe(int.MinValue);
+        Evaluate("\"a\" + \"b\"", state).Value.ShouldBe("ab");
+        Evaluate("\"a\" + 1", state).Value.ShouldBe("a1");
+    }
+
+    [Fact]
+    public void Operators_WithNoCSharpOperator_AreNotEvaluated()
+    {
+        StateSave state = BuildState();
+
+        (Evaluate("-(1ul)", state)?.Value).ShouldBeNull();
+        (Evaluate("\"a\" - \"b\"", state)?.Value).ShouldBeNull();
+        (Evaluate("\"a\" < \"b\"", state)?.Value).ShouldBeNull();
+        (Evaluate("1 / 0", state)?.Value).ShouldBeNull();
+        (Evaluate("1m / 0m", state)?.Value).ShouldBeNull();
+    }
+
+    #endregion
 }

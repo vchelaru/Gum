@@ -4,7 +4,6 @@ using Gum.Managers;
 using Gum.Wireframe;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
-using Microsoft.CSharp.RuntimeBinder;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -492,7 +491,7 @@ public class EvaluatedSyntax
 
         // Equality / inequality work on any pair of comparable types (numbers,
         // strings, bools), so handle them before falling through to the numeric/string
-        // dynamic-coercion path below.
+        // numeric and string operators below.
         if (operatorToken.IsKind(Microsoft.CodeAnalysis.CSharp.SyntaxKind.EqualsEqualsToken))
         {
             return AreEqual(leftValue, rightValue);
@@ -521,137 +520,118 @@ public class EvaluatedSyntax
             return null;
         }
 
-        dynamic? dynamicValue1, dynamicValue2;
-        GetDynamicValues(leftValue, rightValue, out dynamicValue1, out dynamicValue2);
-
-        try
-        {
-            if (operatorToken.IsKind(Microsoft.CodeAnalysis.CSharp.SyntaxKind.PlusToken))
-            {
-                return dynamicValue1 + dynamicValue2;
-            }
-            else if (operatorToken.IsKind(Microsoft.CodeAnalysis.CSharp.SyntaxKind.MinusToken))
-            {
-                return dynamicValue1 - dynamicValue2;
-            }
-            else if (operatorToken.IsKind(Microsoft.CodeAnalysis.CSharp.SyntaxKind.AsteriskToken))
-            {
-                return dynamicValue1 * dynamicValue2;
-            }
-            else if (operatorToken.IsKind(Microsoft.CodeAnalysis.CSharp.SyntaxKind.SlashToken))
-            {
-                object result = dynamicValue1 / dynamicValue2;
-                // Float/double division by zero returns Infinity/NaN instead of throwing
-                if (result is float f && (float.IsInfinity(f) || float.IsNaN(f)))
-                {
-                    Failure = DividesByZero;
-                    return null;
-                }
-                if (result is double d && (double.IsInfinity(d) || double.IsNaN(d)))
-                {
-                    Failure = DividesByZero;
-                    return null;
-                }
-                return result;
-            }
-            else if (operatorToken.IsKind(Microsoft.CodeAnalysis.CSharp.SyntaxKind.PercentToken))
-            {
-                object result = dynamicValue1 % dynamicValue2;
-                // Float/double modulo by zero returns NaN instead of throwing
-                if (result is float f && float.IsNaN(f))
-                {
-                    Failure = DividesByZero;
-                    return null;
-                }
-                if (result is double d && double.IsNaN(d))
-                {
-                    Failure = DividesByZero;
-                    return null;
-                }
-                return result;
-            }
-            else if (operatorToken.IsKind(Microsoft.CodeAnalysis.CSharp.SyntaxKind.LessThanToken))
-            {
-                return dynamicValue1 < dynamicValue2;
-            }
-            else if (operatorToken.IsKind(Microsoft.CodeAnalysis.CSharp.SyntaxKind.GreaterThanToken))
-            {
-                return dynamicValue1 > dynamicValue2;
-            }
-            else if (operatorToken.IsKind(Microsoft.CodeAnalysis.CSharp.SyntaxKind.LessThanEqualsToken))
-            {
-                return dynamicValue1 <= dynamicValue2;
-            }
-            else if (operatorToken.IsKind(Microsoft.CodeAnalysis.CSharp.SyntaxKind.GreaterThanEqualsToken))
-            {
-                return dynamicValue1 >= dynamicValue2;
-            }
-        }
-        catch(RuntimeBinderException)
-        {
-            // This can happen if someone does something like tries to subtract strings ("A" - "B"). Both operands have
-            // values here; a missing one returned null above and stays silent.
-            Failure = "cannot be evaluated";
-        }
-        catch(DivideByZeroException)
-        {
-            // Division by zero returns null rather than crashing
-            Failure = DividesByZero;
-        }
-
-        return null;
-    }
-
-    // Follows C# unary rules (a negated byte becomes an int). Null when C# has no such operator,
-    // e.g. negating a ulong.
-    private static object? ApplySign(object numericValue, SyntaxToken operatorToken)
-    {
-        dynamic dynamicValue = numericValue;
-        try
-        {
-            return operatorToken.IsKind(Microsoft.CodeAnalysis.CSharp.SyntaxKind.MinusToken)
-                ? -dynamicValue
-                : +dynamicValue;
-        }
-        catch (RuntimeBinderException)
+        NumericOperator? numericOperator = ToNumericOperator(operatorToken);
+        if (numericOperator == null)
         {
             return null;
         }
-    }
 
-    private static void GetDynamicValues(object obj1, object obj2, out dynamic? dynamicValue1, out dynamic? dynamicValue2)
-    {
-        dynamicValue1 = null;
-        dynamicValue2 = null;
+        bool isLeftNumeric = TryGetNumericType(leftValue, out Type leftType);
+        bool isRightNumeric = TryGetNumericType(rightValue, out Type rightType);
 
-        var isFirstNumeric = TryGetNumericType(obj1, out Type type1);
-        var isSecondNumeric = TryGetNumericType(obj2, out Type type2);
-
-        if(isFirstNumeric && isSecondNumeric)
+        try
         {
-            // Find the larger (wider) type to ensure proper addition
-            var targetType = GetWiderNumericType(type1, type2);
-
-            // Convert both numbers to the wider type
-            var value1 = Convert.ChangeType(obj1, targetType);
-            var value2 = Convert.ChangeType(obj2, targetType);
-
-            // Perform the addition
-            dynamicValue1 = value1;
-            dynamicValue2 = value2;
-        }
-        else
-        {
-            var isFirstNumericOrString = isFirstNumeric || obj1 is string;
-            var isSecondNumericOrString = isSecondNumeric || obj2 is string;
-
-            if(isFirstNumericOrString && isSecondNumericOrString)
+            if (isLeftNumeric && isRightNumeric)
             {
-                dynamicValue1 = obj1;
-                dynamicValue2 = obj2;
+                Type widerType = GetWiderNumericType(leftType, rightType);
+                object result = ApplyNumeric(Convert.ChangeType(leftValue, widerType), Convert.ChangeType(rightValue, widerType), numericOperator.Value);
+                // Float/double division or modulo by zero returns Infinity/NaN instead of throwing
+                if (numericOperator is NumericOperator.Divide or NumericOperator.Remainder
+                    && (result is float f && (float.IsInfinity(f) || float.IsNaN(f))
+                        || result is double d && (double.IsInfinity(d) || double.IsNaN(d))))
+                {
+                    Failure = DividesByZero;
+                    return null;
+                }
+                return result;
+            }
+
+            // C#'s string + object: a string with a string or a number concatenates.
+            if (numericOperator == NumericOperator.Add
+                && (leftValue is string || rightValue is string)
+                && (isLeftNumeric || leftValue is string)
+                && (isRightNumeric || rightValue is string))
+            {
+                return string.Concat(leftValue, rightValue);
             }
         }
+        catch (DivideByZeroException)
+        {
+            // Integer and decimal division by zero returns null rather than crashing
+            Failure = DividesByZero;
+            return null;
+        }
+
+        // No C# operator for these operands, e.g. subtracting strings ("A" - "B"). Both operands have
+        // values here; a missing one returned null above and stays silent.
+        Failure = "cannot be evaluated";
+        return null;
     }
+
+    // The operators below are written out per type instead of through `dynamic`: the C# runtime binder
+    // behind `dynamic` throws under NativeAOT.
+    private enum NumericOperator { Add, Subtract, Multiply, Divide, Remainder, Less, Greater, LessOrEqual, GreaterOrEqual }
+
+    private static NumericOperator? ToNumericOperator(SyntaxToken operatorToken) => Microsoft.CodeAnalysis.CSharp.CSharpExtensions.Kind(operatorToken) switch
+    {
+        Microsoft.CodeAnalysis.CSharp.SyntaxKind.PlusToken => NumericOperator.Add,
+        Microsoft.CodeAnalysis.CSharp.SyntaxKind.MinusToken => NumericOperator.Subtract,
+        Microsoft.CodeAnalysis.CSharp.SyntaxKind.AsteriskToken => NumericOperator.Multiply,
+        Microsoft.CodeAnalysis.CSharp.SyntaxKind.SlashToken => NumericOperator.Divide,
+        Microsoft.CodeAnalysis.CSharp.SyntaxKind.PercentToken => NumericOperator.Remainder,
+        Microsoft.CodeAnalysis.CSharp.SyntaxKind.LessThanToken => NumericOperator.Less,
+        Microsoft.CodeAnalysis.CSharp.SyntaxKind.GreaterThanToken => NumericOperator.Greater,
+        Microsoft.CodeAnalysis.CSharp.SyntaxKind.LessThanEqualsToken => NumericOperator.LessOrEqual,
+        Microsoft.CodeAnalysis.CSharp.SyntaxKind.GreaterThanEqualsToken => NumericOperator.GreaterOrEqual,
+        _ => null
+    };
+
+    // Both operands are already the same numeric type. Types narrower than int promote to int, as in C#.
+    private static object ApplyNumeric(object left, object right, NumericOperator numericOperator) => left switch
+    {
+        byte or sbyte or short or ushort => ApplyNumeric(Convert.ToInt32(left), Convert.ToInt32(right), numericOperator),
+        int l => ApplyNumeric(l, (int)right, numericOperator),
+        uint l => ApplyNumeric(l, (uint)right, numericOperator),
+        long l => ApplyNumeric(l, (long)right, numericOperator),
+        ulong l => ApplyNumeric(l, (ulong)right, numericOperator),
+        float l => ApplyNumeric(l, (float)right, numericOperator),
+        double l => ApplyNumeric(l, (double)right, numericOperator),
+        decimal l => ApplyNumeric(l, (decimal)right, numericOperator),
+        _ => throw new ArgumentException($"{left.GetType()} is not a numeric type", nameof(left))
+    };
+
+    private static object ApplyNumeric<T>(T left, T right, NumericOperator numericOperator) where T : System.Numerics.INumber<T> => numericOperator switch
+    {
+        NumericOperator.Add => unchecked(left + right),
+        NumericOperator.Subtract => unchecked(left - right),
+        NumericOperator.Multiply => unchecked(left * right),
+        NumericOperator.Divide => left / right,
+        NumericOperator.Remainder => left % right,
+        NumericOperator.Less => left < right,
+        NumericOperator.Greater => left > right,
+        NumericOperator.LessOrEqual => left <= right,
+        _ => left >= right
+    };
+
+    // Follows C# unary rules (a negated byte becomes an int, a negated uint a long). Null when C# has no
+    // such operator, e.g. negating a ulong.
+    private static object? ApplySign(object numericValue, SyntaxToken operatorToken)
+    {
+        bool negate = operatorToken.IsKind(Microsoft.CodeAnalysis.CSharp.SyntaxKind.MinusToken);
+        return numericValue switch
+        {
+            byte or sbyte or short or ushort => negate ? -Convert.ToInt32(numericValue) : Convert.ToInt32(numericValue),
+            int v => negate ? unchecked(-v) : v,
+            uint v => negate ? -(long)v : (object)v,
+            long v => negate ? unchecked(-v) : v,
+            ulong v => negate ? null : v,
+            float v => negate ? -v : v,
+            double v => negate ? -v : v,
+            decimal v => negate ? -v : v,
+            _ => null
+        };
+    }
+
     private static EvaluatedSyntax FromSyntaxAndValue(SyntaxNode syntaxNode, object? value)
     {
         var toReturn = new EvaluatedSyntax();
