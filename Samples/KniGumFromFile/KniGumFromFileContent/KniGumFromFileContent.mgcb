@@ -12,77 +12,77 @@
 
 #---------------------------------- Content ---------------------------------#
 
-#begin GumProject.gumx
-/copy:GumProject.gumx
+#begin GumProject.gumj
+/copy:GumProject.gumj
 
 #begin Tokens/Brand.tokens.json
 /copy:Tokens/Brand.tokens.json
 
-#begin Screens/InteractiveGueScreen.gusx
-/copy:Screens/InteractiveGueScreen.gusx
+#begin Screens/InteractiveGueScreen.gusj
+/copy:Screens/InteractiveGueScreen.gusj
 
-#begin Screens/TextScreen.gusx
-/copy:Screens/TextScreen.gusx
+#begin Screens/TextScreen.gusj
+/copy:Screens/TextScreen.gusj
 
-#begin Screens/ZoomLayerScreen.gusx
-/copy:Screens/ZoomLayerScreen.gusx
+#begin Screens/ZoomLayerScreen.gusj
+/copy:Screens/ZoomLayerScreen.gusj
 
-#begin Screens/ZoomScreen.gusx
-/copy:Screens/ZoomScreen.gusx
+#begin Screens/ZoomScreen.gusj
+/copy:Screens/ZoomScreen.gusj
 
-#begin Screens/OffsetLayerScreen.gusx
-/copy:Screens/OffsetLayerScreen.gusx
+#begin Screens/OffsetLayerScreen.gusj
+/copy:Screens/OffsetLayerScreen.gusj
 
-#begin Screens/ParentChildScreen.gusx
-/copy:Screens/ParentChildScreen.gusx
+#begin Screens/ParentChildScreen.gusj
+/copy:Screens/ParentChildScreen.gusj
 
-#begin Screens/StartScreen.gusx
-/copy:Screens/StartScreen.gusx
+#begin Screens/StartScreen.gusj
+/copy:Screens/StartScreen.gusj
 
-#begin Screens/StateScreen.gusx
-/copy:Screens/StateScreen.gusx
+#begin Screens/StateScreen.gusj
+/copy:Screens/StateScreen.gusj
 
-#begin Components/Buttons/StandardButton.gucx
-/copy:Components/Buttons/StandardButton.gucx
+#begin Components/Buttons/StandardButton.gucj
+/copy:Components/Buttons/StandardButton.gucj
 
-#begin Components/ColoredRectangleComponent.gucx
-/copy:Components/ColoredRectangleComponent.gucx
+#begin Components/ColoredRectangleComponent.gucj
+/copy:Components/ColoredRectangleComponent.gucj
 
-#begin Components/ComponentWithExposedVariable.gucx
-/copy:Components/ComponentWithExposedVariable.gucx
+#begin Components/ComponentWithExposedVariable.gucj
+/copy:Components/ComponentWithExposedVariable.gucj
 
-#begin Components/ComponentWithState.gucx
-/copy:Components/ComponentWithState.gucx
+#begin Components/ComponentWithState.gucj
+/copy:Components/ComponentWithState.gucj
 
-#begin Standards/Circle.gutx
-/copy:Standards/Circle.gutx
+#begin Standards/Circle.gutj
+/copy:Standards/Circle.gutj
 
-#begin Standards/ColoredRectangle.gutx
-/copy:Standards/ColoredRectangle.gutx
+#begin Standards/ColoredRectangle.gutj
+/copy:Standards/ColoredRectangle.gutj
 
-#begin Standards/Component.gutx
-/copy:Standards/Component.gutx
+#begin Standards/Component.gutj
+/copy:Standards/Component.gutj
 
-#begin Standards/Container.gutx
-/copy:Standards/Container.gutx
+#begin Standards/Container.gutj
+/copy:Standards/Container.gutj
 
-#begin Standards/NineSlice.gutx
-/copy:Standards/NineSlice.gutx
+#begin Standards/NineSlice.gutj
+/copy:Standards/NineSlice.gutj
 
-#begin Standards/Polygon.gutx
-/copy:Standards/Polygon.gutx
+#begin Standards/Polygon.gutj
+/copy:Standards/Polygon.gutj
 
-#begin Standards/Rectangle.gutx
-/copy:Standards/Rectangle.gutx
+#begin Standards/Rectangle.gutj
+/copy:Standards/Rectangle.gutj
 
-#begin Standards/RoundedRectangle.gutx
-/copy:Standards/RoundedRectangle.gutx
+#begin Standards/RoundedRectangle.gutj
+/copy:Standards/RoundedRectangle.gutj
 
-#begin Standards/Sprite.gutx
-/copy:Standards/Sprite.gutx
+#begin Standards/Sprite.gutj
+/copy:Standards/Sprite.gutj
 
-#begin Standards/Text.gutx
-/copy:Standards/Text.gutx
+#begin Standards/Text.gutj
+/copy:Standards/Text.gutj
 
 #begin Shaders/Grayscale.fx
 /copy:Shaders/Grayscale.fx

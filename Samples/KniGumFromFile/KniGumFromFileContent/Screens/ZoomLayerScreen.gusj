@@ -1,0 +1,643 @@
+{
+  "Name": "ZoomLayerScreen",
+  "States": [
+    {
+      "Name": "Default",
+      "Variables": [
+        {
+          "Name": "CircleInstance.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Unlayered"
+        },
+        {
+          "Name": "CircleInstance.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 24
+        },
+        {
+          "Name": "CircleInstance.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 62
+        },
+        {
+          "Name": "CircleInstance1.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Layered"
+        },
+        {
+          "Name": "CircleInstance1.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 24
+        },
+        {
+          "Name": "CircleInstance1.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 62
+        },
+        {
+          "Name": "ColoredRectangleInstance.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Unlayered"
+        },
+        {
+          "Name": "ColoredRectangleInstance.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 135
+        },
+        {
+          "Name": "ColoredRectangleInstance.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 57
+        },
+        {
+          "Name": "ColoredRectangleInstance1.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Layered"
+        },
+        {
+          "Name": "ColoredRectangleInstance1.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 135
+        },
+        {
+          "Name": "ColoredRectangleInstance1.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 57
+        },
+        {
+          "Name": "IsOverrideInCodeGen",
+          "Type": "bool",
+          "Category": "Xamarin Forms",
+          "SetsValue": true,
+          "ValueAsBool": false
+        },
+        {
+          "Name": "IsXamarinFormsControl",
+          "Type": "bool",
+          "Category": "Xamarin Forms",
+          "SetsValue": true
+        },
+        {
+          "Name": "Layered.Blue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 144
+        },
+        {
+          "Name": "Layered.Green",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 13
+        },
+        {
+          "Name": "Layered.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 294
+        },
+        {
+          "Name": "Layered.Red",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Layered.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 233
+        },
+        {
+          "Name": "Layered.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 123
+        },
+        {
+          "Name": "Layered.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0
+        },
+        {
+          "Name": "NineSliceInstance.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 83
+        },
+        {
+          "Name": "NineSliceInstance.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Unlayered"
+        },
+        {
+          "Name": "NineSliceInstance.SourceFile",
+          "Type": "string",
+          "SetsValue": true,
+          "IsFile": true,
+          "ValueAsString": "metalpanel_blue.png"
+        },
+        {
+          "Name": "NineSliceInstance.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 81
+        },
+        {
+          "Name": "NineSliceInstance.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 13
+        },
+        {
+          "Name": "NineSliceInstance.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 124
+        },
+        {
+          "Name": "NineSliceInstance1.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 83
+        },
+        {
+          "Name": "NineSliceInstance1.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Layered"
+        },
+        {
+          "Name": "NineSliceInstance1.SourceFile",
+          "Type": "string",
+          "SetsValue": true,
+          "IsFile": true,
+          "ValueAsString": "metalpanel_blue.png"
+        },
+        {
+          "Name": "NineSliceInstance1.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 81
+        },
+        {
+          "Name": "NineSliceInstance1.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 13
+        },
+        {
+          "Name": "NineSliceInstance1.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 124
+        },
+        {
+          "Name": "PolygonInstance.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Unlayered"
+        },
+        {
+          "Name": "PolygonInstance.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 174
+        },
+        {
+          "Name": "PolygonInstance.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 168
+        },
+        {
+          "Name": "PolygonInstance1.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Layered"
+        },
+        {
+          "Name": "PolygonInstance1.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 174
+        },
+        {
+          "Name": "PolygonInstance1.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 168
+        },
+        {
+          "Name": "SpriteInstance.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Unlayered"
+        },
+        {
+          "Name": "SpriteInstance.SourceFile",
+          "Type": "string",
+          "SetsValue": true,
+          "IsFile": true,
+          "ValueAsString": "bear.png"
+        },
+        {
+          "Name": "SpriteInstance.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 18
+        },
+        {
+          "Name": "SpriteInstance.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 234
+        },
+        {
+          "Name": "SpriteInstance1.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Layered"
+        },
+        {
+          "Name": "SpriteInstance1.SourceFile",
+          "Type": "string",
+          "SetsValue": true,
+          "IsFile": true,
+          "ValueAsString": "bear.png"
+        },
+        {
+          "Name": "SpriteInstance1.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 18
+        },
+        {
+          "Name": "SpriteInstance1.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 234
+        },
+        {
+          "Name": "TextInstance.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0
+        },
+        {
+          "Name": "TextInstance.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "TextInstance.HorizontalAlignment",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TextInstance.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Unlayered"
+        },
+        {
+          "Name": "TextInstance.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Unlayered"
+        },
+        {
+          "Name": "TextInstance.VerticalAlignment",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TextInstance.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0
+        },
+        {
+          "Name": "TextInstance.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "TextInstance.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0
+        },
+        {
+          "Name": "TextInstance.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TextInstance.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        },
+        {
+          "Name": "TextInstance.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 5
+        },
+        {
+          "Name": "TextInstance.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TextInstance.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TextInstance1.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0
+        },
+        {
+          "Name": "TextInstance1.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "TextInstance1.HorizontalAlignment",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TextInstance1.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Layered"
+        },
+        {
+          "Name": "TextInstance1.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Layered"
+        },
+        {
+          "Name": "TextInstance1.VerticalAlignment",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TextInstance1.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0
+        },
+        {
+          "Name": "TextInstance1.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "TextInstance1.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0
+        },
+        {
+          "Name": "TextInstance1.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TextInstance1.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        },
+        {
+          "Name": "TextInstance1.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 5
+        },
+        {
+          "Name": "TextInstance1.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TextInstance1.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "Unlayered.Blue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 144
+        },
+        {
+          "Name": "Unlayered.Green",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 13
+        },
+        {
+          "Name": "Unlayered.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 294
+        },
+        {
+          "Name": "Unlayered.Red",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Unlayered.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 233
+        },
+        {
+          "Name": "Unlayered.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0
+        },
+        {
+          "Name": "Unlayered.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0
+        }
+      ],
+      "VariableLists": [
+        {
+          "Name": "NineSliceInstance.AnimationFrames",
+          "Type": "string",
+          "StringValues": []
+        },
+        {
+          "Name": "PolygonInstance.Points",
+          "Type": "",
+          "Vector2Values": [
+            {
+              "X": -42,
+              "Y": 2
+            },
+            {
+              "X": 5,
+              "Y": -35
+            },
+            {
+              "X": 33,
+              "Y": 8
+            },
+            {
+              "X": -6,
+              "Y": 39
+            },
+            {
+              "X": -42,
+              "Y": 2
+            }
+          ]
+        },
+        {
+          "Name": "SpriteInstance.AnimationFrames",
+          "Type": "string",
+          "StringValues": []
+        },
+        {
+          "Name": "NineSliceInstance1.AnimationFrames",
+          "Type": "string",
+          "StringValues": []
+        },
+        {
+          "Name": "PolygonInstance1.Points",
+          "Type": "",
+          "Vector2Values": [
+            {
+              "X": -42,
+              "Y": 2
+            },
+            {
+              "X": 5,
+              "Y": -35
+            },
+            {
+              "X": 33,
+              "Y": 8
+            },
+            {
+              "X": -6,
+              "Y": 39
+            },
+            {
+              "X": -42,
+              "Y": 2
+            }
+          ]
+        },
+        {
+          "Name": "SpriteInstance1.AnimationFrames",
+          "Type": "string",
+          "StringValues": []
+        }
+      ]
+    }
+  ],
+  "Categories": [],
+  "Instances": [
+    {
+      "Name": "Unlayered",
+      "BaseType": "ColoredRectangle"
+    },
+    {
+      "Name": "Layered",
+      "BaseType": "ColoredRectangle"
+    },
+    {
+      "Name": "TextInstance",
+      "BaseType": "Text"
+    },
+    {
+      "Name": "TextInstance1",
+      "BaseType": "Text"
+    },
+    {
+      "Name": "CircleInstance",
+      "BaseType": "Circle"
+    },
+    {
+      "Name": "CircleInstance1",
+      "BaseType": "Circle"
+    },
+    {
+      "Name": "ColoredRectangleInstance",
+      "BaseType": "ColoredRectangle"
+    },
+    {
+      "Name": "ColoredRectangleInstance1",
+      "BaseType": "ColoredRectangle"
+    },
+    {
+      "Name": "NineSliceInstance",
+      "BaseType": "NineSlice"
+    },
+    {
+      "Name": "NineSliceInstance1",
+      "BaseType": "NineSlice"
+    },
+    {
+      "Name": "PolygonInstance",
+      "BaseType": "Polygon"
+    },
+    {
+      "Name": "PolygonInstance1",
+      "BaseType": "Polygon"
+    },
+    {
+      "Name": "SpriteInstance",
+      "BaseType": "Sprite"
+    },
+    {
+      "Name": "SpriteInstance1",
+      "BaseType": "Sprite"
+    }
+  ],
+  "Events": [],
+  "Behaviors": [],
+  "VariablesHiddenFromInstances": []
+}

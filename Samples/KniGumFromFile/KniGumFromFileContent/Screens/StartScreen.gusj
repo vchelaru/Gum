@@ -1,0 +1,324 @@
+{
+  "Name": "StartScreen",
+  "States": [
+    {
+      "Name": "Default",
+      "Variables": [
+        {
+          "Name": "ColorBear.SourceFile",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "bear.png"
+        },
+        {
+          "Name": "ColorBear.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 600
+        },
+        {
+          "Name": "ColorBear.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 300
+        },
+        {
+          "Name": "ExprBox.Blue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 255
+        },
+        {
+          "Name": "ExprBox.Green",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ExprBox.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 40
+        },
+        {
+          "Name": "ExprBox.Red",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ExprBox.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 175
+        },
+        {
+          "Name": "ExprBox.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 100
+        },
+        {
+          "Name": "ExprBox.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 300
+        },
+        {
+          "Name": "GrayBear.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "ShaderContainer"
+        },
+        {
+          "Name": "GrayBear.SourceFile",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "bear.png"
+        },
+        {
+          "Name": "IsOverrideInCodeGen",
+          "Type": "bool",
+          "Category": "Xamarin Forms",
+          "SetsValue": true,
+          "ValueAsBool": false
+        },
+        {
+          "Name": "IsXamarinFormsControl",
+          "Type": "bool",
+          "Category": "Xamarin Forms",
+          "SetsValue": true
+        },
+        {
+          "Name": "KernText.FontSize",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 37
+        },
+        {
+          "Name": "KernText.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "KernSmith 37px"
+        },
+        {
+          "Name": "KernText.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 100
+        },
+        {
+          "Name": "KernText.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 360
+        },
+        {
+          "Name": "ShaderContainer.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 128
+        },
+        {
+          "Name": "ShaderContainer.IsRenderTarget",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "ShaderContainer.SourceShaderFile",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Shaders/Grayscale.fx"
+        },
+        {
+          "Name": "ShaderContainer.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 128
+        },
+        {
+          "Name": "ShaderContainer.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 450
+        },
+        {
+          "Name": "ShaderContainer.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 300
+        },
+        {
+          "Name": "ShapeBox.Blue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ShapeBox.CornerRadius",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30
+        },
+        {
+          "Name": "ShapeBox.Green",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 140
+        },
+        {
+          "Name": "ShapeBox.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 100
+        },
+        {
+          "Name": "ShapeBox.Red",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 255
+        },
+        {
+          "Name": "ShapeBox.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 200
+        },
+        {
+          "Name": "ShapeBox.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 450
+        },
+        {
+          "Name": "ShapeBox.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 150
+        },
+        {
+          "Name": "TextInstance.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "a and \u00FC"
+        },
+        {
+          "Name": "TextInstance.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 177
+        },
+        {
+          "Name": "TextInstance.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 46
+        },
+        {
+          "Name": "TokenBox.Alpha",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 255
+        },
+        {
+          "Name": "TokenBox.Blue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 83
+        },
+        {
+          "Name": "TokenBox.Green",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 200
+        },
+        {
+          "Name": "TokenBox.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 100
+        },
+        {
+          "Name": "TokenBox.Red",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TokenBox.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 300
+        },
+        {
+          "Name": "TokenBox.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 100
+        },
+        {
+          "Name": "TokenBox.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 150
+        }
+      ],
+      "VariableLists": [
+        {
+          "Name": "TokenBox.VariableReferences",
+          "Type": "string",
+          "StringValues": [
+            "Color = {Brand:color.primary}",
+            "Width = {Brand:size.box}"
+          ]
+        },
+        {
+          "Name": "ExprBox.VariableReferences",
+          "Type": "string",
+          "StringValues": [
+            "Width = TokenBox.Width / 2 \u002B 25"
+          ]
+        }
+      ]
+    }
+  ],
+  "Categories": [],
+  "Instances": [
+    {
+      "Name": "ShapeBox",
+      "BaseType": "RoundedRectangle"
+    },
+    {
+      "Name": "ShaderContainer",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "GrayBear",
+      "BaseType": "Sprite"
+    },
+    {
+      "Name": "ColorBear",
+      "BaseType": "Sprite"
+    },
+    {
+      "Name": "ExprBox",
+      "BaseType": "ColoredRectangle"
+    },
+    {
+      "Name": "KernText",
+      "BaseType": "Text"
+    },
+    {
+      "Name": "TokenBox",
+      "BaseType": "ColoredRectangle"
+    },
+    {
+      "Name": "TextInstance",
+      "BaseType": "Text"
+    }
+  ],
+  "Events": [],
+  "Behaviors": [],
+  "VariablesHiddenFromInstances": []
+}

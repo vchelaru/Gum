@@ -1,0 +1,328 @@
+{
+  "Name": "TextScreen",
+  "States": [
+    {
+      "Name": "Default",
+      "Variables": [
+        {
+          "Name": "ContainerInstance.ChildrenLayout",
+          "Type": "ChildrenLayout",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "ContainerInstance.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 598
+        },
+        {
+          "Name": "ContainerInstance.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 420
+        },
+        {
+          "Name": "DifferentFontAndSize.Font",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Caladea"
+        },
+        {
+          "Name": "DifferentFontAndSize.FontSize",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 32
+        },
+        {
+          "Name": "DifferentFontAndSize.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 80
+        },
+        {
+          "Name": "DifferentFontAndSize.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "ContainerInstance"
+        },
+        {
+          "Name": "DifferentFontAndSize.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Text with different font and font size"
+        },
+        {
+          "Name": "DifferentFontAndSize.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 288
+        },
+        {
+          "Name": "DifferentFontAndSize.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0
+        },
+        {
+          "Name": "DifferentFontAndSize.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0
+        },
+        {
+          "Name": "IsOverrideInCodeGen",
+          "Type": "bool",
+          "Category": "Xamarin Forms",
+          "SetsValue": true,
+          "ValueAsBool": false
+        },
+        {
+          "Name": "IsXamarinFormsControl",
+          "Type": "bool",
+          "Category": "Xamarin Forms",
+          "SetsValue": true
+        },
+        {
+          "Name": "NormalText.FontSize",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 18
+        },
+        {
+          "Name": "NormalText.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "ContainerInstance"
+        },
+        {
+          "Name": "NormalText.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Normal Text"
+        },
+        {
+          "Name": "NormalText.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 382
+        },
+        {
+          "Name": "NormalText1.Blue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "NormalText1.Green",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "NormalText1.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "ContainerInstance"
+        },
+        {
+          "Name": "NormalText1.Red",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 255
+        },
+        {
+          "Name": "NormalText1.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Colored Text"
+        },
+        {
+          "Name": "NormalText1.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 143
+        },
+        {
+          "Name": "NormalText1.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0
+        },
+        {
+          "Name": "NormalText1.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 20
+        },
+        {
+          "Name": "NormalText2.FontSize",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 18
+        },
+        {
+          "Name": "NormalText2.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0
+        },
+        {
+          "Name": "NormalText2.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "NormalText2.HorizontalAlignment",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "NormalText2.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "ContainerInstance"
+        },
+        {
+          "Name": "NormalText2.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "This is some multiline text that uses center horizontal\nalignment. The\nlongest line \ndefines the\nwidth."
+        },
+        {
+          "Name": "NormalText2.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0
+        },
+        {
+          "Name": "NormalText2.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "NormalText3.FontSize",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 18
+        },
+        {
+          "Name": "NormalText3.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "ContainerInstance"
+        },
+        {
+          "Name": "NormalText3.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Normal Text"
+        },
+        {
+          "Name": "NormalText3.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 382
+        },
+        {
+          "Name": "ToggleFontSizes.Font",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Jing Jing"
+        },
+        {
+          "Name": "ToggleFontSizes.FontSize",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 16
+        },
+        {
+          "Name": "ToggleFontSizes.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0
+        },
+        {
+          "Name": "ToggleFontSizes.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "ToggleFontSizes.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "ContainerInstance"
+        },
+        {
+          "Name": "ToggleFontSizes.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Click me to toggle font sizes"
+        },
+        {
+          "Name": "ToggleFontSizes.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0
+        },
+        {
+          "Name": "ToggleFontSizes.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "ToggleFontSizes.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0
+        },
+        {
+          "Name": "ToggleFontSizes.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 20
+        }
+      ],
+      "VariableLists": []
+    }
+  ],
+  "Categories": [],
+  "Instances": [
+    {
+      "Name": "NormalText",
+      "BaseType": "Text"
+    },
+    {
+      "Name": "NormalText3",
+      "BaseType": "Text"
+    },
+    {
+      "Name": "NormalText2",
+      "BaseType": "Text"
+    },
+    {
+      "Name": "DifferentFontAndSize",
+      "BaseType": "Text"
+    },
+    {
+      "Name": "ToggleFontSizes",
+      "BaseType": "Text"
+    },
+    {
+      "Name": "NormalText1",
+      "BaseType": "Text"
+    },
+    {
+      "Name": "ContainerInstance",
+      "BaseType": "Container"
+    }
+  ],
+  "Events": [],
+  "Behaviors": [],
+  "VariablesHiddenFromInstances": []
+}

@@ -60,6 +60,10 @@ public class KniGumFromFileGame : Game
 
     }
 
+    // Desktop loads the JSON project, which NativeAOT can read (XmlSerializer cannot run there); the web build
+    // serves its own XML copy from wwwroot/Content.
+    static string ProjectFile => OperatingSystem.IsBrowser() ? "GumProject.gumx" : "GumProject.gumj";
+
     protected override void Initialize()
     {
         try
@@ -72,11 +76,11 @@ public class KniGumFromFileGame : Game
                 GraphicalUiElement.MissingFileBehavior = MissingFileBehavior.ConsumeSilently;
             }
             System.Console.WriteLine("[Game] first GumService.Initialize");
-            GumUI.Initialize(this, "GumProject.gumx");
+            GumUI.Initialize(this, ProjectFile);
             LogTokenBox("after first Initialize");
             GumUI.Uninitialize();
             System.Console.WriteLine("[Game] second GumService.Initialize");
-            GumUI.Initialize(this, "GumProject.gumx");
+            GumUI.Initialize(this, ProjectFile);
 
             GumUI.UseKeyboardDefaults();
 
