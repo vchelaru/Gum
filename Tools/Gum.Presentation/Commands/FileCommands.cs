@@ -93,13 +93,31 @@ public class FileCommands : IFileCommands
     public void MoveToRecycleBin(IReadOnlyList<FilePath> filePaths) =>
         MoveToRecycleBin(filePaths, () => _recycleBinService.MoveToRecycleBin(filePaths));
 
+    // How many RecordRecyclesForUndo scopes are open.
+    private int _undoableRecycleScopes;
+
+    public IDisposable RecordRecyclesForUndo()
+    {
+        _undoableRecycleScopes++;
+        return new UndoLock(() => _undoableRecycleScopes--);
+    }
+
     // A head's trash can fail with any exception type (e.g. Win32Exception when Linux has no gio), so
     // failures are reported here and surfaced as IOException, the one type callers handle.
     private void MoveToRecycleBin(IReadOnlyList<FilePath> filePaths, Action moveToRecycleBin)
     {
+        List<RecycledFile> recycled = _undoableRecycleScopes > 0
+            ? filePaths.Select(RecycledFile.Capture).OfType<RecycledFile>().ToList()
+            : new List<RecycledFile>();
         try
         {
             moveToRecycleBin();
+            foreach (RecycledFile file in recycled)
+            {
+                _undoManager.Value.RecordProjectChange(
+                    () => file.Restore(_fileWatchIgnoreList, _outputManager),
+                    () => file.RecycleAgain(MoveToRecycleBin));
+            }
         }
         catch (Exception exception)
         {

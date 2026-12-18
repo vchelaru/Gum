@@ -40,6 +40,9 @@ public class UndoManager : IUndoManager
     // not a new step.
     private bool _isApplying;
 
+    /// <inheritdoc/>
+    public bool IsApplying => _isApplying;
+
     // The project of the last load. Its file name is read at the next load, not stored now: a new
     // project gets its file only when first saved.
     private GumProjectSave? _loadedProject;
@@ -165,10 +168,10 @@ public class UndoManager : IUndoManager
             {
                 owner.AnimationRenames = _pendingAnimationRenames.ToList();
             }
-            if (owner.Element == null)
-            {
-                owner.Description = ElementUndoStrategy.DescribeProjectStep(owner);
-            }
+            // A project-only step is described by its changes; an element step names its project changes after its own.
+            owner.Description = owner.Element == null
+                ? ElementUndoStrategy.DescribeProjectStep(owner)
+                : string.Join("\n    ", ElementUndoStrategy.DescribeProjectChanges(owner).Prepend(owner.Description));
         }
         ClearPending();
     }
@@ -213,11 +216,14 @@ public class UndoManager : IUndoManager
     }
 
     /// <inheritdoc/>
-    public void RecordProjectChange(Action undo, Action redo)
+    public void RecordProjectChange(Action undo, Action redo) => RecordProjectChange(undo, redo, null);
+
+    /// <inheritdoc/>
+    public void RecordProjectChange(Action undo, Action redo, string? description)
     {
         if (UndoLocks.Count > 0)
         {
-            _pendingProjectChanges.Add(new ProjectUndoChange(undo, redo));
+            _pendingProjectChanges.Add(new ProjectUndoChange(undo, redo, description));
         }
     }
 
@@ -317,55 +323,6 @@ public class UndoManager : IUndoManager
         _history.Clear();
         _elementStrategy.Clear();
         _behaviorStrategy.Clear();
-    }
-
-    /// <inheritdoc/>
-    public void DiscardHistory(ElementSave element)
-    {
-        _history.Replace(step => WithoutTarget(step, part => part.Element == element));
-        _elementStrategy.DiscardBaseline(element);
-        BroadcastUndosChanged();
-    }
-
-    /// <inheritdoc/>
-    public void DiscardHistory(BehaviorSave behavior)
-    {
-        _history.Replace(step => WithoutTarget(step, part => part.Behavior == behavior));
-        _behaviorStrategy.DiscardBaseline(behavior);
-        BroadcastUndosChanged();
-    }
-
-    // The step without the parts isDeleted matches; null when nothing is left. When the primary target goes, its
-    // cross-element and project changes move to the first surviving element part, else to a project-only step.
-    private static HistoryAction? WithoutTarget(HistoryAction step, Func<HistoryAction, bool> isDeleted)
-    {
-        List<HistoryAction> parts = (step.Parts ?? new List<HistoryAction>()).Where(part => !isDeleted(part)).ToList();
-        if (!isDeleted(step))
-        {
-            step.Parts = parts.Count > 0 ? parts : null;
-            return step;
-        }
-
-        bool hasProjectChanges = step.ProjectChanges is { Count: > 0 } ||
-            step.CrossElementVariableChanges?.Any(change => change.ChangesAnything) == true;
-        HistoryAction? primary = parts.FirstOrDefault(part => part.Element != null)
-            ?? (hasProjectChanges ? new HistoryAction() : parts.FirstOrDefault());
-        if (primary == null)
-        {
-            return null;
-        }
-        parts.Remove(primary);
-        primary.Parts = parts.Count > 0 ? parts : null;
-        if (primary.Behavior == null)
-        {
-            primary.CrossElementVariableChanges = step.CrossElementVariableChanges;
-            primary.ProjectChanges = step.ProjectChanges;
-        }
-        if (primary.Element == null && primary.Behavior == null)
-        {
-            primary.Description = ElementUndoStrategy.DescribeProjectStep(primary);
-        }
-        return primary;
     }
 
     /// <inheritdoc/>

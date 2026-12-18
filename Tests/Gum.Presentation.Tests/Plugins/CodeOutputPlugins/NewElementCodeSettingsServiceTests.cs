@@ -107,6 +107,36 @@ public class NewElementCodeSettingsServiceTests : IDisposable
         _outputManager.Verify(x => x.AddOutput(It.IsAny<string>()), Times.Never);
     }
 
+    [Fact]
+    public void HandleElementAdd_KeepsTheSettingsFile_OfADeletedElementAddedBack()
+    {
+        // Undoing a delete adds the same element back, with its .codsj already written back: its own settings.
+        ComponentSave component = new ComponentSave { Name = "Card" };
+        ComponentSave newCard = new ComponentSave { Name = "Card" };
+        _settingsManager.WriteSettingsForElement(component, new CodeOutputElementSettings { Namespace = "Cards.Ui" });
+
+        _service.HandleElementDelete(component);
+        _service.HandleElementAdd(component);
+
+        _settingsManager.LoadOrCreateSettingsFor(component).Namespace.ShouldBe("Cards.Ui");
+        _fileCommands.Verify(x => x.MoveToRecycleBin(It.IsAny<FilePath>()), Times.Never);
+        _service.HandleElementAdd(newCard);
+        _fileCommands.Verify(x => x.MoveToRecycleBin(It.IsAny<FilePath>()), Times.Once);
+    }
+
+    [Fact]
+    public void HandleElementAdd_TreatsTheFileAsLeftover_ForAnElementDeletedBeforeAProjectLoad()
+    {
+        ComponentSave component = new ComponentSave { Name = "Card" };
+        _settingsManager.WriteSettingsForElement(component, new CodeOutputElementSettings { Namespace = "Cards.Ui" });
+
+        _service.HandleElementDelete(component);
+        _service.HandleProjectLoaded();
+        _service.HandleElementAdd(component);
+
+        _fileCommands.Verify(x => x.MoveToRecycleBin(It.IsAny<FilePath>()), Times.Once);
+    }
+
     private class FixedProvider : IProjectDirectoryProvider
     {
         public FixedProvider(string directory) => ProjectDirectory = directory;

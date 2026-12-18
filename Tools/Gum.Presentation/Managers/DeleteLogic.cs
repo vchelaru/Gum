@@ -162,9 +162,11 @@ public class DeleteLogic : IDeleteLogic
                     // The confirmed delete can delete the element's files, so the project is written whatever
                     // the Auto Save setting: an unsaved project would still list a file that is gone.
                     using IDisposable fileDeleteSaves = _deleteProjectProvider.ForceAutoSave();
+                    using IDisposable recycles = _fileCommands.RecordRecyclesForUndo();
+                    DeletedItems deleted = RecordUndoableDelete(array, Array.Empty<BehaviorSave>());
                     foreach (var item in array)
                     {
-                        RemoveElement(item);
+                        deleted.Add(RemoveElementAndNotify(item));
                     }
                     _selectedState.SelectedElement = null;
                     _deleteDialogService.NotifyConfirmed(deleteDialogResult, array);
@@ -201,9 +203,11 @@ public class DeleteLogic : IDeleteLogic
             {
                 // As with elements: the delete can remove the behavior's file, so the project is written.
                 using IDisposable fileDeleteSaves = _deleteProjectProvider.ForceAutoSave();
+                using IDisposable recycles = _fileCommands.RecordRecyclesForUndo();
+                DeletedItems deleted = RecordUndoableDelete(Array.Empty<ElementSave>(), array);
                 foreach (var behavior in array)
                 {
-                    RemoveBehavior(behavior);
+                    deleted.Add(RemoveBehaviorAndNotify(behavior));
                 }
                 _deleteDialogService.NotifyConfirmed(deleteDialogResult, array);
             }
@@ -330,9 +334,10 @@ public class DeleteLogic : IDeleteLogic
     {
         // Deleting an element or behavior can delete its files, so the project is written whatever the
         // Auto Save setting: an unsaved project would still list a file that is gone.
-        using IDisposable? fileDeleteSaves = elements.Count > 0 || behaviors.Count > 0
-            ? _deleteProjectProvider.ForceAutoSave()
-            : null;
+        bool deletesFromProject = elements.Count > 0 || behaviors.Count > 0;
+        using IDisposable? fileDeleteSaves = deletesFromProject ? _deleteProjectProvider.ForceAutoSave() : null;
+        using IDisposable? recycles = deletesFromProject ? _fileCommands.RecordRecyclesForUndo() : null;
+        DeletedItems? deleted = deletesFromProject ? RecordUndoableDelete(elements, behaviors) : null;
 
         // Cache behavior parents before removal (GetBehaviorContainerOf won't find them after)
         var affectedBehaviorParents = deletableInstances
@@ -394,13 +399,13 @@ public class DeleteLogic : IDeleteLogic
         // 4. Remove elements
         foreach (var element in elements)
         {
-            RemoveElement(element);
+            deleted!.Add(RemoveElementAndNotify(element));
         }
 
         // 5. Remove behaviors
         foreach (var behavior in behaviors)
         {
-            RemoveBehavior(behavior);
+            deleted!.Add(RemoveBehaviorAndNotify(behavior));
         }
 
         // 6. Update selection to avoid stale references
@@ -843,9 +848,12 @@ public class DeleteLogic : IDeleteLogic
         }
     }
 
-    public void RemoveElement(ElementSave element)
+    public void RemoveElement(ElementSave element) => RemoveElementAndNotify(element);
+
+    private ElementRemoval? RemoveElementAndNotify(ElementSave element)
     {
-        if (_elementRemovalLogic.RemoveElement(LoadedProject, element))
+        ElementRemoval? removal = _elementRemovalLogic.RemoveElementRestorably(LoadedProject, element);
+        if (removal != null)
         {
             if (_selectedState.SelectedElements.Contains(element))
             {
@@ -854,26 +862,15 @@ public class DeleteLogic : IDeleteLogic
             _deletePluginNotifier.ElementDelete(element);
             _fileCommands.TryAutoSaveProject();
         }
+        return removal;
     }
 
-    public void RemoveBehavior(BehaviorSave behavior)
+    public void RemoveBehavior(BehaviorSave behavior) => RemoveBehaviorAndNotify(behavior);
+
+    private BehaviorRemoval RemoveBehaviorAndNotify(BehaviorSave behavior)
     {
-        var behaviorName = behavior.Name;
-        var gps = LoadedProject;
-
-        gps.BehaviorReferences.RemoveAll(item => item.Name == behaviorName);
-        gps.Behaviors.Remove(behavior);
-
-        var elementsReferencingBehavior = new List<ElementSave>();
-        foreach (var element in ObjectFinder.Self.GumProjectSave?.AllElements ?? Enumerable.Empty<ElementSave>())
-        {
-            var matchingBehavior = element.Behaviors.FirstOrDefault(item => item.BehaviorName == behaviorName);
-            if (matchingBehavior != null)
-            {
-                element.Behaviors.Remove(matchingBehavior);
-                elementsReferencingBehavior.Add(element);
-            }
-        }
+        GumProjectSave project = LoadedProject;
+        BehaviorRemoval removal = BehaviorRemovalLogic.Remove(project, behavior);
 
         _selectedState.SelectedBehavior = null;
 
@@ -883,9 +880,110 @@ public class DeleteLogic : IDeleteLogic
         _guiCommands.RefreshVariables();
 
         _fileCommands.TryAutoSaveProject();
-        foreach (var element in elementsReferencingBehavior)
+        HashSet<string> changedElementNames = removal.ElementReferences.Select(reference => reference.ElementName).ToHashSet();
+        foreach (ElementSave element in project.AllElements.Where(element => changedElementNames.Contains(element.Name)))
         {
             _fileCommands.TryAutoSaveElement(element);
+        }
+        return removal;
+    }
+
+    /// <summary>What one confirmed delete removed from the project, which its undo step puts back.</summary>
+    private sealed class DeletedItems
+    {
+        public List<ElementRemoval> Elements { get; } = new List<ElementRemoval>();
+        public List<BehaviorRemoval> Behaviors { get; } = new List<BehaviorRemoval>();
+
+        public void Add(ElementRemoval? removal)
+        {
+            if (removal != null)
+            {
+                Elements.Add(removal);
+            }
+        }
+
+        public void Add(BehaviorRemoval removal) => Behaviors.Add(removal);
+    }
+
+    /// <summary>
+    /// Records a confirmed delete of <paramref name="elements"/> and <paramref name="behaviors"/> as a project change of
+    /// the command's undo step. Recorded before anything is removed or recycled, so its undo runs after the recycled files
+    /// are written back: plugins hear ElementAdd and BehaviorCreated with the element's files (its code settings among
+    /// them) already in place.
+    /// </summary>
+    private DeletedItems RecordUndoableDelete(IReadOnlyList<ElementSave> elements, IReadOnlyList<BehaviorSave> behaviors)
+    {
+        DeletedItems deleted = new DeletedItems();
+        string description = string.Join("\n    ",
+            elements.Select(element => $"Delete {GetKindName(element)}: {element.Name}")
+                .Concat(behaviors.Select(behavior => $"Delete behavior: {behavior.Name}")));
+        _undoManager.Value.RecordProjectChange(() => RestoreDeleted(deleted), () => DeleteAgain(deleted), description);
+        return deleted;
+    }
+
+    private static string GetKindName(ElementSave element) => element is ScreenSave ? "screen" : "component";
+
+    private void RestoreDeleted(DeletedItems deleted)
+    {
+        GumProjectSave project = LoadedProject;
+        using IDisposable saves = _deleteProjectProvider.ForceAutoSave();
+
+        // In reverse, so each goes back at the index it had when it was removed.
+        List<ElementSave> elementsWithRestoredBehaviors = new List<ElementSave>();
+        foreach (BehaviorRemoval removal in Enumerable.Reverse(deleted.Behaviors))
+        {
+            elementsWithRestoredBehaviors.AddRange(BehaviorRemovalLogic.Restore(project, removal));
+        }
+        foreach (ElementRemoval removal in Enumerable.Reverse(deleted.Elements))
+        {
+            _elementRemovalLogic.RestoreElement(project, removal);
+        }
+
+        _fileCommands.TryAutoSaveProject();
+        foreach (ElementSave element in elementsWithRestoredBehaviors.Distinct())
+        {
+            _fileCommands.TryAutoSaveElement(element);
+        }
+
+        foreach (ElementRemoval removal in deleted.Elements)
+        {
+            _deletePluginNotifier.ElementAdd(removal.Element);
+        }
+        foreach (BehaviorRemoval removal in deleted.Behaviors)
+        {
+            _deletePluginNotifier.BehaviorCreated(removal.Behavior);
+        }
+
+        if (deleted.Elements.Count > 0)
+        {
+            _selectedState.SelectedElements = deleted.Elements.Select(removal => removal.Element).ToList();
+        }
+        else if (deleted.Behaviors.Count > 0)
+        {
+            _selectedState.SelectedBehaviors = deleted.Behaviors.Select(removal => removal.Behavior).ToList();
+        }
+    }
+
+    // Redo removes the same objects as the command did, without its dialog. The files the command recycled are recycled
+    // again by their own project changes.
+    private void DeleteAgain(DeletedItems deleted)
+    {
+        using IDisposable saves = _deleteProjectProvider.ForceAutoSave();
+        List<ElementSave> elements = deleted.Elements.Select(removal => removal.Element).ToList();
+        List<BehaviorSave> behaviors = deleted.Behaviors.Select(removal => removal.Behavior).ToList();
+        deleted.Elements.Clear();
+        deleted.Behaviors.Clear();
+        foreach (ElementSave element in elements)
+        {
+            deleted.Add(RemoveElementAndNotify(element));
+        }
+        foreach (BehaviorSave behavior in behaviors)
+        {
+            deleted.Add(RemoveBehaviorAndNotify(behavior));
+        }
+        if (elements.Count > 0)
+        {
+            _selectedState.SelectedElement = null;
         }
     }
 

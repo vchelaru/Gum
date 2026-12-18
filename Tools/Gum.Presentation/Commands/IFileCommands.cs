@@ -34,6 +34,13 @@ public interface IFileCommands
     /// </summary>
     void MoveToRecycleBin(IReadOnlyList<FilePath> filePaths);
 
+    /// <summary>
+    /// Until disposed, every file moved to the recycle bin is kept as bytes and recorded with
+    /// <see cref="Gum.Undo.IUndoManager.RecordProjectChange"/>, so undoing the edit writes it back and redoing it
+    /// recycles it again. Open it inside the undo lock of the edit (a confirmed delete).
+    /// </summary>
+    System.IDisposable RecordRecyclesForUndo();
+
     string[] GetFiles(string path);
 
     string[] GetFiles(string path, string searchPattern, SearchOption searchOption);

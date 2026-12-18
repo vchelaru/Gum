@@ -87,7 +87,8 @@ public class HistoryAction
 /// <summary>A change to the project an undo step reverses and redoes, as a pair of callbacks.</summary>
 /// <param name="Undo">Reverses the change.</param>
 /// <param name="Redo">Makes the change again.</param>
-public record ProjectUndoChange(System.Action Undo, System.Action Redo);
+/// <param name="Description">The History tab's text for the change, such as <c>Delete component: Card</c>; null for none.</param>
+public record ProjectUndoChange(System.Action Undo, System.Action Redo, string? Description = null);
 
 /// <summary>The project's one undo history: every step in the order it was recorded.</summary>
 public class UndoHistory
@@ -117,20 +118,12 @@ public class UndoHistory
     }
 
     /// <summary>Removes every step <paramref name="shouldRemove"/> matches, keeping <see cref="UndoIndex"/> on the same applied step.</summary>
-    public void RemoveAll(System.Predicate<HistoryAction> shouldRemove) => Replace(action => shouldRemove(action) ? null : action);
-
-    /// <summary>
-    /// Replaces each step with what <paramref name="replacement"/> returns for it, removing it when that is null, and keeps
-    /// <see cref="UndoIndex"/> on the same applied step.
-    /// </summary>
-    public void Replace(System.Func<HistoryAction, HistoryAction?> replacement)
+    public void RemoveAll(System.Predicate<HistoryAction> shouldRemove)
     {
         for (int i = Actions.Count - 1; i >= 0; i--)
         {
-            HistoryAction? replaced = replacement(Actions[i]);
-            if (replaced != null)
+            if (!shouldRemove(Actions[i]))
             {
-                Actions[i] = replaced;
                 continue;
             }
             Actions.RemoveAt(i);

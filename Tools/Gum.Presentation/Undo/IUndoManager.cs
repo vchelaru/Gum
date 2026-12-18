@@ -31,12 +31,6 @@ public interface IUndoManager
 
     void ClearAll();
 
-    /// <summary>Removes a deleted element's steps from the history.</summary>
-    void DiscardHistory(ElementSave element);
-
-    /// <summary>Removes a deleted behavior's steps from the history.</summary>
-    void DiscardHistory(BehaviorSave behavior);
-
     /// <summary>
     /// Reacts to a project load. Reopening the file that was already open (an import or Add Forms
     /// saves and reopens the project) keeps the steps of every element and behavior the reload
@@ -91,6 +85,15 @@ public interface IUndoManager
     /// element changed it is a project-only step. Ignored when no lock is held.
     /// </summary>
     void RecordProjectChange(System.Action undo, System.Action redo);
+
+    /// <summary>
+    /// As <see cref="RecordProjectChange(System.Action, System.Action)"/>, with <paramref name="description"/> as the
+    /// History tab's text for the change (<c>Delete component: Card</c>).
+    /// </summary>
+    void RecordProjectChange(System.Action undo, System.Action redo, string description);
+
+    /// <summary>True while an undo or redo applies a step, including what plugins do in reaction to it.</summary>
+    bool IsApplying { get; }
 
     void PerformUndo();
 
