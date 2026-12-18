@@ -19,6 +19,40 @@ public static class RuntimeDesignTokens
     private static DesignTokenFileSet? _current;
     private static string? _projectDirectory;
 
+    private static bool _registered;
+
+    /// <summary>
+    /// Subscribes to <see cref="Gum.GumServiceEvents"/> so every GumService Initialize that loads a project with token
+    /// files installs the resolver, and every Uninitialize removes it. Called by the module initializer this package adds
+    /// to the game project; safe to call more than once.
+    /// </summary>
+    public static void Register()
+    {
+        lock (Gate)
+        {
+            if (_registered)
+            {
+                return;
+            }
+            _registered = true;
+        }
+        // SPIKE: order logging for the autoreg spike.
+        System.Console.WriteLine("[Gum.DesignTokens] Register()");
+        Gum.GumServiceEvents.ProjectLoading += (_, project, directory) =>
+        {
+            if (project.DesignTokenFiles.Count > 0)
+            {
+                System.Console.WriteLine("[Gum.DesignTokens] ProjectLoading: Install(" + directory + ")");
+                Install(directory);
+            }
+        };
+        Gum.GumServiceEvents.Uninitializing += _ =>
+        {
+            System.Console.WriteLine("[Gum.DesignTokens] Uninitializing: Uninstall()");
+            Uninstall();
+        };
+    }
+
     /// <summary>Whether <see cref="ElementSaveExtensions.CustomResolveDesignTokens"/> is this class's resolver.</summary>
     public static bool IsInstalled => ElementSaveExtensions.CustomResolveDesignTokens == Handler;
 

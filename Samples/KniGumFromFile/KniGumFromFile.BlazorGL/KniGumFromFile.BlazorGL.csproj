@@ -57,4 +57,9 @@
     <ProjectReference Include="..\KniGumFromFileCommon\KniGumFromFileCommon.csproj" />
   </ItemGroup>
 
+  <!-- SPIKE (autoreg): stands in for a PackageReference to Gum.DesignTokens, which would import this targets file itself. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Runtimes\Gum.DesignTokens\Gum.DesignTokens.csproj" />
+  </ItemGroup>
+  <Import Project="..\..\..\Runtimes\Gum.DesignTokens\buildTransitive\Gum.DesignTokens.targets" />
 </Project>

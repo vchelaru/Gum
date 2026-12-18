@@ -1,0 +1,4 @@
+{
+  "color": { "primary": { "$type": "color", "$value": "#00C853" } },
+  "size": { "box": { "$type": "dimension", "$value": { "value": 300, "unit": "px" } } }
+}

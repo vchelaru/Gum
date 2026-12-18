@@ -1,0 +1,7 @@
+<Project>
+  <!-- Adds the registration initializer to the app (entry) assembly only: its module initializer runs before Main on
+       every runtime. Set GumDesignTokensAutoRegister to false to call RuntimeDesignTokens.Register() yourself. -->
+  <ItemGroup Condition="'$(GumDesignTokensAutoRegister)' != 'false' AND ('$(OutputType)' == 'Exe' OR '$(OutputType)' == 'WinExe')">
+    <Compile Include="$(MSBuildThisFileDirectory)GumDesignTokensRegistration.cs" Visible="false" />
+  </ItemGroup>
+</Project>

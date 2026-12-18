@@ -53,8 +53,7 @@
 		     global property reaches this project, while RuntimeIdentifier itself does not (the SDK strips it
 		     from library references). Any other build (dev, tests, the frozen WPF head) keeps it.
 		     BmFontExeFileGenerator.IsEmbedded reports which. -->
-		<EmbeddedResource Include="..\..\Gum\Libraries\bmfont.exe" Link="Libraries\bmfont.exe"
-		                  Condition="'$(EmbedBmFont)' != 'false'" />
+		<EmbeddedResource Include="..\..\Gum\Libraries\bmfont.exe" Link="Libraries\bmfont.exe" Condition="'$(EmbedBmFont)' != 'false'" />
 		<!-- bmfont.exe is zlib-licensed, not MIT, so its licence ships in the package that embeds it (#7961). -->
 		<None Include="BMFont-LICENSE.txt" Pack="true" PackagePath="\" Condition="'$(EmbedBmFont)' != 'false'" />
 		<EmbeddedResource Include="..\..\Gum\Content\BmfcTemplate.bmfc" Link="Content\BmfcTemplate.bmfc" />
@@ -84,6 +83,7 @@
 		<!-- ScreenshotDiffService (#4174) decodes/diffs rendered PNGs via the shared, dependency-free
 		     PixelComparer rather than duplicating pixel-comparison logic. -->
 		<ProjectReference Include="..\Gum.ImageDiff\Gum.ImageDiff.csproj" />
+		<ProjectReference Include="..\..\Runtimes\Gum.DesignTokens\Gum.DesignTokens.csproj" />
 	</ItemGroup>
 
 </Project>

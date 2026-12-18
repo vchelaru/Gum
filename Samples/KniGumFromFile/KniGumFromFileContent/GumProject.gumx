@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <GumProjectSave xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <CustomProperties />
   <FontRanges>32-126,160-255</FontRanges>
@@ -6,7 +6,7 @@
   <FontSpacingHorizontal>1</FontSpacingHorizontal>
   <UseFontCharacterFile>false</UseFontCharacterFile>
   <AutoSizeFontOutputs>false</AutoSizeFontOutputs>
-  <Version>1</Version>
+  <Version>12</Version>
   <DefaultCanvasWidth>800</DefaultCanvasWidth>
   <DefaultCanvasHeight>600</DefaultCanvasHeight>
   <CustomCanvasSizes>
@@ -162,4 +162,7 @@
   <SinglePixelTextureLeft xsi:nil="true" />
   <SinglePixelTextureRight xsi:nil="true" />
   <SinglePixelTextureBottom xsi:nil="true" />
+  <DesignTokenFiles>
+    <DesignTokenFileReference Alias="Brand" Path="Tokens/Brand.tokens.json" />
+  </DesignTokenFiles>
 </GumProjectSave>

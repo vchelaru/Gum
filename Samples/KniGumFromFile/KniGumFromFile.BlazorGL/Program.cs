@@ -13,6 +13,7 @@ namespace KniGumFromFile
     {
         private static async Task Main(string[] args)
         {
+            Console.WriteLine("[Main] entered");
             var builder = WebAssemblyHostBuilder.CreateDefault(args);
             builder.RootComponents.Add<App>("#app");
             builder.RootComponents.Add<HeadOutlet>("head::after");

@@ -58,6 +58,6 @@ public static class GumServiceTeardown
         }
 
         ObjectFinder.Self.GumProjectSave = null;
-        RuntimeDesignTokens.Uninstall();
+        // Design tokens uninstall themselves on GumServiceEvents.Uninitializing (Gum.DesignTokens).
     }
 }

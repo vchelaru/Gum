@@ -62,6 +62,12 @@ public class KniGumFromFileGame : Game
     {
         try
         {
+            // SPIKE (autoreg): no design token call here; Gum.DesignTokens registers itself via the game's module initializer.
+            System.Console.WriteLine("[Game] first GumService.Initialize");
+            GumUI.Initialize(this, "GumProject.gumx");
+            LogTokenBox("after first Initialize");
+            GumUI.Uninitialize();
+            System.Console.WriteLine("[Game] second GumService.Initialize");
             GumUI.Initialize(this, "GumProject.gumx");
 
             GumUI.UseKeyboardDefaults();
@@ -70,12 +76,23 @@ public class KniGumFromFileGame : Game
 
             ShowScreen("StartScreen");
             InitializeStartScreen();
+            var liveBox = (ColoredRectangleRuntime)currentScreenGue.GetGraphicalUiElementByName("TokenBox");
+            System.Console.WriteLine($"[Game] TokenBox after Uninitialize + second Initialize: Width={liveBox.Width} Color=({liveBox.Red},{liveBox.Green},{liveBox.Blue})");
+            var label = new TextRuntime();
+            label.Text = (OperatingSystem.IsBrowser() ? "KNI WEB" : "DESKTOP (KNI DesktopGL)") +
+                " - after Uninitialize + Initialize. Green 300-wide box = token applied; red 50-wide = baked.";
+            label.X = 10;
+            label.Y = 280;
+            label.Width = 780;
+            label.WidthUnits = Gum.DataTypes.DimensionUnitType.Absolute;
+            label.AddToManagers(SystemManagers.Default, null);
 
             base.Initialize();
         }
         catch(Exception e)
         {
             var errorInfo = e.ToString();
+            System.Console.WriteLine("[Game] Initialize threw: " + e);
             System.Diagnostics.Debug.WriteLine(e);
             if(e.InnerException != null)
             {
@@ -86,6 +103,16 @@ public class KniGumFromFileGame : Game
 
     }
 
+
+    // SPIKE (autoreg): prints the token-driven values so the console shows whether the token rows applied.
+    private void LogTokenBox(string when)
+    {
+        var screen = ObjectFinder.Self.GumProjectSave.Screens.First(item => item.Name == "StartScreen")
+            .ToGraphicalUiElement(SystemManagers.Default, addToManagers: false);
+        var box = (ColoredRectangleRuntime)screen.GetGraphicalUiElementByName("TokenBox");
+        System.Console.WriteLine($"[Game] TokenBox {when}: Width={box.Width} Color=({box.Red},{box.Green},{box.Blue})" +
+            $" resolverInstalled={ElementSaveExtensions.CustomResolveDesignTokens != null}");
+    }
 
     protected override void LoadContent()
     {
@@ -306,6 +333,7 @@ public class KniGumFromFileGame : Game
 
     #endregion
 
+    int _drawCount;
     MouseState lastMouseState;
     protected override void Update(GameTime gameTime)
     {
@@ -459,6 +487,23 @@ public class KniGumFromFileGame : Game
         GraphicsDevice.Clear(Color.CornflowerBlue);
 
         SystemManagers.Default.Draw();
+
+        // SPIKE (autoreg): unattended desktop screenshot, then exit.
+        string shotPath = OperatingSystem.IsBrowser() ? null : Environment.GetEnvironmentVariable("GUM_SPIKE_SHOT");
+        if (shotPath != null && ++_drawCount == 20)
+        {
+            int w = GraphicsDevice.PresentationParameters.BackBufferWidth;
+            int h = GraphicsDevice.PresentationParameters.BackBufferHeight;
+            var pixels = new Color[w * h];
+            GraphicsDevice.GetBackBufferData(pixels);
+            using var texture = new Texture2D(GraphicsDevice, w, h);
+            texture.SetData(pixels);
+            using (var stream = File.Create(shotPath))
+            {
+                texture.SaveAsPng(stream, w, h);
+            }
+            Exit();
+        }
 
         base.Draw(gameTime);
     }

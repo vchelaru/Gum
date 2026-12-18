@@ -776,12 +776,16 @@ public partial class GumService : IGumService
             // own resolver, so it is safe to call unconditionally on every load.
             StandardElementsManager.Self.RegisterExtendedDefaultStates();
 
-            // Token rows read the files the .gumx lists, relative to it; a file that cannot be read keeps the baked value (#8984).
-            if (gumProject.DesignTokenFiles.Count > 0)
+            // Optional packages (Gum.DesignTokens) hook in here: after the project is known, before its rows apply.
+            GumServiceEvents.RaiseProjectLoading(this, gumProject, FileManager.GetDirectory(FileManager.IsRelative(projectResolution.ResolvedGumxPath)
+                ? FileManager.MakeAbsolute(projectResolution.ResolvedGumxPath)
+                : projectResolution.ResolvedGumxPath));
+            // Token rows would silently keep their baked values with nothing to resolve them, so say what is missing.
+            if (gumProject.DesignTokenFiles.Count > 0 && ElementSaveExtensions.CustomResolveDesignTokens == null)
             {
-                RuntimeDesignTokens.Install(FileManager.GetDirectory(FileManager.IsRelative(projectResolution.ResolvedGumxPath)
-                    ? FileManager.MakeAbsolute(projectResolution.ResolvedGumxPath)
-                    : projectResolution.ResolvedGumxPath));
+                throw new InvalidOperationException(
+                    "This Gum project lists design token files, but no design token resolver is installed. " +
+                    "Add the Gum.DesignTokens NuGet package to the game project.");
             }
             gumProject.Initialize();
             gumProject.ApplyAllVariableReferencesBeforeFirstBuild();
@@ -923,6 +927,8 @@ public partial class GumService : IGumService
             IGumService.Default = this;
         }
         bool isLastService = !GumContext.HasLiveContextOtherThan(_context);
+
+        GumServiceEvents.RaiseUninitializing(this);
 
 #if !IOS && !ANDROID
         _hotReloadManager?.Stop();

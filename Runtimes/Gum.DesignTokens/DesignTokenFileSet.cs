@@ -15,14 +15,24 @@ namespace GumRuntime;
 /// (<see cref="TryGetColor"/>, <see cref="TryGetTypography"/>, ...). The tool, gumcli and games all resolve through this
 /// one class; each keeps its own cache of it (<see cref="RuntimeDesignTokens"/> for games).
 /// </summary>
-public sealed class DesignTokenFileSet
+public sealed class DesignTokenFileSet : IDesignTokenValues
 {
     /// <summary>
     /// Returns the token files of the loaded project, or null when it has none. Set beside
     /// <see cref="ElementSaveExtensions.CustomResolveDesignTokens"/> by the same installer (<see cref="RuntimeDesignTokens"/>
     /// in a game, <c>DesignTokenResolution</c> in the tool and gumcli), so typed lookups read the files the rows read.
     /// </summary>
-    public static Func<DesignTokenFileSet?>? CustomGetCurrent;
+    public static Func<DesignTokenFileSet?>? CustomGetCurrent
+    {
+        get => _customGetCurrent;
+        set
+        {
+            _customGetCurrent = value;
+            // Core code (BBCode token tags) reads through the core hook, so mirror this one into it.
+            DesignTokenValues.CustomGetCurrent = value == null ? null : () => value();
+        }
+    }
+    private static Func<DesignTokenFileSet?>? _customGetCurrent;
 
     private readonly double _remBase;
     // Aliases no row may read, with the failure kind and message: files AmberIndex refuses (network and device
@@ -494,36 +504,4 @@ public sealed class DesignTokenFileSet
 
     private static DesignTokenFailure Fail(string token, string kind, string message) =>
         new DesignTokenFailure { Reference = token, Kind = kind, Message = PlainMessage(message) };
-}
-
-/// <summary>
-/// The Text values a typography design token gives, from <see cref="DesignTokenFileSet.TryGetTypography"/>. Sizes are in
-/// pixels.
-/// </summary>
-public sealed class DesignTokenTypography
-{
-    /// <summary>Creates the values of one typography token.</summary>
-    public DesignTokenTypography(string fontFamily, float fontSize, bool isBold, float letterSpacing, float lineHeight)
-    {
-        FontFamily = fontFamily;
-        FontSize = fontSize;
-        IsBold = isBold;
-        LetterSpacing = letterSpacing;
-        LineHeight = lineHeight;
-    }
-
-    /// <summary>The first font in the token's family list (Gum has one font per Text).</summary>
-    public string FontFamily { get; }
-
-    /// <summary>The font size in pixels.</summary>
-    public float FontSize { get; }
-
-    /// <summary>Whether the font weight is 600 (semi-bold) or more.</summary>
-    public bool IsBold { get; }
-
-    /// <summary>The letter spacing in pixels.</summary>
-    public float LetterSpacing { get; }
-
-    /// <summary>The line height as a multiple of the font size.</summary>
-    public float LineHeight { get; }
 }

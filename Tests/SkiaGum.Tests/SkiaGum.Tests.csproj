@@ -30,6 +30,7 @@
 	       Gum.ImageDiff so gumcli diff-screenshots (#4174) can reuse the same comparer instead of
 	       duplicating it. -->
 	  <ProjectReference Include="..\..\Tools\Gum.ImageDiff\Gum.ImageDiff.csproj" />
+	  <ProjectReference Include="..\..\Runtimes\Gum.DesignTokens\Gum.DesignTokens.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -109,4 +110,6 @@
 		<None Include="..\..\Integrations\KernSmith\KernSmith.GumCommon\Fonts\LiberationSans-Regular.ttf" Link="Assets\Fonts\LiberationSans-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
 		<None Include="..\..\Themes\Gum.Themes.Bubblegum.MonoGame\Content\Fonts\Nunito-*.ttf" LinkBase="Assets\Fonts" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
+  <!-- Stands in for the Gum.DesignTokens package's own import: registers the token package before any test runs. -->
+  <Import Project="..\..\Runtimes\Gum.DesignTokens\buildTransitive\Gum.DesignTokens.targets" />
 </Project>

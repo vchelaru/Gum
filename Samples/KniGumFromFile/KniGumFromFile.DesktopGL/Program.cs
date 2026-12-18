@@ -13,6 +13,7 @@ namespace KniGumFromFile
         [STAThread]
         static void Main()
         {
+            Console.WriteLine("[Main] entered");
             using (var game = new KniGumFromFileGame())
                 game.Run();
         }

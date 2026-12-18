@@ -620,13 +620,10 @@ public abstract class GumServiceSkiaBase : IGumService
                     loadResult.Warnings);
             }
             ObjectFinder.Self.GumProjectSave = gumProject;
-            // Token rows read the files the .gumx lists, relative to it; a file that cannot be read keeps the baked value (#8984).
-            if (gumProject.DesignTokenFiles.Count > 0)
-            {
-                RuntimeDesignTokens.Install(FileManager.GetDirectory(FileManager.IsRelative(projectResolution.ResolvedGumxPath)
-                    ? FileManager.MakeAbsolute(projectResolution.ResolvedGumxPath)
-                    : projectResolution.ResolvedGumxPath));
-            }
+            // SPIKE TODO: Skia gets the same "no resolver installed" check as GumService, and the token package needs a Skia test.
+            GumServiceEvents.RaiseProjectLoading(this, gumProject, FileManager.GetDirectory(FileManager.IsRelative(projectResolution.ResolvedGumxPath)
+                ? FileManager.MakeAbsolute(projectResolution.ResolvedGumxPath)
+                : projectResolution.ResolvedGumxPath));
             gumProject.Initialize();
             gumProject.ApplyAllVariableReferencesBeforeFirstBuild();
             GumAnimationLoader.LoadProjectReferencedAnimations(gumProject, projectResolution.FileProvider, loadResult.Warnings);
@@ -727,6 +724,7 @@ public abstract class GumServiceSkiaBase : IGumService
 
         // Forms roots, Forms input registrations and templates, the project, and the content cache.
         // Shared with the MonoGame/raylib GumService.
+        GumServiceEvents.RaiseUninitializing(this);
         GumServiceTeardown.ReleaseFormsAndContent();
 
         FormsUtilities.Uninitialize();

@@ -15,6 +15,9 @@
 #begin GumProject.gumx
 /copy:GumProject.gumx
 
+#begin Tokens/Brand.tokens.json
+/copy:Tokens/Brand.tokens.json
+
 #begin Screens/InteractiveGueScreen.gusx
 /copy:Screens/InteractiveGueScreen.gusx
 

@@ -43,6 +43,7 @@
 		     would be a CS0433 conflict). CI only: the reference pulls the whole CLI graph into every build of
 		     this project, so a local build skips it and the tests build gumcli themselves with dotnet run. -->
 		<ProjectReference Include="..\Tools\Gum.Cli\Gum.Cli.csproj" ReferenceOutputAssembly="false" Condition="'$(GITHUB_ACTIONS)' == 'true'" />
+		<ProjectReference Include="..\Runtimes\Gum.DesignTokens\Gum.DesignTokens.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -80,4 +81,6 @@
     <Compile Include="..\Tests\Shared\GraphicalUiElementStateAssert.cs" Link="Shared\GraphicalUiElementStateAssert.cs" />
   </ItemGroup>
 
+  <!-- Stands in for the Gum.DesignTokens package's own import: registers the token package before any test runs. -->
+  <Import Project="..\Runtimes\Gum.DesignTokens\buildTransitive\Gum.DesignTokens.targets" />
 </Project>

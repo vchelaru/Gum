@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFramework>net8.0</TargetFramework>
+		<ImplicitUsings>disable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<LangVersion>12.0</LangVersion>
+		<RootNamespace>GumRuntime</RootNamespace>
+		<Description>Optional design token (DTCG) support for Gum games. Sets itself up when referenced.</Description>
+		<PackageId>Gum.DesignTokens</PackageId>
+		<PackageLicenseExpression>MIT</PackageLicenseExpression>
+		<Version>2026.12.18.1</Version>
+		<NoWarn>1591</NoWarn>
+		<GenerateDocumentationFile>true</GenerateDocumentationFile>
+		<Configurations>Debug;Release;Release_No_Diagnostics</Configurations>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\GumCommon\GumCommon.csproj" />
+		<PackageReference Include="AmberIndex" Version="0.4.0" />
+	</ItemGroup>
+
+	<!-- The game project gets a one-line module initializer that registers this package. An initializer in this
+	     library would not work: Mono/WASM runs a library's module initializer only once one of its types is touched. -->
+	<ItemGroup>
+		<Compile Remove="buildTransitive\**" />
+		<None Include="buildTransitive\**" Pack="true" PackagePath="buildTransitive\" />
+	</ItemGroup>
+
+</Project>
