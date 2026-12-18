@@ -26,6 +26,7 @@
     <!-- Files under wwwroot/Content are listed in MonoGame's content manifest and load like Content/ files on desktop. -->
     <Content Include="..\..\KniGumInCode\KniGumInCodeContent\BearTexture.png" Link="wwwroot\Content\BearTexture.png" />
     <Content Include="..\..\KniGumInCode\KniGumInCodeContent\Frame.png" Link="wwwroot\Content\Frame.png" />
+    <Content Include="..\MonoGameGumInCode\Content\Grayscale.fx" Link="wwwroot\Content\Grayscale.fx" />
   </ItemGroup>
 
   <ItemGroup>

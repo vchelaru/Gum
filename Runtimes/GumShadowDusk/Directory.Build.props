@@ -37,12 +37,16 @@
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <Configurations>Debug;Release;Release_No_Diagnostics</Configurations>
+    <!-- Placeholder: the first ShadowDusk release whose ShadowDusk.Wasm targets plain net8.0 (#9370). -->
+    <GumShadowDuskWasmVersion Condition="'$(GumShadowDuskWasmVersion)' == ''">0.27.0</GumShadowDuskWasmVersion>
   </PropertyGroup>
 
   <ItemGroup>
     <!-- 0.22.1 reports the declared defaults on the SkSL and raylib routes; the XNA-like route needs 0.19.0+ for the .slang frontend. -->
     <PackageReference Include="ShadowDusk.Compiler" Version="0.26.0" />
     <PackageReference Include="ShadowDusk.SkSL" Version="0.26.0" />
+    <!-- The browser compiler. WasmShaderCompiler is picked at runtime when OperatingSystem.IsBrowser(). -->
+    <PackageReference Include="ShadowDusk.Wasm" Version="$(GumShadowDuskWasmVersion)" />
   </ItemGroup>
 
   <!-- Collision guard for a consumer assembly named like the package's assembly (see #4311). -->

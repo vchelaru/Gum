@@ -25,3 +25,6 @@
 #begin WhitePeaberryOutline/WhitePeaberryOutline.png
 /copy:WhitePeaberryOutline/WhitePeaberryOutline.png
 
+
+#begin ../../MonoGameGumInCode/MonoGameGumInCode/Content/Grayscale.fx
+/copy:../../MonoGameGumInCode/MonoGameGumInCode/Content/Grayscale.fx;Grayscale.fx

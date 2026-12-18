@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using Gum;
 using Gum.GueDeriving;
 using Microsoft.Xna.Framework;
@@ -147,6 +149,88 @@ technique SpriteDrawing
                 service.Uninitialize();
             }
         }
+    }
+
+    // In the browser the compiler loads its WASM modules asynchronously (#9370). A desktop compiler whose
+    // initialization the test finishes by hand stands in for it.
+    [Fact]
+    public void InTheBrowser_AShaderLoadedBeforeTheCompilerIsReady_DrawsUnshadedThenGray()
+    {
+        using DeviceHost host = DeviceHost.CreateOrSkip();
+        GumService service = new GumService();
+        string shaderPath = Path.Combine(Path.GetTempPath(), "GumShadowDuskBrowser_" + Guid.NewGuid().ToString("N") + ".fx");
+        File.WriteAllText(shaderPath, GrayscaleFx);
+        DelayedCompiler compiler = new DelayedCompiler();
+        ShadowDuskEffectLoader.IsBrowser = () => true;
+        BrowserShaderCompilation.CompilerOverride = compiler;
+        BrowserShaderCompilation.Reset();
+        try
+        {
+            service.Initialize(host.GraphicsDevice);
+            GumServiceShadowDuskExtensions.UseShadowDusk(service);
+            ContainerRuntime container = CreateRedContainer(service);
+
+            container.SourceShaderFile = shaderPath;
+            Color before = RenderAndSample(host.GraphicsDevice, service);
+            object? standIn = container.RenderTargetEffect;
+            compiler.FinishInitialization();
+            // Off a thread-pool thread (the DirectX projects) the continuation is queued rather than run inline.
+            SpinWait.SpinUntil(() => !ReferenceEquals(container.RenderTargetEffect, standIn), TimeSpan.FromSeconds(10));
+            Color after = RenderAndSample(host.GraphicsDevice, service);
+
+            before.R.ShouldBeGreaterThan((byte)200);
+            before.G.ShouldBeLessThan((byte)50);
+            Math.Abs(after.R - after.G).ShouldBeLessThan(25);
+            Math.Abs(after.R - after.B).ShouldBeLessThan(25);
+            after.R.ShouldBeGreaterThan((byte)40);
+        }
+        finally
+        {
+            ShadowDuskEffectLoader.IsBrowser = OperatingSystem.IsBrowser;
+            BrowserShaderCompilation.CompilerOverride = null;
+            BrowserShaderCompilation.Reset();
+            Gum.Wireframe.CustomSetPropertyOnRenderable.RenderTargetEffectResolver = null;
+            File.Delete(shaderPath);
+            if (service.IsInitialized)
+            {
+                service.Uninitialize();
+            }
+        }
+    }
+
+    private static ContainerRuntime CreateRedContainer(GumService service)
+    {
+        ContainerRuntime container = new();
+        container.Width = 64;
+        container.Height = 64;
+        container.IsRenderTarget = true;
+#pragma warning disable CS0618
+        ColoredRectangleRuntime red = new();
+#pragma warning restore CS0618
+        red.Width = 64;
+        red.Height = 64;
+        red.Color = Color.Red;
+        container.AddChild(red);
+        container.AddToManagers(service.SystemManagers, null);
+        container.UpdateLayout();
+        return container;
+    }
+
+    /// <summary>The desktop compiler, ready only once the test says so.</summary>
+    private sealed class DelayedCompiler : IShaderCompiler
+    {
+        private readonly ShadowDusk.Compiler.EffectCompiler _inner = new ShadowDusk.Compiler.EffectCompiler();
+        private readonly TaskCompletionSource<bool> _initialized = new TaskCompletionSource<bool>();
+
+        public void FinishInitialization() => _initialized.SetResult(true);
+
+        public Task InitializeAsync(CancellationToken cancellationToken = default) => _initialized.Task;
+
+        public Result<CompiledShader, ShaderError[]> Compile(string hlslSource, CompilerOptions options, CancellationToken cancellationToken = default) =>
+            _inner.Compile(hlslSource, options, cancellationToken);
+
+        public Task<Result<CompiledShader, ShaderError[]>> CompileAsync(string hlslSource, CompilerOptions options, CancellationToken cancellationToken = default) =>
+            _inner.CompileAsync(hlslSource, options, cancellationToken);
     }
 
     // KNI 4.3 prints this when it loads an effect container older than its own, which is what ShadowDusk writes
