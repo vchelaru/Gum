@@ -208,3 +208,13 @@ Text = Parent.Name
 ```
 
 Reading `Parent` as an object lets a row use any of the parent's variables, such as `X = @Parent.X`. See [Reading the Parent](../gum-elements/general-properties/variable-references.md#reading-the-parent).
+
+## Bundles
+
+### Old .gumpkg Files No Longer Load
+
+Gum no longer reads `.gumpkg` files made by `gumcli` before version 2 of the format, and loading one throws an error that says to re-pack it.
+
+Re-pack the project with [`gumcli pack`](../../cli/pack.md) using the current `gumcli`.
+
+Dropping the old format removes the SharpCompress and BrotliSharpLib packages from Gum, so a game no longer ships their code or needs to include their licenses.

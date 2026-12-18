@@ -416,8 +416,6 @@
 	</ItemGroup>
 	<ItemGroup>
 	  <PackageReference Include="AmberIndex" Version="0.4.0" />
-	  <PackageReference Include="BrotliSharpLib" Version="0.3.3" />
-	  <PackageReference Include="SharpCompress" Version="0.48.0" />
 	  <PackageReference Include="CsvHelper" Version="33.1.0" />
 	  <PackageReference Include="FlatRedBall.InterpolationCore" Version="2026.11.27.1138" />
 	  <PackageReference Include="System.Numerics.Vectors" Version="4.5.0" />

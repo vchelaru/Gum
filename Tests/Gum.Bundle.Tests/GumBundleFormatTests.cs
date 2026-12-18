@@ -207,21 +207,14 @@ public class GumBundleFormatTests
     }
 
     [Fact]
-    public void Read_still_reads_a_version_1_bundle()
+    public void Read_rejects_a_version_1_bundle_and_says_to_repack()
     {
-        // Written by the version 1 writer (brotli over ustar tar).
-        byte[] version1 = Convert.FromBase64String(
-            "R1VNUAEb/wsARGGb3NINCQeopflDOufp5NwPeBA9cOIJcQTR5wHgMfCQ2ZNM0uSYnNvYVLfqnuUnVgAIPC9TAB2A7bGDQMN4AXFAuP+57uIk2Jsm2ZYyTnhdXp1Ns15uWAyr6p7rCIofgIxBtLZWe5uQBA==");
+        byte[] version1 = new byte[] { 0x47, 0x55, 0x4D, 0x50, 0x01, 0x1B, 0xFF };
 
-        GumBundle bundle = GumBundleReader.Read(new MemoryStream(version1));
+        GumBundleFormatException ex = Should.Throw<GumBundleFormatException>(
+            () => GumBundleReader.Read(new MemoryStream(version1)));
 
-        bundle.Version.ShouldBe((byte)0x01);
-        bundle.EntryPathsInOrder.ShouldBe(new[] { "Project.gumx", "Screens/Main.gusx" });
-        bundle.Entries["Project.gumx"].ShouldBe(new byte[] { 1, 2, 3 });
-        bundle.Entries["Screens/Main.gusx"].ShouldBe(new byte[] { 4, 5 });
-
-        byte[] truncated = version1.Take(version1.Length / 2).ToArray();
-        Should.Throw<GumBundleFormatException>(() => GumBundleReader.Read(new MemoryStream(truncated)));
+        ex.Message.ShouldContain("gumcli pack");
     }
 
     private sealed class NonSeekableStream : MemoryStream
