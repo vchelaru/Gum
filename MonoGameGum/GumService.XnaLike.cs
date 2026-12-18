@@ -310,6 +310,10 @@ public partial class GumService
         FormsUtilities.InitializeDefaults(systemManagers: this.SystemManagers,
             defaultVisualsVersion: defaultVisualsVersion);
 
+        // Optional packages (ShadowDusk) set themselves up on the device here, before the project loads, so the
+        // project's elements already use them.
+        GumServiceEvents.RaiseGraphicsDeviceReady(this);
+
         return FinishInitialize(gumProjectFile);
     }
 
@@ -529,6 +533,8 @@ public partial class GumService
             }
         });
     }
+
+    partial void UninitializingPlatform(bool isLastService) => GumServiceEvents.RaiseUninitializing(this, isLastService);
 
     partial void UninitializePlatform()
     {

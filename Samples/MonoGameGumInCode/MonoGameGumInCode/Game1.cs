@@ -65,11 +65,8 @@ namespace MonoGameGumInCode
 
             GumUI.UseGamepadDefaults();
 
-            // Gum core ships no shader loader. The Gum.MonoGame.ShadowDusk package registers one that
-            // compiles a ContainerRuntime.SourceShaderFile (.fx or .slang path) at runtime (#3206, #7053).
-            // With no resolver registered, a SourceShaderFile fails like a missing file
-            // (call UseShadowDusk() before building any screen that uses one).
-            GumUI.UseShadowDusk();
+            // Gum core ships no shader loader. Referencing the Gum.MonoGame.ShadowDusk package sets one up that
+            // compiles a ContainerRuntime.SourceShaderFile (.fx or .slang path) at runtime (#3206, #7053, #9367).
 
             // Required for Apos.Shapes-backed shape fill/effects (see the shapes doc). Must come
             // after GumUI.Initialize, which gives it the graphics device.

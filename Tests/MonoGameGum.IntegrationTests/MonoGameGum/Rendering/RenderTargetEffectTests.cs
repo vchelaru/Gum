@@ -985,12 +985,13 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
         }
     }
 
-    // #7053: GumService.UseShadowDusk() (the Gum.MonoGame.ShadowDusk package) is the resolver a game registers
-    // for .fx and .slang files, in place of the hand-written ShadowDusk code above.
+    // #7053: the Gum.MonoGame.ShadowDusk package installs the resolver a game uses
+    // for .fx and .slang files, in place of the hand-written ShadowDusk code above. This project does not import the
+    // package's module initializer (it would wrap every other test's resolver), so these tests install it directly.
     [Theory]
     [InlineData(".fx")]
     [InlineData(".slang")]
-    public void UseShadowDusk_SourceShaderFile_GraysThePixels(string extension)
+    public void ShadowDuskResolver_SourceShaderFile_GraysThePixels(string extension)
     {
         using MinimalGame game = new();
         game.RunOneFrame();
@@ -1002,7 +1003,7 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
         string shaderPath = WriteTempShader(extension == ".fx" ? GrayscaleFx : GrayscaleSlang, extension);
         try
         {
-            Gum.GumServiceShadowDuskExtensions.UseShadowDusk(game.GumService);
+            Gum.GumServiceShadowDuskExtensions.Install(game.GumService);
 
             ContainerRuntime container = new();
             container.X = 0;
@@ -1040,7 +1041,7 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
     }
 
     [Fact]
-    public void UseShadowDusk_OtherExtensions_StillGoToThePreviousResolver()
+    public void ShadowDuskResolver_OtherExtensions_StillGoToThePreviousResolver()
     {
         using MinimalGame game = new();
         game.RunOneFrame();
@@ -1050,7 +1051,7 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
         try
         {
             CustomSetPropertyOnRenderable.RenderTargetEffectResolver = path => previousEffect;
-            Gum.GumServiceShadowDuskExtensions.UseShadowDusk(game.GumService);
+            Gum.GumServiceShadowDuskExtensions.Install(game.GumService);
 
             ContainerRuntime container = new();
             container.IsRenderTarget = true;
@@ -1066,7 +1067,7 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
     }
 
     [Fact]
-    public void UseShadowDusk_InvalidSlang_ThrowsNamingTheFileAndTheConverterErrors()
+    public void ShadowDuskResolver_InvalidSlang_ThrowsNamingTheFileAndTheConverterErrors()
     {
         using MinimalGame game = new();
         game.RunOneFrame();
@@ -1074,7 +1075,7 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
         string shaderPath = WriteTempShader("this is not a shader", ".slang");
         try
         {
-            Gum.GumServiceShadowDuskExtensions.UseShadowDusk(game.GumService);
+            Gum.GumServiceShadowDuskExtensions.Install(game.GumService);
 
             InvalidOperationException exception = Should.Throw<InvalidOperationException>(
                 () => CustomSetPropertyOnRenderable.RenderTargetEffectResolver!(shaderPath));

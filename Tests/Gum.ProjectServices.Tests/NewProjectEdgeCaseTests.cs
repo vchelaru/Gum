@@ -130,10 +130,12 @@ public class NewProjectEdgeCaseTests : BaseTestClass
         service.UpdateHost(validation.Resolved!, files, packagesAdded: true, screenCodeGenerated: false);
 
         string game = File.ReadAllText(Path.Combine(_folder, "WithAddOns", "Game1.cs"));
-        foreach (string call in new[] { "UseShadowDusk", "UseShapes", "UseKernSmith", "UseExpressions" })
+        foreach (string call in new[] { "UseShapes", "UseKernSmith", "UseExpressions" })
         {
             game.ShouldContain(call + "();");
         }
+        // The ShadowDusk package sets itself up (#9367).
+        game.ShouldNotContain("UseShadowDusk");
 
         CSharpCompilation compilation = CSharpCompilation.Create(
             "Host",
@@ -206,7 +208,6 @@ namespace Gum
     // Non-generic, so they win over the real generic extensions this test project can also see.
     public static class GumServiceAddOnStubs
     {
-        public static GumService UseShadowDusk(this GumService service) => service;
         public static GumService UseShapes(this GumService service) => service;
         public static GumService UseKernSmith(this GumService service) => service;
         public static GumService UseExpressions(this GumService service) => service;

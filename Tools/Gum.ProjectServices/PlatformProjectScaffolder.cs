@@ -45,6 +45,7 @@ public class PlatformProjectScaffolder : IPlatformProjectScaffolder
         (string packageName, string runtimeProjectPath) = GetGumRuntime(platform);
         string gumReference = $"<PackageReference Include=\"{packageName}\" Version=\"{(preview ? "*-*" : "*")}\" />";
         List<string> linkedProjects = new List<string>();
+        List<string> linkedImports = new List<string>();
         if (gumSourceDirectory != null)
         {
             string runtimeCsproj = Path.GetFullPath(Path.Combine(gumSourceDirectory, runtimeProjectPath));
@@ -67,13 +68,19 @@ public class PlatformProjectScaffolder : IPlatformProjectScaffolder
 
                 gumReference += Environment.NewLine + "    " + ProjectReferenceLine(fullDirectory, addOnCsproj);
                 linkedProjects.Add(addOnCsproj);
+
+                string? import = RecommendedPackages.GetSourceImport(addOn);
+                if (import != null)
+                {
+                    linkedImports.Add(Path.GetFullPath(Path.Combine(gumSourceDirectory, import)));
+                }
             }
         }
 
         Directory.CreateDirectory(gumFolder);
 
         string rootNamespace = NameRules.ToCSharpIdentifier(projectName);
-        WriteHostFiles(fullDirectory, csprojPath, projectName, platform, gumReference, Path.GetFileName(gumProjectPath), linkedProjects);
+        WriteHostFiles(fullDirectory, csprojPath, projectName, platform, gumReference, Path.GetFileName(gumProjectPath), linkedProjects, linkedImports);
 
         GumProjectTemplateWriter.Write(gumProjectPath, includeFormsTemplate, themeDirectory, includeDemoScreen);
 
@@ -264,13 +271,21 @@ public class PlatformProjectScaffolder : IPlatformProjectScaffolder
 
     private static void WriteHostFiles(
         string directory, string csprojPath, string projectName, HostPlatform platform, string gumReference, string gumProjectFileName,
-        IReadOnlyList<string> linkedProjects)
+        IReadOnlyList<string> linkedProjects, IReadOnlyList<string> linkedImports)
     {
         string rootNamespace = NameRules.ToCSharpIdentifier(projectName);
-        File.WriteAllText(
-            csprojPath,
-            ReadTemplate(platform.ToString(), "Host.csproj.template", projectName, rootNamespace, gumProjectFileName)
-                .Replace("{{GumReference}}", gumReference));
+        string csproj = ReadTemplate(platform.ToString(), "Host.csproj.template", projectName, rootNamespace, gumProjectFileName)
+            .Replace("{{GumReference}}", gumReference);
+        if (linkedImports.Count > 0)
+        {
+            // A ProjectReference does not import a package's buildTransitive targets, so the game imports them itself.
+            int end = csproj.LastIndexOf("</Project>", StringComparison.Ordinal);
+            string imports = string.Concat(linkedImports.Select(import =>
+                $"  <Import Project=\"{SecurityElement.Escape(Path.GetRelativePath(directory, import).Replace('/', '\\'))}\" />{Environment.NewLine}"));
+            csproj = csproj.Substring(0, end) + imports + Environment.NewLine + csproj.Substring(end);
+        }
+
+        File.WriteAllText(csprojPath, csproj);
 
         // The game comes first so it is the startup project. The linked Gum projects and everything they reference follow,
         // as `dotnet sln add` lists them, so building the solution builds them.

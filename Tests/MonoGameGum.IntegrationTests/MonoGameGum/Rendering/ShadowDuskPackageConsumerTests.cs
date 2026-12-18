@@ -1,0 +1,238 @@
+using System.Diagnostics;
+using System.Text;
+using Shouldly;
+
+namespace MonoGameGum.IntegrationTests.MonoGameGum.Rendering;
+
+/// <summary>
+/// Packs Gum.MonoGame.ShadowDusk (with Gum.MonoGame and GumCommon) into a temp feed, builds a fresh MonoGame game that only
+/// references the package and never calls UseShadowDusk(), and runs it (#9367). The game draws a red square in a render-target
+/// container whose SourceShaderFile is Grayscale.fx, and the same square without a shader, into a render target and prints both
+/// pixels: the first is gray only if the package's buildTransitive targets compiled its module initializer into the game. On CI
+/// the game gets the Mesa llvmpipe GL this test project's output holds.
+/// </summary>
+public class ShadowDuskPackageConsumerTests
+{
+    private const string Version = "0.0.0-consumertest";
+
+    [Fact]
+    public void FreshConsumerOfThePackage_DrawsThroughTheShader_WithNoSetupCall()
+    {
+        string repoRoot = FindRepoRoot();
+        string temp = Path.Combine(Path.GetTempPath(), "GumShadowDuskConsumer_" + Guid.NewGuid().ToString("N"));
+        string feed = Path.Combine(temp, "feed");
+        string game = Path.Combine(temp, "Game");
+        Directory.CreateDirectory(Path.Combine(game, "Content", "Shaders"));
+        try
+        {
+            foreach (string project in new[] { "GumCommon/GumCommon.csproj", "MonoGameGum/MonoGameGum.csproj", "Runtimes/GumShadowDusk/MonoGameGum.ShadowDusk.csproj" })
+            {
+                string csproj = Path.Combine(repoRoot, project.Replace('/', Path.DirectorySeparatorChar));
+                Run($"pack \"{csproj}\" -c Release -o \"{feed}\" -p:Version={Version} -p:IncludeSymbols=false --nologo -v q", repoRoot);
+            }
+
+            File.Copy(
+                Path.Combine(repoRoot, "Tests", "NativeAotSmoke.Harness", "Content", "GumProject", "Shaders", "Grayscale.fx"),
+                Path.Combine(game, "Content", "Shaders", "Grayscale.fx"));
+            File.WriteAllText(Path.Combine(game, "Game.csproj"), $"""
+                <Project Sdk="Microsoft.NET.Sdk">
+                  <PropertyGroup>
+                    <OutputType>Exe</OutputType>
+                    <TargetFramework>net8.0</TargetFramework>
+                    <!-- Keeps this run's Gum packages out of the machine's package cache; everything else comes from it. -->
+                    <RestorePackagesPath>{Path.Combine(temp, "packages")}</RestorePackagesPath>
+                    <RestoreAdditionalProjectFallbackFolders>$(NuGetPackageRoot)</RestoreAdditionalProjectFallbackFolders>
+                  </PropertyGroup>
+                  <ItemGroup>
+                    <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.4.1" />
+                    <PackageReference Include="Gum.MonoGame.ShadowDusk" Version="{Version}" />
+                    <None Update="Content\**\*.*" CopyToOutputDirectory="PreserveNewest" />
+                  </ItemGroup>
+                </Project>
+                """);
+            File.WriteAllText(Path.Combine(game, "nuget.config"), $"""
+                <configuration>
+                  <packageSources>
+                    <clear />
+                    <add key="local" value="{feed}" />
+                    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+                  </packageSources>
+                </configuration>
+                """);
+            File.WriteAllText(Path.Combine(game, "Program.cs"), ConsumerProgram);
+
+            Run("build -c Release --nologo -v q", game);
+            string output = Path.Combine(game, "bin", "Release", "net8.0");
+            CopyMesaInto(output);
+            // The apphost, not "dotnet Game.dll": Windows looks for opengl32.dll next to the exe first, and Mesa's copy sits
+            // next to Game.exe, not next to dotnet.exe.
+            string printed = Run("", output, Path.Combine(output, OperatingSystem.IsWindows() ? "Game.exe" : "Game"));
+
+            int[] shaded = ReadPixel(printed, "shaded=");
+            int[] plain = ReadPixel(printed, "plain=");
+            (Math.Abs(shaded[0] - shaded[1]) < 10 && shaded[0] > 30 && shaded[0] < 140).ShouldBeTrue($"Expected gray through Grayscale.fx.\n{printed}");
+            (plain[0] > 200 && plain[1] < 40).ShouldBeTrue($"Expected the square without a shader to stay red.\n{printed}");
+        }
+        finally
+        {
+            Directory.Delete(temp, recursive: true);
+        }
+    }
+
+    // No UseShadowDusk() anywhere: only the package's module initializer can register the resolver.
+    private const string ConsumerProgram = """
+        using Gum;
+        using Gum.DataTypes;
+        using Gum.GueDeriving;
+        using Microsoft.Xna.Framework;
+        using Microsoft.Xna.Framework.Graphics;
+        using RenderingLibrary;
+
+        using ConsumerGame game = new ConsumerGame();
+        game.RunOneFrame();
+        System.Console.WriteLine("shaded=" + Format(game.Shaded) + " plain=" + Format(game.Plain));
+
+        static string Format(Color color) => $"{color.R},{color.G},{color.B}";
+
+        sealed class ConsumerGame : Game
+        {
+            public Color Shaded;
+            public Color Plain;
+
+            public ConsumerGame() => new GraphicsDeviceManager(this);
+
+            protected override void Initialize()
+            {
+                Window.Position = new Point(-20000, -20000);
+                base.Initialize();
+                GumService.Default.Initialize(this);
+                Square(0).SourceShaderFile = "Shaders/Grayscale.fx";
+                Square(128);
+            }
+
+            protected override void Draw(GameTime gameTime)
+            {
+                int width = GraphicsDevice.PresentationParameters.BackBufferWidth;
+                int height = GraphicsDevice.PresentationParameters.BackBufferHeight;
+                using RenderTarget2D target = new RenderTarget2D(
+                    GraphicsDevice, width, height, false, SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
+                GraphicsDevice.SetRenderTarget(target);
+                GraphicsDevice.Clear(Color.Black);
+                SystemManagers.Default.Draw();
+                GraphicsDevice.SetRenderTarget(null);
+                Color[] pixels = new Color[width * height];
+                target.GetData(pixels);
+                Shaded = pixels[64 * width + 64];
+                Plain = pixels[64 * width + 192];
+            }
+
+            private static ContainerRuntime Square(float x)
+            {
+                ContainerRuntime container = new ContainerRuntime
+                {
+                    X = x, Width = 128, Height = 128,
+                    WidthUnits = DimensionUnitType.Absolute, HeightUnits = DimensionUnitType.Absolute,
+                    IsRenderTarget = true,
+                };
+                container.AddChild(new RectangleRuntime { Width = 128, Height = 128, IsFilled = true, FillColor = Color.Red });
+                container.AddToRoot();
+                return container;
+            }
+        }
+        """;
+
+    // CI copies Mesa's software GL next to this project's binaries; the consumer game needs the same files beside its own.
+    private static void CopyMesaInto(string output)
+    {
+        foreach (string dll in Directory.GetFiles(AppContext.BaseDirectory, "*.dll"))
+        {
+            string name = Path.GetFileName(dll);
+            if (name.Equals("opengl32.dll", StringComparison.OrdinalIgnoreCase)
+                || name.Contains("gallium", StringComparison.OrdinalIgnoreCase)
+                || name.Contains("glapi", StringComparison.OrdinalIgnoreCase))
+            {
+                File.Copy(dll, Path.Combine(output, name), overwrite: true);
+            }
+        }
+    }
+
+    private static int[] ReadPixel(string printed, string label)
+    {
+        int start = printed.IndexOf(label, StringComparison.Ordinal);
+        start.ShouldBeGreaterThanOrEqualTo(0, printed);
+        string value = printed.Substring(start + label.Length).Split(' ', '\r', '\n')[0];
+        return value.Split(',').Select(int.Parse).ToArray();
+    }
+
+    private static string FindRepoRoot()
+    {
+        string? current = AppContext.BaseDirectory;
+        while (current != null && !File.Exists(Path.Combine(current, "GumFull.sln")))
+        {
+            current = Path.GetDirectoryName(current);
+        }
+        return current ?? throw new InvalidOperationException("Run from a Gum checkout.");
+    }
+
+    private static string Run(string arguments, string workingDirectory, string fileName = "dotnet")
+    {
+        ProcessStartInfo startInfo = new(fileName, arguments)
+        {
+            WorkingDirectory = workingDirectory,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        // A build server the child starts (MSBuild node, compiler server) can inherit the redirected pipes and hold them open
+        // after the child exits, so a read to the end of the output would never return.
+        startInfo.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+        startInfo.Environment["DOTNET_CLI_USE_MSBUILD_SERVER"] = "0";
+        startInfo.Environment["UseSharedCompilation"] = "false";
+
+        StringBuilder output = new();
+        using ManualResetEventSlim stdoutClosed = new();
+        using ManualResetEventSlim stderrClosed = new();
+        using Process process = new() { StartInfo = startInfo };
+        process.OutputDataReceived += (_, e) => Append(e.Data, stdoutClosed);
+        process.ErrorDataReceived += (_, e) => Append(e.Data, stderrClosed);
+        process.Start();
+        process.BeginOutputReadLine();
+        process.BeginErrorReadLine();
+
+        // Bounded, so a hung step fails with what it printed instead of using up the CI stream's time limit.
+        if (!process.WaitForExit(StepTimeout))
+        {
+            process.Kill(entireProcessTree: true);
+            throw new TimeoutException($"{fileName} {arguments} did not exit within {StepTimeout}.\n{Snapshot()}");
+        }
+        stdoutClosed.Wait(TimeSpan.FromSeconds(30));
+        stderrClosed.Wait(TimeSpan.FromSeconds(30));
+        string printed = Snapshot();
+        process.ExitCode.ShouldBe(0, $"{fileName} {arguments}\n{printed}");
+        return printed;
+
+        void Append(string? line, ManualResetEventSlim closed)
+        {
+            if (line == null)
+            {
+                closed.Set();
+                return;
+            }
+            lock (output)
+            {
+                output.AppendLine(line);
+            }
+        }
+
+        string Snapshot()
+        {
+            lock (output)
+            {
+                return output.ToString();
+            }
+        }
+    }
+
+    private static readonly TimeSpan StepTimeout = TimeSpan.FromMinutes(4);
+}

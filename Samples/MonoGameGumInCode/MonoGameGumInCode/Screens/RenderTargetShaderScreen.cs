@@ -42,8 +42,8 @@ namespace MonoGameGumInCode.Screens;
 /// itself neither compiles nor loads the shader.</item>
 /// </list>
 /// All cells share the same grayscale logic, authored per-platform in the shading language each
-/// backend needs: MonoGame compiles HLSL at runtime via the Gum.MonoGame.ShadowDusk package's
-/// <c>UseShadowDusk()</c> (no content pipeline, <c>Content/Grayscale.fx</c>); raylib loads GLSL directly
+/// backend needs: MonoGame compiles HLSL at runtime via the Gum.MonoGame.ShadowDusk package
+/// (no content pipeline, <c>Content/Grayscale.fx</c>); raylib loads GLSL directly
 /// (no compiler dependency, <c>resources/Grayscale.fs</c>) and takes <c>.slang</c> through
 /// Gum.raylib.ShadowDusk; Skia compiles hand-authored SkSL via
 /// <c>SKRuntimeEffect.CreateShader</c> (<c>resources/Grayscale.sksl</c>). Left is the unmodified
@@ -354,7 +354,7 @@ internal class RenderTargetShaderScreen : FrameworkElement
     /// <summary>
     /// Loads/compiles the shader at <paramref name="path"/> into a platform effect, or returns null
     /// on failure, for the cell that assigns the effect in code. On MonoGame it goes through the
-    /// registered <c>RenderTargetEffectResolver</c> (<c>UseShadowDusk()</c>), the same code a container's
+    /// registered <c>RenderTargetEffectResolver</c> (the ShadowDusk package's), the same code a container's
     /// <see cref="ContainerRuntime.SourceShaderFile"/> resolves through. On raylib this is the sample's
     /// <c>.fs</c> resolver, and ShadowDusk handles <c>.slang</c> after it.
     /// </summary>
@@ -386,7 +386,7 @@ internal class RenderTargetShaderScreen : FrameworkElement
         status = "SkSL shader compiled. Middle and right bears render grayscale.";
         return effect;
 #else
-        // The resolver Game1 registered with UseShadowDusk() compiles the file. Calling it here shows a
+        // The resolver the ShadowDusk package registered compiles the file. Calling it here shows a
         // failed compile in the status label; assigning SourceShaderFile reports it through Gum instead.
         try
         {

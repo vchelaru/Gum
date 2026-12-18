@@ -6,7 +6,7 @@ using Xunit;
 namespace MonoGameGum.IntegrationTests.MonoGameGum.Rendering;
 
 /// <summary>
-/// UseShadowDusk() takes no argument, so the compile target comes from the graphics device (#7053). The
+/// ShadowDusk sets itself up with no argument, so the compile target comes from the graphics device (#7053). The
 /// mapping is a pure function over what the device reports, so every backend is covered here without
 /// a device for it; the real GL device is covered below and the DirectX devices in the GumShadowDusk.Tests.* projects.
 /// </summary>

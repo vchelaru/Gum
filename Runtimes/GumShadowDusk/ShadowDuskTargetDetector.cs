@@ -6,7 +6,7 @@ namespace Gum;
 
 /// <summary>
 /// Picks the ShadowDusk compile target for the graphics device the game is running on, so
-/// <c>UseShadowDusk()</c> takes no argument and one Game class can be shared by source link across
+/// the package sets itself up with no argument and one Game class can be shared by source link across
 /// the platforms.
 /// </summary>
 internal static class ShadowDuskTargetDetector

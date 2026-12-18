@@ -139,7 +139,7 @@ jobs:
             # - avalonia: the tool, its shared logic and the core libraries it compiles. Not MonoGameGum
             #   or the host runtimes, which the head also references: a break there that only the head's
             #   own build would catch waits for the full run (accepted fast-mode trade-off).
-            # - aot: exactly the NativeAotSmoke.Harness reference closure (MonoGameGum, KernSmith, Gum.Expressions and the core libs).
+            # - aot: exactly the NativeAotSmoke.Harness reference closure (MonoGameGum, KernSmith, Gum.Expressions, ShadowDusk and the core libs).
             # - gencode: the generator and CLI, the harness projects, the runtimes they compile against
             #   and the themes. Broad on purpose; it is off the critical path (about 4 minutes).
             # Every filter also fires on root build files and anything under .github.
@@ -190,6 +190,7 @@ jobs:
               - 'Tools/Gum.Analyzers/**'
               - 'Integrations/KernSmith/KernSmith.GumCommon/**'
               - 'Integrations/KernSmith/KernSmith.MonoGameGum/**'
+              - 'Runtimes/GumShadowDusk/**'
               - 'Tests/NativeAotSmoke.Harness/**'
               - 'GumCoreShared.projitems'
               - '*.props'
