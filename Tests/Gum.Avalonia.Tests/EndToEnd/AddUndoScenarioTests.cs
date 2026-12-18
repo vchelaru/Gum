@@ -180,6 +180,17 @@ public class AddUndoScenarioTests
     }
 
     [AvaloniaFact]
+    public void AddingAComponent_WhoseAnimationsFileIsAlreadyOnDisk_SavesItWithItsAnimationFiles()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        tree.SaveAll();
+        string animationsFile = ElementAnimationFiles.GetPath(new ComponentSave { Name = "Card" }, tree.Project.Project)!.FullPath;
+        File.WriteAllText(animationsFile, "<ElementAnimationsSave />");
+        AddComponentThroughTheTree(tree, "Card");
+        tree.AssertOracles();
+    }
+
+    [AvaloniaFact]
     public void UndoingAnAdd_LeavesAnAnimationsFileThatWasThereBeforeTheAdd()
     {
         using ProjectTreeHarness tree = new ProjectTreeHarness();
