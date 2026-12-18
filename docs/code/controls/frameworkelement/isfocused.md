@@ -4,6 +4,8 @@
 
 The IsFocused property gets or sets whether a component has focus. For example a TextBox will have its IsFocused set to true if the caret is visible and if it is taking input from the keyboard.
 
+Every control raises GotFocus and LostFocus when IsFocused changes. See [Focus Events](../../events-and-interactivity/common-control-events.md#focus-events-all-controls) for when they are raised.
+
 ### Code Example - Setting IsFocused
 
 IsFocused can be directly assigned to give focus to an object. For example the following code gives a TextBoxInstance focus:

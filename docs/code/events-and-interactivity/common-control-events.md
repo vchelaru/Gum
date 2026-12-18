@@ -4,6 +4,30 @@
 
 Controls provide events for actions. This page introduces and provides code samples for the most common events. Many controls provide additional events for more advanced scenarios but this page covers the more common events.
 
+## Focus Events (All Controls)
+
+Every control raises GotFocus when its `IsFocused` changes from false to true, and LostFocus when it changes from true to false. These events are raised for every way focus changes:
+
+* Setting `IsFocused` in code. Setting it to the value it already has raises nothing.
+* Clicking a TextBox or PasswordBox gives it focus, and clicking somewhere else takes focus away. Clicking a Button with the cursor does not give it focus.
+* Tabbing, and moving focus with a gamepad or the keyboard.
+* Hiding the focused control or one of its parents, or removing it from the root, raises LostFocus.
+* Disabling a focused TextBox or PasswordBox raises LostFocus. Other controls keep focus when disabled.
+
+When focus moves from one control to another, the old control raises LostFocus first and the new control raises GotFocus second. Inside the LostFocus handler, the new control's `IsFocused` is already true.
+
+The following code shows a description while a shop item has focus:
+
+```csharp
+// Initialize
+SwordButton.GotFocus += (_, _) =>
+    DescriptionLabel.Text = "An iron sword. Costs 50 gold.";
+SwordButton.LostFocus += (_, _) =>
+    DescriptionLabel.Text = "";
+```
+
+To set focus in code and for the rules on disabled and hidden controls, see [IsFocused](../controls/frameworkelement/isfocused.md). For how tabbing and gamepads choose the next control, see [Tabbing (Moving Focus)](tabbing-moving-focus.md).
+
 ## Button
 
 Click is raised when a button is clicked with the cursor, touch screen, keyboard, or gamepad. A click is defined as the input device was down last frame, but is not down this frame:
