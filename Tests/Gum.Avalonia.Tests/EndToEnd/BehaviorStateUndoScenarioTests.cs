@@ -1,0 +1,192 @@
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Gum.DataTypes.Behaviors;
+using Gum.Dialogs;
+using Gum.Plugins.InternalPlugins.StatePlugin.ViewModels;
+using Gum.Services.Dialogs;
+using Shouldly;
+
+namespace Gum.Avalonia.Tests.EndToEnd;
+
+/// <summary>
+/// Each States-tab gesture on a behavior's categories and states is one undo step: Ctrl+Z puts the
+/// behavior back as it was before the gesture, Ctrl+Y redoes it, and the behavior stays selected.
+/// The same gestures on an element are covered by <see cref="StateScenarioTests"/>.
+/// </summary>
+[Trait("Category", "EndToEnd")]
+public class BehaviorStateUndoScenarioTests
+{
+    [AvaloniaFact]
+    public void AddingACategory_UndoRemovesIt_AndRedoAddsItAgain()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        BehaviorSave behavior = AddBehaviorWithStates(tree);
+
+        tree.Dialogs.AnswerNext<AddCategoryDialogViewModel>(dialog => { dialog.Value = "Size"; return true; });
+        tree.States.ClickNewCategory();
+        Shown(behavior).ShouldBe(new[] { "Looks: Pressed, Hover", "Size: " });
+
+        AssertUndoRedo(tree, behavior,
+            before: new[] { "Looks: Pressed, Hover" },
+            after: new[] { "Looks: Pressed, Hover", "Size: " });
+    }
+
+    [AvaloniaFact]
+    public void AddingAState_UndoRemovesIt_AndRedoAddsItAgain()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        BehaviorSave behavior = AddBehaviorWithStates(tree);
+
+        tree.Dialogs.AnswerNext<AddStateDialogViewModel>(dialog => { dialog.Value = "Disabled"; return true; });
+        tree.States.ClickAddState(tree.States.ItemFor("Looks"));
+
+        AssertUndoRedo(tree, behavior,
+            before: new[] { "Looks: Pressed, Hover" },
+            after: new[] { "Looks: Pressed, Hover, Disabled" });
+    }
+
+    [AvaloniaFact]
+    public void RenamingAState_UndoRestoresTheName_AndRedoRenamesItAgain()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        BehaviorSave behavior = AddBehaviorWithStates(tree);
+
+        tree.Dialogs.AnswerNextUserString("Disabled");
+        tree.States.RightClick(tree.States.ItemFor("Looks", "Hover"));
+        tree.States.PickMenu("Rename \"Hover\"");
+        Shown(behavior).ShouldBe(new[] { "Looks: Pressed, Disabled" });
+
+        AssertUndoRedo(tree, behavior,
+            before: new[] { "Looks: Pressed, Hover" },
+            after: new[] { "Looks: Pressed, Disabled" });
+    }
+
+    [AvaloniaFact]
+    public void RenamingACategory_UndoRestoresTheName_AndRedoRenamesItAgain()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        BehaviorSave behavior = AddBehaviorWithStates(tree);
+
+        tree.Dialogs.AnswerNextUserString("Appearance");
+        tree.States.Click(tree.States.ItemFor("Looks"));
+        tree.States.RightClick(tree.States.ItemFor("Looks"));
+        tree.States.PickMenu("Rename Category");
+        Shown(behavior).ShouldBe(new[] { "Appearance: Pressed, Hover" });
+
+        AssertUndoRedo(tree, behavior,
+            before: new[] { "Looks: Pressed, Hover" },
+            after: new[] { "Appearance: Pressed, Hover" });
+    }
+
+    [AvaloniaFact]
+    public void MovingAStateUp_UndoRestoresTheOrder_AndRedoMovesItAgain()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        BehaviorSave behavior = AddBehaviorWithStates(tree);
+
+        tree.States.RightClick(tree.States.ItemFor("Looks", "Hover"));
+        tree.States.PickMenu("^ Move Up");
+        Shown(behavior).ShouldBe(new[] { "Looks: Hover, Pressed" });
+
+        AssertUndoRedo(tree, behavior,
+            before: new[] { "Looks: Pressed, Hover" },
+            after: new[] { "Looks: Hover, Pressed" });
+    }
+
+    [AvaloniaFact]
+    public void SortingACategory_UndoRestoresTheOrder_AndRedoSortsItAgain()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        BehaviorSave behavior = AddBehaviorWithStates(tree);
+
+        tree.States.Click(tree.States.ItemFor("Looks"));
+        tree.States.RightClick(tree.States.ItemFor("Looks"));
+        tree.States.PickMenu("Sort Alphabetically");
+        Shown(behavior).ShouldBe(new[] { "Looks: Hover, Pressed" });
+
+        AssertUndoRedo(tree, behavior,
+            before: new[] { "Looks: Pressed, Hover" },
+            after: new[] { "Looks: Hover, Pressed" });
+    }
+
+    [AvaloniaFact]
+    public void DuplicatingAState_UndoRemovesTheCopy_AndRedoAddsItAgain()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        BehaviorSave behavior = AddBehaviorWithStates(tree);
+
+        tree.States.RightClick(tree.States.ItemFor("Looks", "Hover"));
+        tree.States.PickMenu("Duplicate \"Hover\"");
+        Shown(behavior).ShouldBe(new[] { "Looks: Pressed, Hover, Hover1" });
+
+        AssertUndoRedo(tree, behavior,
+            before: new[] { "Looks: Pressed, Hover" },
+            after: new[] { "Looks: Pressed, Hover, Hover1" });
+    }
+
+    [AvaloniaFact]
+    public void DeletingAState_UndoRestoresIt_AndRedoDeletesItAgain()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        BehaviorSave behavior = AddBehaviorWithStates(tree);
+
+        tree.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+        tree.States.RightClick(tree.States.ItemFor("Looks", "Hover"));
+        tree.States.PickMenu("Delete \"Hover\"");
+        Shown(behavior).ShouldBe(new[] { "Looks: Pressed" });
+
+        AssertUndoRedo(tree, behavior,
+            before: new[] { "Looks: Pressed, Hover" },
+            after: new[] { "Looks: Pressed" });
+    }
+
+    [AvaloniaFact]
+    public void DeletingACategory_UndoRestoresIt_AndRedoDeletesItAgain()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        BehaviorSave behavior = AddBehaviorWithStates(tree);
+
+        tree.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+        tree.States.Click(tree.States.ItemFor("Looks"));
+        tree.States.RightClick(tree.States.ItemFor("Looks"));
+        tree.States.PickMenu("Delete \"Looks\"");
+        Shown(behavior).ShouldBeEmpty();
+
+        AssertUndoRedo(tree, behavior,
+            before: new[] { "Looks: Pressed, Hover" },
+            after: System.Array.Empty<string>());
+    }
+
+    // A behavior "Clickable" with category Looks holding Pressed and Hover, built through the tab.
+    private static BehaviorSave AddBehaviorWithStates(ProjectTreeHarness tree)
+    {
+        tree.Dialogs.AnswerNextUserString("Clickable");
+        tree.RightClick(tree.RootNode("Behaviors"));
+        tree.PickMenu("Add Behavior");
+        BehaviorSave behavior = tree.Project.Project.Behaviors.Single();
+        tree.Dialogs.AnswerNext<AddCategoryDialogViewModel>(dialog => { dialog.Value = "Looks"; return true; });
+        tree.States.ClickNewCategory();
+        tree.Dialogs.AnswerNext<AddStateDialogViewModel>(dialog => { dialog.Value = "Pressed"; return true; });
+        tree.States.ClickAddState(tree.States.ItemFor("Looks"));
+        tree.Dialogs.AnswerNext<AddStateDialogViewModel>(dialog => { dialog.Value = "Hover"; return true; });
+        tree.States.ClickAddState(tree.States.ItemFor("Looks"));
+        Shown(behavior).ShouldBe(new[] { "Looks: Pressed, Hover" });
+        return behavior;
+    }
+
+    private static void AssertUndoRedo(ProjectTreeHarness tree, BehaviorSave behavior, string[] before, string[] after)
+    {
+        tree.Undo();
+        Shown(behavior).ShouldBe(before, "after the undo");
+        tree.SelectedState.SelectedBehavior.ShouldBeSameAs(behavior, "after the undo");
+
+        tree.Redo();
+        Shown(behavior).ShouldBe(after, "after the redo");
+        tree.SelectedState.SelectedBehavior.ShouldBeSameAs(behavior, "after the redo");
+        tree.AssertOracles();
+    }
+
+    private static string[] Shown(BehaviorSave behavior) => behavior.Categories
+        .Select(category => category.Name + ": " + string.Join(", ", category.States.Select(state => state.Name)))
+        .ToArray();
+}
