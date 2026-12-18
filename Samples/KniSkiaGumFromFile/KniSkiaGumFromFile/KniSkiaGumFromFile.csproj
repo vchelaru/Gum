@@ -35,7 +35,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<!-- Skia reads the .gumx and its textures from disk, so the KNI sample's content is copied to
+		<!-- Skia reads the .gumj and its textures from disk, so the KNI sample's content is copied to
 		     the output as-is. The .mgcb is KNI's content pipeline and Skia does not use it. -->
 		<None Include="..\..\KniGumFromFile\KniGumFromFileContent\**\*.*"
 		      Exclude="..\..\KniGumFromFile\KniGumFromFileContent\**\*.mgcb;..\..\KniGumFromFile\KniGumFromFileContent\bin\**;..\..\KniGumFromFile\KniGumFromFileContent\obj\**"
