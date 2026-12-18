@@ -68,6 +68,8 @@ Every Screen and Component produces two files that together make one `partial` c
 * `MyScreen.Generated.cs` is the **generated** file. Gum rewrites it every time it generates, so do not edit it. Deleting it loses nothing, because Gum can recreate it.
 * `MyScreen.cs` is the **custom** file. Gum writes it once as a stub with an empty `partial void CustomInitialize()`, then leaves your code alone. The generated constructor calls `CustomInitialize()`, so this is where your code goes.
 
+Neither file has an access modifier, so the class is `internal`. To make it `public`, see [Public or Internal Classes](../../cli/codegen.md#public-or-internal-classes).
+
 Both files go under the Code Project Root. Screens go in a `Screens` folder, Components in a `Components` folder, and the folders you created in the Gum project are mirrored inside them:
 
 ```
