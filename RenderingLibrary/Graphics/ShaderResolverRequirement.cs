@@ -3,14 +3,15 @@ namespace RenderingLibrary.Graphics;
 /// <summary>
 /// The messages for a <c>SourceShaderFile</c> that no shader resolver handled (#7053). Shared by the
 /// MonoGame/KNI/FNA/raylib and Skia dispatchers, which each pass the ShadowDusk package id for the
-/// runtime they are compiled for. Nothing here depends on the file's extension.
+/// runtime they are compiled for, and whether that package needs a <c>UseShadowDusk()</c> call. Nothing here
+/// depends on the file's extension.
 /// </summary>
 internal static class ShaderResolverRequirement
 {
     /// <summary>
     /// The message for a file assigned while no resolver is registered.
     /// </summary>
-    public static string BuildNoResolverMessage(string file, object? tag, string packageId)
+    public static string BuildNoResolverMessage(string file, object? tag, string packageId, bool packageNeedsUseCall)
     {
         string message = "Error setting SourceShaderFile on Container";
         if (tag != null)
@@ -18,7 +19,7 @@ internal static class ShaderResolverRequirement
             message += $" in {tag}";
         }
         message += $"\n{file}";
-        message += "\nThe shader cannot load because no shader resolver is registered. " + BuildFix(packageId);
+        message += "\nThe shader cannot load because no shader resolver is registered. " + BuildFix(packageId, packageNeedsUseCall);
         return message;
     }
 
@@ -49,16 +50,21 @@ internal static class ShaderResolverRequirement
     /// <summary>
     /// The text to append when a registered resolver returned nothing for the file, so it did not handle it.
     /// </summary>
-    public static string BuildDeclinedHint(string packageId)
+    public static string BuildDeclinedHint(string packageId, bool packageNeedsUseCall)
     {
-        return "The registered shader resolver did not handle this file. " + BuildFix(packageId);
+        return "The registered shader resolver did not handle this file. " + BuildFix(packageId, packageNeedsUseCall);
     }
 
     /// <summary>
-    /// The fix, with the ordering that makes it work.
+    /// The fix, with the ordering that makes it work. The MonoGame, KNI and FNA packages set themselves up when the
+    /// GumService initializes (#9367), so there is no call to order.
     /// </summary>
-    public static string BuildFix(string packageId)
+    public static string BuildFix(string packageId, bool packageNeedsUseCall)
     {
+        if (!packageNeedsUseCall)
+        {
+            return $"Register a shader resolver, for example the {packageId} package: add it to the game project, and it sets itself up when the GumService initializes.";
+        }
         return $"Register a shader resolver, for example the {packageId} package: add it and call UseShadowDusk() on the GumService once at startup, before creating any element that uses a SourceShaderFile (a file assigned before a resolver exists fails right then, and calling UseShadowDusk() later does not retry it; for example call Initialize, then UseShadowDusk(), then ToGraphicalUiElement).";
     }
 }

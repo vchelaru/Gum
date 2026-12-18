@@ -36,7 +36,7 @@
          Polygon, gradients) for the shape demo screens. As of Apos.Shapes 0.7.2+ the shader is
          embedded in the assembly, so no separate content copy is needed. -->
     <ProjectReference Include="..\..\..\Runtimes\GumShapes\MonoGameGumShapes.csproj" />
-    <!-- Runtime .fx/.slang shader loading for SourceShaderFile (GumService.UseShadowDusk), so
+    <!-- Runtime .fx/.slang shader loading for SourceShaderFile (sets itself up, see the import below), so
          RenderTargetShaderScreen builds post-process shaders without the content pipeline (#816, #7053). -->
     <ProjectReference Include="..\..\..\Runtimes\GumShadowDusk\MonoGameGum.ShadowDusk.csproj" />
   </ItemGroup>
@@ -88,4 +88,8 @@
     <Message Text="Restoring dotnet tools" Importance="High" />
     <Exec Command="dotnet tool restore" />
   </Target>
+
+  <!-- A ProjectReference does not import the ShadowDusk package's buildTransitive targets, so import the part that
+       adds its module initializer here; a game referencing the NuGet package gets it automatically (#9367). -->
+  <Import Project="..\..\..\Runtimes\GumShadowDusk\build\GumShadowDusk.AutoRegister.targets" />
 </Project>

@@ -70,5 +70,16 @@ public static class RecommendedPackages
         _ => throw new ArgumentOutOfRangeException(nameof(packageId), packageId, "No source project is known for this package.")
     };
 
+    /// <summary>
+    /// The targets file a source-linked project imports for <paramref name="packageId"/>, relative to the checkout's root, or null.
+    /// A ProjectReference does not import a package's buildTransitive targets, so a package that sets itself up through them
+    /// (the MonoGame and KNI ShadowDusk packages, #9367) needs the import written into the game's csproj.
+    /// </summary>
+    public static string? GetSourceImport(string packageId) => packageId switch
+    {
+        "Gum.MonoGame.ShadowDusk" or "Gum.KNI.ShadowDusk" => Combine("Runtimes", "GumShadowDusk", "build", "GumShadowDusk.AutoRegister.targets"),
+        _ => null
+    };
+
     private static string Combine(params string[] segments) => System.IO.Path.Combine(segments);
 }

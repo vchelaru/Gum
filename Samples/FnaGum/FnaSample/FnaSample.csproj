@@ -81,4 +81,8 @@
     <Message Text="Restoring dotnet tools" Importance="High" />
     <Exec Command="dotnet tool restore" />
   </Target>
+
+  <!-- A ProjectReference does not import the ShadowDusk package's buildTransitive targets, so import the part that
+       adds its module initializer here; a game referencing the NuGet package gets it automatically (#9367). -->
+  <Import Project="..\..\..\Runtimes\GumShadowDusk\build\GumShadowDusk.AutoRegister.targets" />
 </Project>

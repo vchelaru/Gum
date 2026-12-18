@@ -924,6 +924,8 @@ public partial class GumService : IGumService
         }
         bool isLastService = !GumContext.HasLiveContextOtherThan(_context);
 
+        UninitializingPlatform(isLastService);
+
 #if !IOS && !ANDROID
         _hotReloadManager?.Stop();
         _hotReloadManager = null;
@@ -1133,6 +1135,10 @@ public partial class GumService : IGumService
 
     // Per-platform teardown inside Uninitialize().
     partial void UninitializePlatform();
+
+    // Start of Uninitialize, while the service is still live: XNALIKE raises GumServiceEvents' Uninitializing hook
+    // there for optional packages. Raylib has no package that needs it yet (#9366).
+    partial void UninitializingPlatform(bool isLastService);
 
     // Applies the resolved point/linear filtering choice to the platform's renderer, from
     // ApplyProjectTextureFilter.

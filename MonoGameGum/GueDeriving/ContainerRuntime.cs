@@ -183,7 +183,8 @@ public class ContainerRuntime : InteractiveGue
     /// <c>GraphicalUiElement.MissingFileBehavior</c> (throwing by default once the GumService is
     /// initialized; <c>ConsumeSilently</c> reports through <c>PropertyAssignmentError</c> and renders
     /// unshaded) and the message suggests registering a resolver, for example the ShadowDusk package for
-    /// the runtime (<c>Gum.MonoGame.ShadowDusk</c>, then <c>UseShadowDusk()</c> once at startup, before
+    /// the runtime (<c>Gum.MonoGame.ShadowDusk</c>, which sets itself up; the raylib and Skia packages also need
+    /// <c>UseShadowDusk()</c> once at startup, before
     /// creating any element that uses a SourceShaderFile). Only has an effect when
     /// <see cref="IsRenderTarget"/> is true. Write-only: there is no backing field; the resolved
     /// effect is read back via <see cref="RenderTargetEffect"/>.

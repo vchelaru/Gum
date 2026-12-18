@@ -119,7 +119,41 @@ public class NewProjectSourceLinkedAddOnsTests : BaseTestClass
         host.ShouldContain("GumUI.UseShapes();");
         host.ShouldContain("GumUI.UseKernSmith();");
         host.ShouldContain("GumUI.UseExpressions();");
-        host.ShouldContain("GumUI.UseShadowDusk();");
+        // The MonoGame ShadowDusk package sets itself up (#9367).
+        host.ShouldNotContain("UseShadowDusk");
+    }
+
+    // A ProjectReference does not import the package's buildTransitive targets, so the host imports the one that adds
+    // ShadowDusk's module initializer (#9367). raylib's ShadowDusk still needs UseShadowDusk(), so it gets no import.
+    [Theory]
+    [InlineData("monogame", true)]
+    [InlineData("kni", true)]
+    [InlineData("raylib", false)]
+    public async Task Execute_SourceLinkedWithAddOns_ImportsShadowDuskAutoRegisterTargets_OnlyWhereThePackageSetsItselfUp(string platform, bool expectImport)
+    {
+        NewProjectService service = CreateService();
+        string game = Path.Combine(_folder, "Import_" + platform);
+
+        NewProjectResult result = await service.ExecuteAsync(new NewProjectRequest
+        {
+            Path = game, Platform = platform, Template = "empty", Restore = false, SourceLinked = true, IncludeRecommendedPackages = true
+        }, null, CancellationToken.None);
+
+        result.Files.Success.ShouldBeTrue(result.Files.ErrorMessage);
+        System.Xml.Linq.XDocument csproj = System.Xml.Linq.XDocument.Load(result.Files.CsprojPath!);
+        List<string> imports = csproj.Root!.Elements("Import")
+            .Select(element => Path.GetFullPath(Path.Combine(game, element.Attribute("Project")!.Value.Replace('\\', Path.DirectorySeparatorChar))))
+            .ToList();
+        string expected = Path.GetFullPath(Path.Combine(_checkout, "Runtimes", "GumShadowDusk", "build", "GumShadowDusk.AutoRegister.targets"));
+        if (expectImport)
+        {
+            imports.ShouldBe(new[] { expected });
+            File.Exists(expected).ShouldBeTrue();
+        }
+        else
+        {
+            imports.ShouldBeEmpty();
+        }
     }
 
     [Fact]

@@ -43,8 +43,6 @@ public class KniGumInCodeGame : Game
 
         GumUI.UseGamepadDefaults();
 
-        GumUI.UseShadowDusk();
-
         // Scales the whole canvas to fit the window.
         GumUI.EnableZoomToWindow();
 

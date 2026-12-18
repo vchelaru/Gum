@@ -224,11 +224,14 @@ try
             $"got X = {expressionVisual.X}, Y = {expressionVisual.Y} and Width = {expressionVisual.Width}.");
     }
 
+    ShadowDuskCheck.Run(game, "GumProject/GumProject.gumj");
+
     Console.WriteLine(
         "[native-aot-smoke] PASS: GumService.Initialize loaded a real .gumj project " +
         $"({loadedProject.StandardElements.Count} standard element(s), {loadedProject.Components.Count} component(s)) " +
         "under Native AOT with a real GraphicsDevice, built a registered runtime type reflectively, " +
-        "applied a Behavior-declared FormsProperty onto a live Forms control reflectively, and rasterized a KernSmith font.");
+        "applied a Behavior-declared FormsProperty onto a live Forms control reflectively, rasterized a KernSmith font, " +
+        "and drew a ShadowDusk shader with no UseShadowDusk() call.");
     return 0;
 }
 catch (Exception ex)
@@ -252,6 +255,8 @@ sealed class SmokeGame : Game
 
     protected override void Initialize()
     {
+        // Off screen so a local run opens no visible window; every pixel check reads a render target.
+        Window.Position = new Point(-20000, -20000);
         base.Initialize();
         LoadedProject = GumService.Default.Initialize(this, "GumProject/GumProject.gumj");
         GumService.Default.UseKernSmith();

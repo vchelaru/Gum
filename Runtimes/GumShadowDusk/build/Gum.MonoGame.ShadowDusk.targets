@@ -9,5 +9,6 @@
 	</PropertyGroup>
 
 	<Import Project="$(MSBuildThisFileDirectory)AssemblyNameCollisionGuard.targets" />
+	<Import Project="$(MSBuildThisFileDirectory)GumShadowDusk.AutoRegister.targets" />
 
 </Project>

@@ -2,7 +2,7 @@
 
   <!--
     Gum.KNI.ShadowDusk on KNI DesktopGL: a real OpenGL device.
-    The tests are the one source file in ..\GumShadowDusk.Tests.Shared (#7053).
+    The tests are the source files in ..\GumShadowDusk.Tests.Shared (#7053).
   -->
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
@@ -42,8 +42,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\GumShadowDusk.Tests.Shared\ShadowDuskDeviceTests.cs" Link="ShadowDuskDeviceTests.cs" />
+    <Compile Include="..\GumShadowDusk.Tests.Shared\*.cs" LinkBase="Shared" />
     <Using Include="Xunit" />
   </ItemGroup>
+
+  <!-- What the package's buildTransitive targets adds to a game: the module initializer that sets ShadowDusk up (#9367). -->
+  <Import Project="..\..\Runtimes\GumShadowDusk\build\GumShadowDusk.AutoRegister.targets" />
 
 </Project>

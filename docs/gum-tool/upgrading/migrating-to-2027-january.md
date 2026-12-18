@@ -36,6 +36,27 @@ GumService GumUI => GumService.Default;
 
 This lets `GumService.Default` hold any `GumService`, including one created with `new GumService()`.
 
+### UseShadowDusk Is Obsolete on MonoGame, KNI and FNA
+
+The `Gum.MonoGame.ShadowDusk`, `Gum.KNI.ShadowDusk` and `Gum.FNA.ShadowDusk` packages now set themselves up when `GumUI.Initialize` runs, so `UseShadowDusk()` does nothing and gives an obsolete warning.
+
+Delete the call. A game that references the ShadowDusk project from source instead of the package also imports its targets file, as [ContainerRuntime](../../code/standard-visuals/containerruntime.md#loading-shader-files-with-sourceshaderfile) shows.
+
+❌ Old:
+
+```csharp
+// Initialize
+GumUI.UseShadowDusk();
+```
+
+✅ New:
+
+```csharp
+// Initialize
+```
+
+Referencing the package is enough, so there is no setup call to forget. The raylib and SkiaSharp packages still need `UseShadowDusk()`.
+
 ## Forms
 
 ### Cursor Event Arguments Are Reused
