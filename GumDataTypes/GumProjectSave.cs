@@ -842,7 +842,7 @@ public class GumProjectSave
     [UnconditionalSuppressMessage("Trimming", "IL2026",
         Justification = "Deserializes GumProjectSave, which GumCommon's ILLink.Descriptors.xml preserves in full (preserve=\"all\").")]
     [UnconditionalSuppressMessage("AOT", "IL3050",
-        Justification = "XmlSerializer falls back to reflection-only serialization when dynamic code is unsupported (Native AOT), so no code is generated at runtime; the IL2026 suppression above covers the trimming side.")]
+        Justification = "Under NativeAOT, Load throws for XML projects before reaching XmlSerializer (see GetXmlUnsupportedMessage); only the JSON path runs there.")]
 #endif
     public static GumProjectSave? Load(string fileName, LinkLoadingPreference linkLoadingPreference, out GumLoadResult result)
     {
