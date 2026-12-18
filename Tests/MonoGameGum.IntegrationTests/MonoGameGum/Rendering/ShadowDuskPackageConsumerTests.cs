@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using Shouldly;
 
 namespace MonoGameGum.IntegrationTests.MonoGameGum.Rendering;
@@ -181,11 +182,55 @@ public class ShadowDuskPackageConsumerTests
             UseShellExecute = false,
             CreateNoWindow = true,
         };
-        using Process process = Process.Start(startInfo)!;
-        Task<string> stderr = process.StandardError.ReadToEndAsync();
-        string output = process.StandardOutput.ReadToEnd() + stderr.Result;
-        process.WaitForExit();
-        process.ExitCode.ShouldBe(0, $"dotnet {arguments}\n{output}");
-        return output;
+        // A build server the child starts (MSBuild node, compiler server) inherits the redirected pipes and holds them open
+        // after the child exits, so a read to the end of the output never returns.
+        startInfo.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+        startInfo.Environment["DOTNET_CLI_USE_MSBUILD_SERVER"] = "0";
+        startInfo.Environment["UseSharedCompilation"] = "false";
+
+        StringBuilder output = new();
+        using ManualResetEventSlim stdoutClosed = new();
+        using ManualResetEventSlim stderrClosed = new();
+        using Process process = new() { StartInfo = startInfo };
+        process.OutputDataReceived += (_, e) => Append(e.Data, stdoutClosed);
+        process.ErrorDataReceived += (_, e) => Append(e.Data, stderrClosed);
+        process.Start();
+        process.BeginOutputReadLine();
+        process.BeginErrorReadLine();
+
+        // Bounded, so a hung step fails with what it printed instead of using up the CI stream's time limit.
+        if (!process.WaitForExit(StepTimeout))
+        {
+            process.Kill(entireProcessTree: true);
+            throw new TimeoutException($"dotnet {arguments} did not exit within {StepTimeout}.\n{Snapshot()}");
+        }
+        stdoutClosed.Wait(TimeSpan.FromSeconds(30));
+        stderrClosed.Wait(TimeSpan.FromSeconds(30));
+        string printed = Snapshot();
+        process.ExitCode.ShouldBe(0, $"dotnet {arguments}\n{printed}");
+        return printed;
+
+        void Append(string? line, ManualResetEventSlim closed)
+        {
+            if (line == null)
+            {
+                closed.Set();
+                return;
+            }
+            lock (output)
+            {
+                output.AppendLine(line);
+            }
+        }
+
+        string Snapshot()
+        {
+            lock (output)
+            {
+                return output.ToString();
+            }
+        }
     }
+
+    private static readonly TimeSpan StepTimeout = TimeSpan.FromMinutes(4);
 }
