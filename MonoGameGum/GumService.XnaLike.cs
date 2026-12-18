@@ -373,7 +373,7 @@ public partial class GumService
     {
         foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
         {
-            if (assembly.IsDynamic || IsFrameworkAssembly(assembly.GetName()))
+            if (!ShouldScanAssembly(assembly))
             {
                 continue;
             }
@@ -392,6 +392,22 @@ public partial class GumService
                 InvokeRuntimeTypeHookIfPresent(type, methodName);
             }
         }
+    }
+
+    internal bool ShouldScanAssembly(Assembly assembly)
+    {
+        if (assembly.IsDynamic)
+        {
+            return false;
+        }
+
+        AssemblyName assemblyName;
+        // NativeAOT with InvariantGlobalization throws reading the name of an assembly that has a culture
+        // (a satellite resource assembly, such as Roslyn's). Such an assembly holds no types to scan.
+        try { assemblyName = assembly.GetName(); }
+        catch (System.Globalization.CultureNotFoundException) { return false; }
+
+        return !IsFrameworkAssembly(assemblyName);
     }
 
     internal bool IsFrameworkAssembly(AssemblyName assemblyName)
