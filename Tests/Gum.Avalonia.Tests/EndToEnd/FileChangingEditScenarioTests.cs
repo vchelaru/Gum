@@ -129,7 +129,7 @@ public class FileChangingEditScenarioTests
     }
 
     [AvaloniaFact]
-    public void UndoAfterDeleteComponent_WithAutoSaveOff_KeepsItDeleted_AndDiskAgrees()
+    public void UndoAfterDeleteComponent_WithAutoSaveOff_RestoresItAndItsFile_AndDiskAgrees()
     {
         using ProjectTreeHarness tree = new ProjectTreeHarness();
         ComponentSave button = tree.Project.AddComponent("Button");
@@ -145,14 +145,14 @@ public class FileChangingEditScenarioTests
             ProjectManager.AutoSave = false;
             Delete(tree, tree.NodeFor(tree.Project.Project.Components.Single(item => item.Name == "Card")));
 
-            // Element deletion is not undoable (gum-tool-undo); undo reaches the earlier edit instead.
+            // Undo takes back the newest step, the delete, whatever is selected, and writes the project as the delete did.
             tree.Click(tree.NodeFor(button));
             tree.Undo();
 
-            tree.Project.Project.Components.Select(item => item.Name).ShouldBe(new[] { "Button" });
-            File.Exists(cardFile).ShouldBeFalse();
+            tree.Project.Project.Components.Select(item => item.Name).ShouldBe(new[] { "Button", "Card" });
+            File.Exists(cardFile).ShouldBeTrue();
             GumProjectSave beforeSave = GumProjectSave.Load(tree.Project.ProjectFilePath, out _).ShouldNotBeNull();
-            beforeSave.ComponentReferences.Select(item => item.Name).ShouldBe(new[] { "Button" });
+            beforeSave.ComponentReferences.Select(item => item.Name).ShouldBe(new[] { "Button", "Card" });
 
             tree.PickMainMenu("File", "Save All");
         }
@@ -162,7 +162,7 @@ public class FileChangingEditScenarioTests
         }
 
         GumProjectSave onDisk = GumProjectSave.Load(tree.Project.ProjectFilePath, out _).ShouldNotBeNull();
-        onDisk.ComponentReferences.Select(item => item.Name).ShouldBe(new[] { "Button" });
+        onDisk.ComponentReferences.Select(item => item.Name).ShouldBe(new[] { "Button", "Card" });
         AssertEveryListedFileExists(onDisk, tree.Project.ProjectFolder);
         tree.AssertOracles();
     }
