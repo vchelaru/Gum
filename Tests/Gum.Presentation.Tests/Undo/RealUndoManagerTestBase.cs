@@ -94,6 +94,9 @@ public abstract class RealUndoManagerTestBase : BaseTestClass
         change();
     }
 
+    /// <summary>The number of recorded undo steps the selected element can reach. The one place a test reads the history's size.</summary>
+    protected int StepCount => UndoManager.CurrentElementHistory?.Actions.Count ?? 0;
+
     protected static float? ValueOf(ElementSave element, string variableName) =>
         (float?)element.DefaultState.GetVariableSave(variableName)?.Value;
 }

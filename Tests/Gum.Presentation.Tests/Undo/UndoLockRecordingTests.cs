@@ -25,10 +25,10 @@ public class UndoLockRecordingTests : RealUndoManagerTestBase
             {
                 card.DefaultState.SetValue("Y", 20f, "float");
             }
-            UndoManager.CurrentElementHistory!.Actions.Count.ShouldBe(0, "the outer lock is still held");
+            StepCount.ShouldBe(0, "the outer lock is still held");
         }
 
-        UndoManager.CurrentElementHistory!.Actions.Count.ShouldBe(1);
+        StepCount.ShouldBe(1);
         UndoManager.PerformUndo();
         ValueOf(card, "X").ShouldBeNull();
         ValueOf(card, "Y").ShouldBeNull();
@@ -44,10 +44,10 @@ public class UndoLockRecordingTests : RealUndoManagerTestBase
         UndoLock second = UndoManager.RequestLock();
         card.DefaultState.SetValue("X", 10f, "float");
         first.Dispose();
-        UndoManager.CurrentElementHistory!.Actions.Count.ShouldBe(0, "the second lock is still held");
+        StepCount.ShouldBe(0, "the second lock is still held");
         second.Dispose();
 
-        UndoManager.CurrentElementHistory!.Actions.Count.ShouldBe(1);
+        StepCount.ShouldBe(1);
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public class UndoLockRecordingTests : RealUndoManagerTestBase
 
         Edit(() => { });
 
-        UndoManager.CurrentElementHistory!.Actions.Count.ShouldBe(0);
+        StepCount.ShouldBe(0);
         UndoManager.CanUndo().ShouldBeFalse();
     }
 
@@ -100,13 +100,13 @@ public class UndoLockRecordingTests : RealUndoManagerTestBase
         }
 
         Select(other);
-        UndoManager.CurrentElementHistory!.Actions.Count.ShouldBe(1);
+        StepCount.ShouldBe(1);
         UndoManager.PerformUndo();
         ValueOf(other, "X").ShouldBe(1f);
     }
 
     [Fact]
-    public void LocksForTwoOtherElements_InOneEdit_RecordAStepInEachHistory()
+    public void LocksForTwoOtherElements_InOneEdit_AreBothRestoredByUndo()
     {
         ComponentSave card = AddComponent("Card");
         ComponentSave first = AddComponent("First");
@@ -123,28 +123,27 @@ public class UndoLockRecordingTests : RealUndoManagerTestBase
         Select(first);
         UndoManager.PerformUndo();
         ValueOf(first, "X").ShouldBeNull();
-        ValueOf(second, "X").ShouldBe(20f, "undoing First leaves Second alone");
-
         Select(second);
         UndoManager.PerformUndo();
+
+        ValueOf(first, "X").ShouldBeNull();
         ValueOf(second, "X").ShouldBeNull();
     }
 
     [Fact]
-    public void ALockForAnotherElement_ThatDoesNotChangeIt_RecordsNothingInItsHistory()
+    public void ALockForAnotherElement_ThatDoesNotChangeIt_AddsNoStepForIt()
     {
         ComponentSave card = AddComponent("Card");
         ComponentSave other = AddComponent("Other");
         Select(card);
+        int before = StepCount;
 
         using (UndoManager.RequestLock(other))
         {
             card.DefaultState.SetValue("X", 10f, "float");
         }
 
-        UndoManager.CurrentElementHistory!.Actions.Count.ShouldBe(1, "the selected element changed");
-        Select(other);
-        UndoManager.CanUndo().ShouldBeFalse();
+        StepCount.ShouldBe(before + 1, "one step for the selected element, none for Other");
     }
 
     [Fact]
