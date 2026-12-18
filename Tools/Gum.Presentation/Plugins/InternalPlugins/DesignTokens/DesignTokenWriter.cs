@@ -20,8 +20,7 @@ namespace Gum.Plugins.InternalPlugins.DesignTokens;
 
 /// <summary>
 /// Writes design token files for Save as Token and the Tokens tab (#9018). AmberIndex is the only writer: an edit runs on
-/// a copy, and only an applied one is written. Tokens tab edits keep one undo history per token file (byte snapshots,
-/// like <see cref="BehaviorUndoStrategy"/>'s per-behavior history).
+/// a copy, and only an applied one is written. Tokens tab edits keep one undo history per token file (byte snapshots).
 /// </summary>
 public interface IDesignTokenWriter
 {

@@ -34,7 +34,7 @@ If a variable is set, then its value is updated and the icon appears. Variables 
 
 A changed variable can be restored to default.
 
-Any change can be undone with the CTRL+Z key combination if the variable was previously set to its default value. The undo history can be viewed in the History tab which updates as changes are made or as undo's are applied.
+Any change can be undone with the CTRL+Z key combination if the variable was previously set to its default value. CTRL+Z undoes the newest change in the project, whatever is selected, and selects the element it changed. The History tab lists every change in the project, each row starting with the element or behavior it changed.
 
 <figure><img src="../../.gitbook/assets/15_04 27 13.gif" alt=""><figcaption><p>If a variable was previously its default value, an undo restores the default value</p></figcaption></figure>
 

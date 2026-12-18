@@ -376,7 +376,7 @@ public class UndoManagerTests : BaseTestClass
 
 
     [Fact]
-    public void CurrentElementHistory_ShouldReportVariableChanges()
+    public void History_ShouldReportVariableChanges()
     {
         ComponentSave component = _selectedState.Object.SelectedComponent!;
 
@@ -399,7 +399,7 @@ public class UndoManagerTests : BaseTestClass
     }
 
     [Fact]
-    public void CurrentElementHistory_ShouldReportExposedVariables()
+    public void History_ShouldReportExposedVariables()
     {
         {
             ComponentSave component = _selectedState.Object.SelectedComponent!;

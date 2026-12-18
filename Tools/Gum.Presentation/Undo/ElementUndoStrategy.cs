@@ -598,7 +598,7 @@ public class ElementUndoStrategy
 
         foreach (var change in ordered)
         {
-            // Whole-element deletion is a separate, non-undoable action (its own history is discarded
+            // Whole-element deletion is a separate, non-undoable action (its steps are discarded
             // with it) - the deleted element's object can still be referenced here since C# references
             // don't get cleared by removing it from the project's element lists, so this must be
             // checked explicitly or a stale reference resurrects a file for a screen/component the

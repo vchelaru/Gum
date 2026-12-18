@@ -1,51 +1,42 @@
 ---
 name: gum-tool-undo
-description: Gum undo/redo. Triggers: History tab, UndoManager, UndoPlugin, UndoSnapshot, stale references after undo.
+description: Gum undo/redo. Triggers: History tab, UndoManager, UndoPlugin, UndoSnapshot, UndoHistory, HistoryAction, stale references after undo.
 ---
 
 # Gum Undo/Redo System Reference
 
 ## Overview
 
-Gum has a snapshot-based undo/redo system scoped per-element. Undo history is displayed in the **History tab** in the Gum UI tool.
+Gum keeps one snapshot-based undo history for the whole project (`UndoManager.History`, an `UndoHistory`), shown in the **History tab**. ADR 0024 records why it is one history.
 
 ## Key Characteristics
 
-### Per-Element Scoping
-Undo history is stored separately for each open element (Screen, Component, or StandardElement). Switching between elements does not share or merge history — each element maintains its own independent undo stack.
+### One Time-Ordered History
+Each step (`HistoryAction`) names a primary target: an element (`Element`), a behavior (`Behavior`), or neither for a project-only step. Ctrl+Z always undoes the newest step and Ctrl+Y redoes the oldest undone one, whatever is selected. `UndoManager.Apply` first selects the step's target through `ISelectedState` (a project-only step leaves the selection alone), then applies it. Any new step drops the redo tail. Selection changes are never steps.
 
-**Narrow exception — cross-element variable changes (ADR 0016).** An action that removes or rewrites variables on OTHER elements (deleting a component variable or a state/category that instances elsewhere set, renaming a state/category) records those changes with `IUndoManager.RecordCrossElementVariableChanges` **while holding its `RequestLock`**; they attach to the action recorded when the last lock releases and are discarded if none is. Each `CrossElementVariableChange` holds before/after copies (`CaptureBefore`/`CaptureAfter`). Undo/redo replays them against the other elements directly, skipping deleted targets (an instance or category state the other element's own undo swapped for a clone is found again by name), restoring a removal only if the name is absent, and reversing a modification only if the variable still holds what the action left; each replay saves via `TryAutoSaveElement` and fires `VariableSet`. This works only because Gum has no tabs — at most one element has an active `RecordState` baseline at a time. Callers: `DeleteVariableService`, `DeleteLogic` (state/category delete), `RenameLogic` (state/category rename). Changes queued this way are discarded when the selected element itself did not change; `RecordCrossElementVariableChangesAsAction` makes them an action of the selected element anyway, for a change with no initiating element (`FileChangeReactionLogic`'s design token re-bake; with nothing selected it cannot be undone).
+**One edit is one step.** Everything a lock's release records becomes one step: the primary target is the first changed element (the selected element when it changed), else the behavior, and every other element or behavior the same lock changed (`RequestLock(element)`, `RecordBehaviorState(behavior)`) rides along in `HistoryAction.Parts`. Undo applies the parts in reverse, redo forward. The History tab shows one row per step with an indented line per part (`HistoryAction.DisplayDescription`).
 
-A change to the project rather than an element (the token picker adding a file to the .gumx `DesignTokenFiles`, or Save as Token writing a token file, whose undo/redo rewrites the file only while it still holds the bytes the action left) goes in the same step through `IUndoManager.RecordProjectChange(undo, redo)` under the held lock; it attaches to the next recorded action like the cross-element changes and is dropped when none is recorded.
-
-### No Selection Tracking
-Undos do not record or restore the user's selection state. After undoing or redoing an operation, the selected object in the tree view or canvas may not match what was selected when the change was originally made.
+**Cross-element and project changes (ADR 0016).** An action that removes or rewrites variables on OTHER elements (deleting a component variable or a state/category that instances elsewhere set, renaming a state/category, a design token re-bake) records them with `IUndoManager.RecordCrossElementVariableChanges` **while holding its lock**; a change to the project rather than an element (the token picker adding a file to the .gumx `DesignTokenFiles`, Save as Token writing a token file) uses `RecordProjectChange(undo, redo)` the same way. Both join the first element step the release records. With no element step they make a project-only step, but cross-element changes only when at least one of them `ChangesAnything` (before differs from after), so a cancelled action leaves no empty step. `RecordAnimationRename` needs an element step and is dropped without one. Each `CrossElementVariableChange` holds before/after copies (`CaptureBefore`/`CaptureAfter`). Replay skips deleted targets (an instance or category state the other element's own undo swapped for a clone is found again by name), restores a removal only if the name is absent, reverses a modification only if the variable still holds what the action left, saves via `TryAutoSaveElement` and fires `VariableSet`. Mutating other elements directly is safe because Gum has no tabs: only the selected element (plus elements named by `RequestLock(element)` for the current lock) has a baseline at any moment.
 
 ### No Persistence
-Undo history is entirely in-memory and is lost when Gum closes. Loading a different project clears it. Reloading the same project file (Import .gumx, Add Forms, an on-disk `.gumx` change) keeps the history of each element and behavior whose file and animations the reload left unchanged, and drops the rest (`HandleProjectLoaded` → `CarryOverTo`).
+Undo history is entirely in-memory and is lost when Gum closes. Loading a different project clears it. Reloading the same project file (Import .gumx, Add Forms, an on-disk `.gumx` change) keeps the steps of each element and behavior whose file and animations the reload left unchanged, re-pointed at the reloaded objects (`UndoManager.CarryOverTo`). When any step of a target fails that check (its target, a part, or a cross-element container changed), every step touching that target is dropped.
 
 ### Element Deletion Is Not Undoable
-When an element (Screen, Component, or StandardElement) or a behavior is deleted, `UndoPlugin` calls `IUndoManager.DiscardHistory`, which removes its history from the manager so the snapshots are freed. Deleting an element cannot be undone.
+When an element or a behavior is deleted, `UndoPlugin` calls `IUndoManager.DiscardHistory`, which removes its steps from the history (only its part, when it is a part of another element's step) and keeps `UndoIndex` on the same applied step. Deleting an element cannot be undone.
 
 ### Bounded History
-Each element and behavior history keeps at most `ElementHistory.MaxActions` (300) actions; recording past it drops the oldest and moves `UndoIndex` with it. Every action holds full element clones, so an unbounded history grows by hundreds of KB per edit on a large component.
+The history keeps at most `UndoHistory.MaxActions` (300) steps; recording past it drops the oldest and moves `UndoIndex` with it. Every element step holds element clones, so an unbounded history grows by hundreds of KB per edit on a large component.
 
-### Behaviors Have Their Own Strategy
-A behavior's own changes (required instances, categories, states, required variables) undo through `BehaviorUndoStrategy`: whole-behavior clone snapshots applied in place to the same `BehaviorSave`, with one history per behavior. Behavior-instance and category/state changes record through the `UndoPlugin` handlers; a baseline for a behavior that is not selected needs `RecordBehaviorState(behavior)`. Adding or removing a behavior *reference* on an element is an element change and goes through `ElementUndoStrategy`.
+### Behaviors
+A behavior's own changes (required instances, categories, states, required variables) are whole-behavior clone steps (`BehaviorUndoState`/`BehaviorRedoState`) applied in place to the same `BehaviorSave` by `BehaviorUndoStrategy`. Behavior-instance and category/state changes record through the `UndoPlugin` handlers; a baseline for a behavior that is not selected needs `RecordBehaviorState(behavior)`. Adding or removing a behavior *reference* on an element is an element change.
 
-The snapshot covers every serialized `BehaviorSave` field (name, categories, required variables and instances, Forms properties, tool-only variable references, required animations, default implementation). Elements reference a behavior by name, so restoring a different name calls `IUndoRenameLogic.RenameBehavior`, the same `BehaviorRenamer` the Rename Behavior command uses: it renames the elements' `ElementBehaviorReference`s, the project's `BehaviorReference` and the `.behx`, then the history (keyed by the `BehaviorSave` object, so a rename neither orphans nor duplicates it) carries on. The command takes a `RequestLock()` so the rename is one behavior history step. Those element-side reference edits are not recorded in the elements' own histories, so `BehaviorUndoStrategy` also calls `ElementUndoStrategy.RenameBehaviorInSnapshots` (when the rename is recorded, and on every undo/redo that changes the name) to rewrite the old name in every stored element snapshot; otherwise replaying an older element step would bring back a reference to a behavior that no longer exists. `NameVerifier.IsBehaviorNameValid` rejects a name another behavior already has (case-insensitively), because the file is named after the behavior.
+The snapshot covers every serialized `BehaviorSave` field. Restoring a different name calls `IUndoRenameLogic.RenameBehavior` (the same `BehaviorRenamer` as the Rename Behavior command), which also renames the elements' `ElementBehaviorReference`s, the project's `BehaviorReference` and the `.behx`. Older element steps keep the name they had: an older step can only be undone after the rename's own undo put that name back, so stored element snapshots are never rewritten for a behavior rename. `NameVerifier.IsBehaviorNameValid` rejects a name another behavior already has (case-insensitively), because the file is named after the behavior.
 
 ## History Tab
 
-The **History tab** in the Gum UI tool displays a human-readable list of all recorded undo actions for the currently selected element. Each entry shows a description of what changed, such as:
+The **History tab** lists every step of the project, oldest first, each row naming its target: `Card: Variables in Default: X=10`, `Clickable: Add states: Pressed`, `Project: Modify variables in: Main`. The row text is `UndoItemViewModel.Text` (`Target` + `Display`); tests usually assert `Display`, the description alone. While the Tokens tab is in use the tab lists that view's own history (`IUndoTarget`, `IUndoContext`) and names it in `HistorySource`.
 
-- `Modify element variables: X=10`
-- `Add instances: MySprite`
-- `Remove instances: MySprite`
-- `Add behaviors: MyBehavior`
-- `Exposed variables: MyVar`
-
-Each element action's text is computed once when it is recorded (`HistoryAction.Description`, from `ElementUndoStrategy.DescribeAction`) and the tab only reads it. Code that rewrites stored snapshots (`RenameBehaviorInSnapshots`, `RewriteTokenReferenceInSnapshots`, `RebaseStoredValues`) must call `RefreshDescriptions` for the histories it touched, or the tab keeps showing the old names or values. Behavior rows are still described on each refresh by `BehaviorUndoStrategy.GetBehaviorActionDescription`.
+Each step's text is computed once when it is recorded (`HistoryAction.Description`; element steps from `ElementUndoStrategy.DescribeAction`, behavior steps from `BehaviorUndoStrategy.GetBehaviorActionDescription`) and the tab only reads it. Code that rewrites stored element snapshots (`RewriteTokenReferenceInSnapshots`, `RebaseStoredValues`) must call `RefreshDescriptions` for the elements it touched, or the tab keeps showing the old names or values.
 
 ## What Is Tracked
 
@@ -67,8 +58,8 @@ The undo system records changes to:
 ## How Recording Works
 
 The system uses a two-phase record approach:
-1. **`RecordState()`** — Captures a snapshot of the element's current state before a change begins. Called automatically by `UndoPlugin` on element selection, state selection, etc. Do NOT call this manually from feature code.
-2. **`RecordUndo()`** — Compares the current state against the recorded snapshot; if anything changed, saves an undo action. Called automatically when an `UndoLock` is disposed.
+1. **`RecordState()`** — Captures the baselines of the selected element and the selected behavior. Called by `UndoPlugin` on every selection change (element, instance, state, behavior). Do NOT call this manually from feature code.
+2. **`RecordUndo()`** — Diffs every baseline against its live object and records one step for whatever changed, then starts over with the selection's baselines. Called automatically when the last `UndoLock` is disposed. While an undo or redo is applying, recording is off.
 
 ## Correct Pattern for Recording Undos
 
@@ -80,13 +71,11 @@ using var undoLock = _undoManager.RequestLock();
 // lock disposal fires RecordUndo() automatically
 ```
 
-`RequestLock()` adds an `UndoLock` to `UndoLocks`. When the lock is disposed (end of `using` block), it removes itself; when `UndoLocks` reaches 0, `HandleUndoLockChanged` fires `RecordUndo()`. The `RecordState()` baseline is already set by the framework when the user selected the element.
-
 **Why not `RecordState()` manually?** `RecordState()` is a no-op when any locks are held, and calling it outside of that flow risks overwriting the correct baseline snapshot.
 
 A Variables-tab edit's undo step is recorded when its lock is released after plugins react to `VariableSet` (`SetVariableLogic`), not before, so what plugins change in response (e.g. inherited instances after a BaseType change) undoes with the edit.
 
-**Changing an element that is not the selected one** (a tree drop that reorders or reparents inside another open element, #4692): request the lock for that element instead, `_undoManager.RequestLock(targetElement)`, **before** anything mutates it and at the outermost point of the operation. `ElementUndoStrategy.CaptureBaseline(element)` snapshots that element at that moment (bypassing the lock guard, since the caller holds the lock) and `TryRecordTargeted()` diffs it when the last lock releases, appending to *that element's* history. For the selected element the overload is the plain lock, so it is safe to call unconditionally. A lock taken after the mutation records nothing: the baseline already contains the change.
+**Changing an element that is not the selected one** (a tree drop that reorders or reparents inside another element, #4692): request the lock for that element instead, `_undoManager.RequestLock(targetElement)`, **before** anything mutates it and at the outermost point of the operation. `ElementUndoStrategy.CaptureBaseline(element)` snapshots it then (bypassing the lock guard, since the caller holds the lock), and the release records its change as part of the edit's step. For the selected element the overload is the plain lock, so it is safe to call unconditionally. A lock taken after the mutation records nothing: the baseline already contains the change. When the selection moves while a lock is held, the old selection's baseline records nothing.
 
 ## A Snapshot's Null Members Mean "Unchanged"
 
@@ -96,33 +85,31 @@ A Variables-tab edit's undo step is recorded when its lock is released after plu
 
 Both element and behavior snapshots use `CloneElement`/`CloneBehavior`, so every saved snapshot contains **new object instances** with different references than the live data. When undo is applied, the restored instances replace the live ones — meaning any code holding a reference to the pre-undo instance now has a **stale reference** that no longer exists in the element or behavior.
 
-Consequence: after an undo, `_selectedState.SelectedInstance` may point to a stale object. Reference-based lookups (e.g. tree node searches using `==`) will fail. Name-based fallback is required to re-locate the logically equivalent node. If undo also changes the instance's name, or removes it, the instance selection is dropped and, for a behavior, the behavior stays selected: `ElementTreeViewManager.SelectRecordedSelection` uses `GetBehaviorOfStaleInstance` instead of assigning the stale instance, because a behavior is found through its required instances and a stale one would clear `SelectedBehavior`, leaving the next undo with nothing to act on. The element path is left as it was: selecting the element in place of a dropped instance sends no `SelectionChangedMessage`, so the add destination would stay anchored to the old container.
+Consequence: after an undo, `_selectedState.SelectedInstance` may point to a stale object. Reference-based lookups (e.g. tree node searches using `==`) will fail. Name-based fallback is required to re-locate the logically equivalent node. If undo also changes the instance's name, or removes it, the instance selection is dropped and, for a behavior, the behavior stays selected: `ElementTreeViewManager.SelectRecordedSelection` uses `GetBehaviorOfStaleInstance` instead of assigning the stale instance, because a behavior is found through its required instances and a stale one would clear `SelectedBehavior`. The element path is left as it was: selecting the element in place of a dropped instance sends no `SelectionChangedMessage`, so the add destination would stay anchored to the old container.
 
 ## Undo And Redo Re-Run The Reference Cascade
 
-After restoring a snapshot, `ElementUndoStrategy.DoAfterUndoLogic` calls `IVariableReferenceLogic.ReapplyReferences` (before `CaptureBaseline`, with no lock held, so no history entry) so reference followers re-read the restored sources like a typed edit. A snapshot's follower values are therefore never trusted; do not put a second cascade in an `AfterUndo` plugin handler. `ReapplyReferences` also re-runs `BehaviorToolOnlyReferencesApplier.Apply` on every restore, so a snapshot's derived tool-only values (`ButtonCategoryState`) are never trusted either; `RebaseStoredValues` covers only reference-row values.
+After restoring a snapshot, `ElementUndoStrategy.DoAfterUndoLogic` calls `IVariableReferenceLogic.ReapplyReferences` (before the baseline is retaken, with recording off, so no history entry) so reference followers re-read the restored sources like a typed edit. A snapshot's follower values are therefore never trusted; do not put a second cascade in an `AfterUndo` plugin handler. `ReapplyReferences` also re-runs `BehaviorToolOnlyReferencesApplier.Apply` on every restore, so a snapshot's derived tool-only values (`ButtonCategoryState`) are never trusted either; `RebaseStoredValues` covers only reference-row values.
 
 ## Implementation Files
 
 | File | Purpose |
 |------|---------|
-| `Tools/Gum.Presentation/Undo/UndoManager.cs` | Orchestrator; delegates to `ElementUndoStrategy` (per-element history, `Dictionary<ElementSave, ElementHistory>`) and `BehaviorUndoStrategy` |
-| `Tools/Gum.Presentation/Undo/ElementUndoStrategy.cs` | Element undo/redo track: capture/diff/apply, plus cross-element variable change attach + replay |
+| `Tools/Gum.Presentation/Undo/UndoManager.cs` | Owns the history, the locks, the pending cross-element/project changes; records steps, selects a step's target and applies it, carries steps over a reload |
+| `Tools/Gum.Presentation/Undo/UndoHistory.cs` | `UndoHistory` (steps, `UndoIndex`, cap) and `HistoryAction` (target, snapshots, `Parts`, cross-element and project changes) |
+| `Tools/Gum.Presentation/Undo/ElementUndoStrategy.cs` | Element baselines, diff, apply, cross-element replay, project-only steps, snapshot rewrites |
+| `Tools/Gum.Presentation/Undo/BehaviorUndoStrategy.cs` | Behavior baselines, diff, apply, descriptions |
 | `Tools/Gum.Presentation/Undo/UndoPlugin.cs` | Event handlers that call `RecordState()` / `RecordUndo()` (shared by both heads) |
 | `Tools/Gum.Presentation/Undo/UndoSnapshot.cs` | Snapshot structure and diff/comparison logic (`UndoComparison`) |
-| `Tools/Gum.Presentation/Undo/ElementHistory.cs` | `HistoryAction` (undo/redo snapshot pair + optional `CrossElementVariableChanges`) and `ElementHistory` |
-| `Tools/Gum.Presentation/Undo/CrossElementVariableChange.cs` | One variable removal or modification on another element, attached to an action for undo/redo replay |
-| `Tools/Gum.Presentation/Undos/UndosViewModel.cs` | History tab display and description generation (shared) |
+| `Tools/Gum.Presentation/Undo/CrossElementVariableChange.cs` | One variable removal or modification on another element, replayed with its step |
+| `Tools/Gum.Presentation/Undos/UndosViewModel.cs` | History tab rows (shared) |
 | `Tool/Gum.Avalonia/Panels/InternalPanelViews.cs` (`UndosView`) | Avalonia History tab (the shipped tool) |
-| `Gum/Plugins/InternalPlugins/Undos/UndoDisplay.xaml` | WPF ListBox UI for the History tab (frozen head) |
-| `Gum/Plugins/InternalPlugins/Undos/UndoItemViewModel.cs` | Individual history item (display text + undo/redo direction) |
-| `Tests/Gum.Presentation.Tests/UndoManagerTests.cs` | Unit tests for undo behavior |
+| `Tests/Gum.Presentation.Tests/Undo/` | Real-`UndoManager` tests over `RealUndoManagerTestBase`; `OneHistoryTests` covers the global order |
 
 ## Known Limitations Summary
 
 | Limitation | Details |
 |------------|---------|
-| No general cross-element undo | Undo stacks are per-element; a change to a non-selected element records into that element's own history through `RequestLock(element)` (undo it after selecting that element), and the only action spanning two histories is a variable change recorded via `RecordCrossElementVariableChanges` (see above) — everything else stays ungrouped |
-| No selection restore | Selection state is not captured or restored on undo/redo |
-| No persistence | History is lost on app close or opening another project; a same-project reload keeps unchanged elements' history |
-| No element-deletion undo | Deleting an element removes its history permanently |
+| No persistence | History is lost on app close or opening another project; a same-project reload keeps unchanged targets' steps |
+| No element-deletion undo | Deleting an element removes its steps permanently |
+| Token renames rewrite snapshots | A token rename is not a step of this history, so `RewriteTokenReferenceInSnapshots` writes the new name into every stored element snapshot |
