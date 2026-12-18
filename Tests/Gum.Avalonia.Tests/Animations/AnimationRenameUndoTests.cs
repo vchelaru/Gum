@@ -339,8 +339,8 @@ public class AnimationRenameUndoTests
         editor.Undo();
         editor.Select(scenario.Button);
 
-        editor.UndoManager.CanUndo().ShouldBeTrue("Button keeps the undo history of its own edits");
-        editor.UndoManager.CanRedo().ShouldBeFalse();
+        editor.UndoManager.CanUndo().ShouldBeTrue("the edits before the rename stay undoable");
+        editor.UndoManager.CanRedo().ShouldBeTrue("selecting Button recorded no step, so the rename is still redoable");
         editor.Select(scenario.IconType);
         editor.UndoManager.CanRedo().ShouldBeTrue();
     }
