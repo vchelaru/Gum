@@ -53,6 +53,8 @@ inside `IDeleteProjectProvider.ForceAutoSave()`, so the project is written even 
 never lists a file that is gone. Any new path that deletes or moves a file on disk needs the same scope
 (element and behavior rename already take it).
 
+The same confirmed delete is one undo step (see `gum-tool-undo`). A plugin that removes a file in reaction to it (`DeleteOptionsConfirmed` or `ElementDelete`) must use `IFileCommands.MoveToRecycleBin`: the command opens `RecordRecyclesForUndo()` around both events, so the file comes back on undo. A file deleted any other way stays lost after undo.
+
 A checkbox cached in a plugin field leaks state across deletes: a cancelled delete never fires
 `DeleteConfirmed`, and `DeleteOptionsWindow.CloseWithResultFalse` clears `MainStackPanel.Children`
 without touching the plugin's field, so the next delete reads a stale checked value. Reset the field at

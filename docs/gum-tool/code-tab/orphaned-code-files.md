@@ -22,7 +22,7 @@ Renaming an element, moving it to another folder in the Gum project, or changing
 * The custom `.cs` is moved, with its `namespace` and `partial class` lines rewritten to match. If a file is already at the destination, Gum asks before replacing it, and the replaced file goes to the Recycle Bin.
 * The element's `.codsj` settings file moves with it.
 
-When you delete an element, Gum removes its `.Generated.cs` and `.codsj` files. The custom `.cs` file has its own **Delete custom code file (contains your code)** checkbox, which is unchecked by default and only appears when the file holds code beyond the empty stub. Everything Gum removes goes to the Recycle Bin. Deleting several elements or a folder shows one dialog for the whole batch. Elements set to `NeverGenerate` keep their files in every case.
+When you delete an element, Gum removes its `.Generated.cs` and `.codsj` files. The custom `.cs` file has its own **Delete custom code file (contains your code)** checkbox, which is unchecked by default and only appears when the file holds code beyond the empty stub. Everything Gum removes goes to the Recycle Bin. Undoing the delete with Ctrl+Z puts the files back. Deleting several elements or a folder shows one dialog for the whole batch. Elements set to `NeverGenerate` keep their files in every case.
 
 ## Files Left at an Old Location
 

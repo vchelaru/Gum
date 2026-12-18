@@ -122,8 +122,8 @@ public class DeleteObjectPlugin : CorePriorityPlugin
 
             if (shouldDeleteXml)
             {
-                // The element XML is user data and Gum's undo restores project state, not files on
-                // disk, so it goes to the recycle bin rather than being deleted outright.
+                // The element XML is user data, so it goes to the recycle bin rather than being deleted
+                // outright; inside the delete's RecordRecyclesForUndo scope, undo writes it back.
                 var response = _instanceDeletionHelper.TryRecycleXmlFileForObject(deletedObject);
 
                 if (!response.Succeeded)
