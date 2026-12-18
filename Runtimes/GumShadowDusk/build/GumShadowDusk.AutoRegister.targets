@@ -1,6 +1,6 @@
 <Project>
-  <!-- Compiles a module initializer that sets ShadowDusk up into the game (Exe) assembly only: an initializer there runs
-       before Main on every runtime, including Mono/WASM and NativeAOT, and one in a library does not on Mono/WASM. -->
+  <!-- Compiles a module initializer that sets ShadowDusk up into the game (Exe) assembly only. The game's initializer runs
+       before Main. A library's runs only when code first touches that library, which a game that makes no call never does. -->
   <ItemGroup Condition="'$(Language)' == 'C#' AND ('$(OutputType)' == 'Exe' OR '$(OutputType)' == 'WinExe')">
     <Compile Include="$(MSBuildThisFileDirectory)GumShadowDuskRegistration.cs" Visible="false" />
   </ItemGroup>

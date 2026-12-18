@@ -142,6 +142,10 @@ container.AddToRoot();
 Available in January 2027, or now if building Gum from source. Before this, MonoGame, KNI and FNA games called `GumUI.UseShadowDusk()` after `Initialize`; that call now does nothing and can be deleted.
 {% endhint %}
 
+{% hint style="warning" %}
+Web builds (KNI or MonoGame on WebAssembly) can't compile shaders through the package yet. The package sets itself up, but each compile fails with SD0219. See [issue 9370](https://github.com/vchelaru/Gum/issues/9370).
+{% endhint %}
+
 A game that references the ShadowDusk project from Gum source instead of the package also adds this line to its `.csproj`, because a project reference does not apply the package's build files:
 
 ```xml
