@@ -5,6 +5,7 @@ using Gum.Logic;
 using Gum.Managers;
 using Gum.Services;
 using Gum.ToolStates;
+using Gum.Undo;
 using Moq;
 using Shouldly;
 using System;
@@ -43,7 +44,9 @@ public class RenameFolderDialogViewModelTests : BaseTestClass
             _fileLocations.Object,
             _fileCommands.Object,
             _projectState.Object,
-            new PathCaseSensitivity());
+            new PathCaseSensitivity(),
+            new Mock<IUndoManager>().Object,
+            new Mock<ISelectedState>().Object);
     }
 
     [Fact]
