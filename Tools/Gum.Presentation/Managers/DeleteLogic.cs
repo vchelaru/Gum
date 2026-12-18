@@ -1172,11 +1172,21 @@ public class DeleteLogic : IDeleteLogic
 
             if (result)
             {
+                // One undo step: undo makes each empty folder again, redo deletes it again.
+                using UndoLock undoLock = _undoManager.Value.RequestLock();
                 foreach (var (node, fullPath) in deletable)
                 {
                     try
                     {
                         FileManager.DeleteDirectory(fullPath);
+                        string name = node.Text;
+                        _undoManager.Value.RecordProjectChange(
+                            () => { System.IO.Directory.CreateDirectory(fullPath); _guiCommands.RefreshElementTreeView(); },
+                            () => { FileManager.DeleteDirectory(fullPath); _guiCommands.RefreshElementTreeView(); },
+                            $"Delete folder: {name}",
+                            isUndo => isUndo
+                                ? (System.IO.Directory.Exists(fullPath) ? $"Can't undo the folder delete: a folder named {name} exists." : null)
+                                : (GetFolderDeletionBlocker(fullPath) is { } blocker ? $"Can't redo the folder delete: {name} {blocker}." : null));
                     }
                     catch (Exception exception)
                     {

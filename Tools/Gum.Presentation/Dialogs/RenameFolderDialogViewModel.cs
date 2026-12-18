@@ -1,5 +1,7 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Gum.Commands;
 using Gum.DataTypes;
 using Gum.Logic;
@@ -7,6 +9,7 @@ using Gum.Managers;
 using Gum.Services;
 using Gum.Services.Dialogs;
 using Gum.ToolStates;
+using Gum.Undo;
 using ToolsUtilities;
 
 namespace Gum.Dialogs;
@@ -23,6 +26,8 @@ public class RenameFolderDialogViewModel : GetUserStringDialogBaseViewModel
     private readonly IFileCommands _fileCommands;
     private readonly IProjectState _projectState;
     private readonly IPathCaseSensitivity _pathCaseSensitivity;
+    private readonly IUndoManager _undoManager;
+    private readonly ISelectedState _selectedState;
 
     public ITreeNode? FolderNode { get => Get<ITreeNode?>(); set => Set(value); }
 
@@ -33,7 +38,9 @@ public class RenameFolderDialogViewModel : GetUserStringDialogBaseViewModel
         IFileLocations fileLocations,
         IFileCommands fileCommands,
         IProjectState projectState,
-        IPathCaseSensitivity pathCaseSensitivity)
+        IPathCaseSensitivity pathCaseSensitivity,
+        IUndoManager undoManager,
+        ISelectedState selectedState)
     {
         _nameVerifier = nameVerifier;
         _renameLogic = renameLogic;
@@ -42,6 +49,8 @@ public class RenameFolderDialogViewModel : GetUserStringDialogBaseViewModel
         _fileCommands = fileCommands;
         _projectState = projectState;
         _pathCaseSensitivity = pathCaseSensitivity;
+        _undoManager = undoManager;
+        _selectedState = selectedState;
         PreSelect = true;
 
         PropertyChanged += (_, args) =>
@@ -78,8 +87,9 @@ public class RenameFolderDialogViewModel : GetUserStringDialogBaseViewModel
             return;
         }
 
+        bool isScreens = FolderNode.IsScreensFolderTreeNode();
         string rootForElement;
-        if (FolderNode.IsScreensFolderTreeNode())
+        if (isScreens)
         {
             rootForElement = _fileLocations.ScreensFolder;
         }
@@ -93,48 +103,14 @@ public class RenameFolderDialogViewModel : GetUserStringDialogBaseViewModel
             return;
         }
 
-        string oldPathRelativeToElementsRoot = FileManager.MakeRelative(oldFullPath.FullPath, rootForElement, preserveCase: true);
+        string oldName = FolderNode.Text;
         FolderNode.Text = Value;
-        // The node had a path before the rename, so it still has one; newFullPath is the same folder.
-        FilePath renamedFullPath = FolderNode.GetFullFilePath() ?? newFullPath;
-        string newPathRelativeToElementsRoot = FileManager.MakeRelative(renamedFullPath.FullPath, rootForElement, preserveCase: true);
 
-        if (FolderNode.IsScreensFolderTreeNode())
-        {
-            // rename logic may adjust the order so let's get a copy:
-            var screensCopy = project.Screens.ToArray();
-            foreach (var screen in screensCopy)
-            {
-                if (screen.Name.StartsWith(oldPathRelativeToElementsRoot.Replace("\\", "/"), pathComparison))
-                {
-                    string oldVaue = screen.Name;
-                    string newName = (newPathRelativeToElementsRoot + screen.Name.Substring(oldPathRelativeToElementsRoot.Length)).Replace("\\", "/");
-
-                    screen.Name = newName;
-                    _renameLogic.HandleRename(screen, (InstanceSave?)null, oldVaue, NameChangeAction.Move, askAboutRename: false);
-                }
-            }
-        }
-        else if (FolderNode.IsComponentsFolderTreeNode())
-        {
-            var componentsCopy = project.Components.ToArray();
-            foreach (var component in componentsCopy)
-            {
-                if (component.Name.StartsWith(oldPathRelativeToElementsRoot.Replace("\\", "/"), pathComparison))
-                {
-                    string oldVaue = component.Name;
-                    string newName = (newPathRelativeToElementsRoot + component.Name.Substring(oldPathRelativeToElementsRoot.Length)).Replace("\\", "/");
-                    component.Name = newName;
-
-                    _renameLogic.HandleRename(component, (InstanceSave?)null, oldVaue, NameChangeAction.Move, askAboutRename: false);
-                }
-            }
-        }
-
+        // One undo step, whose undo and redo run the same rename back and forth.
+        using UndoLock undoLock = _undoManager.RequestLock();
         try
         {
-            _fileCommands.MoveDirectory(oldFullPath.FullPath, newFullPath.FullPath);
-            _guiCommands.RefreshElementTreeView();
+            RenameFolder(isScreens, rootForElement, oldFullPath.FullPath, newFullPath.FullPath);
         }
         catch (Exception e)
         {
@@ -142,8 +118,50 @@ public class RenameFolderDialogViewModel : GetUserStringDialogBaseViewModel
                 $" Additional information: \n{e}";
             return;
         }
-        
+        string newName = Value;
+        _undoManager.RecordProjectChange(
+            () => RenameFolderAndSelect(isScreens, rootForElement, newFullPath.FullPath, oldFullPath.FullPath),
+            () => RenameFolderAndSelect(isScreens, rootForElement, oldFullPath.FullPath, newFullPath.FullPath),
+            $"Rename folder: {oldName} → {newName}",
+            isUndo => !isSameFolderDifferentCase && Directory.Exists(isUndo ? oldFullPath.FullPath : newFullPath.FullPath)
+                ? $"Can't {(isUndo ? "undo" : "redo")} the folder rename: a folder named {(isUndo ? oldName : newName)} exists."
+                : null);
+
         base.OnAffirmative();
+    }
+
+    private void RenameFolderAndSelect(bool isScreens, string rootForElement, string oldFullPath, string newFullPath)
+    {
+        if (RenameFolder(isScreens, rootForElement, oldFullPath, newFullPath).FirstOrDefault() is { } first)
+        {
+            _selectedState.SelectedElement = first;
+        }
+    }
+
+    // Renames every screen or component under the old folder (its file and the references to it), moves what else the
+    // folder holds, and returns the renamed elements.
+    private List<ElementSave> RenameFolder(bool isScreens, string rootForElement, string oldFullPath, string newFullPath)
+    {
+        // The project is open while its folders are renamed, undo and redo included.
+        GumProjectSave project = _projectState.GumProjectSave!;
+        StringComparison pathComparison = _pathCaseSensitivity.GetComparison(oldFullPath);
+        string oldPathRelativeToElementsRoot = FileManager.MakeRelative(oldFullPath, rootForElement, preserveCase: true).Replace("\\", "/");
+        string newPathRelativeToElementsRoot = FileManager.MakeRelative(newFullPath, rootForElement, preserveCase: true).Replace("\\", "/");
+
+        // A copy, because the rename may reorder the project's lists.
+        List<ElementSave> renamed = (isScreens ? project.Screens.Cast<ElementSave>() : project.Components)
+            .Where(element => element.Name.StartsWith(oldPathRelativeToElementsRoot, pathComparison))
+            .ToList();
+        foreach (ElementSave element in renamed)
+        {
+            string oldElementName = element.Name;
+            element.Name = newPathRelativeToElementsRoot + element.Name.Substring(oldPathRelativeToElementsRoot.Length);
+            _renameLogic.HandleRename(element, (InstanceSave?)null, oldElementName, NameChangeAction.Move, askAboutRename: false);
+        }
+
+        _fileCommands.MoveDirectory(oldFullPath, newFullPath);
+        _guiCommands.RefreshElementTreeView();
+        return renamed;
     }
 
     protected override string? Validate(string? value)
