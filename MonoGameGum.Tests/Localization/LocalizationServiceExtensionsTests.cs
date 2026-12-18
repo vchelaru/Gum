@@ -60,7 +60,7 @@ public class LocalizationServiceExtensionsTests : IDisposable
         string csv = "String ID,English\nT_Say,\"He said \"hi\" there\"\n";
         using MemoryStream stream = new MemoryStream(Encoding.UTF8.GetBytes(csv));
 
-        Should.Throw<CsvHelper.BadDataException>(() => _service.AddCsvDatabase(stream));
+        Should.Throw<FormatException>(() => _service.AddCsvDatabase(stream));
     }
 
     [Fact]
@@ -175,6 +175,85 @@ public class LocalizationServiceExtensionsTests : IDisposable
         _service.Translate("T_Hello").ShouldBe("Hello");
         _service.CurrentLanguage = 2;
         _service.Translate("T_Hello").ShouldBe(" Hola ");
+    }
+
+    [Fact]
+    public void AddCsvDatabase_QuotedCell_ShouldKeepCommasNewlinesAndEscapedQuotes()
+    {
+        string csv = "String ID,English\nT_Say,\"Line one, \"\"quoted\"\"\nLine two\"\nT_Bye,\"\"\n";
+        using MemoryStream stream = new MemoryStream(Encoding.UTF8.GetBytes(csv));
+
+        _service.AddCsvDatabase(stream);
+
+        _service.CurrentLanguage = 1;
+        _service.Translate("T_Say").ShouldBe("Line one, \"quoted\"\nLine two");
+        _service.Translate("T_Bye").ShouldBe("");
+    }
+
+    [Fact]
+    public void AddCsvDatabase_BomAndCrLf_ShouldBeIgnored()
+    {
+        string csv = "\uFEFFString ID,English\r\nT_Hello,Hello\r\n\r\nT_Bye,Bye\r\n";
+        using MemoryStream stream = new MemoryStream(Encoding.UTF8.GetBytes(csv));
+
+        _service.AddCsvDatabase(stream);
+
+        _service.Languages.ShouldBe(new[] { "English" });
+        _service.Keys.ShouldBe(new[] { "T_Hello", "T_Bye" });
+        _service.CurrentLanguage = 1;
+        _service.Translate("T_Hello").ShouldBe("Hello");
+    }
+
+    [Fact]
+    public void AddCsvDatabase_DuplicateIdAfterMultilineCell_ShouldCountRowsNotLines()
+    {
+        string csv = "String ID,English\nT_Hello,\"one\ntwo\"\nT_Hello,Second\n";
+        using MemoryStream stream = new MemoryStream(Encoding.UTF8.GetBytes(csv));
+        List<string> warnings = new List<string>();
+
+        _service.AddCsvDatabase(stream, warnings.Add);
+
+        string warning = warnings.ShouldHaveSingleItem();
+        warning.ShouldContain("row 2 and row 3");
+    }
+
+    [Fact]
+    public void AddCsvDatabase_DuplicateIdAfterBlankLine_ShouldCountTheBlankLine()
+    {
+        string csv = "String ID,English\nT_Hello,First\n\nT_Hello,Second\n";
+        using MemoryStream stream = new MemoryStream(Encoding.UTF8.GetBytes(csv));
+        List<string> warnings = new List<string>();
+
+        _service.AddCsvDatabase(stream, warnings.Add);
+
+        string warning = warnings.ShouldHaveSingleItem();
+        warning.ShouldContain("row 2 and row 4");
+    }
+
+    [Fact]
+    public void AddCsvDatabase_UnterminatedQuotedCell_ShouldThrow()
+    {
+        string csv = "String ID,English\nT_Say,\"never closed\n";
+        using MemoryStream stream = new MemoryStream(Encoding.UTF8.GetBytes(csv));
+
+        Should.Throw<FormatException>(() => _service.AddCsvDatabase(stream));
+    }
+
+    [Fact]
+    public void AddCsvDatabase_TextAfterClosingQuote_ShouldThrow()
+    {
+        string csv = "String ID,English\nT_Say,\"quoted\" tail\n";
+        using MemoryStream stream = new MemoryStream(Encoding.UTF8.GetBytes(csv));
+
+        Should.Throw<FormatException>(() => _service.AddCsvDatabase(stream));
+    }
+
+    [Fact]
+    public void AddCsvDatabase_EmptyStream_ShouldThrow()
+    {
+        using MemoryStream stream = new MemoryStream();
+
+        Should.Throw<FormatException>(() => _service.AddCsvDatabase(stream));
     }
 
     [Fact]
