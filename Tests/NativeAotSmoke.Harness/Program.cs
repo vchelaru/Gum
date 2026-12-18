@@ -4,6 +4,7 @@ using Gum;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
+using Gum.Expressions;
 using Gum.Forms;
 using Gum.Forms.Controls;
 using Gum.GueDeriving;
@@ -188,6 +189,39 @@ try
         throw new InvalidOperationException(
             "Text with UseKernSmith() did not use a KernSmith atlas font under Native AOT " +
             "(is the rasterizer backend registered?).");
+    }
+
+    // Gum.Expressions arithmetic under Native AOT. Its operators once ran through `dynamic`, whose C# runtime
+    // binder throws under Native AOT, so every arithmetic row failed in an AOT game and kept its stored value.
+    // Mixed int/float operands and a unary sign cover the typed operator paths.
+    GumExpressionService.Initialize();
+    ComponentSave expressionComponent = new ComponentSave { Name = "AotExpressionComponent", BaseType = "Container" };
+    StateSave expressionDefaultState = new StateSave { Name = "Default", ParentContainer = expressionComponent };
+    foreach ((string variableName, float variableValue) in new[] { ("Progress", 4f), ("X", 0f), ("Y", 0f), ("Width", 0f) })
+    {
+        expressionDefaultState.Variables.Add(new VariableSave
+        {
+            Name = variableName,
+            Type = "float",
+            Value = variableValue,
+            SetsValue = true
+        });
+    }
+    VariableListSave<string> expressionRows = new VariableListSave<string> { Name = "VariableReferences", Type = "string" };
+    expressionRows.Value.Add("X = Progress * 2 + 1");
+    expressionRows.Value.Add("Y = -Progress / 2");
+    expressionRows.Value.Add("Width = Progress > 3 ? 100 : 50");
+    expressionDefaultState.VariableLists.Add(expressionRows);
+    expressionComponent.States.Add(expressionDefaultState);
+    loadedProject.Components.Add(expressionComponent);
+
+    GraphicalUiElement expressionVisual = expressionComponent.ToGraphicalUiElement(
+        SystemManagers.Default, addToManagers: false);
+    if (expressionVisual.X != 9f || expressionVisual.Y != -2f || expressionVisual.Width != 100f)
+    {
+        throw new InvalidOperationException(
+            "Gum.Expressions arithmetic did not evaluate under Native AOT - expected X = 9, Y = -2 and Width = 100, " +
+            $"got X = {expressionVisual.X}, Y = {expressionVisual.Y} and Width = {expressionVisual.Width}.");
     }
 
     Console.WriteLine(
