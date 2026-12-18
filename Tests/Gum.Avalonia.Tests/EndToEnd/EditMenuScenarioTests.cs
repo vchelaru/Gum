@@ -49,9 +49,9 @@ public class EditMenuScenarioTests
         tree.SelectedState.SelectedComponent.ShouldBeSameAs(card);
         File.Exists(Path.Combine(tree.Project.ProjectFolder, "Components", "Card.gucx")).ShouldBeTrue();
 
-        // A new element has no history yet.
+        // Adding the screen and the component are undo steps.
         ProjectFileSnapshot start = tree.SnapshotFiles();
-        Item("Undo").IsEnabled.ShouldBeFalse();
+        Item("Undo").IsEnabled.ShouldBeTrue();
         Item("Redo").IsEnabled.ShouldBeFalse();
 
         tree.Dialogs.AnswerNext<AddInstanceDialogViewModel>(dialog => { dialog.TypeToCreate = "Sprite"; dialog.Value = "Icon"; return true; });
@@ -71,7 +71,7 @@ public class EditMenuScenarioTests
         size.States.Select(state => state.Name).ShouldBe(new[] { "Big" });
         tree.States.Shown().ShouldContain("Size: Big");
 
-        // Edit > Undo takes back the state, the category and the instance; Undo then greys out and Redo lights up.
+        // Edit > Undo takes back the state, the category and the instance; Redo lights up and the two adds stay undoable.
         tree.PickMainMenu("Edit", "Undo");
         tree.PickMainMenu("Edit", "Undo");
         tree.PickMainMenu("Edit", "Undo");
@@ -79,7 +79,7 @@ public class EditMenuScenarioTests
         card.Categories.ShouldBeEmpty();
         tree.ChildTexts(tree.NodeFor(card)).ShouldBeEmpty();
         tree.SnapshotFiles().ShouldMatch(start, "undoing every add from the Edit menu should restore the files");
-        Item("Undo").IsEnabled.ShouldBeFalse();
+        Item("Undo").IsEnabled.ShouldBeTrue();
         Item("Redo").IsEnabled.ShouldBeTrue();
 
         tree.PickMainMenu("Edit", "Redo");
