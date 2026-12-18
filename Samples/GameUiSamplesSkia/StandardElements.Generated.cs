@@ -6,1750 +6,3985 @@
 // Do not delete this file: without it those assignments silently do nothing.
 
 using Gum.DataTypes;
+using Gum.DataTypes.Serialization.Json;
 using Gum.Managers;
 using System.Collections.Generic;
-using System.IO;
 using System.Runtime.CompilerServices;
-using System.Xml.Serialization;
 
 namespace GameUiSamples;
 
 internal static class StandardElementsCodeGenRegistration
 {
-    #if UNITY_5_3_OR_NEWER
-    [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
     #else
     [ModuleInitializer]
     #endif
     internal static void RegisterFallbackStandardElements()
     {
-        XmlSerializer serializer = GumFileSerializer.GetCompactSerializer(typeof(List<StandardElementSave>));
-        string xml = @"<?xml version=""1.0"" encoding=""utf-16""?>
-<ArrayOfStandardElementSave xmlns:xsi=""http://www.w3.org/2001/XMLSchema-instance"" xmlns:xsd=""http://www.w3.org/2001/XMLSchema"">
-  <StandardElementSave>
-    <Name>Circle</Name>
-    <State>
-      <Name>Default</Name>
-      <Variable Type=""int"" Name=""Alpha"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">255</Value>
-      </Variable>
-      <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">255</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""ExposeChildrenEvents"" Category=""Behavior"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">255</Value>
-      </Variable>
-      <Variable Type=""string"" Name=""Guide"" Category=""Position"" SetsValue=""true"" />
-      <Variable Type=""bool"" Name=""HasEvents"" Category=""Behavior"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""Height"" Category=""Dimensions"" SetsValue=""true"" IsHiddenInPropertyGrid=""true"">
-        <Value xsi:type=""xsd:float"">32</Value>
-      </Variable>
-      <Variable Type=""DimensionUnitType"" Name=""HeightUnits"" Category=""Dimensions"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""IgnoredByParentSize"" Category=""Parent"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""IsOverrideInCodeGen"" Category=""Xamarin Forms"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""IsXamarinFormsControl"" Category=""Xamarin Forms"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""float?"" Name=""MaxHeight"" Category=""Dimensions"" SetsValue=""true"" />
-      <Variable Type=""float?"" Name=""MaxWidth"" Category=""Dimensions"" SetsValue=""true"" />
-      <Variable Type=""float?"" Name=""MinHeight"" Category=""Dimensions"" SetsValue=""true"" />
-      <Variable Type=""float?"" Name=""MinWidth"" Category=""Dimensions"" SetsValue=""true"" />
-      <Variable Type=""string"" Name=""Parent"" Category=""Parent"" SetsValue=""true"" />
-      <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">255</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""Rotation"" Category=""Flip and Rotation"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">0</Value>
-      </Variable>
-      <Variable Type=""State"" Name=""State"" Category=""States and Visibility"" SetsValue=""false"">
-        <Value xsi:type=""xsd:string"">Default</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""Visible"" Category=""States and Visibility"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">true</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""Width"" Category=""Dimensions"" SetsValue=""true"" IsHiddenInPropertyGrid=""true"">
-        <Value xsi:type=""xsd:float"">32</Value>
-      </Variable>
-      <Variable Type=""DimensionUnitType"" Name=""WidthUnits"" Category=""Dimensions"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""X"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">0</Value>
-      </Variable>
-      <Variable Type=""HorizontalAlignment"" Name=""XOrigin"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""PositionUnitType"" Name=""XUnits"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""Y"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">0</Value>
-      </Variable>
-      <Variable Type=""VerticalAlignment"" Name=""YOrigin"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""PositionUnitType"" Name=""YUnits"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">1</Value>
-      </Variable>
-      <VariableList xsi:type=""VariableListSaveOfString"">
-        <Type>string</Type>
-        <Name>VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value />
-      </VariableList>
-    </State>
-    <Behaviors />
-  </StandardElementSave>
-  <StandardElementSave>
-    <Name>ColoredRectangle</Name>
-    <State>
-      <Name>Default</Name>
-      <Variable Type=""int"" Name=""Alpha"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">255</Value>
-      </Variable>
-      <Variable Type=""Blend"" Name=""Blend"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">255</Value>
-      </Variable>
-      <Variable Type=""ColorCategory"" Name=""ColorCategoryState"" SetsValue=""false"" />
-      <Variable Type=""bool"" Name=""ExposeChildrenEvents"" Category=""Behavior"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">255</Value>
-      </Variable>
-      <Variable Type=""string"" Name=""Guide"" Category=""Position"" SetsValue=""true"" />
-      <Variable Type=""bool"" Name=""HasEvents"" Category=""Behavior"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""Height"" Category=""Dimensions"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">50</Value>
-      </Variable>
-      <Variable Type=""DimensionUnitType"" Name=""HeightUnits"" Category=""Dimensions"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""IgnoredByParentSize"" Category=""Parent"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""IsOverrideInCodeGen"" Category=""Xamarin Forms"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""IsXamarinFormsControl"" Category=""Xamarin Forms"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""float?"" Name=""MaxHeight"" Category=""Dimensions"" SetsValue=""true"" />
-      <Variable Type=""float?"" Name=""MaxWidth"" Category=""Dimensions"" SetsValue=""true"" />
-      <Variable Type=""float?"" Name=""MinHeight"" Category=""Dimensions"" SetsValue=""true"" />
-      <Variable Type=""float?"" Name=""MinWidth"" Category=""Dimensions"" SetsValue=""true"" />
-      <Variable Type=""string"" Name=""Parent"" Category=""Parent"" SetsValue=""true"" />
-      <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">255</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""Rotation"" Category=""Flip and Rotation"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">0</Value>
-      </Variable>
-      <Variable Type=""State"" Name=""State"" Category=""States and Visibility"" SetsValue=""false"">
-        <Value xsi:type=""xsd:string"">Default</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""Visible"" Category=""States and Visibility"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">true</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""Width"" Category=""Dimensions"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">50</Value>
-      </Variable>
-      <Variable Type=""DimensionUnitType"" Name=""WidthUnits"" Category=""Dimensions"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""X"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">0</Value>
-      </Variable>
-      <Variable Type=""HorizontalAlignment"" Name=""XOrigin"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""PositionUnitType"" Name=""XUnits"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""Y"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">0</Value>
-      </Variable>
-      <Variable Type=""VerticalAlignment"" Name=""YOrigin"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""PositionUnitType"" Name=""YUnits"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">1</Value>
-      </Variable>
-      <VariableList xsi:type=""VariableListSaveOfString"">
-        <Type>string</Type>
-        <Name>VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value />
-      </VariableList>
-    </State>
-    <Category>
-      <Name>ColorCategory</Name>
-      <State>
-        <Name>Black</Name>
-        <Variable Type=""int"" Name=""Blue"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">0</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">0</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">0</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>DarkGray</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">70</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">70</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">70</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>Gray</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">130</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">130</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">130</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>LightGray</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">170</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">170</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">170</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>White</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">255</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">255</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">255</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>PrimaryDark</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">137</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">120</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">4</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>Primary</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">177</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">159</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">6</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>PrimaryLight</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">193</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">180</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">74</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>Success</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">48</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">167</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">62</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>Warning</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">25</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">171</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">232</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>Danger</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">41</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">18</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">212</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>Accent</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">138</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">48</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">140</Value>
-        </Variable>
-      </State>
-    </Category>
-    <Behaviors />
-  </StandardElementSave>
-  <StandardElementSave>
-    <Name>Component</Name>
-    <State>
-      <Name>Default</Name>
-      <Variable Type=""bool"" Name=""IsOverrideInCodeGen"" Category=""Xamarin Forms"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""IsXamarinFormsControl"" Category=""Xamarin Forms"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""State"" Name=""State"" Category=""States and Visibility"" SetsValue=""true"">
-        <Value xsi:type=""xsd:string"">Default</Value>
-      </Variable>
-    </State>
-    <Behaviors />
-  </StandardElementSave>
-  <StandardElementSave>
-    <Name>Container</Name>
-    <State>
-      <Name>Default</Name>
-      <Variable Type=""int"" Name=""Alpha"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">255</Value>
-      </Variable>
-      <Variable Type=""int"" Name=""AutoGridHorizontalCells"" Category=""Children"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">4</Value>
-      </Variable>
-      <Variable Type=""int"" Name=""AutoGridVerticalCells"" Category=""Children"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">4</Value>
-      </Variable>
-      <Variable Type=""Blend"" Name=""Blend"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""ChildrenLayout"" Name=""ChildrenLayout"" Category=""Children"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""ClipsChildren"" Category=""Children"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""string"" Name=""ContainedType"" Category=""Children"" SetsValue=""true"" />
-      <Variable Type=""bool"" Name=""ExposeChildrenEvents"" Category=""Behavior"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">true</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""FlipHorizontal"" Category=""Flip and Rotation"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""string"" Name=""Guide"" Category=""Position"" SetsValue=""true"" />
-      <Variable Type=""bool"" Name=""HasEvents"" Category=""Behavior"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">true</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""Height"" Category=""Dimensions"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">150</Value>
-      </Variable>
-      <Variable Type=""DimensionUnitType"" Name=""HeightUnits"" Category=""Dimensions"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""IgnoredByParentSize"" Category=""Parent"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""IsOverrideInCodeGen"" Category=""Xamarin Forms"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""IsRenderTarget"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""IsXamarinFormsControl"" Category=""Xamarin Forms"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""float?"" Name=""MaxHeight"" Category=""Dimensions"" SetsValue=""true"" />
-      <Variable Type=""float?"" Name=""MaxWidth"" Category=""Dimensions"" SetsValue=""true"" />
-      <Variable Type=""float?"" Name=""MinHeight"" Category=""Dimensions"" SetsValue=""true"" />
-      <Variable Type=""float?"" Name=""MinWidth"" Category=""Dimensions"" SetsValue=""true"" />
-      <Variable Type=""string"" Name=""Parent"" Category=""Parent"" SetsValue=""true"" />
-      <Variable Type=""float"" Name=""Rotation"" Category=""Flip and Rotation"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">0</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""StackSpacing"" Category=""Children"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">0</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""Visible"" Category=""States and Visibility"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">true</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""Width"" Category=""Dimensions"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">150</Value>
-      </Variable>
-      <Variable Type=""DimensionUnitType"" Name=""WidthUnits"" Category=""Dimensions"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""WrapsChildren"" Category=""Children"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""X"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">0</Value>
-      </Variable>
-      <Variable Type=""HorizontalAlignment"" Name=""XOrigin"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""PositionUnitType"" Name=""XUnits"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""Y"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">0</Value>
-      </Variable>
-      <Variable Type=""VerticalAlignment"" Name=""YOrigin"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""PositionUnitType"" Name=""YUnits"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">1</Value>
-      </Variable>
-      <VariableList xsi:type=""VariableListSaveOfString"">
-        <Type>string</Type>
-        <Name>VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value />
-      </VariableList>
-    </State>
-    <Behaviors />
-  </StandardElementSave>
-  <StandardElementSave>
-    <Name>NineSlice</Name>
-    <State>
-      <Name>Default</Name>
-      <Variable Type=""int"" Name=""Alpha"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">255</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""Animate"" Category=""Animation"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""Blend"" Name=""Blend"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">255</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""BorderScale"" Category=""Dimensions"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">1</Value>
-      </Variable>
-      <Variable Type=""ColorCategory"" Name=""ColorCategoryState"" SetsValue=""false"" />
-      <Variable Type=""string"" Name=""CurrentChainName"" Category=""Animation"" SetsValue=""true"" />
-      <Variable Type=""float?"" Name=""CustomFrameTextureCoordinateWidth"" Category=""Source"" SetsValue=""true"" />
-      <Variable Type=""bool"" Name=""ExposeChildrenEvents"" Category=""Behavior"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">255</Value>
-      </Variable>
-      <Variable Type=""string"" Name=""Guide"" Category=""Position"" SetsValue=""true"" />
-      <Variable Type=""bool"" Name=""HasEvents"" Category=""Behavior"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""Height"" Category=""Dimensions"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">0</Value>
-      </Variable>
-      <Variable Type=""DimensionUnitType"" Name=""HeightUnits"" Category=""Dimensions"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">2</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""IgnoredByParentSize"" Category=""Parent"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""IsOverrideInCodeGen"" Category=""Xamarin Forms"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""IsXamarinFormsControl"" Category=""Xamarin Forms"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""float?"" Name=""MaxHeight"" Category=""Dimensions"" SetsValue=""true"" />
-      <Variable Type=""float?"" Name=""MaxWidth"" Category=""Dimensions"" SetsValue=""true"" />
-      <Variable Type=""float?"" Name=""MinHeight"" Category=""Dimensions"" SetsValue=""true"" />
-      <Variable Type=""float?"" Name=""MinWidth"" Category=""Dimensions"" SetsValue=""true"" />
-      <Variable Type=""string"" Name=""Parent"" Category=""Parent"" SetsValue=""true"" />
-      <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">255</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""Rotation"" Category=""Flip and Rotation"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">0</Value>
-      </Variable>
-      <Variable IsFile=""true"" Type=""string"" Name=""SourceFile"" Category=""Source"" SetsValue=""true"">
-        <Value xsi:type=""xsd:string"">UISpriteSheet.png</Value>
-      </Variable>
-      <Variable Type=""State"" Name=""State"" Category=""States and Visibility"" SetsValue=""false"">
-        <Value xsi:type=""xsd:string"">Default</Value>
-      </Variable>
-      <Variable Type=""StyleCategory"" Name=""StyleCategoryState"" SetsValue=""false"" />
-      <Variable Type=""TextureAddress"" Name=""TextureAddress"" Category=""Source"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">1</Value>
-      </Variable>
-      <Variable Type=""int"" Name=""TextureHeight"" Category=""Source"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">24</Value>
-      </Variable>
-      <Variable Type=""int"" Name=""TextureLeft"" Category=""Source"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""int"" Name=""TextureTop"" Category=""Source"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">48</Value>
-      </Variable>
-      <Variable Type=""int"" Name=""TextureWidth"" Category=""Source"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">24</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""Visible"" Category=""States and Visibility"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">true</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""Width"" Category=""Dimensions"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">0</Value>
-      </Variable>
-      <Variable Type=""DimensionUnitType"" Name=""WidthUnits"" Category=""Dimensions"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">2</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""X"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">0</Value>
-      </Variable>
-      <Variable Type=""HorizontalAlignment"" Name=""XOrigin"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">1</Value>
-      </Variable>
-      <Variable Type=""PositionUnitType"" Name=""XUnits"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">6</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""Y"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">0</Value>
-      </Variable>
-      <Variable Type=""VerticalAlignment"" Name=""YOrigin"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">1</Value>
-      </Variable>
-      <Variable Type=""PositionUnitType"" Name=""YUnits"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">7</Value>
-      </Variable>
-      <VariableList xsi:type=""VariableListSaveOfString"">
-        <Type>string</Type>
-        <Name>AnimationFrames</Name>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value />
-      </VariableList>
-      <VariableList xsi:type=""VariableListSaveOfString"">
-        <Type>string</Type>
-        <Name>VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value />
-      </VariableList>
-    </State>
-    <Category>
-      <Name>ColorCategory</Name>
-      <State>
-        <Name>Black</Name>
-        <Variable Type=""int"" Name=""Blue"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">0</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">0</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">0</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>DarkGray</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">70</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">70</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">70</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>Gray</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">130</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">130</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">130</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>LightGray</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">170</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">170</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">170</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>White</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">255</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">255</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">255</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>PrimaryDark</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">137</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">120</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">4</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>Primary</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">177</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">159</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">6</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>PrimaryLight</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">193</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">180</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">74</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>Success</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">48</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">167</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">62</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>Warning</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">25</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">171</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">232</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>Danger</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">41</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">18</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">212</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>Accent</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">138</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">48</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">140</Value>
-        </Variable>
-      </State>
-    </Category>
-    <Category>
-      <Name>StyleCategory</Name>
-      <State>
-        <Name>Solid</Name>
-        <Variable Type=""int"" Name=""TextureHeight"" Category=""Source"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">24</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""TextureLeft"" Category=""Source"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">0</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""TextureTop"" Category=""Source"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">48</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""TextureWidth"" Category=""Source"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">24</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>Bordered</Name>
-        <Variable Type=""int"" Name=""TextureHeight"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">24</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""TextureLeft"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">24</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""TextureTop"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">48</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""TextureWidth"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">24</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>BracketHorizontal</Name>
-        <Variable Type=""int"" Name=""TextureHeight"" Category=""Source"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">24</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""TextureLeft"" Category=""Source"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">72</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""TextureTop"" Category=""Source"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">72</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""TextureWidth"" Category=""Source"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">24</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>BracketVertical</Name>
-        <Variable Type=""int"" Name=""TextureHeight"" Category=""Source"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">24</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""TextureLeft"" Category=""Source"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">48</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""TextureTop"" Category=""Source"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">72</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""TextureWidth"" Category=""Source"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">24</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>Tab</Name>
-        <Variable Type=""int"" Name=""TextureHeight"" Category=""Source"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">24</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""TextureLeft"" Category=""Source"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">48</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""TextureTop"" Category=""Source"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">48</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""TextureWidth"" Category=""Source"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">24</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>TabBordered</Name>
-        <Variable Type=""int"" Name=""TextureHeight"" Category=""Source"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">24</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""TextureLeft"" Category=""Source"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">72</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""TextureTop"" Category=""Source"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">48</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""TextureWidth"" Category=""Source"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">24</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>Outlined</Name>
-        <Variable Type=""int"" Name=""TextureHeight"" Category=""Source"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">24</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""TextureLeft"" Category=""Source"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">0</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""TextureTop"" Category=""Source"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">72</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""TextureWidth"" Category=""Source"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">24</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>OutlinedHeavy</Name>
-        <Variable Type=""int"" Name=""TextureHeight"" Category=""Source"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">24</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""TextureLeft"" Category=""Source"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">24</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""TextureTop"" Category=""Source"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">72</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""TextureWidth"" Category=""Source"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">24</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>Panel</Name>
-        <Variable Type=""int"" Name=""TextureHeight"" Category=""Source"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">24</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""TextureLeft"" Category=""Source"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">96</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""TextureTop"" Category=""Source"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">48</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""TextureWidth"" Category=""Source"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">24</Value>
-        </Variable>
-      </State>
-    </Category>
-    <Behaviors />
-  </StandardElementSave>
-  <StandardElementSave>
-    <Name>Polygon</Name>
-    <State>
-      <Name>Default</Name>
-      <Variable Type=""int"" Name=""Alpha"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">255</Value>
-      </Variable>
-      <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">255</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""ExposeChildrenEvents"" Category=""Behavior"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">255</Value>
-      </Variable>
-      <Variable Type=""string"" Name=""Guide"" Category=""Position"" SetsValue=""true"" />
-      <Variable Type=""bool"" Name=""HasEvents"" Category=""Behavior"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""IgnoredByParentSize"" Category=""Parent"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""IsOverrideInCodeGen"" Category=""Xamarin Forms"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""IsXamarinFormsControl"" Category=""Xamarin Forms"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""string"" Name=""Parent"" Category=""Parent"" SetsValue=""true"" />
-      <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">255</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""Rotation"" Category=""Flip and Rotation"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">0</Value>
-      </Variable>
-      <Variable Type=""State"" Name=""State"" Category=""States and Visibility"" SetsValue=""false"">
-        <Value xsi:type=""xsd:string"">Default</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""Visible"" Category=""States and Visibility"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">true</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""X"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">0</Value>
-      </Variable>
-      <Variable Type=""HorizontalAlignment"" Name=""XOrigin"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""PositionUnitType"" Name=""XUnits"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""Y"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">0</Value>
-      </Variable>
-      <Variable Type=""VerticalAlignment"" Name=""YOrigin"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""PositionUnitType"" Name=""YUnits"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">1</Value>
-      </Variable>
-      <VariableList xsi:type=""VariableListSaveOfVector2"">
-        <Type>Vector2</Type>
-        <Name>Points</Name>
-        <Category>Points</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <Vector2>
-            <X>-32</X>
-            <Y>-32</Y>
-          </Vector2>
-          <Vector2>
-            <X>32</X>
-            <Y>-32</Y>
-          </Vector2>
-          <Vector2>
-            <X>32</X>
-            <Y>32</Y>
-          </Vector2>
-          <Vector2>
-            <X>-32</X>
-            <Y>32</Y>
-          </Vector2>
-          <Vector2>
-            <X>-32</X>
-            <Y>-32</Y>
-          </Vector2>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type=""VariableListSaveOfString"">
-        <Type>string</Type>
-        <Name>VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value />
-      </VariableList>
-    </State>
-    <Behaviors />
-  </StandardElementSave>
-  <StandardElementSave>
-    <Name>Rectangle</Name>
-    <State>
-      <Name>Default</Name>
-      <Variable Type=""int"" Name=""Alpha"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">255</Value>
-      </Variable>
-      <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">255</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""ExposeChildrenEvents"" Category=""Behavior"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">255</Value>
-      </Variable>
-      <Variable Type=""string"" Name=""Guide"" Category=""Position"" SetsValue=""true"" />
-      <Variable Type=""bool"" Name=""HasEvents"" Category=""Behavior"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""Height"" Category=""Dimensions"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">16</Value>
-      </Variable>
-      <Variable Type=""DimensionUnitType"" Name=""HeightUnits"" Category=""Dimensions"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""IgnoredByParentSize"" Category=""Parent"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""IsOverrideInCodeGen"" Category=""Xamarin Forms"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""IsXamarinFormsControl"" Category=""Xamarin Forms"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""float?"" Name=""MaxHeight"" Category=""Dimensions"" SetsValue=""true"" />
-      <Variable Type=""float?"" Name=""MaxWidth"" Category=""Dimensions"" SetsValue=""true"" />
-      <Variable Type=""float?"" Name=""MinHeight"" Category=""Dimensions"" SetsValue=""true"" />
-      <Variable Type=""float?"" Name=""MinWidth"" Category=""Dimensions"" SetsValue=""true"" />
-      <Variable Type=""string"" Name=""Parent"" Category=""Parent"" SetsValue=""true"" />
-      <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">255</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""Rotation"" Category=""Flip and Rotation"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">0</Value>
-      </Variable>
-      <Variable Type=""State"" Name=""State"" Category=""States and Visibility"" SetsValue=""false"">
-        <Value xsi:type=""xsd:string"">Default</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""Visible"" Category=""States and Visibility"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">true</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""Width"" Category=""Dimensions"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">16</Value>
-      </Variable>
-      <Variable Type=""DimensionUnitType"" Name=""WidthUnits"" Category=""Dimensions"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""X"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">0</Value>
-      </Variable>
-      <Variable Type=""HorizontalAlignment"" Name=""XOrigin"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""PositionUnitType"" Name=""XUnits"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""Y"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">0</Value>
-      </Variable>
-      <Variable Type=""VerticalAlignment"" Name=""YOrigin"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""PositionUnitType"" Name=""YUnits"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">1</Value>
-      </Variable>
-      <VariableList xsi:type=""VariableListSaveOfString"">
-        <Type>string</Type>
-        <Name>VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value />
-      </VariableList>
-    </State>
-    <Behaviors />
-  </StandardElementSave>
-  <StandardElementSave>
-    <Name>Sprite</Name>
-    <State>
-      <Name>Default</Name>
-      <Variable Type=""int"" Name=""Alpha"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">255</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""Animate"" Category=""Animation"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""Blend"" Name=""Blend"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">255</Value>
-      </Variable>
-      <Variable Type=""ColorCategory"" Name=""ColorCategoryState"" SetsValue=""false"" />
-      <Variable Type=""string"" Name=""CurrentChainName"" Category=""Animation"" SetsValue=""true"" />
-      <Variable Type=""bool"" Name=""Custom Texture Coordinates"" Category=""Source"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""ExposeChildrenEvents"" Category=""Behavior"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""FlipHorizontal"" Category=""Flip and Rotation"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""FlipVertical"" Category=""Flip and Rotation"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">255</Value>
-      </Variable>
-      <Variable Type=""string"" Name=""Guide"" Category=""Position"" SetsValue=""true"" />
-      <Variable Type=""bool"" Name=""HasEvents"" Category=""Behavior"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""Height"" Category=""Dimensions"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">100</Value>
-      </Variable>
-      <Variable Type=""DimensionUnitType"" Name=""HeightUnits"" Category=""Dimensions"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">3</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""IgnoredByParentSize"" Category=""Parent"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""IsOverrideInCodeGen"" Category=""Xamarin Forms"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""IsXamarinFormsControl"" Category=""Xamarin Forms"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""float?"" Name=""MaxHeight"" Category=""Dimensions"" SetsValue=""true"" />
-      <Variable Type=""float?"" Name=""MaxWidth"" Category=""Dimensions"" SetsValue=""true"" />
-      <Variable Type=""float?"" Name=""MinHeight"" Category=""Dimensions"" SetsValue=""true"" />
-      <Variable Type=""float?"" Name=""MinWidth"" Category=""Dimensions"" SetsValue=""true"" />
-      <Variable Type=""string"" Name=""Parent"" Category=""Parent"" SetsValue=""true"" />
-      <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">255</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""Rotation"" Category=""Flip and Rotation"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">0</Value>
-      </Variable>
-      <Variable IsFile=""true"" Type=""string"" Name=""SourceFile"" Category=""Source"" SetsValue=""true"">
-        <Value xsi:type=""xsd:string""></Value>
-      </Variable>
-      <Variable Type=""State"" Name=""State"" Category=""States and Visibility"" SetsValue=""false"">
-        <Value xsi:type=""xsd:string"">Default</Value>
-      </Variable>
-      <Variable Type=""TextureAddress"" Name=""TextureAddress"" Category=""Source"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""int"" Name=""TextureHeight"" Category=""Source"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""TextureHeightScale"" Category=""Source"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">0</Value>
-      </Variable>
-      <Variable Type=""int"" Name=""TextureLeft"" Category=""Source"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""int"" Name=""TextureTop"" Category=""Source"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""int"" Name=""TextureWidth"" Category=""Source"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""TextureWidthScale"" Category=""Source"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">0</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""Visible"" Category=""States and Visibility"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">true</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""Width"" Category=""Dimensions"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">100</Value>
-      </Variable>
-      <Variable Type=""DimensionUnitType"" Name=""WidthUnits"" Category=""Dimensions"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">3</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""Wrap"" Category=""Source"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""X"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">0</Value>
-      </Variable>
-      <Variable Type=""HorizontalAlignment"" Name=""XOrigin"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""PositionUnitType"" Name=""XUnits"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""Y"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">0</Value>
-      </Variable>
-      <Variable Type=""VerticalAlignment"" Name=""YOrigin"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""PositionUnitType"" Name=""YUnits"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">1</Value>
-      </Variable>
-      <VariableList xsi:type=""VariableListSaveOfString"">
-        <Type>string</Type>
-        <Name>AnimationFrames</Name>
-        <Category>Animation</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value />
-      </VariableList>
-      <VariableList xsi:type=""VariableListSaveOfString"">
-        <Type>string</Type>
-        <Name>VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value />
-      </VariableList>
-    </State>
-    <Category>
-      <Name>ColorCategory</Name>
-      <State>
-        <Name>Black</Name>
-        <Variable Type=""int"" Name=""Blue"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">0</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">0</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">0</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>DarkGray</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">70</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">70</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">70</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>Gray</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">130</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">130</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">130</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>LightGray</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">170</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">170</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">170</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>White</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">255</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">255</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">255</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>PrimaryDark</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">137</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">120</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">4</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>Primary</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">177</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">159</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">6</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>PrimaryLight</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">193</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">180</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">74</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>Success</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">48</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">167</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">62</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>Warning</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">25</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">171</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">232</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>Danger</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">41</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">18</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">212</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>Accent</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">138</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">48</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">140</Value>
-        </Variable>
-      </State>
-    </Category>
-    <Behaviors />
-  </StandardElementSave>
-  <StandardElementSave>
-    <Name>Text</Name>
-    <State>
-      <Name>Default</Name>
-      <Variable Type=""int"" Name=""Alpha"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">255</Value>
-      </Variable>
-      <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""ColorCategory"" Name=""ColorCategoryState"" SetsValue=""false"" />
-      <Variable IsFile=""true"" Type=""string"" Name=""CustomFontFile"" Category=""Font"" SetsValue=""true"">
-        <Value xsi:type=""xsd:string""></Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""ExposeChildrenEvents"" Category=""Behavior"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable IsFont=""true"" Type=""string"" Name=""Font"" Category=""Font"" SetsValue=""true"">
-        <Value xsi:type=""xsd:string"">Arial</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""FontScale"" Category=""Font"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">1</Value>
-      </Variable>
-      <Variable Type=""int"" Name=""FontSize"" Category=""Font"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">12</Value>
-      </Variable>
-      <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""string"" Name=""Guide"" Category=""Position"" SetsValue=""true"" />
-      <Variable Type=""bool"" Name=""HasEvents"" Category=""Behavior"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""Height"" Category=""Dimensions"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">0</Value>
-      </Variable>
-      <Variable Type=""DimensionUnitType"" Name=""HeightUnits"" Category=""Dimensions"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">4</Value>
-      </Variable>
-      <Variable Type=""HorizontalAlignment"" Name=""HorizontalAlignment"" Category=""Text"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""IgnoredByParentSize"" Category=""Parent"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""IsBold"" Category=""Font"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""IsItalic"" Category=""Font"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""IsOverrideInCodeGen"" Category=""Xamarin Forms"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""IsXamarinFormsControl"" Category=""Xamarin Forms"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""LineHeightMultiplier"" Category=""Text"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">1</Value>
-      </Variable>
-      <Variable Type=""float?"" Name=""MaxHeight"" Category=""Dimensions"" SetsValue=""true"" />
-      <Variable Type=""int?"" Name=""MaxLettersToShow"" Category=""Text"" SetsValue=""true"" />
-      <Variable Type=""int?"" Name=""MaxNumberOfLines"" Category=""Text"" SetsValue=""true"" />
-      <Variable Type=""float?"" Name=""MaxWidth"" Category=""Dimensions"" SetsValue=""true"" />
-      <Variable Type=""float?"" Name=""MinHeight"" Category=""Dimensions"" SetsValue=""true"" />
-      <Variable Type=""float?"" Name=""MinWidth"" Category=""Dimensions"" SetsValue=""true"" />
-      <Variable Type=""int"" Name=""OutlineThickness"" Category=""Font"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""string"" Name=""Parent"" Category=""Parent"" SetsValue=""true"" />
-      <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""Rotation"" Category=""Flip and Rotation"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">0</Value>
-      </Variable>
-      <Variable Type=""State"" Name=""State"" Category=""States and Visibility"" SetsValue=""true"">
-        <Value xsi:type=""xsd:string"">Default</Value>
-      </Variable>
-      <Variable Type=""StyleCategory"" Name=""StyleCategoryState"" SetsValue=""false"" />
-      <Variable Type=""string"" Name=""Text"" Category=""Text"" SetsValue=""true"">
-        <Value xsi:type=""xsd:string"">Hello</Value>
-      </Variable>
-      <Variable Type=""TextOverflowHorizontalMode"" Name=""TextOverflowHorizontalMode"" Category=""Text"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""TextOverflowVerticalMode"" Name=""TextOverflowVerticalMode"" Category=""Text"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""UseCustomFont"" Category=""Font"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">false</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""UseFontSmoothing"" Category=""Font"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">true</Value>
-      </Variable>
-      <Variable Type=""VerticalAlignment"" Name=""VerticalAlignment"" Category=""Text"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""bool"" Name=""Visible"" Category=""States and Visibility"" SetsValue=""true"">
-        <Value xsi:type=""xsd:boolean"">true</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""Width"" Category=""Dimensions"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">0</Value>
-      </Variable>
-      <Variable Type=""DimensionUnitType"" Name=""WidthUnits"" Category=""Dimensions"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">4</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""X"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">0</Value>
-      </Variable>
-      <Variable Type=""HorizontalAlignment"" Name=""XOrigin"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""PositionUnitType"" Name=""XUnits"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""float"" Name=""Y"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:float"">0</Value>
-      </Variable>
-      <Variable Type=""VerticalAlignment"" Name=""YOrigin"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">0</Value>
-      </Variable>
-      <Variable Type=""PositionUnitType"" Name=""YUnits"" Category=""Position"" SetsValue=""true"">
-        <Value xsi:type=""xsd:int"">1</Value>
-      </Variable>
-      <VariableList xsi:type=""VariableListSaveOfString"">
-        <Type>string</Type>
-        <Name>VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value />
-      </VariableList>
-    </State>
-    <Category>
-      <Name>ColorCategory</Name>
-      <State>
-        <Name>Black</Name>
-        <Variable Type=""int"" Name=""Blue"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">0</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">0</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">0</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>DarkGray</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">70</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">70</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">70</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>Gray</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">130</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">130</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">130</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>LightGray</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">170</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">170</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">170</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>White</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">255</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">255</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">255</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>PrimaryDark</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">137</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">120</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">4</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>Primary</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">177</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">159</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">6</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>PrimaryLight</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">193</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">180</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">74</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>Success</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">48</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">167</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">62</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>Warning</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">25</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">171</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">232</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>Danger</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">41</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">18</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">212</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>Accent</Name>
-        <Variable Type=""int"" Name=""Blue"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">138</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Green"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">48</Value>
-        </Variable>
-        <Variable Type=""int"" Name=""Red"" Category=""Rendering"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">140</Value>
-        </Variable>
-      </State>
-    </Category>
-    <Category>
-      <Name>StyleCategory</Name>
-      <State>
-        <Name>Tiny</Name>
-        <Variable Type=""int"" Name=""FontSize"" Category=""Font"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">10</Value>
-        </Variable>
-        <Variable Type=""bool"" Name=""IsBold"" Category=""Font"" SetsValue=""true"">
-          <Value xsi:type=""xsd:boolean"">false</Value>
-        </Variable>
-        <Variable Type=""bool"" Name=""IsItalic"" Category=""Font"" SetsValue=""true"">
-          <Value xsi:type=""xsd:boolean"">false</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>Small</Name>
-        <Variable Type=""int"" Name=""FontSize"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">12</Value>
-        </Variable>
-        <Variable Type=""bool"" Name=""IsBold"" Category=""Font"" SetsValue=""true"">
-          <Value xsi:type=""xsd:boolean"">false</Value>
-        </Variable>
-        <Variable Type=""bool"" Name=""IsItalic"" Category=""Font"" SetsValue=""true"">
-          <Value xsi:type=""xsd:boolean"">false</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>Normal</Name>
-        <Variable Type=""int"" Name=""FontSize"" Category=""Font"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">14</Value>
-        </Variable>
-        <Variable Type=""bool"" Name=""IsBold"" Category=""Font"" SetsValue=""true"">
-          <Value xsi:type=""xsd:boolean"">false</Value>
-        </Variable>
-        <Variable Type=""bool"" Name=""IsItalic"" Category=""Font"" SetsValue=""true"">
-          <Value xsi:type=""xsd:boolean"">false</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>Emphasis</Name>
-        <Variable Type=""int"" Name=""FontSize"" Category=""Font"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">14</Value>
-        </Variable>
-        <Variable Type=""bool"" Name=""IsBold"" Category=""Font"" SetsValue=""true"">
-          <Value xsi:type=""xsd:boolean"">false</Value>
-        </Variable>
-        <Variable Type=""bool"" Name=""IsItalic"" SetsValue=""true"">
-          <Value xsi:type=""xsd:boolean"">true</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>Strong</Name>
-        <Variable Type=""int"" Name=""FontSize"" Category=""Font"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">14</Value>
-        </Variable>
-        <Variable Type=""bool"" Name=""IsBold"" SetsValue=""true"">
-          <Value xsi:type=""xsd:boolean"">true</Value>
-        </Variable>
-        <Variable Type=""bool"" Name=""IsItalic"" Category=""Font"" SetsValue=""true"">
-          <Value xsi:type=""xsd:boolean"">false</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>H3</Name>
-        <Variable Type=""int"" Name=""FontSize"" Category=""Font"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">16</Value>
-        </Variable>
-        <Variable Type=""bool"" Name=""IsBold"" Category=""Font"" SetsValue=""true"">
-          <Value xsi:type=""xsd:boolean"">true</Value>
-        </Variable>
-        <Variable Type=""bool"" Name=""IsItalic"" Category=""Font"" SetsValue=""true"">
-          <Value xsi:type=""xsd:boolean"">false</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>H2</Name>
-        <Variable Type=""int"" Name=""FontSize"" Category=""Font"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">18</Value>
-        </Variable>
-        <Variable Type=""bool"" Name=""IsBold"" Category=""Font"" SetsValue=""true"">
-          <Value xsi:type=""xsd:boolean"">true</Value>
-        </Variable>
-        <Variable Type=""bool"" Name=""IsItalic"" Category=""Font"" SetsValue=""true"">
-          <Value xsi:type=""xsd:boolean"">false</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>H1</Name>
-        <Variable Type=""int"" Name=""FontSize"" Category=""Font"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">22</Value>
-        </Variable>
-        <Variable Type=""bool"" Name=""IsBold"" Category=""Font"" SetsValue=""true"">
-          <Value xsi:type=""xsd:boolean"">true</Value>
-        </Variable>
-        <Variable Type=""bool"" Name=""IsItalic"" Category=""Font"" SetsValue=""true"">
-          <Value xsi:type=""xsd:boolean"">false</Value>
-        </Variable>
-      </State>
-      <State>
-        <Name>Title</Name>
-        <Variable Type=""int"" Name=""FontSize"" Category=""Font"" SetsValue=""true"">
-          <Value xsi:type=""xsd:int"">28</Value>
-        </Variable>
-        <Variable Type=""bool"" Name=""IsBold"" Category=""Font"" SetsValue=""true"">
-          <Value xsi:type=""xsd:boolean"">true</Value>
-        </Variable>
-        <Variable Type=""bool"" Name=""IsItalic"" Category=""Font"" SetsValue=""true"">
-          <Value xsi:type=""xsd:boolean"">false</Value>
-        </Variable>
-      </State>
-    </Category>
-    <Behaviors />
-  </StandardElementSave>
-</ArrayOfStandardElementSave>";
-        using StringReader reader = new StringReader(xml);
-        List<StandardElementSave> standards = (List<StandardElementSave>)serializer.Deserialize(reader);
+        string[] standardsJson =
+        {
+            @"{
+  ""Name"": ""Circle"",
+  ""States"": [
+    {
+      ""Name"": ""Default"",
+      ""Variables"": [
+        {
+          ""Name"": ""Alpha"",
+          ""Type"": ""int"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 255
+        },
+        {
+          ""Name"": ""Blue"",
+          ""Type"": ""int"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 255
+        },
+        {
+          ""Name"": ""ExposeChildrenEvents"",
+          ""Type"": ""bool"",
+          ""Category"": ""Behavior"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""Green"",
+          ""Type"": ""int"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 255
+        },
+        {
+          ""Name"": ""Guide"",
+          ""Type"": ""string"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""HasEvents"",
+          ""Type"": ""bool"",
+          ""Category"": ""Behavior"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""Height"",
+          ""Type"": ""float"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true,
+          ""IsHiddenInPropertyGrid"": true,
+          ""ValueAsFloat"": 32
+        },
+        {
+          ""Name"": ""HeightUnits"",
+          ""Type"": ""DimensionUnitType"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""IgnoredByParentSize"",
+          ""Type"": ""bool"",
+          ""Category"": ""Parent"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""IsOverrideInCodeGen"",
+          ""Type"": ""bool"",
+          ""Category"": ""Xamarin Forms"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""IsXamarinFormsControl"",
+          ""Type"": ""bool"",
+          ""Category"": ""Xamarin Forms"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""MaxHeight"",
+          ""Type"": ""float?"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""MaxWidth"",
+          ""Type"": ""float?"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""MinHeight"",
+          ""Type"": ""float?"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""MinWidth"",
+          ""Type"": ""float?"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""Parent"",
+          ""Type"": ""string"",
+          ""Category"": ""Parent"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""Red"",
+          ""Type"": ""int"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 255
+        },
+        {
+          ""Name"": ""Rotation"",
+          ""Type"": ""float"",
+          ""Category"": ""Flip and Rotation"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 0
+        },
+        {
+          ""Name"": ""State"",
+          ""Type"": ""State"",
+          ""Category"": ""States and Visibility"",
+          ""ValueAsString"": ""Default""
+        },
+        {
+          ""Name"": ""Visible"",
+          ""Type"": ""bool"",
+          ""Category"": ""States and Visibility"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": true
+        },
+        {
+          ""Name"": ""Width"",
+          ""Type"": ""float"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true,
+          ""IsHiddenInPropertyGrid"": true,
+          ""ValueAsFloat"": 32
+        },
+        {
+          ""Name"": ""WidthUnits"",
+          ""Type"": ""DimensionUnitType"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""X"",
+          ""Type"": ""float"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 0
+        },
+        {
+          ""Name"": ""XOrigin"",
+          ""Type"": ""HorizontalAlignment"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""XUnits"",
+          ""Type"": ""PositionUnitType"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""Y"",
+          ""Type"": ""float"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 0
+        },
+        {
+          ""Name"": ""YOrigin"",
+          ""Type"": ""VerticalAlignment"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""YUnits"",
+          ""Type"": ""PositionUnitType"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 1
+        }
+      ],
+      ""VariableLists"": [
+        {
+          ""Name"": ""VariableReferences"",
+          ""Type"": ""string"",
+          ""Category"": ""References"",
+          ""StringValues"": []
+        }
+      ]
+    }
+  ],
+  ""Categories"": [],
+  ""Instances"": [],
+  ""Events"": [],
+  ""Behaviors"": [],
+  ""VariablesHiddenFromInstances"": []
+}",
+            @"{
+  ""Name"": ""ColoredRectangle"",
+  ""States"": [
+    {
+      ""Name"": ""Default"",
+      ""Variables"": [
+        {
+          ""Name"": ""Alpha"",
+          ""Type"": ""int"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 255
+        },
+        {
+          ""Name"": ""Blend"",
+          ""Type"": ""Blend"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""Blue"",
+          ""Type"": ""int"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 255
+        },
+        {
+          ""Name"": ""ColorCategoryState"",
+          ""Type"": ""ColorCategory""
+        },
+        {
+          ""Name"": ""ExposeChildrenEvents"",
+          ""Type"": ""bool"",
+          ""Category"": ""Behavior"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""Green"",
+          ""Type"": ""int"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 255
+        },
+        {
+          ""Name"": ""Guide"",
+          ""Type"": ""string"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""HasEvents"",
+          ""Type"": ""bool"",
+          ""Category"": ""Behavior"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""Height"",
+          ""Type"": ""float"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 50
+        },
+        {
+          ""Name"": ""HeightUnits"",
+          ""Type"": ""DimensionUnitType"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""IgnoredByParentSize"",
+          ""Type"": ""bool"",
+          ""Category"": ""Parent"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""IsOverrideInCodeGen"",
+          ""Type"": ""bool"",
+          ""Category"": ""Xamarin Forms"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""IsXamarinFormsControl"",
+          ""Type"": ""bool"",
+          ""Category"": ""Xamarin Forms"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""MaxHeight"",
+          ""Type"": ""float?"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""MaxWidth"",
+          ""Type"": ""float?"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""MinHeight"",
+          ""Type"": ""float?"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""MinWidth"",
+          ""Type"": ""float?"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""Parent"",
+          ""Type"": ""string"",
+          ""Category"": ""Parent"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""Red"",
+          ""Type"": ""int"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 255
+        },
+        {
+          ""Name"": ""Rotation"",
+          ""Type"": ""float"",
+          ""Category"": ""Flip and Rotation"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 0
+        },
+        {
+          ""Name"": ""State"",
+          ""Type"": ""State"",
+          ""Category"": ""States and Visibility"",
+          ""ValueAsString"": ""Default""
+        },
+        {
+          ""Name"": ""Visible"",
+          ""Type"": ""bool"",
+          ""Category"": ""States and Visibility"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": true
+        },
+        {
+          ""Name"": ""Width"",
+          ""Type"": ""float"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 50
+        },
+        {
+          ""Name"": ""WidthUnits"",
+          ""Type"": ""DimensionUnitType"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""X"",
+          ""Type"": ""float"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 0
+        },
+        {
+          ""Name"": ""XOrigin"",
+          ""Type"": ""HorizontalAlignment"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""XUnits"",
+          ""Type"": ""PositionUnitType"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""Y"",
+          ""Type"": ""float"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 0
+        },
+        {
+          ""Name"": ""YOrigin"",
+          ""Type"": ""VerticalAlignment"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""YUnits"",
+          ""Type"": ""PositionUnitType"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 1
+        }
+      ],
+      ""VariableLists"": [
+        {
+          ""Name"": ""VariableReferences"",
+          ""Type"": ""string"",
+          ""Category"": ""References"",
+          ""StringValues"": []
+        }
+      ]
+    }
+  ],
+  ""Categories"": [
+    {
+      ""Name"": ""ColorCategory"",
+      ""States"": [
+        {
+          ""Name"": ""Black"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 0
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 0
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 0
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""DarkGray"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 70
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 70
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 70
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""Gray"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 130
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 130
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 130
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""LightGray"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 170
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 170
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 170
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""White"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 255
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 255
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 255
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""PrimaryDark"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 137
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 120
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 4
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""Primary"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 177
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 159
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 6
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""PrimaryLight"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 193
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 180
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 74
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""Success"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 48
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 167
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 62
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""Warning"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 25
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 171
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 232
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""Danger"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 41
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 18
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 212
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""Accent"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 138
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 48
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 140
+            }
+          ],
+          ""VariableLists"": []
+        }
+      ]
+    }
+  ],
+  ""Instances"": [],
+  ""Events"": [],
+  ""Behaviors"": [],
+  ""VariablesHiddenFromInstances"": []
+}",
+            @"{
+  ""Name"": ""Component"",
+  ""States"": [
+    {
+      ""Name"": ""Default"",
+      ""Variables"": [
+        {
+          ""Name"": ""IsOverrideInCodeGen"",
+          ""Type"": ""bool"",
+          ""Category"": ""Xamarin Forms"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""IsXamarinFormsControl"",
+          ""Type"": ""bool"",
+          ""Category"": ""Xamarin Forms"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""State"",
+          ""Type"": ""State"",
+          ""Category"": ""States and Visibility"",
+          ""SetsValue"": true,
+          ""ValueAsString"": ""Default""
+        }
+      ],
+      ""VariableLists"": []
+    }
+  ],
+  ""Categories"": [],
+  ""Instances"": [],
+  ""Events"": [],
+  ""Behaviors"": [],
+  ""VariablesHiddenFromInstances"": []
+}",
+            @"{
+  ""Name"": ""Container"",
+  ""States"": [
+    {
+      ""Name"": ""Default"",
+      ""Variables"": [
+        {
+          ""Name"": ""Alpha"",
+          ""Type"": ""int"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 255
+        },
+        {
+          ""Name"": ""AutoGridHorizontalCells"",
+          ""Type"": ""int"",
+          ""Category"": ""Children"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 4
+        },
+        {
+          ""Name"": ""AutoGridVerticalCells"",
+          ""Type"": ""int"",
+          ""Category"": ""Children"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 4
+        },
+        {
+          ""Name"": ""Blend"",
+          ""Type"": ""Blend"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""ChildrenLayout"",
+          ""Type"": ""ChildrenLayout"",
+          ""Category"": ""Children"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""ClipsChildren"",
+          ""Type"": ""bool"",
+          ""Category"": ""Children"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""ContainedType"",
+          ""Type"": ""string"",
+          ""Category"": ""Children"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""ExposeChildrenEvents"",
+          ""Type"": ""bool"",
+          ""Category"": ""Behavior"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": true
+        },
+        {
+          ""Name"": ""FlipHorizontal"",
+          ""Type"": ""bool"",
+          ""Category"": ""Flip and Rotation"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""Guide"",
+          ""Type"": ""string"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""HasEvents"",
+          ""Type"": ""bool"",
+          ""Category"": ""Behavior"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": true
+        },
+        {
+          ""Name"": ""Height"",
+          ""Type"": ""float"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 150
+        },
+        {
+          ""Name"": ""HeightUnits"",
+          ""Type"": ""DimensionUnitType"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""IgnoredByParentSize"",
+          ""Type"": ""bool"",
+          ""Category"": ""Parent"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""IsOverrideInCodeGen"",
+          ""Type"": ""bool"",
+          ""Category"": ""Xamarin Forms"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""IsRenderTarget"",
+          ""Type"": ""bool"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""IsXamarinFormsControl"",
+          ""Type"": ""bool"",
+          ""Category"": ""Xamarin Forms"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""MaxHeight"",
+          ""Type"": ""float?"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""MaxWidth"",
+          ""Type"": ""float?"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""MinHeight"",
+          ""Type"": ""float?"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""MinWidth"",
+          ""Type"": ""float?"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""Parent"",
+          ""Type"": ""string"",
+          ""Category"": ""Parent"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""Rotation"",
+          ""Type"": ""float"",
+          ""Category"": ""Flip and Rotation"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 0
+        },
+        {
+          ""Name"": ""StackSpacing"",
+          ""Type"": ""float"",
+          ""Category"": ""Children"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 0
+        },
+        {
+          ""Name"": ""Visible"",
+          ""Type"": ""bool"",
+          ""Category"": ""States and Visibility"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": true
+        },
+        {
+          ""Name"": ""Width"",
+          ""Type"": ""float"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 150
+        },
+        {
+          ""Name"": ""WidthUnits"",
+          ""Type"": ""DimensionUnitType"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""WrapsChildren"",
+          ""Type"": ""bool"",
+          ""Category"": ""Children"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""X"",
+          ""Type"": ""float"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 0
+        },
+        {
+          ""Name"": ""XOrigin"",
+          ""Type"": ""HorizontalAlignment"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""XUnits"",
+          ""Type"": ""PositionUnitType"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""Y"",
+          ""Type"": ""float"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 0
+        },
+        {
+          ""Name"": ""YOrigin"",
+          ""Type"": ""VerticalAlignment"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""YUnits"",
+          ""Type"": ""PositionUnitType"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 1
+        }
+      ],
+      ""VariableLists"": [
+        {
+          ""Name"": ""VariableReferences"",
+          ""Type"": ""string"",
+          ""Category"": ""References"",
+          ""StringValues"": []
+        }
+      ]
+    }
+  ],
+  ""Categories"": [],
+  ""Instances"": [],
+  ""Events"": [],
+  ""Behaviors"": [],
+  ""VariablesHiddenFromInstances"": []
+}",
+            @"{
+  ""Name"": ""NineSlice"",
+  ""States"": [
+    {
+      ""Name"": ""Default"",
+      ""Variables"": [
+        {
+          ""Name"": ""Alpha"",
+          ""Type"": ""int"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 255
+        },
+        {
+          ""Name"": ""Animate"",
+          ""Type"": ""bool"",
+          ""Category"": ""Animation"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""Blend"",
+          ""Type"": ""Blend"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""Blue"",
+          ""Type"": ""int"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 255
+        },
+        {
+          ""Name"": ""BorderScale"",
+          ""Type"": ""float"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 1
+        },
+        {
+          ""Name"": ""ColorCategoryState"",
+          ""Type"": ""ColorCategory""
+        },
+        {
+          ""Name"": ""CurrentChainName"",
+          ""Type"": ""string"",
+          ""Category"": ""Animation"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""CustomFrameTextureCoordinateWidth"",
+          ""Type"": ""float?"",
+          ""Category"": ""Source"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""ExposeChildrenEvents"",
+          ""Type"": ""bool"",
+          ""Category"": ""Behavior"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""Green"",
+          ""Type"": ""int"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 255
+        },
+        {
+          ""Name"": ""Guide"",
+          ""Type"": ""string"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""HasEvents"",
+          ""Type"": ""bool"",
+          ""Category"": ""Behavior"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""Height"",
+          ""Type"": ""float"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 0
+        },
+        {
+          ""Name"": ""HeightUnits"",
+          ""Type"": ""DimensionUnitType"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 2
+        },
+        {
+          ""Name"": ""IgnoredByParentSize"",
+          ""Type"": ""bool"",
+          ""Category"": ""Parent"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""IsOverrideInCodeGen"",
+          ""Type"": ""bool"",
+          ""Category"": ""Xamarin Forms"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""IsXamarinFormsControl"",
+          ""Type"": ""bool"",
+          ""Category"": ""Xamarin Forms"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""MaxHeight"",
+          ""Type"": ""float?"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""MaxWidth"",
+          ""Type"": ""float?"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""MinHeight"",
+          ""Type"": ""float?"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""MinWidth"",
+          ""Type"": ""float?"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""Parent"",
+          ""Type"": ""string"",
+          ""Category"": ""Parent"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""Red"",
+          ""Type"": ""int"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 255
+        },
+        {
+          ""Name"": ""Rotation"",
+          ""Type"": ""float"",
+          ""Category"": ""Flip and Rotation"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 0
+        },
+        {
+          ""Name"": ""SourceFile"",
+          ""Type"": ""string"",
+          ""Category"": ""Source"",
+          ""SetsValue"": true,
+          ""IsFile"": true,
+          ""ValueAsString"": ""UISpriteSheet.png""
+        },
+        {
+          ""Name"": ""State"",
+          ""Type"": ""State"",
+          ""Category"": ""States and Visibility"",
+          ""ValueAsString"": ""Default""
+        },
+        {
+          ""Name"": ""StyleCategoryState"",
+          ""Type"": ""StyleCategory""
+        },
+        {
+          ""Name"": ""TextureAddress"",
+          ""Type"": ""TextureAddress"",
+          ""Category"": ""Source"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 1
+        },
+        {
+          ""Name"": ""TextureHeight"",
+          ""Type"": ""int"",
+          ""Category"": ""Source"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 24
+        },
+        {
+          ""Name"": ""TextureLeft"",
+          ""Type"": ""int"",
+          ""Category"": ""Source"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""TextureTop"",
+          ""Type"": ""int"",
+          ""Category"": ""Source"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 48
+        },
+        {
+          ""Name"": ""TextureWidth"",
+          ""Type"": ""int"",
+          ""Category"": ""Source"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 24
+        },
+        {
+          ""Name"": ""Visible"",
+          ""Type"": ""bool"",
+          ""Category"": ""States and Visibility"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": true
+        },
+        {
+          ""Name"": ""Width"",
+          ""Type"": ""float"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 0
+        },
+        {
+          ""Name"": ""WidthUnits"",
+          ""Type"": ""DimensionUnitType"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 2
+        },
+        {
+          ""Name"": ""X"",
+          ""Type"": ""float"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 0
+        },
+        {
+          ""Name"": ""XOrigin"",
+          ""Type"": ""HorizontalAlignment"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 1
+        },
+        {
+          ""Name"": ""XUnits"",
+          ""Type"": ""PositionUnitType"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 6
+        },
+        {
+          ""Name"": ""Y"",
+          ""Type"": ""float"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 0
+        },
+        {
+          ""Name"": ""YOrigin"",
+          ""Type"": ""VerticalAlignment"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 1
+        },
+        {
+          ""Name"": ""YUnits"",
+          ""Type"": ""PositionUnitType"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 7
+        }
+      ],
+      ""VariableLists"": [
+        {
+          ""Name"": ""AnimationFrames"",
+          ""Type"": ""string"",
+          ""StringValues"": []
+        },
+        {
+          ""Name"": ""VariableReferences"",
+          ""Type"": ""string"",
+          ""Category"": ""References"",
+          ""StringValues"": []
+        }
+      ]
+    }
+  ],
+  ""Categories"": [
+    {
+      ""Name"": ""ColorCategory"",
+      ""States"": [
+        {
+          ""Name"": ""Black"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 0
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 0
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 0
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""DarkGray"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 70
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 70
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 70
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""Gray"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 130
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 130
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 130
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""LightGray"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 170
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 170
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 170
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""White"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 255
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 255
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 255
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""PrimaryDark"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 137
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 120
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 4
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""Primary"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 177
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 159
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 6
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""PrimaryLight"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 193
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 180
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 74
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""Success"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 48
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 167
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 62
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""Warning"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 25
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 171
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 232
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""Danger"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 41
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 18
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 212
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""Accent"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 138
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 48
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 140
+            }
+          ],
+          ""VariableLists"": []
+        }
+      ]
+    },
+    {
+      ""Name"": ""StyleCategory"",
+      ""States"": [
+        {
+          ""Name"": ""Solid"",
+          ""Variables"": [
+            {
+              ""Name"": ""TextureHeight"",
+              ""Type"": ""int"",
+              ""Category"": ""Source"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 24
+            },
+            {
+              ""Name"": ""TextureLeft"",
+              ""Type"": ""int"",
+              ""Category"": ""Source"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 0
+            },
+            {
+              ""Name"": ""TextureTop"",
+              ""Type"": ""int"",
+              ""Category"": ""Source"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 48
+            },
+            {
+              ""Name"": ""TextureWidth"",
+              ""Type"": ""int"",
+              ""Category"": ""Source"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 24
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""Bordered"",
+          ""Variables"": [
+            {
+              ""Name"": ""TextureHeight"",
+              ""Type"": ""int"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 24
+            },
+            {
+              ""Name"": ""TextureLeft"",
+              ""Type"": ""int"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 24
+            },
+            {
+              ""Name"": ""TextureTop"",
+              ""Type"": ""int"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 48
+            },
+            {
+              ""Name"": ""TextureWidth"",
+              ""Type"": ""int"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 24
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""BracketHorizontal"",
+          ""Variables"": [
+            {
+              ""Name"": ""TextureHeight"",
+              ""Type"": ""int"",
+              ""Category"": ""Source"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 24
+            },
+            {
+              ""Name"": ""TextureLeft"",
+              ""Type"": ""int"",
+              ""Category"": ""Source"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 72
+            },
+            {
+              ""Name"": ""TextureTop"",
+              ""Type"": ""int"",
+              ""Category"": ""Source"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 72
+            },
+            {
+              ""Name"": ""TextureWidth"",
+              ""Type"": ""int"",
+              ""Category"": ""Source"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 24
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""BracketVertical"",
+          ""Variables"": [
+            {
+              ""Name"": ""TextureHeight"",
+              ""Type"": ""int"",
+              ""Category"": ""Source"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 24
+            },
+            {
+              ""Name"": ""TextureLeft"",
+              ""Type"": ""int"",
+              ""Category"": ""Source"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 48
+            },
+            {
+              ""Name"": ""TextureTop"",
+              ""Type"": ""int"",
+              ""Category"": ""Source"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 72
+            },
+            {
+              ""Name"": ""TextureWidth"",
+              ""Type"": ""int"",
+              ""Category"": ""Source"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 24
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""Tab"",
+          ""Variables"": [
+            {
+              ""Name"": ""TextureHeight"",
+              ""Type"": ""int"",
+              ""Category"": ""Source"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 24
+            },
+            {
+              ""Name"": ""TextureLeft"",
+              ""Type"": ""int"",
+              ""Category"": ""Source"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 48
+            },
+            {
+              ""Name"": ""TextureTop"",
+              ""Type"": ""int"",
+              ""Category"": ""Source"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 48
+            },
+            {
+              ""Name"": ""TextureWidth"",
+              ""Type"": ""int"",
+              ""Category"": ""Source"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 24
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""TabBordered"",
+          ""Variables"": [
+            {
+              ""Name"": ""TextureHeight"",
+              ""Type"": ""int"",
+              ""Category"": ""Source"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 24
+            },
+            {
+              ""Name"": ""TextureLeft"",
+              ""Type"": ""int"",
+              ""Category"": ""Source"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 72
+            },
+            {
+              ""Name"": ""TextureTop"",
+              ""Type"": ""int"",
+              ""Category"": ""Source"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 48
+            },
+            {
+              ""Name"": ""TextureWidth"",
+              ""Type"": ""int"",
+              ""Category"": ""Source"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 24
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""Outlined"",
+          ""Variables"": [
+            {
+              ""Name"": ""TextureHeight"",
+              ""Type"": ""int"",
+              ""Category"": ""Source"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 24
+            },
+            {
+              ""Name"": ""TextureLeft"",
+              ""Type"": ""int"",
+              ""Category"": ""Source"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 0
+            },
+            {
+              ""Name"": ""TextureTop"",
+              ""Type"": ""int"",
+              ""Category"": ""Source"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 72
+            },
+            {
+              ""Name"": ""TextureWidth"",
+              ""Type"": ""int"",
+              ""Category"": ""Source"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 24
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""OutlinedHeavy"",
+          ""Variables"": [
+            {
+              ""Name"": ""TextureHeight"",
+              ""Type"": ""int"",
+              ""Category"": ""Source"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 24
+            },
+            {
+              ""Name"": ""TextureLeft"",
+              ""Type"": ""int"",
+              ""Category"": ""Source"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 24
+            },
+            {
+              ""Name"": ""TextureTop"",
+              ""Type"": ""int"",
+              ""Category"": ""Source"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 72
+            },
+            {
+              ""Name"": ""TextureWidth"",
+              ""Type"": ""int"",
+              ""Category"": ""Source"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 24
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""Panel"",
+          ""Variables"": [
+            {
+              ""Name"": ""TextureHeight"",
+              ""Type"": ""int"",
+              ""Category"": ""Source"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 24
+            },
+            {
+              ""Name"": ""TextureLeft"",
+              ""Type"": ""int"",
+              ""Category"": ""Source"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 96
+            },
+            {
+              ""Name"": ""TextureTop"",
+              ""Type"": ""int"",
+              ""Category"": ""Source"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 48
+            },
+            {
+              ""Name"": ""TextureWidth"",
+              ""Type"": ""int"",
+              ""Category"": ""Source"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 24
+            }
+          ],
+          ""VariableLists"": []
+        }
+      ]
+    }
+  ],
+  ""Instances"": [],
+  ""Events"": [],
+  ""Behaviors"": [],
+  ""VariablesHiddenFromInstances"": []
+}",
+            @"{
+  ""Name"": ""Polygon"",
+  ""States"": [
+    {
+      ""Name"": ""Default"",
+      ""Variables"": [
+        {
+          ""Name"": ""Alpha"",
+          ""Type"": ""int"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 255
+        },
+        {
+          ""Name"": ""Blue"",
+          ""Type"": ""int"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 255
+        },
+        {
+          ""Name"": ""ExposeChildrenEvents"",
+          ""Type"": ""bool"",
+          ""Category"": ""Behavior"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""Green"",
+          ""Type"": ""int"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 255
+        },
+        {
+          ""Name"": ""Guide"",
+          ""Type"": ""string"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""HasEvents"",
+          ""Type"": ""bool"",
+          ""Category"": ""Behavior"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""IgnoredByParentSize"",
+          ""Type"": ""bool"",
+          ""Category"": ""Parent"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""IsOverrideInCodeGen"",
+          ""Type"": ""bool"",
+          ""Category"": ""Xamarin Forms"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""IsXamarinFormsControl"",
+          ""Type"": ""bool"",
+          ""Category"": ""Xamarin Forms"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""Parent"",
+          ""Type"": ""string"",
+          ""Category"": ""Parent"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""Red"",
+          ""Type"": ""int"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 255
+        },
+        {
+          ""Name"": ""Rotation"",
+          ""Type"": ""float"",
+          ""Category"": ""Flip and Rotation"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 0
+        },
+        {
+          ""Name"": ""State"",
+          ""Type"": ""State"",
+          ""Category"": ""States and Visibility"",
+          ""ValueAsString"": ""Default""
+        },
+        {
+          ""Name"": ""Visible"",
+          ""Type"": ""bool"",
+          ""Category"": ""States and Visibility"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": true
+        },
+        {
+          ""Name"": ""X"",
+          ""Type"": ""float"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 0
+        },
+        {
+          ""Name"": ""XOrigin"",
+          ""Type"": ""HorizontalAlignment"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""XUnits"",
+          ""Type"": ""PositionUnitType"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""Y"",
+          ""Type"": ""float"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 0
+        },
+        {
+          ""Name"": ""YOrigin"",
+          ""Type"": ""VerticalAlignment"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""YUnits"",
+          ""Type"": ""PositionUnitType"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 1
+        }
+      ],
+      ""VariableLists"": [
+        {
+          ""Name"": ""Points"",
+          ""Type"": ""Vector2"",
+          ""Category"": ""Points"",
+          ""Vector2Values"": [
+            {
+              ""X"": -32,
+              ""Y"": -32
+            },
+            {
+              ""X"": 32,
+              ""Y"": -32
+            },
+            {
+              ""X"": 32,
+              ""Y"": 32
+            },
+            {
+              ""X"": -32,
+              ""Y"": 32
+            },
+            {
+              ""X"": -32,
+              ""Y"": -32
+            }
+          ]
+        },
+        {
+          ""Name"": ""VariableReferences"",
+          ""Type"": ""string"",
+          ""Category"": ""References"",
+          ""StringValues"": []
+        }
+      ]
+    }
+  ],
+  ""Categories"": [],
+  ""Instances"": [],
+  ""Events"": [],
+  ""Behaviors"": [],
+  ""VariablesHiddenFromInstances"": []
+}",
+            @"{
+  ""Name"": ""Rectangle"",
+  ""States"": [
+    {
+      ""Name"": ""Default"",
+      ""Variables"": [
+        {
+          ""Name"": ""Alpha"",
+          ""Type"": ""int"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 255
+        },
+        {
+          ""Name"": ""Blue"",
+          ""Type"": ""int"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 255
+        },
+        {
+          ""Name"": ""ExposeChildrenEvents"",
+          ""Type"": ""bool"",
+          ""Category"": ""Behavior"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""Green"",
+          ""Type"": ""int"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 255
+        },
+        {
+          ""Name"": ""Guide"",
+          ""Type"": ""string"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""HasEvents"",
+          ""Type"": ""bool"",
+          ""Category"": ""Behavior"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""Height"",
+          ""Type"": ""float"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 16
+        },
+        {
+          ""Name"": ""HeightUnits"",
+          ""Type"": ""DimensionUnitType"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""IgnoredByParentSize"",
+          ""Type"": ""bool"",
+          ""Category"": ""Parent"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""IsOverrideInCodeGen"",
+          ""Type"": ""bool"",
+          ""Category"": ""Xamarin Forms"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""IsXamarinFormsControl"",
+          ""Type"": ""bool"",
+          ""Category"": ""Xamarin Forms"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""MaxHeight"",
+          ""Type"": ""float?"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""MaxWidth"",
+          ""Type"": ""float?"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""MinHeight"",
+          ""Type"": ""float?"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""MinWidth"",
+          ""Type"": ""float?"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""Parent"",
+          ""Type"": ""string"",
+          ""Category"": ""Parent"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""Red"",
+          ""Type"": ""int"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 255
+        },
+        {
+          ""Name"": ""Rotation"",
+          ""Type"": ""float"",
+          ""Category"": ""Flip and Rotation"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 0
+        },
+        {
+          ""Name"": ""State"",
+          ""Type"": ""State"",
+          ""Category"": ""States and Visibility"",
+          ""ValueAsString"": ""Default""
+        },
+        {
+          ""Name"": ""Visible"",
+          ""Type"": ""bool"",
+          ""Category"": ""States and Visibility"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": true
+        },
+        {
+          ""Name"": ""Width"",
+          ""Type"": ""float"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 16
+        },
+        {
+          ""Name"": ""WidthUnits"",
+          ""Type"": ""DimensionUnitType"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""X"",
+          ""Type"": ""float"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 0
+        },
+        {
+          ""Name"": ""XOrigin"",
+          ""Type"": ""HorizontalAlignment"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""XUnits"",
+          ""Type"": ""PositionUnitType"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""Y"",
+          ""Type"": ""float"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 0
+        },
+        {
+          ""Name"": ""YOrigin"",
+          ""Type"": ""VerticalAlignment"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""YUnits"",
+          ""Type"": ""PositionUnitType"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 1
+        }
+      ],
+      ""VariableLists"": [
+        {
+          ""Name"": ""VariableReferences"",
+          ""Type"": ""string"",
+          ""Category"": ""References"",
+          ""StringValues"": []
+        }
+      ]
+    }
+  ],
+  ""Categories"": [],
+  ""Instances"": [],
+  ""Events"": [],
+  ""Behaviors"": [],
+  ""VariablesHiddenFromInstances"": []
+}",
+            @"{
+  ""Name"": ""Sprite"",
+  ""States"": [
+    {
+      ""Name"": ""Default"",
+      ""Variables"": [
+        {
+          ""Name"": ""Alpha"",
+          ""Type"": ""int"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 255
+        },
+        {
+          ""Name"": ""Animate"",
+          ""Type"": ""bool"",
+          ""Category"": ""Animation"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""Blend"",
+          ""Type"": ""Blend"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""Blue"",
+          ""Type"": ""int"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 255
+        },
+        {
+          ""Name"": ""ColorCategoryState"",
+          ""Type"": ""ColorCategory""
+        },
+        {
+          ""Name"": ""CurrentChainName"",
+          ""Type"": ""string"",
+          ""Category"": ""Animation"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""Custom Texture Coordinates"",
+          ""Type"": ""bool"",
+          ""Category"": ""Source"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""ExposeChildrenEvents"",
+          ""Type"": ""bool"",
+          ""Category"": ""Behavior"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""FlipHorizontal"",
+          ""Type"": ""bool"",
+          ""Category"": ""Flip and Rotation"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""FlipVertical"",
+          ""Type"": ""bool"",
+          ""Category"": ""Flip and Rotation"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""Green"",
+          ""Type"": ""int"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 255
+        },
+        {
+          ""Name"": ""Guide"",
+          ""Type"": ""string"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""HasEvents"",
+          ""Type"": ""bool"",
+          ""Category"": ""Behavior"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""Height"",
+          ""Type"": ""float"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 100
+        },
+        {
+          ""Name"": ""HeightUnits"",
+          ""Type"": ""DimensionUnitType"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 3
+        },
+        {
+          ""Name"": ""IgnoredByParentSize"",
+          ""Type"": ""bool"",
+          ""Category"": ""Parent"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""IsOverrideInCodeGen"",
+          ""Type"": ""bool"",
+          ""Category"": ""Xamarin Forms"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""IsXamarinFormsControl"",
+          ""Type"": ""bool"",
+          ""Category"": ""Xamarin Forms"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""MaxHeight"",
+          ""Type"": ""float?"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""MaxWidth"",
+          ""Type"": ""float?"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""MinHeight"",
+          ""Type"": ""float?"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""MinWidth"",
+          ""Type"": ""float?"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""Parent"",
+          ""Type"": ""string"",
+          ""Category"": ""Parent"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""Red"",
+          ""Type"": ""int"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 255
+        },
+        {
+          ""Name"": ""Rotation"",
+          ""Type"": ""float"",
+          ""Category"": ""Flip and Rotation"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 0
+        },
+        {
+          ""Name"": ""SourceFile"",
+          ""Type"": ""string"",
+          ""Category"": ""Source"",
+          ""SetsValue"": true,
+          ""IsFile"": true,
+          ""ValueAsString"": """"
+        },
+        {
+          ""Name"": ""State"",
+          ""Type"": ""State"",
+          ""Category"": ""States and Visibility"",
+          ""ValueAsString"": ""Default""
+        },
+        {
+          ""Name"": ""TextureAddress"",
+          ""Type"": ""TextureAddress"",
+          ""Category"": ""Source"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""TextureHeight"",
+          ""Type"": ""int"",
+          ""Category"": ""Source"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""TextureHeightScale"",
+          ""Type"": ""float"",
+          ""Category"": ""Source"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 0
+        },
+        {
+          ""Name"": ""TextureLeft"",
+          ""Type"": ""int"",
+          ""Category"": ""Source"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""TextureTop"",
+          ""Type"": ""int"",
+          ""Category"": ""Source"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""TextureWidth"",
+          ""Type"": ""int"",
+          ""Category"": ""Source"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""TextureWidthScale"",
+          ""Type"": ""float"",
+          ""Category"": ""Source"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 0
+        },
+        {
+          ""Name"": ""Visible"",
+          ""Type"": ""bool"",
+          ""Category"": ""States and Visibility"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": true
+        },
+        {
+          ""Name"": ""Width"",
+          ""Type"": ""float"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 100
+        },
+        {
+          ""Name"": ""WidthUnits"",
+          ""Type"": ""DimensionUnitType"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 3
+        },
+        {
+          ""Name"": ""Wrap"",
+          ""Type"": ""bool"",
+          ""Category"": ""Source"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""X"",
+          ""Type"": ""float"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 0
+        },
+        {
+          ""Name"": ""XOrigin"",
+          ""Type"": ""HorizontalAlignment"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""XUnits"",
+          ""Type"": ""PositionUnitType"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""Y"",
+          ""Type"": ""float"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 0
+        },
+        {
+          ""Name"": ""YOrigin"",
+          ""Type"": ""VerticalAlignment"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""YUnits"",
+          ""Type"": ""PositionUnitType"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 1
+        }
+      ],
+      ""VariableLists"": [
+        {
+          ""Name"": ""AnimationFrames"",
+          ""Type"": ""string"",
+          ""Category"": ""Animation"",
+          ""StringValues"": []
+        },
+        {
+          ""Name"": ""VariableReferences"",
+          ""Type"": ""string"",
+          ""Category"": ""References"",
+          ""StringValues"": []
+        }
+      ]
+    }
+  ],
+  ""Categories"": [
+    {
+      ""Name"": ""ColorCategory"",
+      ""States"": [
+        {
+          ""Name"": ""Black"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 0
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 0
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 0
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""DarkGray"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 70
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 70
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 70
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""Gray"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 130
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 130
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 130
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""LightGray"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 170
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 170
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 170
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""White"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 255
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 255
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 255
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""PrimaryDark"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 137
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 120
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 4
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""Primary"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 177
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 159
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 6
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""PrimaryLight"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 193
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 180
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 74
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""Success"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 48
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 167
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 62
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""Warning"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 25
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 171
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 232
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""Danger"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 41
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 18
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 212
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""Accent"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 138
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 48
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 140
+            }
+          ],
+          ""VariableLists"": []
+        }
+      ]
+    }
+  ],
+  ""Instances"": [],
+  ""Events"": [],
+  ""Behaviors"": [],
+  ""VariablesHiddenFromInstances"": []
+}",
+            @"{
+  ""Name"": ""Text"",
+  ""States"": [
+    {
+      ""Name"": ""Default"",
+      ""Variables"": [
+        {
+          ""Name"": ""Alpha"",
+          ""Type"": ""int"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 255
+        },
+        {
+          ""Name"": ""Blue"",
+          ""Type"": ""int"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""ColorCategoryState"",
+          ""Type"": ""ColorCategory""
+        },
+        {
+          ""Name"": ""CustomFontFile"",
+          ""Type"": ""string"",
+          ""Category"": ""Font"",
+          ""SetsValue"": true,
+          ""IsFile"": true,
+          ""ValueAsString"": """"
+        },
+        {
+          ""Name"": ""ExposeChildrenEvents"",
+          ""Type"": ""bool"",
+          ""Category"": ""Behavior"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""Font"",
+          ""Type"": ""string"",
+          ""Category"": ""Font"",
+          ""SetsValue"": true,
+          ""IsFont"": true,
+          ""ValueAsString"": ""Arial""
+        },
+        {
+          ""Name"": ""FontScale"",
+          ""Type"": ""float"",
+          ""Category"": ""Font"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 1
+        },
+        {
+          ""Name"": ""FontSize"",
+          ""Type"": ""int"",
+          ""Category"": ""Font"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 12
+        },
+        {
+          ""Name"": ""Green"",
+          ""Type"": ""int"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""Guide"",
+          ""Type"": ""string"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""HasEvents"",
+          ""Type"": ""bool"",
+          ""Category"": ""Behavior"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""Height"",
+          ""Type"": ""float"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 0
+        },
+        {
+          ""Name"": ""HeightUnits"",
+          ""Type"": ""DimensionUnitType"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 4
+        },
+        {
+          ""Name"": ""HorizontalAlignment"",
+          ""Type"": ""HorizontalAlignment"",
+          ""Category"": ""Text"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""IgnoredByParentSize"",
+          ""Type"": ""bool"",
+          ""Category"": ""Parent"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""IsBold"",
+          ""Type"": ""bool"",
+          ""Category"": ""Font"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""IsItalic"",
+          ""Type"": ""bool"",
+          ""Category"": ""Font"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""IsOverrideInCodeGen"",
+          ""Type"": ""bool"",
+          ""Category"": ""Xamarin Forms"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""IsXamarinFormsControl"",
+          ""Type"": ""bool"",
+          ""Category"": ""Xamarin Forms"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""LineHeightMultiplier"",
+          ""Type"": ""float"",
+          ""Category"": ""Text"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 1
+        },
+        {
+          ""Name"": ""MaxHeight"",
+          ""Type"": ""float?"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""MaxLettersToShow"",
+          ""Type"": ""int?"",
+          ""Category"": ""Text"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""MaxNumberOfLines"",
+          ""Type"": ""int?"",
+          ""Category"": ""Text"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""MaxWidth"",
+          ""Type"": ""float?"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""MinHeight"",
+          ""Type"": ""float?"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""MinWidth"",
+          ""Type"": ""float?"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""OutlineThickness"",
+          ""Type"": ""int"",
+          ""Category"": ""Font"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""Parent"",
+          ""Type"": ""string"",
+          ""Category"": ""Parent"",
+          ""SetsValue"": true
+        },
+        {
+          ""Name"": ""Red"",
+          ""Type"": ""int"",
+          ""Category"": ""Rendering"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""Rotation"",
+          ""Type"": ""float"",
+          ""Category"": ""Flip and Rotation"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 0
+        },
+        {
+          ""Name"": ""State"",
+          ""Type"": ""State"",
+          ""Category"": ""States and Visibility"",
+          ""SetsValue"": true,
+          ""ValueAsString"": ""Default""
+        },
+        {
+          ""Name"": ""StyleCategoryState"",
+          ""Type"": ""StyleCategory""
+        },
+        {
+          ""Name"": ""Text"",
+          ""Type"": ""string"",
+          ""Category"": ""Text"",
+          ""SetsValue"": true,
+          ""ValueAsString"": ""Hello""
+        },
+        {
+          ""Name"": ""TextOverflowHorizontalMode"",
+          ""Type"": ""TextOverflowHorizontalMode"",
+          ""Category"": ""Text"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""TextOverflowVerticalMode"",
+          ""Type"": ""TextOverflowVerticalMode"",
+          ""Category"": ""Text"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""UseCustomFont"",
+          ""Type"": ""bool"",
+          ""Category"": ""Font"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": false
+        },
+        {
+          ""Name"": ""UseFontSmoothing"",
+          ""Type"": ""bool"",
+          ""Category"": ""Font"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": true
+        },
+        {
+          ""Name"": ""VerticalAlignment"",
+          ""Type"": ""VerticalAlignment"",
+          ""Category"": ""Text"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""Visible"",
+          ""Type"": ""bool"",
+          ""Category"": ""States and Visibility"",
+          ""SetsValue"": true,
+          ""ValueAsBool"": true
+        },
+        {
+          ""Name"": ""Width"",
+          ""Type"": ""float"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 0
+        },
+        {
+          ""Name"": ""WidthUnits"",
+          ""Type"": ""DimensionUnitType"",
+          ""Category"": ""Dimensions"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 4
+        },
+        {
+          ""Name"": ""X"",
+          ""Type"": ""float"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 0
+        },
+        {
+          ""Name"": ""XOrigin"",
+          ""Type"": ""HorizontalAlignment"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""XUnits"",
+          ""Type"": ""PositionUnitType"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""Y"",
+          ""Type"": ""float"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsFloat"": 0
+        },
+        {
+          ""Name"": ""YOrigin"",
+          ""Type"": ""VerticalAlignment"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 0
+        },
+        {
+          ""Name"": ""YUnits"",
+          ""Type"": ""PositionUnitType"",
+          ""Category"": ""Position"",
+          ""SetsValue"": true,
+          ""ValueAsInt"": 1
+        }
+      ],
+      ""VariableLists"": [
+        {
+          ""Name"": ""VariableReferences"",
+          ""Type"": ""string"",
+          ""Category"": ""References"",
+          ""StringValues"": []
+        }
+      ]
+    }
+  ],
+  ""Categories"": [
+    {
+      ""Name"": ""ColorCategory"",
+      ""States"": [
+        {
+          ""Name"": ""Black"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 0
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 0
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 0
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""DarkGray"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 70
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 70
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 70
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""Gray"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 130
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 130
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 130
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""LightGray"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 170
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 170
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 170
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""White"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 255
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 255
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 255
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""PrimaryDark"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 137
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 120
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 4
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""Primary"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 177
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 159
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 6
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""PrimaryLight"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 193
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 180
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 74
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""Success"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 48
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 167
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 62
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""Warning"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 25
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 171
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 232
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""Danger"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 41
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 18
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 212
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""Accent"",
+          ""Variables"": [
+            {
+              ""Name"": ""Blue"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 138
+            },
+            {
+              ""Name"": ""Green"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 48
+            },
+            {
+              ""Name"": ""Red"",
+              ""Type"": ""int"",
+              ""Category"": ""Rendering"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 140
+            }
+          ],
+          ""VariableLists"": []
+        }
+      ]
+    },
+    {
+      ""Name"": ""StyleCategory"",
+      ""States"": [
+        {
+          ""Name"": ""Tiny"",
+          ""Variables"": [
+            {
+              ""Name"": ""FontSize"",
+              ""Type"": ""int"",
+              ""Category"": ""Font"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 10
+            },
+            {
+              ""Name"": ""IsBold"",
+              ""Type"": ""bool"",
+              ""Category"": ""Font"",
+              ""SetsValue"": true,
+              ""ValueAsBool"": false
+            },
+            {
+              ""Name"": ""IsItalic"",
+              ""Type"": ""bool"",
+              ""Category"": ""Font"",
+              ""SetsValue"": true,
+              ""ValueAsBool"": false
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""Small"",
+          ""Variables"": [
+            {
+              ""Name"": ""FontSize"",
+              ""Type"": ""int"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 12
+            },
+            {
+              ""Name"": ""IsBold"",
+              ""Type"": ""bool"",
+              ""Category"": ""Font"",
+              ""SetsValue"": true,
+              ""ValueAsBool"": false
+            },
+            {
+              ""Name"": ""IsItalic"",
+              ""Type"": ""bool"",
+              ""Category"": ""Font"",
+              ""SetsValue"": true,
+              ""ValueAsBool"": false
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""Normal"",
+          ""Variables"": [
+            {
+              ""Name"": ""FontSize"",
+              ""Type"": ""int"",
+              ""Category"": ""Font"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 14
+            },
+            {
+              ""Name"": ""IsBold"",
+              ""Type"": ""bool"",
+              ""Category"": ""Font"",
+              ""SetsValue"": true,
+              ""ValueAsBool"": false
+            },
+            {
+              ""Name"": ""IsItalic"",
+              ""Type"": ""bool"",
+              ""Category"": ""Font"",
+              ""SetsValue"": true,
+              ""ValueAsBool"": false
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""Emphasis"",
+          ""Variables"": [
+            {
+              ""Name"": ""FontSize"",
+              ""Type"": ""int"",
+              ""Category"": ""Font"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 14
+            },
+            {
+              ""Name"": ""IsBold"",
+              ""Type"": ""bool"",
+              ""Category"": ""Font"",
+              ""SetsValue"": true,
+              ""ValueAsBool"": false
+            },
+            {
+              ""Name"": ""IsItalic"",
+              ""Type"": ""bool"",
+              ""SetsValue"": true,
+              ""ValueAsBool"": true
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""Strong"",
+          ""Variables"": [
+            {
+              ""Name"": ""FontSize"",
+              ""Type"": ""int"",
+              ""Category"": ""Font"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 14
+            },
+            {
+              ""Name"": ""IsBold"",
+              ""Type"": ""bool"",
+              ""SetsValue"": true,
+              ""ValueAsBool"": true
+            },
+            {
+              ""Name"": ""IsItalic"",
+              ""Type"": ""bool"",
+              ""Category"": ""Font"",
+              ""SetsValue"": true,
+              ""ValueAsBool"": false
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""H3"",
+          ""Variables"": [
+            {
+              ""Name"": ""FontSize"",
+              ""Type"": ""int"",
+              ""Category"": ""Font"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 16
+            },
+            {
+              ""Name"": ""IsBold"",
+              ""Type"": ""bool"",
+              ""Category"": ""Font"",
+              ""SetsValue"": true,
+              ""ValueAsBool"": true
+            },
+            {
+              ""Name"": ""IsItalic"",
+              ""Type"": ""bool"",
+              ""Category"": ""Font"",
+              ""SetsValue"": true,
+              ""ValueAsBool"": false
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""H2"",
+          ""Variables"": [
+            {
+              ""Name"": ""FontSize"",
+              ""Type"": ""int"",
+              ""Category"": ""Font"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 18
+            },
+            {
+              ""Name"": ""IsBold"",
+              ""Type"": ""bool"",
+              ""Category"": ""Font"",
+              ""SetsValue"": true,
+              ""ValueAsBool"": true
+            },
+            {
+              ""Name"": ""IsItalic"",
+              ""Type"": ""bool"",
+              ""Category"": ""Font"",
+              ""SetsValue"": true,
+              ""ValueAsBool"": false
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""H1"",
+          ""Variables"": [
+            {
+              ""Name"": ""FontSize"",
+              ""Type"": ""int"",
+              ""Category"": ""Font"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 22
+            },
+            {
+              ""Name"": ""IsBold"",
+              ""Type"": ""bool"",
+              ""Category"": ""Font"",
+              ""SetsValue"": true,
+              ""ValueAsBool"": true
+            },
+            {
+              ""Name"": ""IsItalic"",
+              ""Type"": ""bool"",
+              ""Category"": ""Font"",
+              ""SetsValue"": true,
+              ""ValueAsBool"": false
+            }
+          ],
+          ""VariableLists"": []
+        },
+        {
+          ""Name"": ""Title"",
+          ""Variables"": [
+            {
+              ""Name"": ""FontSize"",
+              ""Type"": ""int"",
+              ""Category"": ""Font"",
+              ""SetsValue"": true,
+              ""ValueAsInt"": 28
+            },
+            {
+              ""Name"": ""IsBold"",
+              ""Type"": ""bool"",
+              ""Category"": ""Font"",
+              ""SetsValue"": true,
+              ""ValueAsBool"": true
+            },
+            {
+              ""Name"": ""IsItalic"",
+              ""Type"": ""bool"",
+              ""Category"": ""Font"",
+              ""SetsValue"": true,
+              ""ValueAsBool"": false
+            }
+          ],
+          ""VariableLists"": []
+        }
+      ]
+    }
+  ],
+  ""Instances"": [],
+  ""Events"": [],
+  ""Behaviors"": [],
+  ""VariablesHiddenFromInstances"": []
+}",
+        };
+        List<StandardElementSave> standards = new List<StandardElementSave>(standardsJson.Length);
+        foreach (string json in standardsJson)
+        {
+            standards.Add(GumJsonFileSerializer.DeserializeElement<StandardElementSave>(json));
+        }
         foreach (StandardElementSave standard in standards)
         {
             standard.Initialize(defaultState: null, tolerateMissingDefaultStates: true);

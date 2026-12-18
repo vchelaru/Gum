@@ -6,6 +6,7 @@ using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Forms;
 using Gum.Forms.Controls;
+using Gum.GueDeriving;
 using Gum.Wireframe;
 using GumRuntime;
 using Microsoft.Xna.Framework;
@@ -176,11 +177,24 @@ try
             $"Native AOT - expected X = 9 and Y = 9, got X = {referenceVisual.X} and Y = {referenceVisual.Y}.");
     }
 
+    // KernSmith finds its FreeType rasterizer by reflection, which Native AOT trims. A failed rasterizer
+    // makes the text fall back to another font that still draws, so check the font is from KernSmith's atlas.
+    TextRuntime kernSmithText = new TextRuntime { FontSize = 37, Text = "KernSmith" };
+    Texture2D? kernSmithTexture = kernSmithText.Typeface?.Texture;
+    if (CustomSetPropertyOnRenderable.InMemoryFontCreator is not KernSmith.Gum.KernSmithFontCreator kernSmithCreator
+        || kernSmithTexture == null
+        || !kernSmithCreator.AtlasPages.Contains(kernSmithTexture))
+    {
+        throw new InvalidOperationException(
+            "Text with UseKernSmith() did not use a KernSmith atlas font under Native AOT " +
+            "(is the rasterizer backend registered?).");
+    }
+
     Console.WriteLine(
         "[native-aot-smoke] PASS: GumService.Initialize loaded a real .gumj project " +
         $"({loadedProject.StandardElements.Count} standard element(s), {loadedProject.Components.Count} component(s)) " +
-        "under Native AOT with a real GraphicsDevice, built a registered runtime type reflectively, and " +
-        "applied a Behavior-declared FormsProperty onto a live Forms control reflectively.");
+        "under Native AOT with a real GraphicsDevice, built a registered runtime type reflectively, " +
+        "applied a Behavior-declared FormsProperty onto a live Forms control reflectively, and rasterized a KernSmith font.");
     return 0;
 }
 catch (Exception ex)
@@ -206,6 +220,7 @@ sealed class SmokeGame : Game
     {
         base.Initialize();
         LoadedProject = GumService.Default.Initialize(this, "GumProject/GumProject.gumj");
+        GumService.Default.UseKernSmith();
     }
 
     protected override void Draw(GameTime gameTime)

@@ -139,7 +139,7 @@ jobs:
             # - avalonia: the tool, its shared logic and the core libraries it compiles. Not MonoGameGum
             #   or the host runtimes, which the head also references: a break there that only the head's
             #   own build would catch waits for the full run (accepted fast-mode trade-off).
-            # - aot: exactly the NativeAotSmoke.Harness reference closure (MonoGameGum and the core libs).
+            # - aot: exactly the NativeAotSmoke.Harness reference closure (MonoGameGum, KernSmith and the core libs).
             # - gencode: the generator and CLI, the harness projects, the runtimes they compile against
             #   and the themes. Broad on purpose; it is off the critical path (about 4 minutes).
             # Every filter also fires on root build files and anything under .github.
@@ -187,6 +187,8 @@ jobs:
               - 'Gum/Wireframe/**'
               - 'Tools/Gum.ProjectServices/**'
               - 'Tools/Gum.Analyzers/**'
+              - 'Integrations/KernSmith/KernSmith.GumCommon/**'
+              - 'Integrations/KernSmith/KernSmith.MonoGameGum/**'
               - 'Tests/NativeAotSmoke.Harness/**'
               - 'GumCoreShared.projitems'
               - '*.props'
@@ -361,7 +363,7 @@ jobs:
   # before System32).
   #
   # Needs neither the FNA submodule nor mobile workloads - the harness only references
-  # MonoGameGum/GumCommon, and mobile TFMs are opt-in (IncludeIOS/IncludeAndroid), so restore
+  # MonoGameGum/GumCommon and KernSmith.MonoGameGum, and mobile TFMs are opt-in (IncludeIOS/IncludeAndroid), so restore
   # stays on just net8.0 with no flags needed.
   Native-AOT-Smoke:
     needs: Changes

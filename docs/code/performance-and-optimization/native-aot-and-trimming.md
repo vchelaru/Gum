@@ -9,12 +9,12 @@ Everything else works without extra configuration. You do not need `TrimmerRootA
 
 ## Convert your project to JSON
 
-`XmlSerializer` relies on runtime code generation, which Native AOT does not allow, so an XML project (`.gumx`) crashes while loading. The JSON format exists for this reason, and conversion is explicit and non-destructive, leaving your XML files untouched.
+`XmlSerializer` relies on runtime code generation, which Native AOT does not allow, so loading an XML project (`.gumx`) throws an error naming the file. The JSON format exists for this reason, and conversion is explicit and non-destructive, leaving your XML files untouched.
 
 From the command line:
 
 ```
-gumcli convert-to-json MyProject.gumj
+gumcli convert-to-json MyProject.gumx
 ```
 
 Or in the Gum tool, use **Content** and then **Convert to JSON**.
