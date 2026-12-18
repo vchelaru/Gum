@@ -364,7 +364,7 @@ public class VariableScenarioTests
     [AvaloniaFact]
     [Trait("Feature", "COMBO-015")]
     [Trait("Feature", "EDIT-001")]
-    public void UndoAcrossAnElementSwitch_UndoesOnlyTheSelectedElementsEdit()
+    public void UndoAcrossAnElementSwitch_UndoesTheNewestEdit_AndSelectsItsElement()
     {
         using ProjectTreeHarness tree = new ProjectTreeHarness();
         tree.Project.AddComponent("Panel");
@@ -378,16 +378,25 @@ public class VariableScenarioTests
         grid.TypeAndEnter("Width", "310");
         tree.Click(tree.NodeFor(Component(tree, "Button")));
 
+        // The project has one history: Ctrl+Z undoes Panel's edit, the newest, and selects Panel.
         tree.Undo();
-        VariableGridHarness.StoredValue(Component(tree, "Button"), "Width").ShouldBeNull();
-        VariableGridHarness.StoredValue(Component(tree, "Panel"), "Width").ShouldBe(310f);
-        grid.FieldText("Width").ShouldNotBe("120");
-
-        tree.Click(tree.NodeFor(Component(tree, "Panel")));
-        grid.FieldText("Width").ShouldBe("310");
-        tree.Undo();
+        tree.SelectedState.SelectedElement.ShouldBeSameAs(Component(tree, "Panel"));
         VariableGridHarness.StoredValue(Component(tree, "Panel"), "Width").ShouldBeNull();
-        tree.SnapshotFiles().ShouldMatch(start, "undoing in each element should restore the files");
+        VariableGridHarness.StoredValue(Component(tree, "Button"), "Width").ShouldBe(120f);
+        grid.FieldText("Width").ShouldNotBe("310");
+
+        tree.Undo();
+        tree.SelectedState.SelectedElement.ShouldBeSameAs(Component(tree, "Button"));
+        VariableGridHarness.StoredValue(Component(tree, "Button"), "Width").ShouldBeNull();
+        tree.SnapshotFiles().ShouldMatch(start, "undoing every step should restore the files");
+
+        // Redo is global too: with Panel selected, Ctrl+Y redoes Button's edit, the oldest undone, and selects Button.
+        tree.Click(tree.NodeFor(Component(tree, "Panel")));
+        tree.Redo();
+        tree.SelectedState.SelectedElement.ShouldBeSameAs(Component(tree, "Button"));
+        VariableGridHarness.StoredValue(Component(tree, "Button"), "Width").ShouldBe(120f);
+        VariableGridHarness.StoredValue(Component(tree, "Panel"), "Width").ShouldBeNull();
+        grid.FieldText("Width").ShouldBe("120");
 
         tree.AssertOracles();
     }

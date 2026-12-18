@@ -652,6 +652,8 @@ public class ComboScenarioTests
         tree.Project.AddComponent("Button");
         tree.SaveAll();
         ProjectFileSnapshot start = tree.SnapshotFiles();
+        // The behavior's setup above is in the project's one history too; the scenario undoes back to here.
+        int startIndex = tree.UndoManager.History.UndoIndex;
         AddObject(tree, Component(tree, "Button"), "Text", "Label");
         tree.Click(tree.NodeFor(Component(tree, "Button")));
 
@@ -693,9 +695,17 @@ public class ComboScenarioTests
         states.Shown().ShouldBe(new[] { "Looks: " });
         ProjectFileSnapshot finished = tree.SnapshotFiles();
 
-        List<(string Element, int Steps)> undone = UndoEverything(tree, Component(tree, "Button"));
+        int steps = 0;
+        while (tree.UndoManager.History.UndoIndex > startIndex)
+        {
+            tree.Undo();
+            steps++;
+        }
         tree.SnapshotFiles().ShouldMatch(start, "undoing every step in Button should restore the files");
-        RedoEverything(tree, undone);
+        for (int i = 0; i < steps; i++)
+        {
+            tree.Redo();
+        }
         tree.SnapshotFiles().ShouldMatch(finished, "redoing every step in Button should restore the finished files");
 
         tree.AssertOracles();
@@ -835,8 +845,9 @@ public class ComboScenarioTests
 
 
     /// <summary>
-    /// Selects each element in turn and presses Ctrl+Z until it has nothing left to undo (undo
-    /// history is per element). Returns how many steps each element undid, for <see cref="RedoEverything"/>.
+    /// Selects each element in turn and presses Ctrl+Z until it has nothing left to undo. The project has one
+    /// history, so the first element undoes every step and the rest none. Returns how many steps each element undid,
+    /// for <see cref="RedoEverything"/>.
     /// </summary>
     private static List<(string Element, int Steps)> UndoEverything(ProjectTreeHarness tree, params ElementSave[] elements)
     {

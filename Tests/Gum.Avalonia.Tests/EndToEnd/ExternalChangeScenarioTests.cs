@@ -441,14 +441,7 @@ public class ExternalChangeScenarioTests
             fileChanges.ReactToFileChanged(new FilePath(stylesFile));
             tree.ThrowIfCrashed();
 
-            if (theme != null)
-            {
-                tree.Click(tree.NodeFor(Component(tree, "Theme")));
-                tree.Undo();
-                VariableGridHarness.StoredValue(Component(tree, "Theme"), "Width").ShouldBeNull();
-                VariableGridHarness.StoredValue(Component(tree, "Theme"), "Primary.FillRed").ShouldBe(200);
-                ReadFillRed<ComponentSave>(themeFile, "Primary.FillRed").ShouldBe(200);
-            }
+            // One history: the button's edit is the newest, so it undoes first, then the theme's.
             tree.Click(tree.NodeFor(Component(tree, "ButtonStandard")));
             tree.Undo();
 
@@ -457,6 +450,13 @@ public class ExternalChangeScenarioTests
             VariableGridHarness.StoredValue(undone, "Width").ShouldBeNull();
             VariableGridHarness.StoredValue(undone, "Background.Red").ShouldBe(200);
             ReadFillRed<ComponentSave>(buttonFile, "Background.Red").ShouldBe(200);
+            if (theme != null)
+            {
+                tree.Undo();
+                VariableGridHarness.StoredValue(Component(tree, "Theme"), "Width").ShouldBeNull();
+                VariableGridHarness.StoredValue(Component(tree, "Theme"), "Primary.FillRed").ShouldBe(200);
+                ReadFillRed<ComponentSave>(themeFile, "Primary.FillRed").ShouldBe(200);
+            }
         }
         finally
         {
