@@ -94,10 +94,6 @@ Apos.Shapes / Apos.Shapes.KNI — Copyright (c) 2021 Jean-David Moisan
     https://github.com/Apostolique/Apos.Shapes
     NuGet: Apos.Shapes, Apos.Shapes.KNI
 
-BrotliSharpLib — Copyright (c) 2017-2019 master131
-    https://github.com/master131/BrotliSharpLib
-    NuGet: BrotliSharpLib
-
 CommunityToolkit.Mvvm — (c) .NET Foundation and Contributors
     https://github.com/CommunityToolkit/dotnet
     NuGet: CommunityToolkit.Mvvm
@@ -167,10 +163,6 @@ ShadowDusk (Compiler / Core / GLSL / HLSL / ShaderToy / SkSL) — Copyright (c) 
         ShadowDusk.HLSL, ShadowDusk.ShaderToy, ShadowDusk.SkSL
     Managed code only. ShadowDusk.HLSL bundles the native vkd3d-shader library
     (LGPL-2.1-or-later, see below).
-
-SharpCompress — Copyright (c) 2025 Adam Hathcock
-    https://github.com/adamhathcock/sharpcompress
-    NuGet: SharpCompress
 
 SharpGen.Runtime / SharpGen.Runtime.COM — (c) 2010-2017 Alexandre Mutel,
     2017-2023 Jeremy Koritzinsky
