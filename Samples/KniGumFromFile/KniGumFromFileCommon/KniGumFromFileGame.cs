@@ -60,30 +60,16 @@ public class KniGumFromFileGame : Game
 
     protected override void Initialize()
     {
-        try
-        {
-            GumUI.Initialize(this, "GumProject.gumx");
+        GumUI.Initialize(this, "GumProject.gumj");
 
-            GumUI.UseKeyboardDefaults();
+        GumUI.UseKeyboardDefaults();
 
-            GumUI.UseGamepadDefaults();
+        GumUI.UseGamepadDefaults();
 
-            ShowScreen("StartScreen");
-            InitializeStartScreen();
+        ShowScreen("StartScreen");
+        InitializeStartScreen();
 
-            base.Initialize();
-        }
-        catch(Exception e)
-        {
-            var errorInfo = e.ToString();
-            System.Diagnostics.Debug.WriteLine(e);
-            if(e.InnerException != null)
-            {
-                System.Diagnostics.Debug.WriteLine(e.InnerException);
-            }
-            System.Diagnostics.Debugger.Break();
-        }
-
+        base.Initialize();
     }
 
 

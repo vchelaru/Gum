@@ -36,7 +36,6 @@ public class GumJsonFixtureDifferentialTests
             "Samples/GameUiSamples/Content/GumProject/GameUiSamplesGumProject.gumx",
             "Samples/GumFormsSample/MonoGameGumFormsSample/Content/FormsGumProject/GumProject.gumx",
             "Samples/GumFromZipFile/Content/GumProject/FromZipFileGumProject.gumx",
-            "Samples/KniGumFromFile/KniGumFromFileContent/GumProject.gumx",
             "Samples/MVVM/Content/GumProject/GumProject.gumx",
             "Samples/MauiSkiaGum/GumProject/MuaiSkiaGumProject.gumx",
             "Samples/MonoGameGumCodeGeneration/Content/GumProject/GumProject.gumx",

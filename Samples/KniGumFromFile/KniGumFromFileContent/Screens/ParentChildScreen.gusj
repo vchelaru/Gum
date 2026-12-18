@@ -1,0 +1,116 @@
+{
+  "Name": "ParentChildScreen",
+  "States": [
+    {
+      "Name": "Default",
+      "Variables": [
+        {
+          "Name": "IsOverrideInCodeGen",
+          "Type": "bool",
+          "Category": "Xamarin Forms",
+          "SetsValue": true,
+          "ValueAsBool": false
+        },
+        {
+          "Name": "IsXamarinFormsControl",
+          "Type": "bool",
+          "Category": "Xamarin Forms",
+          "SetsValue": true
+        },
+        {
+          "Name": "OuterRectangle.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 372
+        },
+        {
+          "Name": "OuterRectangle.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 592
+        },
+        {
+          "Name": "OuterRectangle.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0
+        },
+        {
+          "Name": "OuterRectangle.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "OuterRectangle.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        },
+        {
+          "Name": "OuterRectangle.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0
+        },
+        {
+          "Name": "OuterRectangle.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "OuterRectangle.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 7
+        },
+        {
+          "Name": "TopLeft.Blue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TopLeft.Green",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TopLeft.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "OuterRectangle"
+        },
+        {
+          "Name": "TopLeft.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 34
+        },
+        {
+          "Name": "TopLeft.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26
+        }
+      ],
+      "VariableLists": []
+    }
+  ],
+  "Categories": [],
+  "Instances": [
+    {
+      "Name": "OuterRectangle",
+      "BaseType": "ColoredRectangle"
+    },
+    {
+      "Name": "TopLeft",
+      "BaseType": "ColoredRectangle"
+    }
+  ],
+  "Events": [],
+  "Behaviors": [],
+  "VariablesHiddenFromInstances": []
+}

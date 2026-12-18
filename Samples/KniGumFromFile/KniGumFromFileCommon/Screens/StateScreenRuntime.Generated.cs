@@ -38,8 +38,8 @@ partial class StateScreenRuntime : global::Gum.Wireframe.GraphicalUiElement
     }
     public override void AfterFullCreation()
     {
-        ComponentWithStateInstance = this.GetGraphicalUiElementByName("ComponentWithStateInstance") as ComponentWithStateRuntime;
-        SetMeInCode = this.GetGraphicalUiElementByName("SetMeInCode") as ComponentWithStateRuntime;
+        ComponentWithStateInstance = this.GetGraphicalUiElementByName("ComponentWithStateInstance") as global::ComponentWithStateRuntime;
+        SetMeInCode = this.GetGraphicalUiElementByName("SetMeInCode") as global::ComponentWithStateRuntime;
         TextInstance1 = this.GetGraphicalUiElementByName("TextInstance1") as global::Gum.GueDeriving.TextRuntime;
         TextInstance = this.GetGraphicalUiElementByName("TextInstance") as global::Gum.GueDeriving.TextRuntime;
         CustomInitialize();

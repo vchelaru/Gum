@@ -31,13 +31,19 @@ partial class ComponentWithStateRuntime : ContainerRuntime
         Blue,
     }
 
-    LeftSideCategory? _leftSideCategoryState;
     public LeftSideCategory? LeftSideCategoryState
     {
-        get => _leftSideCategoryState;
+        get
+        {
+            switch (this.GetAppliedState("LeftSideCategory"))
+            {
+                case @"Red": return LeftSideCategory.Red;
+                case @"Green": return LeftSideCategory.Green;
+                default: return null;
+            }
+        }
         set
         {
-            _leftSideCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -59,6 +65,7 @@ partial class ComponentWithStateRuntime : ContainerRuntime
                         if (state.Name == stateName)
                         {
                             this.ApplyState(state);
+                            this.RecordAppliedState("LeftSideCategory", stateName);
                             break;
                         }
                     }
@@ -67,13 +74,19 @@ partial class ComponentWithStateRuntime : ContainerRuntime
         }
     }
 
-    RightSideCategory? _rightSideCategoryState;
     public RightSideCategory? RightSideCategoryState
     {
-        get => _rightSideCategoryState;
+        get
+        {
+            switch (this.GetAppliedState("RightSideCategory"))
+            {
+                case @"Yellow": return RightSideCategory.Yellow;
+                case @"Blue": return RightSideCategory.Blue;
+                default: return null;
+            }
+        }
         set
         {
-            _rightSideCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -95,6 +108,7 @@ partial class ComponentWithStateRuntime : ContainerRuntime
                         if (state.Name == stateName)
                         {
                             this.ApplyState(state);
+                            this.RecordAppliedState("RightSideCategory", stateName);
                             break;
                         }
                     }
