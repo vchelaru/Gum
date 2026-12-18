@@ -28,10 +28,10 @@ public static class GumServiceExpressionsExtensions
             _registered = true;
         }
         // SPIKE: order logging for the autoreg spike.
-        Console.WriteLine("[Gum.Expressions] Register()");
+        Console.Error.WriteLine("[Gum.Expressions] Register()");
         GumServiceEvents.AddInitializing(GumAddOnOrder.Expressions, _ =>
         {
-            Console.WriteLine("[Gum.Expressions] Initializing: GumExpressionService.Initialize()");
+            Console.Error.WriteLine("[Gum.Expressions] Initializing: GumExpressionService.Initialize()");
             GumExpressionService.Initialize();
         });
     }

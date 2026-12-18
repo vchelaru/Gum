@@ -27,6 +27,7 @@
     <Project Path="InputLibrary/InputLibrary.csproj" />
     <Project Path="MonoGameGum/KniGum/KniGum.csproj" />
     <Project Path="MonoGameGum/MonoGameGum.csproj" />
+    <Project Path="Runtimes/Gum.DesignTokens/Gum.DesignTokens.csproj" />
     <Project Path="Runtimes/GumExpressions/GumExpressions.csproj" />
     <Project Path="Runtimes/GumShapes/KniGumShapes.csproj" />
     <Project Path="Runtimes/GumShapes/MonoGameGumShapes.csproj" />

@@ -39,6 +39,7 @@
 		<ProjectReference Include="..\Gum.Automation\Gum.Automation.csproj" />
 		<ProjectReference Include="..\..\Runtimes\GumShapes\MonoGameGumShapes.csproj" />
 		<ProjectReference Include="..\..\Runtimes\GumExpressions\GumExpressions.csproj" />
+		<ProjectReference Include="..\..\Runtimes\Gum.DesignTokens\Gum.DesignTokens.csproj" />
 		<!-- The Gum.MonoGame.ShadowDusk package: GumService.UseShadowDusk() (#7053). -->
 		<ProjectReference Include="..\..\Runtimes\GumShadowDusk\MonoGameGum.ShadowDusk.csproj" />
 		<!-- Referenced so the in-memory font creator can be exercised end-to-end (KernSmith atlas
@@ -102,4 +103,6 @@
 		<Compile Include="..\Shared\CrossRuntime\NineSliceSeamSweep.cs" Link="Shared\CrossRuntime\NineSliceSeamSweep.cs" />
   </ItemGroup>
 
+  <!-- Stands in for the Gum.DesignTokens package's own import: registers the token package before any test runs. -->
+  <Import Project="..\..\Runtimes\Gum.DesignTokens\buildTransitive\Gum.DesignTokens.targets" />
 </Project>

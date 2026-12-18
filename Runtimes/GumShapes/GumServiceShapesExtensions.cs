@@ -29,17 +29,17 @@ public static class GumServiceShapesExtensions
             _registered = true;
         }
         // SPIKE: order logging for the autoreg spike.
-        Console.WriteLine("[Gum.Shapes] Register()");
+        Console.Error.WriteLine("[Gum.Shapes] Register()");
         GumServiceEvents.AddInitializing(GumAddOnOrder.Shapes, _ =>
         {
-            Console.WriteLine("[Gum.Shapes] Initializing: RegisterRuntimeTypes");
+            Console.Error.WriteLine("[Gum.Shapes] Initializing: RegisterRuntimeTypes");
             Gum.GueDeriving.AposShapeRuntime.RegisterRuntimeTypes();
         });
         GumServiceEvents.AddGraphicsDeviceReady(GumAddOnOrder.Shapes, service =>
         {
             if (service is GumService gumService && !ShapeRenderer.Self.IsInitialized)
             {
-                Console.WriteLine("[Gum.Shapes] GraphicsDeviceReady: ShapeRenderer.InitializeFor(device)");
+                Console.Error.WriteLine("[Gum.Shapes] GraphicsDeviceReady: ShapeRenderer.InitializeFor(device)");
                 // GraphicsDeviceReady is raised only once the device exists.
                 ShapeRenderer.Self.InitializeFor(gumService.Renderer.GraphicsDevice!);
             }
@@ -48,7 +48,7 @@ public static class GumServiceShapesExtensions
         {
             if (isLastService)
             {
-                Console.WriteLine("[Gum.Shapes] Uninitializing: UninitializeRuntimeTypes");
+                Console.Error.WriteLine("[Gum.Shapes] Uninitializing: UninitializeRuntimeTypes");
                 Gum.GueDeriving.AposShapeRuntime.UninitializeRuntimeTypes();
             }
         });

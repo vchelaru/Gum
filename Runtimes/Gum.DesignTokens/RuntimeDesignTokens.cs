@@ -37,18 +37,18 @@ public static class RuntimeDesignTokens
             _registered = true;
         }
         // SPIKE: order logging for the autoreg spike.
-        System.Console.WriteLine("[Gum.DesignTokens] Register()");
+        System.Console.Error.WriteLine("[Gum.DesignTokens] Register()");
         Gum.GumServiceEvents.AddProjectLoading(Gum.GumAddOnOrder.DesignTokens, (_, project, directory) =>
         {
             if (project.DesignTokenFiles.Count > 0)
             {
-                System.Console.WriteLine("[Gum.DesignTokens] ProjectLoading: Install(" + directory + ")");
+                System.Console.Error.WriteLine("[Gum.DesignTokens] ProjectLoading: Install(" + directory + ")");
                 Install(directory);
             }
         });
         Gum.GumServiceEvents.AddUninitializing(Gum.GumAddOnOrder.DesignTokens, (_, _) =>
         {
-            System.Console.WriteLine("[Gum.DesignTokens] Uninitializing: Uninstall()");
+            System.Console.Error.WriteLine("[Gum.DesignTokens] Uninitializing: Uninstall()");
             Uninstall();
         });
     }

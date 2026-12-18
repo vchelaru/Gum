@@ -31,12 +31,12 @@ public static class GumServiceKernSmithExtensions
             _registered = true;
         }
         // SPIKE: order logging for the autoreg spike.
-        Console.WriteLine("[KernSmith] Register()");
+        Console.Error.WriteLine("[KernSmith] Register()");
         GumServiceEvents.AddGraphicsDeviceReady(GumAddOnOrder.KernSmith, service =>
         {
             if (service is GumService gumService && CustomSetPropertyOnRenderable.InMemoryFontCreator == null)
             {
-                Console.WriteLine("[KernSmith] GraphicsDeviceReady: install default font creator");
+                Console.Error.WriteLine("[KernSmith] GraphicsDeviceReady: install default font creator");
                 _automaticCreator = new KernSmithFontCreator(GetGraphicsDevice(gumService), GumFontGenerator.SelectBackend());
                 Install(_automaticCreator);
             }
@@ -45,7 +45,7 @@ public static class GumServiceKernSmithExtensions
         {
             if (isLastService && _automaticCreator != null && CustomSetPropertyOnRenderable.InMemoryFontCreator == _automaticCreator)
             {
-                Console.WriteLine("[KernSmith] Uninitializing: remove default font creator");
+                Console.Error.WriteLine("[KernSmith] Uninitializing: remove default font creator");
                 CustomSetPropertyOnRenderable.InMemoryFontCreator = null;
                 _automaticCreator = null;
             }

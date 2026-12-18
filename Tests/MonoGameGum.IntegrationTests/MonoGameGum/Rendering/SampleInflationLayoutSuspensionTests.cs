@@ -23,6 +23,7 @@ namespace MonoGameGum.IntegrationTests.MonoGameGum.Rendering;
 [Collection(SharedGame.CollectionName)]
 public class SampleInflationLayoutSuspensionTests : BaseTestClass
 {
+    // KniGumFromFile is left out: its StartScreen needs the ShadowDusk add-on, which this bare GumService does not set up.
     public static TheoryData<string> SampleProjects => new()
     {
         "Samples/GameUiSamples/Content/GumProject/GameUiSamplesGumProject.gumx",
@@ -30,7 +31,6 @@ public class SampleInflationLayoutSuspensionTests : BaseTestClass
         "Samples/MonoGameGumCodeGeneration/Content/GumProject/GumProject.gumx",
         "Samples/MonoGameGumFromFile/MonoGameGumFromFile/Content/GumProject.gumx",
         "Samples/MVVM/Content/GumProject/GumProject.gumx",
-        "Samples/KniGumFromFile/KniGumFromFileContent/GumProject.gumx",
         "Samples/FnaGum/FnaSample/Content/GumProject/GumProject.gumx",
     };
 
