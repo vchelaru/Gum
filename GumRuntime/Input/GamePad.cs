@@ -85,8 +85,23 @@ public class GamePad : IGamePad
         _rightStick = new AnalogStick();
     }
 
-    static int GetButtonIndex(GamepadButton button) =>
-        System.Numerics.BitOperations.TrailingZeroCount((uint)button);
+    // Each GamepadButton is a single bit, so its index is its trailing zero count.
+    // BitOperations is not public on netstandard2.1, so count by hand.
+    static int GetButtonIndex(GamepadButton button)
+    {
+        uint value = (uint)button;
+        if (value == 0)
+        {
+            return 32;
+        }
+        int index = 0;
+        while ((value & 1) == 0)
+        {
+            value >>= 1;
+            index++;
+        }
+        return index;
+    }
 
     #region Driver-facing setters
 

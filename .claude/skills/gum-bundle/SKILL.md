@@ -9,7 +9,7 @@ A `.gumpkg` is one file holding a project's loose files. Code lives in `GumCommo
 
 ## Shape
 
-- Header is the 4 bytes `GUMP` plus a version byte (`GumBundleFormat`). Version 2 is a zip with one Deflate entry per file; version 1 (brotli tar) is still read.
+- Header is the 4 bytes `GUMP` plus a version byte (`GumBundleFormat`). Version 2 is a zip with one Deflate entry per file; the reader rejects older versions with a message to re-pack.
 - Each entry is keyed by the file's original project-relative path, so references in the project resolve unchanged.
 
 ## Pack flow

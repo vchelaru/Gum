@@ -820,7 +820,7 @@ jobs:
       # Bucket A — RUN IN CI (headless: pure data, IO, codegen, analyzers, or
       # MonoGame's headless TestGame harness):
       #   - MonoGameGum.Tests              (headless TestGame harness)
-      #   - Gum.Bundle.Tests               (brotli/tar/format; pure IO)
+      #   - Gum.Bundle.Tests               (bundle format; pure IO)
       #   - Gum.ProjectServices.Tests      (headless project loading, codegen)
       #   - Gum.Presentation.Tests         (headless undo/redo + relocated tool
       #                                     ViewModels; references Gum.Presentation

@@ -27,6 +27,28 @@ public class GamePadTests : BaseTestClass
     }
 
     [Fact]
+    public void ButtonReleased_TracksEachButtonSeparately()
+    {
+        // ButtonReleased reads only the per-button state, so it reaches every button's slot,
+        // including the left thumbstick directions that ButtonDown reads from the stick.
+        GamepadButton[] buttons = System.Enum.GetValues<GamepadButton>();
+
+        foreach (GamepadButton pressed in buttons)
+        {
+            GamePad sut = new GamePad();
+            sut.SetButtonState(pressed, true);
+            sut.Activity(1);
+            sut.SetButtonState(pressed, false);
+            sut.Activity(2);
+
+            foreach (GamepadButton button in buttons)
+            {
+                sut.ButtonReleased(button).ShouldBe(button == pressed, $"{button} after releasing {pressed}");
+            }
+        }
+    }
+
+    [Fact]
     public void ButtonPushed_ReturnsTrueOnlyOnTheFrameTheButtonGoesDown()
     {
         GamePad sut = new GamePad();

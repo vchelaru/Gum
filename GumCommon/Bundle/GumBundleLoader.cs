@@ -75,7 +75,6 @@ public static class GumBundleLoader
         }
 
 #if !NET7_0_OR_GREATER
-        // .gumpkg loading requires System.Formats.Tar (net7+).
         throw new NotSupportedException(".gumpkg loading requires net7.0 or greater.");
 #else
         // Read the bundle through the same file seam as the rest of the loader. On desktop

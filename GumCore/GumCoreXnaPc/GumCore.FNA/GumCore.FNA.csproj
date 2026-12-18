@@ -29,10 +29,6 @@
     <ItemGroup>
         <ProjectReference Include="..\..\..\..\FlatRedBall\Engines\Forms\FlatRedBall.Forms\StateInterpolation\StateInterpolation.FNA\StateInterpolation.FNA.csproj" />
     </ItemGroup>
-    <ItemGroup>
-        <PackageReference Include="BrotliSharpLib" Version="0.3.3" />
-        <PackageReference Include="SharpCompress" Version="0.48.0" />
-    </ItemGroup>
 
     <ItemGroup>
         <Compile Include="..\AssemblyAttributes.cs" />
