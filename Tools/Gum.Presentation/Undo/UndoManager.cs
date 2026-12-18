@@ -263,7 +263,9 @@ public class UndoManager : IUndoManager
     // Selects the step's target, moves the history position and applies the step.
     private void Apply(HistoryAction step, bool isUndo)
     {
-        if (!step.SelfAndParts.All(part => _elementStrategy.CanApply(part, isUndo)))
+        // An edit in progress holds a lock (a drop showing a message, whose modal loop leaves the macOS menu bar's
+        // Edit > Undo clickable); applying a step then would mix it into that edit's step.
+        if (UndoLocks.Count > 0 || !step.SelfAndParts.All(part => _elementStrategy.CanApply(part, isUndo)))
         {
             return;
         }
@@ -320,11 +322,7 @@ public class UndoManager : IUndoManager
     /// <inheritdoc/>
     public void DiscardHistory(ElementSave element)
     {
-        _history.RemoveAll(step => step.Element == element);
-        foreach (HistoryAction step in _history.Actions)
-        {
-            step.Parts?.RemoveAll(part => part.Element == element);
-        }
+        _history.Replace(step => WithoutTarget(step, part => part.Element == element));
         _elementStrategy.DiscardBaseline(element);
         BroadcastUndosChanged();
     }
@@ -332,13 +330,42 @@ public class UndoManager : IUndoManager
     /// <inheritdoc/>
     public void DiscardHistory(BehaviorSave behavior)
     {
-        _history.RemoveAll(step => step.Behavior == behavior);
-        foreach (HistoryAction step in _history.Actions)
-        {
-            step.Parts?.RemoveAll(part => part.Behavior == behavior);
-        }
+        _history.Replace(step => WithoutTarget(step, part => part.Behavior == behavior));
         _behaviorStrategy.DiscardBaseline(behavior);
         BroadcastUndosChanged();
+    }
+
+    // The step without the parts isDeleted matches; null when nothing is left. When the primary target goes, its
+    // cross-element and project changes move to the first surviving element part, else to a project-only step.
+    private static HistoryAction? WithoutTarget(HistoryAction step, Func<HistoryAction, bool> isDeleted)
+    {
+        List<HistoryAction> parts = (step.Parts ?? new List<HistoryAction>()).Where(part => !isDeleted(part)).ToList();
+        if (!isDeleted(step))
+        {
+            step.Parts = parts.Count > 0 ? parts : null;
+            return step;
+        }
+
+        bool hasProjectChanges = step.ProjectChanges is { Count: > 0 } ||
+            step.CrossElementVariableChanges?.Any(change => change.ChangesAnything) == true;
+        HistoryAction? primary = parts.FirstOrDefault(part => part.Element != null)
+            ?? (hasProjectChanges ? new HistoryAction() : parts.FirstOrDefault());
+        if (primary == null)
+        {
+            return null;
+        }
+        parts.Remove(primary);
+        primary.Parts = parts.Count > 0 ? parts : null;
+        if (primary.Behavior == null)
+        {
+            primary.CrossElementVariableChanges = step.CrossElementVariableChanges;
+            primary.ProjectChanges = step.ProjectChanges;
+        }
+        if (primary.Element == null && primary.Behavior == null)
+        {
+            primary.Description = ElementUndoStrategy.DescribeProjectStep(primary);
+        }
+        return primary;
     }
 
     /// <inheritdoc/>

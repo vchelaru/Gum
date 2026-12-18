@@ -143,7 +143,75 @@ public class OneHistoryTests : RealUndoManagerTestBase
 
         HistoryAction step = UndoManager.History.Actions.Single();
         step.Element.ShouldBe(card);
-        step.Parts.ShouldBeEmpty();
+        step.Parts.ShouldBeNull();
+    }
+
+    [Fact]
+    public void EditUndoAndRedo_WhileAnEditHoldsALock_DoNothing()
+    {
+        // A drop holds its lock while it shows a message (DragDropManager), and the macOS menu bar's Edit > Undo stays
+        // clickable while that message is open.
+        ComponentSave a = AddComponent("A");
+        Select(a);
+        SetX(a, 1);
+        SetX(a, 2);
+        UndoManager.PerformUndo();
+        UndoContext editMenu = new UndoContext(UndoManager);
+
+        using (UndoManager.RequestLock())
+        {
+            editMenu.PerformUndo();
+            ValueOf(a, "X").ShouldBe(1f);
+            editMenu.PerformRedo();
+            ValueOf(a, "X").ShouldBe(1f);
+        }
+
+        UndoManager.History.UndoIndex.ShouldBe(0);
+        StepCount.ShouldBe(2);
+    }
+
+    [Fact]
+    public void DeletingAStepsPrimaryTarget_KeepsTheStepForItsOtherParts()
+    {
+        ComponentSave a = AddComponent("A");
+        ComponentSave b = AddComponent("B");
+        int undone = 0;
+        Select(a);
+        using (UndoManager.RequestLock(b))
+        {
+            a.DefaultState.SetValue("X", 1f, "float");
+            b.DefaultState.SetValue("X", 2f, "float");
+            UndoManager.RecordProjectChange(() => undone++, () => { });
+        }
+
+        UndoManager.DiscardHistory(a);
+
+        HistoryAction step = UndoManager.History.Actions.Single();
+        step.Element.ShouldBe(b);
+        UndoManager.PerformUndo();
+        ValueOf(b, "X").ShouldBeNull();
+        undone.ShouldBe(1);
+    }
+
+    [Fact]
+    public void DeletingAStepsOnlyElement_LeavesAProjectOnlyStep_WhenItHasProjectChanges()
+    {
+        ComponentSave a = AddComponent("A");
+        int undone = 0;
+        Select(a);
+        Edit(() =>
+        {
+            a.DefaultState.SetValue("X", 1f, "float");
+            UndoManager.RecordProjectChange(() => undone++, () => { });
+        });
+
+        UndoManager.DiscardHistory(a);
+
+        HistoryAction step = UndoManager.History.Actions.Single();
+        step.Element.ShouldBeNull();
+        step.Description.ShouldBe("Modify project");
+        UndoManager.PerformUndo();
+        undone.ShouldBe(1);
     }
 
     [Fact]

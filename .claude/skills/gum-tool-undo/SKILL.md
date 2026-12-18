@@ -22,7 +22,7 @@ Each step (`HistoryAction`) names a primary target: an element (`Element`), a be
 Undo history is entirely in-memory and is lost when Gum closes. Loading a different project clears it. Reloading the same project file (Import .gumx, Add Forms, an on-disk `.gumx` change) keeps the steps of each element and behavior whose file and animations the reload left unchanged, re-pointed at the reloaded objects (`UndoManager.CarryOverTo`). When any step of a target fails that check (its target, a part, or a cross-element container changed), every step touching that target is dropped.
 
 ### Element Deletion Is Not Undoable
-When an element or a behavior is deleted, `UndoPlugin` calls `IUndoManager.DiscardHistory`, which removes its steps from the history (only its part, when it is a part of another element's step) and keeps `UndoIndex` on the same applied step. Deleting an element cannot be undone.
+When an element or a behavior is deleted, `UndoPlugin` calls `IUndoManager.DiscardHistory`, which removes its parts from every step and keeps `UndoIndex` on the same applied step. A step whose primary target goes keeps its other parts: the first surviving element part becomes the primary and takes the step's cross-element and project changes, or, with none, the step becomes project-only (`UndoManager.WithoutTarget`). Deleting an element cannot be undone.
 
 ### Bounded History
 The history keeps at most `UndoHistory.MaxActions` (300) steps; recording past it drops the oldest and moves `UndoIndex` with it. Every element step holds element clones, so an unbounded history grows by hundreds of KB per edit on a large component.
@@ -59,7 +59,7 @@ The undo system records changes to:
 
 The system uses a two-phase record approach:
 1. **`RecordState()`** — Captures the baselines of the selected element and the selected behavior. Called by `UndoPlugin` on every selection change (element, instance, state, behavior). Do NOT call this manually from feature code.
-2. **`RecordUndo()`** — Diffs every baseline against its live object and records one step for whatever changed, then starts over with the selection's baselines. Called automatically when the last `UndoLock` is disposed. While an undo or redo is applying, recording is off.
+2. **`RecordUndo()`** — Diffs every baseline against its live object and records one step for whatever changed, then starts over with the selection's baselines. Called automatically when the last `UndoLock` is disposed. While an undo or redo is applying, recording is off. Undo and redo do nothing while a lock is held: a drop holds its lock while it shows a message, and the macOS menu bar's Edit > Undo stays clickable during it.
 
 ## Correct Pattern for Recording Undos
 

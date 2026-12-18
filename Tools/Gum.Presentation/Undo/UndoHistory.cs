@@ -117,17 +117,26 @@ public class UndoHistory
     }
 
     /// <summary>Removes every step <paramref name="shouldRemove"/> matches, keeping <see cref="UndoIndex"/> on the same applied step.</summary>
-    public void RemoveAll(System.Predicate<HistoryAction> shouldRemove)
+    public void RemoveAll(System.Predicate<HistoryAction> shouldRemove) => Replace(action => shouldRemove(action) ? null : action);
+
+    /// <summary>
+    /// Replaces each step with what <paramref name="replacement"/> returns for it, removing it when that is null, and keeps
+    /// <see cref="UndoIndex"/> on the same applied step.
+    /// </summary>
+    public void Replace(System.Func<HistoryAction, HistoryAction?> replacement)
     {
         for (int i = Actions.Count - 1; i >= 0; i--)
         {
-            if (shouldRemove(Actions[i]))
+            HistoryAction? replaced = replacement(Actions[i]);
+            if (replaced != null)
             {
-                Actions.RemoveAt(i);
-                if (i <= UndoIndex)
-                {
-                    UndoIndex--;
-                }
+                Actions[i] = replaced;
+                continue;
+            }
+            Actions.RemoveAt(i);
+            if (i <= UndoIndex)
+            {
+                UndoIndex--;
             }
         }
     }
