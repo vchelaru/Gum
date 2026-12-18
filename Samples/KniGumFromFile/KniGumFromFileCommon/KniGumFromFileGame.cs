@@ -65,6 +65,12 @@ public class KniGumFromFileGame : Game
         try
         {
             // SPIKE (autoreg): no design token call here; Gum.DesignTokens registers itself via the game's module initializer.
+            // SPIKE (autoreg): ShadowDusk cannot compile .fx on browser-wasm (no DXC there, SD0219), with or without
+            // auto-registration, so the web build lets that one file fail quietly and checks the other packages.
+            if (OperatingSystem.IsBrowser())
+            {
+                GraphicalUiElement.MissingFileBehavior = MissingFileBehavior.ConsumeSilently;
+            }
             System.Console.WriteLine("[Game] first GumService.Initialize");
             GumUI.Initialize(this, "GumProject.gumx");
             LogTokenBox("after first Initialize");
