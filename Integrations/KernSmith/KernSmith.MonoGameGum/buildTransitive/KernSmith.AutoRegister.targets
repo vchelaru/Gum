@@ -1,0 +1,9 @@
+<Project>
+  <!-- Adds the registration initializer to the app (entry) assembly only: its module initializer runs before Main on
+       every runtime, including Mono/WASM and NativeAOT. Set KernSmithGumAutoRegister to false to call UseKernSmith() yourself.
+       A package that depends on KernSmith only for its own use (the Gum themes) should reference it with
+       PrivateAssets="buildTransitive" so referencing the theme does not turn KernSmith on for the whole game. -->
+  <ItemGroup Condition="'$(KernSmithGumAutoRegister)' != 'false' AND ('$(OutputType)' == 'Exe' OR '$(OutputType)' == 'WinExe')">
+    <Compile Include="$(MSBuildThisFileDirectory)KernSmithGumRegistration.cs" Visible="false" />
+  </ItemGroup>
+</Project>

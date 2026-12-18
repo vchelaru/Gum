@@ -49,4 +49,14 @@
   <ItemGroup>
     <None Include="$(MSBuildThisFileDirectory)..\..\AssemblyNameCollisionGuard.targets" Pack="true" PackagePath="buildTransitive\AssemblyNameCollisionGuard.targets" Visible="false" />
   </ItemGroup>
+
+  <!-- The game project gets a one-line module initializer that registers this package (each package's own targets imports
+       GumShadowDusk.AutoRegister.targets). The .cs is compiled into the game, never into this library. -->
+  <PropertyGroup>
+    <DefaultItemExcludes>$(DefaultItemExcludes);build\**</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)build\GumShadowDusk.AutoRegister.targets" Pack="true" PackagePath="buildTransitive\GumShadowDusk.AutoRegister.targets" Visible="false" />
+    <None Include="$(MSBuildThisFileDirectory)build\GumShadowDuskRegistration.cs" Pack="true" PackagePath="buildTransitive\GumShadowDuskRegistration.cs" Visible="false" />
+  </ItemGroup>
 </Project>

@@ -38,19 +38,19 @@ public static class RuntimeDesignTokens
         }
         // SPIKE: order logging for the autoreg spike.
         System.Console.WriteLine("[Gum.DesignTokens] Register()");
-        Gum.GumServiceEvents.ProjectLoading += (_, project, directory) =>
+        Gum.GumServiceEvents.AddProjectLoading(Gum.GumAddOnOrder.DesignTokens, (_, project, directory) =>
         {
             if (project.DesignTokenFiles.Count > 0)
             {
                 System.Console.WriteLine("[Gum.DesignTokens] ProjectLoading: Install(" + directory + ")");
                 Install(directory);
             }
-        };
-        Gum.GumServiceEvents.Uninitializing += _ =>
+        });
+        Gum.GumServiceEvents.AddUninitializing(Gum.GumAddOnOrder.DesignTokens, (_, _) =>
         {
             System.Console.WriteLine("[Gum.DesignTokens] Uninitializing: Uninstall()");
             Uninstall();
-        };
+        });
     }
 
     /// <summary>Whether <see cref="ElementSaveExtensions.CustomResolveDesignTokens"/> is this class's resolver.</summary>

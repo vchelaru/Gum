@@ -9,6 +9,33 @@ namespace Gum;
 /// </summary>
 public static class GumServiceExpressionsExtensions
 {
+    private static readonly object Gate = new object();
+    private static bool _registered;
+
+    /// <summary>
+    /// Makes every GumService turn expressions on at the start of Initialize (the last service's Uninitialize clears the
+    /// evaluator), so the game needs no <see cref="UseExpressions{T}"/> call. Called by the module initializer this package
+    /// adds to the game project; safe to call more than once.
+    /// </summary>
+    public static void Register()
+    {
+        lock (Gate)
+        {
+            if (_registered)
+            {
+                return;
+            }
+            _registered = true;
+        }
+        // SPIKE: order logging for the autoreg spike.
+        Console.WriteLine("[Gum.Expressions] Register()");
+        GumServiceEvents.AddInitializing(GumAddOnOrder.Expressions, _ =>
+        {
+            Console.WriteLine("[Gum.Expressions] Initializing: GumExpressionService.Initialize()");
+            GumExpressionService.Initialize();
+        });
+    }
+
     /// <summary>
     /// Enables expressions in variable references (for example <c>Width + 10</c>). Call once at startup,
     /// after <c>Initialize</c>. Without it, variable references fall back to simple dot-path lookups.

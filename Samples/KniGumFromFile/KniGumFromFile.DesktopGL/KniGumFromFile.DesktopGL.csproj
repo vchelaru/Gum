@@ -6,8 +6,8 @@
     <RollForward>Major</RollForward>
     <ProjectGuid>6ecf4593-538a-42dd-9fc1-d04f57ab5707</ProjectGuid>
     <OutputType>WinExe</OutputType>
-    <PublishTrimmed>false</PublishTrimmed>
-    <PublishAot>false</PublishAot>
+    <PublishTrimmed>True</PublishTrimmed>
+    <PublishAot>True</PublishAot>
     <AppDesignerFolder>Properties</AppDesignerFolder>
     <RootNamespace>KniGumFromFile</RootNamespace>
     <AssemblyName>KniGumFromFile</AssemblyName>
@@ -64,4 +64,17 @@
     <ProjectReference Include="..\..\..\Runtimes\Gum.DesignTokens\Gum.DesignTokens.csproj" />
   </ItemGroup>
   <Import Project="..\..\..\Runtimes\Gum.DesignTokens\buildTransitive\Gum.DesignTokens.targets" />
+
+  <!-- SPIKE (autoreg): the other optional packages, with no setup call in game code. Each Import stands in for the
+       buildTransitive targets the PackageReference would import. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Runtimes\GumShadowDusk\KniGum.ShadowDusk.csproj" />
+    <ProjectReference Include="..\..\..\Runtimes\GumShapes\KniGumShapes.csproj" />
+    <ProjectReference Include="..\..\..\Runtimes\GumExpressions\GumExpressions.csproj" />
+    <ProjectReference Include="..\..\..\Integrations\KernSmith\KernSmith.KniGum\KernSmith.KniGum.csproj" />
+  </ItemGroup>
+  <Import Project="..\..\..\Runtimes\GumShadowDusk\build\GumShadowDusk.AutoRegister.targets" />
+  <Import Project="..\..\..\Runtimes\GumShapes\build\GumShapes.AutoRegister.targets" />
+  <Import Project="..\..\..\Runtimes\GumExpressions\buildTransitive\Gum.Expressions.targets" />
+  <Import Project="..\..\..\Integrations\KernSmith\KernSmith.MonoGameGum\buildTransitive\KernSmith.AutoRegister.targets" />
 </Project>

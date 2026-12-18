@@ -10,6 +10,48 @@ namespace Gum;
 /// </summary>
 public static class GumServiceKernSmithExtensions
 {
+    private static readonly object Gate = new object();
+    private static bool _registered;
+    private static KernSmithFontCreator? _automaticCreator;
+
+    /// <summary>
+    /// Makes every GumService install a default KernSmith font creator once its graphics device is ready (unless one is
+    /// already installed) and remove it on the last Uninitialize, so the game needs no <c>UseKernSmith()</c> call. A
+    /// <c>UseKernSmith(...)</c> call after Initialize still replaces it with the backend or atlas it names. Called by the
+    /// module initializer this package adds to the game project; safe to call more than once.
+    /// </summary>
+    public static void Register()
+    {
+        lock (Gate)
+        {
+            if (_registered)
+            {
+                return;
+            }
+            _registered = true;
+        }
+        // SPIKE: order logging for the autoreg spike.
+        Console.WriteLine("[KernSmith] Register()");
+        GumServiceEvents.AddGraphicsDeviceReady(GumAddOnOrder.KernSmith, service =>
+        {
+            if (service is GumService gumService && CustomSetPropertyOnRenderable.InMemoryFontCreator == null)
+            {
+                Console.WriteLine("[KernSmith] GraphicsDeviceReady: install default font creator");
+                _automaticCreator = new KernSmithFontCreator(GetGraphicsDevice(gumService), GumFontGenerator.SelectBackend());
+                Install(_automaticCreator);
+            }
+        });
+        GumServiceEvents.AddUninitializing(GumAddOnOrder.KernSmith, (_, isLastService) =>
+        {
+            if (isLastService && _automaticCreator != null && CustomSetPropertyOnRenderable.InMemoryFontCreator == _automaticCreator)
+            {
+                Console.WriteLine("[KernSmith] Uninitializing: remove default font creator");
+                CustomSetPropertyOnRenderable.InMemoryFontCreator = null;
+                _automaticCreator = null;
+            }
+        });
+    }
+
     /// <summary>
     /// Makes Gum rasterize fonts in memory with KernSmith instead of loading pre-generated
     /// <c>.fnt</c> and <c>.png</c> files. Every font packs into one shared atlas, which grows up to 4096x4096

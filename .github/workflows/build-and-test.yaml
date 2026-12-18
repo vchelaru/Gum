@@ -188,6 +188,11 @@ jobs:
               - 'Tools/Gum.ProjectServices/**'
               - 'Tools/Gum.Analyzers/**'
               - 'Tests/NativeAotSmoke.Harness/**'
+              - 'Runtimes/Gum.DesignTokens/**'
+              - 'Runtimes/GumShadowDusk/**'
+              - 'Runtimes/GumShapes/**'
+              - 'Runtimes/GumExpressions/**'
+              - 'Integrations/KernSmith/**'
               - 'GumCoreShared.projitems'
               - '*.props'
               - '*.targets'
@@ -401,6 +406,15 @@ jobs:
         run: |
           & "Tests/NativeAotSmoke.Harness/bin/Release/net8.0/win-x64/publish/NativeAotSmoke.Harness.exe"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # The add-on checks save the frame they read pixels from, so a failure can be looked at.
+      - name: Upload add-on screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-aot-addons-screenshot
+          path: Tests/NativeAotSmoke.Harness/bin/Release/net8.0/win-x64/publish/addons-nativeaot.png
+          if-no-files-found: warn
 
   # Regenerates every Tests/CodeGen_* harness with GumCli, fails on drift, then
   # compiles the regenerated projects. This used to be two steps at the tail of

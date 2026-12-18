@@ -39,4 +39,10 @@
     <PackageReference Include="nkast.Xna.Framework.Graphics" Version="4.3.9001" PrivateAssets="All" />
   </ItemGroup>
 
+  <!-- The game project gets a one-line module initializer that registers this package. -->
+  <ItemGroup>
+    <None Include="..\KernSmith.MonoGameGum\buildTransitive\KernSmith.AutoRegister.targets" Pack="true" PackagePath="buildTransitive\$(PackageId).targets" Visible="false" />
+    <None Include="..\KernSmith.MonoGameGum\buildTransitive\KernSmithGumRegistration.cs" Pack="true" PackagePath="buildTransitive\KernSmithGumRegistration.cs" Visible="false" />
+  </ItemGroup>
+
 </Project>

@@ -50,6 +50,8 @@ public class KniGumFromFileGame : Game
 
         _graphics.PreferredBackBufferWidth = 800;
         _graphics.PreferredBackBufferHeight = 600;
+        // Apos.Shapes (Gum.Shapes) uses a Shader Model 4 effect, which needs HiDef.
+        _graphics.GraphicsProfile = GraphicsProfile.HiDef;
 
         _graphics.SupportedOrientations = DisplayOrientation.LandscapeLeft | DisplayOrientation.LandscapeRight;
 #if (ANDROID || iOS)
@@ -78,11 +80,21 @@ public class KniGumFromFileGame : Game
             InitializeStartScreen();
             var liveBox = (ColoredRectangleRuntime)currentScreenGue.GetGraphicalUiElementByName("TokenBox");
             System.Console.WriteLine($"[Game] TokenBox after Uninitialize + second Initialize: Width={liveBox.Width} Color=({liveBox.Red},{liveBox.Green},{liveBox.Blue})");
+            LogAddOns();
+#if DEBUG
+            const string configuration = "Debug";
+#else
+            const string configuration = "Release";
+#endif
+            string buildKind = OperatingSystem.IsBrowser()
+                ? "KNI WEB (Blazor WASM " + configuration + ")"
+                : "DESKTOP KNI DesktopGL (" + (System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported ? "JIT " : "NativeAOT ") + configuration + ")";
             var label = new TextRuntime();
-            label.Text = (OperatingSystem.IsBrowser() ? "KNI WEB" : "DESKTOP (KNI DesktopGL)") +
-                " - after Uninitialize + Initialize. Green 300-wide box = token applied; red 50-wide = baked.";
+            label.Text = buildKind + " - no UseX() calls, after Uninitialize + Initialize.\n" +
+                "Green 300 box = token. Orange rounded rect = Gum.Shapes. Middle bear gray = ShadowDusk.\n" +
+                "Blue bar 175 wide = Gum.Expressions (10 = baked). 37px text = KernSmith.";
             label.X = 10;
-            label.Y = 280;
+            label.Y = 480;
             label.Width = 780;
             label.WidthUnits = Gum.DataTypes.DimensionUnitType.Absolute;
             label.AddToManagers(SystemManagers.Default, null);
@@ -103,6 +115,19 @@ public class KniGumFromFileGame : Game
 
     }
 
+
+    // SPIKE (autoreg): prints what each self-registering package changed, so the console shows each one worked.
+    private void LogAddOns()
+    {
+        var shape = currentScreenGue.GetGraphicalUiElementByName("ShapeBox");
+        var shaderContainer = currentScreenGue.GetGraphicalUiElementByName("ShaderContainer");
+        var exprBox = currentScreenGue.GetGraphicalUiElementByName("ExprBox");
+        object effect = (shaderContainer.RenderableComponent as IRenderTargetRenderable)?.RenderTargetEffect;
+        System.Console.WriteLine($"[Game] ShapeBox runtime={shape?.GetType().FullName} renderable={shape?.RenderableComponent?.GetType().Name}");
+        System.Console.WriteLine($"[Game] ShaderContainer effect={effect?.GetType().Name ?? "null"}");
+        System.Console.WriteLine($"[Game] ExprBox Width={exprBox.Width} expressions={(ElementSaveExtensions.CustomEvaluateExpression != null)}");
+        System.Console.WriteLine($"[Game] InMemoryFontCreator={CustomSetPropertyOnRenderable.InMemoryFontCreator?.GetType().Name ?? "null"}");
+    }
 
     // SPIKE (autoreg): prints the token-driven values so the console shows whether the token rows applied.
     private void LogTokenBox(string when)

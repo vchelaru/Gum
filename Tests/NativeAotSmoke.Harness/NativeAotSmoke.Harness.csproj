@@ -32,6 +32,21 @@
     <ProjectReference Include="..\..\MonoGameGum\MonoGameGum.csproj" />
   </ItemGroup>
 
+  <!-- Optional packages that set themselves up with no UseX() call (AddOnChecks.cs). Each Import stands in for the
+       buildTransitive targets the PackageReference would import, which adds the package's module initializer here. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\Runtimes\Gum.DesignTokens\Gum.DesignTokens.csproj" />
+    <ProjectReference Include="..\..\Runtimes\GumShadowDusk\MonoGameGum.ShadowDusk.csproj" />
+    <ProjectReference Include="..\..\Runtimes\GumShapes\MonoGameGumShapes.csproj" />
+    <ProjectReference Include="..\..\Runtimes\GumExpressions\GumExpressions.csproj" />
+    <ProjectReference Include="..\..\Integrations\KernSmith\KernSmith.MonoGameGum\KernSmith.MonoGameGum.csproj" />
+  </ItemGroup>
+  <Import Project="..\..\Runtimes\Gum.DesignTokens\buildTransitive\Gum.DesignTokens.targets" />
+  <Import Project="..\..\Runtimes\GumShadowDusk\build\GumShadowDusk.AutoRegister.targets" />
+  <Import Project="..\..\Runtimes\GumShapes\build\GumShapes.AutoRegister.targets" />
+  <Import Project="..\..\Runtimes\GumExpressions\buildTransitive\Gum.Expressions.targets" />
+  <Import Project="..\..\Integrations\KernSmith\KernSmith.MonoGameGum\buildTransitive\KernSmith.AutoRegister.targets" />
+
   <ItemGroup>
     <None Update="Content\**\*.*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

@@ -32,4 +32,10 @@
 		<PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.12.0" />
 	</ItemGroup>
 
+	<!-- The game project gets a one-line module initializer that registers this package. -->
+	<ItemGroup>
+		<Compile Remove="buildTransitive\**" />
+		<None Include="buildTransitive\**" Pack="true" PackagePath="buildTransitive\" />
+	</ItemGroup>
+
 </Project>

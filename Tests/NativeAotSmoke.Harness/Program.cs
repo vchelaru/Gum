@@ -136,9 +136,9 @@ try
             "The trimmer likely removed Button.ToolTip's property metadata that GetProperty(\"ToolTip\") needs.");
     }
 
-    // Variable references under Native AOT (ADR 0022, #5922). This harness does not reference
-    // Gum.Expressions, so rows read plain variable paths through the fallback evaluator, which is
-    // what an AOT game gets. The rows are written in reverse dependency order, and the live
+    // Variable references under Native AOT (ADR 0022, #5922). Gum.Expressions sets itself up in this
+    // harness (AddOnChecks), so these plain-path rows run through its evaluator. The rows are written in
+    // reverse dependency order, and the live
     // re-evaluation that follows SetProperty has to reach the whole chain.
     ComponentSave referenceComponent = new ComponentSave { Name = "AotReferenceComponent", BaseType = "Container" };
     StateSave referenceDefaultState = new StateSave { Name = "Default", ParentContainer = referenceComponent };
@@ -176,6 +176,9 @@ try
             $"Native AOT - expected X = 9 and Y = 9, got X = {referenceVisual.X} and Y = {referenceVisual.Y}.");
     }
 
+    // Optional packages that set themselves up with no UseX() call (autoreg spike).
+    AddOnChecks.Run(game, "GumProject/GumProject.gumj");
+
     Console.WriteLine(
         "[native-aot-smoke] PASS: GumService.Initialize loaded a real .gumj project " +
         $"({loadedProject.StandardElements.Count} standard element(s), {loadedProject.Components.Count} component(s)) " +
@@ -199,6 +202,10 @@ sealed class SmokeGame : Game
     public SmokeGame()
     {
         _graphics = new GraphicsDeviceManager(this);
+        // Gum.Shapes (Apos.Shapes) needs HiDef; AddOnChecks reads pixels at fixed coordinates of an 800x600 back buffer.
+        _graphics.GraphicsProfile = GraphicsProfile.HiDef;
+        _graphics.PreferredBackBufferWidth = AddOnChecks.Width;
+        _graphics.PreferredBackBufferHeight = AddOnChecks.Height;
         Content.RootDirectory = "Content";
     }
 

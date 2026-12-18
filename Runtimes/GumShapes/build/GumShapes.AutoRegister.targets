@@ -1,0 +1,7 @@
+<Project>
+  <!-- Adds the registration initializer to the app (entry) assembly only: its module initializer runs before Main on
+       every runtime, including Mono/WASM and NativeAOT. Set GumShapesAutoRegister to false to call UseShapes() yourself. -->
+  <ItemGroup Condition="'$(GumShapesAutoRegister)' != 'false' AND ('$(OutputType)' == 'Exe' OR '$(OutputType)' == 'WinExe')">
+    <Compile Include="$(MSBuildThisFileDirectory)GumShapesRegistration.cs" Visible="false" />
+  </ItemGroup>
+</Project>

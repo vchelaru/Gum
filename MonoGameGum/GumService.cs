@@ -731,6 +731,10 @@ public partial class GumService : IGumService
         FormsRefreshStylesHooks.Install();
         SubscribeToLanguageChanges();
 
+        // The graphics device exists from here on; optional packages (Gum.Shapes, ShadowDusk, KernSmith) set up on it
+        // before the project loads, so the project's elements and fonts already use them.
+        GumServiceEvents.RaiseGraphicsDeviceReady(this);
+
         Root.AddToManagers(SystemManagers);
         Root.UpdateLayout();
 
@@ -928,7 +932,7 @@ public partial class GumService : IGumService
         }
         bool isLastService = !GumContext.HasLiveContextOtherThan(_context);
 
-        GumServiceEvents.RaiseUninitializing(this);
+        GumServiceEvents.RaiseUninitializing(this, isLastService);
 
 #if !IOS && !ANDROID
         _hotReloadManager?.Stop();

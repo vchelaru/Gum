@@ -120,6 +120,7 @@ public partial class GumService
 
         try
         {
+            GumServiceEvents.RaiseInitializing(this);
             this.SystemManagers = systemManagers ?? new SystemManagers();
             // A service handed its own managers leaves an existing default alone, but with no default at
             // all it adopts them: Cursor, ScrollViewer and others read SystemManagers.Default.

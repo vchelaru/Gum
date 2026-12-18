@@ -538,6 +538,8 @@ public abstract class GumServiceSkiaBase : IGumService
 
         attachHostDevices?.Invoke();
 
+        GumServiceEvents.RaiseInitializing(this);
+
         // SkiaGum relies on ModuleInitializer instead of explicitly registering
         // runtimes.
         SystemManagers.Default = new SystemManagers();
@@ -585,6 +587,8 @@ public abstract class GumServiceSkiaBase : IGumService
         // Lets RefreshStyles keep typed text, caret, and scroll positions (issue #5229). Installed
         // per Initialize rather than in the constructor so a re-initialize after teardown gets them.
         FormsRefreshStylesHooks.Install();
+
+        GumServiceEvents.RaiseGraphicsDeviceReady(this);
 
         Root.AddToManagers(SystemManagers.Default);
         Root.UpdateLayout();
@@ -724,7 +728,8 @@ public abstract class GumServiceSkiaBase : IGumService
 
         // Forms roots, Forms input registrations and templates, the project, and the content cache.
         // Shared with the MonoGame/raylib GumService.
-        GumServiceEvents.RaiseUninitializing(this);
+        // Skia is single-service, so this is always the last one.
+        GumServiceEvents.RaiseUninitializing(this, isLastService: true);
         GumServiceTeardown.ReleaseFormsAndContent();
 
         FormsUtilities.Uninitialize();

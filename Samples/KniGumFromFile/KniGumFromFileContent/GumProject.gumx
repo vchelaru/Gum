@@ -114,6 +114,11 @@
     <LinkType>ReferenceOriginal</LinkType>
   </ComponentReference>
   <StandardElementReference>
+    <Name>RoundedRectangle</Name>
+    <ElementType>Standard</ElementType>
+    <LinkType>ReferenceOriginal</LinkType>
+  </StandardElementReference>
+  <StandardElementReference>
     <Name>Circle</Name>
     <ElementType>Standard</ElementType>
     <LinkType>ReferenceOriginal</LinkType>

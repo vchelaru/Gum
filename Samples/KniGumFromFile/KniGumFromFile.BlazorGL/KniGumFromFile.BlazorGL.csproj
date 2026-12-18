@@ -62,4 +62,19 @@
     <ProjectReference Include="..\..\..\Runtimes\Gum.DesignTokens\Gum.DesignTokens.csproj" />
   </ItemGroup>
   <Import Project="..\..\..\Runtimes\Gum.DesignTokens\buildTransitive\Gum.DesignTokens.targets" />
+
+  <!-- SPIKE (autoreg): the other optional packages, with no setup call in game code. Each Import stands in for the
+       buildTransitive targets the PackageReference would import. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Runtimes\GumShadowDusk\KniGum.ShadowDusk.csproj" />
+    <ProjectReference Include="..\..\..\Runtimes\GumShapes\KniGumShapes.csproj" />
+    <ProjectReference Include="..\..\..\Runtimes\GumExpressions\GumExpressions.csproj" />
+    <ProjectReference Include="..\..\..\Integrations\KernSmith\KernSmith.KniGum\KernSmith.KniGum.csproj" />
+    <!-- FreeType is native and cannot run on browser-wasm; KernSmith picks this managed rasterizer there. -->
+    <PackageReference Include="KernSmith.Rasterizers.StbTrueType" Version="0.31.0" />
+  </ItemGroup>
+  <Import Project="..\..\..\Runtimes\GumShadowDusk\build\GumShadowDusk.AutoRegister.targets" />
+  <Import Project="..\..\..\Runtimes\GumShapes\build\GumShapes.AutoRegister.targets" />
+  <Import Project="..\..\..\Runtimes\GumExpressions\buildTransitive\Gum.Expressions.targets" />
+  <Import Project="..\..\..\Integrations\KernSmith\KernSmith.MonoGameGum\buildTransitive\KernSmith.AutoRegister.targets" />
 </Project>

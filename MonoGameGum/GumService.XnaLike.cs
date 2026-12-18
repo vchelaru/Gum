@@ -266,6 +266,8 @@ public partial class GumService
         try
         {
             RegisterRuntimeTypesThroughReflection();
+            // Optional packages that set themselves up (Gum.Shapes) register their runtime types here.
+            GumServiceEvents.RaiseInitializing(this);
         }
         finally
         {

@@ -75,11 +75,17 @@
 #begin Standards/Rectangle.gutx
 /copy:Standards/Rectangle.gutx
 
+#begin Standards/RoundedRectangle.gutx
+/copy:Standards/RoundedRectangle.gutx
+
 #begin Standards/Sprite.gutx
 /copy:Standards/Sprite.gutx
 
 #begin Standards/Text.gutx
 /copy:Standards/Text.gutx
+
+#begin Shaders/Grayscale.fx
+/copy:Shaders/Grayscale.fx
 
 #begin bear.png
 /copy:bear.png

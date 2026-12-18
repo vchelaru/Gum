@@ -15,8 +15,15 @@
       obj\KNI\Debug\net8.0\KniGumShapes.AssemblyInfo.cs is not excluded from MonoGameGumShapes
       and would compile into it as a duplicate assembly attribute. Exclude bin and obj wholesale.
     -->
-    <DefaultItemExcludes>$(DefaultItemExcludes);bin\**;obj\**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin\**;obj\**;build\**</DefaultItemExcludes>
   </PropertyGroup>
+
+  <!-- The game project gets a one-line module initializer that registers this package. The .cs is compiled into the
+       game, never into this library. -->
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)build\GumShapes.AutoRegister.targets" Pack="true" PackagePath="buildTransitive\$(PackageId).targets" Visible="false" />
+    <None Include="$(MSBuildThisFileDirectory)build\GumShapesRegistration.cs" Pack="true" PackagePath="buildTransitive\GumShapesRegistration.cs" Visible="false" />
+  </ItemGroup>
 
   <!--
     Shared NuGet package metadata for the two Apos.Shapes-backed shape packages
