@@ -166,23 +166,4 @@ public class UndoHistoryBoundsTests : BaseTestClass
         viewModel.HistoryItems.Select(item => item.Display).ShouldBe(new[] { "Cached text" });
         undoManager.Verify(x => x.ApplyUndoSnapshotToElement(It.IsAny<UndoSnapshot>(), It.IsAny<ElementSave>(), It.IsAny<bool>()), Times.Never);
     }
-
-    [Fact]
-    public void DeletingAnElementOrBehavior_FreesItsHistory()
-    {
-        UndoPlugin plugin = new UndoPlugin(_selectedState.Object, _undoManager);
-        plugin.StartUp();
-        Edit(() => _component.DefaultState.SetValue("X", 10f, "float"));
-        BehaviorSave behavior = new BehaviorSave { Name = "MyBehavior" };
-        _selectedBehavior = behavior;
-        _undoManager.RecordBehaviorState(behavior);
-        Edit(() => behavior.Categories.Add(new Gum.DataTypes.Variables.StateSaveCategory { Name = "Category" }));
-
-        plugin.CallBehaviorDeleted(behavior);
-        _undoManager.History.Actions.ShouldNotContain(step => step.Behavior == behavior);
-        _selectedBehavior = null;
-
-        plugin.CallElementDelete(_component);
-        _undoManager.History.Actions.ShouldBeEmpty();
-    }
 }

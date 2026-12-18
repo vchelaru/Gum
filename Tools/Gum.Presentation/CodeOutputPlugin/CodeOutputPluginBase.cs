@@ -282,8 +282,11 @@ public abstract class CodeOutputPluginBase : PluginBase
     /// Removes the deleted element's derived files (.Generated.cs and .codsj) with no prompt. The
     /// user-authored custom .cs is handled by the head's delete-dialog option, where it has one.
     /// </summary>
-    private void HandleElementDeleted(ElementSave element) =>
+    private void HandleElementDeleted(ElementSave element)
+    {
+        _newElementCodeSettingsService.HandleElementDelete(element);
         _codeFileDeleteService.ReconcileFilesForDeletedElement(element, codeOutputProjectSettings);
+    }
 
     private bool HandleVariableExcluded(VariableSave variable, RecursiveVariableFinder rvf) => VariableExclusionLogic.GetIfVariableIsExcluded(variable, rvf);
 
@@ -293,6 +296,7 @@ public abstract class CodeOutputPluginBase : PluginBase
         // so no reconstruction is needed here — just reload project-scoped settings.
         // A file that does not parse is the user's settings: the defaults stand in for display
         // only, and nothing is saved until the file is fixed (it reloads) or reset.
+        _newElementCodeSettingsService.HandleProjectLoaded();
         CodeOutputProjectSettings? loaded = _codeOutputProjectSettingsManager.TryLoadSettingsForProject(out string? loadError);
         codeOutputProjectSettings = loaded ?? CodeOutputProjectSettingsManager.CreateDefaultSettings();
         viewModel.ProjectSettingsLoadError = loadError;

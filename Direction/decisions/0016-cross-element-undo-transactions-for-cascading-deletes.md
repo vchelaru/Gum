@@ -21,7 +21,7 @@ This shape isn't unique to variable deletion. State deletion (an instance elsewh
 that no longer exists) and instance deletion raise the same problem: a delete on one element needs
 to mutate data on other elements, and undoing it needs to reverse all of that atomically. Whole-element
 deletion already has a related, narrower precedent: it is accepted as non-undoable, discarding its
-undo history along with it. Whether to extend that precedent to cascading deletes, or build real
+undo history along with it (since #9327 phase 2, element delete is undoable too; see ADR 0024). Whether to extend that precedent to cascading deletes, or build real
 cross-element undo, is the question this decision resolves.
 
 ## Decision

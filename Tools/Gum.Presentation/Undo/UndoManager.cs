@@ -25,6 +25,7 @@ public class UndoManager : IUndoManager
     #region Fields
 
     private readonly ISelectedState _selectedState;
+    private readonly IGuiCommands _guiCommands;
     private readonly ElementUndoStrategy _elementStrategy;
     private readonly BehaviorUndoStrategy _behaviorStrategy;
     private readonly UndoHistory _history = new UndoHistory();
@@ -72,6 +73,7 @@ public class UndoManager : IUndoManager
         Lazy<IVariableReferenceLogic> variableReferenceLogic)
     {
         _selectedState = selectedState;
+        _guiCommands = guiCommands;
         UndoLocks = new ObservableCollection<UndoLock>();
         UndoLocks.CollectionChanged += HandleUndoLockChanged;
 
@@ -165,10 +167,10 @@ public class UndoManager : IUndoManager
             {
                 owner.AnimationRenames = _pendingAnimationRenames.ToList();
             }
-            if (owner.Element == null)
-            {
-                owner.Description = ElementUndoStrategy.DescribeProjectStep(owner);
-            }
+            // A project-only step is described by its changes; an element step names its project changes after its own.
+            owner.Description = owner.Element == null
+                ? ElementUndoStrategy.DescribeProjectStep(owner)
+                : string.Join("\n    ", ElementUndoStrategy.DescribeProjectChanges(owner).Prepend(owner.Description));
         }
         ClearPending();
     }
@@ -213,11 +215,14 @@ public class UndoManager : IUndoManager
     }
 
     /// <inheritdoc/>
-    public void RecordProjectChange(Action undo, Action redo)
+    public void RecordProjectChange(Action undo, Action redo) => RecordProjectChange(undo, redo, null, null);
+
+    /// <inheritdoc/>
+    public void RecordProjectChange(Action undo, Action redo, string? description, Func<bool, string?>? whyCannotApply)
     {
         if (UndoLocks.Count > 0)
         {
-            _pendingProjectChanges.Add(new ProjectUndoChange(undo, redo));
+            _pendingProjectChanges.Add(new ProjectUndoChange(undo, redo, description, whyCannotApply));
         }
     }
 
@@ -269,6 +274,17 @@ public class UndoManager : IUndoManager
         {
             return;
         }
+        // A project change the project no longer allows (a deleted element's name taken since) refuses the whole step,
+        // which stays where it is.
+        string? whyNot = step.SelfAndParts
+            .SelectMany(part => part.ProjectChanges ?? new List<ProjectUndoChange>())
+            .Select(change => change.WhyCannotApply?.Invoke(isUndo))
+            .FirstOrDefault(reason => reason != null);
+        if (whyNot != null)
+        {
+            _guiCommands.PrintOutput(whyNot);
+            return;
+        }
 
         _isApplying = true;
         try
@@ -317,55 +333,6 @@ public class UndoManager : IUndoManager
         _history.Clear();
         _elementStrategy.Clear();
         _behaviorStrategy.Clear();
-    }
-
-    /// <inheritdoc/>
-    public void DiscardHistory(ElementSave element)
-    {
-        _history.Replace(step => WithoutTarget(step, part => part.Element == element));
-        _elementStrategy.DiscardBaseline(element);
-        BroadcastUndosChanged();
-    }
-
-    /// <inheritdoc/>
-    public void DiscardHistory(BehaviorSave behavior)
-    {
-        _history.Replace(step => WithoutTarget(step, part => part.Behavior == behavior));
-        _behaviorStrategy.DiscardBaseline(behavior);
-        BroadcastUndosChanged();
-    }
-
-    // The step without the parts isDeleted matches; null when nothing is left. When the primary target goes, its
-    // cross-element and project changes move to the first surviving element part, else to a project-only step.
-    private static HistoryAction? WithoutTarget(HistoryAction step, Func<HistoryAction, bool> isDeleted)
-    {
-        List<HistoryAction> parts = (step.Parts ?? new List<HistoryAction>()).Where(part => !isDeleted(part)).ToList();
-        if (!isDeleted(step))
-        {
-            step.Parts = parts.Count > 0 ? parts : null;
-            return step;
-        }
-
-        bool hasProjectChanges = step.ProjectChanges is { Count: > 0 } ||
-            step.CrossElementVariableChanges?.Any(change => change.ChangesAnything) == true;
-        HistoryAction? primary = parts.FirstOrDefault(part => part.Element != null)
-            ?? (hasProjectChanges ? new HistoryAction() : parts.FirstOrDefault());
-        if (primary == null)
-        {
-            return null;
-        }
-        parts.Remove(primary);
-        primary.Parts = parts.Count > 0 ? parts : null;
-        if (primary.Behavior == null)
-        {
-            primary.CrossElementVariableChanges = step.CrossElementVariableChanges;
-            primary.ProjectChanges = step.ProjectChanges;
-        }
-        if (primary.Element == null && primary.Behavior == null)
-        {
-            primary.Description = ElementUndoStrategy.DescribeProjectStep(primary);
-        }
-        return primary;
     }
 
     /// <inheritdoc/>

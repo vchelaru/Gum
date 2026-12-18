@@ -196,10 +196,17 @@ public class ElementUndoStrategy
         }
         if (action.ProjectChanges is { Count: > 0 })
         {
-            parts.Add("Modify project");
+            List<string> described = DescribeProjectChanges(action).ToList();
+            parts.AddRange(described.Count > 0 ? described : new List<string> { "Modify project" });
         }
         return string.Join("\n    ", parts);
     }
+
+    /// <summary>The History tab's text of each project change of the step that has one (<c>Delete component: Card</c>).</summary>
+    internal static IEnumerable<string> DescribeProjectChanges(HistoryAction action) =>
+        (action.ProjectChanges ?? new List<ProjectUndoChange>())
+            .Select(change => change.Description)
+            .OfType<string>();
 
     /// <summary>
     /// Describes how an action changed an element's animations, for the History tab. Compares the
@@ -257,16 +264,6 @@ public class ElementUndoStrategy
             HistoryAction action = parts[j].Part;
             action.Description = DescribeAction(action, clone);
             ApplyUndoSnapshotToElement(action.UndoState!, clone, false);
-        }
-    }
-
-    /// <summary>Forgets <paramref name="element"/>'s baseline, as when the element is deleted.</summary>
-    public void DiscardBaseline(ElementSave element)
-    {
-        _baselines.Remove(element);
-        if (_selectionBaselineElement == element)
-        {
-            _selectionBaselineElement = null;
         }
     }
 

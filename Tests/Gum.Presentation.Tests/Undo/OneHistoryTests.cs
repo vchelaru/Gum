@@ -107,46 +107,6 @@ public class OneHistoryTests : RealUndoManagerTestBase
     }
 
     [Fact]
-    public void DeletingAnElement_DropsItsSteps_AndKeepsThePositionOfTheRest()
-    {
-        ComponentSave a = AddComponent("A");
-        ComponentSave b = AddComponent("B");
-        Select(a);
-        SetX(a, 1);
-        Select(b);
-        SetX(b, 2);
-        Select(a);
-        SetX(a, 3);
-        UndoManager.PerformUndo();
-
-        UndoManager.DiscardHistory(b);
-
-        UndoManager.History.Actions.Select(step => step.Element).ShouldBe(new ElementSave[] { a, a });
-        UndoManager.History.UndoIndex.ShouldBe(0);
-        UndoManager.PerformRedo();
-        ValueOf(a, "X").ShouldBe(3f);
-    }
-
-    [Fact]
-    public void DeletingAnElement_ThatIsAPartOfAStep_DropsOnlyThatPart()
-    {
-        ComponentSave card = AddComponent("Card");
-        ComponentSave other = AddComponent("Other");
-        Select(card);
-        using (UndoManager.RequestLock(other))
-        {
-            card.DefaultState.SetValue("X", 1f, "float");
-            other.DefaultState.SetValue("X", 2f, "float");
-        }
-
-        UndoManager.DiscardHistory(other);
-
-        HistoryAction step = UndoManager.History.Actions.Single();
-        step.Element.ShouldBe(card);
-        step.Parts.ShouldBeNull();
-    }
-
-    [Fact]
     public void EditUndoAndRedo_WhileAnEditHoldsALock_DoNothing()
     {
         // A drop holds its lock while it shows a message (DragDropManager), and the macOS menu bar's Edit > Undo stays
@@ -168,50 +128,6 @@ public class OneHistoryTests : RealUndoManagerTestBase
 
         UndoManager.History.UndoIndex.ShouldBe(0);
         StepCount.ShouldBe(2);
-    }
-
-    [Fact]
-    public void DeletingAStepsPrimaryTarget_KeepsTheStepForItsOtherParts()
-    {
-        ComponentSave a = AddComponent("A");
-        ComponentSave b = AddComponent("B");
-        int undone = 0;
-        Select(a);
-        using (UndoManager.RequestLock(b))
-        {
-            a.DefaultState.SetValue("X", 1f, "float");
-            b.DefaultState.SetValue("X", 2f, "float");
-            UndoManager.RecordProjectChange(() => undone++, () => { });
-        }
-
-        UndoManager.DiscardHistory(a);
-
-        HistoryAction step = UndoManager.History.Actions.Single();
-        step.Element.ShouldBe(b);
-        UndoManager.PerformUndo();
-        ValueOf(b, "X").ShouldBeNull();
-        undone.ShouldBe(1);
-    }
-
-    [Fact]
-    public void DeletingAStepsOnlyElement_LeavesAProjectOnlyStep_WhenItHasProjectChanges()
-    {
-        ComponentSave a = AddComponent("A");
-        int undone = 0;
-        Select(a);
-        Edit(() =>
-        {
-            a.DefaultState.SetValue("X", 1f, "float");
-            UndoManager.RecordProjectChange(() => undone++, () => { });
-        });
-
-        UndoManager.DiscardHistory(a);
-
-        HistoryAction step = UndoManager.History.Actions.Single();
-        step.Element.ShouldBeNull();
-        step.Description.ShouldBe("Modify project");
-        UndoManager.PerformUndo();
-        undone.ShouldBe(1);
     }
 
     [Fact]

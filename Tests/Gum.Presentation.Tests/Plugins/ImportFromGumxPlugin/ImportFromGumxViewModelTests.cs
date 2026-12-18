@@ -857,6 +857,7 @@ public class ImportFromGumxViewModelTests
         public void ClearDirectoryContents(FilePath filePath) { }
         public void MoveToRecycleBin(FilePath filePath) { }
         public void MoveToRecycleBin(IReadOnlyList<FilePath> filePaths) { }
+        public System.IDisposable RecordRecyclesForUndo() => new Gum.Undo.UndoLock(() => { });
         public string[] GetFiles(string path) => Array.Empty<string>();
         public string[] GetFiles(string path, string searchPattern, SearchOption searchOption) => Array.Empty<string>();
         public string ReadAllText(string path) => string.Empty;

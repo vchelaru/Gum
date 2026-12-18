@@ -200,6 +200,7 @@ public class TreeScenarioTests
         tree.Project.AddComponent("Panel");
         tree.Click(tree.NodeFor(button));
 
+        ProjectFileSnapshot start = tree.SnapshotFiles();
         tree.Dialogs.AnswerNext<DeleteOptionsDialogViewModel>(_ => true);
         tree.RightClick(tree.NodeFor(button));
         tree.PickMenu("Delete");
@@ -207,12 +208,15 @@ public class TreeScenarioTests
         tree.Project.Project.Components.Select(component => component.Name).ShouldBe(new[] { "Panel" });
         tree.ChildTexts(tree.RootNode("Components")).ShouldBe(new[] { "Panel" });
         File.Exists(Path.Combine(tree.Project.ProjectFolder, "Components", "Button.gucx")).ShouldBeFalse();
-
-        // Deleting an element is not undoable (its history goes with it); Ctrl+Z must not bring
-        // back a half-restored element.
         ProjectFileSnapshot deleted = tree.SnapshotFiles();
+
+        // The delete is one undo step: Ctrl+Z brings back the node and the files, Ctrl+Y deletes again.
         tree.Undo();
-        tree.SnapshotFiles().ShouldMatch(deleted, "an element delete has no undo");
+        tree.ChildTexts(tree.RootNode("Components")).ShouldBe(new[] { "Button", "Panel" });
+        tree.SnapshotFiles().ShouldMatch(start, "undoing the delete should restore the files");
+        tree.Redo();
+        tree.ChildTexts(tree.RootNode("Components")).ShouldBe(new[] { "Panel" });
+        tree.SnapshotFiles().ShouldMatch(deleted, "redoing the delete should remove the files again");
 
         tree.AssertOracles();
     }

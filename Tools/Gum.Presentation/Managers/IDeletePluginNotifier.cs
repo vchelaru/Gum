@@ -23,6 +23,12 @@ public interface IDeletePluginNotifier
 
     void ElementDelete(ElementSave element);
 
+    /// <summary>Undoing an element delete restores the element the way adding one does.</summary>
+    void ElementAdd(ElementSave element);
+
+    /// <summary>Undoing a behavior delete restores the behavior the way adding one does.</summary>
+    void BehaviorCreated(BehaviorSave behavior);
+
     void StateDelete(StateSave stateSave);
 
     void CategoryDelete(StateSaveCategory category);

@@ -96,6 +96,10 @@ public class DeleteOptionsDialogTests
 
         public void ElementDelete(ElementSave element) { }
 
+        public void ElementAdd(ElementSave element) { }
+
+        public void BehaviorCreated(BehaviorSave behavior) { }
+
         public void StateDelete(StateSave stateSave) { }
 
         public void CategoryDelete(StateSaveCategory category) { }

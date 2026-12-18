@@ -237,7 +237,7 @@ public class InstanceDeletionHelper
     /// <summary>
     /// Sends the XML file backing the given deleted object to the recycle bin, or does nothing when
     /// the object has no file (an <see cref="InstanceSave"/>) or the file is already gone. The file
-    /// is user data that Gum's undo cannot restore, so it is never permanently deleted here.
+    /// is user data, so it is never permanently deleted here.
     /// </summary>
     /// <returns>
     /// An unsuccessful response carrying a user-facing message when the file could not be removed.

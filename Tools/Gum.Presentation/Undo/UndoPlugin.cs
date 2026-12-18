@@ -41,9 +41,6 @@ public class UndoPlugin : CorePriorityPlugin
         this.CategoryAdd += _ => RecordBehaviorChange();
         this.CategoryDelete += _ => RecordBehaviorChange();
         this.InstanceRename += (_, _, _) => RecordBehaviorChange();
-
-        this.ElementDelete += _undoManager.DiscardHistory;
-        this.BehaviorDeleted += _undoManager.DiscardHistory;
     }
 
     private void RecordBehaviorChange()

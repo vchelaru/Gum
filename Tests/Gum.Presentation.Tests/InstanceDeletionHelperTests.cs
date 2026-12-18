@@ -12,7 +12,7 @@ namespace Gum.Presentation.Tests;
 
 /// <summary>
 /// Tests for the file-reconciliation half of InstanceDeletionHelper. An element's XML file is user
-/// data that Gum's undo cannot restore, so deleting an element must not destroy it outright.
+/// data, so deleting an element must not destroy it outright.
 /// </summary>
 public class InstanceDeletionHelperTests : BaseTestClass
 {

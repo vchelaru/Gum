@@ -155,9 +155,6 @@ public class BehaviorUndoStrategy
 
     public void Clear() => _baselines.Clear();
 
-    /// <summary>Forgets <paramref name="behavior"/>'s baseline, as when the behavior is deleted.</summary>
-    public void DiscardBaseline(BehaviorSave behavior) => _baselines.Remove(behavior);
-
     /// <summary>
     /// The behavior in <paramref name="reloaded"/>, the same project reopened, that takes over <paramref name="old"/>'s
     /// steps: the one of the same name, when the reload left it unchanged; else null. Only behaviors still in
