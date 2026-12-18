@@ -13,7 +13,7 @@ using RenderingLibrary.Graphics;
 namespace KniSkiaGumFromFile;
 
 /// <summary>
-/// The KNI Skia version of KniGumFromFile: loads GumProject.gumx and shows its screens, drawn by SkiaGum.
+/// The KNI Skia version of KniGumFromFile: loads GumProject.gumj and shows its screens, drawn by SkiaGum.
 /// Press 1 to 8 to switch screens.
 /// </summary>
 public class Game1 : Game
@@ -42,7 +42,7 @@ public class Game1 : Game
     protected override void Initialize()
     {
         // Skia reads the project from disk. The csproj copies KniGumFromFileContent to Content/.
-        GumUI.Initialize(this, "Content/GumProject.gumx");
+        GumUI.Initialize(this, "Content/GumProject.gumj");
 
         GumUI.UseKeyboardDefaults();
 
