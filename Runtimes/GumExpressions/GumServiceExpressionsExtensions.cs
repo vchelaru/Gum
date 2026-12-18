@@ -27,11 +27,8 @@ public static class GumServiceExpressionsExtensions
             }
             _registered = true;
         }
-        // SPIKE: order logging for the autoreg spike.
-        Console.Error.WriteLine("[Gum.Expressions] Register()");
         GumServiceEvents.AddInitializing(GumAddOnOrder.Expressions, _ =>
         {
-            Console.Error.WriteLine("[Gum.Expressions] Initializing: GumExpressionService.Initialize()");
             GumExpressionService.Initialize();
         });
     }

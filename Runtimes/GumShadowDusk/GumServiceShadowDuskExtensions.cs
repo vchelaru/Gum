@@ -31,13 +31,10 @@ public static class GumServiceShadowDuskExtensions
             }
             _registered = true;
         }
-        // SPIKE: order logging for the autoreg spike.
-        Console.Error.WriteLine("[Gum.ShadowDusk] Register()");
         GumServiceEvents.AddGraphicsDeviceReady(GumAddOnOrder.ShadowDusk, service =>
         {
             if (service is GumService gumService)
             {
-                Console.Error.WriteLine("[Gum.ShadowDusk] GraphicsDeviceReady: install resolver");
                 Install(gumService);
             }
         });
@@ -45,7 +42,6 @@ public static class GumServiceShadowDuskExtensions
         {
             if (isLastService)
             {
-                Console.Error.WriteLine("[Gum.ShadowDusk] Uninitializing: restore previous resolver");
                 Uninstall();
             }
         });
