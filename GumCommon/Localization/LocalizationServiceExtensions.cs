@@ -1,8 +1,5 @@
-using CsvHelper;
-using CsvHelper.Configuration;
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -26,9 +23,10 @@ public static class LocalizationServiceExtensions
     /// <remarks>
     /// Cells and headers are trimmed of spaces and tabs outside quotes. A quote inside an unquoted
     /// cell is kept as text, but a quoted cell with unescaped inner quotes throws
-    /// <see cref="BadDataException"/>. Rows whose ID is blank or starts with <c>//</c> are skipped.
-    /// A cell missing from a short row falls back to the ID; cells past the header are ignored. When
-    /// an ID repeats, the later row wins and <paramref name="onWarning"/> is told.
+    /// <see cref="FormatException"/>, as does a CSV with no header row. Rows whose ID is blank or
+    /// starts with <c>//</c> are skipped. A cell missing from a short row falls back to the ID;
+    /// cells past the header are ignored. When an ID repeats, the later row wins and
+    /// <paramref name="onWarning"/> is told.
     /// </remarks>
     /// <param name="service">The service to populate.</param>
     /// <param name="stream">The CSV contents.</param>
@@ -36,35 +34,23 @@ public static class LocalizationServiceExtensions
     public static void AddCsvDatabase(this ILocalizationService service, Stream stream,
         Action<string>? onWarning)
     {
+        // StreamReader drops a leading byte order mark.
         using var reader = new StreamReader(stream);
-        CsvConfiguration configuration = new CsvConfiguration(CultureInfo.InvariantCulture)
-        {
-            TrimOptions = TrimOptions.Trim,
-            WhiteSpaceChars = new[] { ' ', '\t' },
-            BadDataFound = args =>
-            {
-                if (args.Field.TrimStart(' ', '\t').StartsWith("\"", StringComparison.Ordinal))
-                {
-                    throw new BadDataException(args.Field, args.RawRecord, args.Context,
-                        $"Malformed quoted CSV cell: {args.Field}");
-                }
-            },
-        };
-        using var csv = new CsvReader(reader, configuration);
+        CsvReader csv = new CsvReader(reader);
 
-        csv.Read();
-        csv.ReadHeader();
-        var columnCount = csv.ColumnCount;
+        List<string> header = csv.ReadRow()
+            ?? throw new FormatException("The CSV has no header row.");
+        int columnCount = header.Count;
 
         Dictionary<string, string[]> entryDictionary = new Dictionary<string, string[]>();
         // The row each ID was last read from, to name both rows when an ID repeats.
         Dictionary<string, int> rowById = new Dictionary<string, int>();
-        // ReadHeader throws when there is no header row, so HeaderRecord is set from here on.
-        List<string> headerList = csv.HeaderRecord?.Skip(1).ToList() ?? new List<string>();
+        List<string> headerList = header.Skip(1).ToList();
 
-        while (csv.Read())
+        List<string>? cells;
+        while ((cells = csv.ReadRow()) != null)
         {
-            var stringId = csv.GetField(0);
+            string stringId = cells[0];
 
             // Skip rows with a blank/whitespace ID. Translators commonly leave
             // the ID column empty on dialog continuation rows; storing those
@@ -72,7 +58,7 @@ public static class LocalizationServiceExtensions
             // and cause empty Text values to translate to leaked content.
             // See issue #2685.
             // A "//" ID marks a comment row.
-            if (string.IsNullOrWhiteSpace(stringId) || stringId!.StartsWith("//", StringComparison.Ordinal))
+            if (string.IsNullOrWhiteSpace(stringId) || stringId.StartsWith("//", StringComparison.Ordinal))
             {
                 continue;
             }
@@ -84,15 +70,12 @@ public static class LocalizationServiceExtensions
             // A row can have fewer cells than the header, e.g. when an editor drops trailing
             // empty cells (#5095). A missing cell falls back to the ID, like a missing RESX
             // translation does.
-            int rowCellCount = csv.Parser.Count;
             for (int i = 1; i < columnCount; i++)
             {
-                translatedStrings[i] = i < rowCellCount
-                    ? csv.GetField(i) ?? stringId
-                    : stringId;
+                translatedStrings[i] = i < cells.Count ? cells[i] : stringId;
             }
 
-            int row = csv.Parser.Row;
+            int row = csv.Row;
             if (rowById.TryGetValue(stringId, out int previousRow))
             {
                 onWarning?.Invoke(

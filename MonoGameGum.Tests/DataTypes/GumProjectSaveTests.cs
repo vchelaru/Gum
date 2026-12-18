@@ -941,4 +941,31 @@ public class GumProjectSaveTests : BaseTestClass
         descriptorXml.ShouldContain($"assembly fullname=\"{assembly.GetName().Name}\"");
         descriptorXml.ShouldContain("preserve=\"all\"");
     }
+
+    [Fact]
+    public void GetXmlUnsupportedMessage_XmlProjectUnderNativeAot_NamesFileAndJsonConversion()
+    {
+        string? message = GumProjectSave.GetXmlUnsupportedMessage(
+            "C:/Game/Content/GumProject/MyGame.gumx", isJsonFormat: false, isNativeAot: true);
+
+        message.ShouldNotBeNull();
+        message.ShouldContain("C:/Game/Content/GumProject/MyGame.gumx");
+        message.ShouldContain("NativeAOT");
+        message.ShouldContain("gumcli convert-to-json");
+        message.ShouldContain(".gumj");
+    }
+
+    [Fact]
+    public void GetXmlUnsupportedMessage_JsonProjectUnderNativeAot_ReturnsNull()
+    {
+        GumProjectSave.GetXmlUnsupportedMessage("MyGame.gumj", isJsonFormat: true, isNativeAot: true)
+            .ShouldBeNull();
+    }
+
+    [Fact]
+    public void GetXmlUnsupportedMessage_XmlProjectWithoutNativeAot_ReturnsNull()
+    {
+        GumProjectSave.GetXmlUnsupportedMessage("MyGame.gumx", isJsonFormat: false, isNativeAot: false)
+            .ShouldBeNull();
+    }
 }

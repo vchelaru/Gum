@@ -43,6 +43,26 @@ public class GumServiceRuntimeTypeReflectionScanTests : BaseTestClass
 
         actual.ShouldBe(expected);
     }
+
+    [Fact]
+    public void ShouldScanAssembly_ReturnsFalse_WhenReadingTheAssemblyNameThrowsCultureNotFound()
+    {
+        // NativeAOT with InvariantGlobalization throws from GetName() for a culture-bearing
+        // satellite assembly (Roslyn ships several), which used to crash GumService.Initialize.
+        Gum.GumService gumService = new Gum.GumService();
+
+        bool actual = gumService.ShouldScanAssembly(new CultureThrowingAssembly());
+
+        actual.ShouldBeFalse();
+    }
+
+    private class CultureThrowingAssembly : Assembly
+    {
+        public override bool IsDynamic => false;
+
+        public override AssemblyName GetName() =>
+            throw new System.Globalization.CultureNotFoundException("name", "cs", "Only the invariant culture is supported.");
+    }
 }
 
 /// <summary>

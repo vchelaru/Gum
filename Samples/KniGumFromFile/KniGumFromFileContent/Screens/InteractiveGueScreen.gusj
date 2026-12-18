@@ -1,0 +1,247 @@
+{
+  "Name": "InteractiveGueScreen",
+  "States": [
+    {
+      "Name": "Default",
+      "Variables": [
+        {
+          "Name": "ContainerInstance.ChildrenLayout",
+          "Type": "ChildrenLayout",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "ContainerInstance.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 239
+        },
+        {
+          "Name": "ContainerInstance.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 200
+        },
+        {
+          "Name": "ContainerInstance.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 374
+        },
+        {
+          "Name": "ContainerInstance.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 1
+        },
+        {
+          "Name": "IsOverrideInCodeGen",
+          "Type": "bool",
+          "Category": "Xamarin Forms",
+          "SetsValue": true,
+          "ValueAsBool": false
+        },
+        {
+          "Name": "IsXamarinFormsControl",
+          "Type": "bool",
+          "Category": "Xamarin Forms",
+          "SetsValue": true
+        },
+        {
+          "Name": "StandardButtonInstance.Parent",
+          "Type": "string",
+          "SetsValue": true
+        },
+        {
+          "Name": "StandardButtonInstance.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 13
+        },
+        {
+          "Name": "StandardButtonInstance.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14
+        },
+        {
+          "Name": "StandardButtonInstance1.Parent",
+          "Type": "string",
+          "SetsValue": true
+        },
+        {
+          "Name": "StandardButtonInstance1.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 189
+        },
+        {
+          "Name": "StandardButtonInstance1.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 34
+        },
+        {
+          "Name": "StandardButtonInstance2.Parent",
+          "Type": "string",
+          "SetsValue": true
+        },
+        {
+          "Name": "StandardButtonInstance2.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 31
+        },
+        {
+          "Name": "StandardButtonInstance2.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 69
+        },
+        {
+          "Name": "StandardButtonInstance3.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "ContainerInstance"
+        },
+        {
+          "Name": "StandardButtonInstance3.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0
+        },
+        {
+          "Name": "StandardButtonInstance3.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "StandardButtonInstance3.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0
+        },
+        {
+          "Name": "StandardButtonInstance3.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "StandardButtonInstance3.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        },
+        {
+          "Name": "StandardButtonInstance4.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "ContainerInstance"
+        },
+        {
+          "Name": "StandardButtonInstance4.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0
+        },
+        {
+          "Name": "StandardButtonInstance4.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "StandardButtonInstance4.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0
+        },
+        {
+          "Name": "StandardButtonInstance4.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "StandardButtonInstance4.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        },
+        {
+          "Name": "StandardButtonInstance5.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "ContainerInstance"
+        },
+        {
+          "Name": "StandardButtonInstance5.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0
+        },
+        {
+          "Name": "StandardButtonInstance5.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "StandardButtonInstance5.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0
+        },
+        {
+          "Name": "StandardButtonInstance5.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "StandardButtonInstance5.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        }
+      ],
+      "VariableLists": []
+    }
+  ],
+  "Categories": [],
+  "Instances": [
+    {
+      "Name": "StandardButtonInstance",
+      "BaseType": "Buttons/StandardButton"
+    },
+    {
+      "Name": "StandardButtonInstance1",
+      "BaseType": "Buttons/StandardButton"
+    },
+    {
+      "Name": "StandardButtonInstance2",
+      "BaseType": "Buttons/StandardButton"
+    },
+    {
+      "Name": "StandardButtonInstance4",
+      "BaseType": "Buttons/StandardButton"
+    },
+    {
+      "Name": "StandardButtonInstance5",
+      "BaseType": "Buttons/StandardButton"
+    },
+    {
+      "Name": "ContainerInstance",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "StandardButtonInstance3",
+      "BaseType": "Buttons/StandardButton"
+    }
+  ],
+  "Events": [],
+  "Behaviors": [],
+  "VariablesHiddenFromInstances": []
+}

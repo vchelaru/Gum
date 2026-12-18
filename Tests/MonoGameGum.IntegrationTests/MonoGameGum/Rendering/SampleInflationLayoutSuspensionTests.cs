@@ -30,7 +30,7 @@ public class SampleInflationLayoutSuspensionTests : BaseTestClass
         "Samples/MonoGameGumCodeGeneration/Content/GumProject/GumProject.gumx",
         "Samples/MonoGameGumFromFile/MonoGameGumFromFile/Content/GumProject.gumx",
         "Samples/MVVM/Content/GumProject/GumProject.gumx",
-        "Samples/KniGumFromFile/KniGumFromFileContent/GumProject.gumx",
+        "Samples/KniGumFromFile/KniGumFromFileContent/GumProject.gumj",
         "Samples/FnaGum/FnaSample/Content/GumProject/GumProject.gumx",
     };
 

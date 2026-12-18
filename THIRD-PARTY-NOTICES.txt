@@ -263,11 +263,6 @@ Svg.Custom — © Wiesław Šoltés
 --------------------------------------------------------------------------------
 Apache License 2.0
 --------------------------------------------------------------------------------
-CsvHelper — Copyright © 2009-2024 Josh Close
-    https://joshclose.github.io/CsvHelper/
-    NuGet: CsvHelper
-    Dual-licensed "MS-PL OR Apache-2.0"; used here under Apache-2.0.
-
 SPIRV-Cross (native spirv-cross library) — The Khronos Group Inc. and
     SPIRV-Cross contributors
     https://github.com/KhronosGroup/SPIRV-Cross

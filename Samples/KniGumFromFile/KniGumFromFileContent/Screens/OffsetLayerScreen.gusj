@@ -1,0 +1,74 @@
+{
+  "Name": "OffsetLayerScreen",
+  "States": [
+    {
+      "Name": "Default",
+      "Variables": [
+        {
+          "Name": "IsOverrideInCodeGen",
+          "Type": "bool",
+          "Category": "Xamarin Forms",
+          "SetsValue": true,
+          "ValueAsBool": false
+        },
+        {
+          "Name": "IsXamarinFormsControl",
+          "Type": "bool",
+          "Category": "Xamarin Forms",
+          "SetsValue": true
+        },
+        {
+          "Name": "LayeredText.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Layered Text"
+        },
+        {
+          "Name": "LayeredText.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 65
+        },
+        {
+          "Name": "LayeredText.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 135
+        },
+        {
+          "Name": "UnlayeredText.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Unlayered Text"
+        },
+        {
+          "Name": "UnlayeredText.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 56
+        },
+        {
+          "Name": "UnlayeredText.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 23
+        }
+      ],
+      "VariableLists": []
+    }
+  ],
+  "Categories": [],
+  "Instances": [
+    {
+      "Name": "UnlayeredText",
+      "BaseType": "Text"
+    },
+    {
+      "Name": "LayeredText",
+      "BaseType": "Text"
+    }
+  ],
+  "Events": [],
+  "Behaviors": [],
+  "VariablesHiddenFromInstances": []
+}

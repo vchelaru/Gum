@@ -1,0 +1,166 @@
+{
+  "Name": "StateScreen",
+  "States": [
+    {
+      "Name": "Default",
+      "Variables": [
+        {
+          "Name": "ComponentWithStateInstance.LeftSideCategoryState",
+          "Type": "LeftSideCategory",
+          "SetsValue": true,
+          "ValueAsString": "Red"
+        },
+        {
+          "Name": "ComponentWithStateInstance.RightSideCategoryState",
+          "Type": "RightSideCategory",
+          "SetsValue": true,
+          "ValueAsString": "Yellow"
+        },
+        {
+          "Name": "ComponentWithStateInstance.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 51
+        },
+        {
+          "Name": "ComponentWithStateInstance.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 41
+        },
+        {
+          "Name": "IsOverrideInCodeGen",
+          "Type": "bool",
+          "Category": "Xamarin Forms",
+          "SetsValue": true,
+          "ValueAsBool": false
+        },
+        {
+          "Name": "IsXamarinFormsControl",
+          "Type": "bool",
+          "Category": "Xamarin Forms",
+          "SetsValue": true
+        },
+        {
+          "Name": "SetMeInCode.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 51
+        },
+        {
+          "Name": "SetMeInCode.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 310
+        },
+        {
+          "Name": "TextInstance.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0
+        },
+        {
+          "Name": "TextInstance.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "TextInstance.HorizontalAlignment",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TextInstance.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "States set in Gum:"
+        },
+        {
+          "Name": "TextInstance.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 155
+        },
+        {
+          "Name": "TextInstance.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 46
+        },
+        {
+          "Name": "TextInstance.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 16
+        },
+        {
+          "Name": "TextInstance1.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0
+        },
+        {
+          "Name": "TextInstance1.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "TextInstance1.HorizontalAlignment",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TextInstance1.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "States set in Code:"
+        },
+        {
+          "Name": "TextInstance1.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 155
+        },
+        {
+          "Name": "TextInstance1.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 46
+        },
+        {
+          "Name": "TextInstance1.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 277
+        }
+      ],
+      "VariableLists": []
+    }
+  ],
+  "Categories": [],
+  "Instances": [
+    {
+      "Name": "ComponentWithStateInstance",
+      "BaseType": "ComponentWithState"
+    },
+    {
+      "Name": "SetMeInCode",
+      "BaseType": "ComponentWithState"
+    },
+    {
+      "Name": "TextInstance1",
+      "BaseType": "Text"
+    },
+    {
+      "Name": "TextInstance",
+      "BaseType": "Text"
+    }
+  ],
+  "Events": [],
+  "Behaviors": [],
+  "VariablesHiddenFromInstances": []
+}
