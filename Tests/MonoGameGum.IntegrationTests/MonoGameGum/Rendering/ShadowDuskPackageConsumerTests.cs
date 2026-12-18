@@ -64,7 +64,9 @@ public class ShadowDuskPackageConsumerTests
             Run("build -c Release --nologo -v q", game);
             string output = Path.Combine(game, "bin", "Release", "net8.0");
             CopyMesaInto(output);
-            string printed = Run($"\"{Path.Combine(output, "Game.dll")}\"", output);
+            // The apphost, not "dotnet Game.dll": Windows looks for opengl32.dll next to the exe first, and Mesa's copy sits
+            // next to Game.exe, not next to dotnet.exe.
+            string printed = Run("", output, Path.Combine(output, OperatingSystem.IsWindows() ? "Game.exe" : "Game"));
 
             int[] shaded = ReadPixel(printed, "shaded=");
             int[] plain = ReadPixel(printed, "plain=");
@@ -172,9 +174,9 @@ public class ShadowDuskPackageConsumerTests
         return current ?? throw new InvalidOperationException("Run from a Gum checkout.");
     }
 
-    private static string Run(string arguments, string workingDirectory)
+    private static string Run(string arguments, string workingDirectory, string fileName = "dotnet")
     {
-        ProcessStartInfo startInfo = new("dotnet", arguments)
+        ProcessStartInfo startInfo = new(fileName, arguments)
         {
             WorkingDirectory = workingDirectory,
             RedirectStandardOutput = true,
@@ -182,8 +184,8 @@ public class ShadowDuskPackageConsumerTests
             UseShellExecute = false,
             CreateNoWindow = true,
         };
-        // A build server the child starts (MSBuild node, compiler server) inherits the redirected pipes and holds them open
-        // after the child exits, so a read to the end of the output never returns.
+        // A build server the child starts (MSBuild node, compiler server) can inherit the redirected pipes and hold them open
+        // after the child exits, so a read to the end of the output would never return.
         startInfo.Environment["MSBUILDDISABLENODEREUSE"] = "1";
         startInfo.Environment["DOTNET_CLI_USE_MSBUILD_SERVER"] = "0";
         startInfo.Environment["UseSharedCompilation"] = "false";
@@ -202,12 +204,12 @@ public class ShadowDuskPackageConsumerTests
         if (!process.WaitForExit(StepTimeout))
         {
             process.Kill(entireProcessTree: true);
-            throw new TimeoutException($"dotnet {arguments} did not exit within {StepTimeout}.\n{Snapshot()}");
+            throw new TimeoutException($"{fileName} {arguments} did not exit within {StepTimeout}.\n{Snapshot()}");
         }
         stdoutClosed.Wait(TimeSpan.FromSeconds(30));
         stderrClosed.Wait(TimeSpan.FromSeconds(30));
         string printed = Snapshot();
-        process.ExitCode.ShouldBe(0, $"dotnet {arguments}\n{printed}");
+        process.ExitCode.ShouldBe(0, $"{fileName} {arguments}\n{printed}");
         return printed;
 
         void Append(string? line, ManualResetEventSlim closed)
