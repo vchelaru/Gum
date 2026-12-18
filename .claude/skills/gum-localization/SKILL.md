@@ -42,7 +42,7 @@ Translation logic in `TranslateForLanguage`:
 
 `GumCommon/Localization/LocalizationServiceExtensions.cs` — extension methods on `ILocalizationService`:
 
-**CSV:** `AddCsvDatabase(Stream)` — uses CsvHelper. First column = string ID, subsequent columns = translations. First row = language headers. Languages list populated from header row.
+**CSV:** `AddCsvDatabase(Stream)` — parsed by Gum's own `CsvReader` (internal, same folder); no CSV library dependency. First column = string ID, subsequent columns = translations. First row = language headers. Languages list populated from header row.
 
 **RESX:** Four overloads — single or multi, path-based or stream-based. All accept an optional `Action<string> onWarning` callback (used on cross-file key collisions; runtime never logs on its own).
 
