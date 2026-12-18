@@ -281,8 +281,29 @@ public static class GumFontGenerator
             }
             options.Backend = backend.Value;
         }
+#if !IOS && !ANDROID
+        if ((backend ?? RasterizerBackend.FreeType) == RasterizerBackend.FreeType)
+        {
+            EnsureFreeTypeIsRegistered();
+        }
+#endif
         return options;
     }
+
+#if !IOS && !ANDROID
+    /// <summary>
+    /// KernSmith finds FreeType by reflection, which a NativeAOT or trimmed publish removes together with the
+    /// otherwise unreferenced FreeType assembly, leaving the backend unregistered. Registering it through a
+    /// direct reference keeps both.
+    /// </summary>
+    private static void EnsureFreeTypeIsRegistered()
+    {
+        if (!RasterizerFactory.IsRegistered(RasterizerBackend.FreeType))
+        {
+            RasterizerFactory.Register(RasterizerBackend.FreeType, () => new KernSmith.Rasterizers.FreeType.FreeTypeRasterizer());
+        }
+    }
+#endif
 
     /// <summary>
     /// KernSmith's reflection-based backend discovery is trimmed away in an AOT or trimmed publish

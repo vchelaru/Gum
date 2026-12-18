@@ -46,7 +46,7 @@ internal static class AddOnChecks
         TextRuntime label = new TextRuntime
         {
             X = 10,
-            Y = 520,
+            Y = 505,
             Width = 780,
             WidthUnits = DimensionUnitType.Absolute,
             Text = "WINDOWS MonoGame DesktopGL " + (System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported ? "JIT" : "NativeAOT") +
@@ -70,6 +70,12 @@ internal static class AddOnChecks
             $"ShadowDusk: expected the red square to draw gray through Grayscale.fx, got {shaded}.");
         Expect(fontCreator == "KernSmithFontCreator", $"KernSmith: InMemoryFontCreator is {fontCreator ?? "null"}.");
         Expect(CountBrightPixels(pixels, 100, 400, 300, 450) > 50, "KernSmith: the 37px text drew no glyph pixels.");
+        // A failed rasterizer falls back to another font that still draws pixels, so check the font is KernSmith's.
+        Texture2D? kernTexture = ((TextRuntime)visual.GetGraphicalUiElementByName("KernText")!).Typeface?.Texture;
+        bool isKernSmithFont = kernTexture != null
+            && CustomSetPropertyOnRenderable.InMemoryFontCreator is KernSmith.Gum.KernSmithFontCreator kernSmith
+            && System.Linq.Enumerable.Contains(kernSmith.AtlasPages, kernTexture);
+        Expect(isKernSmithFont, "KernSmith: the 37px text did not use a KernSmith atlas font (rasterizer backend missing?).");
 
         Console.WriteLine("[native-aot-smoke] PASS: tokens, ShadowDusk, Shapes, Expressions and KernSmith set themselves up under Native AOT.");
     }
