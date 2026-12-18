@@ -344,7 +344,7 @@ public class KeyframeEditingTests
         AnimatedKeyframeViewModel released = editor.AddStateKeyframe($"{Category}/Released");
         string Order() => string.Join(",", editor.ViewModel.Animations.Single().Keyframes.Select(keyframe => $"{keyframe.StateName}@{keyframe.Time}"));
         string before = Order();
-        int actionsBefore = editor.UndoManager.CurrentElementHistory.ShouldNotBeNull().Actions.Count;
+        int actionsBefore = editor.UndoManager.History.Actions.Count;
 
         using (editor.UndoManager.RequestLock())
         {
@@ -355,7 +355,7 @@ public class KeyframeEditingTests
 
         editor.ThrowIfPluginFailed();
         after.ShouldNotBe(before);
-        editor.UndoManager.CurrentElementHistory!.Actions.Count.ShouldBe(actionsBefore + 1);
+        editor.UndoManager.History.Actions.Count.ShouldBe(actionsBefore + 1);
 
         editor.UndoManager.PerformUndo();
         editor.Layout();

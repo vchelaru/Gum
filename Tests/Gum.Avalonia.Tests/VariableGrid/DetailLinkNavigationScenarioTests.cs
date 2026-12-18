@@ -22,7 +22,7 @@ public class DetailLinkNavigationScenarioTests
         grid.Select(button);
         grid.Select(follower);
         grid.TypeLinesAndApply("VariableReferences", "Y = Components/Styles.Accent.Y");
-        int undoCount = grid.UndoManager.CurrentElementHistory.ShouldNotBeNull().Actions.Count;
+        int undoCount = grid.UndoManager.History.Actions.Count;
 
         grid.ClickDetailLink("Y");
 
@@ -30,7 +30,7 @@ public class DetailLinkNavigationScenarioTests
         grid.SelectedState.SelectedInstance.ShouldBe(accent);
         grid.FocusedMemberName().ShouldBe("Accent.Y");
         grid.Select(button);
-        grid.UndoManager.CurrentElementHistory!.Actions.Count.ShouldBe(undoCount);
+        grid.UndoManager.History.Actions.Count.ShouldBe(undoCount);
     }
 
     [AvaloniaFact]
@@ -86,7 +86,7 @@ public class DetailLinkNavigationScenarioTests
         grid.Select(button);
         grid.Select(inner);
         grid.Select(button.GetDefaultStateOrThrow());
-        int undoCount = grid.UndoManager.CurrentElementHistory.ShouldNotBeNull().Actions.Count;
+        int undoCount = grid.UndoManager.History.Actions.Count;
 
         grid.ClickDetailLink("Y", "ButtonCategory");
 
@@ -94,7 +94,7 @@ public class DetailLinkNavigationScenarioTests
         grid.SelectedState.SelectedElement.ShouldBe(button);
         grid.SelectedState.SelectedInstance.ShouldBe(inner);
         grid.FocusedMemberName().ShouldBe("Inner.Y");
-        grid.UndoManager.CurrentElementHistory!.Actions.Count.ShouldBe(undoCount);
+        grid.UndoManager.History.Actions.Count.ShouldBe(undoCount);
     }
 
     [AvaloniaFact]

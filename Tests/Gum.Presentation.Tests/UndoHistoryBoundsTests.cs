@@ -15,8 +15,8 @@ using System.Linq;
 namespace Gum.Presentation.Tests;
 
 /// <summary>
-/// The undo history's bounds: History-tab descriptions cached per action, the per-history action cap,
-/// and histories freed when their element or behavior is deleted. Uses the real UndoManager and
+/// The undo history's bounds: History-tab descriptions cached per action, the history's action cap,
+/// and steps removed when their element or behavior is deleted. Uses the real UndoManager and
 /// UndosViewModel.
 /// </summary>
 public class UndoHistoryBoundsTests : BaseTestClass
@@ -101,12 +101,12 @@ public class UndoHistoryBoundsTests : BaseTestClass
             Edit(() => _component.DefaultState.SetValue("X", value, "float"));
         }
 
-        ElementHistory history = _undoManager.CurrentElementHistory!;
-        history.Actions.Count.ShouldBe(ElementHistory.MaxActions);
-        history.UndoIndex.ShouldBe(ElementHistory.MaxActions - 1);
+        UndoHistory history = _undoManager.History;
+        history.Actions.Count.ShouldBe(UndoHistory.MaxActions);
+        history.UndoIndex.ShouldBe(UndoHistory.MaxActions - 1);
         // The appended row is listed without a full refresh, and matches one.
         string[] appendedRows = _viewModel.HistoryItems.Select(item => item.Display ?? string.Empty).ToArray();
-        appendedRows.Length.ShouldBe(ElementHistory.MaxActions);
+        appendedRows.Length.ShouldBe(UndoHistory.MaxActions);
         appendedRows.ShouldBe(Rows());
 
         while (_undoManager.CanUndo())
@@ -139,7 +139,7 @@ public class UndoHistoryBoundsTests : BaseTestClass
             Edit(() => behavior.Categories[0].Name = "Category" + index);
         }
 
-        _undoManager.CurrentBehaviorHistory!.Actions.Count.ShouldBe(ElementHistory.MaxActions);
+        _undoManager.History.Actions.Count.ShouldBe(UndoHistory.MaxActions);
         while (_undoManager.CanUndo())
         {
             _undoManager.PerformUndo();
@@ -151,13 +151,13 @@ public class UndoHistoryBoundsTests : BaseTestClass
     public void HistoryRows_ShouldShowEachActionsCachedDescription()
     {
         Mock<IUndoManager> undoManager = new Mock<IUndoManager>();
-        ElementHistory history = new ElementHistory { UndoIndex = 0 };
+        UndoHistory history = new UndoHistory { UndoIndex = 0 };
         history.Actions.Add(new HistoryAction
         {
             UndoState = new UndoSnapshot { Element = new ComponentSave() },
             Description = "Cached text",
         });
-        undoManager.Setup(x => x.CurrentElementHistory).Returns(history);
+        undoManager.Setup(x => x.History).Returns(history);
         UndosViewModel viewModel = new UndosViewModel(_selectedState.Object, undoManager.Object, new UndoContext(undoManager.Object));
 
         undoManager.Raise(x => x.UndosChanged += null, undoManager.Object,
@@ -179,27 +179,10 @@ public class UndoHistoryBoundsTests : BaseTestClass
         Edit(() => behavior.Categories.Add(new Gum.DataTypes.Variables.StateSaveCategory { Name = "Category" }));
 
         plugin.CallBehaviorDeleted(behavior);
-        _undoManager.CurrentBehaviorHistory.ShouldBeNull();
+        _undoManager.History.Actions.ShouldNotContain(step => step.Behavior == behavior);
         _selectedBehavior = null;
 
         plugin.CallElementDelete(_component);
-        _undoManager.CurrentElementHistory.ShouldBeNull();
-    }
-
-    [Fact]
-    public void HistoryRows_ShouldNameTheRenamedBehavior_AfterABehaviorRename()
-    {
-        BehaviorSave behavior = new BehaviorSave { Name = "MyBehavior" };
-        Edit(() => _component.Behaviors.Add(new ElementBehaviorReference { BehaviorName = "MyBehavior" }));
-
-        _selectedBehavior = behavior;
-        _undoManager.RecordBehaviorState(behavior);
-        behavior.Name = "Renamed";
-        // What BehaviorRenamer does to the live element before the rename is recorded.
-        _component.Behaviors[0].BehaviorName = "Renamed";
-        _undoManager.RecordBehaviorUndo();
-        _selectedBehavior = null;
-
-        Rows().ShouldBe(new[] { "Add behaviors: Renamed" });
+        _undoManager.History.Actions.ShouldBeEmpty();
     }
 }

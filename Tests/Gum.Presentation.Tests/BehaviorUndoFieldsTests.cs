@@ -47,13 +47,13 @@ public class BehaviorUndoFieldsTests : BaseTestClass
     [Fact]
     public void PerformUndoAndRedo_OnAChangeToEveryOtherField_RestoresEachField()
     {
-        _undoManager.RecordBehaviorState();
+        _undoManager.RecordState();
 
         _behavior.FormsProperties.Add(new VariableSave { Name = "IsToggled", Type = "bool" });
         _behavior.ToolOnlyVariableReferences.Add("ButtonCategoryState = IsEnabled");
         _behavior.RequiredAnimations.Add("Pressed");
         _behavior.DefaultImplementation = "Controls/Button";
-        _undoManager.RecordBehaviorUndo();
+        _undoManager.RecordUndo();
 
         _undoManager.PerformUndo();
         _behavior.FormsProperties.ShouldBeEmpty();
@@ -71,10 +71,10 @@ public class BehaviorUndoFieldsTests : BaseTestClass
     [Fact]
     public void PerformUndoAndRedo_OnARename_AsksTheRenameLogicForTheOtherName()
     {
-        _undoManager.RecordBehaviorState();
+        _undoManager.RecordState();
 
         _behavior.Name = "Renamed";
-        _undoManager.RecordBehaviorUndo();
+        _undoManager.RecordUndo();
 
         _undoManager.PerformUndo();
         _renameLogic.Verify(x => x.RenameBehavior(_behavior, "MyBehavior"), Times.Once);
@@ -86,10 +86,10 @@ public class BehaviorUndoFieldsTests : BaseTestClass
     [Fact]
     public void GetBehaviorActionDescription_OnARename_NamesBothNames()
     {
-        BehaviorHistoryAction action = new BehaviorHistoryAction
+        HistoryAction action = new HistoryAction
         {
-            UndoState = new BehaviorSnapshot { Behavior = new BehaviorSave { Name = "Old" } },
-            RedoState = new BehaviorSnapshot { Behavior = new BehaviorSave { Name = "New" } }
+            BehaviorUndoState = new BehaviorSave { Name = "Old" },
+            BehaviorRedoState = new BehaviorSave { Name = "New" }
         };
 
         BehaviorUndoStrategy.GetBehaviorActionDescription(action).ShouldBe("Rename behavior: \"Old\" to \"New\"");

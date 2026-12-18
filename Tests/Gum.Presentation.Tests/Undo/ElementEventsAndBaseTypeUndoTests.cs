@@ -94,7 +94,7 @@ public class ElementEventsAndBaseTypeUndoTests : RealUndoManagerTestBase
 
         Edit(() => main.BaseType = "BaseScreen");
 
-        UndoManager.CurrentElementHistory!.Actions.Single().Description.ShouldBe("Modify element variables: BaseType=BaseScreen");
+        UndoManager.History.Actions.Single().Description.ShouldBe("Modify element variables: BaseType=BaseScreen");
     }
 
     [Fact]

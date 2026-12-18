@@ -24,6 +24,7 @@ public class UndosViewModelTests : BaseTestClass
     {
         _selectedState = new Mock<ISelectedState>();
         _undoManager = new Mock<IUndoManager>();
+        _undoManager.Setup(u => u.History).Returns(new UndoHistory());
         _undoContext = new UndoContext(_undoManager.Object);
         _viewModel = new UndosViewModel(_selectedState.Object, _undoManager.Object, _undoContext);
     }
@@ -49,7 +50,7 @@ public class UndosViewModelTests : BaseTestClass
         // A view bound to the collection before a refresh must keep showing it.
         ObservableCollection<UndoItemViewModel> bound = _viewModel.HistoryItems;
         _selectedState.Setup(s => s.SelectedBehavior).Returns((Gum.DataTypes.Behaviors.BehaviorSave?)null);
-        _undoManager.Setup(u => u.CurrentElementHistory).Returns((ElementHistory?)null);
+        _undoManager.Setup(u => u.History).Returns(new UndoHistory());
 
         _undoManager.Raise(
             undoManager => undoManager.UndosChanged += null,
@@ -72,10 +73,10 @@ public class UndosViewModelTests : BaseTestClass
     }
 
     [Fact]
-    public void UndoIndex_ShouldReflectInjectedUndoManagersCurrentElementHistory()
+    public void UndoIndex_ShouldReflectInjectedUndoManagersHistory()
     {
         _selectedState.Setup(s => s.SelectedBehavior).Returns((Gum.DataTypes.Behaviors.BehaviorSave?)null);
-        _undoManager.Setup(u => u.CurrentElementHistory).Returns(new ElementHistory { UndoIndex = 3 });
+        _undoManager.Setup(u => u.History).Returns(new UndoHistory { UndoIndex = 3 });
 
         _viewModel.UndoIndex.ShouldBe(3);
     }
@@ -102,7 +103,7 @@ public class UndosViewModelTests : BaseTestClass
     }
 
     [Fact]
-    public void HistorySource_ShouldNameTheViewHistoryInUse_ElseTheSelectedElement()
+    public void HistorySource_ShouldNameTheViewHistoryInUse_ElseNothing()
     {
         _selectedState.Setup(state => state.SelectedElement).Returns(new Gum.DataTypes.ComponentSave { Name = "Card" });
         Mock<IUndoTarget> target = new Mock<IUndoTarget>();
@@ -111,11 +112,11 @@ public class UndosViewModelTests : BaseTestClass
         List<string?> changed = new List<string?>();
         _viewModel.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
 
-        _viewModel.HistorySource.ShouldBe("Card");
+        _viewModel.HistorySource.ShouldBeNull();
         _undoContext.ActiveTarget = target.Object;
         _viewModel.HistorySource.ShouldBe("Brand · Design.tokens.json");
         changed.ShouldContain(nameof(UndosViewModel.HistorySource));
         _undoContext.ActiveTarget = null;
-        _viewModel.HistorySource.ShouldBe("Card");
+        _viewModel.HistorySource.ShouldBeNull();
     }
 }

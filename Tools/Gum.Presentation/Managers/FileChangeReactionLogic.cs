@@ -517,9 +517,9 @@ namespace Gum.Managers
         }
 
         // Re-reads the token files and re-applies every element with a token row, and the elements reading those
-        // through an element path, as ONE undo step (#8975), owned by the selected element: its own change is in its
-        // snapshot, every other element's is a cross-element change (ADR 0016). With nothing selected there is no
-        // history to hold it, so the re-bake cannot be undone.
+        // through an element path, as ONE undo step (#8975): the selected element's own change is in its snapshot, every
+        // other element's is a cross-element change (ADR 0016). With the selected element unchanged, or nothing selected,
+        // it is a project-only step.
         private string? ReactToDesignTokenFileChanged()
         {
             GumProjectSave? project = _projectState.GumProjectSave;
@@ -544,7 +544,7 @@ namespace Gum.Managers
                         AddChangedVariables(element, state, stateBefore, crossElementChanges);
                     }
                 }
-                _undoManager.RecordCrossElementVariableChangesAsAction(crossElementChanges);
+                _undoManager.RecordCrossElementVariableChanges(crossElementChanges);
             }
             foreach (ElementSave element in changed)
             {

@@ -234,7 +234,7 @@ public class LiveTextPreviewCanvasScenarioTests
     }
 
     private static int UndoCount(CanvasHarness canvas) =>
-        canvas.Project.UndoManager.CurrentElementHistory?.Actions.Count ?? 0;
+        canvas.Project.UndoManager.History.Actions.Count;
 
     private static string? ShownText(CanvasHarness canvas, string name)
     {

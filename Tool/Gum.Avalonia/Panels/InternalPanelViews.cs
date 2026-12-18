@@ -135,8 +135,8 @@ public sealed class ErrorTabHeaderView : StackPanel
 }
 
 /// <summary>
-/// The History tab: a line naming whose history is listed (the token file while the Tokens tab is in use, #9018, else
-/// the selected element), over <see cref="UndosView"/>.
+/// The History tab: the project's undo history, or, while the Tokens tab is in use, a line naming the token file whose
+/// history is listed (#9018), over <see cref="UndosView"/>.
 /// </summary>
 public sealed class HistoryTabView : DockPanel
 {
@@ -177,7 +177,7 @@ public sealed class UndosView : ListBox
         ItemTemplate = new FuncDataTemplate<UndoItemViewModel>((_, _) =>
         {
             TextBlock text = new TextBlock();
-            text.Bind(TextBlock.TextProperty, new Binding(nameof(UndoItemViewModel.Display)));
+            text.Bind(TextBlock.TextProperty, new Binding(nameof(UndoItemViewModel.Text)));
             text.Bind(OpacityProperty, new Binding(nameof(UndoItemViewModel.UndoOrRedo)) { Converter = ViewConverters.RedoOpacity });
             return text;
         });

@@ -13,17 +13,16 @@ using System.Collections.Generic;
 using System.Linq;
 using ToolsUtilities;
 using Gum.ProjectServices;
-using System.Diagnostics.CodeAnalysis;
 
 namespace Gum.Undo;
 
 /// <summary>
-/// The element undo/redo track: granular per-state / per-instance diffing, category and behavior
-/// list changes, rename propagation, hidden-variable changes, selection restore, and redo via the
-/// explicit per-action <see cref="HistoryAction.RedoState"/>. Extracted verbatim from UndoManager in
-/// #3403; this is the complex domain and is the orchestrator's fallback strategy.
+/// The element side of undo: granular per-state / per-instance diffing, category and behavior list
+/// changes, rename propagation, hidden-variable changes, and the replay of a step's cross-element and
+/// project changes. Steps go into the project's one <see cref="UndoHistory"/>, which
+/// <see cref="UndoManager"/> owns; this class also applies project-only steps.
 /// </summary>
-public class ElementUndoStrategy : IUndoStrategy
+public class ElementUndoStrategy
 {
     private readonly ISelectedState _selectedState;
     private readonly IUndoRenameLogic _renameLogic;
@@ -36,46 +35,19 @@ public class ElementUndoStrategy : IUndoStrategy
     private readonly Lazy<IVariableReferenceLogic> _variableReferenceLogic;
     private readonly Func<bool> _areUndoLocksActive;
     private readonly Action<UndoOperation> _raiseUndosChanged;
+    private readonly UndoHistory _history;
 
-    bool isRecordingUndos = true;
+    // The baseline of each element that may change before the next record: the selected element's
+    // (captured on selection) and any a caller named with RequestLock(element) (#4692).
+    private readonly Dictionary<ElementSave, UndoSnapshot> _baselines = new Dictionary<ElementSave, UndoSnapshot>();
 
-    Dictionary<ElementSave, ElementHistory> mUndos = new Dictionary<ElementSave, ElementHistory>();
+    // The element the selection baseline was taken from. The selection can change while a lock is held
+    // (a tree drop selects the element it lands in), and that baseline then records nothing.
+    private ElementSave? _selectionBaselineElement;
 
-    UndoSnapshot? recordedSnapshot;
-
-    // The element recordedSnapshot was taken from. The selection can change while a lock is held
-    // (a tree drop selects the element it lands in), and a baseline of one element must never be
-    // diffed against another.
-    private ElementSave? _baselineElement;
-
-    // Baselines of elements changed under a lock while another element is selected (#4692),
-    // keyed by the element; recorded into that element's history when the last lock is released.
-    private readonly Dictionary<ElementSave, UndoSnapshot> _targetedBaselines = new Dictionary<ElementSave, UndoSnapshot>();
-
-    // Changes to other elements made under the current lock; attached to the action TryRecord appends
-    // when the last lock is released, then discarded.
-    private readonly List<CrossElementVariableChange> _pendingCrossElementChanges;
-    private readonly List<CrossElementAnimationRename> _pendingAnimationRenames = new List<CrossElementAnimationRename>();
-    private readonly List<ProjectUndoChange> _pendingProjectChanges = new List<ProjectUndoChange>();
-
-    public UndoSnapshot? RecordedSnapshot => recordedSnapshot;
-
-    public ElementHistory? CurrentElementHistory
-    {
-        get
-        {
-            ElementHistory? history = null;
-
-            if (_selectedState.SelectedElement != null && mUndos.ContainsKey(_selectedState.SelectedElement))
-            {
-                history = mUndos[_selectedState.SelectedElement];
-            }
-
-            return history;
-        }
-    }
-
-    public bool AppliesToCurrentSelection => true;
+    /// <summary>The selected element's baseline; null when nothing is selected.</summary>
+    public UndoSnapshot? RecordedSnapshot =>
+        _selectionBaselineElement != null && _baselines.TryGetValue(_selectionBaselineElement, out UndoSnapshot? snapshot) ? snapshot : null;
 
     public ElementUndoStrategy(ISelectedState selectedState,
         IUndoRenameLogic renameLogic,
@@ -87,7 +59,8 @@ public class ElementUndoStrategy : IUndoStrategy
         IReferenceFinderProjectProvider projectProvider,
         Lazy<IVariableReferenceLogic> variableReferenceLogic,
         Func<bool> areUndoLocksActive,
-        Action<UndoOperation> raiseUndosChanged)
+        Action<UndoOperation> raiseUndosChanged,
+        UndoHistory history)
     {
         _selectedState = selectedState;
         _renameLogic = renameLogic;
@@ -100,39 +73,30 @@ public class ElementUndoStrategy : IUndoStrategy
         _variableReferenceLogic = variableReferenceLogic;
         _areUndoLocksActive = areUndoLocksActive;
         _raiseUndosChanged = raiseUndosChanged;
-        _pendingCrossElementChanges = new List<CrossElementVariableChange>();
+        _history = history;
     }
 
     /// <summary>
-    /// Records the current state, which serves as the "restore point" when an undo occurs. This state will be compared
-    /// with the current state in the RecordUndo call to see if any changes should be made.
+    /// Starts over with the selected element's baseline, the "restore point" the next record compares
+    /// against. A no-op while undo locks are held.
     /// </summary>
-    public void CaptureBaseline()
+    public void CaptureSelectionBaseline()
     {
         if (_areUndoLocksActive())
         {
             return;
         }
-        recordedSnapshot = null;
-        _baselineElement = _selectedState.SelectedElement;
+        _baselines.Clear();
+        _selectionBaselineElement = _selectedState.SelectedElement;
 
-        if (_baselineElement != null)
+        if (_selectionBaselineElement != null)
         {
-            EnsureHistory(_baselineElement);
-            recordedSnapshot = BuildSnapshot(_baselineElement,
+            _baselines[_selectionBaselineElement] = BuildSnapshot(_selectionBaselineElement,
                 _selectedState.SelectedStateSave?.Name, _selectedState.SelectedStateCategorySave?.Name);
         }
     }
 
-    private void EnsureHistory(ElementSave element)
-    {
-        if (!mUndos.ContainsKey(element))
-        {
-            mUndos.Add(element, new ElementHistory());
-        }
-    }
-
-    // A baseline of element: a clone with its enumerations fixed, the state names the diff compares,
+    // A baseline of element: a clone with its enumerations fixed, the state names to reselect on undo,
     // and the element's animations (the live tab when loaded, else the .ganx, else null; a freshly
     // produced object, so safe to hold as-is).
     private UndoSnapshot BuildSnapshot(ElementSave element, string? stateName, string? categoryName)
@@ -148,98 +112,67 @@ public class ElementUndoStrategy : IUndoStrategy
 
     /// <summary>
     /// Captures a baseline of <paramref name="element"/> ahead of a change made to it while another
-    /// element is selected, so <see cref="TryRecordTargeted"/> can record the change in its own
-    /// history. Ignores the selected element (its baseline is the plain <see cref="CaptureBaseline()"/>)
-    /// and an element already captured for the current lock. Unlike the plain capture this runs
-    /// while locks are held: the caller holds the lock that brackets the change.
+    /// element may be selected, so the next record adds a step for it. Ignores an element that already
+    /// has a baseline (the selected one, or one captured for the current lock). Unlike the selection
+    /// capture this runs while locks are held: the caller holds the lock that brackets the change.
     /// </summary>
     public void CaptureBaseline(ElementSave element)
     {
-        if (element == _selectedState.SelectedElement || _targetedBaselines.ContainsKey(element))
+        if (_baselines.ContainsKey(element))
         {
             return;
         }
 
-        EnsureHistory(element);
         // The element is not being edited through the states panel, so its default state stands
-        // in for the "selected" state the diff compares.
-        _targetedBaselines[element] = BuildSnapshot(element, element.DefaultState?.Name, null);
+        // in for the selected state undo reselects.
+        _baselines[element] = BuildSnapshot(element, element.DefaultState?.Name, null);
     }
 
     /// <summary>
-    /// Records, for every element captured by <see cref="CaptureBaseline(ElementSave)"/>, an action
-    /// in that element's history if it changed. A no-op while locks are held.
+    /// Adds a step for each baseline element that changed, the selected element's first, then starts
+    /// over with the selected element's baseline. Called with no lock held.
     /// </summary>
-    public void TryRecordTargeted()
+    public void CollectSteps(List<HistoryAction> steps)
     {
-        if (_targetedBaselines.Count == 0 || _areUndoLocksActive())
+        foreach (KeyValuePair<ElementSave, UndoSnapshot> pair in _baselines)
         {
-            return;
-        }
-
-        foreach (KeyValuePair<ElementSave, UndoSnapshot> pair in _targetedBaselines)
-        {
-            if (isRecordingUndos)
+            // The selection moved while a lock was held: that baseline is not one the caller asked for.
+            if (pair.Key == _selectionBaselineElement && pair.Key != _selectedState.SelectedElement)
             {
-                RecordTargeted(pair.Key, pair.Value);
+                continue;
+            }
+            HistoryAction? step = TryCreateStep(pair.Key, pair.Value);
+            if (step != null)
+            {
+                steps.Add(step);
             }
         }
-        _targetedBaselines.Clear();
+        CaptureSelectionBaseline();
     }
 
-    private void RecordTargeted(ElementSave element, UndoSnapshot baseline)
+    private HistoryAction? TryCreateStep(ElementSave element, UndoSnapshot baseline)
     {
-        StateSave? newState = element.DefaultState;
-        StateSave? oldState = baseline.Element.DefaultState;
-        ElementAnimationsSave? baselineAnimations = baseline.Animations;
         ElementAnimationsSave? currentAnimations = _animationUndoProvider.GetCurrentAnimations(element);
 
-        UndoSnapshot? undoSnapshot = TryGetUndoSnapshotToAdd(newState, element, oldState, baseline.Element,
-            baseline.CategoryName, baseline.StateName, baselineAnimations, currentAnimations);
-        if (undoSnapshot == null || !mUndos.TryGetValue(element, out ElementHistory? history))
+        UndoSnapshot? undoSnapshot = TryGetUndoSnapshotToAdd(baseline.Element, element,
+            baseline.CategoryName, baseline.StateName, baseline.Animations, currentAnimations);
+        if (undoSnapshot == null)
         {
-            return;
+            return null;
         }
+        UndoSnapshot redoSnapshot = TryGetUndoSnapshotToAdd(element, baseline.Element,
+            baseline.CategoryName, baseline.StateName, currentAnimations, baseline.Animations)!;
 
-        UndoSnapshot? redoSnapshot = TryGetUndoSnapshotToAdd(oldState, baseline.Element, newState, element,
-            baseline.CategoryName, baseline.StateName, currentAnimations, baselineAnimations);
-        AppendAction(element, history, undoSnapshot, redoSnapshot);
-
-        // The History tab and the Undo menu follow the selected element's history only.
-        if (element == _selectedState.SelectedElement)
-        {
-            _raiseUndosChanged(UndoOperation.HistoryAppended);
-        }
+        HistoryAction step = new HistoryAction { Element = element, UndoState = undoSnapshot, RedoState = redoSnapshot };
+        step.Description = DescribeAction(step, CloneWithFixedEnumerations(element));
+        return step;
     }
 
-    // Appends an action after the current position, dropping any redo tail past it and, past
-    // ElementHistory.MaxActions, the oldest action. element is the live element the action changed.
-    private void AppendAction(ElementSave element, ElementHistory history, UndoSnapshot undoSnapshot, UndoSnapshot? redoSnapshot)
-    {
-        while (history.Actions.Count > history.UndoIndex + 1)
-        {
-            history.Actions.RemoveAt(history.Actions.Count - 1);
-        }
-
-        HistoryAction action = new HistoryAction { UndoState = undoSnapshot };
-        if (redoSnapshot != null)
-        {
-            action.RedoState = redoSnapshot;
-        }
-        action.Description = DescribeAction(action, CloneWithFixedEnumerations(element));
-        history.Actions.Add(action);
-        if (history.Actions.Count > ElementHistory.MaxActions)
-        {
-            history.Actions.RemoveRange(0, history.Actions.Count - ElementHistory.MaxActions);
-        }
-        history.UndoIndex = history.Actions.Count - 1;
-    }
-
-    // The History tab's text for action: its element diff against the element as the action left it,
-    // plus its animation change.
+    // The History tab's text for an element step: its element diff against the element as the step left
+    // it, plus its animation change.
     private static string DescribeAction(HistoryAction action, ElementSave elementAfter)
     {
-        string elementDisplay = UndoSnapshot.CompareAgainst(action.UndoState.Element, elementAfter,
+        string elementDisplay = UndoSnapshot.CompareAgainst(action.UndoState!.Element, elementAfter,
             comparesBaseType: action.UndoState.RestoresBaseType).ToString();
 
         // The element diff ignores animations (they live in the .ganx, not the element). UndoState.Animations
@@ -251,6 +184,21 @@ public class ElementUndoStrategy : IUndoStrategy
         if (!string.IsNullOrEmpty(animationDisplay)) parts.Add(animationDisplay);
 
         return parts.Count > 0 ? string.Join("\n    ", parts) : "Unknown Undo";
+    }
+
+    /// <summary>The History tab's text for a project-only step: the elements its variable changes touched.</summary>
+    internal static string DescribeProjectStep(HistoryAction action)
+    {
+        List<string> parts = new List<string>();
+        if (action.CrossElementVariableChanges is { Count: > 0 } changes)
+        {
+            parts.Add("Modify variables in: " + string.Join(", ", changes.Select(change => change.Container.Name).Distinct()));
+        }
+        if (action.ProjectChanges is { Count: > 0 })
+        {
+            parts.Add("Modify project");
+        }
+        return string.Join("\n    ", parts);
     }
 
     /// <summary>
@@ -288,238 +236,120 @@ public class ElementUndoStrategy : IUndoStrategy
         return string.Join("\n    ", lines);
     }
 
-    // Recomputes every action's description after the history's snapshots were rewritten: walks back
-    // from the element as it is (or, partway through the history, as it was at the end), diffing each
-    // action against the element it left and then undoing it on a clone.
-    private void RefreshDescriptions(ElementSave element, ElementHistory history)
+    // Recomputes the descriptions of element's steps after their snapshots were rewritten: replays the
+    // undone steps forward on a clone to reach the element as its last step left it, then walks back,
+    // diffing each step against the element it left and then undoing it on the clone.
+    private void RefreshDescriptions(ElementSave element)
     {
-        ElementSave? start = history.UndoIndex < history.Actions.Count - 1 ? history.FinalState : element;
-        if (start == null)
+        List<(int Index, HistoryAction Part)> parts = _history.IndexedParts().Where(item => item.Part.Element == element).ToList();
+        if (parts.Count == 0)
         {
             return;
         }
 
-        ElementSave clone = CloneWithFixedEnumerations(start);
-        for (int i = history.Actions.Count - 1; i > -1; i--)
+        ElementSave clone = CloneWithFixedEnumerations(element);
+        foreach ((int index, HistoryAction part) in parts.Where(item => item.Index > _history.UndoIndex))
         {
-            HistoryAction action = history.Actions[i];
+            ApplyUndoSnapshotToElement(part.RedoState!, clone, false);
+        }
+        for (int j = parts.Count - 1; j > -1; j--)
+        {
+            HistoryAction action = parts[j].Part;
             action.Description = DescribeAction(action, clone);
-            ApplyUndoSnapshotToElement(action.UndoState, clone, false);
+            ApplyUndoSnapshotToElement(action.UndoState!, clone, false);
         }
     }
 
-    /// <summary>Forgets <paramref name="element"/>'s history and baselines, as when the element is deleted.</summary>
-    public void DiscardHistory(ElementSave element)
+    /// <summary>Forgets <paramref name="element"/>'s baseline, as when the element is deleted.</summary>
+    public void DiscardBaseline(ElementSave element)
     {
-        mUndos.Remove(element);
-        _targetedBaselines.Remove(element);
-        if (_baselineElement == element)
+        _baselines.Remove(element);
+        if (_selectionBaselineElement == element)
         {
-            recordedSnapshot = null;
-            _baselineElement = null;
-        }
-    }
-
-    /// <summary>
-    /// Records an undo if any values have changed. This should be called whenever some editing activity has finished.
-    /// For example, whenever a value changes in a text box or whenever a drag has finished.
-    /// </summary>
-    public void TryRecord()
-    {
-        var canUndo = recordedSnapshot != null &&
-            _selectedState.SelectedElement != null &&
-            isRecordingUndos &&
-            // We should allow undos when selected state is null. This can happen when
-            // the user deletes an existing state
-            //_selectedState.SelectedStateSave != null &&
-            !_areUndoLocksActive();
-
-        ///////////////////////////////////////Early Out//////////////////////////////////////
-        if(!canUndo)
-        {
-            return;
-        }
-        /////////////////////////////////////End Early Out////////////////////////////////////
-
-        if (_baselineElement != _selectedState.SelectedElement)
-        {
-            // The selection moved while a lock was held: the baseline describes another element, so
-            // there is nothing to diff; start the new element's baseline instead.
-            CaptureBaseline();
-            return;
-        }
-
-        // canUndo above requires both of these.
-        UndoSnapshot baseline = recordedSnapshot!;
-        ElementSave newElement = _selectedState.SelectedElement!;
-
-        StateSave? newStateSave = _selectedState.SelectedStateSave;
-        var currentCategory = _selectedState.SelectedStateCategorySave;
-
-        StateSave? oldState = null;
-
-        if (newStateSave != null)
-        {
-            if (currentCategory != null)
-            {
-                var category = baseline.Element.Categories.Find(item => item.Name == currentCategory.Name);
-                oldState = category?.States.Find(item => item.Name == newStateSave.Name);
-            }
-            else
-            {
-                var stateName = newStateSave.Name;
-                oldState = baseline.Element.States.Find(item => item.Name == stateName);
-            }
-        }
-
-        // The live animation state, diffed against the baseline captured on selection / after the
-        // previous record. baselineAnimations restores on undo; currentAnimations re-applies on redo.
-        var baselineAnimations = baseline.Animations;
-        var currentAnimations = _animationUndoProvider.GetCurrentAnimations(newElement);
-
-        // Changes queued through RecordCrossElementVariableChangesAsAction make an action even when the selected
-        // element did not change (a design token re-bake that touches only other elements).
-        bool hasCrossElementChanges = _pendingCrossElementChangesMakeAction && _pendingCrossElementChanges.Count > 0;
-        UndoSnapshot? undoSnapshot = TryGetUndoSnapshotToAdd(newStateSave, newElement, oldState,
-            baseline.Element, baseline.CategoryName, baseline.StateName,
-            baselineAnimations, currentAnimations, force: hasCrossElementChanges);
-
-        if (undoSnapshot != null)
-        {
-            if(mUndos.ContainsKey(newElement))
-            {
-                var history = mUndos[newElement];
-
-                var redoSnapshot = TryGetUndoSnapshotToAdd(oldState, baseline.Element, newStateSave, newElement, baseline.CategoryName, baseline.StateName,
-                    currentAnimations, baselineAnimations, force: hasCrossElementChanges);
-
-                AppendAction(newElement, history, undoSnapshot, redoSnapshot);
-
-                if (_pendingCrossElementChanges.Count > 0)
-                {
-                    history.Actions[history.Actions.Count - 1].CrossElementVariableChanges = _pendingCrossElementChanges.ToList();
-                    _pendingCrossElementChanges.Clear();
-                    _pendingCrossElementChangesMakeAction = false;
-                }
-
-                if (_pendingAnimationRenames.Count > 0)
-                {
-                    history.Actions[history.Actions.Count - 1].AnimationRenames = _pendingAnimationRenames.ToList();
-                    _pendingAnimationRenames.Clear();
-                }
-
-                if (_pendingProjectChanges.Count > 0)
-                {
-                    history.Actions[history.Actions.Count - 1].ProjectChanges = _pendingProjectChanges.ToList();
-                    _pendingProjectChanges.Clear();
-                }
-
-                CaptureBaseline();
-
-                _raiseUndosChanged(UndoOperation.HistoryAppended);
-            }
-            else
-            {
-                // This can happen when copy/pasting a new element and selecting it, so let's record the state
-                // so future work an be undone
-                CaptureBaseline();
-
-            }
+            _selectionBaselineElement = null;
         }
     }
 
     /// <summary>
-    /// Checks if anything has changed and if so returns an UndoSnapshot
+    /// Builds a snapshot of <paramref name="restoreTo"/> holding only what differs from
+    /// <paramref name="current"/>; null when nothing does.
     /// </summary>
-    private UndoSnapshot? TryGetUndoSnapshotToAdd(StateSave? newState, ElementSave newElement,
-        StateSave? oldState, ElementSave oldElement, string? categoryName, string? stateName,
-        ElementAnimationsSave? oldAnimations, ElementAnimationsSave? newAnimations, bool force = false)
+    private UndoSnapshot? TryGetUndoSnapshotToAdd(ElementSave restoreTo, ElementSave current, string? categoryName, string? stateName,
+        ElementAnimationsSave? restoreAnimations, ElementAnimationsSave? currentAnimations)
     {
-        // The uncategorized states too, not just the selected one: adding, renaming or deleting a
-        // category changes the default state's <Category>State variable while the category is selected.
-        bool doStatesDiffer = FileManager.AreSaveObjectsEqual(oldState, newState) == false ||
-            FileManager.AreSaveObjectsEqual(oldElement.States, newElement.States) == false;
+        // Whole lists, not just the selected state: adding, renaming or deleting a category changes the
+        // default state's <Category>State variable while the category is selected.
+        bool doStatesDiffer = FileManager.AreSaveObjectsEqual(restoreTo.States, current.States) == false;
         bool doStateCategoriesDiffer =
-            FileManager.AreSaveObjectsEqual(oldElement.Categories, newElement.Categories) == false;
-        bool doInstanceListsDiffer = FileManager.AreSaveObjectsEqual(oldElement.Instances, newElement.Instances) == false;
-        bool doTypesDiffer = oldElement.BaseType != newElement.BaseType;
-        bool doNamesDiffer = oldElement.Name != newElement.Name;
-        bool doBehaviorsDiffer = FileManager.AreSaveObjectsEqual(oldElement.Behaviors, newElement.Behaviors) == false;
+            FileManager.AreSaveObjectsEqual(restoreTo.Categories, current.Categories) == false;
+        bool doInstanceListsDiffer = FileManager.AreSaveObjectsEqual(restoreTo.Instances, current.Instances) == false;
+        bool doTypesDiffer = restoreTo.BaseType != current.BaseType;
+        bool doNamesDiffer = restoreTo.Name != current.Name;
+        bool doBehaviorsDiffer = FileManager.AreSaveObjectsEqual(restoreTo.Behaviors, current.Behaviors) == false;
         bool doVariablesHiddenFromInstancesDiffer =
-            FileManager.AreSaveObjectsEqual(oldElement.VariablesHiddenFromInstances, newElement.VariablesHiddenFromInstances) == false;
-        bool doEventsDiffer = FileManager.AreSaveObjectsEqual(oldElement.Events, newElement.Events) == false;
-        bool doAnimationsDiffer = FileManager.AreSaveObjectsEqual(oldAnimations, newAnimations) == false;
-
-        // Why do we care if the user selected a different state?
-        // This seems to cause bugs, and we don't care about undoing selections...
-        //bool doesSelectedStateDiffer = recordedSnapshot.CategoryName != currentCategory?.Name ||
-        //    recordedSnapshot.StateName != currentStateSave?.Name;
-
-        // todo : need to add behavior differences
-        UndoSnapshot? snapshotToAdd = null;
+            FileManager.AreSaveObjectsEqual(restoreTo.VariablesHiddenFromInstances, current.VariablesHiddenFromInstances) == false;
+        bool doEventsDiffer = FileManager.AreSaveObjectsEqual(restoreTo.Events, current.Events) == false;
+        bool doAnimationsDiffer = FileManager.AreSaveObjectsEqual(restoreAnimations, currentAnimations) == false;
 
         bool didAnythingChange = doStatesDiffer || doStateCategoriesDiffer || doInstanceListsDiffer || doTypesDiffer || doNamesDiffer ||
-            doBehaviorsDiffer || doVariablesHiddenFromInstancesDiffer || doEventsDiffer || doAnimationsDiffer
-            //|| doesSelectedStateDiffer
-            ;
-        if (didAnythingChange || force)
+            doBehaviorsDiffer || doVariablesHiddenFromInstancesDiffer || doEventsDiffer || doAnimationsDiffer;
+        if (!didAnythingChange)
         {
-            // A null member means "unchanged, don't apply" when this snapshot is applied, which
-            // the ElementSave types don't declare, so these nulls are forgiven. That works only for
-            // members whose real value is never null; BaseType is null for an element with no base
-            // type, so its change is marked by RestoresBaseType instead.
-            var clone = CloneWithFixedEnumerations(oldElement);
-            if (!doInstanceListsDiffer)
-            {
-                clone.Instances = null!;
-            }
-            if (!doStatesDiffer)
-            {
-                clone.States = null!;
-            }
-
-            if (!doStateCategoriesDiffer)
-            {
-                clone.Categories = null!;
-            }
-            if (!doNamesDiffer)
-            {
-                clone.Name = null!;
-            }
-            if (!doTypesDiffer)
-            {
-                clone.BaseType = null;
-            }
-            if(!doBehaviorsDiffer)
-            {
-                clone.Behaviors = null!;
-            }
-            if (!doVariablesHiddenFromInstancesDiffer)
-            {
-                clone.VariablesHiddenFromInstances = null!;
-            }
-            if (!doEventsDiffer)
-            {
-                clone.Events = null!;
-            }
-
-            snapshotToAdd = new UndoSnapshot
-            {
-                Element = clone,
-                RestoresBaseType = doTypesDiffer,
-                CategoryName = categoryName,
-                StateName = stateName,
-                // Null when unchanged (mirrors the States/Instances trick); otherwise the animations
-                // to restore. oldAnimations being null but differing means the element had no
-                // animations before, so restore to an empty save rather than null (null would read as
-                // "no animation change to apply").
-                Animations = doAnimationsDiffer
-                    ? (oldAnimations != null ? FileManager.CloneSaveObject(oldAnimations) : new ElementAnimationsSave())
-                    : null
-            };
+            return null;
         }
 
-        return snapshotToAdd;
+        // A null member means "unchanged, don't apply" when this snapshot is applied, which
+        // the ElementSave types don't declare, so these nulls are forgiven. That works only for
+        // members whose real value is never null; BaseType is null for an element with no base
+        // type, so its change is marked by RestoresBaseType instead.
+        var clone = CloneWithFixedEnumerations(restoreTo);
+        if (!doInstanceListsDiffer)
+        {
+            clone.Instances = null!;
+        }
+        if (!doStatesDiffer)
+        {
+            clone.States = null!;
+        }
+        if (!doStateCategoriesDiffer)
+        {
+            clone.Categories = null!;
+        }
+        if (!doNamesDiffer)
+        {
+            clone.Name = null!;
+        }
+        if (!doTypesDiffer)
+        {
+            clone.BaseType = null;
+        }
+        if (!doBehaviorsDiffer)
+        {
+            clone.Behaviors = null!;
+        }
+        if (!doVariablesHiddenFromInstancesDiffer)
+        {
+            clone.VariablesHiddenFromInstances = null!;
+        }
+        if (!doEventsDiffer)
+        {
+            clone.Events = null!;
+        }
+
+        return new UndoSnapshot
+        {
+            Element = clone,
+            RestoresBaseType = doTypesDiffer,
+            CategoryName = categoryName,
+            StateName = stateName,
+            // Null when unchanged (mirrors the States/Instances trick); otherwise the animations
+            // to restore. restoreAnimations being null but differing means the element had no
+            // animations, so restore to an empty save rather than null (null would read as
+            // "no animation change to apply").
+            Animations = doAnimationsDiffer
+                ? (restoreAnimations != null ? FileManager.CloneSaveObject(restoreAnimations) : new ElementAnimationsSave())
+                : null
+        };
     }
 
     public static ElementSave CloneWithFixedEnumerations(ElementSave elementSave)
@@ -568,94 +398,61 @@ public class ElementUndoStrategy : IUndoStrategy
         return cloned;
     }
 
-    public bool CanUndo()
+    /// <summary>
+    /// Whether <paramref name="step"/> can be applied in the given direction. An animation already using
+    /// the name a rename would give back (or forward) refuses it up front, so the undo or redo changes
+    /// nothing rather than half of it.
+    /// </summary>
+    public bool CanApply(HistoryAction step, bool isUndo)
     {
-        var elementHistory = GetValidUndosForElement(_selectedState.SelectedElement);
-        return CanUndo(elementHistory);
-    }
-
-    private bool CanUndo(ElementHistory? elementHistory)
-    {
-        if (elementHistory != null && elementHistory.Actions.Count != 0 && elementHistory.UndoIndex > -1)
+        if (step.AnimationRenames == null || step.Element == null)
         {
             return true;
         }
-
-        return false;
+        foreach (CrossElementAnimationRename rename in step.AnimationRenames)
+        {
+            if (!_animationUndoProvider.CanRenameAnimation(step.Element, isUndo ? rename.OldName : rename.NewName))
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
-    private ElementHistory? GetValidUndosForElement(ElementSave? elementSave)
+    /// <summary>
+    /// Applies an element or project-only <paramref name="step"/>: undo restores its undo snapshot and
+    /// reverses its cross-element and project changes, redo the other way round.
+    /// </summary>
+    public void Apply(HistoryAction step, bool isUndo)
     {
-        ElementHistory? elementHistory = null;
-
-        if (elementSave != null && mUndos.ContainsKey(elementSave))
+        ElementSave? toApplyTo = step.Element;
+        if (toApplyTo == null)
         {
-            elementHistory = mUndos[elementSave];
-        }
-
-        return elementHistory;
-    }
-
-    public void PerformUndo()
-    {
-        var elementHistory = GetValidUndosForElement(_selectedState.SelectedElement);
-
-        //////////////////////////////////////Early Out///////////////////////////////////////
-        if (!CanUndo(elementHistory))
-        {
+            ReplayCrossElementVariableChanges(step.CrossElementVariableChanges, isUndo);
+            ReplayProjectChanges(step.ProjectChanges, isUndo);
+            _raiseUndosChanged(isUndo ? UndoOperation.Undo : UndoOperation.Redo);
+            _messenger.Send(new AfterUndoMessage());
+            _fileCommands.TryAutoSaveProject();
             return;
         }
-        if (!CanReplayAnimationRenames(elementHistory!.Actions[elementHistory.UndoIndex].AnimationRenames,
-            _selectedState.SelectedElement!, isUndo: true))
+
+        UndoSnapshot snapshot = (isUndo ? step.UndoState : step.RedoState)!;
+        ElementSave beforeRestore = CloneWithFixedEnumerations(toApplyTo);
+        AddedAndRemovedInstances? addedAndRemovedInstances = ApplyUndoSnapshotToElement(snapshot, toApplyTo, true,
+            out bool shouldRefreshStateTreeView,
+            out bool shouldRefreshBehaviorView);
+
+        ReplayCrossElementVariableChanges(step.CrossElementVariableChanges, isUndo);
+        ReplayAnimationRenames(step.AnimationRenames, toApplyTo, isUndo);
+        ReplayProjectChanges(step.ProjectChanges, isUndo);
+
+        if (toApplyTo == _selectedState.SelectedElement)
         {
-            return;
-        }
-        ////////////////////////////////////End Early Out/////////////////////////////////////
-
-        var isLast = elementHistory!.UndoIndex == elementHistory.Actions.Count - 1;
-
-        // CanUndo found this element's history, so an element is selected.
-        ElementSave toApplyTo = _selectedState.SelectedElement!;
-
-        if(isLast)
-        {
-            elementHistory.FinalState = CloneWithFixedEnumerations(toApplyTo);
+            ReselectRestoredState(toApplyTo, snapshot);
         }
 
-        var undoSnapshot = elementHistory.Actions.ElementAt(elementHistory.UndoIndex);
-
-        AddedAndRemovedInstances? addedAndRemovedInstances = null;
-
-        if (toApplyTo != null)
-        {
-            ElementSave beforeRestore = CloneWithFixedEnumerations(toApplyTo);
-            addedAndRemovedInstances = ApplyUndoSnapshotToElement(undoSnapshot.UndoState, toApplyTo, true,
-                out bool shouldRefreshWireframe,
-                out bool shouldRefreshStateTreeView,
-                out bool shouldRefreshBehaviorView);
-
-            ReplayCrossElementVariableChanges(undoSnapshot.CrossElementVariableChanges, isUndo: true);
-            ReplayAnimationRenames(undoSnapshot.AnimationRenames, toApplyTo, isUndo: true);
-            ReplayProjectChanges(undoSnapshot.ProjectChanges, isUndo: true);
-
-            //if (undoSnapshot.UndoState.CategoryName != _selectedState.SelectedStateCategorySave?.Name ||
-            //    undoSnapshot.UndoState.StateName != _selectedState.SelectedStateSave?.Name)
-            //{
-
-            ReselectRestoredState(toApplyTo, undoSnapshot.UndoState);
-
-            var newIndex = elementHistory.UndoIndex - 1;
-
-            //if (isLast)
-            //{
-            //    RecordUndo();
-            //}
-
-            elementHistory.UndoIndex = newIndex;
-            DoAfterUndoLogic(toApplyTo, shouldRefreshWireframe, shouldRefreshStateTreeView,
-                shouldRefreshBehaviorView,
-                addedAndRemovedInstances, beforeRestore, undoSnapshot.RedoState?.Element);
-        }
+        DoAfterUndoLogic(toApplyTo, isUndo, shouldRefreshStateTreeView, shouldRefreshBehaviorView,
+            addedAndRemovedInstances, beforeRestore, (isUndo ? step.RedoState : step.UndoState)?.Element);
     }
 
     /// <summary>
@@ -677,7 +474,6 @@ public class ElementUndoStrategy : IUndoStrategy
             state = element.States.FirstOrDefault(item => item.Name == snapshot.StateName);
         }
 
-        isRecordingUndos = false;
         if (state != null)
         {
             _selectedState.SelectedStateSave = state;
@@ -686,11 +482,10 @@ public class ElementUndoStrategy : IUndoStrategy
         {
             _selectedState.SelectedStateCategorySave = category;
         }
-        isRecordingUndos = true;
     }
 
     private void DoAfterUndoLogic(ElementSave toApplyTo,
-        bool shouldRefreshWireframe,
+        bool isUndo,
         bool shouldRefreshStateTreeView,
         bool shouldRefreshBehaviorView,
         AddedAndRemovedInstances? addedAndRemovedInstances,
@@ -703,7 +498,7 @@ public class ElementUndoStrategy : IUndoStrategy
         // lock held, so no history entry is added.
         _variableReferenceLogic.Value.ReapplyReferences(toApplyTo, beforeRestore, otherSide);
 
-        _raiseUndosChanged(UndoOperation.Undo);
+        _raiseUndosChanged(isUndo ? UndoOperation.Undo : UndoOperation.Redo);
 
         _messenger.Send(new AfterUndoMessage());
 
@@ -711,13 +506,13 @@ public class ElementUndoStrategy : IUndoStrategy
         // there, and the baseline reads the tab's live animations. A baseline taken first holds the
         // pre-undo ones, so the InstanceAdd / InstancesDelete notifications below (the undo plugin
         // answers each with RecordUndo) diffed them as an edit, appended it, and dropped the redo tail.
-        CaptureBaseline();
+        CaptureSelectionBaseline();
 
         _guiCommands.RefreshElementTreeView(toApplyTo);
 
-        if(addedAndRemovedInstances != null)
+        if (addedAndRemovedInstances != null)
         {
-            foreach(var addedInstance in addedAndRemovedInstances.Value.Added)
+            foreach (var addedInstance in addedAndRemovedInstances.Value.Added)
             {
                 _pluginNotifier.InstanceAdd(toApplyTo, addedInstance);
             }
@@ -734,153 +529,30 @@ public class ElementUndoStrategy : IUndoStrategy
             _guiCommands.BroadcastRefreshBehaviorView();
         }
 
-        //PrintStatus("PerformUndo");
-
-        // If an instance is removed
-        // through an undo and if that
-        // instance is the selected instance
+        // If an instance is removed through an undo and if that instance is the selected instance
         // then we want to refresh that.
-        if (toApplyTo != null && _selectedState.SelectedElement == null)
+        if (_selectedState.SelectedElement == null)
         {
             _selectedState.SelectedElement = toApplyTo;
         }
 
         _fileCommands.TryAutoSaveProject();
-        _fileCommands.TryAutoSaveCurrentElement();
-    }
-
-    public bool CanRedo()
-    {
-        var elementHistory = GetValidUndosForElement(_selectedState.SelectedElement);
-        UndoSnapshot? redoSnapshot = GetRedoSnapshot(elementHistory);
-        return CanRedo(elementHistory, redoSnapshot);
-    }
-
-    // A redo snapshot only comes from an existing history.
-    private bool CanRedo([NotNullWhen(true)] ElementHistory? elementHistory, [NotNullWhen(true)] UndoSnapshot? redoSnapshot)
-    {
-        return elementHistory != null && redoSnapshot != null;
-    }
-
-    private UndoSnapshot? GetRedoSnapshot(ElementHistory? elementHistory) => GetActionToRedo(elementHistory)?.RedoState;
-
-    private HistoryAction? GetActionToRedo(ElementHistory? elementHistory)
-    {
-        if (elementHistory == null)
+        if (toApplyTo == _selectedState.SelectedElement)
         {
-            return null;
+            _fileCommands.TryAutoSaveCurrentElement();
         }
-
-        var indexToApply = elementHistory.UndoIndex + 1;
-
-        return indexToApply < elementHistory.Actions.Count ? elementHistory.Actions[indexToApply] : null;
-    }
-
-    public void PerformRedo()
-    {
-        var elementHistory = GetValidUndosForElement(_selectedState.SelectedElement);
-
-        var actionToRedo = GetActionToRedo(elementHistory);
-        UndoSnapshot? redoSnapshot = actionToRedo?.RedoState;
-
-        //////////////////////////////////////Early Out//////////////////////////////////////////
-        if (!CanRedo(elementHistory, redoSnapshot))
+        else
         {
-            return;
+            _fileCommands.TryAutoSaveElement(toApplyTo);
         }
-        if (!CanReplayAnimationRenames(actionToRedo!.AnimationRenames, _selectedState.SelectedElement!, isUndo: false))
-        {
-            return;
-        }
-        ////////////////////////////////////End Early Out////////////////////////////////////////
-
-        ElementSave? toApplyTo = _selectedState.SelectedElement;
-
-        AddedAndRemovedInstances? addedAndRemoved = null;
-
-        if (toApplyTo != null)
-        {
-            ElementSave beforeRestore = CloneWithFixedEnumerations(toApplyTo);
-            addedAndRemoved = ApplyUndoSnapshotToElement(redoSnapshot, toApplyTo, true,
-                out bool shouldRefreshWireframe,
-                out bool shouldRefreshStateTreeView,
-                out bool shouldRefreshBehaviorView);
-
-            ReplayCrossElementVariableChanges(actionToRedo!.CrossElementVariableChanges, isUndo: false);
-            ReplayAnimationRenames(actionToRedo.AnimationRenames, toApplyTo, isUndo: false);
-            ReplayProjectChanges(actionToRedo.ProjectChanges, isUndo: false);
-
-            ReselectRestoredState(toApplyTo, redoSnapshot);
-
-            elementHistory.UndoIndex++;
-
-            DoAfterUndoLogic(toApplyTo, shouldRefreshWireframe,
-                shouldRefreshStateTreeView,
-                shouldRefreshBehaviorView,
-                addedAndRemoved, beforeRestore, actionToRedo!.UndoState.Element);
-
-        }
-
     }
 
     public void ApplyUndoSnapshotToElement(UndoSnapshot undoSnapshot, ElementSave toApplyTo, bool propagateNameChanges)
     {
-        ApplyUndoSnapshotToElement(undoSnapshot, toApplyTo, propagateNameChanges, out bool _, out bool _, out bool _);
+        ApplyUndoSnapshotToElement(undoSnapshot, toApplyTo, propagateNameChanges, out bool _, out bool _);
     }
 
-    /// <summary>
-    /// Queues changes made to elements other than the selected one, to be attached to the action
-    /// recorded when the last undo lock is released. Ignored when no lock is held, since no action
-    /// would record them.
-    /// </summary>
-    public void RecordCrossElementVariableChanges(IEnumerable<CrossElementVariableChange> changes)
-    {
-        if (_areUndoLocksActive())
-        {
-            _pendingCrossElementChanges.AddRange(changes);
-        }
-    }
-
-    private bool _pendingCrossElementChangesMakeAction;
-
-    /// <summary>
-    /// As <see cref="RecordCrossElementVariableChanges"/>, but the changes are recorded as an action of the selected
-    /// element even when that element itself did not change.
-    /// </summary>
-    public void RecordCrossElementVariableChangesAsAction(IEnumerable<CrossElementVariableChange> changes)
-    {
-        if (_areUndoLocksActive())
-        {
-            _pendingCrossElementChanges.AddRange(changes);
-            _pendingCrossElementChangesMakeAction = true;
-        }
-    }
-
-    /// <summary>
-    /// Drops queued cross-element changes that no recorded action claimed. Called once the last lock
-    /// is released and recording has run.
-    /// </summary>
-    public void DiscardPendingCrossElementChanges()
-    {
-        _pendingCrossElementChangesMakeAction = false;
-        _pendingCrossElementChanges.Clear();
-        _pendingAnimationRenames.Clear();
-        _pendingProjectChanges.Clear();
-    }
-
-    /// <summary>
-    /// Queues a project change to be attached to the action recorded when the last undo lock is released. Ignored when
-    /// no lock is held, since no action would record it.
-    /// </summary>
-    public void RecordProjectChange(Action undo, Action redo)
-    {
-        if (_areUndoLocksActive())
-        {
-            _pendingProjectChanges.Add(new ProjectUndoChange(undo, redo));
-        }
-    }
-
-    private static void ReplayProjectChanges(List<ProjectUndoChange>? changes, bool isUndo)
+    public static void ReplayProjectChanges(List<ProjectUndoChange>? changes, bool isUndo)
     {
         if (changes == null)
         {
@@ -890,37 +562,6 @@ public class ElementUndoStrategy : IUndoStrategy
         {
             (isUndo ? change.Undo : change.Redo)();
         }
-    }
-
-    /// <summary>
-    /// Queues an animation rename to be attached to the action recorded when the last undo lock is
-    /// released. Ignored when no lock is held, since no action would record it.
-    /// </summary>
-    public void RecordAnimationRename(string oldName, string newName)
-    {
-        if (_areUndoLocksActive())
-        {
-            _pendingAnimationRenames.Add(new CrossElementAnimationRename { OldName = oldName, NewName = newName });
-        }
-    }
-
-    // Whether every animation rename of the action can run in the given direction. An animation
-    // already using the name the rename would give back (or forward) is refused up front, so the
-    // undo or redo changes nothing rather than half of it.
-    private bool CanReplayAnimationRenames(List<CrossElementAnimationRename>? renames, ElementSave element, bool isUndo)
-    {
-        if (renames == null)
-        {
-            return true;
-        }
-        foreach (CrossElementAnimationRename rename in renames)
-        {
-            if (!_animationUndoProvider.CanRenameAnimation(element, isUndo ? rename.OldName : rename.NewName))
-            {
-                return false;
-            }
-        }
-        return true;
     }
 
     // Runs the rename (undo: backwards, redo: forwards) over the other elements that play the
@@ -1098,8 +739,7 @@ public class ElementUndoStrategy : IUndoStrategy
     }
 
     private AddedAndRemovedInstances? ApplyUndoSnapshotToElement(UndoSnapshot undoSnapshot, ElementSave toApplyTo,
-        bool propagateNameChanges, out bool shouldRefreshWireframe,
-        out bool shouldRefreshStateTreeView,
+        bool propagateNameChanges, out bool shouldRefreshStateTreeView,
         out bool shouldRefreshBehaviorView)
     {
 
@@ -1113,8 +753,6 @@ public class ElementUndoStrategy : IUndoStrategy
         {
             elementInUndoSnapshot = CloneWithFixedEnumerations(elementInUndoSnapshot);
         }
-
-        shouldRefreshWireframe = false;
         shouldRefreshStateTreeView = false;
         shouldRefreshBehaviorView = false;
 
@@ -1189,7 +827,6 @@ public class ElementUndoStrategy : IUndoStrategy
         if (elementInUndoSnapshot.Instances != null)
         {
             addedAndRemovedInstances = AddAndRemoveInstances(elementInUndoSnapshot.Instances, toApplyTo.Instances, toApplyTo);
-            shouldRefreshWireframe = true;
         }
         if (!string.IsNullOrEmpty(elementInUndoSnapshot.Name))
         {
@@ -1355,117 +992,60 @@ public class ElementUndoStrategy : IUndoStrategy
         return new AddedAndRemovedInstances(added, removed);
     }
 
+    // Every element snapshot the undo system holds for element (its baseline and both sides of its steps).
+    private IEnumerable<ElementSave> SnapshotsOf(ElementSave? element)
+    {
+        foreach (KeyValuePair<ElementSave, UndoSnapshot> pair in _baselines)
+        {
+            if (element == null || pair.Key == element)
+            {
+                yield return pair.Value.Element;
+            }
+        }
+        foreach ((int _, HistoryAction action) in _history.IndexedParts())
+        {
+            if (action.Element != null && (element == null || action.Element == element))
+            {
+                yield return action.UndoState!.Element;
+                yield return action.RedoState!.Element;
+            }
+        }
+    }
+
     /// <summary>
-    /// Writes each change into every snapshot taken of its element (the baseline, the targeted baseline and
-    /// both sides of every history action), so applying one later restores the new value.
+    /// Writes each change into every snapshot taken of its element (its baselines and both sides of each
+    /// of its steps), so applying one later restores the new value.
     /// </summary>
     public void RebaseStoredValues(IReadOnlyList<StoredValueChange> changes)
     {
-        HashSet<ElementSave> rebased = new HashSet<ElementSave>();
         foreach (StoredValueChange change in changes)
         {
-            if (recordedSnapshot != null && _baselineElement == change.Element)
+            foreach (ElementSave snapshotElement in SnapshotsOf(change.Element))
             {
-                Rebase(recordedSnapshot.Element, change);
-            }
-            if (_targetedBaselines.TryGetValue(change.Element, out UndoSnapshot? targeted))
-            {
-                Rebase(targeted.Element, change);
-            }
-            if (mUndos.TryGetValue(change.Element, out ElementHistory? history))
-            {
-                foreach (HistoryAction action in history.Actions)
-                {
-                    Rebase(action.UndoState.Element, change);
-                    if (action.RedoState != null)
-                    {
-                        Rebase(action.RedoState.Element, change);
-                    }
-                }
-                rebased.Add(change.Element);
+                Rebase(snapshotElement, change);
             }
         }
         // The cached descriptions can show a rebased value.
-        foreach (ElementSave element in rebased)
+        foreach (ElementSave element in changes.Select(change => change.Element).Distinct())
         {
-            RefreshDescriptions(element, mUndos[element]);
+            RefreshDescriptions(element);
         }
     }
 
     /// <summary>
     /// Writes <paramref name="newReference"/> over <paramref name="oldReference"/> in the token rows and BBCode tags of every
-    /// snapshot taken of every element, as <see cref="RenameBehaviorInSnapshots"/> does for behaviors (#9018).
+    /// snapshot taken of every element (#9018). A token rename is not an undo step of this history, so an older step would
+    /// otherwise bring the old name back.
     /// </summary>
     public void RewriteTokenReferenceInSnapshots(string oldReference, string newReference)
     {
-        void Rewrite(ElementSave? snapshotElement)
+        foreach (ElementSave snapshotElement in SnapshotsOf(null))
         {
-            if (snapshotElement != null)
-            {
-                DesignTokenUsages.RewriteInElement(snapshotElement, oldReference, newReference);
-            }
+            DesignTokenUsages.RewriteInElement(snapshotElement, oldReference, newReference);
         }
-
-        Rewrite(recordedSnapshot?.Element);
-        foreach (UndoSnapshot targeted in _targetedBaselines.Values)
+        foreach (ElementSave element in _history.IndexedParts().Select(item => item.Part.Element).OfType<ElementSave>().Distinct().ToList())
         {
-            Rewrite(targeted.Element);
-        }
-        foreach (KeyValuePair<ElementSave, ElementHistory> pair in mUndos)
-        {
-            ElementHistory history = pair.Value;
-            Rewrite(history.FinalState);
-            foreach (HistoryAction action in history.Actions)
-            {
-                Rewrite(action.UndoState.Element);
-                Rewrite(action.RedoState?.Element);
-            }
-            RefreshDescriptions(pair.Key, history);
-        }
-    }
-
-    /// <summary>
-    /// Writes <paramref name="newName"/> over <paramref name="oldName"/> in the behavior references of every
-    /// snapshot taken of every element (the baseline, the targeted baselines, both sides of every history
-    /// action and each history's final state), so replaying an older step after a behavior was renamed
-    /// does not bring the old name back (#7019).
-    /// </summary>
-    public void RenameBehaviorInSnapshots(string oldName, string newName)
-    {
-        bool Rename(ElementSave? snapshotElement)
-        {
-            bool renamed = false;
-            // A snapshot's Behaviors is null when its action did not change them.
-            foreach (ElementBehaviorReference reference in snapshotElement?.Behaviors ?? new List<ElementBehaviorReference>())
-            {
-                if (reference.BehaviorName == oldName)
-                {
-                    reference.BehaviorName = newName;
-                    renamed = true;
-                }
-            }
-            return renamed;
-        }
-
-        Rename(recordedSnapshot?.Element);
-        foreach (UndoSnapshot targeted in _targetedBaselines.Values)
-        {
-            Rename(targeted.Element);
-        }
-        foreach (KeyValuePair<ElementSave, ElementHistory> pair in mUndos)
-        {
-            ElementHistory history = pair.Value;
-            bool renamed = Rename(history.FinalState);
-            foreach (HistoryAction action in history.Actions)
-            {
-                renamed |= Rename(action.UndoState.Element);
-                renamed |= Rename(action.RedoState?.Element);
-            }
-            // The cached descriptions name the old behavior.
-            if (renamed)
-            {
-                RefreshDescriptions(pair.Key, history);
-            }
+            RefreshDescriptions(element);
         }
     }
 
@@ -1513,88 +1093,38 @@ public class ElementUndoStrategy : IUndoStrategy
 
     public void Clear()
     {
-        mUndos.Clear();
-        recordedSnapshot = null;
-        _baselineElement = null;
-        _targetedBaselines.Clear();
+        _baselines.Clear();
+        _selectionBaselineElement = null;
     }
 
     /// <summary>
-    /// Moves each element's history onto the element of the same name in <paramref name="reloaded"/>,
-    /// the same project reopened, when the reload left it (file and animations) and every element its
-    /// cross-element changes touch unchanged; drops the rest. Those changes are re-pointed at the reloaded elements, so undo
-    /// still replays them in full. Only elements still in <paramref name="previous"/> carry over: one
-    /// a reload from disk replaced left its history behind, and would match the same reloaded
-    /// element as its replacement.
+    /// The element in <paramref name="reloaded"/>, the same project reopened, that takes over
+    /// <paramref name="old"/>'s steps: the element of the same type and name, when the reload left its file
+    /// unchanged; else null. Only elements still in <paramref name="previous"/> carry over: one a reload
+    /// from disk replaced left its steps behind, and would match the same reloaded element as its replacement.
     /// </summary>
-    public void CarryOverTo(GumProjectSave previous, GumProjectSave reloaded)
+    public static ElementSave? FindUnchangedMatch(ElementSave old, GumProjectSave previous, GumProjectSave reloaded)
     {
-        HashSet<ElementSave> live = previous.AllElements.ToHashSet();
-        Dictionary<ElementSave, ElementSave?> matches = new Dictionary<ElementSave, ElementSave?>();
-        ElementSave? UnchangedMatch(ElementSave old)
+        if (!previous.AllElements.Contains(old))
         {
-            if (!matches.TryGetValue(old, out ElementSave? match))
-            {
-                match = reloaded.AllElements.FirstOrDefault(element => element.GetType() == old.GetType() && element.Name == old.Name);
-                if (match != null && !AreEqual(old, match))
-                {
-                    match = null;
-                }
-                matches[old] = match;
-            }
-            return match;
+            return null;
         }
-
-        List<KeyValuePair<ElementSave, ElementHistory>> carried = new List<KeyValuePair<ElementSave, ElementHistory>>();
-        foreach (KeyValuePair<ElementSave, ElementHistory> pair in mUndos)
-        {
-            if (!live.Contains(pair.Key))
-            {
-                continue;
-            }
-            ElementSave? match = UnchangedMatch(pair.Key);
-            // The element file alone does not cover its animations sidecar, which undo also writes.
-            if (match != null && !DoAnimationsMatchHistory(pair.Value, match))
-            {
-                continue;
-            }
-            List<CrossElementVariableChange> changes = pair.Value.Actions
-                .SelectMany(action => action.CrossElementVariableChanges ?? Enumerable.Empty<CrossElementVariableChange>())
-                .ToList();
-            // An undo that skipped a changed container would restore this element but not the other.
-            if (match == null || changes.Any(change => UnchangedMatch(change.Container) == null))
-            {
-                continue;
-            }
-            foreach (CrossElementVariableChange change in changes)
-            {
-                // Instance and state are found again by name on replay.
-                change.Container = UnchangedMatch(change.Container)!;
-            }
-            carried.Add(new KeyValuePair<ElementSave, ElementHistory>(match, pair.Value));
-        }
-
-        Clear();
-        foreach (KeyValuePair<ElementSave, ElementHistory> pair in carried)
-        {
-            mUndos.Add(pair.Key, pair.Value);
-        }
+        ElementSave? match = reloaded.AllElements.FirstOrDefault(element => element.GetType() == old.GetType() && element.Name == old.Name);
+        return match != null && AreEqual(old, match) ? match : null;
     }
 
-    // Whether reloaded's animations are the ones the history holds at its current position: those
-    // after the nearest applied action that changed them, else those before the nearest undone one.
-    // A history that never touched animations never writes them, so any animations match it.
-    private bool DoAnimationsMatchHistory(ElementHistory history, ElementSave reloaded)
+    /// <summary>
+    /// Whether <paramref name="reloaded"/>'s animations are the ones the history holds for <paramref name="old"/> at its
+    /// current position: those after the nearest applied step of the element that changed them, else those before the
+    /// nearest undone one. Steps that never touched animations never write them, so any animations match them.
+    /// </summary>
+    public bool DoAnimationsMatchHistory(ElementSave old, ElementSave reloaded)
     {
-        ElementAnimationsSave? expected = null;
-        for (int i = history.UndoIndex; i >= 0 && expected == null; i--)
-        {
-            expected = history.Actions[i].RedoState?.Animations;
-        }
-        for (int i = history.UndoIndex + 1; i < history.Actions.Count && expected == null; i++)
-        {
-            expected = history.Actions[i].UndoState.Animations;
-        }
+        List<(int Index, HistoryAction Part)> parts = _history.IndexedParts().Where(item => item.Part.Element == old).ToList();
+        ElementAnimationsSave? expected = parts.Where(item => item.Index <= _history.UndoIndex)
+            .Select(item => item.Part.RedoState!.Animations).LastOrDefault(animations => animations != null)
+            ?? parts.Where(item => item.Index > _history.UndoIndex)
+            .Select(item => item.Part.UndoState!.Animations).FirstOrDefault(animations => animations != null);
         if (expected == null)
         {
             return true;

@@ -37,7 +37,7 @@ public class DragEndsOnSelectionChangeScenarioTests
         grid.TypeLinesAndApply("VariableReferences", $"{variable} = Source.{variable}");
         grid.Select(source);
         grid.Settle();
-        return new Scene { Grid = grid, Button = button, Source = source, Other = other, HistoryBeforeDrag = grid.UndoManager.CurrentElementHistory!.Actions.Count };
+        return new Scene { Grid = grid, Button = button, Source = source, Other = other, HistoryBeforeDrag = grid.UndoManager.History.Actions.Count };
     }
 
     private static void AssertEndedCommitted(Scene scene, string variable, object? valueBefore)
@@ -49,7 +49,7 @@ public class DragEndsOnSelectionChangeScenarioTests
         source.ShouldNotBe(valueBefore);
         VariableGridHarness.StoredValue(element, $"Follower.{variable}").ShouldBe(source);
         VariableGridHarness.StoredValue(grid.ReadSaved(scene.Button), $"Source.{variable}").ShouldBe(source);
-        grid.UndoManager.CurrentElementHistory!.Actions.Count.ShouldBe(scene.HistoryBeforeDrag + 1);
+        grid.UndoManager.History.Actions.Count.ShouldBe(scene.HistoryBeforeDrag + 1);
     }
 
     private static void ReleaseAndAssertNothingMoreHappens(Scene scene, Point point, string variable)
@@ -59,7 +59,7 @@ public class DragEndsOnSelectionChangeScenarioTests
         grid.Input.Window.MouseUp(point, MouseButton.Left, RawInputModifiers.None);
         grid.Settle();
         VariableGridHarness.StoredValue(grid.SelectedState.SelectedElement!, $"Source.{variable}").ShouldBe(committed);
-        grid.UndoManager.CurrentElementHistory!.Actions.Count.ShouldBe(scene.HistoryBeforeDrag + 1);
+        grid.UndoManager.History.Actions.Count.ShouldBe(scene.HistoryBeforeDrag + 1);
     }
 
     [AvaloniaFact]
@@ -119,7 +119,7 @@ public class DragEndsOnSelectionChangeScenarioTests
         InstanceSave third = grid.Project.AddInstance(scene.Button, "Third", "Sprite");
         grid.Select(scene.Source, scene.Other);
         grid.Settle();
-        scene.HistoryBeforeDrag = grid.UndoManager.CurrentElementHistory!.Actions.Count;
+        scene.HistoryBeforeDrag = grid.UndoManager.History.Actions.Count;
         object? before = VariableGridHarness.StoredValue(scene.Button, "Source.X");
         Point start = grid.Input.CenterOf(grid.Editor<TextBoxDisplay>("X").LabelHost);
 

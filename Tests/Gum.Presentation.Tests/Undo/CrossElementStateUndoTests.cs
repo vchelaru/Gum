@@ -282,7 +282,7 @@ public class CrossElementStateUndoTests : BaseTestClass
         button.Categories.Single().States.Select(item => item.Name).ShouldBe(new[] { "Shown", "Hidden" });
         screen.DefaultState.GetValue("MyButton.VisibilityState").ShouldBe("Shown");
         _fileCommands.Verify(x => x.TryAutoSaveElement(screen), Times.Never);
-        _undoManager.CurrentElementHistory.Actions.Single().CrossElementVariableChanges.ShouldBeNull();
+        _undoManager.History.Actions.Single().CrossElementVariableChanges.ShouldBeNull();
     }
 
     [Fact]

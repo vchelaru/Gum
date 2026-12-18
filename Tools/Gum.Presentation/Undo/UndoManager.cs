@@ -15,33 +15,39 @@ using ToolsUtilities;
 namespace Gum.Undo;
 
 /// <summary>
-/// Pure orchestrator for undo/redo. It owns the undo-lock lifecycle and the <see cref="UndosChanged"/>
-/// event, and delegates all domain-specific snapshot/diff/apply work to per-domain
-/// <see cref="IUndoStrategy"/> implementations (element + behavior). The strategy is chosen by the
-/// current selection. See #3403 (PR 1 of 2 toward #3399) for the rationale behind the split.
+/// Undo and redo over the project's one time-ordered <see cref="UndoHistory"/>. Owns the history, the
+/// undo-lock lifecycle, the parts of the next step that are not an element's own change (cross-element
+/// variable changes, animation renames, project changes) and the <see cref="UndosChanged"/> event. The
+/// element and behavior strategies capture baselines, diff them into steps and apply steps.
 /// </summary>
 public class UndoManager : IUndoManager
 {
     #region Fields
 
+    private readonly ISelectedState _selectedState;
     private readonly ElementUndoStrategy _elementStrategy;
     private readonly BehaviorUndoStrategy _behaviorStrategy;
-    private readonly IReadOnlyList<IUndoStrategy> _strategies;
+    private readonly UndoHistory _history = new UndoHistory();
 
     internal ObservableCollection<UndoLock> UndoLocks { get; private set; }
+
+    // Parts of the next recorded step made under the current lock; attached when the last lock is released.
+    private readonly List<CrossElementVariableChange> _pendingCrossElementChanges = new List<CrossElementVariableChange>();
+    private readonly List<CrossElementAnimationRename> _pendingAnimationRenames = new List<CrossElementAnimationRename>();
+    private readonly List<ProjectUndoChange> _pendingProjectChanges = new List<ProjectUndoChange>();
+
+    // True while an undo or redo applies a step: what it changes, and what plugins change in reaction, is
+    // not a new step.
+    private bool _isApplying;
 
     // The project of the last load. Its file name is read at the next load, not stored now: a new
     // project gets its file only when first saved.
     private GumProjectSave? _loadedProject;
 
     public UndoSnapshot? RecordedSnapshot => _elementStrategy.RecordedSnapshot;
-    public ElementHistory? CurrentElementHistory => _elementStrategy.CurrentElementHistory;
-    public BehaviorHistory? CurrentBehaviorHistory => _behaviorStrategy.CurrentBehaviorHistory;
 
-    // The element strategy is the fallback (its AppliesToCurrentSelection is always true), so the
-    // first applicable strategy is the behavior strategy when a behavior is selected, else the element
-    // strategy — mirroring the original `SelectedBehavior != null` dispatch.
-    private IUndoStrategy ActiveStrategy => _strategies.First(strategy => strategy.AppliesToCurrentSelection);
+    /// <inheritdoc/>
+    public UndoHistory History => _history;
 
     #endregion
 
@@ -65,52 +71,117 @@ public class UndoManager : IUndoManager
         IReferenceFinderProjectProvider projectProvider,
         Lazy<IVariableReferenceLogic> variableReferenceLogic)
     {
+        _selectedState = selectedState;
         UndoLocks = new ObservableCollection<UndoLock>();
         UndoLocks.CollectionChanged += HandleUndoLockChanged;
 
         bool AreUndoLocksActive() => UndoLocks.Count > 0;
 
         _elementStrategy = new ElementUndoStrategy(selectedState, renameLogic, guiCommands, fileCommands,
-            messenger, pluginNotifier, animationUndoProvider, projectProvider, variableReferenceLogic, AreUndoLocksActive, InvokeUndosChanged);
+            messenger, pluginNotifier, animationUndoProvider, projectProvider, variableReferenceLogic, AreUndoLocksActive,
+            InvokeUndosChanged, _history);
         _behaviorStrategy = new BehaviorUndoStrategy(selectedState, guiCommands, fileCommands,
-            messenger, renameLogic, pluginNotifier, AreUndoLocksActive, InvokeUndosChanged,
-            _elementStrategy.RenameBehaviorInSnapshots);
-
-        // Order matters: behavior first, element last (the fallback). See ActiveStrategy.
-        _strategies = new IUndoStrategy[] { _behaviorStrategy, _elementStrategy };
+            messenger, renameLogic, pluginNotifier, AreUndoLocksActive, InvokeUndosChanged);
     }
 
     private void HandleUndoLockChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         if (UndoLocks.Count == 0)
         {
-            // Mirror the original `RecordUndo(); RecordBehaviorUndo();` — each strategy self-guards on
-            // whether it has a captured baseline, so calling both is safe regardless of selection.
-            _elementStrategy.TryRecord();
-            _elementStrategy.TryRecordTargeted();
-            _behaviorStrategy.TryRecord();
-            _elementStrategy.DiscardPendingCrossElementChanges();
+            RecordUndo();
         }
     }
 
     /// <summary>
-    /// Records the current state, which serves as the "restore point" when an undo occurs. This state will be compared
-    /// with the current state in the RecordUndo call to see if any changes should be made.
+    /// Records the selected element's and behavior's current state, the "restore point" the next record
+    /// compares against. A no-op while undo locks are held.
     /// </summary>
-    public void RecordState() => _elementStrategy.CaptureBaseline();
+    public void RecordState()
+    {
+        _elementStrategy.CaptureSelectionBaseline();
+        _behaviorStrategy.CaptureSelectionBaseline();
+    }
 
     /// <summary>
-    /// Records an undo if any values have changed. This should be called whenever some editing activity has finished.
-    /// For example, whenever a value changes in a text box or whenever a drag has finished.
+    /// Records a step for each element and behavior that changed since its baseline, with the cross-element,
+    /// animation-rename and project changes made under the lock attached to the first element step. With no
+    /// element step those changes, if any of them changed something, make a project-only step. A no-op while
+    /// undo locks are held.
     /// </summary>
-    public void RecordUndo() => _elementStrategy.TryRecord();
+    public void RecordUndo()
+    {
+        if (UndoLocks.Count > 0)
+        {
+            return;
+        }
+        if (_isApplying)
+        {
+            ClearPending();
+            return;
+        }
 
-    public void RecordBehaviorState() => _behaviorStrategy.CaptureBaseline();
+        List<HistoryAction> steps = new List<HistoryAction>();
+        _elementStrategy.CollectSteps(steps);
+        _behaviorStrategy.CollectSteps(steps);
+        AttachPending(steps);
+        if (steps.Count == 0)
+        {
+            return;
+        }
+
+        // One edit is one step: its primary target is the changed element (the selected one first), else the behavior;
+        // everything else the edit changed comes along as parts.
+        HistoryAction primary = steps.FirstOrDefault(step => step.Element != null) ?? steps.FirstOrDefault(step => step.Behavior != null) ?? steps[0];
+        steps.Remove(primary);
+        if (steps.Count > 0)
+        {
+            primary.Parts = steps;
+        }
+        _history.Append(primary);
+        InvokeUndosChanged(UndoOperation.HistoryAppended);
+    }
+
+    private void AttachPending(List<HistoryAction> steps)
+    {
+        HistoryAction? owner = steps.FirstOrDefault(step => step.Element != null);
+        if (owner == null && (_pendingCrossElementChanges.Any(change => change.ChangesAnything) || _pendingProjectChanges.Count > 0))
+        {
+            owner = new HistoryAction();
+            steps.Add(owner);
+        }
+
+        if (owner != null)
+        {
+            if (_pendingCrossElementChanges.Count > 0)
+            {
+                owner.CrossElementVariableChanges = _pendingCrossElementChanges.ToList();
+            }
+            if (_pendingProjectChanges.Count > 0)
+            {
+                owner.ProjectChanges = _pendingProjectChanges.ToList();
+            }
+            // A rename re-points the keyframes of the element whose animation it renamed, so it needs that element.
+            if (owner.Element != null && _pendingAnimationRenames.Count > 0)
+            {
+                owner.AnimationRenames = _pendingAnimationRenames.ToList();
+            }
+            if (owner.Element == null)
+            {
+                owner.Description = ElementUndoStrategy.DescribeProjectStep(owner);
+            }
+        }
+        ClearPending();
+    }
+
+    private void ClearPending()
+    {
+        _pendingCrossElementChanges.Clear();
+        _pendingAnimationRenames.Clear();
+        _pendingProjectChanges.Clear();
+    }
 
     /// <inheritdoc cref="IUndoManager.RecordBehaviorState(BehaviorSave)"/>
     public void RecordBehaviorState(BehaviorSave behavior) => _behaviorStrategy.CaptureBaseline(behavior);
-
-    public void RecordBehaviorUndo() => _behaviorStrategy.TryRecord();
 
     public void ApplyUndoSnapshotToElement(UndoSnapshot undoSnapshot, ElementSave toApplyTo, bool propagateNameChanges)
         => _elementStrategy.ApplyUndoSnapshotToElement(undoSnapshot, toApplyTo, propagateNameChanges);
@@ -125,19 +196,30 @@ public class UndoManager : IUndoManager
 
     /// <inheritdoc/>
     public void RecordCrossElementVariableChanges(IEnumerable<CrossElementVariableChange> changes)
-        => _elementStrategy.RecordCrossElementVariableChanges(changes);
-
-    /// <inheritdoc/>
-    public void RecordCrossElementVariableChangesAsAction(IEnumerable<CrossElementVariableChange> changes)
-        => _elementStrategy.RecordCrossElementVariableChangesAsAction(changes);
+    {
+        if (UndoLocks.Count > 0)
+        {
+            _pendingCrossElementChanges.AddRange(changes);
+        }
+    }
 
     /// <inheritdoc/>
     public void RecordAnimationRename(string oldName, string newName)
-        => _elementStrategy.RecordAnimationRename(oldName, newName);
+    {
+        if (UndoLocks.Count > 0)
+        {
+            _pendingAnimationRenames.Add(new CrossElementAnimationRename { OldName = oldName, NewName = newName });
+        }
+    }
 
     /// <inheritdoc/>
     public void RecordProjectChange(Action undo, Action redo)
-        => _elementStrategy.RecordProjectChange(undo, redo);
+    {
+        if (UndoLocks.Count > 0)
+        {
+            _pendingProjectChanges.Add(new ProjectUndoChange(undo, redo));
+        }
+    }
 
     public UndoLock RequestLock()
     {
@@ -158,39 +240,184 @@ public class UndoManager : IUndoManager
         return RequestLock();
     }
 
-    public bool CanUndo() => ActiveStrategy.CanUndo();
+    public bool CanUndo() => _history.UndoIndex > -1;
 
-    public bool CanRedo() => ActiveStrategy.CanRedo();
+    public bool CanRedo() => _history.UndoIndex + 1 < _history.Actions.Count;
 
-    public void PerformUndo() => ActiveStrategy.PerformUndo();
+    public void PerformUndo()
+    {
+        if (CanUndo())
+        {
+            Apply(_history.Actions[_history.UndoIndex], isUndo: true);
+        }
+    }
 
-    public void PerformRedo() => ActiveStrategy.PerformRedo();
+    public void PerformRedo()
+    {
+        if (CanRedo())
+        {
+            Apply(_history.Actions[_history.UndoIndex + 1], isUndo: false);
+        }
+    }
+
+    // Selects the step's target, moves the history position and applies the step.
+    private void Apply(HistoryAction step, bool isUndo)
+    {
+        if (!step.SelfAndParts.All(part => _elementStrategy.CanApply(part, isUndo)))
+        {
+            return;
+        }
+
+        _isApplying = true;
+        try
+        {
+            SelectTarget(step);
+            _history.UndoIndex += isUndo ? -1 : 1;
+            // Undo takes the parts back before the primary target; redo makes them after it.
+            List<HistoryAction> parts = step.SelfAndParts.ToList();
+            if (isUndo)
+            {
+                parts.Reverse();
+            }
+            foreach (HistoryAction part in parts)
+            {
+                if (part.Behavior != null)
+                {
+                    _behaviorStrategy.Apply(part, isUndo);
+                }
+                else
+                {
+                    _elementStrategy.Apply(part, isUndo);
+                }
+            }
+        }
+        finally
+        {
+            _isApplying = false;
+        }
+    }
+
+    // A project-only step leaves the selection alone.
+    private void SelectTarget(HistoryAction step)
+    {
+        if (step.Element != null && _selectedState.SelectedElement != step.Element)
+        {
+            _selectedState.SelectedElement = step.Element;
+        }
+        else if (step.Behavior != null && _selectedState.SelectedBehavior != step.Behavior)
+        {
+            _selectedState.SelectedBehavior = step.Behavior;
+        }
+    }
 
     public void ClearAll()
     {
+        _history.Clear();
         _elementStrategy.Clear();
         _behaviorStrategy.Clear();
     }
 
     /// <inheritdoc/>
-    public void DiscardHistory(ElementSave element) => _elementStrategy.DiscardHistory(element);
+    public void DiscardHistory(ElementSave element)
+    {
+        _history.RemoveAll(step => step.Element == element);
+        foreach (HistoryAction step in _history.Actions)
+        {
+            step.Parts?.RemoveAll(part => part.Element == element);
+        }
+        _elementStrategy.DiscardBaseline(element);
+        BroadcastUndosChanged();
+    }
 
     /// <inheritdoc/>
-    public void DiscardHistory(BehaviorSave behavior) => _behaviorStrategy.DiscardHistory(behavior);
+    public void DiscardHistory(BehaviorSave behavior)
+    {
+        _history.RemoveAll(step => step.Behavior == behavior);
+        foreach (HistoryAction step in _history.Actions)
+        {
+            step.Parts?.RemoveAll(part => part.Behavior == behavior);
+        }
+        _behaviorStrategy.DiscardBaseline(behavior);
+        BroadcastUndosChanged();
+    }
 
     /// <inheritdoc/>
     public void HandleProjectLoaded(GumProjectSave project)
     {
         if (_loadedProject != null && IsSameFile(_loadedProject.FullFileName, project.FullFileName))
         {
-            _elementStrategy.CarryOverTo(_loadedProject, project);
-            _behaviorStrategy.CarryOverTo(_loadedProject, project);
+            CarryOverTo(_loadedProject, project);
         }
         else
         {
             ClearAll();
         }
         _loadedProject = project;
+        BroadcastUndosChanged();
+    }
+
+    private static object? TargetOf(HistoryAction step) => (object?)step.Element ?? step.Behavior;
+
+    // Moves every step onto the reloaded elements and behaviors. A target's steps carry over only when the
+    // reload left the target (file, and an element's animations) and every element their cross-element
+    // changes touch unchanged; otherwise all of that target's steps are dropped. A project-only step carries
+    // over when the elements its changes touch are unchanged.
+    private void CarryOverTo(GumProjectSave previous, GumProjectSave reloaded)
+    {
+        Dictionary<ElementSave, ElementSave?> elementMatches = new Dictionary<ElementSave, ElementSave?>();
+        ElementSave? ElementMatch(ElementSave old)
+        {
+            if (!elementMatches.TryGetValue(old, out ElementSave? match))
+            {
+                match = ElementUndoStrategy.FindUnchangedMatch(old, previous, reloaded);
+                if (match != null && !_elementStrategy.DoAnimationsMatchHistory(old, match))
+                {
+                    match = null;
+                }
+                elementMatches[old] = match;
+            }
+            return match;
+        }
+        Dictionary<BehaviorSave, BehaviorSave?> behaviorMatches = new Dictionary<BehaviorSave, BehaviorSave?>();
+        BehaviorSave? BehaviorMatch(BehaviorSave old)
+        {
+            if (!behaviorMatches.TryGetValue(old, out BehaviorSave? match))
+            {
+                match = BehaviorUndoStrategy.FindUnchangedMatch(old, previous, reloaded);
+                behaviorMatches[old] = match;
+            }
+            return match;
+        }
+        bool PartCarriesOver(HistoryAction step) =>
+            (step.Element == null || ElementMatch(step.Element) != null) &&
+            (step.Behavior == null || BehaviorMatch(step.Behavior) != null) &&
+            (step.CrossElementVariableChanges ?? Enumerable.Empty<CrossElementVariableChange>()).All(change => ElementMatch(change.Container) != null);
+
+        // Decided before anything is removed: matching an element reads its steps' positions.
+        HashSet<HistoryAction> failing = _history.Actions.Where(step => !step.SelfAndParts.All(PartCarriesOver)).ToHashSet();
+        HashSet<object> droppedTargets = failing.SelectMany(step => step.SelfAndParts).Select(TargetOf).OfType<object>().ToHashSet();
+        _history.RemoveAll(step => failing.Contains(step) ||
+            step.SelfAndParts.Any(part => TargetOf(part) is { } target && droppedTargets.Contains(target)));
+
+        foreach (HistoryAction step in _history.Actions.SelectMany(action => action.SelfAndParts))
+        {
+            if (step.Element != null)
+            {
+                step.Element = ElementMatch(step.Element)!;
+            }
+            if (step.Behavior != null)
+            {
+                step.Behavior = BehaviorMatch(step.Behavior)!;
+            }
+            foreach (CrossElementVariableChange change in step.CrossElementVariableChanges ?? Enumerable.Empty<CrossElementVariableChange>())
+            {
+                // Instance and state are found again by name on replay.
+                change.Container = ElementMatch(change.Container)!;
+            }
+        }
+
+        _elementStrategy.Clear();
+        _behaviorStrategy.Clear();
     }
 
     private static bool IsSameFile(string? first, string? second) =>

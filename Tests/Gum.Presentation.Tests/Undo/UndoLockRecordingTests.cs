@@ -197,7 +197,7 @@ public class UndoLockRecordingTests : RealUndoManagerTestBase
         UndoManager.PerformRedo();
 
         ValueOf(card, "X").ShouldBe(10f);
-        UndoManager.CurrentElementHistory!.UndoIndex.ShouldBe(0);
+        UndoManager.History.UndoIndex.ShouldBe(0);
     }
 
     [Fact]
