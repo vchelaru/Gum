@@ -150,6 +150,14 @@ public class UndoComparison
 public class UndoSnapshot
 {
     public required ElementSave Element;
+
+    /// <summary>
+    /// Whether applying this snapshot sets the element's base type to <see cref="Element"/>'s, null
+    /// included. A flag rather than the null-when-unchanged convention, because null is a real base type
+    /// (none).
+    /// </summary>
+    public bool RestoresBaseType;
+
     public string? CategoryName;
     public string? StateName;
 
@@ -179,24 +187,23 @@ public class UndoSnapshot
 
 
 
-    public UndoComparison CompareAgainst(UndoSnapshot snapshotToApply)
-    {
-        var thisElement = Element;
-        var oldElement = snapshotToApply.Element;
-        return CompareAgainst(thisElement, oldElement);
-    }
-
     /// <summary>
     /// Creates an undo comparison object which includes information about what the undo will perform if applied.
     /// </summary>
-    /// <param name="currentElement">The current state before the undo is applied. This could be a snapshot or it could be the actual element if 
+    /// <param name="currentElement">The current state before the undo is applied. This could be a snapshot or it could be the actual element if
     /// there is only 1 undo.</param>
     /// <param name="snapshotToApply">The snapshot to apply.</param>
-    public static UndoComparison CompareAgainst(ElementSave currentElement, ElementSave snapshotToApply)
+    public static UndoComparison CompareAgainst(ElementSave currentElement, ElementSave snapshotToApply) =>
+        CompareAgainst(currentElement, snapshotToApply,
+            comparesBaseType: currentElement.BaseType != null && snapshotToApply.BaseType != null);
+
+    /// <param name="comparesBaseType">Whether a base type difference is reported, null (no base type)
+    /// included; see <see cref="RestoresBaseType"/>.</param>
+    internal static UndoComparison CompareAgainst(ElementSave currentElement, ElementSave snapshotToApply, bool comparesBaseType)
     {
         var toReturn = new UndoComparison();
 
-        AddElementRename(currentElement, snapshotToApply, toReturn);
+        AddElementRename(currentElement, snapshotToApply, comparesBaseType, toReturn);
 
         AddInstanceModifiations(currentElement, snapshotToApply, toReturn);
 
@@ -302,7 +309,8 @@ public class UndoSnapshot
         }
     }
 
-    private static void AddElementRename(ElementSave currentElement, ElementSave snapshotToApply, UndoComparison toReturn)
+    private static void AddElementRename(ElementSave currentElement, ElementSave snapshotToApply, bool comparesBaseType,
+        UndoComparison toReturn)
     {
         // If it's null, no change was recorded so do not compare
         if(currentElement.Name != null && snapshotToApply.Name != null && currentElement.Name != snapshotToApply.Name)
@@ -314,7 +322,7 @@ public class UndoSnapshot
             });
         }
 
-        if (currentElement.BaseType != null && snapshotToApply.BaseType != null && currentElement.BaseType != snapshotToApply.BaseType)
+        if (comparesBaseType && currentElement.BaseType != snapshotToApply.BaseType)
         {
             toReturn.ModifiedElementProperties.Add(new VariableSave
             {
