@@ -866,6 +866,12 @@ public class GumProjectSave
         // for both this project file and every element/behavior file it references.
         bool isJsonFormat = IsJsonFormat(fileName);
 
+        string? xmlUnsupportedMessage = GetXmlUnsupportedMessage(fileName, isJsonFormat, IsNativeAot());
+        if (xmlUnsupportedMessage != null)
+        {
+            throw new NotSupportedException(xmlUnsupportedMessage);
+        }
+
         GumProjectSave gps;
 
         var shouldLoadFromTitleContainer = false;
@@ -1240,6 +1246,40 @@ public class GumProjectSave
     /// </summary>
     public static bool IsJsonFormat(string fileName) =>
         string.Equals(FileManager.GetExtension(fileName), ProjectJsonExtension, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// True under NativeAOT, where XmlSerializer fails with a "missing native code" error partway through
+    /// loading. Two other cases report no dynamic code but still run XmlSerializer: a JIT run of a project
+    /// with PublishAot=true (the SDK turns the switch off for F5 too), told apart by its assemblies having
+    /// a location on disk, and Mono (iOS AOT).
+    /// </summary>
+#if NET5_0_OR_GREATER
+    [UnconditionalSuppressMessage("SingleFile", "IL3000",
+        Justification = "An empty Location is exactly what this checks for.")]
+#endif
+    private static bool IsNativeAot() =>
+#if NET5_0_OR_GREATER
+        !System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported &&
+        string.IsNullOrEmpty(typeof(GumProjectSave).Assembly.Location) &&
+        Type.GetType("Mono.RuntimeStructs") == null;
+#else
+        false;
+#endif
+
+    /// <summary>
+    /// The error thrown when an XML project is loaded where XmlSerializer can't run, or null when it can.
+    /// </summary>
+    internal static string? GetXmlUnsupportedMessage(string fileName, bool isJsonFormat, bool isNativeAot)
+    {
+        if (isJsonFormat || !isNativeAot)
+        {
+            return null;
+        }
+
+        return $"Cannot load {fileName}: XML Gum projects (.gumx) can't be loaded under NativeAOT. " +
+            "Convert the project to JSON with `gumcli convert-to-json <project.gumx>` or the Gum tool's " +
+            "Content > Convert to JSON menu item, then load the .gumj file instead.";
+    }
 
     /// <summary>
     /// True when <paramref name="fileName"/> is a Gum project file in either format -
