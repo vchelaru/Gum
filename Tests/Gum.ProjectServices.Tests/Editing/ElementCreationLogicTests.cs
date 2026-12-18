@@ -8,6 +8,31 @@ namespace Gum.ProjectServices.Tests.Editing;
 public class ElementCreationLogicTests : BaseTestClass
 {
     private readonly ElementCreationLogic _logic = new ElementCreationLogic();
+    private readonly string _directory = Path.Combine(Path.GetTempPath(), "ElementCreationLogicTests_" + Guid.NewGuid().ToString("N"));
+
+    [Fact]
+    public void AddScreenAndAddComponent_ListTheAnimationsFileAlreadyOnDiskAtTheNewName()
+    {
+        Project.FullFileName = Path.Combine(_directory, "Project.gumx").Replace('\\', '/');
+        Project.Version = (int)GumProjectSave.GumxVersions.ExplicitAnimationFileReferences;
+        foreach (string leftOver in new[] { "Screens/TitleAnimations.ganx", "Components/Menus/CardAnimations.ganx" })
+        {
+            string path = Path.Combine(_directory, leftOver);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, "<ElementAnimationsSave />");
+        }
+        ScreenSave title = new ScreenSave { Name = "Title" };
+        ComponentSave card = new ComponentSave { Name = "Menus/Card" };
+        ComponentSave plain = new ComponentSave { Name = "Plain" };
+
+        _logic.AddScreen(Project, title);
+        _logic.AddComponent(Project, card);
+        _logic.AddComponent(Project, plain);
+
+        title.AnimationFiles.ShouldBe(new[] { "Screens/TitleAnimations.ganx" });
+        card.AnimationFiles.ShouldBe(new[] { "Components/Menus/CardAnimations.ganx" });
+        plain.AnimationFiles.ShouldBeEmpty();
+    }
 
     [Fact]
     public void AddScreen_AddsReferenceAndDefaultState_SortedByName()
@@ -38,5 +63,14 @@ public class ElementCreationLogicTests : BaseTestClass
         component.DefaultState.GetValue("X").ShouldBeNull();
         component.DefaultState.GetVariableSave("HasEvents")!.Value.ShouldBe(true);
         Project.ComponentReferences.Single().Name.ShouldBe("Controls/Counter");
+    }
+
+    public override void Dispose()
+    {
+        base.Dispose();
+        if (Directory.Exists(_directory))
+        {
+            Directory.Delete(_directory, recursive: true);
+        }
     }
 }

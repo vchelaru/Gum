@@ -83,14 +83,22 @@ public static class ElementAnimationFiles
 
         foreach (ElementSave element in project.AllElements)
         {
-            if (GetPath(element, project) is { } path && path.Exists()
-                && UpdateReference(element, project, hasAnimations: true))
+            if (ListExistingSidecar(element, project))
             {
                 changed.Add(element);
             }
         }
         return changed;
     }
+
+    /// <summary>
+    /// Lists <paramref name="element"/>'s sidecar in <see cref="ElementSave.AnimationFiles"/> when the file is on disk
+    /// and not listed yet, as loading the project would. A new element whose name matches a file left behind adopts it
+    /// this way before its first save (#9351). Returns whether the element changed.
+    /// </summary>
+    public static bool ListExistingSidecar(ElementSave element, GumProjectSave project) =>
+        GetPath(element, project) is { } path && path.Exists()
+        && UpdateReference(element, project, hasAnimations: true);
 
     /// <summary>
     /// The sidecar path relative to the project folder, with the element name's own casing, such as

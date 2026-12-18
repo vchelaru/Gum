@@ -180,6 +180,17 @@ public class AddUndoScenarioTests
     }
 
     [AvaloniaFact]
+    public void AddingAComponent_WhoseAnimationsFileIsAlreadyOnDisk_SavesItWithItsAnimationFiles()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        tree.SaveAll();
+        string animationsFile = ElementAnimationFiles.GetPath(new ComponentSave { Name = "Card" }, tree.Project.Project)!.FullPath;
+        File.WriteAllText(animationsFile, "<ElementAnimationsSave />");
+        AddComponentThroughTheTree(tree, "Card");
+        tree.AssertOracles();
+    }
+
+    [AvaloniaFact]
     public void UndoingAnAdd_LeavesAnAnimationsFileThatWasThereBeforeTheAdd()
     {
         using ProjectTreeHarness tree = new ProjectTreeHarness();
@@ -196,6 +207,25 @@ public class AddUndoScenarioTests
         File.ReadAllText(animationsFile).ShouldBe("<ElementAnimationsSave />", "it was there before the add");
         tree.Redo();
         File.Exists(cardFile).ShouldBeTrue();
+    }
+
+    [AvaloniaFact]
+    public void UndoingAnAddThatAdoptedAnAnimationsFile_KeepsTheFile_AndRedoListsItAgain()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        tree.SaveAll();
+        string animationsFile = ElementAnimationFiles.GetPath(new ComponentSave { Name = "Card" }, tree.Project.Project)!.FullPath;
+        File.WriteAllText(animationsFile, "<ElementAnimationsSave />");
+
+        AddComponentThroughTheTree(tree, "Card");
+        tree.Undo();
+        tree.Input.Layout();
+        File.ReadAllText(animationsFile).ShouldBe("<ElementAnimationsSave />", "it was there before the add");
+        tree.Redo();
+
+        ComponentSave card = tree.Project.Project.Components.Single(component => component.Name == "Card");
+        card.AnimationFiles.ShouldBe(new[] { "Components/CardAnimations.ganx" });
+        tree.AssertOracles();
     }
 
     [AvaloniaFact]
