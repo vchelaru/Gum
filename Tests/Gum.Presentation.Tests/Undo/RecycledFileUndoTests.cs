@@ -79,6 +79,25 @@ public class RecycledFileUndoTests : BaseTestClass
     }
 
     [Fact]
+    public void CollectRecycles_LeavesTheFilesItsFilterKeeps_AndCollectsTheRest()
+    {
+        FilePath kept = WriteFile("CardAnimations.ganx", "the user's animations");
+        FilePath recycled = WriteFile("Card.gucx", "the add's file");
+        List<ProjectUndoChange> changes = new List<ProjectUndoChange>();
+
+        using (_fileCommands.CollectRecycles(changes, file => file == kept))
+        {
+            _fileCommands.MoveToRecycleBin(kept);
+            _fileCommands.MoveToRecycleBin(recycled);
+        }
+
+        File.ReadAllText(kept.FullPath).ShouldBe("the user's animations");
+        File.Exists(recycled.FullPath).ShouldBeFalse();
+        changes.ShouldHaveSingleItem().Undo();
+        File.ReadAllText(recycled.FullPath).ShouldBe("the add's file");
+    }
+
+    [Fact]
     public void Undo_TellsFileWatchToIgnoreTheFileItWrites()
     {
         FilePath file = WriteFile("Card.ganx", "animations");

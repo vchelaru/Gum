@@ -515,10 +515,7 @@ public class EditCommands : IEditCommands
                 _elementDuplicateRestrictions.RemoveUnsupportedParents(newScreen);
                 _standardElementsManagerGumTool.FixCustomTypeConverters(newScreen);
 
-                // Before the add, so the copy's sidecar files exist when ElementAdd handlers run.
-                _pluginManager.ElementDuplicate(element, newScreen);
-
-                _projectCommands.AddScreen(newScreen, "Duplicate");
+                _projectCommands.AddCopy(element, newScreen, "Duplicate");
             }
         }
         else if (element is ComponentSave elementAsComponent)
@@ -551,10 +548,7 @@ public class EditCommands : IEditCommands
                 _elementDuplicateRestrictions.RemoveUnsupportedParents(newComponent);
                 _standardElementsManagerGumTool.FixCustomTypeConverters(newComponent);
 
-                // Before the add, so the copy's sidecar files exist when ElementAdd handlers run.
-                _pluginManager.ElementDuplicate(element, newComponent);
-
-                _projectCommands.AddComponent(newComponent, "Duplicate");
+                _projectCommands.AddCopy(element, newComponent, "Duplicate");
             }
         }
 

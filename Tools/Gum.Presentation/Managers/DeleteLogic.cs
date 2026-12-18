@@ -1041,6 +1041,9 @@ public class DeleteLogic : IDeleteLogic
         public IReadOnlyList<BehaviorSave> Behaviors { get; }
         public DeletedItems Removed { get; } = new DeletedItems();
         public List<ProjectUndoChange> RecycledFiles { get; } = new List<ProjectUndoChange>();
+
+        /// <summary>Whether a file the undo would recycle was on disk before the add, so the add did not write it.</summary>
+        public Func<FilePath, bool> WasThereBeforeTheAdd { get; set; } = _ => false;
     }
 
     // Recorded before the add changes anything, so the selection it keeps is the one the add replaces.
@@ -1048,6 +1051,7 @@ public class DeleteLogic : IDeleteLogic
     {
         List<ElementSave> elementsSelectedBefore = _selectedState.SelectedElements.ToList();
         List<BehaviorSave> behaviorsSelectedBefore = _selectedState.SelectedBehaviors.ToList();
+        added.WasThereBeforeTheAdd = CaptureFilesThereBeforeTheAdd(added);
         _undoManager.Value.RecordProjectChange(
             () => RemoveAdded(added, elementsSelectedBefore, behaviorsSelectedBefore),
             () => AddAgain(added),
@@ -1057,14 +1061,45 @@ public class DeleteLogic : IDeleteLogic
                 : WhyCannotRestore(added.Removed, "redo the add", "redo"));
     }
 
+    // Undoing an add recycles only files the add wrote, never one the add adopted (an animations file or custom code
+    // already at the new name). The folders of the items' own files, where their animations and code settings go, are
+    // listed now. Anywhere else (generated and custom code) a file was there before when it was neither created nor
+    // written since the add started; the margin covers file systems that store whole seconds.
+    private Func<FilePath, bool> CaptureFilesThereBeforeTheAdd(AddedItems added)
+    {
+        DateTime addStartedUtc = DateTime.UtcNow.AddSeconds(-2);
+        List<FilePath> folders = added.Elements.Select(_fileCommands.GetFullFileName)
+            .Concat(added.Behaviors.Select(_fileCommands.GetFullPathXmlFile))
+            .Select(file => file?.GetDirectoryContainingThis())
+            .OfType<FilePath>()
+            .ToList();
+        List<FilePath> filesInFolders = folders
+            .Where(folder => System.IO.Directory.Exists(folder.FullPath))
+            .SelectMany(folder => System.IO.Directory.EnumerateFiles(folder.FullPath))
+            .Select(file => new FilePath(file))
+            .ToList();
+
+        return file =>
+        {
+            FilePath? folder = file.GetDirectoryContainingThis();
+            if (folders.Any(item => item == folder))
+            {
+                return filesInFolders.Any(item => item == file);
+            }
+            return System.IO.File.Exists(file.FullPath)
+                && System.IO.File.GetCreationTimeUtc(file.FullPath) < addStartedUtc
+                && System.IO.File.GetLastWriteTimeUtc(file.FullPath) < addStartedUtc;
+        };
+    }
+
     // A confirmed delete of what the add made, with the delete dialog's default options, so the plugins recycle the
-    // files they would for a delete the user confirmed with OK: the element file, its animations, generated code, an
-    // untouched custom code file and the code settings. The recycles are kept for redo.
+    // files they would for a delete the user confirmed with OK, less the files that were there before the add. The
+    // recycles are kept for redo.
     private void RemoveAdded(AddedItems added, List<ElementSave> elementsSelectedBefore, List<BehaviorSave> behaviorsSelectedBefore)
     {
         using IDisposable saves = _deleteProjectProvider.ForceAutoSave();
         added.RecycledFiles.Clear();
-        using IDisposable recycles = _fileCommands.CollectRecycles(added.RecycledFiles);
+        using IDisposable recycles = _fileCommands.CollectRecycles(added.RecycledFiles, added.WasThereBeforeTheAdd);
         Array objects = added.Elements.Cast<object>().Concat(added.Behaviors).ToArray();
         DeleteOptionsDialogViewModel options = new DeleteOptionsDialogViewModel();
         _deletePluginNotifier.ShowDeleteOptions(options, objects);

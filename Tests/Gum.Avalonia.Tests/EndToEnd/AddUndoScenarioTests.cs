@@ -179,6 +179,57 @@ public class AddUndoScenarioTests
         tree.AssertOracles();
     }
 
+    [AvaloniaFact]
+    public void UndoingAnAdd_LeavesAnAnimationsFileThatWasThereBeforeTheAdd()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        tree.SaveAll();
+        string animationsFile = ElementAnimationFiles.GetPath(new ComponentSave { Name = "Card" }, tree.Project.Project)!.FullPath;
+        File.WriteAllText(animationsFile, "<ElementAnimationsSave />");
+        string cardFile = Path.Combine(tree.Project.ProjectFolder, "Components", "Card.gucx");
+
+        AddComponentThroughTheTree(tree, "Card");
+        tree.Undo();
+        tree.Input.Layout();
+
+        File.Exists(cardFile).ShouldBeFalse("the add wrote it");
+        File.ReadAllText(animationsFile).ShouldBe("<ElementAnimationsSave />", "it was there before the add");
+        tree.Redo();
+        File.Exists(cardFile).ShouldBeTrue();
+    }
+
+    [AvaloniaFact]
+    public void UndoingAnAdd_LeavesACustomCodeStubThatWasThereBeforeTheAdd_AndRecyclesTheGeneratedFileTheAddWrote()
+    {
+        using CodeTabHarness code = new CodeTabHarness();
+        ComponentSave old = code.Project.AddComponent("Card");
+        code.Tree.SaveAll();
+        code.Select(old);
+        code.SetUpManualGeneration();
+        code.ClickGenerate();
+        string stub = code.CodeFile("Components/Card.cs");
+        string generated = code.CodeFile("Components/Card.Generated.cs");
+        string stubText = File.ReadAllText(stub);
+        // Card leaves the project outside the tool, leaving its code files behind.
+        code.Project.Project.Components.Remove(old);
+        code.Project.Project.ComponentReferences.RemoveAll(reference => reference.Name == "Card");
+        File.Delete(Path.Combine(code.Project.ProjectFolder, "Components", "Card.gucx"));
+        File.Delete(Path.Combine(code.Project.ProjectFolder, "Components", "Card.codsj"));
+        File.Delete(generated);
+        code.Tree.SaveAll();
+        code.Tree.TreeManager.RefreshUi();
+        DateTime longAgo = DateTime.UtcNow.AddHours(-1);
+        File.SetCreationTimeUtc(stub, longAgo);
+        File.SetLastWriteTimeUtc(stub, longAgo);
+
+        AddComponentThroughTheTree(code.Tree, "Card");
+        File.Exists(generated).ShouldBeTrue("the add generates code automatically");
+        code.Tree.Undo();
+
+        File.ReadAllText(stub).ShouldBe(stubText, "it was there before the add");
+        File.Exists(generated).ShouldBeFalse("the add wrote it");
+    }
+
     private static ComponentSave AddComponentThroughTheTree(ProjectTreeHarness tree, string name)
     {
         tree.Dialogs.AnswerNext<AddComponentDialogViewModel>(dialog => { dialog.Value = name; return true; });

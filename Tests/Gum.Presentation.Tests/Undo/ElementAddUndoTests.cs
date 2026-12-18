@@ -196,8 +196,8 @@ public class ElementAddUndoTests : DeleteUndoTestBase
     {
         List<string> log = new List<string>();
         bool isCollecting = false;
-        FileCommands.Setup(x => x.CollectRecycles(It.IsAny<ICollection<ProjectUndoChange>>()))
-            .Returns<ICollection<ProjectUndoChange>>(recycled =>
+        FileCommands.Setup(x => x.CollectRecycles(It.IsAny<ICollection<ProjectUndoChange>>(), It.IsAny<Func<ToolsUtilities.FilePath, bool>>()))
+            .Returns<ICollection<ProjectUndoChange>, Func<ToolsUtilities.FilePath, bool>>((recycled, _) =>
             {
                 isCollecting = true;
                 recycled.Add(new ProjectUndoChange(() => log.Add("restore Card.gucx"), () => { }));

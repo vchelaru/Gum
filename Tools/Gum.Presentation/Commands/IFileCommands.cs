@@ -45,9 +45,11 @@ public interface IFileCommands
     /// Until disposed, every file moved to the recycle bin is kept as bytes and added to <paramref name="recycled"/>
     /// as a change whose <see cref="Gum.Undo.ProjectUndoChange.Undo"/> writes it back and whose
     /// <see cref="Gum.Undo.ProjectUndoChange.Redo"/> recycles it again. For a recycle that an undo or redo makes
-    /// (undoing an add), where no step can be recorded. The innermost open scope wins.
+    /// (undoing an add), where no step can be recorded. A file <paramref name="leaveInPlace"/> returns true for is
+    /// not recycled at all. The innermost open scope wins.
     /// </summary>
-    System.IDisposable CollectRecycles(System.Collections.Generic.ICollection<Gum.Undo.ProjectUndoChange> recycled);
+    System.IDisposable CollectRecycles(System.Collections.Generic.ICollection<Gum.Undo.ProjectUndoChange> recycled,
+        System.Func<ToolsUtilities.FilePath, bool> leaveInPlace);
 
     string[] GetFiles(string path);
 

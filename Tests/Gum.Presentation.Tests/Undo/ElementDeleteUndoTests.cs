@@ -185,7 +185,7 @@ public class ElementDeleteUndoTests : DeleteUndoTestBase
     [Fact]
     public void Undo_ChangesNothing_AndSaysWhy_WhenAComponentWithTheDeletedNameWasAddedSince()
     {
-        // Adding a component is not an undo step yet (#9348), so the newer Card sits after the delete in time.
+        // A Card that came in outside the history (an import or a reload) sits after the delete in time.
         ComponentSave card = AddComponent("Card");
         Select(card);
         EditCommands.DeleteSelection();

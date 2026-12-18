@@ -68,41 +68,49 @@ public class ProjectCommands : ICopyPasteProjectCommands
     }
 
     /// <inheritdoc/>
-    public void AddScreen(ScreenSave screenSave) => AddScreen(screenSave, "Add");
-
-    /// <inheritdoc/>
-    public void AddScreen(ScreenSave screenSave, string historyVerb)
-    {
-        using UndoLock undoLock = _undoManager.RequestLock();
-        _deleteLogic.RecordUndoableAdd(screenSave, historyVerb);
-        _elementCreationLogic.AddScreen(_projectManager.GetLoadedProject(), screenSave);
-        _standardElementsManagerGumTool.FixCustomTypeConverters(screenSave);
-
-        _fileCommands.TryAutoSaveProject();
-        _fileCommands.TryAutoSaveElement(screenSave);
-
-        _pluginManager.ElementAdd(screenSave);
-    }
+    public void AddScreen(ScreenSave screenSave) => Add(screenSave, "Add", copiedFrom: null);
 
     #endregion
 
     #region Component
 
     /// <inheritdoc/>
-    public void AddComponent(ComponentSave componentSave) => AddComponent(componentSave, "Add");
+    public void AddComponent(ComponentSave componentSave) => Add(componentSave, "Add", copiedFrom: null);
 
     /// <inheritdoc/>
-    public void AddComponent(ComponentSave componentSave, string historyVerb)
+    public void AddCopy(ElementSave source, ElementSave copy, string historyVerb) => Add(copy, historyVerb, source);
+
+    private void Add(ElementSave element, string historyVerb, ElementSave? copiedFrom)
     {
         using UndoLock undoLock = _undoManager.RequestLock();
-        _deleteLogic.RecordUndoableAdd(componentSave, historyVerb);
-        _elementCreationLogic.AddComponent(_projectState.GetLoadedProject(), componentSave);
+        // Before a copy's sidecar files exist, so undoing the add knows the add wrote them.
+        _deleteLogic.RecordUndoableAdd(element, historyVerb);
+        if (copiedFrom != null)
+        {
+            // Before the add, so the copy's sidecar files exist when ElementAdd handlers run.
+            _pluginManager.ElementDuplicate(copiedFrom, element);
+        }
 
-        _fileCommands.TryAutoSaveProject();
-        _fileCommands.TryAutoSaveElement(componentSave);
-        _pluginManager.ElementAdd(componentSave);
+        if (element is ScreenSave screenSave)
+        {
+            _elementCreationLogic.AddScreen(_projectManager.GetLoadedProject(), screenSave);
+            _standardElementsManagerGumTool.FixCustomTypeConverters(screenSave);
 
-        _selectedState.SelectedComponent = componentSave;
+            _fileCommands.TryAutoSaveProject();
+            _fileCommands.TryAutoSaveElement(screenSave);
+
+            _pluginManager.ElementAdd(screenSave);
+        }
+        else if (element is ComponentSave componentSave)
+        {
+            _elementCreationLogic.AddComponent(_projectState.GetLoadedProject(), componentSave);
+
+            _fileCommands.TryAutoSaveProject();
+            _fileCommands.TryAutoSaveElement(componentSave);
+            _pluginManager.ElementAdd(componentSave);
+
+            _selectedState.SelectedComponent = componentSave;
+        }
     }
 
     public void PrepareNewComponentSave(ComponentSave componentSave, string componentName, string baseType = "Container")

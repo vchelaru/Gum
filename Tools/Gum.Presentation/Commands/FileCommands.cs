@@ -87,37 +87,54 @@ public class FileCommands : IFileCommands
     public void ClearDirectoryContents(FilePath directory) =>
         FileManager.ClearDirectoryContents(directory.FullPath);
 
-    public void MoveToRecycleBin(FilePath filePath) =>
-        MoveToRecycleBin(new[] { filePath }, () => _recycleBinService.MoveToRecycleBin(filePath));
+    public void MoveToRecycleBin(FilePath filePath) => MoveToRecycleBin(new[] { filePath }, isOneFile: true);
 
-    public void MoveToRecycleBin(IReadOnlyList<FilePath> filePaths) =>
-        MoveToRecycleBin(filePaths, () => _recycleBinService.MoveToRecycleBin(filePaths));
+    public void MoveToRecycleBin(IReadOnlyList<FilePath> filePaths) => MoveToRecycleBin(filePaths, isOneFile: false);
 
-    // Where each recycled file's undo change goes, innermost scope last.
-    private readonly List<Action<ProjectUndoChange>> _recycleSinks = new List<Action<ProjectUndoChange>>();
+    // Where each recycled file's undo change goes and which files stay where they are, innermost scope last.
+    private readonly List<(Action<ProjectUndoChange> Sink, Func<FilePath, bool> LeaveInPlace)> _recycleSinks =
+        new List<(Action<ProjectUndoChange> Sink, Func<FilePath, bool> LeaveInPlace)>();
 
     public IDisposable RecordRecyclesForUndo() =>
-        CollectRecycles(change => _undoManager.Value.RecordProjectChange(change.Undo, change.Redo));
+        CollectRecycles(change => _undoManager.Value.RecordProjectChange(change.Undo, change.Redo), _ => false);
 
-    public IDisposable CollectRecycles(ICollection<ProjectUndoChange> recycled) => CollectRecycles(recycled.Add);
+    public IDisposable CollectRecycles(ICollection<ProjectUndoChange> recycled, Func<FilePath, bool> leaveInPlace) =>
+        CollectRecycles(recycled.Add, leaveInPlace);
 
-    private IDisposable CollectRecycles(Action<ProjectUndoChange> sink)
+    private IDisposable CollectRecycles(Action<ProjectUndoChange> sink, Func<FilePath, bool> leaveInPlace)
     {
-        _recycleSinks.Add(sink);
-        return new UndoLock(() => _recycleSinks.Remove(sink));
+        (Action<ProjectUndoChange> Sink, Func<FilePath, bool> LeaveInPlace) scope = (sink, leaveInPlace);
+        _recycleSinks.Add(scope);
+        return new UndoLock(() => _recycleSinks.Remove(scope));
     }
 
     // A head's trash can fail with any exception type (e.g. Win32Exception when Linux has no gio), so
     // failures are reported here and surfaced as IOException, the one type callers handle.
-    private void MoveToRecycleBin(IReadOnlyList<FilePath> filePaths, Action moveToRecycleBin)
+    private void MoveToRecycleBin(IReadOnlyList<FilePath> filePaths, bool isOneFile)
     {
-        Action<ProjectUndoChange>? sink = _recycleSinks.LastOrDefault();
+        Action<ProjectUndoChange>? sink = null;
+        if (_recycleSinks.Count > 0)
+        {
+            (sink, Func<FilePath, bool> leaveInPlace) = _recycleSinks[^1];
+            filePaths = filePaths.Where(filePath => !leaveInPlace(filePath)).ToList();
+            if (filePaths.Count == 0)
+            {
+                return;
+            }
+        }
         List<RecycledFile> recycled = sink != null
             ? filePaths.Select(RecycledFile.Capture).OfType<RecycledFile>().ToList()
             : new List<RecycledFile>();
         try
         {
-            moveToRecycleBin();
+            if (isOneFile)
+            {
+                _recycleBinService.MoveToRecycleBin(filePaths[0]);
+            }
+            else
+            {
+                _recycleBinService.MoveToRecycleBin(filePaths);
+            }
             foreach (RecycledFile file in recycled)
             {
                 sink!(new ProjectUndoChange(
