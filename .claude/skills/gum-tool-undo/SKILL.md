@@ -56,6 +56,7 @@ The undo system records changes to:
 - State additions, removals, and variable changes within states
 - Category additions and removals
 - Variable exposure and unexposure
+- Base type (including none) and element events (`ElementSave.Events`, which instance delete and rename change)
 - **Element animations** (the `.ganx` sidecar) — folded into the element's `UndoSnapshot.Animations`
   so an animation edit undoes **atomically** with the state rename/delete it was made next to (#3406).
   Keyframes reference states by name, so the two are coupled and must restore together or the
@@ -86,6 +87,10 @@ using var undoLock = _undoManager.RequestLock();
 A Variables-tab edit's undo step is recorded when its lock is released after plugins react to `VariableSet` (`SetVariableLogic`), not before, so what plugins change in response (e.g. inherited instances after a BaseType change) undoes with the edit.
 
 **Changing an element that is not the selected one** (a tree drop that reorders or reparents inside another open element, #4692): request the lock for that element instead, `_undoManager.RequestLock(targetElement)`, **before** anything mutates it and at the outermost point of the operation. `ElementUndoStrategy.CaptureBaseline(element)` snapshots that element at that moment (bypassing the lock guard, since the caller holds the lock) and `TryRecordTargeted()` diffs it when the last lock releases, appending to *that element's* history. For the selected element the overload is the plain lock, so it is safe to call unconditionally. A lock taken after the mutation records nothing: the baseline already contains the change.
+
+## A Snapshot's Null Members Mean "Unchanged"
+
+`ElementUndoStrategy.TryGetUndoSnapshotToAdd` sets each element member the action did not change to null, and `ApplyUndoSnapshotToElement` skips null members. That works only for a member whose real value is never null: `BaseType` is null for an element with no base type, so its change is marked by `UndoSnapshot.RestoresBaseType` instead. A serialized `ElementSave` member that is missing from both the diff and the apply is silently left out of undo.
 
 ## Snapshots Are Deep Copies
 
