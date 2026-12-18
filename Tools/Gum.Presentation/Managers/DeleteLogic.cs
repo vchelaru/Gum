@@ -917,11 +917,36 @@ public class DeleteLogic : IDeleteLogic
         string description = string.Join("\n    ",
             elements.Select(element => $"Delete {GetKindName(element)}: {element.Name}")
                 .Concat(behaviors.Select(behavior => $"Delete behavior: {behavior.Name}")));
-        _undoManager.Value.RecordProjectChange(() => RestoreDeleted(deleted), () => DeleteAgain(deleted), description);
+        _undoManager.Value.RecordProjectChange(() => RestoreDeleted(deleted), () => DeleteAgain(deleted), description,
+            isUndo => isUndo ? WhyCannotRestore(deleted) : WhyCannotDeleteAgain(deleted));
         return deleted;
     }
 
-    private static string GetKindName(ElementSave element) => element is ScreenSave ? "screen" : "component";
+    private static string GetKindName(ElementSave element) =>
+        element is ScreenSave ? "screen" : element is StandardElementSave ? "standard element" : "component";
+
+    // Undo would give the project two elements or behaviors with one name when one with a deleted item's name was added
+    // since (adding is not an undo step) or came in with a reload.
+    private string? WhyCannotRestore(DeletedItems deleted)
+    {
+        GumProjectSave project = LoadedProject;
+        string? taken = deleted.Elements.Select(removal => _elementRemovalLogic.FindNameConflict(project, removal))
+                .OfType<ElementSave>().Select(element => $"a {GetKindName(element)} named {element.Name}").FirstOrDefault()
+            ?? deleted.Behaviors.Select(removal => BehaviorRemovalLogic.FindNameConflict(project, removal))
+                .OfType<BehaviorSave>().Select(behavior => $"a behavior named {behavior.Name}").FirstOrDefault();
+        return taken == null ? null : $"Can't undo the delete: {taken} exists. Rename or delete it, then undo again.";
+    }
+
+    // Redo removes the objects undo put back; a reload since then replaced them.
+    private string? WhyCannotDeleteAgain(DeletedItems deleted)
+    {
+        GumProjectSave project = LoadedProject;
+        string? missing = deleted.Elements.Select(removal => removal.Element).Where(element => !project.AllElements.Contains(element))
+                .Select(element => element.Name).FirstOrDefault()
+            ?? deleted.Behaviors.Select(removal => removal.Behavior).Where(behavior => !project.Behaviors.Contains(behavior))
+                .Select(behavior => behavior.Name).FirstOrDefault();
+        return missing == null ? null : $"Can't redo the delete: {missing} is no longer the one in the project. Delete it again instead.";
+    }
 
     private void RestoreDeleted(DeletedItems deleted)
     {

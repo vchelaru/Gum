@@ -86,6 +86,25 @@ public class BehaviorDeleteUndoTests : DeleteUndoTestBase
     }
 
     [Fact]
+    public void Undo_ChangesNothing_AndSaysWhy_WhenABehaviorWithTheDeletedNameWasAddedSince()
+    {
+        BehaviorSave clickable = AddBehavior("Clickable");
+        ComponentSave button = AddComponent("Button");
+        button.Behaviors.Add(new ElementBehaviorReference { BehaviorName = "Clickable" });
+        Select(clickable);
+        EditCommands.DeleteSelection();
+        BehaviorSave newClickable = AddBehavior("CLICKABLE");
+
+        UndoManager.PerformUndo();
+
+        Project.Behaviors.ShouldBe(new[] { newClickable });
+        button.Behaviors.ShouldBeEmpty();
+        UndoManager.History.UndoIndex.ShouldBe(0);
+        Mocker.GetMock<Gum.Commands.IGuiCommands>().Verify(x => x.PrintOutput(
+            "Can't undo the delete: a behavior named CLICKABLE exists. Rename or delete it, then undo again."), Times.Once);
+    }
+
+    [Fact]
     public void DeletingTwoBehaviors_IsOneStep_ThatUndoRestoresBothInOrder()
     {
         BehaviorSave first = AddBehavior("First");

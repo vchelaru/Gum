@@ -60,6 +60,17 @@ public static class BehaviorRemovalLogic
     }
 
     /// <summary>
+    /// Another behavior of <paramref name="project"/> whose name matches the removed behavior's the way behavior names
+    /// are compared (case and spaces ignored), or null.
+    /// </summary>
+    public static BehaviorSave? FindNameConflict(GumProjectSave project, BehaviorRemoval removal)
+    {
+        NameRules rules = new NameRules();
+        string name = rules.Standardize(removal.Behavior.Name);
+        return project.Behaviors.FirstOrDefault(behavior => behavior != removal.Behavior && rules.Standardize(behavior.Name) == name);
+    }
+
+    /// <summary>
     /// Puts back what <see cref="Remove"/> removed, skipping an element that already references the behavior. Returns the
     /// elements whose behaviors it changed.
     /// </summary>

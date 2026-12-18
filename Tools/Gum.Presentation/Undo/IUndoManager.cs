@@ -88,12 +88,12 @@ public interface IUndoManager
 
     /// <summary>
     /// As <see cref="RecordProjectChange(System.Action, System.Action)"/>, with <paramref name="description"/> as the
-    /// History tab's text for the change (<c>Delete component: Card</c>).
+    /// History tab's text for the change (<c>Delete component: Card</c>). Before the step is undone (argument true) or
+    /// redone, <paramref name="whyCannotApply"/> may return why the project no longer allows it; the step then changes
+    /// nothing, stays where it is, and the reason goes to Output.
     /// </summary>
-    void RecordProjectChange(System.Action undo, System.Action redo, string description);
+    void RecordProjectChange(System.Action undo, System.Action redo, string description, System.Func<bool, string?> whyCannotApply);
 
-    /// <summary>True while an undo or redo applies a step, including what plugins do in reaction to it.</summary>
-    bool IsApplying { get; }
 
     void PerformUndo();
 

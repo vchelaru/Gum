@@ -183,6 +183,70 @@ public class ElementDeleteUndoTests : DeleteUndoTestBase
     }
 
     [Fact]
+    public void Undo_ChangesNothing_AndSaysWhy_WhenAComponentWithTheDeletedNameWasAddedSince()
+    {
+        // Adding a component is not an undo step yet (#9348), so the newer Card sits after the delete in time.
+        ComponentSave card = AddComponent("Card");
+        Select(card);
+        EditCommands.DeleteSelection();
+        ComponentSave newCard = AddComponent("card");
+
+        UndoManager.PerformUndo();
+
+        Project.Components.ShouldBe(new[] { newCard });
+        Project.ComponentReferences.Select(item => item.Name).ShouldBe(new[] { "card" });
+        UndoManager.History.UndoIndex.ShouldBe(0);
+        Mocker.GetMock<Gum.Commands.IGuiCommands>().Verify(x => x.PrintOutput(
+            "Can't undo the delete: a component named card exists. Rename or delete it, then undo again."), Times.Once);
+        PluginNotifier.Verify(x => x.ElementAdd(It.IsAny<ElementSave>()), Times.Never);
+    }
+
+    [Fact]
+    public void Undo_ChangesNothing_WhenASameProjectReloadBroughtInAnElementWithTheDeletedName()
+    {
+        Project.FullFileName = "/game/Project.gumx";
+        UndoManager.HandleProjectLoaded(Project);
+        ComponentSave card = AddComponent("Card");
+        Select(card);
+        EditCommands.DeleteSelection();
+
+        GumProjectSave reloaded = new GumProjectSave { FullFileName = "/game/Project.gumx" };
+        ScreenSave otherCard = new ScreenSave { Name = "Card" };
+        reloaded.Screens.Add(otherCard);
+        Mocker.GetMock<IDeleteProjectProvider>().Setup(x => x.GumProjectSave).Returns(reloaded);
+        ObjectFinder.Self.GumProjectSave = reloaded;
+        UndoManager.HandleProjectLoaded(reloaded);
+        UndoManager.PerformUndo();
+
+        reloaded.Components.ShouldBeEmpty();
+        reloaded.Screens.ShouldBe(new[] { otherCard });
+        UndoManager.CanUndo().ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Redo_ChangesNothing_WhenASameProjectReloadReplacedTheRestoredComponent()
+    {
+        Project.FullFileName = "/game/Project.gumx";
+        UndoManager.HandleProjectLoaded(Project);
+        ComponentSave card = AddComponent("Card");
+        Select(card);
+        EditCommands.DeleteSelection();
+        UndoManager.PerformUndo();
+
+        GumProjectSave reloaded = new GumProjectSave { FullFileName = "/game/Project.gumx" };
+        ComponentSave reloadedCard = FileManager.CloneSaveObject(card);
+        reloaded.Components.Add(reloadedCard);
+        Mocker.GetMock<IDeleteProjectProvider>().Setup(x => x.GumProjectSave).Returns(reloaded);
+        ObjectFinder.Self.GumProjectSave = reloaded;
+        UndoManager.HandleProjectLoaded(reloaded);
+        UndoManager.PerformRedo();
+
+        reloaded.Components.ShouldBe(new[] { reloadedCard });
+        UndoManager.CanRedo().ShouldBeTrue();
+        Mocker.GetMock<Gum.Commands.IGuiCommands>().Verify(x => x.PrintOutput(It.Is<string>(line => line.StartsWith("Can't redo the delete: Card"))), Times.Once);
+    }
+
+    [Fact]
     public void ACancelledDelete_LeavesNoStep()
     {
         ComponentSave card = AddComponent("Card");

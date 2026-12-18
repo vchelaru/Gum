@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Gum.DataTypes;
 
 namespace Gum.ProjectServices.Editing;
@@ -34,6 +35,12 @@ public interface IElementRemovalLogic
 
     /// <summary>Puts back what <see cref="RemoveElementRestorably"/> removed, at the indexes it had.</summary>
     void RestoreElement(GumProjectSave project, ElementRemoval removal);
+
+    /// <summary>
+    /// Another element of <paramref name="project"/> whose name matches the removed element's the way element names are
+    /// compared (case and spaces ignored), or null. Restoring next to it would give the project two elements with one name.
+    /// </summary>
+    ElementSave? FindNameConflict(GumProjectSave project, ElementRemoval removal);
 }
 
 /// <inheritdoc/>
@@ -82,6 +89,14 @@ public class ElementRemovalLogic : IElementRemovalLogic
                 Insert(project.FavoriteComponents, removal.FavoriteIndex, component.Name);
             }
         }
+    }
+
+    /// <inheritdoc/>
+    public ElementSave? FindNameConflict(GumProjectSave project, ElementRemoval removal)
+    {
+        NameRules rules = new NameRules();
+        string name = rules.Standardize(removal.Element.Name);
+        return project.AllElements.FirstOrDefault(element => element != removal.Element && rules.Standardize(element.Name) == name);
     }
 
     private static (ElementReference? Reference, int Index) RemoveReference(string name, List<ElementReference> references)

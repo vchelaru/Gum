@@ -88,7 +88,12 @@ public class HistoryAction
 /// <param name="Undo">Reverses the change.</param>
 /// <param name="Redo">Makes the change again.</param>
 /// <param name="Description">The History tab's text for the change, such as <c>Delete component: Card</c>; null for none.</param>
-public record ProjectUndoChange(System.Action Undo, System.Action Redo, string? Description = null);
+/// <param name="WhyCannotApply">
+/// Given true for undo and false for redo, why the project no longer allows the change, or null when it does. Null for a
+/// change that always applies.
+/// </param>
+public record ProjectUndoChange(System.Action Undo, System.Action Redo, string? Description = null,
+    System.Func<bool, string?>? WhyCannotApply = null);
 
 /// <summary>The project's one undo history: every step in the order it was recorded.</summary>
 public class UndoHistory

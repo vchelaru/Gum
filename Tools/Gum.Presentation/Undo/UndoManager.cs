@@ -25,6 +25,7 @@ public class UndoManager : IUndoManager
     #region Fields
 
     private readonly ISelectedState _selectedState;
+    private readonly IGuiCommands _guiCommands;
     private readonly ElementUndoStrategy _elementStrategy;
     private readonly BehaviorUndoStrategy _behaviorStrategy;
     private readonly UndoHistory _history = new UndoHistory();
@@ -39,9 +40,6 @@ public class UndoManager : IUndoManager
     // True while an undo or redo applies a step: what it changes, and what plugins change in reaction, is
     // not a new step.
     private bool _isApplying;
-
-    /// <inheritdoc/>
-    public bool IsApplying => _isApplying;
 
     // The project of the last load. Its file name is read at the next load, not stored now: a new
     // project gets its file only when first saved.
@@ -75,6 +73,7 @@ public class UndoManager : IUndoManager
         Lazy<IVariableReferenceLogic> variableReferenceLogic)
     {
         _selectedState = selectedState;
+        _guiCommands = guiCommands;
         UndoLocks = new ObservableCollection<UndoLock>();
         UndoLocks.CollectionChanged += HandleUndoLockChanged;
 
@@ -216,14 +215,14 @@ public class UndoManager : IUndoManager
     }
 
     /// <inheritdoc/>
-    public void RecordProjectChange(Action undo, Action redo) => RecordProjectChange(undo, redo, null);
+    public void RecordProjectChange(Action undo, Action redo) => RecordProjectChange(undo, redo, null, null);
 
     /// <inheritdoc/>
-    public void RecordProjectChange(Action undo, Action redo, string? description)
+    public void RecordProjectChange(Action undo, Action redo, string? description, Func<bool, string?>? whyCannotApply)
     {
         if (UndoLocks.Count > 0)
         {
-            _pendingProjectChanges.Add(new ProjectUndoChange(undo, redo, description));
+            _pendingProjectChanges.Add(new ProjectUndoChange(undo, redo, description, whyCannotApply));
         }
     }
 
@@ -273,6 +272,17 @@ public class UndoManager : IUndoManager
         // Edit > Undo clickable); applying a step then would mix it into that edit's step.
         if (UndoLocks.Count > 0 || !step.SelfAndParts.All(part => _elementStrategy.CanApply(part, isUndo)))
         {
+            return;
+        }
+        // A project change the project no longer allows (a deleted element's name taken since) refuses the whole step,
+        // which stays where it is.
+        string? whyNot = step.SelfAndParts
+            .SelectMany(part => part.ProjectChanges ?? new List<ProjectUndoChange>())
+            .Select(change => change.WhyCannotApply?.Invoke(isUndo))
+            .FirstOrDefault(reason => reason != null);
+        if (whyNot != null)
+        {
+            _guiCommands.PrintOutput(whyNot);
             return;
         }
 
