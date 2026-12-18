@@ -66,6 +66,38 @@ public class ElementEventsAndBaseTypeUndoTests : RealUndoManagerTestBase
     }
 
     [Fact]
+    public void RenamingAnEventWithItsInstance_RedoRenamesTheEventAgain()
+    {
+        ComponentSave card = AddComponent("Card");
+        card.Instances.Add(new InstanceSave { Name = "Button", BaseType = "Container", ParentContainer = card });
+        card.Events.Add(new EventSave { Name = "Button.Click" });
+        Select(card);
+        Edit(() =>
+        {
+            card.Instances[0].Name = "OkButton";
+            card.Events[0].Name = "OkButton.Click";
+        });
+        UndoManager.PerformUndo();
+        card.Events.Select(item => item.Name).ShouldBe(new[] { "Button.Click" });
+
+        UndoManager.PerformRedo();
+
+        card.Events.Select(item => item.Name).ShouldBe(new[] { "OkButton.Click" });
+    }
+
+    [Fact]
+    public void SettingABaseTypeOnAScreenWithNone_HistoryDescribesIt()
+    {
+        ScreenSave main = AddScreen("Main");
+        AddScreen("BaseScreen");
+        Select(main);
+
+        Edit(() => main.BaseType = "BaseScreen");
+
+        UndoManager.CurrentElementHistory!.Actions.Single().Description.ShouldBe("Modify element variables: BaseType=BaseScreen");
+    }
+
+    [Fact]
     public void ClearingAScreensBaseType_RedoClearsItAgain()
     {
         ScreenSave main = AddScreen("Main");

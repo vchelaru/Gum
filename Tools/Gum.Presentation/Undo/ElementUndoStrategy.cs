@@ -239,7 +239,8 @@ public class ElementUndoStrategy : IUndoStrategy
     // plus its animation change.
     private static string DescribeAction(HistoryAction action, ElementSave elementAfter)
     {
-        string elementDisplay = UndoSnapshot.CompareAgainst(action.UndoState.Element, elementAfter).ToString();
+        string elementDisplay = UndoSnapshot.CompareAgainst(action.UndoState.Element, elementAfter,
+            comparesBaseType: action.UndoState.RestoresBaseType).ToString();
 
         // The element diff ignores animations (they live in the .ganx, not the element). UndoState.Animations
         // is the pre-change state, RedoState.Animations the post-change state.
@@ -446,6 +447,7 @@ public class ElementUndoStrategy : IUndoStrategy
         bool doBehaviorsDiffer = FileManager.AreSaveObjectsEqual(oldElement.Behaviors, newElement.Behaviors) == false;
         bool doVariablesHiddenFromInstancesDiffer =
             FileManager.AreSaveObjectsEqual(oldElement.VariablesHiddenFromInstances, newElement.VariablesHiddenFromInstances) == false;
+        bool doEventsDiffer = FileManager.AreSaveObjectsEqual(oldElement.Events, newElement.Events) == false;
         bool doAnimationsDiffer = FileManager.AreSaveObjectsEqual(oldAnimations, newAnimations) == false;
 
         // Why do we care if the user selected a different state?
@@ -457,13 +459,15 @@ public class ElementUndoStrategy : IUndoStrategy
         UndoSnapshot? snapshotToAdd = null;
 
         bool didAnythingChange = doStatesDiffer || doStateCategoriesDiffer || doInstanceListsDiffer || doTypesDiffer || doNamesDiffer ||
-            doBehaviorsDiffer || doVariablesHiddenFromInstancesDiffer || doAnimationsDiffer
+            doBehaviorsDiffer || doVariablesHiddenFromInstancesDiffer || doEventsDiffer || doAnimationsDiffer
             //|| doesSelectedStateDiffer
             ;
         if (didAnythingChange || force)
         {
             // A null member means "unchanged, don't apply" when this snapshot is applied, which
-            // the ElementSave types don't declare, so these nulls are forgiven.
+            // the ElementSave types don't declare, so these nulls are forgiven. That works only for
+            // members whose real value is never null; BaseType is null for an element with no base
+            // type, so its change is marked by RestoresBaseType instead.
             var clone = CloneWithFixedEnumerations(oldElement);
             if (!doInstanceListsDiffer)
             {
@@ -494,10 +498,15 @@ public class ElementUndoStrategy : IUndoStrategy
             {
                 clone.VariablesHiddenFromInstances = null!;
             }
+            if (!doEventsDiffer)
+            {
+                clone.Events = null!;
+            }
 
             snapshotToAdd = new UndoSnapshot
             {
                 Element = clone,
+                RestoresBaseType = doTypesDiffer,
                 CategoryName = categoryName,
                 StateName = stateName,
                 // Null when unchanged (mirrors the States/Instances trick); otherwise the animations
@@ -1191,24 +1200,14 @@ public class ElementUndoStrategy : IUndoStrategy
                 _renameLogic.HandleRename(toApplyTo, (InstanceSave?)null, oldName, NameChangeAction.Rename, askAboutRename: false);
             }
         }
-        if(elementInUndoSnapshot.BaseType != null)
+        if (undoSnapshot.RestoresBaseType)
         {
             toApplyTo.BaseType = elementInUndoSnapshot.BaseType;
-            if(propagateNameChanges)
-            {
-                // todo?
-            }
         }
-
-        if (undoSnapshot.CategoryName != _selectedState.SelectedStateCategorySave?.Name ||
-            undoSnapshot.StateName != _selectedState.SelectedStateSave?.Name)
+        if (elementInUndoSnapshot.Events != null)
         {
-            var listOfStates = toApplyTo.States;
-            if (!string.IsNullOrEmpty(undoSnapshot.CategoryName))
-            {
-                listOfStates = toApplyTo.Categories
-                    .FirstOrDefault(item => item.Name == undoSnapshot.CategoryName)?.States;
-            }
+            toApplyTo.Events.Clear();
+            toApplyTo.Events.AddRange(elementInUndoSnapshot.Events);
         }
 
         // Restore animations only on a real apply. The History tab calls this with
