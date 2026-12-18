@@ -147,8 +147,8 @@ A scenario builds its project with the fixture, clicks the starting node, takes 
 the gesture with its dialogs queued, asserts the model and the tree, undoes back and compares the
 snapshot, redoes, then calls `AssertOracles()`. The project has one undo history: Ctrl+Z undoes
 the newest step whatever is selected and selects its element, so a scenario undoes in the order it edited and
-setup recorded before its start snapshot is in that history too. Adding or deleting a whole element records no undo; assert that
-Ctrl+Z leaves the files alone instead. A Variables-tab scenario selects through the tree (`tree.Click`), edits
+setup recorded before its start snapshot is in that history too. Adding, duplicating or deleting a whole element through a gesture is a
+step; the fixture's `AddComponent` and `AddScreen` drop the step they record, so setup stays out of the history. A Variables-tab scenario selects through the tree (`tree.Click`), edits
 through `tree.Grid`, and undoes with `tree.Undo()`.
 
 `ToolProjectFixture.AddCategory` and `AddState` record undo as the tool's dialogs do. Setup that

@@ -1278,17 +1278,7 @@ public class CopyPasteLogic : ICopyPasteLogic
             toAdd.Name = StringFunctions.IncrementNumberAtEnd(toAdd.Name);
         }
 
-        // Before the add, so the copy's sidecar files exist when ElementAdd handlers run.
-        _copyPastePluginNotifier.ElementDuplicate(CopiedData.CopiedElement, toAdd);
-
-        if (toAdd is ScreenSave screenToAdd)
-        {
-            _projectCommands.AddScreen(screenToAdd);
-        }
-        else
-        {
-            _projectCommands.AddComponent((ComponentSave)toAdd);
-        }
+        _projectCommands.AddCopy(CopiedData.CopiedElement, toAdd, "Paste");
 
         _selectedState.SelectedElement = toAdd;
 

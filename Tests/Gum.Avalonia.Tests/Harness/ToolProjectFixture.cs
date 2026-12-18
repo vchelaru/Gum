@@ -112,18 +112,39 @@ internal sealed class ToolProjectFixture : IDisposable
 
     #region Building the project
 
-    /// <summary>Adds a component of <paramref name="baseType"/> through the tool's add command, which selects it.</summary>
+    /// <summary>
+    /// Adds a component of <paramref name="baseType"/> through the tool's add command, which selects it. Part of the
+    /// project the scenario starts from, so it leaves no undo step.
+    /// </summary>
     public ComponentSave AddComponent(string name, string baseType = "Container")
     {
         ProjectCommands projectCommands = Services.GetRequiredService<ProjectCommands>();
         ComponentSave component = new ComponentSave();
         projectCommands.PrepareNewComponentSave(component, name, baseType);
-        projectCommands.AddComponent(component);
+        WithoutAddStep(() => projectCommands.AddComponent(component));
         return component;
     }
 
-    /// <summary>Adds a screen through the tool's add command.</summary>
-    public ScreenSave AddScreen(string name) => Services.GetRequiredService<ProjectCommands>().AddScreen(name);
+    /// <summary>Adds a screen through the tool's add command. Part of the project the scenario starts from, so it leaves no undo step.</summary>
+    public ScreenSave AddScreen(string name)
+    {
+        ScreenSave? screen = null;
+        WithoutAddStep(() => screen = Services.GetRequiredService<ProjectCommands>().AddScreen(name));
+        return screen!;
+    }
+
+    // Drops the step the add recorded, as if the element had come with the loaded project.
+    private void WithoutAddStep(Action add)
+    {
+        HistoryAction? newestBefore = UndoManager.History.Actions.LastOrDefault();
+        add();
+        HistoryAction? newest = UndoManager.History.Actions.LastOrDefault();
+        if (newest != null && newest != newestBefore)
+        {
+            UndoManager.History.RemoveAll(step => step == newest);
+            UndoManager.BroadcastUndosChanged();
+        }
+    }
 
     /// <summary>Adds an instance of <paramref name="type"/> to <paramref name="owner"/> through the tool's command, which selects it.</summary>
     public InstanceSave AddInstance(ElementSave owner, string name, string type) =>

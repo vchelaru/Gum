@@ -918,34 +918,34 @@ public class DeleteLogic : IDeleteLogic
             elements.Select(element => $"Delete {GetKindName(element)}: {element.Name}")
                 .Concat(behaviors.Select(behavior => $"Delete behavior: {behavior.Name}")));
         _undoManager.Value.RecordProjectChange(() => RestoreDeleted(deleted), () => DeleteAgain(deleted), description,
-            isUndo => isUndo ? WhyCannotRestore(deleted) : WhyCannotDeleteAgain(deleted));
+            isUndo => isUndo
+                ? WhyCannotRestore(deleted, "undo the delete", "undo")
+                : WhyCannotRemoveAgain(deleted.Elements.Select(removal => removal.Element), deleted.Behaviors.Select(removal => removal.Behavior), "redo the delete", "Delete it again instead."));
         return deleted;
     }
 
     private static string GetKindName(ElementSave element) =>
         element is ScreenSave ? "screen" : element is StandardElementSave ? "standard element" : "component";
 
-    // Undo would give the project two elements or behaviors with one name when one with a deleted item's name was added
-    // since (adding is not an undo step) or came in with a reload.
-    private string? WhyCannotRestore(DeletedItems deleted)
+    // Putting the items back would give the project two elements or behaviors with one name when one with an item's
+    // name was added since or came in with a reload.
+    private string? WhyCannotRestore(DeletedItems deleted, string action, string retry)
     {
         GumProjectSave project = LoadedProject;
         string? taken = deleted.Elements.Select(removal => _elementRemovalLogic.FindNameConflict(project, removal))
                 .OfType<ElementSave>().Select(element => $"a {GetKindName(element)} named {element.Name}").FirstOrDefault()
             ?? deleted.Behaviors.Select(removal => BehaviorRemovalLogic.FindNameConflict(project, removal))
                 .OfType<BehaviorSave>().Select(behavior => $"a behavior named {behavior.Name}").FirstOrDefault();
-        return taken == null ? null : $"Can't undo the delete: {taken} exists. Rename or delete it, then undo again.";
+        return taken == null ? null : $"Can't {action}: {taken} exists. Rename or delete it, then {retry} again.";
     }
 
-    // Redo removes the objects undo put back; a reload since then replaced them.
-    private string? WhyCannotDeleteAgain(DeletedItems deleted)
+    // Removing the items again needs the same objects; a reload since then replaced them.
+    private string? WhyCannotRemoveAgain(IEnumerable<ElementSave> elements, IEnumerable<BehaviorSave> behaviors, string action, string remedy)
     {
         GumProjectSave project = LoadedProject;
-        string? missing = deleted.Elements.Select(removal => removal.Element).Where(element => !project.AllElements.Contains(element))
-                .Select(element => element.Name).FirstOrDefault()
-            ?? deleted.Behaviors.Select(removal => removal.Behavior).Where(behavior => !project.Behaviors.Contains(behavior))
-                .Select(behavior => behavior.Name).FirstOrDefault();
-        return missing == null ? null : $"Can't redo the delete: {missing} is no longer the one in the project. Delete it again instead.";
+        string? missing = elements.Where(element => !project.AllElements.Contains(element)).Select(element => element.Name).FirstOrDefault()
+            ?? behaviors.Where(behavior => !project.Behaviors.Contains(behavior)).Select(behavior => behavior.Name).FirstOrDefault();
+        return missing == null ? null : $"Can't {action}: {missing} is no longer the one in the project. {remedy}";
     }
 
     private void RestoreDeleted(DeletedItems deleted)
@@ -995,7 +995,15 @@ public class DeleteLogic : IDeleteLogic
     {
         using IDisposable saves = _deleteProjectProvider.ForceAutoSave();
         List<ElementSave> elements = deleted.Elements.Select(removal => removal.Element).ToList();
-        List<BehaviorSave> behaviors = deleted.Behaviors.Select(removal => removal.Behavior).ToList();
+        RemoveInto(deleted, elements, deleted.Behaviors.Select(removal => removal.Behavior).ToList());
+        if (elements.Count > 0)
+        {
+            _selectedState.SelectedElement = null;
+        }
+    }
+
+    private void RemoveInto(DeletedItems deleted, IReadOnlyList<ElementSave> elements, IReadOnlyList<BehaviorSave> behaviors)
+    {
         deleted.Elements.Clear();
         deleted.Behaviors.Clear();
         foreach (ElementSave element in elements)
@@ -1006,9 +1014,133 @@ public class DeleteLogic : IDeleteLogic
         {
             deleted.Add(RemoveBehaviorAndNotify(behavior));
         }
-        if (elements.Count > 0)
+    }
+
+    /// <inheritdoc/>
+    public void RecordUndoableAdd(ElementSave element, string historyVerb) =>
+        RecordUndoableAdd(new AddedItems(new[] { element }, Array.Empty<BehaviorSave>()),
+            $"{historyVerb} {GetKindName(element)}: {element.Name}");
+
+    /// <inheritdoc/>
+    public void RecordUndoableAdd(BehaviorSave behavior) =>
+        RecordUndoableAdd(new AddedItems(Array.Empty<ElementSave>(), new[] { behavior }), $"Add behavior: {behavior.Name}");
+
+    /// <summary>
+    /// What one add put in the project. Undoing it is a confirmed delete of those items; redoing it is that delete's
+    /// undo, with the files the delete recycled written back first.
+    /// </summary>
+    private sealed class AddedItems
+    {
+        public AddedItems(IReadOnlyList<ElementSave> elements, IReadOnlyList<BehaviorSave> behaviors)
         {
-            _selectedState.SelectedElement = null;
+            Elements = elements;
+            Behaviors = behaviors;
+        }
+
+        public IReadOnlyList<ElementSave> Elements { get; }
+        public IReadOnlyList<BehaviorSave> Behaviors { get; }
+        public DeletedItems Removed { get; } = new DeletedItems();
+        public List<ProjectUndoChange> RecycledFiles { get; } = new List<ProjectUndoChange>();
+
+        /// <summary>Whether a file the undo would recycle was on disk before the add, so the add did not write it.</summary>
+        public Func<FilePath, bool> WasThereBeforeTheAdd { get; set; } = _ => false;
+    }
+
+    // Recorded before the add changes anything, so the selection it keeps is the one the add replaces.
+    private void RecordUndoableAdd(AddedItems added, string description)
+    {
+        List<ElementSave> elementsSelectedBefore = _selectedState.SelectedElements.ToList();
+        List<BehaviorSave> behaviorsSelectedBefore = _selectedState.SelectedBehaviors.ToList();
+        added.WasThereBeforeTheAdd = CaptureFilesThereBeforeTheAdd(added);
+        _undoManager.Value.RecordProjectChange(
+            () => RemoveAdded(added, elementsSelectedBefore, behaviorsSelectedBefore),
+            () => AddAgain(added),
+            description,
+            isUndo => isUndo
+                ? WhyCannotRemoveAgain(added.Elements, added.Behaviors, "undo the add", "Delete it instead.")
+                : WhyCannotRestore(added.Removed, "redo the add", "redo"));
+    }
+
+    // Undoing an add recycles only files the add wrote, never one the add adopted (an animations file or custom code
+    // already at the new name). The folders of the items' own files, where their animations and code settings go, are
+    // listed now. Anywhere else (generated and custom code) a file was there before when it was neither created nor
+    // written since the add started; the margin covers file systems that store whole seconds.
+    private Func<FilePath, bool> CaptureFilesThereBeforeTheAdd(AddedItems added)
+    {
+        DateTime addStartedUtc = DateTime.UtcNow.AddSeconds(-2);
+        List<FilePath> folders = added.Elements.Select(_fileCommands.GetFullFileName)
+            .Concat(added.Behaviors.Select(_fileCommands.GetFullPathXmlFile))
+            .Select(file => file?.GetDirectoryContainingThis())
+            .OfType<FilePath>()
+            .ToList();
+        List<FilePath> filesInFolders = folders
+            .Where(folder => System.IO.Directory.Exists(folder.FullPath))
+            .SelectMany(folder => System.IO.Directory.EnumerateFiles(folder.FullPath))
+            .Select(file => new FilePath(file))
+            .ToList();
+
+        return file =>
+        {
+            FilePath? folder = file.GetDirectoryContainingThis();
+            if (folders.Any(item => item == folder))
+            {
+                return filesInFolders.Any(item => item == file);
+            }
+            return System.IO.File.Exists(file.FullPath)
+                && System.IO.File.GetCreationTimeUtc(file.FullPath) < addStartedUtc
+                && System.IO.File.GetLastWriteTimeUtc(file.FullPath) < addStartedUtc;
+        };
+    }
+
+    // A confirmed delete of what the add made, with the delete dialog's default options, so the plugins recycle the
+    // files they would for a delete the user confirmed with OK, less the files that were there before the add. The
+    // recycles are kept for redo.
+    private void RemoveAdded(AddedItems added, List<ElementSave> elementsSelectedBefore, List<BehaviorSave> behaviorsSelectedBefore)
+    {
+        using IDisposable saves = _deleteProjectProvider.ForceAutoSave();
+        added.RecycledFiles.Clear();
+        using IDisposable recycles = _fileCommands.CollectRecycles(added.RecycledFiles, added.WasThereBeforeTheAdd);
+        Array objects = added.Elements.Cast<object>().Concat(added.Behaviors).ToArray();
+        DeleteOptionsDialogViewModel options = new DeleteOptionsDialogViewModel();
+        _deletePluginNotifier.ShowDeleteOptions(options, objects);
+        RemoveInto(added.Removed, added.Elements, added.Behaviors);
+        _deletePluginNotifier.ConfirmDeleteOptions(options, objects);
+
+        GumProjectSave project = LoadedProject;
+        List<ElementSave> elementsToSelect = elementsSelectedBefore.Where(project.AllElements.Contains).ToList();
+        List<BehaviorSave> behaviorsToSelect = behaviorsSelectedBefore.Where(project.Behaviors.Contains).ToList();
+        if (elementsToSelect.Count > 0)
+        {
+            if (!_selectedState.SelectedElements.SequenceEqual(elementsToSelect))
+            {
+                _selectedState.SelectedElements = elementsToSelect;
+            }
+        }
+        else if (behaviorsToSelect.Count > 0)
+        {
+            _selectedState.SelectedBehaviors = behaviorsToSelect;
+        }
+    }
+
+    private void AddAgain(AddedItems added)
+    {
+        // Before the items come back, so plugins hear ElementAdd with the element's files (its code settings among
+        // them) in place.
+        foreach (ProjectUndoChange recycledFile in added.RecycledFiles)
+        {
+            recycledFile.Undo();
+        }
+        RestoreDeleted(added.Removed);
+
+        // The project written above lists the items, and with Auto Save off the add wrote no file for them.
+        using IDisposable saves = _deleteProjectProvider.ForceAutoSave();
+        foreach (ElementSave element in added.Elements)
+        {
+            _fileCommands.TryAutoSaveElement(element);
+        }
+        foreach (BehaviorSave behavior in added.Behaviors)
+        {
+            _fileCommands.TryAutoSaveBehavior(behavior);
         }
     }
 

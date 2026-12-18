@@ -91,6 +91,7 @@ public class AnimationToolEditScenarioTests
         ReloadAnimations(tree, button);
         string animationsBefore = File.ReadAllText(ButtonAnimations(tree));
         animationsBefore.ShouldContain("IconInstance.Blink");
+        List<ComponentSave> componentsBefore = tree.Project.Project.Components.ToList();
 
         // IconInstance moves into the new component with its parent, so Button no longer has it to play.
         tree.Dialogs.AnswerNext<CreateComponentDialogViewModel>(dialog => { dialog.IsCheckboxChecked = true; return true; });
@@ -99,9 +100,10 @@ public class AnimationToolEditScenarioTests
 
         File.ReadAllText(ButtonAnimations(tree)).ShouldNotContain("IconInstance.Blink");
 
-        // The new component stays (adding an element records no undo); Button's own files go back.
+        // The promotion is one step: undo removes the new component and puts Button's own files back.
         tree.Click(tree.NodeFor(button));
         tree.Undo();
+        tree.Project.Project.Components.ShouldBe(componentsBefore);
         File.ReadAllText(ButtonAnimations(tree)).ShouldBe(animationsBefore, "undoing the promotion should restore the keyframe");
 
         tree.ThrowIfCrashed();

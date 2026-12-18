@@ -25,7 +25,7 @@ public class NewElementCodeSettingsService
     // ElementDuplicate fires just before the copy's ElementAdd.
     private ElementSave? _elementWithCopiedSettings;
 
-    // Elements deleted from the open project. Adding one of these objects back (undoing its delete) is not a new element.
+    // Elements deleted from the open project. Adding one of these objects back (undoing its delete, redoing its add) is not a new element.
     private readonly HashSet<ElementSave> _deletedElements = new HashSet<ElementSave>(ReferenceEqualityComparer.Instance);
 
     public NewElementCodeSettingsService(
