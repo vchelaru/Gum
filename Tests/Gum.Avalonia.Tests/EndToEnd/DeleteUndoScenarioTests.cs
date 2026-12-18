@@ -2,6 +2,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
+using Gum.Dialogs;
 using Gum.Managers;
 using Gum.ProjectServices.Editing;
 using Gum.Services.Dialogs;
@@ -83,6 +84,38 @@ public class DeleteUndoScenarioTests
         onDisk.BehaviorReferences.Select(item => item.Name).ShouldBe(new[] { "Clickable" });
         ComponentSave buttonOnDisk = (ComponentSave)FileManagerLoad(Path.Combine(tree.Project.ProjectFolder, "Components", "Button.gucx"));
         buttonOnDisk.Behaviors.Select(item => item.BehaviorName).ShouldBe(new[] { "Clickable" });
+        tree.AssertOracles();
+    }
+
+    [AvaloniaFact]
+    public void UndoingADeleteAfterARenameAndASave_RestoresTheRenamedComponent_ThenTheRenameUndoesToo()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave card = tree.Project.AddComponent("Card");
+        tree.SaveAll();
+        string components = Path.Combine(tree.Project.ProjectFolder, "Components");
+        tree.Click(tree.NodeFor(card));
+        tree.Dialogs.AnswerNext<RenameElementDialogViewModel>(dialog => { dialog.Value = "Panel"; return true; });
+        tree.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+        tree.Press(Key.F2, PhysicalKey.F2);
+        tree.SaveAll();
+
+        Delete(tree, tree.NodeFor(card));
+        tree.SaveAll();
+        tree.Undo();
+        tree.Input.Layout();
+
+        card.Name.ShouldBe("Panel");
+        tree.Project.Project.Components.ShouldBe(new[] { card });
+        File.Exists(Path.Combine(components, "Panel.gucx")).ShouldBeTrue();
+        tree.Undo();
+        tree.Input.Layout();
+        card.Name.ShouldBe("Card");
+        File.Exists(Path.Combine(components, "Card.gucx")).ShouldBeTrue();
+        tree.Redo();
+        tree.Redo();
+        tree.Input.Layout();
+        tree.Project.Project.Components.ShouldBeEmpty();
         tree.AssertOracles();
     }
 

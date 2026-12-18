@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Gum.Commands;
+using Gum.Logic.FileWatch;
 using Gum.Managers;
 using Gum.Undo;
 using Moq;
@@ -21,6 +22,7 @@ public class RecycledFileUndoTests : BaseTestClass
     private readonly UndoManager _undoManager;
     private readonly List<string> _output = new List<string>();
     private readonly string _directory;
+    private readonly Mock<IFileWatchIgnoreList> _fileWatchIgnoreList;
 
     public RecycledFileUndoTests()
     {
@@ -36,6 +38,7 @@ public class RecycledFileUndoTests : BaseTestClass
         mocker.GetMock<IOutputManager>()
             .Setup(x => x.AddOutput(It.IsAny<string>()))
             .Callback<string>(_output.Add);
+        _fileWatchIgnoreList = mocker.GetMock<IFileWatchIgnoreList>();
         _fileCommands = mocker.CreateInstance<FileCommands>();
     }
 
@@ -73,6 +76,17 @@ public class RecycledFileUndoTests : BaseTestClass
         File.Exists(file.FullPath).ShouldBeFalse();
         _undoManager.PerformUndo();
         File.ReadAllText(file.FullPath).ShouldBe("// my code");
+    }
+
+    [Fact]
+    public void Undo_TellsFileWatchToIgnoreTheFileItWrites()
+    {
+        FilePath file = WriteFile("Card.ganx", "animations");
+        RecycleUndoably(file);
+
+        _undoManager.PerformUndo();
+
+        _fileWatchIgnoreList.Verify(x => x.IgnoreNextChangeUntil(file, null), Times.Once);
     }
 
     [Fact]

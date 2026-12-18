@@ -59,7 +59,10 @@ public static class BehaviorRemovalLogic
         return new BehaviorRemoval(behavior, behaviorIndex, references, elementReferences);
     }
 
-    /// <summary>Puts back what <see cref="Remove"/> removed. Returns the elements whose behaviors it changed.</summary>
+    /// <summary>
+    /// Puts back what <see cref="Remove"/> removed, skipping an element that already references the behavior. Returns the
+    /// elements whose behaviors it changed.
+    /// </summary>
     public static IReadOnlyList<ElementSave> Restore(GumProjectSave project, BehaviorRemoval removal)
     {
         ElementRemovalLogic.Insert(project.Behaviors, removal.BehaviorIndex, removal.Behavior);
@@ -71,8 +74,10 @@ public static class BehaviorRemovalLogic
         List<ElementSave> changed = new List<ElementSave>();
         foreach ((string elementName, int index, ElementBehaviorReference reference) in removal.ElementReferences)
         {
+            // An element the same undo step also changed through its own snapshot (an instance deleted with the
+            // behavior) already has its reference back.
             ElementSave? element = project.AllElements.FirstOrDefault(item => item.Name == elementName);
-            if (element != null)
+            if (element != null && !element.Behaviors.Any(item => item.BehaviorName == reference.BehaviorName))
             {
                 ElementRemovalLogic.Insert(element.Behaviors, index, reference);
                 changed.Add(element);

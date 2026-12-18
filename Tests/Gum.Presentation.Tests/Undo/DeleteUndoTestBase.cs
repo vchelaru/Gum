@@ -9,6 +9,7 @@ using Gum.Logic;
 using Gum.Managers;
 using Gum.Services.Dialogs;
 using Gum.ToolStates;
+using Gum.Services;
 using Gum.Undo;
 using Moq;
 using Moq.AutoMock;
@@ -76,6 +77,9 @@ public abstract class DeleteUndoTestBase : BaseTestClass
         Mocker.Use(new Lazy<IUndoManager>(() => UndoManager));
         Mocker.Use<IReferenceFinder>(Mocker.CreateInstance<ReferenceFinder>());
         Mocker.Use<Gum.ProjectServices.Editing.IElementRemovalLogic>(new Gum.ProjectServices.Editing.ElementRemovalLogic());
+        Mocker.Use<Gum.ProjectServices.Editing.IVariableOverrideRemover>(new Gum.ProjectServices.Editing.VariableOverrideRemover());
+        Mocker.Use<Gum.ProjectServices.Editing.IInstanceRemovalLogic>(Mocker.CreateInstance<Gum.ProjectServices.Editing.InstanceRemovalLogic>());
+        Mocker.Use<IInstanceOverrideRemover>(Mocker.CreateInstance<InstanceOverrideRemover>());
         Mocker.Use<IDeleteLogic>(Mocker.CreateInstance<DeleteLogic>());
 
         EditCommands = Mocker.CreateInstance<EditCommands>();

@@ -60,6 +60,49 @@ public class BehaviorDeleteUndoTests : DeleteUndoTestBase
     }
 
     [Fact]
+    public void DeletingABehaviorAndAnInstanceOfTheSelectedComponentThatUsesIt_UndoesToOneReference()
+    {
+        // The selected component changes twice in one step: its instance through its own snapshot, its behavior
+        // reference through the behavior delete.
+        BehaviorSave clickable = AddBehavior("Clickable");
+        ComponentSave button = AddComponent("Button");
+        button.Behaviors.Add(new ElementBehaviorReference { BehaviorName = "Clickable" });
+        InstanceSave label = new InstanceSave { Name = "Label", BaseType = "Text", ParentContainer = button };
+        button.Instances.Add(label);
+        Select(button);
+        SelectTreeNodes(label, clickable);
+
+        EditCommands.DeleteSelection();
+        button.Behaviors.ShouldBeEmpty();
+        UndoManager.PerformUndo();
+
+        button.Behaviors.Select(item => item.BehaviorName).ShouldBe(new[] { "Clickable" });
+        button.Instances.Select(item => item.Name).ShouldBe(new[] { "Label" });
+        Project.Behaviors.ShouldBe(new[] { clickable });
+        UndoManager.PerformRedo();
+        button.Behaviors.ShouldBeEmpty();
+        button.Instances.ShouldBeEmpty();
+        Project.Behaviors.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void DeletingTwoBehaviors_IsOneStep_ThatUndoRestoresBothInOrder()
+    {
+        BehaviorSave first = AddBehavior("First");
+        AddBehavior("Middle");
+        BehaviorSave last = AddBehavior("Last");
+        Select(first, last);
+
+        EditCommands.DeleteSelection();
+
+        StepCount.ShouldBe(1);
+        UndoManager.History.Actions.Single().Description.ShouldBe("Delete behavior: First\n    Delete behavior: Last");
+        UndoManager.PerformUndo();
+        Project.Behaviors.Select(item => item.Name).ShouldBe(new[] { "First", "Middle", "Last" });
+        Project.BehaviorReferences.Select(item => item.Name).ShouldBe(new[] { "First", "Middle", "Last" });
+    }
+
+    [Fact]
     public void DeletingAComponentAndABehaviorTogether_IsOneStep_ThatUndoRestoresBoth()
     {
         ComponentSave card = AddComponent("Card");

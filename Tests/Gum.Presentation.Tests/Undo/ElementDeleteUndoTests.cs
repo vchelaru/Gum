@@ -2,7 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Gum.DataTypes;
+using Gum.DataTypes.Variables;
+using Gum.Managers;
 using Gum.Undo;
+using ToolsUtilities;
 using Moq;
 using Shouldly;
 
@@ -94,6 +97,89 @@ public class ElementDeleteUndoTests : DeleteUndoTestBase
         SelectedElement.ShouldBe(card);
         UndoManager.PerformRedo();
         ValueOf(card, "X").ShouldBe(1f);
+    }
+
+    [Fact]
+    public void DeletingAStandardElement_DoesNothing_AndLeavesNoStep()
+    {
+        StandardElementSave text = new StandardElementSave { Name = "Text" };
+        text.States.Add(new StateSave { Name = "Default", ParentContainer = text });
+        Project.StandardElements.Add(text);
+        Select(text);
+
+        EditCommands.DeleteSelection();
+
+        Project.StandardElements.ShouldContain(text);
+        StepCount.ShouldBe(0);
+    }
+
+    [Fact]
+    public void UndoRedoUndo_LeavesInstancesOfTheComponentAndElementsBasedOnIt_AsTheyWere()
+    {
+        ComponentSave card = AddComponent("Card");
+        ComponentSave bigCard = AddComponent("BigCard");
+        bigCard.BaseType = "Card";
+        ScreenSave main = AddScreen("Main");
+        main.Instances.Add(new InstanceSave { Name = "CardInstance", BaseType = "Card", ParentContainer = main });
+        main.DefaultState.SetValue("CardInstance.X", 5f, "float");
+        Select(card);
+
+        EditCommands.DeleteSelection();
+        UndoManager.PerformUndo();
+        UndoManager.PerformRedo();
+        UndoManager.PerformUndo();
+
+        Project.Components.ShouldBe(new[] { card, bigCard });
+        bigCard.BaseType.ShouldBe("Card");
+        main.Instances.Single().BaseType.ShouldBe("Card");
+        main.DefaultState.GetValue("CardInstance.X").ShouldBe(5f);
+        UndoManager.History.UndoIndex.ShouldBe(-1);
+        UndoManager.CanRedo().ShouldBeTrue();
+    }
+
+    [Fact]
+    public void DeletingAComponentAndAnInstanceInAnotherScreen_IsOneStep_ThatUndoRestoresBoth()
+    {
+        ComponentSave card = AddComponent("Card");
+        ScreenSave main = AddScreen("Main");
+        InstanceSave label = new InstanceSave { Name = "Label", BaseType = "Text", ParentContainer = main };
+        main.Instances.Add(label);
+        Select(main);
+        SelectTreeNodes(card, label);
+
+        EditCommands.DeleteSelection();
+
+        StepCount.ShouldBe(1);
+        main.Instances.ShouldBeEmpty();
+        UndoManager.PerformUndo();
+        Project.Components.ShouldBe(new[] { card });
+        main.Instances.Select(item => item.Name).ShouldBe(new[] { "Label" });
+        UndoManager.History.Actions.Single().Description.ShouldContain("Delete component: Card");
+        UndoManager.PerformRedo();
+        Project.Components.ShouldBeEmpty();
+        main.Instances.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Undo_AfterTheSameProjectIsReloaded_RestoresTheComponentIntoTheReloadedProject()
+    {
+        Project.FullFileName = "/game/Project.gumx";
+        UndoManager.HandleProjectLoaded(Project);
+        ComponentSave card = AddComponent("Card");
+        AddComponent("Button");
+        Select(card);
+        EditCommands.DeleteSelection();
+
+        GumProjectSave reloaded = new GumProjectSave { FullFileName = "/game/Project.gumx" };
+        reloaded.Components.Add(FileManager.CloneSaveObject(Project.Components.Single()));
+        reloaded.ComponentReferences.Add(new ElementReference { Name = "Button", ElementType = ElementType.Component });
+        Mocker.GetMock<Gum.Managers.IDeleteProjectProvider>().Setup(x => x.GumProjectSave).Returns(reloaded);
+        ObjectFinder.Self.GumProjectSave = reloaded;
+        UndoManager.HandleProjectLoaded(reloaded);
+        UndoManager.PerformUndo();
+
+        reloaded.Components.Select(item => item.Name).ShouldBe(new[] { "Card", "Button" });
+        reloaded.ComponentReferences.Select(item => item.Name).ShouldBe(new[] { "Card", "Button" });
     }
 
     [Fact]
