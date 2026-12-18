@@ -6,7 +6,8 @@ namespace Gum.ProjectServices.Editing;
 
 /// <summary>
 /// Adds a new Screen or Component to a loaded project: the data change behind the tool's Add Screen and Add
-/// Component, without saving, selection or plugin notification.
+/// Component, without saving, selection or plugin notification. Every add lists an animations file already on disk
+/// at the new element's name in its <see cref="ElementSave.AnimationFiles"/>, as loading the project would.
 /// </summary>
 public interface IElementCreationLogic
 {
@@ -40,6 +41,7 @@ public class ElementCreationLogic : IElementCreationLogic
         project.ScreenReferences.Add(new ElementReference { Name = screen.Name, ElementType = ElementType.Screen });
         project.Screens.Add(screen);
         project.SortElementsAndReferencesByName();
+        ElementAnimationFiles.ListExistingSidecar(screen, project);
     }
 
     /// <inheritdoc/>
@@ -72,5 +74,6 @@ public class ElementCreationLogic : IElementCreationLogic
         project.ComponentReferences.Add(new ElementReference { Name = component.Name, ElementType = ElementType.Component });
         project.Components.Add(component);
         project.SortElementsAndReferencesByName();
+        ElementAnimationFiles.ListExistingSidecar(component, project);
     }
 }

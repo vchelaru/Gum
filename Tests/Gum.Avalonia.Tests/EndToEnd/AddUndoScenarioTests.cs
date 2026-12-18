@@ -210,6 +210,25 @@ public class AddUndoScenarioTests
     }
 
     [AvaloniaFact]
+    public void UndoingAnAddThatAdoptedAnAnimationsFile_KeepsTheFile_AndRedoListsItAgain()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        tree.SaveAll();
+        string animationsFile = ElementAnimationFiles.GetPath(new ComponentSave { Name = "Card" }, tree.Project.Project)!.FullPath;
+        File.WriteAllText(animationsFile, "<ElementAnimationsSave />");
+
+        AddComponentThroughTheTree(tree, "Card");
+        tree.Undo();
+        tree.Input.Layout();
+        File.ReadAllText(animationsFile).ShouldBe("<ElementAnimationsSave />", "it was there before the add");
+        tree.Redo();
+
+        ComponentSave card = tree.Project.Project.Components.Single(component => component.Name == "Card");
+        card.AnimationFiles.ShouldBe(new[] { "Components/CardAnimations.ganx" });
+        tree.AssertOracles();
+    }
+
+    [AvaloniaFact]
     public void UndoingAnAdd_LeavesACustomCodeStubThatWasThereBeforeTheAdd_AndRecyclesTheGeneratedFileTheAddWrote()
     {
         using CodeTabHarness code = new CodeTabHarness();
