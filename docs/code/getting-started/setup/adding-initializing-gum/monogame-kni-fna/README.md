@@ -162,6 +162,7 @@ Next, add project references in your game project. Your project might look like 
 
 To link an extra from [Optional Extras](#optional-extras), add its project instead of its package:
 
+* KernSmith: \<Gum Root>/Integrations/KernSmith/KernSmith.FnaGum/KernSmith.FnaGum.csproj (also add \<Gum Root>/Integrations/KernSmith/KernSmith.GumCommon/KernSmith.GumCommon.csproj to the solution)
 * ShadowDusk: \<Gum Root>/Runtimes/GumShadowDusk/FnaGum.ShadowDusk.csproj
 * Expressions: \<Gum Root>/Runtimes/GumExpressions/GumExpressions.csproj
 * Design Tokens: \<Gum Root>/Runtimes/GumDesignTokens/GumDesignTokens.csproj
@@ -169,6 +170,7 @@ To link an extra from [Optional Extras](#optional-extras), add its project inste
 A project reference does not apply a package's build files, so the game `.csproj` also imports the targets file of each linked extra that sets itself up:
 
 ```xml
+<Import Project="..\Gum\Integrations\KernSmith\build\KernSmithGum.AutoRegister.targets" />
 <Import Project="..\Gum\Runtimes\GumShadowDusk\build\GumShadowDusk.AutoRegister.targets" />
 <Import Project="..\Gum\Runtimes\GumExpressions\build\Gum.Expressions.targets" />
 <Import Project="..\Gum\Runtimes\GumDesignTokens\build\Gum.DesignTokens.targets" />
@@ -290,13 +292,13 @@ Each extra is a separate package that sets itself up when `GumUI.Initialize` run
 | Extra | MonoGame package | KNI package | FNA package |
 | --- | --- | --- | --- |
 | [Shapes](../../../../standard-visuals/shapes-apos.shapes.md) (**Recommended**): circle fill, rounded corners, gradient, drop shadow | `Gum.Shapes.MonoGame` | `Gum.Shapes.KNI` | none |
-| [KernSmith](../../../../files-and-fonts/font-strategies.md#dynamic-kernsmith-generation) (**Recommended**): fonts built at runtime, no .fnt files | `KernSmith.MonoGameGum` | `KernSmith.KniGum` | none |
+| [KernSmith](../../../../files-and-fonts/font-strategies.md#dynamic-kernsmith-generation) (**Recommended**): fonts built at runtime, no .fnt files | `KernSmith.MonoGameGum` | `KernSmith.KniGum` | `KernSmith.FnaGum` |
 | [ShadowDusk](../../../../standard-visuals/containerruntime.md#loading-shader-files-with-sourceshaderfile): `.fx` and `.slang` shader files | `Gum.MonoGame.ShadowDusk` | `Gum.KNI.ShadowDusk` | `Gum.FNA.ShadowDusk` |
 | [Expressions](../../../../styling/runtime-variable-references.md): arithmetic in variable references | `Gum.Expressions` | `Gum.Expressions` | `Gum.Expressions` |
 | [Design Tokens](../../../../../gum-tool/design-tokens.md): token rows read from the project's `.tokens.json` files | `Gum.DesignTokens` | `Gum.DesignTokens` | `Gum.DesignTokens` |
 
 {% hint style="info" %}
-Packages set themselves up starting in January 2027, or now if building Gum from source. Before this, Shapes, KernSmith and Expressions each needed its `Use` call (`GumUI.UseShapes();`, `GumUI.UseKernSmith();` or `GumUI.UseExpressions();`) right after `GumUI.Initialize`, and design tokens were part of the core packages.
+Packages set themselves up starting in January 2027, or now if building Gum from source. Before this, Shapes, KernSmith and Expressions each needed its `Use` call (`GumUI.UseShapes();`, `GumUI.UseKernSmith();` or `GumUI.UseExpressions();`) right after `GumUI.Initialize`, and design tokens were part of the core packages. `KernSmith.FnaGum` is on NuGet starting in January 2027.
 {% endhint %}
 
 Shapes also needs the HiDef graphics profile. Add this line to the `Game1` constructor, right after `_graphics` is created:

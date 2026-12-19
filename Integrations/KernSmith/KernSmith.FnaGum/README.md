@@ -10,9 +10,11 @@ It shares the same `KernSmithFontCreator` implementation as the MonoGame integra
 
 ### Quick Setup
 
-```csharp
-CustomSetPropertyOnRenderable.InMemoryFontCreator = new KernSmithFontCreator(GraphicsDevice);
 ```
+dotnet add package KernSmith.FnaGum
+```
+
+The package sets itself up when `GumUI.Initialize` runs, so no code is needed.
 
 **Target**: `net8.0`
 
