@@ -71,7 +71,8 @@ public abstract class GumServiceSkiaInteractiveBase : GumServiceSkiaBase
     /// <summary>
     /// The per-frame tick for an explicit set of roots, for layered or popup UI that is not a child of
     /// <see cref="GumServiceSkiaBase.Root"/>: animates each root and pumps Forms input (cursor, keyboard,
-    /// gamepad, control events) for them. Only the roots passed are updated, so include
+    /// gamepad, control events) for them, plus the popup and modal roots, which every Update covers. Only
+    /// those roots are updated, so include
     /// <see cref="GumServiceSkiaBase.Root"/> when it should be. Call it at most once per frame, instead of
     /// <see cref="Update(double)"/>.
     /// </summary>
