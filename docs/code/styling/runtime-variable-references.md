@@ -268,20 +268,15 @@ Built-in controls like Label and Button already preserve text you set in code ac
 
 ## Expression Support (Optional)
 
-If your references use anything the [table above](#plain-references-and-expressions) marks as needing `Gum.Expressions`, add the package and initialize the expression evaluator.
-
-Add the NuGet package:
+If your references use anything the [table above](#plain-references-and-expressions) marks as needing `Gum.Expressions`, add the package. It sets itself up when `GumUI.Initialize` runs, so no code is needed.
 
 ```
 dotnet add package Gum.Expressions
 ```
 
-Then call `UseExpressions` at startup:
-
-```csharp
-// Initialize
-GumUI.UseExpressions();
-```
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source. Before this, a game called `GumUI.UseExpressions();` after `GumUI.Initialize`.
+{% endhint %}
 
 {% hint style="info" %}
 The `Gum.Expressions` package uses Microsoft Roslyn for expression parsing, which adds approximately 10 MB to your build output.
@@ -298,7 +293,7 @@ If you are linking to Gum source instead of NuGet, see the setup page for your p
 
 ## Casting and Type Considerations
 
-Each variable has a type, such as `float` for `X` or `int` for `FontSize`, which is the type your project saves it as. A reference writes its result to the variable on the left, so the result has to fit that type. How Gum handles this depends on whether `Gum.Expressions` is initialized.
+Each variable has a type, such as `float` for `X` or `int` for `FontSize`, which is the type your project saves it as. A reference writes its result to the variable on the left, so the result has to fit that type. How Gum handles this depends on whether the game references `Gum.Expressions`.
 
 ### Without Gum.Expressions
 
@@ -310,7 +305,7 @@ The error tells you to add `Gum.Expressions` when it converts that pair: `int`, 
 
 ### With Gum.Expressions
 
-After you call `UseExpressions()`, Gum evaluates the right side of every reference, plain ones included, and converts the result to the type of the variable on the left. The same conversion applies when you call `ApplyAllVariableReferences`.
+With `Gum.Expressions` referenced, Gum evaluates the right side of every reference, plain ones included, and converts the result to the type of the variable on the left. The same conversion applies when you call `ApplyAllVariableReferences`.
 
 | Right side result | Left side variable | What happens |
 | --- | --- | --- |

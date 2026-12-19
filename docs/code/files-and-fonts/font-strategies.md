@@ -28,15 +28,9 @@ KernSmith is an in-memory font generator for MonoGame, KNI, FNA, and Raylib. Ins
 
 {% tabs %}
 {% tab title="MonoGame" %}
-1. Add the `KernSmith.MonoGameGum` NuGet package to your project.
-2. Call `UseKernSmith()` after initializing Gum:
+Add the `KernSmith.MonoGameGum` NuGet package to your project. It sets itself up when `GumUI.Initialize` runs, so no code is needed.
 
-```csharp
-// Initialize
-GumUI.UseKernSmith();
-```
-
-Once this is set up, font properties work automatically. Setting `Font`, `FontSize`, `IsBold`, `IsItalic`, `OutlineThickness`, `UseFontSmoothing`, and baked drop shadow (`HasDropshadow` plus the dropshadow fields) on a `TextRuntime` generates the needed font in memory without any font files on disk:
+Once the package is referenced, font properties work automatically. Setting `Font`, `FontSize`, `IsBold`, `IsItalic`, `OutlineThickness`, `UseFontSmoothing`, and baked drop shadow (`HasDropshadow` plus the dropshadow fields) on a `TextRuntime` generates the needed font in memory without any font files on disk:
 
 ```csharp
 // Initialize
@@ -52,15 +46,9 @@ Any combination of font properties can be used and the font is created on demand
 {% endtab %}
 
 {% tab title="KNI" %}
-1. Add the `KernSmith.KniGum` NuGet package to your project.
-2. Call `UseKernSmith()` after initializing Gum:
+Add the `KernSmith.KniGum` NuGet package to your project. It sets itself up when `GumUI.Initialize` runs, so no code is needed.
 
-```csharp
-// Initialize
-GumUI.UseKernSmith();
-```
-
-Once this is set up, font properties work automatically:
+Once the package is referenced, font properties work automatically:
 
 ```csharp
 // Initialize
@@ -74,16 +62,9 @@ text.AddToRoot();
 {% endtab %}
 
 {% tab title="Raylib" %}
-1. Add the `KernSmith.RaylibGum` NuGet package to your project.
-2. Call `UseKernSmith()` after initializing Gum:
+Add the `KernSmith.RaylibGum` NuGet package to your project. It sets itself up when `GumUI.Initialize` runs, so no code is needed.
 
-```csharp
-// Initialize
-GumUI.Initialize();
-GumUI.UseKernSmith();
-```
-
-Once this is set up, font properties work automatically — the same `TextRuntime` fields as MonoGame/KNI, including baked drop shadow. See [TextRuntime Fonts — Baked drop shadow](../standard-visuals/textruntime/fonts.md#baked-drop-shadow).
+Once the package is referenced, font properties work automatically — the same `TextRuntime` fields as MonoGame/KNI, including baked drop shadow. See [TextRuntime Fonts — Baked drop shadow](../standard-visuals/textruntime/fonts.md#baked-drop-shadow).
 
 ```csharp
 // Initialize
@@ -97,15 +78,9 @@ text.AddToRoot();
 {% endtab %}
 
 {% tab title="FNA" %}
-1. Add the `KernSmith.FnaGum` NuGet package to your project.
-2. Call `UseKernSmith()` after initializing Gum:
+Add the `KernSmith.FnaGum` NuGet package to your project. It sets itself up when `GumUI.Initialize` runs, so no code is needed.
 
-```csharp
-// Initialize
-GumUI.UseKernSmith();
-```
-
-Once this is set up, font properties work automatically:
+Once the package is referenced, font properties work automatically:
 
 ```csharp
 // Initialize
@@ -122,6 +97,17 @@ text.AddToRoot();
 Dynamic font generation is not yet available on Sokol. Use the [Build-Time Font Cache](font-strategies.md#build-time-font-cache) strategy.
 {% endtab %}
 {% endtabs %}
+
+{% hint style="info" %}
+The KernSmith packages set themselves up starting in January 2027, or now if building Gum from source. Before this, a game called `GumUI.UseKernSmith();` after `GumUI.Initialize`.
+{% endhint %}
+
+KernSmith builds glyphs with FreeType, or with `StbTrueType` in a browser, where FreeType cannot run. To choose a backend yourself, call `UseKernSmith` with it after `GumUI.Initialize`:
+
+```csharp
+// Initialize
+GumUI.UseKernSmith(KernSmith.RasterizerBackend.StbTrueType);
+```
 
 ### The Shared Glyph Atlas
 

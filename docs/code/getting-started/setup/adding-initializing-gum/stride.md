@@ -147,7 +147,7 @@ Each extra is a separate package. Add the package, then add its line right after
 | Extra | Package | Line after `Initialize` |
 | --- | --- | --- |
 | [ShadowDusk](../../../standard-visuals/containerruntime.md#render-target-shaders-on-skiasharp): `.fx` and `.slang` shader files | `Gum.SkiaSharp.ShadowDusk` | `GumUI.UseShadowDusk();` |
-| [Expressions](../../../styling/runtime-variable-references.md): arithmetic in variable references | `Gum.Expressions` | `GumUI.UseExpressions();` |
+| [Expressions](../../../styling/runtime-variable-references.md): arithmetic in variable references | `Gum.Expressions` | none, the package sets itself up |
 | [Themes](../../../styling/themes/README.md): restyles Forms controls created in code | One package per theme, such as `Gum.Themes.DarkPro.Skia` | `Gum.Themes.DarkPro.DarkProTheme.Apply();` |
 
 ## Colors

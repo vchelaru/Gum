@@ -130,8 +130,6 @@ Set the `Font`, `FontSize`, `IsBold`, or `IsItalic` values on a state to change 
 
 ```csharp
 // Initialize
-GumUI.UseKernSmith();
-
 var textStyling = Gum.Forms.DefaultVisuals.V3.Styling.ActiveStyle.Text;
 var normalState = textStyling.Normal;
 normalState.SetValue("Font", "Consolas", "string");

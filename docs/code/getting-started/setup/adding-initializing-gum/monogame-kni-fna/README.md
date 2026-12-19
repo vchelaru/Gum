@@ -102,6 +102,15 @@ To link an extra from [Optional Extras](#optional-extras), add its project inste
 * KernSmith: \<Gum Root>/Integrations/KernSmith/KernSmith.MonoGameGum/KernSmith.MonoGameGum.csproj (also add \<Gum Root>/Integrations/KernSmith/KernSmith.GumCommon/KernSmith.GumCommon.csproj to the solution)
 * ShadowDusk: \<Gum Root>/Runtimes/GumShadowDusk/MonoGameGum.ShadowDusk.csproj
 * Expressions: \<Gum Root>/Runtimes/GumExpressions/GumExpressions.csproj
+
+A project reference does not apply a package's build files, so the game `.csproj` also imports the targets file of each linked extra that sets itself up:
+
+```xml
+<Import Project="..\Gum\Runtimes\GumShapes\build\GumShapes.AutoRegister.targets" />
+<Import Project="..\Gum\Integrations\KernSmith\build\KernSmithGum.AutoRegister.targets" />
+<Import Project="..\Gum\Runtimes\GumShadowDusk\build\GumShadowDusk.AutoRegister.targets" />
+<Import Project="..\Gum\Runtimes\GumExpressions\build\Gum.Expressions.targets" />
+```
 {% endtab %}
 
 {% tab title="KNI" %}
@@ -123,6 +132,15 @@ To link an extra from [Optional Extras](#optional-extras), add its project inste
 * KernSmith: \<Gum Root>/Integrations/KernSmith/KernSmith.KniGum/KernSmith.KniGum.csproj (also add \<Gum Root>/Integrations/KernSmith/KernSmith.GumCommon/KernSmith.GumCommon.csproj to the solution)
 * ShadowDusk: \<Gum Root>/Runtimes/GumShadowDusk/KniGum.ShadowDusk.csproj
 * Expressions: \<Gum Root>/Runtimes/GumExpressions/GumExpressions.csproj
+
+A project reference does not apply a package's build files, so the game `.csproj` also imports the targets file of each linked extra that sets itself up:
+
+```xml
+<Import Project="..\Gum\Runtimes\GumShapes\build\GumShapes.AutoRegister.targets" />
+<Import Project="..\Gum\Integrations\KernSmith\build\KernSmithGum.AutoRegister.targets" />
+<Import Project="..\Gum\Runtimes\GumShadowDusk\build\GumShadowDusk.AutoRegister.targets" />
+<Import Project="..\Gum\Runtimes\GumExpressions\build\Gum.Expressions.targets" />
+```
 {% endtab %}
 
 {% tab title="FNA" %}
@@ -142,6 +160,13 @@ To link an extra from [Optional Extras](#optional-extras), add its project inste
 
 * ShadowDusk: \<Gum Root>/Runtimes/GumShadowDusk/FnaGum.ShadowDusk.csproj
 * Expressions: \<Gum Root>/Runtimes/GumExpressions/GumExpressions.csproj
+
+A project reference does not apply a package's build files, so the game `.csproj` also imports the targets file of each linked extra that sets itself up:
+
+```xml
+<Import Project="..\Gum\Runtimes\GumShadowDusk\build\GumShadowDusk.AutoRegister.targets" />
+<Import Project="..\Gum\Runtimes\GumExpressions\build\Gum.Expressions.targets" />
+```
 {% endtab %}
 {% endtabs %}
 
@@ -254,14 +279,18 @@ The button in the center of the window confirms Gum works. Delete it once you st
 
 ## Optional Extras
 
-Each extra is a separate package. Add the package, then add its line right after `GumUI.Initialize`.
+Each extra is a separate package that sets itself up when `GumUI.Initialize` runs, so adding the package is all it takes.
 
-| Extra | MonoGame package | KNI package | FNA package | Line after `Initialize` |
-| --- | --- | --- | --- | --- |
-| [Shapes](../../../../standard-visuals/shapes-apos.shapes.md) (**Recommended**): circle fill, rounded corners, gradient, drop shadow | `Gum.Shapes.MonoGame` | `Gum.Shapes.KNI` | none | `GumUI.UseShapes();` |
-| [KernSmith](../../../../files-and-fonts/font-strategies.md#dynamic-kernsmith-generation) (**Recommended**): fonts built at runtime, no .fnt files | `KernSmith.MonoGameGum` | `KernSmith.KniGum` | none | `GumUI.UseKernSmith();` |
-| [ShadowDusk](../../../../standard-visuals/containerruntime.md#loading-shader-files-with-sourceshaderfile): `.fx` and `.slang` shader files | `Gum.MonoGame.ShadowDusk` | `Gum.KNI.ShadowDusk` | `Gum.FNA.ShadowDusk` | none, the package sets itself up |
-| [Expressions](../../../../styling/runtime-variable-references.md): arithmetic in variable references | `Gum.Expressions` | `Gum.Expressions` | `Gum.Expressions` | `GumUI.UseExpressions();` |
+| Extra | MonoGame package | KNI package | FNA package |
+| --- | --- | --- | --- |
+| [Shapes](../../../../standard-visuals/shapes-apos.shapes.md) (**Recommended**): circle fill, rounded corners, gradient, drop shadow | `Gum.Shapes.MonoGame` | `Gum.Shapes.KNI` | none |
+| [KernSmith](../../../../files-and-fonts/font-strategies.md#dynamic-kernsmith-generation) (**Recommended**): fonts built at runtime, no .fnt files | `KernSmith.MonoGameGum` | `KernSmith.KniGum` | none |
+| [ShadowDusk](../../../../standard-visuals/containerruntime.md#loading-shader-files-with-sourceshaderfile): `.fx` and `.slang` shader files | `Gum.MonoGame.ShadowDusk` | `Gum.KNI.ShadowDusk` | `Gum.FNA.ShadowDusk` |
+| [Expressions](../../../../styling/runtime-variable-references.md): arithmetic in variable references | `Gum.Expressions` | `Gum.Expressions` | `Gum.Expressions` |
+
+{% hint style="info" %}
+Packages set themselves up starting in January 2027, or now if building Gum from source. Before this, Shapes, KernSmith and Expressions each needed its `Use` call (`GumUI.UseShapes();`, `GumUI.UseKernSmith();` or `GumUI.UseExpressions();`) right after `GumUI.Initialize`.
+{% endhint %}
 
 Shapes also needs the HiDef graphics profile. Add this line to the `Game1` constructor, right after `_graphics` is created:
 
@@ -269,22 +298,6 @@ Shapes also needs the HiDef graphics profile. Add this line to the `Game1` const
 // Initialize
 _graphics.GraphicsProfile = Microsoft.Xna.Framework.Graphics.GraphicsProfile.HiDef;
 ```
-
-{% hint style="warning" %}
-**KNI or MonoGame on web:** KernSmith builds fonts with FreeType by default, which is native code and cannot run in a browser. Also add the `KernSmith.Rasterizers.StbTrueType` package, register it once in `Program.cs` before the host runs, and pass its backend to `UseKernSmith`. Otherwise Gum falls back to its built in 18 pixel font with no error.
-
-```csharp
-using System.Runtime.CompilerServices;
-using KernSmith.Rasterizers.StbTrueType;
-
-RuntimeHelpers.RunClassConstructor(typeof(StbTrueTypeRasterizer).TypeHandle);
-```
-
-```csharp
-// Initialize
-GumUI.UseKernSmith(KernSmith.RasterizerBackend.StbTrueType);
-```
-{% endhint %}
 
 ## Loading Your Gum Project
 

@@ -57,6 +57,29 @@ GumUI.UseShadowDusk();
 
 Referencing the package is enough, so there is no setup call to forget. The raylib and SkiaSharp packages still need `UseShadowDusk()`.
 
+### UseShapes, UseKernSmith and UseExpressions Are Obsolete
+
+The Shapes, KernSmith and `Gum.Expressions` packages now set themselves up when `GumUI.Initialize` runs, so `UseShapes()`, `UseKernSmith()` and `UseExpressions()` do nothing and give an obsolete warning.
+
+Delete the calls. `UseKernSmith` with a backend or an atlas still works, for a game that chooses its own. A game that references these projects from source instead of the packages also imports their targets files, as the [MonoGame/KNI/FNA setup page](../../code/getting-started/setup/adding-initializing-gum/monogame-kni-fna/README.md) shows.
+
+❌ Old:
+
+```csharp
+// Initialize
+GumUI.UseShapes();
+GumUI.UseKernSmith();
+GumUI.UseExpressions();
+```
+
+✅ New:
+
+```csharp
+// Initialize
+```
+
+Referencing the package is enough, so there is no setup call to forget. In a browser, KernSmith now uses `StbTrueType` without a `KernSmith.Rasterizers.StbTrueType` reference or registration.
+
 ## Forms
 
 ### Cursor Event Arguments Are Reused

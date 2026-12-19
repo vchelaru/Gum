@@ -13,16 +13,15 @@ Works on MonoGame, KNI, FNA, and Raylib.
 You need two things, the same shape as [Font Oversampling](font-oversampling.md):
 
 1. Turn on the flag: `TextRuntime.UseAutomaticFontGrowth = true`. One `static` switch for the whole game, off by default.
-2. Give Gum a way to build and grow fonts while the game runs. KernSmith's `IGrowableFontCreator`/`IGrowableRaylibFontCreator` implementations support this, see [Dynamic KernSmith Generation](font-strategies.md#dynamic-kernsmith-generation).
+2. Give Gum a way to build and grow fonts while the game runs. Referencing a KernSmith package does this, see [Dynamic KernSmith Generation](font-strategies.md#dynamic-kernsmith-generation).
 
 ```csharp
 // Initialize
 TextRuntime.UseAutomaticFontGrowth = true;
-GumUI.UseKernSmith();
 ```
 
 {% hint style="info" %}
-On MonoGame, KNI, and FNA, `UseKernSmith()` turns the flag on by itself starting in January 2027, or now if building Gum from source.
+On MonoGame, KNI, and FNA, the KernSmith package turns the flag on by itself starting in January 2027, or now if building Gum from source.
 {% endhint %}
 
 After that it runs on its own. Assigning `Text` (or `TextNoTranslate`) checks the new string against the font's known characters; anything missing is added to the live texture before the text wraps and measures, so there is no stale frame where the character is still missing.

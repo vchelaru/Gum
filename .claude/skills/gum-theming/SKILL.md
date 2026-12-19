@@ -32,7 +32,7 @@ Two conventions the template encodes, worth keeping in any theme:
 
 `MyTheme.Apply(GraphicsDevice)` does in order:
 
-1. Wire KernSmith if the theme uses dynamic fonts: `CustomSetPropertyOnRenderable.InMemoryFontCreator = new KernSmithFontCreator(gd);`
+1. Wire KernSmith if the theme uses dynamic fonts: `CustomSetPropertyOnRenderable.InMemoryFontCreator = new KernSmithFontCreator(gd);`. The theme csproj's KernSmith `ProjectReference` keeps `PrivateAssets="contentfiles;analyzers;build;buildtransitive"` so referencing a theme does not turn KernSmith on in the game (`ThemeKernSmithReferenceTests` guards it).
 2. `BmfcSave.AddCharacters("…")` for any non-ASCII glyphs visuals will render. Must come before any text rendering — KernSmith only bakes characters it knows about at atlas-creation time.
 3. Register embedded TTFs via `KernSmithFontCreator.RegisterFont(family, bytes, style)`. See "Icon fonts" below.
 4. If your visuals use `RectangleRuntime` / `CircleRuntime` features backed by Apos.Shapes (rounded corners, circles, drop shadows — i.e. the `MonoGameGumShapes` package), `if (!ShapeRenderer.Self.IsInitialized) ShapeRenderer.Self.Initialize();` — consumers shouldn't have to know your theme reaches for shapes internally.

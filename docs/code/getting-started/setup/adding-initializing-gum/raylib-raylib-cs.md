@@ -61,6 +61,13 @@ To link an extra from [Optional Extras](#optional-extras), add its project inste
 * ShadowDusk: \<Gum Root>/Runtimes/RaylibGum.ShadowDusk/RaylibGum.ShadowDusk.csproj
 * Expressions: \<Gum Root>/Runtimes/GumExpressions/GumExpressions.csproj
 
+A project reference does not apply a package's build files, so the game `.csproj` also imports the targets file of each linked extra that sets itself up:
+
+```xml
+<Import Project="..\Gum\Integrations\KernSmith\build\KernSmithGum.AutoRegister.targets" />
+<Import Project="..\Gum\Runtimes\GumExpressions\build\Gum.Expressions.targets" />
+```
+
 ## Full Program
 
 The following is a complete `Program.cs` that opens a window, initializes Gum, shows a button and runs the game loop. It needs only the base package and builds its UI in code, so it runs without a Gum project.
@@ -118,24 +125,12 @@ Each extra is a separate package. Add the package, then add its line right after
 
 | Extra | Package | Line after `Initialize` |
 | --- | --- | --- |
-| [KernSmith](../../../files-and-fonts/font-strategies.md#dynamic-kernsmith-generation) (**Recommended**): fonts built at runtime, no .fnt files | `KernSmith.RaylibGum` | `GumUI.UseKernSmith();` |
+| [KernSmith](../../../files-and-fonts/font-strategies.md#dynamic-kernsmith-generation) (**Recommended**): fonts built at runtime, no .fnt files | `KernSmith.RaylibGum` | none, the package sets itself up |
 | [ShadowDusk](../../../standard-visuals/containerruntime.md#loading-shader-files-with-sourceshaderfile): `.fx` and `.slang` shader files | `Gum.raylib.ShadowDusk` | `GumUI.UseShadowDusk();` |
-| [Expressions](../../../styling/runtime-variable-references.md): arithmetic in variable references | `Gum.Expressions` | `GumUI.UseExpressions();` |
+| [Expressions](../../../styling/runtime-variable-references.md): arithmetic in variable references | `Gum.Expressions` | none, the package sets itself up |
 
-{% hint style="warning" %}
-**On web:** KernSmith builds fonts with FreeType by default, which is native code and cannot run in a browser. Also add the `KernSmith.Rasterizers.StbTrueType` package, register it in your web target's `Program.cs` before `GumUI.Initialize()`, and pass its backend to `UseKernSmith`. Otherwise Gum falls back to its built in 18 pixel font with no error.
-
-```csharp
-using System.Runtime.CompilerServices;
-using KernSmith.Rasterizers.StbTrueType;
-
-RuntimeHelpers.RunClassConstructor(typeof(StbTrueTypeRasterizer).TypeHandle);
-```
-
-```csharp
-// Initialize
-GumUI.UseKernSmith(KernSmith.RasterizerBackend.StbTrueType);
-```
+{% hint style="info" %}
+KernSmith and Expressions set themselves up starting in January 2027, or now if building Gum from source. Before this, each needed its line (`GumUI.UseKernSmith();` or `GumUI.UseExpressions();`) after `Initialize`.
 {% endhint %}
 
 ## Loading Your Gum Project

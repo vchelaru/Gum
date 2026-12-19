@@ -32,9 +32,9 @@ These are opt-in NuGet add-ons a *game project* references directly — Gum does
 
 ## Rasterizer backend gotcha (wasm/AOT)
 
-KernSmith picks a glyph rasterizer via `RasterizerBackend`, each backend its own opt-in NuGet package (`KernSmith.Rasterizers.FreeType`/`Gdi`/`DirectWrite.TerraFX`/`StbTrueType`) so a consumer only pays for the one it needs — see the [KernSmith README](https://github.com/kaltinril/KernSmith). Gum's `KernSmith.GumCommon` references only `FreeType` (upstream's default, and native-only). `StbTrueType` is the sole pure-C# backend and the only one that runs on browser-wasm/AOT, but no Gum `KernSmith.*` package references it — a wasm consumer must add `KernSmith.Rasterizers.StbTrueType` themselves, and separately call `RuntimeHelpers.RunClassConstructor(typeof(StbTrueTypeRasterizer).TypeHandle)` before using it, since KernSmith's reflection-based backend auto-discovery is trimmed away under wasm/AOT publish (silent "backend is not registered" failure otherwise). Any fix that wires this into Gum's own packages must condition both the reference and the call on the browser-wasm RID — adding it unconditionally defeats the per-backend package split's whole purpose.
+KernSmith picks a glyph rasterizer via `RasterizerBackend`, each backend its own NuGet package (`KernSmith.Rasterizers.*`). `KernSmith.GumCommon` references `FreeType` (native, desktop) and `StbTrueType` (pure C#, the only backend that runs on browser-wasm) on every target. `GumFontGenerator.SelectBackend` returns `StbTrueType` in the browser and null (FreeType) elsewhere, so a web game needs no extra reference or code.
 
-`GumFontGenerator.Generate` throws `PlatformNotSupportedException` when called on browser-wasm with no explicit `backend` argument, instead of leaving the failure to KernSmith or a silent fallback — see `GumFontGenerator.IsBrowserPlatform` (test seam for `OperatingSystem.IsBrowser`).
+**KernSmith's reflection-based backend discovery is trimmed away under wasm/AOT publish**, giving a silent "backend is not registered" failure. `GumFontGenerator.EnsureStbTrueTypeIsRegistered` calls `RasterizerFactory.Register` explicitly; keep any new backend registered the same way, never through `RunClassConstructor`.
 
 ## Mobile builds and package references
 

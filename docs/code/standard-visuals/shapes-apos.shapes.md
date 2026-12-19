@@ -74,14 +74,13 @@ No additional setup is required to use shapes on raylib. The full surface is bui
 
 {% tabs %}
 {% tab title="MonoGame / KNI / FNA" %}
-Whether you are using code-only or the Gum tool, add the following line of code after `GumUI.Initialize`:
+Referencing the package sets Shapes up when `GumUI.Initialize` runs, so no code is needed.
 
-```csharp
-// Initialize
-GumUI.UseShapes();
-```
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source. Before this, a game called `GumUI.UseShapes();` after `GumUI.Initialize`.
+{% endhint %}
 
-Shapes also needs the HiDef graphics profile, set in the `Game1` constructor as shown in [Optional Extras](../getting-started/setup/adding-initializing-gum/monogame-kni-fna/README.md#optional-extras).
+Shapes needs the HiDef graphics profile, set in the `Game1` constructor as shown in [Optional Extras](../getting-started/setup/adding-initializing-gum/monogame-kni-fna/README.md#optional-extras).
 
 {% endtab %}
 
