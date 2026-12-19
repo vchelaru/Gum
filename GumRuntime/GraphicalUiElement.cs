@@ -917,16 +917,13 @@ public static class GraphicalUiElementExtensions
     /// </summary>
     internal static string BuildNullAnimationMessage(GraphicalUiElement graphicalUiElement)
     {
-        var elementName = (graphicalUiElement.Tag as ElementSave)?.Name;
-        var elementSuffix = elementName != null ? $" for element '{elementName}'" : "";
-
         if (graphicalUiElement.Animations == null)
         {
-            return $"The animation to play is null. No animations have been loaded{elementSuffix}. " +
-                   "Projects older than version 11 need GumService.LoadAnimations() before this element is created. " +
-                   $"Is the animation file (e.g. '{elementName ?? "<elementName>"}Animations.ganx') present?";
+            return "The animation to play is null. " + BuildNoAnimationsLoadedMessage(graphicalUiElement);
         }
 
+        var elementName = (graphicalUiElement.Tag as ElementSave)?.Name;
+        var elementSuffix = elementName != null ? $" for element '{elementName}'" : "";
         return $"The animation to play is null. GetAnimation did not find it{elementSuffix}; check the animation name.";
     }
 
@@ -938,9 +935,7 @@ public static class GraphicalUiElementExtensions
 
         if (graphicalUiElement.Animations == null)
         {
-            return $"No animations have been loaded{elementSuffix}. Projects older than version 11 need GumService.LoadAnimations(). " +
-                   $"Is the animation file (e.g. '{elementName ?? "<elementName>"}Animations.ganx') present? " +
-                   $"Searched for {searchedFor}.";
+            return $"{BuildNoAnimationsLoadedMessage(graphicalUiElement)} Searched for {searchedFor}.";
         }
 
         if (graphicalUiElement.Animations.Count == 0)
@@ -950,6 +945,41 @@ public static class GraphicalUiElementExtensions
 
         var available = string.Join(", ", graphicalUiElement.Animations.Select(a => $"'{a.Name}'"));
         return $"Could not find an animation with {searchedFor}{elementSuffix}. Available animations: {available}.";
+    }
+
+    /// <summary>
+    /// Explains why an element has no animations. The fix depends on the project version: a version 11+
+    /// project loads the files its elements list when the project loads, while an older one needs
+    /// <c>LoadAnimations</c> before the element is created.
+    /// </summary>
+    private static string BuildNoAnimationsLoadedMessage(GraphicalUiElement graphicalUiElement)
+    {
+        var element = graphicalUiElement.Tag as ElementSave;
+        var elementSuffix = element != null ? $" for element '{element.Name}'" : "";
+        var start = $"No animations have been loaded{elementSuffix}.";
+
+        var project = ObjectFinder.Self.GumProjectSave;
+        if (project == null)
+        {
+            return $"{start} No Gum project is loaded.";
+        }
+
+        var extension = project.FullFileName == null
+            ? "ganx' or '.ganj"
+            : GumProjectSave.IsJsonFormat(project.FullFileName) ? "ganj" : "ganx";
+        var expectedFile = $"{element?.Name ?? "<elementName>"}Animations.{extension}";
+
+        if (project.UsesExplicitAnimationFileReferences)
+        {
+            var listedFile = element?.AnimationFiles?.FirstOrDefault();
+            return listedFile != null
+                ? $"{start} Its animation file '{listedFile}' was not found when the project loaded."
+                : $"{start} Its element file lists no animation file (expected '{expectedFile}'); add or re-save its animations in the Gum tool.";
+        }
+
+        return $"{start} This project is older than version 11, so call GumService.LoadAnimations() after Initialize " +
+               $"and before creating this element, and check that '{expectedFile}' exists. " +
+               "See https://docs.flatredball.com/gum/code/animationruntime#projects-older-than-version-11";
     }
 
 
