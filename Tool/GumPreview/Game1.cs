@@ -121,7 +121,12 @@ public class Game1 : Game, IPreviewDefaultsTarget
         {
             ShapeRenderer.Self.WarmupFeatures = Apos.Shapes.ShapeFeatures.None;
         }
-        GumService.Default.UseShapes();
+        // The Preview references Gum.Shapes by project, so no module initializer sets it up; it is set up here,
+        // after WarmupFeatures.
+        if (!ShapeRenderer.Self.IsInitialized)
+        {
+            ShapeRenderer.Self.Initialize();
+        }
     }
     void IPreviewDefaultsTarget.UseKeyboardDefaults() => GumService.Default.UseKeyboardDefaults();
     void IPreviewDefaultsTarget.UseGamepadDefaults() => GumService.Default.UseGamepadDefaults();

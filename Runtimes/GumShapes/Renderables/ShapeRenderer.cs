@@ -357,7 +357,7 @@ public class ShapeRenderer
     public void Initialize(GraphicsDevice graphicsDevice, ContentManager contentManager) =>
         InitializeInternal(graphicsDevice);
 
-    // GumService.UseShapes(): the device of the service that asked, not whichever SystemManagers is current.
+    // The package's GraphicsDeviceReady hook: the device of the service initializing, not whichever SystemManagers is current.
     internal void InitializeFor(GraphicsDevice graphicsDevice) =>
         InitializeInternal(graphicsDevice);
 
@@ -376,7 +376,6 @@ public class ShapeRenderer
         {
             throw new InvalidOperationException("ShapeRenderer is already initialized");
         }
-        IsInitialized = true;
         // Eager on purpose, so the shader compile happens at startup and not mid-game.
         // From Apos.Shapes 0.10.0 (MonoGame and KNI) the constructor's warmup compiles only the default
         // version, so name the rest (#7808). Draws that need less reuse this compiled version.
@@ -389,6 +388,8 @@ public class ShapeRenderer
         // Issue #7307: Apos.Shapes interpolates gradients in Oklab by default, which brightens the
         // mid-tones and mixes premultiplied alpha. Skia and raylib interpolate the straight sRGB channels.
         _sb.ColorSpace = ColorSpace.Rgb;
+        // Set once the batch exists, so a device that refuses it (Reach on KNI) leaves this uninitialized.
+        IsInitialized = true;
 
         // Belt-and-suspenders for consumers using GumBatch directly (without GumService).
         // GumService.Initialize already triggers this via reflection scan; calling it here

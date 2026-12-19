@@ -32,7 +32,7 @@ public enum ImageFillMode
     /// <summary>
     /// The drawn part is a wedge that sweeps clockwise from the top around the image's center, like a
     /// clock hand. A fill of 0.125 reaches the top-right corner whatever the image's aspect ratio.
-    /// Needs the Gum.Shapes package on MonoGame and KNI (with <c>UseShapes</c> called); SkiaGum draws
+    /// Needs the Gum.Shapes package on MonoGame and KNI; SkiaGum draws
     /// it on its own. raylib and FNA do not support it yet: there, and without Gum.Shapes, the image
     /// draws whole at any <see cref="Image.FillAmount"/> above 0 and one warning is written.
     /// </summary>
@@ -122,7 +122,7 @@ public class Image : Gum.Forms.Controls.FrameworkElement
 
         internal const string RadialFillUnsupportedWarning =
             "[Gum] Image.FillMode is Radial, but this runtime has no radial fill renderer, so the image draws whole at any FillAmount above 0. " +
-            "On MonoGame and KNI, reference Gum.Shapes.MonoGame or Gum.Shapes.KNI and call GumUI.UseShapes(). " +
+            "On MonoGame and KNI, reference Gum.Shapes.MonoGame or Gum.Shapes.KNI. " +
             "raylib and FNA do not support radial fill.";
 
         private static bool _hasWarnedRadialFillUnsupported;

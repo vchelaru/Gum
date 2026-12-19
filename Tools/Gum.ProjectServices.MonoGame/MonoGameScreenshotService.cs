@@ -1,4 +1,5 @@
 using Gum.DataTypes;
+using Gum.Renderables;
 using Gum.ProjectServices.Screenshot;
 using Gum.Wireframe;
 using Microsoft.Xna.Framework;
@@ -84,7 +85,11 @@ public class MonoGameScreenshotService : IScreenshotService
                 // Circle/rounded-rectangle rendering is Apos.Shapes-backed. Without this, those
                 // shapes silently fall back to the renderable's construction defaults (transparent
                 // fill, 1px white stroke) instead of the element's actual state - see #4403.
-                gumService.UseShapes();
+                // gumcli references Gum.Shapes by project, so no module initializer sets it up.
+                if (!ShapeRenderer.Self.IsInitialized)
+                {
+                    ShapeRenderer.Self.Initialize();
+                }
 
                 gumService.CanvasWidth = width;
                 gumService.CanvasHeight = height;
