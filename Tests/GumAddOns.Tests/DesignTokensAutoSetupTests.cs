@@ -68,6 +68,8 @@ public class DesignTokensAutoSetupTests : IDisposable
     {
         using AddOnDeviceHost host = new AddOnDeviceHost();
         GumService service = new GumService();
+        // Restores only what the module initializer set up, so a missing targets import still fails the other tests.
+        bool wasRegistered = AddOnHookOrderTests.HandlerCount(nameof(RuntimeDesignTokens)) > 0;
         RuntimeDesignTokens.UnregisterForTests();
         try
         {
@@ -78,7 +80,10 @@ public class DesignTokensAutoSetupTests : IDisposable
         }
         finally
         {
-            RuntimeDesignTokens.Register();
+            if (wasRegistered)
+            {
+                RuntimeDesignTokens.Register();
+            }
             if (service.IsInitialized)
             {
                 service.Uninitialize();
@@ -89,13 +94,49 @@ public class DesignTokensAutoSetupTests : IDisposable
     [Fact]
     public void Register_Twice_AddsEachHandlerOnce()
     {
+        // The module initializer registered already; without it this test's own calls would hide that from later tests.
+        AddOnHookOrderTests.HandlerCount(nameof(RuntimeDesignTokens)).ShouldBe(2);
+
         RuntimeDesignTokens.Register();
         RuntimeDesignTokens.Register();
 
         AddOnHookOrderTests.HandlerCount(nameof(RuntimeDesignTokens)).ShouldBe(2); // ProjectLoading, Uninitializing
     }
 
-    private void WriteProject()
+    [Fact]
+    public void HotReload_ProjectGainsATokenFile_AppliesTheTokenRow()
+    {
+        WriteProject(withTokens: false);
+        using AddOnDeviceHost host = new AddOnDeviceHost();
+        GumService service = new GumService();
+        DateTime now = new DateTime(2027, 1, 1);
+        try
+        {
+            GumProjectSave project = service.Initialize(host.GraphicsDevice, Gumx)!;
+            GraphicalUiElement screen = project.Screens[0].ToGraphicalUiElement(service.SystemManagers!, addToManagers: false);
+            GumHotReloadManager manager = new GumHotReloadManager(_ => { }, GumAnimationLoader.LoadAnimationsFromProvider, _ => { }, () => now);
+            manager.Start(Gumx);
+            manager.Stop();
+
+            WriteProject(withTokens: true);
+            manager.NotifyFileChanged(Gumx);
+            manager.NotifyFileChanged(Path.Combine(_directory, "Screens", "MainScreen.gusx"));
+            now = now.AddMilliseconds(300);
+            manager.Update(new[] { screen });
+
+            screen.GetGraphicalUiElementByName("Box")!.RenderableComponent
+                .ShouldBeAssignableTo<RenderingLibrary.Graphics.SolidRectangle>()!.Color.R.ShouldBe((byte)0x33);
+        }
+        finally
+        {
+            if (service.IsInitialized)
+            {
+                service.Uninitialize();
+            }
+        }
+    }
+
+    private void WriteProject(bool withTokens = true)
     {
         StandardElementsManager.Self.Initialize();
         GumProjectSave project = new GumProjectSave { Version = (int)GumProjectSave.GumxVersions.DesignTokens };
@@ -107,14 +148,20 @@ public class DesignTokensAutoSetupTests : IDisposable
             project.StandardElements.Add(standardElement);
             project.StandardElementReferences.Add(new ElementReference { Name = standard, ElementType = ElementType.Standard });
         }
-        project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Brand", Path = "Tokens/Brand.tokens.json" });
+        if (withTokens)
+        {
+            project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Brand", Path = "Tokens/Brand.tokens.json" });
+        }
 
         ScreenSave screen = new ScreenSave { Name = "MainScreen" };
         screen.States.Add(new StateSave { Name = "Default", ParentContainer = screen });
         screen.Instances.Add(new InstanceSave { Name = "Box", BaseType = "ColoredRectangle", ParentContainer = screen });
         VariableListSave<string> rows = new VariableListSave<string> { Name = "Box.VariableReferences", Type = "string" };
         rows.Value.Add("Color = {Brand:color.primary}");
-        screen.DefaultState!.VariableLists.Add(rows);
+        if (withTokens)
+        {
+            screen.DefaultState!.VariableLists.Add(rows);
+        }
         project.Screens.Add(screen);
         project.ScreenReferences.Add(new ElementReference { Name = screen.Name, ElementType = ElementType.Screen });
 

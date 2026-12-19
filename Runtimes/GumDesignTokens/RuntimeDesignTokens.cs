@@ -60,13 +60,10 @@ public static class RuntimeDesignTokens
     }
 
     // Token rows read the files the .gumx lists, relative to it; a file that cannot be read keeps the baked value (#8984).
-    private static void OnProjectLoading(IGumService service, GumProjectSave project, string projectDirectory)
-    {
-        if (project.DesignTokenFiles.Count > 0)
-        {
-            Install(projectDirectory);
-        }
-    }
+    // Installed even for a project with no token files, since hot reload can add one and raises no ProjectLoading; the
+    // resolver does nothing until the loaded project uses tokens.
+    private static void OnProjectLoading(IGumService service, GumProjectSave project, string projectDirectory) =>
+        Install(projectDirectory);
 
     private static void OnUninitializing(IGumService service, bool isLastService) => Uninstall();
 
