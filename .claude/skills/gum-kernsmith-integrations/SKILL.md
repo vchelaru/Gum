@@ -34,7 +34,7 @@ These are opt-in NuGet add-ons a *game project* references directly — Gum does
 
 KernSmith picks a glyph rasterizer via `RasterizerBackend`, each backend its own NuGet package (`KernSmith.Rasterizers.*`). `KernSmith.GumCommon` references `FreeType` (native, desktop) and `StbTrueType` (pure C#, the only backend that runs on browser-wasm) on every target. `GumFontGenerator.SelectBackend` returns `StbTrueType` in the browser and null (FreeType) elsewhere, so a web game needs no extra reference or code.
 
-**KernSmith's reflection-based backend discovery is trimmed away under wasm/AOT publish**, giving a silent "backend is not registered" failure. `GumFontGenerator.EnsureStbTrueTypeIsRegistered` calls `RasterizerFactory.Register` explicitly; keep any new backend registered the same way, never through `RunClassConstructor`.
+**KernSmith finds backends by reflection, which NativeAOT loses for FreeType**, giving a silent "backend is not registered" failure. A KNI BlazorGL publish still finds StbTrueType without help, so a browser run does not prove a registration is needed. `GumFontGenerator.EnsureFreeTypeIsRegistered` and `EnsureStbTrueTypeIsRegistered` call `RasterizerFactory.Register` through a direct reference; keep any new backend registered the same way, never through `RunClassConstructor`.
 
 ## Mobile builds and package references
 

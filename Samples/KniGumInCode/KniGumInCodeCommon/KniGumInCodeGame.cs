@@ -128,13 +128,16 @@ public class KniGumInCodeGame : Game
             FillColor = new Color(255, 140, 0),
         }.AddToRoot();
 
-        new TextRuntime
-        {
-            Name = "AddOnStatus", X = 560, Y = 80, FontSize = 22,
-            Text = "shapes=" + Gum.Renderables.ShapeRenderer.Self.IsInitialized +
-                   " font=" + CustomSetPropertyOnRenderable.InMemoryFontCreator?.GetType().Name +
-                   " expressions=" + (GumRuntime.ElementSaveExtensions.CustomEvaluateExpression != null),
-        }.AddToRoot();
+        TextRuntime status = new TextRuntime { Name = "AddOnStatus", X = 560, Y = 80, FontSize = 22 };
+        status.AddToRoot();
+        // A rasterizer that fails falls back to another font, so check this text's font is in KernSmith's atlas.
+        bool kernSmithRasterized = CustomSetPropertyOnRenderable.InMemoryFontCreator is KernSmith.Gum.KernSmithFontCreator creator
+            && status.Typeface?.Texture is Texture2D texture
+            && System.Linq.Enumerable.Contains(creator.AtlasPages, texture);
+        status.Text = "shapes=" + Gum.Renderables.ShapeRenderer.Self.IsInitialized +
+                      " font=" + CustomSetPropertyOnRenderable.InMemoryFontCreator?.GetType().Name +
+                      " rasterized=" + kernSmithRasterized +
+                      " expressions=" + (GumRuntime.ElementSaveExtensions.CustomEvaluateExpression != null);
     }
 
     private void CreateMixedLayout()

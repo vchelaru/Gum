@@ -6,7 +6,7 @@ namespace KniGumInCode.PlaywrightTests;
 /// <summary>
 /// Gum.Shapes, KernSmith and Gum.Expressions set themselves up in the browser with no call in game code (#9366): the sample
 /// draws a rounded rectangle, generates its fonts with KernSmith (StbTrueType, picked automatically in the browser) and
-/// installs the expression evaluator, and AddOnStatus reports each.
+/// installs the expression evaluator, and AddOnStatus reports each, including whether its own text got a KernSmith atlas font.
 /// </summary>
 public class AddOnBrowserTests : IClassFixture<GumBrowserFixture>
 {
@@ -20,7 +20,7 @@ public class AddOnBrowserTests : IClassFixture<GumBrowserFixture>
         string? status = await _browser.Page.GumGetTextAsync("AddOnStatus", "Text");
 
         await SaveScreenshotAsync(status);
-        Assert.Equal("shapes=True font=KernSmithFontCreator expressions=True", status);
+        Assert.Equal("shapes=True font=KernSmithFontCreator rasterized=True expressions=True", status);
     }
 
     // GUM_SCREENSHOT_DIR keeps a labeled screenshot of the page for review.

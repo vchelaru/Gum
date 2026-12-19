@@ -258,9 +258,9 @@ public static class GumFontGenerator
 #endif
 
     /// <summary>
-    /// KernSmith finds StbTrueType by reflection too, which a trimmed publish (every browser-wasm and iOS
-    /// release build) removes, so the backend is registered through a direct reference whenever it is the
-    /// resolved backend.
+    /// KernSmith finds StbTrueType by reflection too, which a fully trimmed publish can remove, so the backend
+    /// is registered through a direct reference whenever it is the resolved backend. A KNI BlazorGL publish
+    /// keeps it even without this call.
     /// </summary>
     private static void EnsureStbTrueTypeIsRegistered()
     {
