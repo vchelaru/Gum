@@ -63,6 +63,11 @@ consumes them too. User docs: the Named Events section of `docs/code/animationru
   Runtime loading is `GumCommon/HostServices/GumAnimationLoader.cs`: a v11+ project's listed
   `AnimationFiles` load during every host's project load (`LoadProjectReferencedAnimations`);
   `GumService.LoadAnimations` only enumerates for older projects and is a no-op on v11+.
+- **Inheritance differs between tool and runtime.** At runtime a derived element's visual gets its base chain's
+  animations too, its own first and winning a name clash (`AssignAnimationsFromProject` in
+  `GumRuntime/ElementSaveExtensions.GumRuntime.cs`), and keyframe states resolve through base categories
+  (`AnimationRuntime.GetStateFromCategorizedName`). The tool's Animations tab shows only the element's own `.ganx`
+  and own categories.
 - **AnimationChains** — `.achx`, sprite-sheet flipbook on Sprite/NineSlice; see
   [[gum-runtime-animation-chains]]. **Different concept, different file, different runtime.**
 

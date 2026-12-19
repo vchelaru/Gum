@@ -48,7 +48,7 @@ public class AnimationRuntime
 
     public void RefreshCumulativeStates(ElementSave element, bool useDefaultAsStarting = true)
     {
-        RefreshCumulativeStatesForStateKeyframes(element.Categories, useDefaultAsStarting);
+        RefreshCumulativeStatesForStateKeyframes(GetCategoriesInChain(element), useDefaultAsStarting);
 
         foreach (var subAnimation in this.Keyframes)
         {
@@ -171,20 +171,42 @@ public class AnimationRuntime
         }
         if (TrySplitCategorizedName(categorizedName, out string category, out string stateName))
         {
-            StateSaveCategory? foundCategory = null;
-            for (int i = 0; i < element.Categories.Count; i++)
+            // A derived element's keyframe can name a base element's category (#9387): the nearest element's wins.
+            for (ElementSave? current = element; current != null; current = Gum.Managers.ObjectFinder.Self.GetBaseElement(current))
             {
-                if (element.Categories[i].Name == category)
+                for (int i = 0; i < current.Categories.Count; i++)
                 {
-                    foundCategory = element.Categories[i];
-                    break;
+                    if (current.Categories[i].Name == category)
+                    {
+                        return current.Categories[i].States.FindByName(stateName);
+                    }
                 }
             }
-            return foundCategory == null ? null : foundCategory.States.FindByName(stateName);
+            return null;
         }
         else
         {
-            return element.States.FindByName(categorizedName);
+            for (ElementSave? current = element; current != null; current = Gum.Managers.ObjectFinder.Self.GetBaseElement(current))
+            {
+                StateSave? found = current.States.FindByName(categorizedName);
+                if (found != null)
+                {
+                    return found;
+                }
+            }
+            return null;
+        }
+    }
+
+    // The categories of the element and then each base, so the first with a name is the nearest element's.
+    static IEnumerable<StateSaveCategory> GetCategoriesInChain(ElementSave element)
+    {
+        for (ElementSave? current = element; current != null; current = Gum.Managers.ObjectFinder.Self.GetBaseElement(current))
+        {
+            foreach (StateSaveCategory category in current.Categories)
+            {
+                yield return category;
+            }
         }
     }
 

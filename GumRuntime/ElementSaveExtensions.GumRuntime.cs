@@ -612,7 +612,7 @@ namespace GumRuntime
 
         /// <summary>
         /// Gives <paramref name="graphicalElement"/> the states and categories of <paramref name="elementSave"/> and
-        /// its base elements, and the animations the loaded project has for <paramref name="elementSave"/>. The build
+        /// its base elements, and the animations the loaded project has for them. The build
         /// from save data and Fully In Code generated constructors both call this, so a visual gets its animations
         /// however it was built (#9386).
         /// </summary>
@@ -629,7 +629,9 @@ namespace GumRuntime
         }
 
 #if !FRB
-        // Leaves the visual's animations alone when the project has none for the element.
+        // Gives the visual the animations of the element and each of its bases (#9387), the element's own first so
+        // they keep their indexes, and the nearest element wins a name clash. Leaves the visual's animations alone
+        // when the project has none for the chain.
         static void AssignAnimationsFromProject(GraphicalUiElement graphicalElement, ElementSave elementSave)
         {
             var elementAnimations = ObjectFinder.Self.GumProjectSave?.ElementAnimations;
@@ -637,10 +639,26 @@ namespace GumRuntime
             {
                 return;
             }
-            var elementAnimationsSave = elementAnimations.FirstOrDefault(item => item.ElementName == elementSave.Name);
-            if (elementAnimationsSave != null)
+            List<AnimationRuntime>? animations = null;
+            for (ElementSave? element = elementSave; element != null; element = ObjectFinder.Self.GetBaseElement(element))
             {
-                graphicalElement.Animations = elementAnimationsSave.ToRuntime();
+                var elementAnimationsSave = elementAnimations.FirstOrDefault(item => item.ElementName == element.Name);
+                if (elementAnimationsSave == null)
+                {
+                    continue;
+                }
+                animations ??= new List<AnimationRuntime>();
+                foreach (var animation in elementAnimationsSave.ToRuntime())
+                {
+                    if (!animations.Any(item => item.Name == animation.Name))
+                    {
+                        animations.Add(animation);
+                    }
+                }
+            }
+            if (animations != null)
+            {
+                graphicalElement.Animations = animations;
             }
         }
 #endif
