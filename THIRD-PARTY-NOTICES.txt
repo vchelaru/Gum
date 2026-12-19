@@ -161,8 +161,8 @@ ShadowDusk (Compiler / Core / GLSL / HLSL / ShaderToy / SkSL) — Copyright (c) 
     https://github.com/kaltinril/ShadowDusk
     NuGet: ShadowDusk.Compiler, ShadowDusk.Core, ShadowDusk.GLSL,
         ShadowDusk.HLSL, ShadowDusk.ShaderToy, ShadowDusk.SkSL
-    Managed code only. ShadowDusk.HLSL bundles the native vkd3d-shader library
-    (LGPL-2.1-or-later, see below).
+    Managed code only. ShadowDusk.HLSL bundles the native DirectX Shader
+    Compiler and the native vkd3d-shader library (LGPL-2.1-or-later), see below.
 
 SharpGen.Runtime / SharpGen.Runtime.COM — (c) 2010-2017 Alexandre Mutel,
     2017-2023 Jeremy Koritzinsky
@@ -199,8 +199,8 @@ Vortice.Windows (D3DCompiler / DirectX / Dxc) and Vortice.Mathematics —
     https://github.com/amerkoleci/Vortice.Windows
     NuGet: Vortice.D3DCompiler, Vortice.DirectX, Vortice.Dxc,
         Vortice.Mathematics
-    Managed bindings. Vortice.Dxc also carries the native DirectX Shader
-    Compiler (dxcompiler / dxil, see below).
+    Managed bindings. The native DirectX Shader Compiler the tool ships comes
+    from ShadowDusk.HLSL, not Vortice.Dxc (see below).
 
 --------------------------------------------------------------------------------
 FreeType License (FTL) — a BSD-style license with a credit clause
@@ -309,12 +309,12 @@ AngelCode Bitmap Font Generator (BMFont, native: bmfont.exe) — Copyright (c)
 --------------------------------------------------------------------------------
 University of Illinois/NCSA Open Source License (LLVM Release License)
 --------------------------------------------------------------------------------
-DirectX Shader Compiler (native dxcompiler.dll / libdxcompiler and the DXIL
-    signing library dxil.dll / libdxil.so) — Copyright (c) Microsoft
+DirectX Shader Compiler (native dxcompiler.dll / libdxcompiler and, on
+    Windows, the DXIL signing library dxil.dll) — Copyright (c) Microsoft
     Corporation; portions Copyright (c) 2003-2015 University of Illinois at
     Urbana-Champaign. All rights reserved.
     https://github.com/microsoft/DirectXShaderCompiler
-    Bundled by Vortice.Dxc (and, on macOS, by ShadowDusk.HLSL). The upstream
+    Bundled by ShadowDusk.HLSL. The upstream
     LICENSE.TXT also lists third-party code distributed with LLVM:
         https://github.com/microsoft/DirectXShaderCompiler/blob/main/LICENSE.TXT
     Microsoft's DXC release package (Microsoft.Direct3D.DXC) lists dxil.dll

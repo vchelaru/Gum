@@ -3,10 +3,10 @@ using Shouldly;
 namespace Gum.Avalonia.Tests;
 
 /// <summary>
-/// ShadowDusk.HLSL brings in Vortice.Dxc, which ships DXC's compiler and its DXIL signing library
-/// for Windows and Linux. Both ship with the tool and THIRD-PARTY-NOTICES credits both (issue #5427).
-/// On Linux, Vortice.Dxc only loads libdxcompiler.so after loading libdxil.so, so dropping either
-/// breaks the shader compile there.
+/// ShadowDusk.HLSL ships its own pinned DXC natives and takes none from Vortice.Dxc: dxcompiler.dll
+/// plus the dxil.dll signing library on Windows, and libdxcompiler.so on Linux, which signs internally
+/// and loads no libdxil.so. They ship with the tool and THIRD-PARTY-NOTICES credits them (issue #5427).
+/// Without the file for the host OS, every DirectX 12, OpenGL and Vulkan compile fails with SD0219.
 /// </summary>
 public class ShaderCompilerNativeLibraryTests
 {
@@ -19,8 +19,8 @@ public class ShaderCompilerNativeLibraryTests
             .Select(name => name!.ToLowerInvariant())
             .ToArray();
 
-        fileNames.ShouldContain(name => name.Contains("dxcompiler"));
+        fileNames.ShouldContain("dxcompiler.dll");
         fileNames.ShouldContain("dxil.dll");
-        fileNames.ShouldContain("libdxil.so");
+        fileNames.ShouldContain("libdxcompiler.so");
     }
 }
