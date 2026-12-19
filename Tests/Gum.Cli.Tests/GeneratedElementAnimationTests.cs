@@ -90,6 +90,40 @@ public class GeneratedElementAnimationTests : GeneratedFormsConstructionHarness
         RootVisual(screen).GetGraphicalUiElementByName("Box")!.GetAnimation("Grow").ShouldNotBeNull();
     }
 
+    [Theory]
+    [MemberData(nameof(Outputs))]
+    public void Constructor_DerivedComponentWithoutAnimationFile_InheritedAnimationPropertyIsSet(OutputLibrary library, ObjectInstantiationType instantiation)
+    {
+        object built = Build(library, instantiation, "Elements/AnimatedBoxDerived");
+
+        Get(built, "Grow").ShouldNotBeNull();
+        RootVisual(built).GetAnimation("Grow").ShouldNotBeNull();
+    }
+
+    [Theory]
+    [MemberData(nameof(Outputs))]
+    public void Constructor_DerivedComponentWithOwnAnimationFile_InheritedAnimationPropertyIsSet(OutputLibrary library, ObjectInstantiationType instantiation)
+    {
+        object built = Build(library, instantiation, "Elements/AnimatedBoxDerivedOwn");
+
+        Get(built, "Grow").ShouldNotBeNull();
+        RootVisual(built).GetAnimation("Grow").ShouldNotBeNull();
+    }
+
+    // Grow is keyed on a state of the base's category (#9387).
+    [Theory]
+    [MemberData(nameof(Outputs))]
+    public void PlayAnimation_DerivedComponent_AppliesTheBaseAnimationsKeyframeState(OutputLibrary library, ObjectInstantiationType instantiation)
+    {
+        object built = Build(library, instantiation, "Elements/AnimatedBoxDerived");
+        GraphicalUiElement visual = RootVisual(built);
+
+        visual.PlayAnimation("Grow");
+        visual.AnimationController.Update(0.5, visual);
+
+        visual.Width.ShouldBe(77);
+    }
+
     // A JSON project's generated code reads its .ganj sidecar, and the game loads it.
     [Theory]
     [MemberData(nameof(Outputs))]
