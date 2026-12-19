@@ -38,6 +38,13 @@ public sealed partial class BrowserInputEvents
     {
         _cursor = cursor;
         ListenToBrowserOnce();
+#if !KNI
+        // MonoGame web positions are canvas pixels, and the engine resizes the canvas (#9373). KNI's are CSS pixels.
+        if (OperatingSystem.IsBrowser())
+        {
+            cursor.ReadEventSurfaceSize = ReadGameCanvasSize;
+        }
+#endif
     }
 
     /// <summary>Makes the keyboard the one that receives the browser's key events, replacing any earlier one.</summary>
@@ -96,30 +103,36 @@ public sealed partial class BrowserInputEvents
     // same units as the cursor's polled mouse, or null if unknown. pointerType is the DOM
     // PointerEvent.pointerType of the pointer that caused it, or null if unknown.
 
+    // surfaceSize is the canvas size x and y were measured on, or null if unknown (see Cursor.ReadEventSurfaceSize).
+
     /// <summary>A mousedown, with the DOM <c>MouseEvent.buttons</c> mask held after it.</summary>
-    internal void RaiseMouseDown(int buttons, int? x = null, int? y = null, string? pointerType = null)
+    internal void RaiseMouseDown(int buttons, int? x = null, int? y = null, string? pointerType = null,
+        (int Width, int Height)? surfaceSize = null)
     {
         Cursor.MouseButtonFlags held = (Cursor.MouseButtonFlags)(buttons & KnownButtons);
         MouseButtonChanged?.Invoke(new BrowserMouseButtonChange(held, isDown: true, x, y, ToDevice(pointerType)));
-        _cursor?.RecordMouseButtonsDown(held, x, y);
+        _cursor?.RecordMouseButtonsDown(held, x, y, surfaceSize);
     }
 
     /// <summary>A mouseup, with the DOM <c>MouseEvent.buttons</c> mask held after it.</summary>
-    internal void RaiseMouseUp(int buttons, int? x = null, int? y = null, string? pointerType = null)
+    internal void RaiseMouseUp(int buttons, int? x = null, int? y = null, string? pointerType = null,
+        (int Width, int Height)? surfaceSize = null)
     {
         Cursor.MouseButtonFlags released = (Cursor.MouseButtonFlags)(~buttons & KnownButtons);
         MouseButtonChanged?.Invoke(new BrowserMouseButtonChange(released, isDown: false, x, y, ToDevice(pointerType)));
-        _cursor?.RecordMouseButtonsUp(released, x, y);
+        _cursor?.RecordMouseButtonsUp(released, x, y, surfaceSize);
     }
 
     /// <summary>
     /// The first touch on the game went down, at a position in touch-panel units. Like a mouse press, a
     /// tap that starts and ends between two frames never shows up in the polled touch panel (#9240).
     /// </summary>
-    internal void RaiseTouchDown(int x, int y) => _cursor?.RecordTouchDown(x, y);
+    internal void RaiseTouchDown(int x, int y, (int Width, int Height)? surfaceSize = null) =>
+        _cursor?.RecordTouchDown(x, y, surfaceSize);
 
     /// <summary>The last touch went up. See <see cref="RaiseTouchDown"/>.</summary>
-    internal void RaiseTouchUp(int x, int y) => _cursor?.RecordTouchUp(x, y);
+    internal void RaiseTouchUp(int x, int y, (int Width, int Height)? surfaceSize = null) =>
+        _cursor?.RecordTouchUp(x, y, surfaceSize);
 
     /// <summary>
     /// A keydown, with the DOM <c>KeyboardEvent.keyCode</c>, <c>location</c> and the <c>tagName</c> of the
@@ -224,13 +237,14 @@ public sealed partial class BrowserInputEvents
         int buttons;
         int? x = null;
         int? y = null;
+        (int Width, int Height)? surfaceSize = null;
         bool reachesGame = false;
         using (mouseEvent)
         {
             buttons = mouseEvent.GetPropertyAsInt32("buttons");
             if (target != null)
             {
-                reachesGame = ReadPosition(mouseEvent, target, isDown, out x, out y);
+                reachesGame = ReadPosition(mouseEvent, target, isDown, out x, out y, out surfaceSize);
             }
         }
         if (target == null || !reachesGame)
@@ -239,19 +253,22 @@ public sealed partial class BrowserInputEvents
         }
         if (isDown)
         {
-            RaiseMouseDown(buttons, x, y, _lastPointerType);
+            RaiseMouseDown(buttons, x, y, _lastPointerType, surfaceSize);
         }
         else
         {
-            RaiseMouseUp(buttons, x, y, _lastPointerType);
+            RaiseMouseUp(buttons, x, y, _lastPointerType, surfaceSize);
         }
     }
 
-    // Where the event happened, in the units of the engine's polled mouse. False when the engine
-    // never sees the event, so the cursor should not either.
+    // Where the event happened, in the units of the engine's polled mouse, and the canvas size those are
+    // measured on when they are canvas pixels. False when the engine never sees the event, so the cursor
+    // should not either.
     [SupportedOSPlatform("browser")]
-    static bool ReadPosition(JSObject mouseEvent, Cursor target, bool isDown, out int? x, out int? y)
+    static bool ReadPosition(JSObject mouseEvent, Cursor target, bool isDown, out int? x, out int? y,
+        out (int Width, int Height)? surfaceSize)
     {
+        surfaceSize = null;
 #if !KNI
         // MonoGame web (and FNA) take the mouse from SDL, which moves the engine's mouse only when the
         // next frame pumps its events, so the engine still reports where the pointer was before this
@@ -268,6 +285,7 @@ public sealed partial class BrowserInputEvents
                 element.GetPropertyAsDouble("offsetWidth"), element.GetPropertyAsInt32("width"));
             y = ToCanvasPixels(mouseEvent.GetPropertyAsDouble("offsetY") + element.GetPropertyAsDouble("clientTop"),
                 element.GetPropertyAsDouble("offsetHeight"), element.GetPropertyAsInt32("height"));
+            surfaceSize = (element.GetPropertyAsInt32("width"), element.GetPropertyAsInt32("height"));
             return true;
         }
         // SDL takes presses only from its canvas, but releases from the whole page.
@@ -293,6 +311,7 @@ public sealed partial class BrowserInputEvents
         int remainingTouches;
         int x;
         int y;
+        (int Width, int Height)? surfaceSize;
         bool reachesGame;
         using (touchEvent)
         using (JSObject touches = touchEvent.GetPropertyAsJSObject("touches")!)
@@ -300,28 +319,29 @@ public sealed partial class BrowserInputEvents
         using (JSObject touch = changedTouches.GetPropertyAsJSObject("0")!)
         {
             remainingTouches = touches.GetPropertyAsInt32("length");
-            reachesGame = ReadTouchPosition(touch, out x, out y);
+            reachesGame = ReadTouchPosition(touch, out x, out y, out surfaceSize);
         }
         if (isStart)
         {
             if (reachesGame)
             {
-                RaiseTouchDown(x, y);
+                RaiseTouchDown(x, y, surfaceSize);
             }
         }
         else if (remainingTouches == 0)
         {
-            RaiseTouchUp(x, y);
+            RaiseTouchUp(x, y, surfaceSize);
         }
     }
 
-    // Where a touch is, in the units of the engine's polled touch panel. False when it is not on the
-    // game's canvas, so the engine never sees it.
+    // Where a touch is, in the units of the engine's polled touch panel, and the canvas size those are
+    // measured on when they are canvas pixels. False when it is not on the game's canvas, so the engine never sees it.
     [SupportedOSPlatform("browser")]
-    static bool ReadTouchPosition(JSObject touch, out int x, out int y)
+    static bool ReadTouchPosition(JSObject touch, out int x, out int y, out (int Width, int Height)? surfaceSize)
     {
         x = 0;
         y = 0;
+        surfaceSize = null;
         // Not disposed: the target is usually the game canvas. See SharedProxyNote.
         JSObject? element = touch.GetPropertyAsJSObject("target");
         if (element == null)
@@ -353,9 +373,24 @@ public sealed partial class BrowserInputEvents
 #else
         x = ToCanvasPixels(offsetX, rect.GetPropertyAsDouble("width"), element.GetPropertyAsInt32("width"));
         y = ToCanvasPixels(offsetY, rect.GetPropertyAsDouble("height"), element.GetPropertyAsInt32("height"));
+        surfaceSize = (element.GetPropertyAsInt32("width"), element.GetPropertyAsInt32("height"));
 #endif
         return true;
     }
+
+#if !KNI
+    // The game canvas's drawing-buffer size now, or null before the engine has a canvas.
+    [SupportedOSPlatform("browser")]
+    static (int Width, int Height)? ReadGameCanvasSize()
+    {
+        // Not disposed: see SharedProxyNote.
+        JSObject? module = JSHost.GlobalThis.GetPropertyAsJSObject("Module");
+        JSObject? gameCanvas = module?.GetPropertyAsJSObject("canvas");
+        return gameCanvas == null
+            ? null
+            : (gameCanvas.GetPropertyAsInt32("width"), gameCanvas.GetPropertyAsInt32("height"));
+    }
+#endif
 
     [SupportedOSPlatform("browser")]
     void OnKeyEvent(JSObject keyEvent, bool isDown)

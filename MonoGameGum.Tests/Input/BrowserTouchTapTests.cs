@@ -59,6 +59,23 @@ public class BrowserTouchTapTests
     }
 
     [Fact]
+    public void TapRecordedBeforeTheSurfaceResized_PushesAtTheSameSpotOnTheResizedSurface()
+    {
+        (int Width, int Height) surfaceSize = (800, 480);
+        _cursor.ReadEventSurfaceSize = () => surfaceSize;
+
+        _events.RaiseTouchDown(400, 240, (800, 480));
+        _events.RaiseTouchUp(400, 240, (800, 480));
+        // The engine resized the canvas before the next frame (#9373).
+        surfaceSize = (1024, 768);
+        Frame(new TouchCollection());
+
+        _pushes.ShouldBe(1);
+        _cursor.X.ShouldBe(512);
+        _cursor.Y.ShouldBe(384);
+    }
+
+    [Fact]
     public void TouchSeenByTheTouchPanelAcrossFrames_PushesAndClicksOnce()
     {
         _events.RaiseTouchDown(30, 40);
