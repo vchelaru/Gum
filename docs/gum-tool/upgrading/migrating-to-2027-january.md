@@ -55,7 +55,7 @@ GumUI.UseShadowDusk();
 // Initialize
 ```
 
-A game that assigns its own `RenderTargetEffectResolver` for ShadowDusk to wrap also moves that line before `Initialize`, because ShadowDusk wraps the resolver registered when it sets up:
+A game that assigns its own `RenderTargetEffectResolver` keeps that line. ShadowDusk still reads its shader files first and passes other files to that resolver:
 
 ❌ Old:
 
@@ -68,7 +68,7 @@ GumUI.UseShadowDusk();
 ✅ New:
 
 ```csharp
-// Before GumUI.Initialize
+// Initialize
 CustomSetPropertyOnRenderable.RenderTargetEffectResolver = MyResolver;
 ```
 

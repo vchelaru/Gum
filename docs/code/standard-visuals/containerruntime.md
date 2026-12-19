@@ -154,7 +154,7 @@ A game that references the ShadowDusk project from Gum source instead of the pac
 <Import Project="..\Gum\Runtimes\GumShadowDusk\build\GumShadowDusk.AutoRegister.targets" />
 ```
 
-ShadowDusk passes a file it does not read to the resolver that was registered before `GumUI.Initialize`. A game with its own `RenderTargetEffectResolver` assigns it before `Initialize`, because assigning it afterward replaces ShadowDusk.
+A game can also assign its own `RenderTargetEffectResolver`, before or after `GumUI.Initialize`. ShadowDusk reads the shader files it understands first and passes every other file to that resolver.
 
 On MonoGame, KNI and FNA, ShadowDusk also reads `.sksl` files, the same format SkiaGum loads, so one SkSL shader can run on all of these runtimes. The shader declares its input as `uniform shader SpriteTexture;`, takes a `float2` coordinate in pixels of the container, and returns a `half4`:
 

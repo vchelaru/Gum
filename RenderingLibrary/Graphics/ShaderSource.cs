@@ -99,12 +99,26 @@ public sealed class ShaderResolverSlot<T> where T : class
         }
     }
 
-    /// <summary>Whether a resolver of either shape is registered.</summary>
-    public bool HasResolver => _pathResolver != null || _sourceResolver != null;
+    /// <summary>
+    /// A resolver an add-on package (ShadowDusk) installs. It runs before <see cref="PathResolver"/>/<see cref="SourceResolver"/>,
+    /// whichever was assigned first, and is handed that resolver (null when none) to fall back to for a shader it does not
+    /// read. Assigning <see cref="PathResolver"/> or <see cref="SourceResolver"/> leaves it in place.
+    /// </summary>
+    public Func<ShaderSource, Func<ShaderSource, T?>?, T?>? AddOnResolver { get; set; }
 
-    /// <summary>Runs the registered resolver on <paramref name="source"/>; null when none is registered or it declined.</summary>
+    /// <summary>Whether a resolver of either shape, or an add-on resolver, is registered.</summary>
+    public bool HasResolver => AddOnResolver != null || _pathResolver != null || _sourceResolver != null;
+
+    /// <summary>
+    /// Runs the add-on resolver, which falls back to the registered one, on <paramref name="source"/>; null when none is
+    /// registered or every one declined.
+    /// </summary>
     public T? Resolve(ShaderSource source)
     {
+        if (AddOnResolver != null)
+        {
+            return AddOnResolver(source, SourceResolver);
+        }
         if (_sourceResolver != null)
         {
             return _sourceResolver(source);

@@ -26,6 +26,7 @@ public class SpriteOutlineShaderTests : IDisposable
     public void Dispose()
     {
         CustomSetPropertyOnRenderable.RenderTargetEffectResolver = SkSlRuntimeEffectLoader.Load;
+        Gum.GumServiceShadowDuskExtensions.Uninstall();
     }
 
     // The csproj copies the shipped Outline.slang next to the test assembly.

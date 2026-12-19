@@ -290,6 +290,25 @@ public partial class CustomSetPropertyOnRenderable
         set => _renderTargetEffectResolvers.SourceResolver = value;
     }
 
+    /// <summary>
+    /// The resolver the ShadowDusk package installs. It runs before <see cref="RenderTargetEffectResolver"/> and is handed
+    /// that resolver to fall back to, so assigning <see cref="RenderTargetEffectResolver"/> before or after
+    /// <c>GumService.Initialize</c> neither replaces ShadowDusk nor is replaced by it. Game code does not assign it.
+    /// </summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public static Func<global::Gum.ShaderSource, Func<global::Gum.ShaderSource, object?>?, object?>? RenderTargetEffectAddOnResolver
+    {
+        get => _renderTargetEffectResolvers.AddOnResolver;
+        set => _renderTargetEffectResolvers.AddOnResolver = value;
+    }
+
+    /// <summary>
+    /// Resolves <paramref name="source"/> the way <c>SourceShaderFile</c> does: through the ShadowDusk package's resolver
+    /// when it is installed, then <see cref="RenderTargetEffectResolver"/>. Null when no resolver is registered or every
+    /// one declined. A resolver that fails throws.
+    /// </summary>
+    public static object? ResolveRenderTargetEffect(global::Gum.ShaderSource source) => _renderTargetEffectResolvers.Resolve(source);
+
     private static readonly global::Gum.ShaderResolverSlot<object> _renderTargetEffectResolvers = new global::Gum.ShaderResolverSlot<object>();
 
 #if RAYLIB

@@ -86,6 +86,7 @@ half4 main(float2 coord) {
     public void Dispose()
     {
         CustomSetPropertyOnRenderable.RenderTargetEffectResolver = SkSlRuntimeEffectLoader.Load;
+        Gum.GumServiceShadowDuskExtensions.Uninstall();
     }
 
     private static string WriteTempFile(string extension, string text)
@@ -198,7 +199,7 @@ half4 main(float2 coord) {
         try
         {
             NotSupportedException exception = Should.Throw<NotSupportedException>(
-                () => CustomSetPropertyOnRenderable.RenderTargetEffectResolver!(path));
+                () => CustomSetPropertyOnRenderable.ResolveRenderTargetEffect(Gum.ShaderSource.FromFile(path)));
 
             exception.Message.ShouldContain("SpriteTexture");
             exception.Message.ShouldContain("MyTexture");
@@ -250,7 +251,7 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
         try
         {
             NotSupportedException exception = Should.Throw<NotSupportedException>(
-                () => CustomSetPropertyOnRenderable.RenderTargetEffectResolver!(path));
+                () => CustomSetPropertyOnRenderable.ResolveRenderTargetEffect(Gum.ShaderSource.FromFile(path)));
 
             exception.Message.ShouldContain("SpriteTexture");
             exception.Message.ShouldContain("OtherTexture");
@@ -269,7 +270,7 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
         try
         {
             InvalidOperationException exception = Should.Throw<InvalidOperationException>(
-                () => CustomSetPropertyOnRenderable.RenderTargetEffectResolver!(path));
+                () => CustomSetPropertyOnRenderable.ResolveRenderTargetEffect(Gum.ShaderSource.FromFile(path)));
 
             exception.Message.ShouldContain(path);
             exception.Message.ShouldContain("SD");
@@ -307,7 +308,7 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
         ShaderSource source = new ShaderSource(
             "bundle/shader", () => new MemoryStream(System.Text.Encoding.UTF8.GetBytes(GrayscaleFx)));
 
-        SKRuntimeEffect? effect = CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver!(source);
+        SKRuntimeEffect? effect = CustomSetPropertyOnRenderable.ResolveRenderTargetEffect(source);
 
         effect.ShouldNotBeNull();
     }
@@ -322,7 +323,7 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
         ShaderSource source = new ShaderSource(
             "bundle/shader", () => new MemoryStream(System.Text.Encoding.UTF8.GetBytes(GrayscaleSksl)));
 
-        SKRuntimeEffect? effect = CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver!(source);
+        SKRuntimeEffect? effect = CustomSetPropertyOnRenderable.ResolveRenderTargetEffect(source);
 
         effect.ShouldBeSameAs(sksl);
     }
@@ -335,7 +336,7 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
         ShaderSource source = new ShaderSource(
             "broken", () => new MemoryStream(System.Text.Encoding.UTF8.GetBytes(GrayscaleFx.Replace("dot(", "notAFunction("))));
 
-        Should.Throw<InvalidOperationException>(() => CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver!(source));
+        Should.Throw<InvalidOperationException>(() => CustomSetPropertyOnRenderable.ResolveRenderTargetEffect(source));
     }
 
     private const string GlslText = "#version 330\nin vec2 fragTexCoord;\nout vec4 finalColor;\nvoid main() { finalColor = vec4(1.0); }\n";
@@ -351,7 +352,7 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
         ShaderSource source = new ShaderSource(
             "shader.fx", () => new MemoryStream(System.Text.Encoding.UTF8.GetBytes(GlslText)));
 
-        CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver!(source).ShouldBeSameAs(sksl);
+        CustomSetPropertyOnRenderable.ResolveRenderTargetEffect(source).ShouldBeSameAs(sksl);
     }
 
     // ShadowDusk cannot decide about bytes it cannot read, so the previous resolver (which may report or
@@ -366,6 +367,6 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
         ShaderSource source = ShaderSource.FromFile(
             Path.Combine(Path.GetTempPath(), "GumMissing_" + Guid.NewGuid().ToString("N") + ".custom"));
 
-        CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver!(source).ShouldBeSameAs(sksl);
+        CustomSetPropertyOnRenderable.ResolveRenderTargetEffect(source).ShouldBeSameAs(sksl);
     }
 }

@@ -33,6 +33,7 @@ public class NineSliceOutlineShaderTests : IDisposable
     public void Dispose()
     {
         CustomSetPropertyOnRenderable.RenderTargetEffectResolver = SkSlRuntimeEffectLoader.Load;
+        Gum.GumServiceShadowDuskExtensions.Uninstall();
     }
 
     private static string ShippedShaderPath => Path.Combine(AppContext.BaseDirectory, "Outline.slang");

@@ -153,6 +153,54 @@ technique SpriteDrawing
         }
     }
 
+    // A game's own resolver, assigned before or after Initialize, neither replaces ShadowDusk nor is replaced by it (#9381).
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void GameResolver_AssignedBeforeOrAfterInitialize_FxGrays_TheGameResolverLoadsItsOwnFile_AndStaysAfterUninitialize(bool assignAfterInitialize)
+    {
+        using ShadowDuskDeviceHost host = ShadowDuskDeviceHost.CreateOrSkip();
+        GumService service = new GumService();
+        string fxPath = WriteGrayscaleFx();
+        string glslPath = Path.Combine(Path.GetTempPath(), "GumShadowDuskGame_" + Guid.NewGuid().ToString("N") + ".glsl");
+        File.WriteAllText(glslPath, "#version 330\nvoid main() { }\n");
+        object gameEffect = new object();
+        Func<ShaderSource, object?> gameResolver = source => source.Name.EndsWith(".glsl") ? gameEffect : null;
+        try
+        {
+            if (!assignAfterInitialize)
+            {
+                Gum.Wireframe.CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver = gameResolver;
+            }
+            service.Initialize(host.GraphicsDevice);
+            if (assignAfterInitialize)
+            {
+                Gum.Wireframe.CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver = gameResolver;
+            }
+
+            ContainerRuntime shaded = CreateRedContainer(service);
+            shaded.SourceShaderFile = fxPath;
+            ShouldBeGray(RenderAndSample(host.GraphicsDevice, service));
+
+            ContainerRuntime gameShaded = CreateRedContainer();
+            gameShaded.SourceShaderFile = glslPath;
+            ((RenderingLibrary.Graphics.IRenderTargetRenderable)gameShaded.RenderableComponent).RenderTargetEffect.ShouldBeSameAs(gameEffect);
+
+            service.Uninitialize();
+            Gum.Wireframe.CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver.ShouldBeSameAs(gameResolver);
+        }
+        finally
+        {
+            File.Delete(fxPath);
+            File.Delete(glslPath);
+            if (service.IsInitialized)
+            {
+                service.Uninitialize();
+            }
+            Gum.Wireframe.CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver = null;
+        }
+    }
+
     // In the browser the compiler loads its WASM modules asynchronously (#9370). A desktop compiler whose
     // initialization the test finishes by hand stands in for it.
     [Fact]

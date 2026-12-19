@@ -14,13 +14,12 @@ public static class GumServiceShadowDuskExtensions
 {
     private static readonly object Gate = new object();
     private static bool _registered;
-    private static Func<ShaderSource, SKRuntimeEffect?>? _installedResolver;
-    private static Func<ShaderSource, SKRuntimeEffect?>? _resolverBeforeInstall;
+    private static Func<ShaderSource, Func<ShaderSource, SKRuntimeEffect?>?, SKRuntimeEffect?>? _installedResolver;
 
     /// <summary>
     /// Makes every Skia GumService install ShadowDusk at the start of Initialize and remove it on Uninitialize. Then
     /// <c>SourceShaderFile</c> can point at an <c>.fx</c> or <c>.slang</c> file. A shader ShadowDusk does not read,
-    /// including SkSL, keeps loading through whatever resolver was registered before it.
+    /// including SkSL, keeps loading through the game's own resolver, whether it was assigned before or after Initialize.
     /// </summary>
     /// <remarks>
     /// Called by the module initializer the package compiles into the game project; game code does not call it.
@@ -78,53 +77,51 @@ public static class GumServiceShadowDuskExtensions
     public static T UseShadowDusk<T>(this T gumService) where T : GumServiceSkiaBase => gumService;
 
     /// <summary>The resolver ShadowDusk installed, or null when it is not installed. For tests.</summary>
-    internal static Func<ShaderSource, SKRuntimeEffect?>? InstalledResolver => _installedResolver;
+    internal static Func<ShaderSource, Func<ShaderSource, SKRuntimeEffect?>?, SKRuntimeEffect?>? InstalledResolver => _installedResolver;
 
-    // Wraps the current resolver unless ShadowDusk's is already the current one, so a second Initialize never wraps
-    // ShadowDusk in itself. Internal so tests can install it in a process without the module initializer.
+    // ShadowDusk sits in its own resolver slot, consulted before the game's resolver, so the game can assign its resolver
+    // before or after Initialize. A second service shares the installed resolver. Internal so tests can install it in a
+    // process without the module initializer.
     internal static void Install()
     {
         lock (Gate)
         {
-            if (_installedResolver != null && CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver == _installedResolver)
+            if (_installedResolver != null && CustomSetPropertyOnRenderable.RenderTargetEffectAddOnResolver == _installedResolver)
             {
                 return;
             }
-            _resolverBeforeInstall = CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver;
-            _installedResolver = CreateResolver(_resolverBeforeInstall);
-            CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver = _installedResolver;
+            _installedResolver = CreateResolver();
+            CustomSetPropertyOnRenderable.RenderTargetEffectAddOnResolver = _installedResolver;
         }
     }
 
-    // Puts back the resolver ShadowDusk wrapped (SkiaGum's SkSL loader by default), unless something replaced
-    // ShadowDusk's since.
-    private static void Uninstall()
+    // Removes ShadowDusk's resolver and leaves the game's. Internal so tests that call Install can undo it.
+    internal static void Uninstall()
     {
         lock (Gate)
         {
-            if (_installedResolver != null && CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver == _installedResolver)
+            if (_installedResolver != null && CustomSetPropertyOnRenderable.RenderTargetEffectAddOnResolver == _installedResolver)
             {
-                CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver = _resolverBeforeInstall;
+                CustomSetPropertyOnRenderable.RenderTargetEffectAddOnResolver = null;
             }
             _installedResolver = null;
-            _resolverBeforeInstall = null;
         }
     }
 
-    private static Func<ShaderSource, SKRuntimeEffect?> CreateResolver(Func<ShaderSource, SKRuntimeEffect?>? previousResolver)
+    private static Func<ShaderSource, Func<ShaderSource, SKRuntimeEffect?>?, SKRuntimeEffect?> CreateResolver()
     {
         // ShadowDusk goes first and decides from the content whether it reads the shader. SkiaGum's default
         // resolver throws for anything it does not recognize, so it can only run after ShadowDusk declines.
-        // A source that cannot be read cannot be decided about either, so the previous resolver gets it.
-        return source =>
+        // A source that cannot be read cannot be decided about either, so the game's resolver gets it.
+        return (source, gameResolver) =>
         {
             try
             {
-                return ShadowDuskEffectLoader.TryLoad(source) ?? previousResolver?.Invoke(source);
+                return ShadowDuskEffectLoader.TryLoad(source) ?? gameResolver?.Invoke(source);
             }
-            catch (System.IO.IOException) when (previousResolver != null)
+            catch (System.IO.IOException) when (gameResolver != null)
             {
-                return previousResolver(source);
+                return gameResolver(source);
             }
         };
     }

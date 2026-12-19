@@ -12,15 +12,14 @@ public static class GumServiceShadowDuskExtensions
 {
     private static readonly object Gate = new object();
     private static bool _registered;
-    private static Func<ShaderSource, object?>? _installedResolver;
-    private static Func<ShaderSource, object?>? _resolverBeforeInstall;
+    private static Func<ShaderSource, Func<ShaderSource, object?>?, object?>? _installedResolver;
 
     /// <summary>
     /// Makes every GumService install ShadowDusk during Initialize and remove it on the last Uninitialize. Then
     /// <c>SourceShaderFile</c> can point at an <c>.fx</c> or <c>.slang</c> file, which ShadowDusk converts to a GLSL fragment
     /// shader at runtime. The defaults the shader declares (<c>float Thickness = 1.0;</c>) are registered too, so a container
     /// that does not set a parameter draws with its declared default. A shader ShadowDusk does not read keeps loading
-    /// through whatever resolver was registered before it.
+    /// through the game's own resolver, whether it was assigned before or after Initialize.
     /// </summary>
     /// <remarks>
     /// Called by the module initializer the package compiles into the game project; game code does not call it.
@@ -77,58 +76,57 @@ public static class GumServiceShadowDuskExtensions
     public static T UseShadowDusk<T>(this T gumService) where T : GumService => gumService;
 
     /// <summary>The resolver ShadowDusk installed, or null when it is not installed. For tests.</summary>
-    internal static Func<ShaderSource, object?>? InstalledResolver => _installedResolver;
+    internal static Func<ShaderSource, Func<ShaderSource, object?>?, object?>? InstalledResolver => _installedResolver;
 
-    // Wraps the current resolver unless ShadowDusk's is already the current one, so Install never wraps ShadowDusk in
-    // itself. Internal so tests can install it in a process without the module initializer.
+    // ShadowDusk sits in its own resolver slot, consulted before the game's resolver, so the game can assign its resolver
+    // before or after Initialize. A second service shares the installed resolver. Internal so tests can install it in a
+    // process without the module initializer.
     internal static void Install()
     {
         lock (Gate)
         {
-            if (_installedResolver != null && CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver == _installedResolver)
+            if (_installedResolver != null && CustomSetPropertyOnRenderable.RenderTargetEffectAddOnResolver == _installedResolver)
             {
                 return;
             }
-            _resolverBeforeInstall = CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver;
-            _installedResolver = CreateResolver(_resolverBeforeInstall);
-            CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver = _installedResolver;
+            _installedResolver = CreateResolver();
+            CustomSetPropertyOnRenderable.RenderTargetEffectAddOnResolver = _installedResolver;
         }
     }
 
-    // Puts back the resolver ShadowDusk wrapped, unless something replaced ShadowDusk's since.
-    private static void Uninstall()
+    // Removes ShadowDusk's resolver and leaves the game's. Internal so tests that call Install can undo it.
+    internal static void Uninstall()
     {
         lock (Gate)
         {
-            if (_installedResolver != null && CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver == _installedResolver)
+            if (_installedResolver != null && CustomSetPropertyOnRenderable.RenderTargetEffectAddOnResolver == _installedResolver)
             {
-                CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver = _resolverBeforeInstall;
+                CustomSetPropertyOnRenderable.RenderTargetEffectAddOnResolver = null;
             }
             _installedResolver = null;
-            _resolverBeforeInstall = null;
         }
     }
 
-    private static Func<ShaderSource, object?> CreateResolver(Func<ShaderSource, object?>? previousResolver)
+    private static Func<ShaderSource, Func<ShaderSource, object?>?, object?> CreateResolver()
     {
         ShadowDuskShaderLoader loader = new ShadowDuskShaderLoader();
 
         // ShadowDusk goes first and decides from the content whether it reads the shader; an input it does not
-        // read falls through to the resolver registered before it. A Shader is a struct, so the loader's result is
+        // read falls through to the game's resolver. A Shader is a struct, so the loader's result is
         // boxed into the resolver's object? return.
-        return source =>
+        return (source, gameResolver) =>
         {
             Raylib_cs.Shader? shader;
             try
             {
                 shader = loader.TryLoad(source);
             }
-            catch (System.IO.IOException) when (previousResolver != null)
+            catch (System.IO.IOException) when (gameResolver != null)
             {
-                return previousResolver(source);
+                return gameResolver(source);
             }
 
-            return shader.HasValue ? (object)shader.Value : previousResolver?.Invoke(source);
+            return shader.HasValue ? (object)shader.Value : gameResolver?.Invoke(source);
         };
     }
 }
