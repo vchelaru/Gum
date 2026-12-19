@@ -145,6 +145,39 @@ public class KniGumInCodeGame : Game
         CreateVisualsStack();
 
         CreateFormsStack();
+
+        CreateShaderSquares();
+    }
+
+    // Two red squares, one drawn through Grayscale.fx (compiled at runtime by ShadowDusk, in the browser too).
+    private void CreateShaderSquares()
+    {
+        ContainerRuntime shaded = CreateRedSquare("ShaderSquare", 180);
+        shaded.SourceShaderFile = "Grayscale.fx";
+
+        CreateRedSquare("PlainSquare", 300);
+    }
+
+    private static ContainerRuntime CreateRedSquare(string name, float y)
+    {
+        var container = new ContainerRuntime();
+        container.Name = name;
+        container.X = 300;
+        container.Y = y;
+        container.Width = 100;
+        container.Height = 100;
+        container.IsRenderTarget = true;
+        container.AddChild(new RectangleRuntime
+        {
+            Width = 100,
+            Height = 100,
+            IsFilled = true,
+            FillColor = Color.Red,
+            StrokeWidth = 0,
+            IsAntialiased = false,
+        });
+        container.AddToRoot();
+        return container;
     }
 
     private void CreateFormsStack()

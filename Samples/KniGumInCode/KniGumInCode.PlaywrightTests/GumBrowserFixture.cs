@@ -17,6 +17,9 @@ public class GumBrowserFixture : IAsyncLifetime
 
     public IPage Page { get; private set; } = null!;
 
+    /// <summary>Every console line the pages printed, for diagnosing a failed test.</summary>
+    public List<string> ConsoleMessages { get; } = new List<string>();
+
     public async Task InitializeAsync()
     {
         _playwright = await Playwright.CreateAsync();
@@ -45,13 +48,26 @@ public class GumBrowserFixture : IAsyncLifetime
             HasTouch = hasTouch,
         });
         IPage page = await context.NewPageAsync();
+        page.Console += (_, message) => { lock (ConsoleMessages) ConsoleMessages.Add(message.Text); };
         await page.GotoAsync(Url);
 
         // The Blazor runtime downloads, then the first frame creates the game, then the bridge installs.
-        await page.WaitForFunctionAsync(
-            "() => { try { return window.gumAutomation && window.gumAutomation.ready(); } catch { return false; } }",
-            null,
-            new PageWaitForFunctionOptions { Timeout = 120_000 });
+        try
+        {
+            await page.WaitForFunctionAsync(
+                "() => { try { return window.gumAutomation && window.gumAutomation.ready(); } catch { return false; } }",
+                null,
+                new PageWaitForFunctionOptions { Timeout = 120_000 });
+        }
+        catch (TimeoutException exception)
+        {
+            string console;
+            lock (ConsoleMessages)
+            {
+                console = string.Join("\n", ConsoleMessages.TakeLast(40));
+            }
+            throw new TimeoutException($"The game never reported ready. Last console lines:\n{console}", exception);
+        }
         return page;
     }
 

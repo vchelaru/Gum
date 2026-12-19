@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using Gum;
 using Gum.GueDeriving;
 using Microsoft.Xna.Framework;
@@ -151,6 +153,194 @@ technique SpriteDrawing
         }
     }
 
+    // In the browser the compiler loads its WASM modules asynchronously (#9370). A desktop compiler whose
+    // initialization the test finishes by hand stands in for it.
+    [Fact]
+    public void InTheBrowser_AShaderLoadedBeforeTheCompilerIsReady_DrawsUnshadedThenGray()
+    {
+        using ShadowDuskDeviceHost host = ShadowDuskDeviceHost.CreateOrSkip();
+        GumService service = new GumService();
+        string shaderPath = Path.Combine(Path.GetTempPath(), "GumShadowDuskBrowser_" + Guid.NewGuid().ToString("N") + ".fx");
+        File.WriteAllText(shaderPath, GrayscaleFx);
+        DelayedCompiler compiler = new DelayedCompiler();
+        ShadowDuskEffectLoader.IsBrowser = () => true;
+        BrowserShaderCompilation.CompilerOverride = compiler;
+        BrowserShaderCompilation.Reset();
+        try
+        {
+            service.Initialize(host.GraphicsDevice);
+            ContainerRuntime container = CreateRedContainer(service);
+
+            container.SourceShaderFile = shaderPath;
+            Color before = RenderAndSample(host.GraphicsDevice, service);
+            object? standIn = container.RenderTargetEffect;
+            compiler.FinishInitialization();
+            // Off a thread-pool thread (the DirectX projects) the continuation is queued rather than run inline.
+            SpinWait.SpinUntil(() => !ReferenceEquals(container.RenderTargetEffect, standIn), TimeSpan.FromSeconds(10));
+            Color after = RenderAndSample(host.GraphicsDevice, service);
+
+            before.R.ShouldBeGreaterThan((byte)200);
+            before.G.ShouldBeLessThan((byte)50);
+            Math.Abs(after.R - after.G).ShouldBeLessThan(25);
+            Math.Abs(after.R - after.B).ShouldBeLessThan(25);
+            after.R.ShouldBeGreaterThan((byte)40);
+        }
+        finally
+        {
+            ShadowDuskEffectLoader.IsBrowser = OperatingSystem.IsBrowser;
+            BrowserShaderCompilation.CompilerOverride = null;
+            BrowserShaderCompilation.Reset();
+            Gum.Wireframe.CustomSetPropertyOnRenderable.RenderTargetEffectResolver = null;
+            File.Delete(shaderPath);
+            if (service.IsInitialized)
+            {
+                service.Uninitialize();
+            }
+        }
+    }
+
+    // The compiled effect reaches every container that drew with the stand-in, wherever it is when the compiler
+    // becomes ready: here, not yet added to any layer.
+    [Fact]
+    public void InTheBrowser_AContainerAddedToTheLayersAfterTheCompilerIsReady_DrawsGray()
+    {
+        using ShadowDuskDeviceHost host = ShadowDuskDeviceHost.CreateOrSkip();
+        GumService service = new GumService();
+        string shaderPath = WriteGrayscaleFx();
+        DelayedCompiler compiler = BeginBrowserCompile();
+        try
+        {
+            service.Initialize(host.GraphicsDevice);
+            ContainerRuntime container = CreateRedContainer();
+            container.SourceShaderFile = shaderPath;
+            object? standIn = container.RenderTargetEffect;
+
+            compiler.FinishInitialization();
+            SpinWait.SpinUntil(() => !ReferenceEquals(container.RenderTargetEffect, standIn), TimeSpan.FromSeconds(5));
+            container.AddToManagers(service.SystemManagers, null);
+            container.UpdateLayout();
+            Color after = RenderAndSample(host.GraphicsDevice, service);
+
+            ShouldBeGray(after);
+        }
+        finally
+        {
+            EndBrowserCompile(shaderPath);
+            if (service.IsInitialized)
+            {
+                service.Uninitialize();
+            }
+        }
+    }
+
+    // Here, in the layers of a SystemManagers other than SystemManagers.Default.
+    [Fact]
+    public void InTheBrowser_AContainerInAnotherSystemManagers_DrawsGrayOnceTheCompilerIsReady()
+    {
+        using ShadowDuskDeviceHost host = ShadowDuskDeviceHost.CreateOrSkip();
+        GumService service = new GumService();
+        string shaderPath = WriteGrayscaleFx();
+        DelayedCompiler compiler = BeginBrowserCompile();
+        try
+        {
+            service.Initialize(host.GraphicsDevice);
+            SystemManagers other = new SystemManagers();
+            other.Initialize(host.GraphicsDevice);
+            ContainerRuntime container = CreateRedContainer();
+            container.AddToManagers(other, null);
+            container.UpdateLayout();
+            container.SourceShaderFile = shaderPath;
+            object? standIn = container.RenderTargetEffect;
+
+            compiler.FinishInitialization();
+            SpinWait.SpinUntil(() => !ReferenceEquals(container.RenderTargetEffect, standIn), TimeSpan.FromSeconds(5));
+            Color after = RenderAndSample(host.GraphicsDevice, other);
+
+            ShouldBeGray(after);
+        }
+        finally
+        {
+            EndBrowserCompile(shaderPath);
+            if (service.IsInitialized)
+            {
+                service.Uninitialize();
+            }
+        }
+    }
+
+    private static void ShouldBeGray(Color color)
+    {
+        Math.Abs(color.R - color.G).ShouldBeLessThan(25);
+        Math.Abs(color.R - color.B).ShouldBeLessThan(25);
+        color.R.ShouldBeGreaterThan((byte)40);
+    }
+
+    private static string WriteGrayscaleFx()
+    {
+        string shaderPath = Path.Combine(Path.GetTempPath(), "GumShadowDuskBrowser_" + Guid.NewGuid().ToString("N") + ".fx");
+        File.WriteAllText(shaderPath, GrayscaleFx);
+        return shaderPath;
+    }
+
+    private static DelayedCompiler BeginBrowserCompile()
+    {
+        DelayedCompiler compiler = new DelayedCompiler();
+        ShadowDuskEffectLoader.IsBrowser = () => true;
+        BrowserShaderCompilation.CompilerOverride = compiler;
+        BrowserShaderCompilation.Reset();
+        return compiler;
+    }
+
+    private static void EndBrowserCompile(string shaderPath)
+    {
+        ShadowDuskEffectLoader.IsBrowser = OperatingSystem.IsBrowser;
+        BrowserShaderCompilation.CompilerOverride = null;
+        BrowserShaderCompilation.Reset();
+        Gum.Wireframe.CustomSetPropertyOnRenderable.RenderTargetEffectResolver = null;
+        File.Delete(shaderPath);
+    }
+
+    private static ContainerRuntime CreateRedContainer(GumService service)
+    {
+        ContainerRuntime container = CreateRedContainer();
+        container.AddToManagers(service.SystemManagers, null);
+        container.UpdateLayout();
+        return container;
+    }
+
+    private static ContainerRuntime CreateRedContainer()
+    {
+        ContainerRuntime container = new();
+        container.Width = 64;
+        container.Height = 64;
+        container.IsRenderTarget = true;
+#pragma warning disable CS0618
+        ColoredRectangleRuntime red = new();
+#pragma warning restore CS0618
+        red.Width = 64;
+        red.Height = 64;
+        red.Color = Color.Red;
+        container.AddChild(red);
+        return container;
+    }
+
+    /// <summary>The desktop compiler, ready only once the test says so.</summary>
+    private sealed class DelayedCompiler : IShaderCompiler
+    {
+        private readonly ShadowDusk.Compiler.EffectCompiler _inner = new ShadowDusk.Compiler.EffectCompiler();
+        private readonly TaskCompletionSource<bool> _initialized = new TaskCompletionSource<bool>();
+
+        public void FinishInitialization() => _initialized.SetResult(true);
+
+        public Task InitializeAsync(CancellationToken cancellationToken = default) => _initialized.Task;
+
+        public Result<CompiledShader, ShaderError[]> Compile(string hlslSource, CompilerOptions options, CancellationToken cancellationToken = default) =>
+            _inner.Compile(hlslSource, options, cancellationToken);
+
+        public Task<Result<CompiledShader, ShaderError[]>> CompileAsync(string hlslSource, CompilerOptions options, CancellationToken cancellationToken = default) =>
+            _inner.CompileAsync(hlslSource, options, cancellationToken);
+    }
+
     // KNI 4.3 prints this when it loads an effect container older than its own, which is what ShadowDusk writes
     // for OpenGL unless the KNIFX version KNI loads is asked for (#8137).
     [Theory]
@@ -201,7 +391,10 @@ technique SpriteDrawing
         captured.ToString().ShouldNotContain("older version");
     }
 
-    private static Color RenderAndSample(GraphicsDevice graphicsDevice, GumService service)
+    private static Color RenderAndSample(GraphicsDevice graphicsDevice, GumService service) =>
+        RenderAndSample(graphicsDevice, service.SystemManagers);
+
+    private static Color RenderAndSample(GraphicsDevice graphicsDevice, SystemManagers managers)
     {
         using RenderTarget2D capture = new(graphicsDevice, CaptureSize, CaptureSize, false, SurfaceFormat.Color,
             DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
@@ -211,7 +404,7 @@ technique SpriteDrawing
         {
             graphicsDevice.SetRenderTarget(capture);
             graphicsDevice.Clear(Color.Black);
-            service.Renderer.Draw(service.SystemManagers);
+            managers.Renderer.Draw(managers);
         }
         graphicsDevice.SetRenderTarget(null);
 
