@@ -127,9 +127,7 @@ public class NewProjectDemoScreenHostTests : IDisposable
         service.UpdateHost(resolved, files, packagesAdded: true, screenCodeGenerated: false);
 
         string host = ReadHost(platform);
-        host.ShouldContain($"{receiver}.UseExpressions();", Case.Sensitive);
         host.ShouldContain($".ToGraphicalUiElement({receiver}.SystemManagers, addToManagers: false)", Case.Sensitive);
-        host.ShouldNotContain("GumService.Default.UseExpressions");
         host.ShouldNotContain("ToGraphicalUiElement(GumService.Default");
     }
 
@@ -220,43 +218,23 @@ public class NewProjectDemoScreenHostTests : IDisposable
         ReadHost(HostPlatform.MonoGame).ShouldNotContain("new DemoScreenGum()");
     }
 
+    // Gum.Shapes, KernSmith and Gum.Expressions set themselves up from the package reference (#9366).
     [Theory]
-    [InlineData(HostPlatform.MonoGame, new[]
-    {
-        "GumUI.UseKernSmith();",
-        "GumUI.UseExpressions();"
-    })]
-    [InlineData(HostPlatform.Kni, new[]
-    {
-        "GumUI.UseKernSmith();",
-        "GumUI.UseExpressions();"
-    })]
-    [InlineData(HostPlatform.Raylib, new[]
-    {
-        "GumUI.UseKernSmith();",
-        "GumUI.UseExpressions();"
-    })]
-    [InlineData(HostPlatform.SilkNet, new[] { "GumUI.UseExpressions();" })]
-    [InlineData(HostPlatform.Stride, new[] { "GumUI.UseExpressions();" })]
-    public void UpdateHost_AfterThePackagesAreAdded_InitializesEachOfThem(HostPlatform platform, string[] expectedLines)
+    [InlineData(HostPlatform.MonoGame)]
+    [InlineData(HostPlatform.Kni)]
+    [InlineData(HostPlatform.Raylib)]
+    [InlineData(HostPlatform.SilkNet)]
+    [InlineData(HostPlatform.Stride)]
+    public void UpdateHost_AfterThePackagesAreAdded_CallsNoAddOnThatSetsItselfUp(HostPlatform platform)
     {
         (NewProjectService service, ResolvedNewProject resolved, NewProjectFilesResult files) = Create(platform, packages: true);
 
         service.UpdateHost(resolved, files, packagesAdded: true, screenCodeGenerated: false);
 
         string host = ReadHost(platform);
-        foreach (string line in expectedLines)
-        {
-            host.ShouldContain(line);
-        }
-        // In the order the setup docs give, after Gum's own Initialize.
-        int previous = host.IndexOf(".Initialize(", StringComparison.Ordinal);
-        foreach (string line in expectedLines)
-        {
-            int index = host.IndexOf(line, StringComparison.Ordinal);
-            index.ShouldBeGreaterThan(previous);
-            previous = index;
-        }
+        host.ShouldNotContain("UseShapes");
+        host.ShouldNotContain("UseKernSmith");
+        host.ShouldNotContain("UseExpressions");
     }
 
     [Theory]
@@ -292,7 +270,7 @@ public class NewProjectDemoScreenHostTests : IDisposable
             IReadOnlyList<string> lines = PlatformHostContent.GetInitLines(new[] { package }, PlatformHostContent.GetGumReceiver(platform));
             if (RecommendedPackages.GetSourceImport(package) != null)
             {
-                // Sets itself up through its buildTransitive targets, so the host makes no call (#9367).
+                // Sets itself up through its buildTransitive targets, so the host makes no call (#9367, #9366).
                 lines.ShouldBeEmpty(package);
                 continue;
             }
@@ -331,7 +309,8 @@ public class NewProjectDemoScreenHostTests : IDisposable
 
         string host = ReadHost(HostPlatform.MonoGame);
         host.ShouldContain("new DemoScreenGum().AddToRoot();");
-        host.ShouldContain("GumUI.UseExpressions();");
+        host.ShouldContain("GraphicsProfile.HiDef"); // the packages were added and the host rewritten for them
+        host.ShouldNotContain("UseExpressions");
     }
 
     [Fact]
@@ -503,22 +482,11 @@ public class NewProjectDemoScreenHostTests : IDisposable
 
         List<string> expected = new() { "Initialize", "UseKeyboardDefaults", "UseGamepadDefaults" };
         IReadOnlyList<string> added = packages ? RecommendedPackages.For(platform) : Array.Empty<string>();
-        // The MonoGame and KNI ShadowDusk packages set themselves up (#9367); the others still need the call.
+        // The MonoGame and KNI ShadowDusk packages set themselves up (#9367), as do Gum.Shapes, KernSmith and Gum.Expressions
+        // (#9366); the other ShadowDusk packages still need the call.
         if (added.Any(package => package.Contains("ShadowDusk") && package is not ("Gum.MonoGame.ShadowDusk" or "Gum.KNI.ShadowDusk")))
         {
             expected.Add("UseShadowDusk");
-        }
-        if (added.Any(package => package.StartsWith("Gum.Shapes.")))
-        {
-            expected.Add("UseShapes");
-        }
-        if (added.Any(package => package.StartsWith("KernSmith.")))
-        {
-            expected.Add("UseKernSmith");
-        }
-        if (added.Contains("Gum.Expressions"))
-        {
-            expected.Add("UseExpressions");
         }
         if (platform != HostPlatform.Stride)
         {

@@ -39,6 +39,9 @@
 	<ProjectReference Include="..\..\..\GumCommon\GumCommon.csproj" />
 	<ProjectReference Include="..\..\..\MonoGameGum\KniGum\KniGum.csproj" />
 	<ProjectReference Include="..\..\..\Runtimes\GumShadowDusk\KniGum.ShadowDusk.csproj" />
+	<ProjectReference Include="..\..\..\Runtimes\GumShapes\KniGumShapes.csproj" />
+	<ProjectReference Include="..\..\..\Integrations\KernSmith\KernSmith.KniGum\KernSmith.KniGum.csproj" />
+	<ProjectReference Include="..\..\..\Runtimes\GumExpressions\GumExpressions.csproj" />
   </ItemGroup>
 
 </Project>

@@ -1,0 +1,58 @@
+using System;
+using KernSmith;
+using KernSmith.Gum;
+using KernSmith.Rasterizer;
+using KernSmith.Output;
+using RenderingLibrary.Graphics.Fonts;
+using Shouldly;
+using Xunit;
+
+namespace RaylibGum.Tests.Renderables;
+
+/// <summary>
+/// KernSmith's default backend (FreeType) is native code and cannot run in the browser, so with no backend argument the
+/// browser uses StbTrueType, which every KernSmith package references (#9366). <see cref="GumFontGenerator.IsBrowserPlatform"/>
+/// stands in for <see cref="OperatingSystem.IsBrowser"/>, which a desktop test run never sees as true.
+/// </summary>
+public class GumFontGeneratorBrowserDefaultTests : IDisposable
+{
+    private readonly Func<bool> _previousIsBrowserPlatform = GumFontGenerator.IsBrowserPlatform;
+
+    public void Dispose() => GumFontGenerator.IsBrowserPlatform = _previousIsBrowserPlatform;
+
+    [Fact]
+    public void SelectBackend_OffBrowser_ReturnsNullForThePlatformDefault()
+    {
+        GumFontGenerator.IsBrowserPlatform = () => false;
+
+        GumFontGenerator.SelectBackend().ShouldBeNull();
+    }
+
+    [Fact]
+    public void SelectBackend_InTheBrowser_ReturnsStbTrueType()
+    {
+        GumFontGenerator.IsBrowserPlatform = () => true;
+
+        GumFontGenerator.SelectBackend().ShouldBe(RasterizerBackend.StbTrueType);
+    }
+
+    [Fact]
+    public void Generate_InTheBrowserWithNoBackend_RasterizesThroughStbTrueType()
+    {
+        GumFontGenerator.IsBrowserPlatform = () => true;
+
+        BmFontResult result = GumFontGenerator.Generate(new BmfcSave { FontName = "Arial", FontSize = 18, Ranges = "65" });
+
+        result.Model.Characters.ShouldContain(character => character.Id == 'A');
+        RasterizerFactory.IsRegistered(RasterizerBackend.StbTrueType).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Generate_WithExplicitStbTrueType_RasterizesWithNoExtraPackage()
+    {
+        BmFontResult result = GumFontGenerator.Generate(
+            new BmfcSave { FontName = "Arial", FontSize = 18, Ranges = "65" }, RasterizerBackend.StbTrueType);
+
+        result.Model.Characters.ShouldContain(character => character.Id == 'A');
+    }
+}

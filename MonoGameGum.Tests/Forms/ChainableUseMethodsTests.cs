@@ -15,8 +15,9 @@ namespace MonoGameGum.Tests.Forms;
 
 /// <summary>
 /// Every <c>Use...</c> call returns the host's concrete <c>GumService</c>, so the calls chain (#7765):
-/// <c>GumUI.UseKeyboardDefaults().UseGamepadDefaults().UseExpressions()</c>.
+/// <c>GumUI.UseKeyboardDefaults().UseGamepadDefaults()</c>. The obsolete add-on calls still chain (#9366).
 /// </summary>
+#pragma warning disable CS0618 // The obsolete UseExpressions a game may still call.
 public class ChainableUseMethodsTests : BaseTestClass
 {
     private readonly Func<StateSave, string, string?, GraphicalUiElement?, object?>? _savedExpression =
@@ -59,13 +60,14 @@ public class ChainableUseMethodsTests : BaseTestClass
     }
 
     [Fact]
-    public void UseExpressions_EnablesTheEvaluator()
+    public void UseExpressions_IsObsoleteAndDoesNothing()
     {
         ElementSaveExtensions.CustomEvaluateExpression = null;
 
         Service.UseExpressions();
 
-        ElementSaveExtensions.CustomEvaluateExpression.ShouldNotBeNull();
+        // Referencing Gum.Expressions sets it up (#9366); this project imports no targets, so nothing does here.
+        ElementSaveExtensions.CustomEvaluateExpression.ShouldBeNull();
     }
 
     [Fact]
@@ -86,6 +88,7 @@ public class ChainableUseMethodsTests : BaseTestClass
             .UseGamepadDefaults()
             .UseSingleThreadedAsync()
             .UseExpressions();
+#pragma warning restore CS0618
 
         result.ShouldBeSameAs(Service);
     }

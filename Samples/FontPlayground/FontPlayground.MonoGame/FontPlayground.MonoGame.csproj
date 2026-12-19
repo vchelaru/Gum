@@ -18,4 +18,6 @@
   <ItemGroup>
     <Compile Include="..\Shared\FontPlaygroundScreen.cs" Link="FontPlaygroundScreen.cs" />
   </ItemGroup>
+  <!-- A ProjectReference does not import a package's buildTransitive targets; this adds KernSmith's self-setup (#9366). -->
+  <Import Project="..\..\..\Integrations\KernSmith\build\KernSmithGum.AutoRegister.targets" />
 </Project>

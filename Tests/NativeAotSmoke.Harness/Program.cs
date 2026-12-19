@@ -4,7 +4,6 @@ using Gum;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
-using Gum.Expressions;
 using Gum.Forms;
 using Gum.Forms.Controls;
 using Gum.GueDeriving;
@@ -178,7 +177,7 @@ try
             $"Native AOT - expected X = 9 and Y = 9, got X = {referenceVisual.X} and Y = {referenceVisual.Y}.");
     }
 
-    // KernSmith finds its FreeType rasterizer by reflection, which Native AOT trims. A failed rasterizer
+    // KernSmith set itself up with no UseKernSmith() call (#9366). It finds its FreeType rasterizer by reflection, which Native AOT trims. A failed rasterizer
     // makes the text fall back to another font that still draws, so check the font is from KernSmith's atlas.
     TextRuntime kernSmithText = new TextRuntime { FontSize = 37, Text = "KernSmith" };
     Texture2D? kernSmithTexture = kernSmithText.Typeface?.Texture;
@@ -187,14 +186,14 @@ try
         || !kernSmithCreator.AtlasPages.Contains(kernSmithTexture))
     {
         throw new InvalidOperationException(
-            "Text with UseKernSmith() did not use a KernSmith atlas font under Native AOT " +
+            "Text did not use a KernSmith atlas font under Native AOT " +
             "(is the rasterizer backend registered?).");
     }
 
     // Gum.Expressions arithmetic under Native AOT. Its operators once ran through `dynamic`, whose C# runtime
     // binder throws under Native AOT, so every arithmetic row failed in an AOT game and kept its stored value.
-    // Mixed int/float operands and a unary sign cover the typed operator paths.
-    GumExpressionService.Initialize();
+    // Mixed int/float operands and a unary sign cover the typed operator paths. The package set itself up with no
+    // GumExpressionService.Initialize() or UseExpressions() call (#9366).
     ComponentSave expressionComponent = new ComponentSave { Name = "AotExpressionComponent", BaseType = "Container" };
     StateSave expressionDefaultState = new StateSave { Name = "Default", ParentContainer = expressionComponent };
     foreach ((string variableName, float variableValue) in new[] { ("Progress", 4f), ("X", 0f), ("Y", 0f), ("Width", 0f) })
@@ -225,13 +224,15 @@ try
     }
 
     ShadowDuskCheck.Run(game, "GumProject/GumProject.gumj");
+    AddOnChecks.Run(game, Gum.Managers.ObjectFinder.Self.GumProjectSave
+        ?? throw new InvalidOperationException("The second Initialize left no project loaded."));
 
     Console.WriteLine(
         "[native-aot-smoke] PASS: GumService.Initialize loaded a real .gumj project " +
         $"({loadedProject.StandardElements.Count} standard element(s), {loadedProject.Components.Count} component(s)) " +
         "under Native AOT with a real GraphicsDevice, built a registered runtime type reflectively, " +
         "applied a Behavior-declared FormsProperty onto a live Forms control reflectively, rasterized a KernSmith font, " +
-        "and drew a ShadowDusk shader with no UseShadowDusk() call.");
+        "drew a ShadowDusk shader and an Apos shape, and evaluated expressions, with no Use...() setup call.");
     return 0;
 }
 catch (Exception ex)
@@ -249,7 +250,13 @@ sealed class SmokeGame : Game
 
     public SmokeGame()
     {
-        _graphics = new GraphicsDeviceManager(this);
+        _graphics = new GraphicsDeviceManager(this)
+        {
+            // Gum.Shapes (Apos.Shapes) needs HiDef.
+            GraphicsProfile = GraphicsProfile.HiDef,
+            PreferredBackBufferWidth = AddOnChecks.Width,
+            PreferredBackBufferHeight = AddOnChecks.Height,
+        };
         Content.RootDirectory = "Content";
     }
 
@@ -259,7 +266,6 @@ sealed class SmokeGame : Game
         Window.Position = new Point(-20000, -20000);
         base.Initialize();
         LoadedProject = GumService.Default.Initialize(this, "GumProject/GumProject.gumj");
-        GumService.Default.UseKernSmith();
     }
 
     protected override void Draw(GameTime gameTime)

@@ -18,7 +18,8 @@ namespace Gum.Presentation.Tests;
 /// <summary>
 /// The New Project dialog with the recommended packages, against the real <see cref="NewProjectService"/> (only adding packages,
 /// restoring and codegen are faked): the MonoGame and KNI ShadowDusk packages set themselves up, so the host makes no
-/// UseShadowDusk() call; raylib's still needs it (#9367).
+/// UseShadowDusk() call; raylib's still needs it (#9367). Gum.Shapes, KernSmith and Gum.Expressions set themselves up on
+/// every platform, so the host calls none of them (#9366).
 /// </summary>
 public class NewProjectDialogShadowDuskHostTests : IDisposable
 {
@@ -66,8 +67,12 @@ public class NewProjectDialogShadowDuskHostTests : IDisposable
 
         viewModel.ErrorMessage.ShouldBe(string.Empty);
         string host = File.ReadAllText(Path.Combine(_folder, "Game", hostFile));
-        host.ShouldContain("GumUI.UseExpressions();"); // the packages were added and the host rewritten for them
+        // The packages were added and the host rewritten for them: Shapes' HiDef line, or raylib's ShadowDusk call.
+        (host.Contains("GraphicsProfile.HiDef") || host.Contains("GumUI.UseShadowDusk();")).ShouldBeTrue();
         host.Contains("UseShadowDusk").ShouldBe(expectsCall);
+        host.ShouldNotContain("UseShapes");
+        host.ShouldNotContain("UseKernSmith");
+        host.ShouldNotContain("UseExpressions");
     }
 
     private class OkRestore : IRestoreRunner

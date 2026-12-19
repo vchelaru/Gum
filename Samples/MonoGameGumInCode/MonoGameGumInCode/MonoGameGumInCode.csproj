@@ -89,7 +89,10 @@
     <Exec Command="dotnet tool restore" />
   </Target>
 
-  <!-- A ProjectReference does not import the ShadowDusk package's buildTransitive targets, so import the part that
-       adds its module initializer here; a game referencing the NuGet package gets it automatically (#9367). -->
+  <!-- A ProjectReference does not import a package's buildTransitive targets, so import the part that adds each add-on's
+       module initializer here; a game referencing the NuGet packages gets them automatically (#9367, #9366). -->
   <Import Project="..\..\..\Runtimes\GumShadowDusk\build\GumShadowDusk.AutoRegister.targets" />
+  <Import Project="..\..\..\Runtimes\GumShapes\build\GumShapes.AutoRegister.targets" />
+  <!-- A ProjectReference does not import a package's buildTransitive targets; this adds KernSmith's self-setup (#9366). -->
+  <Import Project="..\..\..\Integrations\KernSmith\build\KernSmithGum.AutoRegister.targets" />
 </Project>

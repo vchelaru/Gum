@@ -33,8 +33,7 @@ public static class Program
 
         GumUI.UseGamepadDefaults();
 
-        // KernSmith generates a font for any (family, size, style) on demand.
-        GumUI.UseKernSmith();
+        // KernSmith (set up by referencing it) generates a font for any (family, size, style) on demand.
 
         FontPlaygroundScreen.Build(GumUI.Root);
 

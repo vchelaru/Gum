@@ -33,6 +33,7 @@
     <ProjectReference Include="..\..\Integrations\KernSmith\KernSmith.MonoGameGum\KernSmith.MonoGameGum.csproj" />
     <ProjectReference Include="..\..\Runtimes\GumExpressions\GumExpressions.csproj" />
     <ProjectReference Include="..\..\Runtimes\GumShadowDusk\MonoGameGum.ShadowDusk.csproj" />
+    <ProjectReference Include="..\..\Runtimes\GumShapes\MonoGameGumShapes.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -41,7 +42,10 @@
     </None>
   </ItemGroup>
 
-  <!-- What the ShadowDusk package's buildTransitive targets adds to a game: the module initializer that sets it up (#9367). -->
+  <!-- What each package's buildTransitive targets adds to a game: the module initializer that sets it up (#9367, #9366). -->
   <Import Project="..\..\Runtimes\GumShadowDusk\build\GumShadowDusk.AutoRegister.targets" />
+  <Import Project="..\..\Runtimes\GumShapes\build\GumShapes.AutoRegister.targets" />
+  <Import Project="..\..\Integrations\KernSmith\build\KernSmithGum.AutoRegister.targets" />
+  <Import Project="..\..\Runtimes\GumExpressions\build\Gum.Expressions.targets" />
 
 </Project>

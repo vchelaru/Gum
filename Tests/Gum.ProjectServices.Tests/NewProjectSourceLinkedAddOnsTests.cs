@@ -116,10 +116,11 @@ public class NewProjectSourceLinkedAddOnsTests : BaseTestClass
 
         result.Files.Success.ShouldBeTrue(result.Files.ErrorMessage);
         string host = File.ReadAllText(Path.Combine(game, "Game1.cs"));
-        host.ShouldContain("GumUI.UseShapes();");
-        host.ShouldContain("GumUI.UseKernSmith();");
-        host.ShouldContain("GumUI.UseExpressions();");
-        // The MonoGame ShadowDusk package sets itself up (#9367).
+        // Every MonoGame add-on sets itself up: ShadowDusk (#9367), Gum.Shapes, KernSmith and Gum.Expressions (#9366).
+        host.ShouldContain("GraphicsProfile.HiDef");
+        host.ShouldNotContain("UseShapes");
+        host.ShouldNotContain("UseKernSmith");
+        host.ShouldNotContain("UseExpressions");
         host.ShouldNotContain("UseShadowDusk");
     }
 
@@ -144,15 +145,36 @@ public class NewProjectSourceLinkedAddOnsTests : BaseTestClass
         List<string> imports = csproj.Root!.Elements("Import")
             .Select(element => Path.GetFullPath(Path.Combine(game, element.Attribute("Project")!.Value.Replace('\\', Path.DirectorySeparatorChar))))
             .ToList();
-        string expected = Path.GetFullPath(Path.Combine(_checkout, "Runtimes", "GumShadowDusk", "build", "GumShadowDusk.AutoRegister.targets"));
-        if (expectImport)
+        string shadowDusk = Path.GetFullPath(Path.Combine(_checkout, "Runtimes", "GumShadowDusk", "build", "GumShadowDusk.AutoRegister.targets"));
+        imports.Contains(shadowDusk).ShouldBe(expectImport);
+        File.Exists(shadowDusk).ShouldBeTrue();
+    }
+
+    // Gum.Shapes, KernSmith and Gum.Expressions set themselves up through their targets on every platform (#9366), so each
+    // linked add-on's targets is imported, once, and exists in the checkout.
+    [Theory]
+    [InlineData("monogame", new[] { "GumShapes.AutoRegister.targets", "KernSmithGum.AutoRegister.targets", "Gum.Expressions.targets" })]
+    [InlineData("kni", new[] { "GumShapes.AutoRegister.targets", "KernSmithGum.AutoRegister.targets", "Gum.Expressions.targets" })]
+    [InlineData("raylib", new[] { "KernSmithGum.AutoRegister.targets", "Gum.Expressions.targets" })]
+    public async Task Execute_SourceLinkedWithAddOns_ImportsEachSelfSettingUpAddOnsTargets(string platform, string[] expectedFiles)
+    {
+        NewProjectService service = CreateService();
+        string game = Path.Combine(_folder, "AddOnImports_" + platform);
+
+        NewProjectResult result = await service.ExecuteAsync(new NewProjectRequest
         {
-            imports.ShouldBe(new[] { expected });
-            File.Exists(expected).ShouldBeTrue();
-        }
-        else
+            Path = game, Platform = platform, Template = "empty", Restore = false, SourceLinked = true, IncludeRecommendedPackages = true
+        }, null, CancellationToken.None);
+
+        result.Files.Success.ShouldBeTrue(result.Files.ErrorMessage);
+        System.Xml.Linq.XDocument csproj = System.Xml.Linq.XDocument.Load(result.Files.CsprojPath!);
+        List<string> imports = csproj.Root!.Elements("Import")
+            .Select(element => Path.GetFullPath(Path.Combine(game, element.Attribute("Project")!.Value.Replace('\\', Path.DirectorySeparatorChar))))
+            .ToList();
+        foreach (string file in expectedFiles)
         {
-            imports.ShouldBeEmpty();
+            string import = imports.Single(path => Path.GetFileName(path) == file);
+            File.Exists(import).ShouldBeTrue(import);
         }
     }
 

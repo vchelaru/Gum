@@ -15,4 +15,6 @@
     <ProjectReference Include="..\..\..\MonoGameGum\MonoGameGum.csproj" />
     <ProjectReference Include="..\..\..\Integrations\KernSmith\KernSmith.MonoGameGum\KernSmith.MonoGameGum.csproj" />
   </ItemGroup>
+  <!-- A ProjectReference does not import a package's buildTransitive targets; this adds KernSmith's self-setup (#9366). -->
+  <Import Project="..\..\..\Integrations\KernSmith\build\KernSmithGum.AutoRegister.targets" />
 </Project>

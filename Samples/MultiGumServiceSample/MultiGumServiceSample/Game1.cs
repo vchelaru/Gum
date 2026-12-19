@@ -53,9 +53,8 @@ public class Game1 : Game
         _gameProject = _gameUi.Initialize(this, "Game/Game.gumj")!;
         _editorProject = _editorUi.Initialize(this, "Editor/Editor.gumj")!;
 
-        // Needed for shapes (rounded rectangles, circles). It takes the GraphicsDevice from the
-        // service it is called on, so it runs after Initialize. One call serves both services.
-        _gameUi.UseShapes();
+        // Referencing Gum.Shapes.MonoGame sets up shapes (rounded rectangles, circles) on the first service's
+        // GraphicsDevice; both services share it.
 
         _gameUi.SystemManagers.Renderer.Camera.X = InitialGameCameraX;
 

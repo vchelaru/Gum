@@ -78,14 +78,16 @@ public abstract class ChainableUseMethodsTestsBase<TService> : IDisposable
     }
 
     [Fact]
-    public void UseExpressions_ReturnsTheSameServiceAndEnablesTheEvaluator()
+    public void UseExpressions_ReturnsTheSameServiceAndDoesNothing()
     {
         ElementSaveExtensions.CustomEvaluateExpression = null;
 
+#pragma warning disable CS0618 // Obsolete: referencing Gum.Expressions sets it up (#9366); no targets are imported here.
         TService result = Service.UseExpressions();
+#pragma warning restore CS0618
 
         result.ShouldBeSameAs(Service);
-        ElementSaveExtensions.CustomEvaluateExpression.ShouldNotBeNull();
+        ElementSaveExtensions.CustomEvaluateExpression.ShouldBeNull();
     }
 
     [Fact]
@@ -97,8 +99,7 @@ public abstract class ChainableUseMethodsTestsBase<TService> : IDisposable
             .UseKeyboardDefaults()
             .UseGamepadDefaults()
             .UseSingleThreadedAsync()
-            .UseShadowDusk()
-            .UseExpressions();
+            .UseShadowDusk();
 
         result.ShouldBeSameAs(Service);
     }

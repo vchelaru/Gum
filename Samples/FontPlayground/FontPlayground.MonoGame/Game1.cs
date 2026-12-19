@@ -69,9 +69,8 @@ public class Game1 : Game
 
         GumUI.UseGamepadDefaults();
 
-        // Wire up KernSmith so any TextRuntime can get a font for any (family, size, style)
+        // Referencing KernSmith sets it up, so any TextRuntime can get a font for any (family, size, style)
         // without a .fnt file on disk. This is what makes the live preview re-render work.
-        GumUI.UseKernSmith();
 
         FontPlaygroundScreen.Build(GumUI.Root);
 
