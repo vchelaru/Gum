@@ -118,8 +118,6 @@ Add the package to the game's csproj, at the same version as your other Gum pack
 
 Code that reads token values itself changes too: `DesignTokenFileSet` and `RuntimeDesignTokens` are in the package (same `GumRuntime` namespace), the `AmberIndex` library they use comes with the package instead of the core runtime, and `DesignTokenFileSet.CustomGetCurrent` is now `DesignTokenValues.CustomGetCurrent`, which returns an `IDesignTokenValues`.
 
-A game that uses no design tokens no longer carries the token reader and its dependency.
-
 Unity has no NuGet, so the Gum Unity package includes design tokens and `GumRenderer` turns them on. A Unity script that calls `GumService.Default.Initialize` itself calls `GumRuntime.RuntimeDesignTokens.Register();` first.
 
 ## Forms
