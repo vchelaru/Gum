@@ -199,7 +199,116 @@ technique SpriteDrawing
         }
     }
 
+    // The compiled effect reaches every container that drew with the stand-in, wherever it is when the compiler
+    // becomes ready: here, not yet added to any layer.
+    [Fact]
+    public void InTheBrowser_AContainerAddedToTheLayersAfterTheCompilerIsReady_DrawsGray()
+    {
+        using ShadowDuskDeviceHost host = ShadowDuskDeviceHost.CreateOrSkip();
+        GumService service = new GumService();
+        string shaderPath = WriteGrayscaleFx();
+        DelayedCompiler compiler = BeginBrowserCompile();
+        try
+        {
+            service.Initialize(host.GraphicsDevice);
+            ContainerRuntime container = CreateRedContainer();
+            container.SourceShaderFile = shaderPath;
+            object? standIn = container.RenderTargetEffect;
+
+            compiler.FinishInitialization();
+            SpinWait.SpinUntil(() => !ReferenceEquals(container.RenderTargetEffect, standIn), TimeSpan.FromSeconds(5));
+            container.AddToManagers(service.SystemManagers, null);
+            container.UpdateLayout();
+            Color after = RenderAndSample(host.GraphicsDevice, service);
+
+            ShouldBeGray(after);
+        }
+        finally
+        {
+            EndBrowserCompile(shaderPath);
+            if (service.IsInitialized)
+            {
+                service.Uninitialize();
+            }
+        }
+    }
+
+    // Here, in the layers of a SystemManagers other than SystemManagers.Default.
+    [Fact]
+    public void InTheBrowser_AContainerInAnotherSystemManagers_DrawsGrayOnceTheCompilerIsReady()
+    {
+        using ShadowDuskDeviceHost host = ShadowDuskDeviceHost.CreateOrSkip();
+        GumService service = new GumService();
+        string shaderPath = WriteGrayscaleFx();
+        DelayedCompiler compiler = BeginBrowserCompile();
+        try
+        {
+            service.Initialize(host.GraphicsDevice);
+            SystemManagers other = new SystemManagers();
+            other.Initialize(host.GraphicsDevice);
+            ContainerRuntime container = CreateRedContainer();
+            container.AddToManagers(other, null);
+            container.UpdateLayout();
+            container.SourceShaderFile = shaderPath;
+            object? standIn = container.RenderTargetEffect;
+
+            compiler.FinishInitialization();
+            SpinWait.SpinUntil(() => !ReferenceEquals(container.RenderTargetEffect, standIn), TimeSpan.FromSeconds(5));
+            Color after = RenderAndSample(host.GraphicsDevice, other);
+
+            ShouldBeGray(after);
+        }
+        finally
+        {
+            EndBrowserCompile(shaderPath);
+            if (service.IsInitialized)
+            {
+                service.Uninitialize();
+            }
+        }
+    }
+
+    private static void ShouldBeGray(Color color)
+    {
+        Math.Abs(color.R - color.G).ShouldBeLessThan(25);
+        Math.Abs(color.R - color.B).ShouldBeLessThan(25);
+        color.R.ShouldBeGreaterThan((byte)40);
+    }
+
+    private static string WriteGrayscaleFx()
+    {
+        string shaderPath = Path.Combine(Path.GetTempPath(), "GumShadowDuskBrowser_" + Guid.NewGuid().ToString("N") + ".fx");
+        File.WriteAllText(shaderPath, GrayscaleFx);
+        return shaderPath;
+    }
+
+    private static DelayedCompiler BeginBrowserCompile()
+    {
+        DelayedCompiler compiler = new DelayedCompiler();
+        ShadowDuskEffectLoader.IsBrowser = () => true;
+        BrowserShaderCompilation.CompilerOverride = compiler;
+        BrowserShaderCompilation.Reset();
+        return compiler;
+    }
+
+    private static void EndBrowserCompile(string shaderPath)
+    {
+        ShadowDuskEffectLoader.IsBrowser = OperatingSystem.IsBrowser;
+        BrowserShaderCompilation.CompilerOverride = null;
+        BrowserShaderCompilation.Reset();
+        Gum.Wireframe.CustomSetPropertyOnRenderable.RenderTargetEffectResolver = null;
+        File.Delete(shaderPath);
+    }
+
     private static ContainerRuntime CreateRedContainer(GumService service)
+    {
+        ContainerRuntime container = CreateRedContainer();
+        container.AddToManagers(service.SystemManagers, null);
+        container.UpdateLayout();
+        return container;
+    }
+
+    private static ContainerRuntime CreateRedContainer()
     {
         ContainerRuntime container = new();
         container.Width = 64;
@@ -212,8 +321,6 @@ technique SpriteDrawing
         red.Height = 64;
         red.Color = Color.Red;
         container.AddChild(red);
-        container.AddToManagers(service.SystemManagers, null);
-        container.UpdateLayout();
         return container;
     }
 
@@ -284,7 +391,10 @@ technique SpriteDrawing
         captured.ToString().ShouldNotContain("older version");
     }
 
-    private static Color RenderAndSample(GraphicsDevice graphicsDevice, GumService service)
+    private static Color RenderAndSample(GraphicsDevice graphicsDevice, GumService service) =>
+        RenderAndSample(graphicsDevice, service.SystemManagers);
+
+    private static Color RenderAndSample(GraphicsDevice graphicsDevice, SystemManagers managers)
     {
         using RenderTarget2D capture = new(graphicsDevice, CaptureSize, CaptureSize, false, SurfaceFormat.Color,
             DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
@@ -294,7 +404,7 @@ technique SpriteDrawing
         {
             graphicsDevice.SetRenderTarget(capture);
             graphicsDevice.Clear(Color.Black);
-            service.Renderer.Draw(service.SystemManagers);
+            managers.Renderer.Draw(managers);
         }
         graphicsDevice.SetRenderTarget(null);
 

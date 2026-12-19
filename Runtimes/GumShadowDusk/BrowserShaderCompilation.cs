@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Microsoft.Xna.Framework.Graphics;
-using RenderingLibrary;
 using RenderingLibrary.Content;
 using RenderingLibrary.Graphics;
 using ShadowDusk.Core;
@@ -133,37 +132,15 @@ internal static class BrowserShaderCompilation
             }
         }
 
-        Renderer? renderer = SystemManagers.Default?.Renderer;
-        if (renderer != null)
+        // Every container holding a stand-in got it from its SourceShaderFile, so this reaches each one wherever it
+        // is: in no layer yet, or in another SystemManagers. A stand-in is left undisposed, so one that code copied
+        // elsewhere still draws, unshaded.
+        foreach (IRenderTargetRenderable owner in ShaderParameterVariables.GetOwnersWithShaderFile())
         {
-            foreach (Layer layer in renderer.Layers)
+            if (owner.RenderTargetEffect is Effect current && replacements.TryGetValue(current, out Effect? effect))
             {
-                foreach (IRenderableIpso renderable in layer.Renderables)
-                {
-                    Replace(renderable, replacements);
-                }
+                owner.RenderTargetEffect = effect;
             }
-        }
-
-        foreach (Effect standIn in replacements.Keys)
-        {
-            standIn.Dispose();
-        }
-    }
-
-    private static void Replace(IRenderableIpso renderable, Dictionary<Effect, Effect> replacements)
-    {
-        // A layer holds the GraphicalUiElement; the effect sits on the renderable it wraps.
-        object? owner = renderable is IHasRenderableComponent wrapper ? wrapper.RenderableComponent : renderable;
-        if (owner is IRenderTargetRenderable renderTarget
-            && renderTarget.RenderTargetEffect is Effect current
-            && replacements.TryGetValue(current, out Effect? effect))
-        {
-            renderTarget.RenderTargetEffect = effect;
-        }
-        foreach (IRenderableIpso child in renderable.Children)
-        {
-            Replace(child, replacements);
         }
     }
 }

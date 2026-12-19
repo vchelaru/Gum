@@ -74,8 +74,6 @@ public class ShaderBrowserTests : IClassFixture<GumBrowserFixture>
             throw new InvalidOperationException($"{name} is not on screen: {bounds}");
         }
         _output.WriteLine($"{name}: {bounds}");
-        {
-        }
         byte[] png = await _browser.Page.ScreenshotAsync(new PageScreenshotOptions
         {
             Clip = new Clip { X = (float)bounds.CenterX, Y = (float)bounds.CenterY, Width = 1, Height = 1 },

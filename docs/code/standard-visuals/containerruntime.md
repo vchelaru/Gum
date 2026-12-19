@@ -144,6 +144,10 @@ Available in January 2027, or now if building Gum from source. Before this, Mono
 
 KNI and MonoGame web builds compile shaders in the browser with no extra setup. The browser compiler loads in the background the first time a shader loads, so a container draws without its shader for a moment, then with it.
 
+{% hint style="info" %}
+Shader compiling in web builds is available in January 2027, or now if building Gum from source.
+{% endhint %}
+
 A game that references the ShadowDusk project from Gum source instead of the package also adds this line to its `.csproj`, because a project reference does not apply the package's build files:
 
 ```xml

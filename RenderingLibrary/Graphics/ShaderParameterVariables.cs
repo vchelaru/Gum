@@ -144,6 +144,23 @@ public static class ShaderParameterVariables
         _layers.TryGetValue(owner, out Layer? layer) ? layer.ShaderFile : null;
 
     /// <summary>
+    /// Every live container that currently has a shader file, wherever it is: in any layer of any
+    /// SystemManagers, or in none. Lets a shader that finishes loading late reach each container using it.
+    /// </summary>
+    public static List<IRenderTargetRenderable> GetOwnersWithShaderFile()
+    {
+        List<IRenderTargetRenderable> owners = new List<IRenderTargetRenderable>();
+        foreach (KeyValuePair<IRenderTargetRenderable, Layer> pair in _layers)
+        {
+            if (pair.Value.ShaderFile != null)
+            {
+                owners.Add(pair.Key);
+            }
+        }
+        return owners;
+    }
+
+    /// <summary>
     /// Assigns the legacy <c>ShaderParameters</c> text with <see cref="ShaderParameterText.Assign"/>, then
     /// lays the container's variables over it. Returns the same message <c>Assign</c> does.
     /// </summary>
