@@ -13,6 +13,9 @@ namespace Gum;
 /// </summary>
 internal static class ShadowDuskEffectLoader
 {
+    /// <summary>Whether the game runs in a browser, where ShadowDusk compiles with its WASM compiler. A seam for tests.</summary>
+    internal static Func<bool> IsBrowser = OperatingSystem.IsBrowser;
+
     private static bool IsSksl(string name) => name.EndsWith(".sksl", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
@@ -43,10 +46,29 @@ internal static class ShadowDuskEffectLoader
             return null;
         }
 
+        IShaderCompiler compiler;
+#if !FNA
+        // FNA web builds are not supported yet; its SpriteEffect, the stand-in, is internal.
+        if (IsBrowser())
+        {
+            // The browser compiler loads its WASM modules asynchronously, and this load cannot wait for them.
+            BrowserShaderCompilation.StartInitialization();
+            if (!BrowserShaderCompilation.IsReady)
+            {
+                return BrowserShaderCompilation.Defer(graphicsDevice, name, text, target, profile);
+            }
+            compiler = BrowserShaderCompilation.Compiler;
+        }
+        else
+#endif
+        {
+            compiler = new EffectCompiler();
+        }
+
         // SourceFileName makes a relative #include resolve next to the shader.
         ReportingIncludeResolver includes = new ReportingIncludeResolver(name);
         Result<CompiledShader, ShaderError[]> result = ShaderConverter.Compile(
-            new EffectCompiler(),
+            compiler,
             text,
             new CompilerOptions { Target = target, Profile = profile, SourceFileName = name, IncludeResolver = includes },
             name);

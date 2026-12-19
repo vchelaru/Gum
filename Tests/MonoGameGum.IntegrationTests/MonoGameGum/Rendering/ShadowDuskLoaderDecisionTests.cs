@@ -1,6 +1,9 @@
 using System;
+using System.Threading;
+using System.Threading.Tasks;
 using Gum;
 using Shouldly;
+using ShadowDusk.Compiler;
 using ShadowDusk.Core;
 using Xunit;
 
@@ -39,6 +42,68 @@ technique T { pass P0 { PixelShader = compile ps_3_0 MainPS(); } };
 
         ShadowDuskEffectLoader.CanLoad(sksl, "Tint.sksl").ShouldBeTrue();
         ShadowDuskEffectLoader.CanLoad(sksl, "Tint.txt").ShouldBeFalse();
+    }
+
+    [Fact]
+    public void TryLoad_InTheBrowser_CompilesWithTheBrowserCompiler()
+    {
+        RecordingCompiler browserCompiler = new RecordingCompiler();
+        ShadowDuskEffectLoader.IsBrowser = () => true;
+        BrowserShaderCompilation.CompilerOverride = browserCompiler;
+        BrowserShaderCompilation.Reset();
+        try
+        {
+            // The recording compiler is ready at once, so the load compiles instead of waiting.
+            Should.Throw<InvalidOperationException>(
+                () => ShadowDuskEffectLoader.TryLoad(null!, "broken", BrokenFx, PlatformTarget.OpenGL));
+
+            browserCompiler.CompileCount.ShouldBe(1);
+        }
+        finally
+        {
+            ShadowDuskEffectLoader.IsBrowser = OperatingSystem.IsBrowser;
+            BrowserShaderCompilation.CompilerOverride = null;
+            BrowserShaderCompilation.Reset();
+        }
+    }
+
+    [Fact]
+    public void TryLoad_OnDesktop_DoesNotUseTheBrowserCompiler()
+    {
+        RecordingCompiler browserCompiler = new RecordingCompiler();
+        BrowserShaderCompilation.CompilerOverride = browserCompiler;
+        BrowserShaderCompilation.Reset();
+        try
+        {
+            Should.Throw<InvalidOperationException>(
+                () => ShadowDuskEffectLoader.TryLoad(null!, "broken", BrokenFx, PlatformTarget.OpenGL));
+
+            browserCompiler.CompileCount.ShouldBe(0);
+        }
+        finally
+        {
+            BrowserShaderCompilation.CompilerOverride = null;
+            BrowserShaderCompilation.Reset();
+        }
+    }
+
+    /// <summary>The desktop compiler, counting the compiles that reach it.</summary>
+    private sealed class RecordingCompiler : IShaderCompiler
+    {
+        private readonly EffectCompiler _inner = new EffectCompiler();
+
+        public int CompileCount { get; private set; }
+
+        public Task InitializeAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public Result<CompiledShader, ShaderError[]> Compile(string hlslSource, CompilerOptions options, CancellationToken cancellationToken = default)
+        {
+            CompileCount++;
+            return _inner.Compile(hlslSource, options, cancellationToken);
+        }
+
+        public Task<Result<CompiledShader, ShaderError[]>> CompileAsync(string hlslSource, CompilerOptions options, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Compile(hlslSource, options, cancellationToken));
     }
 
     [Fact]
