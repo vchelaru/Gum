@@ -20,7 +20,7 @@ namespace MonoGameGum.Tests.Runtimes;
 
 /// <summary>
 /// Whether a playing animation keeps advancing under the conditions a game puts its elements in:
-/// hidden, detached, layout suspended, disabled, clipped, rendered to a target, or under the GumService Root.
+/// hidden, detached, layout suspended, disabled, clipped, rendered to a target, or in the popup and modal roots.
 /// Each state-animation case runs for every way an animation reaches the element.
 /// </summary>
 public class AnimationPlaybackConditionsTests : BaseTestClass
@@ -469,6 +469,60 @@ public class AnimationPlaybackConditionsTests : BaseTestClass
         UpdateGumService(0.5);
 
         element.X.ShouldBe(50, 0.01f);
+    }
+
+    [Theory]
+    [InlineData(Driver.Runtime)]
+    [InlineData(Driver.Generated)]
+    [InlineData(Driver.SaveBuilt)]
+    public void StateAnimation_ShouldAdvance_WhenInPopupRootAndGumServiceUpdates(Driver driver)
+    {
+        (GraphicalUiElement element, Action play) = CreateMover(driver);
+        Gum.GumService.Default.PopupRoot.AddChild(element);
+
+        play();
+        UpdateGumService(0.5);
+
+        element.X.ShouldBe(50, 0.01f);
+    }
+
+    [Theory]
+    [InlineData(Driver.Runtime)]
+    [InlineData(Driver.Generated)]
+    [InlineData(Driver.SaveBuilt)]
+    public void StateAnimation_ShouldAdvance_WhenInModalRootAndGumServiceUpdates(Driver driver)
+    {
+        (GraphicalUiElement element, Action play) = CreateMover(driver);
+        Gum.GumService.Default.ModalRoot.AddChild(element);
+
+        play();
+        UpdateGumService(0.5);
+
+        element.X.ShouldBe(50, 0.01f);
+    }
+
+    [Fact]
+    public void Chain_ShouldAdvance_WhenInPopupRootAndGumServiceUpdates()
+    {
+        Sprite sprite = CreateAnimatingSprite();
+        Gum.GumService.Default.PopupRoot.AddChild(new GraphicalUiElement(sprite));
+
+        UpdateGumService(0.1);
+        UpdateGumService(0.1);
+
+        sprite.AnimationLogic.TimeIntoAnimation.ShouldBe(0.2, 0.0001);
+    }
+
+    [Fact]
+    public void Chain_ShouldAdvance_WhenInModalRootAndGumServiceUpdates()
+    {
+        Sprite sprite = CreateAnimatingSprite();
+        Gum.GumService.Default.ModalRoot.AddChild(new GraphicalUiElement(sprite));
+
+        UpdateGumService(0.1);
+        UpdateGumService(0.1);
+
+        sprite.AnimationLogic.TimeIntoAnimation.ShouldBe(0.2, 0.0001);
     }
 
     #endregion

@@ -1070,34 +1070,10 @@ public partial class GumService : IGumService
 #endif
     }
 
-    // Platform-agnostic tail of every frame's Update: advance AnimationChain playback on each root.
-    private void AnimateRoots(double difference, IEnumerable<GraphicalUiElement> roots)
-    {
-        // Internal callers pass the reused List field; take an index-based fast path so we don't box
-        // the List enumerator each frame that foreach over the IEnumerable parameter would (#1934).
-        if (roots is IList<GraphicalUiElement> list)
-        {
-            // Safe for animation event handlers that add or remove roots.
-            GraphicalUiElement.AnimateEach(list, difference);
-        }
-        else
-        {
-            // A plain IEnumerable can't be walked while a handler changes it, so animate a copy.
-            // Roots a handler adds start next frame; roots it removes still advance this frame.
-            _rootSnapshot.AddRange(roots);
-            try
-            {
-                for (int i = 0; i < _rootSnapshot.Count; i++)
-                {
-                    _rootSnapshot[i].AnimateSelf(difference);
-                }
-            }
-            finally
-            {
-                _rootSnapshot.Clear();
-            }
-        }
-    }
+    // Platform-agnostic tail of every frame's Update: advance animation on each root, then on the popup
+    // and modal roots.
+    private void AnimateRoots(double difference, IEnumerable<GraphicalUiElement> roots) =>
+        Gum.Forms.FormsUtilities.AnimateRoots(roots, difference, _rootSnapshot);
 
     #endregion
 
