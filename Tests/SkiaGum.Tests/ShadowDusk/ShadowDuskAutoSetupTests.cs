@@ -60,6 +60,26 @@ half4 main(float2 coord) {
 }
 ";
 
+    private const string GrayscaleSlang = @"
+Texture2D SpriteTexture;
+SamplerState SpriteTextureSampler;
+
+struct VertexShaderOutput
+{
+    float4 Position : SV_POSITION;
+    float4 Color : COLOR0;
+    float2 TextureCoordinates : TEXCOORD0;
+};
+
+[shader(""fragment"")]
+float4 MainPS(VertexShaderOutput input) : COLOR0
+{
+    float4 color = SpriteTexture.Sample(SpriteTextureSampler, input.TextureCoordinates) * input.Color;
+    float gray = dot(color.rgb, float3(0.299, 0.587, 0.114));
+    return float4(gray, gray, gray, color.a);
+}
+";
+
     private readonly SKSurface _surface = SKSurface.Create(new SKImageInfo(64, 64));
     private int _previousCalls;
 
@@ -215,6 +235,48 @@ half4 main(float2 coord) {
         finally
         {
             File.Delete(path);
+        }
+    }
+
+    // A loaded .gumx points RelativeDirectory at the project folder, while a sample ships loose shaders next to the
+    // executable. SkiaGum falls back to the path relative to the working directory (#4001); the auto-installed
+    // resolver opens the file itself, so it must be handed that path, not the one under RelativeDirectory.
+    [Theory]
+    [InlineData(".slang", GrayscaleSlang)]
+    [InlineData(".sksl", GrayscaleSksl)]
+    public void SourceShaderFile_RelativeToWorkingDirectory_WithRelativeDirectoryElsewhere_GraysTheRedContainer(string extension, string source)
+    {
+        string workingDirectory = Directory.GetCurrentDirectory();
+        string shaderSubfolder = "ShadowDuskAutoFallback_" + Guid.NewGuid().ToString("N");
+        string shaderAbsolutePath = Path.Combine(workingDirectory, shaderSubfolder, "Grayscale" + extension);
+        string previousRelativeDirectory = ToolsUtilities.FileManager.RelativeDirectory;
+        Directory.CreateDirectory(Path.GetDirectoryName(shaderAbsolutePath)!);
+        File.WriteAllText(shaderAbsolutePath, source);
+        try
+        {
+            CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver = SkSlRuntimeEffectLoader.Load;
+            GumService.Default.Initialize(_surface.Canvas, 64, 64);
+            ToolsUtilities.FileManager.RelativeDirectory =
+                Path.Combine(workingDirectory, "Project_" + Guid.NewGuid().ToString("N"), "GumProject") + Path.DirectorySeparatorChar;
+            ContainerRuntime renderTarget = new() { X = 4, Y = 4, Width = 40, Height = 40, IsRenderTarget = true };
+            renderTarget.Children.Add(new RectangleRuntime { Width = 30, Height = 30, IsFilled = true, FillColor = SKColors.Red });
+            GumService.Default.Root.Children.Add(renderTarget);
+
+            renderTarget.SourceShaderFile = shaderSubfolder + "/Grayscale" + extension;
+            GumService.Default.Draw();
+
+            using SKImage image = _surface.Snapshot();
+            using SKBitmap bitmap = SKBitmap.FromImage(image);
+            SKColor center = bitmap.GetPixel(19, 19);
+            Math.Abs(center.Red - center.Green).ShouldBeLessThan(20);
+            Math.Abs(center.Red - center.Blue).ShouldBeLessThan(20);
+            center.Red.ShouldBeGreaterThan((byte)40);
+        }
+        finally
+        {
+            ToolsUtilities.FileManager.RelativeDirectory = previousRelativeDirectory;
+            File.Delete(shaderAbsolutePath);
+            Directory.Delete(Path.GetDirectoryName(shaderAbsolutePath)!);
         }
     }
 
