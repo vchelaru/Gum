@@ -14,9 +14,7 @@ It shares the same `KernSmithFontCreator` implementation as the MonoGame integra
 dotnet add package KernSmith.KniGum
 ```
 
-```csharp
-CustomSetPropertyOnRenderable.InMemoryFontCreator = new KernSmithFontCreator(GraphicsDevice);
-```
+The package sets itself up when `GumUI.Initialize` runs, so no code is needed.
 
 **Target**: `net8.0`
 

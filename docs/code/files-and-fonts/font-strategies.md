@@ -80,6 +80,10 @@ text.AddToRoot();
 {% tab title="FNA" %}
 Add the `KernSmith.FnaGum` NuGet package to your project. It sets itself up when `GumUI.Initialize` runs, so no code is needed.
 
+{% hint style="info" %}
+`KernSmith.FnaGum` is available on NuGet in January 2027, or now if building Gum from source.
+{% endhint %}
+
 Once the package is referenced, font properties work automatically:
 
 ```csharp
