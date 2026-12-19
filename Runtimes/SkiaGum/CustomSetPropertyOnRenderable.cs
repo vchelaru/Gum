@@ -1548,15 +1548,20 @@ public partial class CustomSetPropertyOnRenderable
         {
             string prefixed = ToolsUtilities.FileManager.RemoveDotDotSlash(ToolsUtilities.FileManager.RelativeDirectory + value);
 
-            // Prefer the path relative to the loaded project's directory, but fall back to the
-            // path relative to the working directory when that candidate doesn't exist -- e.g. a
-            // loose shader file shipped next to the executable rather than inside the .gumx project
-            // folder (#4001). FileExists also probes FileManager.CustomGetStreamFromFile, so a
-            // bundled shader counts as existing. The fallback is made absolute because ShaderSource
+            // Prefer the path relative to the loaded project's directory. When that misses, try a
+            // loose shader shipped next to the executable (#4001), which holds whatever the working
+            // directory is (#9384), then the working directory itself, which `dotnet run` and IDEs
+            // may set to a source folder. FileExists also probes FileManager.CustomGetStreamFromFile,
+            // so a bundled shader counts as existing. The fallbacks are absolute because ShaderSource
             // opens a relative path against RelativeDirectory, which would miss the file again.
+            string nextToExecutable = System.IO.Path.Combine(AppContext.BaseDirectory, value);
             if (ToolsUtilities.FileManager.FileExists(prefixed))
             {
                 value = prefixed;
+            }
+            else if (System.IO.File.Exists(nextToExecutable))
+            {
+                value = System.IO.Path.GetFullPath(nextToExecutable);
             }
             else if (System.IO.File.Exists(value))
             {
