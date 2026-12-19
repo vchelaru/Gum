@@ -30,7 +30,7 @@
   <ItemGroup>
     <!-- KernSmith is a runtime dependency (the theme generates fonts at runtime), so it must flow
          transitively to consumers — do NOT mark it PrivateAssets=All. -->
-    <ProjectReference Include="..\..\Integrations\KernSmith\KernSmith.MonoGameGum\KernSmith.MonoGameGum.csproj" />
+    <ProjectReference Include="..\..\Integrations\KernSmith\KernSmith.MonoGameGum\KernSmith.MonoGameGum.csproj" PrivateAssets="contentfiles;analyzers;build;buildtransitive" />
 	<PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.4.1">
       <PrivateAssets>All</PrivateAssets>
     </PackageReference>

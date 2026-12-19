@@ -53,7 +53,7 @@
   <ItemGroup>
     <!-- KernSmith is a runtime dependency of the theme. Flows transitively to
          consumers - no PrivateAssets. -->
-    <ProjectReference Include="..\..\Integrations\KernSmith\KernSmith.KniGum\KernSmith.KniGum.csproj" />
+    <ProjectReference Include="..\..\Integrations\KernSmith\KernSmith.KniGum\KernSmith.KniGum.csproj" PrivateAssets="contentfiles;analyzers;build;buildtransitive" />
     <PackageReference Include="nkast.Xna.Framework" Version="4.3.9001">
       <PrivateAssets>All</PrivateAssets>
     </PackageReference>

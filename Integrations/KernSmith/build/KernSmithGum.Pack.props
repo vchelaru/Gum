@@ -1,0 +1,13 @@
+<Project>
+  <!-- Imported by each KernSmith platform package (MonoGame, KNI, FNA, raylib). Packs KernSmithGum.AutoRegister.targets as
+       the package's buildTransitive targets, beside the module initializer it compiles into the game. -->
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)KernSmithGum.AutoRegister.targets" Pack="true" PackagePath="buildTransitive\$(PackageId).targets" Visible="false" />
+  </ItemGroup>
+  <!-- The SDK removes every *.cs None item after the project's own items are read, so the .cs is added when packing. -->
+  <Target Name="PackKernSmithGumRegistration" BeforeTargets="_GetPackageFiles">
+    <ItemGroup>
+      <None Include="$(MSBuildThisFileDirectory)KernSmithGumRegistration.cs" Pack="true" PackagePath="buildTransitive\KernSmithGumRegistration.cs" Visible="false" />
+    </ItemGroup>
+  </Target>
+</Project>

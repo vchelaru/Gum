@@ -1,0 +1,10 @@
+<Project>
+  <!-- Packed as buildTransitive\<PackageId>.targets of each KernSmith platform package. Compiles a module initializer that
+       sets KernSmith up into the game (Exe) assembly only. The game's initializer runs before Main. A library's runs only
+       when code first touches that library, which a game that makes no call never does. A package that uses KernSmith for
+       itself (a Gum theme) references it with PrivateAssets="buildTransitive", so referencing the theme does not turn
+       KernSmith on for the game. -->
+  <ItemGroup Condition="'$(Language)' == 'C#' AND ('$(OutputType)' == 'Exe' OR '$(OutputType)' == 'WinExe')">
+    <Compile Include="$(MSBuildThisFileDirectory)KernSmithGumRegistration.cs" Visible="false" />
+  </ItemGroup>
+</Project>

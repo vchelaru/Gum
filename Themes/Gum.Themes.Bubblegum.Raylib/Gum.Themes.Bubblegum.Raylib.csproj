@@ -65,6 +65,6 @@
     <!-- KernSmith is a runtime dependency (the theme generates fonts at runtime), so it flows
          transitively to consumers — not PrivateAssets=All. No Apos.Shapes package: RaylibGum
          renders RectangleRuntime / CircleRuntime natively. -->
-    <ProjectReference Include="..\..\Integrations\KernSmith\KernSmith.RaylibGum\KernSmith.RaylibGum.csproj" />
+    <ProjectReference Include="..\..\Integrations\KernSmith\KernSmith.RaylibGum\KernSmith.RaylibGum.csproj" PrivateAssets="contentfiles;analyzers;build;buildtransitive" />
   </ItemGroup>
 </Project>

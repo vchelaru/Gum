@@ -51,7 +51,7 @@
          sibling Gum.Themes.Editor.MonoGame project marks this PrivateAssets="All",
          which is likely a latent bug there since the Editor theme has the same
          runtime requirement. -->
-    <ProjectReference Include="..\..\Integrations\KernSmith\KernSmith.MonoGameGum\KernSmith.MonoGameGum.csproj" />
+    <ProjectReference Include="..\..\Integrations\KernSmith\KernSmith.MonoGameGum\KernSmith.MonoGameGum.csproj" PrivateAssets="contentfiles;analyzers;build;buildtransitive" />
     <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.4.1">
       <PrivateAssets>All</PrivateAssets>
     </PackageReference>

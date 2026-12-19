@@ -48,4 +48,10 @@
     <PackageReference Include="MonoGame.Framework.Android" Version="3.8.3" PrivateAssets="All" Condition="$(TargetFramework.Contains('android'))" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="GumAddOns.Tests" />
+  </ItemGroup>
+
+  <Import Project="..\build\KernSmithGum.Pack.props" />
+
 </Project>

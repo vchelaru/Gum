@@ -32,7 +32,7 @@
   <ItemGroup>
     <!-- KernSmith is a runtime dependency (the theme generates fonts at runtime), so it must flow
          transitively to consumers — do NOT mark it PrivateAssets=All. -->
-    <ProjectReference Include="..\..\Integrations\KernSmith\KernSmith.KniGum\KernSmith.KniGum.csproj" />
+    <ProjectReference Include="..\..\Integrations\KernSmith\KernSmith.KniGum\KernSmith.KniGum.csproj" PrivateAssets="contentfiles;analyzers;build;buildtransitive" />
     <PackageReference Include="nkast.Xna.Framework" Version="4.3.9001">
       <PrivateAssets>All</PrivateAssets>
     </PackageReference>

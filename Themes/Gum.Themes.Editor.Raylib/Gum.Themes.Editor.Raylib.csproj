@@ -42,6 +42,6 @@
     <ProjectReference Include="..\..\Runtimes\RaylibGum\RaylibGum.csproj" />
     <!-- KernSmith is a runtime dependency (the theme generates fonts at runtime), so it flows
          transitively to consumers — not PrivateAssets=All. -->
-    <ProjectReference Include="..\..\Integrations\KernSmith\KernSmith.RaylibGum\KernSmith.RaylibGum.csproj" />
+    <ProjectReference Include="..\..\Integrations\KernSmith\KernSmith.RaylibGum\KernSmith.RaylibGum.csproj" PrivateAssets="contentfiles;analyzers;build;buildtransitive" />
   </ItemGroup>
 </Project>

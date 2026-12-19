@@ -36,4 +36,10 @@
     <PackageReference Include="Raylib-cs" Version="8.0.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="RaylibGum.Tests" />
+  </ItemGroup>
+
+  <Import Project="..\build\KernSmithGum.Pack.props" />
+
 </Project>
