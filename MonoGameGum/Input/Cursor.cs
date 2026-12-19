@@ -526,12 +526,13 @@ public Cursor(Microsoft.Xna.Framework.GameWindow? gameWindow)
     // so Activity plays these out one per frame instead; with none queued it uses the polled state.
     readonly struct ButtonTransition
     {
-        public ButtonTransition(MouseButtonFlags buttons, bool isDown, int? x, int? y, double time)
+        public ButtonTransition(MouseButtonFlags buttons, bool isDown, int? x, int? y, (int Width, int Height)? surfaceSize, double time)
         {
             Buttons = buttons;
             IsDown = isDown;
             X = x;
             Y = y;
+            SurfaceSize = surfaceSize;
             Time = time;
         }
 
@@ -540,6 +541,8 @@ public Cursor(Microsoft.Xna.Framework.GameWindow? gameWindow)
         // Where the pointer was when the event happened, in the same units as the polled mouse; null if unknown.
         public int? X { get; }
         public int? Y { get; }
+        // The size of the surface X and Y were measured on when the event happened; null if unknown.
+        public (int Width, int Height)? SurfaceSize { get; }
         // TransitionClock when the event happened.
         public double Time { get; }
     }
@@ -560,29 +563,51 @@ public Cursor(Microsoft.Xna.Framework.GameWindow? gameWindow)
     double _playedTransitionAge;
 
     /// <summary>
+    /// The current pixel size of the surface that recorded event positions are measured on (the game canvas in
+    /// a MonoGame web build), or null if unknown. A transition recorded at another size plays at the same spot
+    /// scaled to this size, because the engine can resize the canvas between the event and the frame that plays
+    /// it, such as on its first frames (#9373).
+    /// </summary>
+    internal Func<(int Width, int Height)?>? ReadEventSurfaceSize { get; set; }
+
+    // A recorded position moved to the same spot on the surface at its current size.
+    (int X, int Y) ToCurrentSurface(int x, int y, (int Width, int Height)? recordedSize)
+    {
+        (int Width, int Height)? currentSize = recordedSize == null ? null : ReadEventSurfaceSize?.Invoke();
+        if (recordedSize is not { Width: > 0, Height: > 0 } recorded || currentSize is not { } current || current == recorded)
+        {
+            return (x, y);
+        }
+        return ((int)((long)x * current.Width / recorded.Width), (int)((long)y * current.Height / recorded.Height));
+    }
+
+    /// <summary>
     /// Records that buttons are down, from a platform that raises button events. Buttons already down
     /// are ignored. Each change plays out on its own frame, so presses and releases that land between
-    /// two frames still push and click, in order.
+    /// two frames still push and click, in order. <paramref name="surfaceSize"/> is the size of the surface
+    /// <paramref name="x"/> and <paramref name="y"/> were measured on (see <see cref="ReadEventSurfaceSize"/>).
     /// </summary>
-    internal void RecordMouseButtonsDown(MouseButtonFlags buttons, int? x = null, int? y = null)
+    internal void RecordMouseButtonsDown(MouseButtonFlags buttons, int? x = null, int? y = null,
+        (int Width, int Height)? surfaceSize = null)
     {
         MouseButtonFlags held = ButtonsDownAfterQueue();
         MouseButtonFlags pressed = buttons & ~held;
         if (pressed != MouseButtonFlags.None)
         {
-            _buttonTransitions.Enqueue(new ButtonTransition(pressed, isDown: true, x, y, TransitionClock()));
+            _buttonTransitions.Enqueue(new ButtonTransition(pressed, isDown: true, x, y, surfaceSize, TransitionClock()));
             _buttonsDownAfterQueue = held | pressed;
         }
     }
 
     /// <summary>Records that buttons are up. Buttons already up are ignored. See <see cref="RecordMouseButtonsDown"/>.</summary>
-    internal void RecordMouseButtonsUp(MouseButtonFlags buttons, int? x = null, int? y = null)
+    internal void RecordMouseButtonsUp(MouseButtonFlags buttons, int? x = null, int? y = null,
+        (int Width, int Height)? surfaceSize = null)
     {
         MouseButtonFlags held = ButtonsDownAfterQueue();
         MouseButtonFlags released = buttons & held;
         if (released != MouseButtonFlags.None)
         {
-            _buttonTransitions.Enqueue(new ButtonTransition(released, isDown: false, x, y, TransitionClock()));
+            _buttonTransitions.Enqueue(new ButtonTransition(released, isDown: false, x, y, surfaceSize, TransitionClock()));
             _buttonsDownAfterQueue = held & ~released;
         }
     }
@@ -623,8 +648,12 @@ public Cursor(Microsoft.Xna.Framework.GameWindow? gameWindow)
         ButtonState right = ResolveButton(MouseButtonFlags.Right, transition, stillQueued, _mouseState.RightButton, polled.RightButton);
 
         // A push or click is hit-tested where it happened, not where the pointer has moved since.
-        int x = transition.X ?? polled.X;
-        int y = transition.Y ?? polled.Y;
+        int x = polled.X;
+        int y = polled.Y;
+        if (transition.X != null && transition.Y != null)
+        {
+            (x, y) = ToCurrentSurface(transition.X.Value, transition.Y.Value, transition.SurfaceSize);
+        }
 #if XNALIKE
         return new MouseState(x, y, polled.ScrollWheelValue, left, middle, right,
             polled.XButton1, polled.XButton2);
@@ -654,14 +683,19 @@ public Cursor(Microsoft.Xna.Framework.GameWindow? gameWindow)
     // ends between two frames, which the polled touch panel never sees, still pushes and clicks.
     readonly struct TouchTransition
     {
-        public TouchTransition(bool isDown, Vector2 position)
+        public TouchTransition(bool isDown, int x, int y, (int Width, int Height)? surfaceSize)
         {
             IsDown = isDown;
-            Position = position;
+            X = x;
+            Y = y;
+            SurfaceSize = surfaceSize;
         }
 
         public bool IsDown { get; }
-        public Vector2 Position { get; }
+        public int X { get; }
+        public int Y { get; }
+        // The size of the surface X and Y were measured on; null if unknown.
+        public (int Width, int Height)? SurfaceSize { get; }
     }
 
     readonly System.Collections.Generic.Queue<TouchTransition> _touchTransitions =
@@ -673,21 +707,21 @@ public Cursor(Microsoft.Xna.Framework.GameWindow? gameWindow)
     /// Records that a touch went down at a position in touch-panel units, from a platform that raises
     /// touch events. Ignored while a touch is already down. See <see cref="RecordMouseButtonsDown"/>.
     /// </summary>
-    internal void RecordTouchDown(int x, int y)
+    internal void RecordTouchDown(int x, int y, (int Width, int Height)? surfaceSize = null)
     {
         if (!IsTouchDownAfterQueue())
         {
-            _touchTransitions.Enqueue(new TouchTransition(isDown: true, new Vector2(x, y)));
+            _touchTransitions.Enqueue(new TouchTransition(isDown: true, x, y, surfaceSize));
             _isTouchDownAfterQueue = true;
         }
     }
 
     /// <summary>Records that the last touch went up. Ignored while no touch is down. See <see cref="RecordTouchDown"/>.</summary>
-    internal void RecordTouchUp(int x, int y)
+    internal void RecordTouchUp(int x, int y, (int Width, int Height)? surfaceSize = null)
     {
         if (IsTouchDownAfterQueue())
         {
-            _touchTransitions.Enqueue(new TouchTransition(isDown: false, new Vector2(x, y)));
+            _touchTransitions.Enqueue(new TouchTransition(isDown: false, x, y, surfaceSize));
             _isTouchDownAfterQueue = false;
         }
     }
@@ -709,9 +743,12 @@ public Cursor(Microsoft.Xna.Framework.GameWindow? gameWindow)
         {
             return new TouchCollection();
         }
-        return polled.Count > 0
-            ? polled
-            : new TouchCollection(new[] { new TouchLocation(0, TouchLocationState.Pressed, transition.Position) });
+        if (polled.Count > 0)
+        {
+            return polled;
+        }
+        (int x, int y) = ToCurrentSurface(transition.X, transition.Y, transition.SurfaceSize);
+        return new TouchCollection(new[] { new TouchLocation(0, TouchLocationState.Pressed, new Vector2(x, y)) });
     }
 #endif
 

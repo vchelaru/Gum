@@ -199,6 +199,30 @@ public class CursorSubFrameClickTests : BaseTestClass
     }
 
     [Fact]
+    public void Activity_QueuedClickRecordedBeforeTheSurfaceResized_PlaysAtTheSameSpotOnTheResizedSurface()
+    {
+        // A MonoGame web canvas starts at 800x480 and the engine resizes it to the page within the first frames (#9373).
+        (int Width, int Height) surfaceSize = (800, 480);
+        Cursor cursor = new Cursor(null) { ReadEventSurfaceSize = () => surfaceSize };
+        cursor.Activity(0, Mouse(), new TouchCollection());
+
+        cursor.RecordMouseButtonsDown(Cursor.MouseButtonFlags.Left, 400, 240, (800, 480));
+        cursor.RecordMouseButtonsUp(Cursor.MouseButtonFlags.Left, 400, 240, (800, 480));
+        surfaceSize = (1024, 768);
+        cursor.Activity(0.016, Mouse(), new TouchCollection());
+
+        cursor.PrimaryPush.ShouldBeTrue();
+        cursor.X.ShouldBe(512);
+        cursor.Y.ShouldBe(384);
+
+        cursor.Activity(0.032, Mouse(), new TouchCollection());
+
+        cursor.PrimaryClick.ShouldBeTrue();
+        cursor.X.ShouldBe(512);
+        cursor.Y.ShouldBe(384);
+    }
+
+    [Fact]
     public void Activity_TwoClicksASecondApartPlayedAfterAStall_DoNotDoubleClick()
     {
         double clock = 0;

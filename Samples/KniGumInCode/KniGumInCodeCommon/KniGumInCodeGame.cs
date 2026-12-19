@@ -119,7 +119,7 @@ public class KniGumInCodeGame : Game
     }
 
     // The add-on packages set themselves up with no call above (#9366): a rounded rectangle needs Gum.Shapes, a font for
-    // any size needs KernSmith, and Gum.Expressions installs the evaluator. AddOnStatus reports each for the browser tests.
+    // any size needs KernSmith, and Gum.Expressions evaluates arithmetic. AddOnStatus reports each for the browser tests.
     private void CreateAddOnStatus()
     {
         new RectangleRuntime
@@ -137,7 +137,16 @@ public class KniGumInCodeGame : Game
         status.Text = "shapes=" + Gum.Renderables.ShapeRenderer.Self.IsInitialized +
                       " font=" + CustomSetPropertyOnRenderable.InMemoryFontCreator?.GetType().Name +
                       " rasterized=" + kernSmithRasterized +
-                      " expressions=" + (GumRuntime.ElementSaveExtensions.CustomEvaluateExpression != null);
+                      " expressions=" + EvaluatesArithmetic();
+    }
+
+    // Parses with Roslyn at startup, as a project with arithmetic variable references does; the first click after it
+    // must still work (#9373).
+    private static bool EvaluatesArithmetic()
+    {
+        object result = GumRuntime.ElementSaveExtensions.CustomEvaluateExpression?.Invoke(
+            new Gum.DataTypes.Variables.StateSave(), "40 + 60", "float", null);
+        return Equals(result, 100f);
     }
 
     private void CreateMixedLayout()
