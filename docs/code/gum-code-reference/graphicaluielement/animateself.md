@@ -2,7 +2,9 @@
 
 ### Introduction
 
-The AnimateSelf method performs .achx animation logic, advancing the displayed frame on the calling GraphicalUiElement and its children. This call is recursive, so it is typically only called on the root GraphicalUiElement (such as the current Screen).
+The AnimateSelf method advances state animations and .achx animation on the calling GraphicalUiElement and its children. This call is recursive, so it is typically only called on the root GraphicalUiElement (such as the current Screen).
+
+An invisible element (or one inside an invisible parent) keeps playing its state animations, so an animation can set `Visible` back to true. Its .achx frames do not advance until it is visible again.
 
 ## Code Example
 

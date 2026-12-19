@@ -143,6 +143,25 @@ public class AnimateSelfIdleSubtreeTests : BaseTestClass
         return animation;
     }
 
+    // Loops every second: visible for the first half, hidden for the second.
+    private static AnimationRuntime CreateBlinkAnimation(GraphicalUiElement target)
+    {
+        StateSaveCategory category = new() { Name = "Blink" };
+        StateSave on = new() { Name = "On" };
+        on.Variables.Add(new VariableSave { Name = "Visible", Value = true });
+        category.States.Add(on);
+        StateSave off = new() { Name = "Off" };
+        off.Variables.Add(new VariableSave { Name = "Visible", Value = false });
+        category.States.Add(off);
+        target.Categories["Blink"] = category;
+
+        AnimationRuntime animation = new() { Name = "Blink", Loops = true };
+        animation.Keyframes.Add(new KeyframeRuntime { Time = 0, StateName = "Blink/On" });
+        animation.Keyframes.Add(new KeyframeRuntime { Time = 0.5f, StateName = "Blink/Off" });
+        animation.Keyframes.Add(new KeyframeRuntime { Time = 1, StateName = "Blink/On" });
+        return animation;
+    }
+
     #endregion
 
     #region Work count
@@ -736,6 +755,113 @@ public class AnimateSelfIdleSubtreeTests : BaseTestClass
 
         slot.X.ShouldBe(40);
         TimeInto(sprites[1 * 4 + 2]).ShouldBe(0.2, 0.0001);
+    }
+
+    #endregion
+
+    #region Hidden elements
+
+    [Fact]
+    public void AnimateSelf_ShouldKeepTogglingVisible_WhenALoopingAnimationHidesItsOwnElement()
+    {
+        ContainerRuntime root = new();
+        ContainerRuntime blinker = new();
+        root.AddChild(blinker);
+        blinker.PlayAnimation(CreateBlinkAnimation(blinker));
+
+        List<bool> visibility = new();
+        for (int i = 0; i < 12; i++)
+        {
+            root.AnimateSelf(0.25);
+            visibility.Add(blinker.Visible);
+        }
+
+        visibility.ShouldBe(new[]
+        {
+            true, false, false, true,
+            true, false, false, true,
+            true, false, false, true
+        });
+    }
+
+    [Fact]
+    public void AnimateSelf_ShouldRunStateAnimation_WhenElementIsHidden()
+    {
+        (ContainerRuntime root, List<CountingSprite> sprites) = CreateBoard(3);
+        GraphicalUiElement card = root.Children[1];
+        card.Visible = false;
+        RunFrames(root, 3);
+
+        card.PlayAnimation(CreateMoveXAnimation(card));
+        RunFrames(root, 1, secondDifference: 0.5);
+
+        card.X.ShouldBe(50, 0.01f);
+    }
+
+    [Fact]
+    public void AnimateSelf_ShouldRunStateAnimation_WhenAnAncestorIsHidden()
+    {
+        (ContainerRuntime root, List<CountingSprite> sprites) = CreateBoard(3);
+        GraphicalUiElement card = root.Children[1];
+        GraphicalUiElement slot = card.Children[2];
+        card.Visible = false;
+        RunFrames(root, 3);
+
+        slot.PlayAnimation(CreateMoveXAnimation(slot));
+        RunFrames(root, 1, secondDifference: 0.5);
+
+        slot.X.ShouldBe(50, 0.01f);
+    }
+
+    [Fact]
+    public void AnimateSelf_ShouldSkipChainButRunStateAnimation_WhenSpriteIsHidden()
+    {
+        ContainerRuntime root = new();
+        CountingSprite sprite = CreateIdleSprite();
+        GraphicalUiElement element = new(sprite);
+        root.AddChild(element);
+        AnimationRuntime animation = CreateMoveXAnimation(element);
+        StartAnimating(sprite);
+        element.Visible = false;
+
+        element.PlayAnimation(animation);
+        RunFrames(root, 2, secondDifference: 0.25);
+
+        element.X.ShouldBe(50, 0.01f);
+        sprite.Calls.ShouldBe(0, "a hidden sprite skips its frame animation");
+    }
+
+    [Fact]
+    public void AnimateSelf_ShouldAdvanceChain_WhenSubtreeIsShownAfterAStateAnimationRanWhileHidden()
+    {
+        (ContainerRuntime root, List<CountingSprite> sprites) = CreateBoard(3);
+        GraphicalUiElement card = root.Children[1];
+        card.PlayAnimation(CreateMoveXAnimation(card));
+        StartAnimating(sprites[4]);
+        card.Visible = false;
+        RunFrames(root, 3, secondDifference: 0.5);
+        TimeInto(sprites[4]).ShouldBe(0, "a hidden subtree does not animate frames");
+
+        card.Visible = true;
+        RunFrames(root, 2);
+
+        TimeInto(sprites[4]).ShouldBe(0.2, 0.0001);
+    }
+
+    [Fact]
+    public void AnimateSelf_ShouldMarkTreeIdle_WhenHiddenSubtreeHasNothingPlaying()
+    {
+        (ContainerRuntime root, List<CountingSprite> sprites) = CreateBoard(3);
+        GraphicalUiElement card = root.Children[1];
+        GraphicalUiElement slot = card.Children[2];
+        card.Visible = false;
+        slot.PlayAnimation(CreateMoveXAnimation(slot));
+        RunFrames(root, 3, secondDifference: 0.5);
+        slot.AnimationController.IsStopped.ShouldBeTrue();
+
+        RunFrames(root, 2);
+
+        root.IsIdle.ShouldBeTrue("an idle root skips the whole walk, hidden subtree included");
     }
 
     #endregion
