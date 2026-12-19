@@ -84,6 +84,8 @@ namespace Gum.Unity
 
             // The canvas records only between Begin and End, so Initialize gets a canvas that is
             // replaced every frame in LateUpdate.
+            // Unity has no NuGet, so the module initializer that sets up Gum.DesignTokens elsewhere never runs.
+            GumRuntime.RuntimeDesignTokens.Register();
             _target.Target!.Begin();
             gum.Initialize(_target.Canvas!, width, height, projectPath);
             _target.Target.End();

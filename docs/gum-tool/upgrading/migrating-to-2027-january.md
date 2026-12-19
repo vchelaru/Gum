@@ -120,6 +120,8 @@ Code that reads token values itself changes too: `DesignTokenFileSet` and `Runti
 
 A game that uses no design tokens no longer carries the token reader and its dependency.
 
+Unity has no NuGet, so the Gum Unity package includes design tokens and `GumRenderer` turns them on. A Unity script that calls `GumService.Default.Initialize` itself calls `GumRuntime.RuntimeDesignTokens.Register();` first.
+
 ## Forms
 
 ### Cursor Event Arguments Are Reused

@@ -77,6 +77,8 @@ public class DesignTokensAutoSetupTests : IDisposable
 
             exception.Message.ShouldContain("design tokens (Brand)");
             exception.Message.ShouldContain("<PackageReference Include=\"Gum.DesignTokens\" Version=\"");
+            // Unity has no NuGet, so the module initializer never runs there.
+            exception.Message.ShouldContain("In Unity, call GumRuntime.RuntimeDesignTokens.Register() before GumService.Default.Initialize");
         }
         finally
         {

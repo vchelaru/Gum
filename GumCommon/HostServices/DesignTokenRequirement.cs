@@ -33,7 +33,8 @@ internal static class DesignTokenRequirement
             "Add it to the game project:" + Environment.NewLine +
             $"<PackageReference Include=\"{PackageId}\" Version=\"{version}\" />" + Environment.NewLine +
             "A game that references Gum source instead adds a ProjectReference to Runtimes/GumDesignTokens/GumDesignTokens.csproj " +
-            "and imports Runtimes/GumDesignTokens/build/Gum.DesignTokens.targets.";
+            "and imports Runtimes/GumDesignTokens/build/Gum.DesignTokens.targets." + Environment.NewLine +
+            "In Unity, call GumRuntime.RuntimeDesignTokens.Register() before GumService.Default.Initialize (GumRenderer does this).";
     }
 
     // The package version GumCommon was packed with (InformationalVersion, without the "+commit" SourceLink appends).
