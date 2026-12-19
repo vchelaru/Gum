@@ -22,3 +22,5 @@ All tool diagnostics go through `Gum.Diagnostics.ToolLog` (`Tools/Gum.Presentati
 ## Crash reporting (Sentry)
 
 Reports go through `ICrashReporter` (`Tools/Gum.Presentation/Diagnostics/CrashReporter.cs` writes local logs; `Tool/Gum.Avalonia/Diagnostics/CrashReporting/SentryCrashReporter.cs` wraps it and sends only when the user opted in). Never add a second reporting path. An error that repeats every frame goes through `CanvasRenderErrorReporter` (once per exception type plus throwing frame, silent via `ReportRecoverableSilently`); freezes are sent at the next start by `FreezeDiagnosticsPromptService` via `ReportFreeze`. The Sentry `source` tag (`canvas render`, `freeze`, ...) is what filters them.
+
+A freeze event's Sentry stack is the next-start reporting call, not the freeze; the `.dmp` in `%APPDATA%\Gum\FreezeDiagnostics` (`dotnet-dump analyze <dmp> -c "clrstack -all"`) holds the UI thread. The `ShowModal` lines in its `.txt` are only the last dialog steps `UiFreezeWatchdog` recorded, which can be hours old. A dump whose UI thread sits idle in `GetMessage` was not blocked when captured.
