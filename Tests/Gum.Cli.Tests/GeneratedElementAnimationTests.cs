@@ -90,6 +90,26 @@ public class GeneratedElementAnimationTests : GeneratedFormsConstructionHarness
         RootVisual(screen).GetGraphicalUiElementByName("Box")!.GetAnimation("Grow").ShouldNotBeNull();
     }
 
+    [Theory]
+    [MemberData(nameof(Outputs))]
+    public void Constructor_DerivedComponentWithoutAnimationFile_InheritedAnimationPropertyIsSet(OutputLibrary library, ObjectInstantiationType instantiation)
+    {
+        object built = Build(library, instantiation, "Elements/AnimatedBoxDerived");
+
+        Get(built, "Grow").ShouldNotBeNull();
+        RootVisual(built).GetAnimation("Grow").ShouldNotBeNull();
+    }
+
+    [Theory]
+    [MemberData(nameof(Outputs))]
+    public void Constructor_DerivedComponentWithOwnAnimationFile_InheritedAnimationPropertyIsSet(OutputLibrary library, ObjectInstantiationType instantiation)
+    {
+        object built = Build(library, instantiation, "Elements/AnimatedBoxDerivedOwn");
+
+        Get(built, "Grow").ShouldNotBeNull();
+        RootVisual(built).GetAnimation("Grow").ShouldNotBeNull();
+    }
+
     // A JSON project's generated code reads its .ganj sidecar, and the game loads it.
     [Theory]
     [MemberData(nameof(Outputs))]
