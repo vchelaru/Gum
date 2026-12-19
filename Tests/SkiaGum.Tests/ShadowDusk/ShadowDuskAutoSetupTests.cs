@@ -16,7 +16,7 @@ namespace SkiaGum.Tests.ShadowDusk;
 /// Uninitializing. This project imports no package targets, so each test registers the package the way its module
 /// initializer does and unregisters it after.
 /// </summary>
-public class ShadowDuskAutoSetupTests : IDisposable
+public class ShadowDuskAutoSetupTests : BaseTestClass
 {
     private const string GlslText = "#version 330\nin vec2 fragTexCoord;\nout vec4 finalColor;\nvoid main() { finalColor = vec4(1.0); }\n";
 
@@ -90,12 +90,13 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
         GumServiceShadowDuskExtensions.Register();
     }
 
-    public void Dispose()
+    public override void Dispose()
     {
         GumService.Default.Uninitialize();
         GumServiceShadowDuskExtensions.UnregisterForTests();
         CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver = SkSlRuntimeEffectLoader.Load;
         _surface.Dispose();
+        base.Dispose();
     }
 
     [Fact]
@@ -249,7 +250,6 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
         string workingDirectory = Directory.GetCurrentDirectory();
         string shaderSubfolder = "ShadowDuskAutoFallback_" + Guid.NewGuid().ToString("N");
         string shaderAbsolutePath = Path.Combine(workingDirectory, shaderSubfolder, "Grayscale" + extension);
-        string previousRelativeDirectory = ToolsUtilities.FileManager.RelativeDirectory;
         Directory.CreateDirectory(Path.GetDirectoryName(shaderAbsolutePath)!);
         File.WriteAllText(shaderAbsolutePath, source);
         try
@@ -274,7 +274,6 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
         }
         finally
         {
-            ToolsUtilities.FileManager.RelativeDirectory = previousRelativeDirectory;
             File.Delete(shaderAbsolutePath);
             Directory.Delete(Path.GetDirectoryName(shaderAbsolutePath)!);
         }
