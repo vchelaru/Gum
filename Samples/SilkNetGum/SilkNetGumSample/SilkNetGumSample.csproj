@@ -44,7 +44,7 @@
 	     wiring, which had no input context at all (#3652). -->
 	<ItemGroup>
 	  <ProjectReference Include="..\..\..\Runtimes\SilkNetGum\SilkNetGum.csproj" />
-	  <!-- Lets SourceShaderFile load .slang files by converting them to SkSL (GumUI.UseShadowDusk()). -->
+	  <!-- Lets SourceShaderFile load .slang files by converting them to SkSL (sets itself up, see the import at the end). -->
 	  <ProjectReference Include="..\..\..\Runtimes\SkiaGum.ShadowDusk\SkiaGum.ShadowDusk.csproj" />
 	</ItemGroup>
 
@@ -127,4 +127,7 @@
 	  </None>
 	</ItemGroup>
 
+  <!-- A ProjectReference does not import the ShadowDusk package's buildTransitive targets, so import the part that
+       adds its module initializer here; a game referencing the NuGet package gets it automatically (#9366). -->
+  <Import Project="..\..\..\Runtimes\GumShadowDusk\build\GumShadowDusk.AutoRegister.targets" />
 </Project>

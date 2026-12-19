@@ -1,0 +1,14 @@
+<Project>
+  <!-- Imported by every ShadowDusk package (MonoGame, KNI, FNA, raylib, SkiaSharp). Each package's buildTransitive targets
+       imports GumShadowDusk.AutoRegister.targets, which compiles GumShadowDuskRegistration.cs (a module initializer) into
+       the game. The .cs never compiles into the library. -->
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)GumShadowDusk.AutoRegister.targets" Pack="true" PackagePath="buildTransitive\GumShadowDusk.AutoRegister.targets" Visible="false" />
+  </ItemGroup>
+  <!-- The SDK removes every *.cs None item after the project's own items are read, so the .cs is added when packing. -->
+  <Target Name="PackGumShadowDuskRegistration" BeforeTargets="_GetPackageFiles">
+    <ItemGroup>
+      <None Include="$(MSBuildThisFileDirectory)GumShadowDuskRegistration.cs" Pack="true" PackagePath="buildTransitive\GumShadowDuskRegistration.cs" Visible="false" />
+    </ItemGroup>
+  </Target>
+</Project>

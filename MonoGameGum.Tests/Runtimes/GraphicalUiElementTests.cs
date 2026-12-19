@@ -980,8 +980,10 @@ public class GraphicalUiElementTests : BaseTestClass
     }
 
     [Fact]
-    public void PlayAnimation_NullAnimationWithNoAnimationsLoaded_ShouldMentionLoadAnimations()
+    public void PlayAnimation_NullAnimationWithNoAnimationsLoadedInAnOlderProject_ShouldMentionLoadAnimations()
     {
+        // A project older than version 11 needs LoadAnimations; a newer one loads its listed files itself.
+        Gum.Managers.ObjectFinder.Self.GumProjectSave = new GumProjectSave { Version = 10 };
         GraphicalUiElement gue = new GraphicalUiElement(new InvisibleRenderable());
         gue.Animations = null;
 
@@ -1005,8 +1007,10 @@ public class GraphicalUiElementTests : BaseTestClass
     }
 
     [Fact]
-    public void PlayAnimationAsync_NullAnimationWithNoAnimationsLoaded_ShouldMentionLoadAnimations()
+    public void PlayAnimationAsync_NullAnimationWithNoAnimationsLoadedInAnOlderProject_ShouldMentionLoadAnimations()
     {
+        // A project older than version 11 needs LoadAnimations; a newer one loads its listed files itself.
+        Gum.Managers.ObjectFinder.Self.GumProjectSave = new GumProjectSave { Version = 10 };
         GraphicalUiElement gue = new GraphicalUiElement(new InvisibleRenderable());
         gue.Animations = null;
 

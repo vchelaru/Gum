@@ -106,15 +106,13 @@ Add the NuGet package:
 dotnet add package Gum.SkiaSharp.ShadowDusk
 ```
 
-Then call `UseShadowDusk` after `GumUI.Initialize`:
+The package sets itself up when `GumUI.Initialize` runs.
 
-```csharp
-// Initialize
-GumUI.Initialize(canvas, width, height, "Content/GumProject/GumProject.gumj");
-GumUI.UseShadowDusk();
+If linking to source instead of NuGet, add `<Gum Root>/Runtimes/SkiaGum.ShadowDusk/SkiaGum.ShadowDusk.csproj` to your solution and import its targets file in the game `.csproj`, because a project reference does not apply a package's build files:
+
+```xml
+<Import Project="..\Gum\Runtimes\GumShadowDusk\build\GumShadowDusk.AutoRegister.targets" />
 ```
-
-If linking to source instead of NuGet, add `<Gum Root>/Runtimes/SkiaGum.ShadowDusk/SkiaGum.ShadowDusk.csproj` to your solution.
 
 For loading, errors, and examples, see [Render Target Shaders on SkiaSharp](../../../standard-visuals/containerruntime.md#render-target-shaders-on-skiasharp). The supported formats are listed in [Shader Files](../../../files-and-fonts/supported-files.md#shader-files).
 

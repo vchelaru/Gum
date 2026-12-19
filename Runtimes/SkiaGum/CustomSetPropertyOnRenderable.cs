@@ -1549,11 +1549,19 @@ public partial class CustomSetPropertyOnRenderable
             string prefixed = ToolsUtilities.FileManager.RemoveDotDotSlash(ToolsUtilities.FileManager.RelativeDirectory + value);
 
             // Prefer the path relative to the loaded project's directory, but fall back to the
-            // original path (left for the resolver to interpret, typically relative to the working
-            // directory) when that candidate doesn't exist -- e.g. a loose shader file shipped next
-            // to the executable rather than inside the .gumx project folder (#4001). FileExists also
-            // probes FileManager.CustomGetStreamFromFile, so a bundled shader counts as existing.
-            value = ToolsUtilities.FileManager.FileExists(prefixed) ? prefixed : value;
+            // path relative to the working directory when that candidate doesn't exist -- e.g. a
+            // loose shader file shipped next to the executable rather than inside the .gumx project
+            // folder (#4001). FileExists also probes FileManager.CustomGetStreamFromFile, so a
+            // bundled shader counts as existing. The fallback is made absolute because ShaderSource
+            // opens a relative path against RelativeDirectory, which would miss the file again.
+            if (ToolsUtilities.FileManager.FileExists(prefixed))
+            {
+                value = prefixed;
+            }
+            else if (System.IO.File.Exists(value))
+            {
+                value = System.IO.Path.GetFullPath(value);
+            }
         }
 
         // LoaderManager caches disposables by normalized path (same convention as the texture cache)
@@ -1608,7 +1616,7 @@ public partial class CustomSetPropertyOnRenderable
             {
                 // The resolver returned nothing without throwing (the ShadowDusk loaders throw when they
                 // fail), so no resolver in the chain handled the file.
-                message += "\n" + RenderingLibrary.Graphics.ShaderResolverRequirement.BuildDeclinedHint(ShadowDuskPackageId, packageNeedsUseCall: true);
+                message += "\n" + RenderingLibrary.Graphics.ShaderResolverRequirement.BuildDeclinedHint(ShadowDuskPackageId);
             }
             if (GraphicalUiElement.MissingFileBehavior == MissingFileBehavior.ThrowException)
             {

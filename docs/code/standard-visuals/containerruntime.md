@@ -139,7 +139,7 @@ container.AddToRoot();
 ```
 
 {% hint style="info" %}
-Available in January 2027, or now if building Gum from source. Before this, MonoGame, KNI and FNA games called `GumUI.UseShadowDusk()` after `Initialize`; that call now does nothing and can be deleted.
+Available in January 2027, or now if building Gum from source. Before this, games called `GumUI.UseShadowDusk()` after `Initialize`; that call now does nothing and can be deleted.
 {% endhint %}
 
 KNI and MonoGame web builds compile shaders in the browser with no extra setup. The browser compiler loads in the background the first time a shader loads, so a container draws without its shader for a moment, then with it.
@@ -154,6 +154,8 @@ A game that references the ShadowDusk project from Gum source instead of the pac
 <Import Project="..\Gum\Runtimes\GumShadowDusk\build\GumShadowDusk.AutoRegister.targets" />
 ```
 
+ShadowDusk passes a file it does not read to the resolver that was registered before `GumUI.Initialize`. A game with its own `RenderTargetEffectResolver` assigns it before `Initialize`, because assigning it afterward replaces ShadowDusk.
+
 On MonoGame, KNI and FNA, ShadowDusk also reads `.sksl` files, the same format SkiaGum loads, so one SkSL shader can run on all of these runtimes. The shader declares its input as `uniform shader SpriteTexture;`, takes a `float2` coordinate in pixels of the container, and returns a `half4`:
 
 ```csharp
@@ -165,7 +167,7 @@ Gum fills in the pixel coordinate and the size of the texture, so `SpriteTexture
 
 A file that uses something ShadowDusk cannot convert, such as `sk_FragCoord`, `layout(color)` or a color filter, throws an exception with the ShadowDusk error code, the line and the supported form of an SkSL shader.
 
-On raylib, call `GumUI.UseShadowDusk()` once after the window exists, before creating any element that uses a `SourceShaderFile`. ShadowDusk converts the shader to GLSL, and any default values the shader declares (such as `float Thickness = 1.0;`) apply to containers that do not set that parameter with `SetShaderParameter`.
+On raylib, ShadowDusk converts the shader to GLSL, and any default values the shader declares (such as `float Thickness = 1.0;`) apply to containers that do not set that parameter with `SetShaderParameter`.
 
 If no resolver handles the file, assigning `SourceShaderFile` fails like a missing file, and the message names the package to add. It follows `GraphicalUiElement.MissingFileBehavior`: by default the exception stops the screen or project from loading, and a resolver registered afterward does not retry the file. To render the container without the shader instead, set `MissingFileBehavior` to `ConsumeSilently` after Gum initializes. Gum then reports the error through `PropertyAssignmentError`:
 
@@ -204,14 +206,7 @@ A shader that fails to compile throws an exception that includes the SkSL compil
 
 #### Using .fx and .slang files
 
-To share one shader file between MonoGame and SkiaSharp, use the `Gum.SkiaSharp.ShadowDusk` package. Add it to your project and call `UseShadowDusk` once at startup:
-
-```csharp
-// Initialize
-GumUI.UseShadowDusk();
-```
-
-After this call, `SourceShaderFile` also accepts `.fx` and `.slang` files, and `.sksl` files keep working. The package converts the shader to SkSL when it loads.
+To share one shader file between MonoGame and SkiaSharp, add the `Gum.SkiaSharp.ShadowDusk` package to your project. It sets itself up when `GumUI.Initialize` runs, and then `SourceShaderFile` also accepts `.fx` and `.slang` files, and `.sksl` files keep working. The package converts the shader to SkSL when it loads.
 
 The shader can sample at most one texture, named `SpriteTexture`, the same name MonoGame shaders use. A procedural shader that samples no texture is fine too. Shaders that read the sprite's vertex color or the size of the drawn image also work, because Gum supplies a white tint and the container's size for those. Values you set with `SetShaderParameter` apply to the container. A parameter you do not set reads as the default a `.fx` or `.slang` file declares, or as zero in an `.sksl` file.
 

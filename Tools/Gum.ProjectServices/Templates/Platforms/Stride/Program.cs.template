@@ -25,7 +25,6 @@ void Start(Scene rootScene)
     GumUI.Initialize(game, "Content/GumProject/{{GumProjectFile}}");
     GumUI.UseKeyboardDefaults();
     GumUI.UseGamepadDefaults();
-    {{InitLines}}
     {{ScreenLines}}
 
 }

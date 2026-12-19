@@ -91,19 +91,19 @@ public class SourceShaderFileResolverTests : BaseTestClass
         exception.Message.ShouldContain(file);
         exception.Message.ShouldContain("no shader resolver is registered");
         exception.Message.ShouldContain("Gum.raylib.ShadowDusk");
-        exception.Message.ShouldContain("UseShadowDusk()");
     }
 
     [Fact]
-    public void SourceShaderFile_MessageSaysToRegisterBeforeCreatingElements_WhenNoResolver()
+    // The package sets itself up (#9366), so the fix is adding it, with no call to make.
+    public void SourceShaderFile_MessageSaysAddingThePackageIsEnough_WhenNoResolver()
     {
         ContainerRuntime container = CreateContainer();
 
         container.SourceShaderFile = "Shaders/Outline.fx";
 
         _reported.Count.ShouldBe(1);
-        _reported[0].ShouldContain("before creating any element");
-        _reported[0].ShouldContain("does not retry");
+        _reported[0].ShouldContain("add it to the game project");
+        _reported[0].ShouldNotContain("UseShadowDusk");
     }
 
     [Fact]

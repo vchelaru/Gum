@@ -5,7 +5,7 @@
 		SourceShaderFile point at an .fx (HLSL) or .slang file. ShadowDusk converts it to a GLSL fragment
 		shader at runtime and registers the defaults the shader declares. RaylibGum itself loads no shader
 		files and carries no ShadowDusk dependency, because ShadowDusk brings native shader-compiler binaries
-		most games do not need. Call GumService.UseShadowDusk() once at startup (issue #7053).
+		most games do not need. Referencing the package sets it up (#9366).
 	-->
 	<Import Project="..\RuntimePackage.props" />
 
@@ -27,6 +27,7 @@
 	</ItemGroup>
 
 	<Import Project="..\RuntimePackage.Analyzers.props" />
+	<Import Project="..\GumShadowDusk\build\GumShadowDusk.Pack.props" />
 
 	<!-- Collision guard for a consumer assembly named RaylibGum.ShadowDusk (see #4311). -->
 	<ItemGroup>

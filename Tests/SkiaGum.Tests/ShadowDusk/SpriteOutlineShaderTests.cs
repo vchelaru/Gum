@@ -20,7 +20,7 @@ public class SpriteOutlineShaderTests : IDisposable
     public SpriteOutlineShaderTests()
     {
         Gum.Wireframe.GraphicalUiElement.SetPropertyOnRenderable = CustomSetPropertyOnRenderable.SetPropertyOnRenderable;
-        GumService.Default.UseShadowDusk();
+        Gum.GumServiceShadowDuskExtensions.Install();
     }
 
     public void Dispose()

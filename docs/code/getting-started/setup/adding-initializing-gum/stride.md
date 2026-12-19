@@ -84,6 +84,14 @@ To link an extra from [Optional Extras](#optional-extras), add its project inste
 * Expressions: \<Gum Root>/Runtimes/GumExpressions/GumExpressions.csproj
 * Design Tokens: \<Gum Root>/Runtimes/GumDesignTokens/GumDesignTokens.csproj
 
+A project reference does not apply a package's build files, so the game `.csproj` also imports the targets file of each linked extra that sets itself up:
+
+```xml
+<Import Project="..\Gum\Runtimes\GumShadowDusk\build\GumShadowDusk.AutoRegister.targets" />
+<Import Project="..\Gum\Runtimes\GumExpressions\build\Gum.Expressions.targets" />
+<Import Project="..\Gum\Runtimes\GumDesignTokens\build\Gum.DesignTokens.targets" />
+```
+
 ## Placing the Scene Renderer Yourself (Optional)
 
 `Initialize` registers one `GumSceneRenderer`, which is all a single UI layer needs. Pass `registerSceneRenderer: false` to place `GumSceneRenderer` instances yourself, either to control where Gum draws among your other renderers or to add more than one Gum draw pass:
@@ -147,7 +155,7 @@ Each extra is a separate package. Add the package, then add its line right after
 
 | Extra | Package | Line after `Initialize` |
 | --- | --- | --- |
-| [ShadowDusk](../../../standard-visuals/containerruntime.md#render-target-shaders-on-skiasharp): `.fx` and `.slang` shader files | `Gum.SkiaSharp.ShadowDusk` | `GumUI.UseShadowDusk();` |
+| [ShadowDusk](../../../standard-visuals/containerruntime.md#render-target-shaders-on-skiasharp): `.fx` and `.slang` shader files | `Gum.SkiaSharp.ShadowDusk` | none, the package sets itself up |
 | [Expressions](../../../styling/runtime-variable-references.md): arithmetic in variable references | `Gum.Expressions` | none, the package sets itself up |
 | [Design Tokens](../../../../gum-tool/design-tokens.md): token rows read from the project's `.tokens.json` files | `Gum.DesignTokens` | none, the package sets itself up |
 | [Themes](../../../styling/themes/README.md): restyles Forms controls created in code | One package per theme, such as `Gum.Themes.DarkPro.Skia` | `Gum.Themes.DarkPro.DarkProTheme.Apply();` |

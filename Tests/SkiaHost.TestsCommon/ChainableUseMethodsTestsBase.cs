@@ -67,14 +67,16 @@ public abstract class ChainableUseMethodsTestsBase<TService> : IDisposable
     }
 
     [Fact]
-    public void UseShadowDusk_ReturnsTheSameServiceAndRegistersTheResolver()
+    public void UseShadowDusk_ReturnsTheSameServiceAndDoesNothing()
     {
         CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver = null;
 
+#pragma warning disable CS0618 // Obsolete: referencing the ShadowDusk package sets it up (#9366); no targets are imported here.
         TService result = Service.UseShadowDusk();
+#pragma warning restore CS0618
 
         result.ShouldBeSameAs(Service);
-        CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver.ShouldNotBeNull();
+        CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver.ShouldBeNull();
     }
 
     [Fact]
@@ -95,11 +97,13 @@ public abstract class ChainableUseMethodsTestsBase<TService> : IDisposable
     {
         FormsUtilities.SetKeyboard(new Mock<IInputReceiverKeyboard>().Object);
 
+#pragma warning disable CS0618 // The obsolete UseShadowDusk call a game may still make (#9366).
         TService result = Service
             .UseKeyboardDefaults()
             .UseGamepadDefaults()
             .UseSingleThreadedAsync()
             .UseShadowDusk();
+#pragma warning restore CS0618
 
         result.ShouldBeSameAs(Service);
     }

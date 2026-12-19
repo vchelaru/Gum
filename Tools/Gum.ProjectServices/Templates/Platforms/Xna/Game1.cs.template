@@ -30,7 +30,6 @@ public class Game1 : Game
         GumUI.UseGamepadDefaults();
         // The canvas grows and shrinks with the window, so the UI gets more room rather than scaling.
         GumUI.EnableExpandToWindow();
-        {{InitLines}}
         {{ScreenLines}}
 
         base.Initialize();

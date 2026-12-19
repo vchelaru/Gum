@@ -80,7 +80,7 @@ half4 main(float2 coord) {
     public UseShadowDuskTests()
     {
         Gum.Wireframe.GraphicalUiElement.SetPropertyOnRenderable = CustomSetPropertyOnRenderable.SetPropertyOnRenderable;
-        GumService.Default.UseShadowDusk();
+        Gum.GumServiceShadowDuskExtensions.Install();
     }
 
     public void Dispose()
@@ -318,7 +318,7 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
         SKRuntimeEffect? sksl = SKRuntimeEffect.CreateShader(GrayscaleSksl, out string _);
         sksl.ShouldNotBeNull();
         CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver = _ => sksl;
-        GumService.Default.UseShadowDusk();
+        Gum.GumServiceShadowDuskExtensions.Install();
         ShaderSource source = new ShaderSource(
             "bundle/shader", () => new MemoryStream(System.Text.Encoding.UTF8.GetBytes(GrayscaleSksl)));
 
@@ -331,7 +331,7 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
     public void SourceResolver_ThrowsRatherThanFallingThrough_WhenARecognizedShaderDoesNotCompile()
     {
         CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver = _ => throw new Xunit.Sdk.XunitException("fell through");
-        GumService.Default.UseShadowDusk();
+        Gum.GumServiceShadowDuskExtensions.Install();
         ShaderSource source = new ShaderSource(
             "broken", () => new MemoryStream(System.Text.Encoding.UTF8.GetBytes(GrayscaleFx.Replace("dot(", "notAFunction("))));
 
@@ -347,7 +347,7 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
         SKRuntimeEffect? sksl = SKRuntimeEffect.CreateShader(GrayscaleSksl, out string _);
         sksl.ShouldNotBeNull();
         CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver = _ => sksl;
-        GumService.Default.UseShadowDusk();
+        Gum.GumServiceShadowDuskExtensions.Install();
         ShaderSource source = new ShaderSource(
             "shader.fx", () => new MemoryStream(System.Text.Encoding.UTF8.GetBytes(GlslText)));
 
@@ -362,7 +362,7 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
         SKRuntimeEffect? sksl = SKRuntimeEffect.CreateShader(GrayscaleSksl, out string _);
         sksl.ShouldNotBeNull();
         CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver = _ => sksl;
-        GumService.Default.UseShadowDusk();
+        Gum.GumServiceShadowDuskExtensions.Install();
         ShaderSource source = ShaderSource.FromFile(
             Path.Combine(Path.GetTempPath(), "GumMissing_" + Guid.NewGuid().ToString("N") + ".custom"));
 

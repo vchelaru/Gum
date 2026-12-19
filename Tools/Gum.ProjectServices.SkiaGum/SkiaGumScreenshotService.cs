@@ -44,6 +44,8 @@ public class SkiaGumScreenshotService : IScreenshotService
                 return ScreenshotResult.Failed($"Failed to load project: {request.ProjectPath}");
             }
 
+            request.LoadAnimations(gumService.CurrentProjectResolution);
+
             ElementSave? elementSave = request.FindElement(project);
             if (elementSave == null)
             {

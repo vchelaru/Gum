@@ -27,7 +27,7 @@ public class NineSliceOutlineShaderTests : IDisposable
     public NineSliceOutlineShaderTests()
     {
         Gum.Wireframe.GraphicalUiElement.SetPropertyOnRenderable = CustomSetPropertyOnRenderable.SetPropertyOnRenderable;
-        GumService.Default.UseShadowDusk();
+        Gum.GumServiceShadowDuskExtensions.Install();
     }
 
     public void Dispose()

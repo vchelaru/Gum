@@ -39,7 +39,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Runtimes\RaylibGum\RaylibGum.csproj" />
-    <!-- The Gum.raylib.ShadowDusk package: GumService.UseShadowDusk() (#7053). -->
+    <!-- The Gum.raylib.ShadowDusk package (#7053); it sets itself up from a package reference (#9366). -->
     <ProjectReference Include="..\..\Runtimes\RaylibGum.ShadowDusk\RaylibGum.ShadowDusk.csproj" />
     <!-- Referenced so the in-memory font creator can be exercised end-to-end (KernSmith atlas
          generation -> raylib Texture2D upload -> Raylib_cs.Font). -->

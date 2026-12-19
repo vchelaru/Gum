@@ -53,32 +53,20 @@ public class SampleInitBlockTests
     }
 
 
-    // Primary samples of runtimes whose ShadowDusk package still needs UseShadowDusk() show the call.
-    private static readonly string[] ShadowDuskSamples =
-    {
-        "Samples/KniSkiaGumInCode/KniSkiaGumInCode/Game1.cs",
-        "Samples/raylib/Program.cs",
-    };
-
-    // The MonoGame, KNI and FNA ShadowDusk packages set themselves up (#9367); their samples make no call.
+    // Every ShadowDusk package sets itself up (#9367, #9366); the primary samples make no call.
     private static readonly string[] SelfRegisteringShadowDuskSamples =
     {
         "Samples/MonoGameGumInCode/MonoGameGumInCode/Game1.cs",
         "Samples/KniGumInCode/KniGumInCodeCommon/KniGumInCodeGame.cs",
         "Samples/FnaGum/FnaSample/Game1.cs",
+        "Samples/raylib/Program.cs",
+        "Samples/KniSkiaGumInCode/KniSkiaGumInCode/Game1.cs",
+        "Samples/SilkNetGum/SilkNetGumSample/Program.cs",
+        "Samples/BrutalGum/BrutalGumSample/Program.cs",
+        "Samples/BrutalGum/BrutalGumSampleOgl/Program.cs",
     };
 
     private static readonly Regex ShadowDuskCall = new(@"\bGumUI\s*\.\s*UseShadowDusk\s*\(", RegexOptions.Compiled);
-
-    [Fact]
-    public void PrimarySamplesOfRuntimesWithShadowDusk_CallUseShadowDusk()
-    {
-        List<string> offenders = ShadowDuskSamples
-            .Where(path => !Code(File.ReadAllText(Path.Combine(RepoPaths.RepoRoot, path))).Any(l => ShadowDuskCall.IsMatch(l)))
-            .ToList();
-
-        offenders.ShouldBeEmpty();
-    }
 
     [Fact]
     public void PrimarySamplesOfSelfRegisteringShadowDusk_DoNotCallUseShadowDusk()

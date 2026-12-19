@@ -52,18 +52,9 @@
     <None Include="$(MSBuildThisFileDirectory)..\..\AssemblyNameCollisionGuard.targets" Pack="true" PackagePath="buildTransitive\AssemblyNameCollisionGuard.targets" Visible="false" />
   </ItemGroup>
 
-  <!-- Each package's buildTransitive targets imports GumShadowDusk.AutoRegister.targets, which compiles
-       GumShadowDuskRegistration.cs (a module initializer) into the game. The .cs never compiles into this library. -->
+  <!-- The module initializer files live in build\ and never compile into this library. -->
   <PropertyGroup>
     <DefaultItemExcludes>$(DefaultItemExcludes);build\**</DefaultItemExcludes>
   </PropertyGroup>
-  <ItemGroup>
-    <None Include="$(MSBuildThisFileDirectory)build\GumShadowDusk.AutoRegister.targets" Pack="true" PackagePath="buildTransitive\GumShadowDusk.AutoRegister.targets" Visible="false" />
-  </ItemGroup>
-  <!-- The SDK removes every *.cs None item after this file is read, so the .cs is added when packing. -->
-  <Target Name="PackGumShadowDuskRegistration" BeforeTargets="_GetPackageFiles">
-    <ItemGroup>
-      <None Include="$(MSBuildThisFileDirectory)build\GumShadowDuskRegistration.cs" Pack="true" PackagePath="buildTransitive\GumShadowDuskRegistration.cs" Visible="false" />
-    </ItemGroup>
-  </Target>
+  <Import Project="$(MSBuildThisFileDirectory)build\GumShadowDusk.Pack.props" />
 </Project>

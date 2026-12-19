@@ -27,9 +27,8 @@ public class NewProjectRecommendedPackagesHostTests : NewProjectServiceTestBase
         host.ShouldNotContain("UseExpressions");
         host.ShouldNotContain("UseKernSmith");
         host.ShouldNotContain("UseShapes");
-        // The MonoGame and KNI ShadowDusk packages set themselves up (#9367); the others still need the call.
-        host.Contains(".UseShadowDusk();").ShouldBe(added.Any(package =>
-            package.EndsWith(".ShadowDusk") && package is not ("Gum.MonoGame.ShadowDusk" or "Gum.KNI.ShadowDusk")));
+        // Every ShadowDusk package sets itself up (#9367, #9366).
+        host.ShouldNotContain("UseShadowDusk");
     }
 
     // Apos.Shapes needs the HiDef graphics profile; on KNI it throws "Reach profile does not support 32 bit indices" without it (#7812).
