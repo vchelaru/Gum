@@ -75,7 +75,7 @@ char id=97 x=0 y=0 width=10 height=13 xoffset=0 yoffset=4 xadvance=10 page=0 chn
         GumProjectSave project = new GumProjectSave();
         DesignTokenFileSet files = new DesignTokenFileSet(project,
             new[] { new DesignTokenFileReference { Alias = "Design", Path = "Design.tokens.json" } }, "test", _directory);
-        DesignTokenFileSet.CustomGetCurrent = () => files;
+        DesignTokenValues.CustomGetCurrent = () => files;
 
         _previousCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
         CustomSetPropertyOnRenderable.InMemoryFontCreator = _creator;
@@ -83,7 +83,7 @@ char id=97 x=0 y=0 width=10 height=13 xoffset=0 yoffset=4 xadvance=10 page=0 chn
 
     public override void Dispose()
     {
-        DesignTokenFileSet.CustomGetCurrent = null;
+        DesignTokenValues.CustomGetCurrent = null;
         CustomSetPropertyOnRenderable.InMemoryFontCreator = _previousCreator;
         try { Directory.Delete(_directory, true); } catch { }
         base.Dispose();
@@ -158,7 +158,7 @@ char id=97 x=0 y=0 width=10 height=13 xoffset=0 yoffset=4 xadvance=10 page=0 chn
     [Fact]
     public void Text_TokenWithNoTokenFiles_StylesNothing()
     {
-        DesignTokenFileSet.CustomGetCurrent = null;
+        DesignTokenValues.CustomGetCurrent = null;
 
         Describe("[Color={Design:colors.level}]a[/Color]").ShouldBe(Describe("a"));
     }
@@ -173,12 +173,12 @@ char id=97 x=0 y=0 width=10 height=13 xoffset=0 yoffset=4 xadvance=10 page=0 chn
         textRuntime.Text = markup;
         textRuntime.UpdateLayout();
         Describe(textRuntime).ShouldBe(Describe("[Color=0xFF336699]a[/Color]"));
-        Func<DesignTokenFileSet?>? installed = DesignTokenFileSet.CustomGetCurrent;
+        Func<IDesignTokenValues?>? installed = DesignTokenValues.CustomGetCurrent;
 
-        DesignTokenFileSet.CustomGetCurrent = null;
+        DesignTokenValues.CustomGetCurrent = null;
         textRuntime.Text = markup;
 
         Describe(textRuntime).ShouldBe(Describe("a"));
-        DesignTokenFileSet.CustomGetCurrent = installed;
+        DesignTokenValues.CustomGetCurrent = installed;
     }
 }

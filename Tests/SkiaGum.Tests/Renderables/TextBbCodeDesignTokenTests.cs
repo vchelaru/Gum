@@ -42,12 +42,12 @@ public class TextBbCodeDesignTokenTests : IDisposable
         File.WriteAllText(Path.Combine(_directory, "Design.tokens.json"), TokenJson);
         DesignTokenFileSet files = new DesignTokenFileSet(new GumProjectSave(),
             new[] { new DesignTokenFileReference { Alias = "Design", Path = "Design.tokens.json" } }, "test", _directory);
-        DesignTokenFileSet.CustomGetCurrent = () => files;
+        DesignTokenValues.CustomGetCurrent = () => files;
     }
 
     public void Dispose()
     {
-        DesignTokenFileSet.CustomGetCurrent = null;
+        DesignTokenValues.CustomGetCurrent = null;
         try { Directory.Delete(_directory, true); } catch { }
     }
 

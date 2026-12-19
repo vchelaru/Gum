@@ -5,11 +5,12 @@ using Shouldly;
 namespace MonoGameGum.IntegrationTests.MonoGameGum.Rendering;
 
 /// <summary>
-/// Packs the add-on packages that set themselves up (Gum.MonoGame.ShadowDusk, Gum.Shapes.MonoGame, KernSmith.MonoGameGum and
-/// Gum.Expressions, with what they depend on) into a temp feed, builds a fresh MonoGame game that only references them and
+/// Packs the add-on packages that set themselves up (Gum.MonoGame.ShadowDusk, Gum.Shapes.MonoGame, KernSmith.MonoGameGum,
+/// Gum.Expressions and Gum.DesignTokens, with what they depend on) into a temp feed, builds a fresh MonoGame game that only references them and
 /// makes no Use...() setup call, and runs it (#9367, #9366). Every result needs a package's buildTransitive targets to have
 /// compiled its module initializer into the game: a red square drawn through Grayscale.fx comes out gray, a rectangle with a
-/// CornerRadius draws rounded, a text gets a KernSmith-generated font, and an arithmetic variable reference evaluates. On CI
+/// CornerRadius draws rounded, a text gets a KernSmith-generated font, an arithmetic variable reference evaluates, and a
+/// .gumx that lists a token file loads and applies its token row (#9372). On CI
 /// the game gets the Mesa llvmpipe GL this test project's output holds.
 /// </summary>
 public class AddOnPackageConsumerTests
@@ -31,6 +32,7 @@ public class AddOnPackageConsumerTests
                 "GumCommon/GumCommon.csproj", "MonoGameGum/MonoGameGum.csproj", "Runtimes/GumShadowDusk/MonoGameGum.ShadowDusk.csproj",
                 "Runtimes/GumShapes/MonoGameGumShapes.csproj", "Integrations/KernSmith/KernSmith.GumCommon/KernSmith.GumCommon.csproj",
                 "Integrations/KernSmith/KernSmith.MonoGameGum/KernSmith.MonoGameGum.csproj", "Runtimes/GumExpressions/GumExpressions.csproj",
+                "Runtimes/GumDesignTokens/GumDesignTokens.csproj",
             })
             {
                 string csproj = Path.Combine(repoRoot, project.Replace('/', Path.DirectorySeparatorChar));
@@ -55,6 +57,7 @@ public class AddOnPackageConsumerTests
                     <PackageReference Include="Gum.Shapes.MonoGame" Version="{Version}" />
                     <PackageReference Include="KernSmith.MonoGameGum" Version="{Version}" />
                     <PackageReference Include="Gum.Expressions" Version="{Version}" />
+                    <PackageReference Include="Gum.DesignTokens" Version="{Version}" />
                     <None Update="Content\**\*.*" CopyToOutputDirectory="PreserveNewest" />
                   </ItemGroup>
                 </Project>
@@ -88,6 +91,7 @@ public class AddOnPackageConsumerTests
             (shapeCorner[1] is > 110 and < 170).ShouldBeFalse($"Expected Gum.Shapes to round the corner.\n{printed}");
             printed.ShouldContain("kernSmithFont=True", Case.Sensitive, printed);
             printed.ShouldContain("expressionWidth=100", Case.Sensitive, printed);
+            printed.ShouldContain("tokenWidth=24", Case.Sensitive, printed);
         }
         finally
         {
@@ -111,7 +115,7 @@ public class AddOnPackageConsumerTests
         game.RunOneFrame();
         System.Console.WriteLine("shaded=" + Format(game.Shaded) + " plain=" + Format(game.Plain) +
             " shapeCorner=" + Format(game.ShapeCorner) + " shapeCenter=" + Format(game.ShapeCenter) +
-            " kernSmithFont=" + game.KernSmithFont + " expressionWidth=" + game.ExpressionWidth);
+            " kernSmithFont=" + game.KernSmithFont + " expressionWidth=" + game.ExpressionWidth + " tokenWidth=" + game.TokenWidth);
 
         static string Format(Color color) => $"{color.R},{color.G},{color.B}";
 
@@ -123,6 +127,7 @@ public class AddOnPackageConsumerTests
             public Color ShapeCenter;
             public bool KernSmithFont;
             public float ExpressionWidth;
+            public float TokenWidth;
             private TextRuntime _text = null!;
 
             // Gum.Shapes needs the HiDef profile.
@@ -132,7 +137,10 @@ public class AddOnPackageConsumerTests
             {
                 Window.Position = new Point(-20000, -20000);
                 base.Initialize();
-                GumService.Default.Initialize(this);
+                // Without Gum.DesignTokens this Initialize throws, since the project lists a token file.
+                GumProjectSave project = GumService.Default.Initialize(this, WriteTokenProject())!;
+                TokenWidth = project.Screens[0].ToGraphicalUiElement(SystemManagers.Default, addToManagers: false)
+                    .GetGraphicalUiElementByName("Box")!.Width;
                 Square(0).SourceShaderFile = "Shaders/Grayscale.fx";
                 Square(128);
                 new RectangleRuntime
@@ -142,6 +150,35 @@ public class AddOnPackageConsumerTests
                 _text = new TextRuntime { Y = 200, FontSize = 37, Text = "Kern" };
                 _text.AddToRoot();
                 ExpressionWidth = BuildExpressionBox().Width;
+            }
+
+            // A Box whose stored Width is 33 and whose token row gives 24.
+            private static string WriteTokenProject()
+            {
+                // In Content, where the game's other files are: loading a project makes its folder the relative directory.
+                string directory = System.IO.Path.Combine(System.AppContext.BaseDirectory, "Content");
+                System.IO.Directory.CreateDirectory(System.IO.Path.Combine(directory, "Tokens"));
+                System.IO.File.WriteAllText(System.IO.Path.Combine(directory, "Tokens", "Brand.tokens.json"),
+                    "{ \"spacing\": { \"md\": { \"$type\": \"dimension\", \"$value\": { \"value\": 24, \"unit\": \"px\" } } } }");
+                GumProjectSave project = new GumProjectSave { Version = (int)GumProjectSave.GumxVersions.DesignTokens };
+                StandardElementSave container = new StandardElementSave { Name = "Container" };
+                container.States.Add(new StateSave { Name = "Default", ParentContainer = container });
+                project.StandardElements.Add(container);
+                project.StandardElementReferences.Add(new ElementReference { Name = "Container", ElementType = ElementType.Standard });
+                project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Brand", Path = "Tokens/Brand.tokens.json" });
+                ScreenSave screen = new ScreenSave { Name = "TokenScreen" };
+                StateSave state = new StateSave { Name = "Default", ParentContainer = screen };
+                screen.States.Add(state);
+                screen.Instances.Add(new InstanceSave { Name = "Box", BaseType = "Container", ParentContainer = screen });
+                state.Variables.Add(new VariableSave { Name = "Box.Width", Type = "float", Value = 33f, SetsValue = true });
+                VariableListSave<string> rows = new VariableListSave<string> { Name = "Box.VariableReferences", Type = "string" };
+                rows.Value.Add("Width = {Brand:spacing.md}");
+                state.VariableLists.Add(rows);
+                project.Screens.Add(screen);
+                project.ScreenReferences.Add(new ElementReference { Name = screen.Name, ElementType = ElementType.Screen });
+                string gumx = System.IO.Path.Combine(directory, "Project.gumx");
+                project.Save(gumx, saveElements: true);
+                return gumx;
             }
 
             // "40 + 60" is arithmetic, which only Gum.Expressions evaluates; without it Width keeps its stored 10.

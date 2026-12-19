@@ -46,6 +46,7 @@
     <ProjectReference Include="..\..\Integrations\KernSmith\KernSmith.RaylibGum\KernSmith.RaylibGum.csproj" />
     <!-- The Gum.Expressions package: GumService.UseExpressions() (#7765). -->
     <ProjectReference Include="..\..\Runtimes\GumExpressions\GumExpressions.csproj" />
+    <ProjectReference Include="..\..\Runtimes\GumDesignTokens\GumDesignTokens.csproj" />
     <!-- Gum.Automation with its raylib adapter, for the automation tests. -->
     <ProjectReference Include="..\Gum.Automation.Raylib\Gum.Automation.Raylib.csproj" />
   </ItemGroup>

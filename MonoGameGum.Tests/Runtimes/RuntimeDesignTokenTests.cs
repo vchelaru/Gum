@@ -116,12 +116,12 @@ public class RuntimeDesignTokenTests : BaseTestClass
         File.WriteAllText(TokenFile, TokenJson(24));
         LoadAndBuild();
 
-        DesignTokenFileSet files = DesignTokenFileSet.CustomGetCurrent!()!;
+        DesignTokenFileSet files = (DesignTokenFileSet)DesignTokenValues.CustomGetCurrent!()!;
         files.TryGetNumber("{Brand:spacing.md}", out float pixels, out _).ShouldBeTrue();
         pixels.ShouldBe(24f);
 
         RuntimeDesignTokens.Uninstall();
-        DesignTokenFileSet.CustomGetCurrent.ShouldBeNull();
+        DesignTokenValues.CustomGetCurrent.ShouldBeNull();
     }
 
     [Fact]
@@ -133,19 +133,19 @@ public class RuntimeDesignTokenTests : BaseTestClass
             failure = null;
             return false;
         };
-        Func<DesignTokenFileSet?> toolFiles = () => null;
+        Func<IDesignTokenValues?> toolFiles = () => null;
         ElementSaveExtensions.CustomResolveDesignTokens = toolResolver;
-        DesignTokenFileSet.CustomGetCurrent = toolFiles;
+        DesignTokenValues.CustomGetCurrent = toolFiles;
         try
         {
             RuntimeDesignTokens.Install();
 
-            DesignTokenFileSet.CustomGetCurrent.ShouldBe(toolFiles);
+            DesignTokenValues.CustomGetCurrent.ShouldBe(toolFiles);
         }
         finally
         {
             ElementSaveExtensions.CustomResolveDesignTokens = null;
-            DesignTokenFileSet.CustomGetCurrent = null;
+            DesignTokenValues.CustomGetCurrent = null;
         }
     }
 

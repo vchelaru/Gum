@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using Gum.DataTypes;
 using RenderingLibrary;
+using ToolsUtilities;
 
 namespace Gum;
 
@@ -9,19 +11,21 @@ namespace Gum;
 /// static so a package can subscribe before any service exists (from a module initializer), and they fire on every
 /// Initialize and Uninitialize, so a package that tears down on <see cref="AddUninitializing"/> is set up again by the
 /// next Initialize. Raised by the MonoGame, KNI, FNA and raylib GumService; the Skia services raise
-/// <see cref="AddInitializing"/> and <see cref="AddUninitializing"/> (always as the last service), the hooks the packages
-/// that support Skia (Gum.Expressions, ShadowDusk) need.
+/// <see cref="AddInitializing"/>, <see cref="AddProjectLoading"/> and <see cref="AddUninitializing"/> (always as the last service), the hooks the packages
+/// that support Skia (Gum.Expressions, ShadowDusk, Gum.DesignTokens) need.
 /// </summary>
 /// <remarks>
 /// Each handler carries an order (see <see cref="GumAddOnOrder"/>). <see cref="AddGraphicsDeviceReady"/> handlers run
 /// lowest order first and <see cref="AddUninitializing"/> handlers highest first, whatever order the packages
 /// registered in, so packages that chain one shared hook (a resolver wrapping the one before it) always chain the same
-/// way. Handlers with the same order run in registration order. Initializing runs before GraphicsDeviceReady.
+/// way. Handlers with the same order run in registration order. Initializing runs before GraphicsDeviceReady, which runs
+/// before ProjectLoading.
 /// </remarks>
 public static class GumServiceEvents
 {
     private static readonly OrderedHandlers<Action<IGumService>> InitializingHandlers = new OrderedHandlers<Action<IGumService>>();
     private static readonly OrderedHandlers<Action<IGumService>> GraphicsDeviceReadyHandlers = new OrderedHandlers<Action<IGumService>>();
+    private static readonly OrderedHandlers<Action<IGumService, GumProjectSave, string>> ProjectLoadingHandlers = new OrderedHandlers<Action<IGumService, GumProjectSave, string>>();
     private static readonly OrderedHandlers<Action<IGumService, bool>> UninitializingHandlers = new OrderedHandlers<Action<IGumService, bool>>();
 
     /// <summary>
@@ -34,6 +38,12 @@ public static class GumServiceEvents
     public static void AddGraphicsDeviceReady(int order, Action<IGumService> handler) => GraphicsDeviceReadyHandlers.Add(order, handler);
 
     /// <summary>
+    /// Runs during Initialize right after the project file is read and assigned to <c>ObjectFinder</c>, before its
+    /// elements are initialized and its variable references applied. The string is the folder of the .gumx.
+    /// </summary>
+    public static void AddProjectLoading(int order, Action<IGumService, GumProjectSave, string> handler) => ProjectLoadingHandlers.Add(order, handler);
+
+    /// <summary>
     /// Runs at the start of Uninitialize, highest order first, while the service is still live. The bool is true when
     /// no other service is live, so process-wide state can be released.
     /// </summary>
@@ -44,6 +54,7 @@ public static class GumServiceEvents
     {
         InitializingHandlers.Remove(handler);
         GraphicsDeviceReadyHandlers.Remove(handler);
+        ProjectLoadingHandlers.Remove(handler);
         UninitializingHandlers.Remove(handler);
     }
 
@@ -61,6 +72,20 @@ public static class GumServiceEvents
         {
             handler(service);
         }
+    }
+
+    /// <summary>
+    /// Raises the project-loading hooks for the project read from <paramref name="gumxPath"/>, then fails when the project
+    /// lists design token files and nothing resolves them (see <see cref="DesignTokenRequirement"/>).
+    /// </summary>
+    internal static void RaiseProjectLoading(IGumService service, GumProjectSave project, string gumxPath)
+    {
+        string directory = FileManager.GetDirectory(FileManager.IsRelative(gumxPath) ? FileManager.MakeAbsolute(gumxPath) : gumxPath);
+        foreach (Action<IGumService, GumProjectSave, string> handler in ProjectLoadingHandlers.Snapshot(reverse: false))
+        {
+            handler(service, project, directory);
+        }
+        DesignTokenRequirement.ThrowIfUnresolved(project);
     }
 
     internal static void RaiseUninitializing(IGumService service, bool isLastService)
@@ -84,6 +109,7 @@ public static class GumServiceEvents
         }
         Describe("Initializing", InitializingHandlers.Snapshot(reverse: false));
         Describe("GraphicsDeviceReady", GraphicsDeviceReadyHandlers.Snapshot(reverse: false));
+        Describe("ProjectLoading", ProjectLoadingHandlers.Snapshot(reverse: false));
         Describe("Uninitializing", UninitializingHandlers.Snapshot(reverse: true));
         return lines;
     }
@@ -158,4 +184,6 @@ public static class GumAddOnOrder
     public const int KernSmith = 300;
     /// <summary>Gum.Expressions: expression evaluation in variable references.</summary>
     public const int Expressions = 400;
+    /// <summary>Gum.DesignTokens: resolves design token rows once the project is read, so it runs after the others.</summary>
+    public const int DesignTokens = 500;
 }

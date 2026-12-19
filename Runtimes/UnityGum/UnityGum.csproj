@@ -44,6 +44,8 @@
 	<ItemGroup>
 		<ProjectReference Include="..\..\GumCommon\GumCommon.csproj" />
 		<ProjectReference Include="..\SkiaGum\SkiaGum.csproj" />
+		<!-- Ships GumDesignTokens.dll and AmberIndex.dll in the Unity package; GumRenderer registers it (#9372). -->
+		<ProjectReference Include="..\GumDesignTokens\GumDesignTokens.csproj" />
 	</ItemGroup>
 
 </Project>

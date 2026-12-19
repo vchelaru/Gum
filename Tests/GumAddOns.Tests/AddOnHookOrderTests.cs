@@ -7,7 +7,7 @@ namespace GumAddOns.Tests;
 
 /// <summary>
 /// The packages' hooks run in <see cref="GumAddOnOrder"/> on the Initialize side (ShadowDusk, Shapes, KernSmith,
-/// Expressions) and in reverse on Uninitialize, whatever order their module initializers registered them in (#9366).
+/// Expressions, DesignTokens) and in reverse on Uninitialize, whatever order their module initializers registered them in (#9366).
 /// </summary>
 public class AddOnHookOrderTests
 {
@@ -17,13 +17,15 @@ public class AddOnHookOrderTests
     [Fact]
     public void ModuleInitializers_RegisterEveryPackagesHooks_InAddOnOrder_AndUninitializeInReverse()
     {
-        GumServiceEvents.DescribeHandlers().Where(line => line.Contains("Extensions.")).ShouldBe(new[]
+        GumServiceEvents.DescribeHandlers().Where(line => line.Contains("Extensions.") || line.Contains(".RuntimeDesignTokens.")).ShouldBe(new[]
         {
             "Initializing: Gum.GumServiceShapesExtensions.OnInitializing",
             "Initializing: Gum.GumServiceExpressionsExtensions.OnInitializing",
             "GraphicsDeviceReady: Gum.GumServiceShadowDuskExtensions.OnGraphicsDeviceReady",
             "GraphicsDeviceReady: Gum.GumServiceShapesExtensions.OnGraphicsDeviceReady",
             "GraphicsDeviceReady: Gum.GumServiceKernSmithExtensions.OnGraphicsDeviceReady",
+            "ProjectLoading: GumRuntime.RuntimeDesignTokens.OnProjectLoading",
+            "Uninitializing: GumRuntime.RuntimeDesignTokens.OnUninitializing",
             "Uninitializing: Gum.GumServiceKernSmithExtensions.OnUninitializing",
             "Uninitializing: Gum.GumServiceShapesExtensions.OnUninitializing",
             "Uninitializing: Gum.GumServiceShadowDuskExtensions.OnUninitializing",

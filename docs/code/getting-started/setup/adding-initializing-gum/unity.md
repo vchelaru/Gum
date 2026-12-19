@@ -70,6 +70,12 @@ Samples that use MonoGame types such as `GameTime`, `GraphicsDevice`, or `Micros
 
 If you add the components from code, add them to an inactive GameObject, set `ProjectFile`, then activate the GameObject.
 
+[Design tokens](../../../../gum-tool/design-tokens.md) need no setup: the Gum package includes them, and `GumRenderer` turns them on. A script that calls `GumService.Default.Initialize` itself calls `GumRuntime.RuntimeDesignTokens.Register();` first.
+
+{% hint style="info" %}
+`RuntimeDesignTokens.Register` is available in January 2027, or now if building Gum from source. Before this, design tokens were part of the core Gum assembly.
+{% endhint %}
+
 ## Rendering
 
 Gum draws on the GPU through SkiaGameRendering on every graphics API it supports, including Direct3D 11 and Metal. On any other API, such as WebGL, `GumRenderer` logs an error and disables itself; there is no CPU fallback. `GumRenderer.Texture` holds the result. Turn off `GumRenderer.DrawToScreen` to display the texture yourself.
