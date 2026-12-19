@@ -74,7 +74,7 @@ public class DesignTokenResolutionTests : IDisposable
     public void Dispose()
     {
         ElementSaveExtensions.CustomResolveDesignTokens = null;
-        DesignTokenFileSet.CustomGetCurrent = null;
+        DesignTokenValues.CustomGetCurrent = null;
         ObjectFinder.Self.GumProjectSave = null;
         try { Directory.Delete(_directory, true); } catch { }
     }
@@ -94,7 +94,7 @@ public class DesignTokenResolutionTests : IDisposable
     [Fact]
     public void CustomGetDesignTokenFiles_Installed_GivesTypedValues()
     {
-        DesignTokenFileSet files = DesignTokenFileSet.CustomGetCurrent!()!;
+        DesignTokenFileSet files = (DesignTokenFileSet)DesignTokenValues.CustomGetCurrent!()!;
 
         files.TryGetColor("{Brand:color.primary}", out System.Drawing.Color color, out _).ShouldBeTrue();
         color.ShouldBe(System.Drawing.Color.FromArgb(51, 255, 0, 0));
@@ -119,7 +119,7 @@ public class DesignTokenResolutionTests : IDisposable
     [Fact]
     public void CustomGetDesignTokenFiles_WrongTypeOrMissingToken_FailsWithKind()
     {
-        DesignTokenFileSet files = DesignTokenFileSet.CustomGetCurrent!()!;
+        DesignTokenFileSet files = (DesignTokenFileSet)DesignTokenValues.CustomGetCurrent!()!;
 
         files.TryGetColor("{Brand:spacing.md}", out _, out DesignTokenFailure? wrongType).ShouldBeFalse();
         wrongType!.Kind.ShouldBe("WrongType");

@@ -10,6 +10,7 @@ namespace Gum.ProjectServices;
 public static class RecommendedPackages
 {
     private const string Expressions = "Gum.Expressions";
+    private const string DesignTokens = "Gum.DesignTokens";
 
     /// <summary>
     /// The packages for <paramref name="platform"/>, in the order the docs list them. Empty for KNI with Skia, which is always
@@ -28,17 +29,17 @@ public static class RecommendedPackages
     private static IReadOnlyList<string> ForStable(HostPlatform platform) => platform switch
     {
         // monogame-kni-fna/README.md, MonoGame tab.
-        HostPlatform.MonoGame => new[] { "Gum.Shapes.MonoGame", "KernSmith.MonoGameGum", "Gum.MonoGame.ShadowDusk", Expressions },
+        HostPlatform.MonoGame => new[] { "Gum.Shapes.MonoGame", "KernSmith.MonoGameGum", "Gum.MonoGame.ShadowDusk", Expressions, DesignTokens },
         // monogame-kni-fna/README.md, KNI tab.
-        HostPlatform.Kni => new[] { "Gum.Shapes.KNI", "KernSmith.KniGum", "Gum.KNI.ShadowDusk", Expressions },
+        HostPlatform.Kni => new[] { "Gum.Shapes.KNI", "KernSmith.KniGum", "Gum.KNI.ShadowDusk", Expressions, DesignTokens },
         // raylib-raylib-cs.md.
-        HostPlatform.Raylib => new[] { "KernSmith.RaylibGum", "Gum.raylib.ShadowDusk", Expressions },
+        HostPlatform.Raylib => new[] { "KernSmith.RaylibGum", "Gum.raylib.ShadowDusk", Expressions, DesignTokens },
         // silk.net.md: Skia-based, so no Gum.Shapes. The Silk.NET packages are already in the host template.
-        HostPlatform.SilkNet => new[] { "Gum.SkiaSharp.ShadowDusk", Expressions },
+        HostPlatform.SilkNet => new[] { "Gum.SkiaSharp.ShadowDusk", Expressions, DesignTokens },
         // stride.md: no Shapes (Skia-based).
-        HostPlatform.Stride => new[] { "Gum.SkiaSharp.ShadowDusk", Expressions },
+        HostPlatform.Stride => new[] { "Gum.SkiaSharp.ShadowDusk", Expressions, DesignTokens },
         // brutal.md: no Shapes (Skia-based). The BRUTAL window package is already in the host template.
-        HostPlatform.Brutal => new[] { "Gum.SkiaSharp.ShadowDusk", Expressions },
+        HostPlatform.Brutal => new[] { "Gum.SkiaSharp.ShadowDusk", Expressions, DesignTokens },
         // No setup page lists add-ons for it, and a source-linked project would pull in a second Gum from NuGet ones.
         HostPlatform.KniSkia => Array.Empty<string>(),
         _ => Array.Empty<string>()
@@ -67,13 +68,14 @@ public static class RecommendedPackages
         "KernSmith.KniGum" => Combine("Integrations", "KernSmith", "KernSmith.KniGum", "KernSmith.KniGum.csproj"),
         "KernSmith.RaylibGum" => Combine("Integrations", "KernSmith", "KernSmith.RaylibGum", "KernSmith.RaylibGum.csproj"),
         Expressions => Combine("Runtimes", "GumExpressions", "GumExpressions.csproj"),
+        DesignTokens => Combine("Runtimes", "GumDesignTokens", "GumDesignTokens.csproj"),
         _ => throw new ArgumentOutOfRangeException(nameof(packageId), packageId, "No source project is known for this package.")
     };
 
     /// <summary>
     /// The targets file a source-linked project imports for <paramref name="packageId"/>, relative to the checkout's root, or null.
     /// A ProjectReference does not import a package's buildTransitive targets, so a package that sets itself up through them
-    /// (ShadowDusk, #9367; Gum.Shapes, KernSmith and Gum.Expressions, #9366) needs the import written into
+    /// (ShadowDusk, #9367; Gum.Shapes, KernSmith and Gum.Expressions, #9366; Gum.DesignTokens, #9372) needs the import written into
     /// the game's csproj.
     /// </summary>
     public static string? GetSourceImport(string packageId) => packageId switch
@@ -84,6 +86,7 @@ public static class RecommendedPackages
         "KernSmith.MonoGameGum" or "KernSmith.KniGum" or "KernSmith.RaylibGum" =>
             Combine("Integrations", "KernSmith", "build", "KernSmithGum.AutoRegister.targets"),
         Expressions => Combine("Runtimes", "GumExpressions", "build", "Gum.Expressions.targets"),
+        DesignTokens => Combine("Runtimes", "GumDesignTokens", "build", "Gum.DesignTokens.targets"),
         _ => null
     };
 

@@ -53,11 +53,11 @@ public class NewProjectRecommendedPackagesTests : BaseTestClass
     #region Table
 
     [Theory]
-    [InlineData(HostPlatform.MonoGame, "Gum.Shapes.MonoGame,KernSmith.MonoGameGum,Gum.MonoGame.ShadowDusk,Gum.Expressions")]
-    [InlineData(HostPlatform.Kni, "Gum.Shapes.KNI,KernSmith.KniGum,Gum.KNI.ShadowDusk,Gum.Expressions")]
-    [InlineData(HostPlatform.Raylib, "KernSmith.RaylibGum,Gum.raylib.ShadowDusk,Gum.Expressions")]
-    [InlineData(HostPlatform.SilkNet, "Gum.SkiaSharp.ShadowDusk,Gum.Expressions")]
-    [InlineData(HostPlatform.Stride, "Gum.SkiaSharp.ShadowDusk,Gum.Expressions")]
+    [InlineData(HostPlatform.MonoGame, "Gum.Shapes.MonoGame,KernSmith.MonoGameGum,Gum.MonoGame.ShadowDusk,Gum.Expressions,Gum.DesignTokens")]
+    [InlineData(HostPlatform.Kni, "Gum.Shapes.KNI,KernSmith.KniGum,Gum.KNI.ShadowDusk,Gum.Expressions,Gum.DesignTokens")]
+    [InlineData(HostPlatform.Raylib, "KernSmith.RaylibGum,Gum.raylib.ShadowDusk,Gum.Expressions,Gum.DesignTokens")]
+    [InlineData(HostPlatform.SilkNet, "Gum.SkiaSharp.ShadowDusk,Gum.Expressions,Gum.DesignTokens")]
+    [InlineData(HostPlatform.Stride, "Gum.SkiaSharp.ShadowDusk,Gum.Expressions,Gum.DesignTokens")]
     [InlineData(HostPlatform.KniSkia, "")]
     public void For_EachPlatform_ListsThePackagesTheSetupDocsRecommend(HostPlatform platform, string expected)
     {
@@ -88,7 +88,7 @@ public class NewProjectRecommendedPackagesTests : BaseTestClass
         NewProjectValidation validation = CreateService().Validate(Request("monogame"));
 
         validation.Resolved!.RecommendedPackages.ShouldBe(
-            new[] { "Gum.Shapes.MonoGame", "KernSmith.MonoGameGum", "Gum.MonoGame.ShadowDusk", "Gum.Expressions" });
+            new[] { "Gum.Shapes.MonoGame", "KernSmith.MonoGameGum", "Gum.MonoGame.ShadowDusk", "Gum.Expressions", "Gum.DesignTokens" });
     }
 
     [Fact]
@@ -119,7 +119,7 @@ public class NewProjectRecommendedPackagesTests : BaseTestClass
         validation.IsValid.ShouldBeTrue(validation.Error?.Message);
         validation.Resolved!.RecommendedPackages.ShouldBeEmpty();
         validation.Resolved.LinkedAddOns.ShouldBe(
-            new[] { "Gum.Shapes.MonoGame", "KernSmith.MonoGameGum", "Gum.MonoGame.ShadowDusk", "Gum.Expressions" });
+            new[] { "Gum.Shapes.MonoGame", "KernSmith.MonoGameGum", "Gum.MonoGame.ShadowDusk", "Gum.Expressions", "Gum.DesignTokens" });
     }
 
     #endregion
@@ -138,7 +138,7 @@ public class NewProjectRecommendedPackagesTests : BaseTestClass
         _calls.ShouldBe(new[]
         {
             $"add {csproj} Gum.Shapes.KNI", $"add {csproj} KernSmith.KniGum", $"add {csproj} Gum.KNI.ShadowDusk",
-            $"add {csproj} Gum.Expressions", $"restore {csproj}"
+            $"add {csproj} Gum.Expressions", $"add {csproj} Gum.DesignTokens", $"restore {csproj}"
         });
         result.PackageAdd!.Status.ShouldBe(RestoreStatus.Succeeded);
         result.Restore!.Status.ShouldBe(RestoreStatus.Succeeded);

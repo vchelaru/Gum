@@ -44,10 +44,10 @@ internal sealed record HostPlatformInfo(string AssemblyName, string? PackageId, 
     };
 
     // Dlls that ship beside a runtime without being one: GumCommon, and the add-on packages (Gum.Expressions,
-    // Gum.Shapes.*), which have no entry in All because syntax-version detection must not read their versions.
+    // Gum.DesignTokens, Gum.Shapes.*), which have no entry in All because syntax-version detection must not read their versions.
     private static readonly string[] OtherShippedAssemblyNames =
     {
-        "GumCommon", "GumExpressions", "MonoGameGumShapes", "KniGumShapes"
+        "GumCommon", "GumExpressions", "GumDesignTokens", "MonoGameGumShapes", "KniGumShapes"
     };
 
     /// <summary>Every assembly name a consumer project must not take: it would overwrite that dll in the shared output folder.</summary>

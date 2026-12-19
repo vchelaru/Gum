@@ -262,17 +262,17 @@ public class NewProjectPackageListsTests
     }
 
     [Theory]
-    [InlineData(HostPlatform.MonoGame, NewProjectPackageChannel.Stable, "Gum.Shapes.MonoGame,KernSmith.MonoGameGum,Gum.MonoGame.ShadowDusk,Gum.Expressions")]
-    [InlineData(HostPlatform.Kni, NewProjectPackageChannel.Stable, "Gum.Shapes.KNI,KernSmith.KniGum,Gum.KNI.ShadowDusk,Gum.Expressions")]
-    [InlineData(HostPlatform.Raylib, NewProjectPackageChannel.Stable, "KernSmith.RaylibGum,Gum.raylib.ShadowDusk,Gum.Expressions")]
-    [InlineData(HostPlatform.SilkNet, NewProjectPackageChannel.Stable, "Gum.SkiaSharp.ShadowDusk,Gum.Expressions")]
-    [InlineData(HostPlatform.Stride, NewProjectPackageChannel.Stable, "Gum.SkiaSharp.ShadowDusk,Gum.Expressions")]
+    [InlineData(HostPlatform.MonoGame, NewProjectPackageChannel.Stable, "Gum.Shapes.MonoGame,KernSmith.MonoGameGum,Gum.MonoGame.ShadowDusk,Gum.Expressions,Gum.DesignTokens")]
+    [InlineData(HostPlatform.Kni, NewProjectPackageChannel.Stable, "Gum.Shapes.KNI,KernSmith.KniGum,Gum.KNI.ShadowDusk,Gum.Expressions,Gum.DesignTokens")]
+    [InlineData(HostPlatform.Raylib, NewProjectPackageChannel.Stable, "KernSmith.RaylibGum,Gum.raylib.ShadowDusk,Gum.Expressions,Gum.DesignTokens")]
+    [InlineData(HostPlatform.SilkNet, NewProjectPackageChannel.Stable, "Gum.SkiaSharp.ShadowDusk,Gum.Expressions,Gum.DesignTokens")]
+    [InlineData(HostPlatform.Stride, NewProjectPackageChannel.Stable, "Gum.SkiaSharp.ShadowDusk,Gum.Expressions,Gum.DesignTokens")]
     [InlineData(HostPlatform.KniSkia, NewProjectPackageChannel.Stable, "")]
-    [InlineData(HostPlatform.MonoGame, NewProjectPackageChannel.Preview, "Gum.Shapes.MonoGame,KernSmith.MonoGameGum,Gum.MonoGame.ShadowDusk,Gum.Expressions")]
-    [InlineData(HostPlatform.Kni, NewProjectPackageChannel.Preview, "Gum.Shapes.KNI,KernSmith.KniGum,Gum.KNI.ShadowDusk,Gum.Expressions")]
-    [InlineData(HostPlatform.Raylib, NewProjectPackageChannel.Preview, "KernSmith.RaylibGum,Gum.raylib.ShadowDusk,Gum.Expressions")]
-    [InlineData(HostPlatform.SilkNet, NewProjectPackageChannel.Preview, "Gum.SkiaSharp.ShadowDusk,Gum.Expressions")]
-    [InlineData(HostPlatform.Stride, NewProjectPackageChannel.Preview, "Gum.SkiaSharp.ShadowDusk,Gum.Expressions")]
+    [InlineData(HostPlatform.MonoGame, NewProjectPackageChannel.Preview, "Gum.Shapes.MonoGame,KernSmith.MonoGameGum,Gum.MonoGame.ShadowDusk,Gum.Expressions,Gum.DesignTokens")]
+    [InlineData(HostPlatform.Kni, NewProjectPackageChannel.Preview, "Gum.Shapes.KNI,KernSmith.KniGum,Gum.KNI.ShadowDusk,Gum.Expressions,Gum.DesignTokens")]
+    [InlineData(HostPlatform.Raylib, NewProjectPackageChannel.Preview, "KernSmith.RaylibGum,Gum.raylib.ShadowDusk,Gum.Expressions,Gum.DesignTokens")]
+    [InlineData(HostPlatform.SilkNet, NewProjectPackageChannel.Preview, "Gum.SkiaSharp.ShadowDusk,Gum.Expressions,Gum.DesignTokens")]
+    [InlineData(HostPlatform.Stride, NewProjectPackageChannel.Preview, "Gum.SkiaSharp.ShadowDusk,Gum.Expressions,Gum.DesignTokens")]
     [InlineData(HostPlatform.KniSkia, NewProjectPackageChannel.Preview, "")]
     public void For_PinsEveryPlatformAndChannelList(HostPlatform platform, NewProjectPackageChannel channel, string expected)
     {
@@ -280,11 +280,11 @@ public class NewProjectPackageListsTests
     }
 
     [Theory]
-    [InlineData(HostPlatform.MonoGame, "Gum.Shapes.MonoGame,KernSmith.MonoGameGum,Gum.MonoGame.ShadowDusk,Gum.Expressions")]
-    [InlineData(HostPlatform.Kni, "Gum.Shapes.KNI,KernSmith.KniGum,Gum.KNI.ShadowDusk,Gum.Expressions")]
-    [InlineData(HostPlatform.Raylib, "KernSmith.RaylibGum,Gum.raylib.ShadowDusk,Gum.Expressions")]
-    [InlineData(HostPlatform.SilkNet, "Gum.SkiaSharp.ShadowDusk,Gum.Expressions")]
-    [InlineData(HostPlatform.Stride, "Gum.SkiaSharp.ShadowDusk,Gum.Expressions")]
+    [InlineData(HostPlatform.MonoGame, "Gum.Shapes.MonoGame,KernSmith.MonoGameGum,Gum.MonoGame.ShadowDusk,Gum.Expressions,Gum.DesignTokens")]
+    [InlineData(HostPlatform.Kni, "Gum.Shapes.KNI,KernSmith.KniGum,Gum.KNI.ShadowDusk,Gum.Expressions,Gum.DesignTokens")]
+    [InlineData(HostPlatform.Raylib, "KernSmith.RaylibGum,Gum.raylib.ShadowDusk,Gum.Expressions,Gum.DesignTokens")]
+    [InlineData(HostPlatform.SilkNet, "Gum.SkiaSharp.ShadowDusk,Gum.Expressions,Gum.DesignTokens")]
+    [InlineData(HostPlatform.Stride, "Gum.SkiaSharp.ShadowDusk,Gum.Expressions,Gum.DesignTokens")]
     [InlineData(HostPlatform.KniSkia, "")]
     public void ForSourceLinked_PinsEveryPlatformsAddOns(HostPlatform platform, string expected)
     {

@@ -47,14 +47,14 @@ public static class DesignTokenResolution
 
     /// <summary>
     /// Sets <see cref="ElementSaveExtensions.CustomResolveDesignTokens"/> to resolve against
-    /// <see cref="ObjectFinder.GumProjectSave"/>, and <see cref="DesignTokenFileSet.CustomGetCurrent"/> to give its token
+    /// <see cref="ObjectFinder.GumProjectSave"/>, and <see cref="DesignTokenValues.CustomGetCurrent"/> to give its token
     /// files for typed lookups. A project below <see cref="GumProjectSave.GumxVersions.DesignTokens"/>
     /// resolves nothing and fails with the ProjectVersion kind.
     /// </summary>
     public static void Install()
     {
         ElementSaveExtensions.CustomResolveDesignTokens = Resolve;
-        DesignTokenFileSet.CustomGetCurrent = GetCurrent;
+        DesignTokenValues.CustomGetCurrent = GetCurrent;
     }
 
     /// <summary>

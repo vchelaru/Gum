@@ -164,7 +164,11 @@
 		     Polygon) - RectangleRuntime and friends render nothing without this (see Game1's
 		     UseShapes() call and the gum-samples skill's MonoGame host-init note). -->
 		<ProjectReference Include="..\..\Runtimes\GumShapes\MonoGameGumShapes.csproj" />
+		<!-- Design token rows of the previewed project (#9372). -->
+		<ProjectReference Include="..\..\Runtimes\GumDesignTokens\GumDesignTokens.csproj" />
 	</ItemGroup>
+	<!-- A ProjectReference does not import the package's buildTransitive targets, so import the part that registers it. -->
+	<Import Project="..\..\Runtimes\GumDesignTokens\build\Gum.DesignTokens.targets" />
 
 	<ItemGroup>
 		<!-- Per-user folders go through FileManager.UserApplicationDataForThisApplication (#5362). -->

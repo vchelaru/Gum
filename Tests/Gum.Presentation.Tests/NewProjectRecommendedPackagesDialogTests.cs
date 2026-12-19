@@ -243,7 +243,7 @@ public class NewProjectRecommendedPackagesDialogTests
 
         viewModel.CommandLine.ShouldBe(
             $"gumcli new \"{GameFolder}\" --platform monogame --no-restore"
-            + $" && {Add("Gum.Shapes.MonoGame")} && {Add("KernSmith.MonoGameGum")} && {Add("Gum.MonoGame.ShadowDusk")} && {Add("Gum.Expressions")}"
+            + $" && {Add("Gum.Shapes.MonoGame")} && {Add("KernSmith.MonoGameGum")} && {Add("Gum.MonoGame.ShadowDusk")} && {Add("Gum.Expressions")} && {Add("Gum.DesignTokens")}"
             + $" && dotnet restore \"{Csproj}\"");
     }
 
@@ -257,7 +257,7 @@ public class NewProjectRecommendedPackagesDialogTests
             vm.RunRestore = false;
         });
 
-        viewModel.CommandLine.ShouldBe($"gumcli new \"{GameFolder}\" --platform stride --no-restore && {Add("Gum.SkiaSharp.ShadowDusk")} && {Add("Gum.Expressions")}");
+        viewModel.CommandLine.ShouldBe($"gumcli new \"{GameFolder}\" --platform stride --no-restore && {Add("Gum.SkiaSharp.ShadowDusk")} && {Add("Gum.Expressions")} && {Add("Gum.DesignTokens")}");
     }
 
     [Fact]

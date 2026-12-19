@@ -257,7 +257,7 @@ public class BbCodeFontStacks
         ExpandDesignTokenTags(ExpandStateTags(results, findState));
 
     /// <summary>
-    /// Resolves design token tag values through <c>DesignTokenFileSet.CustomGetCurrent</c>: a tag
+    /// Resolves design token tag values through <c>DesignTokenValues.CustomGetCurrent</c>: a tag
     /// whose whole value is one token (<c>[Color={Design:colors.level}]</c>) gets the token's value written the way
     /// the tag expects it, and <c>[Typography={Design:typography.title}]</c> becomes Font, FontSize and IsBold tags
     /// over the same range (letter spacing and line height apply to a whole Text, so a run ignores them). A token
@@ -268,7 +268,7 @@ public class BbCodeFontStacks
     {
         List<FoundTag>? expanded = null;
 #if !FRB
-        GumRuntime.DesignTokenFileSet? files = null;
+        GumRuntime.IDesignTokenValues? files = null;
         bool readFiles = false;
 #endif
 
@@ -297,7 +297,7 @@ public class BbCodeFontStacks
 #if !FRB
             if (!readFiles)
             {
-                files = GumRuntime.DesignTokenFileSet.CustomGetCurrent?.Invoke();
+                files = GumRuntime.DesignTokenValues.CustomGetCurrent?.Invoke();
                 readFiles = true;
             }
             if (files == null || !GumRuntime.DesignTokenReferences.IsSingleToken(argument))
@@ -336,7 +336,7 @@ public class BbCodeFontStacks
 
 #if !FRB
     // True with the tag's argument text when the token gives a value of the tag's type.
-    private static bool TryResolveTokenArgument(GumRuntime.DesignTokenFileSet files, string canonicalName, string token, out string? argument)
+    private static bool TryResolveTokenArgument(GumRuntime.IDesignTokenValues files, string canonicalName, string token, out string? argument)
     {
         argument = null;
         switch (canonicalName)

@@ -113,6 +113,29 @@ GumUI.UseExpressions();
 
 Referencing the package is enough, so there is no setup call to forget. In a browser, KernSmith now uses `StbTrueType` without a `KernSmith.Rasterizers.StbTrueType` reference or registration.
 
+### Design Tokens Moved to the Gum.DesignTokens Package
+
+Design token support moved out of the core runtime into the `Gum.DesignTokens` package, which sets itself up when `GumUI.Initialize` runs. A game whose project lists [design token files](../design-tokens.md) now fails in `GumUI.Initialize` until it references the package, with a message that starts `This Gum project uses design tokens (Brand), which need the Gum.DesignTokens NuGet package.`
+
+Add the package to the game's csproj, at the same version as your other Gum packages. A game that references Gum from source adds a project reference to `Runtimes/GumDesignTokens/GumDesignTokens.csproj` and imports `Runtimes/GumDesignTokens/build/Gum.DesignTokens.targets`.
+
+❌ Old:
+
+```xml
+<PackageReference Include="Gum.MonoGame" Version="2026.12.1.1" />
+```
+
+✅ New:
+
+```xml
+<PackageReference Include="Gum.MonoGame" Version="2027.1.1.1" />
+<PackageReference Include="Gum.DesignTokens" Version="2027.1.1.1" />
+```
+
+Code that reads token values itself changes too: `DesignTokenFileSet` and `RuntimeDesignTokens` are in the package (same `GumRuntime` namespace), the `AmberIndex` library they use comes with the package instead of the core runtime, and `DesignTokenFileSet.CustomGetCurrent` is now `DesignTokenValues.CustomGetCurrent`, which returns an `IDesignTokenValues`.
+
+Unity has no NuGet, so the Gum Unity package includes design tokens and `GumRenderer` turns them on. A Unity script that calls `GumService.Default.Initialize` itself calls `GumRuntime.RuntimeDesignTokens.Register();` first.
+
 ## Forms
 
 ### Cursor Event Arguments Are Reused
