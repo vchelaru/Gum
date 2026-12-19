@@ -227,6 +227,12 @@ public class PreviewLauncher : IPreviewLauncher
 
     private static void CloseQuietly(Task<IPreviewProcess?> started)
     {
+        if (started.IsFaulted)
+        {
+            // Observed, or the finalizer reports it as an unobserved task exception (a crash report).
+            _ = started.Exception;
+            return;
+        }
         if (started.IsCompletedSuccessfully && started.Result is { } process)
         {
             process.Close();

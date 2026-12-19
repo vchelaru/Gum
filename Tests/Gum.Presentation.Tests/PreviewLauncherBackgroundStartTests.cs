@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Gum.DataTypes;
@@ -106,7 +107,7 @@ public class PreviewLauncherBackgroundStartTests : IDisposable
     }
 
     [Fact]
-    public void Launch_WhileStarting_StartsNoSecondPreviewAndRaisesNothing()
+    public void Launch_WhileStarting_RequestsNoSecondStartAndRaisesNothing()
     {
         PreviewLauncher launcher = CreateLauncher(_deferred.Run);
         launcher.Launch();
@@ -116,7 +117,7 @@ public class PreviewLauncherBackgroundStartTests : IDisposable
         _deferred.Finish();
         _dispatcher.RunPosted();
 
-        _starter.StartCount.ShouldBe(1);
+        _deferred.RunCount.ShouldBe(1);
         _starter.Process.ActivateCount.ShouldBe(0);
         launcher.IsRunning.ShouldBeTrue();
     }
@@ -135,6 +136,50 @@ public class PreviewLauncherBackgroundStartTests : IDisposable
         message.ShouldNotBeNull().ElementName.ShouldBe("Options");
     }
 
+    [Fact]
+    public void Close_WhileAStartThatThrowsIsPending_LeavesNoUnobservedTaskException()
+    {
+        const string marker = "preview start refused";
+        bool sawMarker = false;
+        EventHandler<UnobservedTaskExceptionEventArgs> handler = (_, e) =>
+        {
+            if (e.Exception.Flatten().InnerExceptions.Any(inner => inner.Message == marker))
+            {
+                sawMarker = true;
+                e.SetObserved();
+            }
+        };
+        TaskScheduler.UnobservedTaskException += handler;
+        try
+        {
+            LaunchCloseAndFailTheStart(marker);
+            for (int i = 0; i < 3; i++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+            }
+        }
+        finally
+        {
+            TaskScheduler.UnobservedTaskException -= handler;
+        }
+
+        // The tool's crash reporter sends every unobserved task exception to Sentry.
+        sawMarker.ShouldBeFalse("a start cancelled by Close faulted and nothing observed it");
+    }
+
+    // Not inlined, so the launcher and its faulted start are unreachable once it returns.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void LaunchCloseAndFailTheStart(string message)
+    {
+        _starter.StartThrows = new System.ComponentModel.Win32Exception(5, message);
+        DeferredStart deferred = new DeferredStart();
+        PreviewLauncher launcher = CreateLauncher(deferred.Run);
+        launcher.Launch();
+        launcher.Close();
+        deferred.Finish();
+    }
+
     /// <summary>Holds the process start until the test finishes it, on the test's own thread.</summary>
     private sealed class DeferredStart
     {
@@ -143,8 +188,12 @@ public class PreviewLauncherBackgroundStartTests : IDisposable
 
         public bool IsPending => _work != null;
 
+        /// <summary>How many starts the launcher asked for.</summary>
+        public int RunCount { get; private set; }
+
         public Task<IPreviewProcess?> Run(Func<IPreviewProcess?> work)
         {
+            RunCount++;
             _work = work;
             _completion = new TaskCompletionSource<IPreviewProcess?>();
             return _completion.Task;
@@ -162,6 +211,7 @@ public class PreviewLauncherBackgroundStartTests : IDisposable
             {
                 _completion!.SetException(exception);
             }
+            _completion = null;
         }
     }
 
@@ -201,6 +251,8 @@ public class PreviewLauncherBackgroundStartTests : IDisposable
 
         public int StartThreadId { get; private set; }
 
+        public Exception? StartThrows { get; set; }
+
         private volatile bool _hasReturned;
 
         public bool HasReturned => _hasReturned;
@@ -212,6 +264,10 @@ public class PreviewLauncherBackgroundStartTests : IDisposable
             StartCount++;
             StartThreadId = Environment.CurrentManagedThreadId;
             SelectionFiles.Add(startInfo.ArgumentList.SkipWhile(a => a != "--selection-file").Skip(1).First());
+            if (StartThrows != null)
+            {
+                throw StartThrows;
+            }
             Gate.Wait(TimeSpan.FromSeconds(3));
             _hasReturned = true;
             return Process;
