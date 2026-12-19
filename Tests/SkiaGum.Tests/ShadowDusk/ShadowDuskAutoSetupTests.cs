@@ -100,7 +100,7 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
     }
 
     [Fact]
-    public void Initialize_AfterRegister_WrapsThePreviousResolver_UninitializeRestoresIt_AndInitializeSetsUpAgain()
+    public void Initialize_AfterRegister_InstallsAheadOfTheGameResolver_UninitializeRemovesIt_AndInitializeSetsUpAgain()
     {
         SKRuntimeEffect previousResult = SKRuntimeEffect.CreateShader(GrayscaleSksl, out _)!;
         Func<ShaderSource, SKRuntimeEffect?> previous = _ =>
@@ -113,23 +113,24 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
         GumService.Default.Initialize(_surface.Canvas, 64, 64);
 
         GumServiceShadowDuskExtensions.InstalledResolver.ShouldNotBeNull();
-        CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver.ShouldBeSameAs(GumServiceShadowDuskExtensions.InstalledResolver);
-        // A shader ShadowDusk does not read reaches the resolver it wrapped.
+        CustomSetPropertyOnRenderable.RenderTargetEffectAddOnResolver.ShouldBeSameAs(GumServiceShadowDuskExtensions.InstalledResolver);
+        // A shader ShadowDusk does not read reaches the game's resolver.
         ResolveGlsl().ShouldBeSameAs(previousResult);
         _previousCalls.ShouldBe(1);
 
-        // A second Initialize with no Uninitialize between does not wrap ShadowDusk in itself.
-        Func<ShaderSource, SKRuntimeEffect?>? installed = GumServiceShadowDuskExtensions.InstalledResolver;
+        // A second Initialize with no Uninitialize between keeps the installed resolver.
+        Func<ShaderSource, Func<ShaderSource, SKRuntimeEffect?>?, SKRuntimeEffect?>? installed = GumServiceShadowDuskExtensions.InstalledResolver;
         GumService.Default.Initialize(_surface.Canvas, 64, 64);
-        CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver.ShouldBeSameAs(installed);
+        CustomSetPropertyOnRenderable.RenderTargetEffectAddOnResolver.ShouldBeSameAs(installed);
 
         GumService.Default.Uninitialize();
         CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver.ShouldBeSameAs(previous);
+        CustomSetPropertyOnRenderable.RenderTargetEffectAddOnResolver.ShouldBeNull();
         GumServiceShadowDuskExtensions.InstalledResolver.ShouldBeNull();
 
         GumService.Default.Initialize(_surface.Canvas, 64, 64);
         GumServiceShadowDuskExtensions.InstalledResolver.ShouldNotBeNull();
-        CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver.ShouldBeSameAs(GumServiceShadowDuskExtensions.InstalledResolver);
+        CustomSetPropertyOnRenderable.RenderTargetEffectAddOnResolver.ShouldBeSameAs(GumServiceShadowDuskExtensions.InstalledResolver);
     }
 
     [Fact]
@@ -143,12 +144,12 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
         CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver.ShouldBeSameAs(previous);
 
         GumService.Default.Initialize(_surface.Canvas, 64, 64);
-        Func<ShaderSource, SKRuntimeEffect?>? installed = GumServiceShadowDuskExtensions.InstalledResolver;
+        Func<ShaderSource, Func<ShaderSource, SKRuntimeEffect?>?, SKRuntimeEffect?>? installed = GumServiceShadowDuskExtensions.InstalledResolver;
         GumService.Default.UseShadowDusk();
 #pragma warning restore CS0618
 
         installed.ShouldNotBeNull();
-        CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver.ShouldBeSameAs(installed);
+        CustomSetPropertyOnRenderable.RenderTargetEffectAddOnResolver.ShouldBeSameAs(installed);
     }
 
     [Fact]
@@ -160,7 +161,7 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
         GumServiceEvents.DescribeHandlers().Count(line => line.Contains(".GumServiceShadowDuskExtensions.")).ShouldBe(2);
     }
 
-    // ShadowDusk wraps the resolver first on the Initialize side and unwraps last, as on MonoGame.
+    // ShadowDusk installs first on the Initialize side and uninstalls last, as on MonoGame.
     [Fact]
     public void Register_WithExpressions_RunsShadowDuskFirstOnInitialize()
     {
@@ -237,6 +238,68 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
         {
             File.Delete(path);
         }
+    }
+
+    // A game's own resolver, assigned before or after Initialize, neither replaces ShadowDusk nor is replaced by it (#9381).
+    // Here it wraps SkiaGum's SkSL loader, so .sksl still loads through the game's resolver.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void GameResolver_AssignedBeforeOrAfterInitialize_FxGrays_TheGameResolverLoadsItsOwnFile_AndStaysAfterUninitialize(bool assignAfterInitialize)
+    {
+        string fxPath = Path.Combine(Path.GetTempPath(), "GumShadowDuskGame_" + Guid.NewGuid().ToString("N") + ".fx");
+        string skslPath = Path.Combine(Path.GetTempPath(), "GumShadowDuskGame_" + Guid.NewGuid().ToString("N") + ".sksl");
+        File.WriteAllText(fxPath, GrayscaleFx);
+        File.WriteAllText(skslPath, GrayscaleSksl);
+        Func<ShaderSource, SKRuntimeEffect?> gameResolver = source =>
+        {
+            _previousCalls++;
+            return SkSlRuntimeEffectLoader.Load(source);
+        };
+        try
+        {
+            if (!assignAfterInitialize)
+            {
+                CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver = gameResolver;
+            }
+            GumService.Default.Initialize(_surface.Canvas, 64, 64);
+            if (assignAfterInitialize)
+            {
+                CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver = gameResolver;
+            }
+
+            AssertSourceShaderFileGrays(fxPath);
+            _previousCalls.ShouldBe(0);
+            AssertSourceShaderFileGrays(skslPath);
+            _previousCalls.ShouldBe(1);
+
+            GumService.Default.Uninitialize();
+            CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver.ShouldBeSameAs(gameResolver);
+        }
+        finally
+        {
+            File.Delete(fxPath);
+            File.Delete(skslPath);
+        }
+    }
+
+    private void AssertSourceShaderFileGrays(string path)
+    {
+        ContainerRuntime renderTarget = new() { X = 4, Y = 4, Width = 40, Height = 40, IsRenderTarget = true };
+        renderTarget.Children.Add(new RectangleRuntime { Width = 30, Height = 30, IsFilled = true, FillColor = SKColors.Red });
+        GumService.Default.Root.Children.Clear();
+        GumService.Default.Root.Children.Add(renderTarget);
+
+        renderTarget.SourceShaderFile = path;
+        GumService.Default.Draw();
+
+        using SKImage image = _surface.Snapshot();
+        using SKBitmap bitmap = SKBitmap.FromImage(image);
+        SKColor center = bitmap.GetPixel(19, 19);
+        Math.Abs(center.Red - center.Green).ShouldBeLessThan(20);
+        Math.Abs(center.Red - center.Blue).ShouldBeLessThan(20);
+        // Gray, not the black an unbound shader would draw.
+        center.Red.ShouldBeGreaterThan((byte)40);
     }
 
     // A loaded .gumx points RelativeDirectory at the project folder, while a shader can sit loose outside it.
@@ -326,6 +389,6 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
     private static SKRuntimeEffect? ResolveGlsl()
     {
         ShaderSource source = new ShaderSource("shader.fx", () => new MemoryStream(Encoding.UTF8.GetBytes(GlslText)));
-        return CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver!(source);
+        return CustomSetPropertyOnRenderable.ResolveRenderTargetEffect(source);
     }
 }

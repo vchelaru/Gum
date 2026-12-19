@@ -252,7 +252,7 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
         try
         {
             Gum.GumServiceShadowDuskExtensions.Install();
-            shader = (Shader)CustomSetPropertyOnRenderable.RenderTargetEffectResolver!(path)!;
+            shader = (Shader)CustomSetPropertyOnRenderable.ResolveRenderTargetEffect(Gum.ShaderSource.FromFile(path))!;
 
             Color[] pixels = Draw(shader, _ => { });
 
@@ -266,6 +266,7 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
         finally
         {
             CustomSetPropertyOnRenderable.RenderTargetEffectResolver = null;
+            Gum.GumServiceShadowDuskExtensions.Uninstall();
             File.Delete(path);
             if (shader.Id != 0)
             {

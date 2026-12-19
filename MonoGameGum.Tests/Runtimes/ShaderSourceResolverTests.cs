@@ -127,6 +127,29 @@ public class ShaderSourceResolverTests : BaseTestClass
         result.ShouldBe("SOME/PATH.FX");
     }
 
+    // ResolveRenderTargetEffect runs the add-on (ShadowDusk) slot first, then the game's resolver, whichever was assigned last.
+    [Fact]
+    public void ResolveRenderTargetEffect_RunsTheAddOnFirst_ThenTheGameResolver_AndReturnsNullWithNeither()
+    {
+        object addOnEffect = new object();
+        object gameEffect = new object();
+        try
+        {
+            CustomSetPropertyOnRenderable.ResolveRenderTargetEffect(new ShaderSource("a.fx", () => new MemoryStream())).ShouldBeNull();
+
+            CustomSetPropertyOnRenderable.RenderTargetEffectAddOnResolver = (source, game) =>
+                source.Name.EndsWith(".fx") ? addOnEffect : game?.Invoke(source);
+            CustomSetPropertyOnRenderable.RenderTargetEffectResolver = _ => gameEffect;
+
+            CustomSetPropertyOnRenderable.ResolveRenderTargetEffect(new ShaderSource("a.fx", () => new MemoryStream())).ShouldBeSameAs(addOnEffect);
+            CustomSetPropertyOnRenderable.ResolveRenderTargetEffect(new ShaderSource("a.glsl", () => new MemoryStream())).ShouldBeSameAs(gameEffect);
+        }
+        finally
+        {
+            CustomSetPropertyOnRenderable.RenderTargetEffectAddOnResolver = null;
+        }
+    }
+
     [Fact]
     public void AssigningNullToEitherProperty_ClearsTheResolver()
     {

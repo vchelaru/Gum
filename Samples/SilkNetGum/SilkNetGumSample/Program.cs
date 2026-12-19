@@ -118,8 +118,8 @@ unsafe class Program
 
             // Issue #3998: Gum core ships no shader loader, so the app registers a resolver that turns a
             // ContainerRuntime.SourceShaderFile (.sksl path) into a compiled SKRuntimeEffect.
-            // ShadowDusk (Gum.SkiaSharp.ShadowDusk) sets itself up when Initialize runs and wraps the resolver registered
-            // before it: it reads .fx and .slang files and passes .sksl to this one. So this is assigned before Initialize.
+            // ShadowDusk (Gum.SkiaSharp.ShadowDusk) sets itself up when Initialize runs and reads .fx and .slang files
+            // before this resolver, which gets .sksl. It may be assigned before or after Initialize.
             SkiaGum.CustomSetPropertyOnRenderable.RenderTargetEffectResolver =
                 SilkNetGum.Screens.RenderTargetShaderScreen.CompileEffectFromFile;
 

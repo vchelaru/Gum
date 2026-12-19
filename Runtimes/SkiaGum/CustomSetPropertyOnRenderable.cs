@@ -1507,6 +1507,25 @@ public partial class CustomSetPropertyOnRenderable
         set => _renderTargetEffectResolvers.SourceResolver = value;
     }
 
+    /// <summary>
+    /// The resolver the Gum.SkiaSharp.ShadowDusk package installs. It runs before <see cref="RenderTargetEffectResolver"/>
+    /// and is handed that resolver to fall back to, so assigning <see cref="RenderTargetEffectResolver"/> before or after
+    /// <c>GumService.Initialize</c> neither replaces ShadowDusk nor is replaced by it. Game code does not assign it.
+    /// </summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public static Func<Gum.ShaderSource, Func<Gum.ShaderSource, SKRuntimeEffect?>?, SKRuntimeEffect?>? RenderTargetEffectAddOnResolver
+    {
+        get => _renderTargetEffectResolvers.AddOnResolver;
+        set => _renderTargetEffectResolvers.AddOnResolver = value;
+    }
+
+    /// <summary>
+    /// Resolves <paramref name="source"/> the way <c>SourceShaderFile</c> does: through the ShadowDusk package's resolver
+    /// when it is installed, then <see cref="RenderTargetEffectResolver"/>. Null when no resolver is registered or every
+    /// one declined. A resolver that fails throws.
+    /// </summary>
+    public static SKRuntimeEffect? ResolveRenderTargetEffect(Gum.ShaderSource source) => _renderTargetEffectResolvers.Resolve(source);
+
     private static readonly Gum.ShaderResolverSlot<SKRuntimeEffect> _renderTargetEffectResolvers =
         new Gum.ShaderResolverSlot<SKRuntimeEffect> { SourceResolver = SkiaGum.Content.SkSlRuntimeEffectLoader.Load };
 

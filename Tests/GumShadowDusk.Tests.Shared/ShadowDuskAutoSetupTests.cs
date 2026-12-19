@@ -21,7 +21,7 @@ public class ShadowDuskAutoSetupTests
     private readonly object _previousResult = new object();
 
     [Fact]
-    public void Initialize_NoSetupCall_InstallsShadowDusk_WrappingThePreviousResolver()
+    public void Initialize_NoSetupCall_InstallsShadowDusk_AheadOfTheGameResolver()
     {
         using ShadowDuskDeviceHost host = ShadowDuskDeviceHost.CreateOrSkip();
         Func<ShaderSource, object?> previous = CountingResolver();
@@ -32,14 +32,16 @@ public class ShadowDuskAutoSetupTests
             service.Initialize(host.GraphicsDevice);
 
             GumServiceShadowDuskExtensions.InstalledResolver.ShouldNotBeNull();
-            CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver.ShouldBeSameAs(GumServiceShadowDuskExtensions.InstalledResolver);
-            // A shader ShadowDusk does not read reaches the resolver it wrapped.
+            CustomSetPropertyOnRenderable.RenderTargetEffectAddOnResolver.ShouldBeSameAs(GumServiceShadowDuskExtensions.InstalledResolver);
+            CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver.ShouldBeSameAs(previous);
+            // A shader ShadowDusk does not read reaches the game's resolver.
             ResolveGlsl().ShouldBeSameAs(_previousResult);
             _previousCalls.ShouldBe(1);
 
             service.Uninitialize();
 
             CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver.ShouldBeSameAs(previous);
+            CustomSetPropertyOnRenderable.RenderTargetEffectAddOnResolver.ShouldBeNull();
             GumServiceShadowDuskExtensions.InstalledResolver.ShouldBeNull();
         }
         finally
@@ -49,7 +51,7 @@ public class ShadowDuskAutoSetupTests
     }
 
     [Fact]
-    public void UninitializeThenInitialize_SetsUpAgain_AndOnlyTheLastUninitializeRestoresThePreviousResolver()
+    public void UninitializeThenInitialize_SetsUpAgain_AndOnlyTheLastUninitializeRemovesIt()
     {
         using ShadowDuskDeviceHost host = ShadowDuskDeviceHost.CreateOrSkip();
         Func<ShaderSource, object?> previous = CountingResolver();
@@ -61,19 +63,20 @@ public class ShadowDuskAutoSetupTests
             first.Initialize(host.GraphicsDevice);
             first.Uninitialize();
             first.Initialize(host.GraphicsDevice);
-            Func<ShaderSource, object?>? installed = GumServiceShadowDuskExtensions.InstalledResolver;
+            Func<ShaderSource, Func<ShaderSource, object?>?, object?>? installed = GumServiceShadowDuskExtensions.InstalledResolver;
             installed.ShouldNotBeNull();
-            CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver.ShouldBeSameAs(installed);
+            CustomSetPropertyOnRenderable.RenderTargetEffectAddOnResolver.ShouldBeSameAs(installed);
 
-            // A second live service shares the installed resolver instead of wrapping it again.
+            // A second live service shares the installed resolver.
             second.Initialize(host.GraphicsDevice);
-            CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver.ShouldBeSameAs(installed);
+            CustomSetPropertyOnRenderable.RenderTargetEffectAddOnResolver.ShouldBeSameAs(installed);
 
             first.Uninitialize();
-            CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver.ShouldBeSameAs(installed);
+            CustomSetPropertyOnRenderable.RenderTargetEffectAddOnResolver.ShouldBeSameAs(installed);
 
             second.Uninitialize();
             CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver.ShouldBeSameAs(previous);
+            CustomSetPropertyOnRenderable.RenderTargetEffectAddOnResolver.ShouldBeNull();
         }
         finally
         {
@@ -97,18 +100,19 @@ public class ShadowDuskAutoSetupTests
             CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver.ShouldBeSameAs(previous);
 
             service.Initialize(host.GraphicsDevice);
-            Func<ShaderSource, object?>? installed = GumServiceShadowDuskExtensions.InstalledResolver;
+            Func<ShaderSource, Func<ShaderSource, object?>?, object?>? installed = GumServiceShadowDuskExtensions.InstalledResolver;
             service.UseShadowDusk();
             service.UseShadowDusk();
 #pragma warning restore CS0618
 
             installed.ShouldNotBeNull();
-            CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver.ShouldBeSameAs(installed);
+            CustomSetPropertyOnRenderable.RenderTargetEffectAddOnResolver.ShouldBeSameAs(installed);
             ResolveGlsl().ShouldBeSameAs(_previousResult);
             _previousCalls.ShouldBe(1);
 
             service.Uninitialize();
             CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver.ShouldBeSameAs(previous);
+            CustomSetPropertyOnRenderable.RenderTargetEffectAddOnResolver.ShouldBeNull();
         }
         finally
         {
@@ -117,7 +121,7 @@ public class ShadowDuskAutoSetupTests
     }
 
     [Fact]
-    public void Register_AgainAfterTheModuleInitializer_DoesNotWrapShadowDuskInItself()
+    public void Register_AgainAfterTheModuleInitializer_TheLastUninitializeStillRemovesShadowDusk()
     {
         using ShadowDuskDeviceHost host = ShadowDuskDeviceHost.CreateOrSkip();
         Func<ShaderSource, object?> previous = CountingResolver();
@@ -131,8 +135,9 @@ public class ShadowDuskAutoSetupTests
             service.Initialize(host.GraphicsDevice);
             service.Uninitialize();
 
-            // Wrapped twice, the last Uninitialize would put back ShadowDusk's first resolver instead of this one.
+            // Registered twice, ShadowDusk would install twice and the last Uninitialize could leave one behind.
             CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver.ShouldBeSameAs(previous);
+            CustomSetPropertyOnRenderable.RenderTargetEffectAddOnResolver.ShouldBeNull();
         }
         finally
         {
@@ -149,7 +154,7 @@ public class ShadowDuskAutoSetupTests
     private static object? ResolveGlsl()
     {
         ShaderSource source = new ShaderSource("shader.glsl", () => new MemoryStream(Encoding.UTF8.GetBytes(Glsl)));
-        return CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver!(source);
+        return CustomSetPropertyOnRenderable.ResolveRenderTargetEffect(source);
     }
 
     private static void Cleanup(GumService service)

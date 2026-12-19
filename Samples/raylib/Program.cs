@@ -80,8 +80,8 @@ public class BasicShapes
         // directly, so this is a one-liner with no runtime compiler. Wrapped in a lambda (not a bare
         // method group) because Shader is a struct: the target-typed lambda body boxes it to the
         // resolver's object? return, which a method-group conversion can't.
-        // The Gum.raylib.ShadowDusk package sets itself up when Initialize runs (#9366) and wraps the resolver
-        // registered before it: it reads .fx and .slang files and passes the rest, like .fs, to this one.
+        // The Gum.raylib.ShadowDusk package sets itself up when Initialize runs (#9366), reads .fx and .slang files
+        // first and passes the rest, like .fs, to this resolver, assigned before or after Initialize.
         CustomSetPropertyOnRenderable.RenderTargetEffectResolver =
             path => RenderTargetShaderScreen.CompileEffectFromFile(path);
 

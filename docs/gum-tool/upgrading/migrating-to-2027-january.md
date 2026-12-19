@@ -55,7 +55,7 @@ GumUI.UseShadowDusk();
 // Initialize
 ```
 
-A game that assigns its own `RenderTargetEffectResolver` for ShadowDusk to wrap also moves that line before `Initialize`, because ShadowDusk wraps the resolver registered when it sets up:
+A game that assigns its own `RenderTargetEffectResolver` keeps that line. ShadowDusk still reads its shader files first and passes other files to that resolver:
 
 ❌ Old:
 
@@ -68,8 +68,24 @@ GumUI.UseShadowDusk();
 ✅ New:
 
 ```csharp
-// Before GumUI.Initialize
+// Initialize
 CustomSetPropertyOnRenderable.RenderTargetEffectResolver = MyResolver;
+```
+
+`RenderTargetEffectResolver` now holds only the game's own resolver, so code that calls it to load a shader through ShadowDusk gets `null` or the game's result. Call `ResolveRenderTargetEffect` instead, which tries ShadowDusk first and then the game's resolver:
+
+❌ Old:
+
+```csharp
+// Initialize
+var effect = CustomSetPropertyOnRenderable.RenderTargetEffectResolver("Shaders/Grayscale.fx");
+```
+
+✅ New:
+
+```csharp
+// Initialize
+var effect = CustomSetPropertyOnRenderable.ResolveRenderTargetEffect(ShaderSource.FromFile("Shaders/Grayscale.fx"));
 ```
 
 Referencing the package is enough, so there is no setup call to forget.

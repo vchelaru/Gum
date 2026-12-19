@@ -71,6 +71,7 @@ half4 main(float2 coord) {
     public override void Dispose()
     {
         CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver = SkSlRuntimeEffectLoader.Load;
+        Gum.GumServiceShadowDuskExtensions.Uninstall();
         ShaderIncludeTracker.Clear();
         LoaderManager.Self.DisposeAndClear();
         base.Dispose();

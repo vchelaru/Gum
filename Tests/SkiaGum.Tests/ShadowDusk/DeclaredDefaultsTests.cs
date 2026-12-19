@@ -49,6 +49,7 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
     public void Dispose()
     {
         CustomSetPropertyOnRenderable.RenderTargetEffectResolver = SkSlRuntimeEffectLoader.Load;
+        Gum.GumServiceShadowDuskExtensions.Uninstall();
         File.Delete(_path);
         foreach (string extra in _extraPaths) File.Delete(extra);
     }

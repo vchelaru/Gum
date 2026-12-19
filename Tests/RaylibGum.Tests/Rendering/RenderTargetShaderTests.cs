@@ -30,7 +30,7 @@ public class RenderTargetShaderTests : BaseTestClass
     // A grayscale fragment shader in raylib's default-shader interface (texture0 / colDiffuse /
     // fragColor / fragTexCoord). Collapses the sampled RGB to luma so a solid-red composite reads
     // back as R ≈ G ≈ B, which a straight blit never would.
-    private const string GrayscaleFragmentShader = @"#version 330
+    internal const string GrayscaleFragmentShader = @"#version 330
 in vec2 fragTexCoord;
 in vec4 fragColor;
 out vec4 finalColor;
@@ -760,6 +760,7 @@ technique SpriteDrawing
         finally
         {
             CustomSetPropertyOnRenderable.RenderTargetEffectResolver = null;
+            Gum.GumServiceShadowDuskExtensions.Uninstall();
             File.Delete(shaderPath);
         }
     }
@@ -778,6 +779,7 @@ technique SpriteDrawing
         finally
         {
             CustomSetPropertyOnRenderable.RenderTargetEffectResolver = null;
+            Gum.GumServiceShadowDuskExtensions.Uninstall();
             File.Delete(shaderPath);
         }
     }
@@ -791,7 +793,7 @@ technique SpriteDrawing
             Gum.GumServiceShadowDuskExtensions.Install();
 
             InvalidOperationException exception = Should.Throw<InvalidOperationException>(
-                () => CustomSetPropertyOnRenderable.RenderTargetEffectResolver!(shaderPath));
+                () => CustomSetPropertyOnRenderable.ResolveRenderTargetEffect(Gum.ShaderSource.FromFile(shaderPath)));
 
             exception.Message.ShouldContain(shaderPath);
             exception.Message.ShouldContain("SD");
@@ -799,6 +801,7 @@ technique SpriteDrawing
         finally
         {
             CustomSetPropertyOnRenderable.RenderTargetEffectResolver = null;
+            Gum.GumServiceShadowDuskExtensions.Uninstall();
             File.Delete(shaderPath);
         }
     }
@@ -814,20 +817,21 @@ technique SpriteDrawing
         try
         {
             Gum.GumServiceShadowDuskExtensions.Install();
-            first = (Shader)CustomSetPropertyOnRenderable.RenderTargetEffectResolver!(shaderPath)!;
-            Shader second = (Shader)CustomSetPropertyOnRenderable.RenderTargetEffectResolver!(shaderPath)!;
+            first = (Shader)CustomSetPropertyOnRenderable.ResolveRenderTargetEffect(Gum.ShaderSource.FromFile(shaderPath))!;
+            Shader second = (Shader)CustomSetPropertyOnRenderable.ResolveRenderTargetEffect(Gum.ShaderSource.FromFile(shaderPath))!;
 
             second.Id.ShouldBe(first.Id);
 
             File.WriteAllText(shaderPath, GrayscaleSlang + "\n// edited\n");
             File.SetLastWriteTimeUtc(shaderPath, DateTime.UtcNow.AddMinutes(5));
-            changed = (Shader)CustomSetPropertyOnRenderable.RenderTargetEffectResolver!(shaderPath)!;
+            changed = (Shader)CustomSetPropertyOnRenderable.ResolveRenderTargetEffect(Gum.ShaderSource.FromFile(shaderPath))!;
 
             changed.Id.ShouldNotBe(first.Id);
         }
         finally
         {
             CustomSetPropertyOnRenderable.RenderTargetEffectResolver = null;
+            Gum.GumServiceShadowDuskExtensions.Uninstall();
             File.Delete(shaderPath);
             if (first.Id != 0) { UnloadShader(first); }
             if (changed.Id != 0) { UnloadShader(changed); }
@@ -845,13 +849,13 @@ technique SpriteDrawing
         try
         {
             Gum.GumServiceShadowDuskExtensions.Install();
-            Shader held = (Shader)CustomSetPropertyOnRenderable.RenderTargetEffectResolver!(shaderPath)!;
+            Shader held = (Shader)CustomSetPropertyOnRenderable.ResolveRenderTargetEffect(Gum.ShaderSource.FromFile(shaderPath))!;
 
             for (int edit = 1; edit <= 2; edit++)
             {
                 File.WriteAllText(shaderPath, GrayscaleSlang + $"\n// edit {edit}\n");
                 File.SetLastWriteTimeUtc(shaderPath, DateTime.UtcNow.AddMinutes(edit));
-                Shader replacement = (Shader)CustomSetPropertyOnRenderable.RenderTargetEffectResolver!(shaderPath)!;
+                Shader replacement = (Shader)CustomSetPropertyOnRenderable.ResolveRenderTargetEffect(Gum.ShaderSource.FromFile(shaderPath))!;
                 replacement.Id.ShouldNotBe(held.Id);
             }
 
@@ -868,6 +872,7 @@ technique SpriteDrawing
         finally
         {
             CustomSetPropertyOnRenderable.RenderTargetEffectResolver = null;
+            Gum.GumServiceShadowDuskExtensions.Uninstall();
             Gum.GumService.Default.Root.Children.Clear();
             File.Delete(shaderPath);
         }

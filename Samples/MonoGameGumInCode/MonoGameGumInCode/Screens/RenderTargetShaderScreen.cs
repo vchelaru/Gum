@@ -390,10 +390,10 @@ internal class RenderTargetShaderScreen : FrameworkElement
         // failed compile in the status label; assigning SourceShaderFile reports it through Gum instead.
         try
         {
-            EffectType? effect = Gum.Wireframe.CustomSetPropertyOnRenderable.RenderTargetEffectResolver?.Invoke(path) as EffectType;
+            EffectType? effect = Gum.Wireframe.CustomSetPropertyOnRenderable.ResolveRenderTargetEffect(Gum.ShaderSource.FromFile(path)) as EffectType;
             status = effect != null
                 ? "Shader compiled at runtime (ShadowDusk). Middle and right bears render grayscale."
-                : "SHADER NOT LOADED: no RenderTargetEffectResolver is registered.";
+                : "SHADER NOT LOADED: no shader resolver handled the file.";
             return effect;
         }
         catch (System.Exception e)

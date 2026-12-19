@@ -1036,6 +1036,7 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
         finally
         {
             CustomSetPropertyOnRenderable.RenderTargetEffectResolver = null;
+            Gum.GumServiceShadowDuskExtensions.Uninstall();
             File.Delete(shaderPath);
         }
     }
@@ -1062,6 +1063,7 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
         finally
         {
             CustomSetPropertyOnRenderable.RenderTargetEffectResolver = null;
+            Gum.GumServiceShadowDuskExtensions.Uninstall();
             previousEffect.Dispose();
         }
     }
@@ -1078,7 +1080,7 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
             Gum.GumServiceShadowDuskExtensions.Install(game.GumService);
 
             InvalidOperationException exception = Should.Throw<InvalidOperationException>(
-                () => CustomSetPropertyOnRenderable.RenderTargetEffectResolver!(shaderPath));
+                () => CustomSetPropertyOnRenderable.ResolveRenderTargetEffect(Gum.ShaderSource.FromFile(shaderPath)));
 
             exception.Message.ShouldContain(shaderPath);
             exception.Message.ShouldContain("SD");
@@ -1086,6 +1088,7 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
         finally
         {
             CustomSetPropertyOnRenderable.RenderTargetEffectResolver = null;
+            Gum.GumServiceShadowDuskExtensions.Uninstall();
             File.Delete(shaderPath);
         }
     }
