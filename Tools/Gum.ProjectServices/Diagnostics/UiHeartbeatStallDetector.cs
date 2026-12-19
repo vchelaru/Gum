@@ -40,7 +40,7 @@ public sealed class UiHeartbeatStallDetector
     /// <para>
     /// A poll that comes the stall threshold or more after the previous poll means the poller was
     /// paused too (system sleep, a debugger break), so the missed heartbeat says nothing about the
-    /// watched thread: the call re-baselines as if a heartbeat had just been recorded.
+    /// watched thread: the gap is left out of the stall time, and stall time seen before it still counts.
     /// </para>
     /// </summary>
     public bool HasNewlyStalled(DateTimeOffset now)
@@ -51,9 +51,7 @@ public sealed class UiHeartbeatStallDetector
             _lastPoll = now;
             if (previousPoll != null && now - previousPoll.Value >= _stallThreshold)
             {
-                _lastHeartbeat = now;
-                _hasFiredForCurrentStall = false;
-                return false;
+                _lastHeartbeat += now - previousPoll.Value;
             }
 
             if (_suspended || _hasFiredForCurrentStall || now - _lastHeartbeat < _stallThreshold)
