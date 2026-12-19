@@ -42,10 +42,10 @@ public class DesignTokensAutoSetupTests : IDisposable
             GumProjectSave project = service.Initialize(host.GraphicsDevice, Gumx)!;
             GraphicalUiElement box = project.Screens[0].ToGraphicalUiElement(service.SystemManagers!, addToManagers: false)
                 .GetGraphicalUiElementByName("Box")!;
-            Gum.GueDeriving.ColoredRectangleRuntime rectangle = box.ShouldBeAssignableTo<Gum.GueDeriving.ColoredRectangleRuntime>()!;
-            rectangle.Red.ShouldBe(0x33);
-            rectangle.Green.ShouldBe(0x66);
-            rectangle.Blue.ShouldBe(0x99);
+            RenderingLibrary.Graphics.SolidRectangle rectangle = box.RenderableComponent.ShouldBeAssignableTo<RenderingLibrary.Graphics.SolidRectangle>()!;
+            rectangle.Color.R.ShouldBe((byte)0x33);
+            rectangle.Color.G.ShouldBe((byte)0x66);
+            rectangle.Color.B.ShouldBe((byte)0x99);
 
             service.Uninitialize();
             ElementSaveExtensions.CustomResolveDesignTokens.ShouldBeNull();
