@@ -36,7 +36,7 @@ public class PreviewLauncherStartFailureTests : IDisposable
     {
         _projectManager.SetupGet(p => p.GumProjectSave).Returns(new GumProjectSave { FullFileName = "/MyGame/GumProject.gumx" });
         _selectedState.SetupGet(s => s.SelectedElement).Returns(new ScreenSave { Name = "MainMenu" });
-        return new PreviewLauncher(_selectedState.Object, _projectManager.Object, _outputManager.Object, _projection.Object, _starter, () => false);
+        return new PreviewLauncher(_selectedState.Object, _projectManager.Object, _outputManager.Object, _projection.Object, _starter, new InlineDispatcher(), () => false, PreviewStartRunners.Inline);
     }
 
     private void LaunchAndRememberSelectionFile(PreviewLauncher launcher)

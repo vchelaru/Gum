@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using Avalonia.Threading;
+using Gum.Avalonia.Tests.Harness;
 using Gum.Plugins.InternalPlugins.EditorTab.Services;
 
 namespace Gum.Avalonia.Tests.EndToEnd;
@@ -43,6 +45,14 @@ internal sealed class StandInPreview : IPreviewProcessStarter, IPreviewProcess
 
     /// <summary>The selection most recently written for the latest launch.</summary>
     public PreviewSelectionMessage LastPushed() => Selection(Started.Count - 1);
+
+    /// <summary>
+    /// Waits for <paramref name="launcher"/>'s preview to be running. The process starts on the thread
+    /// pool and the result is posted back to the UI thread, so a launch is not done when it returns.
+    /// </summary>
+    public static void WaitUntilRunning(PreviewLauncher launcher) =>
+        AsyncWorkWait.Until(() => launcher.IsRunning, TimeSpan.FromSeconds(30), "the preview to start",
+            () => Dispatcher.UIThread.RunJobs(), Array.Empty<string>());
 
     public void DeleteSelectionFile()
     {

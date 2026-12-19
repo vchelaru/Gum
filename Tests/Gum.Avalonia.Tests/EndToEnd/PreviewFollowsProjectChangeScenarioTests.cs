@@ -32,6 +32,7 @@ public class PreviewFollowsProjectChangeScenarioTests
         {
             tree.Click(tree.NodeFor(main));
             plugin.PreviewLauncher.Launch();
+            StandInPreview.WaitUntilRunning(plugin.PreviewLauncher);
             plugin.PreviewLauncher.IsRunning.ShouldBeTrue();
 
             IProjectManager projectManager = TestAppBuilder.Services.GetRequiredService<IProjectManager>();

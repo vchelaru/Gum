@@ -32,6 +32,7 @@ public class PreviewFollowsRenameScenarioTests
         {
             tree.Click(tree.NodeFor(main));
             plugin.PreviewLauncher.Launch();
+            StandInPreview.WaitUntilRunning(plugin.PreviewLauncher);
 
             // The editor tab plugin sits out of event dispatch without a canvas, so deliver the
             // event RenameLogic raises after a tree rename to it directly.
@@ -60,6 +61,7 @@ public class PreviewFollowsRenameScenarioTests
         {
             tree.Click(tree.NodeFor(main));
             plugin.PreviewLauncher.Launch();
+            StandInPreview.WaitUntilRunning(plugin.PreviewLauncher);
             plugin.PreviewLauncher.Pin().ShouldBeTrue();
 
             main.Name = "MainMenu1234";
@@ -89,6 +91,7 @@ public class PreviewFollowsRenameScenarioTests
         {
             tree.Click(tree.NodeFor(main));
             plugin.PreviewLauncher.Launch();
+            StandInPreview.WaitUntilRunning(plugin.PreviewLauncher);
             plugin.PreviewLauncher.Pin().ShouldBeTrue();
 
             plugin.CallElementDelete(main);
@@ -118,6 +121,7 @@ public class PreviewFollowsRenameScenarioTests
         {
             tree.Click(tree.NodeFor(main));
             plugin.PreviewLauncher.Launch();
+            StandInPreview.WaitUntilRunning(plugin.PreviewLauncher);
 
             plugin.CallElementDelete(main);
             plugin.PreviewLauncher.PushSelection(other);
@@ -144,6 +148,7 @@ public class PreviewFollowsRenameScenarioTests
         {
             tree.Click(tree.NodeFor(main));
             plugin.PreviewLauncher.Launch();
+            StandInPreview.WaitUntilRunning(plugin.PreviewLauncher);
 
             plugin.CallElementDelete(main);
             plugin.PreviewLauncher.PushSelection(null);

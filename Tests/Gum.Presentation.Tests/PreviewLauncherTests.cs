@@ -46,7 +46,7 @@ public class PreviewLauncherTests : IDisposable
     }
 
     private PreviewLauncher CreateLauncher() =>
-        new PreviewLauncher(_selectedState.Object, _projectManager.Object, _outputManager.Object, _previewGumxProjectionService.Object, new PreviewProcessStarter(_headBaseDirectory), () => _isSortByBatchKey);
+        new PreviewLauncher(_selectedState.Object, _projectManager.Object, _outputManager.Object, _previewGumxProjectionService.Object, new PreviewProcessStarter(_headBaseDirectory), new InlineDispatcher(), () => _isSortByBatchKey, PreviewStartRunners.Inline);
 
     [Fact]
     public void BuildMessage_WhenActivate_SetsTheActivateFlag()

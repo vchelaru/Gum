@@ -38,7 +38,7 @@ public class PreviewLauncherProjectChangeTests : IDisposable
     }
 
     private PreviewLauncher CreateLauncher() =>
-        new PreviewLauncher(_selectedState.Object, _projectManager.Object, _outputManager.Object, _projection.Object, _starter, () => false);
+        new PreviewLauncher(_selectedState.Object, _projectManager.Object, _outputManager.Object, _projection.Object, _starter, new InlineDispatcher(), () => false, PreviewStartRunners.Inline);
 
     private GumProjectSave Load(string fileName, params string[] screenNames)
     {

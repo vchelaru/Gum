@@ -245,4 +245,19 @@ public class EditorViewModelTests
 
         viewModel.IsPreviewRunning.ShouldBeTrue();
     }
+
+    [Fact]
+    public void PreviewStartingAfterTheClick_MarksThePreviewRunning()
+    {
+        Mock<IPreviewLauncher> launcher = new Mock<IPreviewLauncher>();
+        (EditorViewModel viewModel, _) = CreateSut(previewLauncher: launcher);
+        viewModel.UpdateHasSelectedElement(new ScreenSave());
+        viewModel.Preview();
+        viewModel.IsPreviewRunning.ShouldBeFalse();
+
+        launcher.SetupGet(l => l.IsRunning).Returns(true);
+        launcher.Raise(l => l.RunningChanged += null);
+
+        viewModel.IsPreviewRunning.ShouldBeTrue();
+    }
 }
