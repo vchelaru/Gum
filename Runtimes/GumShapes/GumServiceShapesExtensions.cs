@@ -45,7 +45,7 @@ public static class GumServiceShapesExtensions
     {
         if (service is GumService gumService && !ShapeRenderer.Self.IsInitialized)
         {
-            InitializeShapeRenderer(gumService.Renderer.GraphicsDevice);
+            InitializeShapeRenderer(gumService.Renderer.GraphicsDevice!);
         }
     }
 

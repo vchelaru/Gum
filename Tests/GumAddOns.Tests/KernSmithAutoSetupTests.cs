@@ -93,6 +93,31 @@ public class KernSmithAutoSetupTests
     }
 
     [Fact]
+    public void UseKernSmith_WithAnAtlas_AfterTheAutomaticSetup_ReplacesIt_AndFontsPackIntoThatAtlas()
+    {
+        using AddOnDeviceHost host = new AddOnDeviceHost();
+        GumService service = new GumService();
+        Reset(growth: false);
+        try
+        {
+            service.Initialize(host.GraphicsDevice);
+            KernSmith.IncrementalAtlas atlas = new KernSmith.IncrementalAtlas(512, 512);
+
+            service.UseKernSmith(atlas, backend: KernSmith.RasterizerBackend.StbTrueType);
+
+            KernSmithFontCreator own = CustomSetPropertyOnRenderable.InMemoryFontCreator.ShouldBeOfType<KernSmithFontCreator>();
+            own.ShouldNotBeSameAs(GumServiceKernSmithExtensions.AutomaticCreator);
+            own.Atlas.ShouldBeSameAs(atlas);
+            TextRuntime text = new TextRuntime { FontSize = 29, Text = "Atlas" };
+            own.AtlasPages.ShouldContain(text.Typeface!.Texture);
+        }
+        finally
+        {
+            Cleanup(service);
+        }
+    }
+
+    [Fact]
     public void ObsoleteUseKernSmith_DoesNothing()
     {
         using AddOnDeviceHost host = new AddOnDeviceHost();

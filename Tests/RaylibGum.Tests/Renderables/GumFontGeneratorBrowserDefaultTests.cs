@@ -17,8 +17,13 @@ namespace RaylibGum.Tests.Renderables;
 public class GumFontGeneratorBrowserDefaultTests : IDisposable
 {
     private readonly Func<bool> _previousIsBrowserPlatform = GumFontGenerator.IsBrowserPlatform;
+    private readonly Func<string, FontGeneratorOptions, BmFontResult> _previousGenerateFromSystem = GumFontGenerator.GenerateFromSystem;
 
-    public void Dispose() => GumFontGenerator.IsBrowserPlatform = _previousIsBrowserPlatform;
+    public void Dispose()
+    {
+        GumFontGenerator.IsBrowserPlatform = _previousIsBrowserPlatform;
+        GumFontGenerator.GenerateFromSystem = _previousGenerateFromSystem;
+    }
 
     [Fact]
     public void SelectBackend_OffBrowser_ReturnsNullForThePlatformDefault()
@@ -40,11 +45,18 @@ public class GumFontGeneratorBrowserDefaultTests : IDisposable
     public void Generate_InTheBrowserWithNoBackend_RasterizesThroughStbTrueType()
     {
         GumFontGenerator.IsBrowserPlatform = () => true;
+        // On desktop FreeType rasterizes too, so the backend handed to KernSmith is what shows the browser default.
+        RasterizerBackend? usedBackend = null;
+        GumFontGenerator.GenerateFromSystem = (name, options) =>
+        {
+            usedBackend = options.Backend;
+            return _previousGenerateFromSystem(name, options);
+        };
 
         BmFontResult result = GumFontGenerator.Generate(new BmfcSave { FontName = "Arial", FontSize = 18, Ranges = "65" });
 
+        usedBackend.ShouldBe(RasterizerBackend.StbTrueType);
         result.Model.Characters.ShouldContain(character => character.Id == 'A');
-        RasterizerFactory.IsRegistered(RasterizerBackend.StbTrueType).ShouldBeTrue();
     }
 
     [Fact]
