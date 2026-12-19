@@ -6,20 +6,12 @@ using System.Text.RegularExpressions;
 namespace Gum.ProjectServices;
 
 /// <summary>
-/// What a scaffolded host game (<c>Game1.cs</c> or <c>Program.cs</c>) does after it initializes Gum: initialize the
-/// packages that were added, then show the project's demo screen (or explain how to add a screen).
+/// What a scaffolded host game (<c>Game1.cs</c> or <c>Program.cs</c>) does after it initializes Gum. Every add-on package sets
+/// itself up from the package reference (#9367, #9366), so the host only shows the project's demo screen (or explains how
+/// to add a screen).
 /// </summary>
 internal static class PlatformHostContent
 {
-    // The add-on call each package needs after Gum's own Initialize (the setup docs list the same). The calls are extension
-    // methods on the service, so none needs the platform's types. Every other add-on package sets itself up from the package
-    // reference, so it needs no call: ShadowDusk on MonoGame and KNI (#9367), Gum.Shapes, KernSmith and Gum.Expressions (#9366).
-    private static readonly Dictionary<string, string> CallByPackage = new Dictionary<string, string>
-    {
-        ["Gum.raylib.ShadowDusk"] = "UseShadowDusk",
-        ["Gum.SkiaSharp.ShadowDusk"] = "UseShadowDusk",
-    };
-
     private static readonly string[] ShapesPackages = { "Gum.Shapes.MonoGame", "Gum.Shapes.KNI" };
 
     /// <summary>How the scaffolded host refers to Gum: the <c>GumUI</c> alias every template declares.</summary>
@@ -39,12 +31,6 @@ internal static class PlatformHostContent
         }
 
         return lines;
-    }
-
-    internal static IReadOnlyList<string> GetInitLines(IReadOnlyList<string> addedPackages, string gum = "GumService.Default")
-    {
-        return addedPackages.Where(CallByPackage.ContainsKey).Select(package => CallByPackage[package]).Distinct()
-            .Select(call => $"{gum}.{call}();").ToList();
     }
 
     internal static IReadOnlyList<string> GetUsings(DemoScreenInfo? screen, bool generated, IReadOnlyList<string> addedPackages)

@@ -114,10 +114,11 @@ try
 
     GumService GumUI = GumService.Default;
 
-    GumUI.Initialize(window, instance, physicalDevice, device, queue, queueFamily, surface, "Content/GumProject/GumProject.gumx");
+    // ShadowDusk (Gum.SkiaSharp.ShadowDusk) sets itself up when Initialize runs and wraps the resolver registered
+    // before it: it reads .fx and .slang files and passes .sksl to this one. So this is assigned before Initialize.
     SkiaGum.CustomSetPropertyOnRenderable.RenderTargetEffectResolver =
         SilkNetGum.Screens.RenderTargetShaderScreen.CompileEffectFromFile;
-    GumUI.UseShadowDusk();
+    GumUI.Initialize(window, instance, physicalDevice, device, queue, queueFamily, surface, "Content/GumProject/GumProject.gumx");
     GumUI.UseKeyboardDefaults();
     GumUI.UseGamepadDefaults();
 

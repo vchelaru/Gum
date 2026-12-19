@@ -33,7 +33,6 @@ GL gl = GL.GetApi(window);
 GumUI.Initialize(window, "Content/GumProject/{{GumProjectFile}}");
 GumUI.UseKeyboardDefaults();
 GumUI.UseGamepadDefaults();
-{{InitLines}}
 {{ScreenLines}}
 
 Stopwatch clock = Stopwatch.StartNew();

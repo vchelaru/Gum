@@ -125,12 +125,13 @@ public class NewProjectSourceLinkedAddOnsTests : BaseTestClass
     }
 
     // A ProjectReference does not import the package's buildTransitive targets, so the host imports the one that adds
-    // ShadowDusk's module initializer (#9367). raylib's ShadowDusk still needs UseShadowDusk(), so it gets no import.
+    // ShadowDusk's module initializer, once (#9367, #9366).
     [Theory]
-    [InlineData("monogame", true)]
-    [InlineData("kni", true)]
-    [InlineData("raylib", false)]
-    public async Task Execute_SourceLinkedWithAddOns_ImportsShadowDuskAutoRegisterTargets_OnlyWhereThePackageSetsItselfUp(string platform, bool expectImport)
+    [InlineData("monogame")]
+    [InlineData("kni")]
+    [InlineData("raylib")]
+    [InlineData("silknet")]
+    public async Task Execute_SourceLinkedWithAddOns_ImportsShadowDuskAutoRegisterTargets(string platform)
     {
         NewProjectService service = CreateService();
         string game = Path.Combine(_folder, "Import_" + platform);
@@ -146,7 +147,7 @@ public class NewProjectSourceLinkedAddOnsTests : BaseTestClass
             .Select(element => Path.GetFullPath(Path.Combine(game, element.Attribute("Project")!.Value.Replace('\\', Path.DirectorySeparatorChar))))
             .ToList();
         string shadowDusk = Path.GetFullPath(Path.Combine(_checkout, "Runtimes", "GumShadowDusk", "build", "GumShadowDusk.AutoRegister.targets"));
-        imports.Contains(shadowDusk).ShouldBe(expectImport);
+        imports.Count(import => import == shadowDusk).ShouldBe(1);
         File.Exists(shadowDusk).ShouldBeTrue();
     }
 

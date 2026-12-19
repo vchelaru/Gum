@@ -22,7 +22,6 @@ Glfw.SwapInterval(1);
 GumUI.Initialize(window, "Content/GumProject/{{GumProjectFile}}");
 GumUI.UseKeyboardDefaults();
 GumUI.UseGamepadDefaults();
-{{InitLines}}
 {{ScreenLines}}
 
 Stopwatch clock = Stopwatch.StartNew();

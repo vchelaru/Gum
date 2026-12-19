@@ -47,6 +47,13 @@ public class Game1 : Game
         // was run from.
         Directory.SetCurrentDirectory(AppContext.BaseDirectory);
 
+        // Gum core ships no shader loader, so the app registers a resolver that turns a
+        // ContainerRuntime.SourceShaderFile (.sksl path) into a compiled SKRuntimeEffect.
+        // ShadowDusk (Gum.SkiaSharp.ShadowDusk) sets itself up when Initialize runs and wraps the resolver registered
+        // before it: it reads .fx and .slang files and passes .sksl to this one. So this is assigned before Initialize.
+        SkiaGum.CustomSetPropertyOnRenderable.RenderTargetEffectResolver =
+            RenderTargetShaderScreen.CompileEffectFromFile;
+
         GumUI.Initialize(this);
 
         GumUI.UseKeyboardDefaults();
@@ -55,15 +62,6 @@ public class Game1 : Game
 
         // The shared screens load their textures relative to the Gum project folder, as in SilkNetGum.
         ToolsUtilities.FileManager.RelativeDirectory = "Content/GumProject/";
-
-        // Gum core ships no shader loader, so the app registers a resolver that turns a
-        // ContainerRuntime.SourceShaderFile (.sksl path) into a compiled SKRuntimeEffect.
-        SkiaGum.CustomSetPropertyOnRenderable.RenderTargetEffectResolver =
-            RenderTargetShaderScreen.CompileEffectFromFile;
-
-        // Adds .fx and .slang files to SourceShaderFile (ShadowDusk converts them to SkSL); the .sksl
-        // resolver above keeps handling .sksl files.
-        GumUI.UseShadowDusk();
 
         // Demo the auto-fit helpers. Flip via the Zoom/Expand buttons in the nav strip.
         GumUI.EnableZoomToWindow();

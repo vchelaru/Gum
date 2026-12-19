@@ -65,6 +65,7 @@ A project reference does not apply a package's build files, so the game `.csproj
 
 ```xml
 <Import Project="..\Gum\Integrations\KernSmith\build\KernSmithGum.AutoRegister.targets" />
+<Import Project="..\Gum\Runtimes\GumShadowDusk\build\GumShadowDusk.AutoRegister.targets" />
 <Import Project="..\Gum\Runtimes\GumExpressions\build\Gum.Expressions.targets" />
 ```
 
@@ -126,7 +127,7 @@ Each extra is a separate package. Add the package, then add its line right after
 | Extra | Package | Line after `Initialize` |
 | --- | --- | --- |
 | [KernSmith](../../../files-and-fonts/font-strategies.md#dynamic-kernsmith-generation) (**Recommended**): fonts built at runtime, no .fnt files | `KernSmith.RaylibGum` | none, the package sets itself up |
-| [ShadowDusk](../../../standard-visuals/containerruntime.md#loading-shader-files-with-sourceshaderfile): `.fx` and `.slang` shader files | `Gum.raylib.ShadowDusk` | `GumUI.UseShadowDusk();` |
+| [ShadowDusk](../../../standard-visuals/containerruntime.md#loading-shader-files-with-sourceshaderfile): `.fx` and `.slang` shader files | `Gum.raylib.ShadowDusk` | none, the package sets itself up |
 | [Expressions](../../../styling/runtime-variable-references.md): arithmetic in variable references | `Gum.Expressions` | none, the package sets itself up |
 
 {% hint style="info" %}

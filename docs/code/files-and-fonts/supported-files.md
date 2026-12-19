@@ -68,7 +68,7 @@ On every runtime, Gum loads `.csv` and `.resx` localization files. A file linked
 
 ## Shader Files
 
-A render target container loads a shader file through `SourceShaderFile`. See [ContainerRuntime](../standard-visuals/containerruntime.md#render-target-shaders-rendertargeteffect) for the code. Each ShadowDusk package is optional. The MonoGame, KNI and FNA packages set themselves up; the raylib and SkiaSharp packages register with `UseShadowDusk()`.
+A render target container loads a shader file through `SourceShaderFile`. See [ContainerRuntime](../standard-visuals/containerruntime.md#render-target-shaders-rendertargeteffect) for the code. Each ShadowDusk package is optional and sets itself up when added to the game project.
 
 | | MonoGame | FNA | KNI | raylib | SkiaGum |
 | --- | --- | --- | --- | --- | --- |

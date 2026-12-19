@@ -75,23 +75,21 @@ public class BasicShapes
 #endif
         InitWindow(screenWidth, screenHeight, "Gum raylib gallery");
 
-        GumUI.Initialize();
-
-        GumUI.UseKeyboardDefaults();
-
-        GumUI.UseGamepadDefaults();
-
         // Issue #3465: Gum core ships no shader loader, so the app registers a resolver that turns a
         // ContainerRuntime.SourceShaderFile (.fs path) into a Raylib_cs.Shader. raylib loads GLSL
         // directly, so this is a one-liner with no runtime compiler. Wrapped in a lambda (not a bare
         // method group) because Shader is a struct: the target-typed lambda body boxes it to the
         // resolver's object? return, which a method-group conversion can't.
+        // The Gum.raylib.ShadowDusk package sets itself up when Initialize runs (#9366) and wraps the resolver
+        // registered before it: it reads .fx and .slang files and passes the rest, like .fs, to this one.
         CustomSetPropertyOnRenderable.RenderTargetEffectResolver =
             path => RenderTargetShaderScreen.CompileEffectFromFile(path);
 
-        // The Gum.raylib.ShadowDusk package adds .fx and .slang files on top of that (#7053) and
-        // registers the defaults they declare. Other extensions, like .fs, still go to the resolver above.
-        GumUI.UseShadowDusk();
+        GumUI.Initialize();
+
+        GumUI.UseKeyboardDefaults();
+
+        GumUI.UseGamepadDefaults();
 
         // Demo the auto-fit helpers — flip via the Zoom/Expand radio buttons in the nav strip.
         GumUI.EnableZoomToWindow();

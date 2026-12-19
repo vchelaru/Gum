@@ -36,9 +36,9 @@ GumService GumUI => GumService.Default;
 
 This lets `GumService.Default` hold any `GumService`, including one created with `new GumService()`.
 
-### UseShadowDusk Is Obsolete on MonoGame, KNI and FNA
+### UseShadowDusk Is Obsolete
 
-The `Gum.MonoGame.ShadowDusk`, `Gum.KNI.ShadowDusk` and `Gum.FNA.ShadowDusk` packages now set themselves up when `GumUI.Initialize` runs, so `UseShadowDusk()` does nothing and gives an obsolete warning.
+Every ShadowDusk package (`Gum.MonoGame.ShadowDusk`, `Gum.KNI.ShadowDusk`, `Gum.FNA.ShadowDusk`, `Gum.raylib.ShadowDusk` and `Gum.SkiaSharp.ShadowDusk`) now sets itself up when `GumUI.Initialize` runs, so `UseShadowDusk()` does nothing and gives an obsolete warning.
 
 Delete the call. A game that references the ShadowDusk project from source instead of the package also imports its targets file, as [ContainerRuntime](../../code/standard-visuals/containerruntime.md#loading-shader-files-with-sourceshaderfile) shows.
 
@@ -55,7 +55,24 @@ GumUI.UseShadowDusk();
 // Initialize
 ```
 
-Referencing the package is enough, so there is no setup call to forget. The raylib and SkiaSharp packages still need `UseShadowDusk()`.
+A game that assigns its own `RenderTargetEffectResolver` for ShadowDusk to wrap also moves that line before `Initialize`, because ShadowDusk wraps the resolver registered when it sets up:
+
+❌ Old:
+
+```csharp
+// Initialize
+CustomSetPropertyOnRenderable.RenderTargetEffectResolver = MyResolver;
+GumUI.UseShadowDusk();
+```
+
+✅ New:
+
+```csharp
+// Before GumUI.Initialize
+CustomSetPropertyOnRenderable.RenderTargetEffectResolver = MyResolver;
+```
+
+Referencing the package is enough, so there is no setup call to forget.
 
 ### UseShapes, UseKernSmith and UseExpressions Are Obsolete
 

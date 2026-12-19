@@ -357,7 +357,6 @@ public class PlatformProjectScaffolder : IPlatformProjectScaffolder
                 .Replace("{{GumProjectFolder}}", PlatformHostContent.GetGumProjectFolder(platform));
             text = PlatformHostContent.Expand(text, "{{WindowLines}}", PlatformHostContent.GetWindowLines(addedPackages));
             text = PlatformHostContent.Expand(text, "{{HostUsings}}", PlatformHostContent.GetUsings(demoScreen, screenCodeGenerated, addedPackages));
-            text = PlatformHostContent.Expand(text, "{{InitLines}}", PlatformHostContent.GetInitLines(addedPackages, gum));
             return PlatformHostContent.Expand(text, "{{ScreenLines}}", PlatformHostContent.GetScreenLines(demoScreen, screenCodeGenerated, gum));
         }
 
