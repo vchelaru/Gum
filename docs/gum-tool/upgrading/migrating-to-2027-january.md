@@ -72,6 +72,22 @@ GumUI.UseShadowDusk();
 CustomSetPropertyOnRenderable.RenderTargetEffectResolver = MyResolver;
 ```
 
+`RenderTargetEffectResolver` now holds only the game's own resolver, so code that calls it to load a shader through ShadowDusk gets `null` or the game's result. Call `ResolveRenderTargetEffect` instead, which tries ShadowDusk first and then the game's resolver:
+
+❌ Old:
+
+```csharp
+// Initialize
+var effect = CustomSetPropertyOnRenderable.RenderTargetEffectResolver("Shaders/Grayscale.fx");
+```
+
+✅ New:
+
+```csharp
+// Initialize
+var effect = CustomSetPropertyOnRenderable.ResolveRenderTargetEffect(ShaderSource.FromFile("Shaders/Grayscale.fx"));
+```
+
 Referencing the package is enough, so there is no setup call to forget.
 
 ### UseShapes, UseKernSmith and UseExpressions Are Obsolete
