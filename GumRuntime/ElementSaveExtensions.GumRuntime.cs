@@ -610,12 +610,43 @@ namespace GumRuntime
         [Obsolete("Use AddStatesAndCategoriesRecursivelyToGue since that more clearly indicates what the method is doing")]
         public static void SetStatesAndCategoriesRecursively(this GraphicalUiElement graphicalElement, ElementSave elementSave) => AddStatesAndCategoriesRecursivelyToGue(graphicalElement, elementSave);
 
+        /// <summary>
+        /// Gives <paramref name="graphicalElement"/> the states and categories of <paramref name="elementSave"/> and
+        /// its base elements, and the animations the loaded project has for <paramref name="elementSave"/>. The build
+        /// from save data and Fully In Code generated constructors both call this, so a visual gets its animations
+        /// however it was built (#9386).
+        /// </summary>
         public static void AddStatesAndCategoriesRecursivelyToGue(this GraphicalUiElement graphicalElement, ElementSave elementSave)
         {
             if (graphicalElement == null)
             {
                 throw new ArgumentNullException(nameof(graphicalElement));
             }
+            AddStatesAndCategoriesFromElementChain(graphicalElement, elementSave);
+#if !FRB
+            AssignAnimationsFromProject(graphicalElement, elementSave);
+#endif
+        }
+
+#if !FRB
+        // Leaves the visual's animations alone when the project has none for the element.
+        static void AssignAnimationsFromProject(GraphicalUiElement graphicalElement, ElementSave elementSave)
+        {
+            var elementAnimations = ObjectFinder.Self.GumProjectSave?.ElementAnimations;
+            if (elementAnimations == null || elementAnimations.Count == 0)
+            {
+                return;
+            }
+            var elementAnimationsSave = elementAnimations.FirstOrDefault(item => item.ElementName == elementSave.Name);
+            if (elementAnimationsSave != null)
+            {
+                graphicalElement.Animations = elementAnimationsSave.ToRuntime();
+            }
+        }
+#endif
+
+        static void AddStatesAndCategoriesFromElementChain(GraphicalUiElement graphicalElement, ElementSave elementSave)
+        {
             if (graphicalElement.mStates == null && graphicalElement.mCategories == null)
             {
                 // Nothing to merge into: point at the set every visual built from this element shares,
@@ -631,7 +662,7 @@ namespace GumRuntime
                 var baseElementSave = Gum.Managers.ObjectFinder.Self.GetBaseElement(elementSave);
                 if (baseElementSave != null)
                 {
-                    graphicalElement.AddStatesAndCategoriesRecursivelyToGue(baseElementSave);
+                    AddStatesAndCategoriesFromElementChain(graphicalElement, baseElementSave);
                 }
             }
 
@@ -3438,21 +3469,7 @@ namespace GumRuntime
 
                 toReturn.SetInitialState();
 
-    #if !FRB
-                if (ObjectFinder.Self.GumProjectSave?.ElementAnimations.Count > 0)
-                {
-                    var elementAnimationsSave = ObjectFinder.Self.GumProjectSave.ElementAnimations.FirstOrDefault(item =>
-                        item.ElementName == elementSave.Name);
-                    if (elementAnimationsSave != null)
-                    {
-                        var animationRuntime = elementAnimationsSave.ToRuntime();
-                        toReturn.Animations = animationRuntime;
-                    }
-                }
-    #endif
-
-
-                    toReturn.AfterFullCreation();
+                toReturn.AfterFullCreation();
 
                 // Forms controls (e.g. RadioButton, CheckBox) apply their default IsChecked visual
                 // inside AfterFullCreation, but a parent's SetInitialState can override that category

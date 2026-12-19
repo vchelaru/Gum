@@ -35,6 +35,10 @@ public abstract class GeneratedFormsConstructionHarness : BaseTestClass
     // Where the last GenerateAndCompile wrote its project and generated code.
     protected string _generatedDirectory;
 
+    // The project file Generate writes; a .gumj name makes a JSON project. Builds of both formats are shared, so a
+    // test that sets it also passes a share key naming the format.
+    protected string _projectFileName = "MyProject.gumx";
+
     protected GeneratedFormsConstructionHarness(SharedBuilds sharedBuilds)
     {
         _sharedBuilds = sharedBuilds;
@@ -125,7 +129,7 @@ public abstract class GeneratedFormsConstructionHarness : BaseTestClass
         Type systemManagersType = MonoGameGum.GetType("RenderingLibrary.SystemManagers", throwOnError: true)!;
         systemManagersType.GetMethod("RegisterComponentRuntimeInstantiations", BindingFlags.NonPublic | BindingFlags.Instance)!
             .Invoke(systemManagersType.GetProperty("Default")!.GetValue(null), new object[] { true });
-        GumProjectSave project = GumProjectSave.Load(Path.Combine(_generatedDirectory, "MyProject.gumx"), out _)!;
+        GumProjectSave project = GumProjectSave.Load(Path.Combine(_generatedDirectory, _projectFileName), out _)!;
         Gum.Managers.ObjectFinder.Self.GumProjectSave = project;
         Gum.Managers.StandardElementsManager.Self.RegisterExtendedDefaultStates();
         project.Initialize();
@@ -183,7 +187,7 @@ public abstract class GeneratedFormsConstructionHarness : BaseTestClass
         Action<CodeOutputProjectSettings>? editSettings = null,
         string? theme = null)
     {
-        string gumxPath = Path.Combine(directory, "MyProject.gumx");
+        string gumxPath = Path.Combine(directory, _projectFileName);
         if (theme == null)
         {
             new FormsTemplateCreator().Create(gumxPath);

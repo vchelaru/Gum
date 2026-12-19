@@ -97,6 +97,61 @@ public class HotReloadAnimationReloadTests : BaseTestClass
         }
     }
 
+    // A visual already on screen gets the animations the reloaded file has, as one built after the reload does.
+    [Fact]
+    public void PerformReload_animation_added_to_file_reaches_existing_visual()
+    {
+        string sourceDirectory = Path.Combine(
+            Path.GetTempPath(), "HotReloadAnimationReloadTests_" + Path.GetRandomFileName());
+        Directory.CreateDirectory(sourceDirectory);
+
+        try
+        {
+            GumProjectSave project = new GumProjectSave { Version = (int)GumProjectSave.GumxVersions.ExplicitAnimationFileReferences };
+            ComponentSave component = new ComponentSave { Name = "MyComponent", BaseType = "Container" };
+            component.States.Add(new Gum.DataTypes.Variables.StateSave { Name = "Default", ParentContainer = component });
+            component.AnimationFiles.Add("Components/MyComponentAnimations.ganx");
+            project.Components.Add(component);
+            project.ComponentReferences.Add(new ElementReference { Name = "MyComponent", ElementType = ElementType.Component });
+            string gumxPath = Path.Combine(sourceDirectory, "Proj.gumx");
+            project.Save(gumxPath, saveElements: true);
+            string animationPath = Path.Combine(sourceDirectory, "Components", "MyComponentAnimations.ganx");
+            WriteAnimations(animationPath, "Grow");
+
+            GumProjectSave loaded = GumProjectSave.Load(gumxPath, out _)!;
+            ObjectFinder.Self.GumProjectSave = loaded;
+            loaded.Initialize();
+            GumAnimationLoader.LoadProjectReferencedAnimations(loaded, new Gum.Bundle.LooseFileGumFileProvider(sourceDirectory), warnings: null);
+            GraphicalUiElement visual = ObjectFinder.Self.GetComponent("MyComponent")!.ToGraphicalUiElement();
+            visual.GetAnimation("Grow").ShouldNotBeNull();
+
+            WriteAnimations(animationPath, "Grow", "Shrink");
+            GumHotReloadManager manager = new GumHotReloadManager(
+                Gum.GumService.ApplyProjectTextureFilter, GumAnimationLoader.LoadAnimationsFromProvider,
+                path => RenderingLibrary.Content.LoaderManager.Self.Dispose(path));
+            manager.Start(gumxPath);
+            manager.Stop();
+
+            manager.PerformReload(new GraphicalUiElement[] { visual });
+
+            visual.GetAnimation("Shrink").ShouldNotBeNull();
+        }
+        finally
+        {
+            try { Directory.Delete(sourceDirectory, recursive: true); } catch { /* best-effort */ }
+        }
+    }
+
+    private static void WriteAnimations(string path, params string[] animationNames)
+    {
+        ElementAnimationsSave save = new ElementAnimationsSave { ElementName = "MyComponent" };
+        foreach (string name in animationNames)
+        {
+            save.Animations.Add(new AnimationSave { Name = name });
+        }
+        save.Save(path);
+    }
+
     private static byte[] Ganx()
     {
         ElementAnimationsSave save = new ElementAnimationsSave();
