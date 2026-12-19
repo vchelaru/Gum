@@ -829,7 +829,7 @@ public abstract class GumServiceSkiaBase : IGumService
     /// <summary>
     /// Per-frame tick. Call once per frame, before <see cref="Draw()"/>, with the total
     /// number of seconds elapsed since the application started. Drives AnimateSelf on
-    /// the root and (via recursion) every descendant — without it, AnimationChain
+    /// the root, the popup and modal roots, and (via recursion) every descendant; without it, AnimationChain
     /// playback won't advance. Hosts that need this to find their screens must attach
     /// them via <see cref="GraphicalUiElement.AddToRoot()"/> so they
     /// become children of <see cref="Root"/>.
@@ -884,18 +884,6 @@ public abstract class GumServiceSkiaBase : IGumService
         _previousTotalSeconds = totalSeconds;
         _hasReceivedUpdate = true;
 
-        // Animation handlers may add or remove roots, so advance a copy.
-        _animateSnapshot.AddRange(roots);
-        try
-        {
-            for (int i = 0; i < _animateSnapshot.Count; i++)
-            {
-                _animateSnapshot[i].AnimateSelf(delta);
-            }
-        }
-        finally
-        {
-            _animateSnapshot.Clear();
-        }
+        FormsUtilities.AnimateRoots(roots, delta, _animateSnapshot);
     }
 }

@@ -591,6 +591,60 @@ public class FormsUtilities
 #endif
     }
 
+    /// <summary>
+    /// The animation tick behind every GumService Update: advances each of <paramref name="roots"/>, then
+    /// each popup and modal root (including <see cref="FrameworkElement.AdditionalPopupRootPairs"/>) that is
+    /// not among them, the same popup and modal roots <c>Update</c> pumps input for.
+    /// </summary>
+    /// <param name="roots">The roots passed to Update.</param>
+    /// <param name="secondDifference">The seconds to advance.</param>
+    /// <param name="snapshot">An empty reusable list, used to copy roots that are not an <see cref="IList{T}"/>.</param>
+    internal static void AnimateRoots(IEnumerable<GraphicalUiElement> roots, double secondDifference, List<GraphicalUiElement> snapshot)
+    {
+        // A list is walked in place by AnimateEach, which tolerates handlers that add or remove roots, and
+        // indexing it avoids boxing the enumerator each frame (#1934).
+        if (roots is IList<GraphicalUiElement> list)
+        {
+            GraphicalUiElement.AnimateEach(list, secondDifference);
+        }
+        else
+        {
+            // A plain IEnumerable can't be walked while a handler changes it, so animate a copy.
+            snapshot.AddRange(roots);
+            try
+            {
+                GraphicalUiElement.AnimateEach(snapshot, secondDifference);
+            }
+            finally
+            {
+                snapshot.Clear();
+            }
+        }
+
+        RefreshPopupModalRootPairs();
+        try
+        {
+            for (int i = 0; i < popupModalRootPairs.Count; i++)
+            {
+                var (popupRoot, modalRoot) = popupModalRootPairs[i];
+                // Null before Initialize creates them.
+                if (popupRoot != null && !roots.Contains(popupRoot))
+                {
+                    popupRoot.AnimateSelf(secondDifference);
+                }
+                if (modalRoot != null && !roots.Contains(modalRoot))
+                {
+                    modalRoot.AnimateSelf(secondDifference);
+                }
+            }
+        }
+        finally
+        {
+            // Shared scratch, cleared so it holds no visuals between frames (#8473).
+            popupModalRootPairs.Clear();
+        }
+    }
+
     static readonly List<(InteractiveGue popupRoot, InteractiveGue modalRoot)> popupModalRootPairs = new();
 
     static void RefreshPopupModalRootPairs()

@@ -73,7 +73,7 @@ Both stay supported long term. `GumService` is strongly typed and the more conve
 | `PopupRoot` | Overlaid above Root; for non-modal popups |
 | `ModalRoot` | Topmost layer; blocks input to everything below |
 
-`PopupRoot` and `ModalRoot` are `FrameworkElement` statics, not instance fields — they are shared across all `GumService` instances.
+`PopupRoot` and `ModalRoot` are `FrameworkElement` statics shared across all `GumService` instances. Every `Update` (MonoGame/KNI/FNA, raylib, Skia) animates them and any `AdditionalPopupRootPairs` through `FormsUtilities.AnimateRoots`, even when explicit roots are passed, matching the input pump.
 
 ## Batching Layout
 

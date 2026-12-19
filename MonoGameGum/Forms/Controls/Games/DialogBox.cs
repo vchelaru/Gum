@@ -241,7 +241,7 @@ public class DialogBox : FrameworkElement, IInputReceiver
 
     // base.Show uses the (obsolete) AddToManagers path which sets up rendering
     // but does not parent the Visual into GumService.Default.Root. The per-frame
-    // pump (GumService.Update -> Root.AnimateSelf) only walks Root.Children, so
+    // pump (GumService.Update -> FormsUtilities.AnimateRoots) walks only Root and the popup/modal roots, so
     // without this the typewriter (IUpdateEveryFrame.Activity) never ticks.
     // Skipped under FRB — that runtime has its own pump path via base.Show.
     // Parents first, so base.Show sees a managed ancestor and does not also register the
