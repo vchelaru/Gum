@@ -97,8 +97,9 @@ public class SourceShaderFileResolverTests : IDisposable
         _reported[0].ShouldContain("Check if the file exists");
         _reported[0].ShouldContain("did not handle this file");
         _reported[0].ShouldContain("Gum.SkiaSharp.ShadowDusk");
-        _reported[0].ShouldContain("before creating any element");
-        _reported[0].ShouldContain("does not retry");
+        // The package sets itself up (#9366), so the fix is adding it, with no call to make.
+        _reported[0].ShouldContain("add it to the game project");
+        _reported[0].ShouldNotContain("UseShadowDusk");
     }
 
     [Fact]

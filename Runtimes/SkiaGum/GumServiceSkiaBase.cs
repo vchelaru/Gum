@@ -538,7 +538,7 @@ public abstract class GumServiceSkiaBase : IGumService
 
         attachHostDevices?.Invoke();
 
-        // Optional packages that set themselves up (Gum.Expressions) start here.
+        // Optional packages that set themselves up (Gum.Expressions, ShadowDusk) start here.
         GumServiceEvents.RaiseInitializing(this);
 
         // SkiaGum relies on ModuleInitializer instead of explicitly registering
@@ -714,6 +714,13 @@ public abstract class GumServiceSkiaBase : IGumService
     /// </remarks>
     public virtual void Uninitialize()
     {
+        // Optional packages (ShadowDusk) tear down here, while the service is still live. Skia runs one service at a
+        // time, so this one is always the last.
+        if (IsInitialized)
+        {
+            GumServiceEvents.RaiseUninitializing(this, isLastService: true);
+        }
+
         _hotReloadManager?.Stop();
         _hotReloadManager = null;
 

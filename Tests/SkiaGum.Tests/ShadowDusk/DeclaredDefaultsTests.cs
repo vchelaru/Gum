@@ -43,7 +43,7 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
     {
         File.WriteAllText(_path, Shader);
         Gum.Wireframe.GraphicalUiElement.SetPropertyOnRenderable = CustomSetPropertyOnRenderable.SetPropertyOnRenderable;
-        GumService.Default.UseShadowDusk();
+        Gum.GumServiceShadowDuskExtensions.Install();
     }
 
     public void Dispose()

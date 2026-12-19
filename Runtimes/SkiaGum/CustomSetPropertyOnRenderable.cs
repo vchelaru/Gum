@@ -1608,7 +1608,7 @@ public partial class CustomSetPropertyOnRenderable
             {
                 // The resolver returned nothing without throwing (the ShadowDusk loaders throw when they
                 // fail), so no resolver in the chain handled the file.
-                message += "\n" + RenderingLibrary.Graphics.ShaderResolverRequirement.BuildDeclinedHint(ShadowDuskPackageId, packageNeedsUseCall: true);
+                message += "\n" + RenderingLibrary.Graphics.ShaderResolverRequirement.BuildDeclinedHint(ShadowDuskPackageId);
             }
             if (GraphicalUiElement.MissingFileBehavior == MissingFileBehavior.ThrowException)
             {

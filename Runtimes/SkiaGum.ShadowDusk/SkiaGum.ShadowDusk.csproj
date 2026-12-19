@@ -5,7 +5,7 @@
 		SourceShaderFile point at an .fx (HLSL) or .slang file. ShadowDusk converts it to SkSL at
 		runtime and SkiaGum compiles that into an SKRuntimeEffect. SkiaGum itself compiles .sksl
 		files and carries no ShadowDusk dependency, because ShadowDusk brings native shader-compiler
-		binaries most games do not need. Call GumService.UseShadowDusk() once at startup (issue #5659).
+		binaries most games do not need. Referencing the package sets it up (#9366).
 	-->
 	<Import Project="..\RuntimePackage.props" />
 
@@ -30,6 +30,7 @@
 	</ItemGroup>
 
 	<Import Project="..\RuntimePackage.Analyzers.props" />
+	<Import Project="..\GumShadowDusk\build\GumShadowDusk.Pack.props" />
 
 	<!-- Collision guard for a consumer assembly named SkiaGum.ShadowDusk (see #4311). -->
 	<ItemGroup>

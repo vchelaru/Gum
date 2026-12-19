@@ -111,7 +111,7 @@ half4 main(float2 coord) {
     [Fact]
     public void Update_KeepsTheLastGoodEffect_WhenASlangSaveDoesNotCompile_AndAppliesTheFixedSave()
     {
-        GumService.Default.UseShadowDusk();
+        Gum.GumServiceShadowDuskExtensions.Install();
         string shaderPath = Write("test.slang", GraySlang);
         ContainerRuntime container = ShadedContainer(shaderPath);
         object good = EffectOf(container).ShouldBeOfType<SKRuntimeEffect>();
