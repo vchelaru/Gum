@@ -215,7 +215,7 @@ public class NewProjectPackageChannelDialogTests
                 RecommendedPackages.For(platform)
                     .Concat(RecommendedPackages.For(platform, NewProjectPackageChannel.Preview))
                     .Concat(RecommendedPackages.ForSourceLinked(platform)))
-            .Concat(new[] { "Gum.Shapes", "ShadowDusk", "KernSmith", "Gum.Expressions" })
+            .Concat(new[] { "Gum.Shapes", "ShadowDusk", "KernSmith", "Gum.Expressions", "Gum.DesignTokens" })
             .Distinct();
 
     [Fact]

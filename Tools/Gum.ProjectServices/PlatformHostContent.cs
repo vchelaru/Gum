@@ -13,7 +13,7 @@ internal static class PlatformHostContent
 {
     // The add-on call each package needs after Gum's own Initialize (the setup docs list the same). The calls are extension
     // methods on the service, so none needs the platform's types. Every other add-on package sets itself up from the package
-    // reference, so it needs no call: ShadowDusk on MonoGame and KNI (#9367), Gum.Shapes, KernSmith and Gum.Expressions (#9366).
+    // reference, so it needs no call: ShadowDusk on MonoGame and KNI (#9367), Gum.Shapes, KernSmith and Gum.Expressions (#9366), Gum.DesignTokens (#9372).
     private static readonly Dictionary<string, string> CallByPackage = new Dictionary<string, string>
     {
         ["Gum.raylib.ShadowDusk"] = "UseShadowDusk",

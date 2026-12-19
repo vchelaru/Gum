@@ -10,9 +10,9 @@ namespace Gum.ProjectServices.Tests;
 /// </summary>
 public class HostPlatformInfoDriftTests
 {
-    // Add-on packages (Gum.Expressions, Gum.Shapes.*) share the "Gum." prefix but are not a runtime whose
+    // Add-on packages (Gum.Expressions, Gum.DesignTokens, Gum.Shapes.*) share the "Gum." prefix but are not a runtime whose
     // version the syntax-version detection reads, so they stay out of the package-id list on purpose.
-    private static readonly string[] AddOnPackageIdPrefixes = { "Gum.Expressions", "Gum.Shapes." };
+    private static readonly string[] AddOnPackageIdPrefixes = { "Gum.Expressions", "Gum.DesignTokens", "Gum.Shapes." };
 
     [Fact]
     public void EveryRuntimeAssemblyName_IsReservedAsAProjectName()

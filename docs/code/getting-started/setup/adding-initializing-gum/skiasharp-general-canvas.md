@@ -138,6 +138,20 @@ If linking to source instead of NuGet, add `<Gum Root>/Runtimes/GumExpressions/G
 
 For more information, see the [Runtime Variable References](../../../styling/runtime-variable-references.md) page.
 
+## Adding Design Token Support (Optional)
+
+If your Gum project uses [design tokens](../../../../gum-tool/design-tokens.md), add the `Gum.DesignTokens` NuGet package. It sets itself up when `GumUI.Initialize` runs, so no code is needed.
+
+```bash
+dotnet add package Gum.DesignTokens
+```
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source. Before this, design tokens were part of the core packages.
+{% endhint %}
+
+If linking to source instead of NuGet, add `<Gum Root>/Runtimes/GumDesignTokens/GumDesignTokens.csproj` to your solution and import `<Gum Root>/Runtimes/GumDesignTokens/build/Gum.DesignTokens.targets` in your game project.
+
 ## Adding a Circle and Text (Testing the Setup)
 
 Gum can be tested by adding a couple of renderables after Gum is initialized:

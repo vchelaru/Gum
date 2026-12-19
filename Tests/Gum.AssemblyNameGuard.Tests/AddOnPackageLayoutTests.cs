@@ -4,7 +4,7 @@ using Shouldly;
 namespace Gum.AssemblyNameGuard.Tests;
 
 /// <summary>
-/// Gum.Shapes, KernSmith and Gum.Expressions set themselves up through files in buildTransitive: the package's own targets
+/// Gum.Shapes, KernSmith, Gum.Expressions and Gum.DesignTokens set themselves up through files in buildTransitive: the package's own targets
 /// compiles the registration .cs beside it into the game (#9366). Asks MSBuild for the files each package would contain,
 /// without compiling or packing.
 /// </summary>
@@ -17,6 +17,7 @@ public class AddOnPackageLayoutTests
     [InlineData("Integrations/KernSmith/KernSmith.KniGum/KernSmith.KniGum.csproj", "KernSmith.KniGum.targets", "KernSmithGumRegistration.cs")]
     [InlineData("Integrations/KernSmith/KernSmith.RaylibGum/KernSmith.RaylibGum.csproj", "KernSmith.RaylibGum.targets", "KernSmithGumRegistration.cs")]
     [InlineData("Runtimes/GumExpressions/GumExpressions.csproj", "Gum.Expressions.targets", "GumExpressionsRegistration.cs")]
+    [InlineData("Runtimes/GumDesignTokens/GumDesignTokens.csproj", "Gum.DesignTokens.targets", "GumDesignTokensRegistration.cs")]
     public void Package_ContainsItsTargetsAndRegistrationInBuildTransitive(string project, string targets, string registration)
     {
         string csproj = Path.Combine(RepoPaths.RepoRoot, project.Replace('/', Path.DirectorySeparatorChar));

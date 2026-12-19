@@ -67,7 +67,7 @@ public class NewProjectUiRecommendedPackagesTests
         fixture.Dialog.SetChecked(NewProjectUiText.RecommendedPackages, true);
         fixture.Settle();
         fixture.Dialog.CommandLine.ShouldContain("--platform stride --no-restore && dotnet add \"");
-        fixture.Dialog.CommandLine.ShouldContain("package Gum.Expressions --no-restore && dotnet restore \"");
+        fixture.Dialog.CommandLine.ShouldContain("package Gum.DesignTokens --no-restore && dotnet restore \"");
 
         fixture.Dialog.SetChecked(NewProjectUiText.RecommendedPackages, false);
         fixture.Settle();
@@ -93,7 +93,7 @@ public class NewProjectUiRecommendedPackagesTests
 
         fixture.Dialog.ClickOk();
 
-        Runner.Added.ShouldBe(new[] { "KernSmith.RaylibGum", "Gum.raylib.ShadowDusk", "Gum.Expressions" });
+        Runner.Added.ShouldBe(new[] { "KernSmith.RaylibGum", "Gum.raylib.ShadowDusk", "Gum.Expressions", "Gum.DesignTokens" });
     }
 
     [AvaloniaFact]

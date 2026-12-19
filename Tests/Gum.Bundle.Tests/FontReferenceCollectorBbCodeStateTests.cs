@@ -208,7 +208,7 @@ public class FontReferenceCollectorBbCodeStateTests : IDisposable
             "\"letterSpacing\": { \"value\": 0, \"unit\": \"px\" }, \"lineHeight\": 1 } } }");
         DesignTokenFileSet files = new DesignTokenFileSet(new GumProjectSave(),
             new[] { new DesignTokenFileReference { Alias = "Design", Path = "Design.tokens.json" } }, "test", directory);
-        DesignTokenFileSet.CustomGetCurrent = () => files;
+        DesignTokenValues.CustomGetCurrent = () => files;
         try
         {
             StandardElementSave text = BuildTextStandard();
@@ -218,7 +218,7 @@ public class FontReferenceCollectorBbCodeStateTests : IDisposable
         }
         finally
         {
-            DesignTokenFileSet.CustomGetCurrent = null;
+            DesignTokenValues.CustomGetCurrent = null;
             try { Directory.Delete(directory, true); } catch { }
         }
     }

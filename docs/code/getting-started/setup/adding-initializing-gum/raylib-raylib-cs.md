@@ -60,12 +60,14 @@ To link an extra from [Optional Extras](#optional-extras), add its project inste
 * KernSmith: \<Gum Root>/Integrations/KernSmith/KernSmith.RaylibGum/KernSmith.RaylibGum.csproj
 * ShadowDusk: \<Gum Root>/Runtimes/RaylibGum.ShadowDusk/RaylibGum.ShadowDusk.csproj
 * Expressions: \<Gum Root>/Runtimes/GumExpressions/GumExpressions.csproj
+* Design Tokens: \<Gum Root>/Runtimes/GumDesignTokens/GumDesignTokens.csproj
 
 A project reference does not apply a package's build files, so the game `.csproj` also imports the targets file of each linked extra that sets itself up:
 
 ```xml
 <Import Project="..\Gum\Integrations\KernSmith\build\KernSmithGum.AutoRegister.targets" />
 <Import Project="..\Gum\Runtimes\GumExpressions\build\Gum.Expressions.targets" />
+<Import Project="..\Gum\Runtimes\GumDesignTokens\build\Gum.DesignTokens.targets" />
 ```
 
 ## Full Program
@@ -128,9 +130,10 @@ Each extra is a separate package. Add the package, then add its line right after
 | [KernSmith](../../../files-and-fonts/font-strategies.md#dynamic-kernsmith-generation) (**Recommended**): fonts built at runtime, no .fnt files | `KernSmith.RaylibGum` | none, the package sets itself up |
 | [ShadowDusk](../../../standard-visuals/containerruntime.md#loading-shader-files-with-sourceshaderfile): `.fx` and `.slang` shader files | `Gum.raylib.ShadowDusk` | `GumUI.UseShadowDusk();` |
 | [Expressions](../../../styling/runtime-variable-references.md): arithmetic in variable references | `Gum.Expressions` | none, the package sets itself up |
+| [Design Tokens](../../../../gum-tool/design-tokens.md): token rows read from the project's `.tokens.json` files | `Gum.DesignTokens` | none, the package sets itself up |
 
 {% hint style="info" %}
-KernSmith and Expressions set themselves up starting in January 2027, or now if building Gum from source. Before this, each needed its line (`GumUI.UseKernSmith();` or `GumUI.UseExpressions();`) after `Initialize`.
+KernSmith, Expressions and Design Tokens set themselves up starting in January 2027, or now if building Gum from source. Before this, KernSmith and Expressions each needed its line (`GumUI.UseKernSmith();` or `GumUI.UseExpressions();`) after `Initialize`, and design tokens were part of the core packages.
 {% endhint %}
 
 ## Loading Your Gum Project

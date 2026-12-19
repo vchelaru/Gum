@@ -82,6 +82,7 @@ To link an extra from [Optional Extras](#optional-extras), add its project inste
 
 * ShadowDusk: \<Gum Root>/Runtimes/SkiaGum.ShadowDusk/SkiaGum.ShadowDusk.csproj
 * Expressions: \<Gum Root>/Runtimes/GumExpressions/GumExpressions.csproj
+* Design Tokens: \<Gum Root>/Runtimes/GumDesignTokens/GumDesignTokens.csproj
 
 ## Placing the Scene Renderer Yourself (Optional)
 
@@ -148,6 +149,7 @@ Each extra is a separate package. Add the package, then add its line right after
 | --- | --- | --- |
 | [ShadowDusk](../../../standard-visuals/containerruntime.md#render-target-shaders-on-skiasharp): `.fx` and `.slang` shader files | `Gum.SkiaSharp.ShadowDusk` | `GumUI.UseShadowDusk();` |
 | [Expressions](../../../styling/runtime-variable-references.md): arithmetic in variable references | `Gum.Expressions` | none, the package sets itself up |
+| [Design Tokens](../../../../gum-tool/design-tokens.md): token rows read from the project's `.tokens.json` files | `Gum.DesignTokens` | none, the package sets itself up |
 | [Themes](../../../styling/themes/README.md): restyles Forms controls created in code | One package per theme, such as `Gum.Themes.DarkPro.Skia` | `Gum.Themes.DarkPro.DarkProTheme.Apply();` |
 
 ## Colors

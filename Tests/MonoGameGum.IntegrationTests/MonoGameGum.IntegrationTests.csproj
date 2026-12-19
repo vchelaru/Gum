@@ -39,6 +39,8 @@
 		<ProjectReference Include="..\Gum.Automation\Gum.Automation.csproj" />
 		<ProjectReference Include="..\..\Runtimes\GumShapes\MonoGameGumShapes.csproj" />
 		<ProjectReference Include="..\..\Runtimes\GumExpressions\GumExpressions.csproj" />
+		<!-- Design token rows of a loaded .gumx (#9372); the Import below registers it the way the package does. -->
+		<ProjectReference Include="..\..\Runtimes\GumDesignTokens\GumDesignTokens.csproj" />
 		<!-- The Gum.MonoGame.ShadowDusk package: GumService.UseShadowDusk() (#7053). -->
 		<ProjectReference Include="..\..\Runtimes\GumShadowDusk\MonoGameGum.ShadowDusk.csproj" />
 		<!-- Referenced so the in-memory font creator can be exercised end-to-end (KernSmith atlas
@@ -101,5 +103,8 @@
 		<Compile Include="..\Shared\CrossRuntime\NineSliceOutlineOracle.cs" Link="Shared\CrossRuntime\NineSliceOutlineOracle.cs" />
 		<Compile Include="..\Shared\CrossRuntime\NineSliceSeamSweep.cs" Link="Shared\CrossRuntime\NineSliceSeamSweep.cs" />
   </ItemGroup>
+
+  <!-- What the Gum.DesignTokens package's buildTransitive targets adds to a game: the module initializer that sets it up. -->
+  <Import Project="..\..\Runtimes\GumDesignTokens\build\Gum.DesignTokens.targets" />
 
 </Project>

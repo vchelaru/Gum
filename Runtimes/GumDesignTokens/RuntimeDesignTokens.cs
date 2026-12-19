@@ -1,6 +1,9 @@
+using System;
 using System.IO;
+using Gum;
 using Gum.DataTypes;
 using Gum.Managers;
+using RenderingLibrary;
 using ToolsUtilities;
 
 namespace GumRuntime;
@@ -10,20 +13,68 @@ namespace GumRuntime;
 /// project lists in <see cref="GumProjectSave.DesignTokenFiles"/>, relative to the .gumx and read through
 /// <see cref="FileManager.GetStreamForFile"/> (so a bundle or custom content loader serves them too). A token that
 /// gives no value, such as one whose file is missing, leaves its row unapplied, so the value the tool baked stays.
+/// Referencing the Gum.DesignTokens package sets it up: the package adds a module initializer to the game project that
+/// calls <see cref="Register"/>.
 /// </summary>
 public static class RuntimeDesignTokens
 {
     private static readonly object Gate = new object();
     private static readonly DesignTokenResolveHandler Handler = Resolve;
-    private static readonly System.Func<DesignTokenFileSet?> CurrentHandler = GetCurrent;
+    private static readonly Func<IDesignTokenValues?> CurrentHandler = GetCurrent;
     private static DesignTokenFileSet? _current;
     private static string? _projectDirectory;
+    private static bool _registered;
+
+    /// <summary>
+    /// Makes every GumService install the resolver when it loads a project that lists token files, and remove it on
+    /// Uninitialize.
+    /// </summary>
+    /// <remarks>
+    /// Called by the module initializer the package compiles into the game project; game code does not call it.
+    /// Calling it again does nothing.
+    /// </remarks>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public static void Register()
+    {
+        lock (Gate)
+        {
+            if (_registered)
+            {
+                return;
+            }
+            _registered = true;
+        }
+        GumServiceEvents.AddProjectLoading(GumAddOnOrder.DesignTokens, OnProjectLoading);
+        GumServiceEvents.AddUninitializing(GumAddOnOrder.DesignTokens, OnUninitializing);
+    }
+
+    // Undoes Register, so a test process without the module initializer leaves no handler behind.
+    internal static void UnregisterForTests()
+    {
+        lock (Gate)
+        {
+            GumServiceEvents.Remove((Action<IGumService, GumProjectSave, string>)OnProjectLoading);
+            GumServiceEvents.Remove((Action<IGumService, bool>)OnUninitializing);
+            _registered = false;
+        }
+    }
+
+    // Token rows read the files the .gumx lists, relative to it; a file that cannot be read keeps the baked value (#8984).
+    private static void OnProjectLoading(IGumService service, GumProjectSave project, string projectDirectory)
+    {
+        if (project.DesignTokenFiles.Count > 0)
+        {
+            Install(projectDirectory);
+        }
+    }
+
+    private static void OnUninitializing(IGumService service, bool isLastService) => Uninstall();
 
     /// <summary>Whether <see cref="ElementSaveExtensions.CustomResolveDesignTokens"/> is this class's resolver.</summary>
     public static bool IsInstalled => ElementSaveExtensions.CustomResolveDesignTokens == Handler;
 
     /// <summary>
-    /// Sets <see cref="ElementSaveExtensions.CustomResolveDesignTokens"/> and <see cref="DesignTokenFileSet.CustomGetCurrent"/>
+    /// Sets <see cref="ElementSaveExtensions.CustomResolveDesignTokens"/> and <see cref="DesignTokenValues.CustomGetCurrent"/>
     /// to read the token files of <see cref="ObjectFinder.GumProjectSave"/>, unless another resolver (the tool's) is already set.
     /// </summary>
     /// <param name="projectDirectory">The .gumx's folder, used when the project's <see cref="GumProjectSave.FullFileName"/>
@@ -38,12 +89,12 @@ public static class RuntimeDesignTokens
         if (ElementSaveExtensions.CustomResolveDesignTokens == null)
         {
             ElementSaveExtensions.CustomResolveDesignTokens = Handler;
-            DesignTokenFileSet.CustomGetCurrent = CurrentHandler;
+            DesignTokenValues.CustomGetCurrent = CurrentHandler;
         }
     }
 
     /// <summary>
-    /// Clears <see cref="ElementSaveExtensions.CustomResolveDesignTokens"/> and <see cref="DesignTokenFileSet.CustomGetCurrent"/>
+    /// Clears <see cref="ElementSaveExtensions.CustomResolveDesignTokens"/> and <see cref="DesignTokenValues.CustomGetCurrent"/>
     /// when they are this class's.
     /// </summary>
     public static void Uninstall()
@@ -52,9 +103,9 @@ public static class RuntimeDesignTokens
         {
             ElementSaveExtensions.CustomResolveDesignTokens = null;
         }
-        if (DesignTokenFileSet.CustomGetCurrent == CurrentHandler)
+        if (DesignTokenValues.CustomGetCurrent == CurrentHandler)
         {
-            DesignTokenFileSet.CustomGetCurrent = null;
+            DesignTokenValues.CustomGetCurrent = null;
         }
         lock (Gate)
         {
@@ -74,7 +125,7 @@ public static class RuntimeDesignTokens
         return GetFiles(project).ResolveRightSide(rightSide, out resolved, out failure);
     }
 
-    private static DesignTokenFileSet? GetCurrent()
+    private static IDesignTokenValues? GetCurrent()
     {
         GumProjectSave? project = ObjectFinder.Self.GumProjectSave;
         return project == null || !project.UsesDesignTokens ? null : GetFiles(project);

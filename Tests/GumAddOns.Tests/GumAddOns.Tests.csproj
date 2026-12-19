@@ -31,6 +31,7 @@
     <ProjectReference Include="..\..\Runtimes\GumShapes\MonoGameGumShapes.csproj" />
     <ProjectReference Include="..\..\Integrations\KernSmith\KernSmith.MonoGameGum\KernSmith.MonoGameGum.csproj" />
     <ProjectReference Include="..\..\Runtimes\GumExpressions\GumExpressions.csproj" />
+    <ProjectReference Include="..\..\Runtimes\GumDesignTokens\GumDesignTokens.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -42,5 +43,6 @@
   <Import Project="..\..\Runtimes\GumShapes\build\GumShapes.AutoRegister.targets" />
   <Import Project="..\..\Integrations\KernSmith\build\KernSmithGum.AutoRegister.targets" />
   <Import Project="..\..\Runtimes\GumExpressions\build\Gum.Expressions.targets" />
+  <Import Project="..\..\Runtimes\GumDesignTokens\build\Gum.DesignTokens.targets" />
 
 </Project>

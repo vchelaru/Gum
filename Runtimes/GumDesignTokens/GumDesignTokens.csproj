@@ -1,0 +1,59 @@
+<Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="PublishAot">
+
+	<PropertyGroup>
+		<!-- The same frameworks as GumCommon: netstandard2.1 is the build Unity loads. -->
+		<TargetFrameworks>net8.0;netstandard2.1</TargetFrameworks>
+		<ImplicitUsings>disable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<LangVersion>12.0</LangVersion>
+		<RootNamespace>GumRuntime</RootNamespace>
+		<Title>Gum.DesignTokens</Title>
+		<Description>Optional design token (DTCG) support for Gum games. Sets itself up when referenced.</Description>
+		<PackageId>Gum.DesignTokens</PackageId>
+		<PackageLicenseExpression>MIT</PackageLicenseExpression>
+
+		<Version>2026.4.5.1</Version>
+
+		<NoWarn>1591</NoWarn>
+
+		<GenerateDocumentationFile>true</GenerateDocumentationFile>
+		<IncludeSymbols>true</IncludeSymbols>
+		<SymbolPackageFormat>snupkg</SymbolPackageFormat>
+		<Configurations>Debug;Release;Release_No_Diagnostics</Configurations>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\GumCommon\GumCommon.csproj" />
+		<PackageReference Include="AmberIndex" Version="0.4.0" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="MonoGameGum.Tests" />
+		<InternalsVisibleTo Include="RaylibGum.Tests" />
+		<InternalsVisibleTo Include="SkiaGum.Tests" />
+		<InternalsVisibleTo Include="GumAddOns.Tests" />
+	</ItemGroup>
+
+	<!-- netstandard2.1's BCL has no nullability annotations, so it raises null warnings the annotated net8.0 build doesn't
+	     (same as GumCommon). A command-line -p:PublishAot=true can't apply to netstandard2.1 (NETSDK1207). -->
+	<PropertyGroup Condition="'$(TargetFramework)' == 'netstandard2.1'">
+		<PublishAot>false</PublishAot>
+		<NoWarn>$(NoWarn);CS8600;CS8602;CS8603;CS8604</NoWarn>
+	</PropertyGroup>
+
+	<!-- build\Gum.DesignTokens.targets is packed as the package's buildTransitive targets and compiles
+	     GumDesignTokensRegistration.cs (a module initializer) into the game. The .cs never compiles into this library. -->
+	<PropertyGroup>
+		<DefaultItemExcludes>$(DefaultItemExcludes);build\**</DefaultItemExcludes>
+	</PropertyGroup>
+	<ItemGroup>
+		<None Include="build\Gum.DesignTokens.targets" Pack="true" PackagePath="buildTransitive\Gum.DesignTokens.targets" Visible="false" />
+	</ItemGroup>
+	<!-- The SDK removes every *.cs None item after the project's own items are read, so the .cs is added when packing. -->
+	<Target Name="PackGumDesignTokensRegistration" BeforeTargets="_GetPackageFiles">
+		<ItemGroup>
+			<None Include="build\GumDesignTokensRegistration.cs" Pack="true" PackagePath="buildTransitive\GumDesignTokensRegistration.cs" Visible="false" />
+		</ItemGroup>
+	</Target>
+
+</Project>
