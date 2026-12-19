@@ -1,3 +1,4 @@
+#if !FNA
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -166,3 +167,4 @@ internal static class BrowserShaderCompilation
         }
     }
 }
+#endif

@@ -47,6 +47,8 @@ internal static class ShadowDuskEffectLoader
         }
 
         IShaderCompiler compiler;
+#if !FNA
+        // FNA web builds are not supported yet; its SpriteEffect, the stand-in, is internal.
         if (IsBrowser())
         {
             // The browser compiler loads its WASM modules asynchronously, and this load cannot wait for them.
@@ -58,6 +60,7 @@ internal static class ShadowDuskEffectLoader
             compiler = BrowserShaderCompilation.Compiler;
         }
         else
+#endif
         {
             compiler = new EffectCompiler();
         }
