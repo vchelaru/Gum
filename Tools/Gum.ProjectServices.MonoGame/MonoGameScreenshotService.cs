@@ -80,6 +80,8 @@ public class MonoGameScreenshotService : IScreenshotService
                     return;
                 }
 
+                _request.LoadAnimations(gumService.CurrentProjectResolution);
+
                 (int width, int height) = _request.ResolveSize(project);
 
                 // Circle/rounded-rectangle rendering is Apos.Shapes-backed. Without this, those
