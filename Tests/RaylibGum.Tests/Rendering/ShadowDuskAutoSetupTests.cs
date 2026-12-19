@@ -28,7 +28,7 @@ public class ShadowDuskAutoSetupTests
         Func<ShaderSource, object?> previous = CountingResolver();
         Run(previous, () =>
         {
-            GumService.Default.Initialize(DefaultVisualsVersion.V3);
+            Gum.GumService.Default.Initialize(DefaultVisualsVersion.V3);
 
             GumServiceShadowDuskExtensions.InstalledResolver.ShouldNotBeNull();
             CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver.ShouldBeSameAs(GumServiceShadowDuskExtensions.InstalledResolver);
@@ -36,11 +36,11 @@ public class ShadowDuskAutoSetupTests
             ResolveGlsl().ShouldBeSameAs(_previousResult);
             _previousCalls.ShouldBe(1);
 
-            GumService.Default.Uninitialize();
+            Gum.GumService.Default.Uninitialize();
             CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver.ShouldBeSameAs(previous);
             GumServiceShadowDuskExtensions.InstalledResolver.ShouldBeNull();
 
-            GumService.Default.Initialize(DefaultVisualsVersion.V3);
+            Gum.GumService.Default.Initialize(DefaultVisualsVersion.V3);
             GumServiceShadowDuskExtensions.InstalledResolver.ShouldNotBeNull();
             CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver.ShouldBeSameAs(GumServiceShadowDuskExtensions.InstalledResolver);
         });
@@ -53,12 +53,12 @@ public class ShadowDuskAutoSetupTests
         Run(previous, () =>
         {
 #pragma warning disable CS0618 // The obsolete call a game may still make.
-            GumService.Default.UseShadowDusk().ShouldBeSameAs(GumService.Default);
+            Gum.GumService.Default.UseShadowDusk().ShouldBeSameAs(Gum.GumService.Default);
             CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver.ShouldBeSameAs(previous);
 
-            GumService.Default.Initialize(DefaultVisualsVersion.V3);
+            Gum.GumService.Default.Initialize(DefaultVisualsVersion.V3);
             Func<ShaderSource, object?>? installed = GumServiceShadowDuskExtensions.InstalledResolver;
-            GumService.Default.UseShadowDusk();
+            Gum.GumService.Default.UseShadowDusk();
 #pragma warning restore CS0618
 
             installed.ShouldNotBeNull();
@@ -88,7 +88,7 @@ public class ShadowDuskAutoSetupTests
         {
             Run(previous: null, () =>
             {
-                GumService.Default.Initialize(DefaultVisualsVersion.V3);
+                Gum.GumService.Default.Initialize(DefaultVisualsVersion.V3);
 
                 RenderTargetShaderTests.AssertCenterIsGray(shaderPath);
             });
@@ -113,7 +113,7 @@ public class ShadowDuskAutoSetupTests
 
     private static void Run(Func<ShaderSource, object?>? previous, Action test)
     {
-        GumService.Default.Uninitialize();
+        Gum.GumService.Default.Uninitialize();
         CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver = previous;
         GumServiceShadowDuskExtensions.Register();
         try
@@ -122,7 +122,7 @@ public class ShadowDuskAutoSetupTests
         }
         finally
         {
-            GumService.Default.Uninitialize();
+            Gum.GumService.Default.Uninitialize();
             GumServiceShadowDuskExtensions.UnregisterForTests();
             CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver = null;
             TestAssemblyInitialize.ApplyDefaultTestState();
