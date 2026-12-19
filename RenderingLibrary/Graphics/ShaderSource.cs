@@ -101,7 +101,7 @@ public sealed class ShaderResolverSlot<T> where T : class
 
     /// <summary>
     /// A resolver an add-on package (ShadowDusk) installs. It runs before <see cref="PathResolver"/>/<see cref="SourceResolver"/>,
-    /// whichever was assigned first, and is handed that resolver (null when none) to fall back to for a shader it does not
+    /// whichever was assigned last, and is handed that resolver (null when none) to fall back to for a shader it does not
     /// read. Assigning <see cref="PathResolver"/> or <see cref="SourceResolver"/> leaves it in place.
     /// </summary>
     public Func<ShaderSource, Func<ShaderSource, T?>?, T?>? AddOnResolver { get; set; }

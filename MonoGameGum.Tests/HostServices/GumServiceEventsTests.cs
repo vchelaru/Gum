@@ -8,7 +8,7 @@ using Xunit;
 namespace MonoGameGum.Tests.HostServices;
 
 /// <summary>
-/// Optional packages chain one shared hook (ShadowDusk wraps the shader resolver registered before it), so handlers
+/// Optional packages chain one shared hook (ShadowDusk installs ahead of the game's shader resolver), so handlers
 /// must run in their order whatever order the packages' module initializers registered them in.
 /// </summary>
 public class GumServiceEventsTests : BaseTestClass
