@@ -29,4 +29,8 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\CrossRuntime\ScreenshotAnimationScene.cs" Link="Shared\CrossRuntime\ScreenshotAnimationScene.cs" />
+  </ItemGroup>
+
 </Project>

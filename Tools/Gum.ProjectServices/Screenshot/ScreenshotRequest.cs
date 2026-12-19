@@ -1,3 +1,4 @@
+using Gum.Bundle;
 using Gum.DataTypes;
 using Gum.Wireframe;
 using System;
@@ -71,6 +72,19 @@ public class ScreenshotRequest
     /// </summary>
     public string? ApplyVariableOverrides(ElementSave elementSave, GraphicalUiElement element) =>
         ScreenshotVariableOverride.ApplyAll(VariableOverrides, elementSave, element);
+
+    /// <summary>
+    /// Loads the animations of a project older than version 11, which a host's <c>Initialize</c> does not load, when
+    /// <see cref="AnimationName"/> is set. Call it after <c>Initialize</c> and before creating the element. Does nothing
+    /// for a newer project, whose animations <c>Initialize</c> already loaded.
+    /// </summary>
+    public void LoadAnimations(ProjectResolution? resolution)
+    {
+        if (AnimationName != null)
+        {
+            GumAnimationLoader.LoadAnimations(resolution?.FileProvider, resolution?.UsedBundle ?? false);
+        }
+    }
 
     /// <summary>
     /// The size to render at: <see cref="Width"/>/<see cref="Height"/> when set, otherwise the
