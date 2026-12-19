@@ -12,22 +12,15 @@ namespace Gum.ProjectServices;
 internal static class PlatformHostContent
 {
     // The add-on call each package needs after Gum's own Initialize (the setup docs list the same). The calls are extension
-    // methods on the service, so none needs the platform's types, and GetInitLines emits them in AddOnCallOrder. The MonoGame
-    // and KNI ShadowDusk packages set themselves up, so they need no call (#9367).
+    // methods on the service, so none needs the platform's types. Every other add-on package sets itself up from the package
+    // reference, so it needs no call: ShadowDusk on MonoGame and KNI (#9367), Gum.Shapes, KernSmith and Gum.Expressions (#9366).
     private static readonly Dictionary<string, string> CallByPackage = new Dictionary<string, string>
     {
-        ["Gum.Shapes.MonoGame"] = "UseShapes",
-        ["Gum.Shapes.KNI"] = "UseShapes",
         ["Gum.raylib.ShadowDusk"] = "UseShadowDusk",
         ["Gum.SkiaSharp.ShadowDusk"] = "UseShadowDusk",
-        ["KernSmith.MonoGameGum"] = "UseKernSmith",
-        ["KernSmith.KniGum"] = "UseKernSmith",
-        ["KernSmith.RaylibGum"] = "UseKernSmith",
-        ["Gum.Expressions"] = "UseExpressions",
     };
 
-    // The one order every platform's host (and the samples) call the add-ons in, after UseKeyboardDefaults and UseGamepadDefaults.
-    private static readonly string[] AddOnCallOrder = { "UseShadowDusk", "UseShapes", "UseKernSmith", "UseExpressions" };
+    private static readonly string[] ShapesPackages = { "Gum.Shapes.MonoGame", "Gum.Shapes.KNI" };
 
     /// <summary>How the scaffolded host refers to Gum: the <c>GumUI</c> alias every template declares.</summary>
     internal static string GetGumReceiver(HostPlatform platform) => "GumUI";
@@ -50,8 +43,8 @@ internal static class PlatformHostContent
 
     internal static IReadOnlyList<string> GetInitLines(IReadOnlyList<string> addedPackages, string gum = "GumService.Default")
     {
-        HashSet<string> calls = new HashSet<string>(addedPackages.Where(CallByPackage.ContainsKey).Select(package => CallByPackage[package]));
-        return AddOnCallOrder.Where(calls.Contains).Select(call => $"{gum}.{call}();").ToList();
+        return addedPackages.Where(CallByPackage.ContainsKey).Select(package => CallByPackage[package]).Distinct()
+            .Select(call => $"{gum}.{call}();").ToList();
     }
 
     internal static IReadOnlyList<string> GetUsings(DemoScreenInfo? screen, bool generated, IReadOnlyList<string> addedPackages)
@@ -72,9 +65,8 @@ internal static class PlatformHostContent
         return usings;
     }
 
-    // Apos.Shapes uses a Shader Model 4 effect, which needs the HiDef profile (PreviewDefaults has the same line); KNI's UseShapes throws without it (#7812).
-    private static bool AddsShapes(IReadOnlyList<string> addedPackages) =>
-        addedPackages.Any(package => CallByPackage.TryGetValue(package, out string? call) && call == "UseShapes");
+    // Apos.Shapes uses a Shader Model 4 effect, which needs the HiDef profile (PreviewDefaults has the same line); KNI's Initialize throws without it (#7812).
+    private static bool AddsShapes(IReadOnlyList<string> addedPackages) => addedPackages.Any(ShapesPackages.Contains);
 
     internal static IReadOnlyList<string> GetScreenLines(DemoScreenInfo? screen, bool generated, string gum = "GumService.Default")
     {

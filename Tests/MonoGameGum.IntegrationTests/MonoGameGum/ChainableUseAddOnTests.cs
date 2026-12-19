@@ -9,8 +9,9 @@ using Shouldly;
 namespace MonoGameGum.IntegrationTests.MonoGameGum;
 
 /// <summary>
-/// Each optional extra is an explicit, chainable <c>Use...</c> call on the service (#7765), and the
-/// <c>Enable...</c> setup calls chain the same way (#8680). <c>Initialize</c> never enables one by itself.
+/// The <c>Use...</c> calls on the service chain (#7765), and the <c>Enable...</c> setup calls chain the same way (#8680).
+/// The add-on packages set themselves up from a package reference (#9366), so their parameterless <c>Use...</c> calls
+/// are obsolete and do nothing; this project imports none of their targets, so nothing sets them up here.
 /// </summary>
 [Collection(SharedGame.CollectionName)]
 public class ChainableUseAddOnTests : BaseTestClass
@@ -28,49 +29,25 @@ public class ChainableUseAddOnTests : BaseTestClass
     }
 
     [Fact]
-    public void UseShapes_InitializesTheShapeRenderer()
-    {
-        using UseGame game = new UseGame();
-        game.RunOneFrame();
-        ShapeRenderer.Self.Uninitialize();
-
-        game.GumService.UseShapes();
-
-        ShapeRenderer.Self.IsInitialized.ShouldBeTrue();
-    }
-
-    [Fact]
-    public void UseShapes_CalledTwice_DoesNotThrow()
-    {
-        using UseGame game = new UseGame();
-        game.RunOneFrame();
-        ShapeRenderer.Self.Uninitialize();
-
-        game.GumService.UseShapes().UseShapes();
-
-        ShapeRenderer.Self.IsInitialized.ShouldBeTrue();
-    }
-
-    [Fact]
-    public void UseKernSmith_SetsTheKernSmithFontCreator()
+    public void UseKernSmith_WithABackend_SetsAKernSmithFontCreatorOnThatBackend()
     {
         using UseGame game = new UseGame();
         game.RunOneFrame();
         CustomSetPropertyOnRenderable.InMemoryFontCreator = null;
 
-        game.GumService.UseKernSmith();
+        game.GumService.UseKernSmith(KernSmith.RasterizerBackend.StbTrueType);
 
         CustomSetPropertyOnRenderable.InMemoryFontCreator.ShouldBeOfType<KernSmithFontCreator>();
     }
 
     [Fact]
-    public void UseKernSmith_TurnsOnAutomaticFontGrowth()
+    public void UseKernSmith_WithABackend_TurnsOnAutomaticFontGrowth()
     {
         using UseGame game = new UseGame();
         game.RunOneFrame();
         Gum.GueDeriving.TextRuntime.UseAutomaticFontGrowth = false;
 
-        game.GumService.UseKernSmith();
+        game.GumService.UseKernSmith(KernSmith.RasterizerBackend.FreeType);
 
         Gum.GueDeriving.TextRuntime.UseAutomaticFontGrowth.ShouldBeTrue();
     }
@@ -93,7 +70,7 @@ public class ChainableUseAddOnTests : BaseTestClass
     {
         Gum.GumService service = new Gum.GumService();
 
-        Should.Throw<InvalidOperationException>(() => service.UseKernSmith());
+        Should.Throw<InvalidOperationException>(() => service.UseKernSmith(KernSmith.RasterizerBackend.FreeType));
     }
 
     [Fact]

@@ -69,7 +69,10 @@
 		<ProjectReference Include="..\KniGumInCodeCommon\KniGumInCodeCommon.csproj" />
 	</ItemGroup>
 
-  <!-- A ProjectReference does not import the ShadowDusk package's buildTransitive targets, so import the part that
-       adds its module initializer here; a game referencing the NuGet package gets it automatically (#9367). -->
+  <!-- A ProjectReference does not import a package's buildTransitive targets, so import the parts that add the add-ons'
+       module initializers here; a game referencing the NuGet packages gets them automatically (#9367, #9366). -->
   <Import Project="..\..\..\Runtimes\GumShadowDusk\build\GumShadowDusk.AutoRegister.targets" />
+  <Import Project="..\..\..\Runtimes\GumShapes\build\GumShapes.AutoRegister.targets" />
+  <Import Project="..\..\..\Integrations\KernSmith\build\KernSmithGum.AutoRegister.targets" />
+  <Import Project="..\..\..\Runtimes\GumExpressions\build\Gum.Expressions.targets" />
 </Project>

@@ -37,13 +37,14 @@ public class ChainableUseMethodsTests : BaseTestClass
     private static Gum.GumService Service => Gum.GumService.Default;
 
     [Fact]
-    public void UseKernSmith_SetsTheRaylibKernSmithFontCreator()
+    public void UseKernSmith_WithABackend_SetsTheRaylibKernSmithFontCreator()
     {
         CustomSetPropertyOnRenderable.InMemoryFontCreator = null;
 
-        Service.UseKernSmith();
+        Service.UseKernSmith(KernSmith.RasterizerBackend.StbTrueType);
 
-        CustomSetPropertyOnRenderable.InMemoryFontCreator.ShouldBeOfType<KernSmithRaylibFontCreator>();
+        CustomSetPropertyOnRenderable.InMemoryFontCreator.ShouldBeOfType<KernSmithRaylibFontCreator>()
+            .Backend.ShouldBe(KernSmith.RasterizerBackend.StbTrueType);
     }
 
     [Fact]
@@ -51,6 +52,7 @@ public class ChainableUseMethodsTests : BaseTestClass
     {
         FormsUtilities.SetKeyboard(new Mock<IInputReceiverKeyboard>().Object);
 
+#pragma warning disable CS0618 // The obsolete add-on calls a game may still make (#9366).
         Gum.GumService result = Service
             .UseKeyboardDefaults()
             .UseGamepadDefaults()
@@ -58,6 +60,7 @@ public class ChainableUseMethodsTests : BaseTestClass
             .UseKernSmith()
             .UseExpressions()
             .UseSingleThreadedAsync();
+#pragma warning restore CS0618
 
         result.ShouldBeSameAs(Service);
     }

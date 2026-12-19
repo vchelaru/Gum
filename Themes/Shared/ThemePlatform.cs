@@ -30,17 +30,30 @@ internal static class ThemePlatform
     /// <see cref="GumFontMapper"/> (<c>Topten.RichTextKit.FontMapper.Default</c>), so there is no
     /// separate in-memory font creator to wire the way the bitmap-font-atlas backends need (#3671).
     /// </summary>
+    /// <remarks>
+    /// A KernSmith creator that is already installed (the KernSmith package's own, or one the game made with an atlas or
+    /// backend) is kept. Themes reference KernSmith with PrivateAssets="buildTransitive", so a game that only references a
+    /// theme gets KernSmith from this call, not from the package setting itself up.
+    /// </remarks>
     public static void WireInMemoryFontCreator()
     {
 #if RAYLIB
-        GumService.Default.UseKernSmith();
+        if (CustomSetPropertyOnRenderable.InMemoryFontCreator is not KernSmithRaylibFontCreator)
+        {
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = new KernSmithRaylibFontCreator(GumFontGenerator.SelectBackend());
+        }
 #elif SKIA
         // No-op -- see summary above.
 #else
         GumService service = global::RenderingLibrary.IGumService.Default as GumService
             ?? throw new InvalidOperationException(
                 "Gum must be initialized (GumService.Initialize) before applying a theme.");
-        service.UseKernSmith();
+        if (CustomSetPropertyOnRenderable.InMemoryFontCreator is not KernSmithFontCreator)
+        {
+            global::Gum.GueDeriving.TextRuntime.UseAutomaticFontGrowth = true;
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = new KernSmithFontCreator(
+                service.Renderer.GraphicsDevice!, GumFontGenerator.SelectBackend());
+        }
 #endif
     }
 

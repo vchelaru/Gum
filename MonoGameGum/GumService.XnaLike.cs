@@ -266,6 +266,8 @@ public partial class GumService
         try
         {
             RegisterRuntimeTypesThroughReflection();
+            // Optional packages that set themselves up (Gum.Shapes, Gum.Expressions) start here.
+            GumServiceEvents.RaiseInitializing(this);
         }
         finally
         {
@@ -533,8 +535,6 @@ public partial class GumService
             }
         });
     }
-
-    partial void UninitializingPlatform(bool isLastService) => GumServiceEvents.RaiseUninitializing(this, isLastService);
 
     partial void UninitializePlatform()
     {

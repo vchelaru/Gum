@@ -63,11 +63,9 @@ public class ChainableUseMethodsTests : BaseTestClass
             .UseKeyboardDefaults()
             .UseGamepadDefaults()
             .UseSingleThreadedAsync()
-            .UseShadowDusk()
-            .UseExpressions();
+            .UseShadowDusk();
 
         result.ShouldBeSameAs(service);
-        ElementSaveExtensions.CustomEvaluateExpression.ShouldNotBeNull();
         CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver.ShouldNotBeNull();
     }
 }

@@ -18,6 +18,21 @@
     <DefaultItemExcludes>$(DefaultItemExcludes);bin\**;obj\**</DefaultItemExcludes>
   </PropertyGroup>
 
+  <!-- build\GumShapes.AutoRegister.targets is packed as each package's buildTransitive targets and compiles
+       GumShapesRegistration.cs (a module initializer) into the game. The .cs never compiles into this library. -->
+  <PropertyGroup>
+    <DefaultItemExcludes>$(DefaultItemExcludes);build\**</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)build\GumShapes.AutoRegister.targets" Pack="true" PackagePath="buildTransitive\$(PackageId).targets" Visible="false" />
+  </ItemGroup>
+  <!-- The SDK removes every *.cs None item after this file is read, so the .cs is added when packing. -->
+  <Target Name="PackGumShapesRegistration" BeforeTargets="_GetPackageFiles">
+    <ItemGroup>
+      <None Include="$(MSBuildThisFileDirectory)build\GumShapesRegistration.cs" Pack="true" PackagePath="buildTransitive\GumShapesRegistration.cs" Visible="false" />
+    </ItemGroup>
+  </Target>
+
   <!--
     Shared NuGet package metadata for the two Apos.Shapes-backed shape packages
     (Gum.Shapes.MonoGame / Gum.Shapes.KNI). They are a coupled pair — released together and

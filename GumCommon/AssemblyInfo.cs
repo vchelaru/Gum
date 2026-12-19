@@ -23,6 +23,7 @@ using System.Runtime.CompilerServices;
 // The tool preview resolves a keyframe state's variable references (AnimationRuntime.GetStateToSet with a live root).
 [assembly: InternalsVisibleTo("Gum.Presentation")]
 [assembly: InternalsVisibleTo("MonoGameGum.IntegrationTests")]
+[assembly: InternalsVisibleTo("GumAddOns.Tests")]
 // Moq builds proxies for IGumService, whose internal Context member is overridden by the proxy.
 [assembly: InternalsVisibleTo("DynamicProxyGenAssembly2")]
 

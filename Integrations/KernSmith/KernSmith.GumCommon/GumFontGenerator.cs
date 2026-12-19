@@ -18,32 +18,15 @@ public static class GumFontGenerator
 {
     /// <summary>
     /// Test seam for <see cref="OperatingSystem.IsBrowser"/> -- a normal desktop test run can never
-    /// observe IsBrowser() == true, so tests overwrite this to exercise the browser-wasm guard below.
+    /// observe IsBrowser() == true, so tests overwrite this to exercise the browser default below.
     /// Public because KernSmith.GumCommon is consumed as a separate compiled assembly by the platform
     /// test projects (RaylibGum.Tests, etc.), where <c>internal</c> would not be visible.
     /// </summary>
     public static Func<bool> IsBrowserPlatform = OperatingSystem.IsBrowser;
 
-    /// <summary>
-    /// Test seam: finds the StbTrueType rasterizer type. Resolved by name so desktop builds, which do
-    /// not reference <c>KernSmith.Rasterizers.StbTrueType</c>, do not need the package; the iOS and
-    /// Android builds reference it and resolve the type directly, which also keeps a trimmer from
-    /// removing it.
-    /// </summary>
-    internal static Func<Type?> ResolveStbTrueTypeRasterizerType =
-#if IOS || ANDROID
-        () => typeof(KernSmith.Rasterizers.StbTrueType.StbTrueTypeRasterizer);
-#else
-        () => Type.GetType("KernSmith.Rasterizers.StbTrueType.StbTrueTypeRasterizer, KernSmith.Rasterizers.StbTrueType");
-#endif
-
     /// <summary>Test seam: the system-font build.</summary>
     internal static Func<string, FontGeneratorOptions, BmFontResult> GenerateFromSystem =
         (name, options) => BmFont.GenerateFromSystem(name, options);
-
-    /// <summary>Test seam: runs a type's static constructor.</summary>
-    internal static Action<Type> ForceStaticConstructor =
-        type => System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(type.TypeHandle);
 
     /// <summary>
     /// Generates a <see cref="BmFontResult"/> from a Gum <see cref="BmfcSave"/> font descriptor.
@@ -51,21 +34,12 @@ public static class GumFontGenerator
     /// </summary>
     /// <param name="bmfcSave">The Gum font descriptor to generate from.</param>
     /// <param name="backend">
-    /// Optional rasterizer backend override. When null, uses the default: FreeType on desktop builds,
-    /// StbTrueType in the iOS and Android builds of this package, which do not carry FreeType.
-    /// Use <see cref="RasterizerBackend.StbTrueType"/> on other platforms where native
-    /// libraries are unavailable (e.g., Blazor WASM).
+    /// Optional rasterizer backend override. When null, uses the default: FreeType on desktop,
+    /// StbTrueType in the browser and in the iOS and Android builds of this package, which do not carry
+    /// FreeType (see <see cref="SelectBackend"/>).
     /// </param>
-    /// <exception cref="PlatformNotSupportedException">
-    /// <paramref name="backend"/> is null and this is running on browser-wasm. FreeType (the default
-    /// backend) is native code and cannot run there -- a silent fallback or an opaque KernSmith-internal
-    /// failure is worse than failing fast with the fix (found via a BlazorGL repro where the consumer
-    /// forgot the explicit backend argument; see also the render-time try/catch this bug motivated
-    /// around <c>TextRuntime.RegenerateOversampledFont</c>'s <c>TryCreateFont</c> calls).
-    /// </exception>
     public static BmFontResult Generate(BmfcSave bmfcSave, RasterizerBackend? backend = null)
     {
-        GuardBrowserBackend(backend);
         FontGeneratorOptions options = BuildOptionsWithBackend(bmfcSave, backend);
         if (string.IsNullOrEmpty(bmfcSave.FontFile))
         {
@@ -128,7 +102,6 @@ public static class GumFontGenerator
     public static BmFontIncrementalSession BeginIncremental(BmfcSave bmfcSave, IncrementalAtlas atlas,
         RasterizerBackend? backend = null)
     {
-        GuardBrowserBackend(backend);
         FontGeneratorOptions options = BuildOptionsWithBackend(bmfcSave, backend);
         FontLoadResult font = ResolveFont(bmfcSave.FontFile, bmfcSave.FontName, bmfcSave.IsBold, bmfcSave.IsItalic);
         options.FaceIndex = font.FaceIndex;
@@ -244,29 +217,8 @@ public static class GumFontGenerator
     public static BmFontIncrementalSession ResumeIncremental(BmfcSave bmfcSave, BmFontModel existing,
         AdditionOverflowPolicy overflowPolicy = AdditionOverflowPolicy.Grow, RasterizerBackend? backend = null)
     {
-        GuardBrowserBackend(backend);
         FontGeneratorOptions options = BuildOptionsWithBackend(bmfcSave, backend);
         return BmFont.ResumeIncremental(ReadRequiredFontFileBytes(bmfcSave), options, existing, overflowPolicy);
-    }
-
-    /// <summary>
-    /// <paramref name="backend"/> is null and this is running on browser-wasm. FreeType (the default
-    /// backend) is native code and cannot run there -- a silent fallback or an opaque KernSmith-internal
-    /// failure is worse than failing fast with the fix (found via a BlazorGL repro where the consumer
-    /// forgot the explicit backend argument; see also the render-time try/catch this bug motivated
-    /// around <c>TextRuntime.RegenerateOversampledFont</c>'s <c>TryCreateFont</c> calls).
-    /// </summary>
-    private static void GuardBrowserBackend(RasterizerBackend? backend)
-    {
-        if (backend is null && IsBrowserPlatform())
-        {
-            throw new PlatformNotSupportedException(
-                "KernSmith's default rasterizer backend (FreeType) is native code and cannot run on " +
-                "browser-wasm. Pass KernSmith.RasterizerBackend.StbTrueType explicitly to the font " +
-                "creator (e.g. new KernSmithFontCreator(graphicsDevice, RasterizerBackend.StbTrueType)) " +
-                "and reference the KernSmith.Rasterizers.StbTrueType package -- see " +
-                "docs/code/files-and-fonts/font-oversampling.md.");
-        }
     }
 
     private static FontGeneratorOptions BuildOptionsWithBackend(BmfcSave bmfcSave, RasterizerBackend? backend)
@@ -306,62 +258,40 @@ public static class GumFontGenerator
 #endif
 
     /// <summary>
-    /// KernSmith's reflection-based backend discovery is trimmed away in an AOT or trimmed publish
-    /// (every iOS release build, and browser-wasm), which leaves the backend unregistered. Running
-    /// its static constructor registers it. Done whenever the resolved backend is StbTrueType,
-    /// whether the caller passed it or the platform defaulted to it. Same call as
-    /// <see cref="SelectBackend"/> makes for browser-wasm. A no-op when the package is not
-    /// referenced, so KernSmith reports the missing backend itself.
+    /// KernSmith finds StbTrueType by reflection too, which a fully trimmed publish can remove, so the backend
+    /// is registered through a direct reference whenever it is the resolved backend. A KNI BlazorGL publish
+    /// keeps it even without this call.
     /// </summary>
     private static void EnsureStbTrueTypeIsRegistered()
     {
-        Type? rasterizerType = ResolveStbTrueTypeRasterizerType();
-        if (rasterizerType != null)
+        if (!RasterizerFactory.IsRegistered(RasterizerBackend.StbTrueType))
         {
-            ForceStaticConstructor(rasterizerType);
+            RasterizerFactory.Register(RasterizerBackend.StbTrueType, () => new KernSmith.Rasterizers.StbTrueType.StbTrueTypeRasterizer());
         }
     }
 
     /// <summary>
-    /// The backend a font creator should use when its caller passes none. FreeType (the default, null
-    /// here) is native code and cannot run on browser-wasm (#4564), so there StbTrueType (the sole
-    /// pure-C# backend) is selected and its static constructor forced, because KernSmith's reflection-based
-    /// backend discovery is trimmed away under wasm/AOT publish. Used by <c>UseKernSmith()</c> and the themes.
+    /// The backend a font creator uses when its caller passes none: StbTrueType in the browser, where
+    /// FreeType (native code) cannot run (#4564); otherwise null, which keeps the platform default
+    /// (FreeType on desktop, StbTrueType in the iOS and Android builds). Every package references
+    /// <c>KernSmith.Rasterizers.StbTrueType</c>: it is managed code that targets plain net8.0, so a game needs
+    /// no package and no backend argument for the browser.
     /// </summary>
-    /// <returns>
-    /// <see cref="RasterizerBackend.StbTrueType"/> on browser-wasm when the package is referenced;
-    /// otherwise null, which keeps the FreeType default and, on browser-wasm without the package, the
-    /// actionable <see cref="PlatformNotSupportedException"/> from <see cref="Generate"/>.
-    /// </returns>
-    public static RasterizerBackend? SelectBackend()
-    {
-        if (!IsBrowserPlatform())
-        {
-            return null;
-        }
-
-        Type? stbType = ResolveStbTrueTypeRasterizerType();
-        if (stbType == null)
-        {
-            return null;
-        }
-
-        ForceStaticConstructor(stbType);
-        return RasterizerBackend.StbTrueType;
-    }
+    public static RasterizerBackend? SelectBackend() =>
+        IsBrowserPlatform() ? RasterizerBackend.StbTrueType : null;
 
     /// <summary>
     /// The backend used when the caller passes none. KernSmith always starts with FreeType and does
-    /// not pick by platform, and the iOS and Android builds of this package do not carry FreeType
-    /// (its native library does not link on iOS, #6435), so they default to the managed StbTrueType
-    /// backend. Desktop builds return null, which keeps KernSmith's FreeType default.
+    /// not pick by platform. The browser cannot run FreeType, and the iOS and Android builds of this
+    /// package do not carry it (its native library does not link on iOS, #6435), so they default to the
+    /// managed StbTrueType backend. Desktop returns null, which keeps KernSmith's FreeType default.
     /// </summary>
     private static RasterizerBackend? GetPlatformDefaultBackend()
     {
 #if IOS || ANDROID
         return RasterizerBackend.StbTrueType;
 #else
-        return null;
+        return SelectBackend();
 #endif
     }
 

@@ -33,4 +33,6 @@
     <ProjectReference Include="..\..\..\fna\FNA.Core.csproj" PrivateAssets="All" />
   </ItemGroup>
 
+  <Import Project="..\build\KernSmithGum.Pack.props" />
+
 </Project>

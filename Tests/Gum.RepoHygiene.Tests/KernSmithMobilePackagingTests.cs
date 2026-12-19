@@ -6,9 +6,9 @@ namespace Gum.RepoHygiene.Tests;
 /// <summary>
 /// The KernSmith packages ship iOS and Android builds behind the same opt-in as MonoGameGum
 /// (<c>-p:IncludeIOS=true -p:IncludeAndroid=true</c>), and those builds must not carry FreeType,
-/// whose native library does not link on iOS (#6435). They reference the managed StbTrueType
-/// rasterizer instead. The mobile target frameworks cannot be built without the workloads, so this
-/// reads the csproj files instead.
+/// whose native library does not link on iOS (#6435). The managed StbTrueType rasterizer is referenced on every target:
+/// mobile uses it instead of FreeType, and the browser picks it automatically (#9366). The mobile target frameworks cannot
+/// be built without the workloads, so this reads the csproj files instead.
 /// </summary>
 public class KernSmithMobilePackagingTests
 {
@@ -33,7 +33,7 @@ public class KernSmithMobilePackagingTests
     }
 
     [Fact]
-    public void GumCommon_ReferencesFreeTypeOnlyOffMobile_AndStbTrueTypeOnlyOnMobile()
+    public void GumCommon_ReferencesFreeTypeOnlyOffMobile_AndStbTrueTypeEverywhere()
     {
         List<XElement> references = Load(GumCommonProject).Descendants("PackageReference").ToList();
 
@@ -41,10 +41,9 @@ public class KernSmithMobilePackagingTests
         freeType.ShouldContain("!$(TargetFramework.Contains('ios'))");
         freeType.ShouldContain("!$(TargetFramework.Contains('android'))");
 
-        string stbTrueType = Condition(references, "KernSmith.Rasterizers.StbTrueType");
-        stbTrueType.ShouldContain("$(TargetFramework.Contains('ios'))");
-        stbTrueType.ShouldContain("$(TargetFramework.Contains('android'))");
-        stbTrueType.ShouldNotContain("!$(TargetFramework");
+        // The browser default too, so it has no condition (#9366).
+        references.Single(reference => (string?)reference.Attribute("Include") == "KernSmith.Rasterizers.StbTrueType")
+            .Attribute("Condition").ShouldBeNull();
     }
 
     [Fact]

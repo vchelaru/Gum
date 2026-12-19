@@ -81,8 +81,6 @@ public class BasicShapes
 
         GumUI.UseGamepadDefaults();
 
-        GumUI.UseKernSmith();
-
         // Issue #3465: Gum core ships no shader loader, so the app registers a resolver that turns a
         // ContainerRuntime.SourceShaderFile (.fs path) into a Raylib_cs.Shader. raylib loads GLSL
         // directly, so this is a one-liner with no runtime compiler. Wrapped in a lambda (not a bare

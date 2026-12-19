@@ -538,6 +538,9 @@ public abstract class GumServiceSkiaBase : IGumService
 
         attachHostDevices?.Invoke();
 
+        // Optional packages that set themselves up (Gum.Expressions) start here.
+        GumServiceEvents.RaiseInitializing(this);
+
         // SkiaGum relies on ModuleInitializer instead of explicitly registering
         // runtimes.
         SystemManagers.Default = new SystemManagers();

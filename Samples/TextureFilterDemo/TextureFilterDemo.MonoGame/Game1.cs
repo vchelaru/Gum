@@ -42,8 +42,6 @@ public class Game1 : Game
 
         GumUI.UseGamepadDefaults();
 
-        GumUI.UseKernSmith();
-
         var pointLayer = SystemManagers.Default.Renderer.AddLayer();
         pointLayer.Name = "Texture Filter - Point";
         pointLayer.IsLinearFilteringEnabled = false;

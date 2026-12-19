@@ -51,9 +51,8 @@ public class Game1 : Game
 
         GumUI.UseGamepadDefaults();
 
-        // KernSmith builds fonts in memory, at whatever size oversampling asks for -- no .fnt
-        // files are shipped with this sample.
-        GumUI.UseKernSmith();
+        // KernSmith (set up by referencing it) builds fonts in memory, at whatever size oversampling
+        // asks for -- no .fnt files are shipped with this sample.
 
         TextRuntime.UseFontOversampling = true;
 

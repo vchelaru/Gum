@@ -73,11 +73,16 @@ public static class RecommendedPackages
     /// <summary>
     /// The targets file a source-linked project imports for <paramref name="packageId"/>, relative to the checkout's root, or null.
     /// A ProjectReference does not import a package's buildTransitive targets, so a package that sets itself up through them
-    /// (the MonoGame and KNI ShadowDusk packages, #9367) needs the import written into the game's csproj.
+    /// (ShadowDusk on MonoGame and KNI, #9367; Gum.Shapes, KernSmith and Gum.Expressions, #9366) needs the import written into
+    /// the game's csproj.
     /// </summary>
     public static string? GetSourceImport(string packageId) => packageId switch
     {
         "Gum.MonoGame.ShadowDusk" or "Gum.KNI.ShadowDusk" => Combine("Runtimes", "GumShadowDusk", "build", "GumShadowDusk.AutoRegister.targets"),
+        "Gum.Shapes.MonoGame" or "Gum.Shapes.KNI" => Combine("Runtimes", "GumShapes", "build", "GumShapes.AutoRegister.targets"),
+        "KernSmith.MonoGameGum" or "KernSmith.KniGum" or "KernSmith.RaylibGum" =>
+            Combine("Integrations", "KernSmith", "build", "KernSmithGum.AutoRegister.targets"),
+        Expressions => Combine("Runtimes", "GumExpressions", "build", "Gum.Expressions.targets"),
         _ => null
     };
 

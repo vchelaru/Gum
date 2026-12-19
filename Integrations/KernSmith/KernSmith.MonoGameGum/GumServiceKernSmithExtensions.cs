@@ -2,38 +2,111 @@ using System;
 using Gum.Wireframe;
 using KernSmith;
 using KernSmith.Gum;
+using RenderingLibrary;
 
 namespace Gum;
 
 /// <summary>
-/// Enables KernSmith in-memory font generation for a Gum game.
+/// KernSmith in-memory font generation for a Gum game. Referencing the package sets it up: the package adds a module
+/// initializer to the game project that calls <see cref="Register"/>, and every Initialize then installs a
+/// <see cref="KernSmithFontCreator"/> with the default backend (FreeType, or StbTrueType in the browser) unless a font
+/// creator is already installed.
 /// </summary>
 public static class GumServiceKernSmithExtensions
 {
+    private static readonly object Gate = new object();
+    private static bool _registered;
+    private static KernSmithFontCreator? _automaticCreator;
+    private static bool _automaticFontGrowthBeforeInstall;
+
     /// <summary>
-    /// Makes Gum rasterize fonts in memory with KernSmith instead of loading pre-generated
-    /// <c>.fnt</c> and <c>.png</c> files. Every font packs into one shared atlas, which grows up to 4096x4096
-    /// and then adds pages, and turns on <c>TextRuntime.UseAutomaticFontGrowth</c> so text adds the characters
-    /// it needs. Call once, after <c>Initialize</c>, because the font textures are created on the service's
-    /// graphics device.
+    /// Makes every GumService install a default KernSmith font creator once its graphics device is ready, unless a font
+    /// creator is already installed, and remove it on the last Uninitialize.
+    /// </summary>
+    /// <remarks>
+    /// Called by the module initializer the package compiles into the game project; game code does not call it.
+    /// Calling it again does nothing.
+    /// </remarks>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public static void Register()
+    {
+        lock (Gate)
+        {
+            if (_registered)
+            {
+                return;
+            }
+            _registered = true;
+        }
+        GumServiceEvents.AddGraphicsDeviceReady(GumAddOnOrder.KernSmith, OnGraphicsDeviceReady);
+        GumServiceEvents.AddUninitializing(GumAddOnOrder.KernSmith, OnUninitializing);
+    }
+
+    /// <summary>The creator the package installed, or null when it has not installed one. For tests.</summary>
+    internal static KernSmithFontCreator? AutomaticCreator => _automaticCreator;
+
+    private static void OnGraphicsDeviceReady(IGumService service)
+    {
+        if (service is GumService gumService && CustomSetPropertyOnRenderable.InMemoryFontCreator == null)
+        {
+            _automaticFontGrowthBeforeInstall = global::Gum.GueDeriving.TextRuntime.UseAutomaticFontGrowth;
+            _automaticCreator = new KernSmithFontCreator(GetGraphicsDevice(gumService), GumFontGenerator.SelectBackend());
+            Install(_automaticCreator);
+        }
+    }
+
+    // A creator the game installed itself (UseKernSmith with options) stays, as it did before the package set itself up.
+    private static void OnUninitializing(IGumService service, bool isLastService)
+    {
+        if (isLastService && _automaticCreator != null)
+        {
+            if (CustomSetPropertyOnRenderable.InMemoryFontCreator == _automaticCreator)
+            {
+                CustomSetPropertyOnRenderable.InMemoryFontCreator = null;
+                global::Gum.GueDeriving.TextRuntime.UseAutomaticFontGrowth = _automaticFontGrowthBeforeInstall;
+            }
+            _automaticCreator = null;
+        }
+    }
+
+    /// <summary>Does nothing. Referencing the package sets KernSmith up with the default backend.</summary>
+    /// <param name="gumService">Unused.</param>
+    /// <returns><paramref name="gumService"/>, so calls chain.</returns>
+    // Obsoleted 2026-12-18. Keep until at least 2027-06-18.
+    [Obsolete("Referencing the KernSmith package sets it up, so this call does nothing; delete it. To choose a rasterizer " +
+        "backend or an atlas, call the UseKernSmith overload that takes one. Obsoleted December 2026, removed no earlier than June 2027.")]
+    public static T UseKernSmith<T>(this T gumService) where T : GumService => gumService;
+
+    /// <summary>
+    /// Replaces the font creator the package installed with one that rasterizes through <paramref name="backend"/>.
+    /// Only needed to choose a backend other than the default (FreeType, or StbTrueType in the browser). Call after
+    /// <c>Initialize</c>, because the font textures are created on the service's graphics device. Every font packs into
+    /// one shared atlas, which grows up to 4096x4096 and then adds pages, and <c>TextRuntime.UseAutomaticFontGrowth</c>
+    /// is turned on so text adds the characters it needs.
     /// </summary>
     /// <param name="gumService">The initialized service whose graphics device creates the font textures.</param>
-    /// <param name="backend">
-    /// Optional rasterizer backend override. When null, FreeType is used, except on browser-wasm where
-    /// StbTrueType is selected (the <c>KernSmith.Rasterizers.StbTrueType</c> package must be referenced).
-    /// </param>
+    /// <param name="backend">The rasterizer backend; a backend other than FreeType or StbTrueType needs its
+    /// <c>KernSmith.Rasterizers.*</c> package. Null keeps the creator the package installed, or installs one on the
+    /// default backend when there is none.</param>
     /// <returns><paramref name="gumService"/>, so calls chain.</returns>
     /// <exception cref="InvalidOperationException">The service has not been initialized, so it has no graphics device.</exception>
     public static T UseKernSmith<T>(this T gumService, RasterizerBackend? backend = null) where T : GumService
     {
-        Install(new KernSmithFontCreator(GetGraphicsDevice(gumService), backend ?? GumFontGenerator.SelectBackend()));
+        Microsoft.Xna.Framework.Graphics.GraphicsDevice graphicsDevice = GetGraphicsDevice(gumService);
+        if (backend == null && _automaticCreator != null && CustomSetPropertyOnRenderable.InMemoryFontCreator == _automaticCreator)
+        {
+            global::Gum.GueDeriving.TextRuntime.UseAutomaticFontGrowth = true;
+        }
+        else
+        {
+            Install(new KernSmithFontCreator(graphicsDevice, backend ?? GumFontGenerator.SelectBackend()));
+        }
         return gumService;
     }
 
     /// <summary>
-    /// Makes Gum rasterize fonts in memory with KernSmith, packing every font into
-    /// <paramref name="atlas"/> instead of the default atlas (which grows up to 4096x4096, then adds pages).
-    /// Call once, after <c>Initialize</c>.
+    /// Replaces the font creator the package installed with one that packs every font into <paramref name="atlas"/>
+    /// instead of the default atlas (which grows up to 4096x4096, then adds pages). Call after <c>Initialize</c>.
     /// </summary>
     /// <param name="gumService">The initialized service whose graphics device creates the font textures.</param>
     /// <param name="atlas">The atlas every font packs into, such as one from <see cref="IncrementalAtlas.ForRegion"/>.</param>
@@ -41,7 +114,7 @@ public static class GumServiceKernSmithExtensions
     /// For a <see cref="IncrementalAtlas.ForRegion"/> atlas, the texture the region is in, which glyphs
     /// are written into. Null when the font creator allocates the pages.
     /// </param>
-    /// <param name="backend">Optional rasterizer backend override, as for the other overload.</param>
+    /// <param name="backend">Optional rasterizer backend; null uses the default (FreeType, or StbTrueType in the browser).</param>
     /// <returns><paramref name="gumService"/>, so calls chain.</returns>
     /// <exception cref="InvalidOperationException">The service has not been initialized, so it has no graphics device.</exception>
     public static T UseKernSmith<T>(this T gumService, IncrementalAtlas atlas,

@@ -26,10 +26,28 @@
 
 	<ItemGroup>
 		<InternalsVisibleTo Include="GumExpressions.Tests" />
+		<InternalsVisibleTo Include="RaylibGum.Tests" />
+		<InternalsVisibleTo Include="SkiaGum.Tests" />
+		<InternalsVisibleTo Include="GumAddOns.Tests" />
 	</ItemGroup>
 
 	<ItemGroup>
 		<PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.12.0" />
 	</ItemGroup>
+
+	<!-- build\Gum.Expressions.targets is packed as the package's buildTransitive targets and compiles
+	     GumExpressionsRegistration.cs (a module initializer) into the game. The .cs never compiles into this library. -->
+	<PropertyGroup>
+		<DefaultItemExcludes>$(DefaultItemExcludes);build\**</DefaultItemExcludes>
+	</PropertyGroup>
+	<ItemGroup>
+		<None Include="build\Gum.Expressions.targets" Pack="true" PackagePath="buildTransitive\Gum.Expressions.targets" Visible="false" />
+	</ItemGroup>
+	<!-- The SDK removes every *.cs None item after the project's own items are read, so the .cs is added when packing. -->
+	<Target Name="PackGumExpressionsRegistration" BeforeTargets="_GetPackageFiles">
+		<ItemGroup>
+			<None Include="build\GumExpressionsRegistration.cs" Pack="true" PackagePath="buildTransitive\GumExpressionsRegistration.cs" Visible="false" />
+		</ItemGroup>
+	</Target>
 
 </Project>

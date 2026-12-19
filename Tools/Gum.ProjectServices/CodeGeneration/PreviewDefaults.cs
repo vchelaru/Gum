@@ -51,9 +51,9 @@ public static class PreviewDefaults
             PreviewDefaultPhase.AfterGumInitialize,
             new[] { "GumUI.UseGamepadDefaults();" }),
         new("Shapes",
-            "Enables the shape renderer (fills, gradients, rounded corners, shadows) behind Rectangle, Circle, Arc and Polygon.",
+            "Add the Gum.Shapes.MonoGame or Gum.Shapes.KNI package for the shape renderer (fills, gradients, rounded corners, shadows) behind Rectangle, Circle, Arc and Polygon. It sets itself up.",
             PreviewDefaultPhase.AfterGumInitialize,
-            new[] { "GumUI.UseShapes();" }),
+            Array.Empty<string>()),
     };
 
     /// <summary>Applies the defaults of one phase, in list order.</summary>

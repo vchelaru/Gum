@@ -8,18 +8,26 @@ namespace Gum;
 /// Lifecycle hooks a GumService raises so an optional package can set itself up without a call in game code. They are
 /// static so a package can subscribe before any service exists (from a module initializer), and they fire on every
 /// Initialize and Uninitialize, so a package that tears down on <see cref="AddUninitializing"/> is set up again by the
-/// next Initialize. Raised by the MonoGame, KNI and FNA GumService.
+/// next Initialize. Raised by the MonoGame, KNI, FNA and raylib GumService; the Skia services raise only
+/// <see cref="AddInitializing"/>, the one hook a package that supports Skia (Gum.Expressions) needs.
 /// </summary>
 /// <remarks>
 /// Each handler carries an order (see <see cref="GumAddOnOrder"/>). <see cref="AddGraphicsDeviceReady"/> handlers run
 /// lowest order first and <see cref="AddUninitializing"/> handlers highest first, whatever order the packages
 /// registered in, so packages that chain one shared hook (a resolver wrapping the one before it) always chain the same
-/// way. Handlers with the same order run in registration order.
+/// way. Handlers with the same order run in registration order. Initializing runs before GraphicsDeviceReady.
 /// </remarks>
 public static class GumServiceEvents
 {
+    private static readonly OrderedHandlers<Action<IGumService>> InitializingHandlers = new OrderedHandlers<Action<IGumService>>();
     private static readonly OrderedHandlers<Action<IGumService>> GraphicsDeviceReadyHandlers = new OrderedHandlers<Action<IGumService>>();
     private static readonly OrderedHandlers<Action<IGumService, bool>> UninitializingHandlers = new OrderedHandlers<Action<IGumService, bool>>();
+
+    /// <summary>
+    /// Runs at the start of Initialize, before the graphics device is set up. On MonoGame, KNI and FNA, runtime types
+    /// registered here land in the layer every service shares.
+    /// </summary>
+    public static void AddInitializing(int order, Action<IGumService> handler) => InitializingHandlers.Add(order, handler);
 
     /// <summary>Runs during Initialize once the service's graphics device exists, before any project loads.</summary>
     public static void AddGraphicsDeviceReady(int order, Action<IGumService> handler) => GraphicsDeviceReadyHandlers.Add(order, handler);
@@ -30,11 +38,20 @@ public static class GumServiceEvents
     /// </summary>
     public static void AddUninitializing(int order, Action<IGumService, bool> handler) => UninitializingHandlers.Add(order, handler);
 
-    /// <summary>Removes a handler added with any of the Add methods.</summary>
+    /// <summary>Removes a handler added with any of the Add methods. An equal delegate (same method and target) matches.</summary>
     public static void Remove(Delegate handler)
     {
+        InitializingHandlers.Remove(handler);
         GraphicsDeviceReadyHandlers.Remove(handler);
         UninitializingHandlers.Remove(handler);
+    }
+
+    internal static void RaiseInitializing(IGumService service)
+    {
+        foreach (Action<IGumService> handler in InitializingHandlers.Snapshot(reverse: false))
+        {
+            handler(service);
+        }
     }
 
     internal static void RaiseGraphicsDeviceReady(IGumService service)
@@ -51,6 +68,23 @@ public static class GumServiceEvents
         {
             handler(service, isLastService);
         }
+    }
+
+    /// <summary>The handlers of each hook in the order they run, as "Hook: DeclaringType.Method". For tests.</summary>
+    internal static IReadOnlyList<string> DescribeHandlers()
+    {
+        List<string> lines = new List<string>();
+        void Describe(string hook, Delegate[] handlers)
+        {
+            foreach (Delegate handler in handlers)
+            {
+                lines.Add(hook + ": " + handler.Method.DeclaringType?.FullName + "." + handler.Method.Name);
+            }
+        }
+        Describe("Initializing", InitializingHandlers.Snapshot(reverse: false));
+        Describe("GraphicsDeviceReady", GraphicsDeviceReadyHandlers.Snapshot(reverse: false));
+        Describe("Uninitializing", UninitializingHandlers.Snapshot(reverse: true));
+        return lines;
     }
 
     private sealed class OrderedHandlers<T> where T : Delegate
@@ -80,7 +114,7 @@ public static class GumServiceEvents
         {
             lock (_gate)
             {
-                if (_items.RemoveAll(item => item.Handler == (object)handler) > 0)
+                if (_items.RemoveAll(item => item.Handler.Equals(handler)) > 0)
                 {
                     _forward = null;
                     _reverse = null;
@@ -117,4 +151,10 @@ public static class GumAddOnOrder
 {
     /// <summary>Gum.MonoGame/KNI/FNA.ShadowDusk: wraps the shader resolver registered before it, so it goes first.</summary>
     public const int ShadowDusk = 100;
+    /// <summary>Gum.Shapes.MonoGame/KNI: shape runtime types and the Apos.Shapes renderer.</summary>
+    public const int Shapes = 200;
+    /// <summary>KernSmith.MonoGameGum/KniGum/FnaGum/RaylibGum: in-memory font creation.</summary>
+    public const int KernSmith = 300;
+    /// <summary>Gum.Expressions: expression evaluation in variable references.</summary>
+    public const int Expressions = 400;
 }

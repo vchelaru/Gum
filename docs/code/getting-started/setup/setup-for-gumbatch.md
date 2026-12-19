@@ -23,7 +23,6 @@ To initialize a GumBatch, you must:
 * Add the KernSmith NuGet package for your runtime
 * Declare a GumBatch at class scope
 * Initialize the Gum SystemManagers
-* Call `GumUI.UseKernSmith()` so fonts can be generated on demand
 * Create a `BitmapFont` for whatever font/size you want to draw
 * Draw with GumBatch in your Draw
 
@@ -66,8 +65,6 @@ public class Game1 : Game
     protected override void Initialize()
     {
         GumUI.Initialize(this);
-
-        GumUI.UseKernSmith();
 
         gumBatch = new GumBatch();
 

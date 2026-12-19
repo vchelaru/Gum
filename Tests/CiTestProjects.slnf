@@ -30,7 +30,8 @@
       "Tests\\MonoGameGum.Shapes.Tests\\MonoGameGum.Shapes.Tests.csproj",
       "Tests\\GumShadowDusk.Tests.MonoGameWindowsDX\\GumShadowDusk.Tests.MonoGameWindowsDX.csproj",
       "Tests\\GumShadowDusk.Tests.KniWindowsDX\\GumShadowDusk.Tests.KniWindowsDX.csproj",
-      "Tests\\GumShadowDusk.Tests.KniDesktopGL\\GumShadowDusk.Tests.KniDesktopGL.csproj"
+      "Tests\\GumShadowDusk.Tests.KniDesktopGL\\GumShadowDusk.Tests.KniDesktopGL.csproj",
+      "Tests\\GumAddOns.Tests\\GumAddOns.Tests.csproj"
     ]
   }
 }

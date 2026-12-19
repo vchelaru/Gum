@@ -26,12 +26,20 @@ public class PreviewDefaultsTests
     }
 
     [Fact]
-    public void All_EveryDefault_HasExplanationAndCode()
+    public void All_EveryDefault_HasExplanationAndCodeUnlessItsPackageSetsItselfUp()
     {
         foreach (PreviewDefault item in PreviewDefaults.All)
         {
             item.Explanation.ShouldNotBeNullOrWhiteSpace();
-            item.CodeLines.ShouldNotBeEmpty();
+            if (item.Id == "Shapes")
+            {
+                // Referencing Gum.Shapes sets it up, so a game needs no line for it (#9366).
+                item.CodeLines.ShouldBeEmpty();
+            }
+            else
+            {
+                item.CodeLines.ShouldNotBeEmpty();
+            }
         }
     }
 

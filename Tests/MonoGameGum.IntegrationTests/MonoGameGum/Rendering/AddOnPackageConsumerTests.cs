@@ -5,27 +5,33 @@ using Shouldly;
 namespace MonoGameGum.IntegrationTests.MonoGameGum.Rendering;
 
 /// <summary>
-/// Packs Gum.MonoGame.ShadowDusk (with Gum.MonoGame and GumCommon) into a temp feed, builds a fresh MonoGame game that only
-/// references the package and never calls UseShadowDusk(), and runs it (#9367). The game draws a red square in a render-target
-/// container whose SourceShaderFile is Grayscale.fx, and the same square without a shader, into a render target and prints both
-/// pixels: the first is gray only if the package's buildTransitive targets compiled its module initializer into the game. On CI
+/// Packs the add-on packages that set themselves up (Gum.MonoGame.ShadowDusk, Gum.Shapes.MonoGame, KernSmith.MonoGameGum and
+/// Gum.Expressions, with what they depend on) into a temp feed, builds a fresh MonoGame game that only references them and
+/// makes no Use...() setup call, and runs it (#9367, #9366). Every result needs a package's buildTransitive targets to have
+/// compiled its module initializer into the game: a red square drawn through Grayscale.fx comes out gray, a rectangle with a
+/// CornerRadius draws rounded, a text gets a KernSmith-generated font, and an arithmetic variable reference evaluates. On CI
 /// the game gets the Mesa llvmpipe GL this test project's output holds.
 /// </summary>
-public class ShadowDuskPackageConsumerTests
+public class AddOnPackageConsumerTests
 {
     private const string Version = "0.0.0-consumertest";
 
     [Fact]
-    public void FreshConsumerOfThePackage_DrawsThroughTheShader_WithNoSetupCall()
+    public void FreshConsumerOfThePackages_SetsEveryPackageUp_WithNoSetupCall()
     {
         string repoRoot = FindRepoRoot();
-        string temp = Path.Combine(Path.GetTempPath(), "GumShadowDuskConsumer_" + Guid.NewGuid().ToString("N"));
+        string temp = Path.Combine(Path.GetTempPath(), "GumAddOnConsumer_" + Guid.NewGuid().ToString("N"));
         string feed = Path.Combine(temp, "feed");
         string game = Path.Combine(temp, "Game");
         Directory.CreateDirectory(Path.Combine(game, "Content", "Shaders"));
         try
         {
-            foreach (string project in new[] { "GumCommon/GumCommon.csproj", "MonoGameGum/MonoGameGum.csproj", "Runtimes/GumShadowDusk/MonoGameGum.ShadowDusk.csproj" })
+            foreach (string project in new[]
+            {
+                "GumCommon/GumCommon.csproj", "MonoGameGum/MonoGameGum.csproj", "Runtimes/GumShadowDusk/MonoGameGum.ShadowDusk.csproj",
+                "Runtimes/GumShapes/MonoGameGumShapes.csproj", "Integrations/KernSmith/KernSmith.GumCommon/KernSmith.GumCommon.csproj",
+                "Integrations/KernSmith/KernSmith.MonoGameGum/KernSmith.MonoGameGum.csproj", "Runtimes/GumExpressions/GumExpressions.csproj",
+            })
             {
                 string csproj = Path.Combine(repoRoot, project.Replace('/', Path.DirectorySeparatorChar));
                 Run($"pack \"{csproj}\" -c Release -o \"{feed}\" -p:Version={Version} -p:IncludeSymbols=false --nologo -v q", repoRoot);
@@ -46,6 +52,9 @@ public class ShadowDuskPackageConsumerTests
                   <ItemGroup>
                     <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.4.1" />
                     <PackageReference Include="Gum.MonoGame.ShadowDusk" Version="{Version}" />
+                    <PackageReference Include="Gum.Shapes.MonoGame" Version="{Version}" />
+                    <PackageReference Include="KernSmith.MonoGameGum" Version="{Version}" />
+                    <PackageReference Include="Gum.Expressions" Version="{Version}" />
                     <None Update="Content\**\*.*" CopyToOutputDirectory="PreserveNewest" />
                   </ItemGroup>
                 </Project>
@@ -72,6 +81,13 @@ public class ShadowDuskPackageConsumerTests
             int[] plain = ReadPixel(printed, "plain=");
             (Math.Abs(shaded[0] - shaded[1]) < 10 && shaded[0] > 30 && shaded[0] < 140).ShouldBeTrue($"Expected gray through Grayscale.fx.\n{printed}");
             (plain[0] > 200 && plain[1] < 40).ShouldBeTrue($"Expected the square without a shader to stay red.\n{printed}");
+            // The core rectangle ignores CornerRadius, so an orange corner means Gum.Shapes did not set itself up.
+            int[] shapeCorner = ReadPixel(printed, "shapeCorner=");
+            int[] shapeCenter = ReadPixel(printed, "shapeCenter=");
+            (shapeCenter[0] > 200 && shapeCenter[1] is > 110 and < 170 && shapeCenter[2] < 40).ShouldBeTrue($"Expected the shape to draw orange.\n{printed}");
+            (shapeCorner[1] is > 110 and < 170).ShouldBeFalse($"Expected Gum.Shapes to round the corner.\n{printed}");
+            printed.ShouldContain("kernSmithFont=True", Case.Sensitive, printed);
+            printed.ShouldContain("expressionWidth=100", Case.Sensitive, printed);
         }
         finally
         {
@@ -79,18 +95,23 @@ public class ShadowDuskPackageConsumerTests
         }
     }
 
-    // No UseShadowDusk() anywhere: only the package's module initializer can register the resolver.
+    // No Use...() setup call anywhere: only the packages' module initializers can set them up.
     private const string ConsumerProgram = """
         using Gum;
         using Gum.DataTypes;
+        using Gum.DataTypes.Variables;
         using Gum.GueDeriving;
+        using Gum.Wireframe;
+        using GumRuntime;
         using Microsoft.Xna.Framework;
         using Microsoft.Xna.Framework.Graphics;
         using RenderingLibrary;
 
         using ConsumerGame game = new ConsumerGame();
         game.RunOneFrame();
-        System.Console.WriteLine("shaded=" + Format(game.Shaded) + " plain=" + Format(game.Plain));
+        System.Console.WriteLine("shaded=" + Format(game.Shaded) + " plain=" + Format(game.Plain) +
+            " shapeCorner=" + Format(game.ShapeCorner) + " shapeCenter=" + Format(game.ShapeCenter) +
+            " kernSmithFont=" + game.KernSmithFont + " expressionWidth=" + game.ExpressionWidth);
 
         static string Format(Color color) => $"{color.R},{color.G},{color.B}";
 
@@ -98,8 +119,14 @@ public class ShadowDuskPackageConsumerTests
         {
             public Color Shaded;
             public Color Plain;
+            public Color ShapeCorner;
+            public Color ShapeCenter;
+            public bool KernSmithFont;
+            public float ExpressionWidth;
+            private TextRuntime _text = null!;
 
-            public ConsumerGame() => new GraphicsDeviceManager(this);
+            // Gum.Shapes needs the HiDef profile.
+            public ConsumerGame() => new GraphicsDeviceManager(this) { GraphicsProfile = GraphicsProfile.HiDef };
 
             protected override void Initialize()
             {
@@ -108,6 +135,26 @@ public class ShadowDuskPackageConsumerTests
                 GumService.Default.Initialize(this);
                 Square(0).SourceShaderFile = "Shaders/Grayscale.fx";
                 Square(128);
+                new RectangleRuntime
+                {
+                    X = 300, Width = 100, Height = 100, CornerRadius = 30, IsFilled = true, FillColor = new Color(255, 140, 0),
+                }.AddToRoot();
+                _text = new TextRuntime { Y = 200, FontSize = 37, Text = "Kern" };
+                _text.AddToRoot();
+                ExpressionWidth = BuildExpressionBox().Width;
+            }
+
+            // "40 + 60" is arithmetic, which only Gum.Expressions evaluates; without it Width keeps its stored 10.
+            private static GraphicalUiElement BuildExpressionBox()
+            {
+                ComponentSave component = new ComponentSave { Name = "ExpressionBox", BaseType = "Container" };
+                StateSave state = new StateSave { Name = "Default", ParentContainer = component };
+                state.Variables.Add(new VariableSave { Name = "Width", Type = "float", Value = 10f, SetsValue = true });
+                VariableListSave<string> rows = new VariableListSave<string> { Name = "VariableReferences", Type = "string" };
+                rows.Value.Add("Width = 40 + 60");
+                state.VariableLists.Add(rows);
+                component.States.Add(state);
+                return component.ToGraphicalUiElement(SystemManagers.Default, addToManagers: false);
             }
 
             protected override void Draw(GameTime gameTime)
@@ -124,6 +171,12 @@ public class ShadowDuskPackageConsumerTests
                 target.GetData(pixels);
                 Shaded = pixels[64 * width + 64];
                 Plain = pixels[64 * width + 192];
+                ShapeCorner = pixels[2 * width + 302];
+                ShapeCenter = pixels[50 * width + 350];
+                Texture2D? texture = _text.Typeface?.Texture;
+                KernSmithFont = texture != null
+                    && CustomSetPropertyOnRenderable.InMemoryFontCreator is KernSmith.Gum.KernSmithFontCreator creator
+                    && System.Linq.Enumerable.Contains(creator.AtlasPages, texture);
             }
 
             private static ContainerRuntime Square(float x)

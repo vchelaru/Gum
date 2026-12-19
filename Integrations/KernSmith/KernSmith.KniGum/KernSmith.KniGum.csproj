@@ -39,4 +39,6 @@
     <PackageReference Include="nkast.Xna.Framework.Graphics" Version="4.3.9001" PrivateAssets="All" />
   </ItemGroup>
 
+  <Import Project="..\build\KernSmithGum.Pack.props" />
+
 </Project>

@@ -23,15 +23,16 @@ public class NewProjectRecommendedPackagesHostTests : NewProjectServiceTestBase
         IReadOnlyList<string> added = RecommendedPackages.For(platform, WorkingChannel(platformName));
         _calls.Where(call => call.StartsWith("add ")).Select(call => call.Substring(4)).ShouldBe(added);
 
-        host.Contains(".UseExpressions();").ShouldBe(added.Contains("Gum.Expressions"));
-        host.Contains(".UseKernSmith();").ShouldBe(added.Any(package => package.StartsWith("KernSmith.")));
-        host.Contains(".UseShapes();").ShouldBe(added.Any(package => package.StartsWith("Gum.Shapes.")));
+        // Gum.Shapes, KernSmith and Gum.Expressions set themselves up on every platform (#9366).
+        host.ShouldNotContain("UseExpressions");
+        host.ShouldNotContain("UseKernSmith");
+        host.ShouldNotContain("UseShapes");
         // The MonoGame and KNI ShadowDusk packages set themselves up (#9367); the others still need the call.
         host.Contains(".UseShadowDusk();").ShouldBe(added.Any(package =>
             package.EndsWith(".ShadowDusk") && package is not ("Gum.MonoGame.ShadowDusk" or "Gum.KNI.ShadowDusk")));
     }
 
-    // Apos.Shapes needs the HiDef graphics profile; on KNI UseShapes throws "Reach profile does not support 32 bit indices" without it (#7812).
+    // Apos.Shapes needs the HiDef graphics profile; on KNI it throws "Reach profile does not support 32 bit indices" without it (#7812).
     [Theory]
     [MemberData(nameof(PlatformNames), MemberType = typeof(NewProjectServiceTestBase))]
     public async Task Execute_WithRecommendedPackages_SetsTheHiDefProfileExactlyWhenTheShapesPackageIsAdded(string platformName)
@@ -70,7 +71,8 @@ public class NewProjectRecommendedPackagesHostTests : NewProjectServiceTestBase
             Request("monogame", packages: true, restore: true), null, CancellationToken.None);
 
         result.Restore!.Status.ShouldBe(RestoreStatus.Failed);
-        File.ReadAllText(Path.Combine(Game(), "Game1.cs")).ShouldContain("UseExpressions()");
+        // Gum.Shapes' HiDef line: the host was rewritten for the added packages.
+        File.ReadAllText(Path.Combine(Game(), "Game1.cs")).ShouldContain("GraphicsProfile.HiDef");
         File.Exists(Path.Combine(Game(), "Game.csproj")).ShouldBeTrue();
     }
 
@@ -83,7 +85,7 @@ public class NewProjectRecommendedPackagesHostTests : NewProjectServiceTestBase
 
         result.Codegen!.Success.ShouldBeFalse();
         string host = File.ReadAllText(Path.Combine(Game(), "Game1.cs"));
-        host.ShouldContain("UseExpressions()");
+        host.ShouldContain("GraphicsProfile.HiDef");
         host.ShouldContain("ObjectFinder.Self.GetElementSave(\"DemoScreenGum\")");
         host.ShouldNotContain("new DemoScreenGum()");
     }

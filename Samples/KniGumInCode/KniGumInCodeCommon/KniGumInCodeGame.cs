@@ -24,7 +24,8 @@ public class KniGumInCodeGame : Game
 
     public KniGumInCodeGame()
     {
-        _graphics = new GraphicsDeviceManager(this);
+        // Gum.Shapes draws with Apos.Shapes, which needs the HiDef profile.
+        _graphics = new GraphicsDeviceManager(this) { GraphicsProfile = GraphicsProfile.HiDef };
         Content.RootDirectory = "Content";
         IsMouseVisible = true;
 
@@ -50,6 +51,8 @@ public class KniGumInCodeGame : Game
         CreateMixedLayout();
         //CreateTextLayout();
         //CreateInvisibleLayout();
+
+        CreateAddOnStatus();
 
         base.Initialize();
     }
@@ -113,6 +116,28 @@ public class KniGumInCodeGame : Game
         withOutline.Text = "I am text that has an outline.";
         (withOutline.Component as RenderingLibrary.Graphics.Text).RenderBoundary = true;
         container.Children.Add(withOutline);
+    }
+
+    // The add-on packages set themselves up with no call above (#9366): a rounded rectangle needs Gum.Shapes, a font for
+    // any size needs KernSmith, and Gum.Expressions installs the evaluator. AddOnStatus reports each for the browser tests.
+    private void CreateAddOnStatus()
+    {
+        new RectangleRuntime
+        {
+            Name = "AddOnShape", X = 560, Y = 10, Width = 120, Height = 60, CornerRadius = 20, IsFilled = true,
+            FillColor = new Color(255, 140, 0),
+        }.AddToRoot();
+
+        TextRuntime status = new TextRuntime { Name = "AddOnStatus", X = 560, Y = 80, FontSize = 22 };
+        status.AddToRoot();
+        // A rasterizer that fails falls back to another font, so check this text's font is in KernSmith's atlas.
+        bool kernSmithRasterized = CustomSetPropertyOnRenderable.InMemoryFontCreator is KernSmith.Gum.KernSmithFontCreator creator
+            && status.Typeface?.Texture is Texture2D texture
+            && System.Linq.Enumerable.Contains(creator.AtlasPages, texture);
+        status.Text = "shapes=" + Gum.Renderables.ShapeRenderer.Self.IsInitialized +
+                      " font=" + CustomSetPropertyOnRenderable.InMemoryFontCreator?.GetType().Name +
+                      " rasterized=" + kernSmithRasterized +
+                      " expressions=" + (GumRuntime.ElementSaveExtensions.CustomEvaluateExpression != null);
     }
 
     private void CreateMixedLayout()
