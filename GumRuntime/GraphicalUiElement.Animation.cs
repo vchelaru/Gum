@@ -58,32 +58,29 @@ public partial class GraphicalUiElement
 #endif
 
     /// <summary>
-    /// Performs AnimationChain (.achx) animation on this and all children recurisvely.
-    /// This is typically called on the top-level object (usually Screen) when Gum is running
-    /// in a game.
+    /// Advances state animations, AnimationChain (.achx) animation and per-frame Forms activity on this and all
+    /// children recursively. This is typically called on the top-level object (usually Screen) when Gum is running
+    /// in a game. A hidden element (or one under a hidden ancestor) still runs its state animations, so an
+    /// animation can show it again, but skips AnimationChain frames and Forms activity.
     /// </summary>
-    public void AnimateSelf(double secondDifference)
+    public void AnimateSelf(double secondDifference) => AnimateSelf(secondDifference, isAncestorHidden: false);
+
+    void AnimateSelf(double secondDifference, bool isAncestorHidden)
     {
         var asSprite = mContainedObjectAsIpso as ITextureCoordinate;
         var asAnimatable = mContainedObjectAsIpso as IAnimatable;
         //////////////////Early Out/////////////////////
-        // Check mContainedObjectAsIVisible - if it's null, then this is a Screen and we should animate it
-
-        // December 6, 2023 - Not sure why this was added here
-        // but by checking if this is null, we skip animating screens
-        // which breaks recursive animations. We need to early out only
-        // if the contained object is not null.
-        //if(asSprite== null || asAnimatable == null)
-        //{
-        //    return;
-        //}
-
-        if (mContainedObjectAsIVisible != null && Visible == false)
+        // A Screen has no contained IVisible, so IsHiddenForCaches is false for it and it is always walked.
+        bool isHidden = isAncestorHidden || IsHiddenForCaches;
+#if FRB
+        // FRB has no state animations, so a hidden subtree has nothing to do.
+        if (isHidden)
         {
+            _isIdleWhileHidden = true;
             return;
         }
-
-        if (_isIdle)
+#endif
+        if (IsIdleUnder(isAncestorHidden))
         {
             return;
         }
@@ -94,7 +91,50 @@ public partial class GraphicalUiElement
 #if !FRB
         RunAnimation(secondDifference);
         isSelfIdle = _animationController?.IsPlaying != true;
+        // The animation may have shown or hidden this element.
+        isHidden = isAncestorHidden || IsHiddenForCaches;
 #endif
+
+        if (!isHidden)
+        {
+            isSelfIdle &= AnimateChainAndActivity(secondDifference, asSprite, asAnimatable);
+        }
+
+        bool areChildrenIdle;
+        if (mContainedObjectAsIpso != null)
+        {
+            areChildrenIdle = AnimateEach(Children, secondDifference, parentlessOnly: false, isHidden);
+        }
+        else
+        {
+            // With no renderable (a code-only element built without one), Children is the empty fallback, so the
+            // held instances are reached through mWhatThisContains. Only the parentless ones: the rest
+            // are reached through their parent's Children.
+            AnimateEach(mWhatThisContains, secondDifference, parentlessOnly: true, isHidden);
+            // That list can be changed directly (generated code adds to it) with nothing to invalidate,
+            // so this element is always walked. The elements it holds still skip themselves.
+            areChildrenIdle = false;
+        }
+
+        // An invalidation during the walk (an event handler playing an animation or adding a child)
+        // can make the result above stale, so the element is only marked when none happened.
+        if (isSelfIdle && areChildrenIdle && Volatile.Read(ref s_invalidationCount) == invalidationCountAtStart)
+        {
+            if (isHidden)
+            {
+                _isIdleWhileHidden = true;
+            }
+            else
+            {
+                _isIdle = true;
+            }
+        }
+    }
+
+    // Advances this element's AnimationChain and Forms activity. Returns whether neither has work left.
+    bool AnimateChainAndActivity(double secondDifference, ITextureCoordinate? asSprite, IAnimatable? asAnimatable)
+    {
+        bool isSelfIdle = true;
 
         var trimmedSource = asSprite as ITrimmedFrameSource;
         bool wasTrimmed = false;
@@ -138,29 +178,7 @@ public partial class GraphicalUiElement
             }
         }
 #endif
-
-        bool areChildrenIdle;
-        if (mContainedObjectAsIpso != null)
-        {
-            areChildrenIdle = AnimateEach(Children, secondDifference, parentlessOnly: false);
-        }
-        else
-        {
-            // With no renderable (a code-only element built without one), Children is the empty fallback, so the
-            // held instances are reached through mWhatThisContains. Only the parentless ones: the rest
-            // are reached through their parent's Children.
-            AnimateEach(mWhatThisContains, secondDifference, parentlessOnly: true);
-            // That list can be changed directly (generated code adds to it) with nothing to invalidate,
-            // so this element is always walked. The elements it holds still skip themselves.
-            areChildrenIdle = false;
-        }
-
-        // An invalidation during the walk (an event handler playing an animation or adding a child)
-        // can make the result above stale, so the element is only marked when none happened.
-        if (isSelfIdle && areChildrenIdle && Volatile.Read(ref s_invalidationCount) == invalidationCountAtStart)
-        {
-            _isIdle = true;
-        }
+        return isSelfIdle;
     }
 
     /// <summary>
@@ -173,10 +191,10 @@ public partial class GraphicalUiElement
     /// <param name="elements">The elements to animate.</param>
     /// <param name="secondDifference">The number of seconds to advance animations.</param>
     public static void AnimateEach(IList<GraphicalUiElement> elements, double secondDifference) =>
-        AnimateEach(elements, secondDifference, parentlessOnly: false);
+        AnimateEach(elements, secondDifference, parentlessOnly: false, isAncestorHidden: false);
 
-    // Returns whether every element it walked ended up with nothing left to animate (hidden ones count).
-    static bool AnimateEach(IList<GraphicalUiElement> elements, double secondDifference, bool parentlessOnly)
+    // Returns whether every element it walked ended up with nothing left to animate.
+    static bool AnimateEach(IList<GraphicalUiElement> elements, double secondDifference, bool parentlessOnly, bool isAncestorHidden)
     {
         bool areAllIdle = true;
         for (int i = 0; i < elements.Count; i++)
@@ -187,8 +205,8 @@ public partial class GraphicalUiElement
                 continue;
             }
             GraphicalUiElement? next = i + 1 < elements.Count ? elements[i + 1] : null;
-            element.AnimateSelf(secondDifference);
-            if (!element.IsIdle)
+            element.AnimateSelf(secondDifference, isAncestorHidden);
+            if (!element.IsIdleUnder(isAncestorHidden))
             {
                 areAllIdle = false;
             }

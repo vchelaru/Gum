@@ -14,6 +14,11 @@ public partial class GraphicalUiElement
     // Set at the end of AnimateSelf when this element and everything under it had nothing to animate.
     bool _isIdle;
 
+    // Set instead of _isIdle when the walk found nothing to animate while this element or an ancestor was
+    // hidden. A hidden walk runs only state animations, so this says nothing about AnimationChains or Forms
+    // activity, and a walk that is no longer hidden ignores it.
+    bool _isIdleWhileHidden;
+
     // Whether this element or anything visible under it has HasEvents set, computed by the cursor walk.
     // 0 is unknown, 1 is none, 2 is some.
     internal byte _subtreeEventsState;
@@ -31,13 +36,18 @@ public partial class GraphicalUiElement
         for (GraphicalUiElement? element = this; element != null; element = element._parent)
         {
             element._isIdle = false;
+            element._isIdleWhileHidden = false;
             element._subtreeEventsState = 0;
         }
     }
 
-    // A hidden element is skipped by both walks; showing it invalidates, so the caches above it can ignore it.
+    // A hidden element is skipped by the cursor walk and gets a hidden walk from AnimateSelf (state animations
+    // only); showing it invalidates, so the caches above it can rely on that.
     internal bool IsHiddenForCaches => mContainedObjectAsIVisible != null && Visible == false;
 
     // True when AnimateSelf would do nothing for this element's subtree right now.
-    internal bool IsIdle => _isIdle || IsHiddenForCaches;
+    internal bool IsIdle => IsIdleUnder(isAncestorHidden: false);
+
+    bool IsIdleUnder(bool isAncestorHidden) =>
+        _isIdle || ((isAncestorHidden || IsHiddenForCaches) && _isIdleWhileHidden);
 }
