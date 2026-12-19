@@ -21,18 +21,33 @@ public class AddOnAutoSetupTests
     {
         Run(() =>
         {
-            GumService.Default.Initialize(DefaultVisualsVersion.V3);
+            Gum.GumService.Default.Initialize(DefaultVisualsVersion.V3);
             CustomSetPropertyOnRenderable.InMemoryFontCreator.ShouldBeOfType<KernSmithRaylibFontCreator>()
                 .ShouldBeSameAs(GumServiceKernSmithExtensions.AutomaticCreator);
             ElementSaveExtensions.CustomEvaluateExpression.ShouldNotBeNull();
 
-            GumService.Default.Uninitialize();
+            Gum.GumService.Default.Uninitialize();
             CustomSetPropertyOnRenderable.InMemoryFontCreator.ShouldBeNull();
             ElementSaveExtensions.CustomEvaluateExpression.ShouldBeNull();
 
-            GumService.Default.Initialize(DefaultVisualsVersion.V3);
+            Gum.GumService.Default.Initialize(DefaultVisualsVersion.V3);
             CustomSetPropertyOnRenderable.InMemoryFontCreator.ShouldBeOfType<KernSmithRaylibFontCreator>();
             ElementSaveExtensions.CustomEvaluateExpression.ShouldNotBeNull();
+        });
+    }
+
+    [Fact]
+    public void UseKernSmith_NullableBackendHoldingNull_KeepsTheAutomaticCreator()
+    {
+        Run(() =>
+        {
+            Gum.GumService.Default.Initialize(DefaultVisualsVersion.V3);
+            KernSmith.RasterizerBackend? backend = null;
+
+            Gum.GumService.Default.UseKernSmith(backend).ShouldBeSameAs(Gum.GumService.Default);
+
+            CustomSetPropertyOnRenderable.InMemoryFontCreator.ShouldNotBeNull()
+                .ShouldBeSameAs(GumServiceKernSmithExtensions.AutomaticCreator);
         });
     }
 
@@ -41,12 +56,12 @@ public class AddOnAutoSetupTests
     {
         Run(() =>
         {
-            GumService.Default.Initialize(DefaultVisualsVersion.V3);
+            Gum.GumService.Default.Initialize(DefaultVisualsVersion.V3);
             CustomSetPropertyOnRenderable.InMemoryFontCreator = null;
             ElementSaveExtensions.CustomEvaluateExpression = null;
 
 #pragma warning disable CS0618 // The obsolete calls a game may still make.
-            GumService.Default.UseKernSmith().UseExpressions().ShouldBeSameAs(GumService.Default);
+            Gum.GumService.Default.UseKernSmith().UseExpressions().ShouldBeSameAs(Gum.GumService.Default);
 #pragma warning restore CS0618
 
             CustomSetPropertyOnRenderable.InMemoryFontCreator.ShouldBeNull();
@@ -72,7 +87,7 @@ public class AddOnAutoSetupTests
 
     private static void Run(Action test)
     {
-        GumService.Default.Uninitialize();
+        Gum.GumService.Default.Uninitialize();
         CustomSetPropertyOnRenderable.InMemoryFontCreator = null;
         ElementSaveExtensions.CustomEvaluateExpression = null;
         GumServiceKernSmithExtensions.Register();
@@ -83,7 +98,7 @@ public class AddOnAutoSetupTests
         }
         finally
         {
-            GumService.Default.Uninitialize();
+            Gum.GumService.Default.Uninitialize();
             GumServiceKernSmithExtensions.UnregisterForTests();
             GumServiceExpressionsExtensions.UnregisterForTests();
             CustomSetPropertyOnRenderable.InMemoryFontCreator = null;

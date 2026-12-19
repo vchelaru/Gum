@@ -86,12 +86,21 @@ public static class GumServiceKernSmithExtensions
     /// </summary>
     /// <param name="gumService">The initialized service whose graphics device creates the font textures.</param>
     /// <param name="backend">The rasterizer backend; a backend other than FreeType or StbTrueType needs its
-    /// <c>KernSmith.Rasterizers.*</c> package.</param>
+    /// <c>KernSmith.Rasterizers.*</c> package. Null keeps the creator the package installed, or installs one on the
+    /// default backend when there is none.</param>
     /// <returns><paramref name="gumService"/>, so calls chain.</returns>
     /// <exception cref="InvalidOperationException">The service has not been initialized, so it has no graphics device.</exception>
-    public static T UseKernSmith<T>(this T gumService, RasterizerBackend backend) where T : GumService
+    public static T UseKernSmith<T>(this T gumService, RasterizerBackend? backend = null) where T : GumService
     {
-        Install(new KernSmithFontCreator(GetGraphicsDevice(gumService), backend));
+        Microsoft.Xna.Framework.Graphics.GraphicsDevice graphicsDevice = GetGraphicsDevice(gumService);
+        if (backend == null && _automaticCreator != null && CustomSetPropertyOnRenderable.InMemoryFontCreator == _automaticCreator)
+        {
+            global::Gum.GueDeriving.TextRuntime.UseAutomaticFontGrowth = true;
+        }
+        else
+        {
+            Install(new KernSmithFontCreator(graphicsDevice, backend ?? GumFontGenerator.SelectBackend()));
+        }
         return gumService;
     }
 

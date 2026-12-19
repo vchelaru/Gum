@@ -28,7 +28,7 @@ internal static class ThemeShapePlatform
                 "Gum must be initialized (GumService.Initialize) before applying a theme.");
         if (!global::Gum.Renderables.ShapeRenderer.Self.IsInitialized)
         {
-            global::Gum.Renderables.ShapeRenderer.Self.Initialize(service.Renderer.GraphicsDevice, null!);
+            global::Gum.Renderables.ShapeRenderer.Self.Initialize(service.Renderer.GraphicsDevice!, null!);
         }
 #endif
     }

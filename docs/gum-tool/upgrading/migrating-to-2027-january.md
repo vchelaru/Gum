@@ -61,7 +61,7 @@ Referencing the package is enough, so there is no setup call to forget. The rayl
 
 The Shapes, KernSmith and `Gum.Expressions` packages now set themselves up when `GumUI.Initialize` runs, so `UseShapes()`, `UseKernSmith()` and `UseExpressions()` do nothing and give an obsolete warning.
 
-Delete the calls. `UseKernSmith` with a backend or an atlas still works, for a game that chooses its own. A game that references these projects from source instead of the packages also imports their targets files, as the [MonoGame/KNI/FNA setup page](../../code/getting-started/setup/adding-initializing-gum/monogame-kni-fna/README.md) shows.
+Delete the calls. `UseKernSmith` with a backend or an atlas still works, for a game that chooses its own, and a null backend keeps the automatic setup. A game that references these projects from source instead of the packages also imports their targets files, as the [MonoGame/KNI/FNA setup page](../../code/getting-started/setup/adding-initializing-gum/monogame-kni-fna/README.md) shows.
 
 ❌ Old:
 

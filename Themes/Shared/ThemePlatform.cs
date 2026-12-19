@@ -52,7 +52,7 @@ internal static class ThemePlatform
         {
             global::Gum.GueDeriving.TextRuntime.UseAutomaticFontGrowth = true;
             CustomSetPropertyOnRenderable.InMemoryFontCreator = new KernSmithFontCreator(
-                service.Renderer.GraphicsDevice, GumFontGenerator.SelectBackend());
+                service.Renderer.GraphicsDevice!, GumFontGenerator.SelectBackend());
         }
 #endif
     }

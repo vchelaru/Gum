@@ -92,16 +92,21 @@ public static class GumServiceKernSmithExtensions
     /// </summary>
     /// <param name="gumService">The service to set the backend for.</param>
     /// <param name="backend">The rasterizer backend; a backend other than FreeType or StbTrueType needs its
-    /// <c>KernSmith.Rasterizers.*</c> package.</param>
+    /// <c>KernSmith.Rasterizers.*</c> package. Null keeps the creator the package installed, or installs one on the
+    /// default backend when there is none.</param>
     /// <returns><paramref name="gumService"/>, so calls chain.</returns>
-    public static T UseKernSmith<T>(this T gumService, RasterizerBackend backend) where T : GumService
+    public static T UseKernSmith<T>(this T gumService, RasterizerBackend? backend = null) where T : GumService
     {
         if (gumService == null)
         {
             throw new ArgumentNullException(nameof(gumService));
         }
 
-        CustomSetPropertyOnRenderable.InMemoryFontCreator = new KernSmithRaylibFontCreator(backend);
+        if (backend == null && _automaticCreator != null && CustomSetPropertyOnRenderable.InMemoryFontCreator == _automaticCreator)
+        {
+            return gumService;
+        }
+        CustomSetPropertyOnRenderable.InMemoryFontCreator = new KernSmithRaylibFontCreator(backend ?? GumFontGenerator.SelectBackend());
         return gumService;
     }
 }

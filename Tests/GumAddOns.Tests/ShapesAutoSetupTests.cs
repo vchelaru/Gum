@@ -76,6 +76,24 @@ public class ShapesAutoSetupTests
         }
     }
 
+    // KNI's Reach device refuses Apos.Shapes' 32-bit indices with a NotSupportedException.
+    [Fact]
+    public void InitializeShapeRenderer_NotSupportedOnReach_ThrowsTheHiDefMessage_ButPassesThroughOnHiDef()
+    {
+        NotSupportedException reachFailure = new NotSupportedException("Reach profile does not support 32 bit indices");
+
+        InvalidOperationException translated = Should.Throw<InvalidOperationException>(() =>
+            GumServiceShapesExtensions.InitializeShapeRenderer(
+                Microsoft.Xna.Framework.Graphics.GraphicsProfile.Reach, () => throw reachFailure));
+
+        translated.Message.ShouldContain("_graphics.GraphicsProfile = GraphicsProfile.HiDef;");
+        translated.InnerException.ShouldBeSameAs(reachFailure);
+        Should.Throw<NotSupportedException>(() =>
+            GumServiceShapesExtensions.InitializeShapeRenderer(
+                Microsoft.Xna.Framework.Graphics.GraphicsProfile.HiDef, () => throw reachFailure))
+            .ShouldBeSameAs(reachFailure);
+    }
+
     [Fact]
     public void Register_AgainAfterTheModuleInitializer_AddsNoSecondHandler()
     {

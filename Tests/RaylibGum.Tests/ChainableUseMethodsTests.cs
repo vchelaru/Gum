@@ -41,9 +41,10 @@ public class ChainableUseMethodsTests : BaseTestClass
     {
         CustomSetPropertyOnRenderable.InMemoryFontCreator = null;
 
-        Service.UseKernSmith(KernSmith.RasterizerBackend.FreeType);
+        Service.UseKernSmith(KernSmith.RasterizerBackend.StbTrueType);
 
-        CustomSetPropertyOnRenderable.InMemoryFontCreator.ShouldBeOfType<KernSmithRaylibFontCreator>();
+        CustomSetPropertyOnRenderable.InMemoryFontCreator.ShouldBeOfType<KernSmithRaylibFontCreator>()
+            .Backend.ShouldBe(KernSmith.RasterizerBackend.StbTrueType);
     }
 
     [Fact]

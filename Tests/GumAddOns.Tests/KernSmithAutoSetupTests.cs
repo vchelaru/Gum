@@ -118,6 +118,54 @@ public class KernSmithAutoSetupTests
     }
 
     [Fact]
+    public void UseKernSmith_NullableBackendHoldingNull_KeepsTheAutomaticCreator()
+    {
+        using AddOnDeviceHost host = new AddOnDeviceHost();
+        GumService service = new GumService();
+        Reset(growth: false);
+        try
+        {
+            service.Initialize(host.GraphicsDevice);
+            KernSmith.RasterizerBackend? backend = null;
+
+            service.UseKernSmith(backend).ShouldBeSameAs(service);
+
+            CustomSetPropertyOnRenderable.InMemoryFontCreator.ShouldNotBeNull()
+                .ShouldBeSameAs(GumServiceKernSmithExtensions.AutomaticCreator);
+            TextRuntime.UseAutomaticFontGrowth.ShouldBeTrue();
+        }
+        finally
+        {
+            Cleanup(service);
+        }
+    }
+
+    [Fact]
+    public void UseKernSmith_WithABackend_ReplacesTheAutomaticCreatorWithOneOnThatBackend()
+    {
+        using AddOnDeviceHost host = new AddOnDeviceHost();
+        GumService service = new GumService();
+        Reset(growth: false);
+        try
+        {
+            service.Initialize(host.GraphicsDevice);
+            KernSmithFontCreator automatic = GumServiceKernSmithExtensions.AutomaticCreator.ShouldNotBeNull();
+            automatic.Backend.ShouldNotBe(KernSmith.RasterizerBackend.StbTrueType);
+
+            service.UseKernSmith(KernSmith.RasterizerBackend.StbTrueType);
+
+            KernSmithFontCreator own = CustomSetPropertyOnRenderable.InMemoryFontCreator.ShouldBeOfType<KernSmithFontCreator>();
+            own.ShouldNotBeSameAs(automatic);
+            own.Backend.ShouldBe(KernSmith.RasterizerBackend.StbTrueType);
+        }
+        finally
+        {
+            Cleanup(service);
+        }
+    }
+
+    // A bare call binds to the obsolete overload, which needs no graphics device; the backend overload would throw here.
+    [Fact]
     public void ObsoleteUseKernSmith_DoesNothing()
     {
         using AddOnDeviceHost host = new AddOnDeviceHost();

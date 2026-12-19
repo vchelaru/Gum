@@ -65,20 +65,24 @@ public static class GumServiceShapesExtensions
         "Obsoleted December 2026, removed no earlier than June 2027.")]
     public static T UseShapes<T>(this T gumService) where T : GumService => gumService;
 
-    // Apos.Shapes draws with 32-bit indices, which the Reach profile refuses on KNI. Internal for the tests.
-    internal static void InitializeShapeRenderer(GraphicsDevice graphicsDevice)
+    internal static void InitializeShapeRenderer(GraphicsDevice graphicsDevice) =>
+        InitializeShapeRenderer(graphicsDevice.GraphicsProfile, () => ShapeRenderer.Self.InitializeFor(graphicsDevice));
+
+    // Apos.Shapes draws with 32-bit indices, which the Reach profile refuses on KNI. MonoGame DesktopGL draws them on
+    // Reach, so only the failure is translated; there is no up-front profile check. Internal for the tests.
+    internal static void InitializeShapeRenderer(GraphicsProfile graphicsProfile, Action initialize)
     {
         try
         {
-            ShapeRenderer.Self.InitializeFor(graphicsDevice);
+            initialize();
         }
-        catch (NotSupportedException exception) when (graphicsDevice.GraphicsProfile == GraphicsProfile.Reach)
+        catch (NotSupportedException exception) when (graphicsProfile == GraphicsProfile.Reach)
         {
             throw new InvalidOperationException(ReachProfileMessage, exception);
         }
     }
 
     internal const string ReachProfileMessage =
-        "Gum.Shapes needs the HiDef graphics profile. In the Game constructor, set " +
-        "GraphicsProfile = GraphicsProfile.HiDef on the GraphicsDeviceManager.";
+        "Gum.Shapes needs the HiDef graphics profile. In the Game constructor, after creating the GraphicsDeviceManager, add:\n" +
+        "_graphics.GraphicsProfile = GraphicsProfile.HiDef;";
 }

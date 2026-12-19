@@ -83,6 +83,9 @@ public class KernSmithRaylibFontCreator : IRaylibFontCreator, IGrowableRaylibFon
 
     private readonly RasterizerBackend? _backend;
 
+    /// <summary>The rasterizer backend this creator was given, or null for KernSmith's default. For tests.</summary>
+    internal RasterizerBackend? Backend => _backend;
+
     /// <summary>
     /// Initializes a new instance of <see cref="KernSmithRaylibFontCreator"/>.
     /// </summary>

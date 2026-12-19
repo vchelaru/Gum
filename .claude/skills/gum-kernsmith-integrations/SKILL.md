@@ -20,7 +20,7 @@ Each platform package plugs into `CustomSetPropertyOnRenderable.InMemoryFontCrea
 
 ## Shared atlas (MonoGame/KNI/FNA)
 
-`KernSmithFontCreator` packs every font into one KernSmith `IncrementalAtlas` (`Atlas`, pages in `AtlasPages`): one session per distinct font (`GetFontKey`, ranges excluded), and every `BitmapFont` is a non-owning view (`ownsTextures: false`) over the shared pages. A page grow or added page repoints every live font, so code must never cache `font.Textures`. `UseKernSmith()` also turns on `TextRuntime.UseAutomaticFontGrowth`.
+`KernSmithFontCreator` packs every font into one KernSmith `IncrementalAtlas` (`Atlas`, pages in `AtlasPages`): one session per distinct font (`GetFontKey`, ranges excluded), and every `BitmapFont` is a non-owning view (`ownsTextures: false`) over the shared pages. A page grow or added page repoints every live font, so code must never cache `font.Textures`. The automatic setup and `UseKernSmith(backend)` also turn on `TextRuntime.UseAutomaticFontGrowth`; a null backend keeps the automatically installed creator, and a bare `UseKernSmith()` binds to the obsolete no-op overload.
 
 - Sessions take font bytes only, so a family name goes through `GumFontGenerator.ResolveFamilyFont`. KernSmith's own font registry is private, which is why `GumFontGenerator.RegisterFont` keeps a mirror; register through it, not `BmFont.RegisterFont`, or incremental fonts miss the face.
 - KernSmith formats only variant models as text, so the main model's `.fnt` comes from `GumFontGenerator.FormatFntText`.

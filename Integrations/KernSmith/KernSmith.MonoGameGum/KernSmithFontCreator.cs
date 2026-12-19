@@ -27,6 +27,9 @@ public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, 
 
     private readonly GraphicsDevice _graphicsDevice;
     private readonly RasterizerBackend? _backend;
+
+    /// <summary>The rasterizer backend this creator was given, or null for KernSmith's default. For tests.</summary>
+    internal RasterizerBackend? Backend => _backend;
     private readonly Texture2D? _callerTexture;
     private readonly List<Texture2D> _pages;
     private readonly Dictionary<string, FontEntry> _entries;
