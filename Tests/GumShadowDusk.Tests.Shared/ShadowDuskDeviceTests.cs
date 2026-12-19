@@ -184,7 +184,7 @@ technique SpriteDrawing
 
             ContainerRuntime gameShaded = CreateRedContainer();
             gameShaded.SourceShaderFile = glslPath;
-            ((RenderingLibrary.Graphics.IRenderTargetRenderable)gameShaded.RenderableComponent).RenderTargetEffect.ShouldBeSameAs(gameEffect);
+            (gameShaded.RenderableComponent as RenderingLibrary.Graphics.IRenderTargetRenderable)!.RenderTargetEffect.ShouldBeSameAs(gameEffect);
 
             service.Uninitialize();
             Gum.Wireframe.CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver.ShouldBeSameAs(gameResolver);
