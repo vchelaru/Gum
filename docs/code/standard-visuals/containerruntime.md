@@ -126,12 +126,10 @@ Setting `SourceShaderFile` to a shader file (for example `.fx` or `.slang`) make
 | FNA | `Gum.FNA.ShadowDusk` |
 | raylib | `Gum.raylib.ShadowDusk` |
 
-Add the package, then call `UseShadowDusk` once at startup. It takes no arguments. On MonoGame and KNI it compiles for the graphics backend the game runs on. Call it after `Initialize` and before creating any element that uses a `SourceShaderFile`:
+On MonoGame, KNI and FNA, adding the package to the game project is all the setup it needs. ShadowDusk sets itself up when `GumUI.Initialize` runs and compiles for the graphics backend the game runs on:
 
 ```csharp
 // Initialize
-GumUI.UseShadowDusk();
-
 var container = new ContainerRuntime();
 container.Width = 200;
 container.Height = 200;
@@ -140,11 +138,17 @@ container.SourceShaderFile = "Shaders/Grayscale.fx";
 container.AddToRoot();
 ```
 
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source. Before this, MonoGame, KNI and FNA games called `GumUI.UseShadowDusk()` after `Initialize`; that call now does nothing and can be deleted.
+{% endhint %}
+
 KNI and MonoGame web builds compile shaders in the browser with no extra setup. The browser compiler loads in the background the first time a shader loads, so a container draws without its shader for a moment, then with it.
 
-{% hint style="info" %}
-Shader compiling in web builds is available in January 2027, or now if building Gum from source.
-{% endhint %}
+A game that references the ShadowDusk project from Gum source instead of the package also adds this line to its `.csproj`, because a project reference does not apply the package's build files:
+
+```xml
+<Import Project="..\Gum\Runtimes\GumShadowDusk\build\GumShadowDusk.AutoRegister.targets" />
+```
 
 On MonoGame, KNI and FNA, ShadowDusk also reads `.sksl` files, the same format SkiaGum loads, so one SkSL shader can run on all of these runtimes. The shader declares its input as `uniform shader SpriteTexture;`, takes a `float2` coordinate in pixels of the container, and returns a `half4`:
 
@@ -157,9 +161,9 @@ Gum fills in the pixel coordinate and the size of the texture, so `SpriteTexture
 
 A file that uses something ShadowDusk cannot convert, such as `sk_FragCoord`, `layout(color)` or a color filter, throws an exception with the ShadowDusk error code, the line and the supported form of an SkSL shader.
 
-On raylib, call `UseShadowDusk` after the window exists. ShadowDusk converts the shader to GLSL, and any default values the shader declares (such as `float Thickness = 1.0;`) apply to containers that do not set that parameter with `SetShaderParameter`.
+On raylib, call `GumUI.UseShadowDusk()` once after the window exists, before creating any element that uses a `SourceShaderFile`. ShadowDusk converts the shader to GLSL, and any default values the shader declares (such as `float Thickness = 1.0;`) apply to containers that do not set that parameter with `SetShaderParameter`.
 
-If no resolver handles the file, assigning `SourceShaderFile` fails like a missing file, and the message names the package to add. It follows `GraphicalUiElement.MissingFileBehavior`: by default the exception stops the screen or project from loading, and a call to `UseShadowDusk` made afterward does not retry the file. To render the container without the shader instead, set `MissingFileBehavior` to `ConsumeSilently` after Gum initializes. Gum then reports the error through `PropertyAssignmentError`:
+If no resolver handles the file, assigning `SourceShaderFile` fails like a missing file, and the message names the package to add. It follows `GraphicalUiElement.MissingFileBehavior`: by default the exception stops the screen or project from loading, and a resolver registered afterward does not retry the file. To render the container without the shader instead, set `MissingFileBehavior` to `ConsumeSilently` after Gum initializes. Gum then reports the error through `PropertyAssignmentError`:
 
 ```csharp
 // Initialize

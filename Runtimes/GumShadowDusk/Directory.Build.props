@@ -37,20 +37,33 @@
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <Configurations>Debug;Release;Release_No_Diagnostics</Configurations>
-    <!-- Placeholder: the first ShadowDusk release whose ShadowDusk.Wasm targets plain net8.0 (#9370). -->
-    <GumShadowDuskWasmVersion Condition="'$(GumShadowDuskWasmVersion)' == ''">0.27.0</GumShadowDuskWasmVersion>
   </PropertyGroup>
 
   <ItemGroup>
     <!-- 0.22.1 reports the declared defaults on the SkSL and raylib routes; the XNA-like route needs 0.19.0+ for the .slang frontend. -->
-    <PackageReference Include="ShadowDusk.Compiler" Version="0.26.0" />
-    <PackageReference Include="ShadowDusk.SkSL" Version="0.26.0" />
-    <!-- The browser compiler. WasmShaderCompiler is picked at runtime when OperatingSystem.IsBrowser(). -->
-    <PackageReference Include="ShadowDusk.Wasm" Version="$(GumShadowDuskWasmVersion)" />
+    <PackageReference Include="ShadowDusk.Compiler" Version="0.27.0" />
+    <PackageReference Include="ShadowDusk.SkSL" Version="0.27.0" />
+    <!-- The browser compiler, picked at runtime when OperatingSystem.IsBrowser(). 0.27.0 is the first to target plain net8.0, so games keep their TFM. -->
+    <PackageReference Include="ShadowDusk.Wasm" Version="0.27.0" />
   </ItemGroup>
 
   <!-- Collision guard for a consumer assembly named like the package's assembly (see #4311). -->
   <ItemGroup>
     <None Include="$(MSBuildThisFileDirectory)..\..\AssemblyNameCollisionGuard.targets" Pack="true" PackagePath="buildTransitive\AssemblyNameCollisionGuard.targets" Visible="false" />
   </ItemGroup>
+
+  <!-- Each package's buildTransitive targets imports GumShadowDusk.AutoRegister.targets, which compiles
+       GumShadowDuskRegistration.cs (a module initializer) into the game. The .cs never compiles into this library. -->
+  <PropertyGroup>
+    <DefaultItemExcludes>$(DefaultItemExcludes);build\**</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)build\GumShadowDusk.AutoRegister.targets" Pack="true" PackagePath="buildTransitive\GumShadowDusk.AutoRegister.targets" Visible="false" />
+  </ItemGroup>
+  <!-- The SDK removes every *.cs None item after this file is read, so the .cs is added when packing. -->
+  <Target Name="PackGumShadowDuskRegistration" BeforeTargets="_GetPackageFiles">
+    <ItemGroup>
+      <None Include="$(MSBuildThisFileDirectory)build\GumShadowDuskRegistration.cs" Pack="true" PackagePath="buildTransitive\GumShadowDuskRegistration.cs" Visible="false" />
+    </ItemGroup>
+  </Target>
 </Project>

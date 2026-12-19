@@ -12,13 +12,12 @@ namespace Gum.ProjectServices;
 internal static class PlatformHostContent
 {
     // The add-on call each package needs after Gum's own Initialize (the setup docs list the same). The calls are extension
-    // methods on the service, so none needs the platform's types, and GetInitLines emits them in AddOnCallOrder.
+    // methods on the service, so none needs the platform's types, and GetInitLines emits them in AddOnCallOrder. The MonoGame
+    // and KNI ShadowDusk packages set themselves up, so they need no call (#9367).
     private static readonly Dictionary<string, string> CallByPackage = new Dictionary<string, string>
     {
         ["Gum.Shapes.MonoGame"] = "UseShapes",
         ["Gum.Shapes.KNI"] = "UseShapes",
-        ["Gum.MonoGame.ShadowDusk"] = "UseShadowDusk",
-        ["Gum.KNI.ShadowDusk"] = "UseShadowDusk",
         ["Gum.raylib.ShadowDusk"] = "UseShadowDusk",
         ["Gum.SkiaSharp.ShadowDusk"] = "UseShadowDusk",
         ["KernSmith.MonoGameGum"] = "UseKernSmith",

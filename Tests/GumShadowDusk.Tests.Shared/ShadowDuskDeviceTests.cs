@@ -11,14 +11,11 @@ using ShadowDusk.Core;
 using Shouldly;
 using Xunit;
 using Color = Microsoft.Xna.Framework.Color;
-#if WINDOWSDX
-using System.Windows.Forms;
-#endif
 
 namespace GumShadowDusk.Tests;
 
 /// <summary>
-/// UseShadowDusk() on a real graphics device (#7053): the compile target is read from the device, and a
+/// ShadowDusk on a real graphics device (#7053), set up by the package with no call (#9367): the compile target is read from the device, and a
 /// .fx or .slang file resolved through it draws. One source file, compiled by the MonoGame WindowsDX, KNI
 /// WindowsDX and KNI DesktopGL test projects. The DirectX projects create a device on a window that is never
 /// shown, so nothing takes focus.
@@ -31,7 +28,7 @@ public class ShadowDuskDeviceTests
     private const PlatformTarget ExpectedTarget = PlatformTarget.OpenGL;
 #endif
 
-    private const int CaptureSize = 128;
+    private const int CaptureSize = ShadowDuskDeviceHost.Size;
 
     private const string GrayscaleSlang = @"
 Texture2D SpriteTexture;
@@ -96,25 +93,31 @@ technique SpriteDrawing
     [Fact]
     public void Detect_RealDevice_ReportsItsBackend()
     {
-        using DeviceHost host = DeviceHost.CreateOrSkip();
+        using ShadowDuskDeviceHost host = ShadowDuskDeviceHost.CreateOrSkip();
 
         ShadowDuskTargetDetector.Detect(host.GraphicsDevice).ShouldBe(ExpectedTarget);
     }
 
+    // No setup call: the test project imports GumShadowDusk.AutoRegister.targets, as the package does for a game.
+    // The obsolete UseShadowDusk() call a game may still make changes nothing.
     [Theory]
-    [InlineData(".fx", GrayscaleFx)]
-    [InlineData(".slang", GrayscaleSlang)]
-    [InlineData(".sksl", GrayscaleSksl)]
-    public void UseShadowDusk_SourceShaderFile_GraysThePixels(string extension, string source)
+    [InlineData(".fx", GrayscaleFx, false)]
+    [InlineData(".slang", GrayscaleSlang, false)]
+    [InlineData(".sksl", GrayscaleSksl, false)]
+    [InlineData(".fx", GrayscaleFx, true)]
+    public void SourceShaderFile_GraysThePixels(string extension, string source, bool callObsoleteUseShadowDusk)
     {
-        using DeviceHost host = DeviceHost.CreateOrSkip();
+        using ShadowDuskDeviceHost host = ShadowDuskDeviceHost.CreateOrSkip();
         GumService service = new GumService();
         string shaderPath = Path.Combine(Path.GetTempPath(), "GumShadowDuskDevice_" + Guid.NewGuid().ToString("N") + extension);
         File.WriteAllText(shaderPath, source);
         try
         {
             service.Initialize(host.GraphicsDevice);
-            GumServiceShadowDuskExtensions.UseShadowDusk(service);
+            if (callObsoleteUseShadowDusk)
+            {
+                GumServiceShadowDuskExtensions.UseShadowDusk(service);
+            }
 
             ContainerRuntime container = new();
             container.Width = 64;
@@ -142,7 +145,6 @@ technique SpriteDrawing
         }
         finally
         {
-            Gum.Wireframe.CustomSetPropertyOnRenderable.RenderTargetEffectResolver = null;
             File.Delete(shaderPath);
             if (service.IsInitialized)
             {
@@ -156,7 +158,7 @@ technique SpriteDrawing
     [Fact]
     public void InTheBrowser_AShaderLoadedBeforeTheCompilerIsReady_DrawsUnshadedThenGray()
     {
-        using DeviceHost host = DeviceHost.CreateOrSkip();
+        using ShadowDuskDeviceHost host = ShadowDuskDeviceHost.CreateOrSkip();
         GumService service = new GumService();
         string shaderPath = Path.Combine(Path.GetTempPath(), "GumShadowDuskBrowser_" + Guid.NewGuid().ToString("N") + ".fx");
         File.WriteAllText(shaderPath, GrayscaleFx);
@@ -167,7 +169,6 @@ technique SpriteDrawing
         try
         {
             service.Initialize(host.GraphicsDevice);
-            GumServiceShadowDuskExtensions.UseShadowDusk(service);
             ContainerRuntime container = CreateRedContainer(service);
 
             container.SourceShaderFile = shaderPath;
@@ -239,13 +240,13 @@ technique SpriteDrawing
     [InlineData(".fx", GrayscaleFx)]
     [InlineData(".slang", GrayscaleSlang)]
     [InlineData(".sksl", GrayscaleSksl)]
-    public void UseShadowDusk_SourceShaderFile_PrintsNoOlderVersionWarning(string extension, string source)
+    public void SourceShaderFile_PrintsNoOlderVersionWarning(string extension, string source)
     {
         // ShadowDusk has no KNIFX profile for DirectX, so KNI WindowsDX keeps printing it.
         Assert.SkipWhen(
             ExpectedTarget == PlatformTarget.DirectX && typeof(GraphicsDevice).Assembly.GetName().Name == "Xna.Framework.Graphics",
             "No KNIFX profile exists for DirectX.");
-        using DeviceHost host = DeviceHost.CreateOrSkip();
+        using ShadowDuskDeviceHost host = ShadowDuskDeviceHost.CreateOrSkip();
         GumService service = new GumService();
         string shaderPath = Path.Combine(Path.GetTempPath(), "GumShadowDuskWarn_" + Guid.NewGuid().ToString("N") + extension);
         File.WriteAllText(shaderPath, source);
@@ -256,7 +257,6 @@ technique SpriteDrawing
         try
         {
             service.Initialize(host.GraphicsDevice);
-            GumServiceShadowDuskExtensions.UseShadowDusk(service);
 
             ContainerRuntime container = new();
             container.IsRenderTarget = true;
@@ -273,7 +273,6 @@ technique SpriteDrawing
             System.Diagnostics.Trace.Listeners.Remove(listener);
             Console.SetOut(originalOut);
             Console.SetError(originalError);
-            Gum.Wireframe.CustomSetPropertyOnRenderable.RenderTargetEffectResolver = null;
             File.Delete(shaderPath);
             if (service.IsInitialized)
             {
@@ -303,86 +302,4 @@ technique SpriteDrawing
         capture.GetData(data);
         return data[(20 * CaptureSize) + 20];
     }
-
-    /// <summary>A graphics device with nothing visible: a hidden window on the DirectX projects, a Game on GL.</summary>
-    private sealed class DeviceHost : IDisposable
-    {
-#if WINDOWSDX
-        private readonly Form _form;
-
-        private DeviceHost(Form form, GraphicsDevice graphicsDevice)
-        {
-            _form = form;
-            GraphicsDevice = graphicsDevice;
-        }
-#else
-        private readonly Game _game;
-
-        private DeviceHost(Game game)
-        {
-            _game = game;
-            GraphicsDevice = game.GraphicsDevice;
-        }
-#endif
-
-        public GraphicsDevice GraphicsDevice { get; }
-
-        public static DeviceHost CreateOrSkip()
-        {
-#if WINDOWSDX
-            Assert.SkipUnless(OperatingSystem.IsWindows(), "DirectX needs Windows.");
-
-            // Touching Handle creates the window without showing it.
-            Form form = new Form { Width = CaptureSize, Height = CaptureSize };
-            IntPtr handle = form.Handle;
-            PresentationParameters parameters = new PresentationParameters
-            {
-                BackBufferWidth = CaptureSize,
-                BackBufferHeight = CaptureSize,
-                BackBufferFormat = SurfaceFormat.Color,
-                DepthStencilFormat = DepthFormat.None,
-                DeviceWindowHandle = handle,
-                IsFullScreen = false,
-            };
-
-            try
-            {
-                return new DeviceHost(form, new GraphicsDevice(GraphicsAdapter.DefaultAdapter, GraphicsProfile.HiDef, parameters));
-            }
-            catch (Exception exception) when (exception is NoSuitableGraphicsDeviceException
-                or DllNotFoundException or PlatformNotSupportedException)
-            {
-                // A machine with no usable DirectX 11 adapter or native library (some CI runners): only these exceptions skip,
-                // so a real failure on a machine that has an adapter still fails.
-                form.Dispose();
-                Assert.Skip("No DirectX 11 graphics device on this machine: " + exception.Message);
-                throw;
-            }
-#else
-            HostGame game = new HostGame();
-            game.RunOneFrame();
-            return new DeviceHost(game);
-#endif
-        }
-
-        public void Dispose()
-        {
-#if WINDOWSDX
-            GraphicsDevice.Dispose();
-            _form.Dispose();
-#else
-            _game.Dispose();
-#endif
-        }
-    }
-
-#if !WINDOWSDX
-    private sealed class HostGame : Game
-    {
-        public HostGame()
-        {
-            new GraphicsDeviceManager(this) { GraphicsProfile = GraphicsProfile.HiDef };
-        }
-    }
-#endif
 }

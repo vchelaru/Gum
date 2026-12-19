@@ -127,9 +127,9 @@ public class NewProjectDemoScreenHostTests : IDisposable
         service.UpdateHost(resolved, files, packagesAdded: true, screenCodeGenerated: false);
 
         string host = ReadHost(platform);
-        host.ShouldContain($"{receiver}.UseShadowDusk();", Case.Sensitive);
+        host.ShouldContain($"{receiver}.UseExpressions();", Case.Sensitive);
         host.ShouldContain($".ToGraphicalUiElement({receiver}.SystemManagers, addToManagers: false)", Case.Sensitive);
-        host.ShouldNotContain("GumService.Default.UseShadowDusk");
+        host.ShouldNotContain("GumService.Default.UseExpressions");
         host.ShouldNotContain("ToGraphicalUiElement(GumService.Default");
     }
 
@@ -289,7 +289,15 @@ public class NewProjectDemoScreenHostTests : IDisposable
         string host = ReadHost(platform);
         foreach (string package in resolved.RecommendedPackages)
         {
-            host.ShouldContain(PlatformHostContent.GetInitLines(new[] { package }, PlatformHostContent.GetGumReceiver(platform)).Single(), customMessage: package);
+            IReadOnlyList<string> lines = PlatformHostContent.GetInitLines(new[] { package }, PlatformHostContent.GetGumReceiver(platform));
+            if (RecommendedPackages.GetSourceImport(package) != null)
+            {
+                // Sets itself up through its buildTransitive targets, so the host makes no call (#9367).
+                lines.ShouldBeEmpty(package);
+                continue;
+            }
+
+            host.ShouldContain(lines.Single(), customMessage: package);
         }
     }
 
@@ -495,7 +503,8 @@ public class NewProjectDemoScreenHostTests : IDisposable
 
         List<string> expected = new() { "Initialize", "UseKeyboardDefaults", "UseGamepadDefaults" };
         IReadOnlyList<string> added = packages ? RecommendedPackages.For(platform) : Array.Empty<string>();
-        if (added.Any(package => package.Contains("ShadowDusk")))
+        // The MonoGame and KNI ShadowDusk packages set themselves up (#9367); the others still need the call.
+        if (added.Any(package => package.Contains("ShadowDusk") && package is not ("Gum.MonoGame.ShadowDusk" or "Gum.KNI.ShadowDusk")))
         {
             expected.Add("UseShadowDusk");
         }

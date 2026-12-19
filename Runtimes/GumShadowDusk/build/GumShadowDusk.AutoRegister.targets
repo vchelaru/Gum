@@ -1,0 +1,7 @@
+<Project>
+  <!-- Compiles a module initializer that sets ShadowDusk up into the game (Exe) assembly only. The game's initializer runs
+       before Main. A library's runs only when code first touches that library, which a game that makes no call never does. -->
+  <ItemGroup Condition="'$(Language)' == 'C#' AND ('$(OutputType)' == 'Exe' OR '$(OutputType)' == 'WinExe')">
+    <Compile Include="$(MSBuildThisFileDirectory)GumShadowDuskRegistration.cs" Visible="false" />
+  </ItemGroup>
+</Project>
