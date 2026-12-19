@@ -251,7 +251,7 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
         Shader shader = default;
         try
         {
-            Gum.GumServiceShadowDuskExtensions.UseShadowDusk(Gum.GumService.Default);
+            Gum.GumServiceShadowDuskExtensions.Install();
             shader = (Shader)CustomSetPropertyOnRenderable.RenderTargetEffectResolver!(path)!;
 
             Color[] pixels = Draw(shader, _ => { });

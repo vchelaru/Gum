@@ -59,13 +59,14 @@ public class ChainableUseMethodsTests : BaseTestClass
         GumService service = new GumService();
         FormsUtilities.SetKeyboard(new Moq.Mock<IInputReceiverKeyboard>().Object);
 
+#pragma warning disable CS0618 // The obsolete UseShadowDusk call a game may still make (#9366).
         GumService result = service
             .UseKeyboardDefaults()
             .UseGamepadDefaults()
             .UseSingleThreadedAsync()
             .UseShadowDusk();
+#pragma warning restore CS0618
 
         result.ShouldBeSameAs(service);
-        CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver.ShouldNotBeNull();
     }
 }

@@ -17,9 +17,8 @@ namespace Gum.Presentation.Tests;
 
 /// <summary>
 /// The New Project dialog with the recommended packages, against the real <see cref="NewProjectService"/> (only adding packages,
-/// restoring and codegen are faked): the MonoGame and KNI ShadowDusk packages set themselves up, so the host makes no
-/// UseShadowDusk() call; raylib's still needs it (#9367). Gum.Shapes, KernSmith and Gum.Expressions set themselves up on
-/// every platform, so the host calls none of them (#9366).
+/// restoring and codegen are faked): every ShadowDusk package (#9367, #9366), Gum.Shapes, KernSmith and Gum.Expressions
+/// (#9366) set themselves up, so the host calls none of them.
 /// </summary>
 public class NewProjectDialogShadowDuskHostTests : IDisposable
 {
@@ -36,19 +35,21 @@ public class NewProjectDialogShadowDuskHostTests : IDisposable
     }
 
     [Theory]
-    [InlineData("monogame", "Game1.cs", false)]
-    [InlineData("kni", "Game1.cs", false)]
-    [InlineData("raylib", "Program.cs", true)]
-    public async Task Run_WithRecommendedPackages_CallsUseShadowDusk_OnlyWhereThePackageDoesNotSetItselfUp(
-        string platform, string hostFile, bool expectsCall)
+    [InlineData("monogame", "Game1.cs", "Gum.MonoGame.ShadowDusk")]
+    [InlineData("kni", "Game1.cs", "Gum.KNI.ShadowDusk")]
+    [InlineData("raylib", "Program.cs", "Gum.raylib.ShadowDusk")]
+    [InlineData("silknet", "Program.cs", "Gum.SkiaSharp.ShadowDusk")]
+    public async Task Run_WithRecommendedPackages_AddsShadowDusk_AndCallsNoAddOnSetup(
+        string platform, string hostFile, string shadowDuskPackage)
     {
         string checkout = GumSourceLocator.Find(AppContext.BaseDirectory) ?? throw new InvalidOperationException("Run from a Gum checkout.");
         string themes = Path.Combine(checkout, "Tools", "Gum.ProjectServices", "Templates", "FormsThemes");
+        OkAdd add = new();
         Mock<IFormsFileService> formsFileService = new();
         formsFileService.Setup(x => x.DefaultThemeName).Returns("Standard");
         formsFileService.Setup(x => x.GetAvailableThemes()).Returns(new List<string> { "Standard" });
         NewProjectService service = new NewProjectService(
-            new FormsThemeLocator(new[] { themes }), new OkRestore(), new OkAdd(), new[] { checkout }, new OkCodegen());
+            new FormsThemeLocator(new[] { themes }), new OkRestore(), add, new[] { checkout }, new OkCodegen());
         NewProjectDialogViewModel viewModel = new NewProjectDialogViewModel(
             new ThemeSelectionViewModel(formsFileService.Object, new Mock<IProjectState>().Object),
             service, new Mock<IExistingCodeProjectDetector>().Object, new Mock<IDialogService>().Object,
@@ -67,9 +68,9 @@ public class NewProjectDialogShadowDuskHostTests : IDisposable
 
         viewModel.ErrorMessage.ShouldBe(string.Empty);
         string host = File.ReadAllText(Path.Combine(_folder, "Game", hostFile));
-        // The packages were added and the host rewritten for them: Shapes' HiDef line, or raylib's ShadowDusk call.
-        (host.Contains("GraphicsProfile.HiDef") || host.Contains("GumUI.UseShadowDusk();")).ShouldBeTrue();
-        host.Contains("UseShadowDusk").ShouldBe(expectsCall);
+        // Every ShadowDusk package sets itself up (#9367, #9366), so adding it writes no call into the host.
+        add.Added.ShouldContain(shadowDuskPackage);
+        host.ShouldNotContain("UseShadowDusk");
         host.ShouldNotContain("UseShapes");
         host.ShouldNotContain("UseKernSmith");
         host.ShouldNotContain("UseExpressions");
@@ -83,8 +84,13 @@ public class NewProjectDialogShadowDuskHostTests : IDisposable
 
     private class OkAdd : IPackageAddRunner
     {
-        public Task<RestoreResult> AddAsync(string csprojPath, string packageId, Action<string>? onOutputLine, CancellationToken cancellationToken) =>
-            Task.FromResult(new RestoreResult { Status = RestoreStatus.Succeeded, ExitCode = 0 });
+        public List<string> Added { get; } = new List<string>();
+
+        public Task<RestoreResult> AddAsync(string csprojPath, string packageId, Action<string>? onOutputLine, CancellationToken cancellationToken)
+        {
+            Added.Add(packageId);
+            return Task.FromResult(new RestoreResult { Status = RestoreStatus.Succeeded, ExitCode = 0 });
+        }
     }
 
     private class OkCodegen : Gum.ProjectServices.CodeGeneration.IHeadlessCodegenRunner

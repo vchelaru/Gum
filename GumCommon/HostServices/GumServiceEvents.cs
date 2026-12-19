@@ -8,8 +8,9 @@ namespace Gum;
 /// Lifecycle hooks a GumService raises so an optional package can set itself up without a call in game code. They are
 /// static so a package can subscribe before any service exists (from a module initializer), and they fire on every
 /// Initialize and Uninitialize, so a package that tears down on <see cref="AddUninitializing"/> is set up again by the
-/// next Initialize. Raised by the MonoGame, KNI, FNA and raylib GumService; the Skia services raise only
-/// <see cref="AddInitializing"/>, the one hook a package that supports Skia (Gum.Expressions) needs.
+/// next Initialize. Raised by the MonoGame, KNI, FNA and raylib GumService; the Skia services raise
+/// <see cref="AddInitializing"/> and <see cref="AddUninitializing"/> (always as the last service), the hooks the packages
+/// that support Skia (Gum.Expressions, ShadowDusk) need.
 /// </summary>
 /// <remarks>
 /// Each handler carries an order (see <see cref="GumAddOnOrder"/>). <see cref="AddGraphicsDeviceReady"/> handlers run
@@ -149,7 +150,7 @@ public static class GumServiceEvents
 /// </summary>
 public static class GumAddOnOrder
 {
-    /// <summary>Gum.MonoGame/KNI/FNA.ShadowDusk: wraps the shader resolver registered before it, so it goes first.</summary>
+    /// <summary>The ShadowDusk packages (MonoGame, KNI, FNA, raylib, SkiaSharp): wrap the shader resolver registered before them, so they go first.</summary>
     public const int ShadowDusk = 100;
     /// <summary>Gum.Shapes.MonoGame/KNI: shape runtime types and the Apos.Shapes renderer.</summary>
     public const int Shapes = 200;

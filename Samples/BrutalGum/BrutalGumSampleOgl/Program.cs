@@ -38,15 +38,16 @@ try
 
     GumService GumUI = GumService.Default;
 
+    // ShadowDusk (Gum.SkiaSharp.ShadowDusk) sets itself up when Initialize runs and wraps the resolver registered
+    // before it: it reads .fx and .slang files and passes .sksl to this one. So this is assigned before Initialize.
+    SkiaGum.CustomSetPropertyOnRenderable.RenderTargetEffectResolver =
+        SilkNetGum.Screens.RenderTargetShaderScreen.CompileEffectFromFile;
     GumUI.Initialize(window, "Content/GumProject/GumProject.gumx");
 #if DEBUG
     // Plays an NDJSON script when launched with --gum-automation <script>; null otherwise.
     // Automation/smoke.ndjson has the launch command; GumAutomationHost documents the flags.
     Gum.Automation.GumAutomationHost? automation = Gum.Automation.GumAutomationHost.FromArgs(args, window);
 #endif
-    SkiaGum.CustomSetPropertyOnRenderable.RenderTargetEffectResolver =
-        SilkNetGum.Screens.RenderTargetShaderScreen.CompileEffectFromFile;
-    GumUI.UseShadowDusk();
     GumUI.UseKeyboardDefaults();
     GumUI.UseGamepadDefaults();
 

@@ -292,13 +292,6 @@ public partial class CustomSetPropertyOnRenderable
 
     private static readonly global::Gum.ShaderResolverSlot<object> _renderTargetEffectResolvers = new global::Gum.ShaderResolverSlot<object>();
 
-    // The raylib package still needs UseShadowDusk(); the MonoGame, KNI and FNA packages set themselves up (#9367).
-#if RAYLIB
-    private const bool ShadowDuskNeedsUseCall = true;
-#else
-    private const bool ShadowDuskNeedsUseCall = false;
-#endif
-
 #if RAYLIB
     private const string ShadowDuskPackageId = "Gum.raylib.ShadowDusk";
 #elif KNI
@@ -589,7 +582,7 @@ public partial class CustomSetPropertyOnRenderable
         // runtime, or their own, e.g. Raylib.LoadShader on raylib).
         if (!_renderTargetEffectResolvers.HasResolver)
         {
-            string noResolverMessage = ShaderResolverRequirement.BuildNoResolverMessage(value, graphicalUiElement.Tag, ShadowDuskPackageId, ShadowDuskNeedsUseCall);
+            string noResolverMessage = ShaderResolverRequirement.BuildNoResolverMessage(value, graphicalUiElement.Tag, ShadowDuskPackageId);
             if (GraphicalUiElement.MissingFileBehavior == MissingFileBehavior.ThrowException)
             {
                 throw new System.IO.FileNotFoundException(noResolverMessage);
@@ -661,7 +654,7 @@ public partial class CustomSetPropertyOnRenderable
             {
                 // The resolver returned nothing without throwing (the ShadowDusk loaders throw when they
                 // fail), so no resolver in the chain handled the file.
-                message += "\n" + ShaderResolverRequirement.BuildDeclinedHint(ShadowDuskPackageId, ShadowDuskNeedsUseCall);
+                message += "\n" + ShaderResolverRequirement.BuildDeclinedHint(ShadowDuskPackageId);
             }
             if (GraphicalUiElement.MissingFileBehavior == MissingFileBehavior.ThrowException)
             {

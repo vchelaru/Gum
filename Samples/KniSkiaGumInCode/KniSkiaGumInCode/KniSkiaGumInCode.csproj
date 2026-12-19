@@ -33,7 +33,7 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\..\..\Runtimes\KniSkiaGum\KniSkiaGum.csproj" />
-		<!-- Lets SourceShaderFile load .slang files by converting them to SkSL (UseShadowDusk()). -->
+		<!-- Lets SourceShaderFile load .slang files by converting them to SkSL (sets itself up, see the import at the end). -->
 		<ProjectReference Include="..\..\..\Runtimes\SkiaGum.ShadowDusk\SkiaGum.ShadowDusk.csproj" />
 	</ItemGroup>
 
@@ -82,4 +82,7 @@
 		</None>
 	</ItemGroup>
 
+  <!-- A ProjectReference does not import the ShadowDusk package's buildTransitive targets, so import the part that
+       adds its module initializer here; a game referencing the NuGet package gets it automatically (#9366). -->
+  <Import Project="..\..\..\Runtimes\GumShadowDusk\build\GumShadowDusk.AutoRegister.targets" />
 </Project>

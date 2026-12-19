@@ -55,7 +55,7 @@ void main()
         return conversion.Value;
     });
 
-    private static void DrawOnce()
+    internal static void DrawOnce()
     {
         BeginDrawing();
         GumService.Default.Draw();
@@ -64,7 +64,7 @@ void main()
 
     // Builds a solid-red inner render target nested inside a readable outer render target and
     // returns both. Sampling the outer's center reads whatever the inner composited into it.
-    private static (ContainerRuntime outer, ContainerRuntime inner) BuildNestedRedRenderTarget()
+    internal static (ContainerRuntime outer, ContainerRuntime inner) BuildNestedRedRenderTarget()
     {
         ContainerRuntime outer = new();
         outer.X = 0;
@@ -691,7 +691,7 @@ float4 MainPS(VertexShaderOutput input) : COLOR0
 }
 ";
 
-    private const string GrayscaleFx = @"
+    internal const string GrayscaleFx = @"
 Texture2D SpriteTexture;
 
 sampler2D SpriteTextureSampler = sampler_state
@@ -722,7 +722,7 @@ technique SpriteDrawing
 };
 ";
 
-    private static void AssertCenterIsGray(string shaderPath)
+    internal static void AssertCenterIsGray(string shaderPath)
     {
         (ContainerRuntime outer, ContainerRuntime inner) = BuildNestedRedRenderTarget();
         try
@@ -753,7 +753,7 @@ technique SpriteDrawing
         string shaderPath = WriteTempShader(source, extension);
         try
         {
-            Gum.GumService.Default.UseShadowDusk();
+            Gum.GumServiceShadowDuskExtensions.Install();
 
             AssertCenterIsGray(shaderPath);
         }
@@ -771,7 +771,7 @@ technique SpriteDrawing
         try
         {
             CustomSetPropertyOnRenderable.RenderTargetEffectResolver = path => LoadShader(null, path);
-            Gum.GumService.Default.UseShadowDusk();
+            Gum.GumServiceShadowDuskExtensions.Install();
 
             AssertCenterIsGray(shaderPath);
         }
@@ -788,7 +788,7 @@ technique SpriteDrawing
         string shaderPath = WriteTempShader("this is not a shader", ".slang");
         try
         {
-            Gum.GumService.Default.UseShadowDusk();
+            Gum.GumServiceShadowDuskExtensions.Install();
 
             InvalidOperationException exception = Should.Throw<InvalidOperationException>(
                 () => CustomSetPropertyOnRenderable.RenderTargetEffectResolver!(shaderPath));
@@ -813,7 +813,7 @@ technique SpriteDrawing
         Shader changed = default;
         try
         {
-            Gum.GumService.Default.UseShadowDusk();
+            Gum.GumServiceShadowDuskExtensions.Install();
             first = (Shader)CustomSetPropertyOnRenderable.RenderTargetEffectResolver!(shaderPath)!;
             Shader second = (Shader)CustomSetPropertyOnRenderable.RenderTargetEffectResolver!(shaderPath)!;
 
@@ -844,7 +844,7 @@ technique SpriteDrawing
         (ContainerRuntime outer, ContainerRuntime inner) = BuildNestedRedRenderTarget();
         try
         {
-            Gum.GumService.Default.UseShadowDusk();
+            Gum.GumServiceShadowDuskExtensions.Install();
             Shader held = (Shader)CustomSetPropertyOnRenderable.RenderTargetEffectResolver!(shaderPath)!;
 
             for (int edit = 1; edit <= 2; edit++)
@@ -873,7 +873,7 @@ technique SpriteDrawing
         }
     }
 
-    private static string WriteTempShader(string source, string extension = ".fs")
+    internal static string WriteTempShader(string source, string extension = ".fs")
     {
         string path = Path.Combine(Path.GetTempPath(), "GumRaylibShaderTest_" + Guid.NewGuid().ToString("N") + extension);
         File.WriteAllText(path, source);

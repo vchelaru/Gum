@@ -15,7 +15,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\GumCommon\GumCommon.csproj" />
     <ProjectReference Include="..\..\Runtimes\RaylibGum\RaylibGum.csproj" />
-    <!-- Converts Outline.slang to a raylib GLSL fragment shader at runtime (GumService.UseShadowDusk). -->
+    <!-- Converts Outline.slang to a raylib GLSL fragment shader at runtime (sets itself up, see the import at the end). -->
     <ProjectReference Include="..\..\Runtimes\RaylibGum.ShadowDusk\RaylibGum.ShadowDusk.csproj" />
     <ProjectReference Include="..\..\Integrations\KernSmith\KernSmith.RaylibGum\KernSmith.RaylibGum.csproj" />
   </ItemGroup>
@@ -68,4 +68,8 @@
 
   <!-- A ProjectReference does not import a package's buildTransitive targets; this adds KernSmith's self-setup (#9366). -->
   <Import Project="..\..\Integrations\KernSmith\build\KernSmithGum.AutoRegister.targets" />
+
+  <!-- A ProjectReference does not import the ShadowDusk package's buildTransitive targets, so import the part that
+       adds its module initializer here; a game referencing the NuGet package gets it automatically (#9366). -->
+  <Import Project="..\..\Runtimes\GumShadowDusk\build\GumShadowDusk.AutoRegister.targets" />
 </Project>

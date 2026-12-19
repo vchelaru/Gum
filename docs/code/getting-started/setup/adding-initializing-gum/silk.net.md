@@ -77,6 +77,13 @@ To link an extra from [Optional Extras](#optional-extras), add its project inste
 * ShadowDusk: \<Gum Root>/Runtimes/SkiaGum.ShadowDusk/SkiaGum.ShadowDusk.csproj
 * Expressions: \<Gum Root>/Runtimes/GumExpressions/GumExpressions.csproj
 
+A project reference does not apply a package's build files, so the game `.csproj` also imports the targets file of each linked extra that sets itself up:
+
+```xml
+<Import Project="..\Gum\Runtimes\GumShadowDusk\build\GumShadowDusk.AutoRegister.targets" />
+<Import Project="..\Gum\Runtimes\GumExpressions\build\Gum.Expressions.targets" />
+```
+
 To create a project that already references Gum source, run [`gumcli new MyGame -p silknet --source-linked`](../../../../cli/new.md#linking-to-gum-source).
 
 ## Initializing Gum
@@ -156,7 +163,7 @@ Each extra is a separate package. Add the package, then add its line right after
 
 | Extra | Package | Line after `Initialize` |
 | --- | --- | --- |
-| [ShadowDusk](../../../standard-visuals/containerruntime.md#render-target-shaders-on-skiasharp): `.fx` and `.slang` shader files (without it, `SourceShaderFile` loads `.sksl` only) | `Gum.SkiaSharp.ShadowDusk` | `GumUI.UseShadowDusk();` |
+| [ShadowDusk](../../../standard-visuals/containerruntime.md#render-target-shaders-on-skiasharp): `.fx` and `.slang` shader files (without it, `SourceShaderFile` loads `.sksl` only) | `Gum.SkiaSharp.ShadowDusk` | none, the package sets itself up |
 | [Expressions](../../../styling/runtime-variable-references.md): arithmetic in variable references | `Gum.Expressions` | none, the package sets itself up |
 | [Themes](../../../styling/themes/README.md): restyles Forms controls created in code | One package per theme, such as `Gum.Themes.DarkPro.Skia` | `Gum.Themes.DarkPro.DarkProTheme.Apply();` |
 

@@ -6,7 +6,7 @@ namespace Gum;
 /// <summary>
 /// The built-in <c>Use...</c> and <c>Enable...</c> calls of every Skia host. Each is generic over the service type and returns
 /// it, so the host's own <c>GumService</c> flows through a chain
-/// (<c>GumUI.EnableExpandToWindow().UseKeyboardDefaults().UseShadowDusk()</c>) and the add-on calls that
+/// (<c>GumUI.EnableExpandToWindow().UseKeyboardDefaults().UseGamepadDefaults()</c>) and the add-on calls that
 /// follow still bind. They are extensions, not instance members, because an instance member declared on
 /// <see cref="GumServiceSkiaBase"/> could only return that base type.
 /// </summary>

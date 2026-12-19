@@ -111,6 +111,13 @@ To link an extra from [Optional Extras](brutal.md#optional-extras), add its proj
 * ShadowDusk: \<Gum Root>/Runtimes/SkiaGum.ShadowDusk/SkiaGum.ShadowDusk.csproj
 * Expressions: \<Gum Root>/Runtimes/GumExpressions/GumExpressions.csproj
 
+A project reference does not apply a package's build files, so the game `.csproj` also imports the targets file of each linked extra that sets itself up:
+
+```xml
+<Import Project="..\Gum\Runtimes\GumShadowDusk\build\GumShadowDusk.AutoRegister.targets" />
+<Import Project="..\Gum\Runtimes\GumExpressions\build\Gum.Expressions.targets" />
+```
+
 ## Initializing Gum
 
 Pass the window to `Initialize`. For Vulkan, also pass the Vulkan objects you created, which Gum builds its Skia context and swapchain on.
@@ -423,7 +430,7 @@ Each extra is a separate package. Add the package, then add its line right after
 
 | Extra                                                                                                                           | Package                                                                            | Line after `Initialize`                    |
 | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------ |
-| [ShadowDusk](../../../standard-visuals/containerruntime.md#render-target-shaders-on-skiasharp): `.fx` and `.slang` shader files | `Gum.SkiaSharp.ShadowDusk`                                                         | `GumUI.UseShadowDusk();`                   |
+| [ShadowDusk](../../../standard-visuals/containerruntime.md#render-target-shaders-on-skiasharp): `.fx` and `.slang` shader files | `Gum.SkiaSharp.ShadowDusk`                                                         | none, the package sets itself up           |
 | [Expressions](../../../styling/runtime-variable-references.md): arithmetic in variable references                               | `Gum.Expressions`                                                                  | none, the package sets itself up           |
 | [Themes](../../../styling/themes/): restyles Forms controls created in code                                                     | One package per theme, such as `Gum.Themes.DarkPro.Skia` | `Gum.Themes.DarkPro.DarkProTheme.Apply();` |
 

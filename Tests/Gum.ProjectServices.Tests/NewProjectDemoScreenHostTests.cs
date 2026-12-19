@@ -258,7 +258,9 @@ public class NewProjectDemoScreenHostTests : IDisposable
     [InlineData(HostPlatform.Raylib)]
     [InlineData(HostPlatform.SilkNet)]
     [InlineData(HostPlatform.Stride)]
-    public void TablePackages_AllHaveAnInitLine(HostPlatform platform)
+    // Every recommended package sets itself up through its buildTransitive targets (#9367, #9366), so each has the targets a
+    // source-linked project imports instead, and the host calls none of them.
+    public void TablePackages_AllSetThemselvesUp(HostPlatform platform)
     {
         (NewProjectService service, ResolvedNewProject resolved, NewProjectFilesResult files) = Create(platform, packages: true);
 
@@ -267,16 +269,9 @@ public class NewProjectDemoScreenHostTests : IDisposable
         string host = ReadHost(platform);
         foreach (string package in resolved.RecommendedPackages)
         {
-            IReadOnlyList<string> lines = PlatformHostContent.GetInitLines(new[] { package }, PlatformHostContent.GetGumReceiver(platform));
-            if (RecommendedPackages.GetSourceImport(package) != null)
-            {
-                // Sets itself up through its buildTransitive targets, so the host makes no call (#9367, #9366).
-                lines.ShouldBeEmpty(package);
-                continue;
-            }
-
-            host.ShouldContain(lines.Single(), customMessage: package);
+            RecommendedPackages.GetSourceImport(package).ShouldNotBeNull(package);
         }
+        host.ShouldNotContain("UseShadowDusk");
     }
 
     [Fact]
@@ -481,13 +476,7 @@ public class NewProjectDemoScreenHostTests : IDisposable
         }
 
         List<string> expected = new() { "Initialize", "UseKeyboardDefaults", "UseGamepadDefaults" };
-        IReadOnlyList<string> added = packages ? RecommendedPackages.For(platform) : Array.Empty<string>();
-        // The MonoGame and KNI ShadowDusk packages set themselves up (#9367), as do Gum.Shapes, KernSmith and Gum.Expressions
-        // (#9366); the other ShadowDusk packages still need the call.
-        if (added.Any(package => package.Contains("ShadowDusk") && package is not ("Gum.MonoGame.ShadowDusk" or "Gum.KNI.ShadowDusk")))
-        {
-            expected.Add("UseShadowDusk");
-        }
+        // Every add-on package sets itself up from the package reference (#9367, #9366), so the host calls none of them.
         if (platform != HostPlatform.Stride)
         {
             // Stride drives Update and Draw itself, so its host calls neither.
