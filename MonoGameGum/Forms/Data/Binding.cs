@@ -230,6 +230,191 @@ public class Binding(string path)
     /// For example, "{0:C}" formats a number as currency, or "{0:MM/dd/yyyy}" formats a DateTime.
     /// </summary>
     public string? StringFormat { get; init; }
+
+    /// <summary>
+    /// The typed getter and setter of a SetBinding overload that takes delegates, which replace the reflection
+    /// read and write of <see cref="Path"/>. Null for every other binding.
+    /// </summary>
+    internal CompiledBindingSource? CompiledSource { get; init; }
+}
+
+/// <summary>
+/// Reads and writes a binding's source through typed delegates instead of reflection. The binding's
+/// <see cref="Binding.Path"/> still names the member, for matching PropertyChanged.
+/// </summary>
+internal abstract class CompiledBindingSource
+{
+    public abstract Type ValueType { get; }
+
+    public abstract bool CanWrite { get; }
+
+    /// <summary>Reads the source, or returns <see cref="GumProperty.UnsetValue"/> when the root is not the view model type.</summary>
+    public abstract object? Read(object root);
+
+    public abstract void Write(object root, object? value);
+
+    /// <summary>
+    /// A writer that sets the target property from the getter without boxing, or null when the property's type is
+    /// not the getter's type or it has no setter.
+    /// </summary>
+    public abstract CompiledTargetWriter? CreateTargetWriter(object target, PropertyInfo targetProperty);
+
+    /// <summary>
+    /// The binding a delegate SetBinding overload sets. Without a setter it is OneWay, since nothing could write the
+    /// source; with one the target's default mode applies.
+    /// </summary>
+    public static Binding CreateBinding<TVm, TValue>(string vmProperty, Func<TVm, TValue> getter,
+        Action<TVm, TValue>? setter)
+    {
+        CompiledBindingSource<TVm, TValue> source = new(getter, setter);
+        return setter is null
+            ? new Binding(vmProperty) { Mode = BindingMode.OneWay, CompiledSource = source }
+            : new Binding(vmProperty) { CompiledSource = source };
+    }
+
+    /// <summary>
+    /// The member path of a getter's source text that is a plain member access, such as "v =&gt; v.Score" or
+    /// "static (Vm v) =&gt; v.Child.Value". Throws for anything else, since only the explicit-name overload can tell
+    /// which PropertyChanged a cast, a call or a format depends on.
+    /// </summary>
+    public static string GetPathFromGetterText(string? getterText)
+    {
+        string? path = TryGetPathFromGetterText(getterText);
+        if (path is null)
+        {
+            throw new ArgumentException(
+                $"The getter '{getterText}' is not a plain member access such as v => v.Score, so the view model " +
+                "member to watch cannot be read from it. Pass the member name: SetBinding(uiProperty, " +
+                "nameof(Vm.Score), getter).", "getter");
+        }
+        return path;
+    }
+
+    private static string? TryGetPathFromGetterText(string? getterText)
+    {
+        if (getterText is null)
+        {
+            return null;
+        }
+        string text = getterText.Trim();
+        if (text.StartsWith("static ", StringComparison.Ordinal))
+        {
+            text = text.Substring("static ".Length).TrimStart();
+        }
+        int arrow = text.IndexOf("=>", StringComparison.Ordinal);
+        if (arrow < 0)
+        {
+            return null;
+        }
+
+        // "v", "(v)" or "(Vm v)": the parameter is the last word.
+        string parameters = text.Substring(0, arrow).Trim();
+        if (parameters.StartsWith("(", StringComparison.Ordinal) && parameters.EndsWith(")", StringComparison.Ordinal))
+        {
+            parameters = parameters.Substring(1, parameters.Length - 2).Trim();
+        }
+        string[] words = parameters.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length is 0 or > 2 || !IsIdentifier(words[words.Length - 1]))
+        {
+            return null;
+        }
+        string parameter = words[words.Length - 1];
+
+        string body = text.Substring(arrow + 2).Trim();
+        if (!body.StartsWith(parameter + ".", StringComparison.Ordinal))
+        {
+            return null;
+        }
+        string path = body.Substring(parameter.Length + 1);
+        foreach (string segment in path.Split('.'))
+        {
+            if (!IsIdentifier(segment))
+            {
+                return null;
+            }
+        }
+        return path;
+    }
+
+    private static bool IsIdentifier(string text)
+    {
+        if (text.Length == 0 || char.IsDigit(text[0]))
+        {
+            return false;
+        }
+        foreach (char character in text)
+        {
+            if (!char.IsLetterOrDigit(character) && character != '_')
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+}
+
+internal abstract class CompiledTargetWriter
+{
+    /// <summary>Sets the target from the source. Returns false, setting nothing, when the root is not the view model type.</summary>
+    public abstract bool TryWrite(object root);
+}
+
+internal sealed class CompiledBindingSource<TVm, TValue> : CompiledBindingSource
+{
+    private readonly Func<TVm, TValue> _getter;
+    private readonly Action<TVm, TValue>? _setter;
+
+    public CompiledBindingSource(Func<TVm, TValue> getter, Action<TVm, TValue>? setter)
+    {
+        _getter = getter;
+        _setter = setter;
+    }
+
+    public override Type ValueType => typeof(TValue);
+
+    public override bool CanWrite => _setter is not null;
+
+    public override object? Read(object root) => root is TVm vm ? _getter(vm) : GumProperty.UnsetValue;
+
+    public override void Write(object root, object? value)
+    {
+        if (root is TVm vm && _setter is not null)
+        {
+            _setter(vm, (TValue)value!);
+        }
+    }
+
+    public override CompiledTargetWriter? CreateTargetWriter(object target, PropertyInfo targetProperty)
+    {
+        if (targetProperty.PropertyType != typeof(TValue) || targetProperty.SetMethod is not { } setMethod)
+        {
+            return null;
+        }
+        Action<TValue> setTarget = (Action<TValue>)Delegate.CreateDelegate(typeof(Action<TValue>), target, setMethod);
+        return new TargetWriter(_getter, setTarget);
+    }
+
+    private sealed class TargetWriter : CompiledTargetWriter
+    {
+        private readonly Func<TVm, TValue> _getter;
+        private readonly Action<TValue> _setTarget;
+
+        public TargetWriter(Func<TVm, TValue> getter, Action<TValue> setTarget)
+        {
+            _getter = getter;
+            _setTarget = setTarget;
+        }
+
+        public override bool TryWrite(object root)
+        {
+            if (root is not TVm vm)
+            {
+                return false;
+            }
+            _setTarget(_getter(vm));
+            return true;
+        }
+    }
 }
 
 /// <summary>

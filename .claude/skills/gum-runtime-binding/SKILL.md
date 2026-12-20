@@ -82,6 +82,10 @@ textBox.SetBinding(nameof(TextBox.Text), () => vm.Child.Text);
 
 Extension methods in `FrameworkElementExt.cs`. `BinderHelpers.ExtractPath()` walks the expression tree to produce a dotted path string, then creates a `Binding` normally. Nested paths (e.g. `vm => vm.A.B.C`) are fully supported via `PropertyPathObserver`.
 
+### 4. Compiled (typed delegates)
+
+`SetCompiledBinding(ui, vmName, getter, setter?)` and `SetCompiledBinding(ui, getter, setter?)` (instance methods on `GraphicalUiElement` and `FrameworkElement`; the short form parses the getter's `[CallerArgumentExpression]` text, plain member access only, else `ArgumentException`). They build a normal `Binding` carrying an internal `CompiledBindingSource` (`Binding.cs`): the getter/setter replace `BuildGetter`/`BuildSetter`, the path still drives `PropertyPathObserver`. When the getter returns the target property's type, `NpcBindingExpression` writes through a closed `Action<TValue>` over the target setter (`CompiledTargetWriter`), so an update allocates nothing; any converter/format/null substitute, a LostFocus trigger or a type mismatch takes the normal boxed path. Not named `SetBinding`: a `(string, Func<TVm,TValue>)` overload would beat the existing untyped lambda calls (`SetBinding("Text", (Vm v) => v.Name)`) at compile time. Without a setter the binding is explicit OneWay. Tests: `CompiledBindingTests`.
+
 ## Index-Based Binding
 
 Paths support integer indexer access via `[N]` syntax. Works in string paths, Binding objects, and lambdas:
@@ -148,7 +152,7 @@ Only the default mode (above) and `UpdateSourceTrigger.LostFocus`, which never f
 
 **A `Nullable<T>` source or target converts as its `T`** (`NpcBindingExpression.TryConvert`, the one conversion both binding systems use). Empty text is not null: it writes null only when it equals the binding's `TargetNullValue`, otherwise it is a failed conversion that leaves the source unchanged. Tests: `NullableNumberWriteBackTests`.
 
-**A bound target (Forms control or visual) resets when an attached BindingContext becomes null.** `NpcBindingExpression.ResetTarget` shows `FallbackValue`, else the value the property held before it was first bound (`UnboundTargetValue`, kept per property by `PropertyRegistry` across rebinds; `ClearBinding` restores it too); OneWayToSource and BindingContext targets are skipped, and binding before any context resets nothing. Visual (GUE) bindings keep their last value. Tests: `BindingContextNullResetTests`, whose expected values go through `ContextResetExpectation`.
+**A bound target (Forms control or visual) resets when an attached BindingContext becomes null.** `NpcBindingExpression.ResetTarget` shows `FallbackValue`, else the value the property held before it was first bound (`UnboundTargetValue`, kept per property by `PropertyRegistry` across rebinds; `ClearBinding` restores it too); OneWayToSource and BindingContext targets are skipped, and binding before any context resets nothing. Visuals reset the same way (`CompiledBindingTests`). Tests: `BindingContextNullResetTests`, whose expected values go through `ContextResetExpectation`.
 
 **A focused TextBox/PasswordBox with the PropertyChanged trigger is not rewritten mid-typing.** A source value raised during its own edit is deferred (`_hasDeferredTargetUpdate`) and shown on `LostFocus` or `EditCommitted`. Tests: `TextBoxPropertyChangedEditTests`.
 

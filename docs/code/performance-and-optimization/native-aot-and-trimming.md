@@ -65,6 +65,26 @@ scoreText.SetBinding<HudViewModel>(
 
 The string overloads still compile and still work in a non-trimmed build, but each one produces an `IL2026` warning on publish naming the exact call site. Treat those warnings as a to-do list. See [Lambda Binding](../binding-viewmodels/advanced-binding-options.md) for the full comparison.
 
+String and lambda bindings run the same code after `SetBinding`. Under Native AOT that code reads the view model through an interpreted expression tree, which is slow. A [compiled binding](../binding-viewmodels/advanced-binding-options.md#compiled-binding) reads it through your getter instead:
+
+```csharp
+// Initialize
+scoreText.SetCompiledBinding(nameof(scoreText.X), nameof(HudViewModel.Score),
+    (HudViewModel vm) => (float)vm.Score);
+```
+
+Measured cost of one view model change, a `TextRuntime` bound to an `int` property:
+
+| Binding | JIT bytes | JIT time | Native AOT bytes | Native AOT time |
+|---|---|---|---|---|
+| String or lambda to `Text` | 64 | 230 to 260 ns | 312 | 1,100 to 1,300 ns |
+| Compiled to `Text`, getter `vm.Score.ToString()` | 40 | 190 ns | 40 | 430 ns |
+| String or lambda to `X` | 48 | 105 to 115 ns | 280 | 720 to 800 ns |
+| Compiled to `X`, getter returns `int` | 48 | 105 to 120 ns | 128 | 480 to 560 ns |
+| Compiled to `X`, getter returns `float` | 0 | 50 ns | 0 | 120 ns |
+
+The 40 bytes on `Text` is the new string. A getter that returns a different type than the target property still converts through a boxed value, so return the property's type for zero allocations. Setting up one binding costs about the same for every form, 1.3 to 2 KB (up to 3.5 KB for the short form that reads the name from the getter).
+
 ## Other reflection-based APIs
 
 A few APIs beyond binding also resolve a member by name at runtime. Each produces an `IL2026` warning at your call site, and each has a reflection-free alternative:

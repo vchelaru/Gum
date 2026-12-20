@@ -32,6 +32,41 @@ textBox.SetBinding(
 
 Both approaches extract the property path from the expression at call time. The resulting binding behaves identically to a string-based binding.
 
+## Compiled Binding
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source.
+{% endhint %}
+
+`SetCompiledBinding` reads the view model through a delegate you pass instead of reflection, so each update is a direct call. It works on Forms controls and visuals. When the getter returns the target property's own type, an update allocates nothing:
+
+```csharp
+// Initialize
+// Score is an int; the cast makes the getter return X's type (float)
+scoreText.SetCompiledBinding(nameof(scoreText.X), nameof(HudViewModel.Score),
+    (HudViewModel vm) => (float)vm.Score);
+```
+
+The second argument names the property whose `PropertyChanged` triggers an update. When the getter only reads that property, leave the name out and Gum reads it from the getter:
+
+```csharp
+// Initialize
+nameLabel.SetCompiledBinding(nameof(Label.Text), (PlayerViewModel vm) => vm.PlayerName);
+```
+
+This short form accepts only a plain property read such as `vm => vm.PlayerName` or `vm => vm.Stats.Name`. A getter that casts, calls a method or formats throws an `ArgumentException`, so pass the property name for those.
+
+Pass a setter to write the control's value back to the view model. Without one, the binding is one way:
+
+```csharp
+// Initialize
+nameBox.SetCompiledBinding(nameof(TextBox.Text),
+    (PlayerViewModel vm) => vm.PlayerName,
+    (vm, text) => vm.PlayerName = text);
+```
+
+`SetCompiledBinding` takes no converter or format. Format in the getter instead, for example `vm => vm.Gold.ToString("N0")`.
+
 ## Using the Binding Class
 
 A binding can also be set up using the name of the properties being bound:

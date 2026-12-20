@@ -48,6 +48,9 @@ internal class NpcBindingExpression : UntypedBindingExpression
     private bool _isPushingTextEdit;
     // The source sent a value back during that edit; shown when the edit ends.
     private bool _hasDeferredTargetUpdate;
+    // Sets the target straight from a compiled getter; LastTargetValue is not kept, since only the LostFocus
+    // trigger reads it and that trigger never gets a direct writer.
+    private readonly CompiledTargetWriter? _directTargetWriter;
 
     [UnconditionalSuppressMessage("Trimming", "IL2072",
         Justification = "Only value types reach Activator.CreateInstance here, and every value type " +
@@ -100,6 +103,20 @@ internal class NpcBindingExpression : UntypedBindingExpression
         if (Mode is BindingMode.TwoWay or BindingMode.OneWayToSource)
         {
             HookUpdateSource(binding.UpdateSourceTrigger);
+        }
+
+        // A compiled source whose value the target takes as is skips conversion and boxing. Anything that would
+        // change the value on the way (converter, format, null substitutes) goes through UpdateTarget's full path.
+        if (binding.CompiledSource is { } compiledSource &&
+            !IsBindingContextTarget &&
+            !_isLostFocusTrigger &&
+            binding.Converter is null &&
+            binding.TargetNullValue is null &&
+            binding.FallbackValue is null &&
+            (binding.StringFormat is null || TargetProperty.PropertyType != typeof(string)) &&
+            TargetProperty.PropertyType != typeof(object))
+        {
+            _directTargetWriter = compiledSource.CreateTargetWriter(target, TargetProperty);
         }
 
         if (IsBindingContextTarget)
@@ -258,6 +275,24 @@ internal class NpcBindingExpression : UntypedBindingExpression
             return;
         }
         _hasDeferredTargetUpdate = false;
+
+        if (_directTargetWriter is not null && TryGetSourceRoot(out object? root))
+        {
+            _isUpdatingTarget = true;
+            SuppressAttach = true;
+            try
+            {
+                if (_directTargetWriter.TryWrite(root))
+                {
+                    return;
+                }
+            }
+            finally
+            {
+                SuppressAttach = false;
+                _isUpdatingTarget = false;
+            }
+        }
 
         object? value = TargetProperty.Name switch
         {
