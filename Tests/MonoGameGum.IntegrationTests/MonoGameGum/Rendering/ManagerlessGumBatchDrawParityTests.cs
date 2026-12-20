@@ -91,6 +91,9 @@ public class ManagerlessGumBatchDrawParityTests : BaseTestClass
 
         SystemManagers managers = SystemManagers.Default;
         Camera camera = managers.Renderer.Camera;
+        float savedZoom = camera.Zoom;
+        float savedCameraX = camera.X;
+        float savedCameraY = camera.Y;
         IInMemoryFontCreator? savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
         bool savedUseFontOversampling = TextRuntime.UseFontOversampling;
         List<Texture2D> textures = new();
@@ -112,6 +115,7 @@ public class ManagerlessGumBatchDrawParityTests : BaseTestClass
                 reference.RemoveFromRoot();
             }
 
+            // Guards against a blank-vs-blank pass: with the exact compare below, the GumBatch draw must match real content.
             CountNonBlack(expected).ShouldBeGreaterThan(0, "the reference scene must draw something");
 
             GraphicalUiElement visual = CreateScene(scene, game.GraphicsDevice, textures);
@@ -153,9 +157,9 @@ public class ManagerlessGumBatchDrawParityTests : BaseTestClass
         }
         finally
         {
-            camera.Zoom = 1;
-            camera.X = 0;
-            camera.Y = 0;
+            camera.Zoom = savedZoom;
+            camera.X = savedCameraX;
+            camera.Y = savedCameraY;
             TextRuntime.UseFontOversampling = savedUseFontOversampling;
             CustomSetPropertyOnRenderable.InMemoryFontCreator = savedCreator;
             foreach (Texture2D texture in textures)
