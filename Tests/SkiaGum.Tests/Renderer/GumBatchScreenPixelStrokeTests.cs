@@ -49,9 +49,8 @@ public class GumBatchScreenPixelStrokeTests
             root.AddChild(shape);
         }
         shape.EffectiveManagers.ShouldBeNull();
-        SystemManagers.Default.Renderer.Camera.Zoom = 2;
 
-        DrawWithGumBatch(root);
+        DrawWithGumBatchAtZoom2(root);
 
         RenderableShapeBase fillSlot = (RenderableShapeBase)shape.RenderableComponent;
         RenderableShapeBase strokeSlot = (RenderableShapeBase)fillSlot.Children[0];
@@ -77,19 +76,39 @@ public class GumBatchScreenPixelStrokeTests
             shape = rounded;
         }
         fillSlot = (RoundedRectangle)shape.RenderableComponent;
-        SystemManagers.Default.Renderer.Camera.Zoom = 2;
 
-        DrawWithGumBatch(shape);
+        DrawWithGumBatchAtZoom2(shape);
 
         fillSlot.CornerRadius.ShouldBe(4f);
     }
 
-    private static void DrawWithGumBatch(GraphicalUiElement root)
+    [Fact]
+    public void GumBatchDraw_AntialiasedCircleWithoutManagers_OverlapsFillBySeamOfOneScreenPixel()
     {
-        GumBatch gumBatch = new();
-        gumBatch.Begin();
-        gumBatch.Draw(root);
-        gumBatch.End();
+        using SKSurface surface = CreateInitializedSurface(64);
+        CircleRuntime circle = new() { StrokeWidth = 4, IsAntialiased = true };
+
+        DrawWithGumBatchAtZoom2(circle);
+
+        // The fill overlaps the stroke by one screen pixel, 1 / zoom in world units: 4 - 0.5.
+        ((Circle)circle.RenderableComponent).FillRadiusInset.ShouldBe(3.5f);
+    }
+
+    private static void DrawWithGumBatchAtZoom2(GraphicalUiElement root)
+    {
+        Camera camera = SystemManagers.Default.Renderer.Camera;
+        camera.Zoom = 2;
+        try
+        {
+            GumBatch gumBatch = new();
+            gumBatch.Begin();
+            gumBatch.Draw(root);
+            gumBatch.End();
+        }
+        finally
+        {
+            camera.Zoom = 1;
+        }
     }
 
     private static SKSurface CreateInitializedSurface(int size)
