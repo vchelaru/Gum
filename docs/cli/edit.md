@@ -40,7 +40,7 @@ Applies a list of changes from a JSON file to a project and saves it in the same
 { "op": "setVariable", "element": "Text", "name": "Red", "value": 255, "state": "Gold", "category": "ColorCategory" }
 ```
 
-A standard element has no instances or custom variables, so `setVariableReferences` takes no `instance` on one, and the other operations that take an `element` fail on one and name the Screen or Component to use instead. A standard element cannot be added or removed.
+A standard element has no instances or custom variables, so `setVariableReferences` takes no `instance` on one, and the other operations that take an `element` fail on one and name the Screen or Component to use instead. A standard element cannot be added; `removeStandard` removes one.
 
 ### addScreen and addComponent
 
@@ -152,6 +152,14 @@ The remove operations take out what the tool's delete commands take out, includi
 ```
 
 Removes the element from the project and deletes its file, like the tool's delete with **Delete file** checked. A removed component is also dropped from the project's favorites. `name` includes the folder. A component that another element still uses, as an instance or as its base type, cannot be removed: the edit fails and reports what uses it.
+
+### removeStandard
+
+```json
+{ "op": "removeStandard", "name": "Polygon" }
+```
+
+Removes a standard element such as `Polygon` from the project and deletes its file. The tool cannot remove a standard element. As with a component, the edit fails while an instance or a component still uses the standard, for example a component whose base type is `Container`. A Screen or Component name fails and names `removeScreen` or `removeComponent`.
 
 ### removeBehavior
 

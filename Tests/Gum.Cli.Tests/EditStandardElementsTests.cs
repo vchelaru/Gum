@@ -262,4 +262,59 @@ public class EditStandardElementsTests : BaseTestClass
         text.Categories.ShouldNotContain(item => item.Name == "ColorCategory");
         text.AllStates.SelectMany(item => item.Variables).ShouldNotContain(item => item.Name == "ColorCategoryState");
     }
+
+    [Fact]
+    public void Edit_RemoveStandard_Unused_RemovesItsReferenceAndFile()
+    {
+        string projectPath = CreateEmptyProject();
+        string polygonFile = Path.Combine(Path.GetDirectoryName(projectPath)!, "Standards", "Polygon.gutx");
+        File.Exists(polygonFile).ShouldBeTrue();
+
+        CliTestHelper result = Edit(projectPath, """
+            { "version": 1, "operations": [ { "op": "removeStandard", "name": "Polygon" } ] }
+            """);
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        GumProjectSave project = new ProjectLoader().Load(projectPath).Project!;
+        project.StandardElements.ShouldNotContain(item => item.Name == "Polygon");
+        project.StandardElementReferences.ShouldNotContain(item => item.Name == "Polygon");
+        project.StandardElements.ShouldContain(item => item.Name == "Text");
+        File.Exists(polygonFile).ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData("""{ "op": "addComponent", "name": "Panel", "baseType": "Container" }""", "Container", "has a base type of \"Container\" which does not exist")]
+    [InlineData("""{ "op": "addComponent", "name": "Panel" }, { "op": "addInstance", "element": "Panel", "name": "Label", "type": "Text" }""", "Text", "references \"Text\" which is an invalid element")]
+    public void Edit_RemoveStandard_StillUsed_FailsAndWritesNothing(string useOperations, string standard, string expectedError)
+    {
+        string projectPath = CreateEmptyProject();
+        Edit(projectPath, $$"""{ "version": 1, "operations": [ {{useOperations}} ] }""").ExitCode.ShouldBe(0);
+        string standardFile = Path.Combine(Path.GetDirectoryName(projectPath)!, "Standards", standard + ".gutx");
+        string projectBefore = File.ReadAllText(projectPath);
+
+        CliTestHelper result = Edit(projectPath, $$"""
+            { "version": 1, "operations": [ { "op": "removeStandard", "name": "{{standard}}" } ] }
+            """);
+
+        result.ExitCode.ShouldBe(1);
+        (result.StandardOutput + result.StandardError).ShouldContain(expectedError);
+        File.ReadAllText(projectPath).ShouldBe(projectBefore);
+        File.Exists(standardFile).ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("addComponent", "removeComponent")]
+    [InlineData("addScreen", "removeScreen")]
+    public void Edit_RemoveStandard_NamingAScreenOrComponent_NamesTheRightOp(string addOp, string rightOp)
+    {
+        string projectPath = CreateEmptyProject();
+        Edit(projectPath, $$"""{ "version": 1, "operations": [ { "op": "{{addOp}}", "name": "Panel" } ] }""").ExitCode.ShouldBe(0);
+
+        CliTestHelper result = Edit(projectPath, """
+            { "version": 1, "operations": [ { "op": "removeStandard", "name": "Panel" } ] }
+            """);
+
+        result.ExitCode.ShouldBe(1);
+        result.StandardError.ShouldContain(rightOp);
+    }
 }

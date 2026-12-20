@@ -166,7 +166,7 @@ public static class EditCommand
     {
         string directory = FileManager.GetDirectory(projectPath);
         bool isJsonFormat = GumProjectSave.IsJsonFormat(projectPath);
-        return project.Screens.Concat<ElementSave>(project.Components)
+        return project.AllElements
             .Select(element => new FilePath(directory + element.Subfolder + "/" + element.Name + "." + element.GetFileExtension(isJsonFormat)))
             .ToHashSet();
     }
