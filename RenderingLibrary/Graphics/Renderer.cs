@@ -1005,8 +1005,8 @@ public partial class Renderer : IRenderer
         // We deliberately do NOT do the IsRenderTarget rendering pass here: BeginSpriteBatch
         // has already started the outer SpriteBatch by the time we arrive, and
         // RenderToRenderTarget would change the render target and start its own SpriteBatch
-        // cycle, breaking the outer one. Render targets nested inside a GumBatch.Draw tree
-        // are not supported on this path.
+        // cycle, breaking the outer one. Callers bake render targets with PreRenderRoots before
+        // Begin; one drawn here unbaked is reported once (TryReportUnbakedGumBatchRenderTarget).
         InvokePreRenderRecursively(renderable);
 
         if (_immediateModeDrawMode == GumBatchDrawMode.Deferred)
@@ -1515,6 +1515,27 @@ public partial class Renderer : IRenderer
         return true;
     }
 
+    private bool _hasReportedUnbakedGumBatchRenderTarget;
+
+    /// <summary>
+    /// #9410: an IsRenderTarget container drawn through GumBatch that nothing baked draws an empty target.
+    /// Reports it once per Renderer through the same channel as Gum's other runtime warnings. Returns true only
+    /// for the call that reported.
+    /// </summary>
+    internal bool TryReportUnbakedGumBatchRenderTarget()
+    {
+        if (_hasReportedUnbakedGumBatchRenderTarget)
+        {
+            return false;
+        }
+
+        _hasReportedUnbakedGumBatchRenderTarget = true;
+        CustomSetPropertyOnRenderable.RaisePropertyAssignmentError(
+            "An IsRenderTarget container is being drawn through GumBatch without being baked this frame, so it draws " +
+            "empty. Call Renderer.PreRenderRoots with the roots before GumBatch.Begin.");
+        return true;
+    }
+
     // The render-target container whose subtree is being baked right now, null outside a bake.
     // A clip rectangle drawn inside the bake of a turned container is expressed in the container's
     // upright space, not in the world (#6618).
@@ -2003,12 +2024,21 @@ public partial class Renderer : IRenderer
         }
 
         // Resolved cache key — see the matching comment in RenderToRenderTarget (#3451).
+        IRenderableIpso owner = ResolveRenderTargetCacheOwner(renderable);
+        // A bake marks its owner used, so an owner still unmarked inside a GumBatch cycle was not baked since the
+        // last sweep (GumBatch cannot bake: its SpriteBatch is already open).
+        bool isUnbakedGumBatchDraw = _immediateModeDrawCountStarts.Count > 0 && !renderTargetService.IsMarkedUsed(owner);
         bool wholeBounds = BakesWholeBounds(renderable);
         var renderTarget = renderTargetService.GetRenderTargetFor(
-            InitializedGraphicsDevice, ResolveRenderTargetCacheOwner(renderable), Camera, clampToCamera: !wholeBounds);
+            InitializedGraphicsDevice, owner, Camera, clampToCamera: !wholeBounds);
 
         if (renderTarget != null)
         {
+            if (isUnbakedGumBatchDraw)
+            {
+                TryReportUnbakedGumBatchRenderTarget();
+            }
+
             DrawRenderTargetToScreen(renderable, renderTarget, wholeBounds, managers, layer);
         }
     }
