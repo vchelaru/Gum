@@ -54,6 +54,15 @@ textBox.SetBinding<MyViewModel>(
     vm => vm.PlayerName);
 ```
 
+Visuals (`GraphicalUiElement`) have the same lambda overload, so bindings on visuals can be converted too. See [Binding Visual Properties Directly](../binding-viewmodels/binding-deep-dive.md#binding-visual-properties-directly).
+
+```csharp
+// Initialize
+scoreText.SetBinding<HudViewModel>(
+    nameof(scoreText.Text),
+    vm => vm.Score);
+```
+
 The string overloads still compile and still work in a non-trimmed build, but each one produces an `IL2026` warning on publish naming the exact call site. Treat those warnings as a to-do list. See [Lambda Binding](../binding-viewmodels/advanced-binding-options.md) for the full comparison.
 
 ## Other reflection-based APIs
