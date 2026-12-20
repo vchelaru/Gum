@@ -269,6 +269,16 @@ public class FileManagerTests : IDisposable
         Path.IsPathRooted(((FileNotFoundException)ex.InnerException!).FileName).ShouldBeTrue();
     }
 
+    // The web hook reports a file the server doesn't have (a 404) as a plain IOException.
+    [Fact]
+    public void FileExists_ShouldReturnFalse_WhenCustomHookThrowsIOException()
+    {
+        FileManager.CustomGetStreamFromFile = requestedPath =>
+            throw new IOException("HTTP request failed. Status:404");
+
+        FileManager.FileExists("NotOnTheServer_" + Guid.NewGuid().ToString("N") + ".json").ShouldBeFalse();
+    }
+
     // #5225: a .gumpkg hook serves only its bundle and throws for anything else. FileExists reports a
     // loose file as existing, so GetStreamForFile must read it from disk rather than asking only the hook.
     [Fact]
