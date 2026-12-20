@@ -38,7 +38,7 @@ public class AriaSnapshotBrowserTests : IClassFixture<GumBrowserFixture>
             "<input type=text placeholder='Text Placeholder'><input type=text placeholder='Text Placeholder'>" +
             "<div role=combobox></div>" +
             // AddOnStatus (#9366), which AddOnBrowserTests checks.
-            "<div>shapes=True font=KernSmithFontCreator expressions=True</div>");
+            "<div>" + AddOnBrowserTests.ExpectedStatus + "</div>");
         _output.WriteLine("Playwright ariaSnapshot of the HTML version:");
         _output.WriteLine(await page.Locator("body").AriaSnapshotAsync());
 
