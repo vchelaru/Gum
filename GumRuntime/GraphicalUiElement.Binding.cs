@@ -493,9 +493,10 @@ public partial class GraphicalUiElement : IBindingTarget
     /// overload takes no format.</param>
     /// <param name="setter">Writes the value back for <see cref="PushValueToViewModel"/>. Without it the
     /// binding is OneWay.</param>
-    [UnconditionalSuppressMessage("Trimming", "IL2026",
-        Justification = "The getter and setter read and write the source. The name is only matched against " +
-            "PropertyChanged, and the getter references the member, so the trimmer keeps it.")]
+    [RequiresUnreferencedCode(
+        "vmProperty is still resolved by name against the BindingContext's own type to watch PropertyChanged. " +
+        "Under PublishTrimmed that member survives only if the getter or other code references it. The " +
+        "SetCompiledBinding overload without vmProperty reads the name from the getter, which references it.")]
     public void SetCompiledBinding<TVm, TValue>(string uiProperty, string vmProperty, Func<TVm, TValue> getter,
         Action<TVm, TValue>? setter = null) =>
         SetBinding(uiProperty, CompiledBindingSource.CreateBinding(vmProperty, getter, setter));
@@ -513,12 +514,12 @@ public partial class GraphicalUiElement : IBindingTarget
     /// binding is OneWay.</param>
     /// <param name="getterExpression">Filled in by the compiler with the getter's source text; leave it out.</param>
     [UnconditionalSuppressMessage("Trimming", "IL2026",
-        Justification = "The getter and setter read and write the source. The name is only matched against " +
-            "PropertyChanged, and the getter references the member, so the trimmer keeps it.")]
+        Justification = "The path is read from the getter, a plain member access, so the getter references " +
+            "every member the path names and the trimmer keeps them.")]
     public void SetCompiledBinding<TVm, TValue>(string uiProperty, Func<TVm, TValue> getter, Action<TVm, TValue>? setter = null,
         [CallerArgumentExpression(nameof(getter))] string? getterExpression = null) =>
         SetBinding(uiProperty, CompiledBindingSource.CreateBinding(
-            CompiledBindingSource.GetPathFromGetterText(getterExpression), getter, setter));
+            CompiledBindingSource.GetPathFromGetterText(getterExpression, typeof(TVm)), getter, setter));
 
     /// <summary>
     /// Removes the binding on <paramref name="uiProperty"/> and restores the value the property held before it

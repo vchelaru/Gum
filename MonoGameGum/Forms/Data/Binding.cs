@@ -277,15 +277,15 @@ internal abstract class CompiledBindingSource
     /// "static (Vm v) =&gt; v.Child.Value". Throws for anything else, since only the explicit-name overload can tell
     /// which PropertyChanged a cast, a call or a format depends on.
     /// </summary>
-    public static string GetPathFromGetterText(string? getterText)
+    public static string GetPathFromGetterText(string? getterText, Type viewModelType)
     {
         string? path = TryGetPathFromGetterText(getterText);
         if (path is null)
         {
             throw new ArgumentException(
-                $"The getter '{getterText}' is not a plain member access such as v => v.Score, so the view model " +
-                "member to watch cannot be read from it. Pass the member name: SetBinding(uiProperty, " +
-                "nameof(Vm.Score), getter).", "getter");
+                $"The getter '{getterText}' is not a plain member access such as ({viewModelType.Name} v) => v.Member, " +
+                "so the view model member to watch cannot be read from it. Pass the member name: " +
+                $"SetCompiledBinding(uiProperty, nameof({viewModelType.Name}.Member), getter).", "getter");
         }
         return path;
     }
@@ -320,7 +320,8 @@ internal abstract class CompiledBindingSource
         }
         string parameter = words[words.Length - 1];
 
-        string body = text.Substring(arrow + 2).Trim();
+        // Whitespace and line breaks may sit around each '.'; an identifier never contains any.
+        string body = RemoveWhitespace(text.Substring(arrow + 2));
         if (!body.StartsWith(parameter + ".", StringComparison.Ordinal))
         {
             return null;
@@ -334,6 +335,19 @@ internal abstract class CompiledBindingSource
             }
         }
         return path;
+    }
+
+    private static string RemoveWhitespace(string text)
+    {
+        StringBuilder builder = new(text.Length);
+        foreach (char character in text)
+        {
+            if (!char.IsWhiteSpace(character))
+            {
+                builder.Append(character);
+            }
+        }
+        return builder.ToString();
     }
 
     private static bool IsIdentifier(string text)

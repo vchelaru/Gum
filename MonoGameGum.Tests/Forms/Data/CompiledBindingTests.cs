@@ -144,12 +144,18 @@ public class CompiledBindingTests : BaseTestClass
         CountingViewModel vm = new();
         TextBox textBox = new();
         textBox.BindingContext = vm;
+        int setterCalls = 0;
         textBox.SetCompiledBinding(nameof(TextBox.Text), nameof(vm.Name), (CountingViewModel v) => v.Name,
-            (v, text) => v.Name = text);
+            (v, text) =>
+            {
+                setterCalls++;
+                v.Name = text;
+            });
 
         textBox.Text = "typed";
 
         vm.Name.ShouldBe("typed");
+        setterCalls.ShouldBe(1);
     }
 
     [Fact]
@@ -249,6 +255,21 @@ public class CompiledBindingTests : BaseTestClass
     }
 
     [Fact]
+    public void InferredName_LineBreaksAroundDots_WatchesLeaf()
+    {
+        ParentViewModel vm = new();
+        Label label = new();
+        label.BindingContext = vm;
+        label.SetCompiledBinding(nameof(Label.Text), (ParentViewModel p) => p
+            .Child
+            .Name);
+
+        vm.Child.Name = "leaf";
+
+        label.Text.ShouldBe("leaf");
+    }
+
+    [Fact]
     public void InferredName_WithSetter_WritesEditToViewModel()
     {
         CountingViewModel vm = new();
@@ -269,7 +290,7 @@ public class CompiledBindingTests : BaseTestClass
         ArgumentException exception = Should.Throw<ArgumentException>(() =>
             container.SetCompiledBinding(nameof(container.X), (CountingViewModel v) => (float)v.Value));
 
-        exception.Message.ShouldContain("nameof");
+        exception.Message.ShouldContain("SetCompiledBinding(uiProperty, nameof(CountingViewModel.Member), getter)");
     }
 
     [Fact]

@@ -54,7 +54,7 @@ The second argument names the property whose `PropertyChanged` triggers an updat
 nameLabel.SetCompiledBinding(nameof(Label.Text), (PlayerViewModel vm) => vm.PlayerName);
 ```
 
-This short form accepts only a plain property read such as `vm => vm.PlayerName` or `vm => vm.Stats.Name`. A getter that casts, calls a method or formats throws an `ArgumentException`, so pass the property name for those.
+This short form accepts only a plain property read such as `(PlayerViewModel vm) => vm.PlayerName` or `(PlayerViewModel vm) => vm.Stats.Name`. A getter that casts, calls a method or formats throws an `ArgumentException`, so pass the property name for those.
 
 Pass a setter to write the control's value back to the view model. Without one, the binding is one way:
 
@@ -65,7 +65,7 @@ nameBox.SetCompiledBinding(nameof(TextBox.Text),
     (vm, text) => vm.PlayerName = text);
 ```
 
-`SetCompiledBinding` takes no converter or format. Format in the getter instead, for example `vm => vm.Gold.ToString("N0")`.
+`SetCompiledBinding` takes no converter or format. Format in the getter instead, for example `(ShopViewModel vm) => vm.Gold.ToString("N0")`.
 
 ## Using the Binding Class
 
