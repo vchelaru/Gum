@@ -8,7 +8,7 @@ FRB2 games already reference Gum, and `FlatRedBallService.Initialize` initialize
 
 * `// Initialize` code goes in your FRB2 screen's `CustomInitialize`.
 * `// Update` code goes in your FRB2 screen's `CustomActivity`.
-* Calls to `AddToRoot()` become `Add(...)` on your FRB2 screen, as shown below.
+* Calls to `AddToRoot()` become `Add(...)` on your FRB2 screen, and `RemoveFromRoot()` becomes `Remove(...)`, as shown below.
 
 ## Creating a Gum Project
 
@@ -50,6 +50,17 @@ Add(gumScreen);
 // In your entity's CustomInitialize
 var nameLabel = new Label { Text = "Player" };
 Add(nameLabel);
+```
+
+FRB2 removes the element when the entity is destroyed.
+
+## Removing Gum Screens and Components
+
+You don't need to remove anything when you change FRB2 screens or destroy entities. To remove an element earlier, such as closing a popup, call `Remove` on the same screen or entity that added it:
+
+```csharp
+// In your FRB2 screen
+Remove(gumScreen);
 ```
 
 ## Code Generation
