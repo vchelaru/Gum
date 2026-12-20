@@ -36,13 +36,18 @@ FlatRedBallService.Default.Initialize<GameScreen>(this, new EngineInitSettings
 
 ## Showing Gum Screens and Components
 
-`Add` on an FRB2 screen shows a Gum screen or component in screen space. FRB2 removes it when the FRB2 screen ends:
+`Add` on an FRB2 screen shows a Gum screen or component in screen space. FRB2 removes it when the FRB2 screen ends. This code creates the screen by name, so it works without code generation:
 
 ```csharp
+using Gum;
+using Gum.Managers;
+
 // In your FRB2 screen's CustomInitialize
-var gumScreen = new DemoScreenGum();
+var gumScreen = ObjectFinder.Self.GetScreen("DemoScreenGum").ToGraphicalUiElement();
 Add(gumScreen);
 ```
+
+Once you set up [Code Generation](#code-generation), `new DemoScreenGum()` creates the same screen as a typed class.
 
 `Add` on an entity shows the element in world space. The element follows the entity and moves with the camera:
 
