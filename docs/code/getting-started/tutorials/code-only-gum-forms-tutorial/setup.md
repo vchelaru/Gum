@@ -23,12 +23,13 @@ Follow the setup page for your runtime through its full program, which ends with
 * [BRUTAL](../../setup/adding-initializing-gum/brutal.md)
 * [Stride](../../setup/adding-initializing-gum/stride.md)
 * [Unity](../../setup/adding-initializing-gum/unity.md)
+* [FlatRedBall 2](../../setup/adding-initializing-gum/flatredball2.md)
 
 Then return here to continue.
 
 ## Adding a StackPanel
 
-The rest of this tutorial series adds controls to a `StackPanel` named `mainPanel`. Replace the `Button` code from your setup page with the following code, placed right after `GumUI.Initialize` (in Unity, inside `Start`). `AddToRoot` makes `mainPanel` draw and receive input, along with everything added to it.
+The rest of this tutorial series adds controls to a `StackPanel` named `mainPanel`. Replace the `Button` code from your setup page with the following code, placed right after `GumUI.Initialize` (in Unity, inside `Start`; in FlatRedBall 2, in your screen's `CustomInitialize`). `AddToRoot` makes `mainPanel` draw and receive input, along with everything added to it.
 
 ```csharp
 // Initialize
