@@ -31,7 +31,10 @@ internal abstract class UntypedBindingExpression : BindingExpressionBase
     /// </summary>
     protected bool CanWriteSource => Mode is BindingMode.TwoWay or BindingMode.OneWayToSource || !Binding.IsModeSet;
     protected IBindingTarget TargetElement { get; }
-    protected Type? LeafType => PathObserver.LeafType;
+    // A compiled source is written with the getter's type, which may differ from the member's (a getter that formats).
+    protected Type? LeafType => _compiledSource is not null && PathObserver.HasResolution
+        ? _compiledSource.ValueType
+        : PathObserver.LeafType;
     protected object? CurrentRoot => PathObserver.CurrentRoot;
 
     /// <summary>
@@ -47,7 +50,8 @@ internal abstract class UntypedBindingExpression : BindingExpressionBase
 
     // A field of a struct (Vector2.X) is written on a copy that goes back through the holder's property setter, so
     // only a field of a view model object falls under "read, never written".
-    private bool IsLeafViewModelField => PathObserver.IsLeafField && !_isLeafInStruct;
+    // A compiled setter may write a field, so only a reflected field falls under it.
+    private bool IsLeafViewModelField => PathObserver.IsLeafField && !_isLeafInStruct && _compiledSource is null;
 
     private Func<object, object?>? SourceGetter { get; set; }
     private Action<object, object?>? SourceSetter { get; set; }
@@ -57,6 +61,9 @@ internal abstract class UntypedBindingExpression : BindingExpressionBase
     // since a binding that only displays the value never writes.
     private string? _unassignableStructMessage;
     private bool _isLeafInStruct;
+    private readonly CompiledBindingSource? _compiledSource;
+    private readonly Func<object, object?>? _compiledGetter;
+    private readonly Action<object, object?>? _compiledSetter;
 
     protected UntypedBindingExpression(IBindingTarget targetElement, string targetPropertyName, Binding binding)
     {
@@ -72,6 +79,13 @@ internal abstract class UntypedBindingExpression : BindingExpressionBase
 
         Binding = binding;
         Mode = binding.IsModeSet ? binding.Mode : targetElement.DefaultBindingMode;
+
+        _compiledSource = binding.CompiledSource;
+        if (_compiledSource is not null)
+        {
+            _compiledGetter = _compiledSource.Read;
+            _compiledSetter = _compiledSource.CanWrite ? _compiledSource.Write : null;
+        }
 
         PathObserver = new PropertyPathObserver(binding.Path);
         PathObserver.ValueChanged += UpdateTarget;
@@ -192,6 +206,16 @@ internal abstract class UntypedBindingExpression : BindingExpressionBase
 
         ReportMissingPathOnce(newSource);
 
+        if (_compiledSource is not null)
+        {
+            // The delegates read and write the source; the observer only matches PropertyChanged.
+            PathObserver.Attach(newSource);
+            SourceGetter = _compiledGetter;
+            SourceSetter = _compiledSetter;
+            UpdateTarget();
+            return;
+        }
+
         // OneWayToSource only writes, so a source member with no setter would leave it doing nothing. TwoWay (the
         // default mode) still shows the source value, so a get-only source keeps working in that direction.
         if (Mode is BindingMode.OneWayToSource &&
@@ -275,6 +299,13 @@ internal abstract class UntypedBindingExpression : BindingExpressionBase
         }
         return SourceGetter(bindingContext);
 
+    }
+
+    /// <summary>The object <see cref="GetSourceValue"/> reads from, or false when the path is broken.</summary>
+    protected bool TryGetSourceRoot([NotNullWhen(true)] out object? root)
+    {
+        root = SourceGetter is null || !PathObserver.HasResolution ? null : TargetElement.BindingContext;
+        return root is not null;
     }
 
     protected object? GetRootSourceValue()

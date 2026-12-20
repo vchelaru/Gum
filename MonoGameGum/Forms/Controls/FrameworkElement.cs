@@ -1673,6 +1673,46 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
     public void SetBinding(string uiProperty, string vmProperty) => SetBinding(uiProperty, new Binding(vmProperty));
 
     /// <summary>
+    /// Binds <paramref name="uiProperty"/> through typed delegates: <paramref name="getter"/> reads the view model
+    /// on every change, with no reflection or expression tree, and <paramref name="setter"/> writes edits back.
+    /// When the getter returns the property's own type, an update allocates nothing. <paramref name="vmProperty"/>
+    /// names the member whose PropertyChanged triggers an update.
+    /// </summary>
+    /// <param name="uiProperty">The property on this control to set.</param>
+    /// <param name="vmProperty">The path of the view model member, as in the string overload.</param>
+    /// <param name="getter">Reads the value to show from the BindingContext. Formatting goes here, since this
+    /// overload takes no format.</param>
+    /// <param name="setter">Writes the control's value back to the view model (TwoWay). Without it the binding is
+    /// OneWay.</param>
+    [RequiresUnreferencedCode(
+        "vmProperty is still resolved by name against the BindingContext's own type to watch PropertyChanged. " +
+        "Under PublishTrimmed that member survives only if the getter or other code references it. The " +
+        "SetCompiledBinding overload without vmProperty reads the name from the getter, which references it.")]
+    public void SetCompiledBinding<TVm, TValue>(string uiProperty, string vmProperty, Func<TVm, TValue> getter,
+        Action<TVm, TValue>? setter = null) =>
+        SetBinding(uiProperty, CompiledBindingSource.CreateBinding(vmProperty, getter, setter));
+
+    /// <summary>
+    /// Binds <paramref name="uiProperty"/> through typed delegates, as
+    /// <see cref="SetCompiledBinding{TVm, TValue}(string, string, Func{TVm, TValue}, Action{TVm, TValue}?)"/>, taking the
+    /// watched member from the getter's source text. The getter must be a plain member access such as
+    /// <c>(Vm v) =&gt; v.Name</c>; a cast, call or format throws <see cref="ArgumentException"/>, so pass the member
+    /// name to the other overload for those.
+    /// </summary>
+    /// <param name="uiProperty">The property on this control to set.</param>
+    /// <param name="getter">Reads the value from the BindingContext.</param>
+    /// <param name="setter">Writes the control's value back to the view model (TwoWay). Without it the binding is
+    /// OneWay.</param>
+    /// <param name="getterExpression">Filled in by the compiler with the getter's source text; leave it out.</param>
+    [UnconditionalSuppressMessage("Trimming", "IL2026",
+        Justification = "The path is read from the getter, a plain member access, so the getter references " +
+            "every member the path names and the trimmer keeps them.")]
+    public void SetCompiledBinding<TVm, TValue>(string uiProperty, Func<TVm, TValue> getter, Action<TVm, TValue>? setter = null,
+        [CallerArgumentExpression(nameof(getter))] string? getterExpression = null) =>
+        SetBinding(uiProperty, CompiledBindingSource.CreateBinding(
+            CompiledBindingSource.GetPathFromGetterText(getterExpression, typeof(TVm)), getter, setter));
+
+    /// <summary>
     /// Binds <paramref name="uiProperty"/> using <paramref name="binding"/>'s <see cref="Binding.Path"/>,
     /// resolved by reflection at bind time. Under <c>PublishTrimmed</c>, the bound VM member survives
     /// only if something else in the app references it directly -- prefer the lambda <c>SetBinding</c>

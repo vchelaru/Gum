@@ -279,7 +279,8 @@ public class BindablePropertyMatrixTests : BaseTestClass
             Expression.Convert(Expression.Property(parameter, "Value"), typeof(object)),
             parameter);
         MethodInfo setBinding = typeof(GraphicalUiElement).GetMethods()
-            .Single(method => method.Name == nameof(GraphicalUiElement.SetBinding) && method.IsGenericMethodDefinition)
+            .Single(method => method.Name == nameof(GraphicalUiElement.SetBinding) && method.IsGenericMethodDefinition &&
+                method.GetGenericArguments().Length == 1)
             .MakeGenericMethod(viewModelType);
         setBinding.Invoke(runtime, new object?[] { uiProperty, lambda, null });
     }

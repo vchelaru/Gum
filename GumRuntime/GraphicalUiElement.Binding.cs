@@ -482,6 +482,46 @@ public partial class GraphicalUiElement : IBindingTarget
     }
 
     /// <summary>
+    /// Binds <paramref name="uiProperty"/> through typed delegates: <paramref name="getter"/> reads the view model
+    /// on every change, with no reflection or expression tree. When it returns the property's own type (for example
+    /// <c>(Vm v) =&gt; (float)v.Score</c> for X), an update allocates nothing. <paramref name="vmProperty"/> names
+    /// the member whose PropertyChanged triggers an update.
+    /// </summary>
+    /// <param name="uiProperty">The property on this element to set.</param>
+    /// <param name="vmProperty">The path of the view model member, as in the string overload.</param>
+    /// <param name="getter">Reads the value to show from the BindingContext. Formatting goes here, since this
+    /// overload takes no format.</param>
+    /// <param name="setter">Writes the value back for <see cref="PushValueToViewModel"/>. Without it the
+    /// binding is OneWay.</param>
+    [RequiresUnreferencedCode(
+        "vmProperty is still resolved by name against the BindingContext's own type to watch PropertyChanged. " +
+        "Under PublishTrimmed that member survives only if the getter or other code references it. The " +
+        "SetCompiledBinding overload without vmProperty reads the name from the getter, which references it.")]
+    public void SetCompiledBinding<TVm, TValue>(string uiProperty, string vmProperty, Func<TVm, TValue> getter,
+        Action<TVm, TValue>? setter = null) =>
+        SetBinding(uiProperty, CompiledBindingSource.CreateBinding(vmProperty, getter, setter));
+
+    /// <summary>
+    /// Binds <paramref name="uiProperty"/> through typed delegates, as
+    /// <see cref="SetCompiledBinding{TVm, TValue}(string, string, Func{TVm, TValue}, Action{TVm, TValue}?)"/>, taking the
+    /// watched member from the getter's source text. The getter must be a plain member access such as
+    /// <c>(Vm v) =&gt; v.Score</c>; a cast, call or format throws <see cref="ArgumentException"/>, so pass the member
+    /// name to the other overload for those.
+    /// </summary>
+    /// <param name="uiProperty">The property on this element to set.</param>
+    /// <param name="getter">Reads the value from the BindingContext.</param>
+    /// <param name="setter">Writes the value back for <see cref="PushValueToViewModel"/>. Without it the
+    /// binding is OneWay.</param>
+    /// <param name="getterExpression">Filled in by the compiler with the getter's source text; leave it out.</param>
+    [UnconditionalSuppressMessage("Trimming", "IL2026",
+        Justification = "The path is read from the getter, a plain member access, so the getter references " +
+            "every member the path names and the trimmer keeps them.")]
+    public void SetCompiledBinding<TVm, TValue>(string uiProperty, Func<TVm, TValue> getter, Action<TVm, TValue>? setter = null,
+        [CallerArgumentExpression(nameof(getter))] string? getterExpression = null) =>
+        SetBinding(uiProperty, CompiledBindingSource.CreateBinding(
+            CompiledBindingSource.GetPathFromGetterText(getterExpression, typeof(TVm)), getter, setter));
+
+    /// <summary>
     /// Removes the binding on <paramref name="uiProperty"/> and restores the value the property held before it
     /// was bound. Does nothing if <paramref name="uiProperty"/> has no binding.
     /// </summary>

@@ -65,6 +65,28 @@ scoreText.SetBinding<HudViewModel>(
 
 The string overloads still compile and still work in a non-trimmed build, but each one produces an `IL2026` warning on publish naming the exact call site. Treat those warnings as a to-do list. See [Lambda Binding](../binding-viewmodels/advanced-binding-options.md) for the full comparison.
 
+String and lambda bindings run the same code after `SetBinding`. Under Native AOT that code reads the view model through an interpreted expression tree, which is slow. A [compiled binding](../binding-viewmodels/advanced-binding-options.md#compiled-binding) reads it through your getter instead:
+
+```csharp
+// Initialize
+scoreText.SetCompiledBinding(nameof(scoreText.X), nameof(HudViewModel.Score),
+    (HudViewModel vm) => (float)vm.Score);
+```
+
+Gum still looks up the named property (`Score` here) to watch its `PropertyChanged`, so this form keeps the `IL2026` warning: under trimming, the getter or other code must reference that property. The short form, `SetCompiledBinding(nameof(nameText.Text), (PlayerViewModel vm) => vm.PlayerName)`, reads the name from the getter, which references it, so it has no warning.
+
+Measured cost of one view model change, a `TextRuntime` bound to an `int` property:
+
+| Binding | JIT bytes | JIT time | Native AOT bytes | Native AOT time |
+|---|---|---|---|---|
+| String to `Text` | 64 | 250 to 255 ns | 311 | 1,097 ns |
+| Compiled to `Text`, getter `vm.Score.ToString()` | 40 | 186 to 191 ns | 40 | 431 ns |
+| String to `X` | 48 | 110 to 113 ns | 280 | 797 ns |
+| Compiled to `X`, getter returns `int` | 48 | 105 to 112 ns | 128 | 478 ns |
+| Compiled to `X`, getter returns `float` | 0 | 47 to 49 ns | 0 | 117 ns |
+
+The 40 bytes on `Text` is the new string. A getter that returns a different type than the target property still converts through a boxed value, so return the property's type for zero allocations. Setting up one binding costs about the same for every form, 1.3 to 2 KB (up to 3.5 KB for the short form that reads the name from the getter).
+
 ## Other reflection-based APIs
 
 A few APIs beyond binding also resolve a member by name at runtime. Each produces an `IL2026` warning at your call site, and each has a reflection-free alternative:
