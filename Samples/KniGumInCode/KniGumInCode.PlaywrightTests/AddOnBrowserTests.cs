@@ -10,6 +10,9 @@ namespace KniGumInCode.PlaywrightTests;
 /// </summary>
 public class AddOnBrowserTests : IClassFixture<GumBrowserFixture>
 {
+    // AriaSnapshotBrowserTests puts the same text in its HTML template.
+    public const string ExpectedStatus = "shapes=True font=KernSmithFontCreator rasterized=True expressions=True";
+
     readonly GumBrowserFixture _browser;
 
     public AddOnBrowserTests(GumBrowserFixture browser) => _browser = browser;
@@ -20,7 +23,7 @@ public class AddOnBrowserTests : IClassFixture<GumBrowserFixture>
         string? status = await _browser.Page.GumGetTextAsync("AddOnStatus", "Text");
 
         await SaveScreenshotAsync(status);
-        Assert.Equal("shapes=True font=KernSmithFontCreator rasterized=True expressions=True", status);
+        Assert.Equal(ExpectedStatus, status);
     }
 
     // GUM_SCREENSHOT_DIR keeps a labeled screenshot of the page for review.
