@@ -1031,7 +1031,7 @@ public partial class Renderer : IRenderer
             return;
         }
 
-        renderable.PreRender();
+        renderable.PreRender(OwnManagers);
 
         var children = renderable.Children;
         if (children != null)
@@ -1124,7 +1124,7 @@ public partial class Renderer : IRenderer
             if (renderable.Visible || shouldBakeRenderTarget)
             {
 
-                renderable.PreRender();
+                renderable.PreRender(OwnManagers);
 
                 if (shouldBakeRenderTarget && TryGetManualBakePlan(renderable, out ManualBakePlan plan))
                 {

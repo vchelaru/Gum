@@ -828,7 +828,7 @@ public class CircleRuntime : GraphicalUiElement, IShapeGradientProperties
     /// <summary>
     /// Width of the outline. Held on the runtime alongside <see cref="StrokeWidthUnits"/> so
     /// ScreenPixel scaling can be re-resolved against the current camera zoom each frame in
-    /// <see cref="PreRender"/>. Pushed to the stroke slot each frame; ignored by the core
+    /// <see cref="PreRender()"/>. Pushed to the stroke slot each frame; ignored by the core
     /// default (which has no stroke-width concept).
     /// </summary>
     public float StrokeWidth
@@ -850,7 +850,7 @@ public class CircleRuntime : GraphicalUiElement, IShapeGradientProperties
     /// borders, 1 px dash/gap patterns where AA bloom widens a nominal 1 px stroke).
     /// </summary>
     /// <remarks>
-    /// Pushed to both fill and stroke slots each frame in <see cref="PreRender"/> via
+    /// Pushed to both fill and stroke slots each frame in <see cref="PreRender()"/> via
     /// <see cref="IAntialiasedRenderable"/>. Visual effect requires the optional
     /// MonoGameGumShapes (Apos.Shapes) package; without it neither slot implements the
     /// interface and the value round-trips on the runtime but renders as a no-op —
@@ -1258,7 +1258,7 @@ public class CircleRuntime : GraphicalUiElement, IShapeGradientProperties
     /// it the stroke slot is <see cref="Gum.Renderables.DefaultStrokedCircleRenderable"/>
     /// (wraps <c>LineCircle</c>, no dash concept) and this setter is a visual no-op. The
     /// backing field still round-trips so user code is forward-compatible with adding the
-    /// package later. Pushed each frame in <see cref="PreRender"/> with the same ScreenPixel
+    /// package later. Pushed each frame in <see cref="PreRender()"/> with the same ScreenPixel
     /// scaling as <see cref="StrokeWidth"/>.
     /// </remarks>
     public float StrokeDashLength
@@ -1512,7 +1512,7 @@ public class CircleRuntime : GraphicalUiElement, IShapeGradientProperties
     /// Pushes the stroke width to the contained <see cref="Gum.Renderables.LineCircle"/> each
     /// frame, resolving <see cref="StrokeWidthUnits"/> against the current camera zoom so a
     /// ScreenPixel stroke holds its on-screen pixel width regardless of zoom. Mirrors the
-    /// XNALIKE <see cref="PreRender"/> above and the Rectangle/Polygon equivalents (#2757).
+    /// XNALIKE <see cref="PreRender()"/> above and the Rectangle/Polygon equivalents (#2757).
     /// raylib's <c>Renderer.Draw</c> walks the visual tree calling this before render so the
     /// resolved width lands in time for the first frame.
     /// </summary>

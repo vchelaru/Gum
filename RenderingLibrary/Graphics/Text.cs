@@ -243,12 +243,13 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     BitmapFont? DrawnFont => mBitmapFont ?? DefaultBitmapFont;
 
     /// <summary>
-    /// Runs once per frame during this Text's <see cref="IRenderable.PreRender"/>, before texture
+    /// Runs once per frame during this Text's <see cref="IRenderable.PreRender()"/>, before texture
     /// regeneration. Used by <c>TextRuntime</c> (XNALIKE) to automatically re-rasterize at the
     /// current camera/layer zoom (issue #4317) -- kept here rather than on the runtime because
     /// PreRender is the render-time hook the layered draw path already calls per visible renderable.
+    /// The argument is the managers of the renderer drawing this Text, or null when the caller has none.
     /// </summary>
-    internal Action? OnPreRender;
+    internal Action<ISystemManagers?>? OnPreRender;
 
     /// <summary>
     /// Invoked synchronously at the very start of <see cref="UpdateWrappedText"/> (issue #4542), before
@@ -1326,9 +1327,13 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
         }
     }
 
-    void IRenderable.PreRender()
+    void IRenderable.PreRender() => PreRender(null);
+
+    void IRenderable.PreRender(ISystemManagers managers) => PreRender(managers);
+
+    void PreRender(ISystemManagers? managers)
     {
-        OnPreRender?.Invoke();
+        OnPreRender?.Invoke(managers);
         TryUpdateTextureToRender();
     }
 

@@ -1075,15 +1075,21 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     /// the layered draw path -- resolves the current effective camera/layer zoom and delegates the
     /// actual regenerate-or-not decision to <see cref="UpdateAutomaticFontOversampling(float)"/>.
     /// Replaces the #4302 manual "press R" trigger with the render-time mechanism issue #4317 asks for.
+    /// A text with no <see cref="GraphicalUiElement.EffectiveManagers"/> (drawn only through GumBatch)
+    /// uses the camera of <paramref name="drawingManagers"/>, the managers of the renderer drawing it.
     /// </summary>
-    void UpdateAutomaticFontOversampling()
+    void UpdateAutomaticFontOversampling(ISystemManagers? drawingManagers)
     {
-        var camera = EffectiveManagers?.Renderer?.Camera;
+        var camera = (EffectiveManagers ?? drawingManagers)?.Renderer?.Camera;
         if (camera != null)
         {
             UpdateAutomaticFontOversampling(GetEffectiveZoom(this.Layer, camera));
         }
     }
+
+    /// <inheritdoc/>
+    public override void PreRender(ISystemManagers managers) =>
+        (RenderableComponent as IRenderable)?.PreRender(managers);
 
     /// <summary>
     /// Given the current effective screen scale (see <see cref="GetEffectiveZoom"/>), re-rasterizes

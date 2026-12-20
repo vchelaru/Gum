@@ -441,12 +441,13 @@ public class Text : IVisible, IRenderableIpso,
     Font EffectiveMeasurementFont => _measurementFont ?? Font;
 
     /// <summary>
-    /// Runs once per frame during this Text's <see cref="PreRender"/>. Used by <c>TextRuntime</c> to
+    /// Runs once per frame during this Text's <see cref="PreRender()"/>. Used by <c>TextRuntime</c> to
     /// automatically re-rasterize at the current camera/layer zoom (issue #4330, Raylib parity for
     /// #4317) -- kept here rather than on the runtime because PreRender is the render-time hook the
-    /// layered draw path already calls per visible renderable.
+    /// layered draw path already calls per visible renderable. The argument is the managers of the
+    /// renderer drawing this Text, or null when the caller has none.
     /// </summary>
-    internal Action? OnPreRender;
+    internal Action<ISystemManagers?>? OnPreRender;
 
     /// <summary>
     /// Runs synchronously at the top of every <see cref="UpdateWrappedText"/> call, before wrapping.
@@ -1202,7 +1203,12 @@ public class Text : IVisible, IRenderableIpso,
 
     public virtual void PreRender()
     {
-        OnPreRender?.Invoke();
+        OnPreRender?.Invoke(null);
+    }
+
+    public virtual void PreRender(ISystemManagers managers)
+    {
+        OnPreRender?.Invoke(managers);
     }
 
     /// <summary>

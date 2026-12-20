@@ -262,4 +262,10 @@ public partial class GraphicalUiElement
             mContainedObjectAsIpso.PreRender();
         }
     }
+
+    /// <summary>
+    /// Called by a renderer, passing the managers of the renderer doing the drawing. Calls
+    /// <see cref="PreRender()"/> by default, so overrides of it still run.
+    /// </summary>
+    public virtual void PreRender(ISystemManagers managers) => PreRender();
 }
