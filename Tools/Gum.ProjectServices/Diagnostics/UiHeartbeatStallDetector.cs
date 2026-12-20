@@ -14,6 +14,7 @@ public sealed class UiHeartbeatStallDetector
     private DateTimeOffset _lastHeartbeat;
     private bool _hasFiredForCurrentStall;
     private bool _suspended;
+    private DateTimeOffset? _lastPoll;
 
     public UiHeartbeatStallDetector(TimeSpan stallThreshold, DateTimeOffset now)
     {
@@ -36,11 +37,23 @@ public sealed class UiHeartbeatStallDetector
     /// True the first time <paramref name="now"/> exceeds the stall threshold since the last
     /// heartbeat; false on every subsequent call until a new heartbeat resets it. This makes a
     /// stall report exactly once per stall, not once per poll.
+    /// <para>
+    /// A poll that comes the stall threshold or more after the previous poll means the poller was
+    /// paused too (system sleep, a debugger break), so the missed heartbeat says nothing about the
+    /// watched thread: the gap is left out of the stall time, and stall time seen before it still counts.
+    /// </para>
     /// </summary>
     public bool HasNewlyStalled(DateTimeOffset now)
     {
         lock (_lock)
         {
+            DateTimeOffset? previousPoll = _lastPoll;
+            _lastPoll = now;
+            if (previousPoll != null && now - previousPoll.Value >= _stallThreshold)
+            {
+                _lastHeartbeat += now - previousPoll.Value;
+            }
+
             if (_suspended || _hasFiredForCurrentStall || now - _lastHeartbeat < _stallThreshold)
             {
                 return false;

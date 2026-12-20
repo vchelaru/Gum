@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using Gum.Avalonia.Diagnostics.Windows;
@@ -30,6 +31,8 @@ public static class UiFreezeWatchdog
     private static UiHeartbeatStallDetector? _detector;
     private static string? _diagnosticsDirectory;
     private static bool _started;
+    private static string? _unrecoveredStallNotePath;
+    private static DateTimeOffset _stallDetectedAt;
 
     /// <summary>
     /// Starts the background poll thread. Call once, after the main window has opened. No-op off
@@ -58,6 +61,7 @@ public static class UiFreezeWatchdog
     public static void Heartbeat()
     {
         DateTimeOffset now = DateTimeOffset.UtcNow;
+        RecordRecoveryIfStalled(now);
         lock (_detectorLock)
         {
             if (_detector == null)
@@ -121,6 +125,29 @@ public static class UiFreezeWatchdog
         }
     }
 
+    // A note without this line means the UI thread never answered again before the process ended,
+    // which separates a permanent freeze from a hiccup the user may not have noticed.
+    private static void RecordRecoveryIfStalled(DateTimeOffset now)
+    {
+        string? notePath = Interlocked.Exchange(ref _unrecoveredStallNotePath, null);
+        if (notePath == null)
+        {
+            return;
+        }
+
+        try
+        {
+            File.AppendAllLines(notePath, new[]
+            {
+                $"{DateTimeOffset.Now:HH:mm:ss.fff}  UI thread responded again, {(now - _stallDetectedAt).TotalSeconds:0.0} s after the stall was detected"
+            });
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Diagnostics must never take the app down.
+        }
+    }
+
     private static void CaptureStall()
     {
         try
@@ -131,6 +158,12 @@ public static class UiFreezeWatchdog
             string dumpPath = Path.Combine(_diagnosticsDirectory!, $"freeze-{stamp}.dmp");
 
             File.WriteAllLines(notePath, _recentSteps.Snapshot());
+            File.AppendAllLines(notePath, new[]
+            {
+                $"{DateTimeOffset.Now:HH:mm:ss.fff}  Stall detected: no UI heartbeat for {StallThreshold.TotalSeconds:0} s. Debugger attached: {Debugger.IsAttached}"
+            });
+            _stallDetectedAt = DateTimeOffset.UtcNow;
+            Volatile.Write(ref _unrecoveredStallNotePath, notePath);
             MiniDumpWriter.TryWrite(dumpPath);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
