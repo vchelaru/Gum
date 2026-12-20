@@ -714,8 +714,8 @@ public partial class GraphicalUiElement
         }
     }
 
-    // A visual with no managers (created in code, drawn only through GumBatch) uses the current service's camera,
-    // the same fallback InteractiveGue uses for hit testing (#9409).
+    // A visual with no managers (created in code, drawn only through GumBatch) uses the camera of the process-wide
+    // ISystemManagers.Default, which follows IGumService.Default. InteractiveGue uses the same fallback for hit testing (#9409).
     private float GetScreenPixelCameraZoom() =>
         (EffectiveManagers ?? ISystemManagers.Default)?.Renderer.Camera.Zoom ?? 1;
 
