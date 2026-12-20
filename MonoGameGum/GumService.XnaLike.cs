@@ -613,11 +613,13 @@ public partial class GumService
     {
         using ServiceCallScope scope = EnterServiceCall();
 
+        // The fit runs before Root is sized so Root follows a canvas the fit just changed.
         PollWindowSizeAndApplyFit();
 
         Gum.Forms.FormsUtilities.SetDimensionsToCanvas(this.Root);
 
-        Update(gameTime, this.Root);
+        SingleRootUpdate.Run(_singleRootScratch, this.Root, (service: this, gameTime),
+            static (state, roots) => state.service.UpdateRoots(state.gameTime, roots));
     }
 
     /// <inheritdoc/>
@@ -634,6 +636,17 @@ public partial class GumService
             static (state, roots) => state.service.Update(state.totalGameTime, roots));
 
     public void Update(GameTime gameTime, IEnumerable<GraphicalUiElement> roots)
+    {
+        using ServiceCallScope scope = EnterServiceCall();
+
+        // Every overload refits on a window size change, not only Update(GameTime) (#9400).
+        PollWindowSizeAndApplyFit();
+
+        UpdateRoots(gameTime, roots);
+    }
+
+    // The per-frame work for explicit roots, after the window fit has been polled.
+    private void UpdateRoots(GameTime gameTime, IEnumerable<GraphicalUiElement> roots)
     {
         // Handlers and events fired below see this service as the default; the previous default comes back
         // when Update returns, so a handler that assigns the default has that undone.

@@ -219,6 +219,38 @@ public class WindowFitTests : BaseTestClass
     }
 
     [Fact]
+    public void EnableZoomToWindow_UpdateWithCustomRoot_RefitsAfterResize()
+    {
+        using FitGame game = new();
+        game.RunOneFrame();
+        game.GumService.EnableZoomToWindow();
+        ContainerRuntime customRoot = new ContainerRuntime();
+
+        game.Resize(1200, 720, new Viewport(0, 0, 1200, 720));
+        game.UpdateWith(customRoot);
+
+        game.GumService.Renderer.Camera.Zoom.ShouldBe(1.5f, 0.0001f);
+        GraphicalUiElement.CanvasWidth.ShouldBe(800f, 0.01f);
+        GraphicalUiElement.CanvasHeight.ShouldBe(480f, 0.01f);
+    }
+
+    [Fact]
+    public void EnableZoomToWindow_UpdateWithRootCollection_RefitsAfterResize()
+    {
+        using FitGame game = new();
+        game.RunOneFrame();
+        game.GumService.EnableZoomToWindow();
+        List<GraphicalUiElement> roots = new() { new ContainerRuntime(), new ContainerRuntime() };
+
+        game.Resize(1200, 720, new Viewport(0, 0, 1200, 720));
+        game.UpdateWith(roots);
+
+        game.GumService.Renderer.Camera.Zoom.ShouldBe(1.5f, 0.0001f);
+        GraphicalUiElement.CanvasWidth.ShouldBe(800f, 0.01f);
+        GraphicalUiElement.CanvasHeight.ShouldBe(480f, 0.01f);
+    }
+
+    [Fact]
     public void Fit_LeavesCameraPositionUnchanged()
     {
         using FitGame game = new();
@@ -340,10 +372,16 @@ public class WindowFitTests : BaseTestClass
             GraphicsDevice.Viewport = viewport;
         }
 
-        public void Update()
+        public void Update() => GumService.Update(NextGameTime());
+
+        public void UpdateWith(GraphicalUiElement root) => GumService.Update(NextGameTime(), root);
+
+        public void UpdateWith(IEnumerable<GraphicalUiElement> roots) => GumService.Update(NextGameTime(), roots);
+
+        private GameTime NextGameTime()
         {
             _seconds += 1 / 60.0;
-            GumService.Update(new GameTime(TimeSpan.FromSeconds(_seconds), TimeSpan.FromSeconds(1 / 60.0)));
+            return new GameTime(TimeSpan.FromSeconds(_seconds), TimeSpan.FromSeconds(1 / 60.0));
         }
     }
 }

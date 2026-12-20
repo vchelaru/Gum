@@ -203,11 +203,13 @@ public partial class GumService
     /// <param name="gameTime">The total number of seconds passed since the game has started.</param>
     public void Update(GameTime gameTime)
     {
+        // The fit runs before Root is sized so Root follows a canvas the fit just changed.
         PollWindowSizeAndApplyFit();
 
         Gum.Forms.FormsUtilities.SetDimensionsToCanvas(this.Root);
 
-        Update(gameTime, this.Root);
+        SingleRootUpdate.Run(_singleRootScratch, this.Root, (service: this, gameTime),
+            static (state, roots) => state.service.UpdateRoots(state.gameTime, roots));
     }
 
     public void Update(GameTime totalGameTime, GraphicalUiElement root) =>
@@ -215,6 +217,15 @@ public partial class GumService
             static (state, roots) => state.service.Update(state.totalGameTime, roots));
 
     public void Update(GameTime gameTime, IEnumerable<GraphicalUiElement> roots)
+    {
+        // Every overload refits on a window size change, not only Update(GameTime) (#9400).
+        PollWindowSizeAndApplyFit();
+
+        UpdateRoots(gameTime, roots);
+    }
+
+    // The per-frame work for explicit roots, after the window fit has been polled.
+    private void UpdateRoots(GameTime gameTime, IEnumerable<GraphicalUiElement> roots)
     {
         // The elapsed time is the gap since the previous Update, and the first Update after Initialize has
         // no previous one, so it advances by zero. A clock that is not a finite number is a zero-length frame.
