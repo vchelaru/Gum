@@ -12,7 +12,7 @@ namespace Gum.Cli.Tests;
 /// </summary>
 public class EditStandardElementsTests : BaseTestClass
 {
-    private string CopyShippedProject()
+    private static string RepoRoot()
     {
         string? root = AppContext.BaseDirectory;
         while (root != null && !File.Exists(Path.Combine(root, "Gum.slnx")))
@@ -20,8 +20,12 @@ public class EditStandardElementsTests : BaseTestClass
             root = Path.GetDirectoryName(root);
         }
         root.ShouldNotBeNull();
+        return root;
+    }
 
-        string source = Path.Combine(root, "Samples", "GameUiSamples", "Content", "GumProject");
+    private string CopyShippedProject()
+    {
+        string source = Path.Combine(RepoRoot(), "Samples", "GameUiSamples", "Content", "GumProject");
         string destination = Path.Combine(TempDirectory, "Copy");
         foreach (string file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
         {
@@ -186,19 +190,6 @@ public class EditStandardElementsTests : BaseTestClass
     }
 
     [Fact]
-    public void Edit_RemoveComponentNamingAStandard_SaysItIsStandard()
-    {
-        string projectPath = CreateEmptyProject();
-
-        CliTestHelper result = Edit(projectPath, """
-            { "version": 1, "operations": [ { "op": "removeComponent", "name": "Text" } ] }
-            """);
-
-        result.ExitCode.ShouldBe(1);
-        result.StandardError.ShouldContain("\"Text\" is a standard element");
-    }
-
-    [Fact]
     public void Describe_Standard_ListsItsVariablesStatesAndCategories()
     {
         string projectPath = CopyShippedProject();
@@ -264,22 +255,40 @@ public class EditStandardElementsTests : BaseTestClass
     }
 
     [Fact]
-    public void Edit_RemoveStandard_Unused_RemovesItsReferenceAndFile()
+    public void Edit_RemoveStandard_UnusedSkiaStandard_RemovesItsReferenceAndFile()
     {
+        // A project with Arc added, as the tool's Add Skia Standard Elements writes it.
         string projectPath = CreateEmptyProject();
-        string polygonFile = Path.Combine(Path.GetDirectoryName(projectPath)!, "Standards", "Polygon.gutx");
-        File.Exists(polygonFile).ShouldBeTrue();
+        string arcFile = Path.Combine(Path.GetDirectoryName(projectPath)!, "Standards", "Arc.gutx");
+        File.Copy(Path.Combine(RepoRoot(), "Tools", "Gum.Presentation", "Embedded", "SkiaShapes", "Arc.gutx"), arcFile);
+        GumProjectSave withArc = new ProjectLoader().Load(projectPath).Project!;
+        withArc.StandardElementReferences.Add(new ElementReference { Name = "Arc", ElementType = ElementType.Standard });
+        withArc.Save(projectPath, saveElements: false);
+        new ProjectLoader().Load(projectPath).Project!.StandardElements.ShouldContain(item => item.Name == "Arc");
 
         CliTestHelper result = Edit(projectPath, """
-            { "version": 1, "operations": [ { "op": "removeStandard", "name": "Polygon" } ] }
+            { "version": 1, "operations": [ { "op": "removeStandard", "name": "Arc" } ] }
             """);
 
         result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
         GumProjectSave project = new ProjectLoader().Load(projectPath).Project!;
-        project.StandardElements.ShouldNotContain(item => item.Name == "Polygon");
-        project.StandardElementReferences.ShouldNotContain(item => item.Name == "Polygon");
+        project.StandardElements.ShouldNotContain(item => item.Name == "Arc");
+        project.StandardElementReferences.ShouldNotContain(item => item.Name == "Arc");
         project.StandardElements.ShouldContain(item => item.Name == "Text");
-        File.Exists(polygonFile).ShouldBeFalse();
+        File.Exists(arcFile).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Edit_RemoveComponentNamingAStandard_PointsToRemoveStandard()
+    {
+        string projectPath = CreateEmptyProject();
+
+        CliTestHelper result = Edit(projectPath, """
+            { "version": 1, "operations": [ { "op": "removeComponent", "name": "Text" } ] }
+            """);
+
+        result.ExitCode.ShouldBe(1);
+        result.StandardError.ShouldContain("\"Text\" is a standard element. Use removeStandard.");
     }
 
     [Theory]

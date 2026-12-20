@@ -161,7 +161,7 @@ public static class EditCommand
         return 0;
     }
 
-    // The files GumProjectSave.Save writes for the project's Screens and Components.
+    // The files GumProjectSave.Save writes for the project's Screens, Components and standard elements.
     private static HashSet<FilePath> GetElementFiles(GumProjectSave project, string projectPath)
     {
         string directory = FileManager.GetDirectory(projectPath);

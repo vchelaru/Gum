@@ -156,10 +156,10 @@ Removes the element from the project and deletes its file, like the tool's delet
 ### removeStandard
 
 ```json
-{ "op": "removeStandard", "name": "Polygon" }
+{ "op": "removeStandard", "name": "Arc" }
 ```
 
-Removes a standard element such as `Polygon` from the project and deletes its file. The tool cannot remove a standard element. As with a component, the edit fails while an instance or a component still uses the standard, for example a component whose base type is `Container`. A Screen or Component name fails and names `removeScreen` or `removeComponent`.
+Removes a standard element such as `Arc` from the project and deletes its file. The tool cannot remove a standard element. The Gum tool re-creates the built-in standards (`Sprite`, `Text`, `Polygon` and the others it starts every project with) with their defaults when it opens the project, so removing one lasts only until then. As with a component, the edit fails while an instance or a component still uses the standard, for example a component whose base type is `Container`. A Screen or Component name fails and names `removeScreen` or `removeComponent`.
 
 ### removeBehavior
 
