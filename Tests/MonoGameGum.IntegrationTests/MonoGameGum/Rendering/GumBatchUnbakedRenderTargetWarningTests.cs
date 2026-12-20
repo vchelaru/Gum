@@ -78,12 +78,28 @@ public class GumBatchUnbakedRenderTargetWarningTests : BaseTestClass
         warnings.ShouldBeEmpty();
     }
 
-    private static List<string> DrawThroughGumBatch(bool nested, bool preRender, Renderer.GumBatchDrawMode mode)
+    // The warning covers only every-frame containers; a manual container keeps its own cache rules.
+    [Fact]
+    public void GumBatchDraw_ManualRefreshRenderTarget_DoesNotWarn()
+    {
+        using MinimalGame game = new();
+        game.RunOneFrame();
+
+        DrawThroughGumBatch(nested: false, preRender: false, Renderer.GumBatchDrawMode.Immediate, manual: true)
+            .ShouldBeEmpty();
+    }
+
+    private static List<string> DrawThroughGumBatch(bool nested, bool preRender, Renderer.GumBatchDrawMode mode,
+        bool manual = false)
     {
         SystemManagers managers = SystemManagers.Default;
         Renderer renderer = managers.Renderer;
 
         ContainerRuntime renderTarget = CreateRenderTargetContainer();
+        if (manual)
+        {
+            renderTarget.RenderTargetRefreshMode = RenderTargetRefreshMode.Manual;
+        }
         ContainerRuntime root = renderTarget;
         if (nested)
         {

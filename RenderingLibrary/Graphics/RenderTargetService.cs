@@ -120,7 +120,7 @@ public abstract class RenderTargetServiceBase<TRenderTarget>
     /// Whether <paramref name="owner"/> was passed to <see cref="GetFor"/> or <see cref="MarkUsed"/> since the
     /// last <see cref="ClearUnusedRenderTargetsLastFrame"/>.
     /// </summary>
-    public bool IsMarkedUsed(IRenderableIpso owner) => _usedThisFrame.Contains(owner);
+    internal bool IsMarkedUsed(IRenderableIpso owner) => _usedThisFrame.Contains(owner);
 
     /// <summary>Called after the owner's target was destroyed and forgotten, for any reason.</summary>
     protected virtual void OnReleased(IRenderableIpso owner)
