@@ -955,7 +955,20 @@ public abstract class AposShapeRuntime : GraphicalUiElement, IShapeGradientPrope
     protected void SetContainedShape(RenderableShapeBase shape)
     {
         SetContainedObject(shape);
-        shape.OnPreRender = PreRenderStroke;
+        shape.OnPreRender = RunPreRender;
+    }
+
+    // The shape's OnPreRender hook: runs PreRender() (overrides included) with the drawing renderer's managers.
+    void RunPreRender(global::RenderingLibrary.ISystemManagers? drawingManagers)
+    {
+        if (drawingManagers != null)
+        {
+            PreRender(drawingManagers);
+        }
+        else
+        {
+            PreRender();
+        }
     }
 
     public override GraphicalUiElement Clone()
@@ -965,7 +978,7 @@ public abstract class AposShapeRuntime : GraphicalUiElement, IShapeGradientPrope
         // and antialiasing never reach its shape.
         if (toReturn.RenderableComponent is RenderableShapeBase shape)
         {
-            shape.OnPreRender = toReturn.PreRenderStroke;
+            shape.OnPreRender = toReturn.RunPreRender;
         }
         return toReturn;
     }
@@ -984,19 +997,14 @@ public abstract class AposShapeRuntime : GraphicalUiElement, IShapeGradientPrope
     /// the layer, not GraphicalUiElement wrappers, so without that hook this method would be dead
     /// code and StrokeWidth would never propagate.)
     /// </summary>
-    public override void PreRender() => PreRenderStroke(drawingManagers: null);
-
-    /// <inheritdoc/>
-    public override void PreRender(global::RenderingLibrary.ISystemManagers managers) => PreRenderStroke(managers);
-
-    void PreRenderStroke(global::RenderingLibrary.ISystemManagers? drawingManagers)
+    public override void PreRender()
     {
         // Issue #7309 - the same stroke / dash / gap math Rectangle and Circle use: ScreenPixel
         // scaling, and for the shapes whose Apos draw adds a 1 px anti-alias fringe outside the
         // nominal thickness (Circle, RoundedRectangle, Line), subtracting that fringe so the visible ring
         // is the authored width, as in Skia. Arc already accounts for the fringe in its draw.
         // With no camera (unit tests, before the runtime is added to the system) the zoom is 1.
-        float cameraZoom = GetPreRenderCamera(drawingManagers)?.Zoom ?? 1f;
+        float cameraZoom = GetPreRenderCamera()?.Zoom ?? 1f;
         bool fringeOutsideThickness = ContainedRenderable is Circle or RoundedRectangle or Line;
 
         ShapeStrokePreRenderMath.Result strokeMath = ShapeStrokePreRenderMath.Compute(

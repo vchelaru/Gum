@@ -1087,10 +1087,6 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         }
     }
 
-    /// <inheritdoc/>
-    public override void PreRender(ISystemManagers managers) =>
-        (RenderableComponent as IRenderable)?.PreRender(managers);
-
     /// <summary>
     /// Given the current effective screen scale (see <see cref="GetEffectiveZoom"/>), re-rasterizes
     /// this Text's font once the zoom has settled and the raster size moved by at least

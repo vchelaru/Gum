@@ -255,25 +255,47 @@ public partial class GraphicalUiElement
 
     public static bool AreUpdatesAppliedWhenInvisible { get; set; } = false;
 
+    // The managers passed to PreRender(ISystemManagers), set only while that call runs PreRender().
+    ISystemManagers? _preRenderDrawingManagers;
+
     public virtual void PreRender()
     {
         if (mContainedObjectAsIpso != null)
         {
-            mContainedObjectAsIpso.PreRender();
+            if (_preRenderDrawingManagers != null)
+            {
+                mContainedObjectAsIpso.PreRender(_preRenderDrawingManagers);
+            }
+            else
+            {
+                mContainedObjectAsIpso.PreRender();
+            }
         }
     }
 
     /// <summary>
-    /// Called by a renderer, passing the managers of the renderer doing the drawing. Calls
-    /// <see cref="PreRender()"/> by default, so overrides of it still run.
+    /// Called by a renderer, passing the managers of the renderer doing the drawing. Runs
+    /// <see cref="PreRender()"/>, during which <see cref="GetPreRenderCamera"/> can use those managers.
     /// </summary>
-    public virtual void PreRender(ISystemManagers managers) => PreRender();
+    public void PreRender(ISystemManagers managers)
+    {
+        _preRenderDrawingManagers = managers;
+        try
+        {
+            PreRender();
+        }
+        finally
+        {
+            _preRenderDrawingManagers = null;
+        }
+    }
 
     /// <summary>
     /// The camera that per-frame PreRender work resolves screen units against: the camera of this
-    /// element's <see cref="EffectiveManagers"/>, or of <paramref name="drawingManagers"/> (the
-    /// managers of the renderer drawing it) when it has none. Null when neither is available.
+    /// element's <see cref="EffectiveManagers"/>, or, when it has none, of <paramref name="drawingManagers"/>
+    /// or the managers passed to <see cref="PreRender(ISystemManagers)"/> (the managers of the renderer
+    /// drawing it). Null when none is available.
     /// </summary>
-    protected Camera? GetPreRenderCamera(ISystemManagers? drawingManagers) =>
-        (EffectiveManagers ?? drawingManagers)?.Renderer?.Camera;
+    protected Camera? GetPreRenderCamera(ISystemManagers? drawingManagers = null) =>
+        (EffectiveManagers ?? drawingManagers ?? _preRenderDrawingManagers)?.Renderer?.Camera;
 }

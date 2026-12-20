@@ -228,14 +228,9 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
     /// holds its on-screen pixel width regardless of zoom. Mirrors the XNALIKE
     /// <see cref="PreRender()"/> below and the Polygon/Circle equivalents (#2757).
     /// </summary>
-    public override void PreRender() => PreRenderStroke(drawingManagers: null);
-
-    /// <inheritdoc/>
-    public override void PreRender(global::RenderingLibrary.ISystemManagers managers) => PreRenderStroke(managers);
-
-    void PreRenderStroke(global::RenderingLibrary.ISystemManagers? drawingManagers)
+    public override void PreRender()
     {
-        var camera = GetPreRenderCamera(drawingManagers);
+        var camera = GetPreRenderCamera();
         float cameraZoom = camera?.Zoom ?? 1f;
 
         float strokeWidth = _strokeWidth;
@@ -1622,17 +1617,12 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
     #endregion
 
     /// <inheritdoc cref="CircleRuntime.PreRender()"/>
-    public override void PreRender() => PreRenderStroke(drawingManagers: null);
-
-    /// <inheritdoc/>
-    public override void PreRender(global::RenderingLibrary.ISystemManagers managers) => PreRenderStroke(managers);
-
-    void PreRenderStroke(global::RenderingLibrary.ISystemManagers? drawingManagers)
+    public override void PreRender()
     {
         // Resolve the camera once up front — drives both the ScreenPixel → world conversion
         // for StrokeWidth and the screen → world conversion for aposAaContribution (#2936).
         // Mirrors CircleRuntime.PreRender.
-        var camera = GetPreRenderCamera(drawingManagers);
+        var camera = GetPreRenderCamera();
         float cameraZoom = camera?.Zoom ?? 1f;
 
         var strokeMath = ShapeStrokePreRenderMath.Compute(

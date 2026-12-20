@@ -1295,18 +1295,13 @@ public class CircleRuntime : GraphicalUiElement, IShapeGradientProperties
     /// core defaults don't wire it but the value still gets pushed when layout invokes
     /// PreRender.
     /// </summary>
-    public override void PreRender() => PreRenderStroke(drawingManagers: null);
-
-    /// <inheritdoc/>
-    public override void PreRender(global::RenderingLibrary.ISystemManagers managers) => PreRenderStroke(managers);
-
-    void PreRenderStroke(global::RenderingLibrary.ISystemManagers? drawingManagers)
+    public override void PreRender()
     {
         // Resolve the camera once up front. It drives two unit conversions below: the
         // ScreenPixel → world division for StrokeWidth (and dash/gap), and the screen → world
         // division for aposAaContribution (which represents Apos's hardcoded 1-pixel AA halo,
         // see #2936). Falls back to zoom = 1 in unit tests / pre-mount.
-        var camera = GetPreRenderCamera(drawingManagers);
+        var camera = GetPreRenderCamera();
         float cameraZoom = camera?.Zoom ?? 1f;
 
         var strokeMath = ShapeStrokePreRenderMath.Compute(
@@ -1521,14 +1516,9 @@ public class CircleRuntime : GraphicalUiElement, IShapeGradientProperties
     /// raylib's <c>Renderer.Draw</c> walks the visual tree calling this before render so the
     /// resolved width lands in time for the first frame.
     /// </summary>
-    public override void PreRender() => PreRenderStroke(drawingManagers: null);
-
-    /// <inheritdoc/>
-    public override void PreRender(global::RenderingLibrary.ISystemManagers managers) => PreRenderStroke(managers);
-
-    void PreRenderStroke(global::RenderingLibrary.ISystemManagers? drawingManagers)
+    public override void PreRender()
     {
-        var camera = GetPreRenderCamera(drawingManagers);
+        var camera = GetPreRenderCamera();
         float cameraZoom = camera?.Zoom ?? 1f;
 
         float strokeWidth = _strokeWidth;
