@@ -181,6 +181,9 @@ public abstract class RenderableBase : IVisible, IRenderableIpso,
 
     public virtual void PreRender() { }
 
+    /// <inheritdoc cref="IRenderable.PreRender(ISystemManagers)"/>
+    public virtual void PreRender(ISystemManagers managers) => PreRender();
+
     public abstract void Render(ISystemManagers managers);
 
     /// <summary>

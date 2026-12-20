@@ -94,7 +94,7 @@ $"chars count=223\r\n";
         Text original = new();
         textureField.SetValue(original, texture);
         refreshField.SetValue(original, false);
-        original.OnPreRender = () => { };
+        original.OnPreRender = _ => { };
         original.OnGlyphGrowthCheck = () => { };
 
         Text clone = original.Clone();

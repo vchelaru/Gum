@@ -2346,6 +2346,8 @@ public class GraphicalUiElementTests : BaseTestClass
         "mWhatContainsThis",
         "mWhatThisContains",
         "mManagers",
+        // Set only while PreRender(ISystemManagers) runs, so it is null on any element being cloned.
+        "_preRenderDrawingManagers",
         "mLayer",
         "_propertyRegistry",
         "_bindingTargetContextChanged",

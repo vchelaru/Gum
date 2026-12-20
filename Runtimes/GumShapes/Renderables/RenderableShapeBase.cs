@@ -849,7 +849,7 @@ public abstract class RenderableShapeBase : RenderableBase, Gum.GueDeriving.IBle
     }
 
     /// <summary>
-    /// Invoked by <see cref="PreRender"/> each frame. The wrapping <see cref="MonoGameGum.GueDeriving.AposShapeRuntime"/>
+    /// Invoked by <see cref="PreRender()"/> each frame. The wrapping <see cref="MonoGameGum.GueDeriving.AposShapeRuntime"/>
     /// hooks this so it can resolve unit-bearing properties (notably StrokeWidth with ScreenPixel units,
     /// which depends on the current camera zoom) into the renderable's plain pixel values just before drawing.
     ///
@@ -857,8 +857,9 @@ public abstract class RenderableShapeBase : RenderableBase, Gum.GueDeriving.IBle
     /// the runtime that wraps it - so the runtime's PreRender override is never reached by the renderer's
     /// PreRender walk. Without this callback, runtime-level properties like StrokeWidth never propagate to
     /// the renderable and the renderable keeps its default values.
+    /// The argument is the managers of the renderer drawing this shape, or null when the caller has none.
     /// </summary>
-    internal Action? OnPreRender;
+    internal Action<global::RenderingLibrary.ISystemManagers?>? OnPreRender;
 
     // The runtime whose PreRender runs while this shape is its contained object, set by the runtime when
     // the shape becomes its contained object (construction and Clone). PreRender checks it is still the
@@ -873,13 +874,24 @@ public abstract class RenderableShapeBase : RenderableBase, Gum.GueDeriving.IBle
         set => PreRenderOwner = value;
     }
 
-    public override void PreRender()
+    public override void PreRender() => PreRenderCore(drawingManagers: null);
+
+    public override void PreRender(global::RenderingLibrary.ISystemManagers managers) => PreRenderCore(managers);
+
+    void PreRenderCore(global::RenderingLibrary.ISystemManagers? drawingManagers)
     {
-        OnPreRender?.Invoke();
+        OnPreRender?.Invoke(drawingManagers);
         Gum.Wireframe.GraphicalUiElement? owner = PreRenderOwner;
         if (owner != null && ReferenceEquals(owner.RenderableComponent, this))
         {
-            owner.PreRender();
+            if (drawingManagers == null)
+            {
+                owner.PreRender();
+            }
+            else
+            {
+                owner.PreRender(drawingManagers);
+            }
         }
     }
 

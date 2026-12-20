@@ -62,7 +62,7 @@ public class RoundedRectangle : RenderableShapeBase,
     /// <inheritdoc/>
     /// <remarks>
     /// Rectangle analog of <see cref="Circle.FillRadiusInset"/> (#2834). Pushed by
-    /// <see cref="Gum.GueDeriving.RectangleRuntime.PreRender"/> on the fill slot only when a
+    /// <see cref="Gum.GueDeriving.RectangleRuntime.PreRender()"/> on the fill slot only when a
     /// visible stroke is present. Applied as a symmetric inset at render time via
     /// <see cref="ComputeFillDrawRect"/>; Width/Height are left untouched so the layout system
     /// stays the sole source of size truth (mutating Width here would feed back into layout

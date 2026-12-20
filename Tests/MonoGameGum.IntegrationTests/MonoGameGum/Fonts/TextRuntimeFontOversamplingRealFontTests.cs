@@ -330,6 +330,45 @@ public class TextRuntimeFontOversamplingRealFontTests : BaseTestClass
         }
     }
 
+    // Issue #9402: a text with no managers (created in code, drawn only through GumBatch) oversamples at
+    // the zoom of the renderer drawing it, the same as text under Root.
+    [Fact]
+    public void GumBatchDraw_TextWithoutManagers_OversamplesAtTheDrawingRenderersZoom()
+    {
+        using MinimalGame game = new();
+        game.RunOneFrame();
+
+        IInMemoryFontCreator? savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
+        bool savedUseFontOversampling = TextRuntime.UseFontOversampling;
+        Camera camera = game.GumService.SystemManagers.Renderer.Camera;
+        float savedZoom = camera.Zoom;
+        try
+        {
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = new KernSmithFontCreator(game.GraphicsDevice);
+            TextRuntime.UseFontOversampling = true;
+            TextRuntime textRuntime = new();
+            textRuntime.UseCustomFont = true;
+            textRuntime.CustomFontFile = TestFontPath;
+            textRuntime.FontSize = 12;
+            textRuntime.Text = "Stack Ag 12pt";
+            textRuntime.EffectiveManagers.ShouldBeNull();
+            camera.Zoom = 2.5f;
+
+            GumBatch batch = new(game.GumService.SystemManagers);
+            batch.Begin();
+            batch.Draw(textRuntime);
+            batch.End();
+
+            textRuntime.RenderableComponent.ShouldBeOfType<Text>().OversampleCompensationScale.ShouldBe(12f / 30f);
+        }
+        finally
+        {
+            camera.Zoom = savedZoom;
+            TextRuntime.UseFontOversampling = savedUseFontOversampling;
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = savedCreator;
+        }
+    }
+
     private static TextRuntime CreateTestFontText(MinimalGame game)
     {
         TextRuntime textRuntime = new();

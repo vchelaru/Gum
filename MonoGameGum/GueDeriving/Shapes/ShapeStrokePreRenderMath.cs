@@ -55,8 +55,8 @@ static class ShapeStrokePreRenderMath
 
     /// <summary>
     /// Computes the AA-compensated stroke width, the ScreenPixel-scaled dash/gap lengths, and
-    /// the fill-inset value shared by <see cref="CircleRuntime.PreRender"/> and
-    /// <see cref="RectangleRuntime.PreRender"/>. Body is today's <c>PreRender</c> math verbatim
+    /// the fill-inset value shared by <see cref="CircleRuntime.PreRender()"/> and
+    /// <see cref="RectangleRuntime.PreRender()"/>. Body is today's <c>PreRender</c> math verbatim
     /// (both runtimes agreed byte-for-byte before this extraction).
     /// </summary>
     /// <param name="strokeWidth">The user-set stroke width (runtime's <c>_strokeWidth</c> field), in <paramref name="strokeWidthUnits"/>.</param>

@@ -5,7 +5,7 @@ using RenderingLibrary.Graphics;
 namespace Gum.GueDeriving;
 
 /// <summary>
-/// A slot renderable that runs its owning runtime's <see cref="GraphicalUiElement.PreRender"/> when the
+/// A slot renderable that runs its owning runtime's <see cref="GraphicalUiElement.PreRender()"/> when the
 /// renderer's PreRender walk reaches it. The renderer adds the renderable to the layer, not the runtime,
 /// so without an owner the runtime never resolves its stroke width and units onto its slots. Shape
 /// runtimes set the owner whenever a renderable becomes their contained object, which covers

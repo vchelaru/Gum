@@ -317,7 +317,7 @@ public class Renderer : IRenderer
             // properties (e.g. StrokeWidthUnits = ScreenPixel on CircleRuntime /
             // RectangleRuntime / PolygonRuntime — see #2757). Without it those runtimes had
             // to push StrokeWidth immediately in the setter as a workaround.
-            PreRender(layer.Renderables);
+            PreRender(layer.Renderables, managers);
         }
 
         // Only bake if PreRender saw at least one render-target container this frame — screens with
@@ -423,7 +423,7 @@ public class Renderer : IRenderer
     // skipped (no need to resolve unit-aware properties for things that won't draw). Both the
     // layer's ReadOnlyCollection and a renderable's ObservableCollection<IRenderableIpso>
     // implement IList<IRenderableIpso>, so one overload covers both.
-    private void PreRender(System.Collections.Generic.IList<IRenderableIpso> renderables)
+    private void PreRender(System.Collections.Generic.IList<IRenderableIpso> renderables, ISystemManagers managers)
     {
         for (int i = 0; i < renderables.Count; i++)
         {
@@ -440,10 +440,10 @@ public class Renderer : IRenderer
             {
                 _frameHasRenderTarget = true;
             }
-            renderable.PreRender();
+            renderable.PreRender(managers);
             if (renderable.Children != null)
             {
-                PreRender(renderable.Children);
+                PreRender(renderable.Children, managers);
             }
         }
     }

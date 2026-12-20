@@ -15,13 +15,19 @@ public interface IRenderable
     /// </summary>
     void PreRender();
 
+    /// <summary>
+    /// Called by a renderer in place of <see cref="PreRender()"/>, passing the managers of the
+    /// renderer doing the drawing. Calls <see cref="PreRender()"/> by default.
+    /// </summary>
+    void PreRender(ISystemManagers managers) => PreRender();
+
 #if NET8_0_OR_GREATER
     public string BatchKey => string.Empty;
 
     /// <summary>
     /// True when <see cref="Render"/> would draw nothing this frame (for example a shape with a
     /// fully transparent color and no stroke). The orderers then leave it out of the draw list and
-    /// walk only its children. Read after <see cref="PreRender"/>. Default false.
+    /// walk only its children. Read after <see cref="PreRender()"/>. Default false.
     /// </summary>
     public bool RendersNothing => false;
 

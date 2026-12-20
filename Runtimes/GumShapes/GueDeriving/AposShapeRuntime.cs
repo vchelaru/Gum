@@ -869,7 +869,7 @@ public abstract class AposShapeRuntime : GraphicalUiElement, IShapeGradientPrope
     /// Length of each dash segment in pixels when stroking a dashed outline. A value of 0 (the
     /// default) produces a solid stroke. Has no effect when <see cref="IsFilled"/> is true.
     /// Like <see cref="StrokeWidth"/> this value is held on the runtime and pushed to the
-    /// renderable each frame in <see cref="PreRender"/> so ScreenPixel scaling stays in sync.
+    /// renderable each frame in <see cref="PreRender()"/> so ScreenPixel scaling stays in sync.
     /// </summary>
     public float StrokeDashLength
     {
@@ -944,7 +944,7 @@ public abstract class AposShapeRuntime : GraphicalUiElement, IShapeGradientPrope
 
     /// <summary>
     /// Wires <paramref name="shape"/> into this runtime as the contained renderable AND hooks its
-    /// PreRender so that <see cref="PreRender"/> on this runtime is actually invoked each frame.
+    /// PreRender so that <see cref="PreRender()"/> on this runtime is actually invoked each frame.
     ///
     /// IMPORTANT: derived ctors must call this instead of <c>SetContainedObject</c> directly. The
     /// renderer adds the renderable (the shape) to the layer, not this runtime, so the renderer's
@@ -955,7 +955,20 @@ public abstract class AposShapeRuntime : GraphicalUiElement, IShapeGradientPrope
     protected void SetContainedShape(RenderableShapeBase shape)
     {
         SetContainedObject(shape);
-        shape.OnPreRender = PreRender;
+        shape.OnPreRender = RunPreRender;
+    }
+
+    // The shape's OnPreRender hook: runs PreRender() (overrides included) with the drawing renderer's managers.
+    void RunPreRender(global::RenderingLibrary.ISystemManagers? drawingManagers)
+    {
+        if (drawingManagers != null)
+        {
+            PreRender(drawingManagers);
+        }
+        else
+        {
+            PreRender();
+        }
     }
 
     public override GraphicalUiElement Clone()
@@ -965,7 +978,7 @@ public abstract class AposShapeRuntime : GraphicalUiElement, IShapeGradientPrope
         // and antialiasing never reach its shape.
         if (toReturn.RenderableComponent is RenderableShapeBase shape)
         {
-            shape.OnPreRender = toReturn.PreRender;
+            shape.OnPreRender = toReturn.RunPreRender;
         }
         return toReturn;
     }
@@ -991,7 +1004,7 @@ public abstract class AposShapeRuntime : GraphicalUiElement, IShapeGradientPrope
         // nominal thickness (Circle, RoundedRectangle, Line), subtracting that fringe so the visible ring
         // is the authored width, as in Skia. Arc already accounts for the fringe in its draw.
         // With no camera (unit tests, before the runtime is added to the system) the zoom is 1.
-        float cameraZoom = this.EffectiveManagers?.Renderer?.Camera?.Zoom ?? 1f;
+        float cameraZoom = GetPreRenderCamera()?.Zoom ?? 1f;
         bool fringeOutsideThickness = ContainedRenderable is Circle or RoundedRectangle or Line;
 
         ShapeStrokePreRenderMath.Result strokeMath = ShapeStrokePreRenderMath.Compute(

@@ -64,7 +64,7 @@ public class Circle : RenderableShapeBase,
 
     /// <inheritdoc/>
     /// <remarks>
-    /// Issue #2834 — pushed by <see cref="Gum.GueDeriving.CircleRuntime.PreRender"/> on the
+    /// Issue #2834 — pushed by <see cref="Gum.GueDeriving.CircleRuntime.PreRender()"/> on the
     /// fill slot only when a visible stroke is present. Applied as a radius subtraction at
     /// render time; Width/Height are left untouched so the layout system stays the sole
     /// source of size truth (mutating Width here would feed back into layout because the

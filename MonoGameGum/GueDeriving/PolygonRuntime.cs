@@ -513,7 +513,7 @@ public class PolygonRuntime : InteractiveGue
         float strokeWidth = _strokeWidth;
         if (_strokeWidthUnits == DimensionUnitType.ScreenPixel)
         {
-            var camera = this.EffectiveManagers?.Renderer?.Camera;
+            var camera = GetPreRenderCamera();
             if (camera != null)
             {
                 strokeWidth /= camera.Zoom;

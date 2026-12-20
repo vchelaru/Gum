@@ -289,7 +289,7 @@ char id=37   x=161   y=0     width=22    height=20    xoffset=1     yoffset=6   
         text.RawText = "AB";
 
         bool wasInvoked = false;
-        text.OnPreRender = () => wasInvoked = true;
+        text.OnPreRender = _ => wasInvoked = true;
 
         ((IRenderable)text).PreRender();
 

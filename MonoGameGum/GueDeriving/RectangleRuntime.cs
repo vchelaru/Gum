@@ -226,11 +226,11 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
     /// Pushes the stroke width to the contained <c>LineRectangle</c> each frame, resolving
     /// <see cref="StrokeWidthUnits"/> against the current camera zoom so a ScreenPixel stroke
     /// holds its on-screen pixel width regardless of zoom. Mirrors the XNALIKE
-    /// <see cref="PreRender"/> below and the Polygon/Circle equivalents (#2757).
+    /// <see cref="PreRender()"/> below and the Polygon/Circle equivalents (#2757).
     /// </summary>
     public override void PreRender()
     {
-        var camera = this.EffectiveManagers?.Renderer?.Camera;
+        var camera = GetPreRenderCamera();
         float cameraZoom = camera?.Zoom ?? 1f;
 
         float strokeWidth = _strokeWidth;
@@ -447,7 +447,7 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
     /// <summary>
     /// Issue #3494 — unit of measurement for <see cref="CornerRadius"/>. <c>Absolute</c> renders the
     /// raw pixel value; <c>ScreenPixel</c> divides it by the camera zoom each frame in
-    /// <see cref="PreRender"/> so the corner holds a constant on-screen size as the camera zooms,
+    /// <see cref="PreRender()"/> so the corner holds a constant on-screen size as the camera zooms,
     /// matching <see cref="StrokeWidthUnits"/> and the XNALIKE/Skia behavior. (Per-corner overrides
     /// are round-trip parity only on raylib — see the <c>CustomRadius*</c> members.)
     /// </summary>
@@ -1197,7 +1197,7 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
     /// <summary>
     /// Unit of measurement for <see cref="CornerRadius"/> and the per-corner overrides.
     /// <c>Absolute</c> renders the raw pixel value; <c>ScreenPixel</c> divides each radius by
-    /// the camera zoom each frame in <see cref="PreRender"/> so corners hold a constant
+    /// the camera zoom each frame in <see cref="PreRender()"/> so corners hold a constant
     /// on-screen size as the camera zooms — matching Skia and <see cref="StrokeWidthUnits"/>
     /// (issue #2925 Phase 0 parity).
     /// </summary>
@@ -1616,13 +1616,13 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
 
     #endregion
 
-    /// <inheritdoc cref="CircleRuntime.PreRender"/>
+    /// <inheritdoc cref="CircleRuntime.PreRender()"/>
     public override void PreRender()
     {
         // Resolve the camera once up front — drives both the ScreenPixel → world conversion
         // for StrokeWidth and the screen → world conversion for aposAaContribution (#2936).
         // Mirrors CircleRuntime.PreRender.
-        var camera = this.EffectiveManagers?.Renderer?.Camera;
+        var camera = GetPreRenderCamera();
         float cameraZoom = camera?.Zoom ?? 1f;
 
         var strokeMath = ShapeStrokePreRenderMath.Compute(
@@ -1883,7 +1883,7 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
 
     /// <summary>
     /// Rounded-corner radius in pixels. Pushed to both slots each frame in
-    /// <see cref="PreRender"/> so the outline traces the same rounded corners as the fill.
+    /// <see cref="PreRender()"/> so the outline traces the same rounded corners as the fill.
     /// Default of 0 keeps the historical hard-cornered visual.
     /// </summary>
     float _skiaCornerRadius;
