@@ -1019,7 +1019,8 @@ public abstract class SkiaShapeRuntime : InteractiveGue, IShapeGradientPropertie
 
     /// <summary>
     /// Binds the contained renderable's <see cref="RenderableShapeBase.OnPreRender"/> hook to this
-    /// runtime's <see cref="PreRender"/>. A runtime added top-level via <c>AddToManagers</c>
+    /// runtime's <c>PreRender(ISystemManagers)</c>, which runs <see cref="PreRender"/> with the
+    /// drawing renderer's managers. A runtime added top-level via <c>AddToManagers</c>
     /// registers only its contained renderable on the Layer, so the render walk calls that
     /// renderable's <c>PreRender</c>, never this runtime's; the hook routes it back here so every
     /// derived override (corner radii, circle fill inset, arc gradient start) runs the same as
@@ -1036,6 +1037,19 @@ public abstract class SkiaShapeRuntime : InteractiveGue, IShapeGradientPropertie
     }
 
     /// <summary>
+    /// The zoom that ScreenPixel units divide by during <see cref="PreRender"/>: the zoom of the
+    /// camera from <see cref="GraphicalUiElement.GetPreRenderCamera"/>, or 1 when there is none.
+    /// </summary>
+    protected float GetPreRenderCameraZoom() => GetPreRenderCamera()?.Zoom ?? 1f;
+
+    /// <summary>
+    /// What corner radii in <paramref name="units"/> divide by during <see cref="PreRender"/>:
+    /// <see cref="GetPreRenderCameraZoom"/> for ScreenPixel, otherwise 1.
+    /// </summary>
+    protected float GetCornerRadiusZoom(DimensionUnitType units) =>
+        units == DimensionUnitType.ScreenPixel ? GetPreRenderCameraZoom() : 1f;
+
+    /// <summary>
     /// Per-frame state shared by every Skia shape runtime: stroke width (resolving
     /// <c>StrokeWidthUnits.ScreenPixel</c>), the two-slot stroke Width/Height mirror and dropshadow
     /// routing.
@@ -1050,11 +1064,7 @@ public abstract class SkiaShapeRuntime : InteractiveGue, IShapeGradientPropertie
                 // do nothing
                 break;
             case DimensionUnitType.ScreenPixel:
-                if (this.EffectiveManagers != null)
-                {
-                    var camera = this.EffectiveManagers.Renderer.Camera;
-                    strokeWidth /= camera.Zoom;
-                }
+                strokeWidth /= GetPreRenderCameraZoom();
                 break;
         }
 

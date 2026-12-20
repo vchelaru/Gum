@@ -155,7 +155,7 @@ public class SkiaRuntimeCloneTests
     public void Clone_ShouldNotKeepTheSourcesPreRenderHook()
     {
         Circle original = new Circle();
-        original.OnPreRender = () => { };
+        original.OnPreRender = _ => { };
 
         Circle clone = (Circle)((ICloneable)original).Clone();
 

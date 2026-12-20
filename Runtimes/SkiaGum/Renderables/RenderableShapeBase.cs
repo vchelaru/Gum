@@ -834,10 +834,13 @@ public class RenderableShapeBase : IRenderableIpso, IVisible, IDisposable, IClon
     /// <c>.PreRender()</c> on whatever object is actually a Layer/Children member (issue #4367
     /// follow-up). Mirrors the XNALIKE <c>RenderableShapeBase</c> / <c>AposShapeRuntime</c>
     /// <c>OnPreRender</c> hook (see the gum-monogame-rendering skill).
+    /// The argument is the managers of the renderer drawing this shape, or null when the caller has none.
     /// </summary>
-    public Action? OnPreRender { get; set; }
+    internal Action<ISystemManagers?>? OnPreRender;
 
-    public void PreRender() => OnPreRender?.Invoke();
+    public void PreRender() => OnPreRender?.Invoke(null);
+
+    public void PreRender(ISystemManagers managers) => OnPreRender?.Invoke(managers);
 
 #if SKIA
     /// <summary>
