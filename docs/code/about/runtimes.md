@@ -8,7 +8,7 @@ Gum runs on several engines and UI frameworks. Runtimes that share rendering cod
 
 | Group | Runtimes | Rendering |
 | --- | --- | --- |
-| XNA-family | [MonoGame, KNI, and FNA](../getting-started/setup/adding-initializing-gum/monogame-kni-fna/README.md) | `SpriteBatch` |
+| XNA-family | [MonoGame, KNI, and FNA](../getting-started/setup/adding-initializing-gum/monogame-kni-fna/README.md) and [FlatRedBall 2](../getting-started/setup/adding-initializing-gum/flatredball2.md) | `SpriteBatch` |
 | raylib | [raylib (raylib-cs)](../getting-started/setup/adding-initializing-gum/raylib-raylib-cs.md) | raylib |
 | SkiaSharp-based | [.NET MAUI](../getting-started/setup/adding-initializing-gum/.net-maui.md), [WPF](../getting-started/setup/adding-initializing-gum/wpf.md), [SkiaSharp (General Canvas)](../getting-started/setup/adding-initializing-gum/skiasharp-general-canvas.md), [Silk.NET](../getting-started/setup/adding-initializing-gum/silk.net.md), [KNI with Skia](../getting-started/setup/adding-initializing-gum/kni-skia.md), [BRUTAL](../getting-started/setup/adding-initializing-gum/brutal.md), [Stride](../getting-started/setup/adding-initializing-gum/stride.md), and [Unity](../getting-started/setup/adding-initializing-gum/unity.md) (experimental) | SkiaSharp |
 

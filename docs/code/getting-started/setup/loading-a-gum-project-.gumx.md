@@ -15,6 +15,10 @@ Gum projects can be loaded in a game project. Gum projects are made up of multip
 You are not required to use the Gum tool or .gumj projects - you are free to do everything in code if you prefer. Of course using the Gum tool can make it much easier to iterate quickly and experiment.
 {% endhint %}
 
+{% hint style="info" %}
+FlatRedBall 2 games create, place and load their Gum project differently. Follow the [FlatRedBall 2](adding-initializing-gum/flatredball2.md) page instead of this page.
+{% endhint %}
+
 ## Creating a Gum Project
 
 Before creating a Gum project, it is recommended that you already have a functional Game project. Next, create the Gum project in the Gum tool:

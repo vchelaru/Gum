@@ -28,6 +28,8 @@ If you already have a game, follow these steps instead:
 1. Add Gum to your game by following the setup page for your runtime in [Adding/Initializing Gum](../../setup/adding-initializing-gum/README.md).
 2. Create a Gum project, add it to your .csproj, and load it as shown in [Loading a Gum Project](../../setup/loading-a-gum-project-.gumx.md). When creating the project, leave **Include Forms controls** and **Include demo screen** checked, since later tutorials reference the demo screen.
 
+In a FlatRedBall 2 game, do both steps as shown on the [FlatRedBall 2](../../setup/adding-initializing-gum/flatredball2.md) page instead.
+
 Your project now includes Forms components.
 
 <figure><img src="../../../../.gitbook/assets/Components.png" alt=""><figcaption><p>Forms Components in Gum</p></figcaption></figure>
