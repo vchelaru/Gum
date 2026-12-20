@@ -144,6 +144,14 @@ public class PropertyPathObserver : IDisposable
             return;
         }
 
+        // A plain leaf leads to nothing to re-hook, and the binding reads the new value itself, so reading it
+        // here too would read the source twice per change.
+        if (level == _segments.Length - 1 && !_segments[level].Index.HasValue)
+        {
+            OnValueChanged();
+            return;
+        }
+
         // The owner of this segment stays; everything it leads to, including the collection an indexed
         // segment holds, may have been replaced.
         DetachDeeperThan(level, keepCollectionAtLevel: false);
@@ -214,6 +222,13 @@ public class PropertyPathObserver : IDisposable
                 if (_segments[i].Index.HasValue && LeafType != null)
                 {
                     LeafType = GetElementTypeForLeaf(LeafType);
+                }
+
+                if (!_segments[i].Index.HasValue)
+                {
+                    // Whoever handles ValueChanged reads the leaf value; only an indexed leaf needs it here,
+                    // to hook its collection.
+                    break;
                 }
             }
 
