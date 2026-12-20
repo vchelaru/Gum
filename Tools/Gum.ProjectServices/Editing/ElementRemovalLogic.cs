@@ -17,8 +17,8 @@ public record ElementRemoval(ElementSave Element, int ElementIndex, ElementRefer
 
 /// <summary>
 /// Removes Screens and Components from a project: the data change behind the tool's element delete, including
-/// dropping a Component from the project's favorites. Deleting the element's file is left to the caller, after the
-/// project saves.
+/// dropping a Component from the project's favorites. Also removes standard elements for <c>gumcli edit</c>'s
+/// removeStandard. Deleting the element's file is left to the caller, after the project saves.
 /// </summary>
 public interface IElementRemovalLogic
 {
@@ -32,6 +32,13 @@ public interface IElementRemovalLogic
     /// As <see cref="RemoveElement"/>, returning what was removed and where, or null for a standard element.
     /// </summary>
     ElementRemoval? RemoveElementRestorably(GumProjectSave project, ElementSave element);
+
+    /// <summary>
+    /// Removes <paramref name="standard"/> and its reference from <paramref name="project"/>. Kept apart from
+    /// <see cref="RemoveElement"/>, which the tool's delete relies on to leave standards alone. Nothing checks
+    /// whether an instance or base type still uses the standard; callers report that as an error afterwards.
+    /// </summary>
+    void RemoveStandardElement(GumProjectSave project, StandardElementSave standard);
 
     /// <summary>Puts back what <see cref="RemoveElementRestorably"/> removed, at the indexes it had.</summary>
     void RestoreElement(GumProjectSave project, ElementRemoval removal);
@@ -70,6 +77,13 @@ public class ElementRemovalLogic : IElementRemovalLogic
             return new ElementRemoval(element, index, reference, referenceIndex, favoriteIndex);
         }
         return null;
+    }
+
+    /// <inheritdoc/>
+    public void RemoveStandardElement(GumProjectSave project, StandardElementSave standard)
+    {
+        RemoveReference(standard.Name, project.StandardElementReferences);
+        project.StandardElements.Remove(standard);
     }
 
     /// <inheritdoc/>

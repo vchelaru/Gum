@@ -12,7 +12,7 @@ namespace Gum.Cli.Tests;
 /// </summary>
 public class EditStandardElementsTests : BaseTestClass
 {
-    private string CopyShippedProject()
+    private static string RepoRoot()
     {
         string? root = AppContext.BaseDirectory;
         while (root != null && !File.Exists(Path.Combine(root, "Gum.slnx")))
@@ -20,8 +20,12 @@ public class EditStandardElementsTests : BaseTestClass
             root = Path.GetDirectoryName(root);
         }
         root.ShouldNotBeNull();
+        return root;
+    }
 
-        string source = Path.Combine(root, "Samples", "GameUiSamples", "Content", "GumProject");
+    private string CopyShippedProject()
+    {
+        string source = Path.Combine(RepoRoot(), "Samples", "GameUiSamples", "Content", "GumProject");
         string destination = Path.Combine(TempDirectory, "Copy");
         foreach (string file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
         {
@@ -186,19 +190,6 @@ public class EditStandardElementsTests : BaseTestClass
     }
 
     [Fact]
-    public void Edit_RemoveComponentNamingAStandard_SaysItIsStandard()
-    {
-        string projectPath = CreateEmptyProject();
-
-        CliTestHelper result = Edit(projectPath, """
-            { "version": 1, "operations": [ { "op": "removeComponent", "name": "Text" } ] }
-            """);
-
-        result.ExitCode.ShouldBe(1);
-        result.StandardError.ShouldContain("\"Text\" is a standard element");
-    }
-
-    [Fact]
     public void Describe_Standard_ListsItsVariablesStatesAndCategories()
     {
         string projectPath = CopyShippedProject();
@@ -261,5 +252,78 @@ public class EditStandardElementsTests : BaseTestClass
         StandardElementSave text = Load(projectPath, "Text");
         text.Categories.ShouldNotContain(item => item.Name == "ColorCategory");
         text.AllStates.SelectMany(item => item.Variables).ShouldNotContain(item => item.Name == "ColorCategoryState");
+    }
+
+    [Fact]
+    public void Edit_RemoveStandard_UnusedSkiaStandard_RemovesItsReferenceAndFile()
+    {
+        // A project with Arc added, as the tool's Add Skia Standard Elements writes it.
+        string projectPath = CreateEmptyProject();
+        string arcFile = Path.Combine(Path.GetDirectoryName(projectPath)!, "Standards", "Arc.gutx");
+        File.Copy(Path.Combine(RepoRoot(), "Tools", "Gum.Presentation", "Embedded", "SkiaShapes", "Arc.gutx"), arcFile);
+        GumProjectSave withArc = new ProjectLoader().Load(projectPath).Project!;
+        withArc.StandardElementReferences.Add(new ElementReference { Name = "Arc", ElementType = ElementType.Standard });
+        withArc.Save(projectPath, saveElements: false);
+        new ProjectLoader().Load(projectPath).Project!.StandardElements.ShouldContain(item => item.Name == "Arc");
+
+        CliTestHelper result = Edit(projectPath, """
+            { "version": 1, "operations": [ { "op": "removeStandard", "name": "Arc" } ] }
+            """);
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        GumProjectSave project = new ProjectLoader().Load(projectPath).Project!;
+        project.StandardElements.ShouldNotContain(item => item.Name == "Arc");
+        project.StandardElementReferences.ShouldNotContain(item => item.Name == "Arc");
+        project.StandardElements.ShouldContain(item => item.Name == "Text");
+        File.Exists(arcFile).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Edit_RemoveComponentNamingAStandard_PointsToRemoveStandard()
+    {
+        string projectPath = CreateEmptyProject();
+
+        CliTestHelper result = Edit(projectPath, """
+            { "version": 1, "operations": [ { "op": "removeComponent", "name": "Text" } ] }
+            """);
+
+        result.ExitCode.ShouldBe(1);
+        result.StandardError.ShouldContain("\"Text\" is a standard element. Use removeStandard.");
+    }
+
+    [Theory]
+    [InlineData("""{ "op": "addComponent", "name": "Panel", "baseType": "Container" }""", "Container", "has a base type of \"Container\" which does not exist")]
+    [InlineData("""{ "op": "addComponent", "name": "Panel" }, { "op": "addInstance", "element": "Panel", "name": "Label", "type": "Text" }""", "Text", "references \"Text\" which is an invalid element")]
+    public void Edit_RemoveStandard_StillUsed_FailsAndWritesNothing(string useOperations, string standard, string expectedError)
+    {
+        string projectPath = CreateEmptyProject();
+        Edit(projectPath, $$"""{ "version": 1, "operations": [ {{useOperations}} ] }""").ExitCode.ShouldBe(0);
+        string standardFile = Path.Combine(Path.GetDirectoryName(projectPath)!, "Standards", standard + ".gutx");
+        string projectBefore = File.ReadAllText(projectPath);
+
+        CliTestHelper result = Edit(projectPath, $$"""
+            { "version": 1, "operations": [ { "op": "removeStandard", "name": "{{standard}}" } ] }
+            """);
+
+        result.ExitCode.ShouldBe(1);
+        (result.StandardOutput + result.StandardError).ShouldContain(expectedError);
+        File.ReadAllText(projectPath).ShouldBe(projectBefore);
+        File.Exists(standardFile).ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("addComponent", "removeComponent")]
+    [InlineData("addScreen", "removeScreen")]
+    public void Edit_RemoveStandard_NamingAScreenOrComponent_NamesTheRightOp(string addOp, string rightOp)
+    {
+        string projectPath = CreateEmptyProject();
+        Edit(projectPath, $$"""{ "version": 1, "operations": [ { "op": "{{addOp}}", "name": "Panel" } ] }""").ExitCode.ShouldBe(0);
+
+        CliTestHelper result = Edit(projectPath, """
+            { "version": 1, "operations": [ { "op": "removeStandard", "name": "Panel" } ] }
+            """);
+
+        result.ExitCode.ShouldBe(1);
+        result.StandardError.ShouldContain(rightOp);
     }
 }

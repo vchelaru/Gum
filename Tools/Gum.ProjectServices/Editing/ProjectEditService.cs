@@ -236,6 +236,7 @@ public partial class ProjectEditService : IProjectEditService
                 new EditField("toStart", EditFieldType.Bool), new EditField("toEnd", EditFieldType.Bool)), _reorder.MoveState),
             ["removeScreen"] = new(Strings("name"), None, RemoveScreen),
             ["removeComponent"] = new(Strings("name"), None, RemoveComponent),
+            ["removeStandard"] = new(Strings("name"), None, RemoveStandard),
             ["duplicateComponent"] = new(Strings("name", "newName"), None, DuplicateComponent),
             ["addBehavior"] = new(Strings("element", "behavior"), None, AddBehavior),
             ["removeBehavior"] = new(Strings("element", "behavior"), None, RemoveBehavior),
@@ -639,6 +640,26 @@ public partial class ProjectEditService : IProjectEditService
         _elementRemoval.RemoveElement(project, component);
     }
 
+    private void RemoveStandard(GumProjectSave project, JsonElement operation)
+    {
+        string name = GetString(operation, "name");
+        StandardElementSave? standard = project.StandardElements.FirstOrDefault(item => item.Name == name);
+        if (standard == null)
+        {
+            if (project.Screens.Any(item => item.Name == name))
+            {
+                throw new EditException($"\"{name}\" is a Screen. Use removeScreen.");
+            }
+            if (project.Components.Any(item => item.Name == name))
+            {
+                throw new EditException($"\"{name}\" is a Component. Use removeComponent.");
+            }
+            throw new EditException($"The project has no standard element named \"{name}\".");
+        }
+        // A standard still used as an instance type or base type is left to the error check, like removeComponent.
+        _elementRemoval.RemoveStandardElement(project, standard);
+    }
+
     // The tool's Duplicate: a full copy under the new name, with the source's animation and code settings files.
     private void DuplicateComponent(GumProjectSave project, JsonElement operation)
     {
@@ -937,7 +958,7 @@ public partial class ProjectEditService : IProjectEditService
 
     private static EditException MissingElement(GumProjectSave project, string name, string kind) =>
         new EditException(project.StandardElements.Any(item => item.Name == name)
-            ? $"\"{name}\" is a standard element, which cannot be removed."
+            ? $"\"{name}\" is a standard element. Use removeStandard."
             : $"The project has no {kind} named \"{name}\".");
 
     private static StateSaveCategory GetCategory(ElementSave element, string categoryName) =>
