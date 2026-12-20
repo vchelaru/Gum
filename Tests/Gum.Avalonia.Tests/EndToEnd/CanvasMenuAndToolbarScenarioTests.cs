@@ -734,6 +734,7 @@ public class CanvasMenuAndToolbarScenarioTests
             try
             {
                 canvas.Input.Click(canvas.PreviewButton);
+                StandInPreview.WaitUntilRunning(launcher);
 
                 preview.Started.Count.ShouldBe(1);
                 string projectFile = canvas.Project.Project.FullFileName.ShouldNotBeNull();
@@ -758,6 +759,7 @@ public class CanvasMenuAndToolbarScenarioTests
                 // Once the preview has closed, the button starts a new one.
                 preview.HasExited = true;
                 canvas.Input.Click(canvas.PreviewButton);
+                StandInPreview.WaitUntilRunning(launcher);
                 preview.Started.Count.ShouldBe(2);
                 preview.Argument(1, "--element").ShouldBe("MainMenu");
                 canvas.Tree.OutputWritten.ShouldContain("Launched preview for \"MainMenu\".");
@@ -788,7 +790,7 @@ public class CanvasMenuAndToolbarScenarioTests
             try
             {
                 canvas.Input.Click(canvas.PreviewButton);
-                preview.HasExited.ShouldBeFalse();
+                StandInPreview.WaitUntilRunning(launcher);
 
                 List<Action> teardown = new List<Action>();
                 ((IRecipient<ApplicationTeardownMessage>)canvas.Plugin).Receive(new ApplicationTeardownMessage(teardown));
@@ -825,6 +827,7 @@ public class CanvasMenuAndToolbarScenarioTests
             try
             {
                 canvas.Input.Click(canvas.PreviewButton);
+                StandInPreview.WaitUntilRunning(launcher);
                 canvas.Input.Click(canvas.PinPreviewButton);
                 canvas.PinPreviewButton.IsChecked.ShouldBe(true);
 

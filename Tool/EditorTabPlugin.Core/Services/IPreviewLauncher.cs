@@ -62,6 +62,12 @@ public interface IPreviewLauncher
     /// <summary>Whether a preview process is currently running.</summary>
     bool IsRunning { get; }
 
+    /// <summary>
+    /// Raised on the UI thread when <see cref="IsRunning"/> turns true after <see cref="Launch"/> returned,
+    /// because the process starts off the UI thread.
+    /// </summary>
+    event Action? RunningChanged;
+
     /// <summary>Raised when the preview becomes pinned or unpinned, including when it unpins itself.</summary>
     event Action? PinnedChanged;
 

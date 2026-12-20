@@ -34,7 +34,7 @@ public class PreviewLauncherExitReportingTests : IDisposable
     {
         _projectManager.SetupGet(p => p.GumProjectSave).Returns(new GumProjectSave { FullFileName = "/MyGame/GumProject.gumx" });
         _selectedState.SetupGet(s => s.SelectedElement).Returns(new ScreenSave { Name = "MainMenu" });
-        PreviewLauncher launcher = new PreviewLauncher(_selectedState.Object, _projectManager.Object, _outputManager.Object, _projection.Object, _starter, () => false) { PostToUiThread = action => action() };
+        PreviewLauncher launcher = new PreviewLauncher(_selectedState.Object, _projectManager.Object, _outputManager.Object, _projection.Object, _starter, new InlineDispatcher(), () => false, PreviewStartRunners.Inline);
         launcher.Launch();
         return launcher;
     }

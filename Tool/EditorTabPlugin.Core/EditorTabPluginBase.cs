@@ -279,7 +279,8 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
         IFileWatchIgnoreList fileWatchIgnoreList,
         IProjectState projectState,
         INameVerifier nameVerifier,
-        IVariableHighlightState variableHighlightState)
+        IVariableHighlightState variableHighlightState,
+        IDispatcher dispatcher)
     {
         _nameVerifier = nameVerifier;
         _addInstanceLogic = addInstanceLogic;
@@ -373,6 +374,7 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
             _outputManager,
             previewGumxProjectionService,
             new PreviewProcessStarter(AppContext.BaseDirectory, PreviewWindowActivator),
+            dispatcher,
             isSortByBatchKey: () => ReferenceEquals(Renderer.SiblingOrdering, BatchKeyGroupedOrderer.Instance));
 
         _editorViewModel = new EditorViewModel(

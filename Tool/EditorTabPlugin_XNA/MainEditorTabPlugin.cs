@@ -74,12 +74,13 @@ internal class MainEditorTabPlugin : EditorTabPluginBase
         IFileWatchIgnoreList fileWatchIgnoreList,
         IProjectState projectState,
         INameVerifier nameVerifier,
-        IVariableHighlightState variableHighlightState)
+        IVariableHighlightState variableHighlightState,
+        Gum.Services.IDispatcher dispatcher)
         : base(selectedState, projectManager, guiCommands, outputManager, localizationService, reorderLogic,
             addInstanceLogic, variableInCategoryPropagationLogic, wireframeObjectManager, fileLocations, undoManager,
             dialogService, hotkeyManager, elementCommands, fileCommands, setVariableLogic, uiSettingsService,
             wireframeCommands, messenger, themingService, dragDropManager, circularReferenceManager,
-            favoriteComponentManager, pluginManager, fileWatchIgnoreList, projectState, nameVerifier, variableHighlightState)
+            favoriteComponentManager, pluginManager, fileWatchIgnoreList, projectState, nameVerifier, variableHighlightState, dispatcher)
     {
     }
 

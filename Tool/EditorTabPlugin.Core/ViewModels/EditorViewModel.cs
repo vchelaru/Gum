@@ -300,6 +300,7 @@ public partial class EditorViewModel : ViewModel, IAnimatedZoomController
         _projectManager = projectManager;
         _previewLauncher = previewLauncher;
         _previewLauncher.PinnedChanged += SyncPreviewPinned;
+        _previewLauncher.RunningChanged += RefreshPreviewRunning;
         PercentZoomLevel = ZoomLevels.First(item => item.Value == 100);
 
         CustomCanvasSizes = ProjectLoadFills.DefaultCanvasSizes.ToArray();

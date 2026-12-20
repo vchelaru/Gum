@@ -3,9 +3,11 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
+using Gum.Services;
 using Gum.ToolStates;
 using ToolsUtilities;
 
@@ -18,9 +20,12 @@ public class PreviewLauncher : IPreviewLauncher
     private readonly IProjectManager _projectManager;
     private readonly IOutputManager _outputManager;
     private readonly IPreviewGumxProjectionService _previewGumxProjectionService;
+    private readonly IDispatcher _dispatcher;
     private readonly Func<bool> _isSortByBatchKey;
+    private readonly Func<Func<IPreviewProcess?>, Task<IPreviewProcess?>> _runOffThread;
 
     private IPreviewProcess? _process;
+    private PendingStart? _pendingStart;
     private ExitWatch? _exitWatch;
     private string? _selectionFilePath;
     private bool _isConvertedGumxPreview;
@@ -30,9 +35,13 @@ public class PreviewLauncher : IPreviewLauncher
     private ElementSave? _pinnedElement;
 
     /// <param name="processStarter">Finds and starts the preview executable.</param>
+    /// <param name="dispatcher">Brings a finished start and the preview's exit back to the UI thread.</param>
     /// <param name="isSortByBatchKey">
     /// Whether the tool's canvas currently renders with <c>BatchKeyGroupedOrderer</c> (the
     /// Performance panel's "Sort by batch" option), so the preview renders the same way.
+    /// </param>
+    /// <param name="runOffThread">
+    /// Runs the process start; null runs it on the thread pool. A test runs it where it can see it.
     /// </param>
     public PreviewLauncher(
         ISelectedState selectedState,
@@ -40,30 +49,31 @@ public class PreviewLauncher : IPreviewLauncher
         IOutputManager outputManager,
         IPreviewGumxProjectionService previewGumxProjectionService,
         IPreviewProcessStarter processStarter,
-        Func<bool> isSortByBatchKey)
+        IDispatcher dispatcher,
+        Func<bool> isSortByBatchKey,
+        Func<Func<IPreviewProcess?>, Task<IPreviewProcess?>>? runOffThread = null)
     {
         _selectedState = selectedState;
         _projectManager = projectManager;
         _outputManager = outputManager;
         _previewGumxProjectionService = previewGumxProjectionService;
         ProcessStarter = processStarter;
+        _dispatcher = dispatcher;
         _isSortByBatchKey = isSortByBatchKey;
+        _runOffThread = runOffThread ?? (work => Task.Run(work));
     }
 
     /// <summary>Finds and starts the preview executable; a test swaps it for a stand-in.</summary>
     internal IPreviewProcessStarter ProcessStarter { get; set; }
-
-    /// <summary>
-    /// Runs an action on the UI thread; null uses the <see cref="SynchronizationContext"/> current
-    /// at launch. A test sets it to run inline instead of depending on the ambient context.
-    /// </summary>
-    internal Action<Action>? PostToUiThread { get; set; }
 
     /// <inheritdoc/>
     public bool IsRunning => _process is { HasExited: false };
 
     /// <inheritdoc/>
     public event Action? PinnedChanged;
+
+    /// <inheritdoc/>
+    public event Action? RunningChanged;
 
     /// <inheritdoc/>
     public ElementSave? PinnedElement => IsRunning ? _pinnedElement : null;
@@ -89,6 +99,12 @@ public class PreviewLauncher : IPreviewLauncher
         if (element == null)
         {
             _outputManager.AddError("Select a screen or component to preview.");
+            return;
+        }
+
+        if (_pendingStart != null)
+        {
+            // Still starting: a second click must not start another preview.
             return;
         }
 
@@ -141,54 +157,116 @@ public class PreviewLauncher : IPreviewLauncher
         try
         {
             PreviewSelectionFile.TryWrite(_selectionFilePath, BuildMessage(element, activate: false).Serialize());
-            _process = ProcessStarter.Start(startInfo);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            _outputManager.AddError($"Could not launch the preview: {exception.Message}");
-            _process = null;
-            DeleteSelectionFileQuietly();
-            return;
-        }
-
-        if (_process == null)
-        {
-            _outputManager.AddError($"Could not launch the preview: the process did not start ({resolved.Value.ExecutablePath}).");
-            DeleteSelectionFileQuietly();
+            ReportStartFailure(exception);
             return;
         }
 
         _shownElement = element;
         _launchedProjectPath = project.FullFileName;
-        _outputManager.AddOutput($"Launched preview for \"{element.Name}\".");
-        WatchForExit(_process);
+
+        // Starting a process can take seconds (two freeze dumps show the UI thread inside CreateProcess,
+        // #9396), so it runs off the UI thread and the result comes back through the dispatcher.
+        PendingStart pending = new PendingStart(element.Name, resolved.Value.ExecutablePath);
+        _pendingStart = pending;
+        IPreviewProcessStarter starter = ProcessStarter;
+        _runOffThread(() => starter.Start(startInfo)).ContinueWith(
+            started => OnStartFinished(pending, started),
+            CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+    }
+
+    /// <summary>Runs on the thread that finished the start.</summary>
+    private void OnStartFinished(PendingStart pending, Task<IPreviewProcess?> started)
+    {
+        // Closed while starting: close it here rather than through the dispatcher, which no longer
+        // runs anything once the tool has shut down.
+        if (pending.IsCancelled)
+        {
+            CloseQuietly(started);
+            return;
+        }
+        _dispatcher.Post(() => FinishStart(pending, started));
+    }
+
+    private void FinishStart(PendingStart pending, Task<IPreviewProcess?> started)
+    {
+        if (pending.IsCancelled)
+        {
+            CloseQuietly(started);
+            return;
+        }
+        _pendingStart = null;
+
+        if (started.IsFaulted)
+        {
+            ReportStartFailure(started.Exception!.GetBaseException());
+            return;
+        }
+
+        IPreviewProcess? process = started.Result;
+        if (process == null)
+        {
+            _outputManager.AddError($"Could not launch the preview: the process did not start ({pending.ExecutablePath}).");
+            DeleteSelectionFileQuietly();
+            return;
+        }
+
+        _process = process;
+        _outputManager.AddOutput($"Launched preview for \"{pending.ElementName}\".");
+        WatchForExit(process);
+        RunningChanged?.Invoke();
+    }
+
+    private void ReportStartFailure(Exception exception)
+    {
+        _outputManager.AddError($"Could not launch the preview: {exception.Message}");
+        DeleteSelectionFileQuietly();
+    }
+
+    private static void CloseQuietly(Task<IPreviewProcess?> started)
+    {
+        if (started.IsFaulted)
+        {
+            // Observed, or the finalizer reports it as an unobserved task exception (a crash report).
+            _ = started.Exception;
+            return;
+        }
+        if (started.IsCompletedSuccessfully && started.Result is { } process)
+        {
+            process.Close();
+        }
+    }
+
+    /// <summary>A process start running off the UI thread. Cancelled on the UI thread, read on the starting thread.</summary>
+    private sealed class PendingStart
+    {
+        private volatile bool _isCancelled;
+
+        public PendingStart(string elementName, string executablePath)
+        {
+            ElementName = elementName;
+            ExecutablePath = executablePath;
+        }
+
+        public string ElementName { get; }
+
+        public string ExecutablePath { get; }
+
+        public bool IsCancelled => _isCancelled;
+
+        public void Cancel() => _isCancelled = true;
     }
 
     /// <summary>
     /// Reports the process's exit when it ends by itself with a nonzero code. The exit is raised on
-    /// a thread-pool thread, so it is posted to the launching (UI) thread's context before touching
-    /// the output panel; with no context it runs inline.
+    /// a thread-pool thread, so it is posted to the UI thread before touching the output panel.
     /// </summary>
     private void WatchForExit(IPreviewProcess process)
     {
-        Action<Action>? post = PostToUiThread;
-        SynchronizationContext? context = SynchronizationContext.Current;
         ExitWatch watch = new ExitWatch(process);
-        watch.Handler = exit =>
-        {
-            if (post != null)
-            {
-                post(() => ReportExit(watch, exit));
-            }
-            else if (context == null)
-            {
-                ReportExit(watch, exit);
-            }
-            else
-            {
-                context.Post(_ => ReportExit(watch, exit), null);
-            }
-        };
+        watch.Handler = exit => _dispatcher.Post(() => ReportExit(watch, exit));
         _exitWatch = watch;
         process.Exited += watch.Handler;
     }
@@ -234,6 +312,14 @@ public class PreviewLauncher : IPreviewLauncher
     /// <inheritdoc/>
     public void Close()
     {
+        if (_pendingStart != null)
+        {
+            // The process is closed as soon as its start finishes.
+            _pendingStart.Cancel();
+            _pendingStart = null;
+            DeleteSelectionFileQuietly();
+        }
+
         if (_process == null)
         {
             return;
@@ -298,7 +384,8 @@ public class PreviewLauncher : IPreviewLauncher
     /// <inheritdoc/>
     public void PushSelection(ElementSave? element, bool activate = false)
     {
-        if (element == null || _selectionFilePath == null || !IsRunning)
+        // While the process starts, the file it will read on startup is updated instead.
+        if (element == null || _selectionFilePath == null || (!IsRunning && _pendingStart == null))
         {
             return;
         }
@@ -334,7 +421,7 @@ public class PreviewLauncher : IPreviewLauncher
         // the old project's elements (#7541). Close it, as the tool does when it exits. A reload of
         // the same file stays: Preview hot-reloads that file itself. The loaded project is read from
         // the project manager because a new project only gets its file name after this event.
-        if (IsRunning && !IsLaunchedProject(_projectManager.GumProjectSave))
+        if ((IsRunning || _pendingStart != null) && !IsLaunchedProject(_projectManager.GumProjectSave))
         {
             Close();
             return;
