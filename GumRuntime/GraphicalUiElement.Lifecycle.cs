@@ -268,4 +268,12 @@ public partial class GraphicalUiElement
     /// <see cref="PreRender()"/> by default, so overrides of it still run.
     /// </summary>
     public virtual void PreRender(ISystemManagers managers) => PreRender();
+
+    /// <summary>
+    /// The camera that per-frame PreRender work resolves screen units against: the camera of this
+    /// element's <see cref="EffectiveManagers"/>, or of <paramref name="drawingManagers"/> (the
+    /// managers of the renderer drawing it) when it has none. Null when neither is available.
+    /// </summary>
+    protected Camera? GetPreRenderCamera(ISystemManagers? drawingManagers) =>
+        (EffectiveManagers ?? drawingManagers)?.Renderer?.Camera;
 }

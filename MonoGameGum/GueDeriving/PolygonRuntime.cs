@@ -508,12 +508,17 @@ public class PolygonRuntime : InteractiveGue
     /// <see cref="StrokeWidthUnits"/> against the current camera zoom so a ScreenPixel
     /// stroke holds its on-screen pixel width regardless of zoom.
     /// </summary>
-    public override void PreRender()
+    public override void PreRender() => PreRenderStroke(drawingManagers: null);
+
+    /// <inheritdoc/>
+    public override void PreRender(global::RenderingLibrary.ISystemManagers managers) => PreRenderStroke(managers);
+
+    void PreRenderStroke(global::RenderingLibrary.ISystemManagers? drawingManagers)
     {
         float strokeWidth = _strokeWidth;
         if (_strokeWidthUnits == DimensionUnitType.ScreenPixel)
         {
-            var camera = this.EffectiveManagers?.Renderer?.Camera;
+            var camera = GetPreRenderCamera(drawingManagers);
             if (camera != null)
             {
                 strokeWidth /= camera.Zoom;

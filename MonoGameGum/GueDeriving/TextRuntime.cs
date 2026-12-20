@@ -1080,7 +1080,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     /// </summary>
     void UpdateAutomaticFontOversampling(ISystemManagers? drawingManagers)
     {
-        var camera = (EffectiveManagers ?? drawingManagers)?.Renderer?.Camera;
+        var camera = GetPreRenderCamera(drawingManagers);
         if (camera != null)
         {
             UpdateAutomaticFontOversampling(GetEffectiveZoom(this.Layer, camera));
