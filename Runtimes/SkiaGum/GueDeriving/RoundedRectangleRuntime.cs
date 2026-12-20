@@ -235,26 +235,14 @@ public class RoundedRectangleRuntime
 #if SKIA
     public override void PreRender()
     {
-        // Resolve unit-aware corner radii once. ScreenPixel scaling needs a Camera (lives on
-        // EffectiveManagers) but the un-scaled Absolute path also wants the values pushed onto
-        // the contained renderable + (since #2814) the stroke slot, so the EffectiveManagers
-        // gate is narrow: only the divide-by-zoom step requires it.
-        var cornerRadius = CornerRadius;
-        var topLeft = CustomRadiusTopLeft;
-        var topRight = CustomRadiusTopRight;
-        var bottomLeft = CustomRadiusBottomLeft;
-        var bottomRight = CustomRadiusBottomRight;
-
-        if (CornerRadiusUnits == DimensionUnitType.ScreenPixel && this.EffectiveManagers != null)
-        {
-            var camera = this.EffectiveManagers.Renderer.Camera;
-            cornerRadius /= camera.Zoom;
-
-            topLeft /= camera.Zoom;
-            topRight /= camera.Zoom;
-            bottomLeft /= camera.Zoom;
-            bottomRight /= camera.Zoom;
-        }
+        // Resolve unit-aware corner radii once, then push them onto the contained renderable and
+        // (since #2814) the stroke slot.
+        float zoom = GetCornerRadiusZoom(CornerRadiusUnits);
+        var cornerRadius = CornerRadius / zoom;
+        var topLeft = CustomRadiusTopLeft / zoom;
+        var topRight = CustomRadiusTopRight / zoom;
+        var bottomLeft = CustomRadiusBottomLeft / zoom;
+        var bottomRight = CustomRadiusBottomRight / zoom;
 
         ContainedRoundedRectangle.CornerRadius = cornerRadius;
         ContainedRoundedRectangle.CustomRadiusTopLeft = topLeft;

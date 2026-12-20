@@ -276,8 +276,9 @@ public partial class GraphicalUiElement
     /// <summary>
     /// Called by a renderer, passing the managers of the renderer doing the drawing. Runs
     /// <see cref="PreRender()"/>, during which <see cref="GetPreRenderCamera"/> can use those managers.
+    /// Null behaves like <see cref="PreRender()"/>.
     /// </summary>
-    public void PreRender(ISystemManagers managers)
+    public void PreRender(ISystemManagers? managers)
     {
         _preRenderDrawingManagers = managers;
         try

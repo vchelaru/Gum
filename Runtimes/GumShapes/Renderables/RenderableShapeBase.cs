@@ -884,14 +884,7 @@ public abstract class RenderableShapeBase : RenderableBase, Gum.GueDeriving.IBle
         Gum.Wireframe.GraphicalUiElement? owner = PreRenderOwner;
         if (owner != null && ReferenceEquals(owner.RenderableComponent, this))
         {
-            if (drawingManagers == null)
-            {
-                owner.PreRender();
-            }
-            else
-            {
-                owner.PreRender(drawingManagers);
-            }
+            owner.PreRender(drawingManagers);
         }
     }
 

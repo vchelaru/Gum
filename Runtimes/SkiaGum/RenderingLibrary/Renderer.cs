@@ -444,10 +444,10 @@ namespace RenderingLibrary.Graphics
         {
             if (renderable.Visible)
             {
-                renderable.PreRender();
+                renderable.PreRender(OwnManagers);
                 if (renderable.Children != null)
                 {
-                    PreRender(renderable.Children);
+                    PreRender(renderable.Children, OwnManagers);
                 }
             }
 
@@ -563,7 +563,7 @@ namespace RenderingLibrary.Graphics
         {
             if (prerender)
             {
-                PreRender(whatToRender);
+                PreRender(whatToRender, managers);
             }
             layerToSort?.SortRenderables();
 
@@ -779,7 +779,9 @@ namespace RenderingLibrary.Graphics
             renderable.Render(managers);
         }
 
-        private void PreRender(IList<IRenderableIpso> renderables)
+        // Passes the drawing managers so a renderable with no managers of its own (drawn only through
+        // GumBatch) resolves screen units against this renderer's camera (#9404).
+        private void PreRender(IList<IRenderableIpso> renderables, SystemManagers managers)
         {
 #if FULL_DIAGNOSTICS
             if (renderables == null)
@@ -794,40 +796,13 @@ namespace RenderingLibrary.Graphics
                 var renderable = renderables[i];
                 if (renderable.Visible)
                 {
-                    renderable.PreRender();
+                    renderable.PreRender(managers);
 
                     // Some Gum objects, like GraphicalUiElements, may not have children if the object hasn't
                     // yet been assigned a visual. Just skip over it...
                     if (renderable.Visible && renderable.Children != null)
                     {
-                        PreRender(renderable.Children);
-                    }
-                }
-            }
-        }
-
-        private void PreRender(ObservableCollection<IRenderableIpso> renderables)
-        {
-#if FULL_DIAGNOSTICS
-            if (renderables == null)
-            {
-                throw new ArgumentNullException("renderables");
-            }
-#endif
-
-            var count = renderables.Count;
-            for (int i = 0; i < count; i++)
-            {
-                var renderable = renderables[i];
-                if (renderable.Visible)
-                {
-                    renderable.PreRender();
-
-                    // Some Gum objects, like GraphicalUiElements, may not have children if the object hasn't
-                    // yet been assigned a visual. Just skip over it...
-                    if (renderable.Visible && renderable.Children != null)
-                    {
-                        PreRender(renderable.Children);
+                        PreRender(renderable.Children, managers);
                     }
                 }
             }

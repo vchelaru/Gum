@@ -955,20 +955,7 @@ public abstract class AposShapeRuntime : GraphicalUiElement, IShapeGradientPrope
     protected void SetContainedShape(RenderableShapeBase shape)
     {
         SetContainedObject(shape);
-        shape.OnPreRender = RunPreRender;
-    }
-
-    // The shape's OnPreRender hook: runs PreRender() (overrides included) with the drawing renderer's managers.
-    void RunPreRender(global::RenderingLibrary.ISystemManagers? drawingManagers)
-    {
-        if (drawingManagers != null)
-        {
-            PreRender(drawingManagers);
-        }
-        else
-        {
-            PreRender();
-        }
+        shape.OnPreRender = PreRender;
     }
 
     public override GraphicalUiElement Clone()
@@ -978,7 +965,7 @@ public abstract class AposShapeRuntime : GraphicalUiElement, IShapeGradientPrope
         // and antialiasing never reach its shape.
         if (toReturn.RenderableComponent is RenderableShapeBase shape)
         {
-            shape.OnPreRender = toReturn.RunPreRender;
+            shape.OnPreRender = toReturn.PreRender;
         }
         return toReturn;
     }

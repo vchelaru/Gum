@@ -1838,9 +1838,7 @@ public class CircleRuntime : GraphicalUiElement, IShapeGradientProperties
                 // opacity at the boundary and hides the seam.
                 if (StrokeRenderable.IsAntialiased)
                 {
-                    var camera = this.EffectiveManagers?.Renderer?.Camera;
-                    float cameraZoom = camera?.Zoom ?? 1f;
-                    float aaSeamOverlap = 1f / cameraZoom;
+                    float aaSeamOverlap = 1f / GetPreRenderCameraZoom();
                     fillRadiusInset = Math.Max(0f, fillRadiusInset - aaSeamOverlap);
                 }
             }

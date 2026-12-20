@@ -689,7 +689,7 @@ public class ArcRuntime : GraphicalUiElement
         float thickness = _thickness;
         if (_strokeWidthUnits == DimensionUnitType.ScreenPixel)
         {
-            var camera = this.EffectiveManagers?.Renderer?.Camera;
+            var camera = GetPreRenderCamera();
             if (camera != null)
             {
                 thickness /= camera.Zoom;

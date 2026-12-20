@@ -1965,21 +1965,12 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
         // Issue #2818 — resolve unit-aware corner radii then push to both slots so the
         // outline traces the same rounded corners as the fill (same pattern as
         // RoundedRectangleRuntime.PreRender / SkiaShapeRuntime.PreRender's width/height mirror).
-        var cornerRadius = CornerRadius;
-        var topLeft = CustomRadiusTopLeft;
-        var topRight = CustomRadiusTopRight;
-        var bottomLeft = CustomRadiusBottomLeft;
-        var bottomRight = CustomRadiusBottomRight;
-
-        if (CornerRadiusUnits == DimensionUnitType.ScreenPixel && this.EffectiveManagers != null)
-        {
-            var camera = this.EffectiveManagers.Renderer.Camera;
-            cornerRadius /= camera.Zoom;
-            topLeft /= camera.Zoom;
-            topRight /= camera.Zoom;
-            bottomLeft /= camera.Zoom;
-            bottomRight /= camera.Zoom;
-        }
+        float zoom = GetCornerRadiusZoom(CornerRadiusUnits);
+        var cornerRadius = CornerRadius / zoom;
+        var topLeft = CustomRadiusTopLeft / zoom;
+        var topRight = CustomRadiusTopRight / zoom;
+        var bottomLeft = CustomRadiusBottomLeft / zoom;
+        var bottomRight = CustomRadiusBottomRight / zoom;
 
         var fill = ContainedLineRectangle;
         fill.CornerRadius = cornerRadius;
