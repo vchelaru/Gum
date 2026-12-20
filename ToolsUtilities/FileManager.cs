@@ -263,8 +263,9 @@ namespace ToolsUtilities
                             using var stream = CustomGetStreamFromFile(fileName);
                             return stream != null;
                         }
-                        catch (FileNotFoundException) { return false; }
-                        catch (DirectoryNotFoundException) { return false; }
+                        // IOException covers FileNotFound and DirectoryNotFound, plus the web hook's
+                        // failed HTTP request for a file the server doesn't have.
+                        catch (IOException) { return false; }
                     }
 
                     return false;
