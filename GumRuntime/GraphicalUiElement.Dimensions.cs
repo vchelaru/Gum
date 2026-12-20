@@ -360,13 +360,7 @@ public partial class GraphicalUiElement
             #region ScreenPixel
 
             case DimensionUnitType.ScreenPixel:
-                {
-                    var effectiveManagers = this.EffectiveManagers;
-                    if (effectiveManagers != null)
-                    {
-                        pixelHeightToSet /= effectiveManagers.Renderer.Camera.Zoom;
-                    }
-                }
+                pixelHeightToSet /= GetScreenPixelCameraZoom();
                 break;
 
             #endregion
@@ -720,6 +714,11 @@ public partial class GraphicalUiElement
         }
     }
 
+    // A visual with no managers (created in code, drawn only through GumBatch) uses the camera of the process-wide
+    // ISystemManagers.Default, which follows IGumService.Default. InteractiveGue uses the same fallback for hit testing (#9409).
+    private float GetScreenPixelCameraZoom() =>
+        (EffectiveManagers ?? ISystemManagers.Default)?.Renderer.Camera.Zoom ?? 1;
+
     #region Ratio sibling totals
 
     // Every Ratio child of a parent reads the same space its siblings leave and the same sum of their ratios. Through
@@ -998,13 +997,7 @@ public partial class GraphicalUiElement
             #region ScreenPixel
 
             case DimensionUnitType.ScreenPixel:
-                {
-                    var effectiveManagers = this.EffectiveManagers;
-                    if (effectiveManagers != null)
-                    {
-                        pixelWidthToSet /= effectiveManagers.Renderer.Camera.Zoom;
-                    }
-                }
+                pixelWidthToSet /= GetScreenPixelCameraZoom();
                 break;
             #endregion
 
