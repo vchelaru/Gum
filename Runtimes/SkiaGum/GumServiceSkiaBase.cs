@@ -229,7 +229,11 @@ public abstract class GumServiceSkiaBase : IGumService
     public float CanvasWidth
     {
         get => GraphicalUiElement.CanvasWidth;
-        set => GraphicalUiElement.CanvasWidth = value;
+        set
+        {
+            GraphicalUiElement.CanvasWidth = value;
+            SetRootsToCanvas();
+        }
     }
 
     /// <summary>
@@ -239,8 +243,16 @@ public abstract class GumServiceSkiaBase : IGumService
     public float CanvasHeight
     {
         get => GraphicalUiElement.CanvasHeight;
-        set => GraphicalUiElement.CanvasHeight = value;
+        set
+        {
+            GraphicalUiElement.CanvasHeight = value;
+            SetRootsToCanvas();
+        }
     }
+
+    // UpdateFrame also does this, but a canvas change made after it would otherwise be drawn with the
+    // roots at the old size for a frame (#9445).
+    private void SetRootsToCanvas() => FormsUtilities.SetRootsToCanvas(Root, FrameworkElement.PopupRoot, FrameworkElement.ModalRoot);
 
     /// <summary>
     /// Queue used to defer actions onto the main loop. Pending actions are processed at
@@ -324,8 +336,9 @@ public abstract class GumServiceSkiaBase : IGumService
         (zoom, canvasWidth, canvasHeight) =>
         {
             SystemManagers.Renderer.Camera.Zoom = zoom;
-            GraphicalUiElement.CanvasWidth = canvasWidth;
-            GraphicalUiElement.CanvasHeight = canvasHeight;
+            // The setters size Root, PopupRoot and ModalRoot to the new canvas.
+            CanvasWidth = canvasWidth;
+            CanvasHeight = canvasHeight;
             Root.UpdateLayout();
         });
 
@@ -786,8 +799,9 @@ public abstract class GumServiceSkiaBase : IGumService
             return;
         }
 
-        GraphicalUiElement.CanvasWidth = width;
-        GraphicalUiElement.CanvasHeight = height;
+        // The setters size Root, PopupRoot and ModalRoot to the new canvas.
+        CanvasWidth = width;
+        CanvasHeight = height;
         Root?.UpdateLayout();
     }
 

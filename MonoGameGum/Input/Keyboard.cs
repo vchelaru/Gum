@@ -250,57 +250,120 @@ public partial class Keyboard : IInputReceiverKeyboardMonoGame
         }
     }
 
+    // Takes the window's text events from a source other than a Game window, so tests can raise them.
+    internal Keyboard(IWindowTextInputSource windowTextInputSource) : this((Game?)null)
+    {
+        this.windowTextInputSource = windowTextInputSource;
+        TrySubscribeToGameWindowInput(null);
+    }
+
+    // Returns the game window's text events, or null where there are none. MonoGame's AndroidGameWindow
+    // has no TextInput event; Android uses the IME listener in Keyboard.Android.cs instead, which fills
+    // processedString for GetTypedText.
+    private static IWindowTextInputSource? CreateWindowTextInputSource(Game? game)
+    {
+        if (game?.Window == null)
+        {
+            return null;
+        }
+#if FNA
+        return new FnaWindowTextInputSource();
+#elif ANDROID
+        return null;
+#else
+        return new GameWindowTextInputSource(game.Window);
+#endif
+    }
+
     private void TrySubscribeToGameWindowInput(Game? game)
     {
-        if (game?.Window != null && windowTextInputBuffer == null)
+        if (windowTextInputBuffer != null || isStoppedFromWindowTextInput)
         {
-#if FNA
-            try
-            {
-                Microsoft.Xna.Framework.Input.TextInputEXT.TextInput += HandleFnaTextInput;
-                Microsoft.Xna.Framework.Input.TextInputEXT.StartTextInput();
-                windowTextInputBuffer = new StringBuilder();
-            }
-            catch
-            {
+            return;
+        }
 
-            }
-#elif ANDROID
-            // MonoGame's AndroidGameWindow does not expose the TextInput event that the
-            // desktop GameWindow does. On Android we rely on Keyboard.Android.cs — an IME
-            // KeyPress listener registered lazily from ShowKeyboard() — to populate
-            // processedString, which GetTypedText returns unchanged as this frame's typed text.
-#else
-            var succeeded = false;
-            try
-            {
-                game.Window.TextInput += HandleWindowTextInput;
-                succeeded = true;
-            }
-            catch
-            {
+        windowTextInputSource ??= CreateWindowTextInputSource(game);
+        if (windowTextInputSource == null)
+        {
+            return;
+        }
 
-            }
+        var succeeded = false;
+        try
+        {
+            windowTextInputSource.Subscribe(HandleWindowCharacter);
+            succeeded = true;
+        }
+        catch
+        {
 
-            if (succeeded)
-            {
-                windowTextInputBuffer = new StringBuilder();
-            }
-#endif
+        }
+
+        if (succeeded)
+        {
+            windowTextInputBuffer = new StringBuilder();
         }
     }
 
-    // Null until TrySubscribeToGameWindowInput succeeds; the handlers are subscribed just before it is
-    // assigned, so they skip input that arrives in that window.
+    /// <summary>
+    /// Stops receiving the game window's text input and the browser's key events, so a keyboard that is
+    /// no longer installed stops buffering typed text and neither source keeps it alive.
+    /// <c>FormsUtilities.SetKeyboard</c> calls this on the keyboard it replaces (#9438).
+    /// </summary>
+    internal void StopWindowTextInput()
+    {
+        isStoppedFromWindowTextInput = true;
+        if (windowTextInputBuffer != null)
+        {
+            windowTextInputSource?.Unsubscribe(HandleWindowCharacter);
+            windowTextInputBuffer = null;
+        }
+        if (BrowserInputEvents.Default.DetachKeyboard(this))
+        {
+            wasAttachedToBrowserBeforeStop = true;
+        }
+    }
+
+    /// <summary>
+    /// Undoes <see cref="StopWindowTextInput"/>: subscribes to the game window's text input again and,
+    /// if the browser fed this keyboard before, to the browser's key events. Text typed while stopped is
+    /// not delivered.
+    /// </summary>
+    internal void ResumeWindowTextInput()
+    {
+        if (!isStoppedFromWindowTextInput)
+        {
+            return;
+        }
+
+        isStoppedFromWindowTextInput = false;
+        var isMobile = System.OperatingSystem.IsAndroid() || System.OperatingSystem.IsIOS();
+        if (!isMobile)
+        {
+            TrySubscribeToGameWindowInput(_game);
+        }
+        if (wasAttachedToBrowserBeforeStop)
+        {
+            wasAttachedToBrowserBeforeStop = false;
+            BrowserInputEvents.Default.Attach(this);
+        }
+    }
+
+    // Null until TrySubscribeToGameWindowInput first finds a window.
+    IWindowTextInputSource? windowTextInputSource;
+    // Set while replaced, so the lazy subscribe in Activity does not undo StopWindowTextInput.
+    bool isStoppedFromWindowTextInput;
+    bool wasAttachedToBrowserBeforeStop;
+
+    // Null while not subscribed; the handler is subscribed just before it is assigned, so it skips
+    // input that arrives in that window.
     StringBuilder? windowTextInputBuffer;
     // This frame's typed text, set once per Activity from GetTypedText.
     string typedTextThisFrame = string.Empty;
     // Whether Enter (main or number pad) was typed this frame; see AppendNumPadEnter.
     bool enterTypedThisFrame;
 
-
-#if !FNA && !ANDROID
-    private void HandleWindowTextInput(object? sender, TextInputEventArgs e)
+    private void HandleWindowCharacter(char character)
     {
         var buffer = windowTextInputBuffer;
         if (buffer == null)
@@ -313,35 +376,12 @@ public partial class Keyboard : IInputReceiverKeyboardMonoGame
             // In DirectX environments, which use Windows Forms, certain characters
             // are returned for certain hotkey combinations like '\u0001' for CTRL+A.
             // We need to ignore these:
-
-            //System.Diagnostics.Debug.WriteLine($"Char: \\u{((int)e.Character):X4}" + $" ({e.Character} , {(int)e.Character})");
-            if (ignoredWindowTextInputCharacters.Contains(e.Character) == false)
-            {
-                buffer.Append(e.Character);
-            }
-
-        }
-    }
-#endif
-
-#if FNA
-    private void HandleFnaTextInput(char character)
-    {
-        var buffer = windowTextInputBuffer;
-        if (buffer == null)
-        {
-            return;
-        }
-
-        lock (buffer)
-        {
             if (ignoredWindowTextInputCharacters.Contains(character) == false)
             {
                 buffer.Append(character);
             }
         }
     }
-#endif
 
     /// <summary>
     /// Returns the text typed this frame, as produced by <see cref="GetTypedText"/> during
@@ -768,3 +808,47 @@ public partial class Keyboard : IInputReceiverKeyboardMonoGame
     }
 
 }
+
+// The game window's text events, behind a seam so a keyboard can stop and resume them and tests can
+// raise them without a window (#9438).
+internal interface IWindowTextInputSource
+{
+    void Subscribe(Action<char> onCharacter);
+    void Unsubscribe(Action<char> onCharacter);
+}
+
+#if FNA
+internal sealed class FnaWindowTextInputSource : IWindowTextInputSource
+{
+    public void Subscribe(Action<char> onCharacter)
+    {
+        Microsoft.Xna.Framework.Input.TextInputEXT.TextInput += onCharacter;
+        Microsoft.Xna.Framework.Input.TextInputEXT.StartTextInput();
+    }
+
+    public void Unsubscribe(Action<char> onCharacter) =>
+        Microsoft.Xna.Framework.Input.TextInputEXT.TextInput -= onCharacter;
+}
+#elif !ANDROID
+internal sealed class GameWindowTextInputSource : IWindowTextInputSource
+{
+    private readonly GameWindow _window;
+    private Action<char>? _onCharacter;
+
+    public GameWindowTextInputSource(GameWindow window) => _window = window;
+
+    public void Subscribe(Action<char> onCharacter)
+    {
+        _onCharacter = onCharacter;
+        _window.TextInput += HandleTextInput;
+    }
+
+    public void Unsubscribe(Action<char> onCharacter)
+    {
+        _window.TextInput -= HandleTextInput;
+        _onCharacter = null;
+    }
+
+    private void HandleTextInput(object? sender, TextInputEventArgs e) => _onCharacter?.Invoke(e.Character);
+}
+#endif
