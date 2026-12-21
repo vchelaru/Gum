@@ -132,7 +132,7 @@
       <Value xsi:type="xsd:int">212</Value>
     </Variable>
     <Variable Type="string" Name="TextInstance.Text" SetsValue="true">
-      <Value xsi:type="xsd:string">This is a dialog box. This text will be displayed one character at a time. Typically a dialog box is added to a Screen such as the GameScreen, but it defaults to being invisible.</Value>
+      <Value xsi:type="xsd:string">This is a dialog box. Call Show() from code to type text out one character at a time. Typically a dialog box is added to a Screen such as the GameScreen, but it defaults to being invisible.</Value>
     </Variable>
     <Variable Type="TextOverflowVerticalMode" Name="TextInstance.TextOverflowVerticalMode" SetsValue="true">
       <Value xsi:type="xsd:int">1</Value>
