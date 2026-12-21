@@ -71,6 +71,7 @@ Still open, in order of value: Vulkan in the Stride smoke test if it works windo
 | `StrideGum` | SGR Stride packages | Registers a scene renderer into Stride's `GraphicsCompositor`; the caller never calls Update/Draw. |
 | `UnityGum` | SGR Unity package | Push model: the host pushes input each frame (`GumRenderer`, `GumInput`). Experimental, Unity 6+. |
 | `SilkNetGum` | Its own GL `GRContext` | See "Silk.NET" below. |
+| `Sdl3Gum` | SGR `SkiaGameRendering.Sdl3.Renderer` texture, owned by `GumService` | The game owns SDL's window, renderer and event loop and calls `HandleEvent` per polled event. SDL renderers `direct3d11` and `opengl` only. |
 
 `StrideGum` and `UnityGum` no longer have a CPU path. An unsupported graphics API throws a
 `NotSupportedException` that names it; plain `net10.0` Stride supports Vulkan only. Stride has been built
@@ -129,3 +130,7 @@ same change.
 - 2026-11-08: Landed #7751 (clipboard and keyboard test bases) and #7752 (window-less Stride GPU smoke tests on
   D3D11 and D3D12; Stride is now run on a device, not only built). Dropped the shared syntax-version file
   (detection reads `AssemblyAttributes.cs` by path).
+- 2026-12-21: Added `Sdl3Gum` (SDL3 + SDL_Renderer) over SGR's new `SkiaGameRendering.Sdl3.Renderer`, with docs,
+  registration and the `Sdl3GumRendererSample` gallery. Rule 2: `SkiaTargetHolder.BeginFrame(width, height)` owns
+  the create-or-resize-then-begin step; KniSkiaGum and Sdl3Gum use it. Duplication removed: KniSkiaGum's
+  `Create`/`EnsureSize` branch. Merging waits for the SGR package; until then the runtime references SGR by source.

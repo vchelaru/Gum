@@ -1,0 +1,67 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		The Gum feature gallery on SDL3 + SDL_Renderer (Runtimes/Sdl3Gum). A port of Samples/SilkNetGum/SilkNetGumSample:
+		the same screens, gallery and Gum project, linked from where that sample gets them; only Program.cs differs.
+	-->
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<AssemblyName>Sdl3GumRendererSample</AssemblyName>
+		<TargetFramework>net8.0</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+		<!-- SKIA selects the Skia branch of the shared screens and GumGallery (namespace SilkNetGum.Screens). -->
+		<DefineConstants>$(DefineConstants);SKIA</DefineConstants>
+		<DefineConstants Condition="$([MSBuild]::IsOSPlatform('Windows'))">$(DefineConstants);WINDOWS</DefineConstants>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<!-- Same binding and native build as SkiaGameRendering's SDL3 samples. -->
+		<PackageReference Include="SDL3-CS" Version="3.4.20" />
+		<PackageReference Include="SDL3-CS.Native" Version="3.4.2" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\..\Runtimes\Sdl3Gum\Sdl3Gum.csproj" />
+		<ProjectReference Include="..\..\..\Runtimes\SkiaGum.ShadowDusk\SkiaGum.ShadowDusk.csproj" />
+	</ItemGroup>
+
+	<PropertyGroup>
+		<_Silk>..\..\SilkNetGum\SilkNetGumSample\</_Silk>
+		<_InCode>..\..\MonoGameGumInCode\MonoGameGumInCode\Screens\</_InCode>
+	</PropertyGroup>
+
+	<!-- The screens SilkNetGumSample runs: the ones it links from MonoGameGumInCode, and the three it owns. -->
+	<ItemGroup>
+		<Compile Include="$(_InCode)FormsScreen.cs" Link="Screens\FormsScreen.cs" />
+		<Compile Include="$(_InCode)TextScreen.cs" Link="Screens\TextScreen.cs" />
+		<Compile Include="$(_InCode)RenderTargetScreen.cs" Link="Screens\RenderTargetScreen.cs" />
+		<Compile Include="$(_InCode)RenderTargetShaderScreen.cs" Link="Screens\RenderTargetShaderScreen.cs" />
+		<Compile Include="$(_InCode)CirclesScreen.cs" Link="Screens\CirclesScreen.cs" />
+		<Compile Include="$(_InCode)RectanglesScreen.cs" Link="Screens\RectanglesScreen.cs" />
+		<Compile Include="$(_InCode)ZoomScreen.cs" Link="Screens\ZoomScreen.cs" />
+		<Compile Include="$(_InCode)LayerCameraSettingsScreen.cs" Link="Screens\LayerCameraSettingsScreen.cs" />
+		<Compile Include="$(_InCode)SpriteScreen.cs" Link="Screens\SpriteScreen.cs" />
+		<Compile Include="$(_InCode)NineSliceScreen.cs" Link="Screens\NineSliceScreen.cs" />
+		<Compile Include="$(_InCode)StandardsScreen.cs" Link="Screens\StandardsScreen.cs" />
+		<Compile Include="$(_InCode)GradientScreen.cs" Link="Screens\GradientScreen.cs" />
+		<Compile Include="$(_InCode)MixedScreen.cs" Link="Screens\MixedScreen.cs" />
+		<Compile Include="$(_InCode)InvisibleScreen.cs" Link="Screens\InvisibleScreen.cs" />
+		<Compile Include="$(_InCode)ClippingScreen.cs" Link="Screens\ClippingScreen.cs" />
+		<Compile Include="$(_InCode)SvgScreen.cs" Link="Screens\SvgScreen.cs" />
+		<Compile Include="$(_Silk)Screens\*.cs" Link="Screens\%(Filename)%(Extension)" />
+		<Compile Include="..\..\Shared\GumGallery.cs" Link="GumGallery.cs" />
+	</ItemGroup>
+
+	<!-- SilkNetGumSample's content, fonts and shaders, copied to the same output-relative paths. -->
+	<ItemGroup>
+		<None Include="$(_Silk)Content\**\*.*" Link="Content\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+		<None Include="$(_Silk)resources\**\*.*" Link="resources\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+		<None Include="$(_Silk)*.ttf" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+		<None Include="..\..\..\Gum\Content\Shaders\Outline.slang" Link="resources\Outline.slang" CopyToOutputDirectory="PreserveNewest" />
+		<None Include="..\..\MonoGameGumInCode\MonoGameGumInCode\Content\*.slang" Link="resources\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+
+	<Import Project="..\..\..\Runtimes\GumShadowDusk\build\GumShadowDusk.AutoRegister.targets" />
+</Project>

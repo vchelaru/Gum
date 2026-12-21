@@ -364,20 +364,7 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService, Ba
         (int width, int height) = GetWindowSize();
         _targetHolder ??= CreateTargetHolder(graphicsDevice);
 
-        if (_targetHolder.Target == null)
-        {
-            // The first target matches the size Gum was initialized with, so there is nothing to re-layout.
-            if (!_targetHolder.Create(width, height))
-            {
-                return false;
-            }
-        }
-        else
-        {
-            _targetHolder.EnsureSize(width, height);
-        }
-
-        frameCanvas = _targetHolder.BeginFrame();
+        frameCanvas = _targetHolder.BeginFrame(width, height);
         _frameOpen = frameCanvas != null;
         return _frameOpen;
     }

@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		Gum on SDL3. Renders through SkiaGum into a SkiaGameRendering SDL_Texture and draws it
+		with SDL_RenderTexture. The app owns the SDL window, renderer and event loop; it forwards each
+		SDL event to GumService.HandleEvent.
+
+		Layout keeps the SDL_Renderer-specific code (GumService.Sdl3Renderer.cs, Sdl3RendererTarget.cs)
+		apart from the generic SDL3 input (Input/), so a later SDL_GPU or SDL+OpenGL host can share Input/.
+	-->
+	<Import Project="..\RuntimePackage.props" />
+
+	<PropertyGroup>
+		<PackageId>Gum.Sdl3</PackageId>
+		<Version>2026.12.21.1</Version>
+		<NoWarn>1591</NoWarn>
+		<GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+		<GumSkiaHostSymbol>SDL3</GumSkiaHostSymbol>
+	</PropertyGroup>
+
+	<Import Project="..\SkiaHost.props" />
+	<Import Project="..\SkiaInputHost.props" />
+
+	<ItemGroup>
+		<!-- Gum.Color: SDL has no color type of its own. -->
+		<Compile Include="..\SkiaHost\Color.cs" Link="Color.cs" />
+	</ItemGroup>
+
+	<Import Project="..\SkiaPackages.props" />
+
+	<ItemGroup>
+		<!-- The binding SkiaGameRendering's SDL3 samples use (edwardgushchin/SDL3-CS). -->
+		<PackageReference Include="SDL3-CS" Version="3.4.20" />
+		<PackageReference Include="SkiaGameRendering.Sdl3.Renderer" Version="0.28.0" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\GumCommon\GumCommon.csproj" />
+		<ProjectReference Include="..\SkiaGum\SkiaGum.csproj" />
+	</ItemGroup>
+
+	<Import Project="..\RuntimePackage.Analyzers.props" />
+
+	<!-- Fails a consumer whose AssemblyName is Sdl3Gum, which would overwrite this runtime's dll. See Gum.SilkNet's csproj. -->
+	<ItemGroup>
+		<None Include="build\Gum.Sdl3.targets" Pack="true" PackagePath="buildTransitive\Gum.Sdl3.targets" Visible="false" />
+	</ItemGroup>
+
+</Project>

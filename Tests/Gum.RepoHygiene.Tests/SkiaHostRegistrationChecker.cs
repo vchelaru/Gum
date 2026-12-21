@@ -157,6 +157,10 @@ internal static class SkiaHostRegistrationChecker
             // BRUTAL is an all-caps product name, not a word.
             return ("brutal.md", "BRUTAL");
         }
+        if (host == "Sdl3Gum")
+        {
+            return ("sdl3.md", "SDL3");
+        }
         string stem = host.EndsWith("Gum") ? host.Substring(0, host.Length - 3) : host;
         return (stem.ToLowerInvariant() + ".md", stem);
     }

@@ -21,6 +21,7 @@ headless Tests/SkiaGum.Tests
 headless Tests/Gum.NetStandard.Tests
 headless Tests/SilkNetGum.Tests
 headless Tests/KniSkiaGum.Tests
+headless Tests/Sdl3Gum.Tests
 headless Tests/UnityGum.Tests
 headless Tests/StrideGum.Tests
 # Gum.Stride drawing on a window-less Stride device (WARP, the software D3D adapter, so every runner has one); one project per graphics API.

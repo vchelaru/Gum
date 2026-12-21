@@ -56,6 +56,8 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("BrutalGum.OGL")]
 [assembly: InternalsVisibleTo("BrutalGum.Vulkan")]
 [assembly: InternalsVisibleTo("SilkNetGum")]
+[assembly: InternalsVisibleTo("Sdl3Gum")]
+[assembly: InternalsVisibleTo("Sdl3Gum.Tests")]
 [assembly: InternalsVisibleTo("StrideGum")]
 [assembly: InternalsVisibleTo("UnityGum")]
 

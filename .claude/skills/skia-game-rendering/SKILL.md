@@ -19,6 +19,7 @@ Two draw types per engine: `SkiaRenderTarget2D` (`Begin()`, `Canvas`, `End()`, f
 - Stride: D3D11, D3D12 and Vulkan, each its own package (`SkiaGameRendering.Stride.D3D11`, `.D3D12`, `.VK`).
 - Godot 4.7+: one source-only package that picks Vulkan, D3D12, Metal or GL at run time. Render target only, no direct canvas.
 - Unity 6: UPM package over D3D11, D3D12, Vulkan, OpenGL, Metal and GLES.
+- SDL3 with SDL_Renderer: `SkiaGameRendering.Sdl3.Renderer` on SDL's `direct3d11` and `opengl` renderers (`Runtimes/Sdl3Gum`).
 - Not covered: Silk.NET (no adapter; `Samples/SilkNetGum` builds its own GL `GRContext`) and Unity WebGL.
 
 ## Landmines
