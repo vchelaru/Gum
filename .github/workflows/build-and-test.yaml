@@ -862,6 +862,9 @@ jobs:
       #   - KniSkiaGum.Tests               (KNI desktop runtime: SkiaGum renderer + KNI
       #                                     input host. CPU raster SKSurface + device
       #                                     state fed through test seams, headless)
+      #   - Sdl3Gum.Tests                  (SDL3 + SDL_Renderer runtime: SkiaGum renderer +
+      #                                     SDL events fed to HandleEvent; CPU raster
+      #                                     SKSurface, no SDL window, headless)
       #   - UnityGum.Tests                 (Unity runtime: SkiaGum renderer + host-
       #                                     pushed input; no Unity needed. #5506)
       #   - StrideGum.Tests                (Gum.Stride runtime: SkiaGum renderer +

@@ -9,8 +9,8 @@
 		apart from the generic SDL3 input (Input/), so a later SDL_GPU or SDL+OpenGL host can share Input/.
 
 		Prototype only: references SkiaGameRendering.Sdl3.Renderer by source from a sibling worktree
-		(Sdl3GameRenderingProject below) because the package is not published yet. Not registered in
-		AllLibraries.sln or CI.
+		(Sdl3GameRenderingProject below) because the package is not published yet; switch it to a
+		PackageReference before this merges, since CI has no sibling SkiaGameRendering checkout.
 	-->
 	<Import Project="..\RuntimePackage.props" />
 
@@ -46,5 +46,10 @@
 	</ItemGroup>
 
 	<Import Project="..\RuntimePackage.Analyzers.props" />
+
+	<!-- Fails a consumer whose AssemblyName is Sdl3Gum, which would overwrite this runtime's dll. See Gum.SilkNet's csproj. -->
+	<ItemGroup>
+		<None Include="build\Gum.Sdl3.targets" Pack="true" PackagePath="buildTransitive\Gum.Sdl3.targets" Visible="false" />
+	</ItemGroup>
 
 </Project>
