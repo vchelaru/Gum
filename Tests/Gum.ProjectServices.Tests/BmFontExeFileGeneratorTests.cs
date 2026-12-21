@@ -119,6 +119,33 @@ public class BmFontExeFileGeneratorTests : IDisposable
         bmfcSave.FontCacheFileName.ShouldBe(cacheFileName);
     }
 
+    // GDI (and so bmfont.exe) finds a non-regular weight by its legacy family, name ID 1, not the typographic family.
+    [Fact]
+    public void GetFamilyName_ShouldReturnLegacyFamily_ForNonRegularWeight()
+    {
+        string fontFile = Path.Combine(AppContext.BaseDirectory, "TestFonts", "OpenSans-Semibold.ttf");
+
+        BmFontExeFileGenerator.GetFamilyName(fontFile).ShouldBe("Open Sans SemiBold");
+    }
+
+    [Fact]
+    public void WriteBmfc_ShouldKeepFontName_WhenFontFileIsUnreadable()
+    {
+        string templatePath = Path.Combine(_toolsDirectory, "template.bmfc");
+        Directory.CreateDirectory(_toolsDirectory);
+        File.WriteAllText(templatePath, "fontName=FontNameVariable");
+        string fontFile = Path.Combine(_toolsDirectory, "Project", "Fonts", "Broken.ttf");
+        Directory.CreateDirectory(Path.GetDirectoryName(fontFile)!);
+        File.WriteAllText(fontFile, "not a font");
+        string bmfcPath = Path.Combine(_toolsDirectory, "Project", "FontCache", "Font18Broken_ttf.bmfc");
+        Directory.CreateDirectory(Path.GetDirectoryName(bmfcPath)!);
+        BmfcSave bmfcSave = new BmfcSave { FontName = "Broken", FontSize = 18, FontFile = fontFile };
+
+        BmFontExeFileGenerator.WriteBmfc(bmfcSave, bmfcPath, templatePath);
+
+        File.ReadAllText(bmfcPath).ShouldBe("fontName=Broken");
+    }
+
     [SkippableFact]
     public async Task GenerateFont_ShouldBakeTheFontFilesFace_WhenFileNameDiffersFromFamilyName()
     {

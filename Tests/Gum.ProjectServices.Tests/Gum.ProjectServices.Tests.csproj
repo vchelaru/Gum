@@ -43,6 +43,8 @@
   <ItemGroup>
     <!-- A font whose family name (Liberation Sans) differs from its file name, for BmFontExeFileGeneratorTests. -->
     <None Include="..\..\Integrations\KernSmith\KernSmith.GumCommon\Fonts\LiberationSans-Regular.ttf" Link="TestFonts\LiberationSans-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
+    <!-- A weight whose GDI family (Open Sans SemiBold) differs from its typographic family (Open Sans). -->
+    <None Include="..\..\Samples\MauiSkiaGum\Resources\Fonts\OpenSans-Semibold.ttf" Link="TestFonts\OpenSans-Semibold.ttf" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
