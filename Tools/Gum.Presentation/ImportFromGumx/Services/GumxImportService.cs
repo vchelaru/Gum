@@ -1512,6 +1512,16 @@ public class GumxImportService : IGumxImportService
             {
                 externalPlan.Rewrite(behaviorFile);
                 behaviorFile.Save(destPath, UseCompact);
+                if (isConflict && _projectState.GumProjectSave is { } destinationProject)
+                {
+                    // The overwritten behavior may add categories or states; its implementers get them
+                    // the way they would on adding the behavior, saved so the reload below sees them.
+                    foreach (ElementSave implementer in new ComponentBehaviorLogic(new StateCreationLogic())
+                        .AddCategoriesToImplementers(destinationProject, behaviorFile))
+                    {
+                        _fileCommands.TryAutoSaveElement(implementer);
+                    }
+                }
             });
         if (failure == null && !isConflict
             && _importLogic.ImportBehavior(new FilePath(destPath), saveProject: false) == null)

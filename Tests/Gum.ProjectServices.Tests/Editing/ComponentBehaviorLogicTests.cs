@@ -54,6 +54,25 @@ public class ComponentBehaviorLogicTests : BaseTestClass
     }
 
     [Fact]
+    public void AddCategoriesToImplementers_ReturnsOnlyImplementersThatGainedStates()
+    {
+        BehaviorSave behavior = AddBehavior("ToggleBehavior", "ToggleCategory", "On", "Off");
+        ComponentSave stale = EditingTestProject.AddComponent(Project, "StaleToggle");
+        stale.Behaviors.Add(new ElementBehaviorReference { BehaviorName = "ToggleBehavior" });
+        StateSaveCategory staleCategory = EditingTestProject.AddCategory(stale, "ToggleCategory", "On");
+        ComponentSave current = EditingTestProject.AddComponent(Project, "CurrentToggle");
+        current.Behaviors.Add(new ElementBehaviorReference { BehaviorName = "ToggleBehavior" });
+        EditingTestProject.AddCategory(current, "ToggleCategory", "On", "Off");
+        ComponentSave unrelated = EditingTestProject.AddComponent(Project, "Unrelated");
+
+        IReadOnlyList<ElementSave> changed = _logic.AddCategoriesToImplementers(Project, behavior);
+
+        changed.ShouldHaveSingleItem().ShouldBeSameAs(stale);
+        staleCategory.States.Select(item => item.Name).ShouldBe(new[] { "On", "Off" });
+        unrelated.Categories.ShouldBeEmpty();
+    }
+
+    [Fact]
     public void GetWhyCannotAdd_UnknownBehavior_NamesTheProjectsBehaviors()
     {
         AddBehavior("ButtonBehavior", "ButtonCategory", "Enabled");

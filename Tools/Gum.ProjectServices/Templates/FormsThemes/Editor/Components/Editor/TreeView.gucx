@@ -185,6 +185,7 @@
       <Value xsi:type="xsd:int">1</Value>
     </Variable>
     <Variable Type="State" Name="State" Category="States and Visibility" SetsValue="true" />
+    <Variable Type="TreeViewCategory" Name="TreeViewCategoryState" SetsValue="true" />
     <Variable Type="string" Name="VerticalScrollBarInstance.Parent" SetsValue="true" />
     <Variable Type="HorizontalAlignment" Name="VerticalScrollBarInstance.XOrigin" SetsValue="true">
       <Value xsi:type="xsd:int">2</Value>
@@ -219,6 +220,21 @@
       </Value>
     </VariableList>
   </State>
+  <Category>
+    <Name>TreeViewCategory</Name>
+    <State>
+      <Name>Enabled</Name>
+    </State>
+    <State>
+      <Name>Disabled</Name>
+    </State>
+    <State>
+      <Name>Focused</Name>
+    </State>
+    <State>
+      <Name>DisabledFocused</Name>
+    </State>
+  </Category>
   <Instance Name="Background" BaseType="NineSlice" />
   <Instance Name="VerticalScrollBarInstance" BaseType="Editor/ScrollBar" />
   <Instance Name="ClipContainerInstance" BaseType="Container" />

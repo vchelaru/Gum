@@ -368,6 +368,24 @@
         </Value>
       </VariableList>
     </State>
+    <State>
+      <Name>HighlightedFocusedOn</Name>
+    </State>
+    <State>
+      <Name>FocusedOn</Name>
+    </State>
+    <State>
+      <Name>DisabledFocusedOn</Name>
+    </State>
+    <State>
+      <Name>HighlightedFocusedOff</Name>
+    </State>
+    <State>
+      <Name>FocusedOff</Name>
+    </State>
+    <State>
+      <Name>DisabledFocusedOff</Name>
+    </State>
   </Category>
   <Instance Name="NineSliceInstance" BaseType="NineSlice" />
   <Instance Name="IconInstance" BaseType="Editor/Icon" />

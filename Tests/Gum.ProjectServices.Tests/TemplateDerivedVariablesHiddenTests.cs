@@ -230,7 +230,7 @@ public class TemplateDerivedVariablesHiddenTests
         MustHideStructureVariables.Keys.Where(item => !controls.Contains(item)).ShouldBeEmpty();
     }
 
-    private static string FindTemplatesDirectory()
+    internal static string FindTemplatesDirectory()
     {
         string current = AppContext.BaseDirectory;
         for (int i = 0; i < 10; i++)
