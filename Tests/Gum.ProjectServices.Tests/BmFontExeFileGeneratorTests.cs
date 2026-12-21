@@ -96,4 +96,47 @@ public class BmFontExeFileGeneratorTests : IDisposable
 
         File.ReadAllText(bmfcPath).ShouldBe("fontFile=" + fontFile);
     }
+
+    // bmfont.exe looks a font file's face up by family name, so the file name would bake the system default font (#9446).
+    [Fact]
+    public void WriteBmfc_ShouldWriteFontFilesFamilyName_WhenFileNameDiffers()
+    {
+        string templatePath = Path.Combine(_toolsDirectory, "template.bmfc");
+        Directory.CreateDirectory(_toolsDirectory);
+        File.WriteAllText(templatePath, "fontName=FontNameVariable");
+        string fontFile = Path.Combine(_toolsDirectory, "Project", "Fonts", "LiberationSans-Regular.ttf");
+        Directory.CreateDirectory(Path.GetDirectoryName(fontFile)!);
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "TestFonts", "LiberationSans-Regular.ttf"), fontFile);
+        string bmfcPath = Path.Combine(_toolsDirectory, "Project", "FontCache", "Font18LiberationSans-Regular_ttf.bmfc");
+        Directory.CreateDirectory(Path.GetDirectoryName(bmfcPath)!);
+        BmfcSave bmfcSave = new BmfcSave { FontName = "LiberationSans-Regular", FontSize = 18, FontFile = fontFile };
+        string cacheFileName = bmfcSave.FontCacheFileName;
+
+        BmFontExeFileGenerator.WriteBmfc(bmfcSave, bmfcPath, templatePath);
+
+        File.ReadAllText(bmfcPath).ShouldBe("fontName=Liberation Sans");
+        bmfcSave.FontName.ShouldBe("LiberationSans-Regular");
+        bmfcSave.FontCacheFileName.ShouldBe(cacheFileName);
+    }
+
+    [SkippableFact]
+    public async Task GenerateFont_ShouldBakeTheFontFilesFace_WhenFileNameDiffersFromFamilyName()
+    {
+        Skip.IfNot(OperatingSystem.IsWindows() && BmFontExeFileGenerator.IsEmbeddedInThisAssembly, "bmfont.exe only runs on Windows");
+        string fontFile = Path.Combine(_toolsDirectory, "Project", "Fonts", "LiberationSans-Regular.ttf");
+        Directory.CreateDirectory(Path.GetDirectoryName(fontFile)!);
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "TestFonts", "LiberationSans-Regular.ttf"), fontFile);
+        string fntPath = Path.Combine(_toolsDirectory, "Project", "FontCache", "Font18LiberationSans-Regular_ttf.fnt");
+        Directory.CreateDirectory(Path.GetDirectoryName(fntPath)!);
+        BmfcSave bmfcSave = new BmfcSave
+        {
+            FontName = "LiberationSans-Regular", FontSize = 18, FontFile = fontFile,
+            Ranges = "65-70", OutputWidth = 256, OutputHeight = 256
+        };
+        BmFontExeFileGenerator generator = new BmFontExeFileGenerator(callbacks: null, toolsDirectory: Path.Combine(_toolsDirectory, "Tools"));
+
+        (await generator.GenerateFont(bmfcSave, fntPath, createTask: true)).Succeeded.ShouldBeTrue();
+
+        File.ReadLines(fntPath).First().ShouldStartWith("info face=\"Liberation Sans\"");
+    }
 }

@@ -105,12 +105,16 @@ public class BmFontExeFileGenerator : IFontFileGenerator
     /// Saves <paramref name="bmfcSave"/> at <paramref name="bmfcPath"/> with its font file relative to the
     /// .bmfc, so a FontCache that is committed or shipped carries no path of the machine that wrote it.
     /// <paramref name="bmfcSave"/> itself keeps its absolute font file.
+    /// A font file's face is named by the family name inside the file, because bmfont.exe finds the face by
+    /// that name and silently falls back to the system default font when the name (often the file name) has no match.
     /// </summary>
     internal static void WriteBmfc(BmfcSave bmfcSave, string bmfcPath, string bmfcTemplatePath)
     {
         string? fontFile = bmfcSave.FontFile;
+        string fontName = bmfcSave.FontName;
         if (!string.IsNullOrEmpty(fontFile) && Path.IsPathRooted(fontFile))
         {
+            bmfcSave.FontName = GetFamilyName(fontFile) ?? fontName;
             // A font on another drive has no relative path, so GetRelativePath returns it absolute.
             string bmfcDirectory = Path.GetDirectoryName(Path.GetFullPath(bmfcPath))!;
             bmfcSave.FontFile = Path.GetRelativePath(bmfcDirectory, fontFile);
@@ -122,7 +126,19 @@ public class BmFontExeFileGenerator : IFontFileGenerator
         finally
         {
             bmfcSave.FontFile = fontFile;
+            bmfcSave.FontName = fontName;
         }
+    }
+
+    private static string? GetFamilyName(string fontFile)
+    {
+        if (!File.Exists(fontFile))
+        {
+            return null;
+        }
+        using SkiaSharp.SKTypeface? typeface = SkiaSharp.SKTypeface.FromFile(fontFile);
+        string? family = typeface?.FamilyName;
+        return string.IsNullOrEmpty(family) ? null : family;
     }
 
     private const string BmFontResourceName = "Gum.ProjectServices.Libraries.bmfont.exe";

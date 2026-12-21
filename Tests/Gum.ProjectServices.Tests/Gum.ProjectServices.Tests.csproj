@@ -41,6 +41,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- A font whose family name (Liberation Sans) differs from its file name, for BmFontExeFileGeneratorTests. -->
+    <None Include="..\..\Integrations\KernSmith\KernSmith.GumCommon\Fonts\LiberationSans-Regular.ttf" Link="TestFonts\LiberationSans-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Compile Include="..\Shared\FontContainerTestWriter.cs" Link="Shared\FontContainerTestWriter.cs" />
   </ItemGroup>
 
