@@ -53,6 +53,29 @@ public class ExposeVariableLogicTests : BaseTestClass
     }
 
     [Fact]
+    public void Unexpose_ClearsTheExposedNameCopiedIntoCategoryStates()
+    {
+        // Setting an exposed variable in a category state copies the exposed name onto that state's variable.
+        // Leaving the copy behind stores an exposure no instance lists, which blocks exposing it again (#9447).
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+        EditingTestProject.AddInstance(hud, "Label", "Text");
+        VariableSave exposed = new VariableSave { Name = "Label.Text", Type = "string", SetsValue = false, ExposedAsName = "LabelText" };
+        hud.DefaultState!.Variables.Add(exposed);
+        StateSaveCategory category = new StateSaveCategory { Name = "Mood" };
+        StateSave happy = new StateSave { Name = "Happy", ParentContainer = hud };
+        VariableSave happyCopy = new VariableSave { Name = "Label.Text", Type = "string", Value = "Yay", SetsValue = true, ExposedAsName = "LabelText" };
+        happy.Variables.Add(happyCopy);
+        category.States.Add(happy);
+        hud.Categories.Add(category);
+
+        new ExposeVariableLogic().Unexpose(hud, exposed);
+
+        happyCopy.ExposedAsName.ShouldBeNull();
+        happyCopy.Value.ShouldBe("Yay");
+        exposed.ExposedAsName.ShouldBeNull();
+    }
+
+    [Fact]
     public void GetWhyCannotUnexpose_WhenAVariableReferenceUsesTheName_NamesTheLine()
     {
         ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");

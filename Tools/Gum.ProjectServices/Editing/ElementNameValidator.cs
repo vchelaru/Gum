@@ -332,7 +332,12 @@ public class ElementNameValidator : IElementNameValidator
             whyNotValid = $"There is already a state named \"{state.Name}\"";
         }
 
-        var variable = stateContainer?.AllStates
+        // An element's exposures are the ones in its default state; instances list only those, and a category state's
+        // copy carries the default's exposed name.
+        IEnumerable<StateSave>? statesWithExposures = container is ElementSave element
+            ? (element.DefaultState == null ? Enumerable.Empty<StateSave>() : new[] { element.DefaultState })
+            : stateContainer?.AllStates;
+        var variable = statesWithExposures?
             .SelectMany(item => item.Variables)
             .FirstOrDefault(item => item != objectToIgnore && _rules.Standardize(item.ExposedAsName) == _rules.Standardize(name));
         if (variable != null)
