@@ -160,6 +160,9 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService
     {
         base.Uninitialize();
         ReleaseRendererResources();
+        // The base disposed them; later events must not reach them.
+        _sdlCursor = null;
+        _sdlKeyboard = null;
     }
 
     // Targets go before the context, and both before the app destroys its renderer.
