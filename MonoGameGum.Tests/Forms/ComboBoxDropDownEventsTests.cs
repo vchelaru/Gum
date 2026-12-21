@@ -175,6 +175,7 @@ public class ComboBoxDropDownEventsTests : BaseTestClass
         EventLog log = new(comboBox);
 
         ComboBoxPopupFollowTests.PushOn(comboBox.ListBox.ListBoxItems[2].Visual);
+        ComboBoxPopupFollowTests.ReleaseOn(comboBox.ListBox.ListBoxItems[2].Visual);
 
         comboBox.IsDropDownOpen.ShouldBeFalse();
         comboBox.SelectedIndex.ShouldBe(2);
