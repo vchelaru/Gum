@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Prototype: Runtimes/Sdl3Gum links SkiaGameRendering by source, so this project is in no solution or CI list.
+  <!-- Tests for Runtimes/Sdl3Gum.
        The tests feed SDL events through GumService.HandleEvent and never call native SDL. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>

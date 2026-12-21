@@ -3,7 +3,6 @@
 	<!--
 		The Gum feature gallery on SDL3 + SDL_Renderer (Runtimes/Sdl3Gum). A port of Samples/SilkNetGum/SilkNetGumSample:
 		the same screens, gallery and Gum project, linked from where that sample gets them; only Program.cs differs.
-		Prototype: Sdl3Gum references SkiaGameRendering by source from a sibling worktree.
 	-->
 	<PropertyGroup>
 		<OutputType>Exe</OutputType>
