@@ -348,7 +348,11 @@ public class CodeOutputTabController
             debugOnlyChanged = saved.DebugOnly != _view.CodeOutputElementSettings.DebugOnly;
             namespaceChange = DescribeNamespaceChange(element, saved, _view.CodeOutputElementSettings, codeOutputProjectSettings);
 
-            _elementSettingsManager.WriteSettingsForElement(element, _view.CodeOutputElementSettings);
+            // A project-wide edit arrives here too, so only an element-level change writes the element's .codsj (#9442).
+            if (!CodeOutputElementSettingsManager.HaveSameValues(saved, _view.CodeOutputElementSettings))
+            {
+                _elementSettingsManager.WriteSettingsForElement(element, _view.CodeOutputElementSettings);
+            }
 
             RefreshCodeDisplay(codeOutputProjectSettings);
         }

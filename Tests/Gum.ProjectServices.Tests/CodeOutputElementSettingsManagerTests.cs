@@ -93,6 +93,22 @@ public class CodeOutputElementSettingsManagerTests : IDisposable
         File.ReadAllText(file).ShouldBe(oldText);
     }
 
+    [Fact]
+    public void GeneratedFileName_WithBackslashes_IsWrittenAndLoadedWithForwardSlashes()
+    {
+        ComponentSave card = new ComponentSave { Name = "Card" };
+        Directory.CreateDirectory(Path.Combine(_projectDirectory, "Components"));
+        string file = Path.Combine(_projectDirectory, "Components", "Card.codsj");
+
+        _manager.WriteSettingsForElement(card, new CodeOutputElementSettings { GeneratedFileName = "Special\\CardView.Generated.cs" });
+        string written = JsonConvert.DeserializeObject<CodeOutputElementSettings>(File.ReadAllText(file))!.GeneratedFileName;
+        File.WriteAllText(file, """{"GeneratedFileName":"Other\\CardView.Generated.cs"}""");
+        string loaded = _manager.LoadOrCreateSettingsFor(card).GeneratedFileName;
+
+        written.ShouldBe("Special/CardView.Generated.cs");
+        loaded.ShouldBe("Other/CardView.Generated.cs");
+    }
+
     private class FixedProvider : IProjectDirectoryProvider
     {
         public FixedProvider(string directory) => ProjectDirectory = directory;

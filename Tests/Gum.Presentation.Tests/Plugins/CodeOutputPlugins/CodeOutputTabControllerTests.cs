@@ -190,6 +190,23 @@ public class CodeOutputTabControllerTests : BaseTestClass
     }
 
     [Fact]
+    public void HandleCodeOutputPropertyChanged_OnlyAProjectSettingChanged_WritesNoElementCodsj()
+    {
+        Directory.CreateDirectory(Path.Combine(_tempDirectory, "Screens"));
+        ScreenSave screen = new() { Name = "MyScreen" };
+        _selectedState.Setup(s => s.SelectedElement).Returns(screen);
+        _tabSelectionState.Setup(t => t.IsSelected).Returns(false);
+        // What the view holds for an element with no .codsj: the defaults, untouched.
+        _view.SetupProperty(v => v.CodeOutputElementSettings, _elementSettingsManager.LoadOrCreateSettingsFor(screen));
+        CodeOutputTabController controller = CreateController();
+
+        controller.HandleCodeOutputPropertyChanged(new CodeOutputProjectSettings { RootNamespace = "MyGame2" });
+
+        File.Exists(Path.Combine(_tempDirectory, "Screens", "MyScreen.codsj")).ShouldBeFalse();
+        File.ReadAllText(Path.Combine(_tempDirectory, "ProjectCodeSettings.codsj")).ShouldContain("MyGame2");
+    }
+
+    [Fact]
     public void HandleRefreshAndExport_AutoGenerateOnChangeFalse_DoesNotGenerateCode()
     {
         GumProjectSave project = new();

@@ -54,5 +54,12 @@ namespace Gum.ProjectServices.CodeGeneration
         [Newtonsoft.Json.JsonProperty(DefaultValueHandling = Newtonsoft.Json.DefaultValueHandling.Ignore)]
         public bool DebugOnly { get; set; }
 
+        /// <summary>
+        /// Stores <see cref="GeneratedFileName"/> with '/' so it resolves on every OS, like the project's
+        /// path settings (<see cref="CodeOutputProjectSettings.NormalizePathSeparators"/>, #9443).
+        /// </summary>
+        public void NormalizePathSeparators() =>
+            GeneratedFileName = PathSeparators.ToForwardSlashes(GeneratedFileName);
+
    }
 }

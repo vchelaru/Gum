@@ -204,4 +204,17 @@ using System.Linq;
         this.AppendFolderToNamespace = true;
         this.Version = CurrentVersion;
     }
+
+    /// <summary>
+    /// Turns every '\' in the path settings into '/', so a file saved on Windows resolves to the same
+    /// folders on macOS and Linux, where '\' is a file name character (#9443). Run on save and on load.
+    /// </summary>
+    public void NormalizePathSeparators()
+    {
+        CodeProjectRoot = PathSeparators.ToForwardSlashes(CodeProjectRoot);
+        GeneratedCodeFolder = PathSeparators.ToForwardSlashes(GeneratedCodeFolder);
+        CustomCodeFolder = PathSeparators.ToForwardSlashes(CustomCodeFolder);
+        GeneratedCodeFolderPrefix = PathSeparators.ToForwardSlashes(GeneratedCodeFolderPrefix);
+        CsprojPath = PathSeparators.ToForwardSlashes(CsprojPath);
+    }
 }

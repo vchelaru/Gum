@@ -26,9 +26,16 @@ public class CodeOutputElementSettingsManager
         {
             return;
         }
+        settings.NormalizePathSeparators();
         var serialized = JsonConvert.SerializeObject(settings);
         System.IO.File.WriteAllText(fileName.FullPath, serialized);
     }
+
+    /// <summary>
+    /// Whether the two settings would write the same .codsj contents.
+    /// </summary>
+    public static bool HaveSameValues(CodeOutputElementSettings first, CodeOutputElementSettings second) =>
+        JsonConvert.SerializeObject(first) == JsonConvert.SerializeObject(second);
 
     /// <summary>
     /// Gives a duplicated element the source element's settings. The Generated File Name override is
@@ -86,6 +93,7 @@ public class CodeOutputElementSettingsManager
         {
             var contents = System.IO.File.ReadAllText(fileName.FullPath);
             toReturn = JsonConvert.DeserializeObject<CodeOutputElementSettings>(contents)!;
+            toReturn.NormalizePathSeparators();
         }
         else
         {
