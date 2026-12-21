@@ -336,8 +336,10 @@ public class TextShadowCacheTests
         ((Text)text.RenderableComponent).Blend = blend;
         using SKBitmap bitmap = Render(text, forceLayer: false);
 
-        // Box spans x 40..240; the measured text is about 110 wide, so x 235 is outside the blend clip.
-        bitmap.GetPixel(235, 50).Alpha.ShouldBe((byte)255);
+        // Box spans x 40..240; the measured text is about 110 wide and the clip follows where alignment puts it,
+        // so probe the side the text is not on: x 45 for right-aligned text, x 235 otherwise.
+        int outsideX = horizontal == HorizontalAlignment.Right ? 45 : 235;
+        bitmap.GetPixel(outsideX, 50).Alpha.ShouldBe((byte)255);
     }
 
     [Theory]
