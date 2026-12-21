@@ -73,6 +73,41 @@ public class ComponentBehaviorLogicTests : BaseTestClass
     }
 
     [Fact]
+    public void AddCategoriesToImplementers_BehaviorGainedACategory_AddsItWithItsStateVariable()
+    {
+        BehaviorSave behavior = AddBehavior("ToggleBehavior", "ToggleCategory", "On");
+        StateSaveCategory focusCategory = new StateSaveCategory { Name = "FocusCategory" };
+        focusCategory.States.Add(new StateSave { Name = "Focused" });
+        behavior.Categories.Add(focusCategory);
+        ComponentSave component = EditingTestProject.AddComponent(Project, "MyToggle");
+        component.Behaviors.Add(new ElementBehaviorReference { BehaviorName = "ToggleBehavior" });
+        EditingTestProject.AddCategory(component, "ToggleCategory", "On");
+
+        IReadOnlyList<ElementSave> changed = _logic.AddCategoriesToImplementers(Project, behavior);
+
+        changed.ShouldHaveSingleItem().ShouldBeSameAs(component);
+        component.Categories.Single(item => item.Name == "FocusCategory").States.Select(item => item.Name)
+            .ShouldBe(new[] { "Focused" });
+        component.GetDefaultStateOrThrow().Variables.ShouldContain(item => item.Name == "FocusCategoryState");
+    }
+
+    [Fact]
+    public void AddCategoriesToImplementers_ComponentInheritingTheBehaviorThroughItsBase_IsLeftAlone()
+    {
+        BehaviorSave behavior = AddBehavior("ToggleBehavior", "ToggleCategory", "On", "Off");
+        ComponentSave baseComponent = EditingTestProject.AddComponent(Project, "BaseToggle");
+        baseComponent.Behaviors.Add(new ElementBehaviorReference { BehaviorName = "ToggleBehavior" });
+        EditingTestProject.AddCategory(baseComponent, "ToggleCategory", "On");
+        ComponentSave derived = EditingTestProject.AddComponent(Project, "DerivedToggle", baseType: "BaseToggle");
+
+        IReadOnlyList<ElementSave> changed = _logic.AddCategoriesToImplementers(Project, behavior);
+
+        changed.ShouldHaveSingleItem().ShouldBeSameAs(baseComponent);
+        baseComponent.Categories.Single().States.Select(item => item.Name).ShouldBe(new[] { "On", "Off" });
+        derived.Categories.ShouldBeEmpty();
+    }
+
+    [Fact]
     public void GetWhyCannotAdd_UnknownBehavior_NamesTheProjectsBehaviors()
     {
         AddBehavior("ButtonBehavior", "ButtonCategory", "Enabled");
