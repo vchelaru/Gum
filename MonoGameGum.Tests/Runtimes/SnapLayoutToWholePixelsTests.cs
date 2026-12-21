@@ -1,6 +1,7 @@
 using Gum.DataTypes;
 using Gum.Forms.Controls;
 using Gum.GueDeriving;
+using Gum.Converters;
 using Gum.Managers;
 using Gum.Wireframe;
 using RenderingLibrary.Graphics;
@@ -165,6 +166,83 @@ public class SnapLayoutToWholePixelsTests : BaseTestClass
         ShouldBeWhole(child.AbsoluteLeft);
         ShouldBeWhole(child.AbsoluteTop);
         child.AbsoluteWidth.ShouldBe(10);
+    }
+
+    [Theory]
+    [InlineData(11f, 10f, 1f)]
+    [InlineData(101f, 10f, 46f)]
+    [InlineData(10f, 11f, 0f)]
+    [InlineData(10f, 21f, -5f)]
+    public void Centered_OnAHalfPixel_RoundsRightAndDownWhateverItsSize(float parentSize, float childSize, float expectedLeft)
+    {
+        ContainerRuntime parent = new() { Width = parentSize, Height = parentSize, SnapLayoutToWholePixels = true };
+        ContainerRuntime child = new()
+        {
+            Width = childSize, Height = childSize,
+            XUnits = GeneralUnitType.PixelsFromMiddle, XOrigin = HorizontalAlignment.Center,
+            YUnits = GeneralUnitType.PixelsFromMiddle, YOrigin = VerticalAlignment.Center,
+        };
+        parent.AddChild(child);
+
+        parent.UpdateLayout();
+
+        child.AbsoluteLeft.ShouldBe(expectedLeft);
+        child.AbsoluteTop.ShouldBe(expectedLeft);
+    }
+
+    [Theory]
+    [InlineData(-0.5f, 0f)]
+    [InlineData(-2.5f, -2f)]
+    public void NegativeHalfPixelPosition_RoundsRightAndDown(float position, float expected)
+    {
+        ContainerRuntime parent = new() { Width = 100, Height = 100, SnapLayoutToWholePixels = true };
+        ContainerRuntime child = new() { Width = 10, Height = 10 };
+        parent.AddChild(child);
+
+        child.X = position;
+        child.Y = position;
+
+        child.AbsoluteLeft.ShouldBe(expected);
+        child.AbsoluteTop.ShouldBe(expected);
+        child.AbsoluteWidth.ShouldBe(10);
+        child.AbsoluteHeight.ShouldBe(10);
+    }
+
+    [Fact]
+    public void Stack_FirstChildAtNegativeHalfPixel_RoundsRightAndTheNextSiblingFollows()
+    {
+        ContainerRuntime parent = new()
+        {
+            Width = 100, Height = 10, SnapLayoutToWholePixels = true, ChildrenLayout = ChildrenLayout.LeftToRightStack
+        };
+        ContainerRuntime first = new() { Width = 10, Height = 10, X = -0.5f };
+        ContainerRuntime second = new() { Width = 10, Height = 10 };
+        parent.AddChild(first);
+        parent.AddChild(second);
+
+        parent.UpdateLayout();
+
+        first.AbsoluteLeft.ShouldBe(0);
+        first.AbsoluteWidth.ShouldBe(10);
+        second.AbsoluteLeft.ShouldBe(10);
+    }
+
+    [Fact]
+    public void ReversedStack_OfHalfPixelChildren_StartsAtZero()
+    {
+        ContainerRuntime parent = new()
+        {
+            Width = 0, WidthUnits = DimensionUnitType.RelativeToChildren, Height = 10,
+            SnapLayoutToWholePixels = true, ChildrenLayout = ChildrenLayout.LeftToRightStack, ReversesChildren = true
+        };
+        ContainerRuntime first = new() { Width = 10.5f, Height = 10 };
+        ContainerRuntime second = new() { Width = 10.5f, Height = 10 };
+        parent.AddChild(first);
+        parent.AddChild(second);
+
+        parent.UpdateLayout();
+
+        MathF.Min(first.AbsoluteLeft, second.AbsoluteLeft).ShouldBe(0);
     }
 
     [Fact]

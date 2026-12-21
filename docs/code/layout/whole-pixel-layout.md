@@ -45,7 +45,7 @@ slider.Value = 33;
 
 ## How Values Are Rounded
 
-Positions and sizes round to the nearest whole pixel, so moving an element never changes its size. Sizes measured from children or text round up, so text never wraps because it lost a fraction of a pixel.
+Positions and sizes round to the nearest whole pixel, so moving an element never changes its size. A value exactly halfway between two pixels rounds right and down: a 10 pixel child centered in an 11 pixel parent sits at 1, and an 11 pixel child centered in a 10 pixel parent sits at 0. Sizes measured from children or text round up, so text never wraps because it lost a fraction of a pixel.
 
 Children of a stack that does not wrap round their edges along the stack instead of their sizes, so children that fill the stack still fill it exactly. Three children with a `Ratio` width of 1 in a 100 pixel stack are 33, 34 and 33 pixels wide. This applies to children positioned in pixels from the stack's start with a left (or top) origin. A top-to-bottom stack with `UseFixedStackChildrenSize` and a horizontally flipped stack round sizes instead.
 

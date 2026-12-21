@@ -123,7 +123,8 @@ public partial class GraphicalUiElement
     /// layouts land on whole pixels. Null (the default) uses the value of the parent, and false at the root.
     /// </summary>
     /// <remarks>
-    /// Position and size round on their own, so moving an element never changes its size. Children of a stack
+    /// Position and size round on their own, so moving an element never changes its size. A half pixel rounds
+    /// right and down. Children of a stack
     /// round their edges instead, so siblings that fill a stack still fill it: three Ratio children of 100 pixels
     /// are 33, 34 and 33 wide. Positions are relative to the parent, so set it on a root that sits on a whole
     /// pixel. A rotated element and everything under a rotated element is not snapped.
@@ -192,8 +193,10 @@ public partial class GraphicalUiElement
         }
     }
 
+    // A half pixel always rounds toward +x/+y, so a centered child moves the same way whether it is smaller or
+    // larger than its parent. Added in double so a value just under a half does not round up.
     private static float RoundToWholePixel(float value) =>
-        (float)System.Math.Round(value, System.MidpointRounding.AwayFromZero);
+        (float)System.Math.Floor(value + 0.5d);
 
     /// <summary>
     /// Records the unrounded <paramref name="size"/> on one axis and returns the size to give the renderable.
