@@ -4095,7 +4095,25 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
                 + System.Math.Max(DropshadowBlurX, DropshadowBlurY);
         }
 
-        SKRect bounds = new SKRect(0, 0, textBlock.MeasuredWidth, textBlock.MeasuredHeight);
+        // Center and Right alignment shift each line inside the text's width, so the lines' drawn extent
+        // can start past 0 and end past MeasuredWidth (the widest line's width). A line's Width leaves out
+        // its trailing whitespace, as MeasuredWidth does.
+        float left = 0;
+        float right = textBlock.MeasuredWidth;
+        bool hasLine = false;
+        foreach (TextLine line in textBlock.Lines)
+        {
+            if (line.Runs.Count == 0)
+            {
+                continue;
+            }
+            float lineLeft = GetLineStartX(line);
+            float lineRight = lineLeft + line.Width;
+            left = hasLine ? System.Math.Min(left, lineLeft) : lineLeft;
+            right = hasLine ? System.Math.Max(right, lineRight) : lineRight;
+            hasLine = true;
+        }
+        SKRect bounds = new SKRect(left, 0, right, textBlock.MeasuredHeight);
         // A scaled or rotated [Custom] letter can draw outside the measured block.
         if (_transformedLetters.TryGetValue(textBlock, out List<TransformedLetter>? letters))
         {
