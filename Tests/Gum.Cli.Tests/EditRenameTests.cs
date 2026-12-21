@@ -346,6 +346,92 @@ public class EditRenameTests : BaseTestClass
         ShouldBeCleanAndStable(projectPath);
     }
 
+    // Game holds Outer1 (Outer), which holds Inner (Inner), which holds Pic. Game stores values through that chain.
+    private string CreateNestedProjectWithValuesThroughInstances()
+    {
+        string projectPath = CreateEmptyProject();
+        EditOk(projectPath, """
+            { "op": "addComponent", "name": "Inner" },
+            { "op": "addInstance", "element": "Inner", "name": "Pic", "type": "Sprite" },
+            { "op": "addComponent", "name": "Outer" },
+            { "op": "addInstance", "element": "Outer", "name": "Inner", "type": "Inner" },
+            { "op": "addScreen", "name": "Game" },
+            { "op": "addInstance", "element": "Game", "name": "Outer1", "type": "Outer" }
+            """);
+        // setVariable refuses a nested target, so the values are written as a file holds them.
+        GumProjectSave project = Load(projectPath);
+        StateSave state = project.GetScreenSave("Game")!.GetDefaultStateOrThrow();
+        state.Variables.Add(new VariableSave { Name = "Outer1.Inner.Pic.X", Type = "float", SetsValue = true, Value = 25f });
+        state.Variables.Add(new VariableSave { Name = "Outer1.Inner.X", Type = "float", SetsValue = true, Value = 10f });
+        project.Save(projectPath, saveElements: true);
+        return projectPath;
+    }
+
+    private static string[] GameVariableNames(string projectPath) =>
+        Load(projectPath).GetScreenSave("Game")!.GetDefaultStateOrThrow().Variables.Select(item => item.Name).ToArray();
+
+    [Fact]
+    public void RenameInstance_InNestedComponent_RenamesTheValuesOtherElementsStoreThroughIt()
+    {
+        string projectPath = CreateNestedProjectWithValuesThroughInstances();
+
+        CliTestHelper result = EditOk(projectPath, """{ "op": "renameInstance", "element": "Inner", "name": "Pic", "newName": "Picture" }""");
+
+        result.StandardOutput.ShouldNotContain("warning");
+        GameVariableNames(projectPath).ShouldContain("Outer1.Inner.Picture.X");
+        GameVariableNames(projectPath).ShouldNotContain("Outer1.Inner.Pic.X");
+        ShouldBeCleanAndStable(projectPath);
+    }
+
+    [Fact]
+    public void RenameInstance_MiddleOfChain_RenamesEveryValueStoredThroughIt()
+    {
+        string projectPath = CreateNestedProjectWithValuesThroughInstances();
+
+        CliTestHelper result = EditOk(projectPath, """{ "op": "renameInstance", "element": "Outer", "name": "Inner", "newName": "Badge" }""");
+
+        result.StandardOutput.ShouldNotContain("warning");
+        string[] names = GameVariableNames(projectPath);
+        names.ShouldContain("Outer1.Badge.Pic.X");
+        names.ShouldContain("Outer1.Badge.X");
+        names.ShouldNotContain("Outer1.Inner.Pic.X");
+        names.ShouldNotContain("Outer1.Inner.X");
+        ShouldBeCleanAndStable(projectPath);
+    }
+
+    [Fact]
+    public void RemoveInstance_InNestedComponent_RemovesTheValuesOtherElementsStoreThroughIt()
+    {
+        string projectPath = CreateNestedProjectWithValuesThroughInstances();
+
+        CliTestHelper result = EditOk(projectPath, """{ "op": "removeInstance", "element": "Inner", "name": "Pic" }""");
+
+        result.StandardOutput.ShouldNotContain("warning");
+        string[] names = GameVariableNames(projectPath);
+        names.ShouldNotContain("Outer1.Inner.Pic.X");
+        names.ShouldContain("Outer1.Inner.X");
+        ShouldBeCleanAndStable(projectPath);
+    }
+
+    [Fact]
+    public void RenameInstance_InBase_RenamesParentsSetThroughInstancesOfDerivedComponents()
+    {
+        string projectPath = CreateEmptyProject();
+        EditOk(projectPath, """
+            { "op": "addComponent", "name": "Window" },
+            { "op": "addInstance", "element": "Window", "name": "Body", "type": "Container" },
+            { "op": "addComponent", "name": "Dialog", "baseType": "Window" },
+            { "op": "addScreen", "name": "MainScreen" },
+            { "op": "addInstance", "element": "MainScreen", "name": "MyDialog", "type": "Dialog" },
+            { "op": "addInstance", "element": "MainScreen", "name": "Label", "type": "Text", "parent": "MyDialog.Body" }
+            """);
+
+        EditOk(projectPath, """{ "op": "renameInstance", "element": "Window", "name": "Body", "newName": "Content" }""");
+
+        Load(projectPath).GetScreenSave("MainScreen")!.GetDefaultStateOrThrow().GetValue("Label.Parent").ShouldBe("MyDialog.Content");
+        ShouldBeCleanAndStable(projectPath);
+    }
+
     [Fact]
     public void RenameCategory_NeededByBehavior_IsRefused()
     {
