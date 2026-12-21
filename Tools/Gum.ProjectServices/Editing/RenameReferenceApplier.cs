@@ -250,7 +250,17 @@ public class RenameReferenceApplier : IRenameReferenceApplier
                     // Preserve optional state prefix (e.g. "Highlighted:OldName.X")
                     string rightCore = DesignTokenReferences.RemoveStatePrefix(rightSide, out string statePrefix);
 
-                    if (rightCore.StartsWith(oldName + "."))
+                    if (referenceChange.RightSegmentIndex is int segmentIndex)
+                    {
+                        // Reaches the instance through other instances: Outer1.Inner.Pic.X.
+                        string[] segments = rightCore.Split('.');
+                        if (segmentIndex < segments.Length && segments[segmentIndex] == oldName)
+                        {
+                            segments[segmentIndex] = newName;
+                            rightCore = string.Join(".", segments);
+                        }
+                    }
+                    else if (rightCore.StartsWith(oldName + "."))
                     {
                         rightCore = newName + rightCore.Substring(oldName.Length);
                     }

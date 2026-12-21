@@ -289,6 +289,41 @@ public class ReferenceFinder : IReferenceFinder
                         }
                     }
                 }
+
+                foreach (VariableListSave variableList in state.VariableLists)
+                {
+                    if (variableList.GetRootName() != "VariableReferences") continue;
+
+                    for (int i = 0; i < variableList.ValueAsIList.Count; i++)
+                    {
+                        if (variableList.ValueAsIList[i] is not string line || line.StartsWith("//") || !line.Contains("="))
+                        {
+                            continue;
+                        }
+
+                        string rightSide = DesignTokenReferences.RemoveStatePrefix(line.Substring(line.IndexOf("=") + 1).Trim(), out _);
+                        // The path is the leading identifier chain; an expression may follow it.
+                        int pathLength = 0;
+                        while (pathLength < rightSide.Length &&
+                            (char.IsLetterOrDigit(rightSide[pathLength]) || rightSide[pathLength] == '_' || rightSide[pathLength] == '.'))
+                        {
+                            pathLength++;
+                        }
+                        string[] segments = rightSide.Substring(0, pathLength).Split('.');
+                        int segmentIndex = FindSegmentNamingInstance(element, segments, segments.Length - 1, elementsWithInstance, oldName);
+                        if (segmentIndex >= 0)
+                        {
+                            changes.VariableReferenceChanges.Add(new VariableReferenceChange
+                            {
+                                Container = element,
+                                VariableReferenceList = variableList,
+                                LineIndex = i,
+                                ChangedSide = SideOfEquals.Right,
+                                RightSegmentIndex = segmentIndex
+                            });
+                        }
+                    }
+                }
             }
         }
     }

@@ -413,6 +413,45 @@ public class EditRenameTests : BaseTestClass
         ShouldBeCleanAndStable(projectPath);
     }
 
+    private static string[] VariableReferenceLines(string projectPath, string screenName) =>
+        Load(projectPath).GetScreenSave(screenName)!.GetDefaultStateOrThrow().VariableLists
+            .SelectMany(list => list.ValueAsIList.Cast<string>()).ToArray();
+
+    [Fact]
+    public void RenameInstance_InNestedComponent_RewritesVariableReferencesThatReadThroughIt()
+    {
+        string projectPath = CreateNestedProjectWithValuesThroughInstances();
+        EditOk(projectPath, """
+            { "op": "addInstance", "element": "Game", "name": "Box", "type": "Container" },
+            { "op": "setVariableReferences", "element": "Game", "instance": "Box", "lines": ["X = Outer1.Inner.Pic.X"] }
+            """);
+
+        EditOk(projectPath, """{ "op": "renameInstance", "element": "Inner", "name": "Pic", "newName": "Picture" }""");
+
+        VariableReferenceLines(projectPath, "Game").ShouldContain("X = Outer1.Inner.Picture.X");
+        ShouldBeCleanAndStable(projectPath);
+    }
+
+    [Fact]
+    public void RenameInstance_InBase_RewritesVariableReferencesThatReadThroughDerivedInstances()
+    {
+        string projectPath = CreateEmptyProject();
+        EditOk(projectPath, """
+            { "op": "addComponent", "name": "Window" },
+            { "op": "addInstance", "element": "Window", "name": "Body", "type": "Container" },
+            { "op": "addComponent", "name": "Dialog", "baseType": "Window" },
+            { "op": "addScreen", "name": "MainScreen" },
+            { "op": "addInstance", "element": "MainScreen", "name": "MyDialog", "type": "Dialog" },
+            { "op": "addInstance", "element": "MainScreen", "name": "Box", "type": "Container" },
+            { "op": "setVariableReferences", "element": "MainScreen", "instance": "Box", "lines": ["Width = MyDialog.Body.Width"] }
+            """);
+
+        EditOk(projectPath, """{ "op": "renameInstance", "element": "Window", "name": "Body", "newName": "Content" }""");
+
+        VariableReferenceLines(projectPath, "MainScreen").ShouldContain("Width = MyDialog.Content.Width");
+        ShouldBeCleanAndStable(projectPath);
+    }
+
     [Fact]
     public void RenameInstance_InBase_RenamesParentsSetThroughInstancesOfDerivedComponents()
     {
