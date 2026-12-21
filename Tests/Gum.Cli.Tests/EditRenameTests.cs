@@ -471,6 +471,53 @@ public class EditRenameTests : BaseTestClass
         ShouldBeCleanAndStable(projectPath);
     }
 
+    // Two components each define an instance named Body; renaming A's Body leaves paths through B's Body alone.
+    [Fact]
+    public void RenameInstance_SameNameInUnrelatedComponent_LeavesPathsThroughItAlone()
+    {
+        string projectPath = CreateEmptyProject();
+        EditOk(projectPath, """
+            { "op": "addComponent", "name": "A" },
+            { "op": "addInstance", "element": "A", "name": "Body", "type": "Container" },
+            { "op": "addComponent", "name": "B" },
+            { "op": "addInstance", "element": "B", "name": "Body", "type": "Container" },
+            { "op": "addScreen", "name": "Game" },
+            { "op": "addInstance", "element": "Game", "name": "a1", "type": "A" },
+            { "op": "addInstance", "element": "Game", "name": "b1", "type": "B" },
+            { "op": "addInstance", "element": "Game", "name": "Label", "type": "Text", "parent": "b1.Body" },
+            { "op": "addInstance", "element": "Game", "name": "Box", "type": "Container" },
+            { "op": "setVariableReferences", "element": "Game", "instance": "Box", "lines": ["X = b1.Body.X", "Y = a1.Body.Y"] },
+            { "op": "addCategory", "element": "Game", "name": "Modes" },
+            { "op": "addState", "element": "Game", "category": "Modes", "name": "Wide" }
+            """);
+        GumProjectSave project = Load(projectPath);
+        ScreenSave game = project.GetScreenSave("Game")!;
+        StateSave state = game.GetDefaultStateOrThrow();
+        state.Variables.Add(new VariableSave { Name = "a1.Body.X", Type = "float", SetsValue = true, Value = 1f });
+        state.Variables.Add(new VariableSave { Name = "b1.Body.X", Type = "float", SetsValue = true, Value = 2f });
+        StateSave wide = game.Categories.Single(item => item.Name == "Modes").States.Single(item => item.Name == "Wide");
+        wide.Variables.Add(new VariableSave { Name = "a1.Body.Width", Type = "float", SetsValue = true, Value = 3f });
+        wide.Variables.Add(new VariableSave { Name = "b1.Body.Width", Type = "float", SetsValue = true, Value = 4f });
+        project.Save(projectPath, saveElements: true);
+
+        EditOk(projectPath, """{ "op": "renameInstance", "element": "A", "name": "Body", "newName": "Content" }""");
+
+        GumProjectSave after = Load(projectPath);
+        ScreenSave gameAfter = after.GetScreenSave("Game")!;
+        string[] names = gameAfter.GetDefaultStateOrThrow().Variables.Select(item => item.Name).ToArray();
+        names.ShouldContain("a1.Content.X");
+        names.ShouldContain("b1.Body.X");
+        names.ShouldNotContain("b1.Content.X");
+        string[] wideNames = gameAfter.Categories.Single(item => item.Name == "Modes").States.Single().Variables.Select(item => item.Name).ToArray();
+        wideNames.ShouldContain("a1.Content.Width");
+        wideNames.ShouldContain("b1.Body.Width");
+        gameAfter.GetDefaultStateOrThrow().GetValue("Label.Parent").ShouldBe("b1.Body");
+        string[] lines = VariableReferenceLines(projectPath, "Game");
+        lines.ShouldContain("X = b1.Body.X");
+        lines.ShouldContain("Y = a1.Content.Y");
+        ShouldBeCleanAndStable(projectPath);
+    }
+
     [Fact]
     public void RenameCategory_NeededByBehavior_IsRefused()
     {
