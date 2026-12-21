@@ -118,6 +118,20 @@ public class CodeGenerationAutoSetupServiceTests : IDisposable
     }
 
     [Fact]
+    public void Run_WhenCsprojInParentDirectory_CodeProjectRootUsesForwardSlashes()
+    {
+        string gumSubDir = Path.Combine(_tempDirectory, "Gum");
+        Directory.CreateDirectory(gumSubDir);
+        File.WriteAllText(Path.Combine(_tempDirectory, "MyGame.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\"></Project>");
+        string gumxPath = Path.Combine(gumSubDir, "MyProject.gumx");
+        File.WriteAllText(gumxPath, "");
+
+        AutoSetupResult result = _sut.Run(gumxPath);
+
+        result.Settings!.CodeProjectRoot.ShouldBe("../");
+    }
+
+    [Fact]
     public void Run_WhenCsprojInSameDirectory_SetsCodeProjectRootToDot()
     {
         string csprojPath = Path.Combine(_tempDirectory, "MyGame.csproj");

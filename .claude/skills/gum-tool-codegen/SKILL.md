@@ -40,6 +40,8 @@ A Code tab settings edit is the other trigger: `CodeFileLocationWatcher` sends o
 
 **Element-level:** `ElementName.codsj` alongside the `.gucx`/`.gusx`. Managed by `CodeOutputElementSettingsManager`. Key settings: `GenerationBehavior`, namespace override, custom output path.
 
+**Path settings are stored with `/`.** Both settings classes' `NormalizePathSeparators` turn `\` into `/` on every save and load, so a `.codsj` written on Windows resolves on macOS and Linux; a new path setting goes in that method. The Code tab writes an element's `.codsj` only when its values differ from the saved ones (`CodeOutputElementSettingsManager.HaveSameValues`), since project-wide edits arrive through the same handler.
+
 ## Key Enums
 
 | Enum | Values | Notes |

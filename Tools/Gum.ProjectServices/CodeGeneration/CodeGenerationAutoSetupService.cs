@@ -110,6 +110,8 @@ public class CodeGenerationAutoSetupService : ICodeGenerationAutoSetupService
         };
 
         settings.SetDefaults();
+        // HeadlessCodegenRunner writes CodeProjectRoot into an existing .codsj without the settings manager.
+        settings.NormalizePathSeparators();
 
         // A folder can hold several .csproj files (Unity writes one per assembly), so pick one by the
         // same rule detection uses before falling back to the other project types.

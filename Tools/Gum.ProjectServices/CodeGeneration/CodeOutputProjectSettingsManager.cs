@@ -26,6 +26,7 @@ public class CodeOutputProjectSettingsManager
         var fileName = GetProjectCodeSettingsFilePath();
         if (fileName != null)
         {
+            settings.NormalizePathSeparators();
             var serialized = JsonConvert.SerializeObject(settings,
                 // This makes debugging a little easier:
                 Formatting.Indented);
@@ -110,6 +111,7 @@ public class CodeOutputProjectSettingsManager
 
         if (toReturn != null)
         {
+            toReturn.NormalizePathSeparators();
             MigrateIfNeeded(toReturn);
         }
 
