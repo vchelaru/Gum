@@ -1,6 +1,7 @@
 using Gum.DataTypes;
 using Gum.Forms.Controls;
 using Gum.GueDeriving;
+using Gum.Converters;
 using Gum.Managers;
 using Gum.Wireframe;
 using RenderingLibrary.Graphics;
@@ -165,6 +166,28 @@ public class SnapLayoutToWholePixelsTests : BaseTestClass
         ShouldBeWhole(child.AbsoluteLeft);
         ShouldBeWhole(child.AbsoluteTop);
         child.AbsoluteWidth.ShouldBe(10);
+    }
+
+    [Theory]
+    [InlineData(11f, 10f, 1f)]
+    [InlineData(101f, 10f, 46f)]
+    [InlineData(10f, 11f, 0f)]
+    [InlineData(10f, 21f, -5f)]
+    public void Centered_OnAHalfPixel_RoundsRightAndDownWhateverItsSize(float parentSize, float childSize, float expectedLeft)
+    {
+        ContainerRuntime parent = new() { Width = parentSize, Height = parentSize, SnapLayoutToWholePixels = true };
+        ContainerRuntime child = new()
+        {
+            Width = childSize, Height = childSize,
+            XUnits = GeneralUnitType.PixelsFromMiddle, XOrigin = HorizontalAlignment.Center,
+            YUnits = GeneralUnitType.PixelsFromMiddle, YOrigin = VerticalAlignment.Center,
+        };
+        parent.AddChild(child);
+
+        parent.UpdateLayout();
+
+        child.AbsoluteLeft.ShouldBe(expectedLeft);
+        child.AbsoluteTop.ShouldBe(expectedLeft);
     }
 
     [Fact]
