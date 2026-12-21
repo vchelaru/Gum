@@ -106,7 +106,7 @@ partial class RadioButton : global::Gum.Forms.Controls.RadioButton
                 }
                 else
                 {
-                    var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "RadioButtonCategory");
+                    var category = global::Gum.DataTypes.ElementSaveExtensionMethods.GetStateSaveCategoryRecursively((global::Gum.DataTypes.ElementSave)this.Visual.Tag, @"RadioButtonCategory");
                     foreach (var state in category.States)
                     {
                         if (state.Name == stateName)
