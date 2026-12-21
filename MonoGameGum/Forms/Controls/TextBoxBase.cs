@@ -716,6 +716,7 @@ public abstract class TextBoxBase :
         switch(e.PropertyName)
         {
             case "Text":
+                _textChangedNotificationCount++;
                 OnTextChanged(this.coreTextObject.RawText);
                 break;
             case "HorizontalAlignment":
@@ -723,6 +724,26 @@ public abstract class TextBoxBase :
                 UpdateCaretPositionFromCaretIndex();
                 UpdateToSelection();
                 break;
+        }
+    }
+
+    private int _textChangedNotificationCount;
+
+    /// <summary>
+    /// Sets Text or TextNoTranslate on the text component and raises <see cref="OnTextChanged"/> once.
+    /// A TextRuntime raises PropertyChanged("Text") for this, but FlatRedBall's text visuals set the
+    /// renderable directly and raise nothing, so the change is raised here when the visual did not.
+    /// </summary>
+    private protected void SetTextComponentText(string propertyName, string? value)
+    {
+        int notificationsBefore = _textChangedNotificationCount;
+        string? textBefore = coreTextObject.RawText;
+
+        textComponent.SetProperty(propertyName, value);
+
+        if (_textChangedNotificationCount == notificationsBefore && coreTextObject.RawText != textBefore)
+        {
+            OnTextChanged(coreTextObject.RawText);
         }
     }
 

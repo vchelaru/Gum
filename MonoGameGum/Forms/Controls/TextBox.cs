@@ -64,9 +64,7 @@ public class TextBox : TextBoxBase
             if (isChange)
             {
                 // go through the component instead of the core text object to force a layout refresh if necessary.
-                // SetProperty raises textComponent's PropertyChanged("Text"), which TextBoxBase's
-                // HandleTextComponentPropertyChanged forwards into OnTextChanged -- no explicit call needed here.
-                textComponent.SetProperty("Text", value);
+                SetTextComponentText("Text", value);
             }
         }
     }
@@ -94,8 +92,7 @@ public class TextBox : TextBoxBase
 
         if (isChange)
         {
-            // See the Text setter above: PropertyChanged("Text") drives OnTextChanged.
-            textComponent.SetProperty("TextNoTranslate", value);
+            SetTextComponentText("TextNoTranslate", value);
         }
     }
 
