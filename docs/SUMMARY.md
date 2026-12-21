@@ -230,6 +230,7 @@
       * [.NET MAUI](code/getting-started/setup/adding-initializing-gum/.net-maui.md)
       * [raylib (raylib-cs)](code/getting-started/setup/adding-initializing-gum/raylib-raylib-cs.md)
       * [KNI with Skia](code/getting-started/setup/adding-initializing-gum/kni-skia.md)
+      * [SDL3](code/getting-started/setup/adding-initializing-gum/sdl3.md)
       * [Silk.NET](code/getting-started/setup/adding-initializing-gum/silk.net.md)
       * [SkiaSharp (General Canvas)](code/getting-started/setup/adding-initializing-gum/skiasharp-general-canvas.md)
         * [Rendering to an Image](code/getting-started/setup/adding-initializing-gum/skiasharp-rendering-to-an-image.md)

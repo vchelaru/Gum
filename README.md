@@ -89,6 +89,7 @@ Gum's runtimes are published to NuGet. Install the package for your platform. Al
 | KNI | [![NuGet](https://img.shields.io/nuget/v/Gum.KNI?label=Gum.KNI)](https://www.nuget.org/packages/Gum.KNI) | [![NuGet](https://img.shields.io/nuget/v/Gum.Shapes.KNI?label=Gum.Shapes.KNI)](https://www.nuget.org/packages/Gum.Shapes.KNI) |
 | raylib | [![NuGet](https://img.shields.io/nuget/v/Gum.raylib?label=Gum.raylib)](https://www.nuget.org/packages/Gum.raylib) | Built-in |
 | Maui | [![NuGet](https://img.shields.io/nuget/v/Gum.SkiaSharp.Maui?label=Gum.SkiaSharp.Maui)](https://www.nuget.org/packages/Gum.SkiaSharp.Maui) | Built-in |
+| SDL3 | [![NuGet](https://img.shields.io/nuget/v/Gum.Sdl3?label=Gum.Sdl3)](https://www.nuget.org/packages/Gum.Sdl3) | Built-in |
 | Silk.NET | [![NuGet](https://img.shields.io/nuget/v/Gum.SilkNet?label=Gum.SilkNet)](https://www.nuget.org/packages/Gum.SilkNet) | Built-in |
 | Stride | [![NuGet](https://img.shields.io/nuget/v/Gum.Stride?label=Gum.Stride)](https://www.nuget.org/packages/Gum.Stride) | Built-in |
 | BRUTAL | [![NuGet](https://img.shields.io/nuget/v/Gum.Brutal.OGL?label=Gum.Brutal.OGL)](https://www.nuget.org/packages/Gum.Brutal.OGL) [![NuGet](https://img.shields.io/nuget/v/Gum.Brutal.Vulkan?label=Gum.Brutal.Vulkan)](https://www.nuget.org/packages/Gum.Brutal.Vulkan) | Built-in |
@@ -106,6 +107,6 @@ Use these to build Gum into your own runtime or renderer.
 | Library | NuGet |
 |---|---|
 | GumCommon: layout, `GraphicalUiElement`, and Forms logic, with no rendering or input of its own | [![NuGet](https://img.shields.io/nuget/v/FlatRedBall.GumCommon?label=FlatRedBall.GumCommon)](https://www.nuget.org/packages/FlatRedBall.GumCommon) |
-| SkiaSharp: the Skia renderer that Maui, Silk.NET, Stride, BRUTAL, and Unity build on | [![NuGet](https://img.shields.io/nuget/v/Gum.SkiaSharp?label=Gum.SkiaSharp)](https://www.nuget.org/packages/Gum.SkiaSharp) |
+| SkiaSharp: the Skia renderer that Maui, Silk.NET, SDL3, Stride, BRUTAL, and Unity build on | [![NuGet](https://img.shields.io/nuget/v/Gum.SkiaSharp?label=Gum.SkiaSharp)](https://www.nuget.org/packages/Gum.SkiaSharp) |
 
 Gum produces general-purpose XML, so it can be used in virtually any C# environment. Beyond the packages listed above, integrations also exist for environments such as FlatRedBall, Meadow, WPF, and Avalonia. For integration details, or for using GumCommon to integrate with your own runtime, see the main documentation: https://docs.flatredball.com/gum/
