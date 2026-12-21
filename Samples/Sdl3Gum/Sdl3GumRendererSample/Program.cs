@@ -33,6 +33,10 @@ static class Program
     {
         string? driver = Arg(args, "--driver");
         string? screenshotPath = Arg(args, "--screenshot");
+        if (screenshotPath != null) screenshotPath = Path.GetFullPath(screenshotPath);
+        // Content (resources/, fonts) is linked into the output folder only, and screens open some files
+        // by relative path, so `dotnet run` from the project folder must not leave the cwd there.
+        Directory.SetCurrentDirectory(AppContext.BaseDirectory);
         string? label = Arg(args, "--label");
         string? screen = Arg(args, "--screen");
         bool inputTest = args.Contains("--input-test");
