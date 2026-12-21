@@ -43,11 +43,13 @@ using SpriteRuntimeType = Gum.Wireframe.ISpriteRuntime;
 using NineSliceRuntimeType = Gum.Wireframe.INineSliceRuntime;
 using ContainerRuntimeType = Gum.Wireframe.IContainerRuntime;
 using PolygonRuntimeType = Gum.Wireframe.IPolygonRuntime;
+using TextRuntimeType = Gum.Wireframe.ITextRuntime;
 #else
 using SpriteRuntimeType = Gum.GueDeriving.SpriteRuntime;
 using NineSliceRuntimeType = Gum.GueDeriving.NineSliceRuntime;
 using ContainerRuntimeType = Gum.GueDeriving.ContainerRuntime;
 using PolygonRuntimeType = Gum.GueDeriving.PolygonRuntime;
+using TextRuntimeType = Gum.GueDeriving.TextRuntime;
 #endif
 
 
@@ -108,6 +110,22 @@ public interface IPolygonRuntime
     int Red { get; set; }
     int Green { get; set; }
     int Blue { get; set; }
+}
+
+public interface ITextRuntime
+{
+    float FontScale { get; set; }
+    float LineHeightMultiplier { get; set; }
+    float LetterSpacing { get; set; }
+    int Alpha { get; set; }
+    int Red { get; set; }
+    int Green { get; set; }
+    int Blue { get; set; }
+    HorizontalAlignment HorizontalAlignment { get; set; }
+    VerticalAlignment VerticalAlignment { get; set; }
+    int? MaxLettersToShow { get; set; }
+    int? MaxNumberOfLines { get; set; }
+    TextOverflowHorizontalMode TextOverflowHorizontalMode { get; set; }
 }
 #endif
 
@@ -1392,11 +1410,14 @@ public partial class CustomSetPropertyOnRenderable
     {
         bool handled = false;
 
+        // Null under FRB until Glue's generated TextRuntime implements ITextRuntime, so FRB writes the
+        // renderable directly.
+        var textRuntime = graphicalUiElement as TextRuntimeType;
 #if FRB
-        // FRB doesn't yet have a TextRuntime, so we have to do this:
-        var textRuntime = graphicalUiElement;
+        // FRB's font properties live on GraphicalUiElement itself (see FrbGraphicalUiElementFontExtensions).
+        var fontTarget = graphicalUiElement;
 #else
-        var textRuntime = graphicalUiElement as Gum.GueDeriving.TextRuntime;
+        var fontTarget = textRuntime;
 #endif
 
         void ReactToFontValueChange()
@@ -1461,9 +1482,7 @@ public partial class CustomSetPropertyOnRenderable
             // The renderable branches below write the renderable directly when the element is not a
             // TextRuntime: always under FRB, and for a Text root with a non-Label Forms behavior,
             // which builds as a DefaultFromFile*Runtime (#8713).
-#if !FRB
             if (textRuntime != null) { textRuntime.FontScale = (float)value; } else
-#endif
             {
                 textRenderable.FontScale = (float)value;
                 // we want to update if the text's size is based on its "children" (the letters it contains)
@@ -1502,30 +1521,30 @@ public partial class CustomSetPropertyOnRenderable
                 ReactToFontValueChange();
             }
 #else
-            if(textRuntime != null)
+            if(fontTarget != null)
             {
-                textRuntime.Font = value as string;
+                fontTarget.Font = (value as string)!;
             }
 
             ReactToFontValueChange();
 #endif
         }
 #if XNALIKE || RAYLIB
-        else if (propertyName == nameof(textRuntime.UseCustomFont))
+        else if (propertyName == nameof(fontTarget.UseCustomFont))
         {
-            if (textRuntime != null)
+            if (fontTarget != null)
             {
-                textRuntime.UseCustomFont = (bool)value;
+                fontTarget.UseCustomFont = (bool)value;
             }
 
             ReactToFontValueChange();
         }
 
-        else if (propertyName == nameof(textRuntime.CustomFontFile))
+        else if (propertyName == nameof(fontTarget.CustomFontFile))
         {
-            if (textRuntime != null)
+            if (fontTarget != null)
             {
-                textRuntime.CustomFontFile = (string)value;
+                fontTarget.CustomFontFile = (string)value;
             }
             ReactToFontValueChange();
 
@@ -1547,64 +1566,60 @@ public partial class CustomSetPropertyOnRenderable
         }
 #endif
 #endif
-        else if (propertyName == nameof(textRuntime.FontSize))
+        else if (propertyName == nameof(fontTarget.FontSize))
         {
-            if (textRuntime != null)
+            if (fontTarget != null)
             {
 #if FRB
-                textRuntime.FontSize = (int)value;
+                fontTarget.FontSize = (int)value;
 #else
                 // A fractional FontSize carried by a reference arrives as a float.
-                textRuntime.FontSize = Convert.ToSingle(value);
+                fontTarget.FontSize = Convert.ToSingle(value);
 #endif
             }
             ReactToFontValueChange();
         }
-        else if (propertyName == nameof(textRuntime.OutlineThickness))
+        else if (propertyName == nameof(fontTarget.OutlineThickness))
         {
-            if (textRuntime != null)
+            if (fontTarget != null)
             {
-                textRuntime.OutlineThickness = (int)value;
+                fontTarget.OutlineThickness = (int)value;
             }
             ReactToFontValueChange();
         }
-        else if (propertyName == nameof(textRuntime.IsItalic))
+        else if (propertyName == nameof(fontTarget.IsItalic))
         {
-            if (textRuntime != null)
+            if (fontTarget != null)
             {
-                textRuntime.IsItalic = (bool)value;
+                fontTarget.IsItalic = (bool)value;
             }
             ReactToFontValueChange();
         }
-        else if (propertyName == nameof(textRuntime.IsBold))
+        else if (propertyName == nameof(fontTarget.IsBold))
         {
-            if (textRuntime != null)
+            if (fontTarget != null)
             {
-                textRuntime.IsBold = (bool)value;
+                fontTarget.IsBold = (bool)value;
             }
             ReactToFontValueChange();
         }
         else if (propertyName == "LineHeightMultiplier")
         {
-#if !FRB
             if (textRuntime != null) { textRuntime.LineHeightMultiplier = (float)value; } else
-#endif
             { textRenderable.LineHeightMultiplier = (float)value; }
             handled = true;
         }
         else if (propertyName == "LetterSpacing")
         {
-#if !FRB
             if (textRuntime != null) { textRuntime.LetterSpacing = (float)value; } else
-#endif
             { textRenderable.LetterSpacing = (float)value; }
             handled = true;
         }
-        else if (propertyName == nameof(textRuntime.UseFontSmoothing))
+        else if (propertyName == nameof(fontTarget.UseFontSmoothing))
         {
-            if (textRuntime != null)
+            if (fontTarget != null)
             {
-                textRuntime.UseFontSmoothing = (bool)value;
+                fontTarget.UseFontSmoothing = (bool)value;
             }
             ReactToFontValueChange();
         }
@@ -1696,33 +1711,25 @@ public partial class CustomSetPropertyOnRenderable
         }
         else if (propertyName == "Alpha")
         {
-#if !FRB
             if (textRuntime != null) { textRuntime.Alpha = (int)value; } else
-#endif
             { textRenderable.Alpha = (int)value; }
             handled = true;
         }
         else if (propertyName == "Red")
         {
-#if !FRB
             if (textRuntime != null) { textRuntime.Red = (int)value; } else
-#endif
             { textRenderable.Red = (int)value; }
             handled = true;
         }
         else if (propertyName == "Green")
         {
-#if !FRB
             if (textRuntime != null) { textRuntime.Green = (int)value; } else
-#endif
             { textRenderable.Green = (int)value; }
             handled = true;
         }
         else if (propertyName == "Blue")
         {
-#if !FRB
             if (textRuntime != null) { textRuntime.Blue = (int)value; } else
-#endif
             { textRenderable.Blue = (int)value; }
             handled = true;
         }
@@ -1758,42 +1765,32 @@ public partial class CustomSetPropertyOnRenderable
 
         else if (propertyName == "HorizontalAlignment")
         {
-#if !FRB
             if (textRuntime != null) { textRuntime.HorizontalAlignment = (HorizontalAlignment)value; } else
-#endif
             { textRenderable.HorizontalAlignment = (HorizontalAlignment)value; }
             handled = true;
         }
         else if (propertyName == "VerticalAlignment")
         {
-#if !FRB
             if (textRuntime != null) { textRuntime.VerticalAlignment = (VerticalAlignment)value; } else
-#endif
             { textRenderable.VerticalAlignment = (VerticalAlignment)value; }
             handled = true;
         }
         else if (propertyName == "MaxLettersToShow")
         {
-#if !FRB
             if (textRuntime != null) { textRuntime.MaxLettersToShow = (int?)value; } else
-#endif
             { textRenderable.MaxLettersToShow = (int?)value; }
             handled = true;
         }
         else if (propertyName == "MaxNumberOfLines")
         {
-#if !FRB
             if (textRuntime != null) { textRuntime.MaxNumberOfLines = (int?)value; } else
-#endif
             { textRenderable.MaxNumberOfLines = (int?)value; }
             handled = true;
         }
 
         else if (propertyName == nameof(TextOverflowHorizontalMode))
         {
-#if !FRB
             if (textRuntime != null) { textRuntime.TextOverflowHorizontalMode = (TextOverflowHorizontalMode)value; } else
-#endif
             { textRenderable.IsTruncatingWithEllipsisOnLastLine = (TextOverflowHorizontalMode)value == TextOverflowHorizontalMode.EllipsisLetter; }
             handled = true;
         }
