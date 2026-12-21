@@ -164,4 +164,42 @@ public class SkiaTargetHolderTests : IDisposable
         holder.Target.ShouldBeNull();
         holder.Canvas.ShouldBeNull();
     }
+
+    [Fact]
+    public void BeginFrameWithSize_NoTarget_CreatesAndBeginsWithoutResizeCallback()
+    {
+        var holder = CreateHolder();
+
+        SKCanvas? canvas = holder.BeginFrame(100, 50);
+
+        canvas.ShouldBeSameAs(_created.Single().Backing);
+        _created[0].Calls.ShouldBe(new[] { "Begin", "EndWithoutDrawing", "Begin" });
+        _appliedCanvases.ShouldBe(new[] { _created[0].Backing });
+        _resizes.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void BeginFrameWithSize_SizeChanged_RecreatesAndNotifiesOnce()
+    {
+        var holder = CreateHolder();
+        holder.BeginFrame(100, 50);
+        holder.Target!.EndWithoutDrawing();
+
+        SKCanvas? canvas = holder.BeginFrame(200, 80);
+
+        _created.Count.ShouldBe(2);
+        _created[0].IsDisposed.ShouldBeTrue();
+        canvas.ShouldBeSameAs(_created[1].Backing);
+        _resizes.ShouldBe(new[] { (200, 80) });
+    }
+
+    [Fact]
+    public void BeginFrameWithSize_NonPositiveSizeWithNoTarget_ReturnsNull()
+    {
+        var holder = CreateHolder();
+
+        holder.BeginFrame(0, 0).ShouldBeNull();
+
+        _created.ShouldBeEmpty();
+    }
 }

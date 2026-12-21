@@ -38,7 +38,7 @@ internal sealed class SkiaTargetHolder<TTarget> : IDisposable where TTarget : cl
 
     /// <summary>
     /// The canvas captured from the current target. Stable until the target is recreated for targets
-    /// whose canvas outlives a pass; <see cref="BeginFrame"/> refreshes it for targets whose canvas does not.
+    /// whose canvas outlives a pass; <see cref="BeginFrame()"/> refreshes it for targets whose canvas does not.
     /// </summary>
     public SKCanvas? Canvas { get; private set; }
 
@@ -105,6 +105,25 @@ internal sealed class SkiaTargetHolder<TTarget> : IDisposable where TTarget : cl
         Canvas = Target.Canvas;
         _applyCanvas(Canvas);
         return Canvas;
+    }
+
+    /// <summary>
+    /// The per-frame call for a host that owns its target: creates the first target at this size (Gum was
+    /// initialized with it, so there is nothing to re-layout), or recreates it and notifies Gum when the size
+    /// changed, then begins a pass. Returns null for a non-positive size (a minimized window) with no target.
+    /// </summary>
+    public SKCanvas? BeginFrame(int width, int height)
+    {
+        if (Target == null)
+        {
+            if (!Create(width, height)) return null;
+        }
+        else
+        {
+            EnsureSize(width, height);
+        }
+
+        return BeginFrame();
     }
 
     /// <summary>Disposes the current target.</summary>
