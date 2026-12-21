@@ -104,14 +104,22 @@ public class FormsUtilities
 
         FrameworkElement.MainKeyboard = keyboard;
 
-#if XNALIKE
         // The replaced keyboard stops buffering the window's typed text, and one installed again resumes (#9438).
         if (replaced != keyboard)
         {
+#if XNALIKE
             (replaced as Gum.Input.Keyboard)?.StopWindowTextInput();
             (keyboard as Gum.Input.Keyboard)?.ResumeWindowTextInput();
-        }
 #endif
+            if (replaced is Gum.Input.PolledKeyboard replacedPolledKeyboard)
+            {
+                replacedPolledKeyboard.IsTextInputStopped = true;
+            }
+            if (keyboard is Gum.Input.PolledKeyboard polledKeyboard)
+            {
+                polledKeyboard.IsTextInputStopped = false;
+            }
+        }
     }
 
     // Typed explicitly as Gum.Input.GamePad (the platform-neutral holder in GumCommon) rather

@@ -339,7 +339,6 @@ public abstract class GumServiceSkiaBase : IGumService
             // The setters size Root, PopupRoot and ModalRoot to the new canvas.
             CanvasWidth = canvasWidth;
             CanvasHeight = canvasHeight;
-            Root.UpdateLayout();
         });
 
     // The size the host last reported (Initialize or HandleResize). The fit policies read this as the
@@ -802,7 +801,6 @@ public abstract class GumServiceSkiaBase : IGumService
         // The setters size Root, PopupRoot and ModalRoot to the new canvas.
         CanvasWidth = width;
         CanvasHeight = height;
-        Root?.UpdateLayout();
     }
 
     // Game code that zooms sizes the canvas from the camera (CanvasWidth = Camera.ClientWidth / zoom), as

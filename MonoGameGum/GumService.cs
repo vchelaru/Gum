@@ -216,7 +216,6 @@ public partial class GumService : IGumService
             // The setters size Root, PopupRoot and ModalRoot to the new canvas.
             CanvasWidth = canvasWidth;
             CanvasHeight = canvasHeight;
-            Root.UpdateLayout();
         });
 
     /// <summary>
