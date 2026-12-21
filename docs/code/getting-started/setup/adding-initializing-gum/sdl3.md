@@ -41,7 +41,7 @@ Gum draws on SDL's `direct3d11` and `opengl` renderers. These are SDL's defaults
 IntPtr renderer = SDL.CreateRenderer(window, "opengl");
 ```
 
-Any other renderer makes `Initialize` throw a `NotSupportedException`.
+Any other renderer makes `Initialize` throw a `NotSupportedException`. Support for more renderers, and for SDL's GPU API, is planned as users need it. If your game needs one, let us know on Discord or GitHub issues so we can prioritize it.
 
 ## Adding Source (Optional)
 

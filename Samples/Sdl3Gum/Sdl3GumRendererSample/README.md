@@ -12,7 +12,7 @@ dotnet run
 
 | Flag | Effect |
 | --- | --- |
-| `--driver opengl` | Uses SDL's `opengl` renderer. Without it SDL picks its default. Gum supports `direct3d11` and `opengl`. |
+| `--driver opengl` | Uses SDL's `opengl` renderer. Without it SDL picks its default. Gum supports `direct3d11` and `opengl` today; ask on Discord or GitHub issues if you need another. |
 | `--screen <name>` | Starts on a gallery screen, such as `Forms`, `Sprite` or `Text`. |
 | `--screenshot <png> [--label <text>]` | Renders a few frames in a hidden window, saves the PNG and exits. |
 | `--input-test` | Pushes SDL input events through `SDL_PushEvent` in a hidden window and checks the Forms controls react. Exit code 0 means pass. |
