@@ -1397,9 +1397,33 @@ public class ComboBox :
     // text is data-driven and never localized.
     private void SetDisplayedText(string? value) => textComponent.SetProperty("TextNoTranslate", value);
 
+    // Queued by a cursor push on a row; created once, on first use.
+    Action? _hideListBoxAction;
+    Action HideListBoxAction => _hideListBoxAction ??= () => HideListBox();
+
     private void HandleListBoxItemPushed(object? sender, EventArgs args)
     {
-        HideListBox();
+        // A keyboard or gamepad confirm names its device and closes now. A cursor push closes on the
+        // release instead: hiding the row now would keep the release from raising its Click, so
+        // ItemClicked never fired and a tap (which selects on Click) never selected (#9432).
+        object? device = (args as InputEventArgs)?.InputDevice;
+#if FRB
+        bool isCursor = device == null || device is Cursor;
+#else
+        bool isCursor = device == null || device is ICursor;
+#endif
+        if (isCursor)
+        {
+#if FRB
+            GuiManager.AddNextClickAction(HideListBoxAction);
+#else
+            InteractiveGue.AddNextClickAction(HideListBoxAction, Visual);
+#endif
+        }
+        else
+        {
+            HideListBox();
+        }
     }
 
     #endregion

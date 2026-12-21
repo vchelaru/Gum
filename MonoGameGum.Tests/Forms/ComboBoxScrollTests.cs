@@ -4,7 +4,6 @@ using Gum.Forms.Controls;
 using Gum.Wireframe;
 using Microsoft.Xna.Framework;
 using Gum.GueDeriving;
-using Moq;
 using RenderingLibrary;
 using Shouldly;
 using System;
@@ -401,6 +400,7 @@ public class ComboBoxScrollTests : BaseTestClass
         int pushedIndex = Enumerable.Range(0, ManyItems).First(i => IsRowInView(comboBox.ListBox, i));
 
         PushOn(comboBox.ListBox.ListBoxItems[pushedIndex].Visual);
+        ReleaseOn(comboBox.ListBox.ListBoxItems[pushedIndex].Visual);
 
         comboBox.IsDropDownOpen.ShouldBeFalse();
         comboBox.SelectedIndex.ShouldBe(pushedIndex);
@@ -778,26 +778,11 @@ public class ComboBoxScrollTests : BaseTestClass
         return clip.AbsoluteHeight > 0 && rowTop >= clipTop - 0.5f && rowBottom <= clipBottom + 0.5f;
     }
 
-    private static void PushOn(InteractiveGue visualOver)
-    {
-        float x = visualOver.GetAbsoluteX() + visualOver.AbsoluteWidth / 2;
-        float y = visualOver.GetAbsoluteY() + visualOver.AbsoluteHeight / 2;
+    private static void PushOn(GraphicalUiElement visualOver) =>
+        ComboBoxPopupFollowTests.PushOn((InteractiveGue)visualOver);
 
-        Mock<ICursor> cursor = new();
-        cursor.Setup(c => c.PrimaryPush).Returns(true);
-        cursor.Setup(c => c.LastInputDevice).Returns(InputDevice.Mouse);
-        cursor.Setup(c => c.WindowPushed).Returns(visualOver);
-        cursor.Setup(c => c.VisualOver).Returns(visualOver);
-        cursor.Setup(c => c.X).Returns((int)x);
-        cursor.Setup(c => c.Y).Returns((int)y);
-        cursor.Setup(c => c.XRespectingGumZoomAndBounds()).Returns(x);
-        cursor.Setup(c => c.YRespectingGumZoomAndBounds()).Returns(y);
-        Gum.Forms.FormsUtilities.SetCursor(cursor.Object);
-
-        Gum.GumService.Default.Update(new GameTime());
-    }
-
-    private static void PushOn(GraphicalUiElement visualOver) => PushOn((InteractiveGue)visualOver);
+    private static void ReleaseOn(GraphicalUiElement visualOver) =>
+        ComboBoxPopupFollowTests.ReleaseOn((InteractiveGue)visualOver);
 
     #endregion
 }

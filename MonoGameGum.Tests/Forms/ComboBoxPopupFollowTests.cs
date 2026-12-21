@@ -49,7 +49,14 @@ public class ComboBoxPopupFollowTests : BaseTestClass
         now.Y.ShouldBe(offset.Y, 0.5f);
     }
 
-    internal static void PushOn(InteractiveGue? visualOver, int frames = 1)
+    internal static void PushOn(InteractiveGue? visualOver, int frames = 1) =>
+        RunCursorFrames(visualOver, isPush: true, frames);
+
+    // A ComboBox closes its drop-down on the release after a row push (#9432).
+    internal static void ReleaseOn(InteractiveGue? visualOver) =>
+        RunCursorFrames(visualOver, isPush: false, frames: 1);
+
+    private static void RunCursorFrames(InteractiveGue? visualOver, bool isPush, int frames)
     {
         float x = GraphicalUiElement.CanvasWidth - 1;
         float y = GraphicalUiElement.CanvasHeight - 1;
@@ -60,7 +67,8 @@ public class ComboBoxPopupFollowTests : BaseTestClass
         }
 
         Mock<ICursor> cursor = new();
-        cursor.Setup(c => c.PrimaryPush).Returns(true);
+        cursor.Setup(c => c.PrimaryPush).Returns(isPush);
+        cursor.Setup(c => c.PrimaryClick).Returns(!isPush);
         cursor.Setup(c => c.LastInputDevice).Returns(InputDevice.Mouse);
         cursor.Setup(c => c.WindowPushed).Returns(visualOver);
         cursor.Setup(c => c.VisualOver).Returns(visualOver);
@@ -367,6 +375,7 @@ public class ComboBoxPopupFollowTests : BaseTestClass
         Tick();
 
         PushOn(comboBox.ListBox.ListBoxItems[2].Visual);
+        ReleaseOn(comboBox.ListBox.ListBoxItems[2].Visual);
 
         comboBox.Text.ShouldBe("Cherry");
         comboBox.IsDropDownOpen.ShouldBeFalse();
