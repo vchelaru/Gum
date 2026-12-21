@@ -58,6 +58,10 @@ Consequence for themes: a rounded/shadowed theme's visual code (`new RectangleRu
 
 - **`Gum.MonoGame` is not tied to DesktopGL.** `MonoGameGum.csproj` references `MonoGame.Framework.DesktopGL` with `PrivateAssets=All`, so it only compiles against the MonoGame API; the game's own platform package (DesktopGL, WindowsDX, web) supplies the runtime. The pinned version is a floor on the consumer's MonoGame version (comment above that reference). `Gum.KNI` does the same with `nkast.Xna.Framework.*`.
 
+## Adding any runtime or host
+
+A new runtime or host is fully supported in the same work that adds it, prototypes included: a setup page under `docs/code/getting-started/setup/adding-initializing-gum/` with its card and `docs/SUMMARY.md` entry, a row in the root `README.md`, a README for its sample, CI and solution registration, `HostPlatformInfo`, and the matching skills and `Direction/` ledgers. A brief that adds a runtime never scopes any of these out; when a dependency is unpublished, write them anyway and hold the PR, not the docs.
+
 ## Adding a Skia-based host
 
 `SkiaHostRegistrationTests` (`Tests/Gum.RepoHygiene.Tests`) fails with a list of what to add if a host is missing from `AllLibraries.sln`, `Tests/CiTestProjects.slnf`, the workflow, `windows-test-groups.txt`, `SkiaHost.TestsCommon`, or its docs page, card, `docs/SUMMARY.md` entry, root README row or `Samples/<Host>` (`KniSkiaGum` is exempt from the docs ones). `HostPlatformInfoDriftTests` (`Gum.ProjectServices.Tests`) fails until the host is in `Tools/Gum.ProjectServices/HostPlatformInfo.cs`. A host's tests derive the shared bases in `Tests/SkiaHost.TestsCommon` (`GumServiceContractTestsBase`, `InputSubscriptionTestsBase`, `CursorTestsBase`, `GamePadDriverTestsBase`) and supply a rig instead of copying tests. Resize-cursor mapping (`ApplyHostCustomCursor`) is optional. A host's canvas comes from SkiaGameRendering, GPU only; see [skia-game-rendering](../skia-game-rendering/SKILL.md) before choosing how a new engine gets one. Never add a CPU surface path.
