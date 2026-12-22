@@ -621,6 +621,35 @@ public class CodeOutputTabControllerTests : BaseTestClass
         File.Exists(GeneratedFile("Screens", "Host")).ShouldBeFalse();
     }
 
+    // Moving or resizing something in a base cannot change its derived classes, so it does not pay for them (#9498).
+    [Fact]
+    public void HandleRefreshAndExportForElement_GeneratesDerivedElements_OnlyWhenWhatTheyDependOnChanged()
+    {
+        (ComponentSave widget, _, _, CodeOutputProjectSettings settings) = SetUpDebugOnlyProject(hostAuto: true, widgetAuto: true);
+        ComponentSave derived = new() { Name = "DerivedWidget", BaseType = "Widget" };
+        derived.States.Add(new StateSave { Name = "Default", ParentContainer = derived });
+        ObjectFinder.Self.GumProjectSave!.Components.Add(derived);
+        _elementSettingsManager.WriteSettingsForElement(derived, new CodeOutputElementSettings { GenerationBehavior = GenerationBehavior.GenerateAutomaticallyOnPropertyChange });
+        string derivedFile = GeneratedFile("Components", "DerivedWidget");
+        CodeOutputTabController controller = CreateController();
+        controller.HandleRefreshAndExportForElement(widget, settings);
+        File.Exists(derivedFile).ShouldBeTrue();
+        File.Delete(derivedFile);
+
+        widget.DefaultState!.SetValue("X", 1f, "float");
+        widget.DefaultState!.SetValue("Label.Text", "a", "string");
+        controller.HandleRefreshAndExportForElement(widget, settings);
+        widget.DefaultState!.SetValue("X", 2f, "float");
+        widget.DefaultState!.SetValue("Label.Text", "b", "string");
+        File.Delete(derivedFile);
+        controller.HandleRefreshAndExportForElement(widget, settings);
+        File.Exists(derivedFile).ShouldBeFalse();
+
+        widget.Instances.Add(new InstanceSave { Name = "New", BaseType = "Container", ParentContainer = widget });
+        controller.HandleRefreshAndExportForElement(widget, settings);
+        File.Exists(derivedFile).ShouldBeTrue();
+    }
+
     // A Namespace edit changes the code of every element that names the edited one (#9174).
     [Fact]
     public void HandleCodeOutputPropertyChanged_NamespaceChanged_RegeneratesReferencingElementsThatAreAuto()

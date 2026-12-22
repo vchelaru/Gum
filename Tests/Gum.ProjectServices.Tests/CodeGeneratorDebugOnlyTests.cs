@@ -118,21 +118,27 @@ public class CodeGeneratorDebugOnlyTests : BaseTestClass
         code.ShouldContain("W = new global::MyGame.Components.Widget();");
     }
 
-    // #9498: a derived class that writes its own child order parents the inherited debug instance itself.
+    // #9498: a release build has no debug instance, so the children after it sit one place earlier.
     [Fact]
-    public void DerivedElementWithItsOwnOrder_InheritedDebugInstance_IsParentedInsideDebug()
+    public void DerivedElementWithItsOwnOrder_AfterADebugInstance_MovesToADifferentPlaceInRelease()
     {
         AddComponent("Widget", debugOnly: true);
         ComponentSave card = AddComponent("Card");
         card.Instances.Add(new InstanceSave { Name = "W", BaseType = "Widget", ParentContainer = card });
+        card.Instances.Add(new InstanceSave { Name = "Last", BaseType = "Container", ParentContainer = card });
         ComponentSave derived = AddComponent("DerivedCard", "Card");
-        derived.Instances.Add(new InstanceSave { Name = "Background", BaseType = "Container", ParentContainer = derived });
         derived.Instances.Add(new InstanceSave { Name = "W", BaseType = "Widget", DefinedByBase = true, ParentContainer = derived });
+        derived.Instances.Add(new InstanceSave { Name = "Middle", BaseType = "Container", ParentContainer = derived });
+        derived.Instances.Add(new InstanceSave { Name = "Last", BaseType = "Container", DefinedByBase = true, ParentContainer = derived });
 
-        string code = Generate(derived);
+        string[] lines = Generate(derived).Split('\n').Select(line => line.Trim()).ToArray();
 
-        code.ShouldContain("this.Visual.AddChild(this.W.Visual);");
-        UnguardedLinesMentioning(code, "AddChild(this.W.Visual)").ShouldBeEmpty();
+        int start = Array.FindIndex(lines, line => line.Contains(".Move("));
+        lines[start - 1].ShouldBe("#if DEBUG");
+        lines[start].ShouldEndWith("Min(1, this.Visual.Children.Count - 1));");
+        lines[start + 1].ShouldBe("#else");
+        lines[start + 2].ShouldEndWith("IndexOf(this.Middle), 0);");
+        lines[start + 3].ShouldBe("#endif");
     }
 
     [Fact]

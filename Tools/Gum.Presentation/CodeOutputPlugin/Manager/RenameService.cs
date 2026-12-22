@@ -172,8 +172,9 @@ public class RenameService
 
         var thisElementOutputSettings = _elementSettingsManager.LoadOrCreateSettingsFor(element);
 
-        // 5. Regenerate this
-        _codeGenerationService.GenerateCodeForElement(element, thisElementOutputSettings, codeOutputProjectSettings, showPopups: false);
+        // 5. Regenerate this, and the elements deriving from it, whose classes name this one as their base
+        _codeGenerationService.GenerateCodeForElementAndDerived(element, thisElementOutputSettings, codeOutputProjectSettings,
+            showPopups: false, checkForMissing: true, onlyAutomatic: false);
     }
 
     /// <summary>

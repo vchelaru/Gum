@@ -227,6 +227,69 @@ public class HeadlessCodeGenerationServiceOrchestrationTests : BaseTestClass
         File.Exists(FallbackFilePath).ShouldBeFalse();
     }
 
+    // #9498
+    [Fact]
+    public void GenerateCodeForElements_WithSubset_AlsoGeneratesDerivedElementsOnceExceptTheOnesTurnedOff()
+    {
+        ObjectFinder.Self.GumProjectSave = Project;
+        ComponentSave card = AddComponent("Card");
+        ComponentSave mid = AddComponent("Mid");
+        mid.BaseType = "Card";
+        AddComponent("Leaf").BaseType = "Mid";
+        AddComponent("Off").BaseType = "Card";
+        AddComponent("UnderOff").BaseType = "Off";
+        AddComponent("Unrelated");
+        SetBehavior("Off", GenerationBehavior.NeverGenerate);
+        List<(string Name, bool CheckForMissing)> calls = new();
+
+        CodeGenerationRunResult result = CreateService().GenerateCodeForElements(
+            Project, CreateProjectSettings(), new CodeGenerationRunOptions
+            {
+                Elements = new ElementSave[] { mid, card },
+                ElementGenerator = Recording(calls)
+            });
+
+        calls.ShouldBe(new[] { ("Mid", true), ("Card", true), ("Leaf", false), ("UnderOff", false) }, ignoreOrder: true);
+        result.GeneratedCount.ShouldBe(4);
+    }
+
+    [Fact]
+    public void GenerateCodeForDerivedElements_OnlyAutomatic_LeavesManualElementsAlone()
+    {
+        ObjectFinder.Self.GumProjectSave = Project;
+        ComponentSave card = AddComponent("Card");
+        AddComponent("Manual").BaseType = "Card";
+        AddComponent("Automatic").BaseType = "Manual";
+        SetBehavior("Manual", GenerationBehavior.GenerateManually);
+        SetBehavior("Automatic", GenerationBehavior.GenerateAutomaticallyOnPropertyChange);
+        List<(string Name, bool CheckForMissing)> calls = new();
+
+        CreateService().GenerateCodeForDerivedElements(new ElementSave[] { card }, CreateProjectSettings(),
+            new CodeGenerationRunOptions { OnlyAutomatic = true, ElementGenerator = Recording(calls) });
+
+        calls.ShouldBe(new[] { ("Automatic", false) });
+    }
+
+    [Fact]
+    public void GenerateCodeForElement_WhenTheContentIsUnchanged_DoesNotRewriteTheFile()
+    {
+        ComponentSave button = AddComponent("Button");
+        CodeOutputProjectSettings settings = CreateProjectSettings();
+        CreateService().GenerateCodeForElement(button, new CodeOutputElementSettings(), settings);
+        Mock<ICodeFileWriter> writer = new Mock<ICodeFileWriter>();
+
+        CreateService(writer.Object).GenerateCodeForElement(button, new CodeOutputElementSettings(), settings).ShouldBeTrue();
+
+        writer.Verify(item => item.TryWrite(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
+    private void SetBehavior(string component, GenerationBehavior behavior)
+    {
+        Directory.CreateDirectory(Path.Combine(_tempDirectory, "Components"));
+        File.WriteAllText(Path.Combine(_tempDirectory, "Components", component + ".codsj"),
+            JsonConvert.SerializeObject(new CodeOutputElementSettings { GenerationBehavior = behavior }));
+    }
+
     [Fact]
     public void GenerateCodeForElements_WithEmptySubset_GeneratesNothingAndSkipsFallbackFile()
     {

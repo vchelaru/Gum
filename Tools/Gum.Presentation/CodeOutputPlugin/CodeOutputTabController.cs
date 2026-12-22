@@ -418,7 +418,7 @@ public class CodeOutputTabController
     }
 
     /// <summary>
-    /// Generates the code file for <paramref name="element"/>, using <paramref name="settings"/> if
+    /// Generates the code files for <paramref name="element"/> and the elements that derive from it, using <paramref name="settings"/> if
     /// provided, otherwise falling back to the view's current element settings. No-ops for a null or
     /// Standard element, or when no settings are available from either source.
     /// </summary>
@@ -434,7 +434,9 @@ public class CodeOutputTabController
             if (settings != null)
             {
                 var checkForMissing = settings.GenerationBehavior == GenerationBehavior.GenerateAutomaticallyOnPropertyChange;
-                _codeGenerationService.GenerateCodeForElement(element, settings, codeOutputProjectSettings, showPopups, checkForMissing: checkForMissing);
+                // Only the Generate button shows popups.
+                _codeGenerationService.GenerateCodeForElementAndDerived(element, settings, codeOutputProjectSettings, showPopups,
+                    checkForMissing: checkForMissing, onlyAutomatic: !showPopups);
             }
         }
     }

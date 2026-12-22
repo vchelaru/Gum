@@ -20,8 +20,9 @@ public delegate bool ElementCodeGenerator(
 public class CodeGenerationRunOptions
 {
     /// <summary>
-    /// The elements to generate. Null means every Screen and Component in the project, which is also
-    /// what makes the run write the project-wide Standard Elements fallback file.
+    /// The elements to generate, each followed by the elements that derive from it. Null means every
+    /// Screen and Component in the project, which is also what makes the run write the project-wide
+    /// Standard Elements fallback file.
     /// </summary>
     public IReadOnlyList<ElementSave>? Elements { get; init; }
 
@@ -30,6 +31,11 @@ public class CodeGenerationRunOptions
     /// (the gate reports why); skipped elements count toward <see cref="CodeGenerationRunResult.BlockedCount"/>.
     /// </summary>
     public Func<ElementSave, bool>? Gate { get; init; }
+
+    /// <summary>
+    /// True to leave out elements that are not set to generate automatically, for a run nobody asked for by hand.
+    /// </summary>
+    public bool OnlyAutomatic { get; init; }
 
     /// <summary>
     /// Replaces the headless per-element generator, for callers (the tool) whose per-element step

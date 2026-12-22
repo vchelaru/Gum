@@ -4119,13 +4119,10 @@ public class CodeGenerator
         return placement;
     }
 
-    /// <summary>
-    /// The children of the element as an AssignParents that parents <paramref name="instances"/> in order leaves them.
-    /// <paramref name="baseElement"/> is the element whose AssignParents runs first, or null when the base's is not called.
-    /// </summary>
-    private ChildPlacement GetPlacementInInstanceOrder(ElementSave element, IEnumerable<InstanceSave> instances, ElementSave? baseElement)
+    // The children of the element as an AssignParents that parents the instances in order leaves them.
+    private ChildPlacement GetPlacementInInstanceOrder(ElementSave element, IEnumerable<InstanceSave> instances)
     {
-        ChildPlacement placement = baseElement == null ? new ChildPlacement() : GetLoadedPlacement(baseElement);
+        ChildPlacement placement = new ChildPlacement();
         foreach (InstanceSave instance in instances)
         {
             AssignParent(placement, element, instance, GetRecursiveParentVariable(element, instance));
@@ -4278,6 +4275,65 @@ public class CodeGenerator
         #endregion
     }
 
+    private bool IsParentingDebugOnly(ElementSave container, InstanceSave instance, VariableSave? parentVariable) =>
+        _debugOnlyLogic.IsInstanceDebugOnly(instance) ||
+        _debugOnlyLogic.IsInstanceDebugOnly(GetParentInstance(container, parentVariable));
+
+    /// <summary>
+    /// Moves the children that base.AssignParents and the class's own assignments leave out of the loaded order.
+    /// Only the moved ones are named, so a child the base gained since this class was generated keeps its place.
+    /// </summary>
+    private void FillWithChildMoves(CodeGenerationContext context, ChildPlacement basePlacement,
+        IReadOnlyCollection<InstanceSave> assigned, ChildPlacement loaded)
+    {
+        List<string> GetMoveLines(Func<ChildPlacement.Entry, bool> isIncluded)
+        {
+            ChildPlacement target = loaded.Where(isIncluded);
+            ChildPlacement current = basePlacement.Where(isIncluded);
+            foreach (ChildPlacement.Entry entry in assigned.Select(loaded.GetEntry).Where(isIncluded))
+            {
+                current.Assign(entry.Instance, entry.Parent, entry.ParentVariable);
+            }
+            return current.GetMovesTo(target, assigned.Select(item => item.Name).ToHashSet())
+                .Select(move => GetMoveLine(context, move)).ToList();
+        }
+
+        List<string> lines = GetMoveLines(_ => true);
+        // A release build has no debug only children, so its positions differ.
+        List<string> releaseLines = GetMoveLines(item => !IsParentingDebugOnly(context.Element, item.Instance, item.ParentVariable));
+        bool differs = !lines.SequenceEqual(releaseLines);
+        if (differs)
+        {
+            context.StringBuilder.AppendLine("#if DEBUG");
+        }
+        lines.ForEach(line => context.StringBuilder.AppendLine(context.Tabs + line));
+        if (differs)
+        {
+            if (releaseLines.Count > 0)
+            {
+                context.StringBuilder.AppendLine("#else");
+                releaseLines.ForEach(line => context.StringBuilder.AppendLine(context.Tabs + line));
+            }
+            context.StringBuilder.AppendLine("#endif");
+        }
+    }
+
+    private static string GetMoveLine(CodeGenerationContext context, ChildPlacement.Move move)
+    {
+        context.Instance = move.Instance;
+        string child = context.CodePrefixNoTabs;
+        context.Instance = null;
+
+        // The root holds only the element's instances, so its positions count from the front. Another parent can
+        // start with children of its own, so its positions count from the end.
+        bool isRoot = move.Parent == ChildPlacement.Root;
+        string children = isRoot ? $"{GetRootVisual(context)}.Children" : $"{child}.Parent!.Children";
+        string index = isRoot
+            ? (move.Index == 0 ? "0" : $"global::System.Math.Min({move.Index}, {children}.Count - 1)")
+            : $"global::System.Math.Max(0, {children}.Count - {move.FollowingCount + 1})";
+        return $"{children}.Move({children}.IndexOf({child}), {index});";
+    }
+
     private void GenerateAddToParentsMethod(CodeGenerationContext context)
     {
         var isDerived = DoesElementInheritFromCodeGeneratedElement(context.Element, context.CodeOutputProjectSettings);
@@ -4300,16 +4356,19 @@ public class CodeGenerator
                 context.Element.DefaultState?.GetVariableSave(item.Name + ".Parent") != null).ToList()
             : allInstances;
 
-        ChildPlacement? loadedPlacement = null;
-        if (BuildsLikeByName(context))
+        ChildPlacement? loaded = BuildsLikeByName(context) ? GetLoadedPlacement(context.Element) : null;
+        IEnumerable<(InstanceSave Instance, VariableSave? ParentVariable)> assignments;
+        if (callsBase && loaded != null)
         {
-            ElementSave? calledBase = callsBase ? ObjectFinder.Self.GetElementSave(context.Element.BaseType) : null;
-            ChildPlacement loaded = GetLoadedPlacement(context.Element);
-            if (!loaded.HasSameOrderAs(GetPlacementInInstanceOrder(context.Element, instances, calledBase)))
-            {
-                loadedPlacement = loaded;
-                callsBase = false;
-            }
+            assignments = instances.Select(item => (item, loaded.GetEntry(item).ParentVariable));
+        }
+        else if (loaded != null && !loaded.HasSameOrderAs(GetPlacementInInstanceOrder(context.Element, instances)))
+        {
+            assignments = loaded.GetAssignments(allInstances).Select(item => (item.Instance, item.ParentVariable));
+        }
+        else
+        {
+            assignments = instances.Select(item => (item, GetRecursiveParentVariable(context.Element, item)));
         }
 
         if (callsBase)
@@ -4322,20 +4381,20 @@ public class CodeGenerator
             context.StringBuilder.AppendLine(context.Tabs + "// Intentionally do not call base.AssignParents so that this class can determine the addition of order");
         }
 
-        IEnumerable<(InstanceSave Instance, VariableSave? ParentVariable)> assignments = loadedPlacement == null
-            ? instances.Select(item => (item, GetRecursiveParentVariable(context.Element, item)))
-            : loadedPlacement.GetAssignments(allInstances).Select(item => (item.Instance, item.ParentVariable));
         foreach ((InstanceSave instance, VariableSave? parentVariable) in assignments)
         {
             context.Instance = instance;
-            using (DebugOnlyElementLogic.Begin(context.StringBuilder,
-                _debugOnlyLogic.IsInstanceDebugOnly(instance) ||
-                _debugOnlyLogic.IsInstanceDebugOnly(GetParentInstance(context.Element, parentVariable))))
+            using (DebugOnlyElementLogic.Begin(context.StringBuilder, IsParentingDebugOnly(context.Element, instance, parentVariable)))
             {
                 FillWithParentAssignments(context, parentVariable);
             }
         }
         context.Instance = null;
+
+        if (callsBase && loaded != null && ObjectFinder.Self.GetElementSave(context.Element.BaseType) is ElementSave baseElement)
+        {
+            FillWithChildMoves(context, GetLoadedPlacement(baseElement), instances, loaded);
+        }
 
         context.TabCount--;
         context.StringBuilder.AppendLine(context.Tabs + "}");

@@ -120,6 +120,7 @@ The checked-in `Templates/FormsTemplate/GumProject.gumx` carries `BehaviorRefere
 - `codegen` warns on stderr (never blocks) when the csproj's `PackageReference` runtime version is newer than the CLI's own version: `StaleCliWarning.GetMessage` compares them, `SyntaxVersionDetectionService.FindRuntimePackageVersion` reads the package version. ProjectReference, HintPath, and unresolvable floating or range versions stay silent.
 - `ObjectFinder.Self` cache is managed at the CLI level (enabled before the loop, disabled in `finally`)
 - If `ProjectCodeSettings.codsj` is missing, `codegen` attempts `CodeGenerationAutoSetupService` auto-detection first and writes the settings file before continuing; exit code 2 only if auto-detection also fails. A `.codsj` that exists but cannot be parsed (including an empty file) is reported with the parser message, left untouched, and exits 2; it is never replaced by auto-detected defaults. A readable `.codsj` with a blank `CodeProjectRoot` gets only that key filled in and written back (other keys, unknown ones included, are kept)
+- `--element` also generates every element deriving from the named one (`GenerateCodeForDerivedElements`); a file whose content would not change is not rewritten
 - When `--element` is specified, `checkForMissing: true` is passed so `GenerateCodeForElement` auto-generates any referenced elements whose code files do not yet exist; full-run mode skips that check
 - `codegen-init` exits with code 2 (not 1) if settings already exist and `--force` is absent
 

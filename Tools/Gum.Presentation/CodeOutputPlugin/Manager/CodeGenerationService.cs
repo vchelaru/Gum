@@ -3,6 +3,7 @@ using Gum.DataTypes;
 using Gum;
 using System;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using ToolsUtilities;
 using Gum.Managers;
 using Gum.Commands;
@@ -22,6 +23,8 @@ public class CodeGenerationService
     private readonly IDialogService _dialogService;
     private readonly IRetryService _retryService;
     private readonly HeadlessCodeGenerationService _headlessCodeGenerationService;
+    // What each element's derived classes were last generated from.
+    private readonly ConditionalWeakTable<ElementSave, string> _lastDerivedInputs;
 
     public CodeGenerationService(IGuiCommands guiCommands, CodeGenerator codeGenerator,
         IDialogService dialogService,
@@ -37,6 +40,7 @@ public class CodeGenerationService
         _guiCommands = guiCommands;
         _dialogService = dialogService;
         _retryService = retryService;
+        _lastDerivedInputs = new ConditionalWeakTable<ElementSave, string>();
 
         // The fallback file and the batch loop come from the same orchestrator gumcli uses; only the
         // file writes (retried here) and the per-element step (this class's own) differ.
@@ -84,7 +88,37 @@ public class CodeGenerationService
         return result.GeneratedCount;
     }
 
-    /// <returns>True if the element's code was written.</returns>
+    /// <summary>
+    /// Generates <paramref name="element"/> and every element that derives from it. Problems with a derived element
+    /// go to the Output tab, never a popup.
+    /// </summary>
+    /// <param name="onlyAutomatic">True when an edit triggered this, so derived elements set to generate manually are
+    /// left alone and none are generated when the edit changed nothing they are written from.</param>
+    public void GenerateCodeForElementAndDerived(ElementSave element, CodeOutputElementSettings elementSettings,
+        CodeOutputProjectSettings codeOutputProjectSettings, bool showPopups, bool checkForMissing, bool onlyAutomatic)
+    {
+        if (!GenerateCodeForElement(element, elementSettings, codeOutputProjectSettings, showPopups, checkForMissing))
+        {
+            return;
+        }
+
+        string inputs = DerivedCodeInputs.Describe(element, codeOutputProjectSettings.OutputLibrary);
+        if (onlyAutomatic && _lastDerivedInputs.TryGetValue(element, out string? last) && last == inputs)
+        {
+            return;
+        }
+
+        _headlessCodeGenerationService.GenerateCodeForDerivedElements(new[] { element }, codeOutputProjectSettings,
+            new CodeGenerationRunOptions
+            {
+                OnlyAutomatic = onlyAutomatic,
+                ElementGenerator = (derived, settings, check) =>
+                    GenerateCodeForElement(derived, settings, codeOutputProjectSettings, showPopups: false, checkForMissing: check)
+            });
+        _lastDerivedInputs.AddOrUpdate(element, inputs);
+    }
+
+    /// <returns>True if the element's code is in its file, written now or already there.</returns>
     public bool GenerateCodeForElement(ElementSave selectedElement, CodeOutputElementSettings elementSettings, CodeOutputProjectSettings codeOutputProjectSettings, bool showPopups,
         bool checkForMissing = true)
     {
@@ -224,7 +258,11 @@ public class CodeGenerationService
 
         if (hasDirectory)
         {
-            _retryService.TryMultipleTimes(() => System.IO.File.WriteAllText(generatedFileName.FullPath, contents));
+            bool isUnchanged = GeneratedCodeText.IsAlreadyIn(generatedFileName.FullPath, contents);
+            if (!isUnchanged)
+            {
+                _retryService.TryMultipleTimes(() => System.IO.File.WriteAllText(generatedFileName.FullPath, contents));
+            }
 
             message += $"Generated code to \"{FileManager.RemovePath(generatedFileName.FullPath)}\"";
 
@@ -252,7 +290,7 @@ public class CodeGenerationService
             {
                 _dialogService.ShowMessage(message);
             }
-            else
+            else if (!isUnchanged)
             {
                 _guiCommands.PrintOutput(message);
             }

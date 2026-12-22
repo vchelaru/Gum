@@ -1,4 +1,5 @@
 using Gum.DataTypes;
+using System.Collections.Generic;
 
 namespace Gum.ProjectServices.CodeGeneration;
 
@@ -25,5 +26,13 @@ public interface IHeadlessCodeGenerationService
     /// <see cref="CodeOutputProjectSettings.CodeProjectRoot"/> is configured.
     /// </summary>
     CodeGenerationRunResult GenerateCodeForElements(GumProjectSave project,
+        CodeOutputProjectSettings projectSettings, CodeGenerationRunOptions? options = null);
+
+    /// <summary>
+    /// Generates every element that derives from <paramref name="elements"/>, at any depth, under the same rules as
+    /// <see cref="GenerateCodeForElements"/>. A derived class is written from its base's instances, exposed
+    /// variables and states, so it goes stale when only the base is generated.
+    /// </summary>
+    CodeGenerationRunResult GenerateCodeForDerivedElements(IReadOnlyCollection<ElementSave> elements,
         CodeOutputProjectSettings projectSettings, CodeGenerationRunOptions? options = null);
 }
