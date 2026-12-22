@@ -699,7 +699,7 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
         newClone.mWhatContainsThis = null;
         newClone.mWhatThisContains = new List<GraphicalUiElement>();
         // Detached, the clone has no parent to inherit the snap from. Cloned children inherit when added.
-        newClone._effectiveSnapLayoutToWholePixels = _snapLayoutToWholePixels ?? false;
+        newClone._effectiveSnapLayoutToWholePixels = _snapLayoutToWholePixels ?? _snapLayoutToWholePixelsFromProject;
         // The source's managers and layer describe where the source was added. Keeping them makes
         // AddToManagers treat the clone as already added, so it never reaches a layer.
         newClone.mManagers = null;

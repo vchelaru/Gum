@@ -21,6 +21,8 @@ GumUI.PopupRoot.SnapLayoutToWholePixels = true;
 GumUI.ModalRoot.SnapLayoutToWholePixels = true;
 ```
 
+If you load a Gum project, its **Snap Layout to Whole Pixels** setting turns snapping on for all three roots, so this code is not needed. See [Project Settings](../../gum-tool/project-properties.md). A value set in code wins over the project's setting.
+
 A child can set `SnapLayoutToWholePixels = false` to keep fractional layout for itself and its children.
 
 ## ProgressBar and Slider Example

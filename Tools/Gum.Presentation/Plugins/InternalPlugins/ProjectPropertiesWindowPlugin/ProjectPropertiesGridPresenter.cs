@@ -112,6 +112,10 @@ public sealed class ProjectPropertiesGridPresenter
                         member.CustomOptions = languages.Cast<object>().ToList();
                     }
                 }
+                else if (member.Name == nameof(ProjectPropertiesViewModel.SnapLayoutToWholePixels))
+                {
+                    member.DisplayName = ProjectGeneralRows.SnapLayoutToWholePixelsLabel;
+                }
                 else if (member.Name == nameof(ProjectPropertiesViewModel.SinglePixelTextureFile))
                 {
                     member.PreferredDisplayer = typeof(StandardDisplayers.FileSelection);
@@ -175,6 +179,7 @@ public sealed class ProjectPropertiesGridPresenter
     private static ProjectPropertiesSection? SectionOf(string memberName) => memberName switch
     {
         nameof(ProjectPropertiesViewModel.TextureFilter)
+            or nameof(ProjectPropertiesViewModel.SnapLayoutToWholePixels)
             or nameof(ProjectPropertiesViewModel.RestrictToUnitValues)
             or nameof(ProjectPropertiesViewModel.RestrictFileNamesForAndroid)
             or nameof(ProjectPropertiesViewModel.SinglePixelTextureFile)

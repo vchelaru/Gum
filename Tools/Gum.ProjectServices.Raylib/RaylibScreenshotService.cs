@@ -66,11 +66,10 @@ public class RaylibScreenshotService : IScreenshotService
 
             var element = elementSave.ToGraphicalUiElement(SystemManagers.Default);
             element.AddToManagers(SystemManagers.Default);
-            if (request.ApplyVariableOverrides(elementSave, element) is { } overrideError)
+            if (request.PrepareElement(project, elementSave, element) is { } overrideError)
             {
                 return ScreenshotResult.Failed(overrideError);
             }
-            element.UpdateLayout();
 
             Color clearColor = request.BackgroundColor is { } background
                 ? new Color(background.R, background.G, background.B, background.A)

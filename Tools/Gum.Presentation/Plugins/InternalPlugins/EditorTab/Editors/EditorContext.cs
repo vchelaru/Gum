@@ -184,8 +184,8 @@ public class EditorContext
             SelectedState.SelectedIpso != null)
         {
             var ipso = (GraphicalUiElement)SelectedState.SelectedIpso;
-            float width = ipso.AbsoluteWidth;
-            float height = ipso.AbsoluteHeight;
+            float width = ipso.UnroundedAbsoluteWidth;
+            float height = ipso.UnroundedAbsoluteHeight;
 
             if (height != 0)
             {

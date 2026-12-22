@@ -363,7 +363,7 @@ public class GrabbedState
             // pixels for most unit types - using it made the resize "flip" (see ResolveResizeAxis)
             // trigger as soon as that small raw number was exceeded by real cursor pixel movement,
             // long before the object's actual rendered size reached zero (#4395 follow-up).
-            ComponentSize = new Vector2(graphicalUiElement.AbsoluteWidth, graphicalUiElement.AbsoluteHeight);
+            ComponentSize = new Vector2(graphicalUiElement.UnroundedAbsoluteWidth, graphicalUiElement.UnroundedAbsoluteHeight);
         }
         else if(_selectedState.SelectedInstances.Count() != 0)
         {
@@ -387,7 +387,7 @@ public class GrabbedState
                     InstancePositions.Add(instance, stateAndAbsolutePositions);
                     // AbsoluteWidth/Height, not Width/Height - see the ComponentSize comment above.
                     InstanceSizes.Add(instance,
-                        new Vector2(instanceGue.AbsoluteWidth, instanceGue.AbsoluteHeight));
+                        new Vector2(instanceGue.UnroundedAbsoluteWidth, instanceGue.UnroundedAbsoluteHeight));
                 }
 
             }

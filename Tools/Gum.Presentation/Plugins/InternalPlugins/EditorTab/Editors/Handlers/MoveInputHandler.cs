@@ -494,22 +494,23 @@ public class MoveInputHandler : InputHandlerBase
 
         // The parent's own absolute offset doesn't change during this drag (only this object
         // moves), so live AbsoluteX/Y minus live X/Y always yields the current parent offset -
-        // valid at any point in the drag, not just at grab time.
-        float parentOffsetX = gue.AbsoluteX - gue.X;
-        float parentOffsetY = gue.AbsoluteY - gue.Y;
+        // valid at any point in the drag, not just at grab time. Unrounded, so whole-pixel layout
+        // never reaches the saved value.
+        float parentOffsetX = gue.UnroundedAbsoluteX - gue.X;
+        float parentOffsetY = gue.UnroundedAbsoluteY - gue.Y;
 
         if (gue.XUnits.GetIsPixelBased())
         {
             float trueWorldX = grabStartLocal.X + trueOffsetSinceGrab.X + parentOffsetX;
             float snappedWorldX = GridSnapper.Snap(trueWorldX, gridSize);
-            differenceToGridX = snappedWorldX - gue.AbsoluteX;
+            differenceToGridX = snappedWorldX - gue.UnroundedAbsoluteX;
         }
 
         if (gue.YUnits.GetIsPixelBased())
         {
             float trueWorldY = grabStartLocal.Y + trueOffsetSinceGrab.Y + parentOffsetY;
             float snappedWorldY = GridSnapper.Snap(trueWorldY, gridSize);
-            differenceToGridY = snappedWorldY - gue.AbsoluteY;
+            differenceToGridY = snappedWorldY - gue.UnroundedAbsoluteY;
         }
     }
 

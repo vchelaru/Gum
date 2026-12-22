@@ -164,9 +164,9 @@ public class GumHotReloadManager : IGumHotReloadManager
     private DateTime _lastOtherChangeTime;
 
     /// <param name="applyProjectTextureFilter">
-    /// Applies the reloaded project's <see cref="GumProjectSave.TextureFilter"/> to the host's
-    /// renderer — the same operation the host's own Initialize runs on first load. Each host's
-    /// GumService already implements this (e.g. <c>GumService.ApplyProjectTextureFilter</c>).
+    /// Applies the reloaded project's settings, such as <see cref="GumProjectSave.TextureFilter"/> and
+    /// <see cref="GumProjectSave.SnapLayoutToWholePixels"/>, to the host: the same operation the host's own
+    /// Initialize runs on first load.
     /// </param>
     /// <param name="loadAnimationsFromProvider">
     /// Loads *Animations.ganx/.ganj files from the given file provider into the reloaded project.
@@ -1325,8 +1325,8 @@ public class GumHotReloadManager : IGumHotReloadManager
             // Before the diff, so an instance it creates gets the control its component's saved behaviors pick.
             RegisterProjectRuntimeTypes?.Invoke();
 
-            // Re-apply the project's texture filter so editing it in the tool carries over on reload
-            // (issue #3199). On XNALIKE this takes effect on the next Draw; on raylib it affects
+            // Re-apply the project's texture filter and whole-pixel layout so editing them in the tool carries over
+            // on reload (issue #3199). On XNALIKE this takes effect on the next Draw; on raylib it affects
             // textures loaded after this point (already-cached textures keep their prior filter).
             _applyProjectTextureFilter(newProject);
 

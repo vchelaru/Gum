@@ -39,6 +39,16 @@ To control texture filtering from game code, see [Texture Filtering](../code/ren
 Screenshot needed: a side-by-side of the same scaled sprite rendered with **Point** vs **Linear** filtering in the editor.
 {% endhint %}
 
+## Snap Layout to Whole Pixels
+
+The **Snap Layout to Whole Pixels** setting on the **General** page draws every element at a whole-pixel position and size, both in the tool and in a game that loads the project. Turn it on for pixel art, where a centered or percentage-sized element would otherwise land partway into a pixel. It is off by default.
+
+The values you enter stay as you typed them. Game code can still override the setting, see [Whole-Pixel Layout](../code/layout/whole-pixel-layout.md).
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source.
+{% endhint %}
+
 ## Localization
 
 The **Localization** page lists the project's localization files. Click **Add...** to add a CSV or RESX file. For more information see the [Localization page](localization.md).

@@ -508,6 +508,14 @@ public class GumProjectSave
 
     public string TextureFilter { get; set; } = "Point";
 
+    /// <summary>
+    /// Whether layout rounds to whole pixels, on the tool's canvas and in a game that loads this project.
+    /// False leaves the game's roots as its code set them.
+    /// </summary>
+    public bool SnapLayoutToWholePixels { get; set; }
+    /// <summary>Suppresses serialization when the value is the default (false).</summary>
+    public bool ShouldSerializeSnapLayoutToWholePixels() => SnapLayoutToWholePixels;
+
     public bool ConvertVariablesOnUnitTypeChange
     {
         get; set;

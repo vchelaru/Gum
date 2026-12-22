@@ -204,6 +204,7 @@ public partial class WireframeObjectManager : IWireframeObjectManager
 
                         if(RootGue != null)
                         {
+                            RootGue.SnapLayoutToWholePixelsFromProject = _projectState.GumProjectSave?.SnapLayoutToWholePixels ?? false;
                             ApplySelectedStateAfterCreation(RootGue, elementSave);
                             _restrictedVariableResetter?.Reset(RootGue);
 

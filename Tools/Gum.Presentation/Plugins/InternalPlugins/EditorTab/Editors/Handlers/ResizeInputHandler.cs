@@ -220,7 +220,7 @@ public class ResizeInputHandler : InputHandlerBase
                 : new Vector2(gue.X, gue.Y);
             Vector2 grabStartSize = Context.GrabbedState.InstanceSizes.TryGetValue(save, out var grabbedSize)
                 ? grabbedSize
-                : new Vector2(gue.AbsoluteWidth, gue.AbsoluteHeight);
+                : new Vector2(gue.UnroundedAbsoluteWidth, gue.UnroundedAbsoluteHeight);
 
             SnapInstanceToGrid(gue, save, gridSize,
                 grabStartPosition, grabStartSize,
@@ -248,13 +248,13 @@ public class ResizeInputHandler : InputHandlerBase
         GetDifferenceToGridForResizeAxis(gridSize,
             grabStartPosition.X, grabStartSize.X, trueSizeOffset.X, widthMultiplier, xOriginRatio,
             gue.XUnits.GetIsPixelBased(), gue.WidthUnits.GetIsPixelBased(),
-            gue.AbsoluteLeft, gue.X, gue.Width,
+            gue.UnroundedAbsoluteLeft, gue.X, gue.Width,
             out float differenceToGridX, out float differenceToGridWidth);
 
         GetDifferenceToGridForResizeAxis(gridSize,
             grabStartPosition.Y, grabStartSize.Y, trueSizeOffset.Y, heightMultiplier, yOriginRatio,
             gue.YUnits.GetIsPixelBased(), gue.HeightUnits.GetIsPixelBased(),
-            gue.AbsoluteTop, gue.Y, gue.Height,
+            gue.UnroundedAbsoluteTop, gue.Y, gue.Height,
             out float differenceToGridY, out float differenceToGridHeight);
 
         if (differenceToGridX != 0)
@@ -567,7 +567,7 @@ public class ResizeInputHandler : InputHandlerBase
             ? Context.GrabbedState.ComponentSize
             : Context.GrabbedState.InstanceSizes.TryGetValue(instanceSave, out var grabbedSize)
                 ? grabbedSize
-                : new Vector2(representation.AbsoluteWidth, representation.AbsoluteHeight);
+                : new Vector2(representation.UnroundedAbsoluteWidth, representation.UnroundedAbsoluteHeight);
 
         float positionDeltaX, sizeDeltaX;
         if (isResizeFromCenter && widthMultiplier != 0)
@@ -886,16 +886,16 @@ public class ResizeInputHandler : InputHandlerBase
 
         if (supportsLockedAxis && instanceSave != null)
         {
-            IRenderableIpso? ipso = Context.WireframeObjectManager.GetRepresentation(instanceSave, elementStack);
-            if (ipso == null) return;
+            GraphicalUiElement? gue = Context.WireframeObjectManager.GetRepresentation(instanceSave, elementStack);
+            if (gue == null) return;
 
             var cursor = Context.Cursor;
             Context.Camera.ScreenToWorld(cursor.X, cursor.Y, out float cursorX, out float cursorY);
 
-            float top = ipso.GetAbsoluteTop();
-            float bottom = ipso.GetAbsoluteBottom();
-            float left = ipso.GetAbsoluteLeft();
-            float right = ipso.GetAbsoluteRight();
+            float top = gue.UnroundedAbsoluteTop;
+            float bottom = gue.UnroundedAbsoluteBottom;
+            float left = gue.UnroundedAbsoluteLeft;
+            float right = gue.UnroundedAbsoluteRight;
 
             float absoluteXDifference = 1;
             float absoluteYDifference = 1;

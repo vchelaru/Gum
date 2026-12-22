@@ -43,6 +43,23 @@ public class ProjectGeneralRowsTests
         _sut.BuildCategories().SelectMany(category => category.Members).FirstOrDefault(member => member.Name == name);
 
     [Fact]
+    public void SnapLayoutToWholePixelsRow_FollowsTheTextureFilter_AndReachesTheProject()
+    {
+        InstanceMember row = Member(nameof(ProjectPropertiesViewModel.SnapLayoutToWholePixels))!;
+
+        row.DisplayName.ShouldBe("Snap Layout to Whole Pixels");
+        _sut.BuildCategories()[0].Members.Select(member => member.Name).ShouldBe(new[]
+        {
+            nameof(ProjectPropertiesViewModel.TextureFilter),
+            nameof(ProjectPropertiesViewModel.SnapLayoutToWholePixels),
+        });
+
+        row.Value = true;
+        _viewModel.ApplyToModelObjects();
+        _project.SnapLayoutToWholePixels.ShouldBeTrue();
+    }
+
+    [Fact]
     public void EngineProfileRow_IsAPathRowFilteredToGumengineFiles()
     {
         InstanceMember row = Member(nameof(ProjectPropertiesViewModel.EngineProfile))!;

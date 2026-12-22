@@ -106,6 +106,7 @@ public partial class GraphicalUiElement
     #region Whole-pixel layout
 
     bool? _snapLayoutToWholePixels;
+    bool _snapLayoutToWholePixelsFromProject;
     // Resolved from this element's own setting or its effective parent, kept current by the setter and every
     // parent change so layout reads one field instead of walking up the tree.
     bool _effectiveSnapLayoutToWholePixels;
@@ -120,7 +121,8 @@ public partial class GraphicalUiElement
 
     /// <summary>
     /// Whether layout rounds this element's position and size to whole pixels, so percentage, ratio and centered
-    /// layouts land on whole pixels. Null (the default) uses the value of the parent, and false at the root.
+    /// layouts land on whole pixels. Null (the default) uses the value of the parent. At the root it uses the loaded
+    /// project's <see cref="Gum.DataTypes.GumProjectSave.SnapLayoutToWholePixels"/>, or false without a project.
     /// </summary>
     /// <remarks>
     /// Position and size round on their own, so moving an element never changes its size. A half pixel rounds
@@ -148,17 +150,65 @@ public partial class GraphicalUiElement
 
     /// <summary>
     /// Whether layout rounds this element to whole pixels: <see cref="SnapLayoutToWholePixels"/>, or the value
-    /// inherited from the parent when it is null.
+    /// inherited from the parent or the loaded project when it is null.
     /// </summary>
     public bool EffectiveSnapLayoutToWholePixels => _effectiveSnapLayoutToWholePixels;
 
     /// <summary>
-    /// Resolves the snap from this element's own setting or its effective parent, and pushes a change down to
+    /// The loaded project's setting, on an element with no parent. Kept apart from
+    /// <see cref="SnapLayoutToWholePixels"/> so a value set in code always wins, and turning the project setting
+    /// off never cancels one.
+    /// </summary>
+    internal bool SnapLayoutToWholePixelsFromProject
+    {
+        get => _snapLayoutToWholePixelsFromProject;
+        set
+        {
+            _snapLayoutToWholePixelsFromProject = value;
+            if (RefreshEffectiveSnap())
+            {
+                UpdateLayout();
+            }
+        }
+    }
+
+    // How far rounding moved this element from where layout put it, and how much size it took away.
+    private bool IsRounded => _effectiveSnapLayoutToWholePixels && !_isSnapSkippedForRotation;
+    private float RoundedOffX => IsRounded ? _unsnappedX - ((IPositionedSizedObject)this).X : 0;
+    private float RoundedOffY => IsRounded ? _unsnappedY - ((IPositionedSizedObject)this).Y : 0;
+    private float RoundedOffWidth => IsRounded ? _unsnappedWidth - AbsoluteWidth : 0;
+    private float RoundedOffHeight => IsRounded ? _unsnappedHeight - AbsoluteHeight : 0;
+
+    // The Absolute* values without this element's own rounding, for an editor that works out the X, Y, Width or
+    // Height to save: read from the rounded values, a drag would save the rounding too.
+    // Layout places the origin with the rounded size, so the size taken away moves the left and top edges only here.
+    internal float UnroundedAbsoluteX => AbsoluteX + RoundedOffX;
+    internal float UnroundedAbsoluteY => AbsoluteY + RoundedOffY;
+    internal float UnroundedAbsoluteLeft => AbsoluteLeft + RoundedOffX - RoundedOffWidth * XOrigin switch
+    {
+        HorizontalAlignment.Center => .5f,
+        HorizontalAlignment.Right => 1,
+        _ => 0
+    };
+    internal float UnroundedAbsoluteTop => AbsoluteTop + RoundedOffY - RoundedOffHeight * YOrigin switch
+    {
+        VerticalAlignment.Center => .5f,
+        VerticalAlignment.Bottom or VerticalAlignment.TextBaseline => 1,
+        _ => 0
+    };
+    internal float UnroundedAbsoluteWidth => AbsoluteWidth + RoundedOffWidth;
+    internal float UnroundedAbsoluteHeight => AbsoluteHeight + RoundedOffHeight;
+    internal float UnroundedAbsoluteRight => UnroundedAbsoluteLeft + UnroundedAbsoluteWidth;
+    internal float UnroundedAbsoluteBottom => UnroundedAbsoluteTop + UnroundedAbsoluteHeight;
+
+    /// <summary>
+    /// Resolves the snap from this element's own setting, its effective parent or the project, and pushes a change down to
     /// every descendant that inherits it. Returns whether the resolved value changed.
     /// </summary>
     private bool RefreshEffectiveSnap()
     {
-        bool resolved = _snapLayoutToWholePixels ?? EffectiveParentGue?._effectiveSnapLayoutToWholePixels ?? false;
+        bool resolved = _snapLayoutToWholePixels ?? EffectiveParentGue?._effectiveSnapLayoutToWholePixels ??
+            _snapLayoutToWholePixelsFromProject;
         if (resolved == _effectiveSnapLayoutToWholePixels)
         {
             return false;

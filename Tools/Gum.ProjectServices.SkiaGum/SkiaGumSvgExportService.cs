@@ -66,6 +66,7 @@ public class SkiaGumSvgExportService : ISvgExportService
                 GraphicalUiElement element = elementSave.ToGraphicalUiElement(
                     SystemManagers.Default, addToManagers: false);
                 element.AddToManagers(SystemManagers.Default);
+                element.SnapLayoutToWholePixelsFromProject = project.SnapLayoutToWholePixels;
                 element.UpdateLayout();
 
                 int width;

@@ -67,11 +67,20 @@ public class ScreenshotRequest
     public int FramesPerSecond { get; init; } = ScreenshotFrameWriter.DefaultFramesPerSecond;
 
     /// <summary>
-    /// Applies <see cref="VariableOverrides"/> to <paramref name="element"/>, built from <paramref name="elementSave"/>.
-    /// Returns why one could not apply, or null when all applied.
+    /// Applies <paramref name="project"/>'s whole-pixel layout and <see cref="VariableOverrides"/> to
+    /// <paramref name="element"/>, built from <paramref name="elementSave"/> with no parent, and lays it out.
+    /// Returns why an override could not apply, or null when all applied.
     /// </summary>
-    public string? ApplyVariableOverrides(ElementSave elementSave, GraphicalUiElement element) =>
-        ScreenshotVariableOverride.ApplyAll(VariableOverrides, elementSave, element);
+    public string? PrepareElement(GumProjectSave project, ElementSave elementSave, GraphicalUiElement element)
+    {
+        element.SnapLayoutToWholePixelsFromProject = project.SnapLayoutToWholePixels;
+        if (ScreenshotVariableOverride.ApplyAll(VariableOverrides, elementSave, element) is { } overrideError)
+        {
+            return overrideError;
+        }
+        element.UpdateLayout();
+        return null;
+    }
 
     /// <summary>
     /// Loads the animations of a project older than version 11, which a host's <c>Initialize</c> does not load, when

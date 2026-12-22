@@ -37,6 +37,8 @@ internal static class ProjectPropertySetter
             (project, value) => project.DefaultCanvasHeight = GetPositiveInt(value)),
         [nameof(GumProjectSave.TextureFilter)] = new("string", new[] { "Point", "Linear" }, "how textures are sampled",
             (project, value) => project.TextureFilter = GetChoice(value, "TextureFilter", "Point", "Linear")),
+        [nameof(GumProjectSave.SnapLayoutToWholePixels)] = new("bool", None, "round layout to whole pixels, in the tool and in the game",
+            (project, value) => project.SnapLayoutToWholePixels = GetBool(value)),
         [nameof(GumProjectSave.RestrictToUnitValues)] = new("bool", None, "limit unit values to the ones the runtime supports",
             (project, value) => project.RestrictToUnitValues = GetBool(value)),
         [nameof(GumProjectSave.RestrictFileNamesForAndroid)] = new("bool", None, "require file names Android accepts",

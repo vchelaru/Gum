@@ -418,7 +418,7 @@ public class ElementCommands : IElementCommands
             .Where(child => (baseVariableName == "Width" ? child.WidthUnits : child.HeightUnits) == DimensionUnitType.Ratio)
             .ToList();
 
-        float currentPixelSize = baseVariableName == "Width" ? graphicalUiElement.AbsoluteWidth : graphicalUiElement.AbsoluteHeight;
+        float currentPixelSize = baseVariableName == "Width" ? graphicalUiElement.UnroundedAbsoluteWidth : graphicalUiElement.UnroundedAbsoluteHeight;
         List<float> siblingCurrentRatios = ratioSiblings
             .Select(sibling => baseVariableName == "Width" ? sibling.Width : sibling.Height)
             .ToList();
