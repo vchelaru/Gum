@@ -6,15 +6,11 @@ The **Project** pages of the [Settings window](settings-window.md) hold the sett
 
 To open them, select **Edit** -> **Settings...** and pick a page under **Project**. This page covers **Rendering**, **Canvas**, and **Localization**. The **Fonts** page is covered in [Fonts](fonts.md), and **Code generation** in the [Code tab](code-tab/README.md) section.
 
-<figure><img src="../.gitbook/assets/25_08 00 05.png" alt=""><figcaption><p>Project > Rendering page</p></figcaption></figure>
-
 The **Engine profile** row in the **Engine** section limits which element types and variables the project uses. See [Engine Profiles](engine-profiles.md).
 
 ## Canvas
 
 The **Canvas** page sets the size of the canvas and which guides the Editor tab draws.
-
-<figure><img src="../.gitbook/assets/25_08 00 06.png" alt=""><figcaption><p>Project > Canvas page</p></figcaption></figure>
 
 ### Canvas Width/Height
 
@@ -48,8 +44,6 @@ Available in January 2027, or now if building Gum from source.
 ## Localization
 
 The **Localization** page lists the project's localization files. Click **Add...** to add a CSV or RESX file. For more information see the [Localization page](localization.md).
-
-<figure><img src="../.gitbook/assets/25_08 00 08.png" alt=""><figcaption><p>Project > Localization page</p></figcaption></figure>
 
 ## Fonts
 

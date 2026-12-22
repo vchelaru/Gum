@@ -6,8 +6,6 @@ The **Fonts** page of the [Settings window](settings-window.md) controls how Gum
 
 To open the page, select **Edit** -> **Settings...** and pick **Fonts** under **Project**.
 
-<figure><img src="../.gitbook/assets/25_08 00 07.png" alt=""><figcaption><p>Project > Fonts page with the Character Ranges and Generation sections</p></figcaption></figure>
-
 ## Character Ranges
 
 The Character Ranges table controls which characters Gum includes when it bakes a font. Each row has a **Font** and the **Ranges** that font includes. The first row, **All other fonts**, is the default: it applies to every font that has no row of its own. The Ranges value is ignored when using custom font (.fnt) files.
