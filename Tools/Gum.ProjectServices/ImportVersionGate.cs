@@ -1,3 +1,5 @@
+using Gum.DataTypes;
+
 namespace Gum.ProjectServices;
 
 /// <summary>
@@ -16,7 +18,8 @@ public interface IImportVersionGate
 /// <inheritdoc/>
 public class ImportVersionGate : IImportVersionGate
 {
-    internal const string UpgradeDocsUrl = "https://docs.flatredball.com/gum/gum-tool/upgrading/upgrading-file-gumx-version";
+    /// <summary>The docs page about upgrading a project's file version.</summary>
+    public const string UpgradeDocsUrl = "https://docs.flatredball.com/gum/gum-tool/upgrading/upgrading-file-gumx-version";
 
     /// <inheritdoc/>
     public string? GetRejection(int sourceVersion, int destinationVersion, string sourceDescription)
@@ -27,6 +30,6 @@ public class ImportVersionGate : IImportVersionGate
         }
 
         return $"{sourceDescription} is version {sourceVersion}, newer than this project's version {destinationVersion}. " +
-            "Upgrade this project first: " + UpgradeDocsUrl;
+            $"Upgrade this project first, with Content > Upgrade Project to Version {GumProjectSave.NativeVersion}: {UpgradeDocsUrl}";
     }
 }

@@ -309,7 +309,7 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
         CanCreateTokenFile = HasProject && project!.UsesDesignTokens;
         EmptyStateMessage = !HasProject || project!.UsesDesignTokens
             ? "Tokens are named colors, sizes and fonts that Gum and other tools can share."
-            : $"Design tokens need project version {(int)GumProjectSave.GumxVersions.DesignTokens}, and this project is version {project.Version}.";
+            : $"Design tokens need project version {(int)GumProjectSave.GumxVersions.DesignTokens}, and this project is version {project.Version}. Upgrade it with Content > Upgrade Project to Version {GumProjectSave.NativeVersion}.";
         FillRows();
     }
 

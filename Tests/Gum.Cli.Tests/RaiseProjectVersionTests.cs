@@ -171,6 +171,25 @@ public class RaiseProjectVersionTests : BaseTestClass
     }
 
     [Fact]
+    public void Edit_SetProjectPropertyVersion_WarnsWhatItChanges_WithEveryName()
+    {
+        string projectPath = CreateVersion6Project();
+        string[] addTexts = Enumerable.Range(1, 7).SelectMany(i => new[]
+        {
+            "{ \"op\": \"addInstance\", \"element\": \"MyScreen\", \"name\": \"Title" + i + "\", \"type\": \"Text\" }",
+            "{ \"op\": \"setVariable\", \"element\": \"MyScreen\", \"name\": \"Title" + i + ".Text\", \"value\": \"[Wave]Hi[/Wave]\" }",
+        }).ToArray();
+        Edit(projectPath, addTexts).StandardError.ShouldNotContain("warning:");
+
+        CliTestHelper result = Edit(projectPath, SetVersion("9"));
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        result.StandardError.ShouldContain("warning: These texts use [Wave], which will start animating: MyScreen.Title1");
+        result.StandardError.ShouldContain("MyScreen.Title7");
+        result.StandardError.ShouldContain("note: Gum can't check text set in your game's code.");
+    }
+
+    [Fact]
     public void Describe_AVariableTheProjectVersionHides_IsNotListed()
     {
         string projectPath = CreateVersion6Project();

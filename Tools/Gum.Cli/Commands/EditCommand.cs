@@ -10,6 +10,7 @@ using Gum.Logic;
 using Gum.Managers;
 using Gum.ProjectServices;
 using Gum.ProjectServices.Editing;
+using Gum.ProjectServices.Upgrading;
 using Gum.Services;
 using ToolsUtilities;
 
@@ -109,7 +110,8 @@ public static class EditCommand
 
         // The editing logic resolves types and base elements through ObjectFinder.
         ObjectFinder.Self.GumProjectSave = project;
-        HashSet<FilePath> elementFilesBefore = GetElementFiles(project, fullPath);
+        IProjectSaver saver = new ProjectSaver(new StateVariableSorter());
+        HashSet<FilePath> elementFilesBefore = saver.GetElementFiles(project, fullPath);
         ProjectEditResult editResult = CreateEditService(pendingAnimations).Apply(project, operationsJson);
         if (!editResult.Succeeded)
         {
@@ -129,18 +131,13 @@ public static class EditCommand
 
         try
         {
-            IStateVariableSorter sorter = new StateVariableSorter();
-            foreach (ElementSave element in project.Screens.Concat<ElementSave>(project.Components))
-            {
-                sorter.SortStateVariables(element);
-            }
             // Sidecars first: a failed write leaves the project unsaved, and a failed project save puts them back.
             pendingAnimations.Save(project);
-            project.Save(fullPath, saveElements: true);
+            saver.Save(project, fullPath);
 
             // Removed elements' files go only once the saved project no longer references them, so a failed save
             // leaves every file in place. A file a later operation wrote again (remove, then add the same name) stays.
-            elementFilesBefore.ExceptWith(GetElementFiles(project, fullPath));
+            elementFilesBefore.ExceptWith(saver.GetElementFiles(project, fullPath));
             foreach (FilePath removedFile in elementFilesBefore)
             {
                 File.Delete(removedFile.FullPath);
@@ -162,17 +159,25 @@ public static class EditCommand
             }
             Console.WriteLine($"Saved {fullPath}");
         }
+        WriteUpgradeReport(editResult.UpgradeReport);
         return 0;
     }
 
-    // The files GumProjectSave.Save writes for the project's Screens, Components and standard elements.
-    private static HashSet<FilePath> GetElementFiles(GumProjectSave project, string projectPath)
+    // On stderr, so --json output stays a JSON document.
+    private static void WriteUpgradeReport(ProjectUpgradeReport? report)
     {
-        string directory = FileManager.GetDirectory(projectPath);
-        bool isJsonFormat = GumProjectSave.IsJsonFormat(projectPath);
-        return project.AllElements
-            .Select(element => new FilePath(directory + element.Subfolder + "/" + element.Name + "." + element.GetFileExtension(isJsonFormat)))
-            .ToHashSet();
+        if (report == null)
+        {
+            return;
+        }
+        foreach (ProjectUpgradeWarning warning in report.Warnings)
+        {
+            Console.Error.WriteLine($"warning: {warning.FullText}");
+        }
+        if (report.UncheckedNote.Length > 0)
+        {
+            Console.Error.WriteLine($"note: {report.UncheckedNote}");
+        }
     }
 
     private static int WriteSchema(bool json)

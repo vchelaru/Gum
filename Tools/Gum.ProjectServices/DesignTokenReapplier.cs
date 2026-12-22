@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Managers;
 using Gum.ProjectServices.Editing;
 using Gum.Undo;
 using Gum.Wireframe;
@@ -16,6 +17,26 @@ namespace Gum.ProjectServices;
 /// </summary>
 public static class DesignTokenReapplier
 {
+    /// <summary>
+    /// <see cref="Reapply(GumProjectSave, Func{ElementSave, GraphicalUiElement}?)"/> for a project that is not the open
+    /// one: a token file may have changed while nothing had the project open, so token rows and the elements reading them
+    /// bake the current values, as the tool's load does (#8975). Does nothing unless a resolver is installed (gumcli, the
+    /// tool) and the project lists token files.
+    /// </summary>
+    internal static void ReapplyIfResolvable(GumProjectSave project)
+    {
+        if (!project.UsesDesignTokens || project.DesignTokenFiles.Count == 0 || ElementSaveExtensions.CustomResolveDesignTokens == null)
+        {
+            return;
+        }
+        // The resolver and the reader cascade read the project through ObjectFinder.
+        using (ObjectFinder.UseOnThisThread(new ObjectFinder { GumProjectSave = project }))
+        {
+            DesignTokenResolution.Invalidate();
+            Reapply(project);
+        }
+    }
+
     /// <summary>
     /// Re-applies every element holding a token row (<see cref="Reapply(ElementSave)"/>), then the elements that read a
     /// changed one through an element path (<c>Width = Components/Styles.Width</c>), as an in-tool edit's cascade does.
