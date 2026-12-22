@@ -105,10 +105,10 @@ public class CodeGeneratorDerivedBaseInstanceOverrideTests : BaseTestClass
     {
         string code = Generate("Middle", library, ObjectInstantiationType.FullyInCode, (grand, middle, _) =>
         {
-            grand.DefaultState.SetValue("InnerInstance.Parent", "Holder", grand.Instances[1], "string");
+            grand.DefaultState!.SetValue("InnerInstance.Parent", "Holder", grand.Instances[1], "string");
             middle.Instances.Insert(0, new InstanceSave { Name = "Own", BaseType = "Container", ParentContainer = middle });
             middle.Instances.Add(new InstanceSave { Name = "InnerInstance", BaseType = "Inner", ParentContainer = middle, DefinedByBase = true });
-            middle.DefaultState.SetValue("Own.Parent", "Holder", middle.Instances[0], "string");
+            middle.DefaultState!.SetValue("Own.Parent", "Holder", middle.Instances[0], "string");
         });
 
         int inherited = code.IndexOf("Holder.Children.Add(InnerInstance);", StringComparison.Ordinal);
