@@ -113,31 +113,40 @@ public partial class HeadlessErrorChecker
 
         foreach (StateSave state in element.AllStates)
         {
-            string? categoryName = element.Categories.FirstOrDefault(category => category.States.Contains(state))?.Name;
-            errors.AddRange(GetDuplicateVariableErrorsFor(element, state, categoryName));
+            errors.AddRange(GetConflictingVariableErrorsFor(element.Name, state, ErrorSeverity.Error));
         }
 
         return errors;
     }
 
-    private static IEnumerable<ErrorResult> GetDuplicateVariableErrorsFor(ElementSave element, StateSave state, string? categoryName)
-    {
-        ErrorResult Create(string name, DuplicateKind kind, string message) => Error(element, "GUM0022", message,
-            new DuplicateNameDetails { Kind = kind, Name = name, StateName = state.Name, CategoryName = categoryName });
+    // A Warning, unlike an element's: the tool has no editor for a value stored in a behavior's state.
+    internal static IEnumerable<ErrorResult> GetConflictingBehaviorVariableErrors(GumProjectSave project) =>
+        project.Behaviors.SelectMany(behavior => behavior.AllStates
+            .SelectMany(state => GetConflictingVariableErrorsFor(behavior.Name, state, ErrorSeverity.Warning)));
 
-        string where = $"State \"{state.Name}\" of \"{element.Name}\"";
-        foreach (string name in DuplicatesOf(state.Variables.Select(variable => variable.Name)))
+    private static IEnumerable<ErrorResult> GetConflictingVariableErrorsFor(string ownerName, StateSave state, ErrorSeverity severity)
+    {
+        ErrorResult Create(string name, string message) => new ErrorResult
         {
-            IEnumerable<string> values = state.Variables.Where(variable => variable.Name == name)
-                .Select(variable => Convert.ToString(variable.Value, CultureInfo.InvariantCulture) is { Length: > 0 } text ? text : "(no value)");
-            yield return Create(name, DuplicateKind.Variable,
-                $"{where} sets \"{name}\" more than once ({string.Join(", ", values)}). The last value is used. Delete all but one.");
+            ElementName = ownerName,
+            Code = "GUM0022",
+            Severity = severity,
+            Message = $"State \"{state.Name}\" of \"{ownerName}\" sets {message}",
+            Details = new DuplicateNameDetails { Kind = DuplicateKind.Variable, Name = name, StateName = state.Name }
+        };
+
+        foreach (VariableSave variable in state.Variables.Where(variable => variable.ConflictingEntries.Count > 0))
+        {
+            IEnumerable<string> values = variable.ConflictingEntries.Append(variable)
+                .Select(entry => Convert.ToString(entry.Value, CultureInfo.InvariantCulture) is { Length: > 0 } text ? text : "(no value)");
+            string toolFix = severity == ErrorSeverity.Error ? ", or use Make Default on it in the Gum tool and set the value again" : "";
+            yield return Create(variable.Name,
+                $"\"{variable.Name}\" more than once ({string.Join(", ", values)}). The last value is used. Delete all but one in the file{toolFix}.");
         }
-        foreach (string name in DuplicatesOf(state.VariableLists.Select(list => list.Name)))
+        foreach (VariableListSave list in state.VariableLists.Where(list => list.ConflictingEntries.Count > 0))
         {
-            yield return Create(name, DuplicateKind.VariableList, VariableSave.GetRootName(name) == "VariableReferences"
-                ? $"{where} has more than one \"{name}\" list. The rows of all of them apply. Combine them into one."
-                : $"{where} sets the list \"{name}\" more than once. The last list is used. Delete all but one.");
+            yield return Create(list.Name,
+                $"the list \"{list.Name}\" more than once. The last list is used. Delete all but one in the file.");
         }
     }
 

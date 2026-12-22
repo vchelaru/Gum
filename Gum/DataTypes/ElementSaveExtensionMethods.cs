@@ -48,7 +48,7 @@ namespace Gum.DataTypes
         /// </summary>
         public static void SortToMatch(List<VariableSave> listToSort, List<VariableSave> orderToMatch)
         {
-            StateSaveExtensionMethods.StableSort(listToSort, new VariableSaveSorter { ListOrderToMatch = orderToMatch }.Compare);
+            listToSort.Sort(new VariableSaveSorter { ListOrderToMatch = orderToMatch });
         }
 
         public static int IndexOfByName(List<VariableSave> list, string name)

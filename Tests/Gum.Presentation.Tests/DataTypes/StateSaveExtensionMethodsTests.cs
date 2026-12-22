@@ -1098,39 +1098,4 @@ public class StateSaveExtensionMethodsTests : BaseTestClass
 
         return (screenDefault, sprite);
     }
-
-    [Fact]
-    public void SortVariablesByName_KeepsTheOrderOfEntriesWithTheSameName()
-    {
-        // Above 16 entries List.Sort no longer keeps equal entries in order.
-        StateSave state = new StateSave { Name = "Default" };
-        for (int i = 40; i > 0; i--)
-        {
-            state.Variables.Add(new VariableSave { Name = "V" + (i % 4), Value = 40 - i });
-        }
-
-        state.SortVariablesByName();
-
-        for (int i = 1; i < state.Variables.Count; i++)
-        {
-            VariableSave previous = state.Variables[i - 1];
-            VariableSave current = state.Variables[i];
-            GumProjectSave.CompareNames(previous.Name, current.Name).ShouldBeLessThanOrEqualTo(0);
-            if (previous.Name == current.Name)
-            {
-                ((int)previous.Value!).ShouldBeLessThan((int)current.Value!);
-            }
-        }
-    }
-
-    [Fact]
-    public void GetVariableListSave_ReturnsTheLastListOfAName()
-    {
-        StateSave state = new StateSave { Name = "Default" };
-        VariableListSave<string> last = new VariableListSave<string> { Name = "Names" };
-        state.VariableLists.Add(new VariableListSave<string> { Name = "Names" });
-        state.VariableLists.Add(last);
-
-        state.GetVariableListSave("Names").ShouldBe(last);
-    }
 }

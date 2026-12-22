@@ -1,6 +1,5 @@
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
-using Gum.Logic;
 using Gum.ProjectServices.Editing;
 using Shouldly;
 
@@ -40,39 +39,5 @@ public class StateCreationLogicTests : BaseTestClass
 
         category.States.ShouldBe(new[] { big, normal });
         normal.ParentContainer.ShouldBe(hud);
-    }
-
-    [Theory]
-    [InlineData("AddCategory")]
-    [InlineData("AddVariable")]
-    [InlineData("RenameCategory")]
-    public void SortingAfterAnEdit_KeepsTheOrderOfAVariableStoredTwice(string edit)
-    {
-        // Which value applies depends on the order. List.Sort loses it above 16 entries.
-        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
-        StateSaveCategory category = EditingTestProject.AddCategory(hud, "Size", "Big");
-        List<VariableSave> variables = hud.GetDefaultStateOrThrow().Variables;
-        for (int i = 0; i < 40; i++)
-        {
-            variables.Add(new VariableSave { Name = "V" + (3 - i % 4), Type = "int", Value = i, SetsValue = true });
-        }
-
-        switch (edit)
-        {
-            case "AddCategory":
-                new StateCreationLogic().AddCategoryStateVariable(hud, "Look");
-                break;
-            case "AddVariable":
-                new StateVariableSorter().SortStateVariables(hud);
-                break;
-            default:
-                new RenameReferenceApplier().ApplyCategoryReferences(new CategoryReferences(), hud, category, "Size", "Scale", new HashSet<ElementSave>());
-                break;
-        }
-
-        foreach (IGrouping<string, VariableSave> group in variables.Where(variable => variable.Name.StartsWith('V')).GroupBy(variable => variable.Name))
-        {
-            group.Select(variable => (int)variable.Value!).ShouldBeInOrder();
-        }
     }
 }

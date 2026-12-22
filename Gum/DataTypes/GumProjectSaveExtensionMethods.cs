@@ -256,9 +256,9 @@ namespace Gum.DataTypes
         }
 
         /// <summary>
-        /// Collapses variables and variable lists stored more than once in a state when nothing is lost by it: the
-        /// entries are identical, or an entry holds no value. Entries with different values all stay, for the user to
-        /// pick one (GUM0022). Returns whether anything was removed.
+        /// Leaves one entry per variable name in every state (see <see cref="StateSave.KeepOneEntryPerName"/>). Reading a
+        /// file already does this; a repair that renames variables can make two names equal again. Returns whether
+        /// anything changed.
         /// </summary>
         public static bool RemoveDuplicateVariables(this GumProjectSave gumProjectSave)
         {
@@ -266,82 +266,10 @@ namespace Gum.DataTypes
             foreach (StateSave state in gumProjectSave.AllElements.SelectMany(element => element.AllStates)
                 .Concat(gumProjectSave.Behaviors.SelectMany(behavior => behavior.AllStates)))
             {
-                didChange |= RemoveRedundant(state.Variables, variable => variable.Name, HoldsNothing, AreSame);
-                didChange |= RemoveRedundant(state.VariableLists, list => list.Name, _ => false, AreSame);
+                didChange |= state.KeepOneEntryPerName();
             }
             return didChange;
         }
-
-        private static bool RemoveRedundant<T>(List<T> items, Func<T, string> getName, Func<T, bool> holdsNothing, Func<T, T, bool> areSame)
-        {
-            HashSet<string> names = new HashSet<string>();
-            HashSet<string> duplicateNames = new HashSet<string>();
-            foreach (T item in items)
-            {
-                string name = getName(item);
-                if (!string.IsNullOrEmpty(name) && !names.Add(name))
-                {
-                    duplicateNames.Add(name);
-                }
-            }
-
-            bool didChange = false;
-            foreach (string name in duplicateNames)
-            {
-                List<T> kept = new List<T>();
-                // From the end, so the last entry, the one that applies, is the one that stays.
-                for (int i = items.Count - 1; i >= 0; i--)
-                {
-                    if (getName(items[i]) != name)
-                    {
-                        continue;
-                    }
-                    T item = items[i];
-                    bool anotherRemains = kept.Count > 0 || items.Take(i).Any(other => getName(other) == name);
-                    if ((holdsNothing(item) && anotherRemains) || kept.Any(other => areSame(item, other)))
-                    {
-                        items.RemoveAt(i);
-                        didChange = true;
-                    }
-                    else
-                    {
-                        kept.Add(item);
-                    }
-                }
-            }
-            return didChange;
-        }
-
-        private static bool HoldsNothing(VariableSave variable) =>
-            !variable.SetsValue && variable.Value == null && string.IsNullOrEmpty(variable.ExposedAsName) && !variable.IsCustomVariable;
-
-        // Category is compared only for a custom variable; for any other the load fills it in on one entry alone.
-        private static bool AreSame(VariableSave first, VariableSave second) =>
-            HoldSameValue(first.Value, second.Value) &&
-            first.SetsValue == second.SetsValue &&
-            AreSameText(first.Type, second.Type) &&
-            AreSameText(first.ExposedAsName, second.ExposedAsName) &&
-            first.IsCustomVariable == second.IsCustomVariable &&
-            (!first.IsCustomVariable || AreSameText(first.Category, second.Category)) &&
-            first.IsFile == second.IsFile &&
-            first.IsFont == second.IsFont &&
-            first.IsHiddenInPropertyGrid == second.IsHiddenInPropertyGrid &&
-            AreSameText(first.StandardizedName, second.StandardizedName) &&
-            AreSameText(first.ShaderParameter, second.ShaderParameter) &&
-            AreSameText(first.Description, second.Description);
-
-        // Type and Category are left out: the load corrects them on one entry alone.
-        private static bool AreSame(VariableListSave first, VariableListSave second) =>
-            first.IsFile == second.IsFile &&
-            first.IsHiddenInPropertyGrid == second.IsHiddenInPropertyGrid &&
-            first.ValueAsIList.Cast<object>().SequenceEqual(second.ValueAsIList.Cast<object>());
-
-        private static bool AreSameText(string? first, string? second) => (first ?? "") == (second ?? "");
-
-        // The load converts an int stored for a float variable on one entry alone, so 20 and 20f are the same value.
-        private static bool HoldSameValue(object? first, object? second) =>
-            Equals(first, second) ||
-            (first is int or float or double && second is int or float or double && Convert.ToDouble(first) == Convert.ToDouble(second));
 
         /// <summary>
         /// Returns the standard-element default state to use when back-filling a loaded element,

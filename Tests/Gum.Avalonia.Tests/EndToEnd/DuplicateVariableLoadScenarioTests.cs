@@ -19,7 +19,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 
 /// <summary>
 /// #9481: a state holding two entries for one variable, as a source control merge leaves it. Opening the project
-/// keeps both values, the Errors tab lists what gumcli check does, and
+/// keeps both values in the file, the Errors tab lists what gumcli check does, and
 /// editing changes only the value in use.
 /// </summary>
 [Trait("Category", "EndToEnd")]
@@ -117,7 +117,7 @@ public class DuplicateVariableLoadScenarioTests
     }
 
     [AvaloniaFact]
-    public void MakeDefault_RemovesTheValueInUse_AndUndoRestoresIt()
+    public void MakeDefault_RemovesBothValues_AndUndoRestoresThem()
     {
         using ProjectTreeHarness tree = new ProjectTreeHarness();
         ScreenSave screen = ReopenWithBoxX(tree, 20f, 300f);
@@ -126,13 +126,41 @@ public class DuplicateVariableLoadScenarioTests
         tree.Grid.PickRowMenuItem("X", "Make Default");
         tree.ThrowIfCrashed();
 
-        BoxX(screen).ShouldBe(new object?[] { 20f });
-        tree.Grid.FieldText("X").ShouldBe("20");
+        BoxX(screen).ShouldBeEmpty();
+        BoxX(tree.Grid.ReadSaved(screen)).ShouldBeEmpty();
         DuplicateRows().ShouldBeEmpty();
 
         tree.Undo();
         tree.ThrowIfCrashed();
         BoxX(screen).ShouldBe(new object?[] { 20f, 300f });
+    }
+
+    [AvaloniaFact]
+    public void ExposedDuplicate_ShowsOneRow_AndGeneratesOneProperty()
+    {
+        using CodeTabHarness code = new CodeTabHarness();
+        ComponentSave card = code.Project.AddComponent("Card");
+        code.Project.AddInstance(card, "Label", "Text");
+        foreach (string text in new[] { "Hi", "Bye" })
+        {
+            card.GetDefaultStateOrThrow().Variables.Add(new VariableSave
+            {
+                Name = "Label.Text", Type = "string", Value = text, SetsValue = true, ExposedAsName = "LabelText"
+            });
+        }
+        code.Project.SaveAndReload();
+        ComponentSave reopened = code.Project.Project.Components.Single(component => component.Name == "Card");
+        reopened.GetDefaultStateOrThrow().VariablesInFile.Count(variable => variable.Name == "Label.Text").ShouldBe(2);
+        code.Select(reopened);
+
+        code.Tree.Grid.Grid.Categories.SelectMany(category => category.Members)
+            .Count(member => member.DisplayName == "Label Text").ShouldBe(1);
+        code.SetUpManualGeneration();
+        code.ClickGenerate();
+
+        string generated = File.ReadAllText(code.CodeFile("Components/Card.Generated.cs"));
+        generated.Split("public string LabelText").Length.ShouldBe(2);
+        code.Tree.ThrowIfCrashed();
     }
 
     private static ScreenSave ReopenWithBoxX(ProjectTreeHarness tree, float first, float second)
@@ -147,7 +175,7 @@ public class DuplicateVariableLoadScenarioTests
         return reopened;
     }
 
-    private static object?[] BoxX(ElementSave element) => element.GetDefaultStateOrThrow().Variables
+    private static object?[] BoxX(ElementSave element) => element.GetDefaultStateOrThrow().VariablesInFile
         .Where(variable => variable.Name == "Box.X").Select(variable => variable.Value).ToArray();
 
     private static ElementSave Reopened(ProjectTreeHarness tree, string name) =>
@@ -178,9 +206,10 @@ public class DuplicateVariableLoadScenarioTests
     {
         StateSave state = inCategoryState ? element.Categories.Single(category => category.Name == "Look").States.Single()
             : element.GetDefaultStateOrThrow();
-        state.Variables.Where(variable => variable.Name == prefix + "X").Select(variable => variable.Value)
+        state.Variables.Count(variable => variable.Name == prefix + "X").ShouldBe(1);
+        state.VariablesInFile.Where(variable => variable.Name == prefix + "X").Select(variable => variable.Value)
             .ShouldBe(new object?[] { 20f, 300f });
-        state.VariableLists.Where(list => list.Name == prefix + "Points").Select(list => ((Vector2)list.ValueAsIList[0]!).X)
+        state.VariableListsInFile.Where(list => list.Name == prefix + "Points").Select(list => ((Vector2)list.ValueAsIList[0]!).X)
             .ShouldBe(new[] { 7f, 9f });
     }
 

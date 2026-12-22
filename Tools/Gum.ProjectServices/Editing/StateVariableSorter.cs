@@ -1,5 +1,4 @@
 using Gum.DataTypes;
-using Gum.DataTypes.Variables;
 
 namespace Gum.ProjectServices.Editing;
 
@@ -23,7 +22,7 @@ public class StateVariableSorter : IStateVariableSorter
     {
         foreach (var state in container.AllStates)
         {
-            state.SortVariablesByName();
+            state.Variables.Sort((first, second) => GumProjectSave.CompareNames(first.Name, second.Name));
         }
     }
 }

@@ -29,8 +29,8 @@ public interface IGumProjectRepairLogic
     bool FixSlashesInNames(GumProjectSave gumProjectSave);
 
     /// <summary>
-    /// Collapses variables and variable lists stored more than once in a state when nothing is lost by it.
-    /// Entries with different values all stay, and GUM0022 reports them.
+    /// Leaves one entry per variable name in every state. Entries with other values are kept aside on it, and GUM0022
+    /// reports them.
     /// </summary>
     bool RemoveDuplicateVariables(GumProjectSave gumProjectSave);
 

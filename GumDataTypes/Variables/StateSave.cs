@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 using System.Xml.Serialization;
 
@@ -15,19 +16,53 @@ public class StateSave
         set;
     } = string.Empty;
 
-    [XmlElement("Variable")]
+    /// <summary>
+    /// The variables this state sets, one entry per name. When a file sets one more than once, the entry in use is here
+    /// and carries the others in <see cref="VariableSave.ConflictingEntries"/>.
+    /// </summary>
+    [XmlIgnore]
     public List<VariableSave> Variables
     {
         get;
         set;
     } = new List<VariableSave>();
 
-    [XmlElement("VariableList")]
+    /// <summary>The variable lists this state sets, one per name as in <see cref="Variables"/>.</summary>
+    [XmlIgnore]
     public List<VariableListSave> VariableLists
     {
         get;
         set;
     } = new List<VariableListSave>();
+
+    /// <summary>
+    /// The variables as a file holds them, conflicting entries included, for serialization. An array, because
+    /// XmlSerializer assigns an array once it is complete but adds to a list one item at a time.
+    /// </summary>
+    [XmlElement("Variable")]
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public VariableSave[] VariablesInFile
+    {
+        get => Variables.SelectMany(variable => variable.GetEntriesInFile()).ToArray();
+        set
+        {
+            Variables = value?.ToList() ?? new List<VariableSave>();
+            KeepOneVariablePerName();
+        }
+    }
+
+    /// <summary>The variable lists as a file holds them, as <see cref="VariablesInFile"/>.</summary>
+    [XmlElement("VariableList")]
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public VariableListSave[] VariableListsInFile
+    {
+        get => VariableLists.SelectMany(list => list.GetEntriesInFile()).ToArray();
+        set
+        {
+            VariableLists = value?.ToList() ?? new List<VariableListSave>();
+            KeepOneListPerName();
+        }
+    }
 
     [XmlIgnore]
     public ElementSave? ParentContainer
@@ -50,6 +85,104 @@ public class StateSave
         Apply = null;
         Variables.Clear();
         VariableLists.Clear();
+    }
+
+    /// <summary>
+    /// Leaves one entry per name in <see cref="Variables"/> and <see cref="VariableLists"/>: the last that applies.
+    /// Entries that differ from it move to its ConflictingEntries, and the rows of VariableReferences lists, which all
+    /// apply, are combined. Returns whether any name had more than one entry.
+    /// </summary>
+    public bool KeepOneEntryPerName()
+    {
+        bool didChange = KeepOneVariablePerName();
+        return KeepOneListPerName() || didChange;
+    }
+
+    private bool KeepOneVariablePerName()
+    {
+        List<string>? duplicateNames = GetDuplicateNames(Variables, variable => variable.Name);
+        if (duplicateNames == null)
+        {
+            return false;
+        }
+        KeepOneVariableOf(duplicateNames);
+        return true;
+    }
+
+    // Separate, so the closures here are allocated only for a state that has duplicates.
+    private void KeepOneVariableOf(List<string> duplicateNames)
+    {
+        foreach (string name in duplicateNames)
+        {
+            List<VariableSave> entries = Variables.Where(variable => variable.Name == name).ToList();
+            // An entry that sets no value is skipped when the state is applied, so it is not the one in use.
+            VariableSave kept = entries.LastOrDefault(entry => entry.SetsValue
+                    && (entry.Value != null || !VariableSave.IsNonNullableValueType(entry.Type, null)))
+                ?? entries[entries.Count - 1];
+            entries.Remove(kept);
+            Variables.RemoveAll(entries.Contains);
+            if (string.IsNullOrEmpty(kept.ExposedAsName))
+            {
+                // The runtime exposes the variable when any entry does.
+                kept.ExposedAsName = entries.LastOrDefault(entry => !string.IsNullOrEmpty(entry.ExposedAsName))?.ExposedAsName;
+            }
+            kept.AddConflictingEntries(entries);
+        }
+    }
+
+    private bool KeepOneListPerName()
+    {
+        List<string>? duplicateNames = GetDuplicateNames(VariableLists, list => list.Name);
+        if (duplicateNames == null)
+        {
+            return false;
+        }
+        KeepOneListOf(duplicateNames);
+        return true;
+    }
+
+    private void KeepOneListOf(List<string> duplicateNames)
+    {
+        foreach (string name in duplicateNames)
+        {
+            List<VariableListSave> entries = VariableLists.Where(list => list.Name == name).ToList();
+            VariableListSave kept = entries[entries.Count - 1];
+            if (kept.GetRootName() == "VariableReferences")
+            {
+                kept.ValueAsIList = entries.SelectMany(list => list.ValueAsIList.OfType<string>()).Distinct().ToList();
+            }
+            entries.Remove(kept);
+            VariableLists.RemoveAll(entries.Contains);
+            if (kept.GetRootName() != "VariableReferences")
+            {
+                kept.AddConflictingEntries(entries);
+            }
+        }
+    }
+
+    // Reused, because this runs for every state a game loads.
+    [ThreadStatic]
+    private static HashSet<string>? _namesSeen;
+
+    // Null when each name is used once.
+    private static List<string>? GetDuplicateNames<T>(List<T> items, Func<T, string?> getName)
+    {
+        List<string>? duplicateNames = null;
+        HashSet<string> namesSeen = _namesSeen ??= new HashSet<string>();
+        foreach (T item in items)
+        {
+            string? name = getName(item);
+            if (!string.IsNullOrEmpty(name) && !namesSeen.Add(name!))
+            {
+                duplicateNames ??= new List<string>();
+                if (!duplicateNames.Contains(name!))
+                {
+                    duplicateNames.Add(name!);
+                }
+            }
+        }
+        namesSeen.Clear();
+        return duplicateNames;
     }
 
     public StateSave Clone()
@@ -76,8 +209,8 @@ public class StateSave
 
     /// <summary>
     /// Performs a non-recursive search for the variable with the given name. 
-    /// Returns the last variable with the given name, which is the one that applies when a state
-    /// holds several, or null if not found.
+    /// This will return the first variable found with the given name or null if 
+    /// not found.
     /// </summary>
     /// <param name="variableName">The variable name</param>
     /// <returns>The found variable, or null if not found.</returns>
@@ -94,13 +227,10 @@ public class StateSave
         return null;
     }
 
-    /// <summary>
-    /// Performs a non-recursive search for the list with the given name. Returns the last one, which is the one
-    /// that applies when a state holds several, or null if not found.
-    /// </summary>
     public VariableListSave? GetVariableListSave(string variableName)
     {
-        for (int i = VariableLists.Count - 1; i > -1; i--)
+        var count = VariableLists.Count;
+        for (int i = 0; i < count; i++)
         {
             var variableList = VariableLists[i];
             if (variableList.Name == variableName)

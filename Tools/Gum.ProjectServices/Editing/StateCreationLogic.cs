@@ -73,7 +73,7 @@ public class StateCreationLogic : IStateCreationLogic
             Value = null
         };
         defaultState.Variables.Add(variable);
-        defaultState.SortVariablesByName();
+        defaultState.Variables.Sort((first, second) => GumProjectSave.CompareNames(first.Name, second.Name));
         return variable;
     }
 }

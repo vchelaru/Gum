@@ -79,12 +79,11 @@ public enum DuplicateKind
     Screen,
     Component,
     StandardElement,
-    Behavior,
-    VariableList
+    Behavior
 }
 
 /// <summary>
-/// A name used more than once. GUM0020 (instances), GUM0021 (states or categories), GUM0022 (variables or lists in a state)
+/// A name used more than once. GUM0020 (instances), GUM0021 (states or categories), GUM0022 (variables in a state)
 /// and GUM0023 (references in the project file).
 /// </summary>
 public class DuplicateNameDetails : ErrorDetails
@@ -95,7 +94,7 @@ public class DuplicateNameDetails : ErrorDetails
     /// <summary>The duplicated name.</summary>
     public string Name { get; set; } = "";
 
-    /// <summary>The category that holds the duplicate states, or the state in <see cref="StateName"/>; else null.</summary>
+    /// <summary>The category that holds the duplicate states, or null.</summary>
     public string? CategoryName { get; set; }
 
     /// <summary>The state that holds the duplicate variables, or null.</summary>

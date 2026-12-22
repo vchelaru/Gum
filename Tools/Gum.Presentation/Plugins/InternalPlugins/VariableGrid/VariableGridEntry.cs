@@ -318,7 +318,7 @@ public class VariableGridEntry
     }
 
     private VariableSave? VariableSave =>
-        _stateSave?.Variables.LastOrDefault(item => item.Name == _variableName || item.ExposedAsName == _variableName);
+        _stateSave?.Variables.FirstOrDefault(item => item.Name == _variableName || item.ExposedAsName == _variableName);
 
     #endregion
 

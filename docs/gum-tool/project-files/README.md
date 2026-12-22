@@ -210,9 +210,9 @@ Names inside one element must be unique, because Gum finds an item by name and t
 
 * two instances with the same name (**GUM0020**)
 * two states with the same name, in the element or within one category, or two categories with the same name (**GUM0021**)
-* the same variable or list twice in one state (**GUM0022**)
+* the same variable or list twice in one state with different values (**GUM0022**, a warning in a Behavior)
 
-To resolve it, rename or delete all but one of them. For a variable, Gum uses the last value in the file and keeps the others until you delete them.
+To resolve it, rename or delete all but one of them. For a variable, Gum uses the last value and keeps the others in the file. Delete them there, or right-click the variable in the Gum tool, pick **Make Default**, and set the value again.
 
 ## Element Referenced Twice (GUM0023)
 
