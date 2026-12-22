@@ -9,7 +9,8 @@ namespace Gum.Diagnostics;
 
 /// <summary>
 /// Writes a <c>project.setting</c> line to <see cref="ToolLog"/> for each project or font setting that changes,
-/// with its old and new value, and for one that is shown in the Settings window but did not reach the project.
+/// with its old and new value, and for one that is shown in the Settings window but did not reach the project. Also
+/// writes a <c>project.open</c> line for each project that opens.
 /// </summary>
 public static class ProjectSettingLog
 {
@@ -77,6 +78,35 @@ public static class ProjectSettingLog
         {
             ToolLog.Write(Stage, detail: $"{setting.Name}: NOT APPLIED, shown as {shownValue} but {FileOf(project)} has {projectValue} ({reason})");
         }
+    }
+
+    /// <summary>Writes the <c>project.open</c> line: the project, and whether its zoomed canvas text is made sharp.</summary>
+    public static void WriteOpened(GumProjectSave project)
+    {
+        if (ToolLog.IsEnabled)
+        {
+            string? whyNot = WhyZoomedTextIsNotSharp(project);
+            ToolLog.Write("project.open", detail: $"{FileOf(project)}: "
+                + (whyNot == null ? "zoomed text is made sharp" : "zoomed text is not made sharp, " + whyNot));
+        }
+    }
+
+    /// <summary>Why the canvas does not make zoomed text sharp for <paramref name="project"/>, or null when it does.</summary>
+    public static string? WhyZoomedTextIsNotSharp(GumProjectSave? project)
+    {
+        if (project == null)
+        {
+            return "no project is open";
+        }
+        if (project.AppliesFontOversampling)
+        {
+            return null;
+        }
+
+        string? wrongGenerator = project.FontGenerator == FontGeneratorType.KernSmith ? null
+            : $"the font generator is {project.FontGenerator}, not {FontGeneratorType.KernSmith}";
+        string? settingOff = project.UseFontOversampling ? null : "the project setting UseFontOversampling is off";
+        return string.Join(", and ", new[] { settingOff, wrongGenerator }.Where(reason => reason != null));
     }
 
     private static string FileOf(GumProjectSave? project) => project?.FullFileName ?? "(a project never saved)";

@@ -411,7 +411,9 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
         // ApplyLocalization sweep - either translates or passes the raw string ID through unchanged.
         GraphicalUiElement.SetLocalizationEnabled = enabled =>
             CustomSetPropertyOnRenderable.LocalizationService = enabled ? _localizationService : null;
-        CustomSetPropertyOnRenderable.FontService = Locator.GetRequiredService<IFontManager>();
+        IFontManager fontManager = Locator.GetRequiredService<IFontManager>();
+        CustomSetPropertyOnRenderable.FontService = fontManager;
+        fontManager.FailedFontsForgotten += CustomSetPropertyOnRenderable.ClearKnownUnresolvableFonts;
         // Gum core ships no shader loader, so the tool registers a resolver that compiles a
         // render-target Container's SourceShaderFile (.fx) into an Effect at runtime (ShadowDusk),
         // letting the WYSIWYG preview render shaded containers. Mirrors FontService above.
@@ -1144,7 +1146,8 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
         _zoomFonts = new CanvasZoomFontCache(
             new KernSmithCanvasFontMaker(Renderer.Self.GraphicsDevice
                 ?? throw new InvalidOperationException("The canvas must have a graphics device before its fonts are set up.")),
-            TimeProvider.System, _outputManager.AddError);
+            TimeProvider.System, _outputManager.AddError,
+            describeTextsOf: font => UnsourcedTextFonts.Describe(_wireframeObjectManager.AllIpsos, font));
         CustomSetPropertyOnRenderable.ResolvedFontSources = _zoomFonts.Sources;
         Renderer.Self.SpriteRenderer.GlyphFontSource = _zoomFonts;
 

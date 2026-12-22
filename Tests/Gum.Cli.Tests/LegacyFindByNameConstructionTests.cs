@@ -292,6 +292,37 @@ public class LegacyFindByNameConstructionTests : GeneratedFormsConstructionHarne
         GenerateAndCompile(OutputLibrary.MonoGame, ObjectInstantiationType.FindByName, editProject: AddDerivedScreens);
     }
 
+    // #9519: a derived screen fills its parent when it is loaded from file with a generated class.
+    [Theory]
+    [InlineData(OutputLibrary.MonoGame)]
+    [InlineData(OutputLibrary.GumForms)]
+    public void ToGraphicalUiElement_GeneratedDerivedScreen_FillsCanvas(OutputLibrary outputLibrary)
+    {
+        Assembly generated = GenerateAndCompile(outputLibrary, ObjectInstantiationType.FindByName, editProject: AddDerivedScreens);
+        System.Runtime.CompilerServices.RuntimeHelpers.RunModuleConstructor(generated.ManifestModule.ModuleHandle);
+        LoadProjectForFindByName();
+
+        float previousWidth = global::Gum.Wireframe.GraphicalUiElement.CanvasWidth;
+        float previousHeight = global::Gum.Wireframe.GraphicalUiElement.CanvasHeight;
+        try
+        {
+            global::Gum.Wireframe.GraphicalUiElement.CanvasWidth = 800;
+            global::Gum.Wireframe.GraphicalUiElement.CanvasHeight = 600;
+
+            global::Gum.Wireframe.GraphicalUiElement visual = BuildByReference("Screens/DerivedScreenDerived");
+
+            object screen = outputLibrary == OutputLibrary.GumForms ? Get(visual, "FormsControlAsObject")! : visual;
+            screen.GetType().Assembly.ShouldBe(generated);
+            visual.AbsoluteWidth.ShouldBe(800);
+            visual.AbsoluteHeight.ShouldBe(600);
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.CanvasWidth = previousWidth;
+            global::Gum.Wireframe.GraphicalUiElement.CanvasHeight = previousHeight;
+        }
+    }
+
     // A generated runtime registers itself as the default visual of its Forms type, so `new Button()`
     // builds that runtime with tryCreateFormsObject: false and then becomes the Forms control of it.
     [Fact]

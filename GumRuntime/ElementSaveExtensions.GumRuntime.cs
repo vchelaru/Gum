@@ -334,7 +334,9 @@ namespace GumRuntime
                     // We can still create something useful to avoid falling apart here, unless the editor wants
                     // this component outlined (#7417): then leave the renderable empty so the factory is asked
                     // for the base type (Container) and supplies the dotted outline.
-                    if (toReturn == null && !ShouldLeaveRenderableForOutline(elementSave))
+                    // A screen's renderable is left empty too: CreateGraphicalComponent makes it and gives the
+                    // screen its full size, whether or not it has a base screen (#9519).
+                    if (toReturn == null && elementSave is not ScreenSave && !ShouldLeaveRenderableForOutline(elementSave))
                     {
                         toReturn = new GraphicalUiElement(new InvisibleRenderable());
                     }
@@ -827,7 +829,7 @@ namespace GumRuntime
             var containedObject = CustomCreateGraphicalComponentFunc(elementSave.Name, systemManagers);
 
             // experimental: The point of this is to give Screens a GrahpicalUiElement so that everyone can use .children
-            if(containedObject == null && elementSave is ScreenSave && string.IsNullOrEmpty(elementSave.BaseType))
+            if(containedObject == null && elementSave is ScreenSave)
             {
                 containedObject = new InvisibleRenderable();
                 graphicalElement.WidthUnits = DimensionUnitType.RelativeToParent;

@@ -149,14 +149,14 @@ public class ElementSaveDisplayer
 
         if (instanceSave != null && stateSave != null)
         {
-            FillPropertyList(propertyList, instanceSave, instanceOwner);
+            FillPropertyList(propertyList, instanceSave, instanceOwner, stateSave);
 
         }
         else if (instanceOwner != null && stateSave != null)
         {
             StateSave defaultState = GetRecursiveStateFor(instanceOwner);
 
-            FillPropertyList(propertyList, instanceOwner, null, instanceOwner, defaultState);
+            FillPropertyList(propertyList, instanceOwner, null, instanceOwner, defaultState, stateSave);
 
 
         }
@@ -166,11 +166,11 @@ public class ElementSaveDisplayer
 
     /// <param name="effectiveElementSave">The element whose variables are listed: <paramref name="instanceOwner"/>
     /// when no instance is given, else the instance's base element.</param>
+    /// <param name="currentState">The state of <paramref name="instanceOwner"/> the rows show.</param>
     private void FillPropertyList(List<PropertyData> propertyList, ElementSave? instanceOwner,
-        InstanceSave? instanceSave, ElementSave effectiveElementSave, StateSave defaultState, AmountToDisplay amountToDisplay = AmountToDisplay.AllVariables)
+        InstanceSave? instanceSave, ElementSave effectiveElementSave, StateSave defaultState, StateSave currentState, AmountToDisplay amountToDisplay = AmountToDisplay.AllVariables)
     {
-        var currentState = _selectedState.SelectedStateSave;
-        bool isDefault = currentState == _selectedState.SelectedElement?.DefaultState;
+        bool isDefault = currentState == instanceOwner?.DefaultState;
 
         bool isDefinedByBase = instanceSave?.DefinedByBase == true;
 
@@ -234,7 +234,7 @@ public class ElementSaveDisplayer
                         isReadonly = true;
                         subtext = SetByCaption(variablesSetThroughReference[variableName]);
                     }
-                    var property = CreatePropertyData(effectiveElementSave, instanceSave, amountToDisplay, item, isReadonly, isSetByReference, subtext, addedNames, variablesSetThroughReference.GetValueOrDefault(variableName));
+                    var property = CreatePropertyData(effectiveElementSave, instanceSave, currentState, amountToDisplay, item, isReadonly, isSetByReference, subtext, addedNames, variablesSetThroughReference.GetValueOrDefault(variableName));
 
                     if(property != null)
                     {
@@ -262,7 +262,7 @@ public class ElementSaveDisplayer
                     isReadonly = true;
                     subtext = SetByCaption(variablesSetThroughReference[variableName]);
                 }
-                var property = CreatePropertyData(effectiveElementSave, instanceSave, amountToDisplay, item, isReadonly, isSetByReference, subtext, addedNames, variablesSetThroughReference.GetValueOrDefault(variableName));
+                var property = CreatePropertyData(effectiveElementSave, instanceSave, currentState, amountToDisplay, item, isReadonly, isSetByReference, subtext, addedNames, variablesSetThroughReference.GetValueOrDefault(variableName));
 
                 if (property != null)
                 {
@@ -340,7 +340,7 @@ public class ElementSaveDisplayer
             if(currentState != effectiveElementSave.DefaultState &&
                 defaultVariable.IsState(effectiveElementSave, out ElementSave? categoryContainer, out StateSaveCategory? category))
             {
-                if(currentState != null && category?.States.Contains(currentState) == true)
+                if(category?.States.Contains(currentState) == true)
                 {
                     shouldSkip = true;
                 }
@@ -348,7 +348,7 @@ public class ElementSaveDisplayer
 
             if(!shouldSkip)
             {
-                var property = CreatePropertyData(effectiveElementSave, instanceSave, amountToDisplay, defaultVariable, isReadonly, isSetByReference, subtext, addedNames, variablesSetThroughReference.GetValueOrDefault(variableName));
+                var property = CreatePropertyData(effectiveElementSave, instanceSave, currentState, amountToDisplay, defaultVariable, isReadonly, isSetByReference, subtext, addedNames, variablesSetThroughReference.GetValueOrDefault(variableName));
                 if(property != null)
                 {
                     propertyList.Add(property);
@@ -624,8 +624,7 @@ public class ElementSaveDisplayer
                 if (ObjectFinder.Self.IsVariableHiddenRecursively(instanceElementSave, variableList.Name))
                 {
                     var qualifiedName = instance.Name + "." + variableList.Name;
-                    var currentState = _selectedState.SelectedStateSave;
-                    var isExplicitlySet = currentState?.VariableLists.Any(vl => vl.Name == qualifiedName) == true;
+                    var isExplicitlySet = stateSave.VariableLists.Any(vl => vl.Name == qualifiedName);
                     if (!isExplicitlySet)
                     {
                         shouldInclude = false;
@@ -1118,21 +1117,20 @@ public class ElementSaveDisplayer
         return stateToPullFrom.GetVariableRecursive(variable);
     }
 
-    private void FillPropertyList(List<PropertyData> properties, InstanceSave instanceSave, ElementSave? instanceOwner)
+    private void FillPropertyList(List<PropertyData> properties, InstanceSave instanceSave, ElementSave? instanceOwner, StateSave currentState)
     {
         GetDefaultState(instanceSave, out ElementSave? instanceBaseType, out StateSave defaultStateForInstanceBaseTypeElement);
 
         if(instanceBaseType != null)
         {
-            FillPropertyList(properties, instanceOwner, instanceSave, instanceBaseType, defaultStateForInstanceBaseTypeElement, AmountToDisplay.ElementAndExposedOnly);
+            FillPropertyList(properties, instanceOwner, instanceSave, instanceBaseType, defaultStateForInstanceBaseTypeElement, currentState, AmountToDisplay.ElementAndExposedOnly);
         }
         else
         {
             // We have an instance that has been selected that does not have a base type.
             // This can happen if the instance references a component type that doesn't exist.
             // We still want to let the user make edits to this object to fix the problem:
-            var currentState = _selectedState.SelectedStateSave;
-            bool isDefault = currentState == _selectedState.SelectedElement?.DefaultState;
+            bool isDefault = currentState == instanceOwner?.DefaultState;
             if (instanceSave.DefinedByBase)
             {
                 isDefault = false;
@@ -1180,7 +1178,7 @@ public class ElementSaveDisplayer
     private bool GetIfHiddenByProjectRules(ElementSave elementSave, InstanceSave? instanceSave, VariableSave defaultVariable) =>
         _projectRestrictions.IsVariableHidden(elementSave, instanceSave, defaultVariable);
 
-    private PropertyData? CreatePropertyData(ElementSave elementSave, InstanceSave? instanceSave,
+    private PropertyData? CreatePropertyData(ElementSave elementSave, InstanceSave? instanceSave, StateSave currentState,
         AmountToDisplay amountToDisplay, VariableSave defaultVariable, bool forceReadOnly, bool isAssignedByReference, string? subtext, HashSet<string> addedNames, string? referenceSource = null)
     {
         ElementSave? container = elementSave;
@@ -1233,8 +1231,7 @@ public class ElementSaveDisplayer
             if (ObjectFinder.Self.IsVariableHiddenRecursively(elementSave, hiddenCheckName))
             {
                 var qualifiedName = instanceSave.Name + "." + defaultVariable.Name;
-                var currentState = _selectedState.SelectedStateSave;
-                var authored = currentState?.Variables.FirstOrDefault(v => v.Name == qualifiedName);
+                var authored = currentState.Variables.FirstOrDefault(v => v.Name == qualifiedName);
                 // A value materialized by a behavior tool-only reference (e.g.
                 // ButtonCategoryState = IsEnabled ? "Enabled" : "Disabled") is not user-authored,
                 // so the "explicitly set" escape hatch must not un-hide it - otherwise it surfaces

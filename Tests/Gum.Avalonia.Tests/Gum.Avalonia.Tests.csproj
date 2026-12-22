@@ -40,9 +40,10 @@
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
+    <Compile Include="..\Gum.Presentation.Tests\CapturedToolLog.cs" Link="Harness/CapturedToolLog.cs" />
     <None Include="VariableGrid/Fixtures/DarkProSlider.gucj" CopyToOutputDirectory="PreserveNewest" />
-    <!-- The sample token file the design tokens docs page offers; its screenshots are taken from it. -->
     <None Include="..\..\Integrations\KernSmith\KernSmith.GumCommon\Fonts\LiberationSans-Regular.ttf" Link="Fonts/LiberationSans-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The sample token file the design tokens docs page offers; its screenshots are taken from it. -->
     <None Include="..\..\docs\.gitbook\assets\Brand.tokens.json" Link="DesignTokens/Brand.tokens.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <!--

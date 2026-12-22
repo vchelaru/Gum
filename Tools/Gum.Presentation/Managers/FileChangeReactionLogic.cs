@@ -1,4 +1,6 @@
-﻿using Gum.Commands;
+﻿using Gum.Services.Fonts;
+using RenderingLibrary.Graphics.Fonts;
+using Gum.Commands;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
@@ -35,6 +37,7 @@ namespace Gum.Managers
         private readonly IVariableReferenceLogic _variableReferenceLogic;
         private readonly IUndoManager _undoManager;
         private readonly IProjectRestrictions? _projectRestrictions;
+        private readonly IFontManager? _fontManager;
 
         /// <summary>
         /// Names of the elements reloaded while a <see cref="DeferDependentUpdates"/> scope is open;
@@ -100,8 +103,10 @@ namespace Gum.Managers
             IUndoManager undoManager,
             IProjectReferencedFiles? referencedFiles = null,
             IShaderIncludeMap? shaderIncludes = null,
-            IProjectRestrictions? projectRestrictions = null)
+            IProjectRestrictions? projectRestrictions = null,
+            IFontManager? fontManager = null)
         {
+            _fontManager = fontManager;
             _projectRestrictions = projectRestrictions;
             _referencedFiles = referencedFiles ?? new ProjectReferencedFiles();
             _shaderIncludes = shaderIncludes ?? new ShaderIncludeMap();
@@ -266,6 +271,12 @@ namespace Gum.Managers
 
         public void ReactToFileChanged(FilePath file)
         {
+            if (BmfcSave.IsFontFilePath(file.FullPath))
+            {
+                // Before the canvas reloads, which is when it asks for the font again.
+                _fontManager?.ForgetFailedFonts();
+            }
+
             // What the reaction did, for one Output line: a reload replaces objects and can change the
             // selection, so it is never silent (#8414).
             string? whatHappened = ReactToFileChangedInCore(file);

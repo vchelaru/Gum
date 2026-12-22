@@ -124,6 +124,29 @@ public class ExclusionsLogicTests : BaseTestClass
         _logic.GetIfVariableIsExcluded(variable, finder).ShouldBeTrue();
     }
 
+    // #9518: with a behavior's instance selected first there is no selected element, and another element's instance still
+    // gets its own rows.
+    [Fact]
+    public void RenderTargetOnlyVariable_IsDecidedByTheInstanceRead_NotTheSelection()
+    {
+        StandardElementSave container = new() { Name = "Container" };
+        container.States.Add(new StateSave { Name = "Default", ParentContainer = container });
+        ComponentSave card = new() { Name = "Card" };
+        StateSave cardDefault = new() { Name = "Default", ParentContainer = card };
+        cardDefault.Variables.Add(new VariableSave { Name = "Front.IsRenderTarget", Type = "bool", Value = false, SetsValue = true });
+        card.States.Add(cardDefault);
+        InstanceSave front = new() { Name = "Front", BaseType = "Container", ParentContainer = card };
+        card.Instances.Add(front);
+        GumProjectSave project = new();
+        project.StandardElements.Add(container);
+        project.Components.Add(card);
+        ObjectFinder.Self.GumProjectSave = project;
+        _selectedState.Setup(s => s.SelectedElement).Returns((ElementSave?)null);
+        RecursiveVariableFinder finder = new RecursiveVariableFinder(front, card);
+
+        _logic.GetIfVariableIsExcluded(new VariableSave { Name = "Alpha" }, finder).ShouldBeTrue();
+    }
+
     [Theory]
     [InlineData(false, true)]
     [InlineData(true, false)]

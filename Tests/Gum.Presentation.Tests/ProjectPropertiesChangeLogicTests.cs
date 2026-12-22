@@ -95,6 +95,30 @@ public class ProjectPropertiesChangeLogicTests
     }
 
     [Fact]
+    public void HandlePropertyChanged_LogsAnAbsolutePathOnce_AsItIsSaved()
+    {
+        using CapturedToolLog log = new CapturedToolLog();
+        GumProjectSave project = new GumProjectSave { FullFileName = "/MyProject/Game.gumj" };
+        _projectState.Setup(state => state.GumProjectSave).Returns(project);
+        _projectState.Setup(state => state.ProjectDirectory).Returns("/MyProject/");
+        ProjectPropertiesViewModel viewModel = new ProjectPropertiesViewModel();
+        viewModel.PropertyChanged += (_, args) => _logic.HandlePropertyChanged(viewModel, args.PropertyName);
+        viewModel.SetFrom(project);
+
+        viewModel.LocalizationFiles = new List<string> { "/MyProject/Strings.csv" };
+        viewModel.SinglePixelTextureFile = "/MyProject/Pixel.png";
+        viewModel.EngineProfile = "/MyProject/Engine.gumengine";
+
+        log.Lines("project.setting").Select(line => line.Split(" in ")[0]).ShouldBe(new[]
+        {
+            "project.setting LocalizationFiles: [] -> [\"Strings.csv\"]",
+            "project.setting SinglePixelTextureFile: \"\" -> \"Pixel.png\"",
+            "project.setting EngineProfile: \"\" -> \"Engine.gumengine\"",
+        });
+        _fileCommands.Verify(commands => commands.TryAutoSaveProject(It.IsAny<bool>()), Times.Exactly(3));
+    }
+
+    [Fact]
     public void HandlePropertyChanged_LogsAChangeThatDoesNotReachTheProject()
     {
         using CapturedToolLog log = new CapturedToolLog();

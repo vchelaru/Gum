@@ -40,8 +40,24 @@ public class FontManager : IFontManager
     /// </summary>
     public void DeleteFontCacheFolder()
     {
-        _fileCommands.ClearDirectoryContents(AbsoluteFontCacheFolder);
+        try
+        {
+            _fileCommands.ClearDirectoryContents(AbsoluteFontCacheFolder);
+        }
+        finally
+        {
+            ForgetFailedFonts();
+        }
+    }
+
+    /// <inheritdoc/>
+    public event Action? FailedFontsForgotten;
+
+    /// <inheritdoc/>
+    public void ForgetFailedFonts()
+    {
         _fontGenerationService.ForgetFailedFonts();
+        FailedFontsForgotten?.Invoke();
     }
 
     /// <inheritdoc/>

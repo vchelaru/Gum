@@ -75,6 +75,12 @@ public class ProjectPropertiesChangeLogic
             return;
         }
 
+        if (TryMakePathRelative(viewModel, propertyName))
+        {
+            // The relative path came through here on its own and did the rest.
+            return;
+        }
+
         GumProjectSave? project = _projectState.GumProjectSave;
         Dictionary<string, string>? settingsBefore = ProjectSettingLog.Read(project);
         viewModel.ApplyToModelObjects();
@@ -87,24 +93,8 @@ public class ProjectPropertiesChangeLogic
         switch (propertyName)
         {
             case nameof(viewModel.LocalizationFiles):
-
-                // Normalize any absolute paths to project-relative so .gumx stays portable. An
-                // unsaved project has no directory to be relative to, so paths stay absolute.
-                string? projectDirectory = _projectState.ProjectDirectory;
-                List<string> normalized = viewModel.LocalizationFiles
-                    .Select(file => ProjectRelativePaths.ToProjectRelative(file, projectDirectory)).ToList();
-
-                if (!normalized.SequenceEqual(viewModel.LocalizationFiles))
-                {
-                    // This re-enters HandlePropertyChanged which will hit the else branch.
-                    viewModel.LocalizationFiles = normalized;
-                    shouldSaveAndRefresh = false;
-                }
-                else
-                {
-                    _fileCommands.LoadLocalizationFile();
-                    _wireframeObjectManager.RefreshAll(forceLayout: true, forceReloadTextures: false);
-                }
+                _fileCommands.LoadLocalizationFile();
+                _wireframeObjectManager.RefreshAll(forceLayout: true, forceReloadTextures: false);
                 break;
             case nameof(viewModel.LanguageName):
                 int languageIdx = _localizationService.Languages.ToList().IndexOf(viewModel.LanguageName) + 1;
@@ -121,43 +111,15 @@ public class ProjectPropertiesChangeLogic
             case nameof(viewModel.LanguageIndex):
                 _localizationService.CurrentLanguage = viewModel.LanguageIndex;
                 break;
-            case nameof(viewModel.ShowLocalization):
-                shouldSaveAndRefresh = true;
-                break;
-            case nameof(viewModel.SinglePixelTextureFile):
-            case nameof(viewModel.SinglePixelTextureTop):
-            case nameof(viewModel.SinglePixelTextureLeft):
-            case nameof(viewModel.SinglePixelTextureRight):
-            case nameof(viewModel.SinglePixelTextureBottom):
-
-                string relativeTexture = ProjectRelativePaths.ToProjectRelative(viewModel.SinglePixelTextureFile, _projectState.ProjectDirectory);
-                if (relativeTexture != viewModel.SinglePixelTextureFile)
-                {
-                    // This will loop:
-                    viewModel.SinglePixelTextureFile = relativeTexture;
-                    shouldSaveAndRefresh = false;
-                }
-
-                break;
             case nameof(viewModel.EngineProfile):
 
-                string? normalizedProfile = ProjectRelativePaths.ToProjectRelativeReference(viewModel.EngineProfile, _projectState.ProjectDirectory);
-                if (normalizedProfile != viewModel.EngineProfile)
-                {
-                    // This will loop:
-                    viewModel.EngineProfile = normalizedProfile;
-                    shouldSaveAndRefresh = false;
-                }
-                else
-                {
-                    // Applies the profile the way a change to the profile file does: the tree, Standards palette,
-                    // canvas and Variables tab all read the restrictions.
-                    _projectRestrictions.Reload();
-                    _wireframeObjectManager.RefreshAll(true, true);
-                    _guiCommands.RefreshVariables(force: true);
-                    _fileCommands.TryAutoSaveProject();
-                    shouldSaveAndRefresh = false;
-                }
+                // Applies the profile the way a change to the profile file does: the tree, Standards palette,
+                // canvas and Variables tab all read the restrictions.
+                _projectRestrictions.Reload();
+                _wireframeObjectManager.RefreshAll(true, true);
+                _guiCommands.RefreshVariables(force: true);
+                _fileCommands.TryAutoSaveProject();
+                shouldSaveAndRefresh = false;
                 break;
             case nameof(viewModel.ShowCheckerBackground):
                 // Checkerboard visibility is handled via WireframePropertyChanged,
@@ -178,6 +140,51 @@ public class ProjectPropertiesChangeLogic
             _wireframeCommands.Refresh(forceLayout: true, forceReloadContent: false);
 
             _fileCommands.TryAutoSaveProject();
+        }
+    }
+
+    /// <summary>
+    /// Makes an absolute path behind <paramref name="propertyName"/> relative to the project, so the project file stays
+    /// portable; true when it did, which raised a change of its own that saves the whole page. An unsaved project has no
+    /// directory to be relative to, so its paths stay absolute.
+    /// </summary>
+    private bool TryMakePathRelative(ProjectPropertiesViewModel viewModel, string? propertyName)
+    {
+        string? projectDirectory = _projectState.ProjectDirectory;
+        switch (propertyName)
+        {
+            case nameof(viewModel.LocalizationFiles):
+                List<string> relativeFiles = viewModel.LocalizationFiles
+                    .Select(file => ProjectRelativePaths.ToProjectRelative(file, projectDirectory)).ToList();
+                if (relativeFiles.SequenceEqual(viewModel.LocalizationFiles))
+                {
+                    return false;
+                }
+                viewModel.LocalizationFiles = relativeFiles;
+                return true;
+            // Any of these, because the file can be absolute from before the project was saved.
+            case nameof(viewModel.SinglePixelTextureFile):
+            case nameof(viewModel.SinglePixelTextureTop):
+            case nameof(viewModel.SinglePixelTextureLeft):
+            case nameof(viewModel.SinglePixelTextureRight):
+            case nameof(viewModel.SinglePixelTextureBottom):
+                string relativeTexture = ProjectRelativePaths.ToProjectRelative(viewModel.SinglePixelTextureFile, projectDirectory);
+                if (relativeTexture == viewModel.SinglePixelTextureFile)
+                {
+                    return false;
+                }
+                viewModel.SinglePixelTextureFile = relativeTexture;
+                return true;
+            case nameof(viewModel.EngineProfile):
+                string? relativeProfile = ProjectRelativePaths.ToProjectRelativeReference(viewModel.EngineProfile, projectDirectory);
+                if (relativeProfile == viewModel.EngineProfile)
+                {
+                    return false;
+                }
+                viewModel.EngineProfile = relativeProfile;
+                return true;
+            default:
+                return false;
         }
     }
 }
