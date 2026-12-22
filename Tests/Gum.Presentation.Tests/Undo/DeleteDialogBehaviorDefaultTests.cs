@@ -1,8 +1,7 @@
-using System;
 using System.Linq;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
-using Moq;
+using Gum.Managers;
 using Shouldly;
 
 namespace Gum.Presentation.Tests.Undo;
@@ -10,16 +9,8 @@ namespace Gum.Presentation.Tests.Undo;
 /// <summary>Deleting a component names the behaviors that use it as their default (#9469).</summary>
 public class DeleteDialogBehaviorDefaultTests : DeleteUndoTestBase
 {
-    private string DeleteAndReadMessage()
-    {
-        string message = "";
-        ConfirmDelete = false;
-        DeleteDialog.Setup(x => x.ShowDeleteDialog(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Array>()))
-            .Callback<string, string, Array>((first, second, _) => message = first + "\n" + second)
-            .Returns(() => Mock.Of<Gum.Services.Dialogs.IDeleteDialogResult>(result => result.Result == false));
-        EditCommands.DeleteSelection();
-        return message;
-    }
+    private string MessageFor(params object[] objectsToDelete) =>
+        ((DeleteLogic)Mocker.Get<IDeleteLogic>()).BuildDeleteDialogMessage(objectsToDelete, null);
 
     [Fact]
     public void DeletingAComponent_ListsTheBehaviorsItIsTheDefaultOf_InTheBehaviorOrInTheProjectsOverride()
@@ -29,9 +20,8 @@ public class DeleteDialogBehaviorDefaultTests : DeleteUndoTestBase
         AddBehavior("SwitchBehavior");
         Project.BehaviorReferences.Single(item => item.Name == "SwitchBehavior").DefaultImplementationOverride = "Controls/Toggle";
         AddBehavior("ButtonBehavior").DefaultImplementation = "Controls/Button";
-        Select(toggle);
 
-        string message = DeleteAndReadMessage();
+        string message = MessageFor(toggle);
 
         message.ShouldContain("The following behaviors will lose their default implementation:\n• ToggleBehavior\n• SwitchBehavior");
         message.ShouldNotContain("ButtonBehavior");
@@ -42,9 +32,8 @@ public class DeleteDialogBehaviorDefaultTests : DeleteUndoTestBase
     {
         ScreenSave screen = AddScreen("Toggle");
         AddBehavior("ToggleBehavior").DefaultImplementation = "Toggle";
-        Select(screen);
 
-        DeleteAndReadMessage().ShouldNotContain("ToggleBehavior");
+        MessageFor(screen).ShouldNotContain("ToggleBehavior");
     }
 
     [Fact]
@@ -53,9 +42,7 @@ public class DeleteDialogBehaviorDefaultTests : DeleteUndoTestBase
         ComponentSave toggle = AddComponent("Toggle");
         BehaviorSave behavior = AddBehavior("ToggleBehavior");
         behavior.DefaultImplementation = "Toggle";
-        SelectTreeNodes(toggle, behavior);
-        Select(toggle);
 
-        DeleteAndReadMessage().ShouldNotContain("default implementation");
+        MessageFor(toggle, behavior).ShouldNotContain("default implementation");
     }
 }

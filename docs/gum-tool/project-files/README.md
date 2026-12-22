@@ -264,7 +264,7 @@ Some variables hold the name of a component, such as a ListBox's `FrameworkEleme
 
 ## Behavior Default Naming a Missing Component (GUM0054)
 
-A behavior's **Default Implementation** names the component that generated code uses for that control. When the project has no component with that name, for example after it was deleted, the control gets no default. The **Errors** tab and `gumcli check` report **GUM0054** as a warning naming the behavior and the component. To resolve it, select the behavior and pick another component or `<None>` in the Variables tab. A behavior that no component has is not reported.
+A behavior's **Default Implementation** names the component that generated code uses for that control. When the project has no component with that name, for example after it was deleted, the control gets no default. The **Errors** tab and `gumcli check` report **GUM0054** as a warning naming the behavior and the component. To resolve it, select the behavior and pick another component or `<None>` in the Variables tab.
 
 ## Visible Sprite or NineSlice With No Texture (GUM0050)
 
