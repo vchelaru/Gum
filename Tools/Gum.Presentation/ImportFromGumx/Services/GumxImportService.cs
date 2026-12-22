@@ -83,6 +83,7 @@ public class GumxImportService : IGumxImportService
         };
         var (_, unchanged, differing) = ClassifyExistingDestinations(
             everything,
+            source,
             BuildNameMap(everything, destinationSubfolder),
             BuildQualifiedNameMap(everything, destinationSubfolder),
             projectDir,
@@ -177,7 +178,7 @@ public class GumxImportService : IGumxImportService
                 .Concat(CollectBehaviorAssetPaths(selections.Behaviors)),
             sourceBase, projectDir, AnimationChainTextureNames.Read);
         var (conflicts, unchanged, _) = ClassifyExistingDestinations(
-            selections, nameMap, qualifiedNameMap, projectDir, IsDestinationJsonFormat, externalPlan);
+            selections, source, nameMap, qualifiedNameMap, projectDir, IsDestinationJsonFormat, externalPlan);
         if (conflicts.Count > 0 && conflictResolution == ConflictResolution.Cancel)
         {
             result.ConflictingElements.AddRange(conflicts);
@@ -861,6 +862,7 @@ public class GumxImportService : IGumxImportService
     /// </summary>
     private (List<string> Conflicts, HashSet<object> Unchanged, HashSet<object> Differing) ClassifyExistingDestinations(
         ImportSelections selections,
+        GumProjectSave sourceProject,
         Dictionary<string, string> nameMap,
         Dictionary<string, string> qualifiedNameMap,
         string projectDir,
@@ -870,19 +872,20 @@ public class GumxImportService : IGumxImportService
         var conflicts = new List<string>();
         var unchanged = new HashSet<object>(ReferenceEqualityComparer.Instance);
         var differing = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        ObjectFinder sourceFinder = new ObjectFinder { GumProjectSave = sourceProject };
 
         foreach (var component in selections.TransitiveComponents.Concat(selections.DirectComponents))
         {
             string destName = nameMap.TryGetValue(component.Name, out var mapped) ? mapped : component.Name;
             string destPath = Path.Combine(projectDir, "Components", destName + "." + ComponentExtension(isJsonFormat));
-            ClassifyElement(component, IsComponentListed(destName), destName, destPath, nameMap, qualifiedNameMap, conflicts, unchanged, differing, externalPlan);
+            ClassifyElement(component, sourceFinder, IsComponentListed(destName), destName, destPath, nameMap, qualifiedNameMap, conflicts, unchanged, differing, externalPlan);
         }
 
         foreach (var screen in selections.DirectScreens)
         {
             string destName = nameMap.TryGetValue(screen.Name, out var mapped) ? mapped : screen.Name;
             string destPath = Path.Combine(projectDir, "Screens", destName + "." + ScreenExtension(isJsonFormat));
-            ClassifyElement(screen, IsScreenListed(destName), destName, destPath, nameMap, qualifiedNameMap, conflicts, unchanged, differing, externalPlan);
+            ClassifyElement(screen, sourceFinder, IsScreenListed(destName), destName, destPath, nameMap, qualifiedNameMap, conflicts, unchanged, differing, externalPlan);
         }
 
         foreach (var behavior in selections.Behaviors)
@@ -916,6 +919,7 @@ public class GumxImportService : IGumxImportService
 
     private static void ClassifyElement<T>(
         T source,
+        ObjectFinder sourceFinder,
         bool isListed,
         string destName,
         string destPath,
@@ -930,7 +934,13 @@ public class GumxImportService : IGumxImportService
         if (!File.Exists(destPath)) { return; }
 
         T incoming = BuildImportClone(source, destName, nameMap, qualifiedNameMap, externalPlan);
-        if (IsSameContent(TryReadElement<T>(destPath), incoming))
+        T? existing = TryReadElement<T>(destPath);
+        if (existing != null)
+        {
+            // Either project can be missing a component that declares a units variable of this element.
+            UnitVariableTypes.UseSameTypes(incoming, source, sourceFinder, existing, ObjectFinder.Self);
+        }
+        if (IsSameContent(existing, incoming))
         {
             if (isListed) { unchanged.Add(source); }
         }

@@ -12,7 +12,8 @@ public interface IStateVariableWriter
 {
     /// <summary>
     /// The type of <paramref name="variableName"/> as <paramref name="state"/> sees it: from the state or the
-    /// element's base chain, else from the variable's root definition. Null when nothing defines it.
+    /// element's base chain, else from the variable's root definition. Null when nothing defines it. A units variable
+    /// has its declared type even when an entry is stored with another unit type.
     /// </summary>
     string? ResolveVariableType(ElementSave element, StateSave state, string variableName);
 
@@ -42,7 +43,7 @@ public class StateVariableWriter : IStateVariableWriter
         {
             variableType = ObjectFinder.Self.GetRootVariable(variableName, element)?.Type;
         }
-        return variableType;
+        return UnitVariableTypes.GetDeclaredType(variableType, variableName, element);
     }
 
     /// <inheritdoc/>

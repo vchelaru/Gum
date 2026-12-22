@@ -122,6 +122,7 @@ public class AvaloniaEditorTabPlugin : EditorTabPluginBase, IRecipient<EditorCan
         WireframeRefreshed += _canvasRedrawScheduler.RequestRedraw;
         _canvasRedrawScheduler.AddContinuousRedrawSource(() => CanvasAnimationActivity.IsAnimating(_wireframeObjectManager.RootGue));
         _canvasRedrawScheduler.AddContinuousRedrawSource(() => _canvasControl.Core.IsZoomAnimating);
+        _canvasRedrawScheduler.AddContinuousRedrawSource(() => IsMakingZoomFonts);
         _canvasControl.SizeChanged += (_, _) => OnCanvasResized();
         _canvasControl.AddHandler(InputElement.PointerPressedEvent, (_, e) =>
         {

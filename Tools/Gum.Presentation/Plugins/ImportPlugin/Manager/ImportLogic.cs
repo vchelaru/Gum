@@ -127,6 +127,7 @@ public class ImportLogic : IImportLogic
 
     private void DoAfterImportLogic(bool saveProject, ElementSave elementSave)
     {
+        UnitVariableTypes.UseDeclaredTypes(elementSave);
         _standardElementsManagerGumTool.FixCustomTypeConverters(elementSave);
 
         if (saveProject)

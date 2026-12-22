@@ -1000,6 +1000,7 @@ public static class StateSaveExtensionMethods
             variableSave.Type = variableType;
         }
         variableSave.AssignValue(value, knownValue: rootDefaultValue);
+        UnitVariableTypes.MatchTypeToValue(variableSave);
         return variableSave;
     }
 

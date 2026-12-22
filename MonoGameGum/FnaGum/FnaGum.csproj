@@ -51,6 +51,7 @@
 		<Compile Include="..\..\RenderingLibrary\Graphics\Animation\SpriteAnimationLogic.cs" Link="Animation\SpriteAnimationLogic.cs" />
 		<Compile Include="..\..\RenderingLibrary\Graphics\BitmapCharacterInfo.cs" Link="Renderables\Fonts\BitmapCharacterInfo.cs" />
 		<Compile Include="..\..\RenderingLibrary\Graphics\Fonts\BitmapFont.cs" Link="Renderables\Fonts\BitmapFont.cs" />
+		<Compile Include="..\..\RenderingLibrary\Graphics\Fonts\IGlyphFontSource.cs" Link="Renderables\Fonts\IGlyphFontSource.cs" />
 		<Compile Include="..\..\RenderingLibrary\Graphics\Fonts\IInMemoryFontCreator.cs" Link="Renderables\Fonts\IInMemoryFontCreator.cs" />
 		<Compile Include="..\..\RenderingLibrary\Graphics\Fonts\IGrowableFontCreator.cs" Link="Renderables\Fonts\IGrowableFontCreator.cs" />
 		<Compile Include="..\..\RenderingLibrary\Graphics\Fonts\IGlyphQueryFontCreator.cs" Link="Renderables\Fonts\IGlyphQueryFontCreator.cs" />

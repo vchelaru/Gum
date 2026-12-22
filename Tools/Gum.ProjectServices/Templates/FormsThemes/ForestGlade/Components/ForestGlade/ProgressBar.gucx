@@ -28,26 +28,26 @@
     <Variable Type="float" Name="IndicatorInstance.GradientX1" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>
     </Variable>
-    <Variable Type="GeneralUnitType" Name="IndicatorInstance.GradientX1Units" SetsValue="true">
+    <Variable Type="PositionUnitType" Name="IndicatorInstance.GradientX1Units" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>
     </Variable>
     <Variable Type="float" Name="IndicatorInstance.GradientX2" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>
     </Variable>
-    <Variable Type="GeneralUnitType" Name="IndicatorInstance.GradientX2Units" SetsValue="true">
-      <Value xsi:type="xsd:int">1</Value>
+    <Variable Type="PositionUnitType" Name="IndicatorInstance.GradientX2Units" SetsValue="true">
+      <Value xsi:type="xsd:int">4</Value>
     </Variable>
     <Variable Type="float" Name="IndicatorInstance.GradientY1" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>
     </Variable>
-    <Variable Type="GeneralUnitType" Name="IndicatorInstance.GradientY1Units" SetsValue="true">
-      <Value xsi:type="xsd:int">2</Value>
+    <Variable Type="PositionUnitType" Name="IndicatorInstance.GradientY1Units" SetsValue="true">
+      <Value xsi:type="xsd:int">7</Value>
     </Variable>
     <Variable Type="float" Name="IndicatorInstance.GradientY2" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>
     </Variable>
-    <Variable Type="GeneralUnitType" Name="IndicatorInstance.GradientY2Units" SetsValue="true">
-      <Value xsi:type="xsd:int">2</Value>
+    <Variable Type="PositionUnitType" Name="IndicatorInstance.GradientY2Units" SetsValue="true">
+      <Value xsi:type="xsd:int">7</Value>
     </Variable>
     <Variable Type="int" Name="IndicatorInstance.Green2" SetsValue="true">
       <Value xsi:type="xsd:int">255</Value>

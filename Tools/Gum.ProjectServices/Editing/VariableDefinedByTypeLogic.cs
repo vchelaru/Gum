@@ -58,7 +58,8 @@ public class VariableDefinedByTypeLogic : IVariableDefinedByTypeLogic
                 }
                 else if (!string.IsNullOrEmpty(variable.ExposedAsName))
                 {
-                    yield return new DefinedVariable(variable.ExposedAsName, variable.Type ?? "", null);
+                    yield return new DefinedVariable(variable.ExposedAsName,
+                        UnitVariableTypes.GetDeclaredType(variable.Type, variable.Name, inChain) ?? "", null);
                 }
             }
         }

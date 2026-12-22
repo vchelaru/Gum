@@ -28,6 +28,7 @@ using Gum.Localization;
 using Gum.Reflection;
 using Gum.Plugins;
 using Gum.Diagnostics;
+using Gum.ProjectServices;
 using WpfDataUi;
 using Gum.Plugins.InternalPlugins.StatePlugin;
 
@@ -872,12 +873,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
 
                     foreach(var requiredVariable in requiredVariables)
                     {
-                        bool existsInComponent = asComponent.GetDefaultStateOrThrow().Variables
-                            .Any(item =>
-                                (item.Name == requiredVariable.Name || item.ExposedAsName == requiredVariable.Name) &&
-                                item.Type == requiredVariable.Type);
-
-                        if(!existsInComponent)
+                        if(!BehaviorVariableRequirement.IsMet(asComponent, requiredVariable, out _))
                         {
                             message += $"Variable \"{requiredVariable.Name}\" of type {requiredVariable.Type} is required.\n";
                         }

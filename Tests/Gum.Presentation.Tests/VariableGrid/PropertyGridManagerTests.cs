@@ -9,6 +9,7 @@ using Gum.Managers;
 using Gum.Plugins;
 using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.Plugins.VariableGrid;
+using Gum.ProjectServices;
 using Gum.Reflection;
 using Gum.Services;
 using Gum.ToolStates;
@@ -25,7 +26,7 @@ namespace Gum.Presentation.Tests.VariableGrid;
 /// The Variables tab behavior that <see cref="PropertyGridManager"/> owns for both heads: the
 /// filter box, Ctrl+E focus, and the behavior-variable selection.
 /// </summary>
-public class PropertyGridManagerTests
+public class PropertyGridManagerTests : BaseTestClass
 {
     private readonly AutoMocker _mocker;
     private readonly FakeTabView _view;
@@ -161,6 +162,72 @@ public class PropertyGridManagerTests
         sut.RefreshEntireGrid(force: true);
 
         sut.VariableViewModel.HasErrors.ShouldBeFalse();
+    }
+
+    // #9510: loading gives the component's variable its declared type; the behavior keeps the type it requires.
+    [Theory]
+    [InlineData("PositionUnitType", false)]
+    [InlineData("float", true)]
+    public void RefreshEntireGrid_BehaviorRequiringGeneralUnits_ReportsOnlyAnotherKindOfVariable(string type, bool hasErrors)
+    {
+        PropertyGridManager sut = _mocker.CreateInstance<PropertyGridManager>();
+        sut.InitializeEarly();
+        BehaviorSave behavior = new BehaviorSave { Name = "Clickable" };
+        behavior.RequiredVariables.Variables.Add(new VariableSave { Name = "PanelUnits", Type = "GeneralUnitType" });
+        GumProjectSave project = new GumProjectSave();
+        project.Behaviors.Add(behavior);
+        ComponentSave component = new ComponentSave { Name = "Button" };
+        component.States.Add(new StateSave { Name = "Default", ParentContainer = component });
+        component.DefaultState!.Variables.Add(new VariableSave { Name = "Panel.YUnits", ExposedAsName = "PanelUnits", Type = type });
+        component.Behaviors.Add(new ElementBehaviorReference { BehaviorName = "Clickable" });
+        _mocker.GetMock<IProjectState>().SetupGet(state => state.GumProjectSave).Returns(project);
+        _mocker.GetMock<IStateEditingIndicatorService>()
+            .Setup(service => service.GetInfo())
+            .Returns(new StateEditingIndicatorInfo(HasStateInformation: false, StateInformation: null, StateBackground: default));
+        Mock<ISelectedState> selectedState = _mocker.GetMock<ISelectedState>();
+        selectedState.SetupGet(state => state.SelectedInstances).Returns(new List<InstanceSave>());
+        selectedState.SetupGet(state => state.SelectedElement).Returns(component);
+
+        sut.RefreshEntireGrid(force: true);
+
+        sut.VariableViewModel.HasErrors.ShouldBe(hasErrors);
+    }
+
+    // The Errors tab finds a required variable on a base component, so the Variables tab must too.
+    [Theory]
+    [InlineData("PositionUnitType", false)]
+    [InlineData("float", true)]
+    public void RefreshEntireGrid_RequiredVariableOnTheBaseComponent_AgreesWithTheErrorsTab(string type, bool hasErrors)
+    {
+        PropertyGridManager sut = _mocker.CreateInstance<PropertyGridManager>();
+        sut.InitializeEarly();
+        BehaviorSave behavior = new BehaviorSave { Name = "Clickable" };
+        behavior.RequiredVariables.Variables.Add(new VariableSave { Name = "PanelUnits", Type = "GeneralUnitType" });
+        GumProjectSave project = new GumProjectSave();
+        project.Behaviors.Add(behavior);
+        ComponentSave baseComponent = new ComponentSave { Name = "BaseButton" };
+        baseComponent.States.Add(new StateSave { Name = "Default", ParentContainer = baseComponent });
+        baseComponent.DefaultState!.Variables.Add(new VariableSave { Name = "PanelUnits", Type = type, IsCustomVariable = true });
+        ComponentSave component = new ComponentSave { Name = "Button", BaseType = "BaseButton" };
+        component.States.Add(new StateSave { Name = "Default", ParentContainer = component });
+        component.Behaviors.Add(new ElementBehaviorReference { BehaviorName = "Clickable" });
+        project.Components.Add(baseComponent);
+        project.Components.Add(component);
+        ObjectFinder.Self.GumProjectSave = project;
+        _mocker.GetMock<IProjectState>().SetupGet(state => state.GumProjectSave).Returns(project);
+        _mocker.GetMock<IStateEditingIndicatorService>()
+            .Setup(service => service.GetInfo())
+            .Returns(new StateEditingIndicatorInfo(HasStateInformation: false, StateInformation: null, StateBackground: default));
+        Mock<ISelectedState> selectedState = _mocker.GetMock<ISelectedState>();
+        selectedState.SetupGet(state => state.SelectedInstances).Returns(new List<InstanceSave>());
+        selectedState.SetupGet(state => state.SelectedElement).Returns(component);
+
+        sut.RefreshEntireGrid(force: true);
+
+        bool isInErrorsTab = new HeadlessErrorChecker(new DefaultTypeResolver()).GetErrorsFor(component, project)
+            .Any(error => error.Code == "GUM0033");
+        isInErrorsTab.ShouldBe(hasErrors);
+        sut.VariableViewModel.HasErrors.ShouldBe(hasErrors);
     }
 
     [Fact]
