@@ -931,7 +931,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         {
             if (font == null && !isFamilyFailed)
             {
-                font = CustomSetPropertyOnRenderableType.InMemoryFontCreator.TryCreateFont(bmfcSave);
+                font = CustomSetPropertyOnRenderableType.InMemoryFontCreator!.TryCreateFont(bmfcSave);
             }
         }
         catch (Exception ex)
