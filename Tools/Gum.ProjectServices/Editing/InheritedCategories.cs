@@ -15,8 +15,7 @@ public static class InheritedCategories
     /// </summary>
     public static string DescribeMissing(ElementSave element, string categoryName)
     {
-        ElementSave? owner = ObjectFinder.Self.GetBaseElements(element)
-            .FirstOrDefault(item => item.Categories.Any(category => category.Name == categoryName));
+        element.GetStateSaveCategoryRecursively(categoryName, out IStateContainer? owner);
         return owner == null
             ? $"\"{element.Name}\" has no category named \"{categoryName}\"."
             : $"\"{element.Name}\" has no category named \"{categoryName}\"; \"{categoryName}\" comes from \"{owner.Name}\"; edit it there.";

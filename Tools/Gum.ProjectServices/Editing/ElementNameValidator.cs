@@ -130,20 +130,12 @@ public class ElementNameValidator : IElementNameValidator
             return false;
         }
 
-        string? existingName = null;
-        container.GetStateSaveCategoryRecursively(item =>
+        StateSaveCategory? existing = container.GetStateSaveCategoryRecursively(
+            item => item != categoryToIgnore && _rules.Standardize(item.Name) == standardizedName,
+            out IStateContainer? owner);
+        if (existing != null)
         {
-            if (item == categoryToIgnore) return false;
-            if (_rules.Standardize(item.Name) == standardizedName)
-            {
-                existingName = item.Name;
-                return true;
-            }
-            return false;
-        });
-        if (existingName != null)
-        {
-            whyNotValid = $"A category with the name \"{existingName}\" is already defined in \"{container.Name}\"";
+            whyNotValid = $"A category with the name \"{existing.Name}\" is already defined in \"{owner!.Name}\"";
             return false;
         }
 
