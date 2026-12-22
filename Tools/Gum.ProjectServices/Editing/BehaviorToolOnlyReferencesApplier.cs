@@ -704,9 +704,21 @@ public static class BehaviorToolOnlyReferencesApplier
 
     /// <summary>True when the right side of a behavior line of any instance in <paramref name="element"/> matches <paramref name="pattern"/>.</summary>
     public static bool AnyInstanceLineMatches(ElementSave element, System.Text.RegularExpressions.Regex pattern) =>
-        element.Instances.Any(instance =>
-            ObjectFinder.Self.GetElementSave(instance) is ComponentSave component &&
-            GetReferenceLines(component).Any(line => pattern.IsMatch(line.Right)));
+        element.Instances.Any(instance => HasLineMatching(instance, pattern));
+
+    /// <summary>
+    /// <see cref="Apply"/> for the instances with a behavior line whose right side matches <paramref name="pattern"/>
+    /// and that <paramref name="includeInstance"/> accepts (null for all).
+    /// </summary>
+    public static void ApplyToInstancesWithLineMatching(ElementSave element, StateSave stateSave,
+        System.Text.RegularExpressions.Regex pattern, Func<InstanceSave, bool>? includeInstance) =>
+        ApplyTo(element, stateSave, includeElement: false,
+            includeInstance: instance => includeInstance?.Invoke(instance) != false && HasLineMatching(instance, pattern),
+            written: null);
+
+    private static bool HasLineMatching(InstanceSave instance, System.Text.RegularExpressions.Regex pattern) =>
+        ObjectFinder.Self.GetElementSave(instance) is ComponentSave component &&
+        GetReferenceLines(component).Any(line => pattern.IsMatch(line.Right));
 
     /// <summary>The (unqualified) variables the active reference lines of <paramref name="behavior"/> write.</summary>
     public static ISet<string> GetDrivenVariableNames(BehaviorSave behavior) =>

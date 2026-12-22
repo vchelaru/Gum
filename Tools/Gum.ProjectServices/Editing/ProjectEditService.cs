@@ -224,7 +224,7 @@ public partial class ProjectEditService : IProjectEditService
         {
             ["addScreen"] = new(Strings("name"), None, AddScreen),
             ["addComponent"] = new(Strings("name"), Strings("baseType"), AddComponent),
-            ["addInstance"] = new(Strings("element", "name", "type"), Strings("parent"), AddInstance),
+            ["addInstance"] = new(Strings("element", "name", "type"), Strings("parent"), DerivingMovedInstances(AddInstance)),
             ["addVariable"] = new(Strings("element", "name", "type"), Fields(new EditField("value", EditFieldType.Any)), AddVariable),
             ["setVariable"] = new(Fields(Str("element"), Str("name"), new EditField("value", EditFieldType.Any)),
                 Fields(Str("state"), Str("category"), AllowHidden), SetVariable, StandardElements: true),
@@ -234,7 +234,7 @@ public partial class ProjectEditService : IProjectEditService
             ["unexposeVariable"] = new(Strings("element", "name"), None, UnexposeVariable),
             ["moveInstance"] = new(Strings("element", "name"), Fields(Str("before"), Str("after"),
                 new EditField("toFront", EditFieldType.Bool), new EditField("toBack", EditFieldType.Bool),
-                new EditField("index", EditFieldType.Integer)), _reorder.MoveInstance),
+                new EditField("index", EditFieldType.Integer)), DerivingMovedInstances(_reorder.MoveInstance)),
             ["moveState"] = new(Strings("element", "name"), Fields(Str("category"), Str("toCategory"), Str("before"), Str("after"),
                 new EditField("toStart", EditFieldType.Bool), new EditField("toEnd", EditFieldType.Bool)), _reorder.MoveState),
             ["removeScreen"] = new(Strings("name"), None, RemoveScreen),
@@ -243,13 +243,13 @@ public partial class ProjectEditService : IProjectEditService
             ["duplicateComponent"] = new(Strings("name", "newName"), None, DuplicateComponent),
             ["addBehavior"] = new(Strings("element", "behavior"), None, AddBehavior),
             ["removeBehavior"] = new(Strings("element", "behavior"), None, RemoveBehavior),
-            ["removeInstance"] = new(Strings("element", "name"), None, RemoveInstance),
+            ["removeInstance"] = new(Strings("element", "name"), None, DerivingMovedInstances(RemoveInstance)),
             ["removeState"] = new(Strings("element", "name"), Strings("category"), RemoveState, StandardElements: true),
             ["removeCategory"] = new(Strings("element", "name"), None, RemoveCategory, StandardElements: true),
             ["removeVariable"] = new(Strings("element", "name"), None, RemoveVariable),
             ["clearVariable"] = new(Strings("element", "name"), Strings("state", "category"), ClearVariable, StandardElements: true),
             ["extractToComponent"] = new(Fields(Str("element"), Str("instance"), Str("name"), new EditField("replace", EditFieldType.Bool)),
-                None, ExtractToComponent),
+                None, DerivingMovedInstances(ExtractToComponent)),
             ["setVariableReferences"] = new(Fields(Str("element"), new EditField("lines", EditFieldType.StringArray)),
                 Fields(Str("instance"), Str("state"), Str("category"), AllowHidden), SetVariableReferences, StandardElements: true),
             ["renameElement"] = new(Strings("name", "newName"), None, RenameElement),
@@ -538,6 +538,7 @@ public partial class ProjectEditService : IProjectEditService
             ?? throw new EditException($"The type of \"{requestedName}\" could not be found.");
         object? value = _values.ConvertVariableValue(operation.GetProperty("value"), element, variableName, type, requestedName);
 
+        Dictionary<InstanceSave, (string Parent, int Index)>? places = GetPlacesIfParent(element, variableName);
         Dictionary<string, object?> valuesBefore = VariableReferenceCascade.SnapshotValues(state);
         _variableWriter.SetVariable(element, state, variableName, value, instance, fallbackType: type);
         if (category != null)
@@ -545,6 +546,7 @@ public partial class ProjectEditService : IProjectEditService
             _propagator.PropagateVariablesInCategory(variableName, element, category.States);
         }
         ReactToEdit(element, state, valuesBefore, instance, variableName, keepsValue: allowHidden);
+        DeriveMovedInstances(element, places);
 
         // The behavior's line ran over the value just set.
         if (!allowHidden && value != null && state == element.DefaultState
@@ -571,6 +573,45 @@ public partial class ProjectEditService : IProjectEditService
         // ResolveVariable returns an instance variable already qualified ("Instance.Width").
         EditedMember edit = new EditedMember(instance, VariableSave.GetRootName(qualifiedName), qualifiedName, KeepsValue: keepsValue);
         _referenceCascade.ReactToEdit(element, state, valuesBefore, new[] { edit }, _ => null);
+    }
+
+    private Action<GumProjectSave, JsonElement> DerivingMovedInstances(Action<GumProjectSave, JsonElement> apply) =>
+        (project, operation) =>
+        {
+            ElementSave element = GetElement(project, operation);
+            Dictionary<InstanceSave, (string Parent, int Index)> places = SiblingDependentReferences.GetPlaces(element);
+            apply(project, operation);
+            DeriveMovedInstances(element, places);
+        };
+
+    private static Dictionary<InstanceSave, (string Parent, int Index)>? GetPlacesIfParent(ElementSave element, string variableName) =>
+        VariableSave.GetRootName(variableName) == "Parent" ? SiblingDependentReferences.GetPlaces(element) : null;
+
+    // Re-applies what reads the Index of an instance that has another parent or position than in placesBefore, then
+    // what reads the values that wrote. Null when the edit cannot move an instance.
+    private void DeriveMovedInstances(ElementSave element, Dictionary<InstanceSave, (string Parent, int Index)>? placesBefore)
+    {
+        if (placesBefore == null || element.DefaultState is not { } state)
+        {
+            return;
+        }
+        HashSet<InstanceSave> moved = SiblingDependentReferences.GetPlaces(element)
+            .Where(place => !placesBefore.TryGetValue(place.Key, out (string Parent, int Index) before) || before != place.Value)
+            .Select(place => place.Key).ToHashSet();
+        if (moved.Count == 0)
+        {
+            return;
+        }
+
+        Dictionary<string, object?> valuesBefore = VariableReferenceCascade.SnapshotValues(state);
+        SiblingDependentReferences.Apply(element, liveRoot: null, moved.Contains);
+
+        Dictionary<string, object?> valuesAfter = VariableReferenceCascade.SnapshotValues(state);
+        List<EditedMember> edits = valuesBefore.Keys.Union(valuesAfter.Keys)
+            .Where(name => valuesBefore.ContainsKey(name) != valuesAfter.ContainsKey(name) || !Equals(valuesBefore.GetValueOrDefault(name), valuesAfter.GetValueOrDefault(name)))
+            .Select(name => new EditedMember(element.GetInstance(VariableSave.GetSourceObject(name)), VariableSave.GetRootName(name), name, KeepsValue: true))
+            .ToList();
+        _referenceCascade.ReactToEdit(element, state, valuesBefore, edits, _ => null);
     }
 
     private void AddCategory(GumProjectSave project, JsonElement operation)
@@ -832,9 +873,11 @@ public partial class ProjectEditService : IProjectEditService
 
         VariableSave variable = state.GetVariableSave(variableName)
             ?? throw new EditException($"\"{element.Name}\"'s state \"{state.Name}\" does not set \"{requestedName}\".");
+        Dictionary<InstanceSave, (string Parent, int Index)>? places = GetPlacesIfParent(element, variableName);
         Dictionary<string, object?> valuesBefore = VariableReferenceCascade.SnapshotValues(state);
         _variableClear.ClearVariable(element, state, variable, isPartOfCategory: category != null);
         ReactToEdit(element, state, valuesBefore, instance, variableName);
+        DeriveMovedInstances(element, places);
     }
 
     private void AddBehavior(GumProjectSave project, JsonElement operation)
