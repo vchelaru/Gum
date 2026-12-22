@@ -67,7 +67,7 @@ child.Height = 30;
 GumUI.ResumeLayout();
 ```
 
-`ResumeLayout` lays out the elements whose layout was skipped while suspended, parents first, wherever they are in the UI. Elements that did not change are laid out only when a changed element's layout reaches them. See [IsAllLayoutSuspended](../graphicaluielement/isalllayoutsuspended.md) for details and layout call counts.
+`ResumeLayout` lays out the elements whose layout was skipped while suspended, parents first, wherever they are in the UI. Elements that did not change are laid out only when a changed element's layout reaches them. Pairs can be nested: layout runs at the outermost `ResumeLayout`, so call `ResumeLayout` once for every `SuspendLayout`. See [IsAllLayoutSuspended](../graphicaluielement/isalllayoutsuspended.md) for details and layout call counts.
 
 {% hint style="info" %}
 **Shipping after December 2026:** `GumService.SuspendLayout` and `ResumeLayout` ship in the first release after December 5, 2026, or now if building Gum from source. Before this, use `IsAllLayoutSuspended` followed by `UpdateLayout`.

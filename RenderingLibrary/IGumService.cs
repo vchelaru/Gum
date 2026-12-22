@@ -288,6 +288,7 @@ namespace RenderingLibrary
         /// <summary>
         /// Ends a <see cref="SuspendLayout"/> and lays out the elements whose layout was skipped while it was
         /// suspended, wherever they are, parents first. Elements that did not change are not laid out.
+        /// If layout was already suspended before that call, it stays suspended and nothing is laid out yet.
         /// </summary>
         void ResumeLayout() => GraphicalUiElement.ResumeAllLayout();
 

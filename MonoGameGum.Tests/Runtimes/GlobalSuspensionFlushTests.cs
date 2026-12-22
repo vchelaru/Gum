@@ -121,4 +121,107 @@ public class GlobalSuspensionFlushTests : BaseTestClass
 
         parent.AbsoluteWidth.ShouldBe(120);
     }
+
+    [Fact]
+    public void GumServicePair_InsideAnotherPair_LaysOutOnceAtOuterResume()
+    {
+        ContainerRuntime child = CreateChildOf300WideParent();
+        Gum.GumService service = Gum.GumService.Default;
+        int countBefore = GraphicalUiElement.UpdateLayoutCallCount;
+
+        service.SuspendLayout();
+        child.Width = 50;
+        service.SuspendLayout();
+        child.Height = 60;
+        service.ResumeLayout();
+
+        GraphicalUiElement.IsAllLayoutSuspended.ShouldBeTrue();
+        child.Width = 80;
+        child.AbsoluteWidth.ShouldBe(10);
+        GraphicalUiElement.UpdateLayoutCallCount.ShouldBe(countBefore);
+
+        service.ResumeLayout();
+
+        GraphicalUiElement.IsAllLayoutSuspended.ShouldBeFalse();
+        child.AbsoluteWidth.ShouldBe(80);
+        child.AbsoluteHeight.ShouldBe(60);
+    }
+
+    [Fact]
+    public void GumServicePair_InsideIsAllLayoutSuspended_LeavesFlagAndDeferredWorkToTheCaller()
+    {
+        ContainerRuntime child = CreateChildOf300WideParent();
+
+        GraphicalUiElement.IsAllLayoutSuspended = true;
+        Gum.GumService.Default.SuspendLayout();
+        child.Width = 80;
+        Gum.GumService.Default.ResumeLayout();
+
+        GraphicalUiElement.IsAllLayoutSuspended.ShouldBeTrue();
+        child.AbsoluteWidth.ShouldBe(10);
+
+        GraphicalUiElement.IsAllLayoutSuspended = false;
+        child.Parent!.UpdateLayout();
+        child.AbsoluteWidth.ShouldBe(80);
+    }
+
+    // A nesting count would stay one too high here and leave layout off for good.
+    [Fact]
+    public void GumServicePair_AfterMissedResumeAndFlagClearedDirectly_StillEndsSuspension()
+    {
+        ContainerRuntime child = CreateChildOf300WideParent();
+        Gum.GumService service = Gum.GumService.Default;
+        service.SuspendLayout();
+        GraphicalUiElement.IsAllLayoutSuspended = false;
+
+        service.SuspendLayout();
+        child.Width = 80;
+        service.ResumeLayout();
+
+        GraphicalUiElement.IsAllLayoutSuspended.ShouldBeFalse();
+        child.AbsoluteWidth.ShouldBe(80);
+    }
+
+    // GumSKElement.ForceGumLayout clears the flag, lays out, and puts it back.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BatchWhileFlagIsTemporarilyCleared_OuterResumeStillLaysOut(bool innerThrows)
+    {
+        ContainerRuntime changedBefore = CreateChildOf300WideParent();
+        ContainerRuntime changedInside = CreateChildOf300WideParent();
+        ContainerRuntime changedAfter = CreateChildOf300WideParent();
+
+        Gum.GumService.Default.SuspendLayout();
+        changedBefore.Width = 60;
+        GraphicalUiElement.IsAllLayoutSuspended = false;
+        if (innerThrows)
+        {
+            Should.Throw<InvalidOperationException>(() => GraphicalUiElement.RunWithAllLayoutSuspended(
+                () => { changedInside.Width = 70; throw new InvalidOperationException(); }, flushRoot: null));
+        }
+        else
+        {
+            GraphicalUiElement.RunWithAllLayoutSuspended(() => changedInside.Width = 70, flushRoot: null);
+            changedInside.AbsoluteWidth.ShouldBe(70);
+        }
+        GraphicalUiElement.IsAllLayoutSuspended = true;
+        changedAfter.Width = 80;
+        Gum.GumService.Default.ResumeLayout();
+
+        GraphicalUiElement.IsAllLayoutSuspended.ShouldBeFalse();
+        changedBefore.AbsoluteWidth.ShouldBe(60);
+        changedInside.AbsoluteWidth.ShouldBe(70);
+        changedAfter.AbsoluteWidth.ShouldBe(80);
+    }
+
+    [Fact]
+    public void GumServiceResumeLayout_WithoutSuspendLayout_ClearsFlag()
+    {
+        GraphicalUiElement.IsAllLayoutSuspended = true;
+
+        Gum.GumService.Default.ResumeLayout();
+
+        GraphicalUiElement.IsAllLayoutSuspended.ShouldBeFalse();
+    }
 }

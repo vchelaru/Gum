@@ -209,26 +209,57 @@ public partial class GraphicalUiElement
         }
     }
 
+    // One entry per SuspendAllLayout not yet resumed: what it found, for its ResumeAllLayout to restore.
+    // A nesting count would stay too high after a missed resume, even once the caller clears
+    // IsAllLayoutSuspended directly, and no later pair would end its suspension (#9437).
+    [ThreadStatic]
+    private static Stack<(bool WasSuspended, bool WasRecording)>? s_allLayoutSuspensions;
+
     /// <summary>
     /// Sets <see cref="IsAllLayoutSuspended"/> and starts recording the elements whose layout or font work
-    /// is deferred, for <see cref="ResumeAllLayout()"/>. Called by <c>GumService.SuspendLayout</c>.
+    /// is deferred, for <see cref="ResumeAllLayout()"/>. When layout is already suspended, the work is left
+    /// to whoever suspended it. Called by <c>GumService.SuspendLayout</c>.
     /// </summary>
     internal static void SuspendAllLayout()
     {
-        IsAllLayoutSuspended = true;
-        s_globallyDeferred ??= new List<GraphicalUiElement>();
+        bool wasSuspended = IsAllLayoutSuspended;
+        bool wasRecording = !wasSuspended && StartRecordingDeferredLayout();
+        (s_allLayoutSuspensions ??= new Stack<(bool, bool)>()).Push((wasSuspended, wasRecording));
     }
 
     /// <summary>
-    /// Clears <see cref="IsAllLayoutSuspended"/> and runs the work deferred on every element recorded since
-    /// <see cref="SuspendAllLayout"/>, ancestors first. Called by <c>GumService.ResumeLayout</c>.
+    /// Ends the last <see cref="SuspendAllLayout"/>. If layout was not suspended before it, clears
+    /// <see cref="IsAllLayoutSuspended"/> and runs the work deferred on every recorded element, ancestors
+    /// first. Called by <c>GumService.ResumeLayout</c>.
     /// </summary>
-    internal static void ResumeAllLayout() => ResumeAllLayout(flushRoot: null);
+    internal static void ResumeAllLayout()
+    {
+        (bool WasSuspended, bool WasRecording) suspension = default;
+        if (s_allLayoutSuspensions?.Count > 0)
+        {
+            suspension = s_allLayoutSuspensions.Pop();
+        }
 
-    private static void ResumeAllLayout(GraphicalUiElement? flushRoot)
+        if (!suspension.WasSuspended)
+        {
+            RunDeferredLayout(flushRoot: null, suspension.WasRecording);
+        }
+    }
+
+    // Returns whether an outer suspension was already recording. That happens when its flag was cleared for a
+    // while, as GumSKElement.ForceGumLayout does.
+    private static bool StartRecordingDeferredLayout()
+    {
+        bool wasRecording = s_globallyDeferred != null;
+        IsAllLayoutSuspended = true;
+        s_globallyDeferred ??= new List<GraphicalUiElement>();
+        return wasRecording;
+    }
+
+    private static void RunDeferredLayout(GraphicalUiElement? flushRoot, bool keepRecording)
     {
         List<GraphicalUiElement>? deferred = s_globallyDeferred;
-        s_globallyDeferred = null;
+        s_globallyDeferred = keepRecording ? new List<GraphicalUiElement>() : null;
         IsAllLayoutSuspended = false;
 
         DeferredLayoutFlushCount++;
@@ -253,7 +284,7 @@ public partial class GraphicalUiElement
             return;
         }
 
-        SuspendAllLayout();
+        bool wasRecording = StartRecordingDeferredLayout();
         bool completed = false;
         try
         {
@@ -264,17 +295,21 @@ public partial class GraphicalUiElement
         {
             if (!completed)
             {
-                // No flush runs, so the elements must be recordable by the next change.
-                foreach (GraphicalUiElement element in s_globallyDeferred!)
+                // No flush runs here. An outer recording keeps the elements for its own flush; without one
+                // they must be recordable by the next change.
+                if (!wasRecording)
                 {
-                    element.isListedAsGloballyDeferred = false;
+                    foreach (GraphicalUiElement element in s_globallyDeferred!)
+                    {
+                        element.isListedAsGloballyDeferred = false;
+                    }
+                    s_globallyDeferred = null;
                 }
-                s_globallyDeferred = null;
                 IsAllLayoutSuspended = false;
             }
         }
 
-        ResumeAllLayout(flushRoot);
+        RunDeferredLayout(flushRoot, wasRecording);
     }
 
     private static void RunRecordedDeferredLayout(List<GraphicalUiElement> deferred)
