@@ -49,4 +49,12 @@ Positions and sizes round to the nearest whole pixel, so moving an element never
 
 Children of a stack that does not wrap round their edges along the stack instead of their sizes, so children that fill the stack still fill it exactly. Three children with a `Ratio` width of 1 in a 100 pixel stack are 33, 34 and 33 pixels wide. This applies to children positioned in pixels from the stack's start with a left (or top) origin. A top-to-bottom stack with `UseFixedStackChildrenSize` and a horizontally flipped stack round sizes instead.
 
+Children of an auto grid round their edges too, so cells fill the grid with no gaps or overlaps. A horizontally flipped grid rounds sizes instead, and so does a grid on an axis where it is sized by its children.
+
 Positions are relative to the parent, so set the value on an element that itself sits on a whole pixel, such as the root. A rotated element and everything inside a rotated element keeps fractional layout.
+
+## Zoomed Windows
+
+A zoomed window is often not a whole number of units: 1366 pixels at zoom 3 is 455.33 units. With `SnapLayoutToWholePixels`, the roots round up to 456 units, so full-window elements always cover the window. Art on the right and bottom edges can lose up to zoom - 1 screen pixels.
+
+To keep a thin border on those edges whole, place it one unit in from the edge, or use a window size that is a multiple of the zoom.

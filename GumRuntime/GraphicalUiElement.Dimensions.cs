@@ -124,9 +124,9 @@ public partial class GraphicalUiElement
     /// </summary>
     /// <remarks>
     /// Position and size round on their own, so moving an element never changes its size. A half pixel rounds
-    /// right and down. Children of a stack
-    /// round their edges instead, so siblings that fill a stack still fill it: three Ratio children of 100 pixels
-    /// are 33, 34 and 33 wide. Positions are relative to the parent, so set it on a root that sits on a whole
+    /// right and down. Children of a stack or grid round their edges instead, so siblings that fill it still fill
+    /// it: three Ratio children of 100 pixels are 33, 34 and 33 wide. A root on a fractional canvas rounds up, so it
+    /// still covers the window. Positions are relative to the parent, so set it on a root that sits on a whole
     /// pixel. A rotated element and everything under a rotated element is not snapped.
     /// </remarks>
     public bool? SnapLayoutToWholePixels
@@ -222,7 +222,7 @@ public partial class GraphicalUiElement
 
     /// <summary>
     /// The whole-pixel size for an unrounded <paramref name="size"/>: the distance between the rounded edges when
-    /// a stack places this element on <paramref name="axis"/>, otherwise the rounded size.
+    /// a stack or grid places this element on <paramref name="axis"/>, otherwise the rounded size.
     /// </summary>
     private float GetSnappedSize(float size, XOrY axis)
     {
@@ -233,11 +233,15 @@ public partial class GraphicalUiElement
         float start = GetUnsnappedStackStart(axis);
         if (float.IsNaN(start))
         {
+            start = GetUnsnappedGridStart(axis, size);
+        }
+        if (float.IsNaN(start))
+        {
             return RoundToWholePixel(size);
         }
         if (IsReversedByParentOn(axis))
         {
-            // A reversed stack mirrors the edges, so round them where they are drawn.
+            // A reversed stack or grid mirrors the edges, so round them where they are drawn.
             float mirrorSize = GetReverseMirrorSize(axis);
             return RoundToWholePixel(mirrorSize - start) - RoundToWholePixel(mirrorSize - start - size);
         }
@@ -283,6 +287,57 @@ public partial class GraphicalUiElement
     }
 
     /// <summary>
+    /// Where a grid places this element on <paramref name="axis"/> before rounding or reversing, given its unrounded
+    /// <paramref name="size"/>, so elements that fill their cells meet. NaN when no grid places it, or when the grid is
+    /// flipped or sized from its children (its cells are not known before their sizes are).
+    /// </summary>
+    private float GetUnsnappedGridStart(XOrY axis, float size)
+    {
+        if (!GetIfParentIsAutoGrid())
+        {
+            return float.NaN;
+        }
+        var grid = EffectiveParentGue!;
+        if (IsMeasuredFromChildren(axis == XOrY.X ? grid.mWidthUnit : grid.mHeightUnit) ||
+            grid.GetAbsoluteFlipHorizontal())
+        {
+            return float.NaN;
+        }
+
+        float originFraction;
+        if (axis == XOrY.X)
+        {
+            originFraction = mXOrigin == HorizontalAlignment.Left ? 0
+                : mXOrigin == HorizontalAlignment.Center ? .5f : 1;
+        }
+        else if (mYOrigin == VerticalAlignment.TextBaseline)
+        {
+            return float.NaN;
+        }
+        else
+        {
+            originFraction = mYOrigin == VerticalAlignment.Top ? 0
+                : mYOrigin == VerticalAlignment.Center ? .5f : 1;
+        }
+
+        GetCellDimensions(GetIndexInPlacedSiblings(), out int xIndex, out int yIndex, out float cellWidth, out float cellHeight);
+        int index = axis == XOrY.X ? xIndex : yIndex;
+        float cellSize = axis == XOrY.X ? cellWidth : cellHeight;
+        float start = index * (cellSize + grid.StackSpacing) + (axis == XOrY.X ? mX : mY) - size * originFraction;
+        switch (axis == XOrY.X ? mXUnits : mYUnits)
+        {
+            case GeneralUnitType.PixelsFromSmall:
+                return start;
+            case GeneralUnitType.PixelsFromMiddle:
+                return start + cellSize / 2f;
+            case GeneralUnitType.PixelsFromLarge:
+                return start + cellSize;
+            default:
+                return float.NaN;
+        }
+    }
+
+    /// <summary>
     /// Records the unrounded position on one axis and returns the position to give the renderable.
     /// </summary>
     private float SnapPosition(float position, XOrY axis)
@@ -295,7 +350,19 @@ public partial class GraphicalUiElement
         {
             _unsnappedY = position;
         }
-        return _isSnapSkippedForRotation ? position : RoundToWholePixel(position);
+        if (_isSnapSkippedForRotation)
+        {
+            return position;
+        }
+
+        float size = axis == XOrY.X ? _unsnappedWidth : _unsnappedHeight;
+        float gridStart = GetUnsnappedGridStart(axis, size);
+        if (!float.IsNaN(gridStart))
+        {
+            // The same edge the size was measured from.
+            position = IsReversedByParentOn(axis) ? GetReverseMirrorSize(axis) - gridStart - size : gridStart;
+        }
+        return RoundToWholePixel(position);
     }
 
     /// <summary>
