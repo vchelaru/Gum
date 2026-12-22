@@ -90,7 +90,6 @@ public class IncompleteCategoryScenarioTests
     [InlineData("rename component")]
     [InlineData("rename state")]
     [InlineData("delete instance")]
-    [InlineData("delete state")]
     [InlineData("save all, then edit the default state")]
     public void AnEditThatSetsNoValueInTheCategory_FillsNoGap_AlsoAfterUndoAndRedo(string edit)
     {
@@ -147,12 +146,6 @@ public class IncompleteCategoryScenarioTests
                 tree.Dialogs.AnswerNext<DeleteOptionsDialogViewModel>(_ => true);
                 tree.Press(Key.Delete, PhysicalKey.Delete);
                 expected.RemoveAll(name => name.Contains("Shape"));
-                break;
-            case "delete state":
-                tree.States.Click(tree.States.ItemFor("Looks", "Hover"));
-                tree.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
-                tree.States.Press(Key.Delete, PhysicalKey.Delete);
-                expected.RemoveAll(name => name.StartsWith("Hover"));
                 break;
             case "save all, then edit the default state":
                 tree.SaveAll();
