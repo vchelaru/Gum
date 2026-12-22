@@ -2,6 +2,7 @@ using System;
 using Gum.DataTypes;
 using Gum.GueDeriving;
 using Gum.Wireframe;
+using MonoGameGum.TestsCommon;
 using RenderingLibrary;
 using Shouldly;
 using Xunit;
@@ -341,11 +342,10 @@ public class GlobalSuspensionFlushTests : BaseTestClass
         Gum.GumService.Default.ResumeLayout();
         GraphicalUiElement.EndAbandonedLayoutSuspension();
         int flushesBefore = GraphicalUiElement.DeferredLayoutFlushCount;
-        long bytesBefore = GC.GetAllocatedBytesForCurrentThread();
 
-        GraphicalUiElement.EndAbandonedLayoutSuspension();
+        AllocationResult result = AllocationMeasurer.Measure(GraphicalUiElement.EndAbandonedLayoutSuspension);
 
-        (GC.GetAllocatedBytesForCurrentThread() - bytesBefore).ShouldBe(0);
+        result.TotalBytes.ShouldBe(0);
         GraphicalUiElement.DeferredLayoutFlushCount.ShouldBe(flushesBefore);
     }
 
