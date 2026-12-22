@@ -503,6 +503,67 @@ public class IncompleteCategoryScenarioTests
     }
 
     // The canvas needs a graphics device, which CI's Linux job lacks, so each case also runs without one.
+    // gumcli edit does the same (EditIncompleteCategoryTests.AFilledSelector_KeepsTheValuesTheStateShows).
+    [AvaloniaTheory]
+    [InlineData("A", "Width", false)]
+    [InlineData("A", "Width", true)]
+    [InlineData("B", "Width", false)]
+    [InlineData("B", "Width", true)]
+    [InlineData("B", "ModeState", false)]
+    [InlineData("B", "ModeState", true)]
+    public void AFilledSelector_KeepsTheValuesTheStateShows(string editedState, string variable, bool onCanvas)
+    {
+        using IDisposable harness = OpenTree(onCanvas, out ProjectTreeHarness tree, out CanvasHarness? canvas);
+        ComponentSave leaf = tree.Project.AddComponent("Leaf", "Container");
+        StateSaveCategory mode = tree.Project.AddCategory(leaf, "Mode");
+        tree.Project.AddState(leaf, mode, "Bright");
+        tree.Project.AddState(leaf, mode, "Dim").SetValue("Width", 372f, "float");
+        StateSaveCategory style = tree.Project.AddCategory(leaf, "Style");
+        tree.Project.AddState(leaf, style, "Off");
+        tree.Project.AddState(leaf, style, "On").SetValue("Width", 349f, "float");
+        ComponentSave host = tree.Project.AddComponent("Host", "Container");
+        InstanceSave one = tree.Project.AddInstance(host, "One", "Leaf");
+        InstanceSave two = tree.Project.AddInstance(host, "Two", "Leaf");
+        host.GetDefaultStateOrThrow().SetValue("Two.StyleState", "On", "Style");
+        bool setsSelector = variable == "ModeState";
+        if (!setsSelector)
+        {
+            host.GetDefaultStateOrThrow().SetValue("Two.Width", 439f, "float");
+        }
+        StateSaveCategory looks = tree.Project.AddCategory(host, "Looks");
+        StateSave a = tree.Project.AddState(host, looks, "A");
+        tree.Project.AddState(host, looks, "B");
+        // Set last, because adding a state would fill it.
+        a.SetValue("Two.StyleState", "Off", "Style");
+        tree.SaveAll();
+        tree.Click(tree.NodeFor(host));
+        AssertBShows(setsSelector ? 349f : 439f);
+        tree.States.Click(tree.States.ItemFor("Looks", editedState));
+        tree.Click(tree.NodeFor(setsSelector ? two : one));
+
+        if (setsSelector)
+        {
+            tree.Grid.PickComboItem("ModeState", "Dim");
+        }
+        else
+        {
+            tree.Grid.TypeAndEnter("Width", "829");
+        }
+
+        float expected = setsSelector ? 372f : 439f;
+        StateSave b = tree.Grid.ReadSaved(host).Categories.Single().States[1];
+        b.GetVariableSave("Two.StyleState").ShouldNotBeNull().Value.ShouldBe("On");
+        b.GetVariableSave("Two.Width").ShouldNotBeNull().Value.ShouldBe(expected);
+        tree.Click(tree.NodeFor(host));
+        AssertBShows(expected);
+
+        void AssertBShows(float width)
+        {
+            tree.States.Click(tree.States.ItemFor("Looks", "B"));
+            canvas?.Wireframe.RootGue!.GetGraphicalUiElementByName("Two")!.Width.ShouldBe(width);
+        }
+    }
+
     private static IDisposable OpenTree(bool onCanvas, out ProjectTreeHarness tree, out CanvasHarness? canvas)
     {
         if (!onCanvas)

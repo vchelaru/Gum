@@ -253,6 +253,46 @@ public class EditIncompleteCategoryTests : BaseTestClass
         LoadHostStates(projectPath).Select(state => state.GetValue("One.Height")).ShouldBe(new object?[] { 64f, 33f });
     }
 
+    // B gets a copy of the Default state's selector, which on its own would beat the plain value B showed until then.
+    // The tool does the same (IncompleteCategoryScenarioTests.AFilledSelector_KeepsTheValuesTheStateShows).
+    [Theory]
+    [InlineData("A", "X", "5", 439f)]
+    [InlineData("B", "X", "5", 439f)]
+    [InlineData("B", "Two.ModeState", "\"Dim\"", 372f)]
+    public void AFilledSelector_KeepsTheValuesTheStateShows(string editedState, string variable, string value, float expectedWidth)
+    {
+        string projectPath = Path.Combine(TempDirectory, "MyProject", "MyProject.gumx");
+        CliTestHelper.Run("new", projectPath, "--template", "empty").ExitCode.ShouldBe(0);
+        string defaultWidth = variable == "X" ? """{ "op": "setVariable", "element": "Host", "name": "Two.Width", "value": 439 },""" : "";
+        Edit(projectPath, $$"""
+            { "op": "addComponent", "name": "Leaf" },
+            { "op": "addCategory", "element": "Leaf", "name": "Mode" },
+            { "op": "addState", "element": "Leaf", "category": "Mode", "name": "Bright" },
+            { "op": "addState", "element": "Leaf", "category": "Mode", "name": "Dim" },
+            { "op": "setVariable", "element": "Leaf", "category": "Mode", "state": "Dim", "name": "Width", "value": 372 },
+            { "op": "addCategory", "element": "Leaf", "name": "Style" },
+            { "op": "addState", "element": "Leaf", "category": "Style", "name": "Off" },
+            { "op": "addState", "element": "Leaf", "category": "Style", "name": "On" },
+            { "op": "setVariable", "element": "Leaf", "category": "Style", "state": "On", "name": "Width", "value": 349 },
+            { "op": "addComponent", "name": "Host" },
+            { "op": "addInstance", "element": "Host", "name": "Two", "type": "Leaf" },
+            {{defaultWidth}}
+            { "op": "setVariable", "element": "Host", "name": "Two.StyleState", "value": "On" },
+            { "op": "addCategory", "element": "Host", "name": "Looks" },
+            { "op": "addState", "element": "Host", "category": "Looks", "name": "A" },
+            { "op": "addState", "element": "Host", "category": "Looks", "name": "B" }
+            """);
+        GumProjectSave project = new ProjectLoader().Load(projectPath).Project!;
+        project.Components.Single(component => component.Name == "Host").Categories.Single().States[0].SetValue("Two.StyleState", "Off", "Style");
+        project.Save(projectPath, saveElements: true);
+
+        Edit(projectPath, $$"""{ "op": "setVariable", "element": "Host", "category": "Looks", "state": "{{editedState}}", "name": "{{variable}}", "value": {{value}} }""");
+
+        StateSave b = LoadHostStates(projectPath)[1];
+        b.GetVariableSave("Two.StyleState").ShouldNotBeNull().Value.ShouldBe("On");
+        b.GetVariableSave("Two.Width").ShouldNotBeNull().Value.ShouldBe(expectedWidth);
+    }
+
     // Mid exposes its icon's selector: the icon's Big state sets the icon's Height, not Mid's.
     [Fact]
     public void AnExposedSelectorOfAnInnerInstance_DoesNotGiveTheInstanceTheInnerValue_InAFill()

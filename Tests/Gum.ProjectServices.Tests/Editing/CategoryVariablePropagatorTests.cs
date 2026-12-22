@@ -210,6 +210,61 @@ public class CategoryVariablePropagatorTests : BaseTestClass
         category.States[0].GetValue("Caption.Height").ShouldBe(44f);
     }
 
+    // Big's own ModeState gives the inner instance 50; the Default state's ToneState would replace that with 44.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void CompleteEditedCategories_SelectorThatWouldChangeAnInnerValue_IsFilledOnlyWhenTheValueCanBeKept(bool isExposed)
+    {
+        EditingTestProject.AddComponent(Project, "Leaf").DefaultState!.SetValue("Height", 20f, "float");
+        ComponentSave mid = EditingTestProject.AddComponent(Project, "Mid");
+        EditingTestProject.AddInstance(mid, "Inner", "Leaf");
+        if (isExposed)
+        {
+            mid.DefaultState!.Variables.Add(new VariableSave { Name = "Inner.Height", ExposedAsName = "InnerHeight", Type = "float" });
+        }
+        mid.DefaultState!.SetValue("Width", 5f, "float");
+        EditingTestProject.AddCategory(mid, "Mode", "Dim").States[0].SetValue("Inner.Height", 50f, "float");
+        EditingTestProject.AddCategory(mid, "Tone", "Low", "High").States[1].SetValue("Inner.Height", 44f, "float");
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+        EditingTestProject.AddInstance(hud, "One", "Mid");
+        hud.DefaultState!.SetValue("One.ToneState", "High", "Tone");
+        StateSaveCategory category = EditingTestProject.AddCategory(hud, "Size", "Normal", "Big");
+        category.States[0].SetValue("One.ToneState", "Low", "Tone");
+        category.States[1].SetValue("One.ModeState", "Dim", "Mode");
+        ElementSave before = hud.Clone();
+        category.States[1].SetValue("One.Width", 9f, "float");
+
+        new CategoryVariablePropagator().CompleteEditedCategories(hud, before);
+
+        category.States[1].GetVariableSave("One.InnerHeight")?.Value.ShouldBe(isExposed ? 50f : null);
+        (category.States[1].GetVariableSave("One.InnerHeight") != null).ShouldBe(isExposed);
+        (category.States[1].GetVariableSave("One.ToneState") != null).ShouldBe(isExposed);
+    }
+
+    // Normal's StyleState gets the first state, On. Big sets Height, so Normal keeps its 20 as a fill of Height would.
+    [Fact]
+    public void PropagateVariablesInCategory_UnsetSelector_KeepsTheValueOfAVariableTheCategorySets()
+    {
+        ComponentSave leaf = EditingTestProject.AddComponent(Project, "Leaf");
+        leaf.DefaultState!.SetValue("Height", 20f, "float");
+        leaf.DefaultState!.SetValue("Width", 5f, "float");
+        leaf.DefaultState!.Variables.Add(new VariableSave { Name = "StyleState", Type = "Style", SetsValue = true });
+        StateSave on = EditingTestProject.AddCategory(leaf, "Style", "On", "Off").States[0];
+        on.SetValue("Height", 44f, "float");
+        on.SetValue("Width", 6f, "float");
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+        EditingTestProject.AddInstance(hud, "One", "Leaf");
+        StateSaveCategory category = EditingTestProject.AddCategory(hud, "Size", "Normal", "Big");
+        category.States[1].SetValue("One.Height", 30f, "float");
+        category.States[1].SetValue("One.StyleState", "Off", "Style");
+
+        new CategoryVariablePropagator().PropagateVariablesInCategory("One.StyleState", hud, category.States);
+
+        category.States[0].Variables.Select(variable => (variable.Name, variable.Value))
+            .ShouldBe(new (string, object?)[] { ("One.Height", 20f), ("One.StyleState", "On") }, ignoreOrder: true);
+    }
+
     // The first state of an unset selector, or a value from inside the type, could change what the state shows.
     [Fact]
     public void CompleteEditedCategories_ValuesTheEditDidNotSetAndThatCannotBeTold_AreLeftOut()
