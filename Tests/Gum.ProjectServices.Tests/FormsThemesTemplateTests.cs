@@ -331,6 +331,37 @@ public class FormsThemesTemplateTests
         }
     }
 
+    // Instances list only the exposures declared in the default state, so an exposure stored only in a
+    // category state never reaches an instance and blocks exposing the variable again (#9447).
+    [Theory]
+    [MemberData(nameof(TemplateFolders))]
+    public void CategoryStateExposures_ShouldAlsoBeDeclaredInTheDefaultState(string templateFolder)
+    {
+        StandardElementsManager.Self.Initialize();
+        GumProjectSave project = LoadTemplate(templateFolder);
+
+        List<string> missing = new List<string>();
+        foreach (ElementSave element in project.Components.Cast<ElementSave>().Concat(project.Screens))
+        {
+            StateSave defaultState = element.DefaultState!;
+            foreach (StateSaveCategory category in element.Categories)
+            {
+                foreach (StateSave state in category.States)
+                {
+                    foreach (VariableSave variable in state.Variables.Where(v => !string.IsNullOrEmpty(v.ExposedAsName)))
+                    {
+                        if (defaultState.GetVariableSave(variable.Name)?.ExposedAsName != variable.ExposedAsName)
+                        {
+                            missing.Add($"{element.Name} {category.Name}/{state.Name}: {variable.Name} as {variable.ExposedAsName}");
+                        }
+                    }
+                }
+            }
+        }
+
+        missing.ShouldBeEmpty();
+    }
+
     private static GumProjectSave LoadTemplate(string templateFolder) =>
         new ProjectLoader().Load(Path.Combine(GetTemplateDir(templateFolder), "GumProject.gumx")).Project!;
 

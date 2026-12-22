@@ -246,6 +246,25 @@ public partial class GraphicalUiElement
         }
     }
 
+    /// <summary>
+    /// Ends a <see cref="SuspendAllLayout"/> that was never resumed because the caller cleared
+    /// <see cref="IsAllLayoutSuspended"/> directly: runs the work it recorded and stops recording. Otherwise
+    /// the record would keep every element deferred later alive. Called by each service's Update, and does
+    /// nothing while layout is suspended.
+    /// </summary>
+    internal static void EndAbandonedLayoutSuspension()
+    {
+        if (IsAllLayoutSuspended)
+        {
+            return;
+        }
+        s_allLayoutSuspensions?.Clear();
+        if (s_globallyDeferred != null)
+        {
+            RunDeferredLayout(flushRoot: null, keepRecording: false);
+        }
+    }
+
     // Returns whether an outer suspension was already recording. That happens when its flag was cleared for a
     // while, as GumSKElement.ForceGumLayout does.
     private static bool StartRecordingDeferredLayout()
