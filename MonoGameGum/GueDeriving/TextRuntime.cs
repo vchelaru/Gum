@@ -2292,8 +2292,9 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
 #endif
 
     /// <summary>
-    /// Returns the index of the character at the specified screen position. This returns the index
-    /// within the WrappedText, so to index in, you need to loop through each line.
+    /// Returns the caret position nearest the specified screen position, the same as passing
+    /// <see cref="TextHitMode.NearestCaretPosition"/>. This returns the index within the WrappedText, so to
+    /// index in, you need to loop through each line.
     /// </summary>
     /// <param name="screenX">The screen x position, usually obtained by Cursor.XRespectingGumZoomAndBounds()</param>
     /// <param name="screenY">The screen y position, usually obtained by Cursor.YRespectingGumZoomAndBounds()</param>
@@ -2301,10 +2302,20 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     public int GetCharacterIndexAtPosition(float screenX, float screenY) => ContainedText.GetCharacterIndexAtPosition(screenX, screenY);
 
     /// <summary>
+    /// Returns the index of the character at the specified screen position, within the WrappedText.
+    /// </summary>
+    /// <param name="screenX">The screen x position, usually obtained by Cursor.XRespectingGumZoomAndBounds()</param>
+    /// <param name="screenY">The screen y position, usually obtained by Cursor.YRespectingGumZoomAndBounds()</param>
+    /// <param name="mode">Whether to return the character under the point (or -1) or the nearest caret position.</param>
+    /// <returns>The index in the WrappedText, or -1 when <see cref="TextHitMode.CharacterUnderPoint"/> finds no character</returns>
+    public int GetCharacterIndexAtPosition(float screenX, float screenY, TextHitMode mode) =>
+        ContainedText.GetCharacterIndexAtPosition(screenX, screenY, mode);
+
+    /// <summary>
     /// Returns the BBCode tag named <paramref name="tagName"/> that contains the character at
     /// <paramref name="index"/>, or null if there is none. The index is in the text as displayed (BBCode
-    /// removed), the same index <see cref="GetCharacterIndexAtPosition"/> returns, so the two combine to
-    /// find the tag under the cursor: <c>text.GetTagAtIndex("Link", text.GetCharacterIndexAtPosition(x, y))</c>.
+    /// removed), the same index <see cref="GetCharacterIndexAtPosition(float, float, TextHitMode)"/> returns, so the two combine to
+    /// find the tag under the cursor: <c>text.GetTagAtIndex("Link", text.GetCharacterIndexAtPosition(x, y, TextHitMode.CharacterUnderPoint))</c>.
     /// </summary>
     /// <remarks>
     /// If tags of the same name are nested, the innermost one is returned. Only tags the parser

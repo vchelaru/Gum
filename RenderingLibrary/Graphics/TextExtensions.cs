@@ -1,4 +1,5 @@
 ﻿using Gum.Graphics;
+using Gum.Wireframe;
 using RenderingLibrary.Content;
 using RenderingLibrary.Math;
 using System;
@@ -38,42 +39,51 @@ public static class TextExtensions
     /// <param name="textInstance">The text to hit test.</param>
     /// <param name="screenX">The screen x position, usually obtained by Cursor.XRespectingGumZoomAndBounds().</param>
     /// <param name="screenY">The screen y position, usually obtained by Cursor.YRespectingGumZoomAndBounds().</param>
-    public static int GetCharacterIndexAtPosition(this Text textInstance, float screenX, float screenY)
+    public static int GetCharacterIndexAtPosition(this Text textInstance, float screenX, float screenY) =>
+        GetCharacterIndexAtPosition(textInstance, screenX, screenY, TextHitMode.NearestCaretPosition);
+
+    /// <inheritdoc cref="GetCharacterIndexAtPosition(Text, float, float)"/>
+    /// <param name="textInstance">The text to hit test.</param>
+    /// <param name="screenX">The screen x position, usually obtained by Cursor.XRespectingGumZoomAndBounds()</param>
+    /// <param name="screenY">The screen y position, usually obtained by Cursor.YRespectingGumZoomAndBounds()</param>
+    /// <param name="mode">Whether to return the character under the point (or -1) or the nearest caret position.</param>
+    public static int GetCharacterIndexAtPosition(this Text textInstance, float screenX, float screenY, TextHitMode mode)
     {
         TextHitTesting.UnrotatePoint(textInstance, ref screenX, ref screenY);
 
         IFormsText formsText = textInstance;
-        var topOfText = textInstance.GetAbsoluteTop() + TextHitTesting.GetVerticalAlignmentOffset(
+        float topOfText = textInstance.GetAbsoluteTop() + TextHitTesting.GetVerticalAlignmentOffset(
             textInstance.VerticalAlignment, textInstance.EffectiveHeight, textInstance.WrappedTextHeight);
+        float xOffset = screenX - textInstance.GetAbsoluteLeft();
+        float yOffset = screenY - topOfText;
 
         // Widths come from the styled overload, so a line with [FontScale]/[FontSize]/[Font] runs is placed
         // and hit tested at the sizes it is drawn at (#8321).
-        return TextHitTesting.GetIndexInWrappedLines(
-            textInstance.WrappedText,
-            screenX - textInstance.GetAbsoluteLeft(),
-            screenY - topOfText,
-            formsText.GetDrawnLineTop,
-            (startOfLine, lineText) => TextHitTesting.GetHorizontalAlignmentOffset(textInstance.HorizontalAlignment, textInstance.EffectiveWidth,
-                textInstance.MeasureDrawnString(lineText, startOfLine, HorizontalMeasurementStyle.TrimRight)),
-            (cursorOffset, startOfLine, lineText) => GetIndex(textInstance, cursorOffset, startOfLine, lineText));
+        Func<int, string, float> getLineXOffset = (startOfLine, lineText) => TextHitTesting.GetHorizontalAlignmentOffset(
+            textInstance.HorizontalAlignment, textInstance.EffectiveWidth,
+            textInstance.MeasureDrawnString(lineText, startOfLine, HorizontalMeasurementStyle.TrimRight));
+
+        return mode == TextHitMode.NearestCaretPosition
+            ? TextHitTesting.GetIndexInWrappedLines(textInstance.WrappedText, xOffset, yOffset, formsText.GetDrawnLineTop, getLineXOffset,
+                (cursorOffset, startOfLine, lineText) => TextHitTesting.GetIndexInLine(lineText, cursorOffset, GetAdvances(textInstance, startOfLine)))
+            : TextHitTesting.GetCharacterInWrappedLines(textInstance.WrappedText, xOffset, yOffset, formsText.GetDrawnLineTop, getLineXOffset,
+                (cursorOffset, startOfLine, lineText) => TextHitTesting.GetCharacterInLine(lineText, cursorOffset, GetAdvances(textInstance, startOfLine)),
+                textInstance.MaxLettersToShow);
     }
 
-    private static int GetIndex(Text textInstance, float cursorOffset, int startOfLine, string? textToUse)
+    private static Func<string, int, int, float> GetAdvances(Text textInstance, int startOfLine)
     {
 #if !RAYLIB
         if (textInstance.InlineVariables.Count == 0)
         {
-            return TextHitTesting.GetIndexInLine(textToUse, cursorOffset, textInstance.GetDrawnCharacterAdvance, textInstance.GetDrawnKerning);
+            return TextHitTesting.SumAdvances(textInstance.GetDrawnCharacterAdvance, textInstance.GetDrawnKerning);
         }
 #endif
         // A character's advance is the growth of the drawn prefix: raylib has no per-character advance, and
         // a styled line's advance depends on the run each character is in.
-        return TextHitTesting.GetIndexInLine(
-            textToUse,
-            cursorOffset,
-            (line, start, length) =>
-                textInstance.MeasureDrawnString(line.Substring(0, start + length), startOfLine, HorizontalMeasurementStyle.Full)
-                - textInstance.MeasureDrawnString(line.Substring(0, start), startOfLine, HorizontalMeasurementStyle.Full));
+        return (line, start, length) =>
+            textInstance.MeasureDrawnString(line.Substring(0, start + length), startOfLine, HorizontalMeasurementStyle.Full)
+            - textInstance.MeasureDrawnString(line.Substring(0, start), startOfLine, HorizontalMeasurementStyle.Full);
     }
 
     public static void GetLineNumber(this Text textInstance, int absoluteCharacterIndex, out int lineNumber, out int absoluteStartOfLine, out int relativeIndexOnLine)

@@ -94,29 +94,56 @@ internal static class TextHitTesting
     public static int GetIndexInLine(string? text, float cursorOffset, Func<string, int, int, float> getAdvance)
     {
         text ??= string.Empty;
-        int index = text.Length;
+        int start = FindCharacterInLine(text, cursorOffset, getAdvance, out int characterLength, out bool isPastMiddle);
+        if (start < 0)
+        {
+            return text.Length;
+        }
+        return isPastMiddle ? start + characterLength : start;
+    }
+
+    /// <summary>
+    /// The start of the first character in <paramref name="text"/> that ends past <paramref name="cursorOffset"/>,
+    /// or -1 when the offset is past the end of the line. An offset left of the line gives the first character.
+    /// </summary>
+    private static int FindCharacterInLine(string text, float cursorOffset, Func<string, int, int, float> getAdvance,
+        out int characterLength, out bool isPastMiddle)
+    {
         float distanceMeasuredSoFar = 0;
 
-        for (int i = 0; i < text.Length;)
+        for (int i = 0; i < text.Length; i += characterLength)
         {
-            int characterLength = IsSurrogatePairAt(text, i) ? 2 : 1;
+            characterLength = IsSurrogatePairAt(text, i) ? 2 : 1;
             float advance = getAdvance(text, i, characterLength);
 
             distanceMeasuredSoFar += advance;
 
-            // This should find which side of the character you're closest to, but for now it's good enough...
             if (distanceMeasuredSoFar > cursorOffset)
             {
-                float halfwayPoint = distanceMeasuredSoFar - (advance / 2.0f);
-                index = halfwayPoint > cursorOffset ? i : i + characterLength;
-                break;
+                isPastMiddle = distanceMeasuredSoFar - (advance / 2.0f) <= cursorOffset;
+                return i;
             }
-
-            i += characterLength;
         }
 
-        return index;
+        characterLength = 0;
+        isPastMiddle = false;
+        return -1;
     }
+
+    /// <summary>
+    /// Returns the index in <paramref name="text"/> of the character drawn at <paramref name="cursorOffset"/>, or
+    /// -1 when the offset is left or right of the line.
+    /// </summary>
+    /// <inheritdoc cref="GetIndexInLine(string?, float, Func{string, int, int, float})" path="/param"/>
+    public static int GetCharacterInLine(string? text, float cursorOffset, Func<string, int, int, float> getAdvance) =>
+        cursorOffset < 0 ? -1 : FindCharacterInLine(text ?? string.Empty, cursorOffset, getAdvance, out _, out _);
+
+    /// <summary>
+    /// Whether the character at <paramref name="index"/> is drawn: not a line break, and revealed by
+    /// <paramref name="maxLettersToShow"/>.
+    /// </summary>
+    public static bool IsCharacterDrawn(char character, int index, int? maxLettersToShow) =>
+        !MandatoryLineBreak.IsBreak(character) && (maxLettersToShow == null || index < maxLettersToShow.Value);
 
     /// <inheritdoc cref="GetIndexInLine(string?, float, Func{string, int, int, float})"/>
     /// <param name="text">The line.</param>
@@ -126,7 +153,14 @@ internal static class TextHitTesting
     /// first character's advance so each character starts where it is drawn; null when the font has no kerning.</param>
     public static int GetIndexInLine(string? text, float cursorOffset, Func<char, float> getCharacterAdvance,
         Func<char, char, float>? getKerning = null) =>
-        GetIndexInLine(text, cursorOffset, (line, start, length) =>
+        GetIndexInLine(text, cursorOffset, SumAdvances(getCharacterAdvance, getKerning));
+
+    /// <summary>
+    /// The drawn advance of a run of characters from per-character advances, including the kerning to the next one.
+    /// </summary>
+    public static Func<string, int, int, float> SumAdvances(Func<char, float> getCharacterAdvance,
+        Func<char, char, float>? getKerning = null) =>
+        (line, start, length) =>
         {
             float advance = 0;
             for (int i = 0; i < length; i++)
@@ -139,7 +173,7 @@ internal static class TextHitTesting
                 advance += getKerning(line[next - 1], line[next]);
             }
             return advance;
-        });
+        };
 
     /// <summary>
     /// Returns the index into the concatenation of <paramref name="lines"/> nearest a point given
@@ -180,17 +214,7 @@ internal static class TextHitTesting
         Func<float, int, string, int> getIndexInLine)
     {
         int index = 0;
-        int lineOn = 0;
-        while (lineOn < lines.Count - 1 && getLineTop(lineOn + 1) <= cursorYOffset)
-        {
-            lineOn++;
-        }
-
-        int startOfLine = 0;
-        for (int line = 0; line < lineOn; line++)
-        {
-            startOfLine += lines[line].Length;
-        }
+        int lineOn = FindLine(lines, cursorYOffset, getLineTop, out int startOfLine);
 
         if (lineOn < lines.Count)
         {
@@ -214,5 +238,53 @@ internal static class TextHitTesting
         }
 
         return startOfLine + index;
+    }
+
+    // The line at a y offset, clamped to the first and last lines.
+    private static int FindLine(List<string> lines, float cursorYOffset, Func<int, float> getLineTop, out int startOfLine)
+    {
+        startOfLine = 0;
+        int lineOn = 0;
+        while (lineOn < lines.Count - 1 && getLineTop(lineOn + 1) <= cursorYOffset)
+        {
+            startOfLine += lines[lineOn].Length;
+            lineOn++;
+        }
+        return lineOn;
+    }
+
+    /// <summary>
+    /// Returns the index into the concatenation of <paramref name="lines"/> of the character drawn at a point given
+    /// relative to the top-left of the first line, or -1 when the point is over no drawn character.
+    /// </summary>
+    /// <param name="lines">The wrapped lines, as drawn.</param>
+    /// <param name="cursorXOffset">The point's x offset from the text's left edge.</param>
+    /// <param name="cursorYOffset">The point's y offset from the top of the first line.</param>
+    /// <param name="getLineTop">The distance from the top of the first line to the top of a line.</param>
+    /// <param name="getLineXOffset">The horizontal alignment offset of a line, given the index of its first
+    /// character in the concatenated lines and its text.</param>
+    /// <param name="getIndexInLine">The character in a line at an x offset from the line's start, or -1.</param>
+    /// <param name="maxLettersToShow">The typewriter limit; a character it hides is not found.</param>
+    public static int GetCharacterInWrappedLines(
+        List<string> lines,
+        float cursorXOffset,
+        float cursorYOffset,
+        Func<int, float> getLineTop,
+        Func<int, string, float> getLineXOffset,
+        Func<float, int, string, int> getIndexInLine,
+        int? maxLettersToShow)
+    {
+        if (lines.Count == 0 || cursorYOffset < 0 || cursorYOffset >= getLineTop(lines.Count))
+        {
+            return -1;
+        }
+
+        int lineOn = FindLine(lines, cursorYOffset, getLineTop, out int startOfLine);
+        string lineText = lines[lineOn];
+        int indexInLine = getIndexInLine(cursorXOffset - getLineXOffset(startOfLine, lineText), startOfLine, lineText);
+
+        return indexInLine >= 0 && IsCharacterDrawn(lineText[indexInLine], startOfLine + indexInLine, maxLettersToShow)
+            ? startOfLine + indexInLine
+            : -1;
     }
 }
