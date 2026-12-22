@@ -280,6 +280,46 @@ public class IncompleteCategoryScenarioTests
         });
     }
 
+    [Fact]
+    public void DraggingAPolygonPoint_FillsTheOtherPolygonsPoints_ButAnnouncesOnlyTheDraggedOne()
+    {
+        Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);
+        CanvasHarness.OnUiThread(() =>
+        {
+            using CanvasHarness canvas = new CanvasHarness();
+            ComponentSave button = canvas.Project.AddComponent("Button");
+            InstanceSave dragged = canvas.AddInstance(button, "Dragged", "Polygon", x: 100, y: 100);
+            canvas.AddInstance(button, "Other", "Polygon", x: 300, y: 300);
+            StateSaveCategory looks = canvas.Project.AddCategory(button, "Looks");
+            StateSave pressed = canvas.Project.AddState(button, looks, "Pressed");
+            canvas.Project.AddState(button, looks, "Hover");
+            VariableListSave<Vector2> points = new VariableListSave<Vector2> { Name = "Other.Points", Type = "Vector2" };
+            points.Value.AddRange(new[] { new Vector2(0, 0), new Vector2(9, 0), new Vector2(0, 9), new Vector2(0, 0) });
+            pressed.VariableLists.Add(points);
+            canvas.Tree.SaveAll();
+            canvas.Tree.Click(canvas.Tree.NodeFor(dragged));
+            canvas.Tree.States.Click(canvas.Tree.States.ItemFor("Looks", "Hover"));
+            canvas.Tree.Click(canvas.Tree.NodeFor(dragged));
+            List<string> announced = new List<string>();
+            void Record(ElementSave? element, InstanceSave? instance, string name, object? oldValue, bool isFullCommit) =>
+                announced.Add($"{instance?.Name}.{name}");
+            canvas.Plugin.VariableSet += Record;
+            try
+            {
+                // The standard polygon is a 32 pixel square; this is its bottom right corner.
+                canvas.Drag(canvas.WindowPointOf(132, 132), canvas.WindowPointOf(152, 142));
+            }
+            finally
+            {
+                canvas.Plugin.VariableSet -= Record;
+            }
+
+            StateSave hover = canvas.SavedElement(button).Categories.Single().States[1];
+            hover.VariableLists.Select(list => list.Name).ShouldBe(new[] { "Dragged.Points", "Other.Points" }, ignoreOrder: true, canvas.Describe());
+            announced.Distinct().ShouldBe(new[] { "Dragged.Points" });
+        });
+    }
+
     // Looks: Pressed sets Width and the polygon's points, Hover sets Height, so each misses what the other sets.
     private static ComponentSave AddButtonWithIncompleteCategory(ProjectTreeHarness tree)
     {
