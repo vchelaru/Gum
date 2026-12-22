@@ -117,6 +117,7 @@ public class FontCacheLogic
         }
         else
         {
+            _fontManager.ForgetFailedFonts();
             DateTime before = DateTime.Now;
             int generatedCount = await _fontManager.CreateAllMissingFontFiles(gumProjectSave, forceRecreate: forceRecreate);
             DateTime after = DateTime.Now;

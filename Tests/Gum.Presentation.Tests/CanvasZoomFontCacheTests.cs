@@ -124,9 +124,10 @@ public class CanvasZoomFontCacheTests
 
     private static BitmapFont CreateFont() => new BitmapFont(new Texture2D?[] { null }, Fnt);
 
-    private CanvasZoomFontCache CreateSut(long maxBytes = 100 * SmallestPage, int maxWorkers = 4)
+    private CanvasZoomFontCache CreateSut(long maxBytes = 100 * SmallestPage, int maxWorkers = 4,
+        Func<BitmapFont, IReadOnlyList<string>>? describeTextsOf = null)
     {
-        CanvasZoomFontCache sut = new CanvasZoomFontCache(_maker, _time, _errors.Add, maxBytes, maxWorkers);
+        CanvasZoomFontCache sut = new CanvasZoomFontCache(_maker, _time, _errors.Add, maxBytes, maxWorkers, describeTextsOf);
         sut.IsEnabled = true;
         return sut;
     }
@@ -204,6 +205,7 @@ public class CanvasZoomFontCacheTests
             CreateProject(useFontOversampling: false),
             CreateProject(useFontOversampling: true),
             CreateProject(useFontOversampling: true, FontGeneratorType.BmFont),
+            CreateProject(useFontOversampling: false, FontGeneratorType.BmFont),
         })
         {
             for (int i = 0; i < 100; i++)
@@ -218,6 +220,7 @@ public class CanvasZoomFontCacheTests
             "zoomfont.off the project setting UseFontOversampling is off",
             "zoomfont.on",
             "zoomfont.off the font generator is BmFont, not KernSmith",
+            "zoomfont.off the project setting UseFontOversampling is off, and the font generator is BmFont, not KernSmith",
         });
     }
 
@@ -254,19 +257,42 @@ public class CanvasZoomFontCacheTests
     }
 
     [Fact]
-    public void TheLog_NamesAFontWithNoKnownSource_Once()
+    public void TheLog_NamesEachTextWhoseFontHasNoKnownSource_Once()
     {
         using CapturedToolLog log = new CapturedToolLog();
-        CanvasZoomFontCache sut = CreateSut();
         BitmapFont unknown = CreateFont();
+        List<string> texts = new List<string> { "\"Title\" wants the font file C:/Game/Missing.ttf, which does not exist" };
+        CanvasZoomFontCache sut = CreateSut(describeTextsOf: font => font == unknown ? texts : new List<string>());
 
         Settle(sut, 2, unknown, "Resolution");
         Settle(sut, 3, unknown, "Resolution");
-        Frame(sut, 3, unknown, "Resolution");
+        texts.Add("\"Score\" wants the font file C:/Game/Other.ttf, which does not exist");
+        Settle(sut, 2, unknown, "Resolution");
+        Frame(sut, 2, unknown, "Resolution");
 
-        log.Lines("zoomfont.nosource").Single().ShouldEndWith("has no known source, so it cannot be made larger; it draws \"Resolution\"");
+        log.Lines("zoomfont.nosource").ShouldBe(texts.Select(text => $"zoomfont.nosource {text}; a font with no known source cannot be made larger"));
         log.Lines("zoomfont.zoom").ShouldAllBe(line => line.Contains("1 of 1 text fonts on screen stay enlarged") && line.Contains("(no known source)"));
-        log.Lines("zoomfont.zoom").Length.ShouldBe(2);
+        log.Lines("zoomfont.zoom").Length.ShouldBe(3);
+    }
+
+    [Fact]
+    public void TheLog_HasTheWholeTimeAFontTook_WhenTheZoomChangedAndCameBackMeanwhile()
+    {
+        using CapturedToolLog log = new CapturedToolLog();
+        CanvasZoomFontCache sut = CreateSut();
+        BitmapFont font = AddTextFont(sut, 10);
+        Settle(sut, 2, font);
+        _time.Advance(TimeSpan.FromMilliseconds(100));
+        Frame(sut, 3, font);
+        Frame(sut, 2, font);
+        _time.Advance(TimeSpan.FromMilliseconds(300));
+        _maker.Finish(20);
+
+        Frame(sut, 2, font);
+        Frame(sut, 2, font);
+        Frame(sut, 2, font);
+
+        log.Lines("zoomfont.zoom").ShouldBe(new[] { "zoomfont.zoom 200%: made Arial 20 px in 400 ms, reused none, 0 of 1 text fonts on screen stay enlarged" });
     }
 
     [Fact]

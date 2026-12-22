@@ -2,6 +2,7 @@
 using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.ProjectServices.FontGeneration;
+using Moq;
 using RenderingLibrary.Graphics.Fonts;
 using Shouldly;
 using System;
@@ -1182,28 +1183,28 @@ public class HeadlessFontGenerationServiceTests : BaseTestClass
         generator.GenerateFontCallCount.ShouldBe(2);
     }
 
+    // The old generator can still be working on a font when the user switches to another one.
     [Fact]
-    public void CreateFontIfNecessary_ShouldRetryAtOnce_WhenTheMissingFontFileWasAdded()
+    public async Task CreateFontIfNecessary_ShouldRetryAtOnce_WhenAGenerationFailsAfterForgetFailedFonts()
     {
-        ControllableFontFileGenerator generator = new() { ShouldFail = true };
-        HeadlessFontGenerationService service = new(generator);
-        string fontFile = Path.Combine(Path.GetTempPath(), $"GumAddedFont_{Guid.NewGuid():N}.ttf");
-        BmfcSave bmfcSave = new() { FontName = "Added", FontFile = fontFile, FontSize = 14 };
-        try
-        {
-            service.CreateFontIfNecessary(bmfcSave, projectDirectory: "/tmp/test/", autoSizeFontOutputs: false);
-            service.CreateFontIfNecessary(bmfcSave, projectDirectory: "/tmp/test/", autoSizeFontOutputs: false);
-            generator.GenerateFontCallCount.ShouldBe(1);
+        TaskCompletionSource<GeneralResponse> running = new();
+        Mock<IFontFileGenerator> generator = new();
+        generator.Setup(item => item.GenerateFont(It.IsAny<BmfcSave>(), It.IsAny<string>(), true)).Returns(running.Task);
+        generator.Setup(item => item.GenerateFont(It.IsAny<BmfcSave>(), It.IsAny<string>(), false)).ReturnsAsync(GeneralResponse.SuccessfulResponse);
+        HeadlessFontGenerationService service = new(generator.Object);
+        ScreenSave screen = new() { Name = "Screen" };
+        StateSave state = AddState(screen);
+        SetVar(state, "Font", "Nunito-Regular");
+        SetVar(state, "FontSize", 14);
+        Project.Screens.Add(screen);
+        Task<int> oldGeneration = service.CreateAllMissingFontFiles(Project, "/tmp/test/");
 
-            File.WriteAllText(fontFile, "");
-            service.CreateFontIfNecessary(bmfcSave, projectDirectory: "/tmp/test/", autoSizeFontOutputs: false);
+        service.ForgetFailedFonts();
+        running.SetResult(GeneralResponse.UnsuccessfulWith("the old generator cannot make it"));
+        await oldGeneration;
 
-            generator.GenerateFontCallCount.ShouldBe(2);
-        }
-        finally
-        {
-            File.Delete(fontFile);
-        }
+        BmfcSave sameFont = new() { FontName = "Nunito-Regular", FontSize = 14 };
+        service.CreateFontIfNecessary(sameFont, projectDirectory: "/tmp/test/", autoSizeFontOutputs: false).ShouldBe(FontFileStatus.Ready);
     }
 
     [Fact]

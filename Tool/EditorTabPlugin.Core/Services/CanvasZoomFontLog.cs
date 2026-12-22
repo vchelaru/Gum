@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using Gum.DataTypes;
 using Gum.Diagnostics;
 using RenderingLibrary.Graphics;
@@ -23,21 +22,24 @@ internal sealed class CanvasZoomFontLog
     private readonly Dictionary<BitmapFont, string?> _drawnTextFonts;
     private readonly HashSet<(string Name, float Size)> _drawnZoomFonts;
     private readonly HashSet<(string Name, float Size)> _made;
-    // Fonts with no known source: those the last frame drew, each with a text it drew, and those already written.
-    private readonly Dictionary<BitmapFont, string> _drawnWithoutSource;
-    private readonly ConditionalWeakTable<BitmapFont, object> _writtenWithoutSource;
+    private readonly Func<BitmapFont, IReadOnlyList<string>>? _describeTextsOf;
+    // Fonts with no known source the last frame drew, and the lines already written about such fonts.
+    private readonly HashSet<BitmapFont> _drawnWithoutSource;
+    private readonly HashSet<string> _writtenWithoutSource;
     private bool _isPending;
-    private long? _workStartedAt;
-    private long _workEndedAt;
+    // From the start of the first font in _made to the end of the last one.
+    private long _madeStartedAt;
+    private long _madeEndedAt;
 
-    public CanvasZoomFontLog(TimeProvider timeProvider)
+    public CanvasZoomFontLog(TimeProvider timeProvider, Func<BitmapFont, IReadOnlyList<string>>? describeTextsOf)
     {
         _timeProvider = timeProvider;
+        _describeTextsOf = describeTextsOf;
         _drawnTextFonts = new Dictionary<BitmapFont, string?>();
         _drawnZoomFonts = new HashSet<(string Name, float Size)>();
         _made = new HashSet<(string Name, float Size)>();
-        _drawnWithoutSource = new Dictionary<BitmapFont, string>();
-        _writtenWithoutSource = new ConditionalWeakTable<BitmapFont, object>();
+        _drawnWithoutSource = new HashSet<BitmapFont>();
+        _writtenWithoutSource = new HashSet<string>();
     }
 
     public void TurnedOn()
@@ -51,13 +53,13 @@ internal sealed class CanvasZoomFontLog
     {
         ToolLog.Write("zoomfont.off", detail: reason);
         _isPending = false;
-        ForgetWork();
+        _made.Clear();
     }
 
     public void ZoomChanged()
     {
         _isPending = true;
-        ForgetWork();
+        _made.Clear();
     }
 
     /// <summary>Whether <see cref="WriteSettled"/> has something to write for a zoom that needs no more work.</summary>
@@ -73,22 +75,27 @@ internal sealed class CanvasZoomFontLog
             return;
         }
 
-        foreach ((BitmapFont font, string text) in _drawnWithoutSource)
+        foreach (BitmapFont font in _drawnWithoutSource)
         {
-            if (_writtenWithoutSource.TryAdd(font, text))
+            IReadOnlyList<string> texts = _describeTextsOf?.Invoke(font) ?? Array.Empty<string>();
+            // None when the font only draws a part of a text, set by a tag.
+            foreach (string text in texts.Count > 0 ? texts : new[] { $"a part of a text uses {NameOf(font)}" })
             {
-                ToolLog.Write("zoomfont.nosource", detail: $"{NameOf(font)} has no known source, so it cannot be made larger; it draws \"{text}\"");
+                if (_writtenWithoutSource.Add(text))
+                {
+                    ToolLog.Write("zoomfont.nosource", detail: text + "; a font with no known source cannot be made larger");
+                }
             }
         }
 
         string made = _made.Count == 0 ? "made none"
-            : $"made {Describe(_made)} in {_timeProvider.GetElapsedTime(_workStartedAt ?? _workEndedAt, _workEndedAt).TotalMilliseconds:F0} ms";
+            : $"made {Describe(_made)} in {_timeProvider.GetElapsedTime(_madeStartedAt, _madeEndedAt).TotalMilliseconds:F0} ms";
         (string Name, float Size)[] reused = _drawnZoomFonts.Except(_made).ToArray();
         KeyValuePair<BitmapFont, string?>[] enlarged = _drawnTextFonts.Where(pair => pair.Value != null).ToArray();
         string reasons = string.Join("; ", enlarged.Select(pair => pair.Value == NoSource ? $"{NameOf(pair.Key)} ({NoSource})" : pair.Value));
         ToolLog.Write("zoomfont.zoom", detail: $"{zoom * 100:0.#}%: {made}, reused {(reused.Length == 0 ? "none" : Describe(reused))}, "
             + $"{enlarged.Length} of {_drawnTextFonts.Count} text fonts on screen stay enlarged{(enlarged.Length == 0 ? "" : ": " + reasons)}");
-        ForgetWork();
+        _made.Clear();
     }
 
     /// <summary>Drops what the last frame drew.</summary>
@@ -99,18 +106,28 @@ internal sealed class CanvasZoomFontLog
         _drawnZoomFonts.Clear();
     }
 
-    public void WorkStarted() => _workStartedAt ??= _timeProvider.GetTimestamp();
-
-    public void Made(BmfcSave source, float size)
+    /// <summary>Drops what is known about the fonts, for another project or when they are all made again.</summary>
+    public void ForgetFonts()
     {
+        ForgetFrame();
+        _writtenWithoutSource.Clear();
+    }
+
+    /// <param name="source">What the text's own font was made from.</param>
+    /// <param name="size">The size made.</param>
+    /// <param name="startedAt">The timestamp its work started at, which may be before the current zoom.</param>
+    public void Made(BmfcSave source, float size, long startedAt)
+    {
+        _madeStartedAt = _made.Count == 0 ? startedAt : Math.Min(_madeStartedAt, startedAt);
+        _madeEndedAt = _timeProvider.GetTimestamp();
         _made.Add((NameOf(source), size));
-        WorkEnded();
+        _isPending = true;
     }
 
     public void Failed(BmfcSave source, float size, Exception? exception)
     {
         ToolLog.Write("zoomfont.failed", detail: $"{NameOf(source)} {size:0.#} px: {exception?.ToString() ?? "canceled"}");
-        WorkEnded();
+        _isPending = true;
     }
 
     public void SizeLimited(BmfcSave source, float size, float made, long bytes, long room)
@@ -121,10 +138,10 @@ internal sealed class CanvasZoomFontLog
         _isPending = true;
     }
 
-    public void DrawnWithoutSource(BitmapFont font, string text)
+    public void DrawnWithoutSource(BitmapFont font)
     {
         _drawnTextFonts.TryAdd(font, NoSource);
-        _drawnWithoutSource.TryAdd(font, text);
+        _drawnWithoutSource.Add(font);
     }
 
     /// <param name="font">The text's own font.</param>
@@ -157,18 +174,6 @@ internal sealed class CanvasZoomFontLog
         }
     }
 
-    private void WorkEnded()
-    {
-        _workEndedAt = _timeProvider.GetTimestamp();
-        _isPending = true;
-    }
-
-    private void ForgetWork()
-    {
-        _made.Clear();
-        _workStartedAt = null;
-    }
-
     private static bool Is100Percent(float zoom) => Math.Abs(zoom - 1) < 1e-4f;
 
     private static string Describe(IEnumerable<(string Name, float Size)> fonts) => string.Join(", ", fonts
@@ -183,15 +188,6 @@ internal sealed class CanvasZoomFontLog
         string name = string.IsNullOrEmpty(source.FontFile) ? source.FontName : Path.GetFileName(source.FontFile);
         return name + (source.IsBold ? " bold" : "") + (source.IsItalic ? " italic" : "");
     }
-
-    /// <summary>Why zoom fonts are off for <paramref name="project"/>, or null when they are on.</summary>
-    public static string? WhyOff(GumProjectSave? project) => project switch
-    {
-        null => "no project is open",
-        { UseFontOversampling: false } => "the project setting UseFontOversampling is off",
-        { AppliesFontOversampling: false } => $"the font generator is {project.FontGenerator}, not {FontGeneratorType.KernSmith}",
-        _ => null,
-    };
 }
 
 /// <summary>What keeps a zoomed text from a font of its exact size.</summary>

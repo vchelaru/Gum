@@ -89,6 +89,16 @@ public class FontCacheLogicTests
     }
 
     [Fact]
+    public async Task RefreshFontCache_TriesFailedFontsAgain()
+    {
+        _projectState.Setup(x => x.GumProjectSave).Returns(new GumProjectSave());
+
+        await _logic.RefreshFontCache(forceRecreate: false);
+
+        _fontManager.Verify(x => x.ForgetFailedFonts(), Times.Once);
+    }
+
+    [Fact]
     public void GetOrCreateFontCacheFolder_ReturnsAbsoluteFontCacheFolder()
     {
         _fontManager.Setup(x => x.AbsoluteFontCacheFolder).Returns(System.IO.Path.GetTempPath());

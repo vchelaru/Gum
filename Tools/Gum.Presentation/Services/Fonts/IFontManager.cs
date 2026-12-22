@@ -26,6 +26,15 @@ public interface IFontManager : IRuntimeFontService
     void DeleteFontCacheFolder();
 
     /// <summary>
+    /// Lets every font that failed be tried again, in font generation and on the canvas. Call it when what made one
+    /// fail may have changed: another generator or project, or a font file added or changed.
+    /// </summary>
+    void ForgetFailedFonts();
+
+    /// <summary>Raised by <see cref="ForgetFailedFonts"/>, for the canvas, which keeps its own list.</summary>
+    event Action? FailedFontsForgotten;
+
+    /// <summary>
     /// Creates all missing font files referenced by the project and returns how many were generated.
     /// </summary>
     Task<int> CreateAllMissingFontFiles(GumProjectSave project, bool forceRecreate = false);

@@ -361,6 +361,7 @@ public class ProjectManager : IProjectManager, IDeleteProjectProvider, ICopyPast
     // not marked unsaved or saved for it, and the next save of the project writes the fills (#5412).
     private void FillAndNotifyPluginsOfLoad(GumProjectSave project)
     {
+        ProjectSettingLog.WriteOpened(project);
         _projectLoadFills.Apply(project);
         // Before the notification, so the passes plugins queue while handling it wait for the collection.
         _fontWarmUp?.Start(project);

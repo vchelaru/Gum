@@ -43,8 +43,8 @@ public interface IHeadlessFontGenerationService
     FontFileStatus CreateFontIfNecessary(BmfcSave bmfcSave, string projectDirectory, bool autoSizeFontOutputs);
 
     /// <summary>
-    /// Lets fonts that just failed be tried again at once. Call it when the font files are cleared to be made
-    /// again, such as for another font generator.
+    /// Lets fonts that just failed be tried again at once, including those a generation that is still running fails
+    /// on. Call it when what made one fail may have changed. The tool calls <c>IFontManager.ForgetFailedFonts</c>.
     /// </summary>
     void ForgetFailedFonts();
 

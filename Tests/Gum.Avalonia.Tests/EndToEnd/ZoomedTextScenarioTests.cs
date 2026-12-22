@@ -6,6 +6,9 @@ using Avalonia.Threading;
 using Gum.Avalonia.Tests.Harness;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Diagnostics;
+using Gum.Managers;
+using Gum.Presentation.Tests;
 using Gum.ProjectServices.FontGeneration;
 using Gum.SettingsWindow;
 using Gum.Wireframe;
@@ -13,6 +16,7 @@ using Microsoft.Extensions.DependencyInjection;
 using RenderingLibrary.Graphics;
 using RenderingLibrary.Graphics.Fonts;
 using Shouldly;
+using ToolsUtilities;
 using Text = RenderingLibrary.Graphics.Text;
 
 namespace Gum.Avalonia.Tests.EndToEnd;
@@ -287,6 +291,72 @@ public class ZoomedTextScenarioTests
         LettersOf(canvas, screen, "FromFile").ShouldAllBe(letter => Math.Abs(letter.FontPixelsPerScreenPixel - 1) < 0.01f);
     });
 
+    [Fact]
+    public void AMissingFontFile_AddedLater_IsUsedOnTheCanvas_AndGetsSharp() => OnCanvas(canvas =>
+    {
+        NoOpFontFileGenerator fonts = (NoOpFontFileGenerator)TestAppBuilder.Services.GetRequiredService<IFontFileGenerator>();
+        ScreenSave screen = OpenProjectWithAFontFile(canvas, FontGeneratorType.KernSmith, isFontFileThere: false);
+        canvas.Wireframe.RefreshAll(forceLayout: true, forceReloadTextures: true);
+        TextOf(canvas, screen, "FromFile").BitmapFont.ShouldBe(Text.DefaultBitmapFont);
+        int requestsBefore = fonts.RequestedFntPaths().Count;
+        for (int i = 0; i < 20; i++)
+        {
+            canvas.Wireframe.RefreshAll(forceLayout: true, forceReloadTextures: true);
+            canvas.Frame();
+        }
+        fonts.RequestedFntPaths().Count.ShouldBe(requestsBefore, "a font that keeps failing is not tried again");
+
+        TestAppBuilder.Services.GetRequiredService<FileChangeReactionLogic>().ReactToFileChanged(new FilePath(AddFontFile(canvas)));
+
+        TextOf(canvas, screen, "FromFile").BitmapFont.ShouldNotBe(Text.DefaultBitmapFont);
+        TurnOversampling(canvas, on: true);
+        canvas.Editor.PercentZoom = 800;
+        WaitForZoomFonts(canvas);
+        LettersOf(canvas, screen, "FromFile").ShouldAllBe(letter => Math.Abs(letter.FontPixelsPerScreenPixel - 1) < 0.01f);
+    });
+
+    // The folder of a project can have changed while it was closed.
+    [Fact]
+    public void AMissingFontFile_AddedWhileTheProjectWasClosed_IsUsedWhenItOpensAgain() => OnCanvas(canvas =>
+    {
+        OpenProjectWithAFontFile(canvas, FontGeneratorType.KernSmith, isFontFileThere: false);
+        AddFontFile(canvas);
+
+        canvas.Project.SaveAndReload();
+        ScreenSave screen = canvas.Project.Project.Screens.Single(item => item.Name == "FontFile");
+        canvas.Project.SelectedState.SelectedElement = screen;
+        canvas.Frame();
+
+        TextOf(canvas, screen, "FromFile").BitmapFont.ShouldNotBe(Text.DefaultBitmapFont);
+    });
+
+    [Fact]
+    public void TheLog_NamesTheProjectThatOpens_AndTheTextWithAMissingFontFile()
+    {
+        Assert.SkipUnless(ToolLog.IsEnabled, "The canvas only has a log in Debug builds.");
+        OnCanvas(canvas =>
+        {
+            using CapturedToolLog log = new CapturedToolLog();
+            OpenProjectWithAFontFile(canvas, FontGeneratorType.KernSmith, isFontFileThere: false);
+            string opened = $"project.open {canvas.Project.Project.FullFileName}: zoomed text is not made sharp, the project setting UseFontOversampling is off";
+            log.Lines("project.open").ShouldBe(new[] { opened });
+            canvas.Project.SaveAndReload();
+            log.Lines("project.open").ShouldBe(new[] { opened, opened }, "also when nothing changed");
+
+            canvas.Project.SelectedState.SelectedElement = canvas.Project.Project.Screens.Single(item => item.Name == "FontFile");
+            TurnOversampling(canvas, on: true);
+            canvas.Editor.PercentZoom = 800;
+            WaitForZoomFonts(canvas);
+
+            string line = log.Lines("zoomfont.nosource").ShouldHaveSingleItem();
+            line.ShouldContain("\"FromFile\"");
+            line.Replace('\\', '/').ShouldContain(canvas.Project.ProjectFolder.Replace('\\', '/') + "/Fonts/" + FontFileName);
+            line.ShouldContain("does not exist");
+            line.ShouldNotContain("Resolution", Case.Sensitive, "never what the user typed");
+            log.Lines("font.output").ShouldContain(output => output.Contains("Error creating font"));
+        });
+    }
+
     #region Helpers
 
     private sealed class FailingFontFileGenerator : IFontFileGenerator
@@ -298,16 +368,16 @@ public class ZoomedTextScenarioTests
     }
 
     // Saved and opened again, so the Settings pages show it as they do a user's project.
-    private static ScreenSave OpenProjectWithAFontFile(CanvasHarness canvas, FontGeneratorType generator)
+    private static ScreenSave OpenProjectWithAFontFile(CanvasHarness canvas, FontGeneratorType generator, bool isFontFileThere = true)
     {
-        string fontFolder = Path.Combine(canvas.Project.ProjectFolder, "Fonts");
-        Directory.CreateDirectory(fontFolder);
-        const string fontName = "LiberationSans-Regular.ttf";
-        File.Copy(Path.Combine(AppContext.BaseDirectory, "Fonts", fontName), Path.Combine(fontFolder, fontName));
+        if (isFontFileThere)
+        {
+            AddFontFile(canvas);
+        }
         ScreenSave screen = canvas.Project.AddScreen("FontFile");
         canvas.AddInstance(screen, "FromFile", "Text", 10, 10);
         screen.DefaultState!.SetValue("FromFile.Text", "Resolution", "string");
-        screen.DefaultState!.SetValue("FromFile.Font", "Fonts/" + fontName, "string");
+        screen.DefaultState!.SetValue("FromFile.Font", "Fonts/" + FontFileName, "string");
         canvas.Project.Project.FontGenerator = generator;
         canvas.Project.Project.UseFontOversampling = false;
         canvas.Project.SaveAndReload();
@@ -316,6 +386,17 @@ public class ZoomedTextScenarioTests
         canvas.Project.SelectedState.SelectedElement = reloaded;
         canvas.Frame();
         return reloaded;
+    }
+
+    private const string FontFileName = "LiberationSans-Regular.ttf";
+
+    private static string AddFontFile(CanvasHarness canvas)
+    {
+        string fontFolder = Path.Combine(canvas.Project.ProjectFolder, "Fonts");
+        Directory.CreateDirectory(fontFolder);
+        string fontFile = Path.Combine(fontFolder, FontFileName);
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Fonts", FontFileName), fontFile);
+        return fontFile;
     }
 
     private static string TextOfFontFile(CanvasHarness canvas, ScreenSave screen)
