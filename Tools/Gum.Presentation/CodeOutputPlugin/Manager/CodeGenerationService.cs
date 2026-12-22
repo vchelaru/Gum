@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Gum.ProjectServices.CodeGeneration;
 using Gum.DataTypes;
 using Gum;
@@ -116,6 +117,29 @@ public class CodeGenerationService
                     GenerateCodeForElement(derived, settings, codeOutputProjectSettings, showPopups: false, checkForMissing: check)
             });
         _lastDerivedInputs.AddOrUpdate(element, inputs);
+    }
+
+    /// <summary>
+    /// Generates the automatic elements among <paramref name="elements"/>, which an undo or redo restored, and the
+    /// automatic elements deriving from them. Undo restores derived elements separately from their base, so an
+    /// unchanged base does not mean its derived classes are up to date.
+    /// </summary>
+    public void GenerateCodeAfterUndo(GumProjectSave project, IReadOnlyList<ElementSave> elements,
+        CodeOutputProjectSettings codeOutputProjectSettings)
+    {
+        foreach (ElementSave element in elements)
+        {
+            _lastDerivedInputs.Remove(element);
+        }
+
+        _headlessCodeGenerationService.GenerateCodeForElements(project, codeOutputProjectSettings,
+            new CodeGenerationRunOptions
+            {
+                Elements = elements,
+                OnlyAutomatic = true,
+                ElementGenerator = (element, settings, check) =>
+                    GenerateCodeForElement(element, settings, codeOutputProjectSettings, showPopups: false, checkForMissing: check)
+            });
     }
 
     /// <returns>True if the element's code is in its file, written now or already there.</returns>

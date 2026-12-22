@@ -24,7 +24,8 @@ public static class DerivedCodeInputs
         StringBuilder text = new StringBuilder();
         void Add(params object?[] values) => text.AppendLine(JsonConvert.SerializeObject(values));
 
-        Add(element.Name, element.BaseType, element.Behaviors.Select(item => item.BehaviorName));
+        Add(element.Name, element.BaseType, element.Behaviors.Select(item => item.BehaviorName),
+            element.VariablesHiddenFromInstances);
         foreach (InstanceSave instance in element.Instances)
         {
             Add(instance.Name, instance.BaseType, instance.DefinedByBase);
@@ -45,6 +46,7 @@ public static class DerivedCodeInputs
                 foreach (VariableSave variable in state.Variables)
                 {
                     Add(variable.Name, variable.Type, variable.ExposedAsName, variable.SetsValue, variable.IsCustomVariable,
+                        variable.ShaderParameter,
                         readsAllValues || !(variable.Value is float or int || variable.GetRootName() == "Text") ? variable.Value : null);
                 }
                 foreach (VariableListSave list in state.VariableLists)
