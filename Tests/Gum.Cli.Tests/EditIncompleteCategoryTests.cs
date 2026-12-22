@@ -59,7 +59,7 @@ public class EditIncompleteCategoryTests : BaseTestClass
         Edit(projectPath, """{ "op": "setVariableReferences", "element": "Button", "category": "Looks", "state": "Hover", "lines": [] }""");
 
         List<StateSave> states = LoadStates(projectPath);
-        states[0].GetVariableListSave("VariableReferences")!.ValueAsIList.Count.ShouldBe(1);
+        states[0].GetVariableListSave("VariableReferences")!.ValueAsIList.ShouldBe(new[] { "X = Width", "Height = Width" });
         states[1].GetVariableListSave("VariableReferences").ShouldNotBeNull().ValueAsIList.Count.ShouldBe(0);
     }
 
@@ -110,6 +110,55 @@ public class EditIncompleteCategoryTests : BaseTestClass
 
         Edit(projectPath, """{ "op": "addState", "element": "Button", "category": "Looks", "name": "Disabled" }""");
         LoadStates(projectPath)[4].GetVariableSave(written).ShouldNotBeNull().Value.ShouldBe(sources[0]);
+        CliTestHelper.Run("check-references", projectPath).ExitCode.ShouldBe(0);
+    }
+
+    // Fresh follows the style through the Default state's line until Pressed sets the color. The fill then stores the
+    // color in Fresh, and with it the line. Hover stored a color and its line was cleared, so it gets none.
+    [Theory]
+    [InlineData("")]
+    [InlineData("Caption.")]
+    public void AStateGivenAValueByAFill_KeepsFollowingTheDefaultStatesLine(string prefix)
+    {
+        string projectPath = Path.Combine(TempDirectory, "MyProject", "MyProject.gumx");
+        CliTestHelper.Run("new", projectPath, "--template", "empty").ExitCode.ShouldBe(0);
+        string instance = prefix == "" ? "" : "\"instance\": \"Caption\", ";
+        Edit(projectPath, $$"""
+            { "op": "addComponent", "name": "Styles" },
+            { "op": "addInstance", "element": "Styles", "name": "Primary", "type": "Text" },
+            { "op": "addInstance", "element": "Styles", "name": "Dark", "type": "Text" },
+            { "op": "addComponent", "name": "Button", "baseType": "Text" },
+            { "op": "addInstance", "element": "Button", "name": "Caption", "type": "Text" },
+            { "op": "setVariableReferences", "element": "Button", {{instance}}"lines": [ "Color = Components/Styles.Primary.Color" ] },
+            { "op": "addCategory", "element": "Button", "name": "Looks" },
+            { "op": "addState", "element": "Button", "category": "Looks", "name": "Pressed" },
+            { "op": "setVariableReferences", "element": "Button", {{instance}}"category": "Looks", "state": "Pressed", "lines": [ "X = Y" ] },
+            { "op": "addState", "element": "Button", "category": "Looks", "name": "Fresh" }
+            """);
+        // Hover is added last so that nothing of its own reaches the other states before Pressed's edit.
+        GumProjectSave project = new ProjectLoader().Load(projectPath).Project!;
+        ComponentSave button = project.Components.Single(component => component.Name == "Button");
+        StateSave hover = new StateSave { Name = "Hover", ParentContainer = button };
+        foreach (string channel in new[] { "Red", "Green", "Blue" })
+        {
+            hover.SetValue(prefix + channel, 5, "int");
+        }
+        hover.VariableLists.Add(new VariableListSave<string> { Name = prefix + "VariableReferences", Type = "string", Value = new List<string> { "Color = Components/Styles.Dark.Color" } });
+        button.Categories.Single().States.Add(hover);
+        project.Save(projectPath, saveElements: true);
+        Edit(projectPath, $$"""{ "op": "setVariableReferences", "element": "Button", {{instance}}"category": "Looks", "state": "Hover", "lines": [] }""");
+        LoadStates(projectPath)[1].GetVariableSave(prefix + "Red").ShouldBeNull();
+
+        Edit(projectPath, $$"""{ "op": "setVariableReferences", "element": "Button", {{instance}}"category": "Looks", "state": "Pressed", "lines": [ "Color = Components/Styles.Dark.Color" ] }""");
+        Edit(projectPath, """{ "op": "setVariable", "element": "Styles", "name": "Primary.Red", "value": 77 }""");
+
+        List<StateSave> states = LoadStates(projectPath);
+        states[1].GetVariableSave(prefix + "Red").ShouldNotBeNull().Value.ShouldBe(77);
+        states[1].GetVariableListSave(prefix + "VariableReferences").ShouldNotBeNull().ValueAsIList
+            .ShouldBe(new[] { "Color = Components/Styles.Primary.Color" });
+        states[0].GetVariableSave(prefix + "Red").ShouldNotBeNull().Value.ShouldNotBe(77);
+        states[2].GetVariableSave(prefix + "Red").ShouldNotBeNull().Value.ShouldBe(5);
+        states[2].GetVariableListSave(prefix + "VariableReferences").ShouldNotBeNull().ValueAsIList.Count.ShouldBe(0);
         CliTestHelper.Run("check-references", projectPath).ExitCode.ShouldBe(0);
     }
 

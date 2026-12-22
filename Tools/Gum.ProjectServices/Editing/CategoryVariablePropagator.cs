@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
@@ -26,10 +27,9 @@ public interface ICategoryVariablePropagator
     /// <summary>
     /// Adds <paramref name="memberName"/> to every state in <paramref name="states"/> that lacks it, with the value
     /// the default state (or the type) gives it, and marks an existing unset entry as setting its value. A state that
-    /// lacks a <c>VariableReferences</c> list gets the default state's lines for variables the category's states set,
-    /// except those that write a variable the state stores, so no stored value is overwritten. The other lines stay with
-    /// the default state, which drives the state through them. Every state then stores each variable the added lines write. A variable a reference line writes gets the line's value for
-    /// that state in place of the default state's.
+    /// is given a value that a line of the default state writes gets the line too, so it keeps following what it followed.
+    /// A state that lacks a <c>VariableReferences</c> list gets an empty one, plus those lines. A variable a reference line
+    /// writes gets the line's value for that state in place of the default state's.
     /// </summary>
     /// <returns>The variables that were added.</returns>
     IReadOnlyList<PropagatedVariable> PropagateVariablesInCategory(string memberName, ElementSave element, IList<StateSave> states);
@@ -67,21 +67,7 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
 {
     /// <inheritdoc/>
     public IReadOnlyList<PropagatedVariable> PropagateAllVariablesInCategory(ElementSave element, StateSaveCategory category) =>
-        PropagateVariablesInCategory(GetIncompleteNames(category), element, category, detector: null);
-
-    private static List<PropagatedVariable> PropagateVariablesInCategory(IEnumerable<string> names, ElementSave element,
-        StateSaveCategory category, CategoryEditDetector? detector)
-    {
-        // Read before anything is added, because the values added here are not ones the states stored.
-        Dictionary<StateSave, HashSet<string>> storedNames = category.States.ToDictionary(state => state, state =>
-        {
-            HashSet<string> stored = GetStoredNames(state, element);
-            stored.ExceptWith(detector?.GetNamesSpreadByEdit(category, state) ?? Enumerable.Empty<string>());
-            return stored;
-        });
-
-        return PropagateVariablesInCategory(names, element, category.States, state => storedNames[state]);
-    }
+        PropagateVariablesInCategory(GetIncompleteNames(category), element, category.States);
 
     // The variables and lists that some states of the category have and others don't set. Tools and hand-edited files
     // leave variables set in only some states, so every state's names count, not just the first state's.
@@ -130,7 +116,7 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
             if (detector.HasNewStateOrValue(category))
             {
                 added.AddRange(PropagateVariablesInCategory(
-                    incompleteNames.Except(detector.GetRemovedNames(category)), element, category, detector));
+                    incompleteNames.Except(detector.GetRemovedNames(category)), element, category.States));
             }
         }
         // The order they are saved in. Appended, they would be sorted after the edit's undo step was recorded and
@@ -163,9 +149,6 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
         }
         return changed;
     }
-
-    private static HashSet<string> GetStoredNames(StateSave state, ElementSave element) =>
-        SelectedStateReferenceMerger.GetVariablesSetBy(state, element.GetDefaultStateOrThrow());
 
     private static bool IsReferenceList(string name) => VariableSave.GetRootName(name) == "VariableReferences";
 
@@ -245,42 +228,39 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
 
     /// <inheritdoc/>
     public IReadOnlyList<PropagatedVariable> PropagateVariablesInCategory(string memberName, ElementSave element, IList<StateSave> states) =>
-        PropagateVariablesInCategory(new[] { memberName }, element, states, state => GetStoredNames(state, element));
+        PropagateVariablesInCategory(new[] { memberName }, element, states);
 
-    // One pass: the only names added to the given ones are those the filled lines write, and every state gets them here.
-    private static List<PropagatedVariable> PropagateVariablesInCategory(IEnumerable<string> names, ElementSave element,
-        IList<StateSave> states, Func<StateSave, HashSet<string>> getStoredNames)
+    // A fill never changes a value a state stores or shows, or what the state follows. One pass: the only names added to
+    // the given ones are those reference lines of the category write, and every state gets them here.
+    private static List<PropagatedVariable> PropagateVariablesInCategory(IEnumerable<string> names, ElementSave element, IList<StateSave> states)
     {
         List<PropagatedVariable> added = new List<PropagatedVariable>();
-        List<string> variableNames = new List<string>();
-        Dictionary<StateSave, HashSet<string>> writtenByFilledLines = states.ToDictionary(state => state, _ => new HashSet<string>());
-        // Read before anything is added.
-        HashSet<string> setInCategory = states.SelectMany(state => GetStoredNames(state, element)).ToHashSet();
+        HashSet<string> referenceLists = new HashSet<string>();
+        Queue<string> variableNames = new Queue<string>();
         foreach (string name in names)
         {
             if (!IsReferenceList(name))
             {
-                variableNames.Add(name);
+                variableNames.Enqueue(name);
                 continue;
             }
-            GetDefaultValue(name, element, out _, out VariableListSave? defaultLines);
-            foreach (StateSave state in states.Where(item => item.GetVariableListSave(name) == null))
+            referenceLists.Add(name);
+            foreach (StateSave state in states)
             {
-                VariableListSave lines = defaultLines?.Clone() ?? new VariableListSave<string> { Type = "string" };
-                lines.Name = name;
-                lines.ValueAsIList = SelectedStateReferenceMerger.GetLinesToCopy(lines, state, setInCategory, getStoredNames(state));
-                state.VariableLists.Add(lines);
-                added.Add(new PropagatedVariable(state, name));
-                writtenByFilledLines[state].UnionWith(SelectedStateReferenceMerger.GetVariablesWrittenBy(lines, state));
+                if (state.GetVariableListSave(name) is { } list)
+                {
+                    EnqueueAll(variableNames, SelectedStateReferenceMerger.GetVariablesWrittenBy(list, state));
+                }
             }
         }
 
-        variableNames.AddRange(writtenByFilledLines.Values.SelectMany(written => written));
-        Dictionary<StateSave, Dictionary<string, object>> valuesFromLines = new Dictionary<StateSave, Dictionary<string, object>>();
-        foreach (string name in variableNames.Distinct())
+        Dictionary<StateSave, StateLines> linesByState = new Dictionary<StateSave, StateLines>();
+        HashSet<string> handledNames = new HashSet<string>();
+        while (variableNames.Count > 0)
         {
+            string name = variableNames.Dequeue();
             // A category's own selector in its own states is circular (GUM0003), so it never spreads.
-            if (OwnCategorySelector.IsOwnSelector(element, states, name))
+            if (!handledNames.Add(name) || OwnCategorySelector.IsOwnSelector(element, states, name))
             {
                 continue;
             }
@@ -289,19 +269,18 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
             foreach (StateSave state in states)
             {
                 VariableSave? existingVariable = state.GetVariableSave(name);
-                // A value the same edit spread to the state is replaced by the one its new line gives.
-                bool isWrittenByFilledLine = writtenByFilledLines[state].Contains(name);
-                if ((existingVariable?.SetsValue == true && !isWrittenByFilledLine) || state.GetVariableListSave(name) != null)
+                if (existingVariable?.SetsValue == true || state.GetVariableListSave(name) != null)
                 {
                     continue;
                 }
 
-                if (!valuesFromLines.TryGetValue(state, out Dictionary<string, object>? values))
+                // Read before anything is added to the state.
+                if (!linesByState.TryGetValue(state, out StateLines? lines))
                 {
-                    values = GetValuesFromLines(element, state);
-                    valuesFromLines[state] = values;
+                    lines = new StateLines(element, state);
+                    linesByState[state] = lines;
                 }
-                if (values.TryGetValue(name, out object? valueFromLine))
+                if (lines.TryGetValue(name, out object? valueFromLine))
                 {
                     if (existingVariable == null)
                     {
@@ -334,36 +313,145 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
                     newList.Name = name;
                     state.VariableLists.Add(newList);
                     added.Add(new PropagatedVariable(state, name));
+                    continue;
                 }
+
+                if (lines.FindInheritedLine(name) is { } line)
+                {
+                    string listName = GetReferenceListName(name);
+                    referenceLists.Add(listName);
+                    VariableListSave list = GetOrAddReferenceList(state, listName, added);
+                    if (!SelectedStateReferenceMerger.GetVariablesWrittenBy(list, state).Contains(name))
+                    {
+                        list.ValueAsIList.Add(line);
+                        EnqueueAll(variableNames, SelectedStateReferenceMerger.GetVariablesWrittenBy(list, state));
+                    }
+                }
+            }
+        }
+
+        foreach (string listName in referenceLists)
+        {
+            foreach (StateSave state in states)
+            {
+                GetOrAddReferenceList(state, listName, added);
             }
         }
         return added;
     }
 
-    // What the canvas shows for each variable a reference line writes in the state: the state's own lines, and those of
-    // the default state for what the state does not set, read with the state's values. A line without a value is left out.
-    private static Dictionary<string, object> GetValuesFromLines(ElementSave element, StateSave state)
+    private static void EnqueueAll(Queue<string> queue, IEnumerable<string> names)
     {
-        Dictionary<string, object> values = new Dictionary<string, object>();
-        StateSave shown = new SelectedStateReferenceMerger().Merge(element.GetDefaultStateOrThrow(), state);
-        foreach (ReferenceRow row in SelectedStateReferenceMerger.GetRowsToEvaluate(element, shown, new[] { state }))
+        foreach (string name in names)
         {
-            ElementSaveExtensions.VariableReferenceAssignmentResult result =
-                ElementSaveExtensions.ApplyVariableReferencesOnSpecificOwner(row.Instance, row.Line, shown);
-            if (result.VariableName != null && result.NewValue != null)
-            {
-                values[result.VariableName] = shown.GetValue(result.VariableName) ?? result.NewValue;
-            }
+            queue.Enqueue(name);
         }
-        return values;
     }
 
-    // The value the state would be given for the variable or list if it did not set it.
+    private static string GetReferenceListName(string variableName) =>
+        VariableSave.GetSourceObject(variableName) is { Length: > 0 } instanceName ? instanceName + ".VariableReferences" : "VariableReferences";
+
+    private static VariableListSave GetOrAddReferenceList(StateSave state, string listName, List<PropagatedVariable> added)
+    {
+        VariableListSave? list = state.GetVariableListSave(listName);
+        if (list == null)
+        {
+            list = new VariableListSave<string> { Name = listName, Type = "string" };
+            state.VariableLists.Add(list);
+            added.Add(new PropagatedVariable(state, listName));
+        }
+        return list;
+    }
+
+    // The value the state would be given for the variable if it did not set it, or every line a fill can add to the list.
     private static object? GetFillValue(ElementSave element, StateSave state, string name)
     {
+        if (IsReferenceList(name))
+        {
+            ElementSave? channelOwner = ElementSaveExtensions.ResolveChannelOwner(element.GetDefaultStateOrThrow(), VariableSave.GetSourceObject(name));
+            return StateLines.GetInheritedLines(element, name)
+                .SelectMany(line => ElementSaveExtensions.ExpandCompositeReferenceLine(line, channelOwner).Prepend(line)).ToList();
+        }
         StateSave withoutIt = state.Clone();
         withoutIt.ParentContainer = element;
         withoutIt.Variables.RemoveAll(variable => variable.Name == name);
-        return GetValuesFromLines(element, withoutIt).TryGetValue(name, out object? value) ? value : GetDefaultValue(name, element, out _, out _);
+        return new StateLines(element, withoutIt).TryGetValue(name, out object? value) ? value : GetDefaultValue(name, element, out _, out _);
+    }
+
+    /// <summary>
+    /// The reference lines that drive a state's variables, as the canvas shows the state: its own, and the default
+    /// state's for what the state does not set, read with the state's values.
+    /// </summary>
+    private class StateLines
+    {
+        private readonly ElementSave _element;
+        private readonly StateSave _default;
+        private readonly HashSet<string> _setByState;
+        private readonly HashSet<string> _writtenByState = new HashSet<string>();
+        private readonly Dictionary<string, ReferenceRow> _rows = new Dictionary<string, ReferenceRow>();
+        private readonly Dictionary<string, object> _values = new Dictionary<string, object>();
+
+        public StateLines(ElementSave element, StateSave state)
+        {
+            _element = element;
+            _default = element.GetDefaultStateOrThrow();
+            _setByState = SelectedStateReferenceMerger.GetVariablesSetBy(state, _default);
+            foreach (VariableListSave list in state.VariableLists)
+            {
+                _writtenByState.UnionWith(SelectedStateReferenceMerger.GetVariablesWrittenBy(list, state));
+            }
+
+            StateSave shown = new SelectedStateReferenceMerger().Merge(_default, state);
+            foreach (ReferenceRow row in SelectedStateReferenceMerger.GetRowsToEvaluate(element, shown, new[] { state }))
+            {
+                _rows[row.WrittenName] = row;
+                ElementSaveExtensions.VariableReferenceAssignmentResult result =
+                    ElementSaveExtensions.ApplyVariableReferencesOnSpecificOwner(row.Instance, row.Line, shown);
+                if (result.VariableName != null && result.NewValue != null)
+                {
+                    _values[result.VariableName] = shown.GetValue(result.VariableName) ?? result.NewValue;
+                }
+            }
+        }
+
+        /// <summary>The value a line gives the variable; false when no line writes it or the line has no value now.</summary>
+        public bool TryGetValue(string name, [NotNullWhen(true)] out object? value) => _values.TryGetValue(name, out value);
+
+        /// <summary>
+        /// The line outside the state that drives the variable, or null when there is none or the state has its own. It is
+        /// the whole line (<c>Color</c>) unless the state sets another variable the line writes.
+        /// </summary>
+        public string? FindInheritedLine(string name)
+        {
+            if (_writtenByState.Contains(name))
+            {
+                return null;
+            }
+            if (!_rows.TryGetValue(name, out ReferenceRow? row))
+            {
+                return null;
+            }
+            return FindWholeLine(GetReferenceListName(name), row.Line) ?? row.Line;
+        }
+
+        private string? FindWholeLine(string listName, string expandedLine)
+        {
+            string? instanceName = VariableSave.GetSourceObject(listName);
+            ElementSave? channelOwner = ElementSaveExtensions.ResolveChannelOwner(_default, instanceName);
+            return GetInheritedLines(_element, listName).FirstOrDefault(line =>
+            {
+                List<string> expanded = ElementSaveExtensions.ExpandCompositeReferenceLine(line, channelOwner).ToList();
+                return expanded.Contains(expandedLine) && !expanded.Any(item =>
+                    _setByState.Contains((string.IsNullOrEmpty(instanceName) ? "" : instanceName + ".") + item.Split('=')[0].Trim()));
+            });
+        }
+
+        /// <summary>The lines that can drive a state from outside it: the default state's and those of the base elements.</summary>
+        public static IEnumerable<string> GetInheritedLines(ElementSave element, string listName) =>
+            ObjectFinder.Self.GetBaseElements(element).Prepend(element).Select(item => item.DefaultState).OfType<StateSave>()
+                .SelectMany(state => GetLines(state.GetVariableListSave(listName)));
+
+        private static IEnumerable<string> GetLines(VariableListSave? list) =>
+            list?.ValueAsIList.OfType<string>() ?? Enumerable.Empty<string>();
     }
 }

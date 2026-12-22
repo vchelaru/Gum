@@ -269,6 +269,74 @@ public class IncompleteCategoryScenarioTests
     }
 
     // The new state keeps following the style: a copied value alone would freeze it.
+    // gumcli edit does the same (EditIncompleteCategoryTests.AStateGivenAValueByAFill_KeepsFollowingTheDefaultStatesLine).
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AStateGivenAValueByAFill_KeepsFollowingTheDefaultStatesLine_ButAClearedLineStaysOut(bool pressedGetsALine)
+    {
+        using CanvasHarness canvas = new CanvasHarness();
+        ProjectTreeHarness tree = canvas.Tree;
+        ComponentSave styles = tree.Project.AddComponent("Styles");
+        InstanceSave primary = tree.Project.AddInstance(styles, "Primary", "Container");
+        styles.GetDefaultStateOrThrow().SetValue("Primary.Height", 20f, "float");
+        ComponentSave button = tree.Project.AddComponent("Button", "Container");
+        StateSaveCategory looks = tree.Project.AddCategory(button, "Looks");
+        tree.Project.AddState(button, looks, "Pressed");
+        tree.Project.AddState(button, looks, "Fresh");
+        StateSave hover = tree.Project.AddState(button, looks, "Hover");
+        hover.SetValue("Height", 50f, "float");
+        foreach (StateSave state in looks.States)
+        {
+            state.VariableLists.Add(new VariableListSave<string> { Name = "VariableReferences", Type = "string" });
+        }
+        tree.SaveAll();
+        tree.Click(tree.NodeFor(button));
+        tree.Grid.TypeLinesAndApply("VariableReferences", "Height = Components/Styles.Primary.Height");
+        // Clearing Hover's line leaves the value the line gave.
+        tree.States.Click(tree.States.ItemFor("Looks", "Hover"));
+        tree.Grid.TypeLinesAndApply("VariableReferences", "Height = 25 * 2");
+        tree.Grid.TypeLinesAndApply("VariableReferences");
+        looks.States[1].Variables.RemoveAll(variable => variable.Name == "Height");
+        looks.States[1].VariableLists.Single().ValueAsIList.Clear();
+        looks.States[0].Variables.RemoveAll(variable => variable.Name == "Height");
+        looks.States[0].VariableLists.Single().ValueAsIList.Clear();
+        tree.SaveAll();
+        tree.Click(tree.NodeFor(primary));
+        tree.Click(tree.NodeFor(button));
+        tree.States.Click(tree.States.ItemFor("Looks", "Pressed"));
+        ProjectFileSnapshot start = tree.SnapshotFiles();
+
+        if (pressedGetsALine)
+        {
+            tree.Grid.TypeLinesAndApply("VariableReferences", "Height = Width * 1");
+        }
+        else
+        {
+            tree.Grid.TypeAndEnter("Height", "66");
+        }
+
+        ProjectFileSnapshot result = tree.SnapshotFiles();
+        tree.Undo();
+        tree.SnapshotFiles().ShouldMatch(start, "one undo should take back the edit and everything it filled");
+        tree.Redo();
+        tree.SnapshotFiles().ShouldMatch(result, "redo should give exactly what the edit gave");
+
+        tree.Click(tree.NodeFor(primary));
+        tree.Grid.TypeAndEnter("Height", "77");
+
+        List<StateSave> saved = tree.Grid.ReadSaved(button).Categories.Single().States;
+        saved[1].GetVariableSave("Height").ShouldNotBeNull().Value.ShouldBe(77f);
+        saved[1].GetVariableListSave("VariableReferences")!.ValueAsIList.ShouldBe(new[] { "Height = Components/Styles.Primary.Height" });
+        saved[2].GetVariableSave("Height").ShouldNotBeNull().Value.ShouldBe(50f);
+        saved[2].GetVariableListSave("VariableReferences")!.ValueAsIList.Count.ShouldBe(0);
+        tree.Click(tree.NodeFor(button));
+        tree.States.Click(tree.States.ItemFor("Looks", "Fresh"));
+        canvas.Wireframe.RootGue!.Height.ShouldBe(77f);
+        tree.States.Click(tree.States.ItemFor("Looks", "Hover"));
+        canvas.Wireframe.RootGue!.Height.ShouldBe(50f);
+    }
+
     // Without a Height in the category the line is not copied, and the state follows the default state's line.
     [AvaloniaTheory]
     [InlineData("Height = Components/Styles.Dark.Height", 77f, 30f)]

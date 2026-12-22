@@ -65,20 +65,6 @@ internal class CategoryEditDetector
         return removed;
     }
 
-    /// <summary>
-    /// The variables the edit added to <paramref name="state"/> with the value a fill gives: the edit spread them to it
-    /// from another state, so the state never stored them.
-    /// </summary>
-    public IEnumerable<string> GetNamesSpreadByEdit(StateSaveCategory category, StateSave state)
-    {
-        StateSave? stateBefore = FindBefore(category) is { } categoryBefore ? FindBefore(state, categoryBefore) : null;
-        HashSet<string> namesBefore = stateBefore == null
-            ? new HashSet<string>()
-            : GetSetNames(stateBefore).SelectMany(name => new[] { name, Rename(name) }).ToHashSet();
-        return state.Variables.Where(variable => variable.SetsValue && !namesBefore.Contains(variable.Name) &&
-            IsSame(_getFillValue(state, variable.Name), variable.Value)).Select(variable => variable.Name);
-    }
-
     private static IEnumerable<string> GetSetNames(StateSave state) =>
         state.Variables.Where(item => item.SetsValue).Select(item => item.Name).Concat(state.VariableLists.Select(item => item.Name));
 
@@ -111,23 +97,21 @@ internal class CategoryEditDetector
         return state.Variables.Any(variable => variable.SetsValue && variable.Value != null &&
                 !(valuesBefore.TryGetValue(variable.Name, out object? value) && IsSame(value, variable.Value)) &&
                 !IsSame(_getFillValue(state, variable.Name), variable.Value)) ||
-            state.VariableLists.Any(variableList => variableList.ValueAsIList is { Count: > 0 } &&
-                !(listsBefore.TryGetValue(variableList.Name, out List<object?>? items) && IsSameList(items, GetItems(variableList.ValueAsIList))) &&
-                !IsWhatAResetGives(state, variableList));
+            state.VariableLists.Any(variableList => HasNewItem(state, variableList, listsBefore.GetValueOrDefault(variableList.Name)));
     }
 
-    // A state is given only the reference lines of the default state that write nothing it stores.
-    private bool IsWhatAResetGives(StateSave state, VariableListSave variableList)
+    private bool HasNewItem(StateSave state, VariableListSave variableList, List<object?>? itemsBefore)
     {
-        if (_getFillValue(state, variableList.Name) is not IList defaultList)
+        List<object?> items = GetItems(variableList.ValueAsIList);
+        if (items.Count == 0 || (itemsBefore != null && IsSameList(itemsBefore, items)))
         {
             return false;
         }
-        List<object?> defaultItems = GetItems(defaultList);
-        List<object?> items = GetItems(variableList.ValueAsIList);
+        List<object?> fillItems = _getFillValue(state, variableList.Name) is IList fillList ? GetItems(fillList) : new List<object?>();
+        // A fill or a reset adds some of the lines the default state has; removing a line adds none.
         return variableList.GetRootName() == "VariableReferences"
-            ? items.All(item => defaultItems.Any(defaultItem => IsSame(defaultItem, item)))
-            : IsSameList(defaultItems, items);
+            ? items.Any(item => !fillItems.Concat(itemsBefore ?? new List<object?>()).Any(known => IsSame(known, item)))
+            : !IsSameList(fillItems, items);
     }
 
     private bool IsSameList(List<object?> before, List<object?> now) =>

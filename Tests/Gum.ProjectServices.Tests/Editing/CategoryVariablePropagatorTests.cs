@@ -71,17 +71,20 @@ public class CategoryVariablePropagatorTests : BaseTestClass
         StateSaveCategory category = EditingTestProject.AddCategory(hud, "Size", "Normal", "Big");
         category.States[1].VariableLists.Add(Lines(listName, "Y = Width"));
         category.States[0].SetValue(prefix + "Height", 50f, "float");
-        // One channel is enough to drop the whole Color line.
+        // Normal gets lines only for the channels it does not store.
         category.States[0].SetValue(prefix + "Green", 5, "int");
-        // Filled in the same pass, so it is not a value Normal stored.
         category.States[1].SetValue(prefix + "X", 9f, "float");
 
         IReadOnlyList<PropagatedVariable> added = new CategoryVariablePropagator().PropagateAllVariablesInCategory(hud, category);
 
         added.ShouldContain(new PropagatedVariable(category.States[0], listName));
-        category.States[0].GetVariableListSave(listName).ShouldNotBeNull().ValueAsIList
-            .ShouldBe(new[] { "X = Width" });
-        category.States[1].GetVariableListSave(listName).ShouldNotBeNull().ValueAsIList.ShouldBe(new[] { "Y = Width" });
+        category.States[0].GetVariableListSave(listName).ShouldNotBeNull().ValueAsIList.Cast<string>()
+            .ShouldBe(new[] { "X = Width", "Red = Style.Red", "Blue = Style.Blue" }, ignoreOrder: true);
+        category.States[1].GetVariableListSave(listName).ShouldNotBeNull().ValueAsIList.Cast<string>()
+            .ShouldBe(new[] { "Y = Width", "Height = Width", "Color = Style.Color" }, ignoreOrder: true);
+        category.States[0].GetValue(prefix + "Height").ShouldBe(50f);
+        category.States[0].GetValue(prefix + "Green").ShouldBe(5);
+        category.States[1].GetValue(prefix + "X").ShouldBe(9f);
     }
 
     [Fact]
@@ -154,16 +157,18 @@ public class CategoryVariablePropagatorTests : BaseTestClass
         category.States[0].SetValue("Height", 300f, "float");
         category.States[1].SetValue("Width", 200f, "float");
         category.States[1].SetValue("X", 5f, "float");
+        category.States[1].SetValue("Height", 60f, "float");
         category.States[0].VariableLists.Add(Lines("VariableReferences"));
         category.States[1].VariableLists.Add(Lines("VariableReferences", "Y = Width"));
         ElementSave before = hud.Clone();
-        category.States[1].VariableLists.Clear();
+        category.States[1].Variables.RemoveAll(variable => variable.Name == "Height");
         CategoryVariablePropagator propagator = new CategoryVariablePropagator();
 
-        propagator.PropagateVariablesInCategory("VariableReferences", hud, category.States);
+        propagator.PropagateVariablesInCategory("Height", hud, category.States);
         propagator.CompleteEditedCategories(hud, before);
 
         category.States[1].GetValue("Height").ShouldBe(200f);
+        category.States[1].GetVariableListSave("VariableReferences")!.ValueAsIList.ShouldBe(new[] { "Y = Width", "Height = Width" });
         category.States[0].GetVariableSave("X").ShouldBeNull();
     }
 

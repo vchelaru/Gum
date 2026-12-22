@@ -196,27 +196,6 @@ public class SelectedStateReferenceMerger
         return names;
     }
 
-    /// <summary>
-    /// The lines of <paramref name="list"/>, whole, that write a variable of <paramref name="wanted"/> and none of
-    /// <paramref name="stored"/>. For a composite line (<c>Color</c>) one of the variables it writes is enough for either.
-    /// </summary>
-    /// <param name="list">A <c>VariableReferences</c> list.</param>
-    /// <param name="state">A state of the element the lines are for.</param>
-    /// <param name="wanted">Qualified variable names, one of which each returned line writes.</param>
-    /// <param name="stored">Qualified variable names no returned line writes.</param>
-    public static List<string> GetLinesToCopy(VariableListSave list, StateSave state, ICollection<string> wanted, ICollection<string> stored)
-    {
-        ElementSave? channelOwner = ElementSaveExtensions.ResolveChannelOwner(state, list.SourceObject);
-        // Each line is expanded alone: the line that shadows one of its channels here may not be kept.
-        return list.ValueAsIList.OfType<string>().Where(line =>
-        {
-            List<string> written = ElementSaveExtensions.ExpandCompositeReferenceLine(line, channelOwner)
-                .Select(expanded => TryGetQualifiedLeft(expanded, list.SourceObject, out string? qualifiedLeft) ? qualifiedLeft! : "")
-                .ToList();
-            return written.Any(wanted.Contains) && !written.Any(stored.Contains);
-        }).ToList();
-    }
-
     public static HashSet<string> GetVariablesSetBy(StateSave state)
     {
         HashSet<string> names = new HashSet<string>();
