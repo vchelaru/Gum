@@ -82,6 +82,29 @@ public class VariableSaveLogicTests : BaseTestClass
         result.ShouldBeTrue();
     }
 
+    // The selected state belongs to the selected element, so a state of the same name in another element is not used.
+    [Fact]
+    public void GetIfVariableIsActive_InstanceOfAnotherElement_ReadsThatElementsDefaultState()
+    {
+        ComponentSave selected = BuildContainerWithDefaultState();
+        StateSave selectedBig = new StateSave { Name = "Big", ParentContainer = selected };
+        _mockSelectedState.Setup(s => s.SelectedStateSave).Returns(selectedBig);
+        ComponentSave other = new ComponentSave { Name = "Other" };
+        other.States.Add(new StateSave { Name = "Default", ParentContainer = other });
+        StateSaveCategory sizes = new StateSaveCategory { Name = "Sizes" };
+        sizes.States.Add(new StateSave { Name = "Big", ParentContainer = other });
+        other.Categories.Add(sizes);
+        InstanceSave instance = new InstanceSave { Name = "Instance1", ParentContainer = other };
+        RecursiveVariableFinder? finder = null;
+        _mockPluginManager.Setup(p => p.ShouldExclude(It.IsAny<VariableSave>(), It.IsAny<RecursiveVariableFinder>()))
+            .Callback<VariableSave, RecursiveVariableFinder>((_, used) => finder = used)
+            .Returns(false);
+
+        _logic.GetIfVariableIsActive(new VariableSave { Name = "MyVar", IsCustomVariable = true }, other, instance);
+
+        finder.ShouldNotBeNull().ElementStack.Single().StateSave.ShouldBe(other.DefaultState);
+    }
+
     // -----------------------------------------------------------------------
     // GetShouldIncludeBasedOnBaseType (VariableListSave overload)
     // -----------------------------------------------------------------------
