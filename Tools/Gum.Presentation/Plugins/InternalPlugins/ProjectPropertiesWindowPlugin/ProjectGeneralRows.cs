@@ -14,9 +14,6 @@ public sealed class ProjectGeneralRows : IRowsSettingsPage
     /// <summary>Where the custom bounds start when the toggle turns them on: the 1x1 white pixel the canvas draws without a texture.</summary>
     public static readonly (int Left, int Top, int Right, int Bottom) DefaultBounds = (0, 0, 1, 1);
 
-    /// <summary>The label of the whole-pixel layout checkbox.</summary>
-    public const string SnapLayoutToWholePixelsLabel = "Snap Layout to Whole Pixels";
-
     private readonly ProjectPropertiesViewModel _viewModel;
     private event Action? RowsChanged;
 
@@ -120,9 +117,9 @@ public sealed class ProjectGeneralRows : IRowsSettingsPage
                     "How textures are scaled. Point keeps pixel art sharp; Linear smooths it.",
                     typeof(TextureFilter), new object[] { TextureFilter.Point, TextureFilter.Linear },
                     () => vm.TextureFilter, value => vm.TextureFilter = (TextureFilter)value!),
-                SettingsRows.Toggle(nameof(vm.SnapLayoutToWholePixels), SnapLayoutToWholePixelsLabel,
+                SettingsRows.Toggle(nameof(vm.SnapLayoutToWholePixels), "Snap layout to whole pixels",
                     "Rounds positions and sizes to whole pixels, on the canvas and in the game. Saved values do not change.",
-                    () => vm.SnapLayoutToWholePixels, value => vm.SnapLayoutToWholePixels = value),
+                    () => vm.SnapLayoutToWholePixels, value => vm.SnapLayoutToWholePixels = value, toggleText: "Snap to whole pixels"),
             }),
             SettingsRows.Section("Values and names", new[]
             {

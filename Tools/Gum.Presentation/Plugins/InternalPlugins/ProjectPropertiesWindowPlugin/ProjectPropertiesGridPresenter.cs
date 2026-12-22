@@ -112,10 +112,6 @@ public sealed class ProjectPropertiesGridPresenter
                         member.CustomOptions = languages.Cast<object>().ToList();
                     }
                 }
-                else if (member.Name == nameof(ProjectPropertiesViewModel.SnapLayoutToWholePixels))
-                {
-                    member.DisplayName = ProjectGeneralRows.SnapLayoutToWholePixelsLabel;
-                }
                 else if (member.Name == nameof(ProjectPropertiesViewModel.SinglePixelTextureFile))
                 {
                     member.PreferredDisplayer = typeof(StandardDisplayers.FileSelection);

@@ -47,7 +47,7 @@ public class ProjectGeneralRowsTests
     {
         InstanceMember row = Member(nameof(ProjectPropertiesViewModel.SnapLayoutToWholePixels))!;
 
-        row.DisplayName.ShouldBe("Snap Layout to Whole Pixels");
+        row.DisplayName.ShouldBe("Snap layout to whole pixels");
         _sut.BuildCategories()[0].Members.Select(member => member.Name).ShouldBe(new[]
         {
             nameof(ProjectPropertiesViewModel.TextureFilter),
