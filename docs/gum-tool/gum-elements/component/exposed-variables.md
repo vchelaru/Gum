@@ -12,6 +12,8 @@ To expose a variable:
 
 The variable now appears on the component, and the original row shows **Exposed as** followed by the new name. Instances of the component set it like any other variable.
 
+**Expose Variable** stores the exposure in the component's `Default` state, whichever state is selected. If you edit the component's file yourself, set `ExposedAsName` on the variable in the `Default` state, because instances only list variables exposed there.
+
 To remove an exposed variable, right-click the original variable and select **Un-expose Variable**.
 
 <figure><img src="../../../.gitbook/assets/14_05_38_20.png" alt=""><figcaption><p>Expose Variable in the right-click menu</p></figcaption></figure>
