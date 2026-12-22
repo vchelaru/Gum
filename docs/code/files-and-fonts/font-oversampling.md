@@ -39,6 +39,12 @@ If a size is not in `FontCache`, that text keeps its normal font and is drawn la
 Bundling these sizes with `gumcli pack` is available in January 2027, or now if building Gum from source.
 {% endhint %}
 
+A Gum project that uses the KernSmith font generator can turn on the flag for you, with its **Use font oversampling** setting. See [Project Settings](../../gum-tool/project-properties.md#use-font-oversampling). A value set in code wins over the project's.
+
+{% hint style="info" %}
+The project setting is available in January 2027, or now if building Gum from source.
+{% endhint %}
+
 After that it runs on its own. Each frame, every text you can see checks the zoom of the `Layer` it sits on. Building a font takes long enough to drop frames, so a text never builds one while the zoom is changing. During a zoom in or out it keeps drawing from the font it already has, and once the zoom has held still for a quarter of a second it builds its font once at the new size. Changing `Font` or `FontSize` builds the font right away, even during a zoom. You do not need to write any code that runs each frame.
 
 {% hint style="info" %}

@@ -2372,6 +2372,15 @@ public partial class CustomSetPropertyOnRenderable
                 }
             }
 
+            if (font != null && font != Text.DefaultBitmapFont && !fontStacks.UseCustomFont.Peek()
+                && ResolvedFontSources is { } sources && !sources.TryGetValue(font, out _))
+            {
+                sources.Add(font, BuildInlineRunBmfcSave(
+                    fontStacks.FontSize.Peek(), fontStacks.OutlineThickness.Peek(), fontStacks.UseFontSmoothing.Peek(),
+                    fontStacks.IsItalic.Peek(), fontStacks.IsBold.Peek(),
+                    BmfcSave.IsFontFilePath(currentFontName) ? currentFontName : null, currentFontName));
+            }
+
             return font;
 #else
             // Raylib can only produce a crisp font for the current stack state via a wired IRaylibFontCreator
@@ -2599,6 +2608,13 @@ public partial class CustomSetPropertyOnRenderable
 #if !RAYLIB
 
     /// <summary>
+    /// What each font this class resolves was made from, so a host can make the same font at another size. Null,
+    /// which records nothing, unless a host sets it; the tool's canvas does. Custom .fnt files and the default
+    /// font a missing font falls back to have no entry.
+    /// </summary>
+    internal static System.Runtime.CompilerServices.ConditionalWeakTable<BitmapFont, BmfcSave>? ResolvedFontSources;
+
+    /// <summary>
     /// Resolves (loading/generating as needed) a <see cref="BitmapFont"/> for <paramref name="fontFilePath"/>
     /// (a .ttf/.otf source, or null to resolve by family name) combined with <paramref name="textRuntime"/>'s
     /// other font properties (size, outline, bold, italic, dropshadow). Shared by the family-name/Font path
@@ -2779,6 +2795,10 @@ public partial class CustomSetPropertyOnRenderable
             // Text-bearing control sharing a broken/unsupported font) short-circuits at the
             // top-of-function check above instead of re-running the whole cascade.
             _knownUnresolvableFontKeys.Add(fullFileName);
+        }
+        else if (ResolvedFontSources is { } sources && !sources.TryGetValue(font, out _))
+        {
+            sources.Add(font, BuildFontSyncBmfcSave(textRuntime, fontFilePath));
         }
 
         return font;

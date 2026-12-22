@@ -460,7 +460,7 @@ public partial class GumService : IGumService
     public GumService EnableHotReload(string absoluteGumxSourcePath)
     {
         _hotReloadManager = new GumHotReloadManager(
-            project => GumProjectSettings.Apply(this, project, ApplyProjectTextureFilter),
+            project => GumProjectSettings.Apply(this, project, ApplyBackendProjectSettings),
             GumAnimationLoader.LoadAnimationsFromProvider, path => LoaderManager.Self.Dispose(path))
         {
             LocalizationServiceProvider = () => CustomSetPropertyOnRenderable.LocalizationService,
@@ -795,7 +795,7 @@ public partial class GumService : IGumService
             // own resolver, so it is safe to call unconditionally on every load.
             StandardElementsManager.Self.RegisterExtendedDefaultStates();
 
-            GumProjectSettings.InitializeProject(this, gumProject, projectResolution, loadResult, ApplyProjectTextureFilter);
+            GumProjectSettings.InitializeProject(this, gumProject, projectResolution, loadResult, ApplyBackendProjectSettings);
             Gum.Forms.FormsUtilities.RegisterFromFileFormRuntimeDefaults();
 
             var absoluteFile = gumProjectFile;
@@ -846,6 +846,13 @@ public partial class GumService : IGumService
     internal static void ApplyProjectTextureFilter(GumProjectSave gumProject)
     {
         ApplyTextureFilterPlatform(ProjectTextureFilter.UsesLinearFiltering(gumProject));
+    }
+
+    // The project settings whose target differs per backend.
+    private static void ApplyBackendProjectSettings(GumProjectSave gumProject)
+    {
+        ApplyProjectTextureFilter(gumProject);
+        TextRuntime.UseFontOversamplingFromProject = gumProject.AppliesFontOversampling;
     }
 
     private void ApplyStandardElementDefaults(GumProjectSave gumProject)
@@ -967,6 +974,7 @@ public partial class GumService : IGumService
         GumServiceTeardown.ReleaseFormsAndProject(isLastService);
         if (isLastService)
         {
+            TextRuntime.UseFontOversamplingFromProject = false;
             LoaderManager.Self.DisposeAndClear();
         }
 

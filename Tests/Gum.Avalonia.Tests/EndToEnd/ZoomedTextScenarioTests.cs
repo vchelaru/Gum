@@ -1,0 +1,374 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
+using Avalonia;
+using Gum.DataTypes;
+using Gum.DataTypes.Variables;
+using Gum.ProjectServices.FontGeneration;
+using Gum.Wireframe;
+using Microsoft.Extensions.DependencyInjection;
+using RenderingLibrary.Graphics;
+using RenderingLibrary.Graphics.Fonts;
+using Shouldly;
+using Text = RenderingLibrary.Graphics.Text;
+
+namespace Gum.Avalonia.Tests.EndToEnd;
+
+/// <summary>
+/// Font oversampling on the real canvas with real fonts (#9456). Zooming only changes which font the letters are
+/// drawn from: nothing moves, wraps differently or changes size, and the project's FontCache stays as it was.
+/// </summary>
+[Trait("Category", "EndToEnd")]
+public class ZoomedTextScenarioTests
+{
+    private static readonly string[] TextNames = { "Wrapped", "Centered", "Right", "AutoSized", "Tagged", "Shadowed" };
+
+    // One drawn letter: the middle and bottom of its image, in canvas pixels.
+    private readonly record struct Letter(char Character, float Middle, float Bottom, float FontPixelsPerScreenPixel);
+
+    private sealed record Layout(string[] Lines, float X, float Y, float Width, float Height, float TextWidth, float TextHeight);
+
+    [Fact]
+    public void EveryZoom_KeepsTheLayoutAndTheLettersWhereTheyAreAt100Percent() => OnCanvas(canvas =>
+    {
+        ScreenSave screen = AddTexts(canvas);
+        TurnOversampling(canvas, on: true);
+        Dictionary<string, Layout> layouts = TextNames.ToDictionary(name => name, name => LayoutOf(canvas, screen, name));
+        Dictionary<string, List<Letter>> letters = TextNames.ToDictionary(name => name, name => LettersOf(canvas, screen, name));
+        layouts["Wrapped"].Lines.Length.ShouldBeGreaterThan(2);
+        string fontCache = HashFontCache(canvas);
+        int sharpTexts = 0;
+
+        foreach (int percent in canvas.Editor.ZoomLevels.Select(level => level.Value).Where(value => value is >= 25 and <= 800))
+        {
+            canvas.Editor.PercentZoom = percent;
+            canvas.Frame();
+            CompareAll($"{percent}% before its fonts exist");
+            WaitForZoomFonts(canvas);
+            canvas.Wireframe.RefreshAll(forceLayout: true);
+            canvas.Frame();
+            CompareAll($"{percent}%");
+
+            float zoom = canvas.Camera.Zoom;
+            foreach (string name in TextNames.Where(name => zoom != 1 && name != "Tagged"))
+            {
+                // The largest of these is 20, which reaches the size cap past 800%.
+                LettersOf(canvas, screen, name).ShouldAllBe(letter => Math.Abs(letter.FontPixelsPerScreenPixel - 1) < 0.01f, $"{name} at {percent}%");
+                sharpTexts++;
+            }
+        }
+
+        sharpTexts.ShouldBeGreaterThan(50);
+        HashFontCache(canvas).ShouldBe(fontCache);
+
+        void CompareAll(string when)
+        {
+            foreach (string name in TextNames)
+            {
+                Layout layout = LayoutOf(canvas, screen, name);
+                Layout expected = layouts[name];
+                layout.Lines.ShouldBe(expected.Lines, $"lines of {name} at {when}");
+                (layout with { Lines = expected.Lines }).ShouldBe(expected, $"bounds of {name} at {when}");
+
+                List<Letter> drawn = LettersOf(canvas, screen, name);
+                drawn.Count.ShouldBe(letters[name].Count, $"{name} at {when}");
+                float zoom = canvas.Camera.Zoom;
+                // The whole text: a shift of all its letters is a move, not rounding. Under 200% one screen pixel is
+                // too coarse for the tighter limit.
+                float shift = drawn.Zip(letters[name], (now, before) => now.Middle - before.Middle).Average();
+                shift.ShouldBe(0, zoom >= 2 ? 0.3 : 1 / zoom, $"shift of {name} at {when}");
+                // One letter: the font at 100% has whole-pixel letter spacing and the screen whole pixels.
+                float letterTolerance = Math.Max(1.05f + 0.85f / zoom, 1.7f / zoom);
+                // The line: the letters that stand flat on it, to the screen pixel. Under 100% they are a few pixels tall.
+                float baselineTolerance = zoom >= 1 ? Math.Max(0.3f, 1.05f / zoom) : 1.6f / zoom;
+                for (int i = 0; i < drawn.Count; i++)
+                {
+                    drawn[i].Middle.ShouldBe(letters[name][i].Middle, letterTolerance, $"letter {i} of {name} at {when}");
+                    if ("TFfilhkxnmr".Contains(drawn[i].Character))
+                    {
+                        drawn[i].Bottom.ShouldBe(letters[name][i].Bottom, baselineTolerance, $"baseline of letter {i} of {name} at {when}");
+                    }
+                }
+            }
+        }
+    });
+
+    // The font for the zoom has only the letters shown so far. New ones come from the text's own font first.
+    [Fact]
+    public void NewLetters_InAnEditedText_AreInPlaceBeforeAndAfterTheyAreSharp() => OnCanvas(canvas =>
+    {
+        ScreenSave screen = AddTexts(canvas);
+        TurnOversampling(canvas, on: true);
+        const string edited = "The quick ÄÖ# brown 942 fox";
+        SetText(edited);
+        List<Letter> at100 = LettersOf(canvas, screen, "Wrapped");
+        SetText("The quick brown fox");
+        canvas.Editor.PercentZoom = 300;
+        WaitForZoomFonts(canvas);
+
+        SetText(edited);
+        List<Letter> before = LettersOf(canvas, screen, "Wrapped");
+        before.Where(letter => "ÄÖ#942".Contains(letter.Character)).ShouldAllBe(letter => letter.FontPixelsPerScreenPixel < 0.5f);
+        before.Where(letter => "Thequick".Contains(letter.Character)).ShouldAllBe(letter => Math.Abs(letter.FontPixelsPerScreenPixel - 1) < 0.01f);
+        WaitForZoomFonts(canvas);
+        List<Letter> after = LettersOf(canvas, screen, "Wrapped");
+        after.ShouldAllBe(letter => Math.Abs(letter.FontPixelsPerScreenPixel - 1) < 0.01f);
+
+        foreach (List<Letter> drawn in new[] { before, after })
+        {
+            drawn.Count.ShouldBe(at100.Count);
+            for (int i = 0; i < drawn.Count; i++)
+            {
+                drawn[i].Middle.ShouldBe(at100[i].Middle, 1.4f, $"letter {i}");
+                drawn[i].Bottom.ShouldBe(at100[i].Bottom, 1.05f, $"bottom of letter {i}");
+            }
+        }
+
+        void SetText(string text)
+        {
+            screen.DefaultState!.SetValue("Wrapped.Text", text, "string");
+            canvas.Wireframe.RefreshAll(forceLayout: true);
+            canvas.Frame();
+        }
+    });
+
+    [Fact]
+    public void TheCanvasAt100Percent_IsPixelIdenticalWithTheSettingOnAndOff() => OnCanvas(canvas =>
+    {
+        AddTexts(canvas);
+        TurnOversampling(canvas, on: false);
+        global::Avalonia.Media.Color[,] off = canvas.PixelsIn(canvas.WindowPointOf(0, 0), 500, 400);
+
+        TurnOversampling(canvas, on: true);
+        canvas.Editor.PercentZoom = 300;
+        WaitForZoomFonts(canvas);
+        canvas.Editor.PercentZoom = 100;
+        canvas.Frame();
+
+        DifferingPixels(off, canvas.PixelsIn(canvas.WindowPointOf(0, 0), 500, 400)).ShouldBe(0);
+    });
+
+    [Fact]
+    public void AChangingZoom_DrawsFromTheBestFontKept() => OnCanvas(canvas =>
+    {
+        ScreenSave screen = AddTexts(canvas);
+        TurnOversampling(canvas, on: true);
+        canvas.Editor.PercentZoom = 200;
+        WaitForZoomFonts(canvas);
+
+        // Twice the text's own size is there, so at 400% each of its pixels covers two on screen, not four.
+        canvas.Editor.PercentZoom = 400;
+        canvas.Frame();
+        canvas.Frame();
+
+        foreach (string name in TextNames.Where(name => name != "Tagged"))
+        {
+            LettersOf(canvas, screen, name).ShouldAllBe(letter => Math.Abs(letter.FontPixelsPerScreenPixel - 0.5f) < 0.01f, name);
+        }
+    });
+
+    [Fact]
+    public void LoadingAProject_FreesTheZoomFonts_AndMakesThemAgain() => OnCanvas(canvas =>
+    {
+        ScreenSave screen = AddTexts(canvas);
+        TurnOversampling(canvas, on: true);
+        canvas.Editor.PercentZoom = 300;
+        WaitForZoomFonts(canvas);
+        canvas.Frame();
+        canvas.Plugin.IsMakingZoomFonts.ShouldBeFalse();
+
+        canvas.Plugin.CallProjectLoad(canvas.Project.Project);
+        canvas.Editor.PercentZoom = 300;
+        canvas.Frame();
+        LettersOf(canvas, screen, "Wrapped").ShouldAllBe(letter => letter.FontPixelsPerScreenPixel < 0.5f);
+
+        WaitForZoomFonts(canvas);
+        LettersOf(canvas, screen, "Wrapped").ShouldAllBe(letter => Math.Abs(letter.FontPixelsPerScreenPixel - 1) < 0.01f);
+    });
+
+    // With the setting off, the canvas draws what it draws without any of this.
+    [Theory]
+    [InlineData(300)]
+    [InlineData(150)]
+    [InlineData(50)]
+    public void TurnedOff_AZoomDrawsTheTextsOwnFont(int percent) => OnCanvas(canvas =>
+    {
+        AddTexts(canvas);
+        TurnOversampling(canvas, on: false);
+        canvas.Editor.PercentZoom = percent;
+        global::Avalonia.Media.Color[,] off = canvas.PixelsIn(canvas.WindowPointOf(0, 0), 600, 500);
+        SpriteRenderer spriteRenderer = Renderer.Self.SpriteRenderer;
+        IGlyphFontSource? source = spriteRenderer.GlyphFontSource;
+        source.ShouldNotBeNull();
+        global::Avalonia.Media.Color[,] without;
+        try
+        {
+            spriteRenderer.GlyphFontSource = null;
+            without = canvas.PixelsIn(canvas.WindowPointOf(0, 0), 600, 500);
+        }
+        finally
+        {
+            spriteRenderer.GlyphFontSource = source;
+        }
+
+        DifferingPixels(off, without).ShouldBe(0);
+
+        TurnOversampling(canvas, on: true);
+        WaitForZoomFonts(canvas);
+        DifferingPixels(off, canvas.PixelsIn(canvas.WindowPointOf(0, 0), 600, 500)).ShouldBeGreaterThan(500);
+    });
+
+    [Fact]
+    public void WithABmFontProject_TheSettingChangesNothing() => OnCanvas(canvas =>
+    {
+        AddTexts(canvas);
+        canvas.Project.Project.FontGenerator = FontGeneratorType.BmFont;
+        TurnOversampling(canvas, on: false);
+        canvas.Editor.PercentZoom = 300;
+        global::Avalonia.Media.Color[,] off = canvas.PixelsIn(canvas.WindowPointOf(0, 0), 600, 500);
+
+        TurnOversampling(canvas, on: true);
+        WaitForZoomFonts(canvas);
+        DifferingPixels(off, canvas.PixelsIn(canvas.WindowPointOf(0, 0), 600, 500)).ShouldBe(0);
+
+        // The saved value takes effect again with KernSmith.
+        canvas.Project.Project.FontGenerator = FontGeneratorType.KernSmith;
+        WaitForZoomFonts(canvas);
+        DifferingPixels(off, canvas.PixelsIn(canvas.WindowPointOf(0, 0), 600, 500)).ShouldBeGreaterThan(500);
+    });
+
+    #region Helpers
+
+    internal static ScreenSave AddTexts(CanvasHarness canvas)
+    {
+        ScreenSave screen = canvas.Project.AddScreen("Texts");
+        canvas.Project.SelectedState.SelectedElement = screen;
+        const string sentence = "The quick brown fox jumps over the lazy dog, then naps.";
+        Add("Wrapped", 10, 10, 150, sentence);
+        Add("Centered", 180, 10, 150, sentence, "HorizontalAlignment", HorizontalAlignment.Center, "HorizontalAlignment");
+        Add("Right", 340, 10, 150, sentence, "HorizontalAlignment", HorizontalAlignment.Right, "HorizontalAlignment");
+        Add("AutoSized", 10, 160, null, "Fits its text\nTwo lines", "FontSize", 20, "int");
+        Add("Tagged", 180, 160, 150, "Plain [IsBold=true]bold words[/IsBold] and [FontSize=26]larger[/FontSize] ones that wrap");
+        Add("Shadowed", 340, 160, 150, "Shadow and wrap", "HasDropshadow", true, "bool");
+        canvas.Tree.SaveAll();
+        canvas.Wireframe.RefreshAll(forceLayout: true, forceReloadTextures: true);
+        canvas.Frame();
+        return screen;
+
+        void Add(string name, float x, float y, float? width, string text, string? variable = null, object? value = null, string? type = null)
+        {
+            canvas.AddInstance(screen, name, "Text", x, y);
+            StateSave state = screen.DefaultState!;
+            if (width != null)
+            {
+                state.SetValue($"{name}.WidthUnits", DimensionUnitType.Absolute, nameof(DimensionUnitType));
+                state.SetValue($"{name}.Width", width.Value, "float");
+            }
+            state.SetValue($"{name}.Text", text, "string");
+            state.SetValue($"{name}.Font", "Arial", "string");
+            if (variable != null)
+            {
+                state.SetValue($"{name}.{variable}", value, type!);
+            }
+        }
+    }
+
+    internal static void TurnOversampling(CanvasHarness canvas, bool on)
+    {
+        canvas.Project.Project.UseFontOversampling = on;
+        canvas.Frame();
+    }
+
+    internal static void WaitForZoomFonts(CanvasHarness canvas)
+    {
+        // The frame after a zoom notices it, and the frame after a build draws with it.
+        canvas.Frame();
+        canvas.Frame();
+        Stopwatch waited = Stopwatch.StartNew();
+        while (canvas.Plugin.IsMakingZoomFonts)
+        {
+            waited.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(20), "the zoom's fonts were never finished");
+            Thread.Sleep(5);
+            canvas.Frame();
+        }
+        canvas.Frame();
+    }
+
+    private static Text TextOf(CanvasHarness canvas, ScreenSave screen, string name) =>
+        (Text)RepresentationOf(canvas, screen, name).RenderableComponent!;
+
+    private static GraphicalUiElement RepresentationOf(CanvasHarness canvas, ScreenSave screen, string name) =>
+        canvas.Wireframe.GetRepresentation(screen.GetInstance(name)!)
+            ?? throw new InvalidOperationException($"{name} is not on the canvas.");
+
+    private static Layout LayoutOf(CanvasHarness canvas, ScreenSave screen, string name)
+    {
+        GraphicalUiElement shown = RepresentationOf(canvas, screen, name);
+        Text text = TextOf(canvas, screen, name);
+        return new Layout(text.WrappedText.ToArray(), shown.AbsoluteX, shown.AbsoluteY, shown.AbsoluteWidth, shown.AbsoluteHeight,
+            text.WrappedTextWidth, text.WrappedTextHeight);
+    }
+
+    private static List<Letter> LettersOf(CanvasHarness canvas, ScreenSave screen, string name)
+    {
+        SpriteRenderer spriteRenderer = Renderer.Self.SpriteRenderer;
+        Text text = TextOf(canvas, screen, name);
+        List<Letter> letters = new List<Letter>();
+        float zoom = canvas.Camera.Zoom;
+        spriteRenderer.DrawObserver = (position, scale, source) =>
+        {
+            // Drawn without a larger font, a space is an empty letter; with one it is not drawn.
+            if (source!.Value.Width == 0)
+            {
+                return;
+            }
+            letters.Add(new Letter(' ', position.X + source.Value.Width * scale.X / 2, position.Y + source.Value.Height * scale.Y, 1 / (scale.X * zoom)));
+        };
+        try
+        {
+            text.DrawCharacterByCharacterForTests(spriteRenderer);
+        }
+        finally
+        {
+            spriteRenderer.DrawObserver = null;
+        }
+        // Every visible character is drawn, a second time for a shadow.
+        string characters = string.Concat(string.Concat(text.WrappedText).Where(character => !char.IsWhiteSpace(character)));
+        (letters.Count % characters.Length).ShouldBe(0, $"{letters.Count} draws for \"{characters}\"");
+        return letters.Select((letter, index) => letter with { Character = characters[index % characters.Length] }).ToList();
+    }
+
+    private static string HashFontCache(CanvasHarness canvas)
+    {
+        string folder = Path.Combine(Path.GetDirectoryName(canvas.Project.ProjectFilePath)!, "FontCache");
+        string[] files = Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal).ToArray();
+        files.ShouldNotBeEmpty();
+        return string.Join("\n", files.Select(file => file + " " + Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file)))));
+    }
+
+    private static int DifferingPixels(global::Avalonia.Media.Color[,] first, global::Avalonia.Media.Color[,] second) =>
+        first.Cast<global::Avalonia.Media.Color>().Zip(second.Cast<global::Avalonia.Media.Color>()).Count(pair => pair.First != pair.Second);
+
+    internal static void OnCanvas(Action<CanvasHarness> scenario)
+    {
+        Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);
+        CanvasHarness.OnUiThread(() =>
+        {
+            NoOpFontFileGenerator fonts = (NoOpFontFileGenerator)TestAppBuilder.Services.GetRequiredService<IFontFileGenerator>();
+            fonts.Real = new KernSmithFileGenerator();
+            try
+            {
+                using CanvasHarness canvas = new CanvasHarness();
+                canvas.Project.Project.FontGenerator = FontGeneratorType.KernSmith;
+                scenario(canvas);
+                canvas.Project.Project.UseFontOversampling = false;
+                canvas.Frame();
+            }
+            finally
+            {
+                fonts.Real = null;
+            }
+        });
+    }
+
+    #endregion
+}

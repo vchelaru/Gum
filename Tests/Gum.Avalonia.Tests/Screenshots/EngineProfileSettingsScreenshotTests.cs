@@ -51,6 +51,17 @@ public class EngineProfileSettingsScreenshotTests
         }
     });
 
+    // Font oversampling needs KernSmith, so its row is read-only in a BMFont project (#9456).
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void BmFontProject(bool dark) => PrScreenshot.Run(() =>
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        tree.Project.Project.FontGenerator = Gum.DataTypes.FontGeneratorType.BmFont;
+        Save(dark, "settings-project-general-bmfont-" + (dark ? "dark" : "light"));
+    });
+
     private static void Save(bool dark, string name)
     {
         SettingsDialogViewModel viewModel = TestAppBuilder.Services.GetRequiredService<SettingsDialogViewModel>();

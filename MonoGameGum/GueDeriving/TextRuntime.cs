@@ -2136,8 +2136,19 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     /// or into oversampling independently of this project-wide default) is a plausible future
     /// extension if a real need for mixed pixel-art/crisp text within one project shows up, but is not
     /// built here.
+    /// A loaded project's <c>UseFontOversampling</c> setting turns it on too, until code sets this.
     /// </summary>
-    public static bool UseFontOversampling = false;
+    public static bool UseFontOversampling
+    {
+        get => UseFontOversamplingFromCode ?? UseFontOversamplingFromProject;
+        set => UseFontOversamplingFromCode = value;
+    }
+
+    /// <summary>What code set <see cref="UseFontOversampling"/> to, or null when it never did.</summary>
+    internal static bool? UseFontOversamplingFromCode;
+
+    /// <summary>The loaded project's setting, which applies while code has not set <see cref="UseFontOversampling"/>.</summary>
+    internal static bool UseFontOversamplingFromProject;
 
     /// <summary>
     /// How far, in raster pixels, the settled oversampled size must be from what a Text was last

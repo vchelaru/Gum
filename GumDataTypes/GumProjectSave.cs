@@ -516,6 +516,22 @@ public class GumProjectSave
     /// <summary>Suppresses serialization when the value is the default (false).</summary>
     public bool ShouldSerializeSnapLayoutToWholePixels() => SnapLayoutToWholePixels;
 
+    /// <summary>
+    /// Whether zoomed text is redrawn at its size on screen, on the tool's canvas and in a game that loads this
+    /// project. False leaves <c>TextRuntime.UseFontOversampling</c> as the game's code set it. Needs KernSmith, see
+    /// <see cref="AppliesFontOversampling"/>.
+    /// </summary>
+    public bool UseFontOversampling { get; set; }
+    /// <summary>Suppresses serialization when the value is the default (false).</summary>
+    public bool ShouldSerializeUseFontOversampling() => UseFontOversampling;
+
+    /// <summary>
+    /// Whether <see cref="UseFontOversampling"/> takes effect: only in a project whose <see cref="FontGenerator"/> is
+    /// <see cref="FontGeneratorType.KernSmith"/>. It goes by the saved generator, not the one an operating system
+    /// falls back to, so a project behaves the same everywhere.
+    /// </summary>
+    public bool AppliesFontOversampling => UseFontOversampling && FontGenerator == FontGeneratorType.KernSmith;
+
     public bool ConvertVariablesOnUnitTypeChange
     {
         get; set;

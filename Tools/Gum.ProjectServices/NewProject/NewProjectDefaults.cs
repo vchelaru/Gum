@@ -64,6 +64,7 @@ internal static class NewProjectDefaults
         Set(project.GridSize, defaults.GridSize, v => project.GridSize = v);
         Set(project.TextureFilter, defaults.TextureFilter, v => project.TextureFilter = v);
         Set(project.SnapLayoutToWholePixels, defaults.SnapLayoutToWholePixels, v => project.SnapLayoutToWholePixels = v);
+        Set(project.UseFontOversampling, defaults.UseFontOversampling, v => project.UseFontOversampling = v);
         Set(project.RestrictToUnitValues, defaults.RestrictToUnitValues, v => project.RestrictToUnitValues = v);
 
         return changed;
