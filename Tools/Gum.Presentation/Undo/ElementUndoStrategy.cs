@@ -98,6 +98,15 @@ public class ElementUndoStrategy
             _baselines[_selectionBaselineElement] = BuildSnapshot(_selectionBaselineElement,
                 _selectedState.SelectedStateSave?.Name, _selectedState.SelectedStateCategorySave?.Name);
         }
+
+        // The Variables tab edits every selected instance, and those can live in other elements.
+        foreach (InstanceSave instance in _selectedState.SelectedInstances)
+        {
+            if (instance.ParentContainer is { } owner && owner != _selectionBaselineElement)
+            {
+                CaptureBaselineIfMissing(owner);
+            }
+        }
     }
 
     // A baseline of element: a clone with its enumerations fixed, the state names to reselect on undo,

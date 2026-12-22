@@ -52,6 +52,11 @@ public interface IVariablesTabView
     /// </summary>
     VariableGridScrollPosition? CaptureScrollPosition() => null;
 
+    /// <summary>Scrolls the grid to its top, whether or not it is showing.</summary>
+    void ScrollToTop()
+    {
+    }
+
     /// <summary>
     /// Once the grid has been laid out, scrolls so <paramref name="position"/>'s row sits where it was
     /// captured; leaves the scroll alone when the grid does not show that row.

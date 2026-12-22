@@ -716,9 +716,9 @@ public class VariableGridEntry
         }
         /////////////////End Early Out////////////////////////
 
-        var stateSave = _selectedState.SelectedStateSave;
         var instanceSave = gumElementOrInstanceSaveAsObject as InstanceSave;
         var elementSave = instanceSave?.ParentContainer ?? gumElementOrInstanceSaveAsObject as ElementSave;
+        var stateSave = GetStateToEdit(elementSave);
 
         if (_isVariable)
         {
@@ -828,6 +828,17 @@ public class VariableGridEntry
         }
     }
 
+    // The selected state belongs to the selected element. A row of another element's instance, in a selection
+    // spanning elements, edits its own state. Nothing is edited while an animation preview shows.
+    private StateSave? GetStateToEdit(ElementSave? owner)
+    {
+        if (owner == null || owner == _selectedState.SelectedElement)
+        {
+            return _selectedState.SelectedStateSave;
+        }
+        return _selectedState.CustomCurrentStateSave == null ? _stateSave : null;
+    }
+
     private bool CanSetValue(object? newValue)
     {
         // The BaseType combo is editable, so select-all + Delete commits an empty value. Refusing
@@ -871,8 +882,9 @@ public class VariableGridEntry
         bool shouldReset = false;
         bool affectsTreeView = false;
 
-        var selectedElement = _selectedState.SelectedElement;
-        var selectedInstance = _selectedState.SelectedInstance;
+        // An instance's row resets in its own element, which is not the selected one in a selection spanning elements.
+        var selectedElement = InstanceSave != null ? ElementSave : _selectedState.SelectedElement;
+        var selectedInstance = InstanceSave ?? _selectedState.SelectedInstance;
 
         if (selectedInstance != null)
         {
@@ -889,7 +901,7 @@ public class VariableGridEntry
         }
 
         // now we reset, but we don't remove the variable:
-        StateSave? state = _selectedState.SelectedStateSave;
+        StateSave? state = GetStateToEdit(selectedElement);
         VariableSave? variable = state?.GetVariableSave(variableName);
         var oldValue = variable?.Value;
         LastOldFullCommitValue = oldValue;
@@ -953,10 +965,10 @@ public class VariableGridEntry
 
             if (affectsTreeView)
             {
-                _guiCommands.RefreshElementTreeView(_selectedState.SelectedElement);
+                _guiCommands.RefreshElementTreeView(selectedElement);
             }
 
-            _fileCommands.TryAutoSaveElement(_selectedState.SelectedElement);
+            _fileCommands.TryAutoSaveElement(selectedElement);
         }
 
         NotifyVariableLogic(Instance, VariablePropertyCommitType.Full, trySave: true);
