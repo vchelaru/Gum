@@ -116,7 +116,7 @@ public readonly record struct ImportItemKey(ElementItemType Type, string Name);
 /// Which source items already exist in the destination project. An item in neither set is new.
 /// </summary>
 /// <param name="Differing">Items whose destination file exists with different content.</param>
-/// <param name="Identical">Items whose destination file already equals what would be written.</param>
+/// <param name="Identical">Items the project lists whose destination file already equals what would be written.</param>
 public record ImportDestinationStatus(IReadOnlySet<ImportItemKey> Differing, IReadOnlySet<ImportItemKey> Identical)
 {
     /// <summary>No source item exists in the destination.</summary>
@@ -164,21 +164,28 @@ public interface IGumxImportService
 
 /// <summary>
 /// The import failed partway (for example a disk error), after <see cref="WrittenFiles"/> were
-/// already written. The import writes in place, so those files are left behind.
+/// already written. The import writes in place, so those files are left behind, and the elements
+/// among them are part of the project.
 /// </summary>
 public class ImportFailedException : Exception
 {
     public IReadOnlyList<string> WrittenFiles { get; }
 
-    public ImportFailedException(Exception cause, IReadOnlyList<string> writtenFiles)
-        : base(BuildMessage(cause, writtenFiles), cause)
+    /// <param name="notImported">The selected items the import did not bring in.</param>
+    public ImportFailedException(Exception cause, IReadOnlyList<string> writtenFiles, IReadOnlyList<string>? notImported = null)
+        : base(BuildMessage(cause, writtenFiles, notImported ?? Array.Empty<string>()), cause)
     {
         WrittenFiles = writtenFiles;
     }
 
-    private static string BuildMessage(Exception cause, IReadOnlyList<string> writtenFiles) =>
-        writtenFiles.Count == 0
-            ? $"{cause.Message.Split('\n')[0].Trim()}; nothing had been written yet."
-            : $"{cause.Message.Split('\n')[0].Trim()}; {writtenFiles.Count} file(s) were already written:\n"
-              + ImportResult.CapLines(writtenFiles);
+    private static string BuildMessage(Exception cause, IReadOnlyList<string> writtenFiles, IReadOnlyList<string> notImported)
+    {
+        string reason = cause.Message.Split('\n')[0].Trim();
+        if (writtenFiles.Count == 0)
+        {
+            return $"{reason}; nothing had been written yet.";
+        }
+        string message = $"{reason}; {writtenFiles.Count} file(s) were already written:\n" + ImportResult.CapLines(writtenFiles);
+        return notImported.Count == 0 ? message : message + "\nNot imported:\n" + ImportResult.CapLines(notImported);
+    }
 }

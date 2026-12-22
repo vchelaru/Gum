@@ -97,11 +97,20 @@ public class AutoSaveOffImportScenarioTests
             return Get<IGumxImportService>().ImportAsync(selections, Project, _folder, "", resolution);
         }
 
+        public void WriteFile(string relativePath, string text) => File.WriteAllText(Path.Combine(_folder, relativePath), text);
+
         public void Dispose() => Directory.Delete(_folder, recursive: true);
     }
 
     private static void AddComponent(VariableGridHarness grid, string name, float width) =>
         grid.Project.AddComponent(name).DefaultState!.SetValue("Width", width, "float");
+
+    private static ComponentSave NewComponent(string name)
+    {
+        ComponentSave component = new ComponentSave { Name = name, BaseType = "Container" };
+        component.States.Add(new StateSave { Name = "Default", ParentContainer = component });
+        return component;
+    }
 
     private static async Task<ImportResult> ImportButtonWithWidth300(SourceCopy source)
     {
@@ -370,5 +379,109 @@ public class AutoSaveOffImportScenarioTests
         Project.Components.Select(component => component.Name).ShouldContain("Bubblegum/Button");
         grid.Dialogs.Messages.Count.ShouldBe(2);
         grid.Dialogs.Messages.ShouldAllBe(message => message.StartsWith("Add Forms works from the saved files"));
+    }
+
+    // Alpha is overwritten and Fresh added before the read-only Button stops the import, which never gets to Last.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FailedImport_KeepsWhatWasImportedBeforeTheFailure_AndSaysWhatWasNot(bool isAutoSaveOn)
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        AddComponent(grid, "Alpha", 100);
+        AddComponent(grid, "Button", 100);
+        using SourceCopy source = await SourceCopy.Create(grid.Project);
+        using AutoSaveScope autoSave = new AutoSaveScope(isAutoSaveOn);
+        ComponentSave alpha = source.Project.GetComponentSave("Alpha")!;
+        ComponentSave button = source.Project.GetComponentSave("Button")!;
+        alpha.DefaultState!.SetValue("Width", 300f, "float");
+        button.DefaultState!.SetValue("Width", 300f, "float");
+        ComponentSave fresh = NewComponent("Fresh");
+        fresh.Instances.Add(new InstanceSave { Name = "Picture", BaseType = "Sprite", ParentContainer = fresh });
+        fresh.DefaultState!.SetValue("Picture.SourceFile", "fresh.png", "string");
+        source.WriteFile("fresh.png", "picture");
+        ImportSelections selections = new ImportSelections { DirectComponents = { alpha, fresh, button, NewComponent("Last") } };
+        string readOnlyFile = Path.Combine(grid.Project.ProjectFolder, "Components", "Button.gucx");
+        ImportFailedException failure;
+        File.SetAttributes(readOnlyFile, FileAttributes.ReadOnly);
+        try
+        {
+            failure = await Should.ThrowAsync<ImportFailedException>(() => source.Import(selections));
+        }
+        finally
+        {
+            File.SetAttributes(readOnlyFile, FileAttributes.Normal);
+        }
+        bool isUnsavedAfterFailure = HasUnsaved();
+        string savedProject = File.ReadAllText(grid.Project.ProjectFilePath);
+        Get<IFileCommands>().SaveAll();
+        await Get<IFileCommands>().LoadProjectAsync(grid.Project.ProjectFilePath);
+
+        this.ShouldSatisfyAllConditions(
+            () => savedProject.ShouldContain("Fresh"),
+            () => isUnsavedAfterFailure.ShouldBeFalse(),
+            () => File.Exists(Path.Combine(grid.Project.ProjectFolder, "fresh.png")).ShouldBeTrue(),
+            () => Width(Component("Alpha")).ShouldBe(300f),
+            () => Width(Component("Button")).ShouldBe(100f),
+            () => failure.Message.ShouldContain("Alpha.gucx"),
+            () => failure.Message.ShouldContain("Fresh.gucx"),
+            () => failure.Message.ShouldEndWith("\nNot imported:\nButton\nLast"),
+            () => grid.Dialogs.Messages.ShouldBeEmpty());
+
+        // The same import again, now that Button can be written, finishes the job.
+        await source.Import(selections);
+        Width(Component("Button")).ShouldBe(300f);
+        Project.GetComponentSave("Last").ShouldNotBeNull();
+    }
+
+    // What a failed import or a removed element leaves behind: a file in the project folder that the project does not list.
+    [AvaloniaTheory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task ImportingWhatTheProjectDoesNotList_ListsIt_EvenWhenItsFileIsThere(bool isAutoSaveOn, bool fileMatches)
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        using SourceCopy source = await SourceCopy.Create(grid.Project);
+        using AutoSaveScope autoSave = new AutoSaveScope(isAutoSaveOn);
+        ComponentSave card = NewComponent("Card");
+        ScreenSave menu = new ScreenSave { Name = "Menu" };
+        menu.States.Add(new StateSave { Name = "Default", ParentContainer = menu });
+        BehaviorSave clicky = new BehaviorSave { Name = "Clicky" };
+        SaveInProject("Components", "Card.gucx", path => card.Save(path, useCompactFormat: true));
+        SaveInProject("Screens", "Menu.gusx", path => menu.Save(path, useCompactFormat: true));
+        SaveInProject("Behaviors", "Clicky.behx", path => clicky.Save(path, useCompactFormat: true));
+        if (!fileMatches)
+        {
+            card.DefaultState!.SetValue("Width", 300f, "float");
+            menu.DefaultState!.SetValue("Width", 300f, "float");
+            clicky.Categories.Add(new StateSaveCategory { Name = "Imported" });
+        }
+
+        ImportResult result = await source.Import(new ImportSelections
+        {
+            DirectComponents = { card },
+            DirectScreens = { menu },
+            Behaviors = { clicky },
+        });
+        await Get<IFileCommands>().LoadProjectAsync(grid.Project.ProjectFilePath);
+
+        result.SkippedElements.ShouldBeEmpty();
+        Project.Components.Select(component => component.Name).ShouldBe(new[] { "Card" });
+        Project.Screens.Select(screen => screen.Name).ShouldBe(new[] { "Menu" });
+        Project.Behaviors.Select(behavior => behavior.Name).ShouldBe(new[] { "Clicky" });
+        if (!fileMatches)
+        {
+            Width(Component("Card")).ShouldBe(300f);
+            Width(Project.Screens.Single()).ShouldBe(300f);
+            Project.Behaviors.Single().Categories.ShouldHaveSingleItem().Name.ShouldBe("Imported");
+        }
+
+        void SaveInProject(string folder, string fileName, Action<string> save)
+        {
+            Directory.CreateDirectory(Path.Combine(grid.Project.ProjectFolder, folder));
+            save(Path.Combine(grid.Project.ProjectFolder, folder, fileName));
+        }
     }
 }

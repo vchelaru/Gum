@@ -216,6 +216,8 @@ public class GumxImportServiceTests : IDisposable
         source.Components.Add(ComponentWithWidth("Fresh", 100));
         source.Screens.Add(ScreenNoAssets("Menu"));
         source.Behaviors.Add(new BehaviorSave { Name = "ButtonBehavior" });
+        _gumProject.Components.Add(new ComponentSave { Name = "Same" });
+        _gumProject.Behaviors.Add(new BehaviorSave { Name = "ButtonBehavior" });
 
         ImportDestinationStatus status = _sut.GetDestinationStatus(source, destinationSubfolder: "");
 
@@ -239,11 +241,48 @@ public class GumxImportServiceTests : IDisposable
         ComponentWithWidth("Theme/MyButton", 100).Save(destPath, useCompactFormat: true);
         GumProjectSave source = SourceProject();
         source.Components.Add(ComponentWithWidth("MyButton", 100));
+        _gumProject.Components.Add(new ComponentSave { Name = "Theme/MyButton" });
 
         ImportDestinationStatus status = _sut.GetDestinationStatus(source, destinationSubfolder: "Theme");
 
         status.Identical.ShouldBe(new[] { new ImportItemKey(ElementItemType.Component, "MyButton") });
         status.Differing.ShouldBeEmpty();
+    }
+
+    // Such a file is a leftover; "already in your project" would leave the element out for good.
+    [Fact]
+    public void GetDestinationStatus_FileTheProjectDoesNotList_IsNewWhenIdentical_AndDiffersOtherwise()
+    {
+        string componentsDir = Path.Combine(_projectDir, "Components");
+        Directory.CreateDirectory(componentsDir);
+        ComponentWithWidth("Same", 100).Save(Path.Combine(componentsDir, "Same.gucx"), useCompactFormat: true);
+        ComponentWithWidth("Changed", 50).Save(Path.Combine(componentsDir, "Changed.gucx"), useCompactFormat: true);
+        GumProjectSave source = SourceProject();
+        source.Components.Add(ComponentWithWidth("Same", 100));
+        source.Components.Add(ComponentWithWidth("Changed", 100));
+
+        ImportDestinationStatus status = _sut.GetDestinationStatus(source, destinationSubfolder: "");
+
+        status.Identical.ShouldBeEmpty();
+        status.Differing.ShouldBe(new[] { new ImportItemKey(ElementItemType.Component, "Changed") });
+    }
+
+    [Fact]
+    public async Task ImportAsync_FileListedUnderAnotherCasing_IsNotRegisteredAgain()
+    {
+        string destPath = Path.Combine(_projectDir, "Components", "MyButton.gucx");
+        Directory.CreateDirectory(Path.GetDirectoryName(destPath)!);
+        ComponentWithWidth("MyButton", 50).Save(destPath, useCompactFormat: true);
+        _gumProject.Components.Add(new ComponentSave { Name = "mybutton" });
+        ComponentSave component = ComponentWithWidth("MyButton", 100);
+        GumProjectSave source = SourceProject();
+        source.Components.Add(component);
+
+        await _sut.ImportAsync(SelectionsForComponent(component), source, _sourceDir, destinationSubfolder: "",
+            conflictResolution: ConflictResolution.Overwrite);
+
+        _importLogic.RegisteredComponents.ShouldBeEmpty();
+        File.ReadAllText(destPath).ShouldContain("100");
     }
 
     // ── file watcher ──────────────────────────────────────────────────────
@@ -373,6 +412,7 @@ public class GumxImportServiceTests : IDisposable
         string destPath = Path.Combine(_projectDir, "Components", "Theme", "MyButton.gucx");
         Directory.CreateDirectory(Path.GetDirectoryName(destPath)!);
         ComponentWithWidth("Theme/MyButton", 100).Save(destPath, useCompactFormat: true);
+        _gumProject.Components.Add(new ComponentSave { Name = "Theme/MyButton" });
 
         ComponentSave component = ComponentWithWidth("MyButton", 100);
         GumProjectSave source = SourceProject();
@@ -408,6 +448,7 @@ public class GumxImportServiceTests : IDisposable
         string destPath = Path.Combine(_projectDir, "Screens", "GameScreen.gusx");
         Directory.CreateDirectory(Path.GetDirectoryName(destPath)!);
         ScreenNoAssets("GameScreen").Save(destPath, useCompactFormat: true);
+        _gumProject.Screens.Add(new ScreenSave { Name = "GameScreen" });
 
         ScreenSave screen = ScreenNoAssets("GameScreen");
         GumProjectSave source = SourceProject();
@@ -429,6 +470,7 @@ public class GumxImportServiceTests : IDisposable
         string destPath = Path.Combine(_projectDir, "Behaviors", "ButtonBehavior.behx");
         Directory.CreateDirectory(Path.GetDirectoryName(destPath)!);
         new BehaviorSave { Name = "ButtonBehavior" }.Save(destPath, useCompactFormat: true);
+        _gumProject.Behaviors.Add(new BehaviorSave { Name = "ButtonBehavior" });
 
         WriteSourceBehavior("ButtonBehavior");
         BehaviorSave behavior = new BehaviorSave { Name = "ButtonBehavior" };
@@ -1148,6 +1190,7 @@ public class GumxImportServiceTests : IDisposable
         string destPath = Path.Combine(destBehaviorDir, $"{conflictingName}.{BehaviorReference.Extension}");
         const string originalContent = "<BehaviorSave><Name>ExistingBehavior</Name><Marker>original</Marker></BehaviorSave>";
         File.WriteAllText(destPath, originalContent);
+        _gumProject.Behaviors.Add(new BehaviorSave { Name = conflictingName });
 
         WriteSourceBehavior(conflictingName);
 
@@ -1290,6 +1333,7 @@ public class GumxImportServiceTests : IDisposable
         Directory.CreateDirectory(destComponentDir);
         string destPath = Path.Combine(destComponentDir, $"{componentName}.{GumProjectSave.ComponentExtension}");
         File.WriteAllText(destPath, "<ComponentSave><Name>Button</Name><BaseType>Original</BaseType></ComponentSave>");
+        _gumProject.Components.Add(new ComponentSave { Name = componentName });
 
         ComponentSave component = ComponentWithBaseType(componentName, baseType: "Sentinel");
         GumProjectSave source = SourceProject();
@@ -1325,6 +1369,7 @@ public class GumxImportServiceTests : IDisposable
         Directory.CreateDirectory(destBehaviorDir);
         string destPath = Path.Combine(destBehaviorDir, $"{behaviorName}.{BehaviorReference.Extension}");
         new BehaviorSave { Name = behaviorName, DefaultImplementation = "Original" }.Save(destPath);
+        _gumProject.Behaviors.Add(new BehaviorSave { Name = behaviorName });
 
         string srcDir = Path.Combine(_sourceDir, "Behaviors");
         Directory.CreateDirectory(srcDir);
