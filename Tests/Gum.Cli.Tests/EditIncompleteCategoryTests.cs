@@ -113,24 +113,28 @@ public class EditIncompleteCategoryTests : BaseTestClass
         CliTestHelper.Run("check-references", projectPath).ExitCode.ShouldBe(0);
     }
 
-    // On a category that never stored Height, the added state's own line writes one.
-    [Fact]
-    public void AddState_StoresTheValuesItsLinesGive()
+    // The Default state's Height line is copied only into a category that sets Height, and then its value is stored too.
+    [Theory]
+    [InlineData("Height = Width", 1, 10f)]
+    [InlineData("Y = Width", 0, null)]
+    public void AddState_GetsTheLinesForTheCategorysVariables_AndTheirValues(string pressedLine, int lineCount, object? height)
     {
         string projectPath = Path.Combine(TempDirectory, "MyProject", "MyProject.gumx");
         CliTestHelper.Run("new", projectPath, "--template", "empty").ExitCode.ShouldBe(0);
-        Edit(projectPath, """
+        Edit(projectPath, $$"""
             { "op": "addComponent", "name": "Button" },
             { "op": "setVariable", "element": "Button", "name": "Width", "value": 10 },
             { "op": "setVariableReferences", "element": "Button", "lines": [ "Height = Width" ] },
             { "op": "addCategory", "element": "Button", "name": "Looks" },
             { "op": "addState", "element": "Button", "category": "Looks", "name": "Pressed" },
-            { "op": "setVariableReferences", "element": "Button", "category": "Looks", "state": "Pressed", "lines": [ "Y = Width" ] }
+            { "op": "setVariableReferences", "element": "Button", "category": "Looks", "state": "Pressed", "lines": [ "{{pressedLine}}" ] }
             """);
 
         Edit(projectPath, """{ "op": "addState", "element": "Button", "category": "Looks", "name": "Disabled" }""");
 
-        LoadStates(projectPath).Select(state => state.GetVariableSave("Height")?.Value).ShouldBe(new object[] { 10f, 10f });
+        List<StateSave> states = LoadStates(projectPath);
+        states.Select(state => state.GetVariableSave("Height")?.Value).ShouldBe(new[] { height, height });
+        states[1].GetVariableListSave("VariableReferences").ShouldNotBeNull().ValueAsIList.Count.ShouldBe(lineCount);
         CliTestHelper check = CliTestHelper.Run("check-references", projectPath);
         check.ExitCode.ShouldBe(0, check.StandardOutput);
     }

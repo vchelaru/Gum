@@ -208,10 +208,12 @@ public class IncompleteCategoryScenarioTests
     }
 
     // gumcli edit does the same (EditIncompleteCategoryTests.FilledReferenceLines_StoreTheValuesTheyGive_InEveryState).
+    // With no state setting Height, the default state's line stays there and no state stores a Height.
     [AvaloniaTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void FilledReferenceLines_StoreTheValuesTheyGive_AndChangeNoShownSize(bool wideHasItsOwnLine)
+    [InlineData("Height = Width", false, true)]
+    [InlineData("Y = X", true, true)]
+    [InlineData("Y = X", false, false)]
+    public void FilledReferenceLines_StoreTheValuesTheyGive_AndChangeNoShownSize(string pressedLine, bool wideHasItsOwnLine, bool storesHeight)
     {
         using CanvasHarness canvas = new CanvasHarness();
         ProjectTreeHarness tree = canvas.Tree;
@@ -235,7 +237,7 @@ public class IncompleteCategoryScenarioTests
         tree.States.Click(tree.States.ItemFor("Looks", "Pressed"));
         ProjectFileSnapshot start = tree.SnapshotFiles();
 
-        tree.Grid.TypeLinesAndApply("VariableReferences", "Y = X");
+        tree.Grid.TypeLinesAndApply("VariableReferences", pressedLine);
 
         AssertStored();
         ProjectFileSnapshot result = tree.SnapshotFiles();
@@ -249,7 +251,8 @@ public class IncompleteCategoryScenarioTests
         void AssertStored()
         {
             ElementSave saved = tree.Grid.ReadSaved(button);
-            saved.Categories.Single().States.Select(state => state.GetVariableSave("Height")?.Value).ShouldBe(new object[] { 100f, 200f, 300f });
+            saved.Categories.Single().States.Select(state => state.GetVariableSave("Height")?.Value)
+                .ShouldBe(storesHeight ? new object?[] { 100f, 200f, 300f } : new object?[] { null, null, null });
             button.GetStatesWithUnpropagatedReferences().ShouldBeEmpty();
         }
 
@@ -266,10 +269,14 @@ public class IncompleteCategoryScenarioTests
     }
 
     // The new state keeps following the style: a copied value alone would freeze it.
-    [AvaloniaFact]
-    public void AnAddedState_FollowsTheSourceOfTheDefaultStatesLines()
+    // Without a Height in the category the line is not copied, and the state follows the default state's line.
+    [AvaloniaTheory]
+    [InlineData("Height = Components/Styles.Dark.Height", 77f, 30f)]
+    [InlineData("Y = X", null, 77f)]
+    public void AnAddedState_FollowsTheSourceOfTheDefaultStatesLines(string pressedLine, object? storedHeight, float pressedShows)
     {
-        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        using CanvasHarness canvas = new CanvasHarness();
+        ProjectTreeHarness tree = canvas.Tree;
         ComponentSave styles = tree.Project.AddComponent("Styles");
         InstanceSave primary = tree.Project.AddInstance(styles, "Primary", "Container");
         InstanceSave dark = tree.Project.AddInstance(styles, "Dark", "Container");
@@ -282,7 +289,7 @@ public class IncompleteCategoryScenarioTests
         tree.Click(tree.NodeFor(button));
         tree.Grid.TypeLinesAndApply("VariableReferences", "Height = Components/Styles.Primary.Height");
         tree.States.Click(tree.States.ItemFor("Looks", "Pressed"));
-        tree.Grid.TypeLinesAndApply("VariableReferences", "Height = Components/Styles.Dark.Height");
+        tree.Grid.TypeLinesAndApply("VariableReferences", pressedLine);
 
         tree.Dialogs.AnswerNext<AddStateDialogViewModel>(dialog => { dialog.Value = "Disabled"; return true; });
         tree.States.ClickAddState(tree.States.ItemFor("Looks"));
@@ -291,8 +298,12 @@ public class IncompleteCategoryScenarioTests
 
         ElementSave saved = tree.Grid.ReadSaved(button);
         saved.GetDefaultStateOrThrow().GetValue("Height").ShouldBe(77f);
-        saved.Categories.Single().States[1].GetValue("Height").ShouldBe(77f);
-        saved.Categories.Single().States[0].GetValue("Height").ShouldBe(30f);
+        saved.Categories.Single().States[1].GetVariableSave("Height")?.Value.ShouldBe(storedHeight);
+        tree.Click(tree.NodeFor(button));
+        tree.States.Click(tree.States.ItemFor("Looks", "Disabled"));
+        canvas.Wireframe.RootGue!.Height.ShouldBe(77f);
+        tree.States.Click(tree.States.ItemFor("Looks", "Pressed"));
+        canvas.Wireframe.RootGue!.Height.ShouldBe(pressedShows);
     }
 
     // Pressed's line leaves Hover without a list. The default state's line would overwrite Hover's Height.

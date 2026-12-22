@@ -26,9 +26,9 @@ public interface ICategoryVariablePropagator
     /// <summary>
     /// Adds <paramref name="memberName"/> to every state in <paramref name="states"/> that lacks it, with the value
     /// the default state (or the type) gives it, and marks an existing unset entry as setting its value. A state that
-    /// lacks a <c>VariableReferences</c> list gets the default state's lines except those that write a variable the
-    /// state stores, so its other variables keep following their sources and no stored value is overwritten. Every state
-    /// then stores each variable the added lines write. A variable a reference line writes gets the line's value for
+    /// lacks a <c>VariableReferences</c> list gets the default state's lines for variables the category's states set,
+    /// except those that write a variable the state stores, so no stored value is overwritten. The other lines stay with
+    /// the default state, which drives the state through them. Every state then stores each variable the added lines write. A variable a reference line writes gets the line's value for
     /// that state in place of the default state's.
     /// </summary>
     /// <returns>The variables that were added.</returns>
@@ -254,6 +254,8 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
         List<PropagatedVariable> added = new List<PropagatedVariable>();
         List<string> variableNames = new List<string>();
         Dictionary<StateSave, HashSet<string>> writtenByFilledLines = states.ToDictionary(state => state, _ => new HashSet<string>());
+        // Read before anything is added.
+        HashSet<string> setInCategory = states.SelectMany(state => GetStoredNames(state, element)).ToHashSet();
         foreach (string name in names)
         {
             if (!IsReferenceList(name))
@@ -266,7 +268,7 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
             {
                 VariableListSave lines = defaultLines?.Clone() ?? new VariableListSave<string> { Type = "string" };
                 lines.Name = name;
-                lines.ValueAsIList = SelectedStateReferenceMerger.GetLinesNotWriting(lines, state, getStoredNames(state));
+                lines.ValueAsIList = SelectedStateReferenceMerger.GetLinesToCopy(lines, state, setInCategory, getStoredNames(state));
                 state.VariableLists.Add(lines);
                 added.Add(new PropagatedVariable(state, name));
                 writtenByFilledLines[state].UnionWith(SelectedStateReferenceMerger.GetVariablesWrittenBy(lines, state));

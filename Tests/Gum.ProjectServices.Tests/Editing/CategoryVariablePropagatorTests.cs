@@ -49,13 +49,13 @@ public class CategoryVariablePropagatorTests : BaseTestClass
         bigWidth.SetsValue.ShouldBeTrue();
     }
 
-    // A line that writes a value the state stores would overwrite it on the next edit; the others keep the state's
-    // variables following their sources (#9464).
+    // A line that writes a value the state stores would overwrite it on the next edit, and one for a variable no state
+    // of the category sets stays with the Default state (#9464).
     [Theory]
     [InlineData("VariableReferences", false)]
     [InlineData("Box.VariableReferences", false)]
     [InlineData("VariableReferences", true)]
-    public void PropagateAllVariablesInCategory_MissingReferenceLines_GetTheDefaultStatesLinesThatWriteNoStoredValue(string listName, bool linesAreInherited)
+    public void PropagateAllVariablesInCategory_MissingReferenceLines_GetTheDefaultStatesLinesForTheCategorysVariables(string listName, bool linesAreInherited)
     {
         ComponentSave root = EditingTestProject.AddComponent(Project, "Root");
         foreach (string channel in new[] { "Red", "Green", "Blue" })
@@ -80,7 +80,7 @@ public class CategoryVariablePropagatorTests : BaseTestClass
 
         added.ShouldContain(new PropagatedVariable(category.States[0], listName));
         category.States[0].GetVariableListSave(listName).ShouldNotBeNull().ValueAsIList
-            .ShouldBe(new[] { "StrokeColor = Style.Color", "X = Width" });
+            .ShouldBe(new[] { "X = Width" });
         category.States[1].GetVariableListSave(listName).ShouldNotBeNull().ValueAsIList.ShouldBe(new[] { "Y = Width" });
     }
 
@@ -115,6 +115,31 @@ public class CategoryVariablePropagatorTests : BaseTestClass
         category.States[0].GetVariableListSave("VariableReferences").ShouldNotBeNull().ValueAsIList.Count.ShouldBe(0);
     }
 
+    // Big sets only Red. The whole Color line is copied, so Green and Blue are stored in both states too.
+    [Fact]
+    public void PropagateAllVariablesInCategory_CompositeLineWithOneChannelInTheCategory_StoresEveryChannelInEveryState()
+    {
+        ComponentSave root = EditingTestProject.AddComponent(Project, "Root");
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud", "Root");
+        EditingTestProject.AddInstance(hud, "Style", "Root");
+        foreach (string channel in new[] { "Red", "Green", "Blue" })
+        {
+            root.DefaultState!.SetValue(channel, 0, "int");
+            hud.DefaultState!.SetValue("Style." + channel, 40, "int");
+        }
+        hud.DefaultState!.VariableLists.Add(Lines("VariableReferences", "Color = Style.Color"));
+        StateSaveCategory category = EditingTestProject.AddCategory(hud, "Size", "Normal", "Big");
+        category.States[1].SetValue("Red", 9, "int");
+        category.States[1].VariableLists.Add(Lines("VariableReferences"));
+
+        new CategoryVariablePropagator().PropagateAllVariablesInCategory(hud, category);
+
+        category.States[0].GetVariableListSave("VariableReferences").ShouldNotBeNull().ValueAsIList.ShouldBe(new[] { "Color = Style.Color" });
+        category.States.Select(state => state.GetVariableSave("Red")?.Value).ShouldBe(new object[] { 40, 9 });
+        category.States.Select(state => state.GetVariableSave("Green")?.Value).ShouldBe(new object[] { 40, 40 });
+        category.States.Select(state => state.GetVariableSave("Blue")?.Value).ShouldBe(new object[] { 40, 40 });
+    }
+
     // A reset gives a state back the Default state's line and the value it gives, which is not a value the user set.
     [Fact]
     public void CompleteEditedCategories_ValuesFromLinesAResetGives_FillNoOtherGap()
@@ -126,6 +151,7 @@ public class CategoryVariablePropagatorTests : BaseTestClass
         hud.DefaultState!.VariableLists.Add(Lines("VariableReferences", "Height = Width"));
         StateSaveCategory category = EditingTestProject.AddCategory(hud, "Size", "Normal", "Big");
         category.States[0].SetValue("Width", 300f, "float");
+        category.States[0].SetValue("Height", 300f, "float");
         category.States[1].SetValue("Width", 200f, "float");
         category.States[1].SetValue("X", 5f, "float");
         category.States[0].VariableLists.Add(Lines("VariableReferences"));
@@ -138,7 +164,6 @@ public class CategoryVariablePropagatorTests : BaseTestClass
         propagator.CompleteEditedCategories(hud, before);
 
         category.States[1].GetValue("Height").ShouldBe(200f);
-        category.States[0].GetValue("Height").ShouldBe(300f);
         category.States[0].GetVariableSave("X").ShouldBeNull();
     }
 
