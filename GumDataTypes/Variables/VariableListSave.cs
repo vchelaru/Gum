@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.Linq;
 using System.Xml.Serialization;
 using System.Collections;
 #if NET5_0_OR_GREATER
@@ -86,6 +87,46 @@ namespace Gum.DataTypes.Variables
         }
 
         public abstract void CreateNewList();
+
+        // Never changed once assigned, so clones share it.
+        private VariableListSave[]? _conflictingEntries;
+
+        /// <summary>
+        /// Other lists the file holds under this name in the same state, as <see cref="VariableSave.ConflictingEntries"/>.
+        /// </summary>
+        [XmlIgnore]
+        public IReadOnlyList<VariableListSave> ConflictingEntries => _conflictingEntries == null
+            ? Array.Empty<VariableListSave>()
+            : _conflictingEntries.Where(entry => !HoldsSameAs(entry)).ToArray();
+
+        internal void AddConflictingEntries(IEnumerable<VariableListSave> entries)
+        {
+            List<VariableListSave> all = new List<VariableListSave>();
+            foreach (VariableListSave entry in entries.SelectMany(entry => entry.GetEntriesInFile()).Concat(ConflictingEntries))
+            {
+                if (!HoldsSameAs(entry) && !all.Any(entry.HoldsSameAs))
+                {
+                    all.Add(entry);
+                }
+            }
+            _conflictingEntries = all.Count == 0 ? null : all.ToArray();
+        }
+
+        // This list goes last: the last one in a file is the one in use.
+        internal IEnumerable<VariableListSave> GetEntriesInFile()
+        {
+            foreach (VariableListSave entry in ConflictingEntries)
+            {
+                VariableListSave copy = entry.Clone();
+                copy._conflictingEntries = null;
+                copy.Name = Name;
+                yield return copy;
+            }
+            yield return this;
+        }
+
+        private bool HoldsSameAs(VariableListSave other) =>
+            (ValueAsIList ?? Array.Empty<object>()).Cast<object>().SequenceEqual((other.ValueAsIList ?? Array.Empty<object>()).Cast<object>());
 
         public VariableListSave Clone()
         {

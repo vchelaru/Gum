@@ -29,8 +29,8 @@ public interface IGumProjectRepairLogic
     bool FixSlashesInNames(GumProjectSave gumProjectSave);
 
     /// <summary>
-    /// Removes variables with duplicate names from every state in the project, keeping the first
-    /// occurrence of each name.
+    /// Leaves one entry per variable name in every state. Entries with other values are kept aside on it, and GUM0022
+    /// reports them.
     /// </summary>
     bool RemoveDuplicateVariables(GumProjectSave gumProjectSave);
 
