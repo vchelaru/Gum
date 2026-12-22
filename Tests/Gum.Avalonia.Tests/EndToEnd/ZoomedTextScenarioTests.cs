@@ -272,10 +272,8 @@ public class ZoomedTextScenarioTests
 
         InSettings(canvas, "Fonts", window =>
         {
-            ComboBox generator = window.FindAll<ComboBox>().Single(box => box.Items.Any(item => item?.ToString() == "KernSmith"));
             OversamplingCheckBox(window).IsEffectivelyEnabled.ShouldBeFalse();
-            generator.SelectedItem = generator.Items.Single(item => item?.ToString() == "KernSmith");
-            window.Layout();
+            PickGenerator(window, "KernSmith");
             OversamplingCheckBox(window).IsEffectivelyEnabled.ShouldBeTrue("editable at once, on the same page");
             string font = Path.Combine(canvas.Project.ProjectFolder, TextOfFontFile(canvas, screen));
             Stopwatch waited = Stopwatch.StartNew();
@@ -293,7 +291,121 @@ public class ZoomedTextScenarioTests
         LettersOf(canvas, screen, "FromFile").ShouldAllBe(letter => Math.Abs(letter.FontPixelsPerScreenPixel - 1) < 0.01f);
     });
 
+    // Nothing but the canvas's own frame timer draws here, as when a user only looks at the canvas behind Settings.
+    [Theory]
+    [InlineData(200)]
+    [InlineData(800)]
+    public void Toggling_AlwaysSwitchesBetweenSharpAndBlocky_WithoutTouchingTheCanvas(int percent) => OnCanvas(canvas =>
+    {
+        ScreenSave screen = OpenProjectWithAFontFile(canvas, FontGeneratorType.KernSmith);
+        ScreenSave other = canvas.Project.AddScreen("Other");
+        canvas.Project.SelectedState.SelectedElement = screen;
+        canvas.Editor.PercentZoom = percent;
+        TickUntilIdle(canvas);
+        global::Avalonia.Media.Color[,] off = Shown(canvas);
+        global::Avalonia.Media.Color[,] on = off;
+
+        InSettings(canvas, "Fonts", window =>
+        {
+            Toggle();
+            TickUntilIdle(canvas);
+            on = Shown(canvas);
+            DifferingPixels(off, on).ShouldBeGreaterThan(200);
+            LettersOf(canvas, screen, "FromFile").ShouldAllBe(letter => Math.Abs(letter.FontPixelsPerScreenPixel - 1) < 0.01f);
+
+            for (int i = 0; i < 2; i++)
+            {
+                Toggle();
+                ShouldShow(off, $"off, time {i}");
+                Toggle();
+                ShouldShow(on, $"on, time {i}");
+            }
+
+            // The fonts are never finished in between.
+            Toggle(times: 5);
+            ShouldShow(off, "off after 5 quick clicks");
+            Toggle(times: 5);
+            ShouldShow(on, "on after 5 quick clicks");
+            Toggle();
+            for (int i = 0; i < 4; i++)
+            {
+                Toggle();
+                canvas.Canvas.HandleRenderFrame();
+            }
+            ShouldShow(off, "off while fonts were being made");
+            Toggle();
+            ShouldShow(on, "on again");
+
+            PickGenerator(window, "BmFont");
+            ShouldShow(off, "on with BMFont");
+            PickGenerator(window, "KernSmith");
+            ShouldShow(on, "back to KernSmith");
+
+            void Toggle(int times = 1)
+            {
+                for (int i = 0; i < times; i++)
+                {
+                    window.Click(OversamplingCheckBox(window));
+                }
+            }
+        });
+
+        LeaveAndReturn();
+        ShouldShow(on, "on, after another zoom and another screen");
+        TickOversampling(canvas);
+        ShouldShow(off, "off, after another zoom and another screen");
+        LeaveAndReturn();
+        ShouldShow(off, "still off, after another zoom and another screen");
+        TickOversampling(canvas);
+        ShouldShow(on, "on at the end");
+
+        void LeaveAndReturn()
+        {
+            canvas.Editor.PercentZoom = 400;
+            TickUntilIdle(canvas);
+            canvas.Project.SelectedState.SelectedElement = other;
+            TickUntilIdle(canvas);
+            canvas.Project.SelectedState.SelectedElement = screen;
+            canvas.Editor.PercentZoom = percent;
+        }
+
+        void ShouldShow(global::Avalonia.Media.Color[,] expected, string when)
+        {
+            Stopwatch waited = Stopwatch.StartNew();
+            do
+            {
+                TickUntilIdle(canvas);
+            }
+            while (DifferingPixels(expected, Shown(canvas)) > 0 && waited.Elapsed < TimeSpan.FromSeconds(10));
+            DifferingPixels(expected, Shown(canvas)).ShouldBe(0, when);
+        }
+    });
+
     #region Helpers
+
+    // What is on screen, without drawing the canvas again.
+    private static global::Avalonia.Media.Color[,] Shown(CanvasHarness canvas) =>
+        canvas.Input.PixelsIn(canvas.WindowPointOf(0, 0), 600, 400);
+
+    // The canvas's timer ticks, each of which draws only when the canvas knows it has to.
+    private static void TickUntilIdle(CanvasHarness canvas)
+    {
+        Stopwatch waited = Stopwatch.StartNew();
+        for (int ticks = 0; ticks < 5 || canvas.Plugin.IsMakingZoomFonts; ticks++)
+        {
+            waited.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(20), "the zoom's fonts were never finished");
+            Dispatcher.UIThread.RunJobs();
+            canvas.Canvas.HandleRenderFrame();
+            Thread.Sleep(5);
+        }
+    }
+
+    private static void PickGenerator(DialogWindowDriver window, string name)
+    {
+        ComboBox generator = window.FindAll<ComboBox>().Single(box => box.Items.Any(item => item?.ToString() == name));
+        generator.SelectedItem = generator.Items.Single(item => item?.ToString() == name);
+        window.Layout();
+    }
 
     private sealed class FailingFontFileGenerator : IFontFileGenerator
     {
