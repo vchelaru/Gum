@@ -35,6 +35,19 @@ public class ReferenceFinder : IReferenceFinder
             CollectChangesInElement(projectElement, elementName, qualifiedOldName, changes);
         }
 
+        // A default implementation names a component, never a screen that happens to share the name.
+        if (element is ComponentSave)
+        {
+            foreach (BehaviorSave behavior in project.Behaviors)
+            {
+                BehaviorReference? reference = project.BehaviorReferences.FirstOrDefault(item => item.Name == behavior.Name);
+                if (behavior.DefaultImplementation == elementName || reference?.DefaultImplementationOverride == elementName)
+                {
+                    changes.BehaviorsWithDefaultImplementation.Add((behavior, reference));
+                }
+            }
+        }
+
         return changes;
     }
 

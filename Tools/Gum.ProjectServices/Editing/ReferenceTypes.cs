@@ -26,6 +26,8 @@ public class ElementReferences
     public List<(ElementSave Container, VariableSave Variable)> ComponentVariableReferences = new();
     // VariableReferences list entries whose right-hand side references oldName
     public List<VariableReferenceChange> VariableReferenceChanges = new();
+    // Behaviors whose default implementation == oldName, in the behavior or in the project's override of it
+    public List<(BehaviorSave Behavior, BehaviorReference? Reference)> BehaviorsWithDefaultImplementation = new();
 
     public string GetChangesDetails()
     {
@@ -62,6 +64,7 @@ public class ElementReferences
         }
 
         details = AppendComponentVariables(details, "will be updated");
+        details = AppendBehaviors(details, "The following behaviors will have their default implementation updated:");
 
         if (VariableReferenceChanges.Count > 0)
         {
@@ -94,6 +97,28 @@ public class ElementReferences
             details += $"\n• {variable.Name} in {container.Name}";
         }
         return details;
+    }
+
+    private string AppendBehaviors(string details, string heading)
+    {
+        if (BehaviorsWithDefaultImplementation.Count == 0)
+        {
+            return details;
+        }
+        if (!string.IsNullOrEmpty(details)) details += "\n\n";
+        details += heading;
+        foreach ((BehaviorSave behavior, _) in BehaviorsWithDefaultImplementation)
+        {
+            details += $"\n• {behavior.Name}";
+        }
+        return details;
+    }
+
+    /// <summary>Drops the behaviors that go away in the same delete.</summary>
+    public void ExcludeBehaviorsBeingDeleted(IEnumerable<BehaviorSave> deletedBehaviors)
+    {
+        HashSet<BehaviorSave> deletedSet = new HashSet<BehaviorSave>(deletedBehaviors);
+        BehaviorsWithDefaultImplementation.RemoveAll(item => deletedSet.Contains(item.Behavior));
     }
 
     public void ExcludeContainersBeingDeleted(IEnumerable<ElementSave> deletedElements)
@@ -138,6 +163,7 @@ public class ElementReferences
         }
 
         details = AppendComponentVariables(details, "will become invalid");
+        details = AppendBehaviors(details, "The following behaviors will lose their default implementation:");
 
         if (VariableReferenceChanges.Count > 0)
         {

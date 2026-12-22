@@ -8,5 +8,5 @@
   </FormsProperty>
   <RequiredInstances />
   <RequiredAnimations />
-  <DefaultImplementation>Elements/Label</DefaultImplementation>
+  <DefaultImplementation>Controls/Label</DefaultImplementation>
 </BehaviorSave>

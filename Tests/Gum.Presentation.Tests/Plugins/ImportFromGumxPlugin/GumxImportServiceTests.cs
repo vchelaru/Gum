@@ -1487,6 +1487,27 @@ public class GumxImportServiceTests : IDisposable
         writtenContent.ShouldNotContain("Red = Components/Styles.Primary.Red");
     }
 
+    /// <summary>The source's effective default (its project may override the file) follows its component into the subfolder (#9469).</summary>
+    [Fact]
+    public async Task ImportAsync_WithSubfolder_PointsABehaviorsDefaultAtTheRemappedComponent_AndReimportIsNoConflict()
+    {
+        WriteSourceBehavior("ToggleBehavior");
+        ComponentSave toggle = ComponentNoAssets("Toggle");
+        BehaviorSave behavior = new BehaviorSave { Name = "ToggleBehavior", DefaultImplementation = "Toggle" };
+        GumProjectSave source = SourceProject();
+        source.Components.Add(toggle);
+        source.BehaviorReferences.Add(new BehaviorReference { Name = "ToggleBehavior", DefaultImplementationOverride = "Toggle" });
+        source.Behaviors.Add(behavior);
+        ImportSelections selections = new ImportSelections { DirectComponents = new() { toggle }, Behaviors = new() { behavior } };
+
+        await _sut.ImportAsync(selections, source, _sourceDir, destinationSubfolder: "Theme");
+
+        BehaviorReference.DeserializeBehavior(Path.Combine(_projectDir, "Behaviors", "ToggleBehavior.behx"), GumProjectSave.NativeVersion)
+            .DefaultImplementation.ShouldBe("Theme/Toggle");
+        ImportResult again = await _sut.ImportAsync(selections, source, _sourceDir, destinationSubfolder: "Theme");
+        again.ConflictingElements.ShouldNotContain("ToggleBehavior");
+    }
+
     [Fact]
     public async Task ImportAsync_WithSubfolder_RewritesScreenVariableReferenceToRemappedScreenName()
     {

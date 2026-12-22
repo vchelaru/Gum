@@ -650,6 +650,41 @@ public class EditRenameTests : BaseTestClass
 
     #region Behavior
 
+    /// <summary>The default follows in the behavior file and in the project's override; a linked file is shared, so only the override changes (#9469).</summary>
+    [Fact]
+    public void RenameElement_UpdatesTheBehaviorsItIsTheDefaultOf()
+    {
+        string projectPath = CreateEmptyProject();
+        EditOk(projectPath, """{ "op": "addComponent", "name": "Toggle" }""");
+        GumProjectSave project = Load(projectPath);
+        string behaviorFolder = Path.Combine(Folder(projectPath), "Behaviors");
+        string sharedFolder = Path.Combine(TempDirectory, "Shared");
+        Directory.CreateDirectory(behaviorFolder);
+        Directory.CreateDirectory(sharedFolder);
+        new BehaviorSave { Name = "Own", DefaultImplementation = "Toggle" }.Save(Path.Combine(behaviorFolder, "Own.behx"));
+        new BehaviorSave { Name = "Overridden", DefaultImplementation = "Other" }.Save(Path.Combine(behaviorFolder, "Overridden.behx"));
+        string sharedFile = Path.Combine(sharedFolder, "Linked.behx");
+        new BehaviorSave { Name = "Linked", DefaultImplementation = "Toggle" }.Save(sharedFile);
+        string sharedBefore = File.ReadAllText(sharedFile);
+        project.BehaviorReferences.Add(new BehaviorReference { Name = "Own" });
+        project.BehaviorReferences.Add(new BehaviorReference { Name = "Overridden", DefaultImplementationOverride = "Toggle" });
+        project.BehaviorReferences.Add(new BehaviorReference { Name = "Linked", SourcePath = "../Shared/Linked.behx" });
+        foreach (string behaviorName in new[] { "Own", "Overridden", "Linked" })
+        {
+            project.GetComponentSave("Toggle")!.Behaviors.Add(new ElementBehaviorReference { BehaviorName = behaviorName });
+        }
+        project.Save(projectPath, saveElements: true);
+
+        EditOk(projectPath, """{ "op": "renameElement", "name": "Toggle", "newName": "Controls/Switch" }""");
+
+        project = Load(projectPath);
+        project.Behaviors.Select(item => item.DefaultImplementation).ShouldBe(new[] { "Controls/Switch", "Controls/Switch", "Controls/Switch" });
+        File.ReadAllText(Path.Combine(behaviorFolder, "Own.behx")).ShouldContain("Controls/Switch");
+        project.BehaviorReferences.Single(item => item.Name == "Own").DefaultImplementationOverride.ShouldBeNull();
+        File.ReadAllText(sharedFile).ShouldBe(sharedBefore);
+        CliTestHelper.Run("check", projectPath, "--json").StandardOutput.ShouldNotContain("GUM0054");
+    }
+
     [Fact]
     public void RenameBehavior_UpdatesComponentReferencesProjectReferenceAndFile()
     {

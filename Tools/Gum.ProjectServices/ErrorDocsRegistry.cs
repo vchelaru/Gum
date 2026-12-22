@@ -64,6 +64,7 @@ public class ErrorDocsRegistry : IErrorDocsRegistry
             ["GUM0051"] = "gum-tool/design-tokens#design-token-with-no-value-gum0051",
             ["GUM0052"] = "gum-tool/gum-elements/general-properties/variable-references#rows-that-set-the-same-variable-gum0052",
             ["GUM0053"] = "gum-tool/design-tokens#token-file-with-a-problem-gum0053",
+            ["GUM0054"] = "gum-tool/project-files#behavior-default-naming-a-missing-component-gum0054",
         };
     }
 

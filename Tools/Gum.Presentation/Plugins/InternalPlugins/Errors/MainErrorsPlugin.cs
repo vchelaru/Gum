@@ -204,6 +204,8 @@ public class MainErrorsPlugin : CorePriorityPlugin
     private void HandleBehaviorReferencesChanged(ElementSave element)
     {
         UpdateErrorsForElement(element);
+        // GUM0054 is reported only for a behavior that some component has.
+        ScheduleProjectErrorRefresh();
     }
 
     private void HandleVariableSet(ElementSave? element, InstanceSave? instance, string variableName, object? oldValue,

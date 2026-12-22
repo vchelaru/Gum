@@ -177,6 +177,13 @@ public class MissingBehaviorDetails : ErrorDetails
     public string BehaviorName { get; set; } = "";
 }
 
+/// <summary>GUM0054: a behavior's default implementation names a component the project does not have.</summary>
+public class MissingDefaultImplementationDetails : ErrorDetails
+{
+    /// <summary>The name of the missing component.</summary>
+    public string ComponentName { get; set; } = "";
+}
+
 /// <summary>GUM0033: a component lacks a variable its behavior requires, or has it with the wrong type.</summary>
 public class BehaviorVariableRequirementDetails : ErrorDetails
 {
