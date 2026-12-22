@@ -24,6 +24,10 @@ All three concrete services above (and their interfaces) live in the headless **
 
 Add Forms (`gum-forms-theme-import`) imports a theme through `GumxImportService` and, on a conflict, opens this dialog on the theme with a `FixedImportSource` (`ImportFromGumxDialog.ShowAsync`): no source or subfolder rows, Standards hidden unless asked, `GetDestinationStatus` marks rows the project has (`StatusNote`/`StatusHint`) and starts only new ones checked. `ImportAsync`'s `beforeImport` hook runs once the import is going ahead, before any write. An existing destination file whose content equals what would be written is not a conflict.
 
+## Auto Save off
+
+The import writes files and reopens the project from them, so `ImportAsync` runs under `IProjectManager.ForceAutoSave()`. Everything only in memory is saved before that through `IFileCommands.SaveUnsavedChangesBefore` (it asks; Cancel returns `ImportResult.WasCanceled`). Until the reload an overwritten element is still the old object in memory: saving that object mid-import puts the old version back (see `IsOverwritten`).
+
 ## InclusionState bookkeeping (#2642)
 
 Three sets of state live on `ImportFromGumxViewModel`:
@@ -35,7 +39,7 @@ When you touch the recompute loop: **always** detach `OnItemPropertyChanged` bef
 
 ## Nothing is skipped silently
 
-Anything `GumxImportService.ImportAsync` cannot bring over (a listed file that is missing or damaged, a missing texture or font, a behavior or Standard it cannot copy, a name the project refuses, an unreadable `.ganx`) goes into `ImportResult` through `AddSkipped(name, reason)`, and the rest still imports. `GumxSourceProblems.Find` lists what the source project names but did not load (a missing file loads as an `IsSourceFileMissing` stand-in; a damaged one is left out of the lists). Add Forms shows `DescribeSkipped()` one line per item; the dialog shows the first five. A caller that imports only part of a source scopes what counts with `ImportSelections.ReportSourceProblem` (Add Forms ignores an unused Standard or demo screen). A failure mid-write throws `ImportFailedException` listing the files already written, since the import writes in place. Show lists of skipped items through `ImportResult.CapLines`. A new early `return`, `continue` or `catch` in the import path must report the same way.
+Anything `GumxImportService.ImportAsync` cannot bring over (a listed file that is missing or damaged, a missing texture or font, a behavior or Standard it cannot copy, a name the project refuses, an unreadable `.ganx`) goes into `ImportResult` through `AddSkipped(name, reason)`, and the rest still imports. `GumxSourceProblems.Find` lists what the source project names but did not load (a missing file loads as an `IsSourceFileMissing` stand-in; a damaged one is left out of the lists). Add Forms shows `DescribeSkipped()` one line per item; the dialog shows the first five. A caller that imports only part of a source scopes what counts with `ImportSelections.ReportSourceProblem` (Add Forms ignores an unused Standard or demo screen). A failure mid-write stops at that item: what was imported before it still gets its assets and is saved and reopened, then `ImportFailedException` lists the files written and the items not imported. Show lists of skipped items through `ImportResult.CapLines`. A new early `return`, `continue` or `catch` in the import path must report the same way.
 
 Files reached through another file: each copied `.achx`/`.achj` is loaded with `AnimationChainListSave.FromFile` and its textures are copied with their path relative to the chain kept (once if shared). A texture that is missing, absolute, or leaves the source project, and a chain that will not load, go through `AddSkipped`; the element still imports. Shader files (`ShaderFileExtensions`) are copied like any Source File.
 

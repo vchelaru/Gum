@@ -41,6 +41,7 @@ public class FormsThemeImporterTests
     private readonly Mock<IGumxSourceService> _sourceService = new();
     private readonly Mock<IGumxDependencyResolver> _dependencyResolver = new();
     private readonly Mock<IGumxImportService> _importService = new();
+    private readonly Mock<Gum.Commands.IFileCommands> _fileCommands = new();
     private readonly Mock<IModifiedStandardsFinder> _modifiedStandards = new();
     private readonly GumProjectSave _theme = new GumProjectSave();
     private readonly FormsThemeImporter _importer;
@@ -66,6 +67,7 @@ public class FormsThemeImporterTests
         _importService.Setup(x => x.GetDestinationStatus(It.IsAny<GumProjectSave>(), It.IsAny<string>()))
             .Returns(ImportDestinationStatus.None);
         _modifiedStandards.Setup(x => x.FindModifiedInUse(It.IsAny<GumProjectSave>())).Returns(new List<string>());
+        _fileCommands.Setup(x => x.SaveUnsavedChangesBefore("Add Forms")).Returns(true);
         _importService
             .Setup(x => x.ImportAsync(
                 It.IsAny<ImportSelections>(), It.IsAny<GumProjectSave>(), It.IsAny<string>(), It.IsAny<string>(),
@@ -94,6 +96,7 @@ public class FormsThemeImporterTests
             _sourceService.Object,
             _dependencyResolver.Object,
             _importService.Object,
+            _fileCommands.Object,
             _modifiedStandards.Object);
     }
 
@@ -288,19 +291,6 @@ public class FormsThemeImporterTests
         {
             Directory.Delete(themeDirectory, recursive: true);
         }
-    }
-
-    [Fact]
-    public async Task ImportThemeAsync_TellsTheUserToSaveByHand_WhenTheImportCouldNotSaveTheProject()
-    {
-        _importResult = new ImportResult { NeedsManualSave = true };
-
-        bool result = await _importer.ImportThemeAsync("Standard", isIncludeDemoScreenGum: false);
-
-        result.ShouldBeTrue();
-        _dialogService.Verify(
-            x => x.ShowMessage("You must Save, then close/reopen the project.", null, null),
-            Times.Once);
     }
 
     [Fact]
