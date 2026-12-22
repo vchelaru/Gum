@@ -135,7 +135,7 @@ public class UnitChangeStateScenarioTests
 
     private static float[] Places(CanvasHarness canvas, InstanceSave[] instances) =>
         instances.Select(instance => canvas.Wireframe.GetRepresentation(instance)!)
-            .SelectMany(visual => new[] { visual.AbsoluteLeft, visual.AbsoluteTop, visual.GetAbsoluteWidth(), visual.GetAbsoluteHeight() })
+            .SelectMany(visual => new[] { visual.AbsoluteLeft, visual.AbsoluteTop, visual.AbsoluteWidth, visual.AbsoluteHeight })
             .ToArray();
 
     private static object? Stored(ComponentSave card, string state, string variable) =>

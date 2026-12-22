@@ -330,13 +330,13 @@ public class VariableGridEntryTests : BaseTestClass
         {
             state.Variables.Add(new VariableSave { Name = "SourceFile", Type = "string", Value = "old.png", SetsValue = false, IsFile = true, ExposedAsName = "Picture" });
         }
-        VariableSave[] variablesBefore = state.Variables.ToArray();
+        string[] namesBefore = state.Variables.Select(variable => variable.Name).ToArray();
         ReturnFromPropertyValueChanged(GeneralResponse.UnsuccessfulWith("canceled"));
         VariableGridEntry sut = CreateSut("SourceFile", state, component);
 
         sut.SetValue(component, "new.png", VariablePropertyCommitType.Full).Succeeded.ShouldBeFalse();
 
-        state.Variables.ShouldBe(variablesBefore);
+        state.Variables.Select(variable => variable.Name).ShouldBe(namesBefore);
         if (wasStored)
         {
             VariableSave variable = state.Variables[1];

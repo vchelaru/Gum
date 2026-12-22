@@ -7,6 +7,7 @@ using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.PropertyGridHelpers;
 using Gum.ToolStates;
 using Moq;
+using ToolsUtilities;
 using Moq.AutoMock;
 using Shouldly;
 using WpfDataUi.DataTypes;
@@ -63,6 +64,11 @@ public class ElementSaveDisplayerExposedShaderParameterTests : BaseTestClass
             .Returns(new List<Attribute>());
         _mocker.Use<IVariableSaveLogic>(_mocker.CreateInstance<VariableSaveLogic>());
         _mocker.GetMock<IProjectState>().Setup(x => x.GumProjectSave).Returns(project);
+        _mocker.GetMock<ISetVariableLogic>()
+            .Setup(x => x.PropertyValueChanged(
+                It.IsAny<string>(), It.IsAny<object?>(), It.IsAny<InstanceSave>(), It.IsAny<StateSave>(),
+                It.IsAny<bool>(), It.IsAny<bool>(), It.IsAny<bool>(), It.IsAny<bool>()))
+            .Returns(GeneralResponse.SuccessfulResponse);
 
         _displayer = _mocker.CreateInstance<ElementSaveDisplayer>();
     }

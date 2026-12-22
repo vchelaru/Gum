@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Gum.DataTypes.Variables;
 
 namespace Gum.Plugins.InternalPlugins.VariableGrid;
@@ -11,35 +12,20 @@ public class StateBeforeEdit
 {
     private readonly StateSave _state;
     private readonly List<VariableSave> _variables;
-    private readonly VariableSave? _variable;
-    private readonly VariableSave? _original;
 
     /// <summary>Captures <paramref name="state"/> before <paramref name="variableName"/> is written into it.</summary>
     public StateBeforeEdit(StateSave state, string variableName)
     {
         _state = state;
-        _variables = new List<VariableSave>(state.Variables);
-        _variable = state.GetVariableSave(variableName);
-        _original = _variable?.Clone();
+        VariableSave? edited = state.GetVariableSave(variableName);
+        // The write changes the variable's own object, so a copy stands in for it.
+        _variables = state.Variables.Select(variable => variable == edited ? variable.Clone() : variable).ToList();
     }
 
-    /// <summary>Puts the state's variables back.</summary>
+    /// <summary>Puts the state's variables back, in their order.</summary>
     public void Restore()
     {
         _state.Variables.Clear();
         _state.Variables.AddRange(_variables);
-        if (_variable == null || _original == null)
-        {
-            return;
-        }
-        // Everything StateSave.SetValue writes, on the same object, because the grid and the selection can hold it.
-        _variable.Name = _original.Name;
-        _variable.ExposedAsName = _original.ExposedAsName;
-        _variable.Type = _original.Type;
-        _variable.Value = _original.Value;
-        _variable.SetsValue = _original.SetsValue;
-        _variable.IsFile = _original.IsFile;
-        _variable.IsFont = _original.IsFont;
-        _variable.ShaderParameter = _original.ShaderParameter;
     }
 }
