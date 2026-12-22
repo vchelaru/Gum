@@ -340,7 +340,7 @@ public class ElementSaveDisplayer
             if(currentState != effectiveElementSave.DefaultState &&
                 defaultVariable.IsState(effectiveElementSave, out ElementSave? categoryContainer, out StateSaveCategory? category))
             {
-                if(currentState != null && category?.States.Contains(currentState) == true)
+                if(category?.States.Contains(currentState) == true)
                 {
                     shouldSkip = true;
                 }

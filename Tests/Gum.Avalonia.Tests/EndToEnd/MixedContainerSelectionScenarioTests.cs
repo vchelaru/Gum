@@ -69,7 +69,7 @@ public class MixedContainerSelectionScenarioTests
         InstanceSave other = targets[second].Instance;
         ElementSave card = front.ParentContainer!;
         ElementSave otherOwner = other.ParentContainer!;
-        otherOwner.DefaultState.SetValue(other.Name + ".Y", 7f, "float");
+        otherOwner.GetDefaultStateOrThrow().SetValue(other.Name + ".Y", 7f, "float");
         _ = tree.Grid;
         SelectBoth(tree, targets["Component"].Node, targets[second].Node);
         int stepsBefore = tree.UndoManager.History.Actions.Count;
@@ -78,7 +78,7 @@ public class MixedContainerSelectionScenarioTests
 
         VariableGridHarness.StoredValue(card, "Front.X").ShouldBe(42f);
         VariableGridHarness.StoredValue(otherOwner, other.Name + ".X").ShouldBe(42f);
-        card.DefaultState.Variables.ShouldNotContain(variable => variable.SourceObject == other.Name);
+        card.GetDefaultStateOrThrow().Variables.ShouldNotContain(variable => variable.SourceObject == other.Name);
         tree.UndoManager.History.Actions.Count.ShouldBe(stepsBefore + 1);
 
         tree.Undo();
@@ -118,16 +118,16 @@ public class MixedContainerSelectionScenarioTests
         Dictionary<string, (GumTreeNode Node, InstanceSave Instance)> targets = BuildProject(tree);
         ElementSave card = targets["Component"].Instance.ParentContainer!;
         ElementSave panel = targets["OtherComponent"].Instance.ParentContainer!;
-        card.DefaultState.SetValue("Front.X", 5f, "float");
-        panel.DefaultState.SetValue("Back.X", 6f, "float");
+        card.GetDefaultStateOrThrow().SetValue("Front.X", 5f, "float");
+        panel.GetDefaultStateOrThrow().SetValue("Back.X", 6f, "float");
         _ = tree.Grid;
         SelectBoth(tree, targets["Component"].Node, targets["OtherComponent"].Node);
 
         tree.Grid.Member("X").IsDefault = true;
         tree.Grid.Settle();
 
-        card.DefaultState.GetVariableSave("Front.X").ShouldBeNull();
-        panel.DefaultState.GetVariableSave("Back.X").ShouldBeNull();
+        card.GetDefaultStateOrThrow().GetVariableSave("Front.X").ShouldBeNull();
+        panel.GetDefaultStateOrThrow().GetVariableSave("Back.X").ShouldBeNull();
         tree.AssertOracles();
     }
 
