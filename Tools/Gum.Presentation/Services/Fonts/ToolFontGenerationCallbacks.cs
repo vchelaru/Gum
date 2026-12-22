@@ -1,4 +1,5 @@
 using Gum.Commands;
+using Gum.Diagnostics;
 using Gum.Logic.FileWatch;
 using Gum.ProjectServices.FontGeneration;
 using System;
@@ -23,7 +24,11 @@ public class ToolFontGenerationCallbacks : IFontGenerationCallbacks
     }
 
     /// <inheritdoc/>
-    public void OnOutput(string message) => _guiCommands.PrintOutput(message);
+    public void OnOutput(string message)
+    {
+        ToolLog.Write("font.output", detail: message);
+        _guiCommands.PrintOutput(message);
+    }
 
     /// <inheritdoc/>
     public IDisposable? ShowSpinner()

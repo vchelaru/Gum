@@ -206,7 +206,8 @@ public class CanceledFileEditScenarioTests
         using (ProjectTreeHarness failed = new ProjectTreeHarness())
         {
             Build(failed, "SourceFile", "one", storedFile: null);
-            Should.Throw<InvalidOperationException>(() => failed.Grid.TypeAndEnter("SourceFile", file));
+            // The field keeps the text, so closing its window applies it and asks again.
+            failed.Grid.TypeAndEnter("SourceFile", file);
         }
 
         using ProjectTreeHarness next = new ProjectTreeHarness();

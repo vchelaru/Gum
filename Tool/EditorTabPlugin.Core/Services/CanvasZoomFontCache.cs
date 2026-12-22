@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
+using Gum.DataTypes;
+using Gum.Diagnostics;
 
 namespace Gum.Plugins.InternalPlugins.EditorTab.Services;
 
@@ -68,6 +70,8 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
         public Dictionary<char, float> Characters = null!;
         // Null while waiting for a worker.
         public Task<RasterizedCanvasFont>? Work;
+        // When the work started, a timestamp of the time provider.
+        public long StartedAt;
         public ICanvasFontUpload? Upload;
         // Reserved from the start: an estimate, then what the finished pages take.
         public long Bytes;
@@ -116,7 +120,12 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
     private readonly ConditionalWeakTable<BitmapFont, TextFont> _textFonts;
     private readonly ConditionalWeakTable<BitmapFont, BitmapFont> _shadowOwners;
 
+    // Null when the tool log is off.
+    private readonly CanvasZoomFontLog? _log;
+
     private bool _isEnabled;
+    private string? _whyOff;
+    private bool _hasLoggedState;
     // Raised when kept fonts are dropped as a whole, so texts' fonts find their style again.
     private int _generation;
     private long _frame;
@@ -126,8 +135,9 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
     // The next frame's texts have to ask again for a font that did not fit.
     private bool _isRetrying;
 
+    /// <param name="describeTextsOf">For the log: the texts drawn with a font that has no known source, and what font each wants.</param>
     public CanvasZoomFontCache(ICanvasFontMaker maker, TimeProvider timeProvider, Action<string> reportError,
-        long maxBytes = DefaultMaxBytes, int? maxWorkers = null)
+        long maxBytes = DefaultMaxBytes, int? maxWorkers = null, Func<BitmapFont, IReadOnlyList<string>>? describeTextsOf = null)
     {
         _maker = maker;
         _timeProvider = timeProvider;
@@ -140,13 +150,19 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
         _shadowOwners = new ConditionalWeakTable<BitmapFont, BitmapFont>();
         Sources = new ConditionalWeakTable<BitmapFont, BmfcSave>();
         _isSettled = true;
+        _log = ToolLog.IsEnabled ? new CanvasZoomFontLog(timeProvider, describeTextsOf) : null;
     }
 
     /// <summary>What each font a text uses was made from. A font without an entry is drawn as it is.</summary>
     public ConditionalWeakTable<BitmapFont, BmfcSave> Sources { get; }
 
     /// <summary>Whether the canvas has to keep drawing: a zoom has not settled yet, or fonts are being made.</summary>
-    public bool IsBusy => _isEnabled && (!_isSettled || _isRetrying || _jobs.Count > 0);
+    public bool IsBusy => _isEnabled && !IsDone;
+
+    /// <summary>Whether the log waits for one more frame to describe the zoom.</summary>
+    public bool HasPendingLog => _log != null && _isEnabled && IsDone && _log.HasReport(_zoom);
+
+    private bool IsDone => _isSettled && !_isRetrying && _jobs.Count == 0;
 
     /// <summary>Texture bytes of the fonts kept now and of those being made.</summary>
     public long KeptBytes => _styles.Values.Sum(style => style.Fonts.Sum(font => font.Bytes)) + _jobs.Sum(job => job.Bytes);
@@ -165,6 +181,31 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
         }
     }
 
+    /// <summary>Turns on or off as <paramref name="project"/> asks. Runs every frame.</summary>
+    public void Follow(GumProjectSave? project)
+    {
+        IsEnabled = project?.AppliesFontOversampling == true;
+        if (_log == null)
+        {
+            return;
+        }
+
+        string? whyOff = ProjectSettingLog.WhyZoomedTextIsNotSharp(project);
+        if (whyOff != _whyOff || !_hasLoggedState)
+        {
+            _hasLoggedState = true;
+            _whyOff = whyOff;
+            if (whyOff == null)
+            {
+                _log.TurnedOn();
+            }
+            else
+            {
+                _log.TurnedOff(whyOff);
+            }
+        }
+    }
+
     /// <summary>Frees every kept font and forgets the work under way.</summary>
     public void Clear()
     {
@@ -175,6 +216,7 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
         _styles.Clear();
         RemoveJobs(_ => true);
         _generation++;
+        _log?.ForgetFonts();
     }
 
     /// <summary>Drops the fonts made from <paramref name="fontFile"/>, which changed on disk, so they are made again.</summary>
@@ -202,8 +244,18 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
             return;
         }
 
+        if (_log != null)
+        {
+            if (HasPendingLog)
+            {
+                _log.WriteSettled(_zoom);
+            }
+            _log.ForgetFrame();
+        }
+
         if (zoom != _zoom)
         {
+            _log?.ZoomChanged();
             // The first zoom seen is not a change.
             _isSettled = _zoom == 0;
             _zoom = zoom;
@@ -242,6 +294,7 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
         TextFont? textFont = GetTextFont(owner ?? font);
         if (textFont == null)
         {
+            _log?.DrawnWithoutSource(owner ?? font);
             return font;
         }
 
@@ -254,6 +307,14 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
             Request(textFont, font, wanted, lines, firstLine, endLineExclusive);
         }
         KeptFont? best = FindBest(textFont, isWorthMaking ? wanted : needed, font, lines, firstLine, endLineExclusive);
+        if (_log != null && !isShadow)
+        {
+            NotLargerReason whyNotLarger = textFont.Style.FailedSizes.ContainsKey(wanted) ? NotLargerReason.Failed
+                : wanted < needed ? NotLargerReason.Memory
+                : needed < textFont.Size * zoom ? NotLargerReason.SizeLimit
+                : NotLargerReason.None;
+            _log.Drawn(font, textFont.Source, best?.Size ?? textFont.Size, textFont.Size * zoom, whyNotLarger);
+        }
         if (best == null)
         {
             return font;
@@ -503,6 +564,7 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
                 continue;
             }
             _jobs.Remove(job);
+            _log?.Made(job.TextFont.Source, job.Size, job.StartedAt);
             // The one with fewer characters. Nothing holds these between frames: a text asks each time it draws.
             KeptFont? replaced = job.Style.Find(job.Size);
             if (replaced != null)
@@ -554,6 +616,7 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
             return;
         }
         job.Style.FailedSizes.Add(job.Size, job.Characters.Keys.ToHashSet());
+        _log?.Failed(job.TextFont.Source, job.Size, exception);
         _reportError($"Could not make the font \"{job.TextFont.Source.FontName}\" at size {job.Size} for the zoomed canvas: {exception?.Message}");
     }
 
@@ -602,6 +665,7 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
             }
 
             job.Bytes = bytes;
+            job.StartedAt = _timeProvider.GetTimestamp();
             job.Work = _maker.Rasterize(AtSize(job.TextFont, job.Size, job.Characters.Keys), GetPageSize(job.Size));
             running++;
         }
@@ -653,7 +717,9 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
         {
             size *= 0.8f;
         }
-        job.Style.LimitedSizes[job.Size] = size > job.TextFont.Size * 1.1f ? size : 0;
+        float made = size > job.TextFont.Size * 1.1f ? size : 0;
+        job.Style.LimitedSizes[job.Size] = made;
+        _log?.SizeLimited(job.TextFont.Source, job.Size, made, bytes, room);
     }
 
     private static void DisposeFonts(Style style)

@@ -111,7 +111,7 @@ WPF only. The Avalonia grid does not pool: rows are rebuilt (Avalonia editors ar
 
 ### Multi-Select Path
 
-When multiple instances are selected, `SetMultipleCategoryLists` is used instead of `SetCategories`. `MultiSelectInstanceMember` wrappers set every wrapped row in a loop; `MultiSelectCommitLogic` (`Tools/Gum.Presentation/.../VariableGrid/`) marks the rows `IsCallingRefresh = false` and does the undo record and the structural refresh (`ISetVariableLogic.RefreshInResponseToVariableChange`) once per batch.
+When multiple instances are selected, `SetMultipleCategoryLists` is used instead of `SetCategories`. `MultiSelectInstanceMember` wrappers change every wrapped row in a loop, for a typed value and for Make Default alike (`SetEachMember`, the one place that raises the batch events); `MultiSelectCommitLogic` (`Tools/Gum.Presentation/.../VariableGrid/`) marks the rows `IsCallingRefresh = false` and does the undo record and the structural refresh (`ISetVariableLogic.RefreshInResponseToVariableChange`) once per batch.
 
 Landmine: a Ctrl+click in the tree can select instances of different elements and behaviors, while `SelectedElement`, `SelectedStateSave` and `SelectedInstance` describe only one of them. Code that builds or edits a row, or reacts to the edit (`SetVariableLogic`), uses the row's own instance, element and state (`PropertyGridManager.GetInstanceCategories`, `VariableGridEntry.GetStateToEdit`). A behavior's instance has no element at all (`ParentContainer` is null).
 

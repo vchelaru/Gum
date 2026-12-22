@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Gum.Commands;
 using Gum.DataTypes;
+using Gum.Diagnostics;
 using Gum.Services.Dialogs;
 using Gum.Services.Fonts;
 using Gum.ToolStates;
@@ -61,9 +62,15 @@ public class FontsChangeLogic
     /// <summary>Reacts to <paramref name="propertyName"/> changing on <paramref name="viewModel"/>.</summary>
     public async Task<FontsChangeResult> HandlePropertyChanged(FontsViewModel viewModel, string? propertyName)
     {
+        if (viewModel.IsUpdatingFromModel)
+        {
+            // While the page fills, it shows what the project has, so this writes nothing.
+            ProjectSettingLog.WriteIfNotApplied(viewModel, propertyName, _projectState.GumProjectSave, "the page is still loading");
+            return new FontsChangeResult();
+        }
+
         // View-only state (the font list, the derived read-only flag) is not project data.
-        if (viewModel.IsUpdatingFromModel
-            || propertyName is nameof(FontsViewModel.AvailableFonts) or nameof(FontsViewModel.IsFontRangesReadOnly))
+        if (propertyName is nameof(FontsViewModel.AvailableFonts) or nameof(FontsViewModel.IsFontRangesReadOnly))
         {
             return new FontsChangeResult();
         }
@@ -71,7 +78,12 @@ public class FontsChangeLogic
         GumProjectSave? project = _projectState.GumProjectSave;
         List<(string?, string)> entriesBefore = GetEntryKeys(project);
 
+        Dictionary<string, string>? settingsBefore = ProjectSettingLog.Read(project);
         viewModel.ApplyToModelObjects();
+        if (!ProjectSettingLog.WriteChanges(settingsBefore, project))
+        {
+            ProjectSettingLog.WriteIfNotApplied(viewModel, propertyName, project, "the page holds another project");
+        }
 
         bool shouldSaveAndRefresh = true;
         bool shouldReloadContent = false;

@@ -121,6 +121,25 @@ public class FileCommandsTests : BaseTestClass
         _unsavedChangesTracker.HasUnsavedChanges(component).ShouldBeFalse();
     }
 
+    [Theory]
+    [InlineData(true, false, false, "saved")]
+    [InlineData(false, false, false, "skipped, Auto Save is off")]
+    [InlineData(true, true, false, "skipped, the project loaded with errors")]
+    [InlineData(true, false, true, "skipped, the project is still opening")]
+    public void TryAutoSaveProject_LogsWhetherItSaved_AndWhyNot(bool autoSave, bool hasLoadErrors, bool isOpening, string expected)
+    {
+        using CapturedToolLog log = new CapturedToolLog();
+        _gumProject.FullFileName = "Game.gumx";
+        _projectManager.Setup(p => p.AutoSave).Returns(autoSave);
+        _projectManager.Setup(p => p.HaveErrorsOccurredLoadingProject).Returns(hasLoadErrors);
+        _projectManager.Setup(p => p.IsNotifyingProjectLoad).Returns(isOpening);
+        _projectManager.Setup(p => p.SaveProject(It.IsAny<bool>())).Returns(true);
+
+        _fileCommands.TryAutoSaveProject();
+
+        log.Lines("project.save").ShouldBe(new[] { $"project.save {expected}: {_gumProject.FullFileName}" });
+    }
+
     [Fact]
     public void MoveToRecycleBin_ShouldDelegateToInjectedRecycleBinService()
     {

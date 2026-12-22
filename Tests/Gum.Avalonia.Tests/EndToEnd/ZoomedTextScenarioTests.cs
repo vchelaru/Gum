@@ -1,14 +1,22 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
 using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Threading;
+using Gum.Avalonia.Tests.Harness;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Diagnostics;
+using Gum.Managers;
+using Gum.Presentation.Tests;
 using Gum.ProjectServices.FontGeneration;
+using Gum.SettingsWindow;
 using Gum.Wireframe;
 using Microsoft.Extensions.DependencyInjection;
 using RenderingLibrary.Graphics;
 using RenderingLibrary.Graphics.Fonts;
 using Shouldly;
+using ToolsUtilities;
 using Text = RenderingLibrary.Graphics.Text;
 
 namespace Gum.Avalonia.Tests.EndToEnd;
@@ -236,7 +244,183 @@ public class ZoomedTextScenarioTests
         DifferingPixels(off, canvas.PixelsIn(canvas.WindowPointOf(0, 0), 600, 500)).ShouldBeGreaterThan(500);
     });
 
+    [Fact]
+    public void TickingTheSetting_SavesIt_AndMakesTextFromAFontFileSharp() => OnCanvas(canvas =>
+    {
+        ScreenSave screen = OpenProjectWithAFontFile(canvas, FontGeneratorType.KernSmith);
+        canvas.Editor.PercentZoom = 800;
+        WaitForZoomFonts(canvas);
+        LettersOf(canvas, screen, "FromFile").ShouldAllBe(letter => letter.FontPixelsPerScreenPixel < 0.2f);
+
+        TickOversampling(canvas);
+
+        canvas.Project.Project.UseFontOversampling.ShouldBeTrue();
+        GumProjectSave.Load(canvas.Project.ProjectFilePath).UseFontOversampling.ShouldBeTrue("the saved file has it");
+        WaitForZoomFonts(canvas);
+        LettersOf(canvas, screen, "FromFile").ShouldAllBe(letter => Math.Abs(letter.FontPixelsPerScreenPixel - 1) < 0.01f);
+    });
+
+    // A font the old generator just failed on has to be made by the new one, or its text shows the default font,
+    // which cannot be made larger.
+    [Fact]
+    public void SwitchingToKernSmith_MakesAFontThatJustFailed_SoItsTextGetsSharp() => OnCanvas(canvas =>
+    {
+        NoOpFontFileGenerator fonts = (NoOpFontFileGenerator)TestAppBuilder.Services.GetRequiredService<IFontFileGenerator>();
+        IFontFileGenerator? kernSmith = fonts.Real;
+        fonts.Real = new FailingFontFileGenerator();
+        ScreenSave screen = OpenProjectWithAFontFile(canvas, FontGeneratorType.BmFont);
+        fonts.Real = kernSmith;
+
+        InSettings(canvas, "Fonts", window =>
+        {
+            ComboBox generator = window.FindAll<ComboBox>().Single(box => box.Items.Any(item => item?.ToString() == "KernSmith"));
+            generator.SelectedItem = generator.Items.Single(item => item?.ToString() == "KernSmith");
+            string font = Path.Combine(canvas.Project.ProjectFolder, TextOfFontFile(canvas, screen));
+            Stopwatch waited = Stopwatch.StartNew();
+            while (!File.Exists(font))
+            {
+                waited.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(10), $"{font} was never made");
+                Thread.Sleep(5);
+                Dispatcher.UIThread.RunJobs();
+            }
+        });
+        TickOversampling(canvas);
+        canvas.Editor.PercentZoom = 800;
+        WaitForZoomFonts(canvas);
+
+        LettersOf(canvas, screen, "FromFile").ShouldAllBe(letter => Math.Abs(letter.FontPixelsPerScreenPixel - 1) < 0.01f);
+    });
+
+    [Fact]
+    public void AMissingFontFile_AddedLater_IsUsedOnTheCanvas_AndGetsSharp() => OnCanvas(canvas =>
+    {
+        NoOpFontFileGenerator fonts = (NoOpFontFileGenerator)TestAppBuilder.Services.GetRequiredService<IFontFileGenerator>();
+        ScreenSave screen = OpenProjectWithAFontFile(canvas, FontGeneratorType.KernSmith, isFontFileThere: false);
+        canvas.Wireframe.RefreshAll(forceLayout: true, forceReloadTextures: true);
+        TextOf(canvas, screen, "FromFile").BitmapFont.ShouldBe(Text.DefaultBitmapFont);
+        int requestsBefore = fonts.RequestedFntPaths().Count;
+        for (int i = 0; i < 20; i++)
+        {
+            canvas.Wireframe.RefreshAll(forceLayout: true, forceReloadTextures: true);
+            canvas.Frame();
+        }
+        fonts.RequestedFntPaths().Count.ShouldBe(requestsBefore, "a font that keeps failing is not tried again");
+
+        TestAppBuilder.Services.GetRequiredService<FileChangeReactionLogic>().ReactToFileChanged(new FilePath(AddFontFile(canvas)));
+
+        TextOf(canvas, screen, "FromFile").BitmapFont.ShouldNotBe(Text.DefaultBitmapFont);
+        TurnOversampling(canvas, on: true);
+        canvas.Editor.PercentZoom = 800;
+        WaitForZoomFonts(canvas);
+        LettersOf(canvas, screen, "FromFile").ShouldAllBe(letter => Math.Abs(letter.FontPixelsPerScreenPixel - 1) < 0.01f);
+    });
+
+    // The folder of a project can have changed while it was closed.
+    [Fact]
+    public void AMissingFontFile_AddedWhileTheProjectWasClosed_IsUsedWhenItOpensAgain() => OnCanvas(canvas =>
+    {
+        OpenProjectWithAFontFile(canvas, FontGeneratorType.KernSmith, isFontFileThere: false);
+        AddFontFile(canvas);
+
+        canvas.Project.SaveAndReload();
+        ScreenSave screen = canvas.Project.Project.Screens.Single(item => item.Name == "FontFile");
+        canvas.Project.SelectedState.SelectedElement = screen;
+        canvas.Frame();
+
+        TextOf(canvas, screen, "FromFile").BitmapFont.ShouldNotBe(Text.DefaultBitmapFont);
+    });
+
+    [Fact]
+    public void TheLog_NamesTheProjectThatOpens_AndTheTextWithAMissingFontFile()
+    {
+        Assert.SkipUnless(ToolLog.IsEnabled, "The canvas only has a log in Debug builds.");
+        OnCanvas(canvas =>
+        {
+            using CapturedToolLog log = new CapturedToolLog();
+            OpenProjectWithAFontFile(canvas, FontGeneratorType.KernSmith, isFontFileThere: false);
+            string opened = $"project.open {canvas.Project.Project.FullFileName}: zoomed text is not made sharp, the project setting UseFontOversampling is off";
+            log.Lines("project.open").ShouldBe(new[] { opened });
+            canvas.Project.SaveAndReload();
+            log.Lines("project.open").ShouldBe(new[] { opened, opened }, "also when nothing changed");
+
+            canvas.Project.SelectedState.SelectedElement = canvas.Project.Project.Screens.Single(item => item.Name == "FontFile");
+            TurnOversampling(canvas, on: true);
+            canvas.Editor.PercentZoom = 800;
+            WaitForZoomFonts(canvas);
+
+            string line = log.Lines("zoomfont.nosource").ShouldHaveSingleItem();
+            line.ShouldContain("\"FromFile\"");
+            line.Replace('\\', '/').ShouldContain(canvas.Project.ProjectFolder.Replace('\\', '/') + "/Fonts/" + FontFileName);
+            line.ShouldContain("does not exist");
+            line.ShouldNotContain("Resolution", Case.Sensitive, "never what the user typed");
+            log.Lines("font.output").ShouldContain(output => output.Contains("Error creating font"));
+        });
+    }
+
     #region Helpers
+
+    private sealed class FailingFontFileGenerator : IFontFileGenerator
+    {
+        public bool RequiresSizeEstimation => false;
+
+        public Task<ToolsUtilities.GeneralResponse> GenerateFont(BmfcSave bmfcSave, string outputFntPath, bool createTask) =>
+            Task.FromResult(ToolsUtilities.GeneralResponse.UnsuccessfulWith("this generator cannot make it"));
+    }
+
+    // Saved and opened again, so the Settings pages show it as they do a user's project.
+    private static ScreenSave OpenProjectWithAFontFile(CanvasHarness canvas, FontGeneratorType generator, bool isFontFileThere = true)
+    {
+        if (isFontFileThere)
+        {
+            AddFontFile(canvas);
+        }
+        ScreenSave screen = canvas.Project.AddScreen("FontFile");
+        canvas.AddInstance(screen, "FromFile", "Text", 10, 10);
+        screen.DefaultState!.SetValue("FromFile.Text", "Resolution", "string");
+        screen.DefaultState!.SetValue("FromFile.Font", "Fonts/" + FontFileName, "string");
+        canvas.Project.Project.FontGenerator = generator;
+        canvas.Project.Project.UseFontOversampling = false;
+        canvas.Project.SaveAndReload();
+        canvas.Tree.TreeManager.RefreshUi();
+        ScreenSave reloaded = canvas.Project.Project.Screens.Single(item => item.Name == "FontFile");
+        canvas.Project.SelectedState.SelectedElement = reloaded;
+        canvas.Frame();
+        return reloaded;
+    }
+
+    private const string FontFileName = "LiberationSans-Regular.ttf";
+
+    private static string AddFontFile(CanvasHarness canvas)
+    {
+        string fontFolder = Path.Combine(canvas.Project.ProjectFolder, "Fonts");
+        Directory.CreateDirectory(fontFolder);
+        string fontFile = Path.Combine(fontFolder, FontFileName);
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Fonts", FontFileName), fontFile);
+        return fontFile;
+    }
+
+    private static string TextOfFontFile(CanvasHarness canvas, ScreenSave screen)
+    {
+        Gum.GueDeriving.TextRuntime text = (Gum.GueDeriving.TextRuntime)RepresentationOf(canvas, screen, "FromFile");
+        return text.GetFontCacheFileName(text.Font);
+    }
+
+    private static void TickOversampling(CanvasHarness canvas) => InSettings(canvas, "General", window =>
+        window.Click(window.Find<CheckBox>(box => (box.Content as string ?? (box.Content as TextBlock)?.Text) == "Use font oversampling")));
+
+    // Opens Edit > Settings..., goes to a page of the project and closes the window after the work.
+    private static void InSettings(CanvasHarness canvas, string page, Action<DialogWindowDriver> work)
+    {
+        canvas.Tree.Dialogs.AnswerNextInWindow<SettingsDialogViewModel>(window =>
+        {
+            window.Layout();
+            window.Click(window.FindAll<ListBoxItem>().First(item => item.DataContext is SettingsNavigationEntry { Page: { } entry }
+                && entry.Title == page && entry.Section == SettingsSection.Project));
+            work(window);
+            window.ClickButton("Close");
+        });
+        canvas.Tree.PickMainMenu("Edit", "Settings...");
+    }
 
     internal static ScreenSave AddTexts(CanvasHarness canvas)
     {
