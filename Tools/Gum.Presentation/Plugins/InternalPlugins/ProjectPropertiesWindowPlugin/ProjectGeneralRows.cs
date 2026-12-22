@@ -116,7 +116,7 @@ public sealed class ProjectGeneralRows : IRowsSettingsPage
         if (vm.FontGenerator != FontGeneratorType.KernSmith)
         {
             fontOversampling.IsReadOnly = true;
-            fontOversampling.DetailText = "Only KernSmith makes fonts for zoomed text. Set Font Generator to KernSmith on the Fonts page to use it.";
+            fontOversampling.DetailText += " Needs Font Generator set to KernSmith on the Fonts page.";
         }
 
         List<MemberCategory> sections = new List<MemberCategory>

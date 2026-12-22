@@ -101,7 +101,7 @@ public class ProjectGeneralRowsTests
         _project.FontGenerator = FontGeneratorType.BmFont;
         InstanceMember row = Member(nameof(ProjectPropertiesViewModel.UseFontOversampling))!;
         row.IsReadOnly.ShouldBeTrue();
-        row.DetailText.ShouldBe("Only KernSmith makes fonts for zoomed text. Set Font Generator to KernSmith on the Fonts page to use it.");
+        row.DetailText.ShouldBe(description + " Needs Font Generator set to KernSmith on the Fonts page.");
         _project.AppliesFontOversampling.ShouldBeFalse();
         _viewModel.ApplyToModelObjects();
 

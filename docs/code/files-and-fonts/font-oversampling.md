@@ -39,7 +39,7 @@ If a size is not in `FontCache`, that text keeps its normal font and is drawn la
 Bundling these sizes with `gumcli pack` is available in January 2027, or now if building Gum from source.
 {% endhint %}
 
-If you load a Gum project, its **Use font oversampling** setting turns on the flag for you, if the project uses the KernSmith font generator. See [Project Settings](../../gum-tool/project-properties.md#use-font-oversampling). A value set in code wins over the project's.
+A Gum project that uses the KernSmith font generator can turn on the flag for you, with its **Use font oversampling** setting. See [Project Settings](../../gum-tool/project-properties.md#use-font-oversampling). A value set in code wins over the project's.
 
 {% hint style="info" %}
 The project setting is available in January 2027, or now if building Gum from source.
