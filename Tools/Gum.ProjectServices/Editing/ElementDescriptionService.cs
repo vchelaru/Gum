@@ -221,6 +221,13 @@ public class ElementDescriptionService : IElementDescriptionService
 
         Type? type = string.IsNullOrEmpty(variable.Type) ? null : _typeResolver.GetTypeFromString(variable.Type);
         type = type == null ? null : Nullable.GetUnderlyingType(type) ?? type;
+        if (type == typeof(PositionUnitType))
+        {
+            return Enum.GetValues<PositionUnitType>()
+                .Where(unit => !UnitAxis.IsOtherAxis(typeElement, variable.Name, unit))
+                .Select(unit => unit.ToString())
+                .ToList();
+        }
         return type is { IsEnum: true } ? Enum.GetNames(type) : null;
     }
 }

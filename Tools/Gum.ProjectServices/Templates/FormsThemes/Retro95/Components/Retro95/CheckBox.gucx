@@ -80,7 +80,7 @@
       <Value xsi:type="xsd:int">1</Value>
     </Variable>
     <Variable Type="PositionUnitType" Name="BoxContainer.YUnits" SetsValue="true">
-      <Value xsi:type="xsd:int">6</Value>
+      <Value xsi:type="xsd:int">7</Value>
     </Variable>
     <Variable Type="CheckBoxCategory" Name="CheckBoxCategoryState" SetsValue="false" />
     <Variable Type="int" Name="CheckGlyph.Blue" SetsValue="true">
@@ -274,7 +274,7 @@
       <Value xsi:type="xsd:int">1</Value>
     </Variable>
     <Variable Type="PositionUnitType" Name="TextInstance.YUnits" SetsValue="true">
-      <Value xsi:type="xsd:int">6</Value>
+      <Value xsi:type="xsd:int">7</Value>
     </Variable>
     <Variable Type="float" Name="Width" SetsValue="true">
       <Value xsi:type="xsd:float">128</Value>

@@ -56,6 +56,10 @@ public abstract class GumToggleOptionDisplay : ToggleButtonOptionDisplay
         base.Refresh(forceRefreshEvenIfFocused);
     }
 
+    /// <inheritdoc/>
+    public override ApplyValueResult TrySetValueOnUi(object? value) =>
+        base.TrySetValueOnUi(VariableGridToggleOptions.GetShownValue(GetToggleOptions(), value));
+
     // The WPF ToggleDisplayIcon size: 2.333 times the base font, 28px at the default 12.
     private static readonly IValueConverter OptionIconSize = GumChromeStyles.ScaleFontSize(7.0 / 3.0);
 
