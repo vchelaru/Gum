@@ -82,13 +82,13 @@ public class ProjectPropertiesChangeLogicTests
         viewModel.SetFrom(project);
         log.Lines("project.setting").ShouldBeEmpty("loading the page changes nothing");
 
-        viewModel.UseFontOversampling = true;
+        viewModel.SnapLayoutToWholePixels = true;
         viewModel.CanvasWidth = 1024;
         viewModel.LocalizationFiles = new List<string> { "Strings.csv" };
 
         log.Lines("project.setting").ShouldBe(new[]
         {
-            $"project.setting UseFontOversampling: False -> True in {project.FullFileName}",
+            $"project.setting SnapLayoutToWholePixels: False -> True in {project.FullFileName}",
             $"project.setting DefaultCanvasWidth: 800 -> 1024 in {project.FullFileName}",
             $"project.setting LocalizationFiles: [] -> [\"Strings.csv\"] in {project.FullFileName}",
         });
@@ -101,8 +101,8 @@ public class ProjectPropertiesChangeLogicTests
         GumProjectSave project = new GumProjectSave();
         _projectState.Setup(state => state.GumProjectSave).Returns(project);
         ProjectPropertiesViewModel stale = MakeViewModel();
-        stale.UseFontOversampling = true;
-        _logic.HandlePropertyChanged(stale, nameof(stale.UseFontOversampling));
+        stale.SnapLayoutToWholePixels = true;
+        _logic.HandlePropertyChanged(stale, nameof(stale.SnapLayoutToWholePixels));
 
         ProjectPropertiesViewModel loading = new ProjectPropertiesViewModel();
         loading.SetFrom(project);
@@ -112,7 +112,7 @@ public class ProjectPropertiesChangeLogicTests
 
         string[] lines = log.Lines("project.setting");
         lines.Length.ShouldBe(2);
-        lines[0].ShouldBe("project.setting UseFontOversampling: NOT APPLIED, shown as True but (a project never saved) has False (the page holds another project)");
+        lines[0].ShouldBe("project.setting SnapLayoutToWholePixels: NOT APPLIED, shown as True but (a project never saved) has False (the page holds another project)");
         lines[1].ShouldStartWith("project.setting DefaultCanvasWidth: NOT APPLIED");
         lines[1].ShouldEndWith("(the page is still loading)");
     }

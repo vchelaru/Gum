@@ -54,12 +54,10 @@ public class ProjectPropertiesGridPresenterTests
     }
 
     [Theory]
-    [InlineData(ProjectPropertiesSection.General, new[]
+    [InlineData(ProjectPropertiesSection.Rendering, new[]
     {
         nameof(ProjectPropertiesViewModel.TextureFilter),
         nameof(ProjectPropertiesViewModel.SnapLayoutToWholePixels),
-        nameof(ProjectPropertiesViewModel.UseFontOversampling),
-        nameof(ProjectPropertiesViewModel.RestrictToUnitValues),
         nameof(ProjectPropertiesViewModel.RestrictFileNamesForAndroid),
         nameof(ProjectPropertiesViewModel.SinglePixelTextureFile),
         nameof(ProjectPropertiesViewModel.SinglePixelTextureLeft),
@@ -74,6 +72,7 @@ public class ProjectPropertiesGridPresenterTests
         nameof(ProjectPropertiesViewModel.ShowOutlines),
         nameof(ProjectPropertiesViewModel.ShowCanvasOutline),
         nameof(ProjectPropertiesViewModel.ShowCheckerBackground),
+        nameof(ProjectPropertiesViewModel.RestrictToUnitValues),
     })]
     [InlineData(ProjectPropertiesSection.Localization, new[]
     {
@@ -109,7 +108,7 @@ public class ProjectPropertiesGridPresenterTests
     }
 
     [Theory]
-    [InlineData(ProjectPropertiesSection.General, "General")]
+    [InlineData(ProjectPropertiesSection.Rendering, "Rendering")]
     [InlineData(ProjectPropertiesSection.Canvas, "Canvas Size")]
     [InlineData(ProjectPropertiesSection.Localization, "Localization")]
     public void Bind_WithASection_NamesTheUncategorizedRowsAfterThePage(ProjectPropertiesSection section, string expectedName)

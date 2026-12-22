@@ -57,6 +57,9 @@ public sealed class CanvasRows : IRowsSettingsPage
                 SettingsRows.Toggle(nameof(vm.ShowCheckerBackground), "Show checker background",
                     "Draws a checkerboard behind the canvas so transparent areas show.",
                     () => vm.ShowCheckerBackground, value => vm.ShowCheckerBackground = value, toggleText: "Show checkerboard"),
+                SettingsRows.Toggle(nameof(vm.RestrictToUnitValues), "Restrict to unit values",
+                    "Moving or resizing on the canvas rounds values to whole numbers.",
+                    () => vm.RestrictToUnitValues, value => vm.RestrictToUnitValues = value, toggleText: "Snap to whole numbers"),
             }),
         };
         SettingsRows.Finish(sections);

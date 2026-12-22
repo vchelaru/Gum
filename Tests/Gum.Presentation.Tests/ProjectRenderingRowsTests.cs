@@ -10,19 +10,19 @@ using WpfDataUi.Controls;
 namespace Gum.Presentation.Tests;
 
 /// <summary>
-/// The Project > General page: the single pixel texture's four nullable bounds map to one "Custom bounds"
+/// The Project > Rendering page: the single pixel texture's four nullable bounds map to one "Custom bounds"
 /// toggle without changing what the project saves.
 /// </summary>
-public class ProjectGeneralRowsTests
+public class ProjectRenderingRowsTests
 {
     private readonly GumProjectSave _project = new GumProjectSave();
     private readonly ProjectPropertiesViewModel _viewModel = new ProjectPropertiesViewModel();
-    private readonly ProjectGeneralRows _sut;
+    private readonly ProjectRenderingRows _sut;
 
-    public ProjectGeneralRowsTests()
+    public ProjectRenderingRowsTests()
     {
         _viewModel.SetFrom(_project);
-        _sut = new ProjectGeneralRows(_viewModel);
+        _sut = new ProjectRenderingRows(_viewModel);
     }
 
     private (int?, int?, int?, int?) Saved()
@@ -53,7 +53,6 @@ public class ProjectGeneralRowsTests
         {
             nameof(ProjectPropertiesViewModel.TextureFilter),
             nameof(ProjectPropertiesViewModel.SnapLayoutToWholePixels),
-            nameof(ProjectPropertiesViewModel.UseFontOversampling),
         });
 
         row.Value = true;
@@ -73,59 +72,6 @@ public class ProjectGeneralRowsTests
 
         sections.SelectMany(section => section.Members)
             .Single(row => row.Name == nameof(ProjectPropertiesViewModel.SnapLayoutToWholePixels))
-            .IsSearchMatch.ShouldBeTrue();
-    }
-
-    [Fact]
-    public void UseFontOversamplingRow_ReachesTheProject()
-    {
-        _project.FontGenerator = FontGeneratorType.KernSmith;
-        InstanceMember row = Member(nameof(ProjectPropertiesViewModel.UseFontOversampling))!;
-        row.DisplayName.ShouldBe("Text");
-
-        row.Value = true;
-        _viewModel.ApplyToModelObjects();
-
-        _project.UseFontOversampling.ShouldBeTrue();
-    }
-
-    [Fact]
-    public void UseFontOversamplingRow_IsReadOnlyWithANote_WhileTheProjectUsesBmFont()
-    {
-        _project.FontGenerator = FontGeneratorType.KernSmith;
-        _project.UseFontOversampling = true;
-        _viewModel.SetFrom(_project);
-        string? description = Member(nameof(ProjectPropertiesViewModel.UseFontOversampling))!.DetailText;
-        _project.AppliesFontOversampling.ShouldBeTrue();
-
-        _project.FontGenerator = FontGeneratorType.BmFont;
-        InstanceMember row = Member(nameof(ProjectPropertiesViewModel.UseFontOversampling))!;
-        row.IsReadOnly.ShouldBeTrue();
-        row.DetailText.ShouldBe(description + " Needs Font Generator set to KernSmith on the Fonts page.");
-        _project.AppliesFontOversampling.ShouldBeFalse();
-        _viewModel.ApplyToModelObjects();
-
-        _project.FontGenerator = FontGeneratorType.KernSmith;
-        row = Member(nameof(ProjectPropertiesViewModel.UseFontOversampling))!;
-        row.IsReadOnly.ShouldBeFalse();
-        row.DetailText.ShouldBe(description);
-        row.Value.ShouldBe(true);
-        _project.AppliesFontOversampling.ShouldBeTrue("the saved value survived the switch");
-    }
-
-    [Theory]
-    [InlineData("font")]
-    [InlineData("oversampling")]
-    [InlineData("sharp")]
-    public void SettingsSearch_FindsTheUseFontOversamplingRow(string search)
-    {
-        _project.FontGenerator = FontGeneratorType.KernSmith;
-        IReadOnlyList<MemberCategory> sections = _sut.BuildCategories();
-
-        SettingsRows.MarkMatches(sections, search);
-
-        sections.SelectMany(section => section.Members)
-            .Single(row => row.Name == nameof(ProjectPropertiesViewModel.UseFontOversampling))
             .IsSearchMatch.ShouldBeTrue();
     }
 
@@ -274,6 +220,7 @@ public class ProjectGeneralRowsTests
         List<MemberCategory> sections = _sut.BuildCategories();
 
         sections.Select(section => section.Name).ShouldBe(new[] { "Rendering", "Values and names", "Single pixel texture", "Engine" });
+        sections[1].Members.Select(member => member.Name).ShouldBe(new[] { nameof(ProjectPropertiesViewModel.RestrictFileNamesForAndroid) });
         sections.SelectMany(section => section.Members).ShouldAllBe(member => !string.IsNullOrEmpty(member.DetailText));
         sections.SelectMany(section => section.Members).ShouldAllBe(member => member.IsSpaciousRow);
     }

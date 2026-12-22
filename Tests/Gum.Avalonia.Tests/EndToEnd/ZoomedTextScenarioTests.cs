@@ -248,8 +248,11 @@ public class ZoomedTextScenarioTests
         WaitForZoomFonts(canvas);
         LettersOf(canvas, screen, "FromFile").ShouldAllBe(letter => letter.FontPixelsPerScreenPixel < 0.2f);
 
+        string fonts = HashFontCache(canvas);
+
         TickOversampling(canvas);
 
+        HashFontCache(canvas).ShouldBe(fonts, "ticking makes no font files again");
         canvas.Project.Project.UseFontOversampling.ShouldBeTrue();
         GumProjectSave.Load(canvas.Project.ProjectFilePath).UseFontOversampling.ShouldBeTrue("the saved file has it");
         WaitForZoomFonts(canvas);
@@ -270,7 +273,10 @@ public class ZoomedTextScenarioTests
         InSettings(canvas, "Fonts", window =>
         {
             ComboBox generator = window.FindAll<ComboBox>().Single(box => box.Items.Any(item => item?.ToString() == "KernSmith"));
+            OversamplingCheckBox(window).IsEffectivelyEnabled.ShouldBeFalse();
             generator.SelectedItem = generator.Items.Single(item => item?.ToString() == "KernSmith");
+            window.Layout();
+            OversamplingCheckBox(window).IsEffectivelyEnabled.ShouldBeTrue("editable at once, on the same page");
             string font = Path.Combine(canvas.Project.ProjectFolder, TextOfFontFile(canvas, screen));
             Stopwatch waited = Stopwatch.StartNew();
             while (!File.Exists(font))
@@ -324,8 +330,11 @@ public class ZoomedTextScenarioTests
         return text.GetFontCacheFileName(text.Font);
     }
 
-    private static void TickOversampling(CanvasHarness canvas) => InSettings(canvas, "General", window =>
-        window.Click(window.Find<CheckBox>(box => (box.Content as string ?? (box.Content as TextBlock)?.Text) == "Use font oversampling")));
+    private static void TickOversampling(CanvasHarness canvas) => InSettings(canvas, "Fonts", window =>
+        window.Click(OversamplingCheckBox(window)));
+
+    private static CheckBox OversamplingCheckBox(DialogWindowDriver window) =>
+        window.Find<CheckBox>(box => (box.Content as string ?? (box.Content as TextBlock)?.Text) == "Use font oversampling");
 
     // Opens Edit > Settings..., goes to a page of the project and closes the window after the work.
     private static void InSettings(CanvasHarness canvas, string page, Action<DialogWindowDriver> work)

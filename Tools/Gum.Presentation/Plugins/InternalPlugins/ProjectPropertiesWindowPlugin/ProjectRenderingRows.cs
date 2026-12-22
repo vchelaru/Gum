@@ -1,16 +1,15 @@
 using System;
 using System.Collections.Generic;
-using Gum.DataTypes;
 using Gum.SettingsWindow;
 using WpfDataUi.DataTypes;
 
 namespace Gum.Plugins.PropertiesWindowPlugin;
 
 /// <summary>
-/// The rows of the Project > General page of the Settings window over the shared
+/// The rows of the Project > Rendering page of the Settings window over the shared
 /// <see cref="ProjectPropertiesViewModel"/>, built with <see cref="SettingsRows"/>.
 /// </summary>
-public sealed class ProjectGeneralRows : IRowsSettingsPage
+public sealed class ProjectRenderingRows : IRowsSettingsPage
 {
     /// <summary>Where the custom bounds start when the toggle turns them on: the 1x1 white pixel the canvas draws without a texture.</summary>
     public static readonly (int Left, int Top, int Right, int Bottom) DefaultBounds = (0, 0, 1, 1);
@@ -19,7 +18,7 @@ public sealed class ProjectGeneralRows : IRowsSettingsPage
     private event Action? RowsChanged;
 
     /// <summary>Creates the rows over <paramref name="viewModel"/>.</summary>
-    public ProjectGeneralRows(ProjectPropertiesViewModel viewModel)
+    public ProjectRenderingRows(ProjectPropertiesViewModel viewModel)
     {
         _viewModel = viewModel;
     }
@@ -110,15 +109,6 @@ public sealed class ProjectGeneralRows : IRowsSettingsPage
         engineProfile.PropertiesToSetOnDisplayer["Filter"] = EngineProfileFilter;
         engineProfile.DetailAction = new DetailTextLink("Clear", ClearEngineProfile);
 
-        InstanceMember fontOversampling = SettingsRows.Toggle(nameof(vm.UseFontOversampling), "Text",
-            "Redraws zoomed text at its size on screen so it stays sharp, on the canvas and in the game.",
-            () => vm.UseFontOversampling, value => vm.UseFontOversampling = value, toggleText: "Use font oversampling");
-        if (vm.FontGenerator != FontGeneratorType.KernSmith)
-        {
-            fontOversampling.IsReadOnly = true;
-            fontOversampling.DetailText += " Needs Font Generator set to KernSmith on the Fonts page.";
-        }
-
         List<MemberCategory> sections = new List<MemberCategory>
         {
             SettingsRows.Section("Rendering", new[]
@@ -130,13 +120,9 @@ public sealed class ProjectGeneralRows : IRowsSettingsPage
                 SettingsRows.Toggle(nameof(vm.SnapLayoutToWholePixels), "Layout",
                     "Rounds positions and sizes to whole pixels, on the canvas and in the game. Saved values do not change.",
                     () => vm.SnapLayoutToWholePixels, value => vm.SnapLayoutToWholePixels = value, toggleText: "Snap to whole pixels"),
-                fontOversampling,
             }),
             SettingsRows.Section("Values and names", new[]
             {
-                SettingsRows.Toggle(nameof(vm.RestrictToUnitValues), "Restrict to unit values",
-                    "Moving or resizing on the canvas rounds values to whole numbers.",
-                    () => vm.RestrictToUnitValues, value => vm.RestrictToUnitValues = value, toggleText: "Snap to whole numbers"),
                 SettingsRows.Toggle(nameof(vm.RestrictFileNamesForAndroid), "Restrict file names",
                     "Rejects file names Android cannot use when you pick or type one.",
                     () => vm.RestrictFileNamesForAndroid, value => vm.RestrictFileNamesForAndroid = value, toggleText: "Android-safe names only"),

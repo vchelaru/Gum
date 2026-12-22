@@ -71,6 +71,13 @@ public partial class FontsViewModel : ViewModel
         set => Set(value);
     }
 
+    /// <summary>Whether zoomed text is redrawn at its size on screen, on the canvas and in the game (KernSmith only).</summary>
+    public bool UseFontOversampling
+    {
+        get => Get<bool>();
+        set => Set(value);
+    }
+
     /// <summary>Whether every font is packed into one shared atlas PNG (KernSmith only).</summary>
     public bool PackFontsIntoSharedAtlas
     {
@@ -118,6 +125,7 @@ public partial class FontsViewModel : ViewModel
         FontSpacingVertical = project.FontSpacingVertical;
         AutoSizeFontOutputs = project.AutoSizeFontOutputs;
         FontGenerator = project.FontGenerator;
+        UseFontOversampling = project.UseFontOversampling;
         PackFontsIntoSharedAtlas = project.PackFontsIntoSharedAtlas;
 
         RefreshReadOnly();
@@ -148,6 +156,7 @@ public partial class FontsViewModel : ViewModel
         _project.FontSpacingVertical = FontSpacingVertical;
         _project.AutoSizeFontOutputs = AutoSizeFontOutputs;
         _project.FontGenerator = FontGenerator;
+        _project.UseFontOversampling = UseFontOversampling;
         _project.PackFontsIntoSharedAtlas = PackFontsIntoSharedAtlas;
     }
 

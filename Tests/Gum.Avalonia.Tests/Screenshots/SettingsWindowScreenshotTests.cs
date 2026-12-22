@@ -34,7 +34,7 @@ public class SettingsWindowScreenshotTests
         (SettingsPageIds.Appearance, "appearance"),
         (SettingsPageIds.KeyboardShortcuts, "keyboard-shortcuts"),
         (SettingsPageIds.Plugins, "plugins"),
-        (SettingsPageIds.ProjectGeneral, "project-general"),
+        (SettingsPageIds.ProjectRendering, "project-rendering"),
         (SettingsPageIds.Canvas, "project-canvas"),
         (SettingsPageIds.Fonts, "project-fonts"),
         (SettingsPageIds.Localization, "project-localization"),
@@ -168,18 +168,18 @@ public class SettingsWindowScreenshotTests
     });
 
     [Fact]
-    public void ProjectGeneral_Light() => PrScreenshot.Run(() =>
+    public void ProjectRendering_Light() => PrScreenshot.Run(() =>
     {
         using ProjectTreeHarness tree = new ProjectTreeHarness();
         SettingsDialogViewModel viewModel = TestAppBuilder.Services.GetRequiredService<SettingsDialogViewModel>();
         using ScreenshotWindow window = PrScreenshot.ShowDialog(viewModel, ThemeVariant.Light);
 
-        viewModel.SelectPage(SettingsPageIds.ProjectGeneral);
-        PrScreenshot.SaveWindowAtZoomLevels(window.Window, "settings-project-general-light");
+        viewModel.SelectPage(SettingsPageIds.ProjectRendering);
+        PrScreenshot.SaveWindowAtZoomLevels(window.Window, "settings-project-rendering-light");
     });
 
     [Fact]
-    public void ProjectGeneral_WithCustomBounds_Dark() => PrScreenshot.Run(() =>
+    public void ProjectRendering_WithCustomBounds_Dark() => PrScreenshot.Run(() =>
     {
         using ProjectTreeHarness tree = new ProjectTreeHarness();
         GumProjectSave project = ObjectFinder.Self.GumProjectSave!;
@@ -191,8 +191,8 @@ public class SettingsWindowScreenshotTests
         SettingsDialogViewModel viewModel = TestAppBuilder.Services.GetRequiredService<SettingsDialogViewModel>();
         using ScreenshotWindow window = PrScreenshot.ShowDialog(viewModel, ThemeVariant.Dark);
 
-        viewModel.SelectPage(SettingsPageIds.ProjectGeneral);
-        PrScreenshot.SaveWindowAtZoomLevels(window.Window, "settings-project-general-custom-bounds");
+        viewModel.SelectPage(SettingsPageIds.ProjectRendering);
+        PrScreenshot.SaveWindowAtZoomLevels(window.Window, "settings-project-rendering-custom-bounds");
 
         // The toggle and its four fields, which sit below the first screenful: collapse the sections above
         // them (which also shows a collapsed section bar) and scroll to the end.
@@ -208,7 +208,7 @@ public class SettingsWindowScreenshotTests
             window.Window.UpdateLayout();
             scroller.ScrollToEnd();
         }
-        PrScreenshot.SaveWindowAtZoomLevels(window.Window, "settings-project-general-custom-bounds-scrolled");
+        PrScreenshot.SaveWindowAtZoomLevels(window.Window, "settings-project-rendering-custom-bounds-scrolled");
     });
 
     private static void EditSettings(CodeGenerationSettingsPageView page, Action<CodeOutputProjectSettings> edit)

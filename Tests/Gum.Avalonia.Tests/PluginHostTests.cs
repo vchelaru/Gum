@@ -205,7 +205,7 @@ public class PluginHostTests
         unresolved.ShouldBeEmpty("Register an Avalonia view in SettingsPageViewRegistry for: " + string.Join(", ", unresolved));
         registry.Pages.Select(page => page.Id).ShouldBe(new[]
         {
-            SettingsPageIds.ProjectGeneral,
+            SettingsPageIds.ProjectRendering,
             SettingsPageIds.Canvas,
             SettingsPageIds.Localization,
             SettingsPageIds.Fonts,

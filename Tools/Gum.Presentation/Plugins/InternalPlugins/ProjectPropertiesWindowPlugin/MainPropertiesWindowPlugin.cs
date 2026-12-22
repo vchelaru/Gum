@@ -16,7 +16,7 @@ using ToolsUtilities;
 namespace Gum.Plugins.PropertiesWindowPlugin;
 
 /// <summary>
-/// The project's properties, shared by both heads, as the General, Canvas and Localization pages of
+/// The project's properties, shared by both heads, as the Rendering, Canvas and Localization pages of
 /// the Settings window. Keeps <see cref="ProjectPropertiesViewModel"/> in step with the loaded project
 /// and hands each change to <see cref="ProjectPropertiesChangeLogic"/>. Each head supplies the page
 /// view (its settings page view registry).
@@ -79,19 +79,19 @@ class MainPropertiesWindowPlugin : CorePriorityPlugin
 
         // Each head resolves a page's content to its own view (its settings page view registry).
         AddSettingsPage(new SettingsPage(
-            SettingsPageIds.ProjectGeneral, "General", SettingsSection.Project,
-            new ProjectPropertiesPageViewModel(_viewModel, ProjectPropertiesSection.General), order: 0)
+            SettingsPageIds.ProjectRendering, "Rendering", SettingsSection.Project,
+            new ProjectPropertiesPageViewModel(_viewModel, ProjectPropertiesSection.Rendering), order: 0)
         {
             Activated = Reload,
-            Keywords = new[] { "texture filter", "unit values", "android", "file names", "single pixel texture", "engine profile", "gumengine", "restrict" },
-            SearchTerms = () => new ProjectGeneralRows(_viewModel).SearchTerms(),
+            Keywords = new[] { "texture filter", "android", "file names", "single pixel texture", "engine profile", "gumengine", "restrict" },
+            SearchTerms = () => new ProjectRenderingRows(_viewModel).SearchTerms(),
         });
         AddSettingsPage(new SettingsPage(
             SettingsPageIds.Canvas, "Canvas", SettingsSection.Project,
             new ProjectPropertiesPageViewModel(_viewModel, ProjectPropertiesSection.Canvas), order: 1)
         {
             Activated = Reload,
-            Keywords = new[] { "width", "height", "size", "guides", "outlines", "checker" },
+            Keywords = new[] { "width", "height", "size", "guides", "outlines", "checker", "unit values" },
             SearchTerms = () => new CanvasRows(_viewModel).SearchTerms(),
         });
         AddSettingsPage(new SettingsPage(

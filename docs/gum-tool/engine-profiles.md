@@ -49,7 +49,7 @@ Variables that Gum always needs are never hidden: `Name`, `BaseType`, `Locked`, 
 
 ## Using a Profile in a Project
 
-To use a profile, select **Edit** -> **Settings...**, pick **General** under **Project**, and use **Browse** on the **Engine profile** row in the **Engine** section. Gum saves the path relative to the project file. **Clear** removes it, which makes the project unrestricted again.
+To use a profile, select **Edit** -> **Settings...**, pick **Rendering** under **Project**, and use **Browse** on the **Engine profile** row in the **Engine** section. Gum saves the path relative to the project file. **Clear** removes it, which makes the project unrestricted again.
 
 Gum applies the profile as soon as you pick it, and reloads it when the `.gumengine` file changes on disk, so you can edit the file while the project is open.
 

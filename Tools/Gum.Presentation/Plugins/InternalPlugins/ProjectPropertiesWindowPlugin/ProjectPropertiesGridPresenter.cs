@@ -163,7 +163,7 @@ public sealed class ProjectPropertiesGridPresenter
                 {
                     ProjectPropertiesSection.Canvas => "Canvas Size",
                     ProjectPropertiesSection.Localization => "Localization",
-                    _ => "General",
+                    _ => "Rendering",
                 };
             }
         }
@@ -176,19 +176,18 @@ public sealed class ProjectPropertiesGridPresenter
     {
         nameof(ProjectPropertiesViewModel.TextureFilter)
             or nameof(ProjectPropertiesViewModel.SnapLayoutToWholePixels)
-            or nameof(ProjectPropertiesViewModel.UseFontOversampling)
-            or nameof(ProjectPropertiesViewModel.RestrictToUnitValues)
             or nameof(ProjectPropertiesViewModel.RestrictFileNamesForAndroid)
             or nameof(ProjectPropertiesViewModel.SinglePixelTextureFile)
             or nameof(ProjectPropertiesViewModel.SinglePixelTextureLeft)
             or nameof(ProjectPropertiesViewModel.SinglePixelTextureTop)
             or nameof(ProjectPropertiesViewModel.SinglePixelTextureRight)
-            or nameof(ProjectPropertiesViewModel.SinglePixelTextureBottom) => ProjectPropertiesSection.General,
+            or nameof(ProjectPropertiesViewModel.SinglePixelTextureBottom) => ProjectPropertiesSection.Rendering,
         nameof(ProjectPropertiesViewModel.CanvasWidth)
             or nameof(ProjectPropertiesViewModel.CanvasHeight)
             or nameof(ProjectPropertiesViewModel.ShowOutlines)
             or nameof(ProjectPropertiesViewModel.ShowCanvasOutline)
-            or nameof(ProjectPropertiesViewModel.ShowCheckerBackground) => ProjectPropertiesSection.Canvas,
+            or nameof(ProjectPropertiesViewModel.ShowCheckerBackground)
+            or nameof(ProjectPropertiesViewModel.RestrictToUnitValues) => ProjectPropertiesSection.Canvas,
         nameof(ProjectPropertiesViewModel.ShowLocalization)
             or nameof(ProjectPropertiesViewModel.LocalizationFiles)
             or nameof(ProjectPropertiesViewModel.LanguageName) => ProjectPropertiesSection.Localization,

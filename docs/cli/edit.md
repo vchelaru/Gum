@@ -295,7 +295,7 @@ Sets the **Locked** or **Is Slot** flag of an instance, like the same rows in th
 { "op": "setProjectProperty", "name": "FontGenerator", "value": "KernSmith" }
 ```
 
-Sets a project property, like the **Canvas**, **General**, **Localization** and **Fonts** pages of the tool's **Project Properties**. `edit --schema` lists every name with its value type and, for a fixed set, the allowed values. Any other name fails the edit, and the message lists the names it accepts.
+Sets a project property, like the **Canvas**, **Rendering**, **Localization** and **Fonts** pages of the tool's **Project Properties**. `edit --schema` lists every name with its value type and, for a fixed set, the allowed values. Any other name fails the edit, and the message lists the names it accepts.
 
 | Name | Value |
 | --- | --- |

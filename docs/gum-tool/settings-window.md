@@ -9,7 +9,7 @@ The Settings window holds every setting of the Gum tool in one place. To open it
 The list on the left has two sections:
 
 * **Application** pages apply to this machine, whatever project is open: **General**, **Appearance**, **Keyboard shortcuts**, and **Plugins**.
-* **Project** pages apply to the loaded project and are saved in its project file: **General**, **Canvas**, **Fonts**, **Localization**, and **Code generation**. The window lists only the Application pages while no project is loaded.
+* **Project** pages apply to the loaded project and are saved in its project file: **Rendering**, **Canvas**, **Fonts**, **Localization**, and **Code generation**. The window lists only the Application pages while no project is loaded.
 
 The **Search** box above the list narrows the list to the pages that match the text you type. On the selected page, the settings whose name or description match are highlighted; nothing is hidden. Highlighting is available on Canvas, Code generation, and the other pages built from rows of settings.
 
@@ -49,7 +49,7 @@ The page has three sections. **Installed plugins** has one line per plugin you c
 
 ## Project Pages
 
-* **General**, **Canvas**, and **Localization**: see [Project Settings](project-properties.md).
+* **Rendering**, **Canvas**, and **Localization**: see [Project Settings](project-properties.md).
 * **Fonts**: see [Fonts](fonts.md). The page has a **Character ranges** section (the font character file checkbox, then one line per font with its ranges and an **Add Font Range** button) and a **Generation** section with one row per setting, each with a one-line hint. Searching matches the row labels and hints.
 
 * **Code generation**: see the [Code tab](code-tab/README.md) section.

@@ -38,13 +38,6 @@ public class ProjectPropertiesViewModel : ViewModel
         set => Set(value);
     }
 
-    /// <summary>Whether zoomed text is redrawn at its size on screen, on the canvas and in the game.</summary>
-    public bool UseFontOversampling
-    {
-        get => Get<bool>();
-        set => Set(value);
-    }
-
     public bool ShowCanvasOutline
     {
         get => Get<bool>();
@@ -196,9 +189,6 @@ public class ProjectPropertiesViewModel : ViewModel
 
     public bool IsUpdatingFromModel { get; private set; }
 
-    /// <summary>The project's font generator, which the Fonts page edits. Not public, or a grid would give it a row.</summary>
-    internal FontGeneratorType FontGenerator => gumProject?.FontGenerator ?? FontGeneratorType.KernSmith;
-
     public void SetFrom(GumProjectSave gumProject)
     {
         IsUpdatingFromModel = true;
@@ -216,7 +206,6 @@ public class ProjectPropertiesViewModel : ViewModel
                 TextureFilter = TextureFilter.Point;
             }
             SnapLayoutToWholePixels = gumProject.SnapLayoutToWholePixels;
-            UseFontOversampling = gumProject.UseFontOversampling;
             ShowCanvasOutline = gumProject.ShowCanvasOutline;
             ShowCheckerBackground = gumProject.ShowCheckerBackground;
 
@@ -260,7 +249,6 @@ public class ProjectPropertiesViewModel : ViewModel
 
         this.gumProject.TextureFilter = TextureFilter.ToString();
         this.gumProject.SnapLayoutToWholePixels = SnapLayoutToWholePixels;
-        this.gumProject.UseFontOversampling = UseFontOversampling;
         this.gumProject.RestrictToUnitValues = RestrictToUnitValues;
         this.gumProject.DefaultCanvasHeight = CanvasHeight;
         this.gumProject.DefaultCanvasWidth = CanvasWidth;

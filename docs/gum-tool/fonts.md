@@ -111,6 +111,16 @@ Switching the Font Generator wipes and re-creates every font in the FontCache. T
 
 For background on the runtime side of font generation, see [Fonts](../code/files-and-fonts/fonts.md).
 
+## Use font oversampling
+
+The **Use font oversampling** setting in the **Generation** section keeps zoomed text sharp, both in the tool and in a game that loads the project. Leave it off for pixel art that should stay blocky. It is off by default, and it needs the **KernSmith** [Font Generator](#font-generator).
+
+The canvas can look sharper than a game that runs at a lower zoom or doesn't use KernSmith. For what a game needs, see [Font Oversampling](../code/files-and-fonts/font-oversampling.md).
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source.
+{% endhint %}
+
 ## Font Spacing Horizontal and Font Spacing Vertical
 
 The Font Spacing Horizontal and Font Spacing Vertical values control the amount of space (padding) added between each letter in the generated .fnt file. These values do not affect the size of the letters in the Editor tab or at runtime, but the additional spacing can be used to separate the letters. This is important if your font rendering may end up implementing any kind of blurring to improve font appearance. This type of blurring may occur if:

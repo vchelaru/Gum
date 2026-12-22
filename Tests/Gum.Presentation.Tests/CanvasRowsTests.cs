@@ -20,13 +20,13 @@ public class CanvasRowsTests
     }
 
     [Fact]
-    public void BuildCategories_GroupsTheFiveSettingsIntoCanvasSizeAndGuides()
+    public void BuildCategories_GroupsTheSixSettingsIntoCanvasSizeAndGuides()
     {
         List<MemberCategory> sections = _sut.BuildCategories();
 
         sections.Select(section => section.Name).ShouldBe(new[] { "Canvas size", "Guides" });
         sections[0].Members.Select(member => member.Name).ShouldBe(new[] { "CanvasWidth", "CanvasHeight" });
-        sections[1].Members.Select(member => member.Name).ShouldBe(new[] { "ShowOutlines", "ShowCanvasOutline", "ShowCheckerBackground" });
+        sections[1].Members.Select(member => member.Name).ShouldBe(new[] { "ShowOutlines", "ShowCanvasOutline", "ShowCheckerBackground", "RestrictToUnitValues" });
     }
 
     [Fact]
@@ -47,7 +47,8 @@ public class CanvasRowsTests
         terms.ShouldContain("Canvas width");
         terms.ShouldContain("Show checker background");
         terms.ShouldContain("Show checkerboard");
-        terms.Length.ShouldBe(13);
+        terms.ShouldContain("Snap to whole numbers");
+        terms.Length.ShouldBe(16);
     }
 
     [Fact]
