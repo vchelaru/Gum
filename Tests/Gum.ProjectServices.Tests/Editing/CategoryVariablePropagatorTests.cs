@@ -58,7 +58,7 @@ public class CategoryVariablePropagatorTests : BaseTestClass
         edited.States[1].SetValue("Width", 50f, "float");
         StateSaveCategory untouched = EditingTestProject.AddCategory(hud, "Other", "On", "Off");
         untouched.States[0].SetValue("Width", 70f, "float");
-        List<StateSaveCategory> before = hud.Categories.Select(category => category.Clone()).ToList();
+        ElementSave before = hud.Clone();
         // A rename changes no value.
         untouched.Name = "Renamed";
         untouched.States[0].Name = "Renamed";
@@ -80,7 +80,7 @@ public class CategoryVariablePropagatorTests : BaseTestClass
         StateSaveCategory category = EditingTestProject.AddCategory(hud, "Size", "Normal", "Big");
         category.States[0].SetValue("Width", 30f, "float");
         category.States[1].SetValue("Width", 50f, "float");
-        List<StateSaveCategory> before = hud.Categories.Select(item => item.Clone()).ToList();
+        ElementSave before = hud.Clone();
 
         category.States[0].SetValue("Width", 35f, "float");
         IReadOnlyList<PropagatedVariable> added = new CategoryVariablePropagator().CompleteEditedCategories(hud, before);
@@ -88,5 +88,118 @@ public class CategoryVariablePropagatorTests : BaseTestClass
         added.ShouldBeEmpty();
         category.States[0].Variables.ShouldHaveSingleItem().Value.ShouldBe(35f);
         category.States[1].Variables.ShouldHaveSingleItem().Value.ShouldBe(50f);
+    }
+
+    [Theory]
+    [InlineData("rename instance")]
+    [InlineData("rename element")]
+    [InlineData("remove one variable from every state")]
+    [InlineData("remove one variable from one state")]
+    [InlineData("delete instance")]
+    [InlineData("reorder variables")]
+    [InlineData("reorder states")]
+    [InlineData("remove state")]
+    [InlineData("reset to the default state's value")]
+    public void CompleteEditedCategories_ChangeThatSetsNoValue_FillsNothing(string change)
+    {
+        ComponentSave hud = CreateHudWithIncompleteCategory();
+        List<StateSave> states = hud.Categories.Single().States;
+        ElementSave before = hud.Clone();
+
+        switch (change)
+        {
+            case "rename instance":
+                hud.Instances[0].Name = "Crate";
+                states[0].Variables[0].Name = "Crate.X";
+                states[0].Variables[1].Name = "Crate.Y";
+                states[1].Variables[1].Value = "Crate";
+                states[1].VariableLists[0].ValueAsIList[0] = "Height = Crate.X";
+                break;
+            case "rename element":
+                hud.Name = "Panel";
+                states[1].VariableLists[0].ValueAsIList[1] = "Width = Components/Panel.Icon.X";
+                break;
+            case "remove one variable from every state":
+                states[0].Variables.RemoveAll(variable => variable.Name == "Box.X");
+                break;
+            case "remove one variable from one state":
+                states[1].VariableLists.Clear();
+                break;
+            case "delete instance":
+                hud.Instances.RemoveAt(0);
+                states[0].Variables.Clear();
+                break;
+            case "reorder variables":
+                states[0].Variables.Reverse();
+                states[1].Variables.Reverse();
+                break;
+            case "reorder states":
+                states.Reverse();
+                break;
+            case "reset to the default state's value":
+                states[0].Variables[0].Value = 1f;
+                break;
+            case "remove state":
+                states.RemoveAt(2);
+                break;
+        }
+
+        new CategoryVariablePropagator().CompleteEditedCategories(hud, before).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void CompleteEditedCategories_RenameTogetherWithAValueEdit_StillFills()
+    {
+        ComponentSave hud = CreateHudWithIncompleteCategory();
+        List<StateSave> states = hud.Categories.Single().States;
+        ElementSave before = hud.Clone();
+
+        hud.Instances[0].Name = "Crate";
+        states[0].Variables[0].Name = "Crate.X";
+        states[0].Variables[1].Name = "Crate.Y";
+        states[0].Variables[1].Value = 99f;
+
+        new CategoryVariablePropagator().CompleteEditedCategories(hud, before).ShouldNotBeEmpty();
+    }
+
+    [Fact]
+    public void CompleteEditedCategories_VariableRemovedInTheSameEdit_IsNotPutBack()
+    {
+        ComponentSave hud = CreateHudWithIncompleteCategory();
+        List<StateSave> states = hud.Categories.Single().States;
+        states[1].SetValue("Box.X", 7f, "float");
+        ElementSave before = hud.Clone();
+
+        states[1].Variables.RemoveAll(variable => variable.Name == "Box.X");
+        states[0].Variables.Single(variable => variable.Name == "Box.Y").Value = 99f;
+        new CategoryVariablePropagator().CompleteEditedCategories(hud, before);
+
+        states[1].GetVariableSave("Box.X").ShouldBeNull();
+        states[1].GetVariableSave("Box.Y").ShouldNotBeNull();
+    }
+
+    // On sets Box.X and Box.Y; Off sets Height, a Parent and reference lines; Idle sets nothing.
+    private ComponentSave CreateHudWithIncompleteCategory()
+    {
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+        EditingTestProject.AddInstance(hud, "Box", "Container");
+        EditingTestProject.AddInstance(hud, "Icon", "Container");
+        hud.DefaultState!.SetValue("Height", 20f, "float");
+        hud.DefaultState!.SetValue("Box.X", 1f, "float");
+        hud.DefaultState!.SetValue("Box.Y", 2f, "float");
+        hud.DefaultState!.SetValue("Crate.X", 1f, "float");
+        hud.DefaultState!.SetValue("Crate.Y", 2f, "float");
+        StateSaveCategory category = EditingTestProject.AddCategory(hud, "Looks", "On", "Off", "Idle");
+        category.States[0].SetValue("Box.X", 5f, "float");
+        category.States[0].SetValue("Box.Y", 6f, "float");
+        category.States[1].SetValue("Height", 50f, "float");
+        category.States[1].SetValue("Icon.Parent", "Box", "string");
+        category.States[1].VariableLists.Add(new VariableListSave<string>
+        {
+            Name = "VariableReferences",
+            Type = "string",
+            Value = new List<string> { "Height = Box.X", "Width = Components/Hud.Icon.X" },
+        });
+        return hud;
     }
 }

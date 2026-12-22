@@ -39,6 +39,7 @@ public class MovedInstanceReferenceDropperTests : BaseTestClass
         _mocker.Use<IReferenceFinder>(_mocker.CreateInstance<ReferenceFinder>());
         _mocker.Use<IMovedInstanceReferenceDropLogic>(_mocker.CreateInstance<MovedInstanceReferenceDropLogic>());
 
+        _mocker.Use<Gum.ProjectServices.Editing.ICategoryVariablePropagator>(new Gum.ProjectServices.Editing.CategoryVariablePropagator());
         _undoManager = _mocker.CreateInstance<UndoManager>();
         _mocker.Use<IUndoManager>(_undoManager);
         _dropper = _mocker.CreateInstance<MovedInstanceReferenceDropper>();

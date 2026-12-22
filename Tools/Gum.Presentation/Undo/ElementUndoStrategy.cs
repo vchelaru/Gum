@@ -172,7 +172,7 @@ public class ElementUndoStrategy
         }
 
         IReadOnlyList<PropagatedVariable> added =
-            _categoryVariablePropagator.CompleteEditedCategories(element, baseline.Element.Categories);
+            _categoryVariablePropagator.CompleteEditedCategories(element, baseline.Element);
         foreach (PropagatedVariable addition in added)
         {
             _guiCommands.PrintOutput($"Adding \"{addition.Name}\" to \"{addition.State.Name}\"");

@@ -343,7 +343,7 @@ public partial class ProjectEditService : IProjectEditService
         ElementSave? element = operation.TryGetProperty("element", out JsonElement name)
             ? ProjectElementFinder.Find(project, name.GetString()!)
             : null;
-        List<StateSaveCategory>? before = element?.Categories.Select(category => category.Clone()).ToList();
+        ElementSave? before = element == null ? null : CopyForCategoryEdits(element);
 
         spec.Apply(project, operation);
 
@@ -351,6 +351,17 @@ public partial class ProjectEditService : IProjectEditService
         {
             _propagator.CompleteEditedCategories(element, before);
         }
+    }
+
+    // Holds what CompleteEditedCategories compares. ElementSave.Clone round trips the whole element through XML,
+    // which is too slow to run for every op of a large file.
+    private static ElementSave CopyForCategoryEdits(ElementSave element)
+    {
+        ComponentSave copy = new ComponentSave { Name = element.Name };
+        copy.States.AddRange(element.States.Select(state => state.Clone()));
+        copy.Categories.AddRange(element.Categories.Select(category => category.Clone()));
+        copy.Instances.AddRange(element.Instances.Select(instance => new InstanceSave { Name = instance.Name }));
+        return copy;
     }
 
     // An op that works on instances or custom variables has nothing to do on a standard element.
@@ -988,7 +999,7 @@ public partial class ProjectEditService : IProjectEditService
             instance = element.GetInstance(instanceName)
                 ?? throw new EditException($"\"{element.Name}\" has no instance named \"{instanceName}\".");
         }
-        (StateSave state, StateSaveCategory? category) = GetState(element, operation);
+        (StateSave state, _) = GetState(element, operation);
         string listName = instance == null ? "VariableReferences" : instance.Name + ".VariableReferences";
 
         List<string> lines = operation.GetProperty("lines").EnumerateArray().Select(item => item.GetString()!).ToList();
@@ -1012,12 +1023,6 @@ public partial class ProjectEditService : IProjectEditService
         {
             VariableReferenceCascade.RemoveValuesOfRemovedNestedRows(element, state, instance, listName, oldRows);
             VariableReferenceCascade.SyncPropagatedValues(element, instance, oldRows, Array.Empty<string>());
-            if (category?.States.Any(item => item.GetVariableListSave(listName) != null) == true)
-            {
-                // The other states set the list, so this one sets it empty; with no entry it would be given the
-                // default state's rows.
-                state.VariableLists.Add(new VariableListSave<string> { Name = listName, Type = "string" });
-            }
             return;
         }
         state.VariableLists.Add(new VariableListSave<string>

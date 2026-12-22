@@ -6,14 +6,13 @@ using Shouldly;
 namespace Gum.Cli.Tests;
 
 /// <summary>
-/// An op that edits a state in a category sets every variable the category's states are missing, like an edit in
-/// the tool does (#9464).
+/// An op that sets a value in a category's state, or adds a state, sets every variable the category's states are
+/// missing, like an edit in the tool does. A removal, a reset or a rename sets none (#9464).
 /// </summary>
 public class EditIncompleteCategoryTests : BaseTestClass
 {
     [Theory]
     [InlineData("""{ "op": "setVariable", "element": "Button", "category": "Looks", "state": "Hover", "name": "X", "value": 30 }""")]
-    [InlineData("""{ "op": "clearVariable", "element": "Button", "category": "Looks", "state": "Hover", "name": "Height" }""")]
     [InlineData("""{ "op": "setVariableReferences", "element": "Button", "category": "Looks", "state": "Hover", "lines": [ "Height = Width" ] }""")]
     [InlineData("""{ "op": "addState", "element": "Button", "category": "Looks", "name": "Disabled" }""")]
     public void EditingAState_SetsEveryMissingVariable(string operation)
@@ -34,6 +33,8 @@ public class EditIncompleteCategoryTests : BaseTestClass
     [Theory]
     [InlineData("""{ "op": "setVariable", "element": "Button", "name": "X", "value": 30 }""")]
     [InlineData("""{ "op": "renameState", "element": "Button", "category": "Looks", "name": "Hover", "newName": "Over" }""")]
+    [InlineData("""{ "op": "clearVariable", "element": "Button", "category": "Looks", "state": "Hover", "name": "Height" }""")]
+    [InlineData("""{ "op": "addAnimation", "element": "Button", "name": "Blink" }""")]
     public void AnEditThatChangesNoValueInTheCategory_LeavesItAsItIs(string operation)
     {
         string projectPath = CreateProjectWithIncompleteCategory();
@@ -46,19 +47,70 @@ public class EditIncompleteCategoryTests : BaseTestClass
     }
 
     [Fact]
-    public void RemovingAllLinesOfOneState_KeepsAnEmptyList_InsteadOfTakingTheDefaultStatesLines()
+    public void RemovingAllLinesOfOneState_RemovesOnlyThatList()
     {
         string projectPath = CreateProjectWithIncompleteCategory();
         Edit(projectPath, """
             { "op": "setVariableReferences", "element": "Button", "lines": [ "Height = Width" ] },
-            { "op": "setVariableReferences", "element": "Button", "category": "Looks", "state": "Pressed", "lines": [ "Height = Width" ] }
+            { "op": "setVariableReferences", "element": "Button", "category": "Looks", "state": "Pressed", "lines": [ "X = Width" ] }
             """);
+        LoadStates(projectPath)[1].GetVariableListSave("VariableReferences").ShouldNotBeNull();
 
         Edit(projectPath, """{ "op": "setVariableReferences", "element": "Button", "category": "Looks", "state": "Hover", "lines": [] }""");
 
         List<StateSave> states = LoadStates(projectPath);
         states[0].GetVariableListSave("VariableReferences")!.ValueAsIList.Count.ShouldBe(1);
-        states[1].GetVariableListSave("VariableReferences").ShouldNotBeNull().ValueAsIList.Count.ShouldBe(0);
+        states[1].GetVariableListSave("VariableReferences").ShouldBeNull();
+    }
+
+    [Fact]
+    public void ClearingAVariableFromTheWholeCategory_FillsNoOtherGap()
+    {
+        string projectPath = CreateProjectWithIncompleteCategory();
+
+        Edit(projectPath, """{ "op": "clearVariable", "element": "Button", "category": "Looks", "name": "Width" }""");
+
+        List<StateSave> states = LoadStates(projectPath);
+        states[0].Variables.ShouldBeEmpty();
+        states[1].Variables.Select(variable => variable.Name).ShouldBe(new[] { "Height" });
+    }
+
+    [Fact]
+    public void InstanceRenameAndRemoval_FillNoGap()
+    {
+        string projectPath = CreateProjectWithIncompleteCategory();
+        Edit(projectPath, """{ "op": "addInstance", "element": "Button", "name": "Box", "type": "Container" }""");
+        GumProjectSave project = new ProjectLoader().Load(projectPath).Project!;
+        StateSave pressed = project.Components.Single(component => component.Name == "Button").Categories.Single().States[0];
+        pressed.Variables.Add(new VariableSave { Name = "Box.X", Type = "float", Value = 5f, SetsValue = true });
+        project.Save(projectPath, saveElements: true);
+
+        Edit(projectPath, """{ "op": "renameInstance", "element": "Button", "name": "Box", "newName": "Crate" }""");
+        LoadStates(projectPath)[0].Variables.Select(variable => variable.Name).ShouldBe(new[] { "Crate.X", "Width" }, ignoreOrder: true);
+        LoadStates(projectPath)[1].Variables.Select(variable => variable.Name).ShouldBe(new[] { "Height" });
+
+        Edit(projectPath, """{ "op": "removeInstance", "element": "Button", "name": "Crate" }""");
+        LoadStates(projectPath)[0].Variables.Select(variable => variable.Name).ShouldBe(new[] { "Width" });
+        LoadStates(projectPath)[1].Variables.Select(variable => variable.Name).ShouldBe(new[] { "Height" });
+    }
+
+    [Fact]
+    public void SeveralOperations_EachFollowTheRule_AndAFailingOneWritesNothing()
+    {
+        string projectPath = CreateProjectWithIncompleteCategory();
+        string componentPath = Path.Combine(Path.GetDirectoryName(projectPath)!, "Components", "Button.gucx");
+        string before = File.ReadAllText(componentPath);
+        const string setX = """{ "op": "setVariable", "element": "Button", "category": "Looks", "state": "Hover", "name": "X", "value": 30 }""";
+
+        Run(projectPath, setX + """, { "op": "removeState", "element": "Button", "category": "Looks", "name": "Missing" }""").ExitCode.ShouldNotBe(0);
+        File.ReadAllText(componentPath).ShouldBe(before);
+
+        // The edit fills Width and Height; the removal after it takes Width out and nothing puts it back.
+        Edit(projectPath, setX + """, { "op": "clearVariable", "element": "Button", "category": "Looks", "name": "Width" }""");
+        foreach (StateSave state in LoadStates(projectPath))
+        {
+            state.Variables.Select(variable => variable.Name).ShouldBe(new[] { "Height", "X" }, ignoreOrder: true, state.Name);
+        }
     }
 
     // Looks: Pressed sets only Width, Hover sets only Height, as a file edited by hand can.
@@ -85,10 +137,15 @@ public class EditIncompleteCategoryTests : BaseTestClass
 
     private void Edit(string projectPath, string operations)
     {
+        CliTestHelper result = Run(projectPath, operations);
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+    }
+
+    private CliTestHelper Run(string projectPath, string operations)
+    {
         string path = Path.Combine(TempDirectory, "ops-" + Guid.NewGuid().ToString("N") + ".json");
         File.WriteAllText(path, $$"""{ "version": 1, "operations": [ {{operations}} ] }""");
-        CliTestHelper result = CliTestHelper.Run("edit", projectPath, path);
-        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        return CliTestHelper.Run("edit", projectPath, path);
     }
 
     private static List<StateSave> LoadStates(string projectPath) =>

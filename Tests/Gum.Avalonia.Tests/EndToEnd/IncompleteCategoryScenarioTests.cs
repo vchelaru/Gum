@@ -1,10 +1,13 @@
 using System.Numerics;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Gum.Avalonia.Plugins.VariableGrid;
+using Gum.Avalonia.Tests.Animations;
 using Gum.Avalonia.Tests.VariableGrid;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Dialogs;
+using Gum.Services.Dialogs;
 using Shouldly;
 
 namespace Gum.Avalonia.Tests.EndToEnd;
@@ -80,25 +83,107 @@ public class IncompleteCategoryScenarioTests
         tree.SnapshotFiles().ShouldMatch(start, "one undo should take back the state and everything it set");
     }
 
-    [AvaloniaFact]
-    public void MakeDefault_SetsEveryMissingVariableAndList_InOneUndoStep()
+    [AvaloniaTheory]
+    [InlineData("trash can")]
+    [InlineData("make default")]
+    [InlineData("rename instance")]
+    [InlineData("rename component")]
+    [InlineData("rename state")]
+    [InlineData("delete instance")]
+    [InlineData("delete state")]
+    [InlineData("save all, then edit the default state")]
+    public void AnEditThatSetsNoValueInTheCategory_FillsNoGap_AlsoAfterUndoAndRedo(string edit)
     {
-        // Records its undo step before it saves, where a typed value saves first.
         using ProjectTreeHarness tree = new ProjectTreeHarness();
-        ComponentSave button = AddButtonWithIncompleteCategory(tree);
+        ComponentSave button = tree.Project.AddComponent("Button");
+        AddIncompleteCategory(tree, button);
+        InstanceSave shape = button.GetInstance("Shape")!;
+        StateSave pressed = button.Categories.Single().States[0];
+        pressed.SetValue("Shape.X", 5f, "float");
+        pressed.SetValue("Height", 60f, "float");
+        tree.SaveAll();
+        if (edit == "save all, then edit the default state")
+        {
+            // Unsorted in memory, as an edit can leave it. The save sorts, which must not count as an edit.
+            pressed.Variables.Reverse();
+        }
+        tree.Click(tree.NodeFor(button));
         ProjectFileSnapshot start = tree.SnapshotFiles();
-        tree.States.Click(tree.States.ItemFor("Looks", "Pressed"));
-        int stepsAtStart = tree.UndoManager.History.Actions.Count;
+        List<string> expected = NamesPerState(button);
 
-        tree.Grid.PickSetMarkerMenuItem("Width", "Make Default");
+        switch (edit)
+        {
+            case "trash can":
+                tree.States.Click(tree.States.ItemFor("Looks"));
+                tree.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+                ((VariableRemoveButton)tree.Grid.Row("Width").Displayer!).Remove();
+                tree.Grid.Settle();
+                expected.Remove("Pressed.Width");
+                break;
+            case "make default":
+                tree.States.Click(tree.States.ItemFor("Looks", "Hover"));
+                tree.Grid.PickSetMarkerMenuItem("Height", "Make Default");
+                button.Categories.Single().States[1].GetValue("Height").ShouldBe(20f);
+                break;
+            case "rename instance":
+                tree.Click(tree.NodeFor(shape));
+                tree.Grid.TypeAndEnter("Name", "Crate");
+                expected = expected.Select(name => name.Replace("Shape", "Crate")).ToList();
+                break;
+            case "rename component":
+                tree.Dialogs.AnswerNext<RenameElementDialogViewModel>(dialog => { dialog.Value = "Panel"; return true; });
+                tree.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+                tree.Press(Key.F2, PhysicalKey.F2);
+                button.Name.ShouldBe("Panel");
+                break;
+            case "rename state":
+                tree.States.RightClick(tree.States.ItemFor("Looks", "Hover"));
+                tree.Dialogs.AnswerNextUserString("Over");
+                tree.States.PickMenu("Rename \"Hover\"");
+                expected = expected.Select(name => name.Replace("Hover", "Over")).ToList();
+                break;
+            case "delete instance":
+                tree.Click(tree.NodeFor(shape));
+                tree.Dialogs.AnswerNext<DeleteOptionsDialogViewModel>(_ => true);
+                tree.Press(Key.Delete, PhysicalKey.Delete);
+                expected.RemoveAll(name => name.Contains("Shape"));
+                break;
+            case "delete state":
+                tree.States.Click(tree.States.ItemFor("Looks", "Hover"));
+                tree.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+                tree.States.Press(Key.Delete, PhysicalKey.Delete);
+                expected.RemoveAll(name => name.StartsWith("Hover"));
+                break;
+            case "save all, then edit the default state":
+                tree.SaveAll();
+                tree.Grid.TypeAndEnter("X", "30");
+                break;
+        }
 
-        tree.UndoManager.History.Actions.Count.ShouldBe(stepsAtStart + 1);
-        StateSaveCategory saved = tree.Grid.ReadSaved(button).Categories.Single();
-        saved.States[0].GetValue("Height").ShouldBe(20f);
-        saved.States[1].GetVariableListSave("Shape.Points").ShouldNotBeNull();
+        NamesPerState(button).ShouldBe(expected, ignoreOrder: true);
+        NamesPerState(tree.Grid.ReadSaved(button)).ShouldBe(expected, ignoreOrder: true);
 
         tree.Undo();
-        tree.SnapshotFiles().ShouldMatch(start, "one undo should take back the reset and everything it set");
+        tree.SnapshotFiles().ShouldMatch(start, "one undo should take back the edit");
+        tree.Redo();
+        NamesPerState(tree.Grid.ReadSaved(button)).ShouldBe(expected, ignoreOrder: true);
+    }
+
+    [AvaloniaFact]
+    public void AddingAnAnimation_FillsNoGap()
+    {
+        using AnimationEditorHarness editor = new AnimationEditorHarness();
+        ComponentSave button = editor.AddComponent("Button", "Looks", "Pressed", "Hover");
+        StateSaveCategory looks = button.Categories.Single();
+        looks.States[0].SetValue("Width", 200f, "float");
+        looks.States[1].SetValue("Height", 50f, "float");
+        editor.Select(button);
+        List<string> before = NamesPerState(button);
+
+        editor.AddAnimation("Blink");
+
+        editor.ReadSavedAnimations(button).ShouldNotBeNull().Animations.Count.ShouldBe(1);
+        NamesPerState(button).ShouldBe(before, ignoreOrder: true);
     }
 
     [Fact]
@@ -156,6 +241,10 @@ public class IncompleteCategoryScenarioTests
         hover.SetValue("Height", 50f, "float");
         tree.SaveAll();
     }
+
+    private static List<string> NamesPerState(ElementSave button) =>
+        button.Categories.Single().States.SelectMany(state => state.Variables.Select(variable => $"{state.Name}.{variable.Name}")
+            .Concat(state.VariableLists.Select(list => $"{state.Name}.{list.Name}"))).ToList();
 
     private static void AssertIncomplete(ComponentSave button)
     {

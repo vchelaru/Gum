@@ -1,10 +1,8 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
-using ToolsUtilities;
 
 namespace Gum.ProjectServices.Editing;
 
@@ -38,14 +36,16 @@ public interface ICategoryVariablePropagator
 
     /// <summary>
     /// Runs <see cref="PropagateAllVariablesInCategory"/> on each category of <paramref name="element"/> in which an
-    /// edit added a state or changed a state's variables since <paramref name="before"/> was copied. The tool calls it
-    /// when it records or saves an edit, <c>gumcli edit</c> after each operation, so no edit has to call it itself and
-    /// selecting a state adds nothing.
+    /// edit added a state or gave a state a new or different value since <paramref name="before"/> was copied. A
+    /// removal, a rename or a reset to the default state's value is not such an edit, so it adds nothing, and a
+    /// variable the edit removed from a state is never put back. The tool calls it when it records or saves an
+    /// edit, <c>gumcli edit</c> after each operation, so no edit has to call it itself and selecting a state adds
+    /// nothing.
     /// </summary>
     /// <param name="element">The edited element.</param>
-    /// <param name="before">A copy of the element's categories from before the edit.</param>
+    /// <param name="before">A copy of the element from before the edit.</param>
     /// <returns>The variables that were added.</returns>
-    IReadOnlyList<PropagatedVariable> CompleteEditedCategories(ElementSave element, IReadOnlyList<StateSaveCategory> before);
+    IReadOnlyList<PropagatedVariable> CompleteEditedCategories(ElementSave element, ElementSave before);
 
     /// <summary>
     /// Removes the variable or variable list named <paramref name="variableName"/> from every state in
@@ -59,52 +59,68 @@ public interface ICategoryVariablePropagator
 public class CategoryVariablePropagator : ICategoryVariablePropagator
 {
     /// <inheritdoc/>
-    public IReadOnlyList<PropagatedVariable> PropagateAllVariablesInCategory(ElementSave element, StateSaveCategory category)
+    public IReadOnlyList<PropagatedVariable> PropagateAllVariablesInCategory(ElementSave element, StateSaveCategory category) =>
+        PropagateVariablesInCategory(GetIncompleteNames(category), element, category);
+
+    private List<PropagatedVariable> PropagateVariablesInCategory(IEnumerable<string> names, ElementSave element, StateSaveCategory category)
     {
         // Tools and hand-edited files leave variables set in only some states, so take the union
         // of every state's names, not just the first state's.
         List<PropagatedVariable> added = new List<PropagatedVariable>();
-        foreach (string name in GetIncompleteNames(category))
+        foreach (string name in names)
         {
             added.AddRange(PropagateVariablesInCategory(name, element, category.States));
         }
         return added;
     }
 
-    // The variables and lists that some states of the category set and others don't.
+    // The variables and lists that some states of the category have and others don't set.
     private static List<string> GetIncompleteNames(StateSaveCategory category)
     {
-        HashSet<string> names = new HashSet<string>();
+        Dictionary<string, int> statesSetting = new Dictionary<string, int>();
         foreach (StateSave state in category.States)
         {
+            HashSet<string> setHere = new HashSet<string>();
             foreach (VariableSave variable in state.Variables)
             {
-                names.Add(variable.Name);
+                statesSetting.TryAdd(variable.Name, 0);
+                if (variable.SetsValue)
+                {
+                    setHere.Add(variable.Name);
+                }
             }
             foreach (VariableListSave variableList in state.VariableLists)
             {
-                names.Add(variableList.Name);
+                statesSetting.TryAdd(variableList.Name, 0);
+                setHere.Add(variableList.Name);
+            }
+            foreach (string name in setHere)
+            {
+                statesSetting[name]++;
             }
         }
-
-        return names
-            .Where(name => category.States.Any(state =>
-                state.GetVariableSave(name)?.SetsValue != true && state.GetVariableListSave(name) == null))
-            .ToList();
+        return statesSetting.Where(pair => pair.Value < category.States.Count).Select(pair => pair.Key).ToList();
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<PropagatedVariable> CompleteEditedCategories(ElementSave element, IReadOnlyList<StateSaveCategory> before)
+    public IReadOnlyList<PropagatedVariable> CompleteEditedCategories(ElementSave element, ElementSave before)
     {
         List<PropagatedVariable> added = new List<PropagatedVariable>();
-        for (int i = 0; i < element.Categories.Count; i++)
+        CategoryEditDetector? detector = null;
+        foreach (StateSaveCategory category in element.Categories)
         {
-            StateSaveCategory category = element.Categories[i];
             // Checked first because it is cheap and nearly every category is complete.
-            if (GetIncompleteNames(category).Count > 0 &&
-                WasEdited(category, FindBefore(before, item => item.Name, category.Name, i, element.Categories.Count)))
+            List<string> incompleteNames = GetIncompleteNames(category);
+            if (incompleteNames.Count == 0)
             {
-                added.AddRange(PropagateAllVariablesInCategory(element, category));
+                continue;
+            }
+            detector ??= new CategoryEditDetector(element, before,
+                name => GetDefaultValue(name, element, out _, out _));
+            if (detector.HasNewStateOrValue(category))
+            {
+                added.AddRange(PropagateVariablesInCategory(
+                    incompleteNames.Except(detector.GetRemovedNames(category)), element, category));
             }
         }
         // The order they are saved in. Appended, they would be sorted after the edit's undo step was recorded and
@@ -115,31 +131,6 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
         }
         return added;
     }
-
-    private static bool WasEdited(StateSaveCategory category, StateSaveCategory? before)
-    {
-        if (before == null)
-        {
-            return true;
-        }
-        for (int i = 0; i < category.States.Count; i++)
-        {
-            StateSave state = category.States[i];
-            StateSave? stateBefore = FindBefore(before.States, item => item.Name, state.Name, i, category.States.Count);
-            if (stateBefore == null ||
-                !FileManager.AreSaveObjectsEqual(stateBefore.Variables, state.Variables) ||
-                !FileManager.AreSaveObjectsEqual(stateBefore.VariableLists, state.VariableLists))
-            {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    // A rename keeps the position and changes no value, so it does not count as an edit.
-    private static T? FindBefore<T>(IReadOnlyList<T> before, Func<T, string> getName, string name, int index, int countNow)
-        where T : class =>
-        before.FirstOrDefault(item => getName(item) == name) ?? (before.Count == countNow ? before[index] : null);
 
     /// <inheritdoc/>
     public IReadOnlyList<StateSave> RemoveVariableFromCategory(string variableName, StateSaveCategory category)
@@ -163,19 +154,12 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
         return changed;
     }
 
-    /// <inheritdoc/>
-    public IReadOnlyList<PropagatedVariable> PropagateVariablesInCategory(string memberName, ElementSave element, IList<StateSave> states)
+    // What a state that lacks the variable or list is given, and the default state's (or its type's) entry for it.
+    private static object? GetDefaultValue(string memberName, ElementSave element,
+        out VariableSave? defaultVariable, out VariableListSave? defaultVariableList)
     {
-        List<PropagatedVariable> added = new List<PropagatedVariable>();
-
-        // A category's own selector in its own states is circular (GUM0003), so it never spreads.
-        if (OwnCategorySelector.IsOwnSelector(element, states, memberName))
-        {
-            return added;
-        }
-
         var defaultState = element.GetDefaultStateOrThrow();
-        var defaultVariable = defaultState.GetVariableSave(memberName);
+        defaultVariable = defaultState.GetVariableSave(memberName);
         if (defaultVariable == null)
         {
             defaultVariable = defaultState.GetVariableRecursive(memberName);
@@ -184,7 +168,7 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
         {
             defaultVariable = ObjectFinder.Self.GetRootVariable(memberName, element);
         }
-        var defaultVariableList = defaultState.GetVariableListSave(memberName);
+        defaultVariableList = defaultState.GetVariableListSave(memberName);
         if (defaultVariableList == null && defaultVariable == null)
         {
             defaultVariableList = defaultState.GetVariableListRecursive(memberName);
@@ -229,7 +213,7 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
             }
         }
 
-        var defaultValue = defaultVariable?.Value ?? defaultVariableList?.ValueAsIList;
+        object? defaultValue = defaultVariable?.Value ?? defaultVariableList?.ValueAsIList;
         if (defaultValue == null)
         {
             defaultValue = defaultState.GetValueRecursive(memberName);
@@ -241,7 +225,21 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
         {
             defaultValue = TypeZeroValue.For(defaultVariable.Type);
         }
+        return defaultValue;
+    }
 
+    /// <inheritdoc/>
+    public IReadOnlyList<PropagatedVariable> PropagateVariablesInCategory(string memberName, ElementSave element, IList<StateSave> states)
+    {
+        List<PropagatedVariable> added = new List<PropagatedVariable>();
+
+        // A category's own selector in its own states is circular (GUM0003), so it never spreads.
+        if (OwnCategorySelector.IsOwnSelector(element, states, memberName))
+        {
+            return added;
+        }
+
+        object? defaultValue = GetDefaultValue(memberName, element, out VariableSave? defaultVariable, out VariableListSave? defaultVariableList);
         foreach (var state in states)
         {
             if (defaultVariable != null)
