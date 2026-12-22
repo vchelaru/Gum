@@ -183,10 +183,6 @@ public class ElementUndoStrategy
         }
     }
 
-    // The selection moved while a lock was held: that baseline is not one the caller asked for.
-    private bool IsLeftOverSelectionBaseline(ElementSave element) =>
-        element == _selectionBaselineElement && element != _selectedState.SelectedElement;
-
     /// <summary>
     /// Adds a step for each baseline element that changed, the selected element's first and those that only follow
     /// their base last, then starts over with the selected element's baseline. Called with no lock held.

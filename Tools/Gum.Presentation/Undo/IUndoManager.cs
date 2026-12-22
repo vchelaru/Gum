@@ -18,7 +18,7 @@ public interface IUndoManager
     void RecordUndo();
 
     /// <summary>
-    /// When the edit in progress changed a state in one of <paramref name="element"/>'s categories, sets every
+    /// When the edit in progress added a state or set a value in one of <paramref name="element"/>'s categories, sets every
     /// variable that category's states are missing, so they are saved and undone with the edit. Recording a step
     /// does this too; a save calls it because some edits save before they record. Does nothing for an element with
     /// no baseline and while an undo or redo applies.
