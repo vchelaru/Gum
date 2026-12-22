@@ -8,6 +8,7 @@ using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Dialogs;
 using Gum.Services.Dialogs;
+using GumRuntime;
 using Shouldly;
 
 namespace Gum.Avalonia.Tests.EndToEnd;
@@ -204,6 +205,64 @@ public class IncompleteCategoryScenarioTests
         tree.Grid.TypeAndEnter("Width", "70");
 
         AssertHoverHasNoLines(tree.Grid.ReadSaved(button), width: 70f);
+    }
+
+    // gumcli edit does the same (EditIncompleteCategoryTests.FilledReferenceLines_StoreTheValuesTheyGive_InEveryState).
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FilledReferenceLines_StoreTheValuesTheyGive_AndChangeNoShownSize(bool wideHasItsOwnLine)
+    {
+        using CanvasHarness canvas = new CanvasHarness();
+        ProjectTreeHarness tree = canvas.Tree;
+        ComponentSave button = tree.Project.AddComponent("Button");
+        StateSaveCategory looks = tree.Project.AddCategory(button, "Looks");
+        button.GetDefaultStateOrThrow().SetValue("Width", 10f, "float");
+        tree.Project.AddState(button, looks, "Pressed").SetValue("Width", 100f, "float");
+        tree.Project.AddState(button, looks, "Hover").SetValue("Width", 200f, "float");
+        StateSave wide = tree.Project.AddState(button, looks, "Wide");
+        wide.SetValue("Width", 300f, "float");
+        wide.VariableLists.Add(new VariableListSave<string>
+        {
+            Name = "VariableReferences",
+            Type = "string",
+            Value = wideHasItsOwnLine ? new List<string> { "Height = Width" } : new List<string>()
+        });
+        tree.SaveAll();
+        tree.Click(tree.NodeFor(button));
+        tree.Grid.TypeLinesAndApply("VariableReferences", "Height = Width");
+        List<float> shownBefore = ShownHeights();
+        tree.States.Click(tree.States.ItemFor("Looks", "Pressed"));
+        ProjectFileSnapshot start = tree.SnapshotFiles();
+
+        tree.Grid.TypeLinesAndApply("VariableReferences", "Y = X");
+
+        AssertStored();
+        ProjectFileSnapshot result = tree.SnapshotFiles();
+        tree.Undo();
+        tree.SnapshotFiles().ShouldMatch(start, "one undo should take back the lines and every value they gave");
+        tree.Redo();
+        AssertStored();
+        tree.SnapshotFiles().ShouldMatch(result, "redo should give exactly what the edit gave");
+        ShownHeights().ShouldBe(shownBefore);
+
+        void AssertStored()
+        {
+            ElementSave saved = tree.Grid.ReadSaved(button);
+            saved.Categories.Single().States.Select(state => state.GetVariableSave("Height")?.Value).ShouldBe(new object[] { 100f, 200f, 300f });
+            button.GetStatesWithUnpropagatedReferences().ShouldBeEmpty();
+        }
+
+        List<float> ShownHeights()
+        {
+            List<float> heights = new List<float>();
+            foreach (string state in new[] { "Pressed", "Hover", "Wide" })
+            {
+                tree.States.Click(tree.States.ItemFor("Looks", state));
+                heights.Add(canvas.Wireframe.RootGue!.Height);
+            }
+            return heights;
+        }
     }
 
     // The new state keeps following the style: a copied value alone would freeze it.

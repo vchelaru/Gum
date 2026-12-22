@@ -63,6 +63,78 @@ public class EditIncompleteCategoryTests : BaseTestClass
         states[1].GetVariableListSave("VariableReferences").ShouldNotBeNull().ValueAsIList.Count.ShouldBe(0);
     }
 
+    // Pressed's line gives Hover the Default state's line, which writes a Height no state stored until now. Wide has
+    // its own Height line but was never evaluated, and Bare shows what the Default state's line gives with its Width.
+    [Theory]
+    [InlineData("", "Height")]
+    [InlineData("Box.", "Height")]
+    [InlineData("", "Color")]
+    public void FilledReferenceLines_StoreTheValuesTheyGive_InEveryState(string prefix, string property)
+    {
+        string projectPath = Path.Combine(TempDirectory, "MyProject", "MyProject.gumx");
+        CliTestHelper.Run("new", projectPath, "--template", "empty").ExitCode.ShouldBe(0);
+        string instance = prefix == "" ? "" : "\"instance\": \"Box\", ";
+        string source = property == "Color" ? "Source.Red" : prefix + "Width";
+        string written = property == "Color" ? "Red" : prefix + "Height";
+        string line = property == "Color" ? "Color = Source.Color" : $"Height = {prefix}Width";
+        Edit(projectPath, $$"""
+            { "op": "addComponent", "name": "Button", "baseType": "Text" },
+            { "op": "addInstance", "element": "Button", "name": "Box", "type": "Container" },
+            { "op": "addInstance", "element": "Button", "name": "Source", "type": "Text" },
+            { "op": "setVariable", "element": "Button", "name": "{{source}}", "value": 10 },
+            { "op": "setVariableReferences", "element": "Button", {{instance}}"lines": [ "{{line}}" ] },
+            { "op": "addCategory", "element": "Button", "name": "Looks" },
+            { "op": "addState", "element": "Button", "category": "Looks", "name": "Pressed" },
+            { "op": "addState", "element": "Button", "category": "Looks", "name": "Hover" },
+            { "op": "addState", "element": "Button", "category": "Looks", "name": "Wide" },
+            { "op": "addState", "element": "Button", "category": "Looks", "name": "Bare" }
+            """);
+        GumProjectSave project = new ProjectLoader().Load(projectPath).Project!;
+        List<StateSave> states = project.Components.Single(component => component.Name == "Button").Categories.Single().States;
+        string type = property == "Color" ? "int" : "float";
+        object[] sources = property == "Color" ? new object[] { 10, 20, 30, 40 } : new object[] { 10f, 200f, 300f, 400f };
+        for (int i = 0; i < states.Count; i++)
+        {
+            states[i].Variables.Add(new VariableSave { Name = source, Type = type, Value = sources[i], SetsValue = true });
+        }
+        string listName = prefix + "VariableReferences";
+        states[2].VariableLists.Add(new VariableListSave<string> { Name = listName, Type = "string", Value = new List<string> { line } });
+        states[3].VariableLists.Add(new VariableListSave<string> { Name = listName, Type = "string" });
+        project.Save(projectPath, saveElements: true);
+
+        Edit(projectPath, $$"""{ "op": "setVariableReferences", "element": "Button", {{instance}}"category": "Looks", "state": "Pressed", "lines": [ "Y = {{prefix}}X" ] }""");
+
+        LoadStates(projectPath).Select(state => state.GetVariableSave(written)?.Value).ShouldBe(sources);
+        CliTestHelper check = CliTestHelper.Run("check-references", projectPath);
+        check.ExitCode.ShouldBe(0, check.StandardOutput);
+
+        Edit(projectPath, """{ "op": "addState", "element": "Button", "category": "Looks", "name": "Disabled" }""");
+        LoadStates(projectPath)[4].GetVariableSave(written).ShouldNotBeNull().Value.ShouldBe(sources[0]);
+        CliTestHelper.Run("check-references", projectPath).ExitCode.ShouldBe(0);
+    }
+
+    // On a category that never stored Height, the added state's own line writes one.
+    [Fact]
+    public void AddState_StoresTheValuesItsLinesGive()
+    {
+        string projectPath = Path.Combine(TempDirectory, "MyProject", "MyProject.gumx");
+        CliTestHelper.Run("new", projectPath, "--template", "empty").ExitCode.ShouldBe(0);
+        Edit(projectPath, """
+            { "op": "addComponent", "name": "Button" },
+            { "op": "setVariable", "element": "Button", "name": "Width", "value": 10 },
+            { "op": "setVariableReferences", "element": "Button", "lines": [ "Height = Width" ] },
+            { "op": "addCategory", "element": "Button", "name": "Looks" },
+            { "op": "addState", "element": "Button", "category": "Looks", "name": "Pressed" },
+            { "op": "setVariableReferences", "element": "Button", "category": "Looks", "state": "Pressed", "lines": [ "Y = Width" ] }
+            """);
+
+        Edit(projectPath, """{ "op": "addState", "element": "Button", "category": "Looks", "name": "Disabled" }""");
+
+        LoadStates(projectPath).Select(state => state.GetVariableSave("Height")?.Value).ShouldBe(new object[] { 10f, 10f });
+        CliTestHelper check = CliTestHelper.Run("check-references", projectPath);
+        check.ExitCode.ShouldBe(0, check.StandardOutput);
+    }
+
     // The new state keeps following the style: a copied value alone would freeze its color.
     [Theory]
     [InlineData("")]

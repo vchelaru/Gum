@@ -5,6 +5,7 @@ using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.Wireframe;
+using GumRuntime;
 
 namespace Gum.ProjectServices.Editing;
 
@@ -26,7 +27,9 @@ public interface ICategoryVariablePropagator
     /// Adds <paramref name="memberName"/> to every state in <paramref name="states"/> that lacks it, with the value
     /// the default state (or the type) gives it, and marks an existing unset entry as setting its value. A state that
     /// lacks a <c>VariableReferences</c> list gets the default state's lines except those that write a variable the
-    /// state stores, so its other variables keep following their sources and no stored value is overwritten.
+    /// state stores, so its other variables keep following their sources and no stored value is overwritten. Every state
+    /// then stores each variable the added lines write. A variable a reference line writes gets the line's value for
+    /// that state in place of the default state's.
     /// </summary>
     /// <returns>The variables that were added.</returns>
     IReadOnlyList<PropagatedVariable> PropagateVariablesInCategory(string memberName, ElementSave element, IList<StateSave> states);
@@ -77,17 +80,11 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
             return stored;
         });
 
-        // Tools and hand-edited files leave variables set in only some states, so take the union
-        // of every state's names, not just the first state's.
-        List<PropagatedVariable> added = new List<PropagatedVariable>();
-        foreach (string name in names)
-        {
-            added.AddRange(PropagateVariablesInCategory(name, element, category.States, state => storedNames[state]));
-        }
-        return added;
+        return PropagateVariablesInCategory(names, element, category.States, state => storedNames[state]);
     }
 
-    // The variables and lists that some states of the category have and others don't set.
+    // The variables and lists that some states of the category have and others don't set. Tools and hand-edited files
+    // leave variables set in only some states, so every state's names count, not just the first state's.
     private static List<string> GetIncompleteNames(StateSaveCategory category)
     {
         Dictionary<string, int> statesSetting = new Dictionary<string, int>();
@@ -129,7 +126,7 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
                 continue;
             }
             detector ??= new CategoryEditDetector(element, before,
-                name => GetDefaultValue(name, element, out _, out _));
+                (state, name) => GetFillValue(element, state, name));
             if (detector.HasNewStateOrValue(category))
             {
                 added.AddRange(PropagateVariablesInCategory(
@@ -248,38 +245,78 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
 
     /// <inheritdoc/>
     public IReadOnlyList<PropagatedVariable> PropagateVariablesInCategory(string memberName, ElementSave element, IList<StateSave> states) =>
-        PropagateVariablesInCategory(memberName, element, states, state => GetStoredNames(state, element));
+        PropagateVariablesInCategory(new[] { memberName }, element, states, state => GetStoredNames(state, element));
 
-    private static List<PropagatedVariable> PropagateVariablesInCategory(string memberName, ElementSave element,
+    // One pass: the only names added to the given ones are those the filled lines write, and every state gets them here.
+    private static List<PropagatedVariable> PropagateVariablesInCategory(IEnumerable<string> names, ElementSave element,
         IList<StateSave> states, Func<StateSave, HashSet<string>> getStoredNames)
     {
         List<PropagatedVariable> added = new List<PropagatedVariable>();
-
-        // A category's own selector in its own states is circular (GUM0003), so it never spreads.
-        if (OwnCategorySelector.IsOwnSelector(element, states, memberName))
+        List<string> variableNames = new List<string>();
+        Dictionary<StateSave, HashSet<string>> writtenByFilledLines = states.ToDictionary(state => state, _ => new HashSet<string>());
+        foreach (string name in names)
         {
-            return added;
-        }
-
-        object? defaultValue = GetDefaultValue(memberName, element, out VariableSave? defaultVariable, out VariableListSave? defaultVariableList);
-        if (defaultVariable == null && IsReferenceList(memberName))
-        {
-            defaultVariableList ??= new VariableListSave<string> { Type = "string" };
-        }
-        foreach (var state in states)
-        {
-            if (defaultVariable != null)
+            if (!IsReferenceList(name))
             {
-                var existingVariable = state.GetVariableSave(memberName);
-                if (existingVariable == null)
+                variableNames.Add(name);
+                continue;
+            }
+            GetDefaultValue(name, element, out _, out VariableListSave? defaultLines);
+            foreach (StateSave state in states.Where(item => item.GetVariableListSave(name) == null))
+            {
+                VariableListSave lines = defaultLines?.Clone() ?? new VariableListSave<string> { Type = "string" };
+                lines.Name = name;
+                lines.ValueAsIList = SelectedStateReferenceMerger.GetLinesNotWriting(lines, state, getStoredNames(state));
+                state.VariableLists.Add(lines);
+                added.Add(new PropagatedVariable(state, name));
+                writtenByFilledLines[state].UnionWith(SelectedStateReferenceMerger.GetVariablesWrittenBy(lines, state));
+            }
+        }
+
+        variableNames.AddRange(writtenByFilledLines.Values.SelectMany(written => written));
+        Dictionary<StateSave, Dictionary<string, object>> valuesFromLines = new Dictionary<StateSave, Dictionary<string, object>>();
+        foreach (string name in variableNames.Distinct())
+        {
+            // A category's own selector in its own states is circular (GUM0003), so it never spreads.
+            if (OwnCategorySelector.IsOwnSelector(element, states, name))
+            {
+                continue;
+            }
+
+            object? defaultValue = GetDefaultValue(name, element, out VariableSave? defaultVariable, out VariableListSave? defaultList);
+            foreach (StateSave state in states)
+            {
+                VariableSave? existingVariable = state.GetVariableSave(name);
+                // A value the same edit spread to the state is replaced by the one its new line gives.
+                bool isWrittenByFilledLine = writtenByFilledLines[state].Contains(name);
+                if ((existingVariable?.SetsValue == true && !isWrittenByFilledLine) || state.GetVariableListSave(name) != null)
+                {
+                    continue;
+                }
+
+                if (!valuesFromLines.TryGetValue(state, out Dictionary<string, object>? values))
+                {
+                    values = GetValuesFromLines(element, state);
+                    valuesFromLines[state] = values;
+                }
+                if (values.TryGetValue(name, out object? valueFromLine))
+                {
+                    if (existingVariable == null)
+                    {
+                        added.Add(new PropagatedVariable(state, name));
+                    }
+                    string? instanceName = VariableSave.GetSourceObject(name);
+                    state.SetValue(name, valueFromLine, string.IsNullOrEmpty(instanceName) ? null : element.GetInstance(instanceName), defaultVariable?.Type);
+                }
+                else if (defaultVariable != null && existingVariable == null)
                 {
                     VariableSave newVariable = defaultVariable.Clone();
                     newVariable.AssignValue(defaultValue);
-                    newVariable.Name = memberName;
+                    newVariable.Name = name;
                     state.Variables.Add(newVariable);
-                    added.Add(new PropagatedVariable(state, memberName));
+                    added.Add(new PropagatedVariable(state, name));
                 }
-                else if (existingVariable.SetsValue == false)
+                else if (defaultVariable != null && existingVariable!.SetsValue == false)
                 {
                     // A non-nullable entry with no value takes the default, as a new entry does.
                     object? value = existingVariable.Value;
@@ -289,23 +326,42 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
                     }
                     existingVariable.AssignValue(value, knownValue: defaultValue);
                 }
-            }
-            else if (defaultVariableList != null)
-            {
-                if (state.GetVariableListSave(memberName) == null)
+                else if (defaultVariable == null && defaultList != null)
                 {
-                    var newVariableList = defaultVariableList.Clone();
-                    newVariableList.Name = memberName;
-                    if (IsReferenceList(memberName))
-                    {
-                        newVariableList.ValueAsIList = SelectedStateReferenceMerger.GetLinesNotWriting(newVariableList, state, getStoredNames(state));
-                    }
-                    state.VariableLists.Add(newVariableList);
-                    added.Add(new PropagatedVariable(state, memberName));
+                    VariableListSave newList = defaultList.Clone();
+                    newList.Name = name;
+                    state.VariableLists.Add(newList);
+                    added.Add(new PropagatedVariable(state, name));
                 }
             }
         }
-
         return added;
+    }
+
+    // What the canvas shows for each variable a reference line writes in the state: the state's own lines, and those of
+    // the default state for what the state does not set, read with the state's values. A line without a value is left out.
+    private static Dictionary<string, object> GetValuesFromLines(ElementSave element, StateSave state)
+    {
+        Dictionary<string, object> values = new Dictionary<string, object>();
+        StateSave shown = new SelectedStateReferenceMerger().Merge(element.GetDefaultStateOrThrow(), state);
+        foreach (ReferenceRow row in SelectedStateReferenceMerger.GetRowsToEvaluate(element, shown, new[] { state }))
+        {
+            ElementSaveExtensions.VariableReferenceAssignmentResult result =
+                ElementSaveExtensions.ApplyVariableReferencesOnSpecificOwner(row.Instance, row.Line, shown);
+            if (result.VariableName != null && result.NewValue != null)
+            {
+                values[result.VariableName] = shown.GetValue(result.VariableName) ?? result.NewValue;
+            }
+        }
+        return values;
+    }
+
+    // The value the state would be given for the variable or list if it did not set it.
+    private static object? GetFillValue(ElementSave element, StateSave state, string name)
+    {
+        StateSave withoutIt = state.Clone();
+        withoutIt.ParentContainer = element;
+        withoutIt.Variables.RemoveAll(variable => variable.Name == name);
+        return GetValuesFromLines(element, withoutIt).TryGetValue(name, out object? value) ? value : GetDefaultValue(name, element, out _, out _);
     }
 }

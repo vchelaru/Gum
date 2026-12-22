@@ -15,15 +15,15 @@ namespace Gum.ProjectServices.Editing;
 internal class CategoryEditDetector
 {
     private readonly ElementSave _before;
-    private readonly Func<string, object?> _getDefaultValue;
+    private readonly Func<StateSave, string, object?> _getFillValue;
     private readonly List<(string Old, string New)> _renames = new List<(string Old, string New)>();
 
     /// <param name="element">The edited element.</param>
     /// <param name="before">A copy of the element from before the edit.</param>
-    /// <param name="getDefaultValue">The value a state of the category gets for a variable or list it lacks.</param>
-    public CategoryEditDetector(ElementSave element, ElementSave before, Func<string, object?> getDefaultValue)
+    /// <param name="getFillValue">The value a state of the category would be given for a variable or list if it lacked it.</param>
+    public CategoryEditDetector(ElementSave element, ElementSave before, Func<StateSave, string, object?> getFillValue)
     {
-        _getDefaultValue = getDefaultValue;
+        _getFillValue = getFillValue;
         _before = before;
         AddRename(new[] { before.Name }, new[] { element.Name });
         AddRename(before.Instances.Select(item => item.Name), element.Instances.Select(item => item.Name));
@@ -40,7 +40,7 @@ internal class CategoryEditDetector
 
     /// <summary>
     /// Whether the edit added <paramref name="category"/> or a state to it, or set a value in one of its states.
-    /// Setting what the default state gives is what a reset does, so it does not count.
+    /// Setting what the state would be given anyway is what a reset does, so it does not count.
     /// </summary>
     public bool HasNewStateOrValue(StateSaveCategory category) =>
         FindBefore(category) is not { } categoryBefore ||
@@ -66,8 +66,8 @@ internal class CategoryEditDetector
     }
 
     /// <summary>
-    /// The variables the edit added to <paramref name="state"/> with the value the default state gives: a copy the
-    /// edit spread to it from another state, not a value the state stored.
+    /// The variables the edit added to <paramref name="state"/> with the value a fill gives: the edit spread them to it
+    /// from another state, so the state never stored them.
     /// </summary>
     public IEnumerable<string> GetNamesSpreadByEdit(StateSaveCategory category, StateSave state)
     {
@@ -76,7 +76,7 @@ internal class CategoryEditDetector
             ? new HashSet<string>()
             : GetSetNames(stateBefore).SelectMany(name => new[] { name, Rename(name) }).ToHashSet();
         return state.Variables.Where(variable => variable.SetsValue && !namesBefore.Contains(variable.Name) &&
-            IsSame(_getDefaultValue(variable.Name), variable.Value)).Select(variable => variable.Name);
+            IsSame(_getFillValue(state, variable.Name), variable.Value)).Select(variable => variable.Name);
     }
 
     private static IEnumerable<string> GetSetNames(StateSave state) =>
@@ -107,19 +107,19 @@ internal class CategoryEditDetector
             }
         }
 
-        // The default is looked up last: only a changed value needs it.
+        // The fill value is looked up last: only a changed value needs it.
         return state.Variables.Any(variable => variable.SetsValue && variable.Value != null &&
                 !(valuesBefore.TryGetValue(variable.Name, out object? value) && IsSame(value, variable.Value)) &&
-                !IsSame(_getDefaultValue(variable.Name), variable.Value)) ||
+                !IsSame(_getFillValue(state, variable.Name), variable.Value)) ||
             state.VariableLists.Any(variableList => variableList.ValueAsIList is { Count: > 0 } &&
                 !(listsBefore.TryGetValue(variableList.Name, out List<object?>? items) && IsSameList(items, GetItems(variableList.ValueAsIList))) &&
-                !IsWhatAResetGives(variableList));
+                !IsWhatAResetGives(state, variableList));
     }
 
     // A state is given only the reference lines of the default state that write nothing it stores.
-    private bool IsWhatAResetGives(VariableListSave variableList)
+    private bool IsWhatAResetGives(StateSave state, VariableListSave variableList)
     {
-        if (_getDefaultValue(variableList.Name) is not IList defaultList)
+        if (_getFillValue(state, variableList.Name) is not IList defaultList)
         {
             return false;
         }

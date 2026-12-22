@@ -115,6 +115,32 @@ public class CategoryVariablePropagatorTests : BaseTestClass
         category.States[0].GetVariableListSave("VariableReferences").ShouldNotBeNull().ValueAsIList.Count.ShouldBe(0);
     }
 
+    // A reset gives a state back the Default state's line and the value it gives, which is not a value the user set.
+    [Fact]
+    public void CompleteEditedCategories_ValuesFromLinesAResetGives_FillNoOtherGap()
+    {
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+        hud.DefaultState!.SetValue("Width", 10f, "float");
+        hud.DefaultState!.SetValue("Height", 10f, "float");
+        hud.DefaultState!.VariableLists.Add(Lines("VariableReferences", "Height = Width"));
+        StateSaveCategory category = EditingTestProject.AddCategory(hud, "Size", "Normal", "Big");
+        category.States[0].SetValue("Width", 300f, "float");
+        category.States[1].SetValue("Width", 200f, "float");
+        category.States[1].SetValue("X", 5f, "float");
+        category.States[0].VariableLists.Add(Lines("VariableReferences"));
+        category.States[1].VariableLists.Add(Lines("VariableReferences", "Y = Width"));
+        ElementSave before = hud.Clone();
+        category.States[1].VariableLists.Clear();
+        CategoryVariablePropagator propagator = new CategoryVariablePropagator();
+
+        propagator.PropagateVariablesInCategory("VariableReferences", hud, category.States);
+        propagator.CompleteEditedCategories(hud, before);
+
+        category.States[1].GetValue("Height").ShouldBe(200f);
+        category.States[0].GetValue("Height").ShouldBe(300f);
+        category.States[0].GetVariableSave("X").ShouldBeNull();
+    }
+
     // The tool spreads the edited variable first, so Normal has a copied Height by the time its lines are filled.
     [Fact]
     public void CompleteEditedCategories_AValueTheSameEditSpread_DoesNotDropItsLine()
@@ -123,6 +149,7 @@ public class CategoryVariablePropagatorTests : BaseTestClass
         hud.DefaultState!.SetValue("Height", 20f, "float");
         hud.DefaultState!.VariableLists.Add(Lines("VariableReferences", "Height = Width"));
         StateSaveCategory category = EditingTestProject.AddCategory(hud, "Size", "Normal", "Big");
+        category.States[0].SetValue("Width", 300f, "float");
         category.States[1].VariableLists.Add(Lines("VariableReferences", "Y = Width"));
         ElementSave before = hud.Clone();
         category.States[1].SetValue("Height", 60f, "float");
@@ -132,6 +159,7 @@ public class CategoryVariablePropagatorTests : BaseTestClass
         propagator.CompleteEditedCategories(hud, before);
 
         category.States[0].GetVariableListSave("VariableReferences").ShouldNotBeNull().ValueAsIList.ShouldBe(new[] { "Height = Width" });
+        category.States[0].GetValue("Height").ShouldBe(300f);
     }
 
     [Fact]
