@@ -101,6 +101,8 @@ A Code tab settings edit is the other trigger: `CodeFileLocationWatcher` sends o
 
 **Standard children in FullyInCode** -- From syntax version 9 a standard child gets its standard's default state as typed sets (`GetStandardDefaultsToSetInCode`), not `SetInitialState()`. Names in `GumRuntime/StandardConstructorBaseline.cs` that still hold their stock value are left out because every runtime's constructor already sets them; a constructor change that breaks one turns `ConstructorBaseline_EveryNameIsAValueTheConstructorProduces` red in the MonoGame Shapes, raylib and Skia tests, and the fix is removing the name. A component root gets its root standard's default state the same way (`FillWithRootStandardDefaults`), or applied by name when typed sets are not possible; a root deriving from a generated class gets it from the base constructor, and a screen has no standard.
 
+**Child order in FullyInCode** -- `AssignParents` must leave the order loading the project does: instances in saved order, then each level's `Parent` values, base first (`GetLoadedPlacement`). A derived Gum Forms class calls `base.AssignParents()` only when that already gives the loaded order; otherwise it parents every child itself. `FullyInCodeDerivedChildOrderTests` compares the two builds.
+
 **Missing dependency auto-generation** -- When generating for an element, the system checks if referenced elements lack code files and offers to generate them too. In auto-generation mode this happens silently.
 
 **ObjectFinder cache** -- Code generation enables/disables `ObjectFinder.Self` cache around generation loops for performance. Must be managed at the call site (not inside `CodeGenerator`).
