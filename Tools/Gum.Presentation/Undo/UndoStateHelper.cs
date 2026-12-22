@@ -1,5 +1,4 @@
 using Gum.DataTypes.Variables;
-using ToolsUtilities;
 
 namespace Gum.Undo;
 
@@ -25,7 +24,7 @@ internal static class UndoStateHelper
 
         foreach (VariableListSave variableList in otherStateSave.VariableLists)
         {
-            stateSave.VariableLists.Add(FileManager.CloneSaveObject(variableList));
+            stateSave.VariableLists.Add(variableList.Clone());
         }
 
         stateSave.FixEnumerations();

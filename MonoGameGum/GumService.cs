@@ -382,13 +382,15 @@ public partial class GumService : IGumService
     /// <summary>
     /// Stops all layout until <see cref="ResumeLayout"/> is called. Changes made in between record the
     /// elements whose layout was skipped instead of laying them out, so a batch of changes is laid out once.
-    /// This is the recommended way to batch layout changes.
+    /// This is the recommended way to batch layout changes. If a <see cref="ResumeLayout"/> is missed, layout
+    /// stays off until <see cref="GraphicalUiElement.IsAllLayoutSuspended"/> is set to false.
     /// </summary>
     public void SuspendLayout() => GraphicalUiElement.SuspendAllLayout();
 
     /// <summary>
     /// Ends a <see cref="SuspendLayout"/> and lays out the elements whose layout was skipped while it was
     /// suspended, wherever they are, parents first. Elements that did not change are not laid out.
+    /// If layout was already suspended before that call, it stays suspended and nothing is laid out yet.
     /// </summary>
     public void ResumeLayout() => GraphicalUiElement.ResumeAllLayout();
 
@@ -1072,12 +1074,13 @@ public partial class GumService : IGumService
     readonly List<GraphicalUiElement> _rootSnapshot;
 
     // Platform-agnostic front of every frame's Update, run before the platform pumps Forms input:
-    // drain the sync context, process deferred actions, and tick hot reload. The public
-    // Update(GameTime ...) family is platform-typed (XNA GameTime object vs double seconds) and lives
-    // in the per-platform partials, which call this and AnimateRoots around their own
+    // end an abandoned layout suspension, drain the sync context, process deferred actions, and tick hot
+    // reload. The public Update(GameTime ...) family is platform-typed (XNA GameTime object vs double
+    // seconds) and lives in the per-platform partials, which call this and AnimateRoots around their own
     // FormsUtilities.Update (issue #3608).
     private void UpdatePreamble(IEnumerable<GraphicalUiElement> roots)
     {
+        GraphicalUiElement.EndAbandonedLayoutSuspension();
         _syncContext?.Update();
         DeferredQueue.ProcessPending();
 #if !IOS && !ANDROID

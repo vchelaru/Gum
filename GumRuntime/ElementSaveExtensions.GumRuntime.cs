@@ -874,9 +874,20 @@ namespace GumRuntime
 
             if (elementSave != null)
             {
-                foreach (var variable in elementSave.DefaultState!.Variables.Where(item => !string.IsNullOrEmpty(item.ExposedAsName)))
+                foreach (var variable in elementSave.DefaultState!.Variables)
                 {
-                    graphicalElement.AddExposedVariable(variable.ExposedAsName!, variable.Name);
+                    // Entries that conflict over the value may each expose the variable under a name of their own.
+                    foreach (var entry in variable.ConflictingEntries)
+                    {
+                        if (!string.IsNullOrEmpty(entry.ExposedAsName))
+                        {
+                            graphicalElement.AddExposedVariable(entry.ExposedAsName!, variable.Name);
+                        }
+                    }
+                    if (!string.IsNullOrEmpty(variable.ExposedAsName))
+                    {
+                        graphicalElement.AddExposedVariable(variable.ExposedAsName!, variable.Name);
+                    }
                 }
             }
 

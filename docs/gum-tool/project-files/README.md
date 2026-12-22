@@ -206,13 +206,13 @@ A variable saved as `float` or `int` must hold a number, and a `bool` variable m
 
 ## Duplicate Names (GUM0020, GUM0021, GUM0022)
 
-Names inside one element must be unique, because Gum finds an item by name and takes one of the matches. `gumcli check` reports an error when an element has:
+Names inside one element must be unique, because Gum finds an item by name and takes one of the matches. The Errors tab and `gumcli check` report an error when an element has:
 
 * two instances with the same name (**GUM0020**)
 * two states with the same name, in the element or within one category, or two categories with the same name (**GUM0021**)
-* the same variable twice in one state (**GUM0022**)
+* the same variable or list twice in one state with different values (**GUM0022**, a warning in a Behavior)
 
-To resolve it, rename or delete all but one of them.
+To resolve it, rename or delete all but one of them. For a variable, Gum uses the last value and keeps the others in the file. Delete them there, or right-click the variable in the Gum tool, pick **Make Default**, and set the value again.
 
 ## Element Referenced Twice (GUM0023)
 
@@ -264,7 +264,7 @@ Some variables hold the name of a component, such as a ListBox's `FrameworkEleme
 
 ## Visible Sprite or NineSlice With No Texture (GUM0050)
 
-A visible Sprite or NineSlice with an empty `Source File` draws nothing. Games often assign the texture in code, so this check runs only when asked: `gumcli check --warn-missing-textures` reports **GUM0050** as a warning naming the element and instance. The tool's Errors tab never shows it. A Sprite with a `Render Target Texture Source` is not reported. To resolve it, set `Source File` or hide the instance.
+A visible Sprite or NineSlice with an empty `Source File` draws nothing. Games often assign the texture in code, so this check runs only when asked: `gumcli check --warn-missing-textures` reports **GUM0050** as a warning naming the element and instance. A Sprite inside a component instance is reported as `Row1.Icon` on the element that clears its `Source File` or makes it visible, and only once, on the component, when the component itself has no `Source File`. The tool's Errors tab never shows it. A Sprite with a `Render Target Texture Source` is not reported. To resolve it, set `Source File` or hide the instance.
 
 ## Instance of a Missing Type (GUM0035)
 

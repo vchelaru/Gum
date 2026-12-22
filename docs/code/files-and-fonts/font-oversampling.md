@@ -26,14 +26,14 @@ You need two things:
 TextRuntime.UseFontOversampling = true;
 ```
 
-**Build them ahead of time (MonoGame/KNI/FNA).** With no creator set, or when the creator returns `null`, Gum looks for the larger size in your project's `FontCache` folder, using the same file name any font of that size has. A text with `FontSize` 12 that is drawn at 2x needs `Font24...fnt`, and at 3x it needs `Font36...fnt`. No code is needed beyond the flag.
+**Build them ahead of time (MonoGame/KNI/FNA).** With no creator set, or when the creator cannot build the font, Gum looks for the larger size in your project's `FontCache` folder, using the same file name any font of that size has. A text with `FontSize` 12 that is drawn at 2x needs `Font24...fnt`, and at 3x it needs `Font36...fnt`. No code is needed beyond the flag.
 
 ```csharp
 // Initialize
 TextRuntime.UseFontOversampling = true;
 ```
 
-If a size is not in `FontCache`, that text keeps its normal font and is drawn larger, as if oversampling were off. Nothing is reported. Because only the sizes you built are used, oversample from a camera with a few known zoom levels. Gum asks for an exact size (`FontSize` times `GlobalFontScale` times zoom, smaller than `FontSize` when the zoom is below 1), so a zoom that lands between your sizes is not served; the font at the nearest size is not substituted. [gumcli fonts](../../cli/fonts.md) builds the larger sizes with its `--font` and `--size` options. To put these sizes in a `.gumpkg` bundle, see [Fonts No Element Uses](../../cli/pack.md#fonts-no-element-uses). Raylib does not read the `FontCache` for oversampling and needs `IRaylibFontCreator`.
+If a size is not in `FontCache`, that text keeps its normal font and is drawn larger, as if oversampling were off. With no creator set, nothing is reported. Because only the sizes you built are used, oversample from a camera with a few known zoom levels. Gum asks for an exact size (`FontSize` times `GlobalFontScale` times zoom, smaller than `FontSize` when the zoom is below 1), so a zoom that lands between your sizes is not served; the font at the nearest size is not substituted. [gumcli fonts](../../cli/fonts.md) builds the larger sizes with its `--font` and `--size` options. To put these sizes in a `.gumpkg` bundle, see [Fonts No Element Uses](../../cli/pack.md#fonts-no-element-uses). Raylib does not read the `FontCache` for oversampling and needs `IRaylibFontCreator`.
 
 {% hint style="info" %}
 Bundling these sizes with `gumcli pack` is available in January 2027, or now if building Gum from source.
@@ -57,7 +57,7 @@ Gum builds the oversampled font from `FontSize`, `GlobalFontScale` and the zoom.
 
 ## Manual Control
 
-`RegenerateOversampledFont(oversampleRatio)` builds the font again at a size you pick, such as during a cut scene that zooms without touching `Camera.Zoom`. Gum builds the font at `FontSize` times `GlobalFontScale` times the ratio, so passing the zoom keeps each pixel of the font on one pixel of the screen when `FontScale` is 1. Inline `[FontScale]` runs still look enlarged, because a text has only one font size. It returns `false` and does nothing if `UseFontOversampling` is off, if `oversampleRatio` is zero or less, or if nothing can supply that size: no creator is set (Raylib), or the creator returned nothing and `FontCache` has no font of that size (MonoGame/KNI/FNA).
+`RegenerateOversampledFont(oversampleRatio)` builds the font again at a size you pick, such as during a cut scene that zooms without touching `Camera.Zoom`. Gum builds the font at `FontSize` times `GlobalFontScale` times the ratio, so passing the zoom keeps each pixel of the font on one pixel of the screen when `FontScale` is 1. Inline `[FontScale]` runs still look enlarged, because a text has only one font size. It returns `false` and does nothing if `UseFontOversampling` is off, if `oversampleRatio` is zero or less, or if nothing can supply that size: no creator is set (Raylib), or the creator could not build it and `FontCache` has no font of that size (MonoGame/KNI/FNA).
 
 When you know where a zoom-in will end, such as an animated zoom to a fixed level, call `RegenerateOversampledFont` with the end zoom before the zoom starts. The text then draws from the end-size font for the whole zoom, and has nothing left to build when it settles.
 
@@ -67,6 +67,19 @@ With a creator that can add glyphs to a font, such as KernSmith's, oversampled t
 
 {% hint style="info" %}
 **As of January 2027:** oversampled fonts bake only the characters their texts show. Before this, both fonts baked every character in the ranges. Available in January 2027, or now if building Gum from source.
+{% endhint %}
+
+## Writing Your Own Creator
+
+How your creator fails tells Gum how much is missing:
+
+* Return `null` when you do not have that size or style. Gum still asks for the others.
+* Throw when you cannot find the font at all. Gum does not ask for that font again at any size.
+
+After either one, Gum looks in `FontCache` for the exact size (MonoGame/KNI/FNA). Gum reports a throw once, and a `null` once for each size it cannot find in `FontCache` either, through `CustomSetPropertyOnRenderable.PropertyAssignmentError`. To make Gum ask again, assign `CustomSetPropertyOnRenderable.InMemoryFontCreator` again.
+
+{% hint style="info" %}
+**As of January 2027:** a `null` skips only that size and is reported. Before this, one `null` turned oversampling off for every size of the font, and Gum reported nothing. Available in January 2027, or now if building Gum from source.
 {% endhint %}
 
 ## System Fonts vs. Registered `.ttf`

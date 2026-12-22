@@ -1,4 +1,5 @@
 using Gum.DataTypes;
+using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Logic;
 using Shouldly;
@@ -74,20 +75,74 @@ public class GumProjectRepairLogicTests
     }
 
     [Fact]
-    public void RemoveDuplicateVariables_RemovesLaterDuplicate_KeepingFirstOccurrence()
+    public void RemoveDuplicateVariables_KeepsEntriesWithDifferentValues()
     {
         ComponentSave component = new ComponentSave { Name = "MyComponent" };
         StateSave state = new StateSave();
         component.States.Add(state);
-        state.Variables.Add(new VariableSave { Name = "X", Value = 1f });
-        state.Variables.Add(new VariableSave { Name = "X", Value = 2f });
+        state.Variables.Add(new VariableSave { Name = "X", Value = 1f, SetsValue = true });
+        state.Variables.Add(new VariableSave { Name = "X", Value = 2f, SetsValue = true });
+        // Only the earlier entry is exposed: the one in use takes the name over, as the runtime exposes it.
+        state.Variables.Add(new VariableSave { Name = "Label.Text", Value = "Hi", SetsValue = true, ExposedAsName = "LabelText" });
+        state.Variables.Add(new VariableSave { Name = "Label.Text", Value = "Bye", SetsValue = true });
+        state.VariableLists.Add(new VariableListSave<string> { Name = "Names", Value = new List<string> { "A" } });
+        state.VariableLists.Add(new VariableListSave<string> { Name = "Names", Value = new List<string> { "B" } });
         GumProjectSave gumProjectSave = new GumProjectSave();
         gumProjectSave.Components.Add(component);
 
-        bool didChange = _repairLogic.RemoveDuplicateVariables(gumProjectSave);
+        state.VariableLists.Add(new VariableListSave<string> { Name = "VariableReferences", Value = new List<string> { "X = Y" } });
+        state.VariableLists.Add(new VariableListSave<string> { Name = "VariableReferences", Value = new List<string> { "Width = Height" } });
 
-        didChange.ShouldBeTrue();
-        state.Variables.Count(v => v.Name == "X").ShouldBe(1);
+        _repairLogic.RemoveDuplicateVariables(gumProjectSave).ShouldBeTrue();
+
+        state.Variables.Select(variable => variable.Value).ShouldBe(new object?[] { 2f, "Bye" });
+        state.Variables[0].ConflictingEntries.ShouldHaveSingleItem().Value.ShouldBe(1f);
+        state.Variables[1].ConflictingEntries.ShouldHaveSingleItem().Value.ShouldBe("Hi");
+        state.Variables[1].ExposedAsName.ShouldBe("LabelText");
+        state.VariableLists[0].ValueAsIList[0].ShouldBe("B");
+        state.VariableLists[0].ConflictingEntries.ShouldHaveSingleItem().ValueAsIList[0].ShouldBe("A");
+        // The rows of both lists apply, so they are combined.
+        state.VariableLists[1].ValueAsIList.Cast<string>().ShouldBe(new[] { "X = Y", "Width = Height" });
+        state.VariableLists[1].ConflictingEntries.ShouldBeEmpty();
+        _repairLogic.RemoveDuplicateVariables(gumProjectSave).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void RemoveDuplicateVariables_CollapsesEntriesThatLoseNothing_InElementsAndBehaviors()
+    {
+        ComponentSave component = new ComponentSave { Name = "MyComponent" };
+        StateSave state = new StateSave();
+        component.States.Add(state);
+        VariableSave normalized = new VariableSave { Name = "X", Value = 20f, SetsValue = true, Category = "Position" };
+        state.Variables.Add(new VariableSave { Name = "X", Value = 20, SetsValue = true });
+        state.Variables.Add(normalized);
+        VariableSave width = new VariableSave { Name = "Width", Value = 5f, SetsValue = true };
+        state.Variables.Add(width);
+        state.Variables.Add(new VariableSave { Name = "Width", Value = null, SetsValue = false });
+        // One pair collapses while the differing entry stays.
+        foreach (float value in new[] { 1f, 2f, 1f })
+        {
+            state.Variables.Add(new VariableSave { Name = "Y", Value = value, SetsValue = true });
+        }
+        BehaviorSave behavior = new BehaviorSave { Name = "MyBehavior" };
+        StateSave behaviorState = new StateSave { Name = "On" };
+        behavior.Categories.Add(new StateSaveCategory { Name = "Look", States = { behaviorState } });
+        behaviorState.VariableLists.Add(new VariableListSave<string> { Name = "Names", Value = new List<string> { "A" } });
+        behaviorState.VariableLists.Add(new VariableListSave<string> { Name = "Names", Value = new List<string> { "A" } });
+        GumProjectSave gumProjectSave = new GumProjectSave();
+        gumProjectSave.Components.Add(component);
+        gumProjectSave.Behaviors.Add(behavior);
+
+        _repairLogic.RemoveDuplicateVariables(gumProjectSave).ShouldBeTrue();
+
+        state.Variables.Where(variable => variable.Name == "X").ShouldHaveSingleItem().ShouldBe(normalized);
+        normalized.ConflictingEntries.ShouldBeEmpty();
+        state.Variables.Where(variable => variable.Name == "Width").ShouldHaveSingleItem().ShouldBe(width);
+        width.ConflictingEntries.ShouldBeEmpty();
+        VariableSave y = state.Variables.Where(variable => variable.Name == "Y").ShouldHaveSingleItem();
+        y.Value.ShouldBe(1f);
+        y.ConflictingEntries.ShouldHaveSingleItem().Value.ShouldBe(2f);
+        behaviorState.VariableLists.ShouldHaveSingleItem();
     }
 
     [Fact]

@@ -201,23 +201,8 @@ public class GumProjectRepairLogic : IGumProjectRepairLogic
     }
 
     /// <inheritdoc/>
-    public bool RemoveDuplicateVariables(GumProjectSave gumProjectSave)
-    {
-        bool didChange = false;
-        foreach (ScreenSave screen in gumProjectSave.Screens)
-        {
-            didChange = RemoveDuplicateVariables(screen) || didChange;
-        }
-        foreach (ComponentSave component in gumProjectSave.Components)
-        {
-            didChange = RemoveDuplicateVariables(component) || didChange;
-        }
-        foreach (StandardElementSave standard in gumProjectSave.StandardElements)
-        {
-            didChange = RemoveDuplicateVariables(standard) || didChange;
-        }
-        return didChange;
-    }
+    public bool RemoveDuplicateVariables(GumProjectSave gumProjectSave) =>
+        GumProjectSaveExtensionMethods.RemoveDuplicateVariables(gumProjectSave);
 
     /// <inheritdoc/>
     public bool MakeFontFilePathsRelative(GumProjectSave gumProjectSave, string projectDirectory)
@@ -243,38 +228,6 @@ public class GumProjectRepairLogic : IGumProjectRepairLogic
                     }
                 }
             }
-        }
-        return didChange;
-    }
-
-    private bool RemoveDuplicateVariables(ElementSave element)
-    {
-        bool didChange = false;
-        foreach (StateSave state in element.AllStates)
-        {
-            didChange = RemoveDuplicateVariables(state) || didChange;
-        }
-        return didChange;
-    }
-
-    private bool RemoveDuplicateVariables(StateSave state)
-    {
-        HashSet<string> variableNames = state.Variables.Select(item => item.Name).ToHashSet();
-
-        bool didChange = false;
-        if (variableNames.Count != state.Variables.Count)
-        {
-            List<VariableSave> newVariables = new List<VariableSave>();
-            foreach (string variableName in variableNames)
-            {
-                // variableNames came from these variables, so each name has a match.
-                VariableSave matchingVariable = state.Variables.First(item => item.Name == variableName);
-                newVariables.Add(matchingVariable);
-            }
-
-            state.Variables.Clear();
-            state.Variables.AddRange(newVariables);
-            didChange = true;
         }
         return didChange;
     }
