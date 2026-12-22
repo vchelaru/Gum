@@ -59,7 +59,7 @@ partial class PercentBarRuntime : ContainerRuntime
                 }
                 else
                 {
-                    var category = ((global::Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "BarDecorCategory");
+                    var category = global::Gum.DataTypes.ElementSaveExtensionMethods.GetStateSaveCategoryRecursively((global::Gum.DataTypes.ElementSave)this.Tag, @"BarDecorCategory");
                     foreach (var state in category.States)
                     {
                         if (state.Name == stateName)

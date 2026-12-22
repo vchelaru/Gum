@@ -79,7 +79,7 @@ partial class PlayerJoinViewItemRuntime : ContainerRuntime
                 }
                 else
                 {
-                    var category = ((global::Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "PlayerJoinCategory");
+                    var category = global::Gum.DataTypes.ElementSaveExtensionMethods.GetStateSaveCategoryRecursively((global::Gum.DataTypes.ElementSave)this.Tag, @"PlayerJoinCategory");
                     foreach (var state in category.States)
                     {
                         if (state.Name == stateName)
@@ -126,7 +126,7 @@ partial class PlayerJoinViewItemRuntime : ContainerRuntime
                 }
                 else
                 {
-                    var category = ((global::Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "PlayerIndexCategory");
+                    var category = global::Gum.DataTypes.ElementSaveExtensionMethods.GetStateSaveCategoryRecursively((global::Gum.DataTypes.ElementSave)this.Tag, @"PlayerIndexCategory");
                     foreach (var state in category.States)
                     {
                         if (state.Name == stateName)
@@ -185,7 +185,7 @@ partial class PlayerJoinViewItemRuntime : ContainerRuntime
                 }
                 else
                 {
-                    var category = ((global::Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "GamepadLayoutCategory");
+                    var category = global::Gum.DataTypes.ElementSaveExtensionMethods.GetStateSaveCategoryRecursively((global::Gum.DataTypes.ElementSave)this.Tag, @"GamepadLayoutCategory");
                     foreach (var state in category.States)
                     {
                         if (state.Name == stateName)

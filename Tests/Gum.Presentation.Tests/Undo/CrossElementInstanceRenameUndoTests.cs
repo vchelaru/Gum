@@ -146,6 +146,37 @@ public class CrossElementInstanceRenameUndoTests : BaseTestClass
     }
 
     [Fact]
+    public void HandleRename_Undo_ShouldRestoreNestedPathsInOtherElements()
+    {
+        ComponentSave button = AddComponent("Button");
+        AddInstance(button, "Background", "NineSlice");
+        ComponentSave card = AddComponent("Card");
+        AddInstance(card, "Btn", "Button");
+        ScreenSave game = new ScreenSave { Name = "Game" };
+        game.States.Add(new StateSave { Name = "Default", ParentContainer = game });
+        _project.Screens.Add(game);
+        _project.ScreenReferences.Add(new ElementReference { Name = "Game", ElementType = ElementType.Screen });
+        AddInstance(game, "Card1", "Card");
+        AddInstance(game, "Icon", "Sprite");
+        AddInstance(game, "Box", "Container");
+        game.DefaultState.Variables.Add(new VariableSave { Name = "Card1.Btn.Background.X", Type = "float", Value = 5f, SetsValue = true });
+        game.DefaultState.Variables.Add(new VariableSave { Name = "Icon.Parent", Type = "string", Value = "Card1.Btn.Background", SetsValue = true });
+        AddReferences(game.DefaultState, "Box.VariableReferences", "X = Card1.Btn.Background.X");
+
+        RenameBackgroundToBg(button);
+        game.DefaultState.GetVariableSave("Card1.Btn.Bg.X").ShouldNotBeNull();
+        game.DefaultState.GetValue("Icon.Parent").ShouldBe("Card1.Btn.Bg");
+        Lines(game, "Box.VariableReferences").ShouldBe(new[] { "X = Card1.Btn.Bg.X" });
+
+        _undoManager.PerformUndo();
+
+        game.DefaultState.GetVariableSave("Card1.Btn.Background.X").ShouldNotBeNull();
+        game.DefaultState.GetVariableSave("Card1.Btn.Bg.X").ShouldBeNull();
+        game.DefaultState.GetValue("Icon.Parent").ShouldBe("Card1.Btn.Background");
+        Lines(game, "Box.VariableReferences").ShouldBe(new[] { "X = Card1.Btn.Background.X" });
+    }
+
+    [Fact]
     public void HandleRename_Undo_ShouldNotOverwriteLinesEditedSinceTheRename()
     {
         ComponentSave button = AddComponent("Button");

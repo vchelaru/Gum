@@ -78,7 +78,7 @@ partial class TreeViewToggleRuntime : ContainerRuntime
                 }
                 else
                 {
-                    var category = ((global::Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "ToggleCategory");
+                    var category = global::Gum.DataTypes.ElementSaveExtensionMethods.GetStateSaveCategoryRecursively((global::Gum.DataTypes.ElementSave)this.Tag, @"ToggleCategory");
                     foreach (var state in category.States)
                     {
                         if (state.Name == stateName)

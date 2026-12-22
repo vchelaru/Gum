@@ -279,7 +279,7 @@ partial class Icon : global::Gum.Forms.Controls.FrameworkElement
                 }
                 else
                 {
-                    var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "IconCategory");
+                    var category = global::Gum.DataTypes.ElementSaveExtensionMethods.GetStateSaveCategoryRecursively((global::Gum.DataTypes.ElementSave)this.Visual.Tag, @"IconCategory");
                     foreach (var state in category.States)
                     {
                         if (state.Name == stateName)

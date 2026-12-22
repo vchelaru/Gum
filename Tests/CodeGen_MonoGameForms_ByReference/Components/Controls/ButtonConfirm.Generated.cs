@@ -83,7 +83,7 @@ partial class ButtonConfirm : global::Gum.Forms.Controls.Button
                 }
                 else
                 {
-                    var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "ButtonCategory");
+                    var category = global::Gum.DataTypes.ElementSaveExtensionMethods.GetStateSaveCategoryRecursively((global::Gum.DataTypes.ElementSave)this.Visual.Tag, @"ButtonCategory");
                     foreach (var state in category.States)
                     {
                         if (state.Name == stateName)

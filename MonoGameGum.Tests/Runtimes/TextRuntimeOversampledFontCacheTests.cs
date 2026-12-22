@@ -114,6 +114,96 @@ public class TextRuntimeOversampledFontCacheTests : BaseTestClass
     }
 
     [Fact]
+    public void RegenerateOversampledFont_AnotherSizeIsInNeitherPlace_StillUsesThePrebuiltFont()
+    {
+        BuildPrebuiltSize40();
+        CustomSetPropertyOnRenderable.InMemoryFontCreator = new NullFontCreator();
+        TextRuntime textRuntime = CreateText();
+
+        textRuntime.RegenerateOversampledFont(3f).ShouldBeFalse();
+        textRuntime.RegenerateOversampledFont(2f).ShouldBeTrue();
+
+        GetText(textRuntime).BitmapFont!.LineHeightInPixels.ShouldBe(PrebuiltLineHeight);
+    }
+
+    // #9436: a pre-built size is used even though the creator cannot find the font, whether it fails at
+    // this size (2) or failed the whole family at another size first (3).
+    [Theory]
+    [InlineData(2f)]
+    [InlineData(3f)]
+    public void RegenerateOversampledFont_CreatorThrowsAndSizeInFontCache_UsesThePrebuiltFont(float firstRatio)
+    {
+        BuildPrebuiltSize40();
+        TextRuntime textRuntime = CreateText();
+        FailingFontCreator creator = new() { Throw = true };
+        CustomSetPropertyOnRenderable.InMemoryFontCreator = creator;
+        List<string> errors = new();
+        Action<string> onError = errors.Add;
+        CustomSetPropertyOnRenderable.PropertyAssignmentError += onError;
+        try
+        {
+            textRuntime.RegenerateOversampledFont(firstRatio);
+            textRuntime.RegenerateOversampledFont(2f).ShouldBeTrue();
+        }
+        finally
+        {
+            CustomSetPropertyOnRenderable.PropertyAssignmentError -= onError;
+        }
+
+        GetText(textRuntime).BitmapFont!.LineHeightInPixels.ShouldBe(PrebuiltLineHeight);
+        creator.Calls.ShouldBe(1);
+        // Headless, the page texture of any pre-built font fails to load and reports its own error.
+        errors.FindAll(error => error.Contains("oversampled font")).ShouldHaveSingleItem();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void UpdateAutomaticFontOversampling_CreatorFailsAndSizeNotInFontCache_ProbesTheDiskOncePerSize(bool creatorThrows)
+    {
+        DateTime now = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        TextRuntime.OversamplingClock = () => now;
+        TextRuntime first = CreateText();
+        TextRuntime second = CreateText();
+        CustomSetPropertyOnRenderable.InMemoryFontCreator = new FailingFontCreator { Throw = creatorThrows };
+        List<string> probes = new();
+        global::ToolsUtilities.FileManager.CustomGetStreamFromFile = name =>
+        {
+            if (name.EndsWith("Pixel.fnt"))
+            {
+                probes.Add(Path.GetFileName(name));
+            }
+            return null!;
+        };
+
+        foreach (float zoom in new[] { 2f, 3f, 2f })
+        {
+            for (int step = 0; step < 5; step++)
+            {
+                first.UpdateAutomaticFontOversampling(zoom);
+                second.UpdateAutomaticFontOversampling(zoom);
+                now = now.AddSeconds(1.5);
+            }
+        }
+
+        probes.ShouldBe(new[] { "Font40Pixel.fnt", "Font60Pixel.fnt" });
+    }
+
+    [Fact]
+    public void RegenerateOversampledFont_CreatorAssignedAfterTheSizeWasBuilt_UsesThePrebuiltFontImmediately()
+    {
+        DateTime now = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        TextRuntime.OversamplingClock = () => now;
+        TextRuntime textRuntime = CreateText();
+        textRuntime.RegenerateOversampledFont(2f).ShouldBeFalse();
+
+        BuildPrebuiltSize40();
+        CustomSetPropertyOnRenderable.InMemoryFontCreator = new NullFontCreator();
+
+        textRuntime.RegenerateOversampledFont(2f).ShouldBeTrue();
+    }
+
+    [Fact]
     public void RegenerateOversampledFont_CreatorBuildsTheFont_TheFontCacheIsNotUsed()
     {
         BuildPrebuiltSize40();
@@ -289,6 +379,18 @@ char id=65   x=0   y=0   width=10    height=10    xoffset=0     yoffset=0     xa
     private sealed class NullFontCreator : IInMemoryFontCreator
     {
         public BitmapFont? TryCreateFont(BmfcSave bmfcSave) => null;
+    }
+
+    private sealed class FailingFontCreator : IInMemoryFontCreator
+    {
+        public bool Throw;
+        public int Calls;
+
+        public BitmapFont? TryCreateFont(BmfcSave bmfcSave)
+        {
+            Calls++;
+            return Throw ? throw new InvalidOperationException($"System font '{bmfcSave.FontName}' not found") : null;
+        }
     }
 
     private sealed class FixedFontCreator : IInMemoryFontCreator
