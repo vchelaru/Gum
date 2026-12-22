@@ -28,6 +28,9 @@ public sealed class GraphicalUiElementState
 
     public void Restore()
     {
+        // A test may leave a SuspendLayout unresumed, which would record every later test's elements.
+        GraphicalUiElement.IsAllLayoutSuspended = false;
+        GraphicalUiElement.EndAbandonedLayoutSuspension();
         GraphicalUiElement.AssignedMissingFileBehavior = _missingFileBehavior;
         GraphicalUiElement.CanvasWidth = _canvasWidth;
         GraphicalUiElement.CanvasHeight = _canvasHeight;
