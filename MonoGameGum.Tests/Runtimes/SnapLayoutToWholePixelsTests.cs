@@ -4,6 +4,7 @@ using Gum.GueDeriving;
 using Gum.Converters;
 using Gum.Managers;
 using Gum.Wireframe;
+using RenderingLibrary;
 using RenderingLibrary.Graphics;
 using Shouldly;
 using System;
@@ -436,5 +437,194 @@ public class SnapLayoutToWholePixelsTests : BaseTestClass
         var clone = child.Clone();
 
         clone.EffectiveSnapLayoutToWholePixels.ShouldBeFalse();
+    }
+
+    // 1366 x 770 at zoom 3 and 4, a canvas just over a whole size, and a whole canvas.
+    public static TheoryData<float, float, float, float> Canvases => new()
+    {
+        { 1366 / 3f, 770 / 3f, 456, 257 },
+        { 1366 / 4f, 770 / 4f, 342, 193 },
+        { 100.2f, 50.2f, 101, 51 },
+        { 100, 50, 100, 50 },
+    };
+
+    // BaseTestClass puts the canvas back after each test.
+    private static void SetCanvas(float width, float height)
+    {
+        GraphicalUiElement.CanvasWidth = width;
+        GraphicalUiElement.CanvasHeight = height;
+    }
+
+    private static void ShouldFill(GraphicalUiElement element, float width, float height)
+    {
+        element.AbsoluteLeft.ShouldBe(0);
+        element.AbsoluteTop.ShouldBe(0);
+        element.AbsoluteRight.ShouldBe(width);
+        element.AbsoluteBottom.ShouldBe(height);
+    }
+
+    [Theory]
+    [MemberData(nameof(Canvases))]
+    public void Canvas_ElementAddedToManagersOrALayer_CoversItOnWholePixels(
+        float canvasWidth, float canvasHeight, float expectedWidth, float expectedHeight)
+    {
+        SetCanvas(canvasWidth, canvasHeight);
+        SystemManagers managers = SystemManagers.Default;
+        Layer layer = managers.Renderer.AddLayer();
+        try
+        {
+            foreach (Layer? target in new Layer?[] { null, layer })
+            {
+                ContainerRuntime screen = new() { SnapLayoutToWholePixels = true };
+                screen.Dock(Dock.Fill);
+                ContainerRuntime corner = new() { Width = 10, Height = 10 };
+                screen.AddChild(corner);
+                corner.Anchor(Anchor.BottomRight);
+                ContainerRuntime alone = new() { Width = 10, Height = 10, SnapLayoutToWholePixels = true };
+                alone.Anchor(Anchor.BottomRight);
+                screen.AddToManagers(managers, target);
+                alone.AddToManagers(managers, target);
+                try
+                {
+                    screen.UpdateLayout();
+                    alone.UpdateLayout();
+
+                    ShouldFill(screen, expectedWidth, expectedHeight);
+                    foreach (ContainerRuntime element in new[] { corner, alone })
+                    {
+                        element.AbsoluteLeft.ShouldBe(expectedWidth - 10);
+                        element.AbsoluteTop.ShouldBe(expectedHeight - 10);
+                    }
+                }
+                finally
+                {
+                    screen.RemoveFromManagers();
+                    alone.RemoveFromManagers();
+                }
+            }
+        }
+        finally
+        {
+            managers.Renderer.RemoveLayer(layer);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Canvases))]
+    public void Canvas_SnappedScreenUnderAnUnsnappedRoot_CoversItAndTheRootKeepsTheCanvasSize(
+        float canvasWidth, float canvasHeight, float expectedWidth, float expectedHeight)
+    {
+        SetCanvas(canvasWidth, canvasHeight);
+        ContainerRuntime root = new();
+        root.Dock(Dock.Fill);
+        ContainerRuntime screen = new() { SnapLayoutToWholePixels = true };
+        root.AddChild(screen);
+        screen.Dock(Dock.Fill);
+        root.UpdateLayout();
+
+        ShouldFill(screen, expectedWidth, expectedHeight);
+        root.AbsoluteWidth.ShouldBe(canvasWidth);
+        root.AbsoluteHeight.ShouldBe(canvasHeight);
+    }
+
+    [Theory]
+    [MemberData(nameof(Canvases))]
+    public void Canvas_ScreenWithNoRenderable_AndItsChildrenCoverIt(
+        float canvasWidth, float canvasHeight, float expectedWidth, float expectedHeight)
+    {
+        SetCanvas(canvasWidth, canvasHeight);
+        GraphicalUiElement screen = new() { SnapLayoutToWholePixels = true };
+        GraphicalUiElement fill = new(new InvisibleRenderable(), screen);
+        fill.Dock(Dock.Fill);
+        fill.UpdateLayout();
+
+        screen.AbsoluteWidth.ShouldBe(expectedWidth);
+        screen.AbsoluteHeight.ShouldBe(expectedHeight);
+        ShouldFill(fill, expectedWidth, expectedHeight);
+    }
+
+    // Canvases that do and do not divide by the cell count, fractional and whole.
+    [Theory]
+    [InlineData(1366 / 3f, 770 / 3f, 456, 257, 3, false, false, 0f)]
+    [InlineData(1366 / 3f, 770 / 3f, 456, 257, 5, false, false, 0f)]
+    [InlineData(1366 / 3f, 770 / 3f, 456, 257, 5, true, false, 2f)]
+    [InlineData(1366 / 3f, 770 / 3f, 456, 257, 5, true, true, 0f)]
+    [InlineData(1366 / 4f, 770 / 4f, 342, 193, 4, true, false, 0f)]
+    [InlineData(1366 / 4f, 770 / 4f, 342, 193, 4, false, true, 2f)]
+    [InlineData(100f, 101f, 100, 101, 3, false, false, 0f)]
+    [InlineData(101f, 100f, 101, 100, 3, true, true, 2f)]
+    public void Grid_CellsFillTheParentWithNoGapOrOverlap(float canvasWidth, float canvasHeight,
+        float expectedWidth, float expectedHeight, int columns, bool dockFill, bool reversed, float spacing)
+    {
+        SetCanvas(canvasWidth, canvasHeight);
+        ContainerRuntime grid = new()
+        {
+            SnapLayoutToWholePixels = true, ChildrenLayout = ChildrenLayout.AutoGridHorizontal,
+            AutoGridHorizontalCells = columns, AutoGridVerticalCells = 3,
+            StackSpacing = spacing, ReversesChildren = reversed
+        };
+        grid.Dock(Dock.Fill);
+        for (int i = 0; i < columns * 3; i++)
+        {
+            ContainerRuntime cell = new()
+            {
+                Width = 0, WidthUnits = DimensionUnitType.RelativeToParent,
+                Height = 0, HeightUnits = DimensionUnitType.RelativeToParent
+            };
+            grid.AddChild(cell);
+            if (dockFill)
+            {
+                cell.Dock(Dock.Fill);
+            }
+        }
+        grid.UpdateLayout();
+
+        GraphicalUiElement[] cells = grid.Children.Cast<GraphicalUiElement>().ToArray();
+        if (reversed)
+        {
+            Array.Reverse(cells);
+        }
+        for (int i = 0; i < cells.Length; i++)
+        {
+            cells[i].AbsoluteLeft.ShouldBe(i % columns == 0 ? 0 : cells[i - 1].AbsoluteRight + spacing);
+            cells[i].AbsoluteTop.ShouldBe(i < columns ? 0 : cells[i - columns].AbsoluteBottom + spacing);
+            ShouldBeWhole(cells[i].AbsoluteRight);
+            ShouldBeWhole(cells[i].AbsoluteBottom);
+        }
+        cells[^1].AbsoluteRight.ShouldBe(expectedWidth);
+        cells[^1].AbsoluteBottom.ShouldBe(expectedHeight);
+    }
+
+    [Theory]
+    [InlineData(Anchor.TopLeft)]
+    [InlineData(Anchor.Center)]
+    [InlineData(Anchor.BottomRight)]
+    public void Grid_WholeSizedChildAnchoredInItsCell_KeepsItsSize(Anchor anchor)
+    {
+        ContainerRuntime grid = new()
+        {
+            Width = 100, Height = 101, SnapLayoutToWholePixels = true,
+            ChildrenLayout = ChildrenLayout.AutoGridHorizontal, AutoGridHorizontalCells = 3, AutoGridVerticalCells = 3
+        };
+        for (int i = 0; i < 9; i++)
+        {
+            ContainerRuntime child = new() { Width = 10, Height = 10 };
+            grid.AddChild(child);
+            child.Anchor(anchor);
+        }
+        grid.UpdateLayout();
+
+        foreach (GraphicalUiElement child in grid.Children)
+        {
+            ShouldBeWhole(child.AbsoluteLeft);
+            ShouldBeWhole(child.AbsoluteTop);
+            child.AbsoluteWidth.ShouldBe(10);
+            child.AbsoluteHeight.ShouldBe(10);
+        }
+        if (anchor == Anchor.BottomRight)
+        {
+            grid.Children[8].AbsoluteRight.ShouldBe(100);
+            grid.Children[8].AbsoluteBottom.ShouldBe(101);
+        }
     }
 }
