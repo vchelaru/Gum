@@ -1,15 +1,18 @@
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
+using GumRuntime;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
 namespace Gum.ProjectServices;
 
 /// <summary>
-/// Resolves the value a variable has on an element, or on an instance any number of components deep, as seen
-/// from the default state of the outermost element. The outermost element that sets the value wins, whether it
-/// sets it by path (<c>Row1.Icon.SourceFile</c>), through an exposed variable, or by picking a category state.
+/// Resolves the value a variable has on an element, or on an instance any number of components deep, once the
+/// runtime has built the outermost element. It follows the order the runtime applies values in, so the last one
+/// applied wins: an inner element before the ones containing it, a base element before the ones deriving from it,
+/// and within one state the order <see cref="StateApplyOrder"/> gives.
 /// </summary>
 /// <remarks>
 /// <c>StateSave.GetValueRecursive</c> follows a dotted path too, but it does not see a value set further out
@@ -17,13 +20,44 @@ namespace Gum.ProjectServices;
 /// </remarks>
 internal class NestedInstanceValueResolver
 {
+    private const string StateSuffix = "State";
+
     private readonly IReadOnlyList<InstanceSave> _path;
 
-    // Item i is the element that contains _path[i], followed by its base elements. The last item is the type of
-    // the last instance.
-    private readonly List<List<ElementSave>> _levels;
+    // Item i is the element that contains _path[i]. The last item is the type of the last instance.
+    private readonly List<Level> _levels;
 
-    private NestedInstanceValueResolver(IReadOnlyList<InstanceSave> path, List<List<ElementSave>> levels)
+    // One element on the path, with what it inherits from its base elements.
+    private class Level
+    {
+        // The element, then its bases, most derived first.
+        public List<ElementSave> Elements { get; }
+        public Dictionary<string, string> UnderlyingNameByExposedName { get; } = new Dictionary<string, string>();
+        public Dictionary<string, StateSaveCategory> CategoriesByName { get; } = new Dictionary<string, StateSaveCategory>();
+
+        public Level(ElementSave element)
+        {
+            Elements = new[] { element }.Concat(ObjectFinder.Self.GetBaseElements(element)).ToList();
+
+            // Base first, so a derived element's exposed name or category replaces a same-named one from its base.
+            foreach (ElementSave current in Elements.AsEnumerable().Reverse())
+            {
+                foreach (VariableSave variable in current.DefaultState?.Variables ?? Enumerable.Empty<VariableSave>())
+                {
+                    if (!string.IsNullOrEmpty(variable.ExposedAsName))
+                    {
+                        UnderlyingNameByExposedName[variable.ExposedAsName] = variable.Name;
+                    }
+                }
+                foreach (StateSaveCategory category in current.Categories)
+                {
+                    CategoriesByName[category.Name] = category;
+                }
+            }
+        }
+    }
+
+    private NestedInstanceValueResolver(IReadOnlyList<InstanceSave> path, List<Level> levels)
     {
         _path = path;
         _levels = levels;
@@ -31,19 +65,19 @@ internal class NestedInstanceValueResolver
 
     /// <summary>
     /// Creates a resolver for the instance <paramref name="path"/> leads to, or for <paramref name="element"/>
-    /// itself when the path is empty. Null when an instance's type is not in the project.
+    /// itself when the path is empty. Null when an instance's type is not in the project or has no default state.
     /// </summary>
     public static NestedInstanceValueResolver? Create(ElementSave element, IReadOnlyList<InstanceSave> path)
     {
-        List<List<ElementSave>> levels = new List<List<ElementSave>> { GetElementAndBases(element) };
+        List<Level> levels = new List<Level> { new Level(element) };
         foreach (InstanceSave instance in path)
         {
             ElementSave? type = ObjectFinder.Self.GetElementSave(instance);
-            if (type == null)
+            if (type?.DefaultState == null)
             {
                 return null;
             }
-            levels.Add(GetElementAndBases(type));
+            levels.Add(new Level(type));
         }
         return new NestedInstanceValueResolver(path, levels);
     }
@@ -51,13 +85,14 @@ internal class NestedInstanceValueResolver
     /// <summary>The value of <paramref name="variableName"/> (unqualified), or null when nothing sets it.</summary>
     public object? GetValue(string variableName)
     {
+        // Last applied first: outermost element, most derived first.
         for (int level = 0; level < _levels.Count; level++)
         {
-            foreach (ElementSave element in _levels[level])
+            foreach (ElementSave element in _levels[level].Elements)
             {
                 object? value = element.DefaultState == null
                     ? null
-                    : GetValueSetBy(element.DefaultState, level, variableName, new HashSet<StateSave>());
+                    : GetValueAppliedBy(element.DefaultState, level, variableName, new HashSet<(StateSave, int)>());
                 if (value != null)
                 {
                     return value;
@@ -67,87 +102,96 @@ internal class NestedInstanceValueResolver
         return null;
     }
 
-    // The runtime applies the states a state picks before its other variables, so a direct value wins.
-    private object? GetValueSetBy(StateSave state, int level, string variableName, HashSet<StateSave> visited)
+    // The value variableName is left with after state is applied to the element at level, or null if state leaves it alone.
+    private object? GetValueAppliedBy(StateSave state, int level, string variableName, HashSet<(StateSave, int)> applying)
     {
-        if (!visited.Add(state))
+        // A state that picks itself: the runtime ignores the inner pick.
+        if (!applying.Add((state, level)))
         {
             return null;
         }
 
-        object? value = FindSetValue(state, GetNames(level, _levels.Count - 1, variableName));
-        if (value != null)
+        object? value = null;
+        List<VariableSave> ordered = GetReachingVariablesInApplyOrder(state, level, variableName);
+        for (int i = ordered.Count - 1; i >= 0 && value == null; i--)
         {
-            return value;
-        }
-
-        for (int stateLevel = _levels.Count - 1; stateLevel >= level; stateLevel--)
-        {
-            foreach (ElementSave owner in _levels[stateLevel])
+            (int targetLevel, string targetName) = FindTarget(level, ordered[i].Name)!.Value;
+            if (IsRequested(targetLevel, targetName, variableName))
             {
-                foreach ((string selector, List<StateSave> states) in GetStateSelectors(owner))
-                {
-                    string? pickedName = FindSetValue(state, GetNames(level, stateLevel, selector)) as string;
-                    StateSave? picked = string.IsNullOrEmpty(pickedName)
-                        ? null
-                        : states.FirstOrDefault(item => item.Name == pickedName);
-                    value = picked == null ? null : GetValueSetBy(picked, stateLevel, variableName, visited);
-                    if (value != null)
-                    {
-                        return value;
-                    }
-                }
+                value = ordered[i].Value;
+            }
+            else if (GetPickedState(targetLevel, targetName, ordered[i].Value) is { } picked)
+            {
+                value = GetValueAppliedBy(picked, targetLevel, variableName, applying);
             }
         }
-        return null;
+
+        applying.Remove((state, level));
+        return value;
     }
 
-    private static IEnumerable<(string Selector, List<StateSave> States)> GetStateSelectors(ElementSave element)
+    private List<VariableSave> GetReachingVariablesInApplyOrder(StateSave state, int level, string variableName)
     {
-        // A lone Default state leaves nothing to pick.
-        if (element.States.Count > 1)
+        // Only the variables on the path, so an unrelated instance with a missing type is never looked at.
+        StateSave reaching = new StateSave { Name = state.Name, ParentContainer = state.ParentContainer };
+        reaching.Variables.AddRange(state.Variables.Where(item => item.SetsValue && item.Value != null
+            && FindTarget(level, item.Name) is { } target
+            && (IsRequested(target.Level, target.Name, variableName)
+                || GetPickedState(target.Level, target.Name, item.Value) != null)));
+        if (reaching.Variables.Count < 2)
         {
-            yield return ("State", element.States);
+            return reaching.Variables;
         }
-        foreach (StateSaveCategory category in element.Categories)
+
+        StateApplyOrder order = StateApplyOrder.Rent();
+        try
         {
-            yield return (category.Name + "State", category.States);
+            order.Fill(reaching, owner: null);
+            return order.Ordered.ToList();
+        }
+        finally
+        {
+            StateApplyOrder.Return(order);
         }
     }
 
-    // Variables apply in list order, so the last one wins when a state sets the same value under two names.
-    private static object? FindSetValue(StateSave state, HashSet<string> names) =>
-        state.Variables.LastOrDefault(item => item.SetsValue && item.Value != null && names.Contains(item.Name))?.Value;
+    private bool IsRequested(int level, string name, string variableName) =>
+        level == _levels.Count - 1 && name == variableName;
 
-    // Every name an element at fromLevel can use for a variable of the element at toLevel: the dotted path, and
-    // the names exposed on the way.
-    private HashSet<string> GetNames(int fromLevel, int toLevel, string variableName)
+    // Follows a name set on the element at level the way GraphicalUiElement.SetProperty does, to the element on the
+    // path it ends at and the variable there. Null when it leads to an instance off the path.
+    private (int Level, string Name)? FindTarget(int level, string name)
     {
-        HashSet<string> names = new HashSet<string> { variableName };
-        AddExposedNames(names, toLevel);
-        for (int level = toLevel - 1; level >= fromLevel; level--)
+        while (true)
         {
-            string prefix = _path[level].Name + ".";
-            names = names.Select(name => prefix + name).ToHashSet();
-            AddExposedNames(names, level);
-        }
-        return names;
-    }
-
-    private void AddExposedNames(HashSet<string> names, int level)
-    {
-        foreach (ElementSave element in _levels[level])
-        {
-            foreach (VariableSave variable in element.DefaultState?.Variables ?? Enumerable.Empty<VariableSave>())
+            bool isExposed = _levels[level].UnderlyingNameByExposedName.TryGetValue(name, out string? underlyingName);
+            if (isExposed)
             {
-                if (!string.IsNullOrEmpty(variable.ExposedAsName) && names.Contains(variable.Name))
-                {
-                    names.Add(variable.ExposedAsName);
-                }
+                name = underlyingName!;
             }
+
+            string? instanceName = VariableSave.GetSourceObject(name);
+            if (instanceName == null)
+            {
+                return isExposed ? null : (level, name);
+            }
+            if (level == _path.Count || _path[level].Name != instanceName)
+            {
+                return null;
+            }
+            name = VariableSave.GetRootName(name);
+            level++;
         }
     }
 
-    private static List<ElementSave> GetElementAndBases(ElementSave element) =>
-        new[] { element }.Concat(ObjectFinder.Self.GetBaseElements(element)).ToList();
+    private StateSave? GetPickedState(int level, string name, object? value)
+    {
+        if (value is not string stateName || !name.EndsWith(StateSuffix, StringComparison.Ordinal))
+        {
+            return null;
+        }
+        return _levels[level].CategoriesByName.TryGetValue(name.Substring(0, name.Length - StateSuffix.Length), out StateSaveCategory? category)
+            ? category.States.FirstOrDefault(item => item.Name == stateName)
+            : null;
+    }
 }

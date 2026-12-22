@@ -1,5 +1,6 @@
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Managers;
 using Shouldly;
 
 namespace Gum.ProjectServices.Tests;
@@ -34,7 +35,6 @@ public class HeadlessNestedMissingTextureTests : BaseTestClass
     private void AddScreen(InstanceSave[] instances, params VariableSave[] variables) =>
         Project.Screens.Add(Fill(new ScreenSave { Name = "Holder" }, instances, variables));
 
-    // Left without a ParentContainer, as GumProjectSave.Load leaves category states.
     private static void AddCategoryState(ElementSave element, string category, string stateName, params VariableSave[] variables)
     {
         StateSave state = new StateSave { Name = stateName };
@@ -49,12 +49,19 @@ public class HeadlessNestedMissingTextureTests : BaseTestClass
         (AddComponent("IconType", new[] { Instance("ItemIcon", "Sprite") }, iconVariables),
          AddComponent("RowType", new[] { Instance("Icon", "IconType") }));
 
-    /// <summary>Every GUM0050 in the project as "Element: Instance".</summary>
-    private string[] GetReported() =>
-        new HeadlessErrorChecker(new DefaultTypeResolver()) { ReportsMissingTextures = true }
+    /// <summary>
+    /// Every GUM0050 in the project as "Element: Instance". Initialized first, as gumcli and a game do after loading:
+    /// that sorts each state's variables by name, so the listing order in the file does not matter.
+    /// </summary>
+    private string[] GetReported()
+    {
+        ObjectFinder.Self.GumProjectSave = Project;
+        Project.Initialize(tolerateMissingDefaultStates: true);
+        return new HeadlessErrorChecker(new DefaultTypeResolver()) { ReportsMissingTextures = true }
             .GetAllErrors(Project).Where(e => e.Code == "GUM0050")
             .Select(e => e.ElementName + ": " + e.Details.ShouldBeOfType<MissingTextureDetails>().InstanceName)
             .ToArray();
+    }
 
     [Fact]
     public void GetAllErrors_ScreenClearsNestedSourceFile_ShouldReportEachNestedSprite()
@@ -205,5 +212,17 @@ public class HeadlessNestedMissingTextureTests : BaseTestClass
         AddScreen(new[] { Instance("Loop1", "Loop") }, Variable("Loop1.Icon.SourceFile", ""));
 
         GetReported().ShouldBe(new[] { "Holder: Loop1.Icon" });
+    }
+
+    [Fact]
+    public void GetAllErrors_InstanceTypeWithNoDefaultState_ShouldNotThrow()
+    {
+        Project.Components.Add(new ComponentSave { Name = "Stateless" });
+        AddIconAndRow(Variable("ItemIcon.SourceFile", "icon.png"));
+        AddScreen(new[] { Instance("Broken", "Stateless"), Instance("Row1", "RowType") },
+            Variable("Broken.LookState", "Any"),
+            Variable("Row1.Icon.ItemIcon.SourceFile", ""));
+
+        GetReported().ShouldBe(new[] { "Holder: Row1.Icon.ItemIcon" });
     }
 }
