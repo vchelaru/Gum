@@ -705,8 +705,9 @@ public class FormsUtilities
         container.Y = 0;
         container.WidthUnits = Gum.DataTypes.DimensionUnitType.Absolute;
         container.HeightUnits = Gum.DataTypes.DimensionUnitType.Absolute;
-        container.Width = GraphicalUiElement.CanvasWidth;
-        container.Height = GraphicalUiElement.CanvasHeight;
+        bool snaps = container.EffectiveSnapLayoutToWholePixels;
+        container.Width = GraphicalUiElement.GetCanvasSize(GraphicalUiElement.CanvasWidth, snaps);
+        container.Height = GraphicalUiElement.GetCanvasSize(GraphicalUiElement.CanvasHeight, snaps);
     }
 
     internal static void Uninitialize()

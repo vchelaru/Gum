@@ -99,6 +99,12 @@ public class StyledSubstringSplitter
     private int _ellipsisStyleSourceIndex = -1;
 
     /// <summary>
+    /// Where the "..." that replaced cut text begins, in the index space the drawn lines add up to, or null when
+    /// no line ends with one.
+    /// </summary>
+    internal int? LastLineEllipsisStart => _ellipsisStartIndex >= 0 ? _ellipsisStartIndex : null;
+
+    /// <summary>
     /// Makes the drawn-line runs (<see cref="GetStyledSubstrings(int, int, string, List{InlineVariable})"/>) style
     /// every character from <paramref name="ellipsisStartIndex"/> on like the character at
     /// <paramref name="styleSourceIndex"/>, so an ellipsis that replaced cut text is drawn like the text before it.

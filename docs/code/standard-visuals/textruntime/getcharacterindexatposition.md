@@ -2,7 +2,12 @@
 
 ## Introduction
 
-The `GetCharacterIndexAtPosition` method returns the character index under the cursor.
+The `GetCharacterIndexAtPosition` method returns the character index at a position.
+
+The last argument is a `TextHitMode`:
+
+* `TextHitMode.CharacterUnderPoint` - returns the character drawn under the position, or `-1` if there is none. A space counts as a character, and so does the blank area above or below a letter within its line. The `...` that ends cut-off text returns `-1`.
+* `TextHitMode.NearestCaretPosition` - returns the nearest gap between characters, which is where a caret goes. The result is between `0` and the length of the text, so it can be one past the last character. Leaving out the argument does the same.
 
 The returned index is the index into a string obtained by combining all strings in `WrappedText`, so additional logic is needed to find the character if the text is not all displayed in one line.
 
@@ -49,7 +54,7 @@ if(textRuntime.HasCursorOver(GumUI.Cursor))
 {
     var innerText = (RenderingLibrary.Graphics.Text)textRuntime.RenderableComponent;
 
-    int characterIndex = innerText.GetCharacterIndexAtPosition(x, y);
+    int characterIndex = innerText.GetCharacterIndexAtPosition(x, y, TextHitMode.CharacterUnderPoint);
 
     if(characterIndex != -1)
     {
@@ -86,7 +91,8 @@ if (textRuntime.HasCursorOver(cursor))
 {
     int index = textRuntime.GetCharacterIndexAtPosition(
         cursor.XRespectingGumZoomAndBounds(),
-        cursor.YRespectingGumZoomAndBounds());
+        cursor.YRespectingGumZoomAndBounds(),
+        TextHitMode.CharacterUnderPoint);
 
     TextTagSpan? link = textRuntime.GetTagAtIndex("Link", index);
     if (link != null)
@@ -95,5 +101,3 @@ if (textRuntime.HasCursorOver(cursor))
     }
 }
 ```
-
-`GetCharacterIndexAtPosition` returns the nearest caret position, not the character under the point. A point past the end of the text returns the text length, and a point on the right half of a character returns the index after it. For a tag, that means the right half of its last letter gives an index equal to `EndIndex`, and `GetTagAtIndex` returns `null` there because `EndIndex` is exclusive. Check that the cursor is over the text first, as the sample does, and expect a click on the right half of a link's last letter to miss.

@@ -48,6 +48,31 @@ public class ElementNameValidatorTests : BaseTestClass
     }
 
     [Fact]
+    public void IsVariableNameValid_IgnoresAnExposedNameStoredOnlyInACategoryState()
+    {
+        // Instances list only the default state's exposures, so one found only in a category state must not
+        // block exposing the variable in the default state (#9447).
+        ComponentSave buttonIcon = EditingTestProject.AddComponent(Project, "ButtonIcon");
+        buttonIcon.Instances.Add(new InstanceSave { Name = "Icon", BaseType = "Container", ParentContainer = buttonIcon });
+        buttonIcon.DefaultState!.Variables.Add(new VariableSave
+        {
+            Name = "Icon.IconCategoryState", Type = "IconCategory", ExposedAsName = "IconCategory", SetsValue = false
+        });
+        StateSaveCategory buttonCategory = new StateSaveCategory { Name = "ButtonCategory" };
+        StateSave enabled = new StateSave { Name = "Enabled", ParentContainer = buttonIcon };
+        enabled.Variables.Add(new VariableSave
+        {
+            Name = "Icon.ColorCategoryState", Type = "ColorCategory", ExposedAsName = "IconColor", SetsValue = true, Value = "White"
+        });
+        buttonCategory.States.Add(enabled);
+        buttonIcon.Categories.Add(buttonCategory);
+        ElementNameValidator validator = new ElementNameValidator(topLevelNameSource: null);
+
+        validator.IsVariableNameValid("IconColor", buttonIcon, null, out string? whyNotValid).ShouldBeTrue(whyNotValid);
+        validator.IsVariableNameValid("IconCategory", buttonIcon, null, out _).ShouldBeFalse();
+    }
+
+    [Fact]
     public void IsElementNameValid_RejectsAnExistingComponentInTheSameFolder()
     {
         EditingTestProject.AddComponent(Project, "Controls/Counter");
