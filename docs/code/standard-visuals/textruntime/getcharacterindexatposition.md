@@ -6,7 +6,7 @@ The `GetCharacterIndexAtPosition` method returns the character index at a positi
 
 The last argument is a `TextHitMode`:
 
-* `TextHitMode.CharacterUnderPoint` - returns the character drawn under the position, or `-1` if there is none. A space counts as a character, and so does the blank area above or below a letter within its line.
+* `TextHitMode.CharacterUnderPoint` - returns the character drawn under the position, or `-1` if there is none. A space counts as a character, and so does the blank area above or below a letter within its line. The `...` that ends cut-off text returns `-1`.
 * `TextHitMode.NearestCaretPosition` - returns the nearest gap between characters, which is where a caret goes. The result is between `0` and the length of the text, so it can be one past the last character. Leaving out the argument does the same.
 
 The returned index is the index into a string obtained by combining all strings in `WrappedText`, so additional logic is needed to find the character if the text is not all displayed in one line.

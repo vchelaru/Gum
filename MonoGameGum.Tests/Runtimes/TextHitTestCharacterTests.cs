@@ -151,6 +151,60 @@ public class TextHitTestCharacterTests : BaseTestClass
         sut.GetCharacterIndexAtPosition(Measure(sut, "ab") + 2, 4, TextHitMode.CharacterUnderPoint).ShouldBe(-1);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void CutOffText_FindsTheVisibleLetters_AndNotTheEllipsis(int maxLines)
+    {
+        const string text = "ab cdefgh ijklmnop qrstuvwxyz abcdefgh";
+        TextRuntime sut = Make("ab [Link=x]cdefgh ijklmnop qrstuvwxyz abcdefgh[/Link]");
+        sut.WidthUnits = Gum.DataTypes.DimensionUnitType.Absolute;
+        sut.Width = Measure(sut, "ab cdefghij");
+        sut.IsTruncatingWithEllipsisOnLastLine = true;
+        sut.MaxNumberOfLines = maxLines;
+        sut.WrappedText.Count.ShouldBe(maxLines);
+
+        string lastLine = sut.WrappedText[maxLines - 1];
+        int startOfLine = maxLines == 1 ? 0 : sut.WrappedText[0].Length;
+        lastLine.ShouldEndWith("...");
+        string kept = lastLine.Substring(0, lastLine.Length - 3);
+        int end = startOfLine + kept.Length;
+        end.ShouldBeLessThan(text.Length, "the text is cut off");
+        text.Substring(startOfLine, kept.Length).ShouldBe(kept);
+        float y = sut.AbsoluteHeight * (maxLines - 0.5f) / maxLines;
+
+        int lastVisible = sut.GetCharacterIndexAtPosition(Measure(sut, kept) - 2, y, TextHitMode.CharacterUnderPoint);
+        lastVisible.ShouldBe(end - 1);
+        sut.GetTagAtIndex("Link", lastVisible)!.Value.Argument.ShouldBe("x");
+
+        foreach (float dot in new[] { 0.5f, 1.5f, 2.5f })
+        {
+            float x = Measure(sut, kept) + Measure(sut, "...") * dot / 3;
+            int index = sut.GetCharacterIndexAtPosition(x, y, TextHitMode.CharacterUnderPoint);
+            index.ShouldBe(-1, $"dot at {dot}");
+            sut.GetTagAtIndex("Link", index).ShouldBeNull();
+            sut.GetCharacterIndexAtPosition(x, y, TextHitMode.NearestCaretPosition)
+                .ShouldBe(sut.GetCharacterIndexAtPosition(x, y));
+        }
+
+        // Once the text fits, every letter is found again.
+        sut.Width = Measure(sut, text) + 20;
+        sut.GetCharacterIndexAtPosition(Measure(sut, text) - 2, 4, TextHitMode.CharacterUnderPoint).ShouldBe(text.Length - 1);
+    }
+
+    [Fact]
+    public void TypedDots_AtTheEndOfTextThatFits_AreFound()
+    {
+        TextRuntime sut = Make("ab...");
+        sut.IsTruncatingWithEllipsisOnLastLine = true;
+
+        for (int i = 2; i < 5; i++)
+        {
+            float middle = (Measure(sut, "ab...".Substring(0, i)) + Measure(sut, "ab...".Substring(0, i + 1))) / 2;
+            sut.GetCharacterIndexAtPosition(middle, 4, TextHitMode.CharacterUnderPoint).ShouldBe(i);
+        }
+    }
+
     [Fact]
     public void LineBreak_IsNotFound()
     {

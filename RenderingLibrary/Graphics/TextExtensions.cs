@@ -68,7 +68,7 @@ public static class TextExtensions
                 (cursorOffset, startOfLine, lineText) => TextHitTesting.GetIndexInLine(lineText, cursorOffset, GetAdvances(textInstance, startOfLine)))
             : TextHitTesting.GetCharacterInWrappedLines(textInstance.WrappedText, xOffset, yOffset, formsText.GetDrawnLineTop, getLineXOffset,
                 (cursorOffset, startOfLine, lineText) => TextHitTesting.GetCharacterInLine(lineText, cursorOffset, GetAdvances(textInstance, startOfLine)),
-                textInstance.MaxLettersToShow);
+                textInstance.MaxLettersToShow, textInstance.LastLineEllipsisStart);
     }
 
     private static Func<string, int, int, float> GetAdvances(Text textInstance, int startOfLine)

@@ -265,6 +265,8 @@ internal static class TextHitTesting
     /// character in the concatenated lines and its text.</param>
     /// <param name="getIndexInLine">The character in a line at an x offset from the line's start, or -1.</param>
     /// <param name="maxLettersToShow">The typewriter limit; a character it hides is not found.</param>
+    /// <param name="ellipsisStart">Where the "..." that replaced cut text begins, or null. It stands for no single
+    /// character, so it is not found.</param>
     public static int GetCharacterInWrappedLines(
         List<string> lines,
         float cursorXOffset,
@@ -272,7 +274,8 @@ internal static class TextHitTesting
         Func<int, float> getLineTop,
         Func<int, string, float> getLineXOffset,
         Func<float, int, string, int> getIndexInLine,
-        int? maxLettersToShow)
+        int? maxLettersToShow,
+        int? ellipsisStart)
     {
         if (lines.Count == 0 || cursorYOffset < 0 || cursorYOffset >= getLineTop(lines.Count))
         {
@@ -283,8 +286,12 @@ internal static class TextHitTesting
         string lineText = lines[lineOn];
         int indexInLine = getIndexInLine(cursorXOffset - getLineXOffset(startOfLine, lineText), startOfLine, lineText);
 
-        return indexInLine >= 0 && IsCharacterDrawn(lineText[indexInLine], startOfLine + indexInLine, maxLettersToShow)
-            ? startOfLine + indexInLine
+        int index = startOfLine + indexInLine;
+
+        return indexInLine >= 0
+            && (ellipsisStart == null || index < ellipsisStart.Value)
+            && IsCharacterDrawn(lineText[indexInLine], index, maxLettersToShow)
+            ? index
             : -1;
     }
 }
