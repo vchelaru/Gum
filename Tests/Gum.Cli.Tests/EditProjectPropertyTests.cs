@@ -87,6 +87,18 @@ public class EditProjectPropertyTests : BaseTestClass
     }
 
     [Fact]
+    public void Edit_SetProjectProperty_TurnsFontOversamplingOnAndOff()
+    {
+        string projectPath = CreateEmptyProject();
+
+        Edit(projectPath, Op("UseFontOversampling", "true")).ExitCode.ShouldBe(0);
+        new ProjectLoader().Load(projectPath).Project!.UseFontOversampling.ShouldBeTrue();
+
+        Edit(projectPath, Op("UseFontOversampling", "false")).ExitCode.ShouldBe(0);
+        new ProjectLoader().Load(projectPath).Project!.UseFontOversampling.ShouldBeFalse();
+    }
+
+    [Fact]
     public void Edit_SetProjectProperty_LocalizationOnly_PassesCheck()
     {
         string projectPath = CreateEmptyProject();

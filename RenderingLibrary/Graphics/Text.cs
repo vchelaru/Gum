@@ -1457,7 +1457,9 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                     (float Top, float Bottom)? visibleSpan = null;
                     if (systemManagers.Renderer.TryGetActiveClipWorldSpanY(out float visibleTop, out float visibleBottom))
                     {
-                        visibleSpan = (visibleTop, visibleBottom);
+                        // A letter from another size of the font can reach a rounded pixel past the text's own letter.
+                        float glyphRounding = spriteRenderer.GlyphFontSource == null ? 0 : 1;
+                        visibleSpan = (visibleTop - glyphRounding, visibleBottom + glyphRounding);
                     }
                     RenderCharacterByCharacter(spriteRenderer, visibleSpan);
                 }

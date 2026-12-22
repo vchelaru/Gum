@@ -13,7 +13,10 @@ namespace Gum.Avalonia.Tests;
 public class NoOpFontFileGenerator : IFontFileGenerator
 {
     /// <inheritdoc/>
-    public bool RequiresSizeEstimation => false;
+    public bool RequiresSizeEstimation => Real?.RequiresSizeEstimation ?? false;
+
+    /// <summary>Makes the fonts for a test that needs real ones. The test sets it back to null.</summary>
+    public IFontFileGenerator? Real { get; set; }
 
     private readonly List<string> _requestedFntPaths = new List<string>();
 
@@ -33,6 +36,7 @@ public class NoOpFontFileGenerator : IFontFileGenerator
         {
             _requestedFntPaths.Add(outputFntPath);
         }
-        return Task.FromResult(GeneralResponse.SuccessfulResponse);
+        // Never as a task, which could outlive the test.
+        return Real?.GenerateFont(bmfcSave, outputFntPath, createTask: false) ?? Task.FromResult(GeneralResponse.SuccessfulResponse);
     }
 }
