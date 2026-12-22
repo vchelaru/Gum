@@ -23,6 +23,8 @@ to `SetGraphicalUiElement`, which does the heavy lifting in this order:
    and copies `StateSaveCategory` and `StateSave` entries onto the GUE.
 2. **CreateGraphicalComponent** — creates the underlying renderable (`IRenderable`) via
    `CustomCreateGraphicalComponentFunc` and assigns it with `SetContainedObject`.
+   It runs only while `RenderableComponent` is null, and it is where a screen gets its
+   fill-the-parent size, so a screen that arrives with a renderable already set stays 32x32.
 3. **AddExposedVariablesRecursively** — registers exposed variable bindings.
 4. **CreateChildrenRecursively** — iterates `elementSave.Instances`, calls
    `instance.ToGraphicalUiElement()` for each, and parents the child GUE. For screens,

@@ -923,7 +923,7 @@ public class PluginManager : IPluginManager, IUndoPluginNotifier, IDeletePluginN
                 }
                 catch (Exception e)
                 {
-                    container.Fail(e, "Failed in GetIfVariableIsExcluded");
+                    ReportPluginFailure(container, e, "Failed in " + nameof(PluginBase.GetIfVariableIsExcluded));
                 }
             }
         }
@@ -1300,10 +1300,7 @@ public class PluginManager : IPluginManager, IUndoPluginNotifier, IDeletePluginN
             }
             catch (Exception e)
             {
-#if DEBUG
-                Locator.GetRequiredService<IDialogService>().ShowMessage("Plugin failed to start up:\n\n" + e.ToString());
-#endif
-                pluginContainer.Fail(e, "Plugin failed in StartUp");
+                instance.ReportPluginFailure(pluginContainer, e, "Plugin failed in StartUp");
             }
         }
     }
@@ -1328,28 +1325,6 @@ public class PluginManager : IPluginManager, IUndoPluginNotifier, IDeletePluginN
         }
 
         return returnValue;
-    }
-
-    private static void ExportFile(ElementSave elementSave)
-    {
-        PluginManager pluginManager = mGlobalInstance;
-
-        foreach (PluginBase plugin in pluginManager.InitializedPlugins)
-        {
-            PluginContainer container = pluginManager.mPluginContainers[plugin];
-
-            if (container.IsEnabled)
-            {
-                try
-                {
-                    plugin.CallExport(elementSave);
-                }
-                catch (Exception e)
-                {
-                    container.Fail(e, "Failed in ReactToRightClick");
-                }
-            }
-        }
     }
 
     public static bool ShutDownPlugin(IPlugin pluginToShutDown)

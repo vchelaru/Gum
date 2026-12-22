@@ -452,23 +452,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
             {
                 foreach (var instance in newInstances)
                 {
-                    List<MemberCategory> categories = new List<MemberCategory>();
-
-                    if (element == null)
-                    {
-                        categories = new List<MemberCategory>();
-
-                        var behavior = ObjectFinder.Self.GetBehaviorContainerOf(instance);
-                        if (behavior != null)
-                        {
-                            categories = GetMemberCategories(behavior, instance);
-                        }
-
-                    }
-                    else
-                    {
-                        categories = GetMemberCategories(element, state, stateCategory, instance);
-                    }
+                    List<MemberCategory> categories = GetInstanceCategories(instance, element, state, stateCategory);
 
                     if (newInstances.Count > 1)
                     {
@@ -607,7 +591,8 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
     // A kind of selection the user scrolled before goes back to the same row by name, so any two
     // instances show the same variables; when the new selection lacks that row, or nothing is stored,
     // the grid keeps the offset it already has. The restore is posted by the view, so it lands after
-    // the new rows are laid out.
+    // the new rows are laid out. With nothing selected the grid is hidden and so never laid out, which
+    // would keep the offset of the rows it no longer has.
     private void KeepScrollPositionPerSelection(ElementSave? element, StateSave? state, StateSaveCategory? stateCategory,
         List<InstanceSave> instances, BehaviorSave? behaviorSave)
     {
@@ -624,6 +609,10 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
         if (_scrollMemory.SwitchTo(key, instance) is VariableGridScrollPosition position)
         {
             mainControl.RestoreScrollPosition(position);
+        }
+        else if (element == null && behaviorSave == null && instances.Count == 0)
+        {
+            mainControl.ScrollToTop();
         }
     }
 
@@ -1199,6 +1188,29 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
         return (false, false);
     }
 
+    // A selection can hold instances of several elements and behaviors, so each one's rows come from its own
+    // container. The selected state belongs to the selected element; another element's instances show its default state.
+    private List<MemberCategory> GetInstanceCategories(InstanceSave instance, ElementSave? selectedElement,
+        StateSave? selectedStateSave, StateSaveCategory? selectedCategory)
+    {
+        if (instance is BehaviorInstanceSave)
+        {
+            BehaviorSave? behavior = _objectFinder.GetBehaviorContainerOf(instance);
+            return behavior == null ? new List<MemberCategory>() : GetMemberCategories(behavior, instance);
+        }
+
+        ElementSave? owner = selectedElement?.Instances.Contains(instance) == true
+            ? selectedElement
+            : _objectFinder.GetElementContainerOf(instance) ?? instance.ParentContainer ?? selectedElement;
+        if (owner == null)
+        {
+            return new List<MemberCategory>();
+        }
+        return owner == selectedElement
+            ? GetMemberCategories(owner, selectedStateSave, selectedCategory, instance)
+            : GetMemberCategories(owner, owner.DefaultState, null, instance);
+    }
+
     private List<MemberCategory> GetMemberCategories(BehaviorSave behavior, InstanceSave? instance)
     {
         mLastElement = null;
@@ -1228,10 +1240,9 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
         }
         mLastCategory = stateCategory;
 
-        var stateSave = _selectedState.SelectedStateSave;
-        if (stateSave != null)
+        if (state != null)
         {
-            categories = GetMemberCategoriesForState(instanceOwner, instance, stateSave, stateCategory);
+            categories = GetMemberCategoriesForState(instanceOwner, instance, state, stateCategory);
         }
         else if(stateCategory != null)
         {
@@ -1410,8 +1421,8 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
         int index = category.Members.IndexOf(textMember);
         category.Members.RemoveAt(index);
 
-        StateSave? stateSave = _selectedState.SelectedStateSave ?? instance?.ParentContainer?.DefaultState;
-        ElementSave? element = _selectedState.SelectedElement ?? instance?.ParentContainer;
+        ElementSave? element = instance?.ParentContainer ?? _selectedState.SelectedElement;
+        StateSave? stateSave = (element == _selectedState.SelectedElement ? _selectedState.SelectedStateSave : null) ?? element?.DefaultState;
         string? shaderFile = instance == null ? null : stateSave?.GetValueRecursive(instance.Name + ".SourceShaderFile") as string;
 
         foreach (ShaderParameterInfo parameter in parameters)

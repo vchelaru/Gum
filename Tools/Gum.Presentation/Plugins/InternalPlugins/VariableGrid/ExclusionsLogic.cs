@@ -80,7 +80,7 @@ public class ExclusionsLogic
 
         // Shape gradient / dropshadow / stroke channel exclusions
         var prefix = GetPrefix(variable);
-        if (_shapeVariableExclusionLogic.GetIfShapeVariableIsExcluded(rootName, finder, GetCurrentRootStandardTypeName(), prefix, out bool shapeExcluded))
+        if (_shapeVariableExclusionLogic.GetIfShapeVariableIsExcluded(rootName, finder, GetRootStandardTypeName(finder), prefix, out bool shapeExcluded))
         {
             return shapeExcluded;
         }
@@ -105,53 +105,27 @@ public class ExclusionsLogic
 
     #region Shape Exclusions (gradient / dropshadow / stroke)
 
-    private string? GetCurrentRootStandardTypeName()
+    // The type of the instance the finder reads, which is not always the selected one: every instance of a
+    // multi-selection gets its own rows, and those can belong to different elements.
+    private string? GetRootStandardTypeName(RecursiveVariableFinder finder)
     {
         ElementSave? element = _selectedState.SelectedElement;
-
-        if (element != null && _selectedState.SelectedInstance != null)
+        InstanceSave? instance = finder.InstanceSave ?? (element != null ? _selectedState.SelectedInstance : null);
+        if (instance != null)
         {
-            element = ObjectFinder.Self.GetElementSave(_selectedState.SelectedInstance);
+            element = _objectFinder.GetElementSave(instance);
         }
 
-        if (element != null)
-        {
-            return ObjectFinder.Self.GetRootStandardElementSave(element)?.Name;
-        }
-        return null;
+        return element == null ? null : _objectFinder.GetRootStandardElementSave(element)?.Name;
     }
 
     #endregion
-
-    private bool IsSelectionContainer
-    {
-        get
-        {
-            ElementSave? element = _selectedState.SelectedElement;
-
-            if (element != null && _selectedState.SelectedInstance != null)
-            {
-                element = ObjectFinder.Self.GetElementSave(_selectedState.SelectedInstance);
-            }
-
-            ElementSave? baseElement = null;
-
-            if (element != null)
-            {
-                baseElement = ObjectFinder.Self.GetRootStandardElementSave(element);
-            }
-
-            var isContainer =
-                baseElement?.Name == "Container";
-            return isContainer;
-        }
-    }
 
     // Alpha, Blend, SourceShaderFile, and ShaderParameters only have an effect on a render-target Container, so hide
     // them on a non-render-target Container (mirroring how the runtime ignores them there).
     private bool GetIfRenderTargetOnlyVariableIsExcluded(RecursiveVariableFinder finder)
     {
-        if (IsSelectionContainer)
+        if (GetRootStandardTypeName(finder) == "Container")
         {
             return finder.GetValue("IsRenderTarget") as bool? == false;
         }

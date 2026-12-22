@@ -113,14 +113,17 @@ public class SelectedState : ISelectedState
         var instancesBefore = SelectedInstances.ToList();
 
         var instanceClearedAsSideEffect = false;
-        if (value.Count > 0)
+        if (value.Count > 0 || elementsBefore.Count > 0)
         {
-            // Setting an element implicitly deselects any selected instance. Fire
+            // Setting an element, or deselecting the selected one, deselects any selected instance. Fire
             // InstanceSelected with a null instance so listeners (notably the variable
             // grid) refresh — otherwise they keep displaying the deselected instance's
             // variables. See issue #2946.
             instanceClearedAsSideEffect = snapshot.SelectedInstance != null;
             snapshot.SelectedInstance = null;
+        }
+        if (value.Count > 0)
+        {
             snapshot.SelectedBehavior = null;
         }
 
