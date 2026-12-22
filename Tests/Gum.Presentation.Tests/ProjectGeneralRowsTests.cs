@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Gum.DataTypes;
 using Gum.Plugins.PropertiesWindowPlugin;
+using Gum.SettingsWindow;
 using Shouldly;
 using WpfDataUi.DataTypes;
 using WpfDataUi.Controls;
@@ -47,7 +48,7 @@ public class ProjectGeneralRowsTests
     {
         InstanceMember row = Member(nameof(ProjectPropertiesViewModel.SnapLayoutToWholePixels))!;
 
-        row.DisplayName.ShouldBe("Snap layout to whole pixels");
+        row.DisplayName.ShouldBe("Layout");
         _sut.BuildCategories()[0].Members.Select(member => member.Name).ShouldBe(new[]
         {
             nameof(ProjectPropertiesViewModel.TextureFilter),
@@ -57,6 +58,21 @@ public class ProjectGeneralRowsTests
         row.Value = true;
         _viewModel.ApplyToModelObjects();
         _project.SnapLayoutToWholePixels.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("snap")]
+    [InlineData("layout")]
+    [InlineData("pixel")]
+    public void SettingsSearch_FindsTheSnapLayoutToWholePixelsRow(string search)
+    {
+        IReadOnlyList<MemberCategory> sections = _sut.BuildCategories();
+
+        SettingsRows.MarkMatches(sections, search);
+
+        sections.SelectMany(section => section.Members)
+            .Single(row => row.Name == nameof(ProjectPropertiesViewModel.SnapLayoutToWholePixels))
+            .IsSearchMatch.ShouldBeTrue();
     }
 
     [Fact]

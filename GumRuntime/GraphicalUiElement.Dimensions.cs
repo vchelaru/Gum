@@ -172,35 +172,6 @@ public partial class GraphicalUiElement
         }
     }
 
-    // How far rounding moved this element from where layout put it, and how much size it took away.
-    private bool IsRounded => _effectiveSnapLayoutToWholePixels && !_isSnapSkippedForRotation;
-    private float RoundedOffX => IsRounded ? _unsnappedX - ((IPositionedSizedObject)this).X : 0;
-    private float RoundedOffY => IsRounded ? _unsnappedY - ((IPositionedSizedObject)this).Y : 0;
-    private float RoundedOffWidth => IsRounded ? _unsnappedWidth - AbsoluteWidth : 0;
-    private float RoundedOffHeight => IsRounded ? _unsnappedHeight - AbsoluteHeight : 0;
-
-    // The Absolute* values without this element's own rounding, for an editor that works out the X, Y, Width or
-    // Height to save: read from the rounded values, a drag would save the rounding too.
-    // Layout places the origin with the rounded size, so the size taken away moves the left and top edges only here.
-    internal float UnroundedAbsoluteX => AbsoluteX + RoundedOffX;
-    internal float UnroundedAbsoluteY => AbsoluteY + RoundedOffY;
-    internal float UnroundedAbsoluteLeft => AbsoluteLeft + RoundedOffX - RoundedOffWidth * XOrigin switch
-    {
-        HorizontalAlignment.Center => .5f,
-        HorizontalAlignment.Right => 1,
-        _ => 0
-    };
-    internal float UnroundedAbsoluteTop => AbsoluteTop + RoundedOffY - RoundedOffHeight * YOrigin switch
-    {
-        VerticalAlignment.Center => .5f,
-        VerticalAlignment.Bottom or VerticalAlignment.TextBaseline => 1,
-        _ => 0
-    };
-    internal float UnroundedAbsoluteWidth => AbsoluteWidth + RoundedOffWidth;
-    internal float UnroundedAbsoluteHeight => AbsoluteHeight + RoundedOffHeight;
-    internal float UnroundedAbsoluteRight => UnroundedAbsoluteLeft + UnroundedAbsoluteWidth;
-    internal float UnroundedAbsoluteBottom => UnroundedAbsoluteTop + UnroundedAbsoluteHeight;
-
     /// <summary>
     /// Resolves the snap from this element's own setting, its effective parent or the project, and pushes a change down to
     /// every descendant that inherits it. Returns whether the resolved value changed.

@@ -1,9 +1,11 @@
+using System;
 using Gum.Input;
 
 namespace Gum.Wireframe.Editors.Handlers;
 
 /// <summary>
-/// Base class for input handlers providing common functionality.
+/// Base class for input handlers providing common functionality. OnPush, OnDrag and OnRelease run on a canvas laid
+/// out without whole-pixel snapping, because they work out the values to save. Hit tests see the canvas as drawn.
 /// </summary>
 public abstract class InputHandlerBase : IInputHandler
 {
@@ -36,6 +38,7 @@ public abstract class InputHandlerBase : IInputHandler
         if (HasCursorOver(worldX, worldY))
         {
             IsActive = true;
+            using IDisposable unsnapped = Context.WireframeObjectManager.LayoutWithoutSnapping();
             OnPush(worldX, worldY);
             return true;
         }
@@ -51,6 +54,7 @@ public abstract class InputHandlerBase : IInputHandler
         if (Context.GrabbedState.HasMovedEnough)
         {
             Context.GrabbedState.BeginDragFrame();
+            using IDisposable unsnapped = Context.WireframeObjectManager.LayoutWithoutSnapping();
             OnDrag();
         }
     }
@@ -61,7 +65,10 @@ public abstract class InputHandlerBase : IInputHandler
     {
         if (!IsActive) return;
 
-        OnRelease();
+        using (Context.WireframeObjectManager.LayoutWithoutSnapping())
+        {
+            OnRelease();
+        }
         IsActive = false;
     }
 

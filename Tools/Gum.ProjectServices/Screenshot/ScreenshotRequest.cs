@@ -1,5 +1,6 @@
 using Gum.Bundle;
 using Gum.DataTypes;
+using Gum.Managers;
 using Gum.Wireframe;
 using System;
 using System.Collections.Generic;
@@ -71,9 +72,9 @@ public class ScreenshotRequest
     /// <paramref name="element"/>, built from <paramref name="elementSave"/> with no parent, and lays it out.
     /// Returns why an override could not apply, or null when all applied.
     /// </summary>
-    public string? PrepareElement(GumProjectSave project, ElementSave elementSave, GraphicalUiElement element)
+    public string? PrepareElement(GumProjectSave? project, ElementSave elementSave, GraphicalUiElement element)
     {
-        element.SnapLayoutToWholePixelsFromProject = project.SnapLayoutToWholePixels;
+        element.SnapLayoutToWholePixelsFromProject = project?.SnapLayoutToWholePixels ?? false;
         if (ScreenshotVariableOverride.ApplyAll(VariableOverrides, elementSave, element) is { } overrideError)
         {
             return overrideError;
@@ -81,6 +82,12 @@ public class ScreenshotRequest
         element.UpdateLayout();
         return null;
     }
+
+    /// <summary>
+    /// <see cref="PrepareElement"/> for the project <see cref="ObjectFinder"/> holds.
+    /// </summary>
+    public string? ApplyVariableOverrides(ElementSave elementSave, GraphicalUiElement element) =>
+        PrepareElement(ObjectFinder.Self.GumProjectSave, elementSave, element);
 
     /// <summary>
     /// Loads the animations of a project older than version 11, which a host's <c>Initialize</c> does not load, when

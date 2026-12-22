@@ -1,5 +1,9 @@
 using Gum.DataTypes;
 using Gum.DataTypes.Serialization.Json;
+using Gum.Managers;
+using Gum.ProjectServices.Screenshot;
+using Gum.Wireframe;
+using RenderingLibrary.Graphics;
 using Shouldly;
 using System;
 using System.IO;
@@ -30,6 +34,18 @@ public class SnapLayoutToWholePixelsSettingTests : BaseTestClass
         {
             Directory.Delete(directory, recursive: true);
         }
+    }
+
+    [Fact]
+    public void ApplyVariableOverrides_PreparesTheElementForTheLoadedProject()
+    {
+        ObjectFinder.Self.GumProjectSave = new GumProjectSave { SnapLayoutToWholePixels = true };
+        GraphicalUiElement element = new GraphicalUiElement(new InvisibleRenderable()) { Width = 10.4f };
+
+        string? error = new ScreenshotRequest { ProjectPath = "", ElementName = "Panel", OutputPath = "" }.ApplyVariableOverrides(new ComponentSave { Name = "Panel" }, element);
+
+        error.ShouldBeNull();
+        element.AbsoluteWidth.ShouldBe(10);
     }
 
     // How a tool or runtime older than a setting reads a file that has it.

@@ -129,6 +129,46 @@ public partial class WireframeObjectManager : IWireframeObjectManager
         AllIpsos.Clear();
     }
 
+    private int _layoutWithoutSnappingDepth;
+
+    /// <inheritdoc/>
+    public IDisposable LayoutWithoutSnapping()
+    {
+        _layoutWithoutSnappingDepth++;
+        ApplyWholePixelSnapping();
+        return new SnappingRestorer(this);
+    }
+
+    // Lays the canvas out again only when this changes whether it snaps.
+    private void ApplyWholePixelSnapping()
+    {
+        if (RootGue != null)
+        {
+            RootGue.SnapLayoutToWholePixelsFromProject = _layoutWithoutSnappingDepth == 0 &&
+                _projectState.GumProjectSave?.SnapLayoutToWholePixels == true;
+        }
+    }
+
+    private sealed class SnappingRestorer : IDisposable
+    {
+        private WireframeObjectManager? _owner;
+
+        public SnappingRestorer(WireframeObjectManager owner)
+        {
+            _owner = owner;
+        }
+
+        public void Dispose()
+        {
+            if (_owner is { } owner)
+            {
+                _owner = null;
+                owner._layoutWithoutSnappingDepth--;
+                owner.ApplyWholePixelSnapping();
+            }
+        }
+    }
+
     public void RefreshAll(bool forceLayout, bool forceReloadTextures = false)
     {
         ElementSave? elementSave = null;
@@ -204,7 +244,7 @@ public partial class WireframeObjectManager : IWireframeObjectManager
 
                         if(RootGue != null)
                         {
-                            RootGue.SnapLayoutToWholePixelsFromProject = _projectState.GumProjectSave?.SnapLayoutToWholePixels ?? false;
+                            ApplyWholePixelSnapping();
                             ApplySelectedStateAfterCreation(RootGue, elementSave);
                             _restrictedVariableResetter?.Reset(RootGue);
 

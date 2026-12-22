@@ -23,6 +23,11 @@ public interface IResizeHandlesVisual
     float HandlesHeight { get; }
 
     /// <summary>
+    /// Fits the handle bounds to the selection's current layout.
+    /// </summary>
+    void Update();
+
+    /// <summary>
     /// Returns which resize handle (if any) is under the given world coordinates.
     /// </summary>
     ResizeSide GetSideOver(float worldX, float worldY);

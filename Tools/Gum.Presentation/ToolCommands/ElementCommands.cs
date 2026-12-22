@@ -229,6 +229,7 @@ public class ElementCommands : IElementCommands
 
     public bool MoveSelectedObjectsBy(float xToMoveBy, float yToMoveBy)
     {
+        using IDisposable unsnapped = _wireframeObjectManager.LayoutWithoutSnapping();
         bool hasChangeOccurred = false;
         // This can get called either by
         // click+drag or by nudge (and who
@@ -335,7 +336,7 @@ public class ElementCommands : IElementCommands
 
     public float ModifyVariable(string baseVariableName, float modificationAmount, InstanceSave instanceSave)
     {
-
+        using IDisposable unsnapped = _wireframeObjectManager.LayoutWithoutSnapping();
         GetCurrentValueForVariable(baseVariableName, instanceSave, out string nameWithInstance, out object? currentValueAsObject);
 
         // A value is only found while a state, and so its element, is selected. A custom state
@@ -418,7 +419,7 @@ public class ElementCommands : IElementCommands
             .Where(child => (baseVariableName == "Width" ? child.WidthUnits : child.HeightUnits) == DimensionUnitType.Ratio)
             .ToList();
 
-        float currentPixelSize = baseVariableName == "Width" ? graphicalUiElement.UnroundedAbsoluteWidth : graphicalUiElement.UnroundedAbsoluteHeight;
+        float currentPixelSize = baseVariableName == "Width" ? graphicalUiElement.AbsoluteWidth : graphicalUiElement.AbsoluteHeight;
         List<float> siblingCurrentRatios = ratioSiblings
             .Select(sibling => baseVariableName == "Width" ? sibling.Width : sibling.Height)
             .ToList();
@@ -458,6 +459,7 @@ public class ElementCommands : IElementCommands
 
     public float ModifyVariable(string baseVariableName, float modificationAmount, ElementSave elementSave)
     {
+        using IDisposable unsnapped = _wireframeObjectManager.LayoutWithoutSnapping();
         object? currentValueAsObject = GetCurrentValueForVariable(baseVariableName, null);
 
         // Selecting only a category leaves no state selected, so there is no value to move.

@@ -1071,6 +1071,7 @@ public class DragDropManager : IDragDropManager
 
     public void SetInstanceToPosition(float worldX, float worldY, InstanceSave instance, InstanceSave? parentInstance = null)
     {
+        using IDisposable unsnapped = _wireframeObjectManager.LayoutWithoutSnapping();
         var component = _selectedState.SelectedComponent;
 
         float xToSet = worldX;
