@@ -395,6 +395,32 @@ public class EditCommandTests : BaseTestClass
         (result.StandardOutput + result.StandardError).ShouldContain("\"Size\" comes from \"Hud\"; edit it there");
     }
 
+    [Theory]
+    [InlineData("""{ "op": "addCategory", "element": "Button", "name": "ButtonCategory" }""")]
+    [InlineData("""{ "op": "addCategory", "element": "IconButton", "name": "ButtonCategory" }""")]
+    [InlineData("""{ "op": "addCategory", "element": "FancyIconButton", "name": "ButtonCategory" }""")]
+    [InlineData("""{ "op": "renameCategory", "element": "FancyIconButton", "name": "Size", "newName": "ButtonCategory" }""")]
+    public void Edit_CategoryNameAlreadyTaken_NamesTheElementThatOwnsIt(string operation)
+    {
+        string projectPath = CreateEmptyProject();
+        string setup = WriteOperations("""
+            { "version": 1, "operations": [
+              { "op": "addComponent", "name": "Button" },
+              { "op": "addCategory", "element": "Button", "name": "ButtonCategory" },
+              { "op": "addComponent", "name": "IconButton", "baseType": "Button" },
+              { "op": "addComponent", "name": "FancyIconButton", "baseType": "IconButton" },
+              { "op": "addCategory", "element": "FancyIconButton", "name": "Size" }
+            ] }
+            """);
+        CliTestHelper.Run("edit", projectPath, setup).ExitCode.ShouldBe(0);
+        string operations = WriteOperations("{ \"version\": 1, \"operations\": [ " + operation + " ] }");
+
+        CliTestHelper result = CliTestHelper.Run("edit", projectPath, operations);
+
+        result.ExitCode.ShouldBe(1);
+        (result.StandardOutput + result.StandardError).ShouldContain("A category with the name \"ButtonCategory\" is already defined in \"Button\"");
+    }
+
     [Fact]
     public void Edit_InstanceTheElementLacks_QuotesBothNamesInTheError()
     {
