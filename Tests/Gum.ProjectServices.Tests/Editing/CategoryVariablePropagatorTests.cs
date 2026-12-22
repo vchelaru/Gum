@@ -122,6 +122,7 @@ public class CategoryVariablePropagatorTests : BaseTestClass
         ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
         hud.DefaultState!.SetValue("Width", 10f, "float");
         hud.DefaultState!.SetValue("Height", 10f, "float");
+        hud.DefaultState!.SetValue("X", 1f, "float");
         hud.DefaultState!.VariableLists.Add(Lines("VariableReferences", "Height = Width"));
         StateSaveCategory category = EditingTestProject.AddCategory(hud, "Size", "Normal", "Big");
         category.States[0].SetValue("Width", 300f, "float");
