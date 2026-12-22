@@ -10,7 +10,7 @@ namespace Gum.ProjectServices.Editing;
 
 /// <summary>
 /// Tells whether an edit set something in a category: it added a state, or gave a state a value it did not have.
-/// A removal, a reset, a rename and a different order of the variables do not count.
+/// A removal, an emptied list, a reset, a rename and a different order of the variables do not count.
 /// </summary>
 internal class CategoryEditDetector
 {
@@ -97,7 +97,7 @@ internal class CategoryEditDetector
         return state.Variables.Any(variable => variable.SetsValue && variable.Value != null &&
                 !(valuesBefore.TryGetValue(variable.Name, out object? value) && IsSame(value, variable.Value)) &&
                 !IsSame(_getDefaultValue(variable.Name), variable.Value)) ||
-            state.VariableLists.Any(variableList =>
+            state.VariableLists.Any(variableList => variableList.ValueAsIList is { Count: > 0 } &&
                 !(listsBefore.TryGetValue(variableList.Name, out List<object?>? items) && IsSameList(items, GetItems(variableList.ValueAsIList))) &&
                 !(_getDefaultValue(variableList.Name) is IList defaultItems && IsSameList(GetItems(defaultItems), GetItems(variableList.ValueAsIList))));
     }

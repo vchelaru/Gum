@@ -162,6 +162,76 @@ public class IncompleteCategoryScenarioTests
         NamesPerState(tree.Grid.ReadSaved(button)).ShouldBe(expected, ignoreOrder: true);
     }
 
+    // gumcli edit does the same (EditIncompleteCategoryTests.ClearedReferenceLines_StayCleared...).
+    [AvaloniaFact]
+    public void ReferenceLinesTypedAway_StayAway_AndLaterEditsKeepTheStatesValues()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave button = AddButtonWithIncompleteCategory(tree);
+        tree.Grid.TypeLinesAndApply("VariableReferences", "Height = Width");
+        tree.States.Click(tree.States.ItemFor("Looks", "Hover"));
+        tree.Grid.TypeLinesAndApply("VariableReferences", "Y = Width");
+
+        tree.Grid.TypeLinesAndApply("VariableReferences");
+        tree.Grid.TypeAndEnter("X", "30");
+        tree.Grid.TypeAndEnter("Width", "70");
+
+        AssertHoverHasNoLines(tree.Grid.ReadSaved(button), width: 70f);
+
+        tree.Undo();
+        AssertHoverHasNoLines(tree.Grid.ReadSaved(button), width: 10f);
+        tree.Undo();
+        tree.Undo();
+        tree.Grid.ReadSaved(button).Categories.Single().States[1].GetVariableListSave("VariableReferences")
+            .ShouldNotBeNull().ValueAsIList.ShouldBe(new[] { "Y = Width" });
+
+        tree.Redo();
+        tree.Redo();
+        tree.Redo();
+        AssertHoverHasNoLines(tree.Grid.ReadSaved(button), width: 70f);
+    }
+
+    // The default state's line would make Height follow Width.
+    private static void AssertHoverHasNoLines(ElementSave button, float width)
+    {
+        StateSave hover = button.Categories.Single().States[1];
+        hover.GetVariableListSave("VariableReferences").ShouldNotBeNull().ValueAsIList.Count.ShouldBe(0);
+        hover.GetValue("Width").ShouldBe(width);
+        hover.GetValue("Height").ShouldBe(50f);
+    }
+
+    [AvaloniaFact]
+    public void AddingAStateDuringAnAnimationPreview_FillsFromTheDefaultState_NotFromThePreview()
+    {
+        using AnimationEditorHarness editor = new AnimationEditorHarness();
+        ComponentSave button = editor.AddComponent("Button", "Looks", "Pressed", "Hover");
+        List<StateSave> states = button.Categories.Single().States;
+        states.ForEach(state => state.Variables.Clear());
+        button.GetDefaultStateOrThrow().SetValue("Width", 10f, "float");
+        button.GetDefaultStateOrThrow().SetValue("Height", 20f, "float");
+        states[0].SetValue("Width", 200f, "float");
+        states[1].SetValue("Width", 100f, "float");
+        states[1].SetValue("Height", 50f, "float");
+        editor.Select(button);
+        editor.AddAnimation("Blink");
+        editor.AddStateKeyframe("Looks/Pressed");
+        editor.AddStateKeyframe("Looks/Hover");
+        editor.TypeAndEnter(editor.TimelineTimeBox, "0.5");
+        editor.SelectedState.CustomCurrentStateSave.ShouldNotBeNull();
+        NamesPerState(button).ShouldBe(new[] { "Pressed.Width", "Hover.Width", "Hover.Height" }, ignoreOrder: true);
+
+        using StatesTabHarness statesTab = new StatesTabHarness(editor.ThrowIfPluginFailed);
+        editor.Dialogs.AnswerNext<AddStateDialogViewModel>(dialog => { dialog.Value = "Disabled"; return true; });
+        statesTab.ClickAddState(statesTab.ItemFor("Looks"));
+
+        ValuesPerState(button).ShouldBe(new[] { "Pressed 200 20", "Hover 100 50", "Disabled 10 20" });
+        editor.Undo();
+        NamesPerState(button).ShouldBe(new[] { "Pressed.Width", "Hover.Width", "Hover.Height" }, ignoreOrder: true);
+    }
+
+    private static List<string> ValuesPerState(ElementSave button) =>
+        button.Categories.Single().States.Select(state => $"{state.Name} {state.GetVariableSave("Width")?.Value} {state.GetVariableSave("Height")?.Value}").ToList();
+
     [AvaloniaFact]
     public void AddingAnAnimation_FillsNoGap()
     {

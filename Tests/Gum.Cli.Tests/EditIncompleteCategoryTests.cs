@@ -47,7 +47,7 @@ public class EditIncompleteCategoryTests : BaseTestClass
     }
 
     [Fact]
-    public void RemovingAllLinesOfOneState_RemovesOnlyThatList()
+    public void RemovingAllLinesOfOneState_EmptiesOnlyThatList()
     {
         string projectPath = CreateProjectWithIncompleteCategory();
         Edit(projectPath, """
@@ -60,7 +60,33 @@ public class EditIncompleteCategoryTests : BaseTestClass
 
         List<StateSave> states = LoadStates(projectPath);
         states[0].GetVariableListSave("VariableReferences")!.ValueAsIList.Count.ShouldBe(1);
-        states[1].GetVariableListSave("VariableReferences").ShouldBeNull();
+        states[1].GetVariableListSave("VariableReferences").ShouldNotBeNull().ValueAsIList.Count.ShouldBe(0);
+    }
+
+    // An edit after the clear fills the category's gaps, with the Default state's lines among them.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ClearedReferenceLines_StayCleared_AndLaterEditsKeepTheStatesValues(bool inSeparateRuns)
+    {
+        string projectPath = CreateProjectWithIncompleteCategory();
+        string[] operations =
+        {
+            """{ "op": "setVariableReferences", "element": "Button", "lines": [ "Height = Width" ] }""",
+            """{ "op": "setVariableReferences", "element": "Button", "category": "Looks", "state": "Hover", "lines": [ "Y = Width" ] }""",
+            """{ "op": "setVariableReferences", "element": "Button", "category": "Looks", "state": "Hover", "lines": [] }""",
+            """{ "op": "setVariable", "element": "Button", "category": "Looks", "state": "Hover", "name": "X", "value": 30 }""",
+            """{ "op": "setVariable", "element": "Button", "category": "Looks", "state": "Hover", "name": "Width", "value": 70 }""",
+        };
+
+        foreach (string edit in inSeparateRuns ? operations : new[] { string.Join(",", operations) })
+        {
+            Edit(projectPath, edit);
+        }
+
+        StateSave hover = LoadStates(projectPath)[1];
+        hover.GetVariableListSave("VariableReferences").ShouldNotBeNull().ValueAsIList.Count.ShouldBe(0);
+        hover.GetValue("Height").ShouldBe(50f);
     }
 
     [Fact]

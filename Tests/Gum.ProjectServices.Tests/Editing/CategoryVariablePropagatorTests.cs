@@ -95,6 +95,7 @@ public class CategoryVariablePropagatorTests : BaseTestClass
     [InlineData("rename element")]
     [InlineData("remove one variable from every state")]
     [InlineData("remove one variable from one state")]
+    [InlineData("empty the reference lines of one state")]
     [InlineData("delete instance")]
     [InlineData("reorder variables")]
     [InlineData("reorder states")]
@@ -124,6 +125,9 @@ public class CategoryVariablePropagatorTests : BaseTestClass
                 break;
             case "remove one variable from one state":
                 states[1].VariableLists.Clear();
+                break;
+            case "empty the reference lines of one state":
+                states[1].VariableLists[0].ValueAsIList.Clear();
                 break;
             case "delete instance":
                 hud.Instances.RemoveAt(0);

@@ -999,7 +999,7 @@ public partial class ProjectEditService : IProjectEditService
             instance = element.GetInstance(instanceName)
                 ?? throw new EditException($"\"{element.Name}\" has no instance named \"{instanceName}\".");
         }
-        (StateSave state, _) = GetState(element, operation);
+        (StateSave state, StateSaveCategory? category) = GetState(element, operation);
         string listName = instance == null ? "VariableReferences" : instance.Name + ".VariableReferences";
 
         List<string> lines = operation.GetProperty("lines").EnumerateArray().Select(item => item.GetString()!).ToList();
@@ -1018,19 +1018,26 @@ public partial class ProjectEditService : IProjectEditService
             throw new EditException($"line \"{badLine}\": {failure.Response.Message}");
         }
 
+        // A category's state says it has no lines with an empty list, as typing them away in the tool does: without
+        // one, a later edit would fill in the default state's lines.
+        bool keepsEmptyList = category != null && (state.GetVariableListSave(listName) != null ||
+            element.DefaultState?.GetVariableListRecursive(listName)?.ValueAsIList?.Count > 0);
         state.VariableLists.RemoveAll(item => item.Name == listName);
+        if (lines.Count > 0 || keepsEmptyList)
+        {
+            state.VariableLists.Add(new VariableListSave<string>
+            {
+                Name = listName,
+                Type = "string",
+                Value = lines,
+            });
+        }
         if (lines.Count == 0)
         {
             VariableReferenceCascade.RemoveValuesOfRemovedNestedRows(element, state, instance, listName, oldRows);
             VariableReferenceCascade.SyncPropagatedValues(element, instance, oldRows, Array.Empty<string>());
             return;
         }
-        state.VariableLists.Add(new VariableListSave<string>
-        {
-            Name = listName,
-            Type = "string",
-            Value = lines,
-        });
 
         // The same reaction the tool runs after a typed edit, without the canvas: this state, its behaviors'
         // tool-only lines, the element's other states, the elements that read this one, and references inside
