@@ -2,16 +2,17 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Gum.Bundle;
 using Gum.DataTypes;
 using Gum.DataTypes.Serialization.Json;
 using Gum.DataTypes.Variables;
 using Gum.Localization;
 using Gum.Managers;
+using GumRuntime;
 using Gum.ProjectServices.Editing;
 using Gum.StateAnimation.SaveClasses;
 using Gum.Wireframe;
-using GumRuntime;
 using RenderingLibrary.Graphics.Fonts;
 using ToolsUtilities;
 using GumxVersions = Gum.DataTypes.GumProjectSave.GumxVersions;
@@ -27,12 +28,14 @@ internal static class ProjectVersionEffects
 {
     private static readonly HashSet<string> FontTags = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Font" };
 
+    private static readonly Regex StringLiteral = new Regex("\"((?:[^\"\\\\]|\\\\.)*)\"");
+
     /// <summary>One entry for each version, by version.</summary>
     public static IReadOnlyDictionary<GumxVersions, ProjectVersionEffect> All { get; } = new Dictionary<GumxVersions, ProjectVersionEffect>
     {
         [GumxVersions.InitialVersion] = ProjectVersionEffect.ChangesNothing("it is the first version"),
         [GumxVersions.AttributeVersion] = ProjectVersionEffect.Checked(FindLinkedElements),
-        [GumxVersions.ShapeVariableExpansion] = ProjectVersionEffect.Checked(FindLinkedShapeStandards),
+        [GumxVersions.ShapeVariableExpansion] = ProjectVersionEffect.Checked(FindLinkedShapeStandards, codeSubject: "gradients"),
         [GumxVersions.LocalizeTextExpansion] = ProjectVersionEffect.ChangesNothing("the added LocalizeText is on, as a Text already behaves"),
         [GumxVersions.ColorOperationExpansion] = ProjectVersionEffect.ChangesNothing("the added ColorOperation is Modulate, as Sprite and NineSlice already draw"),
         [GumxVersions.FontCachePathHash] = ProjectVersionEffect.Checked(FindFontFileTexts, codeSubject: "fonts"),
@@ -80,27 +83,17 @@ internal static class ProjectVersionEffects
 
     private static IEnumerable<ProjectUpgradeWarning> FindFontFileTexts(GumProjectSave project)
     {
-        List<string> names = GetStrings(project)
-            .Where(item => BmfcSave.IsFontFilePath(item.Value) || HasFontFileTag(item.Value))
-            .Select(item => item.Owner)
-            .ToList();
-        if (names.Count == 0)
-        {
-            // A font reached only through a translation or a variable reference.
-            FontReferenceCollector collector = new FontReferenceCollector(instance => ObjectFinder.Self.GetElementSave(instance))
-            {
-                TranslationsOf = ProjectTranslations.CreateLookup(project)
-            };
-            names = project.AllElements
-                .Where(element => collector.Collect(project, new[] { element }).Values.Any(font => !string.IsNullOrEmpty(font.FontFile)))
-                .Select(element => element.Name)
-                .ToList();
-        }
+        Func<string, IEnumerable<string>>? translationsOf = ProjectTranslations.CreateLookup(project);
+        List<string> names = GetStrings(project).Where(UsesFontFile).Select(item => item.Owner).ToList();
         if (names.Count > 0)
         {
             yield return new ProjectUpgradeWarning("The generated files of fonts loaded from a font file get new names. Copy the new files in FontCache to your game, " +
                 "or these texts fall back to the default font", names);
         }
+
+        bool UsesFontFile(ProjectString item) =>
+            (item.Use != StringUse.Text && BmfcSave.IsFontFilePath(item.Value))
+            || (item.MayBeText && (HasFontFileTag(item.Value) || translationsOf?.Invoke(item.Value).Any(HasFontFileTag) == true));
     }
 
     private static bool HasFontFileTag(string text) =>
@@ -113,7 +106,7 @@ internal static class ProjectVersionEffects
     private static IEnumerable<ProjectUpgradeWarning> FindEffectTags(GumProjectSave project)
     {
         SortedSet<string> tags = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
-        List<string> texts = GetStrings(project).Where(item => AddEffectTags(item.Value, tags)).Select(item => item.Owner).ToList();
+        List<string> texts = GetStrings(project).Where(item => item.MayBeText && AddEffectTags(item.Value, tags)).Select(item => item.Owner).ToList();
         if (texts.Count > 0)
         {
             yield return new ProjectUpgradeWarning($"These texts use {JoinTags(tags)}, which will start animating", texts);
@@ -252,16 +245,14 @@ internal static class ProjectVersionEffects
             yield break;
         }
 
-        List<string> changing = DesignTokenReapplier.FindElementsWithTokenRows(project)
-            .SelectMany(element => element.AllStates.SelectMany(state => FindChangedVariables(project, element, state)))
-            .ToList();
+        List<string> changing = UpgradeValueComparer.FindChangedValues(project, GumxVersions.DesignTokens);
         if (changing.Count > 0)
         {
             yield return new ProjectUpgradeWarning("These variables read a design token and will take its value", changing);
         }
 
         List<string> texts = GetStrings(project)
-            .Where(item => item.Value.Contains('[') && DesignTokenReferences.IsTokenReference(item.Value))
+            .Where(item => item.MayBeText && item.Value.Contains('[') && DesignTokenReferences.IsTokenReference(item.Value))
             .Select(item => item.Owner)
             .ToList();
         if (texts.Count > 0)
@@ -270,65 +261,32 @@ internal static class ProjectVersionEffects
         }
     }
 
-    // Applies the state's rows at the old and the new version and compares. The state is put back each time.
-    private static List<string> FindChangedVariables(GumProjectSave project, ElementSave element, StateSave state)
-    {
-        Dictionary<string, object?> before = ApplyAndRestore(element, state);
-        Dictionary<string, object?> after;
-        int oldVersion = project.Version;
-        project.Version = (int)GumxVersions.DesignTokens;
-        try
-        {
-            DesignTokenResolution.Invalidate();
-            after = ApplyAndRestore(element, state);
-        }
-        finally
-        {
-            project.Version = oldVersion;
-            DesignTokenResolution.Invalidate();
-        }
-        return after
-            .Where(pair => !before.TryGetValue(pair.Key, out object? old) || !Equals(old, pair.Value))
-            .Select(pair => $"{element.Name}.{pair.Key}{DescribeState(element, state)}")
-            .ToList();
-    }
-
-    private static Dictionary<string, object?> ApplyAndRestore(ElementSave element, StateSave state)
-    {
-        List<(VariableSave Variable, object? Value, bool SetsValue)> original =
-            state.Variables.Select(variable => (variable, variable.Value, variable.SetsValue)).ToList();
-        // A row that cannot apply is reported by the real apply, not by this read.
-        ElementSaveExtensions.QuietReadDepth++;
-        try
-        {
-            element.ApplyVariableReferences(state, notifyChanges: false);
-            Dictionary<string, object?> values = new Dictionary<string, object?>();
-            foreach (VariableSave variable in state.Variables.Where(variable => variable.SetsValue))
-            {
-                values[variable.Name] = variable.Value;
-            }
-            return values;
-        }
-        finally
-        {
-            ElementSaveExtensions.QuietReadDepth--;
-            state.Variables.Clear();
-            foreach ((VariableSave variable, object? value, bool setsValue) in original)
-            {
-                variable.Value = value;
-                variable.SetsValue = setsValue;
-                state.Variables.Add(variable);
-            }
-        }
-    }
-
     #endregion
 
     #region Shared
 
-    // Every string a state sets or a variable reference line holds, with the element or instance it belongs to.
-    private static IEnumerable<(string Owner, string Value)> GetStrings(GumProjectSave project)
+    // How a game uses a string: as displayed text, as something else (a file, a font), or in a way the project does not
+    // say, such as a variable the user added.
+    private enum StringUse
     {
+        Text,
+        Other,
+        Unknown,
+    }
+
+    private readonly record struct ProjectString(string Owner, string Value, StringUse Use)
+    {
+        public bool MayBeText => Use != StringUse.Other;
+    }
+
+    // Every string a state sets or a variable reference line can give, with the element or instance it belongs to.
+    private static IEnumerable<ProjectString> GetStrings(GumProjectSave project)
+    {
+        HashSet<VariableSave> standardVariables = project.StandardElements
+            .SelectMany(standard => standard.DefaultState?.Variables ?? Enumerable.Empty<VariableSave>())
+            .Where(variable => !variable.IsCustomVariable)
+            .ToHashSet();
+
         foreach (ElementSave element in project.AllElements)
         {
             foreach (StateSave state in element.AllStates)
@@ -337,22 +295,50 @@ internal static class ProjectVersionEffects
                 {
                     if (variable.Value is string { Length: > 0 } text)
                     {
-                        yield return (DescribeOwner(element, state, variable.SourceObject), text);
+                        yield return new ProjectString(DescribeOwner(element, state, variable.SourceObject), text, GetUse(element, variable.Name));
                     }
                 }
                 foreach (VariableListSave list in state.VariableLists)
                 {
+                    string owner = DescribeOwner(element, state, list.SourceObject);
+                    bool isReferences = list.GetRootName() == "VariableReferences";
                     foreach (string line in (list.ValueAsIList ?? Array.Empty<object>()).OfType<string>())
                     {
-                        yield return (DescribeOwner(element, state, list.SourceObject), line);
+                        if (!isReferences)
+                        {
+                            yield return new ProjectString(owner, line, StringUse.Unknown);
+                        }
+                        else if (!line.StartsWith("//") && line.IndexOf('=') is int equals and > 0)
+                        {
+                            string name = line.Substring(0, equals).Trim();
+                            StringUse use = GetUse(element, string.IsNullOrEmpty(list.SourceObject) ? name : $"{list.SourceObject}.{name}");
+                            foreach (Match literal in StringLiteral.Matches(line, equals))
+                            {
+                                yield return new ProjectString(owner, literal.Groups[1].Value, use);
+                            }
+                        }
                     }
                 }
             }
+        }
+
+        StringUse GetUse(ElementSave element, string variableName)
+        {
+            VariableSave? root = element.DefaultState == null ? null : ObjectFinder.Self.GetRootVariable(variableName, element);
+            if (root == null || !standardVariables.Contains(root))
+            {
+                return StringUse.Unknown;
+            }
+            return root.Name == "Text" ? StringUse.Text : StringUse.Other;
         }
     }
 
     private static string DescribeOwner(ElementSave element, StateSave state, string? instanceName) =>
         (string.IsNullOrEmpty(instanceName) ? element.Name : $"{element.Name}.{instanceName}") + DescribeState(element, state);
+
+    /// <summary>A variable as warnings name it: its element, itself, and the state unless that is the default one.</summary>
+    public static string DescribeVariable(ElementSave element, StateSave state, string variableName) =>
+        $"{element.Name}.{variableName}{DescribeState(element, state)}";
 
     private static string DescribeState(ElementSave element, StateSave state) =>
         state == element.DefaultState ? "" : $" (state {state.Name})";

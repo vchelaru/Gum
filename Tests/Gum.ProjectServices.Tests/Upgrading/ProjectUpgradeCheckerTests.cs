@@ -1,6 +1,7 @@
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Expressions;
+using Gum.Managers;
 using Gum.ProjectServices.Upgrading;
 using Gum.StateAnimation.SaveClasses;
 using GumRuntime;
@@ -51,6 +52,19 @@ public class ProjectUpgradeCheckerTests : BaseTestClass
         _test.Project.Save(_test.FilePath, saveElements: true);
 
         _test.ReadFiles().ShouldBe(before);
+    }
+
+    [Fact]
+    public void Check_LeavesTheBuiltInDefaultStatesOnTheOpenProject()
+    {
+        AddSpacingToken();
+        _test.SaveAtVersion(11);
+        StateSave builtIn = StandardElementsManager.Self.GetDefaultStateFor("Text")!;
+        ElementSave? owner = builtIn.ParentContainer;
+
+        _checker.Check(_test.Project, GumProjectSave.NativeVersion);
+
+        builtIn.ParentContainer.ShouldBeSameAs(owner);
     }
 
     [Fact]
@@ -134,6 +148,42 @@ public class ProjectUpgradeCheckerTests : BaseTestClass
     }
 
     [Fact]
+    public void Check_AFontFileInATranslation_NamesEachInstance_AlsoBesideADirectOne()
+    {
+        _test.WriteFile("Strings.csv", "Key,English\nT_Hello,[Font=Fonts/Orbitron.ttf]Hi[/Font]\n");
+        _test.Project.LocalizationFiles.Add("Strings.csv");
+        _test.AddInstance("Greeting", "Text", "Text", "T_Hello");
+
+        CheckFrom(GumxVersions.ColorOperationExpansion).ShouldHaveSingleItem().Text.ShouldEndWith(": MainScreen.Greeting");
+
+        _test.AddInstance("Direct", "Text", "Font", "Fonts/Orbitron.ttf");
+        string warning = CheckFrom(GumxVersions.ColorOperationExpansion).ShouldHaveSingleItem().Text;
+        warning.ShouldContain("MainScreen.Greeting");
+        warning.ShouldContain("MainScreen.Direct");
+    }
+
+    [Fact]
+    public void Check_AFontFileOnlyOneBranchOfAReferenceUses_NamesTheInstance()
+    {
+        _test.AddInstance("Title", "Text", "Font", "Arial");
+        _test.Screen.DefaultState!.VariableLists.Add(new VariableListSave<string>
+        {
+            Name = "Title.VariableReferences", Type = "string",
+            Value = new List<string> { "Font = Title.Visible ? \"Arial\" : \"Fonts/Orbitron.ttf\"" }
+        });
+
+        CheckFrom(GumxVersions.ColorOperationExpansion).ShouldHaveSingleItem().Text.ShouldContain("MainScreen.Title");
+    }
+
+    [Fact]
+    public void Check_ATagInAVariableThatIsNotText_HasNoWarning()
+    {
+        _test.AddInstance("Logo", "Sprite", "SourceFile", "Art/[Wave]Logo[/Wave].png");
+
+        CheckFrom(GumxVersions.RaiseChildrenEventsExpansion).ShouldBeEmpty();
+    }
+
+    [Fact]
     public void Check_LinkedFiles_NamesThem_AndTheShapeStandards()
     {
         _test.SaveAtVersion(1);
@@ -166,7 +216,8 @@ public class ProjectUpgradeCheckerTests : BaseTestClass
     }
 
     [Theory]
-    [InlineData(GumxVersions.AttributeVersion, "Gum can't check fonts or text set in your game's code.")]
+    [InlineData(GumxVersions.AttributeVersion, "Gum can't check fonts, gradients or text set in your game's code.")]
+    [InlineData(GumxVersions.ShapeVariableExpansion, "Gum can't check fonts or text set in your game's code.")]
     [InlineData(GumxVersions.FontCachePathHash, "Gum can't check text set in your game's code.")]
     [InlineData(GumxVersions.BbCodeTextEffects, "")]
     public void Check_NotesWhatIsSetInCode_OnlyWhenAVersionItAppliesToIsCrossed(GumxVersions from, string expected)
@@ -176,13 +227,49 @@ public class ProjectUpgradeCheckerTests : BaseTestClass
         _checker.Check(_test.Project, GumProjectSave.NativeVersion).UncheckedNote.ShouldBe(expected);
     }
 
-    [Fact]
-    public void Check_ADesignTokenRow_NamesOnlyTheVariableWhoseValueChanges()
+    private void AddSpacingToken()
     {
         GumExpressionService.Initialize();
         DesignTokenResolution.Install();
         _test.WriteFile("Brand.tokens.json", """{ "spacing": { "md": { "$type": "dimension", "$value": { "value": 16, "unit": "px" } } } }""");
         _test.Project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Brand", Path = "Brand.tokens.json" });
+    }
+
+    [Fact]
+    public void Check_AVariableReadingOneThatReadsADesignToken_IsNamedToo_AndTheUpgradeChangesExactlyThose()
+    {
+        AddSpacingToken();
+        ComponentSave styles = new ComponentSave { Name = "Styles", BaseType = "Container" };
+        styles.States.Add(new StateSave { Name = "Default", ParentContainer = styles });
+        styles.DefaultState!.Variables.Add(new VariableSave { Name = "Width", Type = "float", Value = 5f, SetsValue = true });
+        styles.DefaultState.VariableLists.Add(new VariableListSave<string>
+        {
+            Name = "VariableReferences", Type = "string", Value = new List<string> { "Width = {Brand:spacing.md}" }
+        });
+        _test.Project.Components.Add(styles);
+        _test.Project.ComponentReferences.Add(new ElementReference { Name = "Styles", ElementType = ElementType.Component });
+        _test.Screen.Instances.Add(new InstanceSave { Name = "Reader", BaseType = "Container", ParentContainer = _test.Screen });
+        _test.Screen.DefaultState!.Variables.Add(new VariableSave { Name = "Reader.Width", Type = "float", Value = 5f, SetsValue = true });
+        _test.Screen.DefaultState.VariableLists.Add(new VariableListSave<string>
+        {
+            Name = "Reader.VariableReferences", Type = "string", Value = new List<string> { "Width = Components/Styles.Width" }
+        });
+
+        string warning = CheckFrom(GumxVersions.ExplicitAnimationFileReferences).ShouldHaveSingleItem().Text;
+
+        warning.ShouldContain("Styles.Width");
+        warning.ShouldContain("MainScreen.Reader.Width");
+        styles.DefaultState.GetValue("Width").ShouldBe(5f);
+        UpgradeTestProject.CreateUpgrader().Upgrade(_test.FilePath, GumProjectSave.NativeVersion).ShouldBeNull();
+        GumProjectSave upgraded = GumProjectSave.Load(_test.FilePath, out _)!;
+        upgraded.Components.Single().DefaultState!.GetValue("Width").ShouldBe(16f);
+        upgraded.Screens.Single().DefaultState!.GetValue("Reader.Width").ShouldBe(16f);
+    }
+
+    [Fact]
+    public void Check_ADesignTokenRow_NamesOnlyTheVariableWhoseValueChanges()
+    {
+        AddSpacingToken();
         foreach ((string name, float width) in new[] { ("Changing", 5f), ("Same", 16f) })
         {
             _test.Screen.Instances.Add(new InstanceSave { Name = name, BaseType = "Container", ParentContainer = _test.Screen });

@@ -19,7 +19,7 @@ A **brand-new project** is the opposite case — it seeds the latest standard-el
 
 ### Every new version declares what it changes in a game
 
-Add an entry to `ProjectVersionEffects` (`Tools/Gum.ProjectServices/Upgrading/`): a check that names what changes in a project, or the reason nothing does. Keep the old look in the upgrade itself when it can be kept, and warn only about the rest. `ProjectVersionEffectsTests` fails without the entry, and the `*ProjectUpgradeTests` pixel tests compare drawing before and after from every older version.
+Add an entry to `ProjectVersionEffects` (`Tools/Gum.ProjectServices/Upgrading/`): a check that names what changes in a project, or the reason nothing does. Keep the old look in the upgrade itself when it can be kept, and warn only about the rest. When the upgrade rewrites saved values, list them with `UpgradeValueComparer`, which upgrades a copy, so the warning cannot miss one. `ProjectVersionEffectsTests` fails without the entry, and the `*ProjectUpgradeTests` pixel tests compare drawing before and after from every older version.
 
 ### Where an upgrade step goes
 

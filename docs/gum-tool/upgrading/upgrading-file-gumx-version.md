@@ -86,6 +86,8 @@ This version unlocks the expanded **Circle** and **Rectangle** shape variables ‚
 
 At version 3, outlines of **Circle** and **Rectangle** are 2 pixels wide by default and take their color from the stroke color variables. **Upgrade Project** and gumcli keep your old 1 pixel outline and its color. If you change the version number by hand, set `Stroke Width` and the stroke color on both standard elements yourself.
 
+If your game's code turns on a gradient for a **Circle** or **Rectangle** from your project, set the gradient's colors, positions and radii in code too. At version 3 they start from the values on the standard elements.
+
 Unlike Version 2, which is a real XML-format change requiring a **File** -> **Save All** to rewrite every file, Version 3 uses the **same XML format** as Version 2. The version bump exists only to unlock the new variable surface and to make older tool builds refuse the file rather than silently dropping the new variables on the next save. There is no format conversion.
 
 ‚ùóBe sure that your entire team is using the new version of Gum (2026 May or later) before making this upgrade. As with Version 2, mixing tool versions across a team can produce a "hybrid" file which can break a project.
