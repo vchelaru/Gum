@@ -272,7 +272,7 @@
       <Value xsi:type="xsd:int">180</Value>
     </Variable>
     <Variable Type="string" Name="TextInstance.Text" SetsValue="true">
-      <Value xsi:type="xsd:string">Selected Item</Value>
+      <Value xsi:type="xsd:string">(Sample Item)</Value>
     </Variable>
     <Variable Type="bool" Name="TextInstance.UseCustomFont" SetsValue="true">
       <Value xsi:type="xsd:boolean">false</Value>
