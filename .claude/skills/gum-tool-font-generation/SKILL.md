@@ -99,6 +99,8 @@ All font generation now routes through `HeadlessFontGenerationService`. There ar
 
 **Bulk (tool-only):** `CreateAllMissingFontFiles` scans the entire project on load or "regenerate fonts" and generates all missing font files in parallel.
 
+**Failed fonts are remembered twice**, by `HeadlessFontGenerationService` and by the canvas (`_knownUnresolvableFontKeys`). Anything that can make a failed font work calls `IFontManager.ForgetFailedFonts`, which clears both; clearing only one leaves the text on the default font.
+
 **BBCode runs.** The tool generates fonts for BBCode runs when the wireframe draws a Text: `ApplyFontVariables` resolves each run's font stack and calls `IFontManager.CreateFontIfNecessary`. The bulk collection (`FontReferenceCollector`, `CollectRequiredFonts`, `gumcli fonts`) replays the same stack model through the shared helper `BbCodeFontStacks` (`GumRuntime/BbCodeFontStacks.cs`), seeded from the Text's own font, over every state's Text value. A change to which tags affect the font goes in that helper so both paths change together.
 
 Both delegate to `HeadlessFontGenerationService`. Legacy `IRuntimeFontService`, `GenerateMissingFontsForReferencingElements`, and the embedded bmfont.exe in RenderingLibrary have been removed.

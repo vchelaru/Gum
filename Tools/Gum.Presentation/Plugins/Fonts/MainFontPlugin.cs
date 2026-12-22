@@ -54,8 +54,12 @@ public class MainFontPlugin : CorePriorityPlugin
 
     }
 
-    private void HandleProjectLoaded(GumProjectSave save) =>
+    private void HandleProjectLoaded(GumProjectSave save)
+    {
+        // Runs before the canvas shows the project: this is a priority plugin.
+        _fontManager.ForgetFailedFonts();
         _fontCacheLogic.ScheduleMissingFontCreationForLoadedProject();
+    }
 
     private void HandleClearFontCache()
     {

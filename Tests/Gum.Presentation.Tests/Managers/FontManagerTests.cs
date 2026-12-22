@@ -114,6 +114,19 @@ public class FontManagerTests : BaseTestClass
     }
 
     [Fact]
+    public void DeleteFontCacheFolder_LetsFailedFontsBeTriedAgain_EvenWhenTheFolderCannotBeCleared()
+    {
+        int notified = 0;
+        _fontManager.FailedFontsForgotten += () => notified++;
+        _fileCommandsMock.Setup(f => f.ClearDirectoryContents(It.IsAny<FilePath>())).Throws(new System.IO.IOException("a file is in use"));
+
+        Should.Throw<System.IO.IOException>(() => _fontManager.DeleteFontCacheFolder());
+
+        _headlessServiceMock.Verify(s => s.ForgetFailedFonts(), Times.Once);
+        notified.ShouldBe(1, "the canvas keeps its own list");
+    }
+
+    [Fact]
     public void GenerateMissingFontsForReferencingElements_ShouldDelegateToHeadlessService()
     {
         GumProjectSave gumProject = new GumProjectSave();

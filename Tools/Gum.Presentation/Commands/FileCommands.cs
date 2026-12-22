@@ -345,6 +345,7 @@ public class FileCommands : IFileCommands
         // What a plugin fills in while the project opens is written by the next real save (#5412).
         if (_projectManager.IsNotifyingProjectLoad)
         {
+            LogProjectSave("skipped, the project is still opening");
             return false;
         }
         // A successful save clears the mark (ProjectManager.SaveProject).
@@ -357,7 +358,16 @@ public class FileCommands : IFileCommands
             ForceSaveProject(forceSaveContainedElements);
             return true;
         }
+        LogProjectSave(_projectManager.AutoSave ? "skipped, the project loaded with errors" : "skipped, Auto Save is off");
         return false;
+    }
+
+    private void LogProjectSave(string outcome)
+    {
+        if (ToolLog.IsEnabled)
+        {
+            ToolLog.Write("project.save", detail: $"{outcome}: {_projectState.GumProjectSave?.FullFileName ?? "(never saved)"}");
+        }
     }
 
     public void ForceSaveProject(bool forceSaveContainedElements = false)
@@ -369,6 +379,7 @@ public class FileCommands : IFileCommands
         }
 
         var succeeded = _projectManager.SaveProject(forceSaveContainedElements);
+        LogProjectSave(succeeded ? "saved" : "failed or canceled");
 
         if (string.IsNullOrEmpty(_projectState.GumProjectSave?.FullFileName))
         {
