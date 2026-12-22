@@ -122,14 +122,6 @@ public class FullyInCodeDerivedChildOrderTests : GeneratedFormsConstructionHarne
         return codegen.StandardOutput;
     }
 
-    // Legacy runtime constructors have optional parameters.
-    private static object ConstructWithDefaults(Assembly generated, string className)
-    {
-        ConstructorInfo constructor = TypeNamed(generated, className).GetConstructors()
-            .First(item => item.GetParameters().All(parameter => parameter.IsOptional));
-        return constructor.Invoke(constructor.GetParameters().Select(parameter => parameter.DefaultValue).ToArray());
-    }
-
     [Fact]
     public void FullyInCode_HandWrittenCodeThatCallsAndOverridesAssignParents_CompilesAndRuns()
     {
