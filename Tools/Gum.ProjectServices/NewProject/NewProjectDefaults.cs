@@ -63,6 +63,7 @@ internal static class NewProjectDefaults
         Set(project.SnapToGrid, defaults.SnapToGrid, v => project.SnapToGrid = v);
         Set(project.GridSize, defaults.GridSize, v => project.GridSize = v);
         Set(project.TextureFilter, defaults.TextureFilter, v => project.TextureFilter = v);
+        Set(project.SnapLayoutToWholePixels, defaults.SnapLayoutToWholePixels, v => project.SnapLayoutToWholePixels = v);
         Set(project.RestrictToUnitValues, defaults.RestrictToUnitValues, v => project.RestrictToUnitValues = v);
 
         return changed;

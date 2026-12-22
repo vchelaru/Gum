@@ -40,6 +40,13 @@ public interface IWireframeObjectManager
     InstanceSave? GetInstance(IRenderableIpso representation, ElementSave? instanceContainer,
         string prefix, InstanceFetchType fetchType, List<ElementWithState> elementStack);
 
+    /// <summary>
+    /// Lays the canvas out without the project's whole-pixel rounding until the result is disposed. Code that works
+    /// out a value to save from the canvas objects reads them inside this, so the setting never changes what is
+    /// saved. Calls can nest, and nothing is laid out again when the project does not snap.
+    /// </summary>
+    IDisposable LayoutWithoutSnapping();
+
     bool IsRepresentation(IPositionedSizedObject ipso);
 
     /// <summary>

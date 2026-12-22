@@ -9,6 +9,7 @@ using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.Services;
 using Gum.ToolStates;
 using Gum.Undo;
+using Gum.Wireframe;
 using System;
 using System.Collections.Generic;
 using CommunityToolkit.Mvvm.Messaging;
@@ -71,7 +72,8 @@ public abstract class TextureCoordinatePluginBase : PluginBase, IRecipient<UiBas
         IFileWatchManager fileWatchManager,
         IMessenger messenger,
         IThemingService themingService,
-        IPluginManager? pluginManager = null)
+        IPluginManager? pluginManager = null,
+        IWireframeObjectManager? wireframeObjectManager = null)
     {
         _selectedState = selectedState;
         _wireframeCommands = wireframeCommands;
@@ -88,7 +90,8 @@ public abstract class TextureCoordinatePluginBase : PluginBase, IRecipient<UiBas
             new CameraScrollBarBinder(new ScrollBarLogic()),
             messenger,
             themingService,
-            pluginManager);
+            pluginManager,
+            wireframeObjectManager);
 
         _viewModel = new (
             projectManager,

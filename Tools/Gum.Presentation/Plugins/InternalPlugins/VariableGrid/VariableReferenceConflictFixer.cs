@@ -77,6 +77,7 @@ public class VariableReferenceConflictFixer : IVariableReferenceConflictFixer
         object? oldValue = state.GetValue(conflict.VariableName);
         if (conflict.ReferenceLine != null)
         {
+            using IDisposable unsnapped = _wireframeObjectManager.LayoutWithoutSnapping();
             // The same per-row step ApplyVariableReferences runs, limited to the row the user confirmed.
             ElementSaveExtensions.ApplyVariableReferencesOnSpecificOwner(
                 instance, conflict.ReferenceLine, state, _wireframeObjectManager.GetRepresentation(element));

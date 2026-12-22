@@ -204,6 +204,39 @@ public class ScreenshotScaleAndOverrideTests : BaseTestClass
         result.StandardError.ShouldContain("Invalid --set value 'Width'");
     }
 
+    // #9455: with the project's whole-pixel layout on, 10.6 draws exactly as 11 does.
+    [Fact]
+    public void ScreenshotAndSvg_WithWholePixelLayoutInTheProject_DrawOnWholePixels()
+    {
+        string projectPath = CreatePanelProject(withReference: false);
+        (byte[] Png, string Svg) whole = RenderPanelAt(projectPath, "11", snap: "false");
+        (byte[] Png, string Svg) fractional = RenderPanelAt(projectPath, "10.6", snap: "false");
+        (byte[] Png, string Svg) snapped = RenderPanelAt(projectPath, "10.6", snap: "true");
+
+        fractional.Png.ShouldNotBe(whole.Png);
+        fractional.Svg.ShouldNotBe(whole.Svg);
+        snapped.Png.ShouldBe(whole.Png);
+        snapped.Svg.ShouldBe(whole.Svg);
+    }
+
+    private (byte[] Png, string Svg) RenderPanelAt(string projectPath, string x, string snap)
+    {
+        string operations = Path.Combine(TempDirectory, "ops.json");
+        File.WriteAllText(operations, "{ \"version\": 1, \"operations\": [ "
+            + "{ \"op\": \"setVariable\", \"element\": \"Screen\", \"name\": \"Panel.X\", \"value\": " + x + " }, "
+            + "{ \"op\": \"setProjectProperty\", \"name\": \"SnapLayoutToWholePixels\", \"value\": " + snap + " } ] }");
+        CliTestHelper.Run("edit", projectPath, operations).ExitCode.ShouldBe(0);
+        GumCliProcess png = RenderWithSets(projectPath, "Screen", out SKBitmap bitmap);
+        using (bitmap)
+        {
+            png.ExitCode.ShouldBe(0, png.StandardError);
+            string svgPath = Path.Combine(TempDirectory, "Render.svg");
+            GumCliProcess svg = GumCliProcess.Run(TempDirectory, "svg", projectPath, "Screen", "--output", svgPath);
+            svg.ExitCode.ShouldBe(0, svg.StandardError);
+            return (bitmap.Bytes, File.ReadAllText(svgPath));
+        }
+    }
+
     private GumCliProcess RenderWithSets(string projectPath, string element, out SKBitmap bitmap, params string[] sets)
     {
         string outputPath = Path.Combine(TempDirectory, "Render.png");

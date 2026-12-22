@@ -31,6 +31,13 @@ public class ProjectPropertiesViewModel : ViewModel
         set => Set(value);
     }
 
+    /// <summary>Whether layout rounds to whole pixels, on the canvas and in the game.</summary>
+    public bool SnapLayoutToWholePixels
+    {
+        get => Get<bool>();
+        set => Set(value);
+    }
+
     public bool ShowCanvasOutline
     {
         get => Get<bool>();
@@ -198,6 +205,7 @@ public class ProjectPropertiesViewModel : ViewModel
             {
                 TextureFilter = TextureFilter.Point;
             }
+            SnapLayoutToWholePixels = gumProject.SnapLayoutToWholePixels;
             ShowCanvasOutline = gumProject.ShowCanvasOutline;
             ShowCheckerBackground = gumProject.ShowCheckerBackground;
 
@@ -240,6 +248,7 @@ public class ProjectPropertiesViewModel : ViewModel
 
 
         this.gumProject.TextureFilter = TextureFilter.ToString();
+        this.gumProject.SnapLayoutToWholePixels = SnapLayoutToWholePixels;
         this.gumProject.RestrictToUnitValues = RestrictToUnitValues;
         this.gumProject.DefaultCanvasHeight = CanvasHeight;
         this.gumProject.DefaultCanvasWidth = CanvasWidth;

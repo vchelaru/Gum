@@ -337,6 +337,8 @@ public class GrabbedState
 
     private void RecordInitialPositions(StateSave selectedStateSave)
     {
+        using IDisposable unsnapped = _wireframeObjectManager.LayoutWithoutSnapping();
+
         InstancePositions.Clear();
         InstanceSizes.Clear();
 

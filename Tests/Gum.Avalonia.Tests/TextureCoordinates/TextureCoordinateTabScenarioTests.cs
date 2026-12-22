@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Gum.DataTypes;
+using Gum.DataTypes.Variables;
 using Gum.Avalonia.Shell;
 using Gum.Dialogs;
 using Gum.Managers;
@@ -60,6 +61,43 @@ public class TextureCoordinateTabScenarioTests
             tab.Canvas.RectangleSelector!.Left.ShouldBe(32, "the region follows the undo");
 
             tab.Editor.AssertOracles();
+        });
+    }
+
+    [Fact]
+    public void DraggingADimensionsBasedRegion_SavesTheSameSizeWithAndWithoutWholePixelLayout()
+    {
+        OnTab(tab =>
+        {
+            string atlas = tab.AddTextureFile("Atlas.png");
+
+            object? unsnapped = SavedWidthAfterDrag("Unsnapped", snap: false);
+            object? snapped = SavedWidthAfterDrag("Snapped", snap: true);
+
+            unsnapped.ShouldBe(161);
+            snapped.ShouldBe(unsnapped);
+
+            object? SavedWidthAfterDrag(string componentName, bool snap)
+            {
+                tab.Project.Project.SnapLayoutToWholePixels = snap;
+                ComponentSave component = tab.Project.AddComponent(componentName);
+                InstanceSave icon = tab.AddSprite(component, "Icon", atlas, left: 32, top: 32, width: 64, height: 64);
+                StateSave state = component.DefaultState!;
+                state.SetValue("Icon.TextureAddress", TextureAddress.DimensionsBased, nameof(TextureAddress));
+                state.SetValue("Icon.TextureWidthScale", .5f, "float");
+                state.SetValue("Icon.TextureHeightScale", .5f, "float");
+                state.SetValue("Icon.WidthUnits", DimensionUnitType.Absolute, nameof(DimensionUnitType));
+                state.SetValue("Icon.HeightUnits", DimensionUnitType.Absolute, nameof(DimensionUnitType));
+                state.SetValue("Icon.Width", 80.4f, "float");
+                state.SetValue("Icon.Height", 80.4f, "float");
+                tab.Editor.Wireframe.RefreshAll(forceLayout: true);
+                tab.Select(icon);
+
+                tab.Drag(tab.WindowPointOf(64, 64), tab.WindowPointOf(84, 64));
+
+                tab.Editor.SavedValue(component, "Icon.TextureLeft").ShouldBe(52, tab.Describe());
+                return tab.Editor.SavedValue(component, "Icon.TextureWidth");
+            }
         });
     }
 

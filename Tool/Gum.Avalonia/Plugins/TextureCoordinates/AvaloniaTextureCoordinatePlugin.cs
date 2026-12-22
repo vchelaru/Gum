@@ -11,6 +11,7 @@ using Gum.Plugins.BaseClasses;
 using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.ToolStates;
 using Gum.Undo;
+using Gum.Wireframe;
 using TextureCoordinateSelectionPlugin;
 using TextureCoordinateSelectionPlugin.Views;
 
@@ -42,9 +43,10 @@ public class AvaloniaTextureCoordinatePlugin : TextureCoordinatePluginBase
         IThemingService themingService,
         ICanvasRedrawScheduler canvasRedrawScheduler,
         IPluginManager pluginManager,
+        IWireframeObjectManager wireframeObjectManager,
         CanvasRenderErrorReporter canvasRenderErrorReporter)
         : base(selectedState, wireframeCommands, undoManager, guiCommands, fileCommands, setVariableLogic,
-            tabManager, hotkeyManager, projectManager, fileWatchManager, messenger, themingService, pluginManager)
+            tabManager, hotkeyManager, projectManager, fileWatchManager, messenger, themingService, pluginManager, wireframeObjectManager)
     {
         _canvasRedrawScheduler = canvasRedrawScheduler;
         _canvasRenderErrorReporter = canvasRenderErrorReporter;

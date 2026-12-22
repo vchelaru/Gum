@@ -394,6 +394,45 @@ public class DisplayPropertiesScenarioTests
     }
 
     [Fact]
+    public void SnapLayoutToWholePixels_ClickedOnAndOffInTheTab_MovesACenteredPanelOnTheCanvas_AndChangesNoSavedValue()
+    {
+        OnCanvas(canvas =>
+        {
+            ComponentSave button = canvas.Project.AddComponent("Button");
+            canvas.AddInstance(button, "Panel", "Container", x: 0, y: 0, width: 200, height: 59);
+            using (canvas.Project.UndoManager.RequestLock(button))
+            {
+                button.DefaultState!.SetValue("Panel.YUnits", PositionUnitType.PixelsFromCenterY, nameof(PositionUnitType));
+                button.DefaultState!.SetValue("Panel.YOrigin", VerticalAlignment.Center, nameof(VerticalAlignment));
+                button.DefaultState!.SetValue("Height", 360f, "float");
+            }
+            canvas.Tree.SaveAll();
+            canvas.Tree.Click(canvas.Tree.NodeFor(button));
+            canvas.Wireframe.RefreshAll(forceLayout: true);
+            float ShownTop() => canvas.Wireframe.GetRepresentation(button.GetInstance("Panel")!)!.AbsoluteTop;
+            ShownTop().ShouldBe(150.5f);
+            string elementPath = Directory.EnumerateFiles(canvas.Project.ProjectFolder, "Button.*", SearchOption.AllDirectories)
+                .Single(path => path.EndsWith(".gucx") || path.EndsWith(".gucj"));
+            string savedElement = File.ReadAllText(elementPath);
+            using ProjectPropertiesTab properties = new ProjectPropertiesTab(canvas.Tree);
+
+            properties.ClickCheckBox("SnapLayoutToWholePixels");
+            canvas.Frame();
+            ShownTop().ShouldBe(151f);
+            SavedProject(canvas.Tree).SnapLayoutToWholePixels.ShouldBeTrue();
+
+            properties.ClickCheckBox("SnapLayoutToWholePixels");
+            canvas.Frame();
+            ShownTop().ShouldBe(150.5f);
+            SavedProject(canvas.Tree).SnapLayoutToWholePixels.ShouldBeFalse();
+            canvas.Tree.SaveAll();
+            File.ReadAllText(elementPath).ShouldBe(savedElement);
+
+            canvas.AssertOracles();
+        });
+    }
+
+    [Fact]
     [Trait("Feature", "PROP-003")]
     [Trait("Feature", "PROP-004")]
     [Trait("Feature", "PROP-005")]
