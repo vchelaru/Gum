@@ -32,6 +32,8 @@ public class GumxSourceService : IGumxSourceService
         if (gps != null)
         {
             FixEnumerationsOnAllElements(gps);
+            // As the project load does, or a unit stored with another type looks like a difference.
+            UnitVariableTypes.UseDeclaredTypes(gps);
         }
 
         return gps;

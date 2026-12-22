@@ -1279,7 +1279,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                 }
             });
         }
-        else if (variable.Type != behaviorVariable.Type)
+        else if (!UnitVariableTypes.MeetsRequirement(behaviorVariable.Type, variable.Type))
         {
             errors.Add(new ErrorResult
             {

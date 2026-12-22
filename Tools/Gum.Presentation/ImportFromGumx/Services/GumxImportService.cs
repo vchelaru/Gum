@@ -910,6 +910,7 @@ public class GumxImportService : IGumxImportService
                 {
                     state.FixEnumerations();
                 }
+                UnitVariableTypes.UseDeclaredTypes(element);
             }
             return element;
         }

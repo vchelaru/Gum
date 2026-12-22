@@ -454,7 +454,7 @@ public class RenameReferenceApplier : IRenameReferenceApplier
                     (variable.ExposedAsName == oldName && renameExposedName))
                 {
                     variable.Name = newName;
-                    if (variable.Type != type)
+                    if (variable.Type != type && !UnitVariableTypes.AreUnitTypes(variable.Type, type))
                     {
                         variable.Type = type;
                         variable.Value = null;

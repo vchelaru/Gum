@@ -4,8 +4,10 @@ using System.IO;
 using System.Linq;
 using Gum.Converters;
 using Gum.DataTypes;
+using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
+using Gum.ProjectServices.Editing;
 using Shouldly;
 
 namespace Gum.ProjectServices.Tests;
@@ -150,6 +152,71 @@ public class UnitVariableTypesTests : BaseTestClass
         loaded.Components.Single().DefaultState!.GetVariableSave("Panel.YUnits")!.Value.ShouldBe(PositionUnitType.PixelsFromBottom);
         File.ReadAllText(componentPath).ShouldBe(withGeneral);
     }
+
+    // A behavior keeps the type it requires, so a component whose variable got its declared type must still satisfy it.
+    [Theory]
+    [InlineData("Panel.YUnits", General, General, false)]
+    [InlineData("Panel.YUnits", Position, General, false)]
+    [InlineData("Panel.WidthUnits", General, General, false)]
+    [InlineData("Panel.YUnits", General, "Gum.Converters.GeneralUnitType", false)]
+    [InlineData("Panel.YUnits", General, Position, false)]
+    [InlineData("Panel.XUnits", Position, nameof(DimensionUnitType), true)]
+    [InlineData("Panel.X", "float", General, true)]
+    public void BehaviorRequiringAUnitType_ReportsOnlyAnotherKindOfVariable(
+        string name, string storedType, string requiredType, bool isError)
+    {
+        VariableSave exposed = AddToHud(name, storedType, 1);
+        exposed.ExposedAsName = "Exposed";
+        RequireOnHud("Exposed", requiredType);
+
+        Project.Initialize();
+
+        HudErrorCodes().Contains("GUM0033").ShouldBe(isError);
+    }
+
+    [Fact]
+    public void BehaviorRequiringPositionUnits_StillReportsACustomGeneralVariable()
+    {
+        AddToHud("MyUnits", General, 1).IsCustomVariable = true;
+        RequireOnHud("MyUnits", Position);
+
+        Project.Initialize();
+
+        HudErrorCodes().ShouldContain("GUM0033");
+    }
+
+    [Fact]
+    public void RenameExposedUnits_KeepsAStateValueWithNoCounterpart()
+    {
+        VariableSave exposed = AddToHud("Panel.XUnits", General, (int)GeneralUnitType.PixelsFromLarge);
+        exposed.ExposedAsName = "PanelUnits";
+        ComponentSave screenPart = new ComponentSave { Name = "Outer", BaseType = "Container" };
+        screenPart.States.Add(new StateSave { Name = "Default" });
+        screenPart.Instances.Add(new InstanceSave { Name = "HudInstance", BaseType = "Hud" });
+        VariableSave onInstance = Stored("HudInstance.PanelUnits", General, (int)GeneralUnitType.PercentageOfFile);
+        screenPart.DefaultState!.Variables.Add(onInstance);
+        Project.Components.Add(screenPart);
+        Project.Initialize();
+
+        new RenameReferenceApplier().RenameVariableInElement(
+            screenPart, "HudInstance.PanelUnits", "HudInstance.Units", exposed.Type, renameExposedName: false);
+
+        onInstance.Name.ShouldBe("HudInstance.Units");
+        onInstance.Value.ShouldBe(GeneralUnitType.PercentageOfFile);
+        onInstance.Type.ShouldBe(General);
+    }
+
+    private void RequireOnHud(string variableName, string type)
+    {
+        BehaviorSave behavior = new BehaviorSave { Name = "HudBehavior" };
+        behavior.RequiredVariables.Variables.Add(new VariableSave { Name = variableName, Type = type });
+        Project.Behaviors.Add(behavior);
+        Project.Components.Single().Behaviors.Add(new ElementBehaviorReference { BehaviorName = behavior.Name });
+    }
+
+    private List<string> HudErrorCodes() =>
+        new HeadlessErrorChecker(new DefaultTypeResolver()).GetErrorsFor(Project.Components.Single(), Project)
+            .Select(error => error.Code).ToList();
 
     private VariableSave AddToHud(string name, string type, int value)
     {

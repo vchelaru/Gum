@@ -163,6 +163,35 @@ public class PropertyGridManagerTests
         sut.VariableViewModel.HasErrors.ShouldBeFalse();
     }
 
+    // #9510: loading gives the component's variable its declared type; the behavior keeps the type it requires.
+    [Theory]
+    [InlineData("PositionUnitType", false)]
+    [InlineData("float", true)]
+    public void RefreshEntireGrid_BehaviorRequiringGeneralUnits_ReportsOnlyAnotherKindOfVariable(string type, bool hasErrors)
+    {
+        PropertyGridManager sut = _mocker.CreateInstance<PropertyGridManager>();
+        sut.InitializeEarly();
+        BehaviorSave behavior = new BehaviorSave { Name = "Clickable" };
+        behavior.RequiredVariables.Variables.Add(new VariableSave { Name = "PanelUnits", Type = "GeneralUnitType" });
+        GumProjectSave project = new GumProjectSave();
+        project.Behaviors.Add(behavior);
+        ComponentSave component = new ComponentSave { Name = "Button" };
+        component.States.Add(new StateSave { Name = "Default", ParentContainer = component });
+        component.DefaultState!.Variables.Add(new VariableSave { Name = "Panel.YUnits", ExposedAsName = "PanelUnits", Type = type });
+        component.Behaviors.Add(new ElementBehaviorReference { BehaviorName = "Clickable" });
+        _mocker.GetMock<IProjectState>().SetupGet(state => state.GumProjectSave).Returns(project);
+        _mocker.GetMock<IStateEditingIndicatorService>()
+            .Setup(service => service.GetInfo())
+            .Returns(new StateEditingIndicatorInfo(HasStateInformation: false, StateInformation: null, StateBackground: default));
+        Mock<ISelectedState> selectedState = _mocker.GetMock<ISelectedState>();
+        selectedState.SetupGet(state => state.SelectedInstances).Returns(new List<InstanceSave>());
+        selectedState.SetupGet(state => state.SelectedElement).Returns(component);
+
+        sut.RefreshEntireGrid(force: true);
+
+        sut.VariableViewModel.HasErrors.ShouldBe(hasErrors);
+    }
+
     [Fact]
     public void RefreshEntireGrid_SelectedBehavior_MakeDefaultOnTheDefaultImplementationRowClearsTheValue()
     {

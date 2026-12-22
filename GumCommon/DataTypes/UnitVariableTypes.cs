@@ -95,6 +95,19 @@ internal static class UnitVariableTypes
         }
     }
 
+    /// <summary>
+    /// Whether a variable of <paramref name="type"/> is what a behavior that requires <paramref name="requiredType"/>
+    /// asks for. <see cref="GeneralUnitType"/> has every unit, so a units variable with its own declared type meets it.
+    /// </summary>
+    public static bool MeetsRequirement(string? requiredType, string? type) =>
+        type == requiredType || (GetUnitType(requiredType) == typeof(GeneralUnitType) && GetUnitType(type) != null);
+
+    /// <summary>
+    /// Whether both are unit types. Entries of one units variable can differ in type, since a value the declared type
+    /// has no counterpart for keeps its stored type.
+    /// </summary>
+    public static bool AreUnitTypes(string? first, string? second) => GetUnitType(first) != null && GetUnitType(second) != null;
+
     private static Type? GetUnitType(string? typeName) => typeName switch
     {
         "PositionUnitType" or "Gum.Managers.PositionUnitType" => typeof(PositionUnitType),

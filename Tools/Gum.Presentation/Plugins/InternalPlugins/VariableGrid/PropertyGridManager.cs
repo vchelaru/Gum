@@ -873,7 +873,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
                         bool existsInComponent = asComponent.GetDefaultStateOrThrow().Variables
                             .Any(item =>
                                 (item.Name == requiredVariable.Name || item.ExposedAsName == requiredVariable.Name) &&
-                                item.Type == requiredVariable.Type);
+                                UnitVariableTypes.MeetsRequirement(requiredVariable.Type, item.Type));
 
                         if(!existsInComponent)
                         {
