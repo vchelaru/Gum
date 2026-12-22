@@ -1221,6 +1221,8 @@ public class Text : IVisible, IRenderableIpso,
     void IWrappedText.SetLastLineEllipsis(int ellipsisStartIndex, int styleSourceIndex) =>
         _styledSubstringSplitter.SetLastLineEllipsis(ellipsisStartIndex, styleSourceIndex);
 
+    internal int? LastLineEllipsisStart => _styledSubstringSplitter.LastLineEllipsisStart;
+
     // For the lines of WrappedText, which are drawn and measured every frame: the runs are cached until the
     // line or the inline variables change. Read-only to callers.
     internal List<StyledSubstring> GetCachedStyledSubstrings(int lineIndex, int startOfLineIndex, string lineOfText) =>
