@@ -216,6 +216,63 @@ public class GlobalSuspensionFlushTests : BaseTestClass
     }
 
     [Fact]
+    public void GumServicePair_WhileFlagIsTemporarilyCleared_OuterResumeStillLaysOut()
+    {
+        ContainerRuntime changedBefore = CreateChildOf300WideParent();
+        ContainerRuntime changedInside = CreateChildOf300WideParent();
+        ContainerRuntime changedAfter = CreateChildOf300WideParent();
+        Gum.GumService service = Gum.GumService.Default;
+
+        service.SuspendLayout();
+        changedBefore.Width = 60;
+        bool saved = GraphicalUiElement.IsAllLayoutSuspended;
+        GraphicalUiElement.IsAllLayoutSuspended = false;
+        service.SuspendLayout();
+        changedInside.Width = 70;
+        service.ResumeLayout();
+        GraphicalUiElement.IsAllLayoutSuspended.ShouldBeFalse();
+        changedInside.AbsoluteWidth.ShouldBe(70);
+        GraphicalUiElement.IsAllLayoutSuspended = saved;
+        changedBefore.Width = 65;
+        changedAfter.Width = 80;
+        changedAfter.AbsoluteWidth.ShouldBe(10);
+        service.ResumeLayout();
+
+        GraphicalUiElement.IsAllLayoutSuspended.ShouldBeFalse();
+        changedBefore.AbsoluteWidth.ShouldBe(65);
+        changedAfter.AbsoluteWidth.ShouldBe(80);
+    }
+
+    [Fact]
+    public void GumServicePair_MissedInnerResume_LayoutStaysOffUntilFlagIsCleared()
+    {
+        ContainerRuntime child = CreateChildOf300WideParent();
+        Gum.GumService service = Gum.GumService.Default;
+
+        service.SuspendLayout();
+        service.SuspendLayout();
+        service.ResumeLayout();
+
+        GraphicalUiElement.IsAllLayoutSuspended.ShouldBeTrue();
+        service.SuspendLayout();
+        child.Width = 50;
+        service.ResumeLayout();
+        GraphicalUiElement.IsAllLayoutSuspended.ShouldBeTrue();
+        child.AbsoluteWidth.ShouldBe(10);
+
+        GraphicalUiElement.IsAllLayoutSuspended = false;
+        child.Width = 80;
+        child.AbsoluteWidth.ShouldBe(80);
+
+        // Later pairs work again.
+        service.SuspendLayout();
+        child.Width = 90;
+        child.AbsoluteWidth.ShouldBe(80);
+        service.ResumeLayout();
+        child.AbsoluteWidth.ShouldBe(90);
+    }
+
+    [Fact]
     public void GumServiceResumeLayout_WithoutSuspendLayout_ClearsFlag()
     {
         GraphicalUiElement.IsAllLayoutSuspended = true;
