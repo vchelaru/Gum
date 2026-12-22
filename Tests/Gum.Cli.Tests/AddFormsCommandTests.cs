@@ -107,6 +107,33 @@ public class AddFormsCommandTests : BaseTestClass
     }
 
     [Fact]
+    public void AddForms_WithOverwriteBehaviorsOnJsonProject_ShouldAddNewBehaviorStatesToImplementingComponent()
+    {
+        string filePath = Path.Combine(TempDirectory, "MyProject.gumj");
+        CliTestHelper.Run("new", filePath, "--template", "forms");
+        string togglePath = Path.Combine(TempDirectory, "Behaviors", "ToggleBehavior.behj");
+        Gum.DataTypes.Behaviors.BehaviorSave oldToggle = new ProjectLoader().Load(filePath).Project!
+            .Behaviors.First(b => b.Name == "ToggleBehavior");
+        oldToggle.Categories.Single().States.RemoveAll(s => s.Name.Contains("Focused"));
+        oldToggle.Save(togglePath, true);
+        string opsPath = Path.Combine(TempDirectory, "verify-9441-ops.json");
+        File.WriteAllText(opsPath, """
+            { "version": 1, "operations": [
+              { "op": "addComponent", "name": "MyToggle" },
+              { "op": "addBehavior", "element": "MyToggle", "behavior": "ToggleBehavior" } ] }
+            """);
+        CliTestHelper.Run("edit", filePath, opsPath).ExitCode.ShouldBe(0);
+
+        CliTestHelper result = CliTestHelper.Run("add-forms", filePath, "--behaviors-only", "--overwrite-behaviors");
+
+        result.ExitCode.ShouldBe(0);
+        result.StandardOutput.ShouldContain("MyToggle");
+        ComponentSave myToggle = new ProjectLoader().Load(filePath).Project!.Components.First(c => c.Name == "MyToggle");
+        myToggle.Categories.Single(c => c.Name == "ToggleCategory").States.Select(s => s.Name)
+            .ShouldContain("HighlightedFocusedOff");
+    }
+
+    [Fact]
     public void AddForms_WithOverwriteBehaviorsOnFreshThemeProject_ShouldReplaceNothing()
     {
         string filePath = Path.Combine(TempDirectory, "MyProject.gumx");

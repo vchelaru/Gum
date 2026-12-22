@@ -88,6 +88,15 @@ public static class AddFormsCommand
                 Console.WriteLine($"  {name}");
             }
 
+            if (result.ElementsGainingStates.Count > 0)
+            {
+                Console.WriteLine($"Added the replaced behaviors' new states to {result.ElementsGainingStates.Count} element(s).");
+                foreach (string name in result.ElementsGainingStates)
+                {
+                    Console.WriteLine($"  {name}");
+                }
+            }
+
             if (result.SkippedLinkedBehaviors.Count > 0)
             {
                 Console.WriteLine($"Skipped {result.SkippedLinkedBehaviors.Count} linked behavior(s) (linked file, not overwritten).");

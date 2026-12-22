@@ -105,12 +105,16 @@ public class BmFontExeFileGenerator : IFontFileGenerator
     /// Saves <paramref name="bmfcSave"/> at <paramref name="bmfcPath"/> with its font file relative to the
     /// .bmfc, so a FontCache that is committed or shipped carries no path of the machine that wrote it.
     /// <paramref name="bmfcSave"/> itself keeps its absolute font file.
+    /// A font file's face is named by the family name inside the file, because bmfont.exe finds the face by
+    /// that name and silently falls back to the system default font when the name (often the file name) has no match.
     /// </summary>
     internal static void WriteBmfc(BmfcSave bmfcSave, string bmfcPath, string bmfcTemplatePath)
     {
         string? fontFile = bmfcSave.FontFile;
+        string fontName = bmfcSave.FontName;
         if (!string.IsNullOrEmpty(fontFile) && Path.IsPathRooted(fontFile))
         {
+            bmfcSave.FontName = GetFamilyName(fontFile) ?? fontName;
             // A font on another drive has no relative path, so GetRelativePath returns it absolute.
             string bmfcDirectory = Path.GetDirectoryName(Path.GetFullPath(bmfcPath))!;
             bmfcSave.FontFile = Path.GetRelativePath(bmfcDirectory, fontFile);
@@ -122,8 +126,82 @@ public class BmFontExeFileGenerator : IFontFileGenerator
         finally
         {
             bmfcSave.FontFile = fontFile;
+            bmfcSave.FontName = fontName;
         }
     }
+
+    /// <summary>
+    /// The family GDI (and so bmfont.exe) looks the font up by: the legacy family, name ID 1, which for a
+    /// non-regular weight carries the weight ("Open Sans SemiBold"). Skia's FamilyName is the typographic
+    /// family ("Open Sans") and is only the fallback. Null when the file can't be read as a font.
+    /// </summary>
+    internal static string? GetFamilyName(string fontFile)
+    {
+        if (!File.Exists(fontFile))
+        {
+            return null;
+        }
+        using SkiaSharp.SKTypeface? typeface = SkiaSharp.SKTypeface.FromFile(fontFile);
+        if (typeface == null)
+        {
+            return null;
+        }
+        const uint nameTableTag = 0x6E616D65; // 'name'
+        string? family = typeface.TryGetTableData(nameTableTag, out byte[] nameTable)
+            ? ReadLegacyFamilyName(nameTable)
+            : null;
+        family ??= typeface.FamilyName;
+        return string.IsNullOrEmpty(family) ? null : family;
+    }
+
+    /// <summary>
+    /// Reads name ID 1 from an OpenType 'name' table, preferring the Windows (platform 3) English record,
+    /// then any Windows record, then a Macintosh (platform 1) record.
+    /// </summary>
+    private static string? ReadLegacyFamilyName(byte[] table)
+    {
+        if (table.Length < 6)
+        {
+            return null;
+        }
+        int count = ReadUInt16(table, 2);
+        int stringStorage = ReadUInt16(table, 4);
+        string? windowsAnyLanguage = null;
+        string? macintosh = null;
+        for (int i = 0; i < count; i++)
+        {
+            int record = 6 + i * 12;
+            if (record + 12 > table.Length)
+            {
+                break;
+            }
+            int platformId = ReadUInt16(table, record);
+            int languageId = ReadUInt16(table, record + 4);
+            int nameId = ReadUInt16(table, record + 6);
+            int length = ReadUInt16(table, record + 8);
+            int offset = stringStorage + ReadUInt16(table, record + 10);
+            if (nameId != 1 || offset + length > table.Length)
+            {
+                continue;
+            }
+            if (platformId == 3)
+            {
+                string name = System.Text.Encoding.BigEndianUnicode.GetString(table, offset, length);
+                if (languageId == 0x0409)
+                {
+                    return name;
+                }
+                windowsAnyLanguage ??= name;
+            }
+            else if (platformId == 1)
+            {
+                macintosh ??= System.Text.Encoding.Latin1.GetString(table, offset, length);
+            }
+        }
+        return windowsAnyLanguage ?? macintosh;
+    }
+
+    private static int ReadUInt16(byte[] data, int index) => (data[index] << 8) | data[index + 1];
 
     private const string BmFontResourceName = "Gum.ProjectServices.Libraries.bmfont.exe";
 

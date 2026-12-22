@@ -242,10 +242,12 @@ public static class GumCoreServiceCollectionExtensions
         services.AddSingleton<IElementCreationLogic, ElementCreationLogic>();
         services.AddSingleton<IInstanceCreationLogic, InstanceCreationLogic>();
         services.AddSingleton<IInheritanceSync, InheritanceSync>();
+        services.AddSingleton<IInheritedOrderNotes, InheritedOrderNotes>();
         services.AddSingleton<IStateCreationLogic, StateCreationLogic>();
         services.AddSingleton<ICategoryVariablePropagator, CategoryVariablePropagator>();
         services.AddSingleton<IStateVariableSorter, StateVariableSorter>();
         services.AddSingleton<ICustomVariableLogic, CustomVariableLogic>();
+        services.AddSingleton<IExposedNameSync, UndoableExposedNameSync>();
         services.AddSingleton<IExposeVariableLogic, ExposeVariableLogic>();
         services.AddSingleton<IVariableOverrideRemover, VariableOverrideRemover>();
         services.AddSingleton<IInstanceRemovalLogic, InstanceRemovalLogic>();

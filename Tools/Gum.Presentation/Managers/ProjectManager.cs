@@ -523,7 +523,6 @@ public class ProjectManager : IProjectManager, IDeleteProjectProvider, ICopyPast
             }
 
             FileManager.RelativeDirectory = fileName.GetDirectoryContainingThis()!.FullPath;
-            _gumProjectSave.RemoveDuplicateVariables();
 
 
             GraphicalUiElement.ShowLineRectangles = _gumProjectSave.ShowOutlines;

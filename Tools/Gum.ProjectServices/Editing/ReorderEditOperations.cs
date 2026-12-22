@@ -19,6 +19,8 @@ internal sealed class ReorderEditOperations
     private readonly IStateRemovalLogic _stateRemoval;
     private readonly ICategoryVariablePropagator _propagator;
     private readonly IElementNameValidator _nameValidator;
+    private readonly IInheritedOrderNotes _inheritedOrderNotes;
+    private readonly List<string> _notes;
 
     public ReorderEditOperations(
         IInheritanceSync inheritanceSync,
@@ -30,7 +32,15 @@ internal sealed class ReorderEditOperations
         _stateRemoval = stateRemoval;
         _propagator = propagator;
         _nameValidator = nameValidator;
+        _inheritedOrderNotes = new InheritedOrderNotes();
+        _notes = new List<string>();
     }
+
+    /// <summary>What the operations changed beyond what they asked for, one line each.</summary>
+    public IReadOnlyList<string> Notes => _notes;
+
+    /// <summary>Forgets the notes of an earlier operations file.</summary>
+    public void ClearNotes() => _notes.Clear();
 
     public void MoveInstance(GumProjectSave project, JsonElement operation)
     {
@@ -71,8 +81,10 @@ internal sealed class ReorderEditOperations
             }
         }
 
+        InstanceSave[] orderBefore = element.Instances.ToArray();
         ListMover.Move(element.Instances, instance, placement, anchor);
-        _inheritanceSync.ReorderInstance(instance);
+        _notes.AddRange(_inheritedOrderNotes.SyncAndDescribe(
+            instance, orderBefore, () => _inheritanceSync.ReorderInstance(instance)));
     }
 
     // An index is the instance's position among its parent's children once it has moved, so it is turned into a

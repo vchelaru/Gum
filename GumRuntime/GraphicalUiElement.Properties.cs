@@ -350,7 +350,7 @@ public partial class GraphicalUiElement
         {
             if (mContainedObjectAsIpso == null)
             {
-                return GraphicalUiElement.CanvasWidth;
+                return GetCanvasSize(CanvasWidth, _effectiveSnapLayoutToWholePixels);
             }
             else
             {
@@ -369,7 +369,7 @@ public partial class GraphicalUiElement
         {
             if (mContainedObjectAsIpso == null)
             {
-                return GraphicalUiElement.CanvasHeight;
+                return GetCanvasSize(CanvasHeight, _effectiveSnapLayoutToWholePixels);
             }
             else
             {

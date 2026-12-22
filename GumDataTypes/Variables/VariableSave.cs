@@ -1,6 +1,7 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Linq;
 using System.Xml.Serialization;
 
 namespace Gum.DataTypes.Variables;
@@ -254,6 +255,68 @@ public class VariableSave
     public string? ToolTipText { get; set; }
 
 
+    // Never changed once assigned, so clones share it.
+    private VariableSave[]? _conflictingEntries;
+
+    /// <summary>
+    /// Other entries the file holds for this variable in the same state, as a merge can leave them (GUM0022). They are
+    /// not used, only saved again so no value is lost. An entry stops conflicting when this one takes its value or no
+    /// longer sets one.
+    /// </summary>
+    [XmlIgnore]
+    public IReadOnlyList<VariableSave> ConflictingEntries => _conflictingEntries == null
+        ? Array.Empty<VariableSave>()
+        : _conflictingEntries.Where(entry => (SetsValue || !entry.SetsValue) && !HoldsSameAs(entry)).ToArray();
+
+    internal void AddConflictingEntries(IEnumerable<VariableSave> entries)
+    {
+        List<VariableSave> all = new List<VariableSave>();
+        foreach (VariableSave entry in entries.SelectMany(entry => entry.GetEntriesInFile()).Concat(ConflictingEntries))
+        {
+            bool holdsNothing = !entry.SetsValue && entry.Value == null && string.IsNullOrEmpty(entry.ExposedAsName) && !entry.IsCustomVariable;
+            if (!holdsNothing && !HoldsSameAs(entry) && !all.Any(entry.HoldsSameAs))
+            {
+                all.Add(entry);
+            }
+        }
+        _conflictingEntries = all.Count == 0 ? null : all.ToArray();
+    }
+
+    // This entry goes last: the last one in a file is the one in use.
+    internal IEnumerable<VariableSave> GetEntriesInFile()
+    {
+        foreach (VariableSave entry in ConflictingEntries)
+        {
+            VariableSave copy = entry.Clone();
+            copy._conflictingEntries = null;
+            // This variable may have been renamed since the load.
+            copy.Name = Name;
+            // Files store an enum as its number.
+            copy.Value = entry.Value is Enum ? Convert.ToInt32(entry.Value) : entry.Value;
+            yield return copy;
+        }
+        yield return this;
+    }
+
+    // Category is compared only for a custom variable; for any other the load fills it in on the entry in use alone.
+    private bool HoldsSameAs(VariableSave other) =>
+        IsSameValue(Value, other.Value) &&
+        SetsValue == other.SetsValue &&
+        IsSameText(Type, other.Type) &&
+        IsSameText(ExposedAsName, other.ExposedAsName) &&
+        IsCustomVariable == other.IsCustomVariable &&
+        (!IsCustomVariable || IsSameText(Category, other.Category)) &&
+        IsSameText(ShaderParameter, other.ShaderParameter) &&
+        IsSameText(Description, other.Description);
+
+    private static bool IsSameText(string? first, string? second) => (first ?? "") == (second ?? "");
+
+    // The load converts the value of the entry in use alone, so 20 and 20f, or an enum and its number, are the same.
+    private static bool IsSameValue(object? first, object? second) =>
+        Equals(first, second) || (IsNumber(first) && IsNumber(second) && Convert.ToDouble(first) == Convert.ToDouble(second));
+
+    private static bool IsNumber(object? value) => value is int or long or float or double or Enum;
+
     public VariableSave Clone()
     {
         VariableSave toReturn = (VariableSave)this.MemberwiseClone();
@@ -329,8 +392,6 @@ public class VariableSave
 
     public VariableSave()
     {
-        ExcludedValuesForEnum = new List<object>();
-
         DesiredOrder = int.MaxValue;
     }
 

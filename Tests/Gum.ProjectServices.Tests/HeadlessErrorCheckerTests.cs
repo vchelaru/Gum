@@ -3071,6 +3071,7 @@ public class HeadlessErrorCheckerTests : BaseTestClass
         ComponentSave component = ComponentWithDefaultVariable(
             new VariableSave { Name = "Width", Type = "float", Value = 1f, SetsValue = true },
             new VariableSave { Name = "Width", Type = "float", Value = 2f, SetsValue = true });
+        component.DefaultState!.KeepOneEntryPerName();
 
         ErrorResult error = _sut.GetErrorsFor(component, Project).Single(item => item.Code == "GUM0022");
 
@@ -3078,6 +3079,50 @@ public class HeadlessErrorCheckerTests : BaseTestClass
         details.Kind.ShouldBe(DuplicateKind.Variable);
         details.Name.ShouldBe("Width");
         details.StateName.ShouldBe("Default");
+    }
+
+    [Fact]
+    public void Gum0022_ListsTheValues_AndCoversListsAndCategoryStates()
+    {
+        ComponentSave component = ComponentWithDefaultVariable(
+            new VariableSave { Name = "Width", Type = "float", Value = 1.5f, SetsValue = true },
+            new VariableSave { Name = "Width", Type = "float", Value = 2f, SetsValue = true });
+        StateSave on = new StateSave { Name = "On", ParentContainer = component };
+        component.Categories.Add(new StateSaveCategory { Name = "Look", States = { on } });
+        foreach (string row in new[] { "X = Y", "Width = Height" })
+        {
+            on.VariableLists.Add(new VariableListSave<string> { Name = "Names", Type = "string", Value = new List<string> { row } });
+        }
+        component.DefaultState!.KeepOneEntryPerName();
+        on.KeepOneEntryPerName();
+
+        ErrorResult[] errors = _sut.GetErrorsFor(component, Project).Where(item => item.Code == "GUM0022").ToArray();
+
+        errors.Select(error => error.Message).ShouldBe(new[]
+        {
+            "State \"Default\" of \"Holder\" sets \"Width\" more than once (1.5, 2). The last value is used. Delete all but one in the file, or use Make Default on it in the Gum tool and set the value again.",
+            "State \"On\" of \"Holder\" sets the list \"Names\" more than once. The last list is used. Delete all but one in the file."
+        }, ignoreOrder: true);
+    }
+
+    [Fact]
+    public void Gum0022_IsAWarning_ForABehaviorState()
+    {
+        StateSave on = new StateSave { Name = "On" };
+        on.Variables.Add(new VariableSave { Name = "Width", Type = "float", Value = 1f, SetsValue = true });
+        on.Variables.Add(new VariableSave { Name = "Width", Type = "float", Value = 2f, SetsValue = true });
+        on.KeepOneEntryPerName();
+        BehaviorSave behavior = new BehaviorSave { Name = "Toggle" };
+        behavior.Categories.Add(new StateSaveCategory { Name = "Look", States = { on } });
+        Project.Behaviors.Add(behavior);
+
+        foreach (IEnumerable<ErrorResult> errors in new IEnumerable<ErrorResult>[] { _sut.GetAllErrors(Project), _sut.GetProjectErrors(Project) })
+        {
+            ErrorResult error = errors.Where(item => item.Code == "GUM0022").ShouldHaveSingleItem();
+            error.Severity.ShouldBe(ErrorSeverity.Warning);
+            error.ElementName.ShouldBe("Toggle");
+            error.Message.ShouldBe("State \"On\" of \"Toggle\" sets \"Width\" more than once (1, 2). The last value is used. Delete all but one in the file.");
+        }
     }
 
     [Fact]

@@ -44,7 +44,8 @@ public class ToolSavedBaseInstanceTests : BaseTestClass
             new Mock<IGuiCommands>().Object,
             new Mock<IStandardElementsManagerGumTool>().Object,
             new Mock<IBaseTypeVariablePruner>().Object,
-            new Gum.ProjectServices.Editing.InheritanceSync());
+            new Gum.ProjectServices.Editing.InheritanceSync(),
+            new Mock<Gum.Undo.IUndoManager>().Object);
 
         // The tool path when a user picks a Base Type in the dropdown.
         ComponentSave chosenBase = AddComponent(project, "ChosenBaseButton", "Container");

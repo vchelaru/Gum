@@ -1,5 +1,7 @@
 using System.Linq;
 using Gum.DataTypes;
+using Gum.DataTypes.Behaviors;
+using Gum.DataTypes.Variables;
 using Gum.ProjectServices;
 using Shouldly;
 
@@ -191,6 +193,43 @@ public class AddFormsToProjectServiceTests : IDisposable
         File.ReadAllText(togglePath).ShouldContain("<ToolOnlyVariableReference>");
         after.Project.BehaviorReferences.Count(r => r.Name == "ToggleBehavior").ShouldBe(1);
         after.Project.BehaviorReferences.ShouldContain(r => r.Name == "MyBehavior");
+    }
+
+    [Fact]
+    public void AddFormsTo_WithOverwriteBehaviors_ShouldAddReplacedBehaviorsNewStatesToImplementingComponents()
+    {
+        string filePath = Path.Combine(_tempDirectory, "TestProject.gumx");
+        new FormsTemplateCreator().Create(filePath);
+        string togglePath = Path.Combine(_tempDirectory, "Behaviors", "ToggleBehavior.behx");
+        string toggleButtonPath = Path.Combine(_tempDirectory, "Components", "Controls", "ToggleButton.gucx");
+        string buttonPath = Path.Combine(_tempDirectory, "Components", "Controls", "ButtonStandard.gucx");
+
+        ProjectLoadResult before = new ProjectLoader().Load(filePath);
+        BehaviorSave oldBehavior = before.Project!.Behaviors.First(b => b.Name == "ToggleBehavior");
+        oldBehavior.Categories.Single().States.RemoveAll(s => s.Name.Contains("Focused"));
+        oldBehavior.Save(togglePath, true);
+        ComponentSave toggleButton = before.Project.Components.First(c => c.Name == "Controls/ToggleButton");
+        StateSaveCategory toggleCategory = toggleButton.Categories.First(c => c.Name == "ToggleCategory");
+        toggleCategory.States.RemoveAll(s => s.Name.Contains("Focused"));
+        int enabledOnVariableCount = toggleCategory.States.First(s => s.Name == "EnabledOn").Variables.Count;
+        enabledOnVariableCount.ShouldBeGreaterThan(0);
+        toggleButton.Save(toggleButtonPath, true);
+        byte[] buttonBefore = File.ReadAllBytes(buttonPath);
+
+        AddFormsResult result = _sut.AddFormsTo(filePath,
+            new AddFormsOptions { BehaviorsOnly = true, OverwriteBehaviors = true });
+
+        result.Success.ShouldBeTrue();
+        result.ReplacedBehaviors.ShouldContain("ToggleBehavior");
+        result.ElementsGainingStates.ShouldContain("Controls/ToggleButton");
+        result.ElementsGainingStates.ShouldNotContain("Controls/ButtonStandard");
+        ProjectLoadResult after = new ProjectLoader().Load(filePath);
+        StateSaveCategory categoryAfter = after.Project!.Components
+            .First(c => c.Name == "Controls/ToggleButton").Categories.First(c => c.Name == "ToggleCategory");
+        categoryAfter.States.Select(s => s.Name).ShouldContain("FocusedOn");
+        categoryAfter.States.Select(s => s.Name).ShouldContain("DisabledFocusedOff");
+        categoryAfter.States.First(s => s.Name == "EnabledOn").Variables.Count.ShouldBe(enabledOnVariableCount);
+        File.ReadAllBytes(buttonPath).ShouldBe(buttonBefore);
     }
 
     private static void MakeToggleBehaviorOld(string togglePath)

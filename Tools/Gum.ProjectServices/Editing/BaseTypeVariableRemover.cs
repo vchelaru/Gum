@@ -44,10 +44,12 @@ public class BaseTypeVariableRemover : IBaseTypeVariableRemover
     private readonly IVariableDefinedByTypeLogic _variableDefinedByType;
     private readonly IReferenceFinder _referenceFinder;
     private readonly IVariableOverrideRemover _overrideRemover;
+    private readonly IExposedNameSync _exposedNameSync;
 
     public BaseTypeVariableRemover(IVariableDefinedByTypeLogic variableDefinedByType, IReferenceFinder referenceFinder,
-        IVariableOverrideRemover overrideRemover)
+        IVariableOverrideRemover overrideRemover, IExposedNameSync exposedNameSync)
     {
+        _exposedNameSync = exposedNameSync;
         _variableDefinedByType = variableDefinedByType;
         _referenceFinder = referenceFinder;
         _overrideRemover = overrideRemover;
@@ -55,7 +57,7 @@ public class BaseTypeVariableRemover : IBaseTypeVariableRemover
 
     /// <inheritdoc/>
     /// <remarks>Deliberately does not touch elements that inherit from <paramref name="element"/>: their own values
-    /// stay as hidden leftovers and no check reports them (#7191). Pinned by BaseTypeChangePrunesVariablesTests.</remarks>
+    /// stay as hidden leftovers, only the exposed names copied into their states follow (<see cref="IExposedNameSync"/>), and no check reports them (#7191). Pinned by BaseTypeChangePrunesVariablesTests.</remarks>
     public void PruneElement(ElementSave element)
     {
         foreach (StateSave state in element.AllStates)
@@ -64,6 +66,9 @@ public class BaseTypeVariableRemover : IBaseTypeVariableRemover
                 string.IsNullOrEmpty(variable.SourceObject) && IsUndefinedByType(variable, variable.Name, element));
             PruneVariableLists(state, instanceName: null, typeElement: element);
         }
+
+        // The new base may expose an inherited variable under another name, or not at all.
+        _exposedNameSync.Sync(element);
     }
 
     /// <inheritdoc/>

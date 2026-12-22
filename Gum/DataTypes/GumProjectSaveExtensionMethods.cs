@@ -255,57 +255,20 @@ namespace Gum.DataTypes
             return modified;
         }
 
-        public static void RemoveDuplicateVariables(this GumProjectSave gumProjectSave)
+        /// <summary>
+        /// Leaves one entry per variable name in every state (see <see cref="StateSave.KeepOneEntryPerName"/>). Reading a
+        /// file already does this; a repair that renames variables can make two names equal again. Returns whether
+        /// anything changed.
+        /// </summary>
+        public static bool RemoveDuplicateVariables(this GumProjectSave gumProjectSave)
         {
-            foreach (var component in gumProjectSave.Components)
+            bool didChange = false;
+            foreach (StateSave state in gumProjectSave.AllElements.SelectMany(element => element.AllStates)
+                .Concat(gumProjectSave.Behaviors.SelectMany(behavior => behavior.AllStates)))
             {
-                RemoveDuplicateVariables(component);
+                didChange |= state.KeepOneEntryPerName();
             }
-            foreach (var screen in gumProjectSave.Screens)
-            {
-                RemoveDuplicateVariables(screen);
-            }
-            foreach (var element in gumProjectSave.StandardElements)
-            {
-                RemoveDuplicateVariables(element);
-            }
-            foreach(var behavior in gumProjectSave.Behaviors)
-            {
-                foreach(var state in behavior.AllStates)
-                {
-                    RemoveDuplicateVariables(state);
-                }
-            }
-
-        }
-
-        private static void RemoveDuplicateVariables(ElementSave element)
-        {
-            foreach (var state in element.AllStates)
-            {
-                RemoveDuplicateVariables(state);
-
-            }
-        }
-
-        private static void RemoveDuplicateVariables(StateSave state)
-        {
-            List<string> alreadyVisitedVariables = new List<string>();
-
-            for (int i = 0; i < state.Variables.Count; i++)
-            {
-                string variableName = state.Variables[i].Name;
-
-                if (alreadyVisitedVariables.Contains(variableName))
-                {
-                    state.Variables.RemoveAt(i);
-                    i--;
-                }
-                else
-                {
-                    alreadyVisitedVariables.Add(variableName);
-                }
-            }
+            return didChange;
         }
 
         /// <summary>

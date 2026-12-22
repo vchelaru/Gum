@@ -39,6 +39,8 @@ The Gum tool's core responsibility is editing and serializing save classes (the 
 
 **A `ScreenSave` can never become an `InstanceSave` inside another element — only `ComponentSave`/`StandardElementSave` can.** Every instance-creation entry point (drag-drop, palette, tree-click add) must reuse `InstanceAddRules` (`Tools/Gum.ProjectServices/Editing/`), which `AddInstanceLogic` and `gumcli edit` call, rather than re-deriving this rule.
 
+**A derived element's own order for its inherited (`DefinedByBase`) instances is intentional and recorded nowhere, so never treat it as an error or block it.** A move in the base can still change it; `InheritedOrderNotes` then tells the user.
+
 `StateSave` holds a list of `VariableSave` (and `VariableListSave`). A `VariableSave` stores a name/value pair. Variable names can be qualified with an instance name (e.g. `"MyButton.X"`) or unqualified for element-level values (e.g. `"Width"`).
 
 `BehaviorSave` is independent of `ElementSave` but follows the same save/load pattern.
@@ -59,6 +61,8 @@ The Gum tool's core responsibility is editing and serializing save classes (the 
 When reverting a variable after failed validation, you must restore the exact previous state — not just the value. If the variable didn't exist before, remove it from the list. If it existed with `SetsValue = false`, restore that. If it had a value, restore the value. Getting this wrong causes spurious undo entries or broken exposed variables.
 
 **Which variable names are valid.** A variable is valid only when its type defines it: a variable of the root standard element (or Component/Screen), a custom variable (`VariableSave.IsCustomVariable`, made by the tool's Add Variable) or an exposed variable (`ExposedAsName`) along the base chain, or a category's selector. `IVariableDefinedByTypeLogic` (`Tools/Gum.ProjectServices/Editing/`) is the one check for this; `gumcli edit`'s `setVariable` runs it, and `HeadlessErrorChecker` does not. Setting a value never creates a variable, so an unknown name is a typo. Any API, command or op that writes variables keeps "set" (the name must already be defined) and "add" (creates a custom variable) as separate operations.
+
+**Category states hold copies of an exposed name.** Setting an exposed variable in a category state copies `ExposedAsName` onto the state's variable (`StateVariableWriter`), but instances list exposures from default states only. An edit that changes the name a default state gives, or adds states from elsewhere, must run `IExposedNameSync`, which updates or clears the copies in the element and those deriving from it.
 
 **Which element names are valid.** `ElementNameValidator.IsElementNameValid` (`Tools/Gum.ProjectServices/Editing/`) is the one check, shared by the tool's `NameVerifier` and `gumcli edit`. It refuses a Screen or Component name already used by any element, a standard element's name included (compared case-insensitively), because `InstanceSave.BaseType` stores only a name and could not tell the two apart. It runs only on create and rename, so a project that already has such an element still loads and checks without a new error. `ObjectFinder.GetElementSave(InstanceSave)` resolves an instance's type as Component, then Standard, and never a Screen. Look up an instance's type through it, not through `GetElementSave(instance.BaseType)`, which returns a same-named Screen first.
 

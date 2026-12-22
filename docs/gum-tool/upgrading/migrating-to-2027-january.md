@@ -202,6 +202,16 @@ public class MyTabItemVisual : Gum.Forms.DefaultVisuals.V3.TabItemVisual
 
 Every tab state, including hover, pressed and disabled, derives its colors from these properties.
 
+## Layout
+
+### Whole-Pixel Layout Rounds the Canvas Up
+
+This applies to games that already use `SnapLayoutToWholePixels` from a December 2026 preview. When the zoomed window is not a whole number of units, the canvas now rounds up instead of to the nearest unit, so right- and bottom-anchored elements can move by one unit and lose up to zoom - 1 screen pixels at the window edge. Auto grid cells now round their edges, so a cell can be one unit larger or smaller.
+
+If a thin border on the right or bottom edge must stay whole, move it one unit in from the edge, or use a window size that is a multiple of the zoom.
+
+Full-window elements now always cover the window, and everything stays on the art grid. See [Zoomed Windows](../../code/layout/whole-pixel-layout.md#zoomed-windows).
+
 ## Rendering
 
 ### Cull Margin Defaults to 0

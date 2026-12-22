@@ -207,12 +207,16 @@ public partial class GraphicalUiElement
         }
         else if (this.ElementGueContainingThis != null && this.ElementGueContainingThis.mContainedObjectAsIpso != null)
         {
-            parentWidth = this.ElementGueContainingThis.mContainedObjectAsIpso.Width;
-            parentHeight = this.ElementGueContainingThis.mContainedObjectAsIpso.Height;
-
             parentAbsoluteRotation = this.ElementGueContainingThis.GetAbsoluteRotation();
         }
     }
+
+    /// <summary>
+    /// The size a root element fills on one axis of the canvas. With whole-pixel layout a fractional canvas (a zoomed
+    /// window that does not divide evenly) rounds up, so the root covers the whole window and stays on whole units.
+    /// </summary>
+    internal static float GetCanvasSize(float canvasSize, bool snapsToWholePixels) =>
+        snapsToWholePixels ? (float)System.Math.Ceiling(canvasSize - 0.001f) : canvasSize;
 
     private void GetParentDimensions(out float parentWidth, out float parentHeight)
     {
@@ -276,6 +280,19 @@ public partial class GraphicalUiElement
         {
             parentWidth = this.ElementGueContainingThis.mContainedObjectAsIpso.Width;
             parentHeight = this.ElementGueContainingThis.mContainedObjectAsIpso.Height;
+        }
+
+        if (_effectiveSnapLayoutToWholePixels)
+        {
+            // Also when an unsnapped parent fills the canvas, such as a snapped screen under an unsnapped Root.
+            if (parentWidth == CanvasWidth)
+            {
+                parentWidth = GetCanvasSize(CanvasWidth, snapsToWholePixels: true);
+            }
+            if (parentHeight == CanvasHeight)
+            {
+                parentHeight = GetCanvasSize(CanvasHeight, snapsToWholePixels: true);
+            }
         }
 
 #if FULL_DIAGNOSTICS

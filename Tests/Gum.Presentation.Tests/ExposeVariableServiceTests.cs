@@ -59,7 +59,7 @@ public class ExposeVariableServiceTests : BaseTestClass
             _variableSaveLogic.Object,
             _pluginManager.Object,
             new InstanceOverrideRemover(_undoManager.Object, _fileCommands.Object, _pluginManager.Object, new Gum.ProjectServices.Editing.VariableOverrideRemover()),
-            new Gum.ProjectServices.Editing.ExposeVariableLogic());
+            new Gum.ProjectServices.Editing.ExposeVariableLogic(new Gum.ProjectServices.Editing.ExposedNameSync()));
     }
 
     private delegate void ShowChoiceCallback(Action<ChoiceDialogViewModel>? initializer, out ChoiceDialogViewModel viewModel);

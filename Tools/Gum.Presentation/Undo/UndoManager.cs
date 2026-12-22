@@ -26,6 +26,9 @@ public class UndoManager : IUndoManager
 
     private readonly ISelectedState _selectedState;
     private readonly IGuiCommands _guiCommands;
+    private readonly IFileCommands _fileCommands;
+    private readonly IMessenger _messenger;
+    private readonly IUndoPluginNotifier _pluginNotifier;
     private readonly ElementUndoStrategy _elementStrategy;
     private readonly BehaviorUndoStrategy _behaviorStrategy;
     private readonly UndoHistory _history = new UndoHistory();
@@ -74,16 +77,17 @@ public class UndoManager : IUndoManager
     {
         _selectedState = selectedState;
         _guiCommands = guiCommands;
+        _fileCommands = fileCommands;
+        _messenger = messenger;
+        _pluginNotifier = pluginNotifier;
         UndoLocks = new ObservableCollection<UndoLock>();
         UndoLocks.CollectionChanged += HandleUndoLockChanged;
 
         bool AreUndoLocksActive() => UndoLocks.Count > 0;
 
         _elementStrategy = new ElementUndoStrategy(selectedState, renameLogic, guiCommands, fileCommands,
-            messenger, pluginNotifier, animationUndoProvider, projectProvider, variableReferenceLogic, AreUndoLocksActive,
-            InvokeUndosChanged, _history);
-        _behaviorStrategy = new BehaviorUndoStrategy(selectedState, guiCommands, fileCommands,
-            messenger, renameLogic, pluginNotifier, AreUndoLocksActive, InvokeUndosChanged);
+            pluginNotifier, animationUndoProvider, projectProvider, variableReferenceLogic, AreUndoLocksActive, _history);
+        _behaviorStrategy = new BehaviorUndoStrategy(selectedState, renameLogic, AreUndoLocksActive);
     }
 
     private void HandleUndoLockChanged(object? sender, NotifyCollectionChangedEventArgs e)
@@ -297,21 +301,74 @@ public class UndoManager : IUndoManager
             {
                 parts.Reverse();
             }
+            List<ElementUndoStrategy.RestoredElement> restoredElements = new List<ElementUndoStrategy.RestoredElement>();
             foreach (HistoryAction part in parts)
             {
                 if (part.Behavior != null)
                 {
-                    _behaviorStrategy.Apply(part, isUndo);
+                    _behaviorStrategy.Restore(part, isUndo);
                 }
-                else
+                else if (_elementStrategy.Restore(part, isUndo) is { } restored)
                 {
-                    _elementStrategy.Apply(part, isUndo);
+                    restoredElements.Add(restored);
                 }
             }
+            FinishStep(step, isUndo, restoredElements, parts.Select(part => part.Behavior).OfType<BehaviorSave>().ToList());
         }
         finally
         {
             _isApplying = false;
+        }
+    }
+
+    // Refreshes the tool and saves, once every part is restored. AfterUndo and the project save cover the whole
+    // project, so a step with many parts does each once.
+    private void FinishStep(HistoryAction step, bool isUndo, List<ElementUndoStrategy.RestoredElement> restoredElements,
+        List<BehaviorSave> restoredBehaviors)
+    {
+        InvokeUndosChanged(isUndo ? UndoOperation.Undo : UndoOperation.Redo);
+
+        _messenger.Send(new AfterUndoMessage());
+
+        // After AfterUndo, not before: the animation plugin repaints its tab from the restored .ganx
+        // there, and the baseline reads the tab's live animations.
+        RecordState();
+
+        foreach (ElementUndoStrategy.RestoredElement restored in restoredElements)
+        {
+            _elementStrategy.NotifyRestored(restored);
+        }
+        if (restoredBehaviors.Count > 0 || restoredElements.Any(restored => restored.ShouldRefreshStateTreeView))
+        {
+            _guiCommands.RefreshStateTreeView();
+        }
+        if (restoredElements.Any(restored => restored.ShouldRefreshBehaviorView))
+        {
+            _guiCommands.BroadcastRefreshBehaviorView();
+        }
+        foreach (BehaviorSave behavior in restoredBehaviors)
+        {
+            _pluginNotifier.BehaviorSelected(behavior);
+        }
+
+        // Restoring can remove the selected instance and leave nothing selected.
+        if (step.Element != null && _selectedState.SelectedElement == null)
+        {
+            _selectedState.SelectedElement = step.Element;
+        }
+
+        // A behavior's contents are not in the project file.
+        if (step.SelfAndParts.Any(part => part.Behavior == null))
+        {
+            _fileCommands.TryAutoSaveProject();
+        }
+        foreach (ElementUndoStrategy.RestoredElement restored in restoredElements)
+        {
+            _fileCommands.TryAutoSaveElement(restored.Element);
+        }
+        foreach (BehaviorSave behavior in restoredBehaviors)
+        {
+            _fileCommands.TryAutoSaveBehavior(behavior);
         }
     }
 

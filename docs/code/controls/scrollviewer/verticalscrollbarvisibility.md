@@ -8,6 +8,8 @@ VerticalScrollBarVisibility controls the visibility of the vertical scroll bar, 
 * Hidden - the ScrollBar remains invisible even if the contents of the inner panel exceed the size of its container
 * Visible - the ScrollBar always displays
 
+The Gum tool's canvas never shows an `Auto` ScrollBar. The [Preview window](../../../gum-tool/editor-tab.md#preview) shows it when the content overflows.
+
 ## Default Behavior
 
 The default is Auto which means that the scroll bar only displays if necessary. This can be modified to change the ScrollBar behavior.

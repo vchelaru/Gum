@@ -202,6 +202,22 @@ public class HotReloadMatchesRestartTests : BaseTestClass
     }
 
     [Fact]
+    public void StandardElementDefaultStoredTwice_StillReloads_AndIsListed()
+    {
+        _world.Boot(new SweepSpec());
+        _world.Manager.ReloadFinished += _results.Add;
+        _world.SaveAll(new SweepSpec { RectWidth = 80 });
+        Gum.DataTypes.GumProjectSave project = Gum.DataTypes.GumProjectSave.Load(_world.Gumx);
+        project.StandardElements.Single(standard => standard.Name == "ColoredRectangle").States[0].Variables
+            .Add(new Gum.DataTypes.Variables.VariableSave { Name = "Width", Type = "float", Value = 90f, SetsValue = true });
+        project.Save(_world.Gumx, saveElements: true);
+
+        _world.NotifyAndSettle(_world.Gumx);
+
+        ShouldHaveOneIssue(_results.Last(), HotReloadIssueKind.StandardElementChanged).ElementName.ShouldBe("ColoredRectangle");
+    }
+
+    [Fact]
     public void AnEditThatChangesNoDefinition_IsClean()
     {
         HotReloadResult result = Edit(new SweepSpec(), new SweepSpec { BoxX = 33, WidgetRed = 31, BaseX = 8 });

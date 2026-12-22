@@ -65,7 +65,8 @@ public class LeftoverVariablesBaseTypeChangeTests : BaseTestClass
             new Mock<IGuiCommands>().Object,
             new Mock<IStandardElementsManagerGumTool>().Object,
             _mocker.CreateInstance<BaseTypeVariablePruner>(),
-            new InheritanceSync());
+            new InheritanceSync(),
+            new Mock<Gum.Undo.IUndoManager>().Object);
         // The real check: the mock answers false, which makes the tool revert an instance's base type.
         _mocker.Use<ICircularReferenceManager>(new CircularReferenceManager(ObjectFinder.Self));
         _mocker.Use<IBaseTypeChangeLogic>(new BaseTypeChangeLogic(new InstanceAddRules(new CircularReferenceManager(ObjectFinder.Self)),

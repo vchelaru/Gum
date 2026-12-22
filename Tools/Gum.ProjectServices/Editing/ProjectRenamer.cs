@@ -40,9 +40,12 @@ public class ProjectRenamer : IProjectRenamer
     private readonly IInheritanceSync _inheritanceSync;
     private readonly IRenameReferenceApplier _applier;
     private readonly PendingFileChanges _files;
+    private readonly IExposedNameSync _exposedNameSync;
 
-    public ProjectRenamer(IReferenceFinder referenceFinder, IInheritanceSync inheritanceSync, IRenameReferenceApplier applier, PendingFileChanges files)
+    public ProjectRenamer(IReferenceFinder referenceFinder, IInheritanceSync inheritanceSync, IRenameReferenceApplier applier, PendingFileChanges files,
+        IExposedNameSync exposedNameSync)
     {
+        _exposedNameSync = exposedNameSync;
         _referenceFinder = referenceFinder;
         _inheritanceSync = inheritanceSync;
         _applier = applier;
@@ -139,6 +142,7 @@ public class ProjectRenamer : IProjectRenamer
             // through the exposed name follows.
             variable.ExposedAsName = newName;
             _applier.ApplyVariableRenameChanges(references, oldName, newName, new HashSet<ElementSave>());
+            _exposedNameSync.Sync(element);
             return;
         }
         _applier.RenameVariable(element, oldName, newName, variable.Type, renameExposedName: false, references, new HashSet<ElementSave>());

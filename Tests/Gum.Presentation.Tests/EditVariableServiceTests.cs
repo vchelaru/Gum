@@ -42,7 +42,8 @@ public class EditVariableServiceTests : BaseTestClass
             _dialogService.Object,
             _guiCommands.Object,
             _fileCommands.Object,
-            _undoManager.Object);
+            _undoManager.Object,
+            new Gum.ProjectServices.Editing.ExposedNameSync());
 
         ObjectFinder.Self.GumProjectSave = new GumProjectSave();
     }
