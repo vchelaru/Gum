@@ -89,7 +89,7 @@ Once the **X** variable is set on one state in a category, all other states in t
 
 ![New state automatically having variables set](<../../../.gitbook/assets/30_20 08 43.gif>)
 
-States in a category can still miss a variable that other states set, for example after you edit the project's files outside of Gum. Selecting a state or category never changes your component. The next time you edit a state in the category, or add one, Gum sets every missing variable to its default value, and undoing that change removes them again.
+States in a category can still miss a variable that other states set, for example after you edit the project's files outside of Gum. Selecting a state or category never changes your component. The next time you edit a state in the category, or add one, Gum sets every missing variable to its value in the Default state, and undoing that change removes them again.
 
 ## Removing Variables from Categories
 
