@@ -41,7 +41,7 @@ Screenshot needed: a side-by-side of the same scaled sprite rendered with **Poin
 
 ## Snap to whole pixels
 
-The **Snap to whole pixels** setting on the **General** page draws every element that is not rotated, or inside a rotated one, at a whole-pixel position and size, both in the tool and in a game that loads the project. Turn it on for pixel art, where a centered or percentage-sized element would otherwise land partway into a pixel. It is off by default.
+The **Snap to whole pixels** setting on the **General** page draws every element, except rotated ones and their contents, at a whole-pixel position and size, both in the tool and in a game that loads the project. Turn it on for pixel art, where a centered or percentage-sized element would otherwise land partway into a pixel. It is off by default.
 
 The values you enter stay as you typed them. Game code can still override the setting, see [Whole-Pixel Layout](../code/layout/whole-pixel-layout.md).
 
