@@ -72,6 +72,25 @@ internal static class UnitVariableTypes
     }
 
     /// <summary>
+    /// Gives the units variables of <paramref name="incoming"/>, a copy of <paramref name="source"/>, and of
+    /// <paramref name="existing"/> the same types, so that equal units compare equal. Both use the source project's
+    /// declaration, or the existing element's project's when the source has none. A custom variable keeps the type it declares.
+    /// </summary>
+    public static void UseSameTypes(ElementSave incoming, ElementSave source, ObjectFinder sourceFinder,
+        ElementSave existing, ObjectFinder existingFinder)
+    {
+        foreach (VariableSave variable in incoming.AllStates.Concat(existing.AllStates).SelectMany(state => state.Variables))
+        {
+            if (variable.Name != null && !variable.IsCustomVariable && GetUnitType(variable.Type) is { } storedType
+                && (FindDeclaration(variable.Name, source, sourceFinder, 0)
+                    ?? FindDeclaration(variable.Name, existing, existingFinder, 0)) is { } declaration)
+            {
+                UseType(variable, storedType, declaration);
+            }
+        }
+    }
+
+    /// <summary>
     /// The type to use for <paramref name="variableName"/> on <paramref name="element"/>: the declared one when
     /// <paramref name="storedType"/> is a unit type, otherwise <paramref name="storedType"/>.
     /// </summary>

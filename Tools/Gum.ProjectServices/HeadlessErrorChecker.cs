@@ -1260,8 +1260,10 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
 
     private static void AddErrorsForBehaviorVariable(ComponentSave component, List<ErrorResult> errors, BehaviorSave behavior, VariableSave behaviorVariable)
     {
-        var rfv = new RecursiveVariableFinder(component.DefaultState!);
-        var variable = rfv.GetVariable(behaviorVariable.Name);
+        if (BehaviorVariableRequirement.IsMet(component, behaviorVariable, out VariableSave? variable))
+        {
+            return;
+        }
 
         if (variable == null)
         {
@@ -1280,7 +1282,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                 }
             });
         }
-        else if (!UnitVariableTypes.MeetsRequirement(behaviorVariable.Type, variable.Type))
+        else
         {
             errors.Add(new ErrorResult
             {
