@@ -141,6 +141,10 @@ public class ElementDescriptionService : IElementDescriptionService
         List<HiddenVariable> hiddenByVersion = new List<HiddenVariable>();
         foreach (DefinedVariable variable in _variableDefinedByType.GetVariablesDefinedByType(typeElement))
         {
+            if (instance != null && ObjectFinder.Self.IsVariableHiddenRecursively(typeElement, variable.Name))
+            {
+                continue;
+            }
             if (StandardVariableVersionGate.GetVersionNeeded(typeElement, variable.Name) is int versionNeeded)
             {
                 hiddenByVersion.Add(new HiddenVariable(prefix + variable.Name, versionNeeded));

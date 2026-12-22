@@ -799,7 +799,7 @@ public class EditCommandTests : BaseTestClass
               { "op": "addScreen", "name": "Game" },
               { "op": "addInstance", "element": "Game", "name": "Volume", "type": "Controls/Slider" },
               { "op": "addInstance", "element": "Game", "name": "Play", "type": "Controls/ButtonStandard" },
-              { "op": "setVariableReferences", "element": "Game", "instance": "Play",
+              { "op": "setVariableReferences", "element": "Game", "instance": "Play", "allowHidden": true,
                 "lines": [ "ButtonCategoryState = Volume.Minimum < 0 ? \"Enabled\" : \"Disabled\"" ] }
             ] }
             """);

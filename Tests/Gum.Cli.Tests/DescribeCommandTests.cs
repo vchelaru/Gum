@@ -176,7 +176,7 @@ public class DescribeCommandTests : BaseTestClass
         JsonElement setVariable = document.RootElement.GetProperty("operations").EnumerateArray()
             .Single(item => item.GetProperty("op").GetString() == "setVariable");
         ReadFields(setVariable, "required").ShouldBe(new[] { ("element", "string"), ("name", "string"), ("value", "any") });
-        ReadFields(setVariable, "optional").ShouldBe(new[] { ("state", "string"), ("category", "string") });
+        ReadFields(setVariable, "optional").ShouldBe(new[] { ("state", "string"), ("category", "string"), ("allowHidden", "bool") });
         document.RootElement.GetProperty("operations").EnumerateArray()
             .Select(item => item.GetProperty("op").GetString()).ShouldContain("removeInstance");
         JsonElement extract = document.RootElement.GetProperty("operations").EnumerateArray()
@@ -186,7 +186,8 @@ public class DescribeCommandTests : BaseTestClass
         JsonElement references = document.RootElement.GetProperty("operations").EnumerateArray()
             .Single(item => item.GetProperty("op").GetString() == "setVariableReferences");
         ReadFields(references, "required").ShouldBe(new[] { ("element", "string"), ("lines", "string[]") });
-        ReadFields(references, "optional").ShouldBe(new[] { ("instance", "string"), ("state", "string"), ("category", "string") });
+        ReadFields(references, "optional")
+            .ShouldBe(new[] { ("instance", "string"), ("state", "string"), ("category", "string"), ("allowHidden", "bool") });
         JsonElement projectProperty = document.RootElement.GetProperty("operations").EnumerateArray()
             .Single(item => item.GetProperty("op").GetString() == "setProjectProperty");
         ReadFields(projectProperty, "required").ShouldBe(new[] { ("name", "string"), ("value", "any") });

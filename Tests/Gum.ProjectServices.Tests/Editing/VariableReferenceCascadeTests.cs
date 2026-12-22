@@ -8,6 +8,18 @@ namespace Gum.ProjectServices.Tests.Editing;
 public class VariableReferenceCascadeTests : BaseTestClass
 {
     [Fact]
+    public void GetChangedNames_LeavesOutAVariableThatHadNoValueAndStillHasNone()
+    {
+        StateSave state = new StateSave { Name = "Default" };
+        state.Variables.Add(new VariableSave { Name = "ModeState", Type = "Mode", Value = null });
+        Dictionary<string, object?> valuesBefore = VariableReferenceCascade.SnapshotValues(state);
+
+        HashSet<string> changed = new VariableReferenceCascade().GetChangedNames(state, valuesBefore, new[] { "Box.X" });
+
+        changed.ShouldBe(new[] { "Box.X" });
+    }
+
+    [Fact]
     public void GetChangedNames_ReturnsTheEditedNamesAndTheVariablesWhoseValueChangedOrAppeared()
     {
         ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");

@@ -37,7 +37,7 @@ public static class BehaviorToolOnlyReferencesApplier
         ApplyTo(element, stateSave, includeElement: true, includeInstance: _ => true, written: null);
 
     private static int ApplyTo(ElementSave element, StateSave stateSave, bool includeElement, Func<InstanceSave, bool> includeInstance,
-        ISet<string>? written)
+        ISet<string>? written, ICollection<string>? keptNames = null)
     {
         // Tool-only references exist solely to drive the element's resting design-time
         // wireframe preview from FormsProperty values, and that resting preview is the
@@ -56,7 +56,7 @@ public static class BehaviorToolOnlyReferencesApplier
         int passes = 0;
         if (includeElement && element is ComponentSave component)
         {
-            ApplyBehaviorsOf(component, instance: null, stateSave, written);
+            ApplyBehaviorsOf(component, instance: null, stateSave, written, keptNames);
             passes++;
         }
 
@@ -64,7 +64,7 @@ public static class BehaviorToolOnlyReferencesApplier
         {
             if (includeInstance(instance) && ObjectFinder.Self.GetElementSave(instance) is ComponentSave instanceComponent)
             {
-                ApplyBehaviorsOf(instanceComponent, instance, stateSave, written);
+                ApplyBehaviorsOf(instanceComponent, instance, stateSave, written, keptNames);
                 passes++;
             }
         }
@@ -76,10 +76,12 @@ public static class BehaviorToolOnlyReferencesApplier
     /// name (<c>Instance.Member</c>) and the instances inside them, whose <c>FindAncestor</c> lines read them. Every
     /// other instance keeps its saved values as they are, even one whose lines would now derive something else (#8753).
     /// A change to the element's own variable can reach any instance, so it applies the whole element. Every name
-    /// the lines write or remove is added to <paramref name="changedNames"/>.
+    /// the lines write or remove is added to <paramref name="changedNames"/>. A name in <paramref name="keptNames"/>
+    /// keeps its stored value whatever its line derives.
     /// </summary>
     /// <returns>How many components' behavior lines were evaluated, so a caller can count its work.</returns>
-    public static int ApplyAffectedBy(ElementSave element, StateSave stateSave, ISet<string> changedNames)
+    public static int ApplyAffectedBy(ElementSave element, StateSave stateSave, ISet<string> changedNames,
+        ICollection<string>? keptNames = null)
     {
         HashSet<string> touched = new HashSet<string>();
         bool elementChanged = false;
@@ -102,7 +104,7 @@ public static class BehaviorToolOnlyReferencesApplier
 
         return ApplyTo(element, stateSave, includeElement: elementChanged,
             includeInstance: instance => elementChanged || IsOrIsInside(instance.Name, touched, stateSave),
-            written: changedNames);
+            written: changedNames, keptNames);
     }
 
     /// <summary>
@@ -702,9 +704,21 @@ public static class BehaviorToolOnlyReferencesApplier
 
     /// <summary>True when the right side of a behavior line of any instance in <paramref name="element"/> matches <paramref name="pattern"/>.</summary>
     public static bool AnyInstanceLineMatches(ElementSave element, System.Text.RegularExpressions.Regex pattern) =>
-        element.Instances.Any(instance =>
-            ObjectFinder.Self.GetElementSave(instance) is ComponentSave component &&
-            GetReferenceLines(component).Any(line => pattern.IsMatch(line.Right)));
+        element.Instances.Any(instance => HasLineMatching(instance, pattern));
+
+    /// <summary>
+    /// <see cref="Apply"/> for the instances with a behavior line whose right side matches <paramref name="pattern"/>
+    /// and that <paramref name="includeInstance"/> accepts (null for all).
+    /// </summary>
+    public static void ApplyToInstancesWithLineMatching(ElementSave element, StateSave stateSave,
+        System.Text.RegularExpressions.Regex pattern, Func<InstanceSave, bool>? includeInstance) =>
+        ApplyTo(element, stateSave, includeElement: false,
+            includeInstance: instance => includeInstance?.Invoke(instance) != false && HasLineMatching(instance, pattern),
+            written: null);
+
+    private static bool HasLineMatching(InstanceSave instance, System.Text.RegularExpressions.Regex pattern) =>
+        ObjectFinder.Self.GetElementSave(instance) is ComponentSave component &&
+        GetReferenceLines(component).Any(line => pattern.IsMatch(line.Right));
 
     /// <summary>The (unqualified) variables the active reference lines of <paramref name="behavior"/> write.</summary>
     public static ISet<string> GetDrivenVariableNames(BehaviorSave behavior) =>
@@ -714,11 +728,31 @@ public static class BehaviorToolOnlyReferencesApplier
     public static ISet<string> GetDrivenVariableNames(ComponentSave component) =>
         new HashSet<string>(GetReferenceLines(component).Select(line => line.Left));
 
+    /// <summary>
+    /// The Forms properties of <paramref name="component"/> that its behaviors' lines compute
+    /// <paramref name="variableName"/> (its own name, or the name it is exposed as) from, in name order.
+    /// </summary>
+    public static IReadOnlyList<string> GetFormsPropertiesDriving(ComponentSave component, string variableName)
+    {
+        string storedName = ObjectFinder.Self.GetBaseElements(component).Prepend(component)
+            .SelectMany(element => element.DefaultState?.Variables ?? Enumerable.Empty<VariableSave>())
+            .FirstOrDefault(variable => variable.ExposedAsName == variableName)?.Name ?? variableName;
+        return GetReferenceLines(component)
+            .Where(line => line.Left == storedName)
+            .SelectMany(line => ReadIdentifiers(line.Right))
+            .Where(name => FormsBehaviorChain.FindFormsPropertyDeclaration(component, name) != null)
+            .Distinct()
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToList();
+    }
+
     /// <param name="component">The component whose behaviors' lines are evaluated.</param>
     /// <param name="instance">The instance of <paramref name="component"/> the lines write through, or null for the component itself.</param>
     /// <param name="stateSave">The state the lines read from and write into.</param>
     /// <param name="written">Gets each name whose stored value this pass changed or removed; null when no caller asks.</param>
-    private static void ApplyBehaviorsOf(ComponentSave component, InstanceSave? instance, StateSave stateSave, ISet<string>? written)
+    /// <param name="keptNames">Names (qualified) whose stored value the lines leave alone.</param>
+    private static void ApplyBehaviorsOf(ComponentSave component, InstanceSave? instance, StateSave stateSave, ISet<string>? written,
+        ICollection<string>? keptNames = null)
     {
         Func<string, object?> fallback = FormsBehaviorChain.BuildFormsPropertyDefaultsFallback(component, instance);
 
@@ -729,7 +763,7 @@ public static class BehaviorToolOnlyReferencesApplier
         foreach ((string left, string right) in GetReferenceLines(component))
         {
             EvaluatedLine? line = EvaluateLine(left, right, instance, stateSave, fallback);
-            if (line == null)
+            if (line == null || keptNames?.Contains(line.EffectiveLeft) == true)
             {
                 continue;
             }
@@ -759,9 +793,16 @@ public static class BehaviorToolOnlyReferencesApplier
                 VariableSave? stale = stateSave.Variables.FirstOrDefault(v => v.Name == line.EffectiveLeft);
                 if (instance != null)
                 {
-                    if (stale != null)
+                    if (stale != null && string.IsNullOrEmpty(stale.ExposedAsName))
                     {
                         stateSave.Variables.Remove(stale);
+                        written?.Add(line.EffectiveLeft);
+                    }
+                    else if (stale != null && (stale.SetsValue || stale.Value != null))
+                    {
+                        // The entry also holds the exposure, so only its value goes.
+                        stale.Value = null;
+                        stale.SetsValue = false;
                         written?.Add(line.EffectiveLeft);
                     }
                 }
