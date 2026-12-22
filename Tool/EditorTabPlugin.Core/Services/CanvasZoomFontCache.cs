@@ -310,16 +310,16 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
     // fonts with all the letters that is the smallest one big enough, or else the largest one.
     private static KeptFont? FindBest(TextFont textFont, float needed, BitmapFont font, List<string> lines, int firstLine, int endLineExclusive)
     {
-        // One of the exact size stays unless another is sharper, so a letter it lacks does not blur the rest.
+        // One of the exact size with half the letters stays, so typing a letter never blurs the others.
         KeptFont? exact = textFont.Style.Find(needed);
-        KeptFont? best = exact;
-        float bestSize = exact?.Size ?? textFont.Size;
-        float bestSharpness = exact == null ? GetSharpnessOfSize(textFont.Size) : GetSharpness(exact);
-        if (exact != null && bestSharpness >= 1 - 1e-4f)
+        if (exact != null && GetShareOfLetters(exact) >= 0.5f)
         {
             return exact;
         }
 
+        KeptFont? best = exact;
+        float bestSize = exact?.Size ?? textFont.Size;
+        float bestSharpness = exact == null ? GetSharpnessOfSize(textFont.Size) : GetSharpness(exact);
         foreach (KeptFont candidate in textFont.Style.Fonts)
         {
             float sharpness = GetSharpness(candidate);
@@ -338,6 +338,12 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
         // The average over the letters. One the font lacks is drawn from the text's own font.
         float GetSharpness(KeptFont kept)
         {
+            float share = GetShareOfLetters(kept);
+            return share * GetSharpnessOfSize(kept.Size) + (1 - share) * GetSharpnessOfSize(textFont.Size);
+        }
+
+        float GetShareOfLetters(KeptFont kept)
+        {
             int letters = 0;
             int lettersInFont = 0;
             for (int i = firstLine; i < endLineExclusive; i++)
@@ -352,8 +358,7 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
                     }
                 }
             }
-            float share = letters == 0 ? 1 : (float)lettersInFont / letters;
-            return share * GetSharpnessOfSize(kept.Size) + (1 - share) * GetSharpnessOfSize(textFont.Size);
+            return letters == 0 ? 1 : (float)lettersInFont / letters;
         }
     }
 

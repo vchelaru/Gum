@@ -252,18 +252,24 @@ public class CanvasZoomFontCacheTests
         Draw(sut, 4, large, "a").ShouldBe(2);
     }
 
+    // The shortest text a letter can be typed into, with a slightly smaller font at hand that has both letters.
     [Fact]
-    public void AFontOfTheExactSize_IsNotGivenUpForOneLetterItLacks()
+    public void ANewLetterInSharpText_LeavesTheOtherLettersSharp()
     {
         CanvasZoomFontCache sut = CreateSut();
         BitmapFont font = AddTextFont(sut, 10);
-        Settle(sut, 2, font, "abc");
-        _maker.Finish(20);
-        Settle(sut, 3, font, "ab");
+        Settle(sut, 2.5f, font, "ab");
+        _maker.Finish(25);
+        Settle(sut, 3, font, "a");
         _maker.Finish(30);
+        Frame(sut, 3, font, "a").ShouldBe(3);
 
-        Frame(sut, 3, font, "ab").ShouldBe(3);
-        Frame(sut, 3, font, "abc").ShouldBe(3);
+        for (int i = 0; i < 3; i++)
+        {
+            Frame(sut, 3, font, "ab").ShouldBe(3);
+        }
+        _maker.LastLetters.ShouldBe("ab");
+        sut.IsBusy.ShouldBeTrue();
     }
 
     [Fact]
