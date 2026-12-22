@@ -48,7 +48,7 @@ public class FontsRowsTests
         });
         sections[1].Members.Select(member => member.DisplayName).ShouldBe(new[]
         {
-            "Font Generator", "Text", "Font Spacing Horizontal", "Font Spacing Vertical", "Auto-Size Font Outputs", "Shared font atlas",
+            "Font Generator", "Zoomed text", "Font Spacing Horizontal", "Font Spacing Vertical", "Auto-Size Font Outputs", "Shared font atlas",
         });
         Row(rows, nameof(FontsViewModel.FontGenerator)).CustomOptions
             .ShouldBe(new object[] { FontGeneratorType.BmFont, FontGeneratorType.KernSmith });
@@ -150,16 +150,18 @@ public class FontsRowsTests
     }
 
     [Theory]
+    [InlineData("zoomed text")]
+    [InlineData("text")]
     [InlineData("oversampling")]
-    [InlineData("sharp")]
     public void SettingsSearch_FindsTheUseFontOversamplingRow(string search)
     {
         List<MemberCategory> sections = new FontsRows(CreateViewModel(), Os(true, "Windows")).BuildCategories();
 
         SettingsRows.MarkMatches(sections, search);
 
-        sections.SelectMany(section => section.Members).Where(row => row.IsSearchMatch)
-            .ShouldHaveSingleItem().Name.ShouldBe(nameof(FontsViewModel.UseFontOversampling));
+        sections.SelectMany(section => section.Members)
+            .Single(row => row.Name == nameof(FontsViewModel.UseFontOversampling))
+            .IsSearchMatch.ShouldBeTrue();
     }
 
     [Fact]

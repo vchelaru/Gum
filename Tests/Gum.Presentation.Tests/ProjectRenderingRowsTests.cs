@@ -219,7 +219,7 @@ public class ProjectRenderingRowsTests
 
         List<MemberCategory> sections = _sut.BuildCategories();
 
-        sections.Select(section => section.Name).ShouldBe(new[] { "Rendering", "Values and names", "Single pixel texture", "Engine" });
+        sections.Select(section => section.Name).ShouldBe(new[] { "Drawing", "File names", "Single pixel texture", "Engine" });
         sections[1].Members.Select(member => member.Name).ShouldBe(new[] { nameof(ProjectPropertiesViewModel.RestrictFileNamesForAndroid) });
         sections.SelectMany(section => section.Members).ShouldAllBe(member => !string.IsNullOrEmpty(member.DetailText));
         sections.SelectMany(section => section.Members).ShouldAllBe(member => member.IsSpaciousRow);

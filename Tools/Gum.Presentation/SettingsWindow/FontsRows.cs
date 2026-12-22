@@ -65,7 +65,7 @@ public sealed class FontsRows : IRowsSettingsPage
             generator.DetailText = $"KernSmith is used on {_operatingSystem.DisplayName}";
         }
 
-        InstanceMember oversampling = SettingsRows.Toggle(nameof(vm.UseFontOversampling), "Text",
+        InstanceMember oversampling = SettingsRows.Toggle(nameof(vm.UseFontOversampling), "Zoomed text",
             "Redraws zoomed text at its size on screen so it stays sharp, on the canvas and in the game.",
             () => vm.UseFontOversampling, value => vm.UseFontOversampling = value, toggleText: "Use font oversampling");
         // The stored generator decides, as in GumProjectSave.AppliesFontOversampling.

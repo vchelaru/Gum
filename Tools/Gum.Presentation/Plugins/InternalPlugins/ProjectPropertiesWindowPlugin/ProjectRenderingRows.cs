@@ -111,7 +111,7 @@ public sealed class ProjectRenderingRows : IRowsSettingsPage
 
         List<MemberCategory> sections = new List<MemberCategory>
         {
-            SettingsRows.Section("Rendering", new[]
+            SettingsRows.Section("Drawing", new[]
             {
                 SettingsRows.Choice(nameof(vm.TextureFilter), "Texture filter",
                     "How textures are scaled. Point keeps pixel art sharp; Linear smooths it.",
@@ -121,7 +121,7 @@ public sealed class ProjectRenderingRows : IRowsSettingsPage
                     "Rounds positions and sizes to whole pixels, on the canvas and in the game. Saved values do not change.",
                     () => vm.SnapLayoutToWholePixels, value => vm.SnapLayoutToWholePixels = value, toggleText: "Snap to whole pixels"),
             }),
-            SettingsRows.Section("Values and names", new[]
+            SettingsRows.Section("File names", new[]
             {
                 SettingsRows.Toggle(nameof(vm.RestrictFileNamesForAndroid), "Restrict file names",
                     "Rejects file names Android cannot use when you pick or type one.",
