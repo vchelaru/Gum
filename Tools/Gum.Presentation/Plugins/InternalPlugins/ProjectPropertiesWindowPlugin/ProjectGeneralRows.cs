@@ -120,6 +120,9 @@ public sealed class ProjectGeneralRows : IRowsSettingsPage
                 SettingsRows.Toggle(nameof(vm.SnapLayoutToWholePixels), "Layout",
                     "Rounds positions and sizes to whole pixels, on the canvas and in the game. Saved values do not change.",
                     () => vm.SnapLayoutToWholePixels, value => vm.SnapLayoutToWholePixels = value, toggleText: "Snap to whole pixels"),
+                SettingsRows.Toggle(nameof(vm.UseFontOversampling), "Text",
+                    "Redraws zoomed text at its size on screen so it stays sharp, on the canvas and in the game.",
+                    () => vm.UseFontOversampling, value => vm.UseFontOversampling = value, toggleText: "Use font oversampling"),
             }),
             SettingsRows.Section("Values and names", new[]
             {

@@ -176,6 +176,7 @@ public sealed class ProjectPropertiesGridPresenter
     {
         nameof(ProjectPropertiesViewModel.TextureFilter)
             or nameof(ProjectPropertiesViewModel.SnapLayoutToWholePixels)
+            or nameof(ProjectPropertiesViewModel.UseFontOversampling)
             or nameof(ProjectPropertiesViewModel.RestrictToUnitValues)
             or nameof(ProjectPropertiesViewModel.RestrictFileNamesForAndroid)
             or nameof(ProjectPropertiesViewModel.SinglePixelTextureFile)

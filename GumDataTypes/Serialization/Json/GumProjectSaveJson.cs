@@ -36,6 +36,8 @@ internal sealed class GumProjectSaveJson
     public string TextureFilter { get; set; } = "";
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool SnapLayoutToWholePixels { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool UseFontOversampling { get; set; }
     public bool ConvertVariablesOnUnitTypeChange { get; set; }
     public bool RestrictToUnitValues { get; set; }
     public bool SnapToGrid { get; set; }
@@ -109,6 +111,7 @@ internal static class GumProjectSaveJsonMapper
             ShowCheckerBackground = source.ShowCheckerBackground,
             TextureFilter = source.TextureFilter,
             SnapLayoutToWholePixels = source.SnapLayoutToWholePixels,
+            UseFontOversampling = source.UseFontOversampling,
             ConvertVariablesOnUnitTypeChange = source.ConvertVariablesOnUnitTypeChange,
             RestrictToUnitValues = source.RestrictToUnitValues,
             SnapToGrid = source.SnapToGrid,
@@ -158,6 +161,7 @@ internal static class GumProjectSaveJsonMapper
             ShowCheckerBackground = dto.ShowCheckerBackground,
             TextureFilter = dto.TextureFilter,
             SnapLayoutToWholePixels = dto.SnapLayoutToWholePixels,
+            UseFontOversampling = dto.UseFontOversampling,
             ConvertVariablesOnUnitTypeChange = dto.ConvertVariablesOnUnitTypeChange,
             RestrictToUnitValues = dto.RestrictToUnitValues,
             SnapToGrid = dto.SnapToGrid,

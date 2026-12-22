@@ -1,4 +1,5 @@
 ﻿using Microsoft.Xna.Framework.Graphics;
+using RenderingLibrary.Graphics.Fonts;
 using RenderingLibrary.Math;
 using System;
 using System.Collections.Generic;
@@ -133,6 +134,12 @@ public class SpriteRenderer
         get;
         set;
     }
+
+    /// <summary>
+    /// Where text drawn with this renderer gets larger or smaller letters for the current zoom, or null (the
+    /// default) to draw every letter from the text's own font.
+    /// </summary>
+    internal IGlyphFontSource? GlyphFontSource { get; set; }
 
     /// <summary>
     /// Whether a FONT GLYPH's destination origin gets snapped to the nearest device pixel even when

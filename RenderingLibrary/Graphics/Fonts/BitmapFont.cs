@@ -977,6 +977,8 @@ public class BitmapFont : IDisposable
 
     static List<LetterRenderInfo> letterInfos = new List<LetterRenderInfo>();
 
+    static readonly ZoomedGlyphPlacer _zoomedGlyphPlacer = new ZoomedGlyphPlacer();
+
     // Reused per-line width buffer for the realization passes. Rendering is single-threaded and
     // non-reentrant (same assumption as letterInfos above), so a shared static avoids allocating a
     // List every time a Text realizes its render target.
@@ -1144,6 +1146,18 @@ public class BitmapFont : IDisposable
             
         var scale = new Vector2(scaleX, scaleY);
 
+        // Layout below always runs on this font; with a glyph font, only the letters drawn are replaced.
+        float glyphSizeRatio = 1;
+        BitmapFont? glyphFont = spriteRenderer.GlyphFontSource?.GetGlyphFont(this, zoom, out glyphSizeRatio);
+        ZoomedGlyphPlacer? glyphPlacer = null;
+        if (glyphFont != null)
+        {
+            glyphPlacer = _zoomedGlyphPlacer;
+            glyphPlacer.Begin(this, glyphFont, glyphSizeRatio, scaleX, scaleY, letterSpacing, zoom);
+            scale = new Vector2(scaleX / glyphSizeRatio, scaleY / glyphSizeRatio);
+        }
+        Texture2D?[] glyphTextures = glyphFont?.mTextures ?? mTextures;
+
         for (int i = firstLine; i < endLineExclusive; i++)
         {
             var line = lines[i];
@@ -1207,6 +1221,7 @@ public class BitmapFont : IDisposable
                     {
                         currentLetterOrigin.X += (GetKerning(line[charIndex - 1], c) + (MandatoryLineBreak.IsBreak(c) ? 0 : letterSpacing)) * scaleX;
                     }
+                    float penX = currentLetterOrigin.X;
                     var sourceRect =
                         GetCharacterRect(c, lineNumber, ref currentLetterOrigin, out destRect, out pageIndex, scaleX, scaleY, lineHeightMultiplier);
 
@@ -1280,6 +1295,14 @@ public class BitmapFont : IDisposable
                         finalPosition = new Vector2(destRect.X, destRect.Y);
                     }
 
+                    if (glyphPlacer != null)
+                    {
+                        finalPosition = glyphPlacer.Place(line, charIndex, penX,
+                            xOffset, yOffset, lineNumber * EffectiveLineHeight(scaleY, lineHeightMultiplier),
+                            isFreeFloating ? 0 : lineOffset, rotationDegrees != 0, xAxis, yAxis,
+                            out sourceRect, out pageIndex);
+                    }
+
                     LetterRenderInfo letterRenderInfo = new LetterRenderInfo();
 
                     letterRenderInfo.FinalPosition = finalPosition;
@@ -1300,7 +1323,7 @@ public class BitmapFont : IDisposable
 
                         spriteRenderer.Draw(
                             // Only a font with loaded pages can draw.
-                            mTextures[letterRenderInfo.PageIndex]!,
+                            glyphTextures[letterRenderInfo.PageIndex]!,
                             letterRenderInfo.FinalPosition,
                             letterRenderInfo.SourceRectangle,
                             color,
@@ -1321,7 +1344,7 @@ public class BitmapFont : IDisposable
 
                         spriteRenderer.Draw(
                             // Only a font with loaded pages can draw.
-                            mTextures[letterRenderInfo.PageIndex]!,
+                            glyphTextures[letterRenderInfo.PageIndex]!,
                             letterRenderInfo.FinalPosition,
                             letterRenderInfo.SourceRectangle,
                             color,
@@ -1344,6 +1367,96 @@ public class BitmapFont : IDisposable
             }
         }
         return toReturn;
+    }
+
+    // Places the letters of a font from an IGlyphFontSource where the text's own font puts the text: on its
+    // baseline, with every word starting and ending where it does in the text's own font. Only the spacing
+    // between a word's letters follows the glyph font, whose advances are less rounded.
+    private sealed class ZoomedGlyphPlacer
+    {
+        private BitmapFont _textFont = null!;
+        private BitmapFont _glyphFont = null!;
+        private float _scaleX;
+        private float _scaleY;
+        private float _glyphScaleX;
+        private float _glyphScaleY;
+        private float _letterSpacing;
+        private float _zoom;
+        private bool _isOnePixelPerTexel;
+
+        // The current word: where its next letter starts, and the space added after each letter to end with it.
+        private float _glyphPenX;
+        private float _addedPerLetter;
+
+        public void Begin(BitmapFont textFont, BitmapFont glyphFont, float sizeRatio, float scaleX, float scaleY,
+            float letterSpacing, float zoom)
+        {
+            _textFont = textFont;
+            _glyphFont = glyphFont;
+            _scaleX = scaleX;
+            _scaleY = scaleY;
+            _glyphScaleX = scaleX / sizeRatio;
+            _glyphScaleY = scaleY / sizeRatio;
+            _letterSpacing = letterSpacing;
+            _zoom = zoom;
+            _isOnePixelPerTexel = System.Math.Abs(zoom * _glyphScaleX - 1) < 1e-4f && System.Math.Abs(zoom * _glyphScaleY - 1) < 1e-4f;
+        }
+
+        // textPenX is where the text's own font starts this letter, and lineTop the top of its line, both from the
+        // block's origin (originX, originY).
+        public Vector2 Place(string line, int charIndex, float textPenX, float originX, float originY, float lineTop,
+            float lineOffset, bool isRotated, Vector2 xAxis, Vector2 yAxis, out Rectangle sourceRectangle, out int pageIndex)
+        {
+            char c = line[charIndex];
+            if (charIndex == 0 || char.IsWhiteSpace(c) || char.IsWhiteSpace(line[charIndex - 1]))
+            {
+                StartWord(line, charIndex, textPenX);
+            }
+            else
+            {
+                _glyphPenX += _glyphFont.GetKerning(line[charIndex - 1], c) * _glyphScaleX + _letterSpacing * _scaleX;
+            }
+
+            Vector2 pen = new Vector2(_glyphPenX, 0);
+            sourceRectangle = _glyphFont.GetCharacterRect(c, 0, ref pen, out FloatRectangle destination, out pageIndex,
+                _glyphScaleX, _glyphScaleY, 1);
+            _glyphPenX = pen.X + _addedPerLetter;
+
+            float x = destination.X + lineOffset;
+            float aboveBaseline = destination.Y - _glyphFont.BaselineY * _glyphScaleY;
+            float baseline = lineTop + _textFont.BaselineY * _scaleY;
+            if (isRotated || !_isOnePixelPerTexel)
+            {
+                return new Vector2(originX, originY) + x * xAxis + (baseline + aboveBaseline) * yAxis;
+            }
+
+            // The baseline is snapped once for the whole line, so all its letters and runs share a pixel row. The
+            // small bias keeps float error from splitting a baseline that lands exactly between two rows.
+            int baselinePixel = MathFunctions.RoundToInt((originY + baseline) * _zoom + 1 / 64f);
+            return new Vector2(
+                (MathFunctions.RoundToInt(originX * _zoom) + MathFunctions.RoundToInt(x * _zoom)) / _zoom,
+                (baselinePixel + MathFunctions.RoundToInt(aboveBaseline * _zoom)) / _zoom);
+        }
+
+        private void StartWord(string line, int start, float textPenX)
+        {
+            _glyphPenX = textPenX;
+            float difference = 0;
+            int end = start;
+            do
+            {
+                if (end > start)
+                {
+                    difference += _textFont.GetKerning(line[end - 1], line[end]) * _scaleX
+                        - _glyphFont.GetKerning(line[end - 1], line[end]) * _glyphScaleX;
+                }
+                difference += (_textFont.GetCharacterInfo(line[end])?.XAdvance ?? 0) * _scaleX
+                    - (_glyphFont.GetCharacterInfo(line[end])?.XAdvance ?? 0) * _glyphScaleX;
+                end++;
+            }
+            while (end < line.Length && !char.IsWhiteSpace(line[start]) && !char.IsWhiteSpace(line[end]));
+            _addedPerLetter = difference / (end - start);
+        }
     }
 
     /// <summary>

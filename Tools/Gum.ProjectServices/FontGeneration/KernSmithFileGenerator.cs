@@ -70,13 +70,9 @@ public class KernSmithFileGenerator : IFontFileGenerator
 
         try
         {
-            FontGeneratorOptions options = BuildOptions(bmfcSave);
-
             var stopwatch = Stopwatch.StartNew();
 
-            BmFontResult result = string.IsNullOrEmpty(bmfcSave.FontFile)
-                ? GenerateFromSystemFont(bmfcSave.FontName, options)
-                : BmFont.Generate(bmfcSave.FontFile, options);
+            BmFontResult result = GenerateInMemory(bmfcSave);
 
             // ToFile expects a base path WITHOUT the .fnt extension.
             string basePath = Path.ChangeExtension(outputFntPath, null);
@@ -104,6 +100,18 @@ public class KernSmithFileGenerator : IFontFileGenerator
         }
 
         return response;
+    }
+
+    /// <summary>
+    /// Rasterizes <paramref name="bmfcSave"/> as <see cref="GenerateFont"/> does, without writing a file. Safe to
+    /// call from several threads at once.
+    /// </summary>
+    public BmFontResult GenerateInMemory(BmfcSave bmfcSave)
+    {
+        FontGeneratorOptions options = BuildOptions(bmfcSave);
+        return string.IsNullOrEmpty(bmfcSave.FontFile)
+            ? GenerateFromSystemFont(bmfcSave.FontName, options)
+            : BmFont.Generate(bmfcSave.FontFile, options);
     }
 
     private const string StagingName = "kernsmith_staging";

@@ -516,6 +516,14 @@ public class GumProjectSave
     /// <summary>Suppresses serialization when the value is the default (false).</summary>
     public bool ShouldSerializeSnapLayoutToWholePixels() => SnapLayoutToWholePixels;
 
+    /// <summary>
+    /// Whether zoomed text is redrawn at its size on screen, on the tool's canvas and in a game that loads this
+    /// project. False leaves <c>TextRuntime.UseFontOversampling</c> as the game's code set it.
+    /// </summary>
+    public bool UseFontOversampling { get; set; }
+    /// <summary>Suppresses serialization when the value is the default (false).</summary>
+    public bool ShouldSerializeUseFontOversampling() => UseFontOversampling;
+
     public bool ConvertVariablesOnUnitTypeChange
     {
         get; set;

@@ -1,4 +1,5 @@
 using Gum.ProjectServices.Editing;
+using Gum.ProjectServices.FontGeneration;
 using CommunityToolkit.Mvvm.Messaging;
 using EditorTabPlugin_XNA.Services;
 using EditorTabPlugin_XNA.ViewModels;
@@ -170,6 +171,8 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
     private readonly IFavoriteComponentManager _favoriteComponentManager;
     private readonly IToolFontService _toolFontService;
     private readonly IToolLayerService _toolLayerService;
+    // Null until the canvas has a graphics device.
+    private CanvasZoomFontCache? _zoomFonts;
     private readonly ICanvasDisplayScale _canvasDisplayScale;
     private readonly IPluginManager _pluginManager;
     private IWireframeEditorFactory _wireframeEditorFactory;
@@ -546,6 +549,7 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
         _selectionManager.HighlightedIpsoChanged += HandleHighlightedIpsoChanged;
 
         this.ProjectLoad += HandleProjectLoad;
+        this.ReactToFileChanged += file => _zoomFonts?.ForgetFontFile(file);
         this.ProjectPropertySet += HandleProjectPropertySet;
 
         this.CreateRenderableForType += HandleCreateRenderableForType;
@@ -737,6 +741,7 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
         _editorViewModel.HandleProjectLoad(save);
 
         _canvas.UpdateCanvasBoundsToProject();
+        _zoomFonts?.Clear();
 
         _selectionManager.RestrictToUnitValues =
             save.RestrictToUnitValues;
@@ -1136,6 +1141,13 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
             _canvasDisplayScale);
 
         _canvas.ShareLayerReferences(_layerService);
+
+        _zoomFonts = new CanvasZoomFontCache(
+            new KernSmithCanvasFontMaker(Renderer.Self.GraphicsDevice
+                ?? throw new InvalidOperationException("The canvas must have a graphics device before its fonts are set up.")),
+            TimeProvider.System, _outputManager.AddError);
+        CustomSetPropertyOnRenderable.ResolvedFontSources = _zoomFonts.Sources;
+        Renderer.Self.SpriteRenderer.GlyphFontSource = _zoomFonts;
 
         // This must be initialized *after* ShareLayerReferences since that
         // creates the rulers
@@ -1816,10 +1828,22 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
             _backgroundManager.Activity();
             _wireframeObjectManager.Activity();
             _toolLayerService.Activity();
+            UpdateZoomFonts();
         };
 
         BuildEditorTab(_editorViewModel, _scrollbarService);
     }
+
+    private void UpdateZoomFonts()
+    {
+        GumProjectSave? project = _projectManager.GumProjectSave;
+        _zoomFonts?.Configure(project?.UseFontOversampling == true,
+            usesWholeFontSizes: project != null && FontGeneratorResolver.Resolve(project.FontGenerator) == FontGeneratorType.BmFont);
+        _zoomFonts?.Update(Renderer.Self.Camera.Zoom);
+    }
+
+    /// <summary>Whether zoomed text is about to get sharper, so the canvas has to keep drawing.</summary>
+    protected bool IsMakingZoomFonts => _zoomFonts?.IsBusy == true;
 
     private void HandleStateSelected(StateSave? save)
     {
