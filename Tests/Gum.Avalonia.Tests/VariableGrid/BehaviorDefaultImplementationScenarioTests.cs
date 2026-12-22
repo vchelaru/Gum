@@ -7,6 +7,7 @@ using Gum.Avalonia.Tests.Harness;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
 using Gum.Plugins.Errors;
+using Gum.Undo;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 using System.Linq;
@@ -45,7 +46,7 @@ public class BehaviorDefaultImplementationScenarioTests
 
     /// <summary>
     /// A default naming a component the project lacks stays shown and stored until another is picked, and its GUM0054 row
-    /// in the Errors tab goes away with the pick (#9469).
+    /// in the Errors tab goes away with the pick and comes back with its undo (#9469).
     /// </summary>
     [AvaloniaFact]
     public void AStoredNameNoComponentHas_ShowsThatName_AndKeepsItUntilPicked()
@@ -79,6 +80,11 @@ public class BehaviorDefaultImplementationScenarioTests
         File.ReadAllText(behaviorFile).ShouldContain("Controls/MyToggle");
         AsyncWorkWait.Until(() => !errors.Errors.Any(error => error.Code == "GUM0054"), TimeSpan.FromSeconds(10),
             "the GUM0054 row to clear", () => global::Avalonia.Threading.Dispatcher.UIThread.RunJobs(), grid.Project.Dialogs.Messages);
+
+        TestAppBuilder.Services.GetRequiredService<IUndoManager>().PerformUndo();
+        behavior.DefaultImplementation.ShouldBe("Controls/TreeViewToggle");
+        AsyncWorkWait.Until(() => errors.Errors.Any(error => error.Code == "GUM0054"), TimeSpan.FromSeconds(10),
+            "the GUM0054 row to come back", () => global::Avalonia.Threading.Dispatcher.UIThread.RunJobs(), grid.Project.Dialogs.Messages);
     }
 
     // The behavior rows sit in the tab's behavior grid, not the one VariableGridHarness.Combo reads.

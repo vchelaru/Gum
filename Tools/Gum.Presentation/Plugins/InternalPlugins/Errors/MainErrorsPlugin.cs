@@ -119,7 +119,7 @@ public class MainErrorsPlugin : CorePriorityPlugin
         this.BehaviorReferencesChanged += HandleBehaviorReferencesChanged;
         // An undo restores variables without a VariableSet for the selected element, so the rows
         // an edit added (a missing file) would stay until some other refresh.
-        this.AfterUndo += () => UpdateErrorsForElement(_selectedState.SelectedElement);
+        this.AfterUndo += HandleAfterUndo;
 
         this.ProjectLoad += HandleProjectLoad;
         this.AfterProjectSave += _ => ScheduleProjectErrorRefresh();
@@ -186,6 +186,16 @@ public class MainErrorsPlugin : CorePriorityPlugin
     {
         _projectErrors = projectErrors;
         UpdateErrorsForElement(_selectedState.SelectedElement);
+    }
+
+    private void HandleAfterUndo()
+    {
+        UpdateErrorsForElement(_selectedState.SelectedElement);
+        // A step that changed only a behavior doesn't save the project, which queues the pass for every other step.
+        if (_selectedState.SelectedBehavior != null)
+        {
+            ScheduleProjectErrorRefresh();
+        }
     }
 
     private void HandleVariableRemovedFromCategory(string variableName, StateSaveCategory category)
