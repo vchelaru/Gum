@@ -24,6 +24,8 @@ Items can be re-ordered in the Project tree view by holding the alt key and pres
 
 <figure><img src="../../../.gitbook/assets/01_05 39 57.gif" alt=""><figcaption><p>Alt+arrow keys can be used to reorder items</p></figcaption></figure>
 
+A derived component can order its inherited instances differently from its base component, but moving an instance in the base component can change that order.
+
 ### Parent and Children Ordering
 
 Gum uses a _hierarchical ordering_ which means that a parent and all of its children draw before any of the siblings of the parent. For example, a container and all of its children draw before any other siblings of the container.

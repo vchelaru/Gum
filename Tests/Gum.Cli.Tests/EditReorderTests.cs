@@ -154,6 +154,34 @@ public class EditReorderTests : BaseTestClass
     }
 
     [Fact]
+    public void MoveInstance_WhenADerivedComponentHadItsOwnOrder_SaysItChanged()
+    {
+        string projectPath = CreateEmptyProject();
+        CliTestHelper setup = Edit(projectPath, $$"""
+            { "version": 1, "operations": [ {{FourInstances}},
+              { "op": "addComponent", "name": "Derived", "baseType": "Panel" } ] }
+            """);
+        setup.ExitCode.ShouldBe(0, setup.StandardOutput + setup.StandardError);
+        // edit refuses to order inherited instances, so the order the tool would save is written by hand.
+        string derivedPath = Path.Combine(Path.GetDirectoryName(projectPath)!, "Components", "Derived.gucx");
+        XDocument derived = XDocument.Load(derivedPath);
+        XElement last = derived.Descendants("Instance").Last();
+        XElement first = derived.Descendants("Instance").First();
+        last.Remove();
+        first.AddBeforeSelf(last);
+        derived.Save(derivedPath);
+        SavedInstances(projectPath, "Derived").ShouldBe(new[] { "D", "A", "B", "C" });
+
+        CliTestHelper result = Edit(projectPath, """
+            { "version": 1, "operations": [ { "op": "moveInstance", "element": "Panel", "name": "D", "after": "A" } ] }
+            """);
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        SavedInstances(projectPath, "Derived").ShouldBe(new[] { "A", "D", "B", "C" });
+        result.StandardOutput.ShouldContain("\"Derived\" had its own instance order. \"D\" was moved to follow \"Panel\".");
+    }
+
+    [Fact]
     public void MoveInstance_InheritedInstance_IsRefusedNamingTheBase()
     {
         string projectPath = CreateEmptyProject();

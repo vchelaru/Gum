@@ -8,6 +8,9 @@ using Gum.Services;
 using Gum.ToolStates;
 using Gum.Undo;
 using Gum.Wireframe;
+using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace Gum.Logic;
 
@@ -18,18 +21,24 @@ public class ReorderLogic : IReorderLogic
     private readonly IGuiCommands _guiCommands;
     private readonly IFileCommands _fileCommands;
     private readonly IPluginManager _pluginManager;
+    private readonly IInheritedOrderNotes _inheritedOrderNotes;
+    private readonly IOutputManager _outputManager;
 
     public ReorderLogic(ISelectedState selectedState,
         IUndoManager undoManager,
         IGuiCommands guiCommands,
         IFileCommands fileCommands,
-        IPluginManager pluginManager)
+        IPluginManager pluginManager,
+        IInheritedOrderNotes inheritedOrderNotes,
+        IOutputManager outputManager)
     {
         _selectedState = selectedState;
         _undoManager = undoManager;
         _guiCommands = guiCommands;
         _fileCommands = fileCommands;
         _pluginManager = pluginManager;
+        _inheritedOrderNotes = inheritedOrderNotes;
+        _outputManager = outputManager;
     }
     
     public void MoveSelectedInstanceForward()
@@ -44,11 +53,7 @@ public class ReorderLogic : IReorderLogic
 
             if (!isLast)
             {
-                using (_undoManager.RequestLock())
-                {
-                    Move(instance, ReorderPlacement.After, siblingInstances[thisIndex + 1]);
-                    RefreshInResponseToReorder(instance);
-                }
+                Move(instance, ReorderPlacement.After, siblingInstances[thisIndex + 1]);
             }
         }
     }
@@ -65,11 +70,7 @@ public class ReorderLogic : IReorderLogic
 
             if (!isFirst)
             {
-                using (_undoManager.RequestLock())
-                {
-                    Move(instance, ReorderPlacement.Before, siblingInstances[thisIndex - 1]);
-                    RefreshInResponseToReorder(instance);
-                }
+                Move(instance, ReorderPlacement.Before, siblingInstances[thisIndex - 1]);
             }
         }
     }
@@ -80,11 +81,7 @@ public class ReorderLogic : IReorderLogic
 
         if (instance != null)
         {
-            using (_undoManager.RequestLock())
-            {
-                Move(instance, ReorderPlacement.ToEnd, null);
-                RefreshInResponseToReorder(instance);
-            }
+            Move(instance, ReorderPlacement.ToEnd, null);
         }
     }
 
@@ -94,11 +91,7 @@ public class ReorderLogic : IReorderLogic
 
         if (instance != null)
         {
-            using (_undoManager.RequestLock())
-            {
-                Move(instance, ReorderPlacement.ToStart, null);
-                RefreshInResponseToReorder(instance);
-            }
+            Move(instance, ReorderPlacement.ToStart, null);
         }
     }
 
@@ -107,21 +100,21 @@ public class ReorderLogic : IReorderLogic
         var whatToInsert = _selectedState.SelectedInstance;
         if (whatToInsert != null)
         {
-            using (_undoManager.RequestLock())
-            {
-                Move(whatToInsert, ReorderPlacement.After, whatToMoveInFrontOf);
-                RefreshInResponseToReorder(whatToMoveInFrontOf);
-            }
+            Move(whatToInsert, ReorderPlacement.After, whatToMoveInFrontOf);
         }
     }
 
     /// <summary>
-    /// Moves the instance within the selected element's instances, or the selected behavior's required instances.
+    /// Moves the instance within the selected element's instances, or the selected behavior's required instances,
+    /// as one undo step.
     /// </summary>
     private void Move(InstanceSave instance, ReorderPlacement placement, InstanceSave? anchor)
     {
-        var element = _selectedState.SelectedElement;
-        var behavior = _selectedState.SelectedBehavior;
+        using IDisposable undoLock = _undoManager.RequestLock();
+
+        ElementSave? element = _selectedState.SelectedElement;
+        BehaviorSave? behavior = _selectedState.SelectedBehavior;
+        InstanceSave[] orderBefore = element?.Instances.ToArray() ?? Array.Empty<InstanceSave>();
         if (element != null)
         {
             ListMover.Move(element.Instances, instance, placement, anchor);
@@ -130,18 +123,37 @@ public class ReorderLogic : IReorderLogic
         {
             ListMover.Move(behavior.RequiredInstances, behaviorInstance, placement, anchor as BehaviorInstanceSave);
         }
+
+        RefreshAndSave();
+        NotifyInstanceReordered(instance, orderBefore);
     }
 
+    /// <inheritdoc/>
     public void RefreshInResponseToReorder(InstanceSave instance)
     {
-        var instanceContainer = _selectedState.SelectedInstanceContainer;
-        if(instanceContainer != null)
+        RefreshAndSave();
+        _pluginManager.InstanceReordered(instance);
+    }
+
+    /// <inheritdoc/>
+    public void NotifyInstanceReordered(InstanceSave instance, IReadOnlyList<InstanceSave> orderBefore)
+    {
+        // The inheritance plugin moves the instance in the derived elements in response to the event.
+        IReadOnlyList<string> notes = _inheritedOrderNotes.SyncAndDescribe(
+            instance, orderBefore, () => _pluginManager.InstanceReordered(instance));
+        foreach (string note in notes)
+        {
+            _outputManager.AddOutput(note);
+        }
+    }
+
+    private void RefreshAndSave()
+    {
+        if (_selectedState.SelectedInstanceContainer is { } instanceContainer)
         {
             _guiCommands.RefreshElementTreeView(instanceContainer);
         }
 
         _fileCommands.TryAutoSaveCurrentObject();
-
-        _pluginManager.InstanceReordered(instance);
     }
 }
