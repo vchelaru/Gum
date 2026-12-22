@@ -37,6 +37,7 @@ public class GumxImportService : IGumxImportService
     private readonly Dictionary<string, ElementSave> _importedClones = new(StringComparer.OrdinalIgnoreCase);
     private readonly IProjectState _projectState;
     private readonly IFileCommands _fileCommands;
+    private readonly IProjectManager _projectManager;
     private readonly IGumxSourceService _sourceService;
     private readonly IImportVersionGate _versionGate;
     private readonly IFileWatchIgnoreList _fileWatch;
@@ -52,6 +53,7 @@ public class GumxImportService : IGumxImportService
         IFileCommands fileCommands,
         IGumxSourceService sourceService,
         IImportVersionGate versionGate,
+        IProjectManager projectManager,
         IFileWatchIgnoreList fileWatch,
         IFileWatchManager? fileWatchManager = null)
     {
@@ -62,6 +64,7 @@ public class GumxImportService : IGumxImportService
         _fileCommands = fileCommands;
         _sourceService = sourceService;
         _versionGate = versionGate;
+        _projectManager = projectManager;
     }
 
     /// <inheritdoc/>
@@ -150,6 +153,13 @@ public class GumxImportService : IGumxImportService
         string projectDir = _projectState.ProjectDirectory
             ?? throw new InvalidOperationException("No project is loaded");
 
+        // The import compares with, writes and reopens the project's files, so what is only in memory is saved first.
+        if (!_fileCommands.SaveUnsavedChangesBefore("Import from .gumx"))
+        {
+            result.WasCanceled = true;
+            return result;
+        }
+
         var nameMap = BuildNameMap(selections, destinationSubfolder);
         var qualifiedNameMap = BuildQualifiedNameMap(selections, destinationSubfolder);
 
@@ -178,6 +188,8 @@ public class GumxImportService : IGumxImportService
 
         try
         {
+            // The project is reopened from disk below, so everything the import saves is written whatever the Auto Save setting.
+            using IDisposable importSaves = _projectManager.ForceAutoSave();
             beforeImport?.Invoke();
 
             // Pre-fetch all assets for all candidate elements in parallel, so we can gate each
@@ -365,21 +377,12 @@ public class GumxImportService : IGumxImportService
                     "these could not be written, so the saved project lists them without a file: "
                     + string.Join(", ", notWritten.Select(Path.GetFileName)));
             }
-            if (wasSaved && fileName is not null)
+            if (fileName is not null)
             {
                 await _fileCommands.LoadProjectAsync(fileName);
             }
-            else
-            {
-                result.NeedsManualSave = true;
-            }
 
-            // Without the reload, an overwritten element is still the old one in memory, so nothing can be compared to it.
-            if (!result.NeedsManualSave || conflictResolution != ConflictResolution.Overwrite)
-            {
-                SyncExposedNames();
-            }
-
+            SyncExposedNames();
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -390,8 +393,8 @@ public class GumxImportService : IGumxImportService
         finally
         {
             // Elements registered, files written and Standards or fonts changed by the import may name files the
-            // File Watch's kept set does not list. A reload tells it too, but Auto Save off and a failed import
-            // skip that, and neither fires an event of its own for what the import wrote.
+            // File Watch's kept set does not list. A reload tells it too, but a failed import skips that, and fires no
+            // event of its own for what it wrote.
             _fileWatchManager?.InvalidateReferencedFiles();
         }
 
@@ -723,6 +726,10 @@ public class GumxImportService : IGumxImportService
         clone.AnimationFiles.Clear();
         _importedClones[clone.Subfolder + "/" + clone.Name] = clone;
     }
+
+    // Whether this import wrote another version of the element over the file of the one in memory.
+    private bool IsOverwritten(ElementSave inMemory) =>
+        _importedClones.TryGetValue(inMemory.Subfolder + "/" + inMemory.Name, out ElementSave? clone) && clone != inMemory;
 
     // Lists the sidecar just written on the imported element and writes the element again, since it was saved before
     // the animation step.
@@ -1549,9 +1556,11 @@ public class GumxImportService : IGumxImportService
                 if (isConflict && _projectState.GumProjectSave is { } destinationProject)
                 {
                     // The overwritten behavior may add categories or states; its implementers get them
-                    // the way they would on adding the behavior, saved so the reload below sees them.
+                    // the way they would on adding the behavior, saved so the reload below sees them. One this
+                    // import already overwrote is still the old version in memory, so saving it would undo that.
                     foreach (ElementSave implementer in new ComponentBehaviorLogic(new StateCreationLogic())
-                        .AddCategoriesToImplementers(destinationProject, behaviorFile))
+                        .AddCategoriesToImplementers(destinationProject, behaviorFile)
+                        .Where(implementer => !IsOverwritten(implementer)))
                     {
                         _fileCommands.TryAutoSaveElement(implementer);
                     }

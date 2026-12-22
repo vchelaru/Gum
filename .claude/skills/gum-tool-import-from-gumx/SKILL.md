@@ -24,6 +24,10 @@ All three concrete services above (and their interfaces) live in the headless **
 
 Add Forms (`gum-forms-theme-import`) imports a theme through `GumxImportService` and, on a conflict, opens this dialog on the theme with a `FixedImportSource` (`ImportFromGumxDialog.ShowAsync`): no source or subfolder rows, Standards hidden unless asked, `GetDestinationStatus` marks rows the project has (`StatusNote`/`StatusHint`) and starts only new ones checked. `ImportAsync`'s `beforeImport` hook runs once the import is going ahead, before any write. An existing destination file whose content equals what would be written is not a conflict.
 
+## Auto Save off
+
+The import writes files and reopens the project from them, so `ImportAsync` runs under `IProjectManager.ForceAutoSave()`. Everything only in memory is saved before that through `IFileCommands.SaveUnsavedChangesBefore` (it asks; Cancel returns `ImportResult.WasCanceled`). Until the reload an overwritten element is still the old object in memory: saving that object mid-import puts the old version back (see `IsOverwritten`).
+
 ## InclusionState bookkeeping (#2642)
 
 Three sets of state live on `ImportFromGumxViewModel`:

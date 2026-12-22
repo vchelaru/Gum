@@ -59,8 +59,8 @@ public class ImportResult
     public List<string> ConflictingElements { get; } = new();
     /// <summary>Why the import was refused because the source project is newer than the destination; null when it was not.</summary>
     public string? VersionRejection { get; set; }
-    /// <summary>True when the imported files are on disk but the project could not be saved and reloaded, so the user must save and reopen it.</summary>
-    public bool NeedsManualSave { get; set; }
+    /// <summary>True when the project held unsaved changes and the user did not save them, so nothing was imported.</summary>
+    public bool WasCanceled { get; set; }
 }
 
 /// <summary>
@@ -139,6 +139,8 @@ public interface IGumxImportService
 
     /// <summary>
     /// Imports all selections from the source project into the destination.
+    /// The import writes files and reopens the project from them, so it writes whatever the Auto Save setting. Unsaved
+    /// changes are saved first, after asking; declining returns <see cref="ImportResult.WasCanceled"/>.
     /// Import order: standards → transitive components (topological) → behaviors → direct components → screens → assets → save/reload.
     /// </summary>
     /// <param name="beforeImport">

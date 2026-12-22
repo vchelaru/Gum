@@ -56,7 +56,7 @@ public class GumxImportServiceTests : IDisposable
         _projectState  = new FakeProjectState(_projectDir, _gumProject);
         _importLogic   = new FakeImportLogic(_projectDir);
 
-        _sut = new GumxImportService(_importLogic, _projectState, _fileCommands, _sourceService, new ImportVersionGate(), _fileWatch.Object, _fileWatchManager.Object);
+        _sut = new GumxImportService(_importLogic, _projectState, _fileCommands, _sourceService, new ImportVersionGate(), Mock.Of<Gum.Managers.IProjectManager>(), _fileWatch.Object, _fileWatchManager.Object);
     }
 
     public void Dispose()
@@ -246,35 +246,11 @@ public class GumxImportServiceTests : IDisposable
         status.Differing.ShouldBeEmpty();
     }
 
-    // ── project save ──────────────────────────────────────────────────────
-
-    [Theory]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    public async Task ImportAsync_ReportsWhenTheProjectCouldNotBeSaved_SoItCanBeSavedByHand(
-        bool saveSucceeds, bool expectNeedsManualSave)
-    {
-        _fileCommands.SaveSucceeds = saveSucceeds;
-        ComponentSave component = ComponentWithWidth("MyButton", 100);
-        GumProjectSave source = SourceProject();
-        source.Components.Add(component);
-
-        ImportResult result = await _sut.ImportAsync(
-            SelectionsForComponent(component), source, _sourceDir, destinationSubfolder: "");
-
-        result.NeedsManualSave.ShouldBe(expectNeedsManualSave);
-    }
-
     // ── file watcher ──────────────────────────────────────────────────────
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task ImportAsync_ForgetsWhichFilesTheProjectReferences_WhetherOrNotTheProjectReloads(bool saveSucceeds)
+    [Fact]
+    public async Task ImportAsync_ForgetsWhichFilesTheProjectReferences()
     {
-        // The import registers and writes elements; without a reload (Auto Save off) no project-load event
-        // follows, so the kept set of referenced files would still list the project from before the import.
-        _fileCommands.SaveSucceeds = saveSucceeds;
         ComponentSave component = ComponentWithWidth("MyButton", 100);
         GumProjectSave source = SourceProject();
         source.Components.Add(component);
