@@ -39,17 +39,6 @@ If a size is not in `FontCache`, that text keeps its normal font and is drawn la
 Bundling these sizes with `gumcli pack` is available in January 2027, or now if building Gum from source.
 {% endhint %}
 
-**Write your own creator.** Your creator tells Gum how much is missing:
-
-* Return `null` when you do not have that one size or style. Gum still asks for the others.
-* Throw when you cannot find the font at all. Gum does not ask for any size of that font again.
-
-Either way, Gum looks in `FontCache` for the exact size next (MonoGame/KNI/FNA), and reports the failure once through `CustomSetPropertyOnRenderable.PropertyAssignmentError`. To make Gum ask again, assign `CustomSetPropertyOnRenderable.InMemoryFontCreator` again.
-
-{% hint style="info" %}
-**As of January 2027:** returning `null` skips only that size and is reported. Before this, one `null` turned oversampling off for every size of the font, and nothing was reported. Available in January 2027, or now if building Gum from source.
-{% endhint %}
-
 After that it runs on its own. Each frame, every text you can see checks the zoom of the `Layer` it sits on. Building a font takes long enough to drop frames, so a text never builds one while the zoom is changing. During a zoom in or out it keeps drawing from the font it already has, and once the zoom has held still for a quarter of a second it builds its font once at the new size. Changing `Font` or `FontSize` builds the font right away, even during a zoom. You do not need to write any code that runs each frame.
 
 {% hint style="info" %}
@@ -78,6 +67,19 @@ With a creator that can add glyphs to a font, such as KernSmith's, oversampled t
 
 {% hint style="info" %}
 **As of January 2027:** oversampled fonts bake only the characters their texts show. Before this, both fonts baked every character in the ranges. Available in January 2027, or now if building Gum from source.
+{% endhint %}
+
+## Writing Your Own Creator
+
+How your creator fails tells Gum how much is missing:
+
+* Return `null` when you do not have that size or style. Gum still asks for the others.
+* Throw when you cannot find the font at all. Gum does not ask for that font again at any size.
+
+After either one, Gum looks in `FontCache` for the exact size (MonoGame/KNI/FNA). Gum reports a throw once, and a `null` once for each size it cannot find in `FontCache` either, through `CustomSetPropertyOnRenderable.PropertyAssignmentError`. To make Gum ask again, assign `CustomSetPropertyOnRenderable.InMemoryFontCreator` again.
+
+{% hint style="info" %}
+**As of January 2027:** a `null` skips only that size and is reported. Before this, one `null` turned oversampling off for every size of the font, and Gum reported nothing. Available in January 2027, or now if building Gum from source.
 {% endhint %}
 
 ## System Fonts vs. Registered `.ttf`
