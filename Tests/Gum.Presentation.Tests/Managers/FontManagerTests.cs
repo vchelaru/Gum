@@ -114,6 +114,14 @@ public class FontManagerTests : BaseTestClass
     }
 
     [Fact]
+    public void DeleteFontCacheFolder_LetsFontsThatJustFailedBeTriedAgain()
+    {
+        _fontManager.DeleteFontCacheFolder();
+
+        _headlessServiceMock.Verify(s => s.ForgetFailedFonts(), Times.Once);
+    }
+
+    [Fact]
     public void GenerateMissingFontsForReferencingElements_ShouldDelegateToHeadlessService()
     {
         GumProjectSave gumProject = new GumProjectSave();

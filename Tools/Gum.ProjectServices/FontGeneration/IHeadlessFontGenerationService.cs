@@ -43,6 +43,12 @@ public interface IHeadlessFontGenerationService
     FontFileStatus CreateFontIfNecessary(BmfcSave bmfcSave, string projectDirectory, bool autoSizeFontOutputs);
 
     /// <summary>
+    /// Lets fonts that just failed be tried again at once. Call it when the font files are cleared to be made
+    /// again, such as for another font generator.
+    /// </summary>
+    void ForgetFailedFonts();
+
+    /// <summary>
     /// Determines the smallest texture size that keeps the font on a single page.
     /// </summary>
     Task<GeneralResponse<Point>> GetOptimizedSizeFor(BmfcSave bmfcSave, bool forceMonoSpacedNumber, Action<string>? callback);

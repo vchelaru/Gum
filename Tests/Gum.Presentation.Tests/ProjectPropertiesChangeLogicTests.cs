@@ -72,6 +72,52 @@ public class ProjectPropertiesChangeLogicTests
     }
 
     [Fact]
+    public void HandlePropertyChanged_LogsTheOldAndNewValueOnce()
+    {
+        using CapturedToolLog log = new CapturedToolLog();
+        GumProjectSave project = new GumProjectSave { EngineProfile = "old.json", DefaultCanvasWidth = 800, FullFileName = "Game.gumj" };
+        _projectState.Setup(state => state.GumProjectSave).Returns(project);
+        ProjectPropertiesViewModel viewModel = new ProjectPropertiesViewModel();
+        viewModel.PropertyChanged += (_, args) => _logic.HandlePropertyChanged(viewModel, args.PropertyName);
+        viewModel.SetFrom(project);
+        log.Lines("project.setting").ShouldBeEmpty("loading the page changes nothing");
+
+        viewModel.UseFontOversampling = true;
+        viewModel.CanvasWidth = 1024;
+        viewModel.LocalizationFiles = new List<string> { "Strings.csv" };
+
+        log.Lines("project.setting").ShouldBe(new[]
+        {
+            $"project.setting UseFontOversampling: False -> True in {project.FullFileName}",
+            $"project.setting DefaultCanvasWidth: 800 -> 1024 in {project.FullFileName}",
+            $"project.setting LocalizationFiles: [] -> [\"Strings.csv\"] in {project.FullFileName}",
+        });
+    }
+
+    [Fact]
+    public void HandlePropertyChanged_LogsAChangeThatDoesNotReachTheProject()
+    {
+        using CapturedToolLog log = new CapturedToolLog();
+        GumProjectSave project = new GumProjectSave();
+        _projectState.Setup(state => state.GumProjectSave).Returns(project);
+        ProjectPropertiesViewModel stale = MakeViewModel();
+        stale.UseFontOversampling = true;
+        _logic.HandlePropertyChanged(stale, nameof(stale.UseFontOversampling));
+
+        ProjectPropertiesViewModel loading = new ProjectPropertiesViewModel();
+        loading.SetFrom(project);
+        typeof(ProjectPropertiesViewModel).GetProperty(nameof(ProjectPropertiesViewModel.IsUpdatingFromModel))!.SetValue(loading, true);
+        loading.CanvasWidth = project.DefaultCanvasWidth + 1;
+        _logic.HandlePropertyChanged(loading, nameof(loading.CanvasWidth));
+
+        string[] lines = log.Lines("project.setting");
+        lines.Length.ShouldBe(2);
+        lines[0].ShouldBe("project.setting UseFontOversampling: NOT APPLIED, shown as True but (a project never saved) has False (the page holds another project)");
+        lines[1].ShouldStartWith("project.setting DefaultCanvasWidth: NOT APPLIED");
+        lines[1].ShouldEndWith("(the page is still loading)");
+    }
+
+    [Fact]
     public void HandlePropertyChanged_ShowCheckerBackground_AutoSavesWithoutRefreshingWireframe()
     {
         ProjectPropertiesViewModel viewModel = MakeViewModel();

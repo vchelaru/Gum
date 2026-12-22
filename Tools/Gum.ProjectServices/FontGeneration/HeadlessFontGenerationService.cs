@@ -44,7 +44,7 @@ public class HeadlessFontGenerationService : IHeadlessFontGenerationService
 
     /// <summary>
     /// How long a failed generation attempt is remembered before the next request for the same
-    /// font (by <see cref="BmfcSave.FontCacheFileName"/>) is allowed to retry for real. Without
+    /// font file is allowed to retry for real. Without
     /// this, a single bad font reference (missing file, unresolvable system font) turns into a
     /// full generation attempt — and exception/log line — per state/instance that references it
     /// (#4254). A cooldown rather than a session-sticky cache lets an external fix (e.g. installing
@@ -144,6 +144,9 @@ public class HeadlessFontGenerationService : IHeadlessFontGenerationService
 
         return response.Succeeded ? FontFileStatus.Ready : FontFileStatus.Failed;
     }
+
+    /// <inheritdoc/>
+    public void ForgetFailedFonts() => _recentFailures.Clear();
 
     /// <inheritdoc/>
     public async Task<GeneralResponse<Point>> GetOptimizedSizeFor(BmfcSave bmfcSave,
@@ -513,7 +516,8 @@ public class HeadlessFontGenerationService : IHeadlessFontGenerationService
     private async Task<OptionallyAttemptedGeneralResponse> GenerateFontFor(BmfcSave bmfcSave, bool force, bool showSpinner,
         bool createTask, string projectDirectory, bool iterativelyDetermineSize)
     {
-        string cacheKey = bmfcSave.FontCacheFileName;
+        // The full path: the same font can work in another project.
+        string cacheKey = GetFilePath(bmfcSave, destinationDirectory: null, projectDirectory).FullPath;
 
         if (!force && _recentFailures.TryGetValue(cacheKey, out DateTime failedAt)
             && UtcNow - failedAt < FailureCooldown)

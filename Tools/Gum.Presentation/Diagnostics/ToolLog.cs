@@ -29,8 +29,15 @@ public static class ToolLog
     private static readonly StreamWriter? _writer = Open();
     private static readonly long _startTimestamp = Stopwatch.GetTimestamp();
 
-    /// <summary>True when GUM_TOOL_LOG named a writable file.</summary>
-    public static bool IsEnabled => _writer != null;
+    // Receives this thread's lines instead of the file. Set only by tests, which also run in Release.
+    [ThreadStatic]
+    private static Action<string>? _capture;
+
+    /// <summary>True when lines are written: a Debug build, or GUM_TOOL_LOG named a writable file.</summary>
+    public static bool IsEnabled => _writer != null || _capture != null;
+
+    /// <summary>Sends the calling thread's lines, as stage and detail, to <paramref name="capture"/>; null ends it.</summary>
+    internal static void Capture(Action<string>? capture) => _capture = capture;
 
     /// <summary>Times the work between this call and the returned scope's disposal; one line is written on disposal.</summary>
     /// <param name="stage">What is running, such as "SetVariable".</param>
@@ -38,7 +45,7 @@ public static class ToolLog
     /// <param name="detail">An optional constant or already-built text.</param>
     public static Scope Begin(string stage, int count = -1, string? detail = null)
     {
-        if (_writer == null)
+        if (!IsEnabled)
         {
             return default;
         }
@@ -48,7 +55,7 @@ public static class ToolLog
     /// <summary>Writes one line without a duration.</summary>
     public static void Write(string stage, int count = -1, string? detail = null)
     {
-        if (_writer == null)
+        if (!IsEnabled)
         {
             return;
         }
@@ -64,7 +71,7 @@ public static class ToolLog
     /// <summary>Writes an exception with its stack, as an <c>error</c> line. Never throws.</summary>
     public static void WriteException(string context, Exception exception)
     {
-        if (_writer == null)
+        if (!IsEnabled)
         {
             return;
         }
@@ -100,6 +107,12 @@ public static class ToolLog
 
     private static void WriteLine(string stage, int count, string? detail, double durationMilliseconds)
     {
+        if (_capture != null)
+        {
+            _capture(detail == null ? stage : stage + " " + detail);
+            return;
+        }
+
         double elapsed = (Stopwatch.GetTimestamp() - _startTimestamp) * 1000.0 / Stopwatch.Frequency;
         int thread = Environment.CurrentManagedThreadId;
         lock (_lock)

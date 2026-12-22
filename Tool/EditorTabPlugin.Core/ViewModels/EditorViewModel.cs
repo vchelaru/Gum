@@ -1,6 +1,7 @@
 ﻿using CommunityToolkit.Mvvm.Input;
 using Gum.Commands;
 using Gum.DataTypes;
+using Gum.Diagnostics;
 using Gum.Managers;
 using Gum.Mvvm;
 using Gum.Plugins;
@@ -87,7 +88,9 @@ public partial class EditorViewModel : ViewModel, IAnimatedZoomController
             return;
         }
 
+        Dictionary<string, string>? settingsBefore = ProjectSettingLog.Read(project);
         applyToProject(project);
+        ProjectSettingLog.WriteChanges(settingsBefore, project);
         _pluginManager.ProjectPropertySet(propertyName);
         _fileCommands.TryAutoSaveProject();
     }

@@ -175,6 +175,7 @@ public class AvaloniaDialogService : IDialogService
     {
         string dialogKind = viewModel.GetType().Name;
         UiFreezeWatchdog.RecordStep($"ShowModal({dialogKind}): begin");
+        ToolLog.Write("dialog.open", detail: dialogKind);
 
         Control view = _viewRegistry.CreateView(viewModel);
         DialogWindow window = new DialogWindow(viewModel, view);
@@ -206,6 +207,7 @@ public class AvaloniaDialogService : IDialogService
         UiFreezeWatchdog.RecordStep($"ShowModal({dialogKind}): entering nested MainLoop");
         Dispatcher.UIThread.MainLoop(closed.Token);
         UiFreezeWatchdog.RecordStep($"ShowModal({dialogKind}): MainLoop returned");
+        ToolLog.Write("dialog.close", detail: dialogKind);
         return window.Result;
     }
 

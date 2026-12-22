@@ -1,3 +1,4 @@
+using Gum.DataTypes;
 using Gum.Plugins.InternalPlugins.EditorTab.Services;
 using Microsoft.Xna.Framework.Graphics;
 using RenderingLibrary.Graphics;
@@ -187,6 +188,142 @@ public class CanvasZoomFontCacheTests
             _maker.Finish(size * zoom);
             Frame(sut, zoom, font).ShouldBe(zoom, 0.001f);
         }
+    }
+
+    private static GumProjectSave CreateProject(bool useFontOversampling, FontGeneratorType generator = FontGeneratorType.KernSmith) =>
+        new GumProjectSave { UseFontOversampling = useFontOversampling, FontGenerator = generator };
+
+    [Fact]
+    public void TheLog_SaysWhenZoomFontsTurnOnAndOff_AndWhyOff()
+    {
+        using CapturedToolLog log = new CapturedToolLog();
+        CanvasZoomFontCache sut = CreateSut();
+
+        foreach (GumProjectSave project in new[]
+        {
+            CreateProject(useFontOversampling: false),
+            CreateProject(useFontOversampling: true),
+            CreateProject(useFontOversampling: true, FontGeneratorType.BmFont),
+        })
+        {
+            for (int i = 0; i < 100; i++)
+            {
+                sut.Follow(project);
+                Frame(sut, 1);
+            }
+        }
+
+        log.Lines("zoomfont.o").ShouldBe(new[]
+        {
+            "zoomfont.off the project setting UseFontOversampling is off",
+            "zoomfont.on",
+            "zoomfont.off the font generator is BmFont, not KernSmith",
+        });
+    }
+
+    [Fact]
+    public void TheLog_HasOneLineForEachSettledZoom_AndNoneForUnchangedFrames()
+    {
+        using CapturedToolLog log = new CapturedToolLog();
+        CanvasZoomFontCache sut = CreateSut();
+        BitmapFont small = AddTextFont(sut, 10);
+        BitmapFont large = AddTextFont(sut, 100, file: "C:/Fonts/Big.ttf");
+        Settle(sut, 2, small, large);
+        _time.Advance(TimeSpan.FromMilliseconds(40));
+        _maker.Finish(20);
+        _maker.Finish(192);
+
+        for (int i = 0; i < 500; i++)
+        {
+            Frame(sut, 2, small, large);
+        }
+        log.Lines("zoomfont").ShouldBe(new[]
+        {
+            "zoomfont.zoom 200%: made Arial 20 px, Big.ttf 192 px in 40 ms, reused none, 1 of 2 text fonts on screen stay enlarged: "
+                + "Big.ttf 100 drawn from 192 px (192 px size limit)",
+        });
+
+        Settle(sut, 1, small, large);
+        Settle(sut, 2, small);
+        Frame(sut, 2, small);
+        log.Lines("zoomfont").Skip(1).ShouldBe(new[]
+        {
+            "zoomfont.zoom 100%: text uses its own fonts",
+            "zoomfont.zoom 200%: made none, reused Arial 20 px, 0 of 1 text fonts on screen stay enlarged",
+        });
+    }
+
+    [Fact]
+    public void TheLog_NamesAFontWithNoKnownSource_Once()
+    {
+        using CapturedToolLog log = new CapturedToolLog();
+        CanvasZoomFontCache sut = CreateSut();
+        BitmapFont unknown = CreateFont();
+
+        Settle(sut, 2, unknown, "Resolution");
+        Settle(sut, 3, unknown, "Resolution");
+        Frame(sut, 3, unknown, "Resolution");
+
+        log.Lines("zoomfont.nosource").Single().ShouldEndWith("has no known source, so it cannot be made larger; it draws \"Resolution\"");
+        log.Lines("zoomfont.zoom").ShouldAllBe(line => line.Contains("1 of 1 text fonts on screen stay enlarged") && line.Contains("(no known source)"));
+        log.Lines("zoomfont.zoom").Length.ShouldBe(2);
+    }
+
+    [Fact]
+    public void TheLog_HasAFailureOnce_WithItsException()
+    {
+        using CapturedToolLog log = new CapturedToolLog();
+        CanvasZoomFontCache sut = CreateSut();
+        BitmapFont font = AddTextFont(sut, 10);
+        Settle(sut, 2, font);
+
+        _maker.Started.Single().Work.SetException(new InvalidOperationException("no such font"));
+        for (int i = 0; i < 100; i++)
+        {
+            Frame(sut, 2, font);
+        }
+
+        string failed = log.Lines("zoomfont.failed").Single();
+        failed.ShouldStartWith("zoomfont.failed Arial 20 px: ");
+        failed.ShouldContain("no such font");
+        log.Lines("zoomfont.zoom").Single().ShouldContain("Arial 10 drawn from 10 px (could not be made)");
+    }
+
+    [Fact]
+    public void TheLog_HasASizeCutDownForMemory_Once()
+    {
+        using CapturedToolLog log = new CapturedToolLog();
+        CanvasZoomFontCache sut = CreateSut(maxBytes: 2 * SmallestPage);
+        BitmapFont font = AddTextFont(sut, 10);
+        Settle(sut, 4, font);
+        Frame(sut, 4, font);
+        _maker.Finish(25.6f);
+
+        for (int i = 0; i < 100; i++)
+        {
+            Frame(sut, 4, font);
+        }
+
+        log.Lines("zoomfont.memory").Single().ShouldEndWith("using 25.6 px instead");
+        log.Lines("zoomfont.zoom").Single().ShouldContain("Arial 10 drawn from 25.6 px (memory limit)");
+    }
+
+    // The canvas only draws while something asks it to, and the line describes the frame before.
+    [Fact]
+    public void TheLog_AsksForOneMoreFrame_ToDescribeASettledZoom()
+    {
+        using CapturedToolLog log = new CapturedToolLog();
+        CanvasZoomFontCache sut = CreateSut();
+        BitmapFont font = AddTextFont(sut, 10);
+        Settle(sut, 2, font);
+        _maker.Finish(20);
+
+        Frame(sut, 2, font);
+        sut.IsBusy.ShouldBeFalse();
+        sut.HasPendingLog.ShouldBeTrue();
+        Frame(sut, 2, font);
+        sut.HasPendingLog.ShouldBeFalse();
+        log.Lines("zoomfont.zoom").Length.ShouldBe(1);
     }
 
     [Fact]

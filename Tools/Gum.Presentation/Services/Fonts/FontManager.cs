@@ -41,6 +41,7 @@ public class FontManager : IFontManager
     public void DeleteFontCacheFolder()
     {
         _fileCommands.ClearDirectoryContents(AbsoluteFontCacheFolder);
+        _fontGenerationService.ForgetFailedFonts();
     }
 
     /// <inheritdoc/>

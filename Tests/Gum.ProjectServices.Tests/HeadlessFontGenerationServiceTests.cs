@@ -1167,6 +1167,34 @@ public class HeadlessFontGenerationServiceTests : BaseTestClass
         generator.GenerateFontCallCount.ShouldBe(2);
     }
 
+    // Clearing the font files for another generator must not leave out a font the old generator failed on.
+    [Fact]
+    public void CreateFontIfNecessary_ShouldRetryAtOnce_AfterForgetFailedFonts()
+    {
+        ControllableFontFileGenerator generator = new() { ShouldFail = true };
+        HeadlessFontGenerationService service = new(generator);
+        BmfcSave bmfcSave = new() { FontName = "Nunito-Regular", FontSize = 14 };
+        service.CreateFontIfNecessary(bmfcSave, projectDirectory: "/tmp/test", autoSizeFontOutputs: false);
+
+        service.ForgetFailedFonts();
+        service.CreateFontIfNecessary(bmfcSave, projectDirectory: "/tmp/test", autoSizeFontOutputs: false);
+
+        generator.GenerateFontCallCount.ShouldBe(2);
+    }
+
+    [Fact]
+    public void CreateFontIfNecessary_ShouldTryAFontThatFailedInAnotherProject()
+    {
+        ControllableFontFileGenerator generator = new() { ShouldFail = true };
+        HeadlessFontGenerationService service = new(generator);
+        BmfcSave bmfcSave = new() { FontName = "Nunito-Regular", FontSize = 14 };
+
+        service.CreateFontIfNecessary(bmfcSave, projectDirectory: "/tmp/first/", autoSizeFontOutputs: false);
+        service.CreateFontIfNecessary(bmfcSave, projectDirectory: "/tmp/second/", autoSizeFontOutputs: false);
+
+        generator.GenerateFontCallCount.ShouldBe(2);
+    }
+
     [Fact]
     public async Task CreateAllMissingFontFiles_ShouldBypassCooldown_WhenForceRecreateRequested()
     {

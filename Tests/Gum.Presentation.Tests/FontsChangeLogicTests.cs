@@ -60,6 +60,19 @@ public class FontsChangeLogicTests
     }
 
     [Fact]
+    public async Task AChangedFontSetting_LogsItsOldAndNewValue()
+    {
+        using CapturedToolLog log = new CapturedToolLog();
+        _project.FontGenerator = FontGeneratorType.BmFont;
+        FontsViewModel viewModel = MakeViewModel();
+
+        viewModel.FontGenerator = FontGeneratorType.KernSmith;
+        await _logic.HandlePropertyChanged(viewModel, nameof(FontsViewModel.FontGenerator));
+
+        log.Lines("project.setting").ShouldBe(new[] { "project.setting FontGenerator: \"BmFont\" -> \"KernSmith\" in (a project never saved)" });
+    }
+
+    [Fact]
     public async Task EntriesChanged_WithAnInvalidRange_DoesNotTouchTheFontCache()
     {
         FontsViewModel viewModel = MakeViewModel();

@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Gum.Commands;
+using Gum.DataTypes;
+using Gum.Diagnostics;
 using Gum.Localization;
 using Gum.Managers;
 using Gum.Plugins;
@@ -60,14 +62,26 @@ public class ProjectPropertiesChangeLogic
     /// </summary>
     public void HandlePropertyChanged(ProjectPropertiesViewModel viewModel, string? propertyName)
     {
+        if (viewModel.IsUpdatingFromModel)
+        {
+            // While the page fills, it shows what the project has, so this writes nothing.
+            ProjectSettingLog.WriteIfNotApplied(viewModel, propertyName, _projectState.GumProjectSave, "the page is still loading");
+            return;
+        }
+
         // View-only state (the language list) is not project data.
-        if (viewModel.IsUpdatingFromModel
-            || propertyName is nameof(ProjectPropertiesViewModel.AvailableLanguages))
+        if (propertyName is nameof(ProjectPropertiesViewModel.AvailableLanguages))
         {
             return;
         }
 
+        GumProjectSave? project = _projectState.GumProjectSave;
+        Dictionary<string, string>? settingsBefore = ProjectSettingLog.Read(project);
         viewModel.ApplyToModelObjects();
+        if (!ProjectSettingLog.WriteChanges(settingsBefore, project))
+        {
+            ProjectSettingLog.WriteIfNotApplied(viewModel, propertyName, project, "the page holds another project");
+        }
 
         bool shouldSaveAndRefresh = true;
         switch (propertyName)

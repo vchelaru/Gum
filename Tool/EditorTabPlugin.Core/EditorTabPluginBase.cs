@@ -1837,13 +1837,13 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
     {
         if (_zoomFonts != null)
         {
-            _zoomFonts.IsEnabled = _projectManager.GumProjectSave?.AppliesFontOversampling == true;
+            _zoomFonts.Follow(_projectManager.GumProjectSave);
             _zoomFonts.Update(Renderer.Self.Camera.Zoom);
         }
     }
 
-    /// <summary>Whether zoomed text is about to get sharper, so the canvas has to keep drawing.</summary>
-    protected internal bool IsMakingZoomFonts => _zoomFonts?.IsBusy == true;
+    /// <summary>Whether zoomed text is about to get sharper or be logged, so the canvas has to keep drawing.</summary>
+    protected internal bool IsMakingZoomFonts => _zoomFonts is { IsBusy: true } or { HasPendingLog: true };
 
     private void HandleStateSelected(StateSave? save)
     {
