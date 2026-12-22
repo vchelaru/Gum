@@ -203,4 +203,16 @@ public class GlyphFontSourceTests : BaseTestClass
         on.Select(command => command.Position.X).ShouldBe(
             off.Where(command => command.SourceRectangle!.Value.Width == 5).Select(command => command.Position.X), 0.05);
     }
+
+    // Wingdings has visible symbols at some control codes.
+    [Fact]
+    public void Draw_WithASymbolAtAControlCode_DrawsIt()
+    {
+        BitmapFont font = CreateFont(lineHeight: 12, baseline: 9, spaceAdvance: 3, width: 5, height: 6, xOffset: 1, advance: 6, letters: "a\u0081");
+        BitmapFont larger = CreateFont(lineHeight: 36, baseline: 27, spaceAdvance: 9, width: 15, height: 18, xOffset: 3, advance: 18, letters: "a\u0081");
+
+        List<SpriteDrawCommand> on = DrawLetters(font, "a\u0081a", 3, new FixedGlyphFont(larger, sizeRatio: 3));
+
+        on.Count.ShouldBe(3);
+    }
 }

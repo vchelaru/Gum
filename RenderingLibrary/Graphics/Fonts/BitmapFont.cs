@@ -1352,7 +1352,7 @@ public class BitmapFont : IDisposable
 
                     // A letter that shows nothing would switch to the text font's texture and back. An outlined
                     // font's space has a source rectangle too.
-                    if (glyphPlacer != null && (IsBlank(GetDrawnCharacter(line[charIndex]))
+                    if (glyphPlacer != null && (GetDrawnCharacter(line[charIndex]) == ' '
                         || letterRenderInfo.SourceRectangle.Width == 0 || letterRenderInfo.SourceRectangle.Height == 0))
                     {
                         continue;
