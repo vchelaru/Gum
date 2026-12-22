@@ -99,7 +99,7 @@ The tag only substitutes the character, so the glyph appears when the font has i
 
 The `Link` tag marks a range of text with an id. Gum does not style the range, and the tag is removed from the drawn text. Your code finds the range under a point with `GetTagAtIndex`, which takes a tag name and a character index and returns the tag that contains that character, or `null` if there is none. The index is in the displayed text (BBCode removed), the same index `GetCharacterIndexAtPosition` returns, so the two combine to find the link under the cursor.
 
-The returned `TextTagSpan` has `Name`, `Argument` (the id, such as `shop`), `StartIndex`, and `EndIndex`. `EndIndex` is one past the last character in the tag. `GetCharacterIndexAtPosition` returns the nearest caret position, so a click on the right half of a link's last letter gives `EndIndex` and finds no tag. The tag name is not case sensitive. When tags with the same name are nested, `GetTagAtIndex` returns the innermost one. A tag is only found if it has a closing tag.
+The returned `TextTagSpan` has `Name`, `Argument` (the id, such as `shop`), `StartIndex`, and `EndIndex`. `EndIndex` is one past the last character in the tag. Pass `TextHitMode.CharacterUnderPoint` to `GetCharacterIndexAtPosition` so that it returns the character under the point. The tag name is not case sensitive. When tags with the same name are nested, `GetTagAtIndex` returns the innermost one. A tag is only found if it has a closing tag.
 
 The following code shows which link the player clicked in a `Label`. The `Color` tags are optional. They make the links visible:
 
@@ -127,7 +127,8 @@ if (cursor.PrimaryClick && linkText.HasCursorOver(cursor))
 {
     int index = linkText.GetCharacterIndexAtPosition(
         cursor.XRespectingGumZoomAndBounds(),
-        cursor.YRespectingGumZoomAndBounds());
+        cursor.YRespectingGumZoomAndBounds(),
+        TextHitMode.CharacterUnderPoint);
 
     TextTagSpan? link = linkText.GetTagAtIndex("Link", index);
     if (link != null)

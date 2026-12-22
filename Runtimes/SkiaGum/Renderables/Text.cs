@@ -546,13 +546,21 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
     /// <param name="screenX">The screen x position, usually obtained by Cursor.XRespectingGumZoomAndBounds()</param>
     /// <param name="screenY">The screen y position, usually obtained by Cursor.YRespectingGumZoomAndBounds()</param>
     /// <returns>The index in the WrappedText</returns>
-    public int GetCharacterIndexAtPosition(float screenX, float screenY)
+    public int GetCharacterIndexAtPosition(float screenX, float screenY) =>
+        GetCharacterIndexAtPosition(screenX, screenY, TextHitMode.NearestCaretPosition);
+
+    /// <inheritdoc cref="GetCharacterIndexAtPosition(float, float)"/>
+    /// <param name="screenX">The screen x position, usually obtained by Cursor.XRespectingGumZoomAndBounds()</param>
+    /// <param name="screenY">The screen y position, usually obtained by Cursor.YRespectingGumZoomAndBounds()</param>
+    /// <param name="mode">Whether to return the character under the point (or -1) or the nearest caret position.</param>
+    public int GetCharacterIndexAtPosition(float screenX, float screenY, TextHitMode mode)
     {
+        bool isCaret = mode == TextHitMode.NearestCaretPosition;
         var textBlock = GetCachedTextBlock();
 
         if (textBlock.Lines.Count == 0)
         {
-            return 0;
+            return isCaret ? 0 : -1;
         }
 
         TextHitTesting.UnrotatePoint(this, ref screenX, ref screenY);
@@ -564,11 +572,26 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
 
         var hitTestResult = textBlock.HitTest(screenX - absoluteX, screenY - absoluteY);
 
-        // ClosestCodePointIndex counts code points; WrappedText is indexed in UTF-16 chars (#7086).
+        int codePointIndex = isCaret ? hitTestResult.ClosestCodePointIndex : hitTestResult.OverCodePointIndex;
+        if (codePointIndex < 0)
+        {
+            return -1;
+        }
+
+        // RichTextKit counts code points; WrappedText is indexed in UTF-16 chars (#7086).
+        string layoutText = _layoutText ?? string.Empty;
         int utf16Position = 0;
         int codePointPosition = 0;
-        int utf16Index = AdvanceCodePoints(_layoutText ?? string.Empty, ref utf16Position, ref codePointPosition, hitTestResult.ClosestCodePointIndex);
-        return utf16Index >= 0 ? utf16Index : hitTestResult.ClosestCodePointIndex;
+        int utf16Index = AdvanceCodePoints(layoutText, ref utf16Position, ref codePointPosition, codePointIndex);
+        if (isCaret)
+        {
+            return utf16Index >= 0 ? utf16Index : codePointIndex;
+        }
+
+        return utf16Index >= 0 && utf16Index < layoutText.Length
+            && TextHitTesting.IsCharacterDrawn(layoutText[utf16Index], utf16Index, MaxLettersToShow)
+            ? utf16Index
+            : -1;
     }
 
     /// <inheritdoc/>
