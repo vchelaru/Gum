@@ -25,9 +25,18 @@ public interface IUndoManager
     /// As <see cref="RequestLock()"/>, for a change made to <paramref name="element"/> while it is
     /// not necessarily the selected element (a tree drop into another element, say). The change
     /// records as a step of that element when the lock is released. Must be requested before
-    /// the element is changed. For the selected element this is the same as a plain lock.
+    /// the element is changed. For the selected element this is a plain lock whose change still records when
+    /// the selection moves to another element before the lock is released.
     /// </summary>
     UndoLock RequestLock(ElementSave element);
+
+    /// <summary>
+    /// Makes every element that inherits from <paramref name="container"/>, at any depth, part of the step the held lock
+    /// records, so undo and redo restore each one's exact instance order and values. Call it before a change to the
+    /// container's instances reaches them; the inheritance plugin follows the container with no undo record of its own.
+    /// Such an element never heads the step. Ignored when no lock is held.
+    /// </summary>
+    void IncludeInheritingElements(ElementSave container);
 
     void ClearAll();
 

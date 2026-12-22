@@ -42,6 +42,11 @@ public class ElementUndoStrategy
     // (a tree drop selects the element it lands in), and that baseline then records nothing.
     private ElementSave? _selectionBaselineElement;
 
+    // The elements a caller named with RequestLock(element), and those included because they inherit from a changed one.
+    // Both record even when the selection has moved off them.
+    private readonly HashSet<ElementSave> _namedElements = new HashSet<ElementSave>();
+    private readonly HashSet<ElementSave> _inheritingElements = new HashSet<ElementSave>();
+
     /// <summary>The selected element's baseline; null when nothing is selected.</summary>
     public UndoSnapshot? RecordedSnapshot =>
         _selectionBaselineElement != null && _baselines.TryGetValue(_selectionBaselineElement, out UndoSnapshot? snapshot) ? snapshot : null;
@@ -80,6 +85,8 @@ public class ElementUndoStrategy
             return;
         }
         _baselines.Clear();
+        _namedElements.Clear();
+        _inheritingElements.Clear();
         _selectionBaselineElement = _selectedState.SelectedElement;
 
         if (_selectionBaselineElement != null)
@@ -111,6 +118,28 @@ public class ElementUndoStrategy
     /// </summary>
     public void CaptureBaseline(ElementSave element)
     {
+        _namedElements.Add(element);
+        CaptureBaselineIfMissing(element);
+    }
+
+    /// <summary>
+    /// As <see cref="CaptureBaseline"/>, for an element about to follow a change to one it inherits from.
+    /// </summary>
+    public void CaptureInheritingBaseline(ElementSave element)
+    {
+        _inheritingElements.Add(element);
+        CaptureBaselineIfMissing(element);
+    }
+
+    private bool OnlyFollowsBase(ElementSave element) => _inheritingElements.Contains(element) && !_namedElements.Contains(element);
+
+    // The selection moved while a lock was held: that baseline is not one the caller asked for.
+    private bool IsLeftOverSelectionBaseline(ElementSave element) =>
+        element == _selectionBaselineElement && element != _selectedState.SelectedElement &&
+        !_namedElements.Contains(element) && !_inheritingElements.Contains(element);
+
+    private void CaptureBaselineIfMissing(ElementSave element)
+    {
         if (_baselines.ContainsKey(element))
         {
             return;
@@ -122,21 +151,21 @@ public class ElementUndoStrategy
     }
 
     /// <summary>
-    /// Adds a step for each baseline element that changed, the selected element's first, then starts
-    /// over with the selected element's baseline. Called with no lock held.
+    /// Adds a step for each baseline element that changed, the selected element's first and those that only follow
+    /// their base last, then starts over with the selected element's baseline. Called with no lock held.
     /// </summary>
     public void CollectSteps(List<HistoryAction> steps)
     {
-        foreach (KeyValuePair<ElementSave, UndoSnapshot> pair in _baselines)
+        foreach (KeyValuePair<ElementSave, UndoSnapshot> pair in _baselines.OrderBy(pair => OnlyFollowsBase(pair.Key)))
         {
-            // The selection moved while a lock was held: that baseline is not one the caller asked for.
-            if (pair.Key == _selectionBaselineElement && pair.Key != _selectedState.SelectedElement)
+            if (IsLeftOverSelectionBaseline(pair.Key))
             {
                 continue;
             }
             HistoryAction? step = TryCreateStep(pair.Key, pair.Value);
             if (step != null)
             {
+                step.FollowsBase = OnlyFollowsBase(pair.Key);
                 steps.Add(step);
             }
         }
@@ -446,7 +475,8 @@ public class ElementUndoStrategy
         _variableReferenceLogic.Value.ReapplyReferences(toApplyTo, beforeRestore,
             (isUndo ? step.RedoState : step.UndoState)?.Element);
 
-        return new RestoredElement(toApplyTo, addedAndRemovedInstances, shouldRefreshStateTreeView, shouldRefreshBehaviorView);
+        // The base's own events cover an element that only follows it.
+        return new RestoredElement(toApplyTo, step.FollowsBase ? null : addedAndRemovedInstances, shouldRefreshStateTreeView, shouldRefreshBehaviorView);
     }
 
     /// <summary>

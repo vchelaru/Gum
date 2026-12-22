@@ -22,6 +22,7 @@ public abstract class RealUndoManagerTestBase : BaseTestClass
     protected readonly Mock<ISelectedState> SelectedState;
     protected readonly Mock<IUndoRenameLogic> RenameLogic;
     protected readonly Mock<IFileCommands> FileCommands;
+    protected readonly Mock<IUndoPluginNotifier> PluginNotifier;
     protected readonly IMessenger Messenger;
     protected readonly GumProjectSave Project;
     protected readonly UndoManager UndoManager;
@@ -40,6 +41,7 @@ public abstract class RealUndoManagerTestBase : BaseTestClass
 
         RenameLogic = new Mock<IUndoRenameLogic>();
         FileCommands = new Mock<IFileCommands>();
+        PluginNotifier = new Mock<IUndoPluginNotifier>();
         Messenger = new WeakReferenceMessenger();
         Project = new GumProjectSave();
         Mock<IReferenceFinderProjectProvider> projectProvider = new Mock<IReferenceFinderProjectProvider>();
@@ -54,7 +56,7 @@ public abstract class RealUndoManagerTestBase : BaseTestClass
             new Mock<IGuiCommands>().Object,
             FileCommands.Object,
             Messenger,
-            new Mock<IUndoPluginNotifier>().Object,
+            PluginNotifier.Object,
             animations.Object,
             projectProvider.Object,
             new Lazy<IVariableReferenceLogic>(() => new Mock<IVariableReferenceLogic>().Object));

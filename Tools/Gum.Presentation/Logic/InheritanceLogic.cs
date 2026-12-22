@@ -34,8 +34,12 @@ public class InheritanceLogic
         _inheritanceSync = inheritanceSync;
     }
 
-    public void HandleInstanceAdded(ElementSave container, InstanceSave instance) =>
+    public void HandleInstanceAdded(ElementSave container, InstanceSave instance)
+    {
+        // Adding the instance again would not always find the same place in an element with its own order.
+        _undoManager.IncludeInheritingElements(container);
         SaveAndRefresh(_inheritanceSync.AddInstance(container, instance));
+    }
 
     public void HandleInstanceDeleted(ElementSave? container, InstanceSave instance)
     {
@@ -76,6 +80,7 @@ public class InheritanceLogic
     /// </summary>
     public void HandleInstanceVariableBaseTypeSet(ElementSave container, InstanceSave instance)
     {
+        _undoManager.IncludeInheritingElements(container);
         _baseTypeVariablePruner.PruneInstance(container, instance);
 
         foreach (ElementSave inheritingElement in _inheritanceSync.SetInstanceBaseType(container, instance))
