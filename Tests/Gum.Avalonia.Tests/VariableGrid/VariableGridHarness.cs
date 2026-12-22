@@ -304,6 +304,7 @@ internal sealed class VariableGridHarness : IDisposable
             file.ChoiceBox.GetVisualDescendants().OfType<TextBox>().First(),
         FileSelectionDisplay file => file.TextBox,
         ColorDisplay color => color.HexTextBox,
+        ComboBoxDisplay { IsEditable: true } => Combo(memberName).GetVisualDescendants().OfType<TextBox>().First(),
         _ => Editor<TextBoxDisplay>(memberName).TextBox,
     };
 
