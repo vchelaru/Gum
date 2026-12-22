@@ -152,6 +152,8 @@ public class FontsRowsTests
     [Theory]
     [InlineData("zoomed text")]
     [InlineData("text")]
+    [InlineData("font")]
+    [InlineData("sharp")]
     [InlineData("oversampling")]
     public void SettingsSearch_FindsTheUseFontOversamplingRow(string search)
     {

@@ -20,10 +20,6 @@ The **Canvas** page sets the size of the canvas and which guides the Editor tab 
 
 Canvas Width and Height determine the size of the canvas. For games these values can represent the default resolution for your game. For mobile apps these can represent the logical units used when laying out your UI. Objects that sit directly in a screen (as opposed to in another container) are positioned and sized according to Canvas Width and Canvas Height.
 
-### Guides
-
-The **Guides** section has four checkboxes. **Show Outlines**, **Show Canvas Outline**, and **Show Checker Background** control what the Editor tab draws behind and around your elements. **Snap to whole numbers** rounds values to whole numbers when you move or resize on the canvas.
-
 ## Texture Filter
 
 The **Texture Filter** setting on the **Rendering** page controls how sprites and other textures are sampled when they are drawn at a size that differs from their native resolution (scaled up or down). It has two values:
@@ -52,8 +48,6 @@ Available in January 2027, or now if building Gum from source.
 ## Localization
 
 The **Localization** page lists the project's localization files. Click **Add...** to add a CSV or RESX file. For more information see the [Localization page](localization.md).
-
-The page has two sections. **Files** holds the file list: one `.csv` with a column per language, or several `.resx` files. **Language** picks the language Gum shows text in, once the files define one, and **Show Localization** turns translations off so text shows its string ID instead.
 
 <figure><img src="../.gitbook/assets/25_08 00 08.png" alt=""><figcaption><p>Project > Localization page</p></figcaption></figure>
 

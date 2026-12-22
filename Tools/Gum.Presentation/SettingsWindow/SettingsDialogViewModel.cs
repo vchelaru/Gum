@@ -214,7 +214,9 @@ public class SettingsDialogViewModel : DialogViewModel
         {
             if (visible.Count > 0)
             {
-                SelectEntry(_entriesByPageId[visible[0].Id]);
+                // A page named by the search comes before an earlier page that only mentions it.
+                SettingsPage target = visible.FirstOrDefault(page => TitleMatches(page, search)) ?? visible[0];
+                SelectEntry(_entriesByPageId[target.Id]);
             }
         }
         else
@@ -226,7 +228,10 @@ public class SettingsDialogViewModel : DialogViewModel
 
     // A page matches on its title, its keywords, or the labels of the settings on it.
     private static bool Matches(SettingsPage page, string search) =>
-        page.Title.Contains(search, StringComparison.OrdinalIgnoreCase)
+        TitleMatches(page, search)
         || page.Keywords.Any(keyword => keyword.Contains(search, StringComparison.OrdinalIgnoreCase))
         || (page.SearchTerms?.Invoke() ?? Array.Empty<string>()).Any(term => term.Contains(search, StringComparison.OrdinalIgnoreCase));
+
+    private static bool TitleMatches(SettingsPage page, string search) =>
+        page.Title.Contains(search, StringComparison.OrdinalIgnoreCase);
 }

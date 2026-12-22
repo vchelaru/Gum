@@ -50,6 +50,5 @@ The page has three sections. **Installed plugins** has one line per plugin you c
 ## Project Pages
 
 * **Rendering**, **Canvas**, and **Localization**: see [Project Settings](project-properties.md).
-* **Fonts**: see [Fonts](fonts.md). The page has a **Character ranges** section (the font character file checkbox, then one line per font with its ranges and an **Add Font Range** button) and a **Generation** section with one row per setting, each with a one-line hint. Searching matches the row labels and hints.
-
+* **Fonts**: see [Fonts](fonts.md).
 * **Code generation**: see the [Code tab](code-tab/README.md) section.

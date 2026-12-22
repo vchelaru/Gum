@@ -300,6 +300,19 @@ public class SettingsDialogViewModelTests
     }
 
     [Fact]
+    public void SearchText_SelectsThePageNamedByTheSearch_BeforeAnEarlierPageThatOnlyMentionsIt()
+    {
+        _plugins.Add(new PluginSummary("Font Settings", "Font Settings", IsEnabled: true, HasFailureDetails: false, PluginHandle: new object()));
+        _registry.Register(CreatePage("fonts", "Fonts", SettingsSection.Project));
+        SettingsDialogViewModel viewModel = CreateViewModel();
+
+        viewModel.SearchText = "font";
+
+        PageTitles(viewModel).ShouldBe(new[] { "Plugins", "Fonts" });
+        viewModel.SelectedPage!.Id.ShouldBe("fonts");
+    }
+
+    [Fact]
     public void ClearSearchCommand_EmptiesTheSearch_AndListsEveryPageAgain()
     {
         _registry.Register(CreatePage("canvas", "Canvas", SettingsSection.Project));

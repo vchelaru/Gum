@@ -53,7 +53,7 @@ public class ProjectPropertiesPageViewTests
     }
 
     [AvaloniaFact]
-    public void GeneralPage_CustomBoundsToggle_ShowsTheFourFieldsOnlyWhileOn()
+    public void RenderingPage_CustomBoundsToggle_ShowsTheFourFieldsOnlyWhileOn()
     {
         GumProjectSave project = new GumProjectSave();
         ProjectPropertiesViewModel properties = new ProjectPropertiesViewModel();

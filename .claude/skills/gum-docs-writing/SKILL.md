@@ -20,6 +20,7 @@ Docs are for people who want to get something done and will not read more than t
 
 1. **Before writing prose:** read the page you are editing and one or two sibling pages in the same folder, and match their sentence length and voice.
 2. **Before committing:** re-read every new paragraph against those pages and the **Prose Style** and **Tone and Style** sections below. Cut explanation the neighbors would not include.
+3. **Don't document what is already obvious.** Before you commit docs or show them to anyone, delete every sentence a reader would know from looking at the thing itself, whether that is a setting, a variable, a menu or a method. Delete the section or page too when nothing is left. Something is documented because it needs explaining, never because it exists or changed, so a page does not have to cover every item.
 
 ## Open With the Happy Path
 
