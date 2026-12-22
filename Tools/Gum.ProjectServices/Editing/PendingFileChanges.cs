@@ -27,6 +27,7 @@ public class PendingFileChanges : IElementAnimationsProvider
         new Dictionary<(string, string), ElementAnimationsSave?>();
     private readonly HashSet<(string Subfolder, string Name)> _changedAnimations = new HashSet<(string, string)>();
     private readonly List<(BehaviorSave Behavior, string OldName)> _renamedBehaviors = new List<(BehaviorSave, string)>();
+    private readonly HashSet<BehaviorSave> _changedBehaviors = new HashSet<BehaviorSave>();
     private readonly List<(ElementSave Source, ElementSave Copy)> _duplicates = new List<(ElementSave, ElementSave)>();
 
     /// <summary>
@@ -44,7 +45,7 @@ public class PendingFileChanges : IElementAnimationsProvider
     }
 
     /// <summary>Whether anything is waiting to be written.</summary>
-    public bool HasChanges => _originalNames.Count > 0 || _changedAnimations.Count > 0 || _renamedBehaviors.Count > 0
+    public bool HasChanges => _originalNames.Count > 0 || _changedAnimations.Count > 0 || _renamedBehaviors.Count > 0 || _changedBehaviors.Count > 0
         || _duplicates.Count > 0;
 
     /// <inheritdoc/>
@@ -81,6 +82,12 @@ public class PendingFileChanges : IElementAnimationsProvider
     public void BehaviorRenamed(BehaviorSave behavior, string oldName)
     {
         _renamedBehaviors.Add((behavior, oldName));
+    }
+
+    /// <summary>Records that <paramref name="behavior"/>'s contents changed. Saving the project does not write behavior files.</summary>
+    public void BehaviorChanged(BehaviorSave behavior)
+    {
+        _changedBehaviors.Add(behavior);
     }
 
     /// <summary>Points the keyframes of <paramref name="element"/> that play an animation of the instance at its new name.</summary>
@@ -219,10 +226,14 @@ public class PendingFileChanges : IElementAnimationsProvider
         }
 
         bool useCompact = project.Version >= (int)GumProjectSave.GumxVersions.AttributeVersion;
+        string extension = _isJsonFormat ? BehaviorReference.JsonExtension : BehaviorReference.Extension;
+        string folder = _projectDirectory + BehaviorReference.Subfolder + "/";
+        foreach (BehaviorSave behavior in _changedBehaviors)
+        {
+            behavior.Save(folder + behavior.Name + "." + extension, useCompact);
+        }
         foreach ((BehaviorSave behavior, string oldName) in _renamedBehaviors)
         {
-            string extension = _isJsonFormat ? BehaviorReference.JsonExtension : BehaviorReference.Extension;
-            string folder = _projectDirectory + BehaviorReference.Subfolder + "/";
             behavior.Save(folder + behavior.Name + "." + extension, useCompact);
             string oldFile = folder + oldName + "." + extension;
             if (File.Exists(oldFile))

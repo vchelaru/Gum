@@ -55,6 +55,7 @@ public class DragDropManager : IDragDropManager
     private readonly IProjectState _projectState;
     private readonly IPathCaseSensitivity _pathCaseSensitivity;
     private readonly IProjectRestrictions _projectRestrictions;
+    private readonly FolderMover _folderMover;
 
     #endregion
 
@@ -99,6 +100,7 @@ public class DragDropManager : IDragDropManager
         _reorderLogic = reorderLogic;
         _projectManager = projectManager;
         _projectState = projectState;
+        _folderMover = new FolderMover(renameLogic, fileCommands, guiCommands, projectState, selectedState, undoManager, pathCaseSensitivity);
     }
 
     #endregion
@@ -189,9 +191,7 @@ public class DragDropManager : IDragDropManager
                 string nodeRelativeToProject = FileManager.MakeRelative(fullFolderPath.FullPath, projectFolder + draggedAsElementSave.Subfolder + "/", preserveCase:true)
                     .Replace("\\", "/");
 
-                string oldName = draggedAsElementSave.Name;
-                draggedAsElementSave.Name = nodeRelativeToProject + FileManager.RemovePath(draggedAsElementSave.Name);
-                _renameLogic.HandleRename(draggedAsElementSave, (InstanceSave?)null,  oldName, NameChangeAction.Move);
+                MoveElement(draggedAsElementSave, nodeRelativeToProject + FileManager.RemovePath(draggedAsElementSave.Name));
             }
 
         }
@@ -207,9 +207,17 @@ public class DragDropManager : IDragDropManager
         if(!string.IsNullOrEmpty(currentDirectory))
         {
             // It's in a directory, we're going to move it out
-            draggedAsElementSave.Name = FileManager.RemovePath(name);
-            _renameLogic.HandleRename(draggedAsElementSave, (InstanceSave?)null, name, NameChangeAction.Move);
+            MoveElement(draggedAsElementSave, FileManager.RemovePath(name));
         }
+    }
+
+    // The dragged element need not be the selected one, so the lock names it: the move is a step whatever is selected.
+    private void MoveElement(ElementSave element, string newName)
+    {
+        using UndoLock undoLock = _undoManager.RequestLock(element);
+        string oldName = element.Name;
+        element.Name = newName;
+        _renameLogic.HandleRename(element, (InstanceSave?)null, oldName, NameChangeAction.Move);
     }
 
     /// <summary>
@@ -889,62 +897,27 @@ public class DragDropManager : IDragDropManager
         string projectFolder =
             FileManager.GetDirectory(_projectManager.GetLoadedProject().GetSavedFileName());
 
-        string subfolder;
-        IEnumerable<ElementSave> elements;
-
-        if (draggedFolderNode.IsComponentsFolderTreeNode())
-        {
-            subfolder = ElementReference.ComponentSubfolder;
-            elements = _projectState.GetLoadedProject().Components;
-        }
-        else if (draggedFolderNode.IsScreensFolderTreeNode())
-        {
-            subfolder = ElementReference.ScreenSubfolder;
-            elements = _projectState.GetLoadedProject().Screens;
-        }
-        else
+        bool isScreens = draggedFolderNode.IsScreensFolderTreeNode();
+        if (!isScreens && !draggedFolderNode.IsComponentsFolderTreeNode())
         {
             return;
         }
-
-        MoveElementsToFolder(elements, projectFolder + subfolder + "/",
-            oldFullPath.FullPath, newFullPath);
+        string elementsRoot = projectFolder + (isScreens ? ElementReference.ScreenSubfolder : ElementReference.ComponentSubfolder) + "/";
 
         try
         {
-            _fileCommands.MoveDirectory(oldFullPath.FullPath, newFullPath);
+            _folderMover.Move(new FolderMove(isScreens, elementsRoot, oldFullPath.FullPath, newFullPath), "move",
+                FolderName(oldFullPath.FullPath, elementsRoot), FolderName(newFullPath, elementsRoot));
         }
         catch (Exception e)
         {
             _dialogService.ShowMessage($"Could not move the folder. Additional information:\n{e}");
-            return;
-        }
-
-        _guiCommands.RefreshElementTreeView();
-    }
-
-    private void MoveElementsToFolder(IEnumerable<ElementSave> elements,
-        string root, string oldFullPath, string newFullPath)
-    {
-        string oldRel = FileManager.MakeRelative(oldFullPath, root, preserveCase: true)
-            .Replace("\\", "/");
-        string newRel = FileManager.MakeRelative(newFullPath, root, preserveCase: true)
-            .Replace("\\", "/");
-
-        StringComparison pathComparison = _pathCaseSensitivity.GetComparison(oldFullPath);
-        foreach (var element in elements.ToArray())
-        {
-            if (element.Name.Replace("\\", "/")
-                .StartsWith(oldRel, pathComparison))
-            {
-                string oldName = element.Name;
-                element.Name = (newRel + element.Name.Substring(oldRel.Length))
-                    .Replace("\\", "/");
-                _renameLogic.HandleRename(element, (InstanceSave?)null,
-                    oldName, NameChangeAction.Move, askAboutRename: false);
-            }
         }
     }
+
+    // The folder as the tree shows it, with its parent folders: Widgets/Controls.
+    private static string FolderName(string fullPath, string elementsRoot) =>
+        FileManager.MakeRelative(fullPath, elementsRoot, preserveCase: true).Replace("\\", "/").TrimEnd('/');
 
     public void OnFilesDroppedInTreeView(string[] files, ITreeNode? targetTreeNode)
     {

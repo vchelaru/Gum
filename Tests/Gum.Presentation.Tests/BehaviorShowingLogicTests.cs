@@ -1,10 +1,13 @@
+using CommunityToolkit.Mvvm.Messaging;
 using Gum.Commands;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
+using Gum.Messages;
 using Gum.Plugins.VariableGrid;
 using Gum.ToolStates;
 using Moq;
 using Shouldly;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace Gum.Presentation.Tests;
@@ -13,8 +16,9 @@ public class BehaviorShowingLogicTests : BaseTestClass
 {
     private readonly Mock<IFileCommands> _fileCommands = new();
     private readonly Mock<IProjectState> _projectState = new();
+    private readonly IMessenger _messenger = new WeakReferenceMessenger();
 
-    private BehaviorShowingLogic CreateSut() => new(_fileCommands.Object, _projectState.Object);
+    private BehaviorShowingLogic CreateSut() => new(_fileCommands.Object, _projectState.Object, _messenger);
 
     private static GumProjectSave CreateProjectWithComponentsImplementing(string behaviorName, params string[] componentNames)
     {
@@ -77,5 +81,18 @@ public class BehaviorShowingLogicTests : BaseTestClass
 
         behavior.DefaultImplementation.ShouldBe("NewImpl");
         _fileCommands.Verify(x => x.TryAutoSaveBehavior(behavior), Times.Once);
+    }
+
+    [Fact]
+    public void GetCategoriesFor_RowSet_ChecksTheProjectsErrorsAgain()
+    {
+        BehaviorSave behavior = new BehaviorSave { Name = "MyBehavior", DefaultImplementation = "Gone" };
+        _projectState.Setup(x => x.GumProjectSave).Returns(CreateProjectWithComponentsImplementing("MyBehavior", "ComponentA"));
+        List<bool> requests = new List<bool>();
+        _messenger.Register<RequestErrorRefreshMessage>(this, (_, message) => requests.Add(message.IncludesProject));
+
+        CreateSut().GetCategoriesFor(behavior).Single().Members.Single().Set!.Invoke("ComponentA");
+
+        requests.ShouldBe(new[] { true });
     }
 }

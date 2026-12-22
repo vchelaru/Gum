@@ -793,6 +793,15 @@ public class FileCommands : IFileCommands
                 bool isLinkedBehavior = linkedReference != null;
                 string? userIntendedDefaultImplementation = behavior.DefaultImplementation;
 
+                // An override also wins on load when the behavior is not linked (a project made from a theme).
+                bool didOverrideChange = matchingReference != null && !isLinkedBehavior
+                    && !string.IsNullOrEmpty(matchingReference.DefaultImplementationOverride)
+                    && matchingReference.DefaultImplementationOverride != userIntendedDefaultImplementation;
+                if (didOverrideChange)
+                {
+                    matchingReference!.DefaultImplementationOverride = userIntendedDefaultImplementation;
+                }
+
                 if (linkedReference != null)
                 {
                     linkedReference.DefaultImplementationOverride = userIntendedDefaultImplementation;
@@ -861,7 +870,7 @@ public class FileCommands : IFileCommands
                     _outputManager.AddOutput("Saved " + behavior + " to " + fileName);
                     _unsavedChangesTracker.MarkSaved(behavior);
 
-                    if (isLinkedBehavior)
+                    if (isLinkedBehavior || didOverrideChange)
                     {
                         _projectManager.SaveProject();
                     }

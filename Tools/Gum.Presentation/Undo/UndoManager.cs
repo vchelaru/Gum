@@ -349,8 +349,16 @@ public class UndoManager : IUndoManager
         finally
         {
             _isApplying = false;
+            _messenger.Send(new UndoStepRestoredMessage(ElementsIn(step)));
         }
     }
+
+    private static IReadOnlyCollection<ElementSave> ElementsIn(HistoryAction step) => step.SelfAndParts
+        .SelectMany(part => (part.CrossElementVariableChanges ?? Enumerable.Empty<CrossElementVariableChange>())
+            .Select(change => (ElementSave?)change.Container).Prepend(part.Element))
+        .OfType<ElementSave>()
+        .Distinct()
+        .ToList();
 
     // Refreshes the tool and saves, once every part is restored. AfterUndo and the project save cover the whole
     // project, so a step with many parts does each once.

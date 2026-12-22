@@ -250,6 +250,8 @@ public abstract class CodeOutputPluginBase : PluginBase
         this.ElementDuplicate += _newElementCodeSettingsService.HandleElementDuplicate;
         this.ElementDelete += HandleElementDeleted;
         this.BehaviorReferencesChanged += HandleBehaviorReferencesChanged;
+        // The element's own code does not change, but the code of the elements deriving from it can.
+        this.VariablesHiddenFromInstancesChanged += HandleRefreshAndExportForElement;
 
         this.VariableAdd += HandleVariableAdd;
         this.VariableSet += HandleVariableSet;
@@ -259,7 +261,8 @@ public abstract class CodeOutputPluginBase : PluginBase
         this.VariableExcluded += HandleVariableExcluded;
         this.AddAndRemoveVariablesForType += CustomVariableManager.HandleAddAndRemoveVariablesForType;
 
-        this.AfterUndo += () => HandleRefreshAndExport();
+        _messenger.Register<Gum.Undo.UndoStepRestoredMessage>(this, (_, message) =>
+            _controller?.EndUndoStep(message.Elements, codeOutputProjectSettings));
 
         this.ReactToStateSaveSelected += HandleStateSelected;
         this.StateRename += HandleStateRename;

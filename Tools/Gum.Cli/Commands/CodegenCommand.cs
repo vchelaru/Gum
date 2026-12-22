@@ -22,7 +22,7 @@ public static class CodegenCommand
 
         var elementOption = new Option<string[]>(
             "--element",
-            "Name of a specific element to generate code for. Can be specified multiple times.")
+            "Name of a specific element to generate code for, along with the elements that derive from it. Can be specified multiple times.")
         {
             AllowMultipleArgumentsPerToken = true
         };
