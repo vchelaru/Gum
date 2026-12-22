@@ -368,8 +368,8 @@ public class SkiaGumSvgExportServiceTests : IDisposable
         ComponentSave component = CreateComponent(
             width: -100, DimensionUnitType.RelativeToParent, height: 50, DimensionUnitType.PercentageOfParent);
         AddRectangle(component, "Child", width: 0, height: 0);
-        SetVariable(component.DefaultState, "Child.WidthUnits", "DimensionUnitType", DimensionUnitType.RelativeToParent);
-        SetVariable(component.DefaultState, "Child.HeightUnits", "DimensionUnitType", DimensionUnitType.RelativeToParent);
+        SetVariable(component.DefaultState!, "Child.WidthUnits", "DimensionUnitType", DimensionUnitType.RelativeToParent);
+        SetVariable(component.DefaultState!, "Child.HeightUnits", "DimensionUnitType", DimensionUnitType.RelativeToParent);
 
         XElement svg = ExportElement(component, canvasWidth: 640, canvasHeight: 360, requestWidth, requestHeight);
 
@@ -386,10 +386,10 @@ public class SkiaGumSvgExportServiceTests : IDisposable
     {
         ComponentSave component = CreateComponent(
             width: 200.5f, DimensionUnitType.Absolute, height: 50, DimensionUnitType.Absolute);
-        SetVariable(component.DefaultState, "X", "float", 30f);
-        SetVariable(component.DefaultState, "Y", "float", 40f);
+        SetVariable(component.DefaultState!, "X", "float", 30f);
+        SetVariable(component.DefaultState!, "Y", "float", 40f);
         AddRectangle(component, "Child", width: 120, height: 25);
-        SetVariable(component.DefaultState, "Child.X", "float", 7f);
+        SetVariable(component.DefaultState!, "Child.X", "float", 7f);
 
         XElement svg = ExportElement(component, canvasWidth: 640, canvasHeight: 360);
 
@@ -423,7 +423,7 @@ public class SkiaGumSvgExportServiceTests : IDisposable
     private static void AddRectangle(ElementSave element, string name, float width, float height)
     {
         element.Instances.Add(new InstanceSave { Name = name, BaseType = "Rectangle", ParentContainer = element });
-        StateSave state = element.DefaultState;
+        StateSave state = element.DefaultState!;
         SetVariable(state, name + ".Width", "float", width);
         SetVariable(state, name + ".Height", "float", height);
         SetVariable(state, name + ".IsFilled", "bool", true);
