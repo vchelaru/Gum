@@ -216,7 +216,7 @@ public class UnitVariableTypesTests : BaseTestClass
 
     private List<string> HudErrorCodes() =>
         new HeadlessErrorChecker(new DefaultTypeResolver()).GetErrorsFor(Project.Components.Single(), Project)
-            .Select(error => error.Code).ToList();
+            .Select(error => error.Code ?? "").ToList();
 
     private VariableSave AddToHud(string name, string type, int value)
     {
