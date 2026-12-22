@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Gum.DataTypes;
 using Gum.Plugins.PropertiesWindowPlugin;
+using Gum.SettingsWindow;
 using Shouldly;
 using WpfDataUi.DataTypes;
 using WpfDataUi.Controls;
@@ -41,6 +42,38 @@ public class ProjectGeneralRowsTests
 
     private InstanceMember? Member(string name) =>
         _sut.BuildCategories().SelectMany(category => category.Members).FirstOrDefault(member => member.Name == name);
+
+    [Fact]
+    public void SnapLayoutToWholePixelsRow_FollowsTheTextureFilter_AndReachesTheProject()
+    {
+        InstanceMember row = Member(nameof(ProjectPropertiesViewModel.SnapLayoutToWholePixels))!;
+
+        row.DisplayName.ShouldBe("Layout");
+        _sut.BuildCategories()[0].Members.Select(member => member.Name).ShouldBe(new[]
+        {
+            nameof(ProjectPropertiesViewModel.TextureFilter),
+            nameof(ProjectPropertiesViewModel.SnapLayoutToWholePixels),
+        });
+
+        row.Value = true;
+        _viewModel.ApplyToModelObjects();
+        _project.SnapLayoutToWholePixels.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("snap")]
+    [InlineData("layout")]
+    [InlineData("pixel")]
+    public void SettingsSearch_FindsTheSnapLayoutToWholePixelsRow(string search)
+    {
+        IReadOnlyList<MemberCategory> sections = _sut.BuildCategories();
+
+        SettingsRows.MarkMatches(sections, search);
+
+        sections.SelectMany(section => section.Members)
+            .Single(row => row.Name == nameof(ProjectPropertiesViewModel.SnapLayoutToWholePixels))
+            .IsSearchMatch.ShouldBeTrue();
+    }
 
     [Fact]
     public void EngineProfileRow_IsAPathRowFilteredToGumengineFiles()

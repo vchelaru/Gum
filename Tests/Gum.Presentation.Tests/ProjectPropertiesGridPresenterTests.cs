@@ -57,6 +57,7 @@ public class ProjectPropertiesGridPresenterTests
     [InlineData(ProjectPropertiesSection.General, new[]
     {
         nameof(ProjectPropertiesViewModel.TextureFilter),
+        nameof(ProjectPropertiesViewModel.SnapLayoutToWholePixels),
         nameof(ProjectPropertiesViewModel.RestrictToUnitValues),
         nameof(ProjectPropertiesViewModel.RestrictFileNamesForAndroid),
         nameof(ProjectPropertiesViewModel.SinglePixelTextureFile),

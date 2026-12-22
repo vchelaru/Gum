@@ -1,5 +1,6 @@
 using Gum.Commands;
 using Gum.Logic.FileWatch;
+using Gum.Managers;
 using Gum.Plugins.ImportPlugin.Manager;
 using Gum.Plugins.ImportPlugin.Services;
 using Gum.ProjectServices;
@@ -38,6 +39,7 @@ public class ImportFromGumxLogic : IImportFromGumxLogic
     private readonly IFileCommands _fileCommands;
     private readonly IDialogService _dialogService;
     private readonly IDispatcher _dispatcher;
+    private readonly IProjectManager _projectManager;
     private readonly IFileWatchIgnoreList _fileWatch;
     private readonly IFileWatchManager? _fileWatchManager;
 
@@ -47,6 +49,7 @@ public class ImportFromGumxLogic : IImportFromGumxLogic
         IFileCommands fileCommands,
         IDialogService dialogService,
         IDispatcher dispatcher,
+        IProjectManager projectManager,
         IFileWatchIgnoreList fileWatch,
         IFileWatchManager? fileWatchManager = null)
     {
@@ -57,6 +60,7 @@ public class ImportFromGumxLogic : IImportFromGumxLogic
         _fileCommands = fileCommands;
         _dialogService = dialogService;
         _dispatcher = dispatcher;
+        _projectManager = projectManager;
     }
 
     /// <inheritdoc/>
@@ -68,7 +72,7 @@ public class ImportFromGumxLogic : IImportFromGumxLogic
         GumxSourceService sourceService = new();
         GumxDependencyResolver dependencyResolver = new();
         ImportVersionGate versionGate = new();
-        GumxImportService importService = new(_importLogic, _projectState, _fileCommands, sourceService, versionGate, _fileWatch, _fileWatchManager);
+        GumxImportService importService = new(_importLogic, _projectState, _fileCommands, sourceService, versionGate, _projectManager, _fileWatch, _fileWatchManager);
 
         return new ImportFromGumxViewModel(
             sourceService,

@@ -133,6 +133,9 @@ internal sealed class GumProjectFolder
     /// <summary>The project's texture filter setting ("Linear" or "Point"), applied to the renderer at load.</summary>
     public string TextureFilter { get; set; } = "Point";
 
+    /// <summary>The project's whole-pixel layout setting, applied to the service's roots at load.</summary>
+    public bool SnapLayoutToWholePixels { get; set; }
+
     private readonly List<GumElement> _elements = new();
     private readonly List<string> _behaviorNames = new();
 
@@ -222,6 +225,7 @@ internal sealed class GumProjectFolder
               <DefaultCanvasWidth>800</DefaultCanvasWidth>
               <DefaultCanvasHeight>480</DefaultCanvasHeight>
               <TextureFilter>{TextureFilter}</TextureFilter>
+              <SnapLayoutToWholePixels>{(SnapLayoutToWholePixels ? "true" : "false")}</SnapLayoutToWholePixels>
             {references}{standards}{behaviors}</GumProjectSave>
             """);
         return GumxPath;

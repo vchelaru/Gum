@@ -117,6 +117,9 @@ public sealed class ProjectGeneralRows : IRowsSettingsPage
                     "How textures are scaled. Point keeps pixel art sharp; Linear smooths it.",
                     typeof(TextureFilter), new object[] { TextureFilter.Point, TextureFilter.Linear },
                     () => vm.TextureFilter, value => vm.TextureFilter = (TextureFilter)value!),
+                SettingsRows.Toggle(nameof(vm.SnapLayoutToWholePixels), "Layout",
+                    "Rounds positions and sizes to whole pixels, on the canvas and in the game. Saved values do not change.",
+                    () => vm.SnapLayoutToWholePixels, value => vm.SnapLayoutToWholePixels = value, toggleText: "Snap to whole pixels"),
             }),
             SettingsRows.Section("Values and names", new[]
             {

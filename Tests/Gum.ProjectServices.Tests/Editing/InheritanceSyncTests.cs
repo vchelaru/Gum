@@ -58,8 +58,9 @@ public class InheritanceSyncTests : BaseTestClass
         _sut.RenameInstance(baseComponent, a, "A").ShouldBe(new[] { derived });
         derived.Instances.Select(item => item.Name).ShouldBe(new[] { "Renamed" });
 
-        _sut.RemoveInstance(baseComponent, a);
+        _sut.RemoveInstance(baseComponent, a).ShouldBe(new[] { derived });
         derived.Instances.ShouldBeEmpty();
+        _sut.RemoveInstance(baseComponent, a).ShouldBeEmpty("nothing left to save");
     }
 
     [Fact]

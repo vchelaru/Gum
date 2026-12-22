@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using Gum.DataTypes;
+using Gum.ProjectServices.Upgrading;
 using RenderingLibrary.Graphics.Fonts;
 using ToolsUtilities;
 
@@ -37,6 +38,8 @@ internal static class ProjectPropertySetter
             (project, value) => project.DefaultCanvasHeight = GetPositiveInt(value)),
         [nameof(GumProjectSave.TextureFilter)] = new("string", new[] { "Point", "Linear" }, "how textures are sampled",
             (project, value) => project.TextureFilter = GetChoice(value, "TextureFilter", "Point", "Linear")),
+        [nameof(GumProjectSave.SnapLayoutToWholePixels)] = new("bool", None, "round layout to whole pixels, in the tool and in the game",
+            (project, value) => project.SnapLayoutToWholePixels = GetBool(value)),
         [nameof(GumProjectSave.RestrictToUnitValues)] = new("bool", None, "limit unit values to the ones the runtime supports",
             (project, value) => project.RestrictToUnitValues = GetBool(value)),
         [nameof(GumProjectSave.RestrictFileNamesForAndroid)] = new("bool", None, "require file names Android accepts",
@@ -109,9 +112,6 @@ internal static class ProjectPropertySetter
         }
     }
 
-    // The tool upgrades a project when it opens one whose Version was raised by hand: the load's Initialize
-    // back-fills the standard variables the new version allows, and elements list their animation files.
-    // Raising it here runs the same steps.
     private static void RaiseVersion(GumProjectSave project, JsonElement value)
     {
         if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out int version))
@@ -126,9 +126,7 @@ internal static class ProjectPropertySetter
         {
             throw new EditException($"{version} is above {GumProjectSave.NativeVersion}, the newest version this Gum writes.");
         }
-        project.Version = version;
-        project.Initialize(tolerateMissingDefaultStates: true);
-        ElementAnimationFiles.ListExistingSidecars(project);
+        ProjectVersionRaiser.Raise(project, version);
     }
 
     private static string ToStoredPath(string path, GumProjectSave project) =>

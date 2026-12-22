@@ -72,6 +72,7 @@ public class TextureCoordinateDisplayController : ITextureCoordinateDisplayContr
     /// <summary>The overlay that outlines plugin-reported regions; exposed so tests can see what it draws.</summary>
     public TextureRegionOverlayManager RegionOverlay => _regionOverlayManager;
     private readonly IPluginManager? _pluginManager;
+    private readonly IWireframeObjectManager? _wireframeObjectManager;
     private readonly Dictionary<string, IReadOnlyList<TextureRegion>> _regionCache = new Dictionary<string, IReadOnlyList<TextureRegion>>();
     private TextureRegionSet _regionSet = TextureRegionSet.Empty;
     private string? _regionSetKey;
@@ -119,7 +120,8 @@ public class TextureCoordinateDisplayController : ITextureCoordinateDisplayContr
         CameraScrollBarBinder scrollBarLogic,
         IMessenger messenger,
         IThemingService themingService,
-        IPluginManager? pluginManager = null)
+        IPluginManager? pluginManager = null,
+        IWireframeObjectManager? wireframeObjectManager = null)
     {
         _selectedState = selectedState;
         _undoManager = undoManager;
@@ -137,6 +139,7 @@ public class TextureCoordinateDisplayController : ITextureCoordinateDisplayContr
         _textureOutlineManager = new TextureOutlineManager(_displayScale);
         _regionOverlayManager = new TextureRegionOverlayManager(_displayScale);
         _pluginManager = pluginManager;
+        _wireframeObjectManager = wireframeObjectManager;
     }
 
     public IPluginTab CreateControl(ITextureCoordinateView view, object dataContext, IList<int> availableZoomLevels)
@@ -960,6 +963,8 @@ public class TextureCoordinateDisplayController : ITextureCoordinateDisplayContr
                     var widthScale = rfv.GetValue<float>($"{instancePrefix}TextureWidthScale");
                     var heightScale = rfv.GetValue<float>($"{instancePrefix}TextureHeightScale");
 
+                    // Dragging the region saves this size.
+                    using IDisposable? unsnapped = _wireframeObjectManager?.LayoutWithoutSnapping();
                     var absoluteWidth = graphicalUiElement.AbsoluteWidth;
                     var absoluteHeight = graphicalUiElement.AbsoluteHeight;
 

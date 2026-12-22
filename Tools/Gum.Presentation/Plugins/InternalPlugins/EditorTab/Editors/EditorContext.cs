@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Gum.Commands;
@@ -183,6 +184,7 @@ public class EditorContext
         if (SelectedState.SelectedInstance != null &&
             SelectedState.SelectedIpso != null)
         {
+            using IDisposable unsnapped = WireframeObjectManager.LayoutWithoutSnapping();
             var ipso = (GraphicalUiElement)SelectedState.SelectedIpso;
             float width = ipso.AbsoluteWidth;
             float height = ipso.AbsoluteHeight;

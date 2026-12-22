@@ -29,5 +29,6 @@
   <ItemGroup>
     <Compile Include="..\Shared\CrossRuntime\ScreenshotAlphaScene.cs" Link="Shared\CrossRuntime\ScreenshotAlphaScene.cs" />
     <Compile Include="..\Shared\CrossRuntime\ScreenshotAnimationScene.cs" Link="Shared\CrossRuntime\ScreenshotAnimationScene.cs" />
+    <Compile Include="..\Shared\CrossRuntime\ProjectUpgradeScene.cs" Link="Shared\CrossRuntime\ProjectUpgradeScene.cs" />
   </ItemGroup>
 </Project>

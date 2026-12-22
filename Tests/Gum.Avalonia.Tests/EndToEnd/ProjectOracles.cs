@@ -99,7 +99,7 @@ internal static class ProjectOracles
             {
                 string elementPath = $"{root}/{element.Name}";
                 expected.Add(elementPath);
-                DescribeSavedInstances(element, parentName: null, elementPath, expected);
+                DescribeSavedInstances(saved, element, parentName: null, elementPath, expected);
             }
         }
 
@@ -114,22 +114,29 @@ internal static class ProjectOracles
         shown.ShouldBe(expected, "the Project tree does not show what was saved");
     }
 
-    private static void DescribeSavedInstances(ElementSave element, string? parentName, string path, List<string> lines)
+    private static void DescribeSavedInstances(GumProjectSave saved, ElementSave element, string? parentName, string path, List<string> lines)
     {
-        List<InstanceSave> children = element.Instances.Where(instance => SavedParentName(element, instance) == parentName).ToList();
+        List<InstanceSave> children = element.Instances.Where(instance => SavedParentName(saved, element, instance) == parentName).ToList();
         for (int i = 0; i < children.Count; i++)
         {
             string line = $"{path} > [{i}] {children[i].Name}";
             lines.Add(line);
-            DescribeSavedInstances(element, children[i].Name, line, lines);
+            DescribeSavedInstances(saved, element, children[i].Name, line, lines);
         }
     }
 
     // The tree nests an instance under the instance its Parent names (up to any ".slot"), and at
-    // the element's root when the Parent names no instance of the element.
-    private static string? SavedParentName(ElementSave element, InstanceSave instance)
+    // the element's root when the Parent names no instance of the element. A derived element that
+    // does not set the Parent gets it from its base.
+    private static string? SavedParentName(GumProjectSave saved, ElementSave element, InstanceSave instance)
     {
-        if (element.DefaultState?.GetValue(instance.Name + ".Parent") is not string parent || parent.Length == 0)
+        object? value = null;
+        for (ElementSave? source = element; source != null && value == null;
+            source = saved.AllElements.FirstOrDefault(candidate => candidate.Name == source.BaseType))
+        {
+            value = source.DefaultState?.GetValue(instance.Name + ".Parent");
+        }
+        if (value is not string parent || parent.Length == 0)
         {
             return null;
         }

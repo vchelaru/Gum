@@ -456,8 +456,8 @@ public class SkippedComponentMissingInstancesTests : BaseTestClass
                 _registered.Add(component);
             })
             .Returns((ComponentSave component, bool _) => component);
-        return new GumxImportService(importLogic.Object, projectState.Object, Mock.Of<IFileCommands>(),
-            new GumxSourceService(), new ImportVersionGate(), Mock.Of<IFileWatchIgnoreList>());
+        return new GumxImportService(importLogic.Object, projectState.Object, Mock.Of<IFileCommands>(commands => commands.SaveUnsavedChangesBefore(It.IsAny<string>())),
+            new GumxSourceService(), new ImportVersionGate(), Mock.Of<Gum.Managers.IProjectManager>(), Mock.Of<IFileWatchIgnoreList>());
     }
 
     // The template's own Styles with the given swatches removed and Warning recolored by the user.

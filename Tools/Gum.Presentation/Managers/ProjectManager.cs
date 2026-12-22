@@ -555,11 +555,10 @@ public class ProjectManager : IProjectManager, IDeleteProjectProvider, ICopyPast
 
             if (_gumProjectSave.Version < (int)GumProjectSave.GumxVersions.AttributeVersion)
             {
-                // TODO: Replace placeholder URL with actual docs URL once available
                 _guiCommands.PrintOutput(
                     $"This project is using legacy version {_gumProjectSave.Version}. " +
-                    $"The current version is {(int)GumProjectSave.GumxVersions.AttributeVersion}. " +
-                    $"For upgrading, see https://docs.flatredball.com/gum/gum-tool/upgrading/upgrading-file-gumx-version");
+                    $"To upgrade it, use Content > Upgrade Project to Version {GumProjectSave.NativeVersion}. " +
+                    $"See https://docs.flatredball.com/gum/gum-tool/upgrading/upgrading-file-gumx-version");
             }
 
             if (modifications.Count > 0)

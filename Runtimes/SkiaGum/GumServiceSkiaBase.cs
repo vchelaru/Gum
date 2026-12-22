@@ -358,7 +358,7 @@ public abstract class GumServiceSkiaBase : IGumService
 
     #region Hot reload
 
-    private IGumHotReloadManager? _hotReloadManager;
+    internal IGumHotReloadManager? _hotReloadManager;
 
     /// <summary>
     /// The body of <see cref="GumServiceSkiaExtensions.EnableHotReload{T}(T, string)"/>, which is the public,
@@ -367,7 +367,7 @@ public abstract class GumServiceSkiaBase : IGumService
     internal void StartHotReload(string absoluteGumxSourcePath)
     {
         _hotReloadManager = new GumHotReloadManager(
-            applyProjectTextureFilter: ApplyProjectTextureFilter,
+            applyProjectTextureFilter: project => GumProjectSettings.Apply(this, project, ApplyProjectTextureFilter),
             loadAnimationsFromProvider: GumAnimationLoader.LoadAnimationsFromProvider,
             disposeCachedAsset: path => LoaderManager.Self.Dispose(path))
         {
@@ -635,13 +635,7 @@ public abstract class GumServiceSkiaBase : IGumService
                     loadResult.Warnings);
             }
             ObjectFinder.Self.GumProjectSave = gumProject;
-            // Optional packages hook in once the project is known, before its rows apply: Gum.DesignTokens installs its
-            // resolver here, and a project that lists token files without it fails now, naming the package (#9372).
-            GumServiceEvents.RaiseProjectLoading(this, gumProject, projectResolution.ResolvedGumxPath);
-            gumProject.Initialize();
-            gumProject.ApplyAllVariableReferencesBeforeFirstBuild();
-            GumAnimationLoader.LoadProjectReferencedAnimations(gumProject, projectResolution.FileProvider, loadResult.Warnings);
-            ApplyProjectTextureFilter(gumProject);
+            GumProjectSettings.InitializeProject(this, gumProject, projectResolution, loadResult, ApplyProjectTextureFilter);
             // Overrides the code-only defaults registered above with the project's own
             // Forms-behavior visuals, where the project defines one.
             FormsUtilities.RegisterFromFileFormRuntimeDefaults();

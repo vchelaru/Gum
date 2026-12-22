@@ -270,6 +270,7 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         if (!isWide)
         {
             // A tick touches only the lines that read the dragged member, on the instance dragged.
+            using IDisposable unsnapped = _wireframeObjectManager.LayoutWithoutSnapping();
             using (ToolLog.Begin("ApplyVariableReferences(state)", count: stateSave.Variables.Count))
             {
                 ElementSaveExtensions.ApplyVariableReferences(parentElement, stateSave, liveRoot, isFullCommit);
@@ -287,6 +288,7 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         // references inside the edited instances' types.
         EditReaction reaction;
         using (ToolLog.Begin("ReactToEdit", count: parentElement.Instances.Count))
+        using (_wireframeObjectManager.LayoutWithoutSnapping())
         {
             reaction = _cascade.ReactToEdit(parentElement, stateSave, valuesBefore, edits,
                 _wireframeObjectManager.GetRepresentation, isFullCommit);
@@ -356,7 +358,10 @@ public class VariableReferenceLogic : IVariableReferenceLogic
     {
         // Index and Texture read the live tree, so the wireframe must already reflect the change.
         _wireframeObjectManager.RefreshAll(forceLayout: true);
-        apply(_wireframeObjectManager.GetRepresentation(element));
+        using (_wireframeObjectManager.LayoutWithoutSnapping())
+        {
+            apply(_wireframeObjectManager.GetRepresentation(element));
+        }
 
         // The values written above are what the wireframe should now show.
         _wireframeObjectManager.RefreshAll(forceLayout: true);
@@ -414,6 +419,7 @@ public class VariableReferenceLogic : IVariableReferenceLogic
                     {
                         KeepHeldValue(state, old, RestoredChanges.FindState(otherSide, state, element), row.WrittenName);
                     }
+                    using IDisposable unsnapped = _wireframeObjectManager.LayoutWithoutSnapping();
                     ElementSaveExtensions.ApplyVariableReferences(element, state, liveRoot, onlyRows: toApply);
                 }
             }
@@ -658,10 +664,10 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         List<string>? storedLines = (oldValue as IEnumerable<object>)?.OfType<string>().ToList();
         bool didChange = ModifyLines(oldValue, newValueAsList, stateSave.ParentContainer, instance, storedLines);
 
-        // A newly typed row that sets another instance's variable is refused; a stored one stays.
+        // A newly typed row that sets another instance's variable or a unit of the other axis is refused; a stored one stays.
         if (newValueList != null && newValueAsList != null && stateSave.ParentContainer is { } parentElement)
         {
-            List<(string, GeneralResponse)> failures = _validator.GetQualifiedLeftSideFailures(
+            List<(string, GeneralResponse)> failures = _validator.GetNewRowFailures(
                 parentElement, instance, newValueAsList, storedLines);
             if (failures.Count > 0)
             {

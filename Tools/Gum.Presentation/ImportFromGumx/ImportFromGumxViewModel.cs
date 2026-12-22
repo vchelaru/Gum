@@ -291,6 +291,12 @@ public class ImportFromGumxViewModel : DialogViewModel
                 return;
             }
 
+            // The user kept their unsaved changes; the dialog stays open with what was picked.
+            if (result.WasCanceled)
+            {
+                return;
+            }
+
             // If conflicts came back, ask the user once how to handle the whole batch and retry.
             if (result.ConflictingElements.Count > 0)
             {

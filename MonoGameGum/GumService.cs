@@ -309,6 +309,7 @@ public partial class GumService : IGumService
 
             if (_root != null)
             {
+                value.SnapLayoutToWholePixelsFromProject = _root.SnapLayoutToWholePixelsFromProject;
                 _root.Children.CollectionChanged -= HandleRootChildrenCollectionChanged;
                 _root.PausesBindingsOfRemovedChildren = false;
             }
@@ -459,7 +460,8 @@ public partial class GumService : IGumService
     public GumService EnableHotReload(string absoluteGumxSourcePath)
     {
         _hotReloadManager = new GumHotReloadManager(
-            ApplyProjectTextureFilter, GumAnimationLoader.LoadAnimationsFromProvider, path => LoaderManager.Self.Dispose(path))
+            project => GumProjectSettings.Apply(this, project, ApplyProjectTextureFilter),
+            GumAnimationLoader.LoadAnimationsFromProvider, path => LoaderManager.Self.Dispose(path))
         {
             LocalizationServiceProvider = () => CustomSetPropertyOnRenderable.LocalizationService,
             ReplaceCachedImage = ReplaceCachedImageForHotReload,
@@ -793,13 +795,7 @@ public partial class GumService : IGumService
             // own resolver, so it is safe to call unconditionally on every load.
             StandardElementsManager.Self.RegisterExtendedDefaultStates();
 
-            // Optional packages hook in once the project is known, before its rows apply: Gum.DesignTokens installs its
-            // resolver here, and a project that lists token files without it fails now, naming the package (#9372).
-            GumServiceEvents.RaiseProjectLoading(this, gumProject, projectResolution.ResolvedGumxPath);
-            gumProject.Initialize();
-            gumProject.ApplyAllVariableReferencesBeforeFirstBuild();
-            GumAnimationLoader.LoadProjectReferencedAnimations(gumProject, projectResolution.FileProvider, loadResult.Warnings);
-            ApplyProjectTextureFilter(gumProject);
+            GumProjectSettings.InitializeProject(this, gumProject, projectResolution, loadResult, ApplyProjectTextureFilter);
             Gum.Forms.FormsUtilities.RegisterFromFileFormRuntimeDefaults();
 
             var absoluteFile = gumProjectFile;
@@ -962,6 +958,7 @@ public partial class GumService : IGumService
             Root.Children.Clear();
             Root.RemoveFromManagers();
         }
+        Root.SnapLayoutToWholePixelsFromProject = false;
 
         // Forms roots, Forms input registrations and templates, the project, and the content cache.
         // Shared with GumServiceSkiaBase.

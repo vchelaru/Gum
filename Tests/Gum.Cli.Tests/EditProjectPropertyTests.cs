@@ -75,6 +75,18 @@ public class EditProjectPropertyTests : BaseTestClass
     }
 
     [Fact]
+    public void Edit_SetProjectProperty_TurnsWholePixelLayoutOnAndOff()
+    {
+        string projectPath = CreateEmptyProject();
+
+        Edit(projectPath, Op("SnapLayoutToWholePixels", "true")).ExitCode.ShouldBe(0);
+        new ProjectLoader().Load(projectPath).Project!.SnapLayoutToWholePixels.ShouldBeTrue();
+
+        Edit(projectPath, Op("SnapLayoutToWholePixels", "false")).ExitCode.ShouldBe(0);
+        new ProjectLoader().Load(projectPath).Project!.SnapLayoutToWholePixels.ShouldBeFalse();
+    }
+
+    [Fact]
     public void Edit_SetProjectProperty_LocalizationOnly_PassesCheck()
     {
         string projectPath = CreateEmptyProject();

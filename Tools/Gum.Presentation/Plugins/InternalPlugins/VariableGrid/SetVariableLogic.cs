@@ -695,6 +695,7 @@ public class SetVariableLogic : ISetVariableLogic
 
             if (UnitConverter.TryConvertToGeneralUnit(oldValueAsObject, out oldValue))
             {
+                using IDisposable unsnapped = _wireframeObjectManager.LayoutWithoutSnapping();
                 IRenderableIpso? currentIpso =
                     _wireframeObjectManager.GetSelectedRepresentation();
 

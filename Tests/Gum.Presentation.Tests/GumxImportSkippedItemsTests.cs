@@ -125,6 +125,7 @@ public class GumxImportSkippedItemsTests : IDisposable
         GumxSourceService sourceService = new GumxSourceService();
         GumProjectSave source = (await sourceService.LoadProjectAsync(sourcePath))!;
         Mock<IFileCommands> fileCommands = new();
+        fileCommands.Setup(x => x.SaveUnsavedChangesBefore(It.IsAny<string>())).Returns(true);
         fileCommands.Setup(x => x.TryAutoSaveProject(It.IsAny<bool>())).Throws(new IOException("No space left on device"));
         GumxImportService sut = CreateService(projectDirectory, source.Version, Failure.None, fileCommands.Object);
 
@@ -186,6 +187,7 @@ public class GumxImportSkippedItemsTests : IDisposable
         GumxSourceService sourceService = new GumxSourceService();
         GumProjectSave source = (await sourceService.LoadProjectAsync(sourcePath))!;
         Mock<IFileCommands> fileCommands = new();
+        fileCommands.Setup(x => x.SaveUnsavedChangesBefore(It.IsAny<string>())).Returns(true);
         fileCommands.Setup(x => x.TryAutoSaveProject(It.IsAny<bool>())).Returns(true);
         GumxImportService sut = CreateService(projectDirectory, source.Version, Failure.None, fileCommands.Object, elementThatFailsToSave);
         ImportSelections selections = new ImportSelections
@@ -272,8 +274,8 @@ public class GumxImportSkippedItemsTests : IDisposable
             .Returns(new BehaviorSave());
 
         return new GumxImportService(
-            importLogic.Object, projectState.Object, fileCommands ?? new Mock<IFileCommands>().Object,
-            new GumxSourceService(), new ImportVersionGate(), new Mock<IFileWatchIgnoreList>().Object);
+            importLogic.Object, projectState.Object, fileCommands ?? Mock.Of<IFileCommands>(commands => commands.SaveUnsavedChangesBefore(It.IsAny<string>())),
+            new GumxSourceService(), new ImportVersionGate(), Mock.Of<Gum.Managers.IProjectManager>(), new Mock<IFileWatchIgnoreList>().Object);
     }
 
     // The real import logic saves each element it registers; a failed save shows a dialog and returns

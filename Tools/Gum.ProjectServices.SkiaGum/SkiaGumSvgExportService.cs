@@ -7,7 +7,6 @@ using RenderingLibrary;
 using SkiaSharp;
 using System;
 using System.IO;
-using System.Linq;
 using ToolsUtilities;
 
 namespace Gum.ProjectServices.SkiaGum;
@@ -31,15 +30,9 @@ public class SkiaGumSvgExportService : ISvgExportService
         MissingFileBehavior? previousMissingFileBehavior = GraphicalUiElement.AssignedMissingFileBehavior;
         try
         {
-            string outputPath = Path.GetFullPath(request.OutputPath);
-            string? outputDir = Path.GetDirectoryName(outputPath);
-            if (outputDir != null)
-            {
-                Directory.CreateDirectory(outputDir);
-            }
+            string outputPath = request.PrepareOutputPath();
 
-            // Initialize SkiaGum with a temporary bitmap canvas so we can load the
-            // project, create the element, and run layout to measure its size.
+            // The project's canvas size is only known after loading, so initialize at 1x1 and resize.
             using (SKBitmap measureBitmap = new SKBitmap(1, 1))
             using (SKCanvas measureCanvas = new SKCanvas(measureBitmap))
             {
@@ -54,8 +47,7 @@ public class SkiaGumSvgExportService : ISvgExportService
                     return SvgExportResult.Failed($"Failed to load project: {request.ProjectPath}");
                 }
 
-                ElementSave? elementSave = project.AllElements
-                    .FirstOrDefault(e => e.Name == request.ElementName);
+                ElementSave? elementSave = request.FindElement(project);
 
                 if (elementSave == null)
                 {
@@ -63,31 +55,20 @@ public class SkiaGumSvgExportService : ISvgExportService
                         $"Element '{request.ElementName}' not found in project.");
                 }
 
+                (int width, int height) = request.ResolveSize(project);
+                gumService.HandleResize(width, height);
+
                 GraphicalUiElement element = elementSave.ToGraphicalUiElement(
                     SystemManagers.Default, addToManagers: false);
                 element.AddToManagers(SystemManagers.Default);
+                element.SnapLayoutToWholePixelsFromProject = project.SnapLayoutToWholePixels;
                 element.UpdateLayout();
 
-                int width;
-                int height;
-
-                if (request.Width.HasValue || request.Height.HasValue)
+                if (elementSave is not ScreenSave && request.Width == null && request.Height == null)
                 {
-                    // Explicit overrides — use them (falling back to project canvas size).
-                    width = request.Width ?? project.DefaultCanvasWidth;
-                    height = request.Height ?? project.DefaultCanvasHeight;
-                }
-                else if (elementSave is ScreenSave)
-                {
-                    // Screens fill the canvas.
-                    width = project.DefaultCanvasWidth;
-                    height = project.DefaultCanvasHeight;
-                }
-                else
-                {
-                    // Components — use the element's actual laid-out size.
-                    width = (int)Math.Ceiling(element.Width);
-                    height = (int)Math.Ceiling(element.Height);
+                    // A component's image is its actual laid-out size.
+                    width = (int)Math.Ceiling(element.AbsoluteWidth);
+                    height = (int)Math.Ceiling(element.AbsoluteHeight);
                 }
 
                 SKRect bounds = SKRect.Create(width, height);

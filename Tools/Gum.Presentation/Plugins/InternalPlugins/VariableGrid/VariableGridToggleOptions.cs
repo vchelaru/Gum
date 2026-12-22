@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using Gum.Converters;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
@@ -200,6 +201,21 @@ public class VariableGridToggleOptions
         return options
             .Where(option => !variable.ExcludedValuesForEnum.Any(excluded => Convert.ToInt32(excluded) == Convert.ToInt32(option.Value)))
             .ToArray();
+    }
+
+    /// <summary>
+    /// The value whose button in <paramref name="options"/> shows <paramref name="value"/>. A position unit of the
+    /// other axis (a <c>YUnits</c> of <see cref="PositionUnitType.PixelsFromLeft"/>) shows as the unit layout reads
+    /// it as; anything else is returned unchanged.
+    /// </summary>
+    public static object? GetShownValue(ToggleButtonOption[] options, object? value)
+    {
+        if (value is not PositionUnitType unit || options.Any(option => option.Value.Equals(value)))
+        {
+            return value;
+        }
+        return options.FirstOrDefault(option => option.Value is PositionUnitType shown
+            && UnitConverter.ConvertToGeneralUnit(shown) == UnitConverter.ConvertToGeneralUnit(unit))?.Value ?? value;
     }
 
     /// <summary>The standard element the selected instance or element ultimately derives from.</summary>

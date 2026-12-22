@@ -37,18 +37,19 @@ public interface IVariableReferenceValidator
     /// Rewrites shorthand lines in place the way the Variables tab does: <c>Other.X</c> becomes <c>X = Other.X</c>,
     /// and a qualified left side keeps only its last part (<c>Hud.X</c>, <c>this.X</c>, <c>Owner.X</c> become <c>X</c>).
     /// A left side whose first part names an instance of <paramref name="element"/> other than <paramref name="owner"/>
-    /// is left as written (<see cref="GetQualifiedLeftSideFailures"/> refuses it), and so is every line in
+    /// is left as written (<see cref="GetNewRowFailures"/> refuses it), and so is every line in
     /// <paramref name="storedLines"/> (the list before this edit).
     /// </summary>
     void NormalizeLines(List<string> lines, ElementSave? element = null, InstanceSave? owner = null, IEnumerable<string>? storedLines = null);
 
     /// <summary>
-    /// The lines of <paramref name="lines"/> whose left side names another instance (<c>Box.X = Src.X</c> on the
-    /// element's row), which a row cannot set because it sets only its owner's variables. Lines already in
+    /// The lines of <paramref name="lines"/> that a new row cannot hold but a stored one keeps: a left side that
+    /// names another instance (<c>Box.X = Src.X</c> on the element's row), since a row sets only its owner's
+    /// variables, and a unit of the other axis (<c>YUnits = PositionUnitType.PixelsFromLeft</c>). Lines already in
     /// <paramref name="storedLines"/> (the list before this edit) are stored data and are not reported.
-    /// <see cref="GetFailures"/> skips every dotted left side.
+    /// <see cref="GetFailures"/> checks neither.
     /// </summary>
-    List<(string Line, GeneralResponse Response)> GetQualifiedLeftSideFailures(ElementSave parentElement, InstanceSave? owner,
+    List<(string Line, GeneralResponse Response)> GetNewRowFailures(ElementSave parentElement, InstanceSave? owner,
         IEnumerable<string> lines, IEnumerable<string>? storedLines);
 }
 
@@ -165,7 +166,7 @@ public class VariableReferenceValidator : IVariableReferenceValidator
         if (leftSide?.Contains('.') == true)
         {
             // A row setting another instance's variable is either stored data (tolerated) or a new row, which
-            // GetQualifiedLeftSideFailures refuses; it has no variable on the owner to check here.
+            // GetNewRowFailures refuses; it has no variable on the owner to check here.
             return;
         }
 
@@ -576,7 +577,7 @@ public class VariableReferenceValidator : IVariableReferenceValidator
     private static readonly char[] equalsArray = new char[] { '=' };
 
     /// <inheritdoc/>
-    public List<(string Line, GeneralResponse Response)> GetQualifiedLeftSideFailures(ElementSave parentElement, InstanceSave? owner,
+    public List<(string Line, GeneralResponse Response)> GetNewRowFailures(ElementSave parentElement, InstanceSave? owner,
         IEnumerable<string> lines, IEnumerable<string>? storedLines)
     {
         HashSet<string> stored = new HashSet<string>(storedLines ?? Enumerable.Empty<string>());
@@ -589,8 +590,16 @@ public class VariableReferenceValidator : IVariableReferenceValidator
             }
             AssignmentExpressionSyntax? assignment = ParseAssignment(line);
             string? left = assignment?.Left.ToString();
-            if (assignment == null || left == null || !NamesAnotherInstance(left, parentElement, owner))
+            if (assignment == null || left == null)
             {
+                continue;
+            }
+            if (!NamesAnotherInstance(left, parentElement, owner))
+            {
+                if (GetOtherAxisUnitProblem(parentElement, owner, left, assignment.Right) is { } unitProblem)
+                {
+                    failures.Add((line, GeneralResponse.UnsuccessfulWith(unitProblem)));
+                }
                 continue;
             }
 
@@ -603,6 +612,30 @@ public class VariableReferenceValidator : IVariableReferenceValidator
             failures.Add((line, GeneralResponse.UnsuccessfulWith(message)));
         }
         return failures;
+    }
+
+    // A plain read of another variable (YUnits = Other.XUnits) is left to GetFailures, which names both variables.
+    private static string? GetOtherAxisUnitProblem(ElementSave parentElement, InstanceSave? owner, string left, ExpressionSyntax right)
+    {
+        while (right is ParenthesizedExpressionSyntax parenthesized)
+        {
+            right = parenthesized.Expression;
+        }
+        if (right is not (ConditionalExpressionSyntax or LiteralExpressionSyntax)
+            && EvaluatedSyntax.TryGetEnumValue(parentElement, right.ToString()) == null)
+        {
+            return null;
+        }
+
+        string variableName = owner == null ? left : $"{owner.Name}.{left}";
+        if (ObjectFinder.Self.GetRootVariable(variableName, parentElement)?.Type != nameof(PositionUnitType))
+        {
+            return null;
+        }
+        return EvaluatedSyntax.EnumerateAllBranches(right, parentElement.GetDefaultStateOrThrow())
+            .Where(branch => branch.CastTo(nameof(PositionUnitType)))
+            .Select(branch => UnitAxis.GetWhyCannotSet(parentElement, variableName, branch.Value, left))
+            .FirstOrDefault(problem => problem != null);
     }
 
     // True when the left side's first part is an instance of the element other than the row's owner (Box.X, or

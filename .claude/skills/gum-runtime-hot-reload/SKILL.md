@@ -15,7 +15,7 @@ User-facing docs: `docs/code/debugging/hot-reload.md`. User docs are the source 
 
 | File | Purpose |
 |------|---------|
-| `GumCommon/HostServices/GumHotReloadManager.cs` | `IGumHotReloadManager` + `GumHotReloadManager`; host-specific steps (texture filter, animation load, cache eviction) come in as constructor delegates |
+| `GumCommon/HostServices/GumHotReloadManager.cs` | `IGumHotReloadManager` + `GumHotReloadManager`; host-specific steps (project settings: texture filter and whole-pixel layout, animation load, cache eviction) come in as constructor delegates |
 | `MonoGameGum/GumService.cs`, `Runtimes/SkiaGum/GumServiceSkiaBase.cs` | `EnableHotReload`, per-frame `Update`, `Uninitialize` stop |
 | `docs/code/debugging/hot-reload.md` | Public documentation |
 

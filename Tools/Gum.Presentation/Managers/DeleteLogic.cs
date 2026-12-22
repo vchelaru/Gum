@@ -346,6 +346,13 @@ public class DeleteLogic : IDeleteLogic
             .Distinct()
             .ToList();
 
+        // The selection can span elements, and only the selected one has an undo baseline. Taken before the plugins run,
+        // since they detach or delete the children.
+        foreach (ElementSave parent in deletableInstances.Select(i => i.ParentContainer).OfType<ElementSave>().Distinct())
+        {
+            using UndoLock? parentLock = _undoManager.Value.RequestLock(parent);
+        }
+
         // 1. Notify plugins before removal so they can still find children via
         //    parent reference variables (e.g. "Child.Parent = thisInstance").
         //    RemoveInstanceFromElement destroys those references, breaking GetChildrenOf.
@@ -797,6 +804,8 @@ public class DeleteLogic : IDeleteLogic
 
     private void RemoveInstanceFromElement(InstanceSave instance, ElementSave element)
     {
+        // Before the removal, which also clears values the inheriting elements set.
+        _undoManager.Value.IncludeInheritingElements(element);
         _instanceOverrideRemover.Value.RecordRemoved(_instanceRemovalLogic.RemoveInstance(instance, element));
     }
 

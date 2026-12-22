@@ -12,24 +12,26 @@ Unless otherwise stated below, these version upgrades are optional - you can con
 Upgrading your Gum version can make changes to your project which cannot be undone. Before performing any upgrades, be sure to back up your project, or start with a clean commit in Git.
 {% endhint %}
 
-To upgrade to a new version:
+To upgrade to the newest version:
 
-1. If open, close the Gum tool.
-2. Open your Gum project file (.gumx) in a text editor
-3.  Search for the \<Version> XML tag. For example your file may have&#x20;
+1. Open your project in the Gum tool.
+2. Select **Content** -> **Upgrade Project to Version N…**. The item is disabled when your project is already at the newest version.
+3. Read what the upgrade changes in your project, then click **Upgrade**.
 
-    ```xml
-    <Version>1</Version>
-    ```
-4. Change the version number to the desired version.
-5. Save the .gumx file
-6. Open the Gum tool
+Without the tool, [gumcli edit](../../cli/edit.md#setprojectproperty) raises the version with the `setProjectProperty` operation. It makes the same changes and prints the same warnings.
 
-Gum should detect the new version and if any changes are necessary to your project, Gum will perform them.
+{% hint style="info" %}
+The **Upgrade Project** menu item is available in January 2027, or now if building Gum from source. Before it, upgrade by hand as described below.
+{% endhint %}
 
-If the change modifies how the file is saved, you may need to use the **File** -> **Save All** command to forcefully save all files to disk.
+### Upgrading by Hand
 
-Without the tool, [gumcli edit](../../cli/edit.md#setprojectproperty) raises the version with the `setProjectProperty` operation and makes the same changes.
+Changing the number in the file skips the check for what the upgrade affects, and does not keep the old outline of shapes (see [Version 3](#version-3)). Use it only to upgrade to a version other than the newest without gumcli.
+
+1. Close the Gum tool.
+2. Open your Gum project file (`.gumx`) in a text editor.
+3. Change the number in the `<Version>` tag, for example `<Version>1</Version>`, and save the file.
+4. Open the project in the Gum tool, then select **File** -> **Save All**.
 
 ## Version 1
 
@@ -82,9 +84,11 @@ The savings are both in file size, but also in line number which makes comparing
 
 This version unlocks the expanded **Circle** and **Rectangle** shape variables — fill, gradient, drop shadow, stroke-and-fill, and antialiasing — along with the Circle `Radius` -> `Width`/`Height` change. The tool only shows these new variable categories for projects at version 3 or later, so a project still at version 2 keeps the new shape variables hidden even on a tool build that supports them.
 
-✅No manual changes are needed to your project beyond changing the version number.
+At version 3, outlines of **Circle** and **Rectangle** are 2 pixels wide by default and take their color from the stroke color variables. **Upgrade Project** and gumcli keep your old 1 pixel outline and its color. If you change the version number by hand, set `Stroke Width` and the stroke color on both standard elements yourself.
 
-Unlike Version 2, which is a real XML-format change requiring a **File** -> **Save All** to rewrite every file, Version 3 uses the **same XML format** as Version 2. The version bump exists only to unlock the new variable surface and to make older tool builds refuse the file rather than silently dropping the new variables on the next save. There is **no format conversion or Save All step** — you only change the `<Version>` number.
+If your game's code turns on a gradient for a **Circle** or **Rectangle** from your project, set the gradient's colors, positions and radii in code too. At version 3 they start from the values on the standard elements.
+
+Unlike Version 2, which is a real XML-format change requiring a **File** -> **Save All** to rewrite every file, Version 3 uses the **same XML format** as Version 2. The version bump exists only to unlock the new variable surface and to make older tool builds refuse the file rather than silently dropping the new variables on the next save. There is no format conversion.
 
 ❗Be sure that your entire team is using the new version of Gum (2026 May or later) before making this upgrade. As with Version 2, mixing tool versions across a team can produce a "hybrid" file which can break a project.
 
@@ -178,7 +182,7 @@ Available in December 2026, or now if building Gum from source. New projects cre
 
 This version turns on the built-in BBCode text effects, such as `[Wave]` and `[Rainbow]` (see [Text Effects](../../code/standard-visuals/textruntime/bbcode.md#text-effects)). In a project below version 9, these tags are drawn as plain text. It also unlocks setting a NineSlice's [Custom Frame Texture Coordinate Width](../gum-elements/nineslice/custom-frame-texture-coordinate-width.md) per side.
 
-Before changing the version number, check that no text in the project uses `[Wave]`, `[Shake]`, `[Tornado]`, `[Fade]`, `[Rainbow]`, or `[Pulse]` as plain text, since those tags start animating at version 9.
+The upgrade lists the texts in your project that use one of these tags. Check your game's code for them too, since Gum cannot see text set there.
 
 Version 9 uses the **same XML format** as Version 8. There is **no format conversion or Save All step**. You only change the `<Version>` number.
 

@@ -156,6 +156,8 @@ public class ResizeInputHandler : InputHandlerBase
             }
         }
 
+        // The handles were last fitted to the canvas as drawn, which may be rounded to whole pixels.
+        _resizeHandlesVisual.Update();
         bool hasChange = ApplySizeChange(effectiveXToMoveBy, effectiveYToMoveBy);
 
         if (hasChange)

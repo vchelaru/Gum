@@ -142,7 +142,7 @@ public static class DesignTokenResolution
             {
                 Reference = rightSide.Trim(),
                 Kind = "ProjectVersion",
-                Message = $"design tokens need project version {(int)GumProjectSave.GumxVersions.DesignTokens}, and this project is version {project.Version}. Upgrade the project: {ImportVersionGate.UpgradeDocsUrl}",
+                Message = $"design tokens need project version {(int)GumProjectSave.GumxVersions.DesignTokens}, and this project is version {project.Version}. Upgrade it with Content > Upgrade Project to Version {GumProjectSave.NativeVersion}: {ImportVersionGate.UpgradeDocsUrl}",
             };
             return false;
         }

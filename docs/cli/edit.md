@@ -94,7 +94,7 @@ A variable that a component hides from its instances, such as `RadioButtonCatego
 
 A variable that a tool plugin adds to a standard element is accepted once the standard's `.gutx` declares it. The tool writes it there when you open and save the project with the plugin installed, or you can add it to the `.gutx` by hand. The Skia standards, such as `Arc`, work without either step.
 
-Enum values such as `ChildrenLayout` take the value's name, for example `"TopToBottomStack"`. A category's state variable, such as `SizeState`, takes the state's name.
+Enum values such as `ChildrenLayout` take the value's name, for example `"TopToBottomStack"`. A category's state variable, such as `SizeState`, takes the state's name. A units variable takes only its own axis' units: `YUnits` takes `PixelsFromTop`, not `PixelsFromLeft`.
 
 {% hint style="warning" %}
 `setVariable` only sets variables the element's type defines. To create a new variable, use `addVariable`.
@@ -138,7 +138,7 @@ Instance order is draw order: the last instance draws in front. State order is t
 { "op": "moveState", "element": "Hud", "category": "Size", "name": "Big", "toCategory": "Mood" }
 ```
 
-Give exactly one position: `before` or `after` naming a sibling, or `toFront` / `toBack` for an instance and `toStart` / `toEnd` for a state. `moveInstance` also takes `index`, the instance's 0-based position among the siblings that share its parent once it has moved, such as `"index": 0` for the back. `moveInstance` orders against siblings that share a parent, and an instance defined in a base element cannot be moved; components that derive from `element` follow the new order. A variable reference that reads `Index` is not recalculated, so open the project in the tool after reordering.
+Give exactly one position: `before` or `after` naming a sibling, or `toFront` / `toBack` for an instance and `toStart` / `toEnd` for a state. `moveInstance` also takes `index`, the instance's 0-based position among the siblings that share its parent once it has moved, such as `"index": 0` for the back. `moveInstance` orders against siblings that share a parent, and components that derive from `element` follow the new order. A derived component can order the instances it inherits differently, but moving an instance in the base can change that order. A variable reference that reads `Index` is not recalculated, so open the project in the tool after reordering.
 
 `moveState` takes `category` for the category the state is in (leave it out for an uncategorized state). With `toCategory` the state moves to that category's end, or to the `before` / `after` position, and the category's variables are added to it as in the tool. Uncategorized states can be reordered but not moved into a category, the default state stays first, and a state a behavior needs cannot change category.
 
@@ -302,6 +302,7 @@ Sets a project property, like the **Canvas**, **General**, **Localization** and 
 | `Version` | The project's file version, a whole number from the current version up to the newest one this Gum writes. |
 | `DefaultCanvasWidth`, `DefaultCanvasHeight` | Positive whole number. |
 | `TextureFilter` | `"Point"` or `"Linear"`. |
+| `SnapLayoutToWholePixels` | `true` or `false`. |
 | `RestrictToUnitValues`, `RestrictFileNamesForAndroid` | `true` or `false`. |
 | `EngineProfile` | Path of the `.gumengine` profile, or `""` for none. |
 | `LocalizationFiles` | Array of CSV or RESX paths. It replaces the list, and `[]` clears it. |
@@ -319,7 +320,7 @@ Paths are stored relative to the project file with forward slashes, so an absolu
 
 `UseFontCharacterFile` (it reads a `.gumfcs` file in the tool) and `FontRangeEntries` (per-font ranges, edited on the tool's **Fonts** page) are refused with a message naming `FontRanges` instead. Editor-only view settings such as outlines and the checkerboard are not set.
 
-`Version` upgrades the project the way opening it in the tool does after [raising the version by hand](../gum-tool/upgrading/upgrading-file-gumx-version.md): the edit adds the standard element variables the new version brings and saves them. A version cannot be lowered. Read that page's notes for the version you raise to before running it, since some versions change how the project behaves.
+`Version` upgrades the project the way **Content** -> **Upgrade Project to Version N…** does in the tool, and prints a warning for each thing in the project that will look or play differently. A version cannot be lowered. See [Upgrading File (GUMX) Version](../gum-tool/upgrading/upgrading-file-gumx-version.md) for what each version changes.
 
 ## Animations
 
