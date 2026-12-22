@@ -246,7 +246,6 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
         List<PropagatedVariable> added = new List<PropagatedVariable>();
         HashSet<string> referenceLists = new HashSet<string>();
         Queue<string> variableNames = new Queue<string>();
-        HashSet<string> namesKeptForSelectors = new HashSet<string>();
         foreach (string name in names.Where(name => removedNames?.Contains(name) != true))
         {
             if (!IsReferenceList(name))
@@ -266,6 +265,7 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
 
         Dictionary<StateSave, ShownState> shownStates = new Dictionary<StateSave, ShownState>();
         HashSet<string> handledNames = new HashSet<string>();
+        HashSet<string> selectorsFilledFirst = new HashSet<string>();
         while (variableNames.Count > 0)
         {
             string name = variableNames.Dequeue();
@@ -276,6 +276,20 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
             }
 
             object? defaultValue = GetDefaultValue(name, element, out VariableSave? defaultVariable, out VariableListSave? defaultList, out bool isUnsetSelector);
+            if (isUnsetSelector && !leavesOutUnknownValues && !selectorsFilledFirst.Contains(name))
+            {
+                // A state may show another selector of the instance only through the default state. The first state would
+                // replace its values, so those are filled first.
+                List<string> otherSelectors = states.SelectMany(state => GetSelectorsSetFor(element, state, name))
+                    .Where(other => !handledNames.Contains(other)).Distinct().ToList();
+                if (otherSelectors.Count > 0)
+                {
+                    selectorsFilledFirst.UnionWith(otherSelectors);
+                    EnqueueAll(variableNames, otherSelectors.Append(name));
+                    handledNames.Remove(name);
+                    continue;
+                }
+            }
             // Read before the states are filled.
             bool isSetOnlyByLines = states.All(state => state.GetVariableSave(name)?.SetsValue != true || IsWrittenByOwnLine(state, name));
             foreach (StateSave state in states)
@@ -298,8 +312,8 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
                 {
                     continue;
                 }
-                object? shownValue = namesKeptForSelectors.Contains(name) ? shown.GetAppliedValue(name) : shown.GetShownValue(name);
-                if (shownValue == null && leavesOutUnknownValues && (isUnsetSelector || IsExposedFromInnerInstance(element, name)))
+                object? shownValue = shown.GetShownValue(name);
+                if (shownValue == null && (leavesOutUnknownValues || selectorsFilledFirst.Contains(name)) && (isUnsetSelector || IsExposedFromInnerInstance(element, name)))
                 {
                     continue;
                 }
@@ -321,7 +335,6 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
                     {
                         KeepShownValue(element, state, kept, added);
                         // Every state gets it, also when it was left out of them before.
-                        namesKeptForSelectors.Add(kept.Name!);
                         handledNames.Remove(kept.Name!);
                         variableNames.Enqueue(kept.Name!);
                     }
@@ -399,40 +412,27 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
         state.GetVariableSave(name)!.SetsValue = true;
     }
 
+    // The other selectors the state sets on the instance that the given one belongs to.
+    private static IEnumerable<string> GetSelectorsSetFor(ElementSave element, StateSave state, string selector)
+    {
+        string instanceName = VariableSave.GetSourceObject(selector) ?? "";
+        return AppliedStateValues.Get(element, state, instanceName)
+            .Where(applied => applied.IsSelector && applied.Source == state && applied.NameInSource != selector &&
+                (VariableSave.GetSourceObject(applied.NameInSource) ?? "") == instanceName)
+            .Select(applied => applied.NameInSource);
+    }
+
     private static bool IsWrittenByOwnLine(StateSave state, string name) =>
         state.GetVariableListSave(GetReferenceListName(name)) is { } list &&
         SelectedStateReferenceMerger.GetVariablesWrittenBy(list, state).Contains(name);
 
-    // The value the first of the layers that has one gives the variable. A layer's own value beats that of the type state
-    // it selects. TypeState is the selected state the value is from. A selector the type exposes from an instance of its
-    // own, or one inside the type state, is not followed.
-    private static (object? Value, StateSave? TypeState) FindInLayers(ElementSave element, IEnumerable<StateSave> layers, string name)
+    // The value the first of the layers that has one gives the variable. A layer's own value beats those of the type states
+    // it selects.
+    private static AppliedValue? FindInLayers(ElementSave element, IEnumerable<StateSave> layers, string name)
     {
-        string? instanceName = VariableSave.GetSourceObject(name);
-        bool isOnInstance = !string.IsNullOrEmpty(instanceName);
-        ElementSave? owner = isOnInstance ? GetInstanceType(element, instanceName!) : element;
-        string nameInOwner = isOnInstance && owner != null ? GetNameInType(owner, name) : name;
-        foreach (StateSave layer in layers)
-        {
-            // An exposed variable without a value of its own has an entry with no value.
-            if (layer.GetVariableSave(name) is { SetsValue: true, Value: { } ownValue })
-            {
-                return (ownValue, null);
-            }
-            // The last selector applied wins.
-            foreach (VariableSave selector in layer.Variables
-                .Where(item => item.SetsValue && item.Value is string && (item.SourceObject ?? "") == (instanceName ?? ""))
-                .OrderByDescending(item => item.Name, AppliedStateValues.SavedOrder))
-            {
-                string stateName = (string)selector.Value!;
-                StateSave? selected = owner == null ? null : FindTypeState(owner, selector.GetRootName(), stateName);
-                if (selected?.GetVariableSave(nameInOwner) is { SetsValue: true, Value: { } selectedValue })
-                {
-                    return (selectedValue, selected);
-                }
-            }
-        }
-        return (null, null);
+        string path = AppliedStateValues.GetPath(element, name);
+        return layers.Select(layer => AppliedStateValues.Get(element, layer, VariableSave.GetSourceObject(name) ?? "")
+            .LastOrDefault(applied => applied.Path == path)).FirstOrDefault(applied => applied != null);
     }
 
     // Whether the instance's value for the variable comes from a reference line inside its type: in the type state that a
@@ -444,10 +444,9 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
             return false;
         }
         string typeName = GetNameInType(type, name);
-        (object? value, StateSave? typeState) = FindInLayers(element, layers, name);
-        if (value != null)
+        if (FindInLayers(element, layers, name) is { } applied)
         {
-            return typeState != null && IsWrittenByOwnLine(typeState, typeName);
+            return !layers.Contains(applied.Source) && IsWrittenByOwnLine(applied.Source, applied.NameInSource);
         }
         List<StateSave> typeStates = GetDefaultStates(type);
         return typeStates.Any(state => IsWrittenByOwnLine(state, typeName)) || IsDrivenByInstanceType(type, typeStates, typeName);
@@ -557,18 +556,18 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
 
         /// <summary>
         /// The value the state shows for the variable, in the order values are applied: a reference line's, the state's own,
-        /// that of the type state it selects, then the same two of the default state and of each base element. Null when
-        /// none of them has one, so the value is the type's.
+        /// that of the type state it selects, the same two of the default state and of each base element, then the type's.
+        /// Null when none of them has one.
         /// </summary>
-        public object? GetShownValue(string name) =>
-            _values.TryGetValue(name, out object? value) ? value : FindInLayers(_element, _layers, name).Value;
-
-        /// <summary>
-        /// The value the state shows for the variable when selectors inside the types are followed too, down to the
-        /// type's own value.
-        /// </summary>
-        public object? GetAppliedValue(string name) =>
-            GetAppliedValues(VariableSave.GetSourceObject(name)).GetValueOrDefault(AppliedStateValues.GetPath(_element, name));
+        public object? GetShownValue(string name)
+        {
+            if (_values.TryGetValue(name, out object? value))
+            {
+                return value;
+            }
+            string path = AppliedStateValues.GetPath(_element, name);
+            return GetAppliedValues(path).GetValueOrDefault(path);
+        }
 
         /// <summary>
         /// The values the state has to store so that storing the selector doesn't change what it shows. False when there
@@ -584,6 +583,7 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
             }
             bool canKeepAll = true;
             Dictionary<string, AppliedValue> changes = AppliedStateValues.GetForSelector(_element, selector, selectedState)
+                .Where(applied => !applied.IsSelector)
                 .GroupBy(applied => applied.Path).ToDictionary(group => group.Key, group => group.Last());
             foreach (AppliedValue change in changes.Values)
             {
@@ -591,7 +591,7 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
                 {
                     continue;
                 }
-                object? shownValue = GetAppliedValues(VariableSave.GetSourceObject(selector)).GetValueOrDefault(change.Path);
+                object? shownValue = GetAppliedValues(change.Path).GetValueOrDefault(change.Path);
                 if (Equals(shownValue, change.Value))
                 {
                     continue;
@@ -606,10 +606,10 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
             return canKeepAll;
         }
 
-        // By path. instanceName: the instance whose type's values are needed, or null for the element's own.
-        private Dictionary<string, object> GetAppliedValues(string? instanceName)
+        // The values by path, of the instance that the given path starts with or of the element itself.
+        private Dictionary<string, object> GetAppliedValues(string path)
         {
-            instanceName ??= "";
+            string instanceName = path.Contains('.') ? path.Substring(0, path.IndexOf('.')) : "";
             if (!_appliedValues.TryGetValue(instanceName, out Dictionary<string, object>? values))
             {
                 values = _element.GetInstance(instanceName) is { } instance
@@ -617,7 +617,7 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
                     : new Dictionary<string, object>();
                 foreach (StateSave layer in Enumerable.Reverse(_layers))
                 {
-                    foreach (AppliedValue applied in AppliedStateValues.Get(_element, layer))
+                    foreach (AppliedValue applied in AppliedStateValues.Get(_element, layer, instanceName))
                     {
                         values[applied.Path] = applied.Value;
                     }

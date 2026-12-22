@@ -242,6 +242,28 @@ public class CategoryVariablePropagatorTests : BaseTestClass
         (category.States[1].GetVariableSave("One.ToneState") != null).ShouldBe(isExposed);
     }
 
+    // Normal shows the Default state's StyleState, which wins over a ModeState because it is applied after it. Without a
+    // copy of it, the first ModeState would win.
+    [Fact]
+    public void PropagateVariablesInCategory_UnsetSelector_FillsTheOtherSelectorsOfTheInstanceToo()
+    {
+        ComponentSave leaf = EditingTestProject.AddComponent(Project, "Leaf");
+        leaf.DefaultState!.Variables.Add(new VariableSave { Name = "ModeState", Type = "Mode", SetsValue = true });
+        EditingTestProject.AddCategory(leaf, "Mode", "Dim").States[0].SetValue("Height", 33f, "float");
+        EditingTestProject.AddCategory(leaf, "Style", "On", "Off").States[1].SetValue("Height", 44f, "float");
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+        EditingTestProject.AddInstance(hud, "One", "Leaf");
+        hud.DefaultState!.SetValue("One.StyleState", "Off", "Style");
+        StateSaveCategory category = EditingTestProject.AddCategory(hud, "Size", "Normal", "Big");
+        category.States[1].SetValue("One.ModeState", "Dim", "Mode");
+        category.States[1].SetValue("One.StyleState", "On", "Style");
+
+        new CategoryVariablePropagator().PropagateVariablesInCategory("One.ModeState", hud, category.States);
+
+        category.States[0].Variables.Select(variable => (variable.Name, variable.Value))
+            .ShouldBe(new (string, object?)[] { ("One.ModeState", "Dim"), ("One.StyleState", "Off") }, ignoreOrder: true);
+    }
+
     // Saving sorts the variables, so after a load StyleState is applied last although ModeState was set last.
     [Fact]
     public void PropagateVariablesInCategory_TwoSelectors_FillsTheValueShownInSavedOrder()
@@ -287,7 +309,7 @@ public class CategoryVariablePropagatorTests : BaseTestClass
 
     // The first state of an unset selector, or a value from inside the type, could change what the state shows.
     [Fact]
-    public void CompleteEditedCategories_ValuesTheEditDidNotSetAndThatCannotBeTold_AreLeftOut()
+    public void CompleteEditedCategories_UnsetSelectorTheEditDidNotSet_IsLeftOut()
     {
         ComponentSave leaf = EditingTestProject.AddComponent(Project, "Leaf");
         leaf.DefaultState!.SetValue("Height", 20f, "float");
@@ -307,7 +329,8 @@ public class CategoryVariablePropagatorTests : BaseTestClass
 
         new CategoryVariablePropagator().CompleteEditedCategories(hud, before);
 
-        category.States[0].Variables.Select(variable => variable.Name).ShouldBe(new[] { "One.Width" });
+        category.States[0].Variables.Select(variable => (variable.Name, variable.Value))
+            .ShouldBe(new (string, object?)[] { ("One.InnerHeight", 20f), ("One.Width", 5f) });
     }
 
     // A reset gives a state back the Default state's line and the value it gives, which is not a value the user set.

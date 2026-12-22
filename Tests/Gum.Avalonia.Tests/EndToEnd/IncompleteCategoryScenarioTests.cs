@@ -503,6 +503,51 @@ public class IncompleteCategoryScenarioTests
     }
 
     // The canvas needs a graphics device, which CI's Linux job lacks, so each case also runs without one.
+    // gumcli edit does the same (EditIncompleteCategoryTests.ASelectorSetByAnEdit_ShowsItsInnerValue_WhenASiblingSetsTheVariable).
+    [AvaloniaTheory]
+    [InlineData("A", "B", false)]
+    [InlineData("A", "B", true)]
+    [InlineData("B", "A", false)]
+    [InlineData("B", "A", true)]
+    public void ASelectorSetByAnEdit_ShowsItsInnerValue_WhenASiblingSetsTheVariable(string editedState, string sibling, bool onCanvas)
+    {
+        using IDisposable harness = OpenTree(onCanvas, out ProjectTreeHarness tree, out CanvasHarness? canvas);
+        ComponentSave leaf = tree.Project.AddComponent("Leaf", "Container");
+        tree.Project.AddState(leaf, tree.Project.AddCategory(leaf, "Style"), "Off").SetValue("Height", 158f, "float");
+        ComponentSave mid = tree.Project.AddComponent("Mid", "Container");
+        tree.Project.AddInstance(mid, "Inner", "Leaf");
+        mid.GetDefaultStateOrThrow().Variables.Add(new VariableSave { Name = "Inner.Height", ExposedAsName = "InnerHeight", Type = "float" });
+        StateSaveCategory tone = tree.Project.AddCategory(mid, "Tone");
+        tree.Project.AddState(mid, tone, "On");
+        tree.Project.AddState(mid, tone, "Low").SetValue("Inner.StyleState", "Off", "Style");
+        ComponentSave host = tree.Project.AddComponent("Host", "Container");
+        InstanceSave one = tree.Project.AddInstance(host, "One", "Mid");
+        host.GetDefaultStateOrThrow().SetValue("One.InnerHeight", 484f, "float");
+        StateSaveCategory looks = tree.Project.AddCategory(host, "Looks");
+        tree.Project.AddState(host, looks, "A");
+        tree.Project.AddState(host, looks, "B");
+        // Set last, because adding a state would fill it.
+        looks.States.Single(state => state.Name == sibling).SetValue("One.InnerHeight", 970f, "float");
+        tree.SaveAll();
+        tree.Click(tree.NodeFor(host));
+        AssertShows(editedState, 484f);
+        tree.Click(tree.NodeFor(one));
+
+        tree.Grid.PickComboItem("ToneState", "Low");
+
+        List<StateSave> saved = tree.Grid.ReadSaved(host).Categories.Single().States;
+        saved.Single(state => state.Name == editedState).GetVariableSave("One.InnerHeight").ShouldNotBeNull().Value.ShouldBe(158f);
+        tree.Click(tree.NodeFor(host));
+        AssertShows(editedState, 158f);
+        AssertShows(sibling, 970f);
+
+        void AssertShows(string state, float height)
+        {
+            tree.States.Click(tree.States.ItemFor("Looks", state));
+            canvas?.Wireframe.RootGue!.GetGraphicalUiElementByName("One")!.GetGraphicalUiElementByName("Inner")!.Height.ShouldBe(height);
+        }
+    }
+
     // gumcli edit does the same (EditIncompleteCategoryTests.AFilledSelector_KeepsTheValuesTheStateShows).
     [AvaloniaTheory]
     [InlineData("A", "Width", false)]

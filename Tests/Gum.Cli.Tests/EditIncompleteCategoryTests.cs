@@ -253,6 +253,46 @@ public class EditIncompleteCategoryTests : BaseTestClass
         LoadHostStates(projectPath).Select(state => state.GetValue("One.Height")).ShouldBe(new object?[] { 64f, 33f });
     }
 
+    // Low selects a state of the instance inside Mid, which beats the value Host's Default state gives InnerHeight.
+    // The tool does the same (IncompleteCategoryScenarioTests.ASelectorSetByAnEdit_ShowsItsInnerValue_WhenASiblingSetsTheVariable).
+    [Theory]
+    [InlineData("A", "B")]
+    [InlineData("B", "A")]
+    public void ASelectorSetByAnEdit_ShowsItsInnerValue_WhenASiblingSetsTheVariable(string editedState, string sibling)
+    {
+        string projectPath = Path.Combine(TempDirectory, "MyProject", "MyProject.gumx");
+        CliTestHelper.Run("new", projectPath, "--template", "empty").ExitCode.ShouldBe(0);
+        Edit(projectPath, """
+            { "op": "addComponent", "name": "Leaf" },
+            { "op": "addCategory", "element": "Leaf", "name": "Style" },
+            { "op": "addState", "element": "Leaf", "category": "Style", "name": "Off" },
+            { "op": "setVariable", "element": "Leaf", "category": "Style", "state": "Off", "name": "Height", "value": 158 },
+            { "op": "addComponent", "name": "Mid" },
+            { "op": "addInstance", "element": "Mid", "name": "Inner", "type": "Leaf" },
+            { "op": "exposeVariable", "element": "Mid", "instance": "Inner", "variable": "Height", "name": "InnerHeight" },
+            { "op": "addCategory", "element": "Mid", "name": "Tone" },
+            { "op": "addState", "element": "Mid", "category": "Tone", "name": "On" },
+            { "op": "addState", "element": "Mid", "category": "Tone", "name": "Low" },
+            { "op": "setVariable", "element": "Mid", "category": "Tone", "state": "Low", "name": "Inner.StyleState", "value": "Off" },
+            { "op": "addComponent", "name": "Host" },
+            { "op": "addInstance", "element": "Host", "name": "One", "type": "Mid" },
+            { "op": "setVariable", "element": "Host", "name": "One.InnerHeight", "value": 484 },
+            { "op": "addCategory", "element": "Host", "name": "Looks" },
+            { "op": "addState", "element": "Host", "category": "Looks", "name": "A" },
+            { "op": "addState", "element": "Host", "category": "Looks", "name": "B" }
+            """);
+        GumProjectSave project = new ProjectLoader().Load(projectPath).Project!;
+        project.Components.Single(component => component.Name == "Host").Categories.Single().States
+            .Single(state => state.Name == sibling).SetValue("One.InnerHeight", 970f, "float");
+        project.Save(projectPath, saveElements: true);
+
+        Edit(projectPath, $$"""{ "op": "setVariable", "element": "Host", "category": "Looks", "state": "{{editedState}}", "name": "One.ToneState", "value": "Low" }""");
+
+        List<StateSave> states = LoadHostStates(projectPath);
+        states.Single(state => state.Name == editedState).GetVariableSave("One.InnerHeight").ShouldNotBeNull().Value.ShouldBe(158f);
+        states.Single(state => state.Name == sibling).GetVariableSave("One.InnerHeight").ShouldNotBeNull().Value.ShouldBe(970f);
+    }
+
     // B gets a copy of the Default state's selector, which on its own would beat the plain value B showed until then.
     // The tool does the same (IncompleteCategoryScenarioTests.AFilledSelector_KeepsTheValuesTheStateShows).
     [Theory]
