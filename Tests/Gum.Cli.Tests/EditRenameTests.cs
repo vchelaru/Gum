@@ -346,6 +346,178 @@ public class EditRenameTests : BaseTestClass
         ShouldBeCleanAndStable(projectPath);
     }
 
+    // Game holds Outer1 (Outer), which holds Inner (Inner), which holds Pic. Game stores values through that chain.
+    private string CreateNestedProjectWithValuesThroughInstances()
+    {
+        string projectPath = CreateEmptyProject();
+        EditOk(projectPath, """
+            { "op": "addComponent", "name": "Inner" },
+            { "op": "addInstance", "element": "Inner", "name": "Pic", "type": "Sprite" },
+            { "op": "addComponent", "name": "Outer" },
+            { "op": "addInstance", "element": "Outer", "name": "Inner", "type": "Inner" },
+            { "op": "addScreen", "name": "Game" },
+            { "op": "addInstance", "element": "Game", "name": "Outer1", "type": "Outer" }
+            """);
+        // setVariable refuses a nested target, so the values are written as a file holds them.
+        GumProjectSave project = Load(projectPath);
+        StateSave state = project.GetScreenSave("Game")!.GetDefaultStateOrThrow();
+        state.Variables.Add(new VariableSave { Name = "Outer1.Inner.Pic.X", Type = "float", SetsValue = true, Value = 25f });
+        state.Variables.Add(new VariableSave { Name = "Outer1.Inner.X", Type = "float", SetsValue = true, Value = 10f });
+        project.Save(projectPath, saveElements: true);
+        return projectPath;
+    }
+
+    private static string[] GameVariableNames(string projectPath) =>
+        Load(projectPath).GetScreenSave("Game")!.GetDefaultStateOrThrow().Variables.Select(item => item.Name).ToArray();
+
+    [Fact]
+    public void RenameInstance_InNestedComponent_RenamesTheValuesOtherElementsStoreThroughIt()
+    {
+        string projectPath = CreateNestedProjectWithValuesThroughInstances();
+
+        CliTestHelper result = EditOk(projectPath, """{ "op": "renameInstance", "element": "Inner", "name": "Pic", "newName": "Picture" }""");
+
+        result.StandardOutput.ShouldNotContain("warning");
+        GameVariableNames(projectPath).ShouldContain("Outer1.Inner.Picture.X");
+        GameVariableNames(projectPath).ShouldNotContain("Outer1.Inner.Pic.X");
+        ShouldBeCleanAndStable(projectPath);
+    }
+
+    [Fact]
+    public void RenameInstance_MiddleOfChain_RenamesEveryValueStoredThroughIt()
+    {
+        string projectPath = CreateNestedProjectWithValuesThroughInstances();
+
+        CliTestHelper result = EditOk(projectPath, """{ "op": "renameInstance", "element": "Outer", "name": "Inner", "newName": "Badge" }""");
+
+        result.StandardOutput.ShouldNotContain("warning");
+        string[] names = GameVariableNames(projectPath);
+        names.ShouldContain("Outer1.Badge.Pic.X");
+        names.ShouldContain("Outer1.Badge.X");
+        names.ShouldNotContain("Outer1.Inner.Pic.X");
+        names.ShouldNotContain("Outer1.Inner.X");
+        ShouldBeCleanAndStable(projectPath);
+    }
+
+    [Fact]
+    public void RemoveInstance_InNestedComponent_RemovesTheValuesOtherElementsStoreThroughIt()
+    {
+        string projectPath = CreateNestedProjectWithValuesThroughInstances();
+
+        CliTestHelper result = EditOk(projectPath, """{ "op": "removeInstance", "element": "Inner", "name": "Pic" }""");
+
+        result.StandardOutput.ShouldNotContain("warning");
+        string[] names = GameVariableNames(projectPath);
+        names.ShouldNotContain("Outer1.Inner.Pic.X");
+        names.ShouldContain("Outer1.Inner.X");
+        ShouldBeCleanAndStable(projectPath);
+    }
+
+    private static string[] VariableReferenceLines(string projectPath, string screenName) =>
+        Load(projectPath).GetScreenSave(screenName)!.GetDefaultStateOrThrow().VariableLists
+            .SelectMany(list => list.ValueAsIList.Cast<string>()).ToArray();
+
+    [Fact]
+    public void RenameInstance_InNestedComponent_RewritesVariableReferencesThatReadThroughIt()
+    {
+        string projectPath = CreateNestedProjectWithValuesThroughInstances();
+        EditOk(projectPath, """
+            { "op": "addInstance", "element": "Game", "name": "Box", "type": "Container" },
+            { "op": "setVariableReferences", "element": "Game", "instance": "Box", "lines": ["X = Outer1.Inner.Pic.X"] }
+            """);
+
+        EditOk(projectPath, """{ "op": "renameInstance", "element": "Inner", "name": "Pic", "newName": "Picture" }""");
+
+        VariableReferenceLines(projectPath, "Game").ShouldContain("X = Outer1.Inner.Picture.X");
+        ShouldBeCleanAndStable(projectPath);
+    }
+
+    [Fact]
+    public void RenameInstance_InBase_RewritesVariableReferencesThatReadThroughDerivedInstances()
+    {
+        string projectPath = CreateEmptyProject();
+        EditOk(projectPath, """
+            { "op": "addComponent", "name": "Window" },
+            { "op": "addInstance", "element": "Window", "name": "Body", "type": "Container" },
+            { "op": "addComponent", "name": "Dialog", "baseType": "Window" },
+            { "op": "addScreen", "name": "MainScreen" },
+            { "op": "addInstance", "element": "MainScreen", "name": "MyDialog", "type": "Dialog" },
+            { "op": "addInstance", "element": "MainScreen", "name": "Box", "type": "Container" },
+            { "op": "setVariableReferences", "element": "MainScreen", "instance": "Box", "lines": ["Width = MyDialog.Body.Width"] }
+            """);
+
+        EditOk(projectPath, """{ "op": "renameInstance", "element": "Window", "name": "Body", "newName": "Content" }""");
+
+        VariableReferenceLines(projectPath, "MainScreen").ShouldContain("Width = MyDialog.Content.Width");
+        ShouldBeCleanAndStable(projectPath);
+    }
+
+    [Fact]
+    public void RenameInstance_InBase_RenamesParentsSetThroughInstancesOfDerivedComponents()
+    {
+        string projectPath = CreateEmptyProject();
+        EditOk(projectPath, """
+            { "op": "addComponent", "name": "Window" },
+            { "op": "addInstance", "element": "Window", "name": "Body", "type": "Container" },
+            { "op": "addComponent", "name": "Dialog", "baseType": "Window" },
+            { "op": "addScreen", "name": "MainScreen" },
+            { "op": "addInstance", "element": "MainScreen", "name": "MyDialog", "type": "Dialog" },
+            { "op": "addInstance", "element": "MainScreen", "name": "Label", "type": "Text", "parent": "MyDialog.Body" }
+            """);
+
+        EditOk(projectPath, """{ "op": "renameInstance", "element": "Window", "name": "Body", "newName": "Content" }""");
+
+        Load(projectPath).GetScreenSave("MainScreen")!.GetDefaultStateOrThrow().GetValue("Label.Parent").ShouldBe("MyDialog.Content");
+        ShouldBeCleanAndStable(projectPath);
+    }
+
+    // Two components each define an instance named Body; renaming A's Body leaves paths through B's Body alone.
+    [Fact]
+    public void RenameInstance_SameNameInUnrelatedComponent_LeavesPathsThroughItAlone()
+    {
+        string projectPath = CreateEmptyProject();
+        EditOk(projectPath, """
+            { "op": "addComponent", "name": "A" },
+            { "op": "addInstance", "element": "A", "name": "Body", "type": "Container" },
+            { "op": "addComponent", "name": "B" },
+            { "op": "addInstance", "element": "B", "name": "Body", "type": "Container" },
+            { "op": "addScreen", "name": "Game" },
+            { "op": "addInstance", "element": "Game", "name": "a1", "type": "A" },
+            { "op": "addInstance", "element": "Game", "name": "b1", "type": "B" },
+            { "op": "addInstance", "element": "Game", "name": "Label", "type": "Text", "parent": "b1.Body" },
+            { "op": "addInstance", "element": "Game", "name": "Box", "type": "Container" },
+            { "op": "setVariableReferences", "element": "Game", "instance": "Box", "lines": ["X = b1.Body.X", "Y = a1.Body.Y"] },
+            { "op": "addCategory", "element": "Game", "name": "Modes" },
+            { "op": "addState", "element": "Game", "category": "Modes", "name": "Wide" }
+            """);
+        GumProjectSave project = Load(projectPath);
+        ScreenSave game = project.GetScreenSave("Game")!;
+        StateSave state = game.GetDefaultStateOrThrow();
+        state.Variables.Add(new VariableSave { Name = "a1.Body.X", Type = "float", SetsValue = true, Value = 1f });
+        state.Variables.Add(new VariableSave { Name = "b1.Body.X", Type = "float", SetsValue = true, Value = 2f });
+        StateSave wide = game.Categories.Single(item => item.Name == "Modes").States.Single(item => item.Name == "Wide");
+        wide.Variables.Add(new VariableSave { Name = "a1.Body.Width", Type = "float", SetsValue = true, Value = 3f });
+        wide.Variables.Add(new VariableSave { Name = "b1.Body.Width", Type = "float", SetsValue = true, Value = 4f });
+        project.Save(projectPath, saveElements: true);
+
+        EditOk(projectPath, """{ "op": "renameInstance", "element": "A", "name": "Body", "newName": "Content" }""");
+
+        GumProjectSave after = Load(projectPath);
+        ScreenSave gameAfter = after.GetScreenSave("Game")!;
+        string[] names = gameAfter.GetDefaultStateOrThrow().Variables.Select(item => item.Name).ToArray();
+        names.ShouldContain("a1.Content.X");
+        names.ShouldContain("b1.Body.X");
+        names.ShouldNotContain("b1.Content.X");
+        string[] wideNames = gameAfter.Categories.Single(item => item.Name == "Modes").States.Single().Variables.Select(item => item.Name).ToArray();
+        wideNames.ShouldContain("a1.Content.Width");
+        wideNames.ShouldContain("b1.Body.Width");
+        gameAfter.GetDefaultStateOrThrow().GetValue("Label.Parent").ShouldBe("b1.Body");
+        string[] lines = VariableReferenceLines(projectPath, "Game");
+        lines.ShouldContain("X = b1.Body.X");
+        lines.ShouldContain("Y = a1.Content.Y");
+        ShouldBeCleanAndStable(projectPath);
+    }
+
     [Fact]
     public void RenameCategory_NeededByBehavior_IsRefused()
     {
