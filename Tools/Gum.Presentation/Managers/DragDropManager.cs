@@ -6,6 +6,7 @@ using Gum.DataTypes.Variables;
 using Gum.Logic;
 using Gum.Plugins;
 using Gum.Plugins.ImportPlugin.Manager;
+using Gum.ProjectServices.Editing;
 using Gum.Services;
 using Gum.Services.Dialogs;
 using Gum.ToolCommands;
@@ -416,6 +417,13 @@ public class DragDropManager : IDragDropManager
 
         if (dragDroppedInstance.DefinedByBase)
         {
+            // The base decides the parent, so only the order can change here.
+            if (IsChildOf(dropTarget.ParentElement, dragDroppedInstance, dropTarget.ParentInstance))
+            {
+                ReorderInheritedInstance(dragDroppedInstance, dropTarget.Position);
+                return;
+            }
+
             object describedTarget = (object?)dropTarget.ParentInstance ?? dropTarget.ParentElement;
             _dialogService.ShowMessage($"\"{dragDroppedInstance.Name}\" cannot be added as a child of {describedTarget} because it is defined in a base element");
             return;
@@ -496,6 +504,31 @@ public class DragDropManager : IDragDropManager
 
         _setVariableLogic.PropertyValueChanged("Parent", oldValue, dragDroppedInstance, targetElementSave.DefaultState);
         targetTreeNode?.Expand();
+    }
+
+    // Dropping an instance beside itself, or into the parent it already has, changes nothing.
+    private void ReorderInheritedInstance(InstanceSave instance, DropPosition position)
+    {
+        (ReorderPlacement Placement, InstanceSave Anchor)? move = position switch
+        {
+            DropPosition.BeforeSibling before => (ReorderPlacement.Before, before.Sibling),
+            DropPosition.AfterSibling after => (ReorderPlacement.After, after.Sibling),
+            _ => null,
+        };
+        if (move is { } target && target.Anchor != instance)
+        {
+            _reorderLogic.MoveInstance(instance, target.Placement, target.Anchor);
+        }
+    }
+
+    /// <summary>
+    /// Whether <paramref name="instance"/> sits under <paramref name="parent"/>, in any of its slots, or at the
+    /// element's root when it is null. A Parent naming no instance counts as the root, as it does for sibling order.
+    /// </summary>
+    private static bool IsChildOf(ElementSave element, InstanceSave instance, InstanceSave? parent)
+    {
+        string? parentPath = element.GetDefaultStateOrThrow().GetVariableRecursive(instance.Name + ".Parent")?.Value as string;
+        return element.GetInstance(parentPath?.Split('.')[0]) == parent;
     }
 
     /// <summary>

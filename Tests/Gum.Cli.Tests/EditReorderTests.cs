@@ -162,14 +162,10 @@ public class EditReorderTests : BaseTestClass
               { "op": "addComponent", "name": "Derived", "baseType": "Panel" } ] }
             """);
         setup.ExitCode.ShouldBe(0, setup.StandardOutput + setup.StandardError);
-        // edit refuses to order inherited instances, so the order the tool would save is written by hand.
-        string derivedPath = Path.Combine(Path.GetDirectoryName(projectPath)!, "Components", "Derived.gucx");
-        XDocument derived = XDocument.Load(derivedPath);
-        XElement last = derived.Descendants("Instance").Last();
-        XElement first = derived.Descendants("Instance").First();
-        last.Remove();
-        first.AddBeforeSelf(last);
-        derived.Save(derivedPath);
+        CliTestHelper ownOrder = Edit(projectPath, """
+            { "version": 1, "operations": [ { "op": "moveInstance", "element": "Derived", "name": "D", "toBack": true } ] }
+            """);
+        ownOrder.ExitCode.ShouldBe(0, ownOrder.StandardOutput + ownOrder.StandardError);
         SavedInstances(projectPath, "Derived").ShouldBe(new[] { "D", "A", "B", "C" });
 
         CliTestHelper result = Edit(projectPath, """
@@ -181,19 +177,26 @@ public class EditReorderTests : BaseTestClass
         result.StandardOutput.ShouldContain("\"Derived\" had its own instance order. \"D\" was moved to follow \"Panel\".");
     }
 
-    [Fact]
-    public void MoveInstance_InheritedInstance_IsRefusedNamingTheBase()
+    [Theory]
+    [InlineData("\"toFront\": true", new[] { "B", "C", "D", "A" })]
+    [InlineData("\"after\": \"B\"", new[] { "B", "A", "C", "D" })]
+    [InlineData("\"index\": 2", new[] { "B", "C", "A", "D" })]
+    public void MoveInstance_InheritedInstance_ReordersTheDerivedComponentAndTheOnesBelowIt(string position, string[] expected)
     {
         string projectPath = CreateEmptyProject();
 
         CliTestHelper result = Edit(projectPath, $$"""
             { "version": 1, "operations": [ {{FourInstances}},
               { "op": "addComponent", "name": "Derived", "baseType": "Panel" },
-              { "op": "moveInstance", "element": "Derived", "name": "A", "toFront": true } ] }
+              { "op": "addComponent", "name": "ThirdLevel", "baseType": "Derived" },
+              { "op": "moveInstance", "element": "Derived", "name": "A", {{position}} } ] }
             """);
 
-        result.ExitCode.ShouldNotBe(0);
-        (result.StandardOutput + result.StandardError).ShouldContain("Move it in \"Panel\"");
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        SavedInstances(projectPath, "Panel").ShouldBe(new[] { "A", "B", "C", "D" });
+        SavedInstances(projectPath, "Derived").ShouldBe(expected);
+        SavedInstances(projectPath, "ThirdLevel").ShouldBe(expected);
+        ShouldBeCheckCleanAndResaveStable(projectPath);
     }
 
     [Fact]

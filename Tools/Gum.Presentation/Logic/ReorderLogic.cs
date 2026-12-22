@@ -53,7 +53,7 @@ public class ReorderLogic : IReorderLogic
 
             if (!isLast)
             {
-                Move(instance, ReorderPlacement.After, siblingInstances[thisIndex + 1]);
+                MoveInstance(instance, ReorderPlacement.After, siblingInstances[thisIndex + 1]);
             }
         }
     }
@@ -70,7 +70,7 @@ public class ReorderLogic : IReorderLogic
 
             if (!isFirst)
             {
-                Move(instance, ReorderPlacement.Before, siblingInstances[thisIndex - 1]);
+                MoveInstance(instance, ReorderPlacement.Before, siblingInstances[thisIndex - 1]);
             }
         }
     }
@@ -81,7 +81,7 @@ public class ReorderLogic : IReorderLogic
 
         if (instance != null)
         {
-            Move(instance, ReorderPlacement.ToEnd, null);
+            MoveInstance(instance, ReorderPlacement.ToEnd, null);
         }
     }
 
@@ -91,7 +91,7 @@ public class ReorderLogic : IReorderLogic
 
         if (instance != null)
         {
-            Move(instance, ReorderPlacement.ToStart, null);
+            MoveInstance(instance, ReorderPlacement.ToStart, null);
         }
     }
 
@@ -100,31 +100,32 @@ public class ReorderLogic : IReorderLogic
         var whatToInsert = _selectedState.SelectedInstance;
         if (whatToInsert != null)
         {
-            Move(whatToInsert, ReorderPlacement.After, whatToMoveInFrontOf);
+            MoveInstance(whatToInsert, ReorderPlacement.After, whatToMoveInFrontOf);
         }
     }
 
-    /// <summary>
-    /// Moves the instance within the selected element's instances, or the selected behavior's required instances,
-    /// as one undo step.
-    /// </summary>
-    private void Move(InstanceSave instance, ReorderPlacement placement, InstanceSave? anchor)
+    /// <inheritdoc/>
+    public void MoveInstance(InstanceSave instance, ReorderPlacement placement, InstanceSave? anchor)
     {
-        using IDisposable undoLock = _undoManager.RequestLock();
+        ElementSave? element = instance.ParentContainer;
+        using IDisposable undoLock = element != null
+            ? _undoManager.RequestLock(element)
+            : _undoManager.RequestLock();
 
-        ElementSave? element = _selectedState.SelectedElement;
         BehaviorSave? behavior = _selectedState.SelectedBehavior;
         InstanceSave[] orderBefore = element?.Instances.ToArray() ?? Array.Empty<InstanceSave>();
         if (element != null)
         {
             ListMover.Move(element.Instances, instance, placement, anchor);
+            _guiCommands.RefreshElementTreeView(element);
+            _fileCommands.TryAutoSaveElement(element);
         }
         else if (behavior != null && instance is BehaviorInstanceSave behaviorInstance)
         {
             ListMover.Move(behavior.RequiredInstances, behaviorInstance, placement, anchor as BehaviorInstanceSave);
+            RefreshAndSave();
         }
 
-        RefreshAndSave();
         NotifyInstanceReordered(instance, orderBefore);
     }
 

@@ -48,11 +48,6 @@ internal sealed class ReorderEditOperations
         string name = GetString(operation, "name");
         InstanceSave instance = element.GetInstance(name)
             ?? throw new EditException($"\"{element.Name}\" has no instance named \"{name}\".");
-        if (instance.DefinedByBase)
-        {
-            throw new EditException(
-                $"\"{name}\" comes from \"{element.Name}\"'s base type, so its order follows the base. Move it in \"{element.BaseType}\".");
-        }
 
         // Front is drawn last, so it is the end of the list; the same meaning the tool's Bring to Front has.
         (ReorderPlacement placement, string? anchorName, int? index) = ReadPlacement(
