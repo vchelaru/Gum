@@ -13,6 +13,10 @@ For crisp text under camera/layer zoom, see `docs/code/files-and-fonts/font-over
 
 Landmine: a font is never rebuilt while the zoom is changing. One rebuild costs tens of milliseconds, so rebuilding during a zoom stalls frames. Any gradual resize, zooming in or out, keeps the text's current font for the whole transition, so it never creates a run of "middle" fonts; once the zoom settles it rebuilds once to the settled size, up or down. A Font or FontSize change is not a zoom step: it rebuilds once at the current zoom, even mid-zoom. For a zoom-in whose end is known, build the end size before the zoom starts with the public `RegenerateOversampledFont(endZoom)`. `TextRuntime.UpdateAutomaticFontOversampling(float)` enforces this with a time-based settle (`OversamplingSettleDelay`, read through the `OversamplingClock` test seam); a frame-count settle would rebuild between wheel notches.
 
+## Oversampled font failures
+
+What `TextRuntime` remembers matches what the creator said (`_oversampleFailures`). **Throws** (KernSmith, for a family that is not registered or installed): the whole family, reported once. **Returns null**: only that exact font, style and size, reported once, because a creator that serves pre-made sizes can lack one and have others. FontCache (not on raylib) is still checked once per exact font even when the family failed. Assigning `InMemoryFontCreator` clears everything; there is no timer. With no creator, a missing size is silent and FontCache is checked again after a second. Accepted gap: a creator that throws for one size only blocks the family.
+
 ## Oversampled text positions
 
 While oversampled, a Text draws from the bigger display font but lays out with the pinned native font, and the two fonts' whole-pixel advances add up to different widths. Layout (wrapping, sizing) uses `MeasureString`; a position within a line (caret, selection, click, alignment offset) uses `IFormsText.MeasureDrawnString` or `GetDrawnCharacterAdvance`. Never fit the drawn glyphs to the measured width: the exact inverse raster ratio keeps each atlas pixel on one screen pixel.

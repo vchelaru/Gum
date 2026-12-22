@@ -1,6 +1,7 @@
 using Gum.GueDeriving;
 using Gum.Wireframe;
 using Microsoft.Xna.Framework.Graphics;
+using MonoGameGum.TestsCommon;
 using RenderingLibrary.Graphics;
 using RenderingLibrary.Graphics.Fonts;
 using Shouldly;
@@ -16,11 +17,14 @@ public class TextRuntimeOversampleFailureRetryTests : BaseTestClass
 {
     private readonly bool _savedUseFontOversampling = TextRuntime.UseFontOversampling;
     private readonly IInMemoryFontCreator? _savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
+    private readonly Func<DateTime> _savedClock = TextRuntime.OversamplingClock;
     private readonly List<TextRuntime> _texts = new();
+    private DateTime _now = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     public TextRuntimeOversampleFailureRetryTests()
     {
         TextRuntime.UseFontOversampling = true;
+        TextRuntime.OversamplingClock = () => _now;
     }
 
     public override void Dispose()
@@ -32,11 +36,12 @@ public class TextRuntimeOversampleFailureRetryTests : BaseTestClass
             textRuntime.UpdateAutomaticFontOversampling(1f);
         }
         TextRuntime.UseFontOversampling = _savedUseFontOversampling;
+        TextRuntime.OversamplingClock = _savedClock;
         CustomSetPropertyOnRenderable.InMemoryFontCreator = _savedCreator;
         base.Dispose();
     }
 
-    private TextRuntime CreateText(string font = "FailFont")
+    private TextRuntime CreateText(string font = "FailFont", bool isBold = false)
     {
         // The creator also builds a Text's native font, so keep it out of the call counts.
         IInMemoryFontCreator? creator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
@@ -44,6 +49,7 @@ public class TextRuntimeOversampleFailureRetryTests : BaseTestClass
         TextRuntime textRuntime = new();
         textRuntime.Font = font;
         textRuntime.FontSize = 18;
+        textRuntime.IsBold = isBold;
         CustomSetPropertyOnRenderable.InMemoryFontCreator = creator;
         _texts.Add(textRuntime);
         return textRuntime;
@@ -57,6 +63,34 @@ public class TextRuntimeOversampleFailureRetryTests : BaseTestClass
         {
             textRuntime.UpdateAutomaticFontOversampling(zoom);
         }
+    }
+
+    // Changes the zoom, then holds it past the settle delay for a few frames.
+    private void SettleAt(TextRuntime textRuntime, float zoom)
+    {
+        textRuntime.UpdateAutomaticFontOversampling(zoom);
+        _now += TimeSpan.FromSeconds(1);
+        Frames(textRuntime, zoom, 3);
+    }
+
+    private static int CountErrors(Action action, List<string>? messages = null)
+    {
+        int errors = 0;
+        Action<string> onError = message =>
+        {
+            errors++;
+            messages?.Add(message);
+        };
+        CustomSetPropertyOnRenderable.PropertyAssignmentError += onError;
+        try
+        {
+            action();
+        }
+        finally
+        {
+            CustomSetPropertyOnRenderable.PropertyAssignmentError -= onError;
+        }
+        return errors;
     }
 
     private static BitmapFont CreateStubFont()
@@ -86,17 +120,7 @@ public class TextRuntimeOversampleFailureRetryTests : BaseTestClass
         ScriptedCreator creator = new() { Throw = true };
         CustomSetPropertyOnRenderable.InMemoryFontCreator = creator;
         TextRuntime textRuntime = CreateText();
-        int errors = 0;
-        Action<string> onError = _ => errors++;
-        CustomSetPropertyOnRenderable.PropertyAssignmentError += onError;
-        try
-        {
-            Frames(textRuntime, 2f, 5);
-        }
-        finally
-        {
-            CustomSetPropertyOnRenderable.PropertyAssignmentError -= onError;
-        }
+        int errors = CountErrors(() => Frames(textRuntime, 2f, 5));
 
         errors.ShouldBe(1);
     }
@@ -164,6 +188,143 @@ public class TextRuntimeOversampleFailureRetryTests : BaseTestClass
         Frames(textRuntime, 2f, 3);
 
         creator.Calls.ShouldBe(1);
+    }
+
+    // #9436 and #8035: a creator that throws cannot find the font at all, so no other size is asked for.
+    [Theory]
+    [InlineData("Missing Family")]
+    [InlineData("Fonts/Missing.ttf")]
+    public void UpdateAutomaticFontOversampling_MissingFont_IsAskedForAndReportedOnceAcrossTextsAndZooms(string font)
+    {
+        ScriptedCreator creator = new() { Throw = true };
+        CustomSetPropertyOnRenderable.InMemoryFontCreator = creator;
+        TextRuntime first = CreateText(font);
+        TextRuntime second = CreateText(font, isBold: true);
+
+        int errors = CountErrors(() =>
+        {
+            foreach (float zoom in new[] { 2f, 3f, 1.5f, 0.5f, 2f })
+            {
+                SettleAt(first, zoom);
+                SettleAt(second, zoom);
+            }
+        });
+
+        creator.Calls.ShouldBe(1);
+        errors.ShouldBe(1);
+    }
+
+    [Fact]
+    public void UpdateAutomaticFontOversampling_MissingTtf_DoesNotBlockASameNamedTtfInAnotherFolder()
+    {
+        BitmapFont workingFont = CreateStubFont();
+        ScriptedCreator creator = new()
+        {
+            Throw = true,
+            FontFor = save => save.FontFile!.Contains("Good") ? workingFont : null
+        };
+        CustomSetPropertyOnRenderable.InMemoryFontCreator = creator;
+        TextRuntime missing = CreateText("Bad/Same.ttf");
+        TextRuntime present = CreateText("Good/Same.ttf");
+
+        SettleAt(missing, 2f);
+        SettleAt(present, 2f);
+
+        GetText(present).BitmapFont.ShouldBeSameAs(workingFont);
+    }
+
+    // #9436: a creator that returns null may only lack that size, so the others are still asked for.
+    [Fact]
+    public void UpdateAutomaticFontOversampling_CreatorReturnsNullForOneSize_OtherSizesAreStillUsed()
+    {
+        BitmapFont size36Font = CreateStubFont();
+        ScriptedCreator creator = new() { FontForRasterSize = size => size == 36 ? size36Font : null };
+        CustomSetPropertyOnRenderable.InMemoryFontCreator = creator;
+        TextRuntime textRuntime = CreateText();
+        List<string> messages = new();
+
+        CountErrors(() =>
+        {
+            SettleAt(textRuntime, 3f);
+            SettleAt(textRuntime, 2f);
+            GetText(textRuntime).BitmapFont.ShouldBeSameAs(size36Font);
+            SettleAt(textRuntime, 3f);
+        }, messages);
+
+        creator.AskedSizes.ShouldBe(new[] { 54f, 36f });
+        messages.Count.ShouldBe(1);
+        messages[0].ShouldContain("FailFont");
+        messages[0].ShouldContain("54");
+    }
+
+    [Fact]
+    public void UpdateAutomaticFontOversampling_CreatorReturnsNullForBold_RegularIsStillBuilt()
+    {
+        BitmapFont regularFont = CreateStubFont();
+        ScriptedCreator creator = new() { FontFor = save => save.IsBold ? null : regularFont };
+        CustomSetPropertyOnRenderable.InMemoryFontCreator = creator;
+        TextRuntime bold = CreateText(isBold: true);
+        TextRuntime regular = CreateText();
+
+        int errors = CountErrors(() =>
+        {
+            SettleAt(bold, 2f);
+            SettleAt(regular, 2f);
+        });
+
+        GetText(regular).BitmapFont.ShouldBeSameAs(regularFont);
+        errors.ShouldBe(1);
+    }
+
+    [Fact]
+    public void UpdateAutomaticFontOversampling_ErrorHandlerAssignsAWorkingCreator_ItIsUsed()
+    {
+        BitmapFont workingFont = CreateStubFont();
+        CustomSetPropertyOnRenderable.InMemoryFontCreator = new ScriptedCreator { Throw = true };
+        TextRuntime textRuntime = CreateText();
+        Action<string> onError = _ =>
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = new ScriptedCreator { FontForRasterSize = _ => workingFont };
+        CustomSetPropertyOnRenderable.PropertyAssignmentError += onError;
+        try
+        {
+            Frames(textRuntime, 2f, 2);
+        }
+        finally
+        {
+            CustomSetPropertyOnRenderable.PropertyAssignmentError -= onError;
+        }
+
+        GetText(textRuntime).BitmapFont.ShouldBeSameAs(workingFont);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void UpdateAutomaticFontOversampling_FailedFontAtUnchangedZoom_AllocatesNothing(bool creatorThrows)
+    {
+        CustomSetPropertyOnRenderable.InMemoryFontCreator = new ScriptedCreator { Throw = creatorThrows };
+        TextRuntime textRuntime = CreateText();
+        SettleAt(textRuntime, 2f);
+
+        AllocationResult result = AllocationMeasurer.Measure(
+            () => textRuntime.UpdateAutomaticFontOversampling(2f), warmupIterations: 10, measuredIterations: 100);
+
+        result.TotalBytes.ShouldBe(0);
+    }
+
+    [Fact]
+    public void UpdateAutomaticFontOversampling_FontChangedAfterAFailure_AsksForTheNewFont()
+    {
+        BitmapFont workingFont = CreateStubFont();
+        CustomSetPropertyOnRenderable.InMemoryFontCreator = new ScriptedCreator { FontFor = save => save.IsBold ? workingFont : null };
+        TextRuntime textRuntime = CreateText();
+        SettleAt(textRuntime, 2f);
+
+        textRuntime.IsBold = true;
+        Frames(textRuntime, 2f, 1);
+
+        // The native font comes from the same creator, so check that the oversampled one is live.
+        GetText(textRuntime).OversampleCompensationScale.ShouldBe(0.5f);
     }
 
     [Fact]
@@ -238,9 +399,10 @@ public class TextRuntimeOversampleFailureRetryTests : BaseTestClass
         Text text = GetText(textRuntime);
         BitmapFont? nativeFont = text.BitmapFont;
 
-        Should.NotThrow(() => Frames(textRuntime, 2f, 5));
+        int errors = CountErrors(() => Frames(textRuntime, 2f, 5));
 
         text.BitmapFont.ShouldBeSameAs(nativeFont);
+        errors.ShouldBe(0, "with no creator, a size missing from FontCache is documented as silent");
     }
 
     private sealed class ScriptedCreator : IInMemoryFontCreator
@@ -248,11 +410,14 @@ public class TextRuntimeOversampleFailureRetryTests : BaseTestClass
         public bool Throw;
         public int Calls;
         public Func<float, BitmapFont?>? FontForRasterSize;
+        public Func<BmfcSave, BitmapFont?>? FontFor;
+        public List<float> AskedSizes = new();
 
         public BitmapFont? TryCreateFont(BmfcSave bmfcSave)
         {
             Calls++;
-            BitmapFont? font = FontForRasterSize?.Invoke(bmfcSave.FontSize);
+            AskedSizes.Add(bmfcSave.FontSize);
+            BitmapFont? font = FontForRasterSize?.Invoke(bmfcSave.FontSize) ?? FontFor?.Invoke(bmfcSave);
             if (font != null)
             {
                 return font;

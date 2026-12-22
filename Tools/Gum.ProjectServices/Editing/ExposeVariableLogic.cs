@@ -38,7 +38,7 @@ public interface IExposeVariableLogic
     string? GetWhyCannotUnexpose(VariableChangeResponse references, string exposedName, out List<VariableChange> valuesToClear);
 
     /// <summary>
-    /// Clears the exposed name of <paramref name="variable"/>, then removes it from <paramref name="element"/> when
+    /// Clears the exposed name of <paramref name="variable"/> and of its copies in the element's other states, then removes it from <paramref name="element"/> when
     /// it is a valueless shader parameter placeholder nothing else names. Removing the values other elements set
     /// through the exposed name is the caller's choice.
     /// </summary>
@@ -112,7 +112,22 @@ public class ExposeVariableLogic : IExposeVariableLogic
     /// <inheritdoc/>
     public void Unexpose(ElementSave element, VariableSave variable)
     {
+        string? exposedName = variable.ExposedAsName;
         variable.ExposedAsName = null;
+
+        // Setting the variable in a category state copied the exposed name onto that state's variable. A copy left
+        // behind is an exposure no instance lists.
+        foreach (StateSave state in element.AllStates)
+        {
+            foreach (VariableSave copy in state.Variables)
+            {
+                if (copy.Name == variable.Name && copy.ExposedAsName == exposedName)
+                {
+                    copy.ExposedAsName = null;
+                }
+            }
+        }
+
         RemoveUnnamedShaderPlaceholder(variable, element);
     }
 
