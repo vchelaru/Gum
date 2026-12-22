@@ -940,6 +940,48 @@ public class SetVariableLogicTests : BaseTestClass
         variable.Value.ShouldBe("../SharedFonts/Sins 7.ttf");
     }
 
+    [Fact]
+    public void ReactToPropertyValueChanged_ShouldGenerateFontsForTheEditedState_WhenAnotherElementIsSelected()
+    {
+        (ComponentSave container, InstanceSave instance, _) = CreateTextInstanceWithFont("Arial");
+        StateSave selectedElsewhere = new StateSave { Name = "Default" };
+        mocker.GetMock<ISelectedState>().Setup(x => x.SelectedStateSave).Returns(selectedElsewhere);
+
+        _setVariableLogic.ReactToPropertyValueChanged(
+            "Font", null, container, instance, container.DefaultState, refresh: false,
+            recordUndo: false, trySave: false);
+
+        mocker.GetMock<IFontManager>().Verify(
+            x => x.GenerateMissingFontsForReferencingElements(It.IsAny<GumProjectSave>(), container.DefaultState!), Times.Once);
+        mocker.GetMock<IFontManager>().Verify(
+            x => x.GenerateMissingFontsForReferencingElements(It.IsAny<GumProjectSave>(), selectedElsewhere), Times.Never);
+    }
+
+    [Fact]
+    public void ReactToPropertyValueChanged_ShouldConvertTheInnerInstance_WhenItsExposedUnitsChangeOnTheElement()
+    {
+        // The element is selected and its exposed "Bar.WidthUnits" is edited, so no instance is selected.
+        GumProjectSave project = new GumProjectSave { ConvertVariablesOnUnitTypeChange = true };
+        ObjectFinder.Self.GumProjectSave = project;
+        mocker.GetMock<IProjectState>().Setup(x => x.GumProjectSave).Returns(project);
+        ComponentSave container = new ComponentSave { Name = "Card" };
+        StateSave state = new StateSave { Name = "Default", ParentContainer = container };
+        container.States.Add(state);
+        InstanceSave bar = new InstanceSave { Name = "Bar", BaseType = "Container", ParentContainer = container };
+        container.Instances.Add(bar);
+        state.SetValue("Width", 300f, "float");
+        state.SetValue("Bar.Width", 100f, "float");
+        state.SetValue("Bar.WidthUnits", DimensionUnitType.PercentageOfParent, nameof(DimensionUnitType));
+        mocker.GetMock<ISelectedState>().Setup(x => x.SelectedElement).Returns(container);
+        mocker.GetMock<ISelectedState>().Setup(x => x.SelectedStateSave).Returns(state);
+
+        _setVariableLogic.ReactToPropertyValueChanged(
+            "WidthUnits", DimensionUnitType.Absolute, container, bar, state, refresh: false);
+
+        state.GetValue("Bar.Width").ShouldBe(100f * 100f / project.DefaultCanvasWidth);
+        state.GetValue("Width").ShouldBe(300f);
+    }
+
     private (ComponentSave container, InstanceSave instance, VariableSave variable) CreateTextInstanceWithFont(string fontPath)
     {
         ComponentSave container = new ComponentSave();

@@ -1,0 +1,167 @@
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Gum.Avalonia.Tests.VariableGrid;
+using Gum.DataTypes;
+using Gum.DataTypes.Variables;
+using Gum.Managers;
+using Gum.PropertyGridHelpers;
+using Gum.Services.Dialogs;
+using Gum.Wireframe;
+using Microsoft.Extensions.DependencyInjection;
+using RenderingLibrary.Graphics;
+using Shouldly;
+
+namespace Gum.Avalonia.Tests.EndToEnd;
+
+/// <summary>
+/// What the tool does after a value is set (file checks and copies, unit conversion, texture
+/// coordinates) runs for every selected instance, in that instance's own element (#9518).
+/// </summary>
+[Trait("Category", "EndToEnd")]
+public class MultiInstanceEditScenarioTests
+{
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void UnsupportedSourceFile_IsRejectedForEveryInstance(bool twoElements)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        InstanceSave[] pair = SelectPair(tree, "Sprite", twoElements);
+
+        tree.Grid.TypeAndEnter("SourceFile", "bad.xyz");
+
+        tree.Dialogs.Messages.Count(message => message.Contains("xyz")).ShouldBe(2);
+        Values(pair, "SourceFile").ShouldBe(new object?[] { null, null });
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Sprite", "SourceFile", false)]
+    [InlineData("Sprite", "SourceFile", true)]
+    [InlineData("Text", "Font", false)]
+    [InlineData("Text", "Font", true)]
+    public void FileOutsideTheProject_IsCopiedForEveryInstance(string type, string variable, bool twoElements)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        string fileName = variable == "Font" ? "Outside.ttf" : "Outside.png";
+        string outside = Path.Combine(Path.GetTempPath(), "Gum9518_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(outside);
+        try
+        {
+            string file = Path.Combine(outside, fileName);
+            File.Copy(ExampleImage, file);
+            InstanceSave[] pair = SelectPair(tree, type, twoElements);
+            Choose(tree, "copy-relative");
+            Choose(tree, "copy-relative");
+            Choose(tree, "yes");
+
+            tree.Grid.Member(variable).Value = file;
+            tree.Grid.Settle();
+
+            Values(pair, variable).ShouldBe(new object?[] { fileName, fileName });
+            File.Exists(Path.Combine(tree.Project.ProjectFolder, fileName)).ShouldBeTrue();
+        }
+        finally
+        {
+            Directory.Delete(outside, recursive: true);
+        }
+    }
+
+    // The canvas tabs sit out here, so the parent is the 800-wide default canvas.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ChangingUnits_ConvertsEveryInstanceOnce(bool twoElements)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        tree.Project.Project.ConvertVariablesOnUnitTypeChange = true;
+        InstanceSave[] pair = SelectPair(tree, "Container", twoElements,
+            (state, name) => state.SetValue(name + ".Width", 100f, "float"));
+
+        tree.Grid.PressToggle("WidthUnits", DimensionUnitType.PercentageOfParent);
+
+        Values(pair, "Width").ShouldBe(new object?[] { 12.5f, 12.5f });
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CustomTextureAddress_FillsTheCoordinatesOfEveryInstance(bool twoElements)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        File.Copy(ExampleImage, Path.Combine(tree.Project.ProjectFolder, "Hero.png"));
+        InstanceSave[] pair = SelectPair(tree, "Sprite", twoElements,
+            (state, name) => state.SetValue(name + ".SourceFile", "Hero.png", "string"));
+
+        tree.Grid.PickComboItem("TextureAddress", nameof(TextureAddress.Custom));
+
+        System.Drawing.Size size = ImageHeader.GetDimensions(ExampleImage)!.Value;
+        Values(pair, "TextureWidth").ShouldBe(new object?[] { size.Width, size.Width });
+        Values(pair, "TextureHeight").ShouldBe(new object?[] { size.Height, size.Height });
+    }
+
+    // The canvas shows only the first instance's component; the other one's parent is measured all the same.
+    [Fact]
+    public void ChangingUnits_UsesTheParentSizeOfAnElementTheCanvasDoesNotShow()
+    {
+        Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);
+        CanvasHarness.OnUiThread(() =>
+        {
+            using CanvasHarness canvas = new CanvasHarness();
+            canvas.Project.Project.ConvertVariablesOnUnitTypeChange = true;
+            InstanceSave front = AddSized(canvas, "Card", "Front", componentWidth: 400);
+            InstanceSave back = AddSized(canvas, "Panel", "Back", componentWidth: 200);
+            canvas.Tree.Click(canvas.Tree.NodeFor(front));
+            canvas.Tree.Click(canvas.Tree.NodeFor(back), RawInputModifiers.Control);
+            canvas.Tree.Grid.Settle();
+            int renderables = Renderer.Self.Layers.Sum(layer => layer.Renderables.Count);
+
+            canvas.Tree.Grid.PressToggle("WidthUnits", DimensionUnitType.PercentageOfParent);
+
+            Values(new[] { front, back }, "Width").ShouldBe(new object?[] { 25f, 50f });
+            Renderer.Self.Layers.Sum(layer => layer.Renderables.Count).ShouldBe(renderables, "the measured copy is not left on the canvas");
+            canvas.AssertOracles();
+        });
+    }
+
+    private static string ExampleImage => Path.Combine(AppContext.BaseDirectory, "Content", "ExampleSpriteFrame.png");
+
+    private static InstanceSave AddSized(CanvasHarness canvas, string component, string name, float componentWidth)
+    {
+        ComponentSave owner = canvas.Project.AddComponent(component);
+        owner.GetDefaultStateOrThrow().SetValue("Width", componentWidth, "float");
+        return canvas.AddInstance(owner, name, "Container", x: 0, y: 0, width: 100, height: 50);
+    }
+
+    private static InstanceSave[] SelectPair(ProjectTreeHarness tree, string type, bool twoElements, Action<StateSave, string>? setUp = null)
+    {
+        ComponentSave card = tree.Project.AddComponent("Card");
+        ComponentSave other = twoElements ? tree.Project.AddComponent("Panel") : card;
+        InstanceSave front = tree.Project.AddInstance(card, "Front", type);
+        InstanceSave back = tree.Project.AddInstance(other, "Back", type);
+        setUp?.Invoke(card.GetDefaultStateOrThrow(), "Front");
+        setUp?.Invoke(other.GetDefaultStateOrThrow(), "Back");
+        tree.SaveAll();
+        _ = tree.Grid;
+        tree.Click(tree.NodeFor(front));
+        tree.Click(tree.NodeFor(back), RawInputModifiers.Control);
+        tree.Grid.Settle();
+        return new[] { front, back };
+    }
+
+    private static void Choose(ProjectTreeHarness tree, string key) =>
+        tree.Dialogs.AnswerNext<ChoiceDialogViewModel>(dialog =>
+        {
+            foreach (string option in dialog.OptionValues)
+            {
+                dialog.SelectedValue = option;
+                if (Equals(dialog.SelectedKey, key))
+                {
+                    return true;
+                }
+            }
+            throw new InvalidOperationException($"The dialog has no {key} choice: {dialog.Message}");
+        });
+
+    private static object?[] Values(InstanceSave[] instances, string variable) =>
+        instances.Select(instance => VariableGridHarness.StoredValue(instance.ParentContainer!, $"{instance.Name}.{variable}")).ToArray();
+}
