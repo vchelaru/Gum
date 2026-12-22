@@ -11,7 +11,8 @@ namespace Gum.Plugins.InternalPlugins.EditorTab.Services;
 /// <summary>
 /// Keeps, in memory only, the fonts the canvas draws zoomed text with (#9456). Once a zoom has held still, the
 /// fonts of the text on screen are made at their exact size on background tasks. Until one is ready, and while the
-/// zoom is changing, its text uses the smallest kept font that is big enough, or the largest one when none is.
+/// zoom is changing, its text uses the smallest kept font that is big enough, or the largest one when none is,
+/// passing over fonts that lack too many of its letters.
 /// A font holds only the characters its texts have shown. One it lacks is drawn from the text's own font until the
 /// larger font has been made again with it.
 /// Text is never laid out with these fonts, see <see cref="IGlyphFontSource"/>.
@@ -251,7 +252,7 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
         {
             Request(textFont, font, wanted, lines, firstLine, endLineExclusive);
         }
-        KeptFont? best = FindBest(textFont, isWorthMaking ? wanted : needed);
+        KeptFont? best = FindBest(textFont, isWorthMaking ? wanted : needed, font, lines, firstLine, endLineExclusive);
         if (best == null)
         {
             return font;
@@ -305,25 +306,55 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
         return textFont;
     }
 
-    // The kept font to draw needed with, or null when the text's own font is the best one.
-    private static KeptFont? FindBest(TextFont textFont, float needed)
+    // The kept font that draws the lines sharpest at the needed size, or null when the text's own font does. Among
+    // fonts with all the letters that is the smallest one big enough, or else the largest one.
+    private static KeptFont? FindBest(TextFont textFont, float needed, BitmapFont font, List<string> lines, int firstLine, int endLineExclusive)
     {
-        KeptFont? best = null;
-        float bestSize = textFont.Size;
+        // One of the exact size stays unless another is sharper, so a letter it lacks does not blur the rest.
+        KeptFont? exact = textFont.Style.Find(needed);
+        KeptFont? best = exact;
+        float bestSize = exact?.Size ?? textFont.Size;
+        float bestSharpness = exact == null ? GetSharpnessOfSize(textFont.Size) : GetSharpness(exact);
+        if (exact != null && bestSharpness >= 1 - 1e-4f)
+        {
+            return exact;
+        }
+
         foreach (KeptFont candidate in textFont.Style.Fonts)
         {
-            bool isCandidateBigEnough = candidate.Size >= needed || IsSameSize(candidate.Size, needed);
-            bool isBestBigEnough = bestSize >= needed || IsSameSize(bestSize, needed);
-            bool isBetter = isCandidateBigEnough
-                ? !isBestBigEnough || candidate.Size < bestSize
-                : !isBestBigEnough && candidate.Size > bestSize;
-            if (isBetter)
+            float sharpness = GetSharpness(candidate);
+            bool isSame = Math.Abs(sharpness - bestSharpness) < 1e-4f;
+            if (isSame ? (exact == null || best != exact) && candidate.Size < bestSize : sharpness > bestSharpness)
             {
                 best = candidate;
                 bestSize = candidate.Size;
+                bestSharpness = sharpness;
             }
         }
         return best;
+
+        float GetSharpnessOfSize(float size) => Math.Min(1, size / needed);
+
+        // The average over the letters. One the font lacks is drawn from the text's own font.
+        float GetSharpness(KeptFont kept)
+        {
+            int letters = 0;
+            int lettersInFont = 0;
+            for (int i = firstLine; i < endLineExclusive; i++)
+            {
+                foreach (char character in lines[i])
+                {
+                    char drawn = font.GetDrawnCharacter(character);
+                    if (!char.IsWhiteSpace(drawn))
+                    {
+                        letters++;
+                        lettersInFont += kept.Characters.ContainsKey(drawn) ? 1 : 0;
+                    }
+                }
+            }
+            float share = letters == 0 ? 1 : (float)lettersInFont / letters;
+            return share * GetSharpnessOfSize(kept.Size) + (1 - share) * GetSharpnessOfSize(textFont.Size);
+        }
     }
 
     // The drawing takes letters within this of the exact size as one font pixel per screen pixel.

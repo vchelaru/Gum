@@ -227,6 +227,45 @@ public class CanvasZoomFontCacheTests
         Frame(sut, zoom, font).ShouldBe(expectedRatio);
     }
 
+    // Texts of different sizes share fonts, but each font holds only the characters shown at its size.
+    [Fact]
+    public void AChangingZoom_PassesOverALargerFontThatLacksTheLetters()
+    {
+        CanvasZoomFontCache sut = CreateSut();
+        BitmapFont small = AddTextFont(sut, 10);
+        BitmapFont large = AddTextFont(sut, 15);
+        for (int i = 0; i < 3; i++)
+        {
+            sut.Update(2);
+            Draw(sut, 2, small, "abcd");
+            Draw(sut, 2, large, "a");
+            _time.Advance(CanvasZoomFontCache.SettleDelay);
+        }
+        _maker.Finish(20);
+        _maker.Finish(30);
+        Frame(sut, 2, small, "abcd").ShouldBe(2);
+
+        sut.Update(4);
+
+        Draw(sut, 4, small, "abcd").ShouldBe(2, "the font for 30 has only one of the letters");
+        Draw(sut, 4, small, "a").ShouldBe(3);
+        Draw(sut, 4, large, "a").ShouldBe(2);
+    }
+
+    [Fact]
+    public void AFontOfTheExactSize_IsNotGivenUpForOneLetterItLacks()
+    {
+        CanvasZoomFontCache sut = CreateSut();
+        BitmapFont font = AddTextFont(sut, 10);
+        Settle(sut, 2, font, "abc");
+        _maker.Finish(20);
+        Settle(sut, 3, font, "ab");
+        _maker.Finish(30);
+
+        Frame(sut, 3, font, "ab").ShouldBe(3);
+        Frame(sut, 3, font, "abc").ShouldBe(3);
+    }
+
     [Fact]
     public void AZoomBelowOneHundredPercent_GetsItsOwnFont()
     {

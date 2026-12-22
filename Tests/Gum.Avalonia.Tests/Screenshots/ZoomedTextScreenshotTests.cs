@@ -38,6 +38,7 @@ public class ZoomedTextScreenshotTests
         ZoomedTextScenarioTests.OnCanvas(canvas =>
         {
             ZoomedTextScenarioTests.AddTexts(canvas);
+            canvas.Project.SelectedState.SelectedInstance = null;
             ZoomedTextScenarioTests.TurnOversampling(canvas, on: true);
             canvas.Editor.PercentZoom = 200;
             Save("1-200-settled", settled: true);

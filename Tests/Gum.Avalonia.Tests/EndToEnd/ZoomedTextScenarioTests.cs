@@ -148,6 +148,25 @@ public class ZoomedTextScenarioTests
     });
 
     [Fact]
+    public void AChangingZoom_DrawsFromTheBestFontKept() => OnCanvas(canvas =>
+    {
+        ScreenSave screen = AddTexts(canvas);
+        TurnOversampling(canvas, on: true);
+        canvas.Editor.PercentZoom = 200;
+        WaitForZoomFonts(canvas);
+
+        // Twice the text's own size is there, so at 400% each of its pixels covers two on screen, not four.
+        canvas.Editor.PercentZoom = 400;
+        canvas.Frame();
+        canvas.Frame();
+
+        foreach (string name in TextNames.Where(name => name != "Tagged"))
+        {
+            LettersOf(canvas, screen, name).ShouldAllBe(letter => Math.Abs(letter.FontPixelsPerScreenPixel - 0.5f) < 0.01f, name);
+        }
+    });
+
+    [Fact]
     public void LoadingAProject_FreesTheZoomFonts_AndMakesThemAgain() => OnCanvas(canvas =>
     {
         ScreenSave screen = AddTexts(canvas);
