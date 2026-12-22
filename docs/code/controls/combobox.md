@@ -4,8 +4,6 @@
 
 The ComboBox control provides a compact way for users to select from a list of options.
 
-The Gum tool shows "(Sample Item)" in a ComboBox so you can style its text, and the game shows no text until an item is selected or `Text` is set.
-
 ## Code Example: Adding a ComboBox
 
 ```csharp
