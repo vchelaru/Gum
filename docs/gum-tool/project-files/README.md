@@ -264,7 +264,7 @@ Some variables hold the name of a component, such as a ListBox's `FrameworkEleme
 
 ## Visible Sprite or NineSlice With No Texture (GUM0050)
 
-A visible Sprite or NineSlice with an empty `Source File` draws nothing. Games often assign the texture in code, so this check runs only when asked: `gumcli check --warn-missing-textures` reports **GUM0050** as a warning naming the element and instance. The tool's Errors tab never shows it. A Sprite with a `Render Target Texture Source` is not reported. To resolve it, set `Source File` or hide the instance.
+A visible Sprite or NineSlice with an empty `Source File` draws nothing. Games often assign the texture in code, so this check runs only when asked: `gumcli check --warn-missing-textures` reports **GUM0050** as a warning naming the element and instance. A Sprite inside a component instance is reported as `Row1.Icon` on the element that clears its `Source File` or makes it visible, and only once, on the component, when the component itself has no `Source File`. The tool's Errors tab never shows it. A Sprite with a `Render Target Texture Source` is not reported. To resolve it, set `Source File` or hide the instance.
 
 ## Instance of a Missing Type (GUM0035)
 
