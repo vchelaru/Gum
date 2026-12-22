@@ -75,8 +75,12 @@ public class FormsPropertyCanvasPreviewTests : BaseTestClass
         new("RadioButtonBehavior", "RadioButton", "IsEnabled", "bool", false, "RadioButtonCategoryState", "DisabledOff", "RadioButton.cs:115"),
         new("RadioButtonBehavior", "RadioButton", "IsChecked", "bool", true, "RadioButtonCategoryState", "EnabledOn", "RadioButton.cs:115"),
         new("ScrollBarBehavior", "ScrollBar", "Orientation", "Orientation", "Horizontal", "OrientationCategoryState", "Horizontal", "ScrollBar.cs:636"),
-        new("ScrollViewerBehavior", "ScrollViewer", "VerticalScrollBarVisibility", "ScrollBarVisibility", "Hidden", "ScrollBarVisibilityState", "NoScrollBar", "ScrollViewer.cs:1544",
+        new("ScrollViewerBehavior", "ScrollViewer", "VerticalScrollBarVisibility", "ScrollBarVisibility", "Hidden", "VerticalScrollBarInstance.Visible", false, "ScrollViewer.cs:1751",
             AlsoProperty: "HorizontalScrollBarVisibility", AlsoValue: "Hidden"),
+        new("ScrollViewerBehavior", "ScrollViewer", "VerticalScrollBarVisibility", "ScrollBarVisibility", "Visible", "ScrollBarVisibilityState", "VerticalScrollVisible", "ScrollViewer.cs:1751"),
+        new("ScrollViewerBehavior", "ScrollViewer", "HorizontalScrollBarVisibility", "ScrollBarVisibility", "Visible", "ScrollBarVisibilityState", "HorizontalScrollVisible", "ScrollViewer.cs:1751"),
+        new("ScrollViewerBehavior", "ScrollViewer", "VerticalScrollBarVisibility", "ScrollBarVisibility", "Visible", "ScrollBarVisibilityState", "BothScrollVisible", "ScrollViewer.cs:1751",
+            AlsoProperty: "HorizontalScrollBarVisibility", AlsoValue: "Visible"),
         new("ScrollViewerBehavior", "ScrollViewer", "HorizontalScrollBarVisibility", "ScrollBarVisibility", "Hidden", "ScrollBarVisibilityState", "VerticalScrollVisible", "ScrollViewer.cs:1544",
             AlsoProperty: "VerticalScrollBarVisibility", AlsoValue: "Visible"),
         new("SliderBehavior", "Slider", "Value", "double", 30.0, "ThumbInstance.X", 30f, "Slider.cs:402"),
@@ -182,6 +186,34 @@ public class FormsPropertyCanvasPreviewTests : BaseTestClass
             return;
         }
         property.GetValue(owner).ShouldBe(c.Expected, c.Runtime);
+    }
+
+    /// <summary>
+    /// An Auto bar shows at runtime only when the content overflows, which the canvas does not measure, so it
+    /// previews the content that fits: no bar, and the content area gets the bar's space.
+    /// </summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("Hidden")]
+    public void Canvas_ScrollViewerWithAutoScrollBar_ShowsNoBar(string? horizontal)
+    {
+        GumProjectSave project = LoadStandard();
+        ScreenSave screen = new ScreenSave { Name = "PreviewScreen" };
+        StateSave state = new StateSave { Name = "Default", ParentContainer = screen };
+        screen.States.Add(state);
+        screen.Instances.Add(new InstanceSave { Name = "Ctrl", BaseType = "Controls/ScrollViewer", ParentContainer = screen });
+        if (horizontal != null)
+        {
+            state.Variables.Add(new VariableSave { Type = "ScrollBarVisibility", Name = "Ctrl.HorizontalScrollBarVisibility", Value = horizontal, SetsValue = true });
+        }
+        project.Screens.Add(screen);
+
+        BehaviorToolOnlyReferencesApplier.Apply(screen, state);
+        GraphicalUiElement control = StateSelectionCanvasHarness.Show(screen, state).GetGraphicalUiElementByName("Ctrl")!;
+
+        control.GetGraphicalUiElementByName("VerticalScrollBarInstance")!.Visible.ShouldBeFalse();
+        control.GetGraphicalUiElementByName("HorizontalScrollBarInstance")!.Visible.ShouldBeFalse();
+        control.GetGraphicalUiElementByName("ClipContainerInstance")!.Width.ShouldBe(-4f);
     }
 
     [Fact]
