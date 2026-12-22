@@ -1,4 +1,6 @@
+using CommunityToolkit.Mvvm.Messaging;
 using Gum.Commands;
+using Gum.Messages;
 using Gum.DataTypes.Behaviors;
 using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.ToolStates;
@@ -20,11 +22,13 @@ public class BehaviorShowingLogic
 {
     private readonly IFileCommands _fileCommands;
     private readonly IProjectState _projectState;
+    private readonly IMessenger _messenger;
 
-    public BehaviorShowingLogic(IFileCommands fileCommands, IProjectState projectState)
+    public BehaviorShowingLogic(IFileCommands fileCommands, IProjectState projectState, IMessenger messenger)
     {
         _fileCommands = fileCommands;
         _projectState = projectState;
+        _messenger = messenger;
     }
 
     public List<SyntheticCategoryDescriptor> GetCategoriesFor(BehaviorSave behavior)
@@ -47,6 +51,8 @@ public class BehaviorShowingLogic
             {
                 behavior.DefaultImplementation = (string?)newValue;
                 _fileCommands.TryAutoSaveBehavior(behavior);
+                // Picking a component can clear GUM0054, and saving a behavior does not check the project again.
+                _messenger.Send(new RequestErrorRefreshMessage { IncludesProject = true });
             },
             DetailText = "Code generation is required for this to work at runtime",
             CustomOptions = options

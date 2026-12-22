@@ -317,7 +317,7 @@ public class GumxImportService : IGumxImportService
                         result.AddSkipped("Behaviors/" + behavior.Name, "file(s) it uses not found: " + string.Join(", ", missingBehaviorAssets));
                         continue;
                     }
-                    string? skipReason = await WriteAndImportBehaviorAsync(behavior, source, sourceBase, projectDir, conflictNameSet, conflictResolution, result, externalPlan);
+                    string? skipReason = await WriteAndImportBehaviorAsync(behavior, source, sourceBase, projectDir, nameMap, conflictNameSet, conflictResolution, result, externalPlan);
                     if (skipReason != null) result.AddSkipped("Behaviors/" + behavior.Name, skipReason);
                     importedBehaviors.Add(behavior);
                     reached.Add(behavior);
@@ -890,7 +890,7 @@ public class GumxImportService : IGumxImportService
             string destPath = Path.Combine(projectDir, "Behaviors", behavior.Name + "." + BehaviorExtension(isJsonFormat));
             if (!File.Exists(destPath)) { continue; }
 
-            if (IsSameContent(TryReadBehavior(destPath), RewrittenBehaviorCopy(behavior, externalPlan)))
+            if (IsSameContent(TryReadBehavior(destPath), RewrittenBehaviorCopy(behavior, nameMap, externalPlan)))
             {
                 if (IsBehaviorListed(behavior.Name)) { unchanged.Add(behavior); }
             }
@@ -941,15 +941,22 @@ public class GumxImportService : IGumxImportService
         }
     }
 
-    /// <summary>The behavior as the import writes it: a copy whose outside file paths point at their external copies.</summary>
-    private static BehaviorSave RewrittenBehaviorCopy(BehaviorSave behavior, ExternalAssetPlan? externalPlan)
+    /// <summary>
+    /// The behavior as the import writes it: a copy whose outside file paths point at their external copies and whose
+    /// default implementation has the name its component gets in the destination.
+    /// </summary>
+    private static BehaviorSave RewrittenBehaviorCopy(BehaviorSave behavior, Dictionary<string, string> nameMap, ExternalAssetPlan? externalPlan)
     {
-        if (externalPlan == null || !externalPlan.HasEntries) return behavior;
-        BehaviorSave? copy = GumFileSerializer.DeserializeBehaviorSave(SerializeCompact(behavior), GumProjectSave.NativeVersion);
-        if (copy == null) return behavior;
-        externalPlan.Rewrite(copy);
+        string? defaultImplementation = DestinationDefaultImplementation(behavior.DefaultImplementation, nameMap);
+        if (externalPlan is not { HasEntries: true } && defaultImplementation == behavior.DefaultImplementation) return behavior;
+        BehaviorSave copy = FileManager.CloneSaveObject(behavior);
+        externalPlan?.Rewrite(copy);
+        copy.DefaultImplementation = defaultImplementation;
         return copy;
     }
+
+    private static string? DestinationDefaultImplementation(string? sourceName, Dictionary<string, string> nameMap) =>
+        sourceName != null && nameMap.TryGetValue(sourceName, out string? destinationName) ? destinationName : sourceName;
 
     private static bool IsSameContent<T>(T? existing, T incoming) where T : class
     {
@@ -1575,6 +1582,7 @@ public class GumxImportService : IGumxImportService
         GumProjectSave source,
         string sourceBase,
         string projectDir,
+        Dictionary<string, string> nameMap,
         HashSet<string> conflictNameSet,
         ConflictResolution conflictResolution,
         ImportResult result,
@@ -1601,6 +1609,11 @@ public class GumxImportService : IGumxImportService
             behaviorFile =>
             {
                 externalPlan.Rewrite(behaviorFile);
+                // The source project's override is not in the behavior's file.
+                string? sourceDefault = string.IsNullOrEmpty(matchingReference?.DefaultImplementationOverride)
+                    ? behaviorFile.DefaultImplementation
+                    : matchingReference.DefaultImplementationOverride;
+                behaviorFile.DefaultImplementation = DestinationDefaultImplementation(sourceDefault, nameMap);
                 behaviorFile.Save(destPath, UseCompact);
                 if (isConflict && _projectState.GumProjectSave is { } destinationProject)
                 {

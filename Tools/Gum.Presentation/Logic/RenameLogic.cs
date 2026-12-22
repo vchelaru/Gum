@@ -263,6 +263,12 @@ public class RenameLogic : IRenameLogic, IUndoRenameLogic
         {
             _fileCommands.TryAutoSaveElement(container);
         }
+
+        // Saving a behavior whose file is missing would write an empty one in its place.
+        foreach ((BehaviorSave behavior, _) in changes.BehaviorsWithDefaultImplementation.Where(item => !item.Behavior.IsSourceFileMissing))
+        {
+            _fileCommands.TryAutoSaveBehavior(behavior);
+        }
     }
 
     public GeneralResponse HandleRename(IInstanceContainer instanceContainer, InstanceSave? instance, string oldName, NameChangeAction action, bool askAboutRename = true)

@@ -12,5 +12,5 @@
   </FormsProperty>
   <RequiredInstances />
   <RequiredAnimations />
-  <DefaultImplementation>Controls/WindowStandard</DefaultImplementation>
+  <DefaultImplementation>Controls/Window</DefaultImplementation>
 </BehaviorSave>

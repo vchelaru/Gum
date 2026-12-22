@@ -105,6 +105,39 @@ public class FormsAndImportScenarioTests
         tree.AssertOracles();
     }
 
+    /// <summary>No theme leaves a behavior whose default is a component the project lacks (GUM0054, #9469).</summary>
+    [AvaloniaTheory]
+    [InlineData("Standard")]
+    [InlineData("Bubblegum")]
+    [InlineData("DarkPro")]
+    [InlineData("Editor")]
+    [InlineData("ForestGlade")]
+    [InlineData("Hazard")]
+    [InlineData("Meadow")]
+    [InlineData("Neon")]
+    [InlineData("Retro95")]
+    public void AddForms_NamesOnlyDefaultComponentsTheProjectHas(string theme)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        tree.Dialogs.AnswerNext<AddFormsViewModel>(dialog =>
+        {
+            dialog.ThemeSelection.AvailableThemes.ShouldContain(theme);
+            dialog.ThemeSelection.SelectedTheme = theme;
+            dialog.IsIncludeDemoScreenGum = false;
+            return true;
+        });
+
+        tree.PickMainMenu("Content", "Add Forms Components");
+        GumProjectSave project = WaitForTheImportsReload(tree);
+
+        project.Behaviors.ShouldNotBeEmpty();
+        project.Behaviors
+            .Where(behavior => !string.IsNullOrEmpty(behavior.DefaultImplementation)
+                && project.Components.All(component => component.Name != behavior.DefaultImplementation))
+            .Select(behavior => $"{behavior.Name}: {behavior.DefaultImplementation}")
+            .ShouldBeEmpty();
+    }
+
     [AvaloniaFact]
     public void AddForms_IntoAJsonProject_WritesTheThemeInTheProjectsFormat()
     {
