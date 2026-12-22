@@ -19,8 +19,8 @@ public interface IInstanceRemovalLogic
 
     /// <summary>
     /// Removes <paramref name="instance"/>, its events and every variable in <paramref name="element"/> that sets
-    /// or names it, plus the values other elements set on the variables the element exposes from it. Returns those
-    /// values from other elements.
+    /// or names it, plus the values other elements set on the variables the element exposes from it and the values
+    /// they store on it through their own instances. Returns those values from other elements.
     /// </summary>
     IReadOnlyList<RemovedVariable> RemoveInstance(InstanceSave instance, ElementSave element);
 
@@ -52,11 +52,28 @@ public class InstanceRemovalLogic : IInstanceRemovalLogic
     public IReadOnlyList<RemovedVariable> RemoveInstance(InstanceSave instance, ElementSave element)
     {
         // Must run before the instance's exposed variables are removed below.
-        IReadOnlyList<RemovedVariable> removedOverrides = RemoveValuesSetOnExposedVariablesOf(instance, element);
+        List<RemovedVariable> removed = new List<RemovedVariable>(RemoveValuesSetOnExposedVariablesOf(instance, element));
+        removed.AddRange(RemoveValuesSetThroughOtherInstances(instance, element));
         element.Instances.Remove(instance);
         element.Events.RemoveAll(item => item.GetSourceObject() == instance.Name);
         RemoveReferencesToInstance(instance, element);
-        return removedOverrides;
+        return removed;
+    }
+
+    /// <summary>
+    /// Values other elements store on the instance through their own instances, such as Outer1.Inner.Pic.X for Pic,
+    /// set a variable on nothing once it is gone.
+    /// </summary>
+    private IReadOnlyList<RemovedVariable> RemoveValuesSetThroughOtherInstances(InstanceSave instance, ElementSave element)
+    {
+        List<RemovedVariable> removed = new List<RemovedVariable>();
+        InstanceReferences references = _referenceFinder.GetReferencesToInstance(element, instance, instance.Name);
+        foreach (InstancePathReference reference in references.PathReferences.Where(item => !item.IsInValue))
+        {
+            reference.State.Variables.Remove(reference.Variable);
+            removed.Add(new RemovedVariable(reference.Container, reference.State, reference.Variable));
+        }
+        return removed;
     }
 
     /// <summary>
