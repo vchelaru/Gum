@@ -381,7 +381,20 @@ public class AutoSaveOffImportScenarioTests
         grid.Dialogs.Messages.ShouldAllBe(message => message.StartsWith("Add Forms works from the saved files"));
     }
 
-    // Alpha is overwritten and Fresh added before the read-only Button stops the import, which never gets to Last.
+    // A save deletes the file and writes it again. Windows refuses that for a read-only file, other systems for a
+    // file in a read-only folder.
+    private static void SetReplaceable(string file, bool isReplaceable)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            File.SetAttributes(file, isReplaceable ? FileAttributes.Normal : FileAttributes.ReadOnly);
+            return;
+        }
+        UnixFileMode readOnly = UnixFileMode.UserRead | UnixFileMode.UserExecute;
+        File.SetUnixFileMode(Path.GetDirectoryName(file)!, isReplaceable ? readOnly | UnixFileMode.UserWrite : readOnly);
+    }
+
+    // Alpha is overwritten and Fresh added before the unwritable Button stops the import, which never gets to Last.
     [AvaloniaTheory]
     [InlineData(true)]
     [InlineData(false)]
@@ -389,11 +402,11 @@ public class AutoSaveOffImportScenarioTests
     {
         using VariableGridHarness grid = new VariableGridHarness();
         AddComponent(grid, "Alpha", 100);
-        AddComponent(grid, "Button", 100);
+        AddComponent(grid, "Locked/Button", 100);
         using SourceCopy source = await SourceCopy.Create(grid.Project);
         using AutoSaveScope autoSave = new AutoSaveScope(isAutoSaveOn);
         ComponentSave alpha = source.Project.GetComponentSave("Alpha")!;
-        ComponentSave button = source.Project.GetComponentSave("Button")!;
+        ComponentSave button = source.Project.GetComponentSave("Locked/Button")!;
         alpha.DefaultState!.SetValue("Width", 300f, "float");
         button.DefaultState!.SetValue("Width", 300f, "float");
         ComponentSave fresh = NewComponent("Fresh");
@@ -401,16 +414,16 @@ public class AutoSaveOffImportScenarioTests
         fresh.DefaultState!.SetValue("Picture.SourceFile", "fresh.png", "string");
         source.WriteFile("fresh.png", "picture");
         ImportSelections selections = new ImportSelections { DirectComponents = { alpha, fresh, button, NewComponent("Last") } };
-        string readOnlyFile = Path.Combine(grid.Project.ProjectFolder, "Components", "Button.gucx");
+        string buttonFile = Path.Combine(grid.Project.ProjectFolder, "Components", "Locked", "Button.gucx");
         ImportFailedException failure;
-        File.SetAttributes(readOnlyFile, FileAttributes.ReadOnly);
+        SetReplaceable(buttonFile, false);
         try
         {
             failure = await Should.ThrowAsync<ImportFailedException>(() => source.Import(selections));
         }
         finally
         {
-            File.SetAttributes(readOnlyFile, FileAttributes.Normal);
+            SetReplaceable(buttonFile, true);
         }
         bool isUnsavedAfterFailure = HasUnsaved();
         string savedProject = File.ReadAllText(grid.Project.ProjectFilePath);
@@ -422,15 +435,15 @@ public class AutoSaveOffImportScenarioTests
             () => isUnsavedAfterFailure.ShouldBeFalse(),
             () => File.Exists(Path.Combine(grid.Project.ProjectFolder, "fresh.png")).ShouldBeTrue(),
             () => Width(Component("Alpha")).ShouldBe(300f),
-            () => Width(Component("Button")).ShouldBe(100f),
+            () => Width(Component("Locked/Button")).ShouldBe(100f),
             () => failure.Message.ShouldContain("Alpha.gucx"),
             () => failure.Message.ShouldContain("Fresh.gucx"),
-            () => failure.Message.ShouldEndWith("\nNot imported:\nButton\nLast"),
+            () => failure.Message.ShouldEndWith("\nNot imported:\nLocked/Button\nLast"),
             () => grid.Dialogs.Messages.ShouldBeEmpty());
 
         // The same import again, now that Button can be written, finishes the job.
         await source.Import(selections);
-        Width(Component("Button")).ShouldBe(300f);
+        Width(Component("Locked/Button")).ShouldBe(300f);
         Project.GetComponentSave("Last").ShouldNotBeNull();
     }
 
