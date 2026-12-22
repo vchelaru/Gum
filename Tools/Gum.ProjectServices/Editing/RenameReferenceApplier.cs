@@ -85,7 +85,8 @@ public interface IRenameReferenceApplier
 
     /// <summary>
     /// Renames a custom variable or an exposed name in one element's states. Returns whether anything changed. With
-    /// <paramref name="type"/> different from the variable's, the variable takes the type and loses its value.
+    /// <paramref name="type"/> different from the variable's, the variable takes the type and loses its value, unless both
+    /// are unit types: then it keeps its own type and value.
     /// </summary>
     bool RenameVariableInElement(ElementSave element, string oldName, string newName, string type, bool renameExposedName);
 
@@ -473,7 +474,7 @@ public class RenameReferenceApplier : IRenameReferenceApplier
                     (variable.ExposedAsName == oldName && renameExposedName))
                 {
                     variable.Name = newName;
-                    if (variable.Type != type)
+                    if (variable.Type != type && !UnitVariableTypes.AreUnitTypes(variable.Type, type))
                     {
                         variable.Type = type;
                         variable.Value = null;

@@ -228,7 +228,7 @@ public class ElementDescriptionService : IElementDescriptionService
         if (type == typeof(PositionUnitType))
         {
             return Enum.GetValues<PositionUnitType>()
-                .Where(unit => !UnitAxis.IsOtherAxis(typeElement, variable.Name, unit))
+                .Where(unit => UnitAxis.CanSet(typeElement, variable.Name, unit))
                 .Select(unit => unit.ToString())
                 .ToList();
         }

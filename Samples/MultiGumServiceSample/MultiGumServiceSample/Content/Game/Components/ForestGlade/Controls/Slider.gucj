@@ -130,7 +130,7 @@
         },
         {
           "Name": "TrackFill.GradientX1Units",
-          "Type": "GeneralUnitType",
+          "Type": "PositionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
         },
@@ -142,9 +142,9 @@
         },
         {
           "Name": "TrackFill.GradientX2Units",
-          "Type": "GeneralUnitType",
+          "Type": "PositionUnitType",
           "SetsValue": true,
-          "ValueAsInt": 1
+          "ValueAsInt": 4
         },
         {
           "Name": "TrackFill.GradientY1",
@@ -154,9 +154,9 @@
         },
         {
           "Name": "TrackFill.GradientY1Units",
-          "Type": "GeneralUnitType",
+          "Type": "PositionUnitType",
           "SetsValue": true,
-          "ValueAsInt": 2
+          "ValueAsInt": 7
         },
         {
           "Name": "TrackFill.GradientY2",
@@ -166,9 +166,9 @@
         },
         {
           "Name": "TrackFill.GradientY2Units",
-          "Type": "GeneralUnitType",
+          "Type": "PositionUnitType",
           "SetsValue": true,
-          "ValueAsInt": 2
+          "ValueAsInt": 7
         },
         {
           "Name": "TrackFill.Green2",

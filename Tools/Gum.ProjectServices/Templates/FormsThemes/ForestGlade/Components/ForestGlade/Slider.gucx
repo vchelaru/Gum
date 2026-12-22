@@ -61,26 +61,26 @@
     <Variable Type="float" Name="TrackFill.GradientX1" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>
     </Variable>
-    <Variable Type="GeneralUnitType" Name="TrackFill.GradientX1Units" SetsValue="true">
+    <Variable Type="PositionUnitType" Name="TrackFill.GradientX1Units" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>
     </Variable>
     <Variable Type="float" Name="TrackFill.GradientX2" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>
     </Variable>
-    <Variable Type="GeneralUnitType" Name="TrackFill.GradientX2Units" SetsValue="true">
-      <Value xsi:type="xsd:int">1</Value>
+    <Variable Type="PositionUnitType" Name="TrackFill.GradientX2Units" SetsValue="true">
+      <Value xsi:type="xsd:int">4</Value>
     </Variable>
     <Variable Type="float" Name="TrackFill.GradientY1" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>
     </Variable>
-    <Variable Type="GeneralUnitType" Name="TrackFill.GradientY1Units" SetsValue="true">
-      <Value xsi:type="xsd:int">2</Value>
+    <Variable Type="PositionUnitType" Name="TrackFill.GradientY1Units" SetsValue="true">
+      <Value xsi:type="xsd:int">7</Value>
     </Variable>
     <Variable Type="float" Name="TrackFill.GradientY2" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>
     </Variable>
-    <Variable Type="GeneralUnitType" Name="TrackFill.GradientY2Units" SetsValue="true">
-      <Value xsi:type="xsd:int">2</Value>
+    <Variable Type="PositionUnitType" Name="TrackFill.GradientY2Units" SetsValue="true">
+      <Value xsi:type="xsd:int">7</Value>
     </Variable>
     <Variable Type="int" Name="TrackFill.Green2" SetsValue="true">
       <Value xsi:type="xsd:int">255</Value>
