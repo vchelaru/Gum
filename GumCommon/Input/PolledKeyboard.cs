@@ -98,6 +98,10 @@ public abstract class PolledKeyboard : IInputReceiverKeyboard, IDisposable
     /// </summary>
     protected void AppendTypedText(char character)
     {
+        if (_isTextInputStopped)
+        {
+            return;
+        }
         if (character > LastIgnoredControlCharacter)
         {
             _charsTyped.Append(character);
@@ -105,6 +109,25 @@ public abstract class PolledKeyboard : IInputReceiverKeyboard, IDisposable
     }
 
     private const char LastIgnoredControlCharacter = (char)29;
+
+    private bool _isTextInputStopped;
+
+    /// <summary>
+    /// Set by <c>FormsUtilities.SetKeyboard</c> while this keyboard is replaced: host text is dropped instead
+    /// of buffered until the keyboard is installed again (#9438). Setting it discards text already buffered.
+    /// </summary>
+    internal bool IsTextInputStopped
+    {
+        get => _isTextInputStopped;
+        set
+        {
+            _isTextInputStopped = value;
+            if (value)
+            {
+                _charsTyped.Clear();
+            }
+        }
+    }
 
     /// <summary>
     /// Returns true if either the left or right shift key is currently pressed down.

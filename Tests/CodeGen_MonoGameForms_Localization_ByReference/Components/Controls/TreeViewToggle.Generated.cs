@@ -89,7 +89,7 @@ partial class TreeViewToggle : global::Gum.Forms.Controls.ToggleButton
                 }
                 else
                 {
-                    var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "ToggleCategory");
+                    var category = global::Gum.DataTypes.ElementSaveExtensionMethods.GetStateSaveCategoryRecursively((global::Gum.DataTypes.ElementSave)this.Visual.Tag, @"ToggleCategory");
                     foreach (var state in category.States)
                     {
                         if (state.Name == stateName)

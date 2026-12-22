@@ -5569,13 +5569,13 @@ public class CodeGenerator
             stringBuilder.AppendLine(ToTabs(tabCount) + "{");
             tabCount++;
 
-            string tagCategories = "((global::Gum.DataTypes.ElementSave)this.Tag).Categories";
-            if (codeProjectSettings.OutputLibrary == OutputLibrary.GumForms)
-            {
-                tagCategories = "((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories";
-            }
+            string tagElement = codeProjectSettings.OutputLibrary == OutputLibrary.GumForms
+                ? "(global::Gum.DataTypes.ElementSave)this.Visual.Tag"
+                : "(global::Gum.DataTypes.ElementSave)this.Tag";
 
-            stringBuilder.AppendLine(ToTabs(tabCount) + $"var category = {tagCategories}.FirstOrDefault(item => item.Name == \"{category}\");");
+            // Tag is the most derived element, so a category defined on a base is found through the BaseType chain (#9439).
+            stringBuilder.AppendLine(ToTabs(tabCount) +
+                $"var category = global::Gum.DataTypes.ElementSaveExtensionMethods.GetStateSaveCategoryRecursively({tagElement}, {ToStringLiteral(category.Name)});");
             // A loop, not a lambda: a lambda capturing stateName would allocate its closure on every set.
             stringBuilder.AppendLine(ToTabs(tabCount) + "foreach (var state in category.States)");
             stringBuilder.AppendLine(ToTabs(tabCount) + "{");
