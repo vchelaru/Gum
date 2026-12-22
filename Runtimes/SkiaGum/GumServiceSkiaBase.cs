@@ -876,6 +876,8 @@ public abstract class GumServiceSkiaBase : IGumService
             SystemManagers.Default.Renderer.NotifyHostFrameAdvanced();
         }
 
+        GraphicalUiElement.EndAbandonedLayoutSuspension();
+
         _windowFit?.PollAndApplyFit();
 
         // Like the MonoGame and raylib Update: a game that zooms changes the canvas size after Initialize,
