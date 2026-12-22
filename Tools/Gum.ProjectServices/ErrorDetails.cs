@@ -330,7 +330,7 @@ public class OrphanCodeFileDetails : ErrorDetails
 /// <summary>GUM0050: a visible Sprite or NineSlice that has no texture.</summary>
 public class MissingTextureDetails : ErrorDetails
 {
-    /// <summary>The instance with no texture, or null when it is the element itself (a component deriving from Sprite or NineSlice).</summary>
+    /// <summary>The instance with no texture (a dotted path such as <c>Row1.Icon</c> when it is inside a component instance), or null when it is the element itself (a component deriving from Sprite or NineSlice).</summary>
     public string? InstanceName { get; set; }
 
     /// <summary>The standard type it draws as: <c>Sprite</c> or <c>NineSlice</c>.</summary>
