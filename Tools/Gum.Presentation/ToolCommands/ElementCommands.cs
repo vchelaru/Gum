@@ -238,6 +238,17 @@ public class ElementCommands : IElementCommands
 
     public bool MoveSelectedObjectsBy(float xToMoveBy, float yToMoveBy)
     {
+        bool hasMovedOnCanvas = MoveSelectedObjectsOnCanvasBy(xToMoveBy, yToMoveBy);
+        return MoveSelectedInstancesOffCanvasBy(xToMoveBy, yToMoveBy) || hasMovedOnCanvas;
+    }
+
+    /// <inheritdoc/>
+    public bool MoveSelectedInstancesOffCanvasBy(float xToMoveBy, float yToMoveBy) =>
+        MoveInstancesBy(xToMoveBy, yToMoveBy, _selectedState.GetSelectedInstancesOffCanvas());
+
+    /// <inheritdoc/>
+    public bool MoveSelectedObjectsOnCanvasBy(float xToMoveBy, float yToMoveBy)
+    {
         using IDisposable unsnapped = _wireframeObjectManager.LayoutWithoutSnapping();
         bool hasChangeOccurred = false;
         // This can get called either by
@@ -275,26 +286,42 @@ public class ElementCommands : IElementCommands
         }
         else
         {
-            var selectedInstances = _selectedState.SelectedInstances;
+            List<InstanceSave> offCanvas = _selectedState.GetSelectedInstancesOffCanvas();
+            return MoveInstancesBy(xToMoveBy, yToMoveBy, _selectedState.SelectedInstances.Except(offCanvas).ToList());
+        }
 
-            foreach (InstanceSave instance in selectedInstances)
+        if (hasChangeOccurred)
+        {
+            _guiCommands.RefreshVariableValues();
+        }
+
+        return hasChangeOccurred;
+    }
+
+    private bool MoveInstancesBy(float xToMoveBy, float yToMoveBy, List<InstanceSave> instances)
+    {
+        using IDisposable unsnapped = _wireframeObjectManager.LayoutWithoutSnapping();
+        using OffCanvasElements offCanvas = new OffCanvasElements(_pluginManager);
+        bool hasChangeOccurred = false;
+
+        foreach (InstanceSave instance in instances)
+        {
+            // A behavior's instance has no element to move it in.
+            if (instance.Locked || _selectedState.GetOwnerOf(instance) == null || ShouldSkipDraggingMovementOn(instance))
             {
-                bool shouldSkip = instance.Locked || ShouldSkipDraggingMovementOn(instance);
+                continue;
+            }
 
-                if (!shouldSkip)
-                {
-                    // This could prevent a double-layout by locking layout until all values have been set
-                    if (xToMoveBy != 0)
-                    {
-                        hasChangeOccurred = true;
-                        float value = ModifyVariable("X", xToMoveBy, instance);
-                    }
-                    if (yToMoveBy != 0)
-                    {
-                        hasChangeOccurred = true;
-                        float value = ModifyVariable("Y", yToMoveBy, instance);
-                    }
-                }
+            // This could prevent a double-layout by locking layout until all values have been set
+            if (xToMoveBy != 0)
+            {
+                hasChangeOccurred = true;
+                ModifyVariable("X", xToMoveBy, instance, offCanvas);
+            }
+            if (yToMoveBy != 0)
+            {
+                hasChangeOccurred = true;
+                ModifyVariable("Y", yToMoveBy, instance, offCanvas);
             }
         }
 
@@ -308,6 +335,13 @@ public class ElementCommands : IElementCommands
 
     public bool ShouldSkipDraggingMovementOn(InstanceSave instanceSave)
     {
+        // The canvas shows no representation of another element's instance, so its Parent variable tells.
+        if (instanceSave.ParentContainer is { } owner && owner != _selectedState.SelectedElement)
+        {
+            string? parentPath = owner.DefaultState?.GetValueRecursive(instanceSave.Name + ".Parent") as string;
+            return owner.GetInstance(parentPath?.Split('.')[0]) is { } parent && _selectedState.SelectedInstances.Contains(parent);
+        }
+
         // A behavior's instances have no element and no representation to be attached to.
         if (_selectedState.SelectedElement is not { } selectedElement)
         {
@@ -345,16 +379,27 @@ public class ElementCommands : IElementCommands
 
     public float ModifyVariable(string baseVariableName, float modificationAmount, InstanceSave instanceSave)
     {
+        using OffCanvasElements offCanvas = new OffCanvasElements(_pluginManager);
+        return ModifyVariable(baseVariableName, modificationAmount, instanceSave, offCanvas);
+    }
+
+    // The value goes in the instance's own element, which need not be the selected one.
+    private float ModifyVariable(string baseVariableName, float modificationAmount, InstanceSave instanceSave, OffCanvasElements offCanvas)
+    {
         using IDisposable unsnapped = _wireframeObjectManager.LayoutWithoutSnapping();
         GetCurrentValueForVariable(baseVariableName, instanceSave, out string nameWithInstance, out object? currentValueAsObject);
 
         // A value is only found while a state, and so its element, is selected. A custom state
         // (animation preview) is not edited.
         if (_selectedState.CustomCurrentStateSave == null && currentValueAsObject != null &&
-            _selectedState.SelectedStateSave is { } selectedStateSave &&
-            _selectedState.SelectedElement is { } selectedElement)
+            _selectedState.GetOwnerOf(instanceSave) is { } element &&
+            _selectedState.GetStateFor(element) is { } stateSave)
         {
-            var graphicalUiElement = _wireframeObjectManager.GetRepresentation(instanceSave, null);
+            bool isOnCanvas = element == _selectedState.SelectedElement;
+            GraphicalUiElement? graphicalUiElement = isOnCanvas
+                ? _wireframeObjectManager.GetRepresentation(instanceSave, null)
+                : offCanvas.GetRepresentation(instanceSave);
+            GraphicalUiElement? rootGue = isOnCanvas ? _wireframeObjectManager.RootGue : offCanvas.GetRoot(element);
 
             float currentValue = (float)currentValueAsObject;
 
@@ -371,10 +416,11 @@ public class ElementCommands : IElementCommands
                 graphicalUiElement != null)
             {
                 return ModifyRatioVariable(baseVariableName, modificationAmount, instanceSave,
-                    graphicalUiElement, currentValue, nameWithInstance, selectedStateSave, selectedElement);
+                    graphicalUiElement, currentValue, nameWithInstance, stateSave, element, rootGue);
             }
 
-            modificationAmount = ConvertAmountToPixelAccordingToUnitType(baseVariableName, modificationAmount, unitsVariableAsObject);
+            modificationAmount = ConvertAmountToPixelAccordingToUnitType(baseVariableName, modificationAmount, unitsVariableAsObject,
+                graphicalUiElement);
 
             if (float.IsPositiveInfinity(modificationAmount))
             {
@@ -387,7 +433,7 @@ public class ElementCommands : IElementCommands
             }
 
             float newValue = currentValue + modificationAmount;
-            selectedStateSave.SetValue(nameWithInstance, newValue, instanceSave, "float");
+            stateSave.SetValue(nameWithInstance, newValue, instanceSave, "float");
 
             // Push the dragged instance's own new value onto its live GUE *before* resolving
             // references, so a sibling reference reading a runtime-computed identifier such as
@@ -395,14 +441,11 @@ public class ElementCommands : IElementCommands
             // tick's position rather than the previous one.
             graphicalUiElement?.SetProperty(baseVariableName, newValue);
 
-            var rootGue = _wireframeObjectManager.RootGue;
-            ElementSaveExtensions.ApplyVariableReferences(selectedElement, selectedStateSave, rootGue);
+            ElementSaveExtensions.ApplyVariableReferences(element, stateSave, rootGue);
 
-            rootGue?.ApplyVariableReferences(selectedStateSave);
+            rootGue?.ApplyVariableReferences(stateSave);
 
-            _variableInCategoryPropagationLogic.PropagateVariablesInCategory(nameWithInstance,
-                selectedElement, _selectedState.SelectedStateCategorySave);
-
+            PropagateInCategory(nameWithInstance, element);
 
             return newValue;
         }
@@ -421,7 +464,7 @@ public class ElementCommands : IElementCommands
     /// </summary>
     private float ModifyRatioVariable(string baseVariableName, float modificationAmount, InstanceSave instanceSave,
         GraphicalUiElement graphicalUiElement, float currentValue, string nameWithInstance,
-        StateSave selectedStateSave, ElementSave selectedElement)
+        StateSave stateSave, ElementSave element, GraphicalUiElement? rootGue)
     {
         var ratioSiblings = (graphicalUiElement.Parent?.Children ?? Enumerable.Empty<GraphicalUiElement>())
             .Where(child => child != graphicalUiElement && child.Tag is InstanceSave)
@@ -436,7 +479,7 @@ public class ElementCommands : IElementCommands
         RatioResizeCalculator.ApplyResize(currentValue, currentPixelSize, modificationAmount, siblingCurrentRatios,
             out float newValue, out float[] siblingNewRatios);
 
-        selectedStateSave.SetValue(nameWithInstance, newValue, instanceSave, "float");
+        stateSave.SetValue(nameWithInstance, newValue, instanceSave, "float");
         graphicalUiElement.SetProperty(baseVariableName, newValue);
 
         for (int i = 0; i < ratioSiblings.Count; i++)
@@ -444,27 +487,35 @@ public class ElementCommands : IElementCommands
             InstanceSave siblingInstance = (InstanceSave)ratioSiblings[i].Tag!;
             string siblingNameWithInstance = siblingInstance.Name + "." + baseVariableName;
 
-            selectedStateSave.SetValue(siblingNameWithInstance, siblingNewRatios[i], siblingInstance, "float");
+            stateSave.SetValue(siblingNameWithInstance, siblingNewRatios[i], siblingInstance, "float");
             ratioSiblings[i].SetProperty(baseVariableName, siblingNewRatios[i]);
         }
 
-        var rootGue = _wireframeObjectManager.RootGue;
-        ElementSaveExtensions.ApplyVariableReferences(selectedElement, selectedStateSave, rootGue);
+        ElementSaveExtensions.ApplyVariableReferences(element, stateSave, rootGue);
 
-        rootGue?.ApplyVariableReferences(selectedStateSave);
+        rootGue?.ApplyVariableReferences(stateSave);
 
-        _variableInCategoryPropagationLogic.PropagateVariablesInCategory(nameWithInstance,
-            selectedElement, _selectedState.SelectedStateCategorySave);
+        PropagateInCategory(nameWithInstance, element);
 
         for (int i = 0; i < ratioSiblings.Count; i++)
         {
             InstanceSave siblingInstance = (InstanceSave)ratioSiblings[i].Tag!;
-            _variableInCategoryPropagationLogic.PropagateVariablesInCategory(siblingInstance.Name + "." + baseVariableName,
-                selectedElement, _selectedState.SelectedStateCategorySave);
+            PropagateInCategory(siblingInstance.Name + "." + baseVariableName, element);
         }
 
         return newValue;
     }
+
+    // The selected category belongs to the selected element; another element is edited in its default state.
+    private void PropagateInCategory(string variableName, ElementSave element)
+    {
+        if (element == _selectedState.SelectedElement)
+        {
+            _variableInCategoryPropagationLogic.PropagateVariablesInCategory(variableName, element,
+                _selectedState.SelectedStateCategorySave);
+        }
+    }
+
 
     public float ModifyVariable(string baseVariableName, float modificationAmount, ElementSave elementSave)
     {
@@ -481,7 +532,8 @@ public class ElementCommands : IElementCommands
         string unitsVariableName = baseVariableName + "Units";
         GetCurrentValueForVariable(unitsVariableName, null, out _, out object? unitsVariableAsObject);
 
-        modificationAmount = ConvertAmountToPixelAccordingToUnitType(baseVariableName, modificationAmount, unitsVariableAsObject);
+        modificationAmount = ConvertAmountToPixelAccordingToUnitType(baseVariableName, modificationAmount, unitsVariableAsObject,
+            _wireframeObjectManager.GetRepresentation(elementSave));
 
         float newValue = currentValue + modificationAmount;
         selectedStateSave.SetValue(baseVariableName, newValue, null, "float");
@@ -521,23 +573,19 @@ public class ElementCommands : IElementCommands
 
         currentValue = null;
 
-        if (_selectedState.SelectedStateSave != null)
+        StateSave? stateSave = _selectedState.SelectedStateSave;
+        if (instanceSave != null)
         {
-            if (instanceSave != null)
-            {
-                nameWithInstance = instanceSave.Name + "." + baseVariableName;
-                currentValue = _selectedState.SelectedStateSave.GetValueRecursive(nameWithInstance);
-            }
-            else
-            {
-                currentValue = _selectedState.SelectedStateSave.GetValueRecursive(nameWithInstance);
-            }
+            nameWithInstance = instanceSave.Name + "." + baseVariableName;
+            stateSave = _selectedState.GetOwnerOf(instanceSave) is { } owner ? _selectedState.GetStateFor(owner) : null;
         }
+        currentValue = stateSave?.GetValueRecursive(nameWithInstance);
 
         return currentValue;
     }
 
-    private float ConvertAmountToPixelAccordingToUnitType(string baseVariableName, float amount, object? unitsVariableAsObject)
+    private float ConvertAmountToPixelAccordingToUnitType(string baseVariableName, float amount, object? unitsVariableAsObject,
+        GraphicalUiElement? ipso)
     {
         if (unitsVariableAsObject is DimensionUnitType.AbsoluteMultipliedByFontScale)
         {
@@ -583,8 +631,11 @@ public class ElementCommands : IElementCommands
             float outY;
 
 
-            // Only reached while dragging or nudging a selected object, which has a representation.
-            var ipso = _wireframeObjectManager.GetSelectedRepresentation()!;
+            // Nothing can be measured for an object without a visual, such as one whose type is missing.
+            if (ipso == null)
+            {
+                return 0;
+            }
             var project = _projectManager.GetLoadedProject();
             ipso.GetFileWidthAndHeightOrDefault(out fileWidth, out fileHeight);
             ipso.GetParentWidthAndHeight(

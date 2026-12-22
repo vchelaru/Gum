@@ -660,8 +660,8 @@ public class SetVariableLogic : ISetVariableLogic
             if (UnitConverter.TryConvertToGeneralUnit(oldValueAsObject, out oldValue))
             {
                 using IDisposable unsnapped = _wireframeObjectManager.LayoutWithoutSnapping();
-                using OffCanvasRepresentation? offCanvas = BuildIfNotOnCanvas(parentElement, instance, stateSave, changedMember, oldValueAsObject);
-                IRenderableIpso? currentIpso = offCanvas?.Representation ?? GetCanvasRepresentation(parentElement, instance);
+                using OffCanvasElements? offCanvas = BuildIfNotOnCanvas(parentElement, instance, stateSave, changedMember, oldValueAsObject);
+                IRenderableIpso? currentIpso = (instance == null ? null : offCanvas?.GetRepresentation(instance)) ?? GetCanvasRepresentation(parentElement, instance);
 
                 // ObjectFinder holds the same project as _projectState, checked non-null above.
                 GumProjectSave project = ObjectFinder.Self.GumProjectSave!;
@@ -748,7 +748,7 @@ public class SetVariableLogic : ISetVariableLogic
     /// element, with the changed variable at its old value as on the canvas. Null when the canvas shows the
     /// element, or when nothing can build it.
     /// </summary>
-    private OffCanvasRepresentation? BuildIfNotOnCanvas(ElementSave element, InstanceSave? instance, StateSave stateSave,
+    private OffCanvasElements? BuildIfNotOnCanvas(ElementSave element, InstanceSave? instance, StateSave stateSave,
         string changedMember, object? oldValue)
     {
         if (instance == null || element == _selectedState.SelectedElement ||
@@ -761,32 +761,14 @@ public class SetVariableLogic : ISetVariableLogic
         variable.Value = oldValue;
         try
         {
-            if (_pluginManager.CreateGraphicalUiElement(element) is not { } root)
-            {
-                return null;
-            }
-            root.UpdateLayout();
-            return new OffCanvasRepresentation(root, instance);
+            OffCanvasElements offCanvas = new OffCanvasElements(_pluginManager);
+            offCanvas.GetRoot(element);
+            return offCanvas;
         }
         finally
         {
             variable.Value = newValue;
         }
-    }
-
-    private sealed class OffCanvasRepresentation : IDisposable
-    {
-        private readonly GraphicalUiElement _root;
-
-        public OffCanvasRepresentation(GraphicalUiElement root, InstanceSave instance)
-        {
-            _root = root;
-            Representation = root.ContainedElements.FirstOrDefault(item => item.Tag == instance);
-        }
-
-        public GraphicalUiElement? Representation { get; }
-
-        public void Dispose() => _root.RemoveFromManagers();
     }
 
     private GeneralResponse ReactIfChangedMemberIsSourceFile(ElementSave parentElement, InstanceSave? instance, StateSave? stateSave, string changedMember, object? oldValue)

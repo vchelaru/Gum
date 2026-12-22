@@ -1,9 +1,9 @@
 using Gum.DataTypes;
-using Gum.Managers;
+using Gum.DataTypes.Variables;
+using Gum.Logic;
 using Gum.Plugins.BaseClasses;
 using Gum.ToolStates;
 using System.ComponentModel.Composition;
-using System.Linq;
 
 namespace Gum.Plugins.ParentPlugin
 {
@@ -11,11 +11,13 @@ namespace Gum.Plugins.ParentPlugin
     public class MainParentPlugin : CorePriorityPlugin
     {
         private readonly ISelectedState _selectedState;
+        private readonly ContainedTypeRule _containedTypeRule;
 
         [ImportingConstructor]
         public MainParentPlugin(ISelectedState selectedState)
         {
             _selectedState = selectedState;
+            _containedTypeRule = new ContainedTypeRule();
         }
         
         public override void StartUp()
@@ -36,44 +38,18 @@ namespace Gum.Plugins.ParentPlugin
             var currentState = _selectedState.GetStateFor(container) ??
                 // Only a category is selected, so no state is:
                 container.GetDefaultStateOrThrow();
-            var newParentName = currentState.GetValueOrDefault<string>($"{instance.Name}.Parent");
-            InstanceSave? newParent = null;
-            if (!string.IsNullOrEmpty(newParentName))
+            string parentVariable = $"{instance.Name}.Parent";
+            string? newParentName = currentState.GetValueRecursive(parentVariable) as string;
+
+            if (_containedTypeRule.GetWhyCannotContain(container, currentState, newParentName, instance.Name, instance.BaseType) is { } whyNot)
             {
-                newParent = container.GetInstance(newParentName);
-            }
+                // Parent is often written in the default state while another state is selected.
+                StateSave stateWithParent = currentState.GetVariableSave(parentVariable) != null
+                    ? currentState
+                    : container.GetDefaultStateOrThrow();
+                stateWithParent.SetValue(parentVariable, oldValue, "string");
 
-            if (newParent != null)
-            {
-                var typeRestriction = currentState.GetValueOrDefault<string>($"{newParent.Name}.ContainedType");
-
-                if (!string.IsNullOrEmpty(typeRestriction))
-                {
-                    // this is allowed only if the child inherits from this type
-                    var doTypesMatchExactly = typeRestriction == instance.BaseType;
-                    var doTypesMatchConsideringInheritance = false;
-                    if (!doTypesMatchExactly)
-                    {
-                        var element = ObjectFinder.Self.GetElementSave(typeRestriction);
-                        if (element != null)
-                        {
-                            var typesInheritingFromRestriction = ObjectFinder.Self.GetElementsInheritingFrom(element);
-
-                            doTypesMatchConsideringInheritance = typesInheritingFromRestriction.Any(item => item.Name == typeRestriction);
-                        }
-                    }
-
-                    var shouldRevert = doTypesMatchExactly == false && doTypesMatchConsideringInheritance == false;
-
-                    if(shouldRevert)
-                    {
-                        // This container can't support this value
-                        currentState.SetValue($"{instance.Name}.Parent", oldValue, "string");
-
-                        _guiCommands.PrintOutput(
-                            $"The instance \"{newParent.Name}\" has a type restriction of {typeRestriction} so \"{instance.Name}\" cannot be added as a child.");
-                    }
-                }
+                _guiCommands.PrintOutput(whyNot);
             }
         }
     }

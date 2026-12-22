@@ -1,5 +1,7 @@
 ﻿using System;
 using Gum.DataTypes;
+using Gum.DataTypes.Variables;
+using Gum.Diagnostics;
 using Gum.Managers;
 using Gum.ToolStates;
 using Gum.Commands;
@@ -70,12 +72,6 @@ public class CommonControlLogic
     /// </summary>
     private void SetAndCallReact(string unqualified, object value, string typeName, Func<InstanceSave, bool>? instanceFilter)
     {
-        // The Alignment tab is only shown while a state is selected.
-        if (_selectedState.SelectedStateSave is not { } state)
-        {
-            return;
-        }
-
         bool handledByInstance = false;
         foreach(var instance in _selectedState.SelectedInstances)
         {
@@ -86,39 +82,52 @@ public class CommonControlLogic
             {
                 continue;
             }
-            string GetVariablePrefix()
+            // The selection can hold instances of several elements; a behavior's instance has none, so no layout.
+            if (_selectedState.GetOwnerOf(instance) is { } owner && _selectedState.GetStateFor(owner) is { } ownerState)
             {
-                string prefixInternal = "";
-                if (instance != null)
-                {
-                    prefixInternal = instance.Name + ".";
-                }
-                return prefixInternal;
+                Write(owner, instance, ownerState, unqualified, value, typeName);
             }
-            string prefix = GetVariablePrefix();
-
-            var oldValue = state.GetValue(prefix + unqualified);
-            state.SetValue(prefix + unqualified, value, typeName);
-
-            // do this so the SetVariableLogic doesn't attempt to hold the object in-place which causes all kinds of weirdness
-            RecordSetVariablePersistPositions();
-            _setVariableLogic.ReactToPropertyValueChanged(unqualified, oldValue, _selectedState.SelectedElement, instance, state, refresh: false);
-            ResumeSetVariablePersistOptions();
+            else if (ToolLog.IsEnabled)
+            {
+                ToolLog.Write("edit.align", detail: $"skipped {instance.Name}: a behavior's instance has no {unqualified}");
+            }
         }
 
         if(!handledByInstance && instanceFilter == null)
         {
-            if (_selectedState.SelectedComponent != null || _selectedState.SelectedStandardElement != null)
+            ElementSave? element = _selectedState.SelectedComponent ?? (ElementSave?)_selectedState.SelectedStandardElement;
+            // The Alignment tab is only shown while a state is selected.
+            if (element != null && _selectedState.SelectedStateSave is { } state)
             {
-                var oldValue = state.GetValue(unqualified);
-                state.SetValue(unqualified, value, typeName);
-
-                // do this so the SetVariableLogic doesn't attempt to hold the object in-place which causes all kinds of weirdness
-                RecordSetVariablePersistPositions();
-                _setVariableLogic.ReactToPropertyValueChanged(unqualified, oldValue, _selectedState.SelectedElement, null, state, refresh: false);
-                ResumeSetVariablePersistOptions();
+                Write(element, instance: null, state, unqualified, value, typeName);
             }
         }
+    }
+
+    private void Write(ElementSave element, InstanceSave? instance, StateSave state, string unqualified, object value, string typeName)
+    {
+        string variableName = instance == null ? unqualified : $"{instance.Name}.{unqualified}";
+        object? oldValue = state.GetValue(variableName);
+        state.SetValue(variableName, value, typeName);
+        if (ToolLog.IsEnabled)
+        {
+            ToolLog.Write("edit.align", detail: $"{element.Name}/{state.Name}: {variableName} = {value}");
+        }
+
+        // do this so the SetVariableLogic doesn't attempt to hold the object in-place which causes all kinds of weirdness
+        RecordSetVariablePersistPositions();
+        _setVariableLogic.ReactToPropertyValueChanged(unqualified, oldValue, element, instance, state, refresh: false);
+        ResumeSetVariablePersistOptions();
+    }
+
+    /// <summary>
+    /// Runs one button's writes and saves every element they changed once.
+    /// </summary>
+    public void ApplyAndSave(Action setValues)
+    {
+        using IDisposable saveBatch = _fileCommands.BeginAutoSaveBatch();
+        setValues();
+        RefreshAndSave();
     }
 
     public void RefreshAndSave()

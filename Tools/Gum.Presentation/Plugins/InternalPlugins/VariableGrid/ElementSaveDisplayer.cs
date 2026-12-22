@@ -1262,6 +1262,10 @@ public class ElementSaveDisplayer
                 animationNamesConverter.InstanceSave = instanceSave;
                 animationNamesConverter.StateSave = currentState;
             }
+            else if (typeConverter is IPerRowTypeConverter perRowConverter)
+            {
+                typeConverter = perRowConverter.ForRow(instanceSave?.ParentContainer ?? elementSave, instanceSave);
+            }
 
             Attribute[] customAttributes = GetAttributesForVariable(defaultVariable);
 

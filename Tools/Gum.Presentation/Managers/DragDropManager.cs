@@ -3,6 +3,7 @@ using Gum.Converters;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
+using Gum.Diagnostics;
 using Gum.Logic;
 using Gum.Plugins;
 using Gum.Plugins.ImportPlugin.Manager;
@@ -56,6 +57,7 @@ public class DragDropManager : IDragDropManager
     private readonly IPathCaseSensitivity _pathCaseSensitivity;
     private readonly IProjectRestrictions _projectRestrictions;
     private readonly FolderMover _folderMover;
+    private readonly ContainedTypeRule _containedTypeRule;
 
     #endregion
 
@@ -81,6 +83,7 @@ public class DragDropManager : IDragDropManager
         IPathCaseSensitivity pathCaseSensitivity,
         IProjectRestrictions projectRestrictions)
     {
+        _containedTypeRule = new ContainedTypeRule();
         _projectRestrictions = projectRestrictions;
         _pathCaseSensitivity = pathCaseSensitivity;
         _addInstanceLogic = addInstanceLogic;
@@ -167,7 +170,7 @@ public class DragDropManager : IDragDropManager
         }
         else
         {
-            _dialogService.ShowMessage("You must drop \"" + draggedAsElementSave.Name + "\" on either a Screen or an Component");
+            RefuseWithMessage("You must drop \"" + draggedAsElementSave.Name + "\" on either a Screen or an Component");
         }
     }
 
@@ -175,7 +178,7 @@ public class DragDropManager : IDragDropManager
     {
         if(draggedAsElementSave is StandardElementSave)
         {
-            _dialogService.ShowMessage("Cannot move standard elements to different folders");
+            RefuseWithMessage("Cannot move standard elements to different folders");
         }
         else
         {
@@ -270,17 +273,19 @@ public class DragDropManager : IDragDropManager
         //////////////////Early Out///////////////
         if(targetComponent == null)
         {
+            LogRefusal($"\"{behavior.Name}\" is a behavior and the target is not a component");
             return;
         }
         if (_projectRestrictions.AreBehaviorsDisabled)
         {
-            _dialogService.ShowMessage("This project does not support behaviors");
+            RefuseWithMessage("This project does not support behaviors");
             return;
         }
         var alreadyHasBehavior = targetComponent.Behaviors.Any(item => item.BehaviorName == behavior.Name);
 
         if(alreadyHasBehavior)
         {
+            LogRefusal($"\"{targetComponent.Name}\" already has the behavior \"{behavior.Name}\"");
             return;
         }
         ///////////////End Early Out//////////////
@@ -329,7 +334,7 @@ public class DragDropManager : IDragDropManager
 
             if (!canBeAdded)
             {
-                _dialogService.ShowMessage($"Cannot add \"{draggedAsInstanceSave.Name}\" " +
+                RefuseWithMessage($"Cannot add \"{draggedAsInstanceSave.Name}\" " +
                     $"to \"{targetElementSave.Name}\" because it would create a circular reference");
                 return;
             }
@@ -343,6 +348,12 @@ public class DragDropManager : IDragDropManager
             }
             else
             {
+                string? parentName = targetInstanceSave == null ? null : GetParentName(targetInstanceSave, targetElementSave.DefaultState);
+                if (IsRefusedByContainedType(targetElementSave, parentName, draggedAsInstanceSave))
+                {
+                    return;
+                }
+
                 List<InstanceSave> instances = new List<InstanceSave>() { draggedAsInstanceSave };
                 List<StateSave> stateWithVariablesForOriginalInstance = new List<StateSave>
                 {
@@ -370,6 +381,13 @@ public class DragDropManager : IDragDropManager
                     targetElementSave,
                     targetInstanceSave,
                     forcedSelectedState);
+
+                if (newInstances.Count == 0)
+                {
+                    // The paste showed why.
+                    LogRefusal($"\"{draggedAsInstanceSave.Name}\" could not be pasted into \"{targetElementSave.Name}\"");
+                    return;
+                }
 
                 // January 17, 2025
                 // For now, let's just
@@ -405,7 +423,7 @@ public class DragDropManager : IDragDropManager
     {
         if (_projectRestrictions.AreBehaviorsDisabled)
         {
-            _dialogService.ShowMessage("This project does not support behaviors");
+            RefuseWithMessage("This project does not support behaviors");
             return;
         }
 
@@ -414,7 +432,9 @@ public class DragDropManager : IDragDropManager
 
         _selectedState.SelectedBehavior = asBehaviorSave;
 
-        _elementCommands.AddInstance(asBehaviorSave, draggedAsInstanceSave.Name, draggedAsInstanceSave.BaseType);
+        string name = StringFunctions.MakeStringUnique(draggedAsInstanceSave.Name,
+            asBehaviorSave.RequiredInstances.Select(instance => instance.Name));
+        _elementCommands.AddInstance(asBehaviorSave, name, draggedAsInstanceSave.BaseType);
     }
 
     private void HandleDroppingInstanceOnTarget(InstanceSave dragDroppedInstance, ITreeNode? targetTreeNode, DropTarget dropTarget)
@@ -422,6 +442,8 @@ public class DragDropManager : IDragDropManager
         // Taken before the reorder below and for the element being changed, which need not be the
         // selected one (#4692); a lock for the selected element is the plain lock.
         using var undoLock = _undoManager.RequestLock(dropTarget.ParentElement);
+        // Setting Parent saves, and so does the reorder after it: one write once both are done.
+        using IDisposable saveBatch = _fileCommands.BeginAutoSaveBatch();
 
         if (dragDroppedInstance.DefinedByBase)
         {
@@ -433,7 +455,7 @@ public class DragDropManager : IDragDropManager
             }
 
             object describedTarget = (object?)dropTarget.ParentInstance ?? dropTarget.ParentElement;
-            _dialogService.ShowMessage($"\"{dragDroppedInstance.Name}\" cannot be added as a child of {describedTarget} because it is defined in a base element");
+            RefuseWithMessage($"\"{dragDroppedInstance.Name}\" cannot be added as a child of {describedTarget} because it is defined in a base element");
             return;
         }
 
@@ -441,27 +463,14 @@ public class DragDropManager : IDragDropManager
         InstanceSave? parentInstance = dropTarget.ParentInstance;
         string variableName = dragDroppedInstance.Name + ".Parent";
 
-        string? parentName;
-        if (parentInstance != null)
-        {
-            parentName = parentInstance.Name;
-            string? defaultChild = ObjectFinder.Self.GetDefaultChildName(parentInstance, _selectedState.GetStateFor(targetElementSave));
-            if (!string.IsNullOrEmpty(defaultChild))
-            {
-                parentName += "." + defaultChild;
-            }
-        }
-        else
-        {
-            // drag+drop on the container, so detach:
-            parentName = null;
-        }
+        // Dropping on the element itself detaches.
+        string? parentName = parentInstance == null ? null : GetParentName(parentInstance, _selectedState.GetStateFor(targetElementSave));
 
         if (parentInstance != null &&
             _projectRestrictions.IsVariableHidden(dragDroppedInstance, "Parent") &&
             !ParentVariableAlreadyMatches(targetElementSave, dragDroppedInstance, parentName))
         {
-            _dialogService.ShowMessage($"The project does not support parenting, so \"{dragDroppedInstance.Name}\" cannot become a child of \"{parentInstance.Name}\"");
+            RefuseWithMessage($"The project does not support parenting, so \"{dragDroppedInstance.Name}\" cannot become a child of \"{parentInstance.Name}\"");
             return;
         }
 
@@ -473,6 +482,35 @@ public class DragDropManager : IDragDropManager
         if (dropTarget.Position is DropPosition.Append &&
             ParentVariableAlreadyMatches(targetElementSave, dragDroppedInstance, parentName))
         {
+            return;
+        }
+
+        if (!ParentVariableAlreadyMatches(targetElementSave, dragDroppedInstance, parentName) &&
+            IsRefusedByContainedType(targetElementSave, parentName, dragDroppedInstance))
+        {
+            return;
+        }
+
+        // Since the Parent property can only be set in the default state, we will
+        // set the Parent variable on that instead of the _selectedState.SelectedStateSave
+        StateSave stateToAssignOn = targetElementSave.GetDefaultStateOrThrow();
+        bool hadParentVariable = stateToAssignOn.GetVariableSave(variableName) != null;
+        string? oldValue = stateToAssignOn.GetValue(variableName) as string;
+        stateToAssignOn.SetValue(variableName, parentName, "string");
+
+        GeneralResponse? response = _setVariableLogic.PropertyValueChanged("Parent", oldValue, dragDroppedInstance, targetElementSave.DefaultState);
+
+        // The setter and the plugins can put the old parent back, so the order is changed only once the parent is in.
+        string? assignedParent = stateToAssignOn.GetValue(variableName) as string;
+        if ((assignedParent ?? string.Empty) != (parentName ?? string.Empty))
+        {
+            if (!hadParentVariable)
+            {
+                stateToAssignOn.Variables.RemoveAll(variable => variable.Name == variableName);
+            }
+            LogRefusal($"\"{dragDroppedInstance.Name}\" was not accepted by \"{parentName}\": {response?.Message ?? "a plugin put the old parent back"}");
+            _guiCommands.RefreshElementTreeView(targetElementSave);
+            _guiCommands.RefreshVariables(force: true);
             return;
         }
 
@@ -501,17 +539,43 @@ public class DragDropManager : IDragDropManager
             targetElementSave.Instances.Insert(flatListPosition, dragDroppedInstance);
 
             _reorderLogic.NotifyInstanceReordered(dragDroppedInstance, orderBefore);
+            _guiCommands.RefreshElementTreeView(targetElementSave);
         }
 
-        // Since the Parent property can only be set in the default state, we will
-        // set the Parent variable on that instead of the _selectedState.SelectedStateSave
-        var stateToAssignOn = targetElementSave.GetDefaultStateOrThrow();
-
-        var oldValue = stateToAssignOn.GetValue(variableName) as string;
-        stateToAssignOn.SetValue(variableName, parentName, "string");
-
-        _setVariableLogic.PropertyValueChanged("Parent", oldValue, dragDroppedInstance, targetElementSave.DefaultState);
         targetTreeNode?.Expand();
+    }
+
+    // The value of a child's Parent variable: the parent, plus its default child slot when it has one.
+    private static string GetParentName(InstanceSave parent, StateSave? state)
+    {
+        string? defaultChild = ObjectFinder.Self.GetDefaultChildName(parent, state);
+        return string.IsNullOrEmpty(defaultChild) ? parent.Name : $"{parent.Name}.{defaultChild}";
+    }
+
+    private bool IsRefusedByContainedType(ElementSave element, string? parentName, InstanceSave dropped)
+    {
+        // Parent is written in the default state, so the restriction is read there too.
+        if (_containedTypeRule.GetWhyCannotContain(element, element.GetDefaultStateOrThrow(), parentName, dropped.Name, dropped.BaseType) is not { } whyNot)
+        {
+            return false;
+        }
+        LogRefusal(whyNot);
+        _guiCommands.PrintOutput(whyNot);
+        return true;
+    }
+
+    private void RefuseWithMessage(string reason)
+    {
+        LogRefusal(reason);
+        _dialogService.ShowMessage(reason);
+    }
+
+    private static void LogRefusal(string reason)
+    {
+        if (ToolLog.IsEnabled)
+        {
+            ToolLog.Write("tree.drop", detail: "refused: " + reason);
+        }
     }
 
     // Dropping an instance beside itself, or into the parent it already has, changes nothing.
@@ -888,7 +952,7 @@ public class DragDropManager : IDragDropManager
 
         if (Directory.Exists(newFullPath))
         {
-            _dialogService.ShowMessage(
+            RefuseWithMessage(
                 $"A folder named \"{folderName}\" already exists at the destination.");
             return;
         }
@@ -942,7 +1006,10 @@ public class DragDropManager : IDragDropManager
     private void HandleDroppedItemOnTreeView(ITreeNode draggedNode, ITreeNode treeNodeDroppedOn, DropTarget? dropTarget)
     {
         var draggedObject = draggedNode.Tag;
-        Console.WriteLine($"Dropping{draggedObject} on {treeNodeDroppedOn}");
+        if (ToolLog.IsEnabled)
+        {
+            ToolLog.Write("tree.drop", detail: $"\"{draggedNode.Text}\" on \"{treeNodeDroppedOn.Text}\" {dropTarget?.Position}");
+        }
         if (treeNodeDroppedOn != null)
         {
             object? targetTag = treeNodeDroppedOn.Tag;
