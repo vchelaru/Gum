@@ -693,6 +693,10 @@ public class ElementUndoStrategy
         existing.Name = to.Name;
         existing.Type = to.Type;
         existing.Value = to.Value;
+        if (from.ExposedAsName != to.ExposedAsName && existing.ExposedAsName == from.ExposedAsName)
+        {
+            existing.ExposedAsName = to.ExposedAsName;
+        }
         return true;
     }
 

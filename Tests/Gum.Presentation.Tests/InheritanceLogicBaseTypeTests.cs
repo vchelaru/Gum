@@ -33,7 +33,8 @@ public class InheritanceLogicBaseTypeTests : BaseTestClass
             new Mock<IGuiCommands>().Object,
             converters.Object,
             new Mock<IBaseTypeVariablePruner>().Object,
-            new InheritanceSync());
+            new InheritanceSync(),
+            new Mock<Gum.Undo.IUndoManager>().Object);
 
         Should.NotThrow(() => sut.HandleElementBaseType(component));
 

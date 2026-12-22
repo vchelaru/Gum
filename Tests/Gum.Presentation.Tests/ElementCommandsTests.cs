@@ -58,7 +58,8 @@ public class ElementCommandsTests : BaseTestClass
             _projectManager.Object,
             _projectState.Object,
             new Gum.ProjectServices.Editing.InstanceCreationLogic(),
-            new Gum.ProjectServices.Editing.StateCreationLogic());
+            new Gum.ProjectServices.Editing.StateCreationLogic(),
+            new Gum.ProjectServices.Editing.ExposedNameSync());
     }
 
     [Fact]

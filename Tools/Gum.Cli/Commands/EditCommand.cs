@@ -233,6 +233,7 @@ public static class EditCommand
         InstanceAddRules instanceAddRules = new InstanceAddRules(new CircularReferenceManager(ObjectFinder.Self));
         VariableDefinedByTypeLogic variableDefinedByType = new VariableDefinedByTypeLogic();
         InheritanceSync inheritanceSync = new InheritanceSync();
+        ExposedNameSync exposedNameSync = new ExposedNameSync();
         return new ProjectEditService(
             elementCreation,
             new InstanceCreationLogic(),
@@ -240,7 +241,7 @@ public static class EditCommand
             new StateCreationLogic(),
             new CategoryVariablePropagator(),
             new CustomVariableLogic(new StateVariableSorter()),
-            new ExposeVariableLogic(),
+            new ExposeVariableLogic(exposedNameSync),
             new StateVariableWriter(),
             variableDefinedByType,
             nameValidator,
@@ -258,7 +259,7 @@ public static class EditCommand
             new VariableReferenceValidator(),
             new VariableReferenceCascade(),
             inheritanceSync,
-            new BaseTypeChangeLogic(instanceAddRules, new BaseTypeVariableRemover(variableDefinedByType, referenceFinder, overrideRemover), inheritanceSync),
+            new BaseTypeChangeLogic(instanceAddRules, new BaseTypeVariableRemover(variableDefinedByType, referenceFinder, overrideRemover, exposedNameSync), inheritanceSync),
             new AnimationEditOperations(new AnimationEditLogic(nameValidator), pendingAnimations));
     }
 

@@ -18,7 +18,7 @@ public partial class ProjectEditService
     private void StartRenames(GumProjectSave project)
     {
         _pendingFiles = new PendingFileChanges(project);
-        _renamer = new ProjectRenamer(_referenceFinder, _inheritanceSync, new RenameReferenceApplier(), _pendingFiles);
+        _renamer = new ProjectRenamer(_referenceFinder, _inheritanceSync, new RenameReferenceApplier(), _pendingFiles, new ExposedNameSync());
     }
 
     private static readonly string[] AnimationOps = { "addAnimation", "removeAnimation", "setAnimationLoops", "addKeyframe", "removeKeyframe" };

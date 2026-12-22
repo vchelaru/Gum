@@ -1,7 +1,9 @@
 ﻿using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
+using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.ProjectServices;
+using Gum.ProjectServices.Editing;
 using Gum.Services;
 using Gum.ToolStates;
 using System;
@@ -27,9 +29,11 @@ public class ImportLogic : IImportLogic
     private readonly IScreenImportService _screenImportService;
 
     private readonly IProjectRestrictions _projectRestrictions;
+    private readonly IExposedNameSync _exposedNameSync;
 
-    public ImportLogic(ISelectedState selectedState, IGuiCommands guiCommands, IFileCommands fileCommands, IDialogService dialogService, IProjectManager projectManager, IPluginManager pluginManager, IStandardElementsManagerGumTool standardElementsManagerGumTool, IScreenImportService screenImportService, IProjectRestrictions projectRestrictions)
+    public ImportLogic(ISelectedState selectedState, IGuiCommands guiCommands, IFileCommands fileCommands, IDialogService dialogService, IProjectManager projectManager, IPluginManager pluginManager, IStandardElementsManagerGumTool standardElementsManagerGumTool, IScreenImportService screenImportService, IProjectRestrictions projectRestrictions, IExposedNameSync exposedNameSync)
     {
+        _exposedNameSync = exposedNameSync;
         _projectRestrictions = projectRestrictions;
         _selectedState = selectedState;
         _guiCommands = guiCommands;
@@ -127,6 +131,13 @@ public class ImportLogic : IImportLogic
 
         if (saveProject)
         {
+            // The project's base may expose the file's variables under other names. The .gumx import (saveProject false)
+            // does this itself once every element it writes is loaded.
+            foreach (StateSave state in elementSave.AllStates.Where(state => state != elementSave.DefaultState))
+            {
+                _exposedNameSync.SyncState(elementSave, state);
+            }
+
             _selectedState.SelectedElement = elementSave;
             _fileCommands.TryAutoSaveProject();
         }

@@ -33,7 +33,8 @@ public class InheritanceLogicTests : BaseTestClass
             _guiCommands.Object,
             new Mock<IStandardElementsManagerGumTool>().Object,
             new Mock<IBaseTypeVariablePruner>().Object,
-            new Gum.ProjectServices.Editing.InheritanceSync());
+            new Gum.ProjectServices.Editing.InheritanceSync(),
+            new Mock<Gum.Undo.IUndoManager>().Object);
     }
 
     [Fact]

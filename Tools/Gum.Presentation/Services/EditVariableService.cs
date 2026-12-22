@@ -4,6 +4,7 @@ using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Logic;
 using Gum.Plugins.InternalPlugins.VariableGrid.ViewModels;
+using Gum.ProjectServices.Editing;
 using Gum.Services.Dialogs;
 using Gum.Undo;
 using System;
@@ -18,13 +19,16 @@ public class EditVariableService : IEditVariableService
     private readonly IGuiCommands _guiCommands;
     private readonly IFileCommands _fileCommands;
     private readonly IUndoManager _undoManager;
+    private readonly IExposedNameSync _exposedNameSync;
 
     public EditVariableService(IRenameLogic renameLogic,
         IDialogService dialogService,
         IGuiCommands guiCommands,
         IFileCommands fileCommands,
-        IUndoManager undoManager)
+        IUndoManager undoManager,
+        IExposedNameSync exposedNameSync)
     {
+        _exposedNameSync = exposedNameSync;
         _renameLogic = renameLogic;
         _dialogService = dialogService;
         _guiCommands = guiCommands;
@@ -140,6 +144,10 @@ public class EditVariableService : IEditVariableService
 
         // Undo reverses the rename through the same call, so both directions rewrite alike.
         _renameLogic.ApplyVariableRenameChanges(changeResponse, oldName, newName, changedElements);
+        if (container is ElementSave exposingElement)
+        {
+            _exposedNameSync.Sync(exposingElement);
+        }
 
         _guiCommands.RefreshVariables(force:true);
         foreach(var element in changedElements)
