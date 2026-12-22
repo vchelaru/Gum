@@ -153,7 +153,8 @@ public class VariableGridEntryTests : BaseTestClass
         sut.ResetToDefault();
 
         component.DefaultState.GetVariableSave("X").ShouldBeNull();
-        _mocker.GetMock<IUndoManager>().Verify(x => x.RecordUndo(), Times.Once);
+        // Releasing the lock records the step.
+        _mocker.GetMock<IUndoManager>().Verify(x => x.RequestLock(), Times.Once);
         _mocker.GetMock<IWireframeObjectManager>().Verify(x => x.RefreshAll(true, false), Times.Once);
         _mocker.GetMock<IPluginManager>().Verify(x => x.VariableSet(component, null, "X", 5f, true), Times.Once);
     }
@@ -316,6 +317,47 @@ public class VariableGridEntryTests : BaseTestClass
         sut.RootVariableName.ShouldBe("X");
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SetValue_ShouldPutTheStateBackExactly_WhenTheEditIsRefused(bool wasStored)
+    {
+        ComponentSave component = CreateComponent("RefusedEditComponent");
+        StateSave state = component.GetDefaultStateOrThrow();
+        // Not in name order, which a write sorts into.
+        state.Variables.Add(new VariableSave { Name = "Y", Type = "float", Value = 1f, SetsValue = true });
+        if (wasStored)
+        {
+            state.Variables.Add(new VariableSave { Name = "SourceFile", Type = "string", Value = "old.png", SetsValue = false, IsFile = true, ExposedAsName = "Picture" });
+        }
+        VariableSave[] variablesBefore = state.Variables.ToArray();
+        ReturnFromPropertyValueChanged(GeneralResponse.UnsuccessfulWith("canceled"));
+        VariableGridEntry sut = CreateSut("SourceFile", state, component);
+
+        sut.SetValue(component, "new.png", VariablePropertyCommitType.Full).Succeeded.ShouldBeFalse();
+
+        state.Variables.ShouldBe(variablesBefore);
+        if (wasStored)
+        {
+            VariableSave variable = state.Variables[1];
+            (variable.Value, variable.SetsValue, variable.IsFile, variable.ExposedAsName).ShouldBe(("old.png", false, true, "Picture"));
+        }
+        _mocker.GetMock<IGuiCommands>().Verify(x => x.RefreshVariableValues(), Times.Once);
+    }
+
+    private void ReturnFromPropertyValueChanged(GeneralResponse response)
+    {
+        _mocker.GetMock<ISelectedState>().Setup(x => x.SelectedStateSave)
+            .Returns(() => ObjectFinder.Self.GumProjectSave!.Components[^1].DefaultState);
+        _mocker.GetMock<ISelectedState>().Setup(x => x.SelectedElement)
+            .Returns(() => ObjectFinder.Self.GumProjectSave!.Components[^1]);
+        _mocker.GetMock<ISetVariableLogic>()
+            .Setup(x => x.PropertyValueChanged(
+                It.IsAny<string>(), It.IsAny<object?>(), It.IsAny<InstanceSave>(), It.IsAny<StateSave>(),
+                It.IsAny<bool>(), It.IsAny<bool>(), It.IsAny<bool>(), It.IsAny<bool>()))
+            .Returns(response);
+    }
+
     [Fact]
     public void NotifyVariableLogic_ShouldNotRefreshOrRecordUndo_WhenDeferringToMultiSelect()
     {
@@ -323,6 +365,7 @@ public class VariableGridEntryTests : BaseTestClass
         // run the per-variable reaction, but the grid rebuild and undo belong to the batch owner.
         ComponentSave component = CreateComponent("DeferredRefreshComponent");
         component.DefaultState.SetValue("X", 3);
+        ReturnFromPropertyValueChanged(GeneralResponse.SuccessfulResponse);
         VariableGridEntry sut = CreateSut("X", component.DefaultState, component);
         sut.IsCallingRefresh = false;
 
@@ -336,6 +379,7 @@ public class VariableGridEntryTests : BaseTestClass
     public void NotifyVariableLogic_ShouldRefreshAndRecordUndo_WhenSingleRowCommitsFully()
     {
         ComponentSave component = CreateComponent("SingleRowFullCommitComponent");
+        ReturnFromPropertyValueChanged(GeneralResponse.SuccessfulResponse);
         component.DefaultState.SetValue("X", 3);
         VariableGridEntry sut = CreateSut("X", component.DefaultState, component);
 

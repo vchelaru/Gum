@@ -23,6 +23,10 @@ All tool diagnostics go through `Gum.Diagnostics.ToolLog` (`Tools/Gum.Presentati
 
 `SaveElement <name>` and `SaveBehavior <name>` mark each save attempt. `SaveBehavior.skipped` gives the reason a behavior was not written (Auto Save off, read-only, missing source file). `ReactToPropertyValueChanged` with no save after it means the edit never reached the save.
 
+## A file was not used, or texture coordinates changed
+
+`variable.file` says what happened to a picked, typed or dropped file (copied, referenced where it is, canceled, or rejected with the reason). `variable.textureCoordinates` gives the coordinates stored because Texture Address became Custom. Both name the element, instance and state written to (`SetVariableLogic.DescribeTarget`).
+
 ## Crash reporting (Sentry)
 
 Reports go through `ICrashReporter` (`Tools/Gum.Presentation/Diagnostics/CrashReporter.cs` writes local logs; `Tool/Gum.Avalonia/Diagnostics/CrashReporting/SentryCrashReporter.cs` wraps it and sends only when the user opted in). Never add a second reporting path. An error that repeats every frame goes through `CanvasRenderErrorReporter` (once per exception type plus throwing frame, silent via `ReportRecoverableSilently`); freezes are sent at the next start by `FreezeDiagnosticsPromptService` via `ReportFreeze`. The Sentry `source` tag (`canvas render`, `freeze`, ...) is what filters them.

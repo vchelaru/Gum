@@ -457,7 +457,7 @@ public class DragDropScenarioTests
     #endregion
 
     // What a file manager puts in its drag.
-    private static DataTransfer FileDrop(params string[] paths)
+    internal static DataTransfer FileDrop(params string[] paths)
     {
         DataTransfer data = new DataTransfer();
         foreach (string path in paths)

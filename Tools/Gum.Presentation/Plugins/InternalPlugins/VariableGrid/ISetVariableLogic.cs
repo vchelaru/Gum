@@ -36,6 +36,12 @@ public interface ISetVariableLogic
     void SetBatchFileCopyDecision(bool? shouldCopy);
 
     /// <summary>
+    /// Opens the edit of several instances: until it is disposed, the user is asked what to do with a file outside
+    /// the project once, and the answer holds for every instance given that file.
+    /// </summary>
+    IDisposable BeginFileCopyBatch();
+
+    /// <summary>
     /// Why <paramref name="value"/> cannot be a SourceFile for <paramref name="instance"/> (or the
     /// element itself when null), or null when it can: the same check a committed SourceFile passes.
     /// </summary>

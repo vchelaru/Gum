@@ -32,7 +32,7 @@ public class MultiInstanceEditScenarioTests
         tree.Grid.TypeAndEnter("SourceFile", "bad.xyz");
 
         tree.Dialogs.Messages.Count(message => message.Contains("xyz")).ShouldBe(2);
-        Values(pair, "SourceFile").ShouldBe(new object?[] { "", "" });
+        Values(pair, "SourceFile").ShouldBe(new object?[] { null, null });
     }
 
     [AvaloniaTheory]
@@ -52,8 +52,6 @@ public class MultiInstanceEditScenarioTests
             File.Copy(ExampleImage, file);
             InstanceSave[] pair = SelectPair(tree, type, twoElements);
             Choose(tree, "copy-relative");
-            Choose(tree, "copy-relative");
-            Choose(tree, "yes");
 
             tree.Grid.Member(variable).Value = file;
             tree.Grid.Settle();

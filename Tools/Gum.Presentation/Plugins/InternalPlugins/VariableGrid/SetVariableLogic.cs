@@ -103,6 +103,9 @@ public class SetVariableLogic : ISetVariableLogic
     // Used by OnWireframeDrop to consolidate the per-file copy prompt into one dialog.
     private bool? _batchFileCopyDecision;
 
+    // The answers given so far in an edit of several instances, by file; null outside one.
+    private Dictionary<string, bool?>? _fileCopyAnswers;
+
     public SetVariableLogic(ISelectedState selectedState,
         INameVerifier nameVerifier,
         IRenameLogic renameLogic,
@@ -288,12 +291,7 @@ public class SetVariableLogic : ISetVariableLogic
 
                         using (ToolLog.Begin("PropagateVariablesInCategory", detail: qualifiedName))
                         {
-                        // Only a change to a state of the selected category spreads to its other states. A
-                        // write to the default state (a new instance's Parent while a category state is
-                        // selected) must not copy the value into that category.
-                        StateSaveCategory? selectedCategory = _selectedState.SelectedStateCategorySave;
-                        _variableInCategoryPropagationLogic.PropagateVariablesInCategory(qualifiedName, parentElement,
-                            selectedCategory?.States.Contains(currentState) == true ? selectedCategory : null);
+                            PropagateInCategory(qualifiedName, parentElement, currentState);
                         }
 
                         if (recordUndo)
@@ -335,7 +333,8 @@ public class SetVariableLogic : ISetVariableLogic
             // Plugins may make modifications
             // to the element, so save *after*
             // calling _pluginManager.VariableSet
-            if (trySave)
+            // A canceled or rejected edit changed nothing, and the caller may still have to put its value back.
+            if (trySave && response.Succeeded)
             {
                 using (ToolLog.Begin("TryAutoSaveElement"))
                 {
@@ -357,6 +356,17 @@ public class SetVariableLogic : ISetVariableLogic
         return response;
     }
 
+
+    /// <summary>
+    /// Adds a variable just written into <paramref name="state"/> to the other states of the selected category. A write
+    /// to the default state (a new instance's Parent while a category state is selected) does not spread.
+    /// </summary>
+    private void PropagateInCategory(string qualifiedName, ElementSave element, StateSave state)
+    {
+        StateSaveCategory? selectedCategory = _selectedState.SelectedStateCategorySave;
+        _variableInCategoryPropagationLogic.PropagateVariablesInCategory(qualifiedName, element,
+            selectedCategory?.States.Contains(state) == true ? selectedCategory : null);
+    }
 
     /// <inheritdoc/>
     public void RefreshInResponseToVariableChange(string unqualifiedMember, IInstanceContainer container, InstanceSave? instance)
@@ -441,7 +451,7 @@ public class SetVariableLogic : ISetVariableLogic
                 response = sourceFileResponse;
             }
 
-            ReactIfChangedMemberIsTextureAddress(parentElement, instance, rootVariableName);
+            ReactIfChangedMemberIsTextureAddress(parentElement, instance, stateSave, rootVariableName);
 
             ReactIfChangedMemberIsParent(parentElement, instance, changedVariable, rootVariableName, oldValue, response);
 
@@ -624,7 +634,7 @@ public class SetVariableLogic : ISetVariableLogic
 
         if (!string.IsNullOrEmpty(value))
         {
-            GeneralResponse copyResponse = OfferToCopyIntoProject(variable, value, oldValue, parentElement, instance);
+            GeneralResponse copyResponse = OfferToCopyIntoProject(variable, value, oldValue, parentElement, instance, stateSave!);
             if (!copyResponse.Succeeded)
             {
                 return copyResponse;
@@ -809,26 +819,9 @@ public class SetVariableLogic : ISetVariableLogic
 
         if (!string.IsNullOrEmpty(errorMessage))
         {
-            LogFileDecision("rejected", sourceFileValue, parentElement, instance);
+            LogFileDecision($"rejected ({errorMessage}), previous value kept", sourceFileValue, parentElement, instance, stateSave);
             _dialogService.ShowMessage(errorMessage);
-
-            if (oldValue != null)
-            {
-                // Case 3: variable had a previous value — restore it
-                variable.Value = oldValue;
-            }
-            else if (!string.IsNullOrEmpty(variable.ExposedAsName))
-            {
-                // Case 2: variable is part of the exposed variable system and must remain
-                // in the state with SetsValue=false. Removing it would break exposed variable resolution.
-                variable.Value = null;
-                variable.SetsValue = false;
-            }
-            else
-            {
-                // Case 1: variable didn't exist before the property grid created it — remove entirely.
-                stateSave.Variables.Remove(variable);
-            }
+            RestoreOldValue(stateSave, variable, oldValue);
             return GeneralResponse.UnsuccessfulWith(errorMessage);
         }
         else
@@ -836,7 +829,7 @@ public class SetVariableLogic : ISetVariableLogic
             // A URL is never copied.
             if (!FileManager.IsUrl(sourceFileValue))
             {
-                GeneralResponse copyResponse = OfferToCopyIntoProject(variable, sourceFileValue, oldValue, parentElement, instance);
+                GeneralResponse copyResponse = OfferToCopyIntoProject(variable, sourceFileValue, oldValue, parentElement, instance, stateSave);
                 if (!copyResponse.Succeeded)
                 {
                     return copyResponse;
@@ -846,7 +839,7 @@ public class SetVariableLogic : ISetVariableLogic
             string extension = FileManager.GetExtension(sourceFileValue);
             if (extension == "achx" || extension == "achj")
             {
-                stateSave.SetValue(GetQualifiedName("TextureAddress", instance), Gum.Managers.TextureAddress.Custom, "TextureAddress");
+                SetAndPropagate(parentElement, instance, stateSave, "TextureAddress", TextureAddress.Custom, "TextureAddress");
                 _guiCommands.RefreshVariables(force: true);
             }
 
@@ -865,6 +858,28 @@ public class SetVariableLogic : ISetVariableLogic
         }
 
         return GeneralResponse.SuccessfulResponse;
+    }
+
+    /// <summary>
+    /// Takes a refused value back out of <paramref name="state"/>. <paramref name="oldValue"/> can be a value the row
+    /// inherited, which only the caller that wrote the new one can tell from a stored one (<see cref="StateBeforeEdit"/>).
+    /// </summary>
+    private static void RestoreOldValue(StateSave state, VariableSave variable, object? oldValue)
+    {
+        if (oldValue != null)
+        {
+            variable.Value = oldValue;
+        }
+        else if (!string.IsNullOrEmpty(variable.ExposedAsName))
+        {
+            // Removing the entry would un-expose the variable.
+            variable.Value = null;
+            variable.SetsValue = false;
+        }
+        else
+        {
+            state.Variables.Remove(variable);
+        }
     }
 
     public string? GetWhySourcefileIsInvalid(string value, ElementSave parentElement, InstanceSave? instance, string changedMember)
@@ -927,12 +942,28 @@ public class SetVariableLogic : ISetVariableLogic
         _batchFileCopyDecision = shouldCopy;
     }
 
+    /// <inheritdoc/>
+    public IDisposable BeginFileCopyBatch()
+    {
+        _fileCopyAnswers = new Dictionary<string, bool?>();
+        return new FileCopyBatch(this);
+    }
+
+    private sealed class FileCopyBatch : IDisposable
+    {
+        private readonly SetVariableLogic _owner;
+
+        public FileCopyBatch(SetVariableLogic owner) => _owner = owner;
+
+        public void Dispose() => _owner._fileCopyAnswers = null;
+    }
+
     /// <summary>
     /// Asks what to do with a file outside the project and copies it in when the user says so. Fails, with
     /// the old value restored, when the user cancels.
     /// </summary>
     private GeneralResponse OfferToCopyIntoProject(VariableSave variable, string value, object? oldValue,
-        ElementSave parentElement, InstanceSave? instance)
+        ElementSave parentElement, InstanceSave? instance, StateSave stateSave)
     {
         // A project that was never saved has no directory to copy into, so there is nothing to ask.
         if (_projectState.ProjectDirectory is not { } projectDirectory)
@@ -952,16 +983,26 @@ public class SetVariableLogic : ISetVariableLogic
             return GeneralResponse.SuccessfulResponse;
         }
 
-        bool? shouldCopy = AskIfShouldCopy(value, projectDirectory);
+        if (_fileCopyAnswers == null || !_fileCopyAnswers.TryGetValue(value, out bool? shouldCopy))
+        {
+            shouldCopy = AskIfShouldCopy(value, projectDirectory);
+            _fileCopyAnswers?.Add(value, shouldCopy);
+        }
+
         if (shouldCopy == true)
         {
-            LogFileDecision("copied into the project", value, parentElement, instance);
-            PerformCopy(variable, value, projectDirectory);
+            string? copyError = PerformCopy(variable, value, projectDirectory);
+            LogFileDecision(copyError == null ? "copied into the project" : $"copy failed ({copyError}), referenced where it is",
+                value, parentElement, instance, stateSave);
         }
-        else if (shouldCopy == null)
+        else if (shouldCopy == false)
         {
-            LogFileDecision("canceled", value, parentElement, instance);
-            variable.Value = oldValue;
+            LogFileDecision("referenced where it is", value, parentElement, instance, stateSave);
+        }
+        else
+        {
+            LogFileDecision("canceled, previous value kept", value, parentElement, instance, stateSave);
+            RestoreOldValue(stateSave, variable, oldValue);
             _guiCommands.RefreshVariableValues();
             // User cancelled rather than a validation failure. If callers need to
             // distinguish cancellation from real errors, this could return an
@@ -972,13 +1013,16 @@ public class SetVariableLogic : ISetVariableLogic
         return GeneralResponse.SuccessfulResponse;
     }
 
-    private static void LogFileDecision(string decision, string file, ElementSave element, InstanceSave? instance)
+    private static void LogFileDecision(string decision, string file, ElementSave element, InstanceSave? instance, StateSave state)
     {
         if (ToolLog.IsEnabled)
         {
-            ToolLog.Write("variable.file", detail: $"{decision}: {file} on {element.Name}{(instance == null ? "" : "." + instance.Name)}");
+            ToolLog.Write("variable.file", detail: $"{decision}: {file} on {DescribeTarget(element, instance, state)}");
         }
     }
+
+    private static string DescribeTarget(ElementSave element, InstanceSave? instance, StateSave state) =>
+        $"{element.Name}{(instance == null ? "" : "." + instance.Name)} in state {state.Name}";
 
     private bool? AskIfShouldCopy(string value, string projectDirectory)
     {
@@ -1042,7 +1086,8 @@ public class SetVariableLogic : ISetVariableLogic
         return shouldCopy;
     }
 
-    private void PerformCopy(VariableSave variable, string value, string directory)
+    /// <summary>Copies the file and points <paramref name="variable"/> at the copy. Returns why it failed, or null.</summary>
+    private string? PerformCopy(VariableSave variable, string value, string directory)
     {
         string targetAbsoluteFile = directory + FileManager.RemovePath(value);
         try
@@ -1059,13 +1104,13 @@ public class SetVariableLogic : ISetVariableLogic
             CopyFilesListedBy(sourceAbsoluteFile, directory);
 
             variable.Value = FileManager.RemovePath(value);
-
+            return null;
         }
         catch (Exception e)
         {
             _dialogService.ShowMessage("Error copying file:\n" + e.ToString());
+            return e.Message;
         }
-
     }
 
     /// <summary>
@@ -1191,26 +1236,18 @@ public class SetVariableLogic : ISetVariableLogic
         return toReturn;
     }
 
-    private void ReactIfChangedMemberIsTextureAddress(ElementSave parentElement, InstanceSave? instance, string changedMember)
+    private void ReactIfChangedMemberIsTextureAddress(ElementSave parentElement, InstanceSave? instance, StateSave? stateSave, string changedMember)
     {
-        if (changedMember == "TextureAddress")
+        if (changedMember == "TextureAddress" && stateSave != null)
         {
-            RecursiveVariableFinder rvf;
+            // What the edited state shows: its own value, else what it inherits.
+            RecursiveVariableFinder rvf = new RecursiveVariableFinder(stateSave);
 
-            if (instance != null)
-            {
-                rvf = new RecursiveVariableFinder(instance, parentElement);
-            }
-            else
-            {
-                rvf = new RecursiveVariableFinder(parentElement.GetDefaultStateOrThrow());
-            }
-
-            var textureAddress = rvf.GetValue<TextureAddress>("TextureAddress");
+            var textureAddress = rvf.GetValue<TextureAddress>(GetQualifiedName("TextureAddress", instance));
 
             if (textureAddress == TextureAddress.Custom)
             {
-                string? sourceFile = rvf.GetValue<string>("SourceFile");
+                string? sourceFile = rvf.GetValue<string>(GetQualifiedName("SourceFile", instance));
 
                 if (!string.IsNullOrEmpty(sourceFile))
                 {
@@ -1250,20 +1287,59 @@ public class SetVariableLogic : ISetVariableLogic
                                 _outputManager.AddError($"Could not read the size of \"{sourceFile}\" ({failure}), so the texture coordinates were left unchanged. Set them manually or add an IImageDecoder for this format.");
                             }
 
-                            if (size != null && instance != null)
+                            if (size != null)
                             {
-                                parentElement.GetDefaultStateOrThrow().SetValue(instance.Name + ".TextureTop", 0, "int");
-                                parentElement.GetDefaultStateOrThrow().SetValue(instance.Name + ".TextureLeft", 0, "int");
-                                parentElement.GetDefaultStateOrThrow().SetValue(instance.Name + ".TextureWidth", size.Value.Width, "int");
-                                parentElement.GetDefaultStateOrThrow().SetValue(instance.Name + ".TextureHeight", size.Value.Height, "int");
-
-                                _wireframeCommands.Refresh();
+                                StoreTextureCoordinates(parentElement, instance, stateSave, rvf, size.Value);
                             }
                         }
                     }
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Stores the coordinates of a Custom texture address in the edited state. The default state of an instance starts
+    /// over with the whole texture. A category state keeps the crop it shows, and takes the whole texture when it shows none.
+    /// </summary>
+    private void StoreTextureCoordinates(ElementSave parentElement, InstanceSave? instance, StateSave stateSave,
+        RecursiveVariableFinder shown, System.Drawing.Size size)
+    {
+        bool isDefaultState = stateSave == parentElement.DefaultState;
+        if (isDefaultState && instance == null)
+        {
+            return;
+        }
+
+        int GetCoordinate(string name, int wholeTexture)
+        {
+            int shownValue = isDefaultState ? 0 : shown.GetValue<int>(GetQualifiedName(name, instance));
+            return shownValue != 0 ? shownValue : wholeTexture;
+        }
+
+        int left = GetCoordinate("TextureLeft", 0);
+        int top = GetCoordinate("TextureTop", 0);
+        int width = GetCoordinate("TextureWidth", size.Width);
+        int height = GetCoordinate("TextureHeight", size.Height);
+        SetAndPropagate(parentElement, instance, stateSave, "TextureTop", top, "int");
+        SetAndPropagate(parentElement, instance, stateSave, "TextureLeft", left, "int");
+        SetAndPropagate(parentElement, instance, stateSave, "TextureWidth", width, "int");
+        SetAndPropagate(parentElement, instance, stateSave, "TextureHeight", height, "int");
+        if (ToolLog.IsEnabled)
+        {
+            ToolLog.Write("variable.textureCoordinates",
+                detail: $"stored left {left}, top {top}, width {width}, height {height} on {DescribeTarget(parentElement, instance, stateSave)}, because Texture Address was set to Custom");
+        }
+
+        _wireframeCommands.Refresh();
+    }
+
+    /// <summary>Stores a value that follows from an edit in the state the edit was made in, and in the other states of its category.</summary>
+    private void SetAndPropagate(ElementSave element, InstanceSave? instance, StateSave state, string variableName, object value, string type)
+    {
+        string qualifiedName = GetQualifiedName(variableName, instance);
+        state.SetValue(qualifiedName, value, instance, type);
+        PropagateInCategory(qualifiedName, element, state);
     }
 
     private static string GetQualifiedName(string variableName, InstanceSave? instance) =>
