@@ -290,6 +290,10 @@ public class FileCommands : IFileCommands
             _undoManager.Value.RecordUndo();
             ForceSaveBehavior(behavior);
         }
+        else
+        {
+            ToolLog.Write("SaveBehavior.skipped", detail: $"{behavior.Name}: Auto Save is off");
+        }
     }
 
     // object could be an IStateContainer or IInstanceContainer,
@@ -759,6 +763,7 @@ public class FileCommands : IFileCommands
     {
         if (behavior.IsSourceFileMissing)
         {
+            ToolLog.Write("SaveBehavior.skipped", detail: $"{behavior.Name}: its source file is missing");
             _dialogService.ShowMessage("Cannot save " + behavior + " because its source file is missing");
         }
         else
@@ -775,7 +780,7 @@ public class FileCommands : IFileCommands
 
             if (shouldSave)
             {
-                //PluginManager.Self.BeforeBehaviorSave(behavior);
+                using ToolLog.Scope saveLog = ToolLog.Begin("SaveBehavior", detail: behavior.Name);
 
                 // shouldSave means the project has a file name, and so a path for the behavior.
                 GumProjectSave project = _projectManager.GetLoadedProject();
@@ -821,7 +826,9 @@ public class FileCommands : IFileCommands
 
                 if (isReadOnly)
                 {
+                    ToolLog.Write("SaveBehavior.skipped", detail: $"{behavior.Name}: {fileName} is read-only");
                     _projectManager.ShowReadOnlyDialog(fileName);
+                    succeeded = false;
                 }
                 else
                 {

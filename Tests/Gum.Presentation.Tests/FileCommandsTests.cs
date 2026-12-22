@@ -785,6 +785,33 @@ public class FileCommandsTests : BaseTestClass
     }
 
     [Fact]
+    public void TryAutoSaveBehavior_ShouldLeaveTheBehaviorUnsaved_WhenAutoSaveIsOnButItsFileIsReadOnly()
+    {
+        _tempDirectory = CreateTempDirectory();
+        _gumProject.FullFileName = Path.Combine(_tempDirectory, "MyProject.gumx");
+        _projectManager.Setup(p => p.AutoSave).Returns(true);
+        bool isProjectNew = false;
+        _projectManager.Setup(p => p.AskUserForProjectNameIfNecessary(out isProjectNew)).Returns(true);
+        BehaviorSave clickable = new() { Name = "Clickable" };
+        string clickableFile = Path.Combine(_tempDirectory, "Behaviors", "Clickable.behx");
+        Directory.CreateDirectory(Path.GetDirectoryName(clickableFile)!);
+        File.WriteAllText(clickableFile, "on disk");
+        File.SetAttributes(clickableFile, FileAttributes.ReadOnly);
+        try
+        {
+            _fileCommands.TryAutoSaveBehavior(clickable);
+
+            _projectManager.Verify(p => p.ShowReadOnlyDialog(It.IsAny<string>()), Times.Once);
+            _unsavedChangesTracker.HasUnsavedChanges(clickable).ShouldBeTrue();
+            _outputCalls.ShouldNotContain(output => output.StartsWith("Saved "));
+        }
+        finally
+        {
+            File.SetAttributes(clickableFile, FileAttributes.Normal);
+        }
+    }
+
+    [Fact]
     public void TryAutoSaveBehavior_ShouldLeaveTheBehaviorUnsaved_WhenAutoSaveIsOff_UntilItIsSaved()
     {
         _tempDirectory = CreateTempDirectory();

@@ -1,5 +1,6 @@
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
+using Gum.Managers;
 using Gum.ToolStates;
 using System;
 using System.Collections.Generic;
@@ -18,8 +19,8 @@ public class BehaviorUndoStrategy
     private readonly IUndoRenameLogic _renameLogic;
     private readonly Func<bool> _areUndoLocksActive;
 
-    // The baseline of each behavior that may change before the next record: the selected one, and any a caller named
-    // with CaptureBaseline(behavior).
+    // The baseline of each behavior that may change before the next record: the selected one, those of the selected
+    // instances, and any a caller named with CaptureBaseline(behavior).
     private readonly Dictionary<BehaviorSave, BehaviorSave> _baselines = new Dictionary<BehaviorSave, BehaviorSave>();
 
     public BehaviorUndoStrategy(ISelectedState selectedState,
@@ -42,7 +43,16 @@ public class BehaviorUndoStrategy
         _baselines.Clear();
         if (_selectedState.SelectedBehavior is { } behavior)
         {
-            _baselines[behavior] = CloneBehavior(behavior);
+            CaptureBaseline(behavior);
+        }
+
+        // The Variables tab edits every selected instance, and those can live in other behaviors.
+        foreach (BehaviorInstanceSave instance in _selectedState.SelectedInstances.OfType<BehaviorInstanceSave>())
+        {
+            if (ObjectFinder.Self.GetBehaviorContainerOf(instance) is { } owner)
+            {
+                CaptureBaseline(owner);
+            }
         }
     }
 
@@ -213,6 +223,14 @@ public class BehaviorUndoStrategy
         if (removedInstanceNames.Count > 0)
         {
             parts.Add($"Remove instances: {string.Join(", ", removedInstanceNames)}");
+        }
+        foreach (BehaviorInstanceSave instance in after.RequiredInstances)
+        {
+            BehaviorInstanceSave? beforeInstance = before.RequiredInstances.FirstOrDefault(i => i.Name == instance.Name);
+            if (beforeInstance != null && beforeInstance.BaseType != instance.BaseType)
+            {
+                parts.Add($"Change Base Type of {instance.Name}: {beforeInstance.BaseType} to {instance.BaseType}");
+            }
         }
 
         return parts.Count > 0 ? string.Join("\n    ", parts) : "Behavior change";

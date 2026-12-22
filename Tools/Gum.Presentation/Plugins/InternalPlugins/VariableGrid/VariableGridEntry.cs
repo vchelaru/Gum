@@ -1048,26 +1048,19 @@ public class VariableGridEntry
                 stateToSet = null;
             }
 
-            if (stateToSet != null)
+            // A behavior's instance has no element, so its row has no state either.
+            bool isBehaviorInstance = gumElementOrInstanceSaveAsObject is BehaviorInstanceSave;
+            if (stateToSet != null || isBehaviorInstance)
             {
                 response = _setVariableLogic.PropertyValueChanged(
                     name,
                     LastOldFullCommitValue,
                     gumElementOrInstanceSaveAsObject as InstanceSave,
-                    stateToSet,
+                    isBehaviorInstance ? null : stateToSet,
                     refresh: effectiveRefresh,
                     recordUndo: effectiveRecordUndo,
                     trySave: trySave,
                     isFullCommit: commitType == VariablePropertyCommitType.Full);
-            }
-            else if (_selectedState.SelectedBehavior != null &&
-                     gumElementOrInstanceSaveAsObject is BehaviorInstanceSave behaviorInstance)
-            {
-                response = _setVariableLogic.PropertyValueChangedOnBehaviorInstance(
-                    name,
-                    LastOldFullCommitValue,
-                    _selectedState.SelectedBehavior,
-                    behaviorInstance);
             }
         }
 

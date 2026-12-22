@@ -1,6 +1,7 @@
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Gum.DataTypes;
+using Gum.DataTypes.Behaviors;
 using Gum.Services.Dialogs;
 using Shouldly;
 
@@ -44,6 +45,34 @@ public class DeselectScenarioTests
         tree.Redo();
 
         tree.Project.Project.Components.ShouldNotContain(item => item.Name == "Card");
+        ShouldShowNothing(tree);
+    }
+
+    // As above for a behavior: redo deletes it again while one of its instances is selected (#9538).
+    [AvaloniaFact]
+    public void RedoingABehaviorDelete_WithItsInstanceSelected_ShowsNoRows()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        tree.Dialogs.AnswerNextUserString("Clickable");
+        tree.RightClick(tree.RootNode("Behaviors"));
+        tree.PickMenu("Add Behavior");
+        BehaviorSave clickable = tree.Project.Project.Behaviors.Single();
+        tree.RightClick(tree.NodeFor(clickable));
+        tree.PickMenu("Add object to \"Clickable\"", "Sprite");
+        _ = tree.Grid;
+        tree.Click(tree.NodeFor(clickable));
+        tree.Dialogs.AnswerNext<DeleteOptionsDialogViewModel>(_ => true);
+        tree.Press(Key.Delete, PhysicalKey.Delete);
+        ShouldShowNothing(tree);
+
+        tree.Undo();
+        tree.Click(tree.NodeFor(tree.Project.Project.Behaviors.Single()).Nodes.Single());
+        tree.Grid.Settle();
+        tree.Grid.ShownMemberNames().ShouldNotBeEmpty();
+        tree.Redo();
+
+        tree.Project.Project.Behaviors.ShouldBeEmpty();
+        tree.SelectedState.SelectedBehavior.ShouldBeNull();
         ShouldShowNothing(tree);
     }
 

@@ -1,8 +1,11 @@
 using Gum.Diagnostics;
 using Gum.Commands;
+using Gum.DataTypes;
+using Gum.Managers;
 using Gum.PropertyGridHelpers;
 using Gum.Undo;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using WpfDataUi.DataTypes;
 
@@ -75,17 +78,20 @@ public class MultiSelectCommitLogic : IMultiSelectCommitLogic
                 return;
             }
 
-            // Every row shares the root variable and the containing element, so the first row
-            // decides whether the batch needs a tree/grid rebuild.
-            StateReferencingInstanceMember? firstRow = member.InstanceMembers
-                .OfType<StateReferencingInstanceMember>()
-                .FirstOrDefault();
-            if (firstRow?.ElementSave != null)
+            // The instances can live in several elements and behaviors, and each one's tree nodes are refreshed once.
+            HashSet<IInstanceContainer> refreshed = new HashSet<IInstanceContainer>();
+            foreach (StateReferencingInstanceMember row in member.InstanceMembers.OfType<StateReferencingInstanceMember>().ToList())
             {
-                _setVariableLogic.RefreshInResponseToVariableChange(firstRow.RootVariableName, firstRow.ElementSave, firstRow.InstanceSave);
+                if (GetContainer(row) is { } container && refreshed.Add(container))
+                {
+                    _setVariableLogic.RefreshInResponseToVariableChange(row.RootVariableName, container, row.InstanceSave);
+                }
             }
         };
     }
+
+    private static IInstanceContainer? GetContainer(StateReferencingInstanceMember row) =>
+        row.ElementSave ?? (row.InstanceSave is { } instance ? (IInstanceContainer?)ObjectFinder.Self.GetBehaviorContainerOf(instance) : null);
 
     /// <summary>
     /// Opens the batch one edit of several selected instances runs in: an undo lock, and the element-wide work (the

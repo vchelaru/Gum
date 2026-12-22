@@ -268,7 +268,8 @@ public class SelectedState : ISelectedState
         var behaviorBefore = SelectedBehaviors.ToList();
         var instancesBefore = SelectedInstances.ToList();
 
-        if (value?.Count > 0 && SelectedInstance != null)
+        // As for elements: selecting a behavior, or deselecting the selected one, deselects any selected instance.
+        if ((value?.Count > 0 || behaviorBefore.Count > 0) && SelectedInstance != null)
         {
             SelectedInstance = null;
         }
