@@ -191,6 +191,39 @@ public class CategoryVariablePropagatorTests : BaseTestClass
         category.States[1].GetValue(name).ShouldBe(30f);
     }
 
+    // The type has another category with a state of the same name.
+    [Fact]
+    public void PropagateVariablesInCategory_TwoStatesOfTheTypeShareAName_StoresTheValueOfTheSelectedCategorysState()
+    {
+        ComponentSave label = EditingTestProject.AddComponent(Project, "Label");
+        label.DefaultState!.SetValue("Height", 150f, "float");
+        EditingTestProject.AddCategory(label, "Mode", "Tall").States[0].SetValue("Height", 70f, "float");
+        EditingTestProject.AddCategory(label, "Style", "Tall").States[0].SetValue("Height", 44f, "float");
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+        EditingTestProject.AddInstance(hud, "Caption", "Label");
+        StateSaveCategory category = EditingTestProject.AddCategory(hud, "Size", "Normal", "Big");
+        category.States[0].SetValue("Caption.StyleState", "Tall", "Style");
+        category.States[1].SetValue("Caption.Height", 30f, "float");
+
+        new CategoryVariablePropagator().PropagateVariablesInCategory("Caption.Height", hud, category.States);
+
+        category.States[0].GetValue("Caption.Height").ShouldBe(44f);
+    }
+
+    [Fact]
+    public void GetVariableListRecursive_TwoStatesOfTheTypeShareAName_ReadsTheSelectedCategorysState()
+    {
+        ComponentSave label = EditingTestProject.AddComponent(Project, "Label");
+        EditingTestProject.AddCategory(label, "Mode", "Tall").States[0].VariableLists.Add(Lines("VariableReferences", "Height = X"));
+        EditingTestProject.AddCategory(label, "Style", "Tall").States[0].VariableLists.Add(Lines("VariableReferences", "Height = Y"));
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+        EditingTestProject.AddInstance(hud, "Caption", "Label");
+        hud.DefaultState!.SetValue("Caption.StyleState", "Tall", "Style");
+
+        hud.DefaultState!.GetVariableListRecursive("Caption.VariableReferences").ShouldNotBeNull().ValueAsIList
+            .ShouldBe(new[] { "Height = Y" });
+    }
+
     // A reset gives a state back the Default state's line and the value it gives, which is not a value the user set.
     [Fact]
     public void CompleteEditedCategories_ValuesFromLinesAResetGives_FillNoOtherGap()

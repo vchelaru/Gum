@@ -201,6 +201,45 @@ public class EditIncompleteCategoryTests : BaseTestClass
         CliTestHelper.Run("check-references", projectPath).ExitCode.ShouldBe(0);
     }
 
+    // Normal shows Caption in the Tall state of its type, not as the type's default state has it.
+    [Theory]
+    [InlineData("\"op\": \"setVariableReferences\", \"instance\": \"Caption\", \"lines\": [ \"Height = 15 * 2\" ]", "Height", 44f)]
+    [InlineData("\"op\": \"setVariable\", \"name\": \"Caption.Height\", \"value\": 30", "Height", 44f)]
+    [InlineData("\"op\": \"setVariableReferences\", \"instance\": \"Caption\", \"lines\": [ \"Color = Source.Color\" ]", "Red", 5)]
+    [InlineData("\"op\": \"setVariableReferences\", \"instance\": \"Caption\", \"lines\": [ \"Width = 15 * 2\" ]", "Width", null)]
+    public void AStateThatSelectsAStateOfTheInstancesType_IsFilledWithTheValueItShows(string bigEdit, string variable, object? expected)
+    {
+        string projectPath = Path.Combine(TempDirectory, "MyProject", "MyProject.gumx");
+        CliTestHelper.Run("new", projectPath, "--template", "empty").ExitCode.ShouldBe(0);
+        Edit(projectPath, """
+            { "op": "addComponent", "name": "Label", "baseType": "Text" },
+            { "op": "setVariable", "element": "Label", "name": "Height", "value": 150 },
+            { "op": "addCategory", "element": "Label", "name": "Style" },
+            { "op": "addState", "element": "Label", "category": "Style", "name": "Plain" },
+            { "op": "addState", "element": "Label", "category": "Style", "name": "Tall" },
+            { "op": "setVariable", "element": "Label", "category": "Style", "state": "Tall", "name": "Height", "value": 44 },
+            { "op": "setVariable", "element": "Label", "category": "Style", "state": "Tall", "name": "Red", "value": 5 },
+            { "op": "setVariableReferences", "element": "Label", "category": "Style", "state": "Tall", "lines": [ "Width = Y" ] },
+            { "op": "addComponent", "name": "Button" },
+            { "op": "addInstance", "element": "Button", "name": "Caption", "type": "Label" },
+            { "op": "addInstance", "element": "Button", "name": "Source", "type": "Text" },
+            { "op": "addCategory", "element": "Button", "name": "Looks" },
+            { "op": "addState", "element": "Button", "category": "Looks", "name": "Normal" },
+            { "op": "addState", "element": "Button", "category": "Looks", "name": "Big" },
+            { "op": "setVariable", "element": "Button", "category": "Looks", "state": "Normal", "name": "Caption.StyleState", "value": "Tall" }
+            """);
+        // A selector without a value gets the first state, so that Big resets what Normal selects.
+        LoadStates(projectPath)[1].GetValue("Caption.StyleState").ShouldBe("Plain");
+
+        Edit(projectPath, $$"""{ {{bigEdit}}, "element": "Button", "category": "Looks", "state": "Big" }""");
+
+        StateSave normal = LoadStates(projectPath)[0];
+        // Width follows a line of the Tall state, so nothing is stored for it.
+        normal.GetVariableSave("Caption." + variable)?.Value.ShouldBe(expected);
+        (normal.GetVariableSave("Caption." + variable) == null).ShouldBe(expected == null);
+        CliTestHelper.Run("check-references", projectPath).ExitCode.ShouldBe(0);
+    }
+
     // The Default state's Height line is copied only into a category that sets Height, and then its value is stored too.
     [Theory]
     [InlineData("Height = Width", 1, 10f)]

@@ -398,6 +398,62 @@ public class IncompleteCategoryScenarioTests
         }
     }
 
+    // gumcli edit does the same (EditIncompleteCategoryTests.AStateThatSelectsAStateOfTheInstancesType_IsFilledWithTheValueItShows).
+    [AvaloniaTheory]
+    [InlineData("value", false)]
+    [InlineData("value", true)]
+    [InlineData("line", false)]
+    [InlineData("line", true)]
+    [InlineData("line, and the type state has one", false)]
+    [InlineData("line, and the type state has one", true)]
+    public void AStateThatSelectsAStateOfTheInstancesType_KeepsShowingItsValue_WhenASiblingIsEdited(string edit, bool onCanvas)
+    {
+        using IDisposable harness = OpenTree(onCanvas, out ProjectTreeHarness tree, out CanvasHarness? canvas);
+        ComponentSave label = tree.Project.AddComponent("Label", "Container");
+        label.GetDefaultStateOrThrow().SetValue("Height", 150f, "float");
+        StateSaveCategory style = tree.Project.AddCategory(label, "Style");
+        tree.Project.AddState(label, style, "Plain").SetValue("Height", 60f, "float");
+        StateSave tall = tree.Project.AddState(label, style, "Tall");
+        tall.SetValue("Height", 44f, "float");
+        bool typeStateHasALine = edit.Contains("type state");
+        if (typeStateHasALine)
+        {
+            tall.VariableLists.Add(new VariableListSave<string> { Name = "VariableReferences", Type = "string", Value = { "Height = 11 * 4" } });
+        }
+        ComponentSave button = tree.Project.AddComponent("Button", "Container");
+        InstanceSave caption = tree.Project.AddInstance(button, "Caption", "Label");
+        StateSaveCategory looks = tree.Project.AddCategory(button, "Looks");
+        tree.Project.AddState(button, looks, "Normal").SetValue("Caption.StyleState", "Tall", "Style");
+        tree.Project.AddState(button, looks, "Big").SetValue("Caption.StyleState", "Plain", "Style");
+        tree.SaveAll();
+        tree.Click(tree.NodeFor(button));
+        AssertNormalShows44();
+        tree.States.Click(tree.States.ItemFor("Looks", "Big"));
+        tree.Click(tree.NodeFor(caption));
+
+        if (edit == "value")
+        {
+            tree.Grid.TypeAndEnter("Height", "30");
+        }
+        else
+        {
+            tree.Grid.TypeLinesAndApply("VariableReferences", "Height = 15 * 2");
+        }
+
+        List<StateSave> saved = tree.Grid.ReadSaved(button).Categories.Single().States;
+        saved[0].GetVariableSave("Caption.Height")?.Value.ShouldBe(typeStateHasALine ? null : 44f);
+        (saved[0].GetVariableSave("Caption.Height") == null).ShouldBe(typeStateHasALine);
+        saved[1].GetVariableSave("Caption.Height").ShouldNotBeNull().Value.ShouldBe(30f);
+        tree.Click(tree.NodeFor(button));
+        AssertNormalShows44();
+
+        void AssertNormalShows44()
+        {
+            tree.States.Click(tree.States.ItemFor("Looks", "Normal"));
+            canvas?.Wireframe.RootGue!.GetGraphicalUiElementByName("Caption")!.Height.ShouldBe(44f);
+        }
+    }
+
     // Without a Height in the category the line is not copied, and the state follows the default state's line.
     [AvaloniaTheory]
     [InlineData("Height = Components/Styles.Dark.Height", 77f, 30f, false)]
