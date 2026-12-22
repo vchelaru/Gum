@@ -1,8 +1,10 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
+using Gum.Wireframe;
 
 namespace Gum.ProjectServices.Editing;
 
@@ -22,8 +24,9 @@ public interface ICategoryVariablePropagator
 {
     /// <summary>
     /// Adds <paramref name="memberName"/> to every state in <paramref name="states"/> that lacks it, with the value
-    /// the default state (or the type) gives it, and marks an existing unset entry as setting its value. Missing
-    /// <c>VariableReferences</c> lines are added as an empty list, so a state never gets lines nobody gave it.
+    /// the default state (or the type) gives it, and marks an existing unset entry as setting its value. A state that
+    /// lacks a <c>VariableReferences</c> list gets the default state's lines except those that write a variable the
+    /// state stores, so its other variables keep following their sources and no stored value is overwritten.
     /// </summary>
     /// <returns>The variables that were added.</returns>
     IReadOnlyList<PropagatedVariable> PropagateVariablesInCategory(string memberName, ElementSave element, IList<StateSave> states);
@@ -61,16 +64,25 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
 {
     /// <inheritdoc/>
     public IReadOnlyList<PropagatedVariable> PropagateAllVariablesInCategory(ElementSave element, StateSaveCategory category) =>
-        PropagateVariablesInCategory(GetIncompleteNames(category), element, category);
+        PropagateVariablesInCategory(GetIncompleteNames(category), element, category, detector: null);
 
-    private List<PropagatedVariable> PropagateVariablesInCategory(IEnumerable<string> names, ElementSave element, StateSaveCategory category)
+    private static List<PropagatedVariable> PropagateVariablesInCategory(IEnumerable<string> names, ElementSave element,
+        StateSaveCategory category, CategoryEditDetector? detector)
     {
+        // Read before anything is added, because the values added here are not ones the states stored.
+        Dictionary<StateSave, HashSet<string>> storedNames = category.States.ToDictionary(state => state, state =>
+        {
+            HashSet<string> stored = GetStoredNames(state, element);
+            stored.ExceptWith(detector?.GetNamesSpreadByEdit(category, state) ?? Enumerable.Empty<string>());
+            return stored;
+        });
+
         // Tools and hand-edited files leave variables set in only some states, so take the union
         // of every state's names, not just the first state's.
         List<PropagatedVariable> added = new List<PropagatedVariable>();
         foreach (string name in names)
         {
-            added.AddRange(PropagateVariablesInCategory(name, element, category.States));
+            added.AddRange(PropagateVariablesInCategory(name, element, category.States, state => storedNames[state]));
         }
         return added;
     }
@@ -121,7 +133,7 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
             if (detector.HasNewStateOrValue(category))
             {
                 added.AddRange(PropagateVariablesInCategory(
-                    incompleteNames.Except(detector.GetRemovedNames(category)), element, category));
+                    incompleteNames.Except(detector.GetRemovedNames(category)), element, category, detector));
             }
         }
         // The order they are saved in. Appended, they would be sorted after the edit's undo step was recorded and
@@ -155,19 +167,15 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
         return changed;
     }
 
-    // What a state that lacks the variable or list is given: the default state's (or its type's) entry for it. A
-    // state's missing reference lines are an empty list instead. The default state's lines would set variables the
-    // state never had, and overwrite values it stores, the next time references are applied.
+    private static HashSet<string> GetStoredNames(StateSave state, ElementSave element) =>
+        SelectedStateReferenceMerger.GetVariablesSetBy(state, element.GetDefaultStateOrThrow());
+
+    private static bool IsReferenceList(string name) => VariableSave.GetRootName(name) == "VariableReferences";
+
+    // What a state that lacks the variable or list is given, and the default state's (or its type's) entry for it.
     private static object? GetDefaultValue(string memberName, ElementSave element,
         out VariableSave? defaultVariable, out VariableListSave? defaultVariableList)
     {
-        if (VariableSave.GetRootName(memberName) == "VariableReferences")
-        {
-            defaultVariable = null;
-            defaultVariableList = new VariableListSave<string> { Name = memberName, Type = "string" };
-            return defaultVariableList.ValueAsIList;
-        }
-
         var defaultState = element.GetDefaultStateOrThrow();
         defaultVariable = defaultState.GetVariableSave(memberName);
         if (defaultVariable == null)
@@ -239,7 +247,11 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<PropagatedVariable> PropagateVariablesInCategory(string memberName, ElementSave element, IList<StateSave> states)
+    public IReadOnlyList<PropagatedVariable> PropagateVariablesInCategory(string memberName, ElementSave element, IList<StateSave> states) =>
+        PropagateVariablesInCategory(memberName, element, states, state => GetStoredNames(state, element));
+
+    private static List<PropagatedVariable> PropagateVariablesInCategory(string memberName, ElementSave element,
+        IList<StateSave> states, Func<StateSave, HashSet<string>> getStoredNames)
     {
         List<PropagatedVariable> added = new List<PropagatedVariable>();
 
@@ -250,6 +262,10 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
         }
 
         object? defaultValue = GetDefaultValue(memberName, element, out VariableSave? defaultVariable, out VariableListSave? defaultVariableList);
+        if (defaultVariable == null && IsReferenceList(memberName))
+        {
+            defaultVariableList ??= new VariableListSave<string> { Type = "string" };
+        }
         foreach (var state in states)
         {
             if (defaultVariable != null)
@@ -280,6 +296,10 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
                 {
                     var newVariableList = defaultVariableList.Clone();
                     newVariableList.Name = memberName;
+                    if (IsReferenceList(memberName))
+                    {
+                        newVariableList.ValueAsIList = SelectedStateReferenceMerger.GetLinesNotWriting(newVariableList, state, getStoredNames(state));
+                    }
                     state.VariableLists.Add(newVariableList);
                     added.Add(new PropagatedVariable(state, memberName));
                 }

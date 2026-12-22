@@ -49,24 +49,37 @@ public class CategoryVariablePropagatorTests : BaseTestClass
         bigWidth.SetsValue.ShouldBeTrue();
     }
 
-    // The Default state's lines would change what the state shows, and overwrite the values it stores (#9464).
+    // A line that writes a value the state stores would overwrite it on the next edit; the others keep the state's
+    // variables following their sources (#9464).
     [Theory]
     [InlineData("VariableReferences", false)]
     [InlineData("Box.VariableReferences", false)]
     [InlineData("VariableReferences", true)]
-    public void PropagateAllVariablesInCategory_MissingReferenceLines_AreFilledWithAnEmptyList(string listName, bool linesAreInherited)
+    public void PropagateAllVariablesInCategory_MissingReferenceLines_GetTheDefaultStatesLinesThatWriteNoStoredValue(string listName, bool linesAreInherited)
     {
         ComponentSave root = EditingTestProject.AddComponent(Project, "Root");
+        foreach (string channel in new[] { "Red", "Green", "Blue" })
+        {
+            root.DefaultState!.SetValue(channel, 0, "int");
+        }
         ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud", "Root");
-        EditingTestProject.AddInstance(hud, "Box", "Container");
-        (linesAreInherited ? root : hud).DefaultState!.VariableLists.Add(Lines(listName, "Height = Width"));
+        EditingTestProject.AddInstance(hud, "Box", "Root");
+        (linesAreInherited ? root : hud).DefaultState!.VariableLists.Add(
+            Lines(listName, "Color = Style.Color", "Height = Width", "StrokeColor = Style.Color", "X = Width"));
+        string prefix = listName.Replace("VariableReferences", "");
         StateSaveCategory category = EditingTestProject.AddCategory(hud, "Size", "Normal", "Big");
         category.States[1].VariableLists.Add(Lines(listName, "Y = Width"));
+        category.States[0].SetValue(prefix + "Height", 50f, "float");
+        // One channel is enough to drop the whole Color line.
+        category.States[0].SetValue(prefix + "Green", 5, "int");
+        // Filled in the same pass, so it is not a value Normal stored.
+        category.States[1].SetValue(prefix + "X", 9f, "float");
 
         IReadOnlyList<PropagatedVariable> added = new CategoryVariablePropagator().PropagateAllVariablesInCategory(hud, category);
 
-        added.ShouldBe(new[] { new PropagatedVariable(category.States[0], listName) });
-        category.States[0].GetVariableListSave(listName).ShouldNotBeNull().ValueAsIList.Count.ShouldBe(0);
+        added.ShouldContain(new PropagatedVariable(category.States[0], listName));
+        category.States[0].GetVariableListSave(listName).ShouldNotBeNull().ValueAsIList
+            .ShouldBe(new[] { "StrokeColor = Style.Color", "X = Width" });
         category.States[1].GetVariableListSave(listName).ShouldNotBeNull().ValueAsIList.ShouldBe(new[] { "Y = Width" });
     }
 
@@ -86,8 +99,39 @@ public class CategoryVariablePropagatorTests : BaseTestClass
         category.States[0].GetVariableListSave("Shape.Points").ShouldNotBeNull().ValueAsIList.ShouldBe(new[] { new Vector2(3, 4) });
     }
 
-    private static VariableListSave<string> Lines(string listName, string line) =>
-        new VariableListSave<string> { Name = listName, Type = "string", Value = new List<string> { line } };
+    private static VariableListSave<string> Lines(string listName, params string[] lines) =>
+        new VariableListSave<string> { Name = listName, Type = "string", Value = lines.ToList() };
+
+    [Fact]
+    public void PropagateAllVariablesInCategory_NoDefaultReferenceLines_AddsAnEmptyList()
+    {
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+        StateSaveCategory category = EditingTestProject.AddCategory(hud, "Size", "Normal", "Big");
+        category.States[1].VariableLists.Add(Lines("VariableReferences", "Y = Width"));
+
+        new CategoryVariablePropagator().PropagateAllVariablesInCategory(hud, category);
+
+        category.States[0].GetVariableListSave("VariableReferences").ShouldNotBeNull().ValueAsIList.Count.ShouldBe(0);
+    }
+
+    // The tool spreads the edited variable first, so Normal has a copied Height by the time its lines are filled.
+    [Fact]
+    public void CompleteEditedCategories_AValueTheSameEditSpread_DoesNotDropItsLine()
+    {
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+        hud.DefaultState!.SetValue("Height", 20f, "float");
+        hud.DefaultState!.VariableLists.Add(Lines("VariableReferences", "Height = Width"));
+        StateSaveCategory category = EditingTestProject.AddCategory(hud, "Size", "Normal", "Big");
+        category.States[1].VariableLists.Add(Lines("VariableReferences", "Y = Width"));
+        ElementSave before = hud.Clone();
+        category.States[1].SetValue("Height", 60f, "float");
+        CategoryVariablePropagator propagator = new CategoryVariablePropagator();
+        propagator.PropagateVariablesInCategory("Height", hud, category.States);
+
+        propagator.CompleteEditedCategories(hud, before);
+
+        category.States[0].GetVariableListSave("VariableReferences").ShouldNotBeNull().ValueAsIList.ShouldBe(new[] { "Height = Width" });
+    }
 
     [Fact]
     public void CompleteEditedCategories_FillsOnlyTheCategoryWhoseStateChanged()

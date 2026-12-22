@@ -1018,8 +1018,10 @@ public partial class ProjectEditService : IProjectEditService
             throw new EditException($"line \"{badLine}\": {failure.Response.Message}");
         }
 
-        // A category's state keeps an empty list, as typing its lines away in the tool does.
-        bool keepsEmptyList = category != null && state.GetVariableListSave(listName) != null;
+        // A category's state says it has no lines with an empty list, as typing them away in the tool does: without
+        // one, a later edit would fill in the default state's lines.
+        bool keepsEmptyList = category != null && (state.GetVariableListSave(listName) != null ||
+            element.DefaultState?.GetVariableListRecursive(listName)?.ValueAsIList?.Count > 0);
         state.VariableLists.RemoveAll(item => item.Name == listName);
         if (lines.Count > 0 || keepsEmptyList)
         {

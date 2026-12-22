@@ -206,7 +206,37 @@ public class IncompleteCategoryScenarioTests
         AssertHoverHasNoLines(tree.Grid.ReadSaved(button), width: 70f);
     }
 
-    // Pressed's line leaves Hover without a list, which is filled with an empty one.
+    // The new state keeps following the style: a copied value alone would freeze it.
+    [AvaloniaFact]
+    public void AnAddedState_FollowsTheSourceOfTheDefaultStatesLines()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave styles = tree.Project.AddComponent("Styles");
+        InstanceSave primary = tree.Project.AddInstance(styles, "Primary", "Container");
+        InstanceSave dark = tree.Project.AddInstance(styles, "Dark", "Container");
+        styles.GetDefaultStateOrThrow().SetValue("Primary.Height", 20f, "float");
+        styles.GetDefaultStateOrThrow().SetValue("Dark.Height", 30f, "float");
+        ComponentSave button = tree.Project.AddComponent("Button", "Container");
+        StateSaveCategory looks = tree.Project.AddCategory(button, "Looks");
+        tree.Project.AddState(button, looks, "Pressed");
+        tree.SaveAll();
+        tree.Click(tree.NodeFor(button));
+        tree.Grid.TypeLinesAndApply("VariableReferences", "Height = Components/Styles.Primary.Height");
+        tree.States.Click(tree.States.ItemFor("Looks", "Pressed"));
+        tree.Grid.TypeLinesAndApply("VariableReferences", "Height = Components/Styles.Dark.Height");
+
+        tree.Dialogs.AnswerNext<AddStateDialogViewModel>(dialog => { dialog.Value = "Disabled"; return true; });
+        tree.States.ClickAddState(tree.States.ItemFor("Looks"));
+        tree.Click(tree.NodeFor(primary));
+        tree.Grid.TypeAndEnter("Height", "77");
+
+        ElementSave saved = tree.Grid.ReadSaved(button);
+        saved.GetDefaultStateOrThrow().GetValue("Height").ShouldBe(77f);
+        saved.Categories.Single().States[1].GetValue("Height").ShouldBe(77f);
+        saved.Categories.Single().States[0].GetValue("Height").ShouldBe(30f);
+    }
+
+    // Pressed's line leaves Hover without a list. The default state's line would overwrite Hover's Height.
     [AvaloniaFact]
     public void AStateWithoutReferenceLines_KeepsItsValues_WhenASiblingGetsLines_AndAnAddedStateShowsTheDefaultValues()
     {
@@ -232,7 +262,7 @@ public class IncompleteCategoryScenarioTests
         ElementSave saved = tree.Grid.ReadSaved(button);
         StateSave defaultState = saved.GetDefaultStateOrThrow();
         StateSave added = saved.Categories.Single().States[2];
-        added.GetVariableListSave("VariableReferences").ShouldNotBeNull().ValueAsIList.Count.ShouldBe(0);
+        added.GetVariableListSave("VariableReferences").ShouldNotBeNull().ValueAsIList.ShouldBe(new[] { "Height = Width" });
         added.GetValue("Width").ShouldBe(defaultState.GetValue("Width"));
         added.GetValue("Height").ShouldBe(defaultState.GetValue("Height"));
     }

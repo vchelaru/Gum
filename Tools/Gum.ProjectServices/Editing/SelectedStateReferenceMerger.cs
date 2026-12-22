@@ -34,8 +34,7 @@ public class SelectedStateReferenceMerger
         StateSave merged = defaultState.Clone();
         merged.MergeIntoThis(selectedState);
 
-        HashSet<string> setBySelected = GetVariablesSetBy(selectedState);
-        AddInnerVariablesOfExposedNames(defaultState, setBySelected);
+        HashSet<string> setBySelected = GetVariablesSetBy(selectedState, defaultState);
 
         FilterReferenceRows(merged, (qualifiedLeft, expanded) =>
         {
@@ -137,6 +136,33 @@ public class SelectedStateReferenceMerger
                 setBySelected.Add(variable.Name);
             }
         }
+    }
+
+    /// <summary>
+    /// The variables <paramref name="state"/> sets, by value or by a reference row, including the inner variables of
+    /// the names <paramref name="defaultState"/> exposes.
+    /// </summary>
+    public static HashSet<string> GetVariablesSetBy(StateSave state, StateSave defaultState)
+    {
+        HashSet<string> names = GetVariablesSetBy(state);
+        AddInnerVariablesOfExposedNames(defaultState, names);
+        return names;
+    }
+
+    /// <summary>
+    /// The lines of <paramref name="list"/>, whole, that write none of <paramref name="names"/>. A composite line
+    /// (<c>Color</c>) goes when any variable it writes is named.
+    /// </summary>
+    /// <param name="list">A <c>VariableReferences</c> list.</param>
+    /// <param name="state">A state of the element the lines are for.</param>
+    /// <param name="names">The qualified variable names no returned line may write.</param>
+    public static List<string> GetLinesNotWriting(VariableListSave list, StateSave state, ICollection<string> names)
+    {
+        ElementSave? channelOwner = ElementSaveExtensions.ResolveChannelOwner(state, list.SourceObject);
+        // Each line is expanded alone: the line that shadows one of its channels here may not be kept.
+        return list.ValueAsIList.OfType<string>().Where(line =>
+            !ElementSaveExtensions.ExpandCompositeReferenceLine(line, channelOwner).Any(expanded =>
+                TryGetQualifiedLeft(expanded, list.SourceObject, out string? qualifiedLeft) && names.Contains(qualifiedLeft!))).ToList();
     }
 
     public static HashSet<string> GetVariablesSetBy(StateSave state)

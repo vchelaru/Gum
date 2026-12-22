@@ -63,8 +63,38 @@ public class EditIncompleteCategoryTests : BaseTestClass
         states[1].GetVariableListSave("VariableReferences").ShouldNotBeNull().ValueAsIList.Count.ShouldBe(0);
     }
 
-    // Pressed's line leaves Hover without a list. Hover is given an empty one: the Default state's line would
-    // turn Hover's Height into its Width on the next edit.
+    // The new state keeps following the style: a copied value alone would freeze its color.
+    [Theory]
+    [InlineData("")]
+    [InlineData("Fill.")]
+    public void AnAddedState_FollowsTheSourceOfTheDefaultStatesLines(string prefix)
+    {
+        string projectPath = Path.Combine(TempDirectory, "MyProject", "MyProject.gumx");
+        CliTestHelper.Run("new", projectPath, "--template", "empty").ExitCode.ShouldBe(0);
+        string instance = prefix == "" ? "" : "\"instance\": \"Fill\", ";
+        Edit(projectPath, $$"""
+            { "op": "addComponent", "name": "Styles" },
+            { "op": "addInstance", "element": "Styles", "name": "Primary", "type": "Text" },
+            { "op": "addInstance", "element": "Styles", "name": "Dark", "type": "Text" },
+            { "op": "addComponent", "name": "Button", "baseType": "Text" },
+            { "op": "addInstance", "element": "Button", "name": "Fill", "type": "Text" },
+            { "op": "setVariableReferences", "element": "Button", {{instance}}"lines": [ "Color = Components/Styles.Primary.Color" ] },
+            { "op": "addCategory", "element": "Button", "name": "Looks" },
+            { "op": "addState", "element": "Button", "category": "Looks", "name": "Pressed" },
+            { "op": "setVariableReferences", "element": "Button", {{instance}}"category": "Looks", "state": "Pressed", "lines": [ "Color = Components/Styles.Dark.Color" ] }
+            """);
+
+        Edit(projectPath, """{ "op": "addState", "element": "Button", "category": "Looks", "name": "Disabled" }""");
+        Edit(projectPath, """{ "op": "setVariable", "element": "Styles", "name": "Primary.Red", "value": 77 }""");
+
+        ComponentSave button = new ProjectLoader().Load(projectPath).Project!.Components.Single(component => component.Name == "Button");
+        button.DefaultState!.GetValue(prefix + "Red").ShouldBe(77);
+        button.Categories.Single().States[1].GetValue(prefix + "Red").ShouldBe(77);
+        button.Categories.Single().States[0].GetValue(prefix + "Red").ShouldNotBe(77);
+    }
+
+    // Pressed's line leaves Hover without a list. The Default state's line would turn Hover's Height into its Width
+    // on the next edit, so Hover is given an empty list.
     [Theory]
     [InlineData("own lines")]
     [InlineData("an instance's lines")]
@@ -96,10 +126,22 @@ public class EditIncompleteCategoryTests : BaseTestClass
         List<StateSave> states = LoadStates(projectPath);
         states[1].GetValue(prefix + "Height").ShouldBe(50f);
         states[1].GetVariableListSave(prefix + "VariableReferences").ShouldNotBeNull().ValueAsIList.Count.ShouldBe(0);
-        // The added state shows what the Default state shows: both are 10.
+        // The added state stores nothing of its own, so it shows and follows what the Default state does.
         states[2].GetValue(prefix + "Width").ShouldBe(10f);
         states[2].GetValue(prefix + "Height").ShouldBe(10f);
-        states[2].GetVariableListSave(prefix + "VariableReferences").ShouldNotBeNull().ValueAsIList.Count.ShouldBe(0);
+        states[2].GetVariableListSave(prefix + "VariableReferences").ShouldNotBeNull().ValueAsIList.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public void ClearingLinesAStateDoesNotHave_KeepsTheDefaultStatesLinesOutOfIt()
+    {
+        string projectPath = CreateProjectWithIncompleteCategory();
+        Edit(projectPath, """{ "op": "setVariableReferences", "element": "Button", "lines": [ "X = Width" ] }""");
+
+        Edit(projectPath, """{ "op": "setVariableReferences", "element": "Button", "category": "Looks", "state": "Hover", "lines": [] }""");
+        Edit(projectPath, """{ "op": "setVariableReferences", "element": "Button", "category": "Looks", "state": "Pressed", "lines": [ "Y = Width" ] }""");
+
+        LoadStates(projectPath)[1].GetVariableListSave("VariableReferences").ShouldNotBeNull().ValueAsIList.Count.ShouldBe(0);
     }
 
     [Theory]
