@@ -87,6 +87,33 @@ public class GumxImportUnitTypeTests : BaseTestClass
         (isIdentical ? status.Identical : status.Differing).ShouldContain(outer);
     }
 
+    // Each project's Hud declares the custom MyUnits with the type that project's Outer stores.
+    [Theory]
+    [InlineData("PositionUnitType", 0, "DimensionUnitType", 7, false)]
+    [InlineData("PositionUnitType", 4, "DimensionUnitType", 10, false)]
+    [InlineData("PositionUnitType", 0, "DimensionUnitType", 4, false)]
+    [InlineData("DimensionUnitType", 1, "PositionUnitType", 1, false)]
+    [InlineData("DimensionUnitType", 1, "GeneralUnitType", 1, false)]
+    [InlineData("DimensionUnitType", 4, "PositionUnitType", 4, false)]
+    [InlineData("GeneralUnitType", 0, "DimensionUnitType", 7, false)]
+    [InlineData("PositionUnitType", 0, "DimensionUnitType", 7, true)]
+    [InlineData("DimensionUnitType", 1, "PositionUnitType", 1, true)]
+    public Task CustomUnitsDeclaredWithDifferentTypes_AreDifferent(
+        string sourceType, int sourceValue, string destinationType, int destinationValue, bool isDerived) =>
+        OuterWithCustomUnits_ShouldBeDifferent(sourceType, sourceValue, sourceHasHud: true,
+            destinationType, destinationValue, destinationHasHud: true, isDerived);
+
+    // A size unit has no position unit that means the same, so the only declaration is not used on it.
+    [Theory]
+    [InlineData("PositionUnitType", 0, true, "DimensionUnitType", 7, false)]
+    [InlineData("DimensionUnitType", 1, true, "PositionUnitType", 1, false)]
+    [InlineData("DimensionUnitType", 7, false, "PositionUnitType", 0, true)]
+    [InlineData("PositionUnitType", 1, false, "DimensionUnitType", 1, true)]
+    public Task CustomUnitsDeclaredInOneProject_AreDifferentWhenTheUnitWouldBeLost(
+        string sourceType, int sourceValue, bool sourceHasHud, string destinationType, int destinationValue, bool destinationHasHud) =>
+        OuterWithCustomUnits_ShouldBeDifferent(sourceType, sourceValue, sourceHasHud,
+            destinationType, destinationValue, destinationHasHud, isDerived: false);
+
     [Fact]
     public async Task SourceStandard_StoredWithAnotherUnitType_IsNotADifferentStandard()
     {
@@ -103,6 +130,54 @@ public class GumxImportUnitTypeTests : BaseTestClass
         result.VariableDifferences.Select(item => item.VariableName).ShouldBeEmpty();
     }
 
+    private async Task OuterWithCustomUnits_ShouldBeDifferent(string sourceType, int sourceValue, bool sourceHasHud,
+        string destinationType, int destinationValue, bool destinationHasHud, bool isDerived)
+    {
+        string sourcePath = WriteCustomUnitsProject("Source", sourceType, sourceValue, sourceHasHud, isDerived);
+        string destinationPath = WriteCustomUnitsProject("Destination", destinationType, destinationValue, destinationHasHud, isDerived);
+        GumProjectSave destination = GumProjectSave.Load(destinationPath);
+        ObjectFinder.Self.GumProjectSave = destination;
+        destination.Initialize();
+        GumProjectSave source = (await _sourceService.LoadProjectAsync(sourcePath)).ShouldNotBeNull();
+        GumxImportService service = CreateService(Path.GetDirectoryName(destinationPath)!, destination);
+
+        ImportDestinationStatus status = service.GetDestinationStatus(source, destinationSubfolder: "");
+
+        status.Differing.ShouldContain(new ImportItemKey(ElementItemType.Component, "Outer"));
+    }
+
+    // Outer sets MyUnits on its Hud instance, or on itself when it derives from Hud.
+    private string WriteCustomUnitsProject(string name, string type, int value, bool hasHud, bool isDerived)
+    {
+        ComponentSave hud = new ComponentSave { Name = "Hud", BaseType = "Container" };
+        hud.States.Add(new StateSave { Name = "Default" });
+        hud.DefaultState!.Variables.Add(new VariableSave
+            { Name = "MyUnits", Type = type, Value = 0, SetsValue = true, IsCustomVariable = true });
+        ComponentSave outer = new ComponentSave { Name = "Outer", BaseType = isDerived ? "Hud" : "Container" };
+        outer.States.Add(new StateSave { Name = "Default" });
+        if (!isDerived)
+        {
+            outer.Instances.Add(new InstanceSave { Name = "Inner", BaseType = "Hud" });
+        }
+        outer.DefaultState!.Variables.Add(new VariableSave
+            { Name = isDerived ? "MyUnits" : "Inner.MyUnits", Type = type, Value = value, SetsValue = true });
+        return WriteComponents(name, hasHud ? new[] { hud, outer } : new[] { outer });
+    }
+
+    private string WriteComponents(string name, ComponentSave[] components)
+    {
+        string path = Path.Combine(_folder, name, name + ".gumx");
+        new ProjectCreator().Create(path);
+        GumProjectSave project = GumProjectSave.Load(path);
+        foreach (ComponentSave component in components)
+        {
+            project.Components.Add(component);
+            project.ComponentReferences.Add(new ElementReference { Name = component.Name, ElementType = ElementType.Component });
+        }
+        project.Save(path, saveElements: true);
+        return path;
+    }
+
     private GumxImportService CreateService(string destinationFolder, GumProjectSave destination) =>
         new GumxImportService(new FakeImportLogic(destinationFolder),
             new FakeProjectState(destinationFolder, destination), new FakeFileCommands(), _sourceService,
@@ -113,9 +188,6 @@ public class GumxImportUnitTypeTests : BaseTestClass
     // Hud its file is gone but Outer still uses it.
     private string WriteNestedProject(string name, string outerName, string hudName, int value, bool hasHud)
     {
-        string path = Path.Combine(_folder, name, name + ".gumx");
-        new ProjectCreator().Create(path);
-        GumProjectSave project = GumProjectSave.Load(path);
         ComponentSave hud = new ComponentSave { Name = hudName, BaseType = "Container" };
         hud.States.Add(new StateSave { Name = "Default" });
         hud.Instances.Add(new InstanceSave { Name = "Panel", BaseType = "Sprite" });
@@ -126,13 +198,7 @@ public class GumxImportUnitTypeTests : BaseTestClass
         outer.Instances.Add(new InstanceSave { Name = "Inner", BaseType = hudName });
         outer.DefaultState!.Variables.Add(new VariableSave
             { Name = "Inner.PanelUnits", Type = "GeneralUnitType", Value = value, SetsValue = true });
-        foreach (ComponentSave component in hasHud ? new[] { hud, outer } : new[] { outer })
-        {
-            project.Components.Add(component);
-            project.ComponentReferences.Add(new ElementReference { Name = component.Name, ElementType = ElementType.Component });
-        }
-        project.Save(path, saveElements: true);
-        return path;
+        return WriteComponents(name, hasHud ? new[] { hud, outer } : new[] { outer });
     }
 
     // The component's Panel.YUnits and the Sprite standard's own YUnits are stored with the given type and number.

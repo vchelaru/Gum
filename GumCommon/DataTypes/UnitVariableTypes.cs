@@ -73,19 +73,39 @@ internal static class UnitVariableTypes
 
     /// <summary>
     /// Gives the units variables of <paramref name="incoming"/>, a copy of <paramref name="source"/>, and of
-    /// <paramref name="existing"/> the same types, so that equal units compare equal. Both use the source project's
-    /// declaration, or the existing element's project's when the source has none. A custom variable keeps the type it declares.
+    /// <paramref name="existing"/> the same types, so that equal units compare equal. A side whose project has no
+    /// declaration uses the other's. A variable keeps its stored type, and so compares as different, when the projects
+    /// declare different types or when a borrowed declaration would turn a size unit into a position unit or back, which
+    /// loses the unit. A custom variable keeps the type it declares.
     /// </summary>
     public static void UseSameTypes(ElementSave incoming, ElementSave source, ObjectFinder sourceFinder,
         ElementSave existing, ObjectFinder existingFinder)
     {
-        foreach (VariableSave variable in incoming.AllStates.Concat(existing.AllStates).SelectMany(state => state.Variables))
+        UseSameTypes(incoming, source, sourceFinder, existing, existingFinder);
+        UseSameTypes(existing, existing, existingFinder, source, sourceFinder);
+
+        static void UseSameTypes(ElementSave element, ElementSave own, ObjectFinder ownFinder, ElementSave other, ObjectFinder otherFinder)
         {
-            if (variable.Name != null && !variable.IsCustomVariable && GetUnitType(variable.Type) is { } storedType
-                && (FindDeclaration(variable.Name, source, sourceFinder, 0)
-                    ?? FindDeclaration(variable.Name, existing, existingFinder, 0)) is { } declaration)
+            foreach (VariableSave variable in element.AllStates.SelectMany(state => state.Variables))
             {
-                UseType(variable, storedType, declaration);
+                if (variable.Name == null || variable.IsCustomVariable || GetUnitType(variable.Type) is not { } storedType)
+                {
+                    continue;
+                }
+                VariableSave? ownDeclaration = FindDeclaration(variable.Name, own, ownFinder, 0);
+                VariableSave? otherDeclaration = FindDeclaration(variable.Name, other, otherFinder, 0);
+                if ((ownDeclaration ?? otherDeclaration) is not { } declaration)
+                {
+                    continue;
+                }
+                Type? declaredType = GetUnitType(declaration.Type);
+                bool keepsUnit = ownDeclaration == null
+                    ? (storedType == typeof(DimensionUnitType)) == (declaredType == typeof(DimensionUnitType))
+                    : otherDeclaration == null || GetUnitType(otherDeclaration.Type) == declaredType;
+                if (keepsUnit)
+                {
+                    UseType(variable, storedType, declaration);
+                }
             }
         }
     }
