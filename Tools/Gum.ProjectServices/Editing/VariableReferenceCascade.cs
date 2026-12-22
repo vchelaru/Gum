@@ -24,8 +24,9 @@ public record ReferenceCascadeResult(StoredValueChange[] Changes, IReadOnlyColle
 /// <param name="QualifiedName"><c>Instance.Member</c> for an instance's variable, else the member's name.</param>
 /// <param name="OldReferenceRows">For an edit of a <c>VariableReferences</c> list, its rows before the edit, so the
 /// values that removed rows wrote on an instance inside a component instance can be removed too.</param>
+/// <param name="KeepsValue">Whether the set value stays even when a behavior's tool-only line derives another one.</param>
 public record EditedMember(InstanceSave? Instance, string UnqualifiedMember, string QualifiedName,
-    IEnumerable<string>? OldReferenceRows = null);
+    IEnumerable<string>? OldReferenceRows = null, bool KeepsValue = false);
 
 /// <summary>What <see cref="IVariableReferenceCascade.ReactToEdit"/> did.</summary>
 /// <param name="Cascade">The elements that read the edited element, which the caller saves.</param>
@@ -128,7 +129,8 @@ public class VariableReferenceCascade : IVariableReferenceCascade
         HashSet<string> changedNames = GetChangedNames(state, valuesBefore, edits.Select(item => item.QualifiedName));
         // Only the instances the edit reached derive again; the others keep what they saved (#8753). What the
         // behavior lines write is added to changedNames, so the other states that read it follow.
-        int behaviorLinesScanned = BehaviorToolOnlyReferencesApplier.ApplyAffectedBy(element, state, changedNames);
+        List<string> keptNames = edits.Where(item => item.KeepsValue).Select(item => item.QualifiedName).ToList();
+        int behaviorLinesScanned = BehaviorToolOnlyReferencesApplier.ApplyAffectedBy(element, state, changedNames, keptNames);
 
         ApplyOtherStatesReading(element, state, changedNames, liveRoot, isFullCommit);
         ReferenceCascadeResult cascade = ApplyToElementsReading(element, liveRootFor, isFullCommit);

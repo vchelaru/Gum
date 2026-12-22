@@ -132,6 +132,8 @@ public partial class ProjectEditService : IProjectEditService
 
     private static readonly EditField[] None = Array.Empty<EditField>();
 
+    private static readonly EditField AllowHidden = new EditField("allowHidden", EditFieldType.Bool);
+
     private readonly Dictionary<string, OperationSpec> _operations;
     private readonly IElementCreationLogic _elementCreation;
     private readonly IInstanceCreationLogic _instanceCreation;
@@ -224,7 +226,8 @@ public partial class ProjectEditService : IProjectEditService
             ["addComponent"] = new(Strings("name"), Strings("baseType"), AddComponent),
             ["addInstance"] = new(Strings("element", "name", "type"), Strings("parent"), AddInstance),
             ["addVariable"] = new(Strings("element", "name", "type"), Fields(new EditField("value", EditFieldType.Any)), AddVariable),
-            ["setVariable"] = new(Fields(Str("element"), Str("name"), new EditField("value", EditFieldType.Any)), Strings("state", "category"), SetVariable, StandardElements: true),
+            ["setVariable"] = new(Fields(Str("element"), Str("name"), new EditField("value", EditFieldType.Any)),
+                Fields(Str("state"), Str("category"), AllowHidden), SetVariable, StandardElements: true),
             ["addCategory"] = new(Strings("element", "name"), None, AddCategory, StandardElements: true),
             ["addState"] = new(Strings("element", "name"), Strings("category"), AddState, StandardElements: true),
             ["exposeVariable"] = new(Strings("element", "instance", "variable", "name"), None, ExposeVariable),
@@ -248,7 +251,7 @@ public partial class ProjectEditService : IProjectEditService
             ["extractToComponent"] = new(Fields(Str("element"), Str("instance"), Str("name"), new EditField("replace", EditFieldType.Bool)),
                 None, ExtractToComponent),
             ["setVariableReferences"] = new(Fields(Str("element"), new EditField("lines", EditFieldType.StringArray)),
-                Strings("instance", "state", "category"), SetVariableReferences, StandardElements: true),
+                Fields(Str("instance"), Str("state"), Str("category"), AllowHidden), SetVariableReferences, StandardElements: true),
             ["renameElement"] = new(Strings("name", "newName"), None, RenameElement),
             ["renameInstance"] = new(Strings("element", "name", "newName"), None, RenameInstance),
             ["renameState"] = new(Strings("element", "name", "newName"), Strings("category"), RenameState),
@@ -512,6 +515,12 @@ public partial class ProjectEditService : IProjectEditService
         (StateSave state, StateSaveCategory? category) = GetState(element, operation);
 
         (string variableName, InstanceSave? instance) = _values.ResolveVariable(element, requestedName, "set");
+        bool allowHidden = GetOptionalBool(operation, AllowHidden.Name);
+        // An exposed name is the element's own row, which the tool shows.
+        if (!allowHidden && instance != null && VariableSave.GetSourceObject(requestedName) != null)
+        {
+            RefuseHiddenVariable(instance, VariableSave.GetRootName(variableName));
+        }
         if (category != null && OwnCategorySelector.IsOwnSelector(element, state, variableName))
         {
             throw new EditException($"\"{requestedName}\" picks a state of \"{category.Name}\", so a state of \"{category.Name}\" cannot set it (GUM0003).");
@@ -535,16 +544,24 @@ public partial class ProjectEditService : IProjectEditService
         {
             _propagator.PropagateVariablesInCategory(variableName, element, category.States);
         }
-        ReactToEdit(element, state, valuesBefore, instance, variableName);
+        ReactToEdit(element, state, valuesBefore, instance, variableName, keepsValue: allowHidden);
+    }
+
+    private static void RefuseHiddenVariable(InstanceSave instance, string rootName)
+    {
+        if (HiddenInstanceVariable.GetWhyCannotSet(instance, rootName) is { } whyNot)
+        {
+            throw new EditException(whyNot);
+        }
     }
 
     // The reaction the tool runs after a typed edit, without the canvas, so no row that reads the edit is left
     // holding a stale value.
     private void ReactToEdit(ElementSave element, StateSave state, Dictionary<string, object?> valuesBefore,
-        InstanceSave? instance, string qualifiedName, string? unqualifiedName = null)
+        InstanceSave? instance, string qualifiedName, bool keepsValue = false)
     {
         // ResolveVariable returns an instance variable already qualified ("Instance.Width").
-        EditedMember edit = new EditedMember(instance, unqualifiedName ?? VariableSave.GetRootName(qualifiedName), qualifiedName);
+        EditedMember edit = new EditedMember(instance, VariableSave.GetRootName(qualifiedName), qualifiedName, KeepsValue: keepsValue);
         _referenceCascade.ReactToEdit(element, state, valuesBefore, new[] { edit }, _ => null);
     }
 
@@ -895,6 +912,10 @@ public partial class ProjectEditService : IProjectEditService
         List<string> lines = operation.GetProperty("lines").EnumerateArray().Select(item => item.GetString()!).ToList();
         List<string> oldRows = state.GetVariableListSave(listName)?.ValueAsIList?.OfType<string>().ToList() ?? new List<string>();
         _referenceValidator.NormalizeLines(lines, element, instance, oldRows);
+        if (instance != null && !GetOptionalBool(operation, AllowHidden.Name))
+        {
+            RefuseLinesThatSetHiddenVariables(instance, lines.Except(oldRows));
+        }
         // A row reading the alias of an unlisted token file adds the file, as typing or picking the row in the tool does.
         project.DesignTokenFiles.AddRange(DesignTokenFileDiscovery.FindUnlistedFilesReadBy(project, lines.Except(oldRows)));
         if (_referenceValidator.GetQualifiedLeftSideFailures(element, instance, lines, oldRows)
@@ -923,6 +944,26 @@ public partial class ProjectEditService : IProjectEditService
         // the instance's type.
         EditedMember edit = new EditedMember(instance, "VariableReferences", listName, oldRows);
         _referenceCascade.ReactToEdit(element, state, VariableReferenceCascade.SnapshotValues(state), new[] { edit }, _ => null);
+    }
+
+    // A line the list already has stays allowed, so an edit can remove another one.
+    private static void RefuseLinesThatSetHiddenVariables(InstanceSave instance, IEnumerable<string> addedLines)
+    {
+        ElementSave? typeElement = ObjectFinder.Self.GetElementSave(instance);
+        List<string> expandedLines = addedLines
+            .SelectMany(line => ElementSaveExtensions.ExpandCompositeReferenceLine(line, typeElement)).ToList();
+        if (expandedLines.Count > 0)
+        {
+            RefuseHiddenVariable(instance, "VariableReferences");
+        }
+        foreach (string line in expandedLines)
+        {
+            int equalsIndex = line.IndexOf('=');
+            if (equalsIndex > 0 && !line.TrimStart().StartsWith("//"))
+            {
+                RefuseHiddenVariable(instance, line.Substring(0, equalsIndex).Trim());
+            }
+        }
     }
 
     private void SetProjectProperty(GumProjectSave project, JsonElement operation) =>
@@ -995,6 +1036,9 @@ public partial class ProjectEditService : IProjectEditService
 
     private static string? GetOptionalString(JsonElement operation, string field) =>
         operation.TryGetProperty(field, out JsonElement value) ? value.GetString() : null;
+
+    private static bool GetOptionalBool(JsonElement operation, string field) =>
+        operation.TryGetProperty(field, out JsonElement value) && value.GetBoolean();
 
     #endregion
 }

@@ -10,7 +10,7 @@ Lists the variables a Screen, Component or standard element can set with [edit](
 
 - `<project.gumj>`: Path to the `.gumj` or `.gumx` project file
 - `<element>`: The Screen, Component or standard element, including its folder, such as `Controls/Counter` or `Text`. Leave it out to list the project's elements.
-- `--instance <name>`: List the variables of this instance instead of the element's own. Each name is written `InstanceName.VariableName`, as `setVariable` takes it.
+- `--instance <name>`: List the variables of this instance instead of the element's own. Each name is written `InstanceName.VariableName`, as `setVariable` takes it. Variables the component hides from its instances are left out.
 - `--json`: Output the description as a JSON document
 
 ## Output
