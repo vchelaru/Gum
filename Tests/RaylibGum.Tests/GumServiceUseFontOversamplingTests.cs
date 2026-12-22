@@ -16,7 +16,7 @@ public class GumServiceUseFontOversamplingTests
         string directory = Path.Combine(Path.GetTempPath(), "RaylibOversampling_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         string gumxPath = Path.Combine(directory, "Project.gumx");
-        GumProjectSave project = new GumProjectSave { UseFontOversampling = true };
+        GumProjectSave project = new GumProjectSave { UseFontOversampling = true, FontGenerator = FontGeneratorType.KernSmith };
         project.Save(gumxPath, saveElements: false);
         Gum.GumService.Default.Uninitialize();
         // Other tests set it from code, which wins over the project.

@@ -1,5 +1,4 @@
 using Gum.ProjectServices.Editing;
-using Gum.ProjectServices.FontGeneration;
 using CommunityToolkit.Mvvm.Messaging;
 using EditorTabPlugin_XNA.Services;
 using EditorTabPlugin_XNA.ViewModels;
@@ -1836,10 +1835,11 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
 
     private void UpdateZoomFonts()
     {
-        GumProjectSave? project = _projectManager.GumProjectSave;
-        _zoomFonts?.Configure(project?.UseFontOversampling == true,
-            usesWholeFontSizes: project != null && FontGeneratorResolver.Resolve(project.FontGenerator) == FontGeneratorType.BmFont);
-        _zoomFonts?.Update(Renderer.Self.Camera.Zoom);
+        if (_zoomFonts != null)
+        {
+            _zoomFonts.IsEnabled = _projectManager.GumProjectSave?.AppliesFontOversampling == true;
+            _zoomFonts.Update(Renderer.Self.Camera.Zoom);
+        }
     }
 
     /// <summary>Whether zoomed text is about to get sharper, so the canvas has to keep drawing.</summary>

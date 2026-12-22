@@ -302,7 +302,8 @@ Sets a project property, like the **Canvas**, **General**, **Localization** and 
 | `Version` | The project's file version, a whole number from the current version up to the newest one this Gum writes. |
 | `DefaultCanvasWidth`, `DefaultCanvasHeight` | Positive whole number. |
 | `TextureFilter` | `"Point"` or `"Linear"`. |
-| `SnapLayoutToWholePixels`, `UseFontOversampling` | `true` or `false`. |
+| `SnapLayoutToWholePixels` | `true` or `false`. |
+| `UseFontOversampling` | `true` or `false`. Redraws zoomed text sharp; KernSmith only. |
 | `RestrictToUnitValues`, `RestrictFileNamesForAndroid` | `true` or `false`. |
 | `EngineProfile` | Path of the `.gumengine` profile, or `""` for none. |
 | `LocalizationFiles` | Array of CSV or RESX paths. It replaces the list, and `[]` clears it. |

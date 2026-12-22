@@ -77,7 +77,6 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
     private readonly ConditionalWeakTable<BitmapFont, BitmapFont> _shadowOwners;
 
     private bool _isEnabled;
-    private bool _usesWholeFontSizes;
     // Raised when kept fonts are dropped as a whole, so texts' fonts find their style again.
     private int _generation;
     private long _frame;
@@ -110,18 +109,18 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
     /// <summary>Texture bytes of the fonts kept now.</summary>
     public long KeptBytes => _styles.Values.Sum(style => style.Fonts.Sum(font => font.Bytes));
 
-    /// <summary>Follows the project. A change frees every kept font.</summary>
-    /// <param name="isEnabled">Whether zoomed text is drawn from larger or smaller fonts.</param>
-    /// <param name="usesWholeFontSizes">Whether the project's own fonts are made by bmfont.exe, which rounds sizes.</param>
-    public void Configure(bool isEnabled, bool usesWholeFontSizes)
+    /// <summary>Whether zoomed text is drawn from these fonts. A change frees every kept font.</summary>
+    public bool IsEnabled
     {
-        if (_isEnabled == isEnabled && _usesWholeFontSizes == usesWholeFontSizes)
+        get => _isEnabled;
+        set
         {
-            return;
+            if (_isEnabled != value)
+            {
+                _isEnabled = value;
+                Clear();
+            }
         }
-        _isEnabled = isEnabled;
-        _usesWholeFontSizes = usesWholeFontSizes;
-        Clear();
     }
 
     /// <summary>Frees every kept font and forgets the work under way.</summary>
@@ -231,7 +230,7 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
             return null;
         }
 
-        float size = _usesWholeFontSizes ? BmfcSave.GetGdiRoundedFontSize(source.FontSize) : source.FontSize;
+        float size = source.FontSize;
         if (size <= 0)
         {
             return null;

@@ -8,10 +8,7 @@ using System.Threading.Tasks;
 
 namespace Gum.Plugins.InternalPlugins.EditorTab.Services;
 
-/// <summary>
-/// Makes canvas fonts with KernSmith, whichever generator the project's own fonts use: bmfont.exe would need a
-/// file and a process per font.
-/// </summary>
+/// <summary>Makes canvas fonts with KernSmith, as the project's own fonts are made.</summary>
 internal sealed class KernSmithCanvasFontMaker : ICanvasFontMaker
 {
     private readonly GraphicsDevice _graphicsDevice;

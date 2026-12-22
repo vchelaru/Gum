@@ -27,10 +27,8 @@ public class ZoomedTextScenarioTests
 
     private sealed record Layout(string[] Lines, float X, float Y, float Width, float Height, float TextWidth, float TextHeight);
 
-    [Theory]
-    [InlineData(FontGeneratorType.KernSmith)]
-    [InlineData(FontGeneratorType.BmFont)]
-    public void EveryZoom_KeepsTheLayoutAndTheLettersWhereTheyAreAt100Percent(FontGeneratorType generator) => OnCanvas(generator, canvas =>
+    [Fact]
+    public void EveryZoom_KeepsTheLayoutAndTheLettersWhereTheyAreAt100Percent() => OnCanvas(canvas =>
     {
         ScreenSave screen = AddTexts(canvas);
         TurnOversampling(canvas, on: true);
@@ -95,7 +93,7 @@ public class ZoomedTextScenarioTests
     });
 
     [Fact]
-    public void TheCanvasAt100Percent_IsPixelIdenticalWithTheSettingOnAndOff() => OnCanvas(FontGeneratorType.KernSmith, canvas =>
+    public void TheCanvasAt100Percent_IsPixelIdenticalWithTheSettingOnAndOff() => OnCanvas(canvas =>
     {
         AddTexts(canvas);
         TurnOversampling(canvas, on: false);
@@ -115,7 +113,7 @@ public class ZoomedTextScenarioTests
     [InlineData(300)]
     [InlineData(150)]
     [InlineData(50)]
-    public void TurnedOff_AZoomDrawsTheTextsOwnFont(int percent) => OnCanvas(FontGeneratorType.KernSmith, canvas =>
+    public void TurnedOff_AZoomDrawsTheTextsOwnFont(int percent) => OnCanvas(canvas =>
     {
         AddTexts(canvas);
         TurnOversampling(canvas, on: false);
@@ -138,6 +136,25 @@ public class ZoomedTextScenarioTests
         DifferingPixels(off, without).ShouldBe(0);
 
         TurnOversampling(canvas, on: true);
+        WaitForZoomFonts(canvas);
+        DifferingPixels(off, canvas.PixelsIn(canvas.WindowPointOf(0, 0), 600, 500)).ShouldBeGreaterThan(500);
+    });
+
+    [Fact]
+    public void WithABmFontProject_TheSettingChangesNothing() => OnCanvas(canvas =>
+    {
+        AddTexts(canvas);
+        canvas.Project.Project.FontGenerator = FontGeneratorType.BmFont;
+        TurnOversampling(canvas, on: false);
+        canvas.Editor.PercentZoom = 300;
+        global::Avalonia.Media.Color[,] off = canvas.PixelsIn(canvas.WindowPointOf(0, 0), 600, 500);
+
+        TurnOversampling(canvas, on: true);
+        WaitForZoomFonts(canvas);
+        DifferingPixels(off, canvas.PixelsIn(canvas.WindowPointOf(0, 0), 600, 500)).ShouldBe(0);
+
+        // The saved value takes effect again with KernSmith.
+        canvas.Project.Project.FontGenerator = FontGeneratorType.KernSmith;
         WaitForZoomFonts(canvas);
         DifferingPixels(off, canvas.PixelsIn(canvas.WindowPointOf(0, 0), 600, 500)).ShouldBeGreaterThan(500);
     });
@@ -232,8 +249,7 @@ public class ZoomedTextScenarioTests
         {
             spriteRenderer.DrawObserver = null;
         }
-        // Every character is drawn, a second time for a shadow. bmfont.exe gives a space a size and KernSmith none,
-        // so only the visible ones are compared.
+        // Every character is drawn, a second time for a shadow. Only the visible ones are compared.
         string characters = string.Concat(text.WrappedText);
         (letters.Count % characters.Length).ShouldBe(0, $"{letters.Count} draws for \"{characters}\"");
         return letters.Select((letter, index) => letter with { Character = characters[index % characters.Length] })
@@ -251,18 +267,17 @@ public class ZoomedTextScenarioTests
     private static int DifferingPixels(global::Avalonia.Media.Color[,] first, global::Avalonia.Media.Color[,] second) =>
         first.Cast<global::Avalonia.Media.Color>().Zip(second.Cast<global::Avalonia.Media.Color>()).Count(pair => pair.First != pair.Second);
 
-    internal static void OnCanvas(FontGeneratorType generator, Action<CanvasHarness> scenario)
+    internal static void OnCanvas(Action<CanvasHarness> scenario)
     {
         Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);
-        Assert.SkipUnless(generator == FontGeneratorType.KernSmith || OperatingSystem.IsWindows(), "bmfont.exe runs only on Windows");
         CanvasHarness.OnUiThread(() =>
         {
             NoOpFontFileGenerator fonts = (NoOpFontFileGenerator)TestAppBuilder.Services.GetRequiredService<IFontFileGenerator>();
-            fonts.Real = generator == FontGeneratorType.KernSmith ? new KernSmithFileGenerator() : new BmFontExeFileGenerator();
+            fonts.Real = new KernSmithFileGenerator();
             try
             {
                 using CanvasHarness canvas = new CanvasHarness();
-                canvas.Project.Project.FontGenerator = generator;
+                canvas.Project.Project.FontGenerator = FontGeneratorType.KernSmith;
                 scenario(canvas);
                 canvas.Project.Project.UseFontOversampling = false;
                 canvas.Frame();

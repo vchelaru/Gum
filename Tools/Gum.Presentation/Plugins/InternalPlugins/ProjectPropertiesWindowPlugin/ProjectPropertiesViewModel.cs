@@ -196,6 +196,9 @@ public class ProjectPropertiesViewModel : ViewModel
 
     public bool IsUpdatingFromModel { get; private set; }
 
+    /// <summary>The project's font generator, which the Fonts page edits. Not public, or a grid would give it a row.</summary>
+    internal FontGeneratorType FontGenerator => gumProject?.FontGenerator ?? FontGeneratorType.KernSmith;
+
     public void SetFrom(GumProjectSave gumProject)
     {
         IsUpdatingFromModel = true;

@@ -852,7 +852,7 @@ public partial class GumService : IGumService
     private static void ApplyBackendProjectSettings(GumProjectSave gumProject)
     {
         ApplyProjectTextureFilter(gumProject);
-        TextRuntime.UseFontOversamplingFromProject = gumProject.UseFontOversampling;
+        TextRuntime.UseFontOversamplingFromProject = gumProject.AppliesFontOversampling;
     }
 
     private void ApplyStandardElementDefaults(GumProjectSave gumProject)

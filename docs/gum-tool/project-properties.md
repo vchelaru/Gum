@@ -51,7 +51,7 @@ Available in January 2027, or now if building Gum from source.
 
 ## Use font oversampling
 
-The **Use font oversampling** setting on the **General** page keeps zoomed text sharp, both in the tool and in a game that loads the project. Leave it off for pixel art that should stay blocky. It is off by default.
+The **Use font oversampling** setting on the **General** page keeps zoomed text sharp, both in the tool and in a game that loads the project. Leave it off for pixel art that should stay blocky. It is off by default, and it needs the **KernSmith** [Font Generator](fonts.md).
 
 The canvas can look sharper than a game that runs at a lower zoom or doesn't use KernSmith. For what a game needs, see [Font Oversampling](../code/files-and-fonts/font-oversampling.md).
 

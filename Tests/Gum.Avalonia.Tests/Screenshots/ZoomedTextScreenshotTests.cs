@@ -1,6 +1,5 @@
 using Gum.Avalonia.Tests.EndToEnd;
 using Gum.Avalonia.Tests.Harness;
-using Gum.DataTypes;
 
 namespace Gum.Avalonia.Tests.Screenshots;
 
@@ -11,13 +10,11 @@ namespace Gum.Avalonia.Tests.Screenshots;
 [Trait("Category", PrScreenshot.Category)]
 public class ZoomedTextScreenshotTests
 {
-    [Theory]
-    [InlineData(FontGeneratorType.KernSmith)]
-    [InlineData(FontGeneratorType.BmFont)]
-    public void OffAndOn(FontGeneratorType generator)
+    [Fact]
+    public void OffAndOn()
     {
         SkipUnlessCapturing();
-        ZoomedTextScenarioTests.OnCanvas(generator, canvas =>
+        ZoomedTextScenarioTests.OnCanvas(canvas =>
         {
             ZoomedTextScenarioTests.AddTexts(canvas);
             canvas.Project.SelectedState.SelectedInstance = null;
@@ -28,7 +25,7 @@ public class ZoomedTextScreenshotTests
             {
                 ZoomedTextScenarioTests.TurnOversampling(canvas, on);
                 ZoomedTextScenarioTests.WaitForZoomFonts(canvas);
-                PrScreenshot.SaveWindow(canvas.Input.Window, $"zoomed-text-{generator}-300-{(on ? "on" : "off")}");
+                PrScreenshot.SaveWindow(canvas.Input.Window, $"zoomed-text-300-{(on ? "on" : "off")}");
             }
         });
     }
@@ -38,7 +35,7 @@ public class ZoomedTextScreenshotTests
     public void OneZoom()
     {
         SkipUnlessCapturing();
-        ZoomedTextScenarioTests.OnCanvas(FontGeneratorType.KernSmith, canvas =>
+        ZoomedTextScenarioTests.OnCanvas(canvas =>
         {
             ZoomedTextScenarioTests.AddTexts(canvas);
             ZoomedTextScenarioTests.TurnOversampling(canvas, on: true);

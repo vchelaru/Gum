@@ -63,7 +63,7 @@ public class CanvasZoomFontCacheTests
     private CanvasZoomFontCache CreateSut(long maxBytes = 10_000, int maxWorkers = 4)
     {
         CanvasZoomFontCache sut = new CanvasZoomFontCache(_maker, _time, _errors.Add, maxBytes, maxWorkers);
-        sut.Configure(isEnabled: true, usesWholeFontSizes: false);
+        sut.IsEnabled = true;
         return sut;
     }
 
@@ -330,24 +330,11 @@ public class CanvasZoomFontCacheTests
         BitmapFont font = AddTextFont(sut, 10);
         Keep(sut, font, 10, 2);
 
-        sut.Configure(isEnabled: false, usesWholeFontSizes: false);
+        sut.IsEnabled = false;
 
         Frame(sut, 2, font).ShouldBe(1);
         _maker.Uploaded.Single().IsDisposed.ShouldBeTrue();
         sut.IsBusy.ShouldBeFalse();
-    }
-
-    // bmfont.exe makes a size 12.5 font at a whole size, so its text is that size too.
-    [Fact]
-    public void WithBmFont_TheSizeFollowsTheRoundedOne()
-    {
-        CanvasZoomFontCache sut = CreateSut();
-        sut.Configure(isEnabled: true, usesWholeFontSizes: true);
-        BitmapFont font = AddTextFont(sut, 12.4f);
-
-        Settle(sut, 2, font);
-
-        _maker.StartedSizes.ShouldBe(new[] { 24f });
     }
 
     [Fact]

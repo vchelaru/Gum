@@ -35,10 +35,11 @@ public class GumServiceUseFontOversamplingTests : BaseTestClass
         TextRuntime.UseFontOversamplingFromProject = false;
     }
 
-    private string WriteProject(bool oversampling)
+    private string WriteProject(bool oversampling, string fontGenerator = "KernSmith")
     {
         GumProjectFolder folder = new GumProjectFolder(Path.Combine(_root, "Project"));
         folder.UseFontOversampling = oversampling;
+        folder.FontGenerator = fontGenerator;
         folder.Add(new GumElement("MainScreen", isScreen: true));
         return folder.Write();
     }
@@ -73,6 +74,19 @@ public class GumServiceUseFontOversamplingTests : BaseTestClass
         game.InitializeA(WriteProject(oversampling: !fromCode));
 
         TextRuntime.UseFontOversampling.ShouldBe(fromCode);
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData(true, true)]
+    public void Initialize_WithABmFontProject_ShouldLeaveItToCode(bool? fromCode, bool expected)
+    {
+        using CollisionGame game = CreateGame();
+        TextRuntime.UseFontOversamplingFromCode = fromCode;
+
+        game.InitializeA(WriteProject(oversampling: true, fontGenerator: "BmFont"));
+
+        TextRuntime.UseFontOversampling.ShouldBe(expected);
     }
 
     [Fact]

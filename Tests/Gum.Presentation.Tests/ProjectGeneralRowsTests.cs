@@ -79,6 +79,7 @@ public class ProjectGeneralRowsTests
     [Fact]
     public void UseFontOversamplingRow_ReachesTheProject()
     {
+        _project.FontGenerator = FontGeneratorType.KernSmith;
         InstanceMember row = Member(nameof(ProjectPropertiesViewModel.UseFontOversampling))!;
         row.DisplayName.ShouldBe("Text");
 
@@ -88,12 +89,37 @@ public class ProjectGeneralRowsTests
         _project.UseFontOversampling.ShouldBeTrue();
     }
 
+    [Fact]
+    public void UseFontOversamplingRow_IsReadOnlyWithANote_WhileTheProjectUsesBmFont()
+    {
+        _project.FontGenerator = FontGeneratorType.KernSmith;
+        _project.UseFontOversampling = true;
+        _viewModel.SetFrom(_project);
+        string description = Member(nameof(ProjectPropertiesViewModel.UseFontOversampling))!.DetailText;
+        _project.AppliesFontOversampling.ShouldBeTrue();
+
+        _project.FontGenerator = FontGeneratorType.BmFont;
+        InstanceMember row = Member(nameof(ProjectPropertiesViewModel.UseFontOversampling))!;
+        row.IsReadOnly.ShouldBeTrue();
+        row.DetailText.ShouldBe("Only KernSmith makes fonts for zoomed text. Set Font Generator to KernSmith on the Fonts page to use it.");
+        _project.AppliesFontOversampling.ShouldBeFalse();
+        _viewModel.ApplyToModelObjects();
+
+        _project.FontGenerator = FontGeneratorType.KernSmith;
+        row = Member(nameof(ProjectPropertiesViewModel.UseFontOversampling))!;
+        row.IsReadOnly.ShouldBeFalse();
+        row.DetailText.ShouldBe(description);
+        row.Value.ShouldBe(true);
+        _project.AppliesFontOversampling.ShouldBeTrue("the saved value survived the switch");
+    }
+
     [Theory]
     [InlineData("font")]
     [InlineData("oversampling")]
     [InlineData("sharp")]
     public void SettingsSearch_FindsTheUseFontOversamplingRow(string search)
     {
+        _project.FontGenerator = FontGeneratorType.KernSmith;
         IReadOnlyList<MemberCategory> sections = _sut.BuildCategories();
 
         SettingsRows.MarkMatches(sections, search);

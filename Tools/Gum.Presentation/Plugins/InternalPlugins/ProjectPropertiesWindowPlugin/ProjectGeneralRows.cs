@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Gum.DataTypes;
 using Gum.SettingsWindow;
 using WpfDataUi.DataTypes;
 
@@ -109,6 +110,15 @@ public sealed class ProjectGeneralRows : IRowsSettingsPage
         engineProfile.PropertiesToSetOnDisplayer["Filter"] = EngineProfileFilter;
         engineProfile.DetailAction = new DetailTextLink("Clear", ClearEngineProfile);
 
+        InstanceMember fontOversampling = SettingsRows.Toggle(nameof(vm.UseFontOversampling), "Text",
+            "Redraws zoomed text at its size on screen so it stays sharp, on the canvas and in the game.",
+            () => vm.UseFontOversampling, value => vm.UseFontOversampling = value, toggleText: "Use font oversampling");
+        if (vm.FontGenerator != FontGeneratorType.KernSmith)
+        {
+            fontOversampling.IsReadOnly = true;
+            fontOversampling.DetailText = "Only KernSmith makes fonts for zoomed text. Set Font Generator to KernSmith on the Fonts page to use it.";
+        }
+
         List<MemberCategory> sections = new List<MemberCategory>
         {
             SettingsRows.Section("Rendering", new[]
@@ -120,9 +130,7 @@ public sealed class ProjectGeneralRows : IRowsSettingsPage
                 SettingsRows.Toggle(nameof(vm.SnapLayoutToWholePixels), "Layout",
                     "Rounds positions and sizes to whole pixels, on the canvas and in the game. Saved values do not change.",
                     () => vm.SnapLayoutToWholePixels, value => vm.SnapLayoutToWholePixels = value, toggleText: "Snap to whole pixels"),
-                SettingsRows.Toggle(nameof(vm.UseFontOversampling), "Text",
-                    "Redraws zoomed text at its size on screen so it stays sharp, on the canvas and in the game.",
-                    () => vm.UseFontOversampling, value => vm.UseFontOversampling = value, toggleText: "Use font oversampling"),
+                fontOversampling,
             }),
             SettingsRows.Section("Values and names", new[]
             {
