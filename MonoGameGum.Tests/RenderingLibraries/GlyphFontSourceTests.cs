@@ -32,23 +32,27 @@ public class GlyphFontSourceTests : BaseTestClass
             _sizeRatio = sizeRatio;
         }
 
-        public BitmapFont? GetGlyphFont(BitmapFont font, float zoom, out float sizeRatio)
+        public BitmapFont? GetGlyphFont(BitmapFont font, List<string> lines, int firstLine, int endLineExclusive, float zoom, out float sizeRatio)
         {
             sizeRatio = _sizeRatio;
             return _font;
         }
     }
 
-    // A font with a space and the letter 'a'. The letter stands on the baseline.
-    private static BitmapFont CreateFont(int lineHeight, int baseline, int spaceAdvance, int width, int height, int xOffset, int advance)
+    // A font with a space and the letters, which all look the same and stand on the baseline.
+    private static BitmapFont CreateFont(int lineHeight, int baseline, int spaceAdvance, int width, int height, int xOffset, int advance,
+        string letters = "a")
     {
         StringBuilder fnt = new StringBuilder();
         fnt.AppendLine("info face=\"Stub\" size=-10 bold=0 italic=0 charset=\"\" unicode=1 stretchH=100 smooth=1 aa=1 padding=0,0,0,0 spacing=1,1 outline=0");
         fnt.AppendLine($"common lineHeight={lineHeight} base={baseline} scaleW=64 scaleH=64 pages=1 packed=0 alphaChnl=0 redChnl=4 greenChnl=4 blueChnl=4");
         fnt.AppendLine("page id=0 file=\"Stub.png\"");
-        fnt.AppendLine("chars count=2");
+        fnt.AppendLine($"chars count={letters.Length + 1}");
         fnt.AppendLine($"char id=32 x=0 y=0 width=0 height=0 xoffset=0 yoffset=0 xadvance={spaceAdvance} page=0 chnl=15");
-        fnt.AppendLine($"char id=97 x=0 y=0 width={width} height={height} xoffset={xOffset} yoffset={baseline - height} xadvance={advance} page=0 chnl=15");
+        foreach (char letter in letters)
+        {
+            fnt.AppendLine($"char id={(int)letter} x=0 y=0 width={width} height={height} xoffset={xOffset} yoffset={baseline - height} xadvance={advance} page=0 chnl=15");
+        }
         return new BitmapFont(new Texture2D?[] { CreateTexture(64, 64) }, fnt.ToString());
     }
 
@@ -120,6 +124,28 @@ public class GlyphFontSourceTests : BaseTestClass
         letters.Select(letter => letter.Position.X).ShouldBe(new[] { 1f, 7f, 16f }, 0.13);
         letters.ShouldAllBe(letter => System.Math.Abs(letter.Scale.X - 0.5f) < 0.0001f);
         letters.ShouldAllBe(letter => System.Math.Abs(letter.Position.Y - 3) < 0.13f);
+    }
+
+    // A letter just typed is not in the larger font yet.
+    [Fact]
+    public void Draw_WithALetterTheGlyphFontLacks_TakesItFromTheTextsOwnFontInTheSamePlace()
+    {
+        const float zoom = 3;
+        BitmapFont font = CreateFont(lineHeight: 12, baseline: 9, spaceAdvance: 3, width: 5, height: 6, xOffset: 1, advance: 6, letters: "ab");
+        BitmapFont larger = CreateFont(lineHeight: 37, baseline: 28, spaceAdvance: 10, width: 15, height: 18, xOffset: 2, advance: 18);
+        List<SpriteDrawCommand> own = DrawLetters(font, "aba bb", 1, source: null);
+
+        List<SpriteDrawCommand> letters = DrawLetters(font, "aba bb", zoom, new FixedGlyphFont(larger, sizeRatio: 3));
+
+        letters.Select(letter => letter.SourceRectangle!.Value.Height).ShouldBe(new[] { 18, 6, 18, 6, 6 });
+        letters.Select(letter => letter.Texture == font.Texture).ShouldBe(new[] { false, true, false, true, true });
+        for (int i = 0; i < letters.Count; i++)
+        {
+            bool isOwn = letters[i].Texture == font.Texture;
+            letters[i].Scale.X.ShouldBe(isOwn ? 1 : 1 / zoom, 0.0001f);
+            (letters[i].Position.X * zoom - (isOwn ? 3 : 2)).ShouldBe(own[i].Position.X * zoom - 3, 0.05f, $"start of letter {i}");
+            (letters[i].Position.Y * zoom + 18).ShouldBe((own[i].Position.Y + 6) * zoom, 0.05f, $"bottom of letter {i}");
+        }
     }
 
     [Fact]

@@ -12,6 +12,8 @@ namespace Gum.Plugins.InternalPlugins.EditorTab.Services;
 /// Keeps, in memory only, the fonts the canvas draws zoomed text with (#9456). Once a zoom has held still, the
 /// fonts of the text on screen are made at their exact size on background tasks. Until one is ready, and while the
 /// zoom is changing, its text uses the smallest kept font that is big enough, or the largest one when none is.
+/// A font holds only the characters its texts have shown. One it lacks is drawn from the text's own font until the
+/// larger font has been made again with it.
 /// Text is never laid out with these fonts, see <see cref="IGlyphFontSource"/>.
 /// Everything but the rasterizing runs on the UI thread.
 /// </summary>
@@ -21,16 +23,26 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
     internal static readonly TimeSpan SettleDelay = TimeSpan.FromMilliseconds(250);
 
     /// <summary>
-    /// The largest size made, in pixels: Latin-1 at 192 fits one 2048x2048 page (16 MB), at 256 it takes 64 MB.
+    /// The largest size made, in pixels. Past it, memory grows with the square of the size for little visible gain.
     /// Text that would need more is enlarged from this size.
     /// </summary>
     internal const float MaxFontSize = 192;
 
-    /// <summary>Texture bytes copied to the graphics device per frame, at about 1 ms per MB. One font always goes through.</summary>
+    /// <summary>
+    /// Texture bytes copied to the graphics device per frame, at about 1 ms per MB. A larger font takes several frames.
+    /// </summary>
     internal const long UploadBytesPerFrame = 8L * 1024 * 1024;
 
-    /// <summary>Texture bytes kept before the least recently drawn fonts are let go.</summary>
+    /// <summary>
+    /// Texture bytes never exceeded. The least recently drawn fonts make room first, then text gets a smaller font or
+    /// stays enlarged.
+    /// </summary>
     internal const long DefaultMaxBytes = 512L * 1024 * 1024;
+
+    // Small pages keep the memory close to what the letters need. Only a letter too big for one gets a larger page.
+    private const int PageSize = 2048;
+    private const int LargePageSize = 8192;
+    private const float MaxFontSizeForPageSize = 512;
 
     private sealed class KeptFont
     {
@@ -38,23 +50,48 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
         public float Size;
         public long Bytes;
         public long LastDrawnFrame;
+        // The last frame that drew it as the font a text wants, not as a stand-in for one.
+        public long LastWantedFrame;
+        // The characters it was made with, each with its share of the atlas.
+        public Dictionary<char, float> Characters = null!;
+        // Adding to it would go over the limit, so it is made again with only the characters in use.
+        public bool IsOutgrown;
     }
 
     private sealed class Job
     {
         public Style Style = null!;
         public float Size;
-        public BmfcSave Bmfc = null!;
+        public TextFont TextFont = null!;
+        // Each character with the pixels it takes in the atlas, divided by the square of the font size.
+        public Dictionary<char, float> Characters = null!;
+        // Null while waiting for a worker.
         public Task<RasterizedCanvasFont>? Work;
+        public ICanvasFontUpload? Upload;
+        // Reserved from the start: an estimate, then what the finished pages take.
+        public long Bytes;
         public long LastRequestedFrame;
     }
 
-    // Everything that shares its letters at a given size.
+    // Everything but the size and the characters: texts of one style share fonts.
     private sealed class Style
     {
         public string? FontFile;
-        public readonly List<KeptFont> Fonts = new List<KeptFont>();
-        public readonly HashSet<float> FailedSizes = new HashSet<float>();
+        public List<KeptFont> Fonts = new List<KeptFont>();
+        public HashSet<float> FailedSizes = new HashSet<float>();
+        // Sizes that do not fit in memory at the current zoom, with the size made instead, or 0 to make none.
+        public Dictionary<float, float> LimitedSizes = new Dictionary<float, float>();
+
+        public KeptFont? Find(float size) => Fonts.Find(font => IsSameSize(font.Size, size));
+
+        public float GetSizeToMake(float size)
+        {
+            while (LimitedSizes.TryGetValue(size, out float limited))
+            {
+                size = limited;
+            }
+            return size;
+        }
     }
 
     // What the canvas knows about one of the texts' own fonts.
@@ -83,6 +120,8 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
     private float _zoom;
     private bool _isSettled;
     private long _zoomChangedAt;
+    // The next frame's texts have to ask again for a font that did not fit.
+    private bool _isRetrying;
 
     public CanvasZoomFontCache(ICanvasFontMaker maker, TimeProvider timeProvider, Action<string> reportError,
         long maxBytes = DefaultMaxBytes, int? maxWorkers = null)
@@ -104,10 +143,10 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
     public ConditionalWeakTable<BitmapFont, BmfcSave> Sources { get; }
 
     /// <summary>Whether the canvas has to keep drawing: a zoom has not settled yet, or fonts are being made.</summary>
-    public bool IsBusy => _isEnabled && (!_isSettled || _jobs.Count > 0);
+    public bool IsBusy => _isEnabled && (!_isSettled || _isRetrying || _jobs.Count > 0);
 
-    /// <summary>Texture bytes of the fonts kept now.</summary>
-    public long KeptBytes => _styles.Values.Sum(style => style.Fonts.Sum(font => font.Bytes));
+    /// <summary>Texture bytes of the fonts kept now and of those being made.</summary>
+    public long KeptBytes => _styles.Values.Sum(style => style.Fonts.Sum(font => font.Bytes)) + _jobs.Sum(job => job.Bytes);
 
     /// <summary>Whether zoomed text is drawn from these fonts. A change frees every kept font.</summary>
     public bool IsEnabled
@@ -131,7 +170,7 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
             DisposeFonts(style);
         }
         _styles.Clear();
-        _jobs.Clear();
+        RemoveJobs(_ => true);
         _generation++;
     }
 
@@ -144,7 +183,7 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
             Style style = _styles[key];
             DisposeFonts(style);
             _styles.Remove(key);
-            _jobs.RemoveAll(job => job.Style == style);
+            RemoveJobs(job => job.Style == style);
             _generation++;
         }
     }
@@ -166,7 +205,11 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
             _isSettled = _zoom == 0;
             _zoom = zoom;
             _zoomChangedAt = _timeProvider.GetTimestamp();
-            _jobs.RemoveAll(job => job.Work == null);
+            RemoveJobs(job => job.Work == null);
+            foreach (Style style in _styles.Values)
+            {
+                style.LimitedSizes.Clear();
+            }
         }
         else if (!_isSettled && _timeProvider.GetElapsedTime(_zoomChangedAt) >= SettleDelay)
         {
@@ -174,16 +217,17 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
         }
 
         // Also dropped: work for text that is no longer on screen.
-        _jobs.RemoveAll(job => job.Work == null && job.LastRequestedFrame < _frame);
+        RemoveJobs(job => job.Work == null && job.LastRequestedFrame < _frame);
 
+        _isRetrying = false;
         UploadFinished();
         StartWaiting();
-        Evict();
         _frame++;
     }
 
     /// <inheritdoc/>
-    public BitmapFont? GetGlyphFont(BitmapFont font, float zoom, out float sizeRatio)
+    public BitmapFont? GetGlyphFont(BitmapFont font, List<string> lines, int firstLine, int endLineExclusive, float zoom,
+        out float sizeRatio)
     {
         sizeRatio = 1;
         if (!_isEnabled || Math.Abs(zoom - 1) < 1e-4f)
@@ -199,17 +243,23 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
         }
 
         float needed = Math.Max(1, Math.Min(textFont.Size * zoom, Math.Max(MaxFontSize, textFont.Size)));
-        KeptFont? best = FindBest(textFont, needed);
-        float bestSize = best?.Size ?? textFont.Size;
-        if (!IsSameSize(bestSize, needed) && _isSettled && zoom == _zoom)
+        float wanted = textFont.Style.GetSizeToMake(needed);
+        // A size cut down to fit in memory may have ended up no better than the text's own font.
+        bool isWorthMaking = !IsSameSize(wanted, textFont.Size) && (wanted == needed || wanted > textFont.Size);
+        if (isWorthMaking && !isShadow && _isSettled && zoom == _zoom)
         {
-            Request(textFont, needed);
+            Request(textFont, font, wanted, lines, firstLine, endLineExclusive);
         }
+        KeptFont? best = FindBest(textFont, isWorthMaking ? wanted : needed);
         if (best == null)
         {
             return font;
         }
         best.LastDrawnFrame = _frame;
+        if (isWorthMaking && IsSameSize(best.Size, wanted))
+        {
+            best.LastWantedFrame = _frame;
+        }
         BitmapFont? result = isShadow ? best.Font.ShadowFont : best.Font;
         if (result == null)
         {
@@ -239,7 +289,7 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
         bool isSizeSpecific = source.OutlineThickness != 0 || (source.HasDropshadow && source.DropshadowBlur != 0);
         string key = string.Join("|", source.FontFile, source.FontName, source.IsBold, source.IsItalic, source.UseSmoothing,
             source.OutlineThickness, source.HasDropshadow, source.HasDropshadow ? source.DropshadowBlur : 0,
-            source.Ranges, source.SpacingHorizontal, source.SpacingVertical, isSizeSpecific ? size : 0);
+            source.SpacingHorizontal, source.SpacingVertical, isSizeSpecific ? size : 0);
         if (!_styles.TryGetValue(key, out Style? style))
         {
             style = new Style { FontFile = string.IsNullOrEmpty(source.FontFile) ? null : source.FontFile };
@@ -278,22 +328,69 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
     // The drawing takes letters within this of the exact size as one font pixel per screen pixel.
     private static bool IsSameSize(float first, float second) => Math.Abs(first - second) < 1e-4f * second;
 
-    private void Request(TextFont textFont, float size)
+    // Asks for the characters of the lines that no font of this size has or is being made with.
+    private void Request(TextFont textFont, BitmapFont font, float size, List<string> lines, int firstLine, int endLineExclusive)
     {
-        if (textFont.Style.FailedSizes.Contains(size))
+        Style style = textFont.Style;
+        if (style.FailedSizes.Contains(size))
         {
             return;
         }
-        Job? job = _jobs.Find(candidate => candidate.Style == textFont.Style && IsSameSize(candidate.Size, size));
-        if (job == null)
+        KeptFont? kept = style.Find(size);
+        Dictionary<char, float>? keptCharacters = kept is { IsOutgrown: false } ? kept.Characters : null;
+        Job? started = _jobs.Find(job => job.Work != null && job.Style == style && IsSameSize(job.Size, size));
+        Job? waiting = _jobs.Find(job => job.Work == null && job.Style == style && IsSameSize(job.Size, size));
+
+        for (int i = firstLine; i < endLineExclusive; i++)
         {
-            job = new Job { Style = textFont.Style, Size = size, Bmfc = AtSize(textFont, size) };
-            _jobs.Add(job);
+            foreach (char character in lines[i])
+            {
+                char drawn = font.GetDrawnCharacter(character);
+                if (char.IsWhiteSpace(drawn) || keptCharacters?.ContainsKey(drawn) == true || started?.Characters.ContainsKey(drawn) == true)
+                {
+                    continue;
+                }
+                if (waiting == null)
+                {
+                    waiting = new Job { Style = style, Size = size, TextFont = textFont, Characters = new Dictionary<char, float>() };
+                    _jobs.Add(waiting);
+                }
+                if (!waiting.Characters.ContainsKey(drawn))
+                {
+                    waiting.Characters.Add(drawn, GetAtlasShare(textFont, font, drawn));
+                }
+                waiting.LastRequestedFrame = _frame;
+            }
         }
-        job.LastRequestedFrame = _frame;
     }
 
-    private static BmfcSave AtSize(TextFont textFont, float size)
+    // From the letter's size in the text's own font, with a pixel around it for the packing.
+    private static float GetAtlasShare(TextFont textFont, BitmapFont font, char character)
+    {
+        return (GetPixels(font) + GetPixels(font.ShadowFont)) / (textFont.Size * textFont.Size);
+
+        float GetPixels(BitmapFont? from) => from?.GetCharacterInfo(character) is { } info
+            ? (info.PixelRight - info.PixelLeft + 1f) * (info.PixelBottom - info.PixelTop + 1f)
+            : 0;
+    }
+
+    private static int GetPageSize(float fontSize) => fontSize <= MaxFontSizeForPageSize ? PageSize : LargePageSize;
+
+    // KernSmith picks the smallest power of two that fits, and adds pages past the largest.
+    private static long EstimateBytes(double atlasShare, float fontSize)
+    {
+        const int bytesPerPixel = 4;
+        double pixels = atlasShare * fontSize * fontSize;
+        long pageSize = GetPageSize(fontSize);
+        long side = 32;
+        while (side < pageSize && side * side < pixels)
+        {
+            side *= 2;
+        }
+        return Math.Max(1, (long)Math.Ceiling(pixels / (side * side))) * side * side * bytesPerPixel;
+    }
+
+    private static BmfcSave AtSize(TextFont textFont, float size, IEnumerable<char> characters)
     {
         BmfcSave source = textFont.Source;
         float ratio = size / textFont.Size;
@@ -308,7 +405,8 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
             OutlineThickness = source.OutlineThickness == 0 ? 0 : Math.Max(1, (int)MathF.Round(source.OutlineThickness * ratio)),
             HasDropshadow = source.HasDropshadow,
             DropshadowBlur = source.DropshadowBlur * ratio,
-            Ranges = source.Ranges,
+            // A font needs a space, whether or not the text has one.
+            Ranges = string.Join(",", characters.Append(' ').Select(character => (int)character).Order()),
             SpacingHorizontal = source.SpacingHorizontal,
             SpacingVertical = source.SpacingVertical,
         };
@@ -316,8 +414,9 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
 
     private void UploadFinished()
     {
-        long uploaded = 0;
-        foreach (Job job in _jobs.Where(job => job.Work is { IsCompleted: true }).OrderBy(job => job.Size).ToArray())
+        long bytesLeft = UploadBytesPerFrame;
+        // One font at a time, so a started one is finished first.
+        foreach (Job job in _jobs.Where(job => job.Work is { IsCompleted: true }).OrderBy(job => job.Upload == null).ThenBy(job => job.Size).ToArray())
         {
             if (!job.Work!.IsCompletedSuccessfully)
             {
@@ -325,22 +424,58 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
                 continue;
             }
 
-            RasterizedCanvasFont rasterized = job.Work.Result;
-            long bytes = rasterized.Pages.Sum(page => page.Pixels.LongLength);
-            if (uploaded > 0 && uploaded + bytes > UploadBytesPerFrame)
+            if (job.Upload == null)
+            {
+                long bytes = job.Work.Result.Pages.Sum(page => page.Pixels.LongLength);
+                if (bytes > job.Bytes && !TryMakeRoom(bytes - job.Bytes))
+                {
+                    LimitSize(job, bytes);
+                    continue;
+                }
+                job.Bytes = bytes;
+                job.Upload = _maker.BeginUpload(job.Work.Result);
+            }
+            bytesLeft -= job.Upload.Copy(bytesLeft);
+            if (!job.Upload.IsDone)
             {
                 return;
             }
-            uploaded += bytes;
+
+            BitmapFont font = job.Upload.Finish();
             _jobs.Remove(job);
+            // The one with fewer characters. Nothing holds these between frames: a text asks each time it draws.
+            KeptFont? replaced = job.Style.Find(job.Size);
+            if (replaced != null)
+            {
+                job.Style.Fonts.Remove(replaced);
+                replaced.Font.Dispose();
+            }
             job.Style.Fonts.Add(new KeptFont
             {
-                Font = _maker.Upload(rasterized),
+                Font = font,
                 Size = job.Size,
-                Bytes = bytes,
+                Bytes = job.Bytes,
                 LastDrawnFrame = _frame,
+                LastWantedFrame = _frame,
+                Characters = job.Characters,
             });
+            if (bytesLeft <= 0)
+            {
+                return;
+            }
         }
+    }
+
+    private void RemoveJobs(Predicate<Job> predicate)
+    {
+        foreach (Job job in _jobs)
+        {
+            if (predicate(job))
+            {
+                job.Upload?.Dispose();
+            }
+        }
+        _jobs.RemoveAll(predicate);
     }
 
     // The text keeps the font it has. Asking again would fail the same way until the font changes.
@@ -348,43 +483,106 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
     {
         _jobs.Remove(job);
         job.Style.FailedSizes.Add(job.Size);
-        _reportError($"Could not make the font \"{job.Bmfc.FontName}\" at size {job.Size} for the zoomed canvas: {exception?.Message}");
+        _reportError($"Could not make the font \"{job.TextFont.Source.FontName}\" at size {job.Size} for the zoomed canvas: {exception?.Message}");
     }
 
     private void StartWaiting()
     {
         int running = _jobs.Count(job => job.Work is { IsCompleted: false });
-        foreach (Job job in _jobs.Where(job => job.Work == null))
+        foreach (Job job in _jobs.Where(job => job.Work == null).ToArray())
         {
             if (running >= _maxWorkers)
             {
                 return;
             }
-            job.Work = _maker.Rasterize(job.Bmfc);
+            // Characters that came up while a font is being made are added once it is there.
+            if (_jobs.Exists(other => other.Work != null && other.Style == job.Style && IsSameSize(other.Size, job.Size)))
+            {
+                continue;
+            }
+
+            KeptFont? kept = job.Style.Find(job.Size);
+            if (kept is { IsOutgrown: false })
+            {
+                foreach ((char character, float share) in kept.Characters)
+                {
+                    job.Characters.TryAdd(character, share);
+                }
+            }
+            long bytes = EstimateBytes(job.Characters.Values.Sum(share => (double)share), job.Size);
+            if (!TryMakeRoom(bytes))
+            {
+                // A font on its way may be for a zoom already left, and then makes room once it is there.
+                if (_jobs.Exists(other => other.Work != null))
+                {
+                    continue;
+                }
+                if (kept is { IsOutgrown: false })
+                {
+                    kept.IsOutgrown = true;
+                    _jobs.Remove(job);
+                    _isRetrying = true;
+                }
+                else
+                {
+                    LimitSize(job, bytes);
+                }
+                continue;
+            }
+
+            job.Bytes = bytes;
+            job.Work = _maker.Rasterize(AtSize(job.TextFont, job.Size, job.Characters.Keys), GetPageSize(job.Size));
             running++;
         }
     }
 
-    // Fonts the last frame drew stay whatever they take, or the canvas would make them again every frame.
-    private void Evict()
+    // Lets go of fonts until the bytes fit: those the last frame did not draw, then those it drew as stand-ins.
+    // Drops nothing when that would not be enough.
+    private bool TryMakeRoom(long bytes)
     {
-        long bytes = KeptBytes;
-        while (bytes > _maxBytes)
+        if (GetWantedBytes() + bytes > _maxBytes)
         {
-            (Style Style, KeptFont Font) oldest = _styles.Values
-                .SelectMany(style => style.Fonts.Select(font => (Style: style, Font: font)))
-                .Where(pair => pair.Font.LastDrawnFrame < _frame)
-                .OrderBy(pair => pair.Font.LastDrawnFrame)
-                .FirstOrDefault();
-            if (oldest.Font == null)
-            {
-                return;
-            }
-            oldest.Style.Fonts.Remove(oldest.Font);
-            // Nothing holds these between frames: a text asks for its glyph font each time it draws.
-            oldest.Font.Font.Dispose();
-            bytes -= oldest.Font.Bytes;
+            return false;
         }
+        long excess = KeptBytes + bytes - _maxBytes;
+        foreach ((Style style, KeptFont font) in _styles.Values
+            .SelectMany(style => style.Fonts.Select(font => (Style: style, Font: font)))
+            .Where(pair => pair.Font.LastWantedFrame < _frame)
+            .OrderBy(pair => pair.Font.LastDrawnFrame).ToArray())
+        {
+            if (excess <= 0)
+            {
+                break;
+            }
+            style.Fonts.Remove(font);
+            font.Font.Dispose();
+            excess -= font.Bytes;
+        }
+        return true;
+    }
+
+    // What cannot be let go: the fonts the last frame's texts want, and those being made.
+    private long GetWantedBytes() => _jobs.Sum(job => job.Bytes)
+        + _styles.Values.Sum(style => style.Fonts.Where(font => font.LastWantedFrame == _frame).Sum(font => font.Bytes));
+
+    // The texts that want this font get the largest smaller one that fits, or keep what they have when none is
+    // clearly better than their own font. Holds until the zoom changes.
+    private void LimitSize(Job job, long bytes)
+    {
+        _jobs.Remove(job);
+        _isRetrying = true;
+        // A font of the size given up stops being wanted, so it makes room.
+        KeptFont? kept = job.Style.Find(job.Size);
+        long room = _maxBytes - GetWantedBytes() + (kept?.LastWantedFrame == _frame ? kept.Bytes : 0);
+        double share = job.Characters.Values.Sum(value => (double)value);
+        share *= Math.Max(1, (double)bytes / EstimateBytes(share, job.Size));
+
+        float size = job.Size * 0.8f;
+        while (size > job.TextFont.Size * 1.1f && EstimateBytes(share, size) > room)
+        {
+            size *= 0.8f;
+        }
+        job.Style.LimitedSizes[job.Size] = size > job.TextFont.Size * 1.1f ? size : 0;
     }
 
     private static void DisposeFonts(Style style)

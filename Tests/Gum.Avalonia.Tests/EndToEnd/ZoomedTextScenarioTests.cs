@@ -92,6 +92,45 @@ public class ZoomedTextScenarioTests
         }
     });
 
+    // The font for the zoom has only the letters shown so far. New ones come from the text's own font first.
+    [Fact]
+    public void NewLetters_InAnEditedText_AreInPlaceBeforeAndAfterTheyAreSharp() => OnCanvas(canvas =>
+    {
+        ScreenSave screen = AddTexts(canvas);
+        TurnOversampling(canvas, on: true);
+        const string edited = "The quick ÄÖ# brown 942 fox";
+        SetText(edited);
+        List<Letter> at100 = LettersOf(canvas, screen, "Wrapped");
+        SetText("The quick brown fox");
+        canvas.Editor.PercentZoom = 300;
+        WaitForZoomFonts(canvas);
+
+        SetText(edited);
+        List<Letter> before = LettersOf(canvas, screen, "Wrapped");
+        before.Where(letter => "ÄÖ#942".Contains(letter.Character)).ShouldAllBe(letter => letter.FontPixelsPerScreenPixel < 0.5f);
+        before.Where(letter => "Thequick".Contains(letter.Character)).ShouldAllBe(letter => Math.Abs(letter.FontPixelsPerScreenPixel - 1) < 0.01f);
+        WaitForZoomFonts(canvas);
+        List<Letter> after = LettersOf(canvas, screen, "Wrapped");
+        after.ShouldAllBe(letter => Math.Abs(letter.FontPixelsPerScreenPixel - 1) < 0.01f);
+
+        foreach (List<Letter> drawn in new[] { before, after })
+        {
+            drawn.Count.ShouldBe(at100.Count);
+            for (int i = 0; i < drawn.Count; i++)
+            {
+                drawn[i].Middle.ShouldBe(at100[i].Middle, 1.4f, $"letter {i}");
+                drawn[i].Bottom.ShouldBe(at100[i].Bottom, 1.05f, $"bottom of letter {i}");
+            }
+        }
+
+        void SetText(string text)
+        {
+            screen.DefaultState!.SetValue("Wrapped.Text", text, "string");
+            canvas.Wireframe.RefreshAll(forceLayout: true);
+            canvas.Frame();
+        }
+    });
+
     [Fact]
     public void TheCanvasAt100Percent_IsPixelIdenticalWithTheSettingOnAndOff() => OnCanvas(canvas =>
     {

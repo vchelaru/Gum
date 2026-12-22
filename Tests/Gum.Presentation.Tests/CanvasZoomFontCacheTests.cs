@@ -10,12 +10,18 @@ namespace Gum.Presentation.Tests;
 /// <summary>The fonts the canvas keeps to draw zoomed text sharp (#9456), with a fake clock and a fake font maker.</summary>
 public class CanvasZoomFontCacheTests
 {
-    private const string Fnt =
+    // Every letter is 10x10 pixels.
+    private static readonly string Fnt =
         "info face=\"Stub\" size=-10 bold=0 italic=0 charset=\"\" unicode=1 stretchH=100 smooth=1 aa=1 padding=0,0,0,0 spacing=1,1 outline=0\n" +
         "common lineHeight=10 base=8 scaleW=64 scaleH=64 pages=1 packed=0 alphaChnl=0 redChnl=4 greenChnl=4 blueChnl=4\n" +
         "page id=0 file=\"Stub.png\"\n" +
-        "chars count=1\n" +
-        "char id=32 x=0 y=0 width=0 height=0 xoffset=0 yoffset=0 xadvance=7 page=0 chnl=15\n";
+        "chars count=28\n" +
+        "char id=32 x=0 y=0 width=0 height=0 xoffset=0 yoffset=0 xadvance=7 page=0 chnl=15\n" +
+        string.Concat("?abcdefghijklmnopqrstuvwxyz".Select(letter =>
+            $"char id={(int)letter} x=0 y=0 width=10 height=10 xoffset=0 yoffset=0 xadvance=10 page=0 chnl=15\n"));
+
+    // The atlas of up to 8 letters at size 10, 2 at 20 and none at 30.
+    private const long SmallestPage = 32 * 32 * 4;
 
     private sealed class ManualTimeProvider : TimeProvider
     {
@@ -31,27 +37,68 @@ public class CanvasZoomFontCacheTests
 
         public readonly List<BitmapFont> Uploaded = new();
 
-        public Task<RasterizedCanvasFont> Rasterize(BmfcSave font)
+        public readonly List<long> Copies = new();
+
+        public int AbandonedUploads;
+
+        public Task<RasterizedCanvasFont> Rasterize(BmfcSave font, int maxPageSize)
         {
             TaskCompletionSource<RasterizedCanvasFont> work = new TaskCompletionSource<RasterizedCanvasFont>();
             Started.Add((font, work));
             return work.Task;
         }
 
-        public BitmapFont Upload(RasterizedCanvasFont font)
-        {
-            BitmapFont uploaded = CreateFont();
-            Uploaded.Add(uploaded);
-            return uploaded;
-        }
+        public ICanvasFontUpload BeginUpload(RasterizedCanvasFont font) => new Upload(this, font.Pages.Sum(page => page.Pixels.LongLength));
 
-        public void Finish(float size, long bytes = 100)
+        public void Finish(float size, long bytes = SmallestPage)
         {
-            Started.Last(item => item.Font.FontSize == size).Work.SetResult(new RasterizedCanvasFont(
+            Started.Last(item => System.Math.Abs(item.Font.FontSize - size) < 0.01f).Work.SetResult(new RasterizedCanvasFont(
                 new[] { new RasterizedCanvasFontPage(1, 1, new byte[bytes]) }, Fnt, null));
         }
 
         public float[] StartedSizes => Started.Select(item => item.Font.FontSize).ToArray();
+
+        // The letters of the font started last.
+        public string LastLetters => string.Concat(BmfcSave.ParseCharRanges(Started[^1].Font.Ranges).Select(code => (char)code)).Trim();
+
+        private sealed class Upload : ICanvasFontUpload
+        {
+            private readonly FakeFontMaker _maker;
+            private long _bytesLeft;
+            private bool _isFinished;
+
+            public Upload(FakeFontMaker maker, long bytes)
+            {
+                _maker = maker;
+                _bytesLeft = bytes;
+            }
+
+            public bool IsDone => _bytesLeft == 0;
+
+            public long Copy(long maxBytes)
+            {
+                long copied = System.Math.Min(maxBytes, _bytesLeft);
+                _bytesLeft -= copied;
+                _maker.Copies.Add(copied);
+                return copied;
+            }
+
+            public BitmapFont Finish()
+            {
+                _isFinished = true;
+                BitmapFont uploaded = CreateFont();
+                _maker.Uploaded.Add(uploaded);
+                return uploaded;
+            }
+
+            public void Dispose()
+            {
+                if (!_isFinished)
+                {
+                    _maker.AbandonedUploads++;
+                }
+            }
+        }
     }
 
     private readonly FakeFontMaker _maker = new FakeFontMaker();
@@ -60,7 +107,7 @@ public class CanvasZoomFontCacheTests
 
     private static BitmapFont CreateFont() => new BitmapFont(new Texture2D?[] { null }, Fnt);
 
-    private CanvasZoomFontCache CreateSut(long maxBytes = 10_000, int maxWorkers = 4)
+    private CanvasZoomFontCache CreateSut(long maxBytes = 100 * SmallestPage, int maxWorkers = 4)
     {
         CanvasZoomFontCache sut = new CanvasZoomFontCache(_maker, _time, _errors.Add, maxBytes, maxWorkers);
         sut.IsEnabled = true;
@@ -81,9 +128,30 @@ public class CanvasZoomFontCacheTests
         float ratio = 1;
         foreach (BitmapFont font in fonts)
         {
-            sut.GetGlyphFont(font, zoom, out ratio);
+            ratio = Draw(sut, zoom, font, "a");
         }
         return ratio;
+    }
+
+    private static float Draw(CanvasZoomFontCache sut, float zoom, BitmapFont font, string text)
+    {
+        sut.GetGlyphFont(font, new List<string> { text }, 0, 1, zoom, out float ratio);
+        return ratio;
+    }
+
+    // One canvas frame of a single text.
+    private static float Frame(CanvasZoomFontCache sut, float zoom, BitmapFont font, string text)
+    {
+        sut.Update(zoom);
+        return Draw(sut, zoom, font, text);
+    }
+
+    private void Settle(CanvasZoomFontCache sut, float zoom, BitmapFont font, string text)
+    {
+        Frame(sut, zoom, font, text);
+        _time.Advance(CanvasZoomFontCache.SettleDelay);
+        Frame(sut, zoom, font, text);
+        Frame(sut, zoom, font, text);
     }
 
     private void Settle(CanvasZoomFontCache sut, float zoom, params BitmapFont[] fonts)
@@ -179,7 +247,7 @@ public class CanvasZoomFontCacheTests
 
         sut.Update(1);
 
-        sut.GetGlyphFont(font, 1, out _).ShouldBeNull();
+        sut.GetGlyphFont(font, new List<string> { "a" }, 0, 1, 1, out _).ShouldBeNull();
     }
 
     [Fact]
@@ -218,55 +286,203 @@ public class CanvasZoomFontCacheTests
     }
 
     [Fact]
-    public void OverTheMemoryLimit_TheLeastRecentlyDrawnFontGoes()
+    public void OnlyTheCharactersInUse_AreMade()
     {
-        CanvasZoomFontCache sut = CreateSut(maxBytes: 250);
+        CanvasZoomFontCache sut = CreateSut();
         BitmapFont font = AddTextFont(sut, 10);
-        Keep(sut, font, 10, 2, 3);
-        Settle(sut, 2, font);
 
-        Keep(sut, font, 10, 4);
-        Frame(sut, 4, font);
+        // The font has no Z, so the text shows a question mark for it.
+        Settle(sut, 2, font, "cab a\nZ");
 
-        sut.KeptBytes.ShouldBe(200);
-        _maker.Uploaded.Select(kept => kept.IsDisposed).ShouldBe(new[] { true, false, false },
-            "3 stood in while the zoom went to 4, so 2 was drawn longest ago");
-        Frame(sut, 2, font).ShouldBe(3, "the font for 3 stands in for the dropped one");
+        _maker.StartedSizes.ShouldBe(new[] { 20f });
+        _maker.LastLetters.ShouldBe("?abc");
+        _maker.Started.Single().Font.Ranges.ShouldStartWith("32,");
     }
 
     [Fact]
-    public void FontsDrawnInTheLastFrame_StayOverTheLimit()
+    public void ANewCharacter_IsAdded_WhileTheTextKeepsItsFont()
     {
-        CanvasZoomFontCache sut = CreateSut(maxBytes: 50);
+        CanvasZoomFontCache sut = CreateSut();
+        BitmapFont font = AddTextFont(sut, 10);
+        Settle(sut, 2, font, "ab");
+        _maker.Finish(20);
+        Frame(sut, 2, font, "ab").ShouldBe(2);
+
+        for (int i = 0; i < 3; i++)
+        {
+            Frame(sut, 2, font, "bc").ShouldBe(2, "the letters it has stay sharp");
+        }
+        _maker.Started.Count.ShouldBe(2);
+        _maker.LastLetters.ShouldBe("abc", "a text going back to its old letters finds them");
+        Frame(sut, 2, font, "bcd");
+        Frame(sut, 2, font, "bcd");
+        _maker.Started.Count.ShouldBe(2, "one font at a time per size");
+
+        _maker.Finish(20);
+        Frame(sut, 2, font, "bcd").ShouldBe(2);
+        _maker.Uploaded.Select(made => made.IsDisposed).ShouldBe(new[] { true, false });
+        Frame(sut, 2, font, "bcd");
+        _maker.LastLetters.ShouldBe("abcd");
+        _maker.Finish(20);
+        Frame(sut, 2, font, "bcd");
+        sut.IsBusy.ShouldBeFalse();
+        Frame(sut, 2, font, "a");
+        _maker.Started.Count.ShouldBe(3);
+    }
+
+    [Fact]
+    public void OverTheMemoryLimit_TheLeastRecentlyDrawnFontGoes()
+    {
+        CanvasZoomFontCache sut = CreateSut(maxBytes: 9 * SmallestPage);
+        BitmapFont font = AddTextFont(sut, 10);
+        Keep(sut, font, 10, 2, 1.5f, 2.5f);
+        Settle(sut, 2, font);
+
+        // From 30 on the letter needs a page four times the smallest.
+        Keep(sut, font, 10, 4);
+        sut.KeptBytes.ShouldBe(4 * SmallestPage);
+        Settle(sut, 4.5f, font);
+
+        _maker.StartedSizes.ShouldBe(new[] { 20f, 15f, 25f, 40f, 45f });
+        sut.KeptBytes.ShouldBeLessThanOrEqualTo(9 * SmallestPage);
+        _maker.Uploaded.ShouldAllBe(kept => !kept.IsDisposed);
+
+        _maker.Finish(45, 4 * SmallestPage);
+        Frame(sut, 4.5f, font);
+        Settle(sut, 5, font);
+
+        _maker.Uploaded.Select(kept => kept.IsDisposed).ShouldBe(new[] { true, true, true, false, false },
+            "50 takes as much as the three drawn longest ago");
+    }
+
+    [Fact]
+    public void FontsOnScreen_NeverGoOverTheLimit_AndGetASmallerSizeInstead()
+    {
+        CanvasZoomFontCache sut = CreateSut(maxBytes: 2 * SmallestPage);
         BitmapFont font = AddTextFont(sut, 10);
 
-        Keep(sut, font, 10, 2);
-        for (int i = 0; i < 5; i++)
+        // At 40 the letter needs a 64x64 page, which is over the limit; at 25.6 a 32x32 one does.
+        Settle(sut, 4, font);
+        Frame(sut, 4, font);
+        _maker.StartedSizes.Single().ShouldBe(25.6f, 0.01f);
+        _maker.Finish(25.6f);
+        for (int i = 0; i < 4; i++)
         {
-            Frame(sut, 2, font).ShouldBe(2);
+            Frame(sut, 4, font).ShouldBe(2.56f, 0.001f);
+            sut.KeptBytes.ShouldBe(SmallestPage);
         }
 
-        _maker.StartedSizes.ShouldBe(new[] { 20f });
+        _maker.Started.Count.ShouldBe(1);
+        sut.IsBusy.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void WithNoRoomForABetterFont_TheTextStaysEnlarged()
+    {
+        CanvasZoomFontCache sut = CreateSut(maxBytes: SmallestPage - 1);
+        BitmapFont font = AddTextFont(sut, 10);
+
+        Settle(sut, 4, font);
+        for (int i = 0; i < 4; i++)
+        {
+            Frame(sut, 4, font).ShouldBe(1);
+        }
+
+        _maker.Started.ShouldBeEmpty();
+        sut.IsBusy.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void AFontTooBigForItsNewCharacters_IsMadeAgainWithOnlyThoseInUse()
+    {
+        CanvasZoomFontCache sut = CreateSut(maxBytes: 2 * SmallestPage);
+        BitmapFont font = AddTextFont(sut, 10);
+        Settle(sut, 2, font, "ab");
+        _maker.Finish(20);
+        Frame(sut, 2, font, "ab");
+
+        // Three letters need a larger page, two do not.
+        for (int i = 0; i < 4; i++)
+        {
+            Frame(sut, 2, font, "cd").ShouldBe(2);
+        }
+
+        _maker.StartedSizes.ShouldBe(new[] { 20f, 20f });
+        _maker.LastLetters.ShouldBe("cd");
+        sut.KeptBytes.ShouldBe(2 * SmallestPage, "the old font until the new one is there");
+        _maker.Finish(20);
+        Frame(sut, 2, font, "cd").ShouldBe(2);
+        sut.KeptBytes.ShouldBe(SmallestPage);
+    }
+
+    [Fact]
+    public void AFontThatTurnsOutTooBig_IsNotUploaded()
+    {
+        CanvasZoomFontCache sut = CreateSut(maxBytes: 4 * SmallestPage);
+        BitmapFont font = AddTextFont(sut, 10);
+        Settle(sut, 2.5f, font);
+
+        _maker.Finish(25, 5 * SmallestPage);
+        for (int i = 0; i < 4; i++)
+        {
+            Frame(sut, 2.5f, font);
+            sut.KeptBytes.ShouldBeLessThanOrEqualTo(4 * SmallestPage);
+        }
+
+        _maker.Copies.ShouldBeEmpty();
+        _maker.Uploaded.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ALargeFont_IsCopiedOverSeveralFrames()
+    {
+        CanvasZoomFontCache sut = CreateSut(maxBytes: long.MaxValue / 2);
+        BitmapFont font = AddTextFont(sut, 10);
+        Settle(sut, 2, font);
+        _maker.Finish(20, CanvasZoomFontCache.UploadBytesPerFrame * 5 / 2);
+
+        Frame(sut, 2, font).ShouldBe(1);
+        Frame(sut, 2, font).ShouldBe(1);
+        sut.IsBusy.ShouldBeTrue();
+        Frame(sut, 2, font).ShouldBe(2);
+
+        _maker.Copies.ShouldBe(new[]
+        {
+            CanvasZoomFontCache.UploadBytesPerFrame, CanvasZoomFontCache.UploadBytesPerFrame, CanvasZoomFontCache.UploadBytesPerFrame / 2,
+        });
+    }
+
+    [Fact]
+    public void TurnedOffDuringAnUpload_ItGivesUpTheTextures()
+    {
+        CanvasZoomFontCache sut = CreateSut(maxBytes: long.MaxValue / 2);
+        BitmapFont font = AddTextFont(sut, 10);
+        Settle(sut, 2, font);
+        _maker.Finish(20, CanvasZoomFontCache.UploadBytesPerFrame * 2);
+        Frame(sut, 2, font);
+
+        sut.IsEnabled = false;
+
+        _maker.AbandonedUploads.ShouldBe(1);
     }
 
     [Fact]
     public void Uploads_AreSpreadOverFrames()
     {
-        CanvasZoomFontCache sut = CreateSut(maxBytes: long.MaxValue);
+        CanvasZoomFontCache sut = CreateSut(maxBytes: long.MaxValue / 2);
         BitmapFont[] fonts = { AddTextFont(sut, 10), AddTextFont(sut, 11), AddTextFont(sut, 12) };
         Settle(sut, 2, fonts);
         foreach (float size in new[] { 20f, 22f, 24f })
         {
-            _maker.Finish(size, CanvasZoomFontCache.UploadBytesPerFrame / 2 + 1);
+            _maker.Finish(size, CanvasZoomFontCache.UploadBytesPerFrame);
         }
 
-        Frame(sut, 2, fonts);
-        _maker.Uploaded.Count.ShouldBe(1);
-        Frame(sut, 2, fonts);
-        _maker.Uploaded.Count.ShouldBe(2);
-        sut.IsBusy.ShouldBeTrue();
-        Frame(sut, 2, fonts);
-        _maker.Uploaded.Count.ShouldBe(3);
+        for (int frame = 1; frame <= fonts.Length; frame++)
+        {
+            sut.IsBusy.ShouldBeTrue();
+            Frame(sut, 2, fonts);
+            _maker.Uploaded.Count.ShouldBe(frame);
+        }
     }
 
     [Theory]
@@ -292,7 +508,7 @@ public class CanvasZoomFontCacheTests
         Settle(sut, 2, changed, other);
         foreach ((BmfcSave _, TaskCompletionSource<RasterizedCanvasFont> work) in _maker.Started.ToArray())
         {
-            work.SetResult(new RasterizedCanvasFont(new[] { new RasterizedCanvasFontPage(1, 1, new byte[100]) }, Fnt, null));
+            work.SetResult(new RasterizedCanvasFont(new[] { new RasterizedCanvasFontPage(1, 1, new byte[SmallestPage]) }, Fnt, null));
         }
         Frame(sut, 2, changed, other);
 

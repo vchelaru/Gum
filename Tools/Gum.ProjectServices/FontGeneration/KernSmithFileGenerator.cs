@@ -106,9 +106,12 @@ public class KernSmithFileGenerator : IFontFileGenerator
     /// Rasterizes <paramref name="bmfcSave"/> as <see cref="GenerateFont"/> does, without writing a file. Safe to
     /// call from several threads at once.
     /// </summary>
-    public BmFontResult GenerateInMemory(BmfcSave bmfcSave)
+    /// <param name="bmfcSave">The font to make.</param>
+    /// <param name="maxPageSize">The largest atlas page, in pixels a side. A font that needs more gets more pages.</param>
+    public BmFontResult GenerateInMemory(BmfcSave bmfcSave, int maxPageSize = MaxAtlasDimension)
     {
         FontGeneratorOptions options = BuildOptions(bmfcSave);
+        options.MaxTextureSize = maxPageSize;
         return string.IsNullOrEmpty(bmfcSave.FontFile)
             ? GenerateFromSystemFont(bmfcSave.FontName, options)
             : BmFont.Generate(bmfcSave.FontFile, options);

@@ -28,6 +28,8 @@ internal struct LetterRenderInfo
     public FloatRectangle DestinationRectangle;
     public Vector2 FinalPosition;
     public int PageIndex;
+    /// <summary>Whether the letter comes from the text's own font although others come from a glyph font.</summary>
+    public bool IsFromTextFont;
 }
 
 /// <summary>
@@ -757,6 +759,19 @@ public class BitmapFont : IDisposable
     public bool HasCharacter(char character) => HasCharacter((int)character);
 
     /// <summary>
+    /// The character whose glyph <paramref name="character"/> is drawn with: itself, or for one the font lacks '?',
+    /// or a space where <see cref="GetCharacterInfo(int)"/> falls back to that.
+    /// </summary>
+    internal char GetDrawnCharacter(char character)
+    {
+        if (HasCharacter(character))
+        {
+            return character;
+        }
+        return !IsBlank(character) && HasCharacter('?') ? '?' : ' ';
+    }
+
+    /// <summary>
     /// Returns the distinct characters in <paramref name="text"/> this font has no real glyph data
     /// for (see <see cref="HasCharacter(int)"/>), in first-encounter order, or an empty string when
     /// every character is already present. A character outside the Basic Multilingual Plane is checked
@@ -1082,7 +1097,7 @@ public class BitmapFont : IDisposable
         float drawnYOffset = yOffset;
         // Layout below always runs on this font; with a glyph font, only the letters drawn are replaced.
         float glyphSizeRatio = 1;
-        BitmapFont? glyphFont = spriteRenderer.GlyphFontSource?.GetGlyphFont(this,
+        BitmapFont? glyphFont = spriteRenderer.GlyphFontSource?.GetGlyphFont(this, lines, firstLine, endLineExclusive,
             spriteRenderer.CurrentZoom > 0 ? spriteRenderer.CurrentZoom : 1, out glyphSizeRatio);
         if (glyphFont != null && rotationDegrees == 0 && scaleX == 1 && scaleY == 1 &&
             (overrideTextRenderingPositionMode ?? Text.TextRenderingPositionMode) == TextRenderingPositionMode.SnapToPixel)
@@ -1161,12 +1176,13 @@ public class BitmapFont : IDisposable
             
         var scale = new Vector2(scaleX, scaleY);
 
+        Vector2 glyphScale = scale;
         ZoomedGlyphPlacer? glyphPlacer = null;
         if (glyphFont != null && glyphFont != this)
         {
             glyphPlacer = _zoomedGlyphPlacer;
             glyphPlacer.Begin(this, glyphFont, glyphSizeRatio, scaleX, scaleY, letterSpacing, zoom);
-            scale = new Vector2(scaleX / glyphSizeRatio, scaleY / glyphSizeRatio);
+            glyphScale = new Vector2(scaleX / glyphSizeRatio, scaleY / glyphSizeRatio);
         }
         Texture2D?[] glyphTextures = glyphFont?.mTextures ?? mTextures;
 
@@ -1307,12 +1323,13 @@ public class BitmapFont : IDisposable
                         finalPosition = new Vector2(destRect.X, destRect.Y);
                     }
 
+                    bool isFromTextFont = false;
                     if (glyphPlacer != null)
                     {
                         finalPosition = glyphPlacer.Place(line, charIndex, penX,
                             drawnXOffset, drawnYOffset, lineNumber * EffectiveLineHeight(scaleY, lineHeightMultiplier),
                             isFreeFloating ? 0 : lineOffset, rotationDegrees != 0, xAxis, yAxis,
-                            out sourceRect, out pageIndex);
+                            out sourceRect, out pageIndex, out isFromTextFont);
                     }
 
                     LetterRenderInfo letterRenderInfo = new LetterRenderInfo();
@@ -1320,6 +1337,7 @@ public class BitmapFont : IDisposable
                     letterRenderInfo.FinalPosition = finalPosition;
                     letterRenderInfo.SourceRectangle = sourceRect;
                     letterRenderInfo.PageIndex = pageIndex;
+                    letterRenderInfo.IsFromTextFont = isFromTextFont;
 
                     letterInfos.Add(letterRenderInfo);
 
@@ -1327,47 +1345,24 @@ public class BitmapFont : IDisposable
                     numberOfLettersRendered++;
                 }
 
-                if(overlapDirection == OverlapDirection.RightOnTop)
+                for (int drawIndex = 0; drawIndex < lineBoundExclusive; drawIndex++)
                 {
-                    for (int charIndex = 0; charIndex < lineBoundExclusive; charIndex++)
-                    {
-                        var letterRenderInfo = letterInfos[charIndex];
+                    int charIndex = overlapDirection == OverlapDirection.RightOnTop ? drawIndex : lineBoundExclusive - 1 - drawIndex;
+                    LetterRenderInfo letterRenderInfo = letterInfos[charIndex];
 
-                        spriteRenderer.Draw(
-                            // Only a font with loaded pages can draw.
-                            glyphTextures[letterRenderInfo.PageIndex]!,
-                            letterRenderInfo.FinalPosition,
-                            letterRenderInfo.SourceRectangle,
-                            color,
-                            finalRotation,
-                            Vector2.Zero,
-                            scale,
-                            SpriteEffects.None,
-                            0,
-                            this,
-                            dimensionSnapping: DimensionSnapping.DimensionSnapping);
-                    }
-                }
-                else
-                {
-                    for (int charIndex = lineBoundExclusive - 1; charIndex >= 0; charIndex--)
-                    {
-                        var letterRenderInfo = letterInfos[charIndex];
-
-                        spriteRenderer.Draw(
-                            // Only a font with loaded pages can draw.
-                            glyphTextures[letterRenderInfo.PageIndex]!,
-                            letterRenderInfo.FinalPosition,
-                            letterRenderInfo.SourceRectangle,
-                            color,
-                            finalRotation,
-                            Vector2.Zero,
-                            scale,
-                            SpriteEffects.None,
-                            0,
-                            this,
-                            dimensionSnapping: DimensionSnapping.DimensionSnapping);
-                    }
+                    spriteRenderer.Draw(
+                        // Only a font with loaded pages can draw.
+                        (letterRenderInfo.IsFromTextFont ? mTextures : glyphTextures)[letterRenderInfo.PageIndex]!,
+                        letterRenderInfo.FinalPosition,
+                        letterRenderInfo.SourceRectangle,
+                        color,
+                        finalRotation,
+                        Vector2.Zero,
+                        letterRenderInfo.IsFromTextFont ? scale : glyphScale,
+                        SpriteEffects.None,
+                        0,
+                        this,
+                        dimensionSnapping: DimensionSnapping.DimensionSnapping);
                 }
             }
             currentLetterOrigin.X = 0;
@@ -1383,7 +1378,8 @@ public class BitmapFont : IDisposable
 
     // Places the letters of a font from an IGlyphFontSource where the text's own font puts the text: on its
     // baseline, with every word starting and ending where it does in the text's own font. Only the spacing
-    // between a word's letters follows the glyph font, whose advances are less rounded.
+    // between a word's letters follows the glyph font, whose advances are less rounded. A letter the glyph font
+    // does not have comes from the text's own font, in the same place.
     private sealed class ZoomedGlyphPlacer
     {
         private BitmapFont _textFont = null!;
@@ -1417,7 +1413,8 @@ public class BitmapFont : IDisposable
         // textPenX is where the text's own font starts this letter, and lineTop the top of its line, both from the
         // block's origin (originX, originY).
         public Vector2 Place(string line, int charIndex, float textPenX, float originX, float originY, float lineTop,
-            float lineOffset, bool isRotated, Vector2 xAxis, Vector2 yAxis, out Rectangle sourceRectangle, out int pageIndex)
+            float lineOffset, bool isRotated, Vector2 xAxis, Vector2 yAxis, out Rectangle sourceRectangle, out int pageIndex,
+            out bool isFromTextFont)
         {
             char c = line[charIndex];
             if (charIndex == 0 || char.IsWhiteSpace(c) || char.IsWhiteSpace(line[charIndex - 1]))
@@ -1426,16 +1423,20 @@ public class BitmapFont : IDisposable
             }
             else
             {
-                _glyphPenX += _glyphFont.GetKerning(line[charIndex - 1], c) * _glyphScaleX + _letterSpacing * _scaleX;
+                _glyphPenX += GetKerning(line[charIndex - 1], c) + _letterSpacing * _scaleX;
             }
 
+            isFromTextFont = !IsInGlyphFont(c);
+            BitmapFont font = isFromTextFont ? _textFont : _glyphFont;
+            float scaleX = isFromTextFont ? _scaleX : _glyphScaleX;
+            float scaleY = isFromTextFont ? _scaleY : _glyphScaleY;
             Vector2 pen = new Vector2(_glyphPenX, 0);
-            sourceRectangle = _glyphFont.GetCharacterRect(c, 0, ref pen, out FloatRectangle destination, out pageIndex,
-                _glyphScaleX, _glyphScaleY, 1);
+            sourceRectangle = font.GetCharacterRect(_textFont.GetDrawnCharacter(c), 0, ref pen, out FloatRectangle destination,
+                out pageIndex, scaleX, scaleY, 1);
             _glyphPenX = pen.X + _addedPerLetter;
 
             float x = destination.X + lineOffset;
-            float aboveBaseline = destination.Y - _glyphFont.BaselineY * _glyphScaleY;
+            float aboveBaseline = destination.Y - font.BaselineY * scaleY;
             float baseline = lineTop + _textFont.BaselineY * _scaleY;
             if (isRotated || !_isOnePixelPerTexel)
             {
@@ -1459,16 +1460,29 @@ public class BitmapFont : IDisposable
             {
                 if (end > start)
                 {
-                    difference += _textFont.GetKerning(line[end - 1], line[end]) * _scaleX
-                        - _glyphFont.GetKerning(line[end - 1], line[end]) * _glyphScaleX;
+                    difference += _textFont.GetKerning(line[end - 1], line[end]) * _scaleX - GetKerning(line[end - 1], line[end]);
                 }
-                difference += (_textFont.GetCharacterInfo(line[end])?.XAdvance ?? 0) * _scaleX
-                    - (_glyphFont.GetCharacterInfo(line[end])?.XAdvance ?? 0) * _glyphScaleX;
+                if (IsInGlyphFont(line[end]))
+                {
+                    char drawn = _textFont.GetDrawnCharacter(line[end]);
+                    difference += (_textFont.GetCharacterInfo(drawn)?.XAdvance ?? 0) * _scaleX
+                        - (_glyphFont.GetCharacterInfo(drawn)?.XAdvance ?? 0) * _glyphScaleX;
+                }
                 end++;
             }
             while (end < line.Length && !char.IsWhiteSpace(line[start]) && !char.IsWhiteSpace(line[end]));
             _addedPerLetter = difference / (end - start);
         }
+
+        private bool IsInGlyphFont(char c)
+        {
+            char drawn = _textFont.GetDrawnCharacter(c);
+            return drawn != ' ' && _glyphFont.HasCharacter(drawn);
+        }
+
+        private float GetKerning(char first, char second) => IsInGlyphFont(first) && IsInGlyphFont(second)
+            ? _glyphFont.GetKerning(first, second) * _glyphScaleX
+            : _textFont.GetKerning(first, second) * _scaleX;
     }
 
     /// <summary>
