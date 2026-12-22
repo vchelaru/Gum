@@ -42,6 +42,12 @@ public class ProjectEditResult
     /// The caller commits them after the save. Null when the edit failed.
     /// </summary>
     public PendingFileChanges? PendingFiles { get; init; }
+
+    /// <summary>
+    /// What the operations changed that the user may not expect, one line each: a derived element's own instance
+    /// order changed by a move in its base. Empty when the edit failed.
+    /// </summary>
+    public IReadOnlyList<string> Notes { get; init; } = Array.Empty<string>();
 }
 
 /// <summary>
@@ -278,6 +284,7 @@ public partial class ProjectEditService : IProjectEditService
     public ProjectEditResult Apply(GumProjectSave project, string operationsJson)
     {
         StartRenames(project);
+        _reorder.ClearNotes();
         List<(string Op, JsonElement Operation)> operations;
         JsonDocument document;
         try
@@ -316,7 +323,7 @@ public partial class ProjectEditService : IProjectEditService
             }
         }
 
-        return new ProjectEditResult { PendingFiles = _pendingFiles };
+        return new ProjectEditResult { PendingFiles = _pendingFiles, Notes = _reorder.Notes.ToList() };
     }
 
     // An op that works on instances or custom variables has nothing to do on a standard element.

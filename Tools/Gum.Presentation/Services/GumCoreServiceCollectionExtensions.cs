@@ -242,6 +242,7 @@ public static class GumCoreServiceCollectionExtensions
         services.AddSingleton<IElementCreationLogic, ElementCreationLogic>();
         services.AddSingleton<IInstanceCreationLogic, InstanceCreationLogic>();
         services.AddSingleton<IInheritanceSync, InheritanceSync>();
+        services.AddSingleton<IInheritedOrderNotes, InheritedOrderNotes>();
         services.AddSingleton<IStateCreationLogic, StateCreationLogic>();
         services.AddSingleton<ICategoryVariablePropagator, CategoryVariablePropagator>();
         services.AddSingleton<IStateVariableSorter, StateVariableSorter>();

@@ -156,6 +156,10 @@ public static class EditCommand
 
         if (!json)
         {
+            foreach (string note in editResult.Notes)
+            {
+                Console.WriteLine(note);
+            }
             Console.WriteLine($"Saved {fullPath}");
         }
         return 0;

@@ -39,6 +39,8 @@ The Gum tool's core responsibility is editing and serializing save classes (the 
 
 **A `ScreenSave` can never become an `InstanceSave` inside another element — only `ComponentSave`/`StandardElementSave` can.** Every instance-creation entry point (drag-drop, palette, tree-click add) must reuse `InstanceAddRules` (`Tools/Gum.ProjectServices/Editing/`), which `AddInstanceLogic` and `gumcli edit` call, rather than re-deriving this rule.
 
+**A derived element's own order for its inherited (`DefinedByBase`) instances is intentional and recorded nowhere, so never treat it as an error or block it.** A move in the base can still change it; `InheritedOrderNotes` then tells the user.
+
 `StateSave` holds a list of `VariableSave` (and `VariableListSave`). A `VariableSave` stores a name/value pair. Variable names can be qualified with an instance name (e.g. `"MyButton.X"`) or unqualified for element-level values (e.g. `"Width"`).
 
 `BehaviorSave` is independent of `ElementSave` but follows the same save/load pattern.
