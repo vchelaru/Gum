@@ -21,7 +21,7 @@ All tool diagnostics go through `Gum.Diagnostics.ToolLog` (`Tools/Gum.Presentati
 
 ## An edit was not saved
 
-`SaveElement <name>` and `SaveBehavior <name>` mark each save attempt. `SaveBehavior.skipped` gives the reason a behavior was not written (Auto Save off, read-only, missing source file). `ReactToPropertyValueChanged` with no save after it means the edit never reached the save.
+`SaveElement <name>` and `SaveBehavior <name>` mark each save attempt. `SaveBehavior.skipped` (Auto Save off, read-only, missing source file) and `SaveBehavior.failed` (the write threw) give the reason a behavior was not written. `ReactToPropertyValueChanged` with no save after it means the edit never reached the save.
 
 ## A file was not used, or texture coordinates changed
 
