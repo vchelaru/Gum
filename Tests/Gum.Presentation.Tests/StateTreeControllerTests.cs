@@ -106,6 +106,10 @@ public class StateTreeControllerTests : BaseTestClass
         // it had no undo step and was written by the next save. Only an edit sets missing variables (UndoManager).
         var (controller, rightClickService, selectedState) = CreateSut();
         ComponentSave element = new() { Name = "MyComponent" };
+        StateSave defaultState = new() { Name = "Default", ParentContainer = element };
+        defaultState.SetValue("X", 1f, "float");
+        defaultState.SetValue("Y", 2f, "float");
+        element.States.Add(defaultState);
         StateSaveCategory category = new() { Name = "Category" };
         StateSave state = new() { Name = "State" };
         state.Variables.Add(new VariableSave { Name = "X" });
