@@ -48,7 +48,8 @@ public class NewStateInCategoryVariableTests : BaseTestClass
             new Mock<IProjectManager>().Object,
             new Mock<IProjectState>().Object,
             new Gum.ProjectServices.Editing.InstanceCreationLogic(),
-            new Gum.ProjectServices.Editing.StateCreationLogic());
+            new Gum.ProjectServices.Editing.StateCreationLogic(),
+            new Gum.ProjectServices.Editing.ExposedNameSync());
 
         Mock<IDeleteLogic> deleteLogic = new();
 

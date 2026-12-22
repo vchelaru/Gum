@@ -35,6 +35,7 @@ public class ElementCommands : IElementCommands
     private readonly IProjectState _projectState;
     private readonly IInstanceCreationLogic _instanceCreationLogic;
     private readonly IStateCreationLogic _stateCreationLogic;
+    private readonly IExposedNameSync _exposedNameSync;
     private readonly IComponentBehaviorLogic _componentBehaviorLogic;
 
     #endregion
@@ -48,8 +49,10 @@ public class ElementCommands : IElementCommands
         IProjectManager projectManager,
         IProjectState projectState,
         IInstanceCreationLogic instanceCreationLogic,
-        IStateCreationLogic stateCreationLogic)
+        IStateCreationLogic stateCreationLogic,
+        IExposedNameSync exposedNameSync)
     {
+        _exposedNameSync = exposedNameSync;
         _selectedState = selectedState;
         _guiCommands = guiCommands;
         _fileCommands = fileCommands;
@@ -194,6 +197,12 @@ public class ElementCommands : IElementCommands
         // A copy of the default state can carry variables a categorized state may not set.
         copy.Variables.RemoveAll(item => item.CanOnlyBeSetInDefaultState);
         copy.Name = StringFunctions.MakeStringUnique(source.Name, stateContainer.AllStates.Select(item => item.Name));
+
+        if (stateContainer is ElementSave element)
+        {
+            // The source may be from another element, or copied before the exposed variable was renamed.
+            _exposedNameSync.SyncState(element, copy);
+        }
 
         AddState(stateContainer, category, copy, desiredIndex);
 

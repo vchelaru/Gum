@@ -107,6 +107,7 @@ public class CopyPasteLogic : ICopyPasteLogic
     private readonly IComponentExtractionLogic _componentExtraction;
     private readonly IProjectRestrictions _projectRestrictions;
     private readonly IElementDuplicateRestrictions _elementDuplicateRestrictions;
+    private readonly IExposedNameSync _exposedNameSync;
 
     // The screen or component the last cut took, which the next paste on a folder moves. Null when
     // the last copy or cut was anything else, or the cut element was already moved.
@@ -139,9 +140,11 @@ public class CopyPasteLogic : ICopyPasteLogic
         IMovedInstanceReferenceDropper movedInstanceReferenceDropper,
         IComponentExtractionLogic componentExtraction,
         IProjectRestrictions projectRestrictions,
-        IElementDuplicateRestrictions elementDuplicateRestrictions
+        IElementDuplicateRestrictions elementDuplicateRestrictions,
+        IExposedNameSync exposedNameSync
         )
     {
+        _exposedNameSync = exposedNameSync;
         _projectRestrictions = projectRestrictions;
         _elementDuplicateRestrictions = elementDuplicateRestrictions;
         _movedInstanceReferenceDropper = movedInstanceReferenceDropper;
@@ -482,6 +485,7 @@ public class CopyPasteLogic : ICopyPasteLogic
         foreach (var state in newCategory.States)
         {
             state.ParentContainer = targetElement;
+            _exposedNameSync.SyncState(targetElement, state);
         }
 
         targetElement.Categories.Add(newCategory);
@@ -1276,6 +1280,12 @@ public class CopyPasteLogic : ICopyPasteLogic
         while (allElementNames.Contains(toAdd.Name.ToLowerInvariant()))
         {
             toAdd.Name = StringFunctions.IncrementNumberAtEnd(toAdd.Name);
+        }
+
+        // The base may have renamed or un-exposed the variable since the copy.
+        foreach (StateSave state in toAdd.AllStates.Where(state => state != toAdd.DefaultState))
+        {
+            _exposedNameSync.SyncState(toAdd, state);
         }
 
         _projectCommands.AddCopy(CopiedData.CopiedElement, toAdd, "Paste");

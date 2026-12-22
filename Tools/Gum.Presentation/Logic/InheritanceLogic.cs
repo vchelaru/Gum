@@ -2,6 +2,7 @@ using Gum.Commands;
 using Gum.DataTypes;
 using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.ProjectServices.Editing;
+using Gum.Undo;
 using System.Collections.Generic;
 
 namespace Gum.Logic;
@@ -17,12 +18,15 @@ public class InheritanceLogic
     private readonly IStandardElementsManagerGumTool _standardElementsManagerGumTool;
     private readonly IBaseTypeVariablePruner _baseTypeVariablePruner;
     private readonly IInheritanceSync _inheritanceSync;
+    private readonly IUndoManager _undoManager;
 
     public InheritanceLogic(IFileCommands fileCommands, IGuiCommands guiCommands,
         IStandardElementsManagerGumTool standardElementsManagerGumTool,
         IBaseTypeVariablePruner baseTypeVariablePruner,
-        IInheritanceSync inheritanceSync)
+        IInheritanceSync inheritanceSync,
+        IUndoManager undoManager)
     {
+        _undoManager = undoManager;
         _fileCommands = fileCommands;
         _guiCommands = guiCommands;
         _standardElementsManagerGumTool = standardElementsManagerGumTool;
@@ -44,8 +48,23 @@ public class InheritanceLogic
     {
         if (container == null) return;
 
-        SaveAndRefresh(_inheritanceSync.RenameInstance(container, instance, oldName));
+        IReadOnlyList<ElementSave> renamedIn = _inheritanceSync.RenameInstance(container, instance, oldName);
+        SaveAndRefresh(renamedIn);
+
+        // The plugins hear a rename once per state; only the first renames anything.
+        if (renamedIn.Count > 0)
+        {
+            // Undoing the container's rename removes one instance and adds another, which would leave the values the
+            // inheriting elements set on it under the undone name.
+            string newName = instance.Name;
+            _undoManager.RecordProjectChange(
+                undo: () => RenameInInheritingElements(container, newName, oldName),
+                redo: () => RenameInInheritingElements(container, oldName, newName));
+        }
     }
+
+    private void RenameInInheritingElements(ElementSave container, string from, string to) =>
+        SaveAndRefresh(_inheritanceSync.RenameInstance(container, new InstanceSave { Name = to }, from));
 
     public void HandleInstanceReordered(InstanceSave instance) =>
         SaveAndRefresh(_inheritanceSync.ReorderInstance(instance));

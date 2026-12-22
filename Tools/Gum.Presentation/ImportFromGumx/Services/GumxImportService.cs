@@ -41,6 +41,10 @@ public class GumxImportService : IGumxImportService
     private readonly IImportVersionGate _versionGate;
     private readonly IFileWatchIgnoreList _fileWatch;
     private readonly IFileWatchManager? _fileWatchManager;
+    // Not the tool's undo-recording one: an import is not an undo step.
+    private readonly IExposedNameSync _exposedNameSync = new ExposedNameSync();
+    // The components Skip kept that still gained instances or states.
+    private readonly List<ComponentSave> _extendedComponents = new();
 
     public GumxImportService(
         IImportLogic importLogic,
@@ -132,6 +136,7 @@ public class GumxImportService : IGumxImportService
     {
         var result = new ImportResult();
         _importedClones.Clear();
+        _extendedComponents.Clear();
         if (_projectState.GumProjectSave is { } destination)
         {
             result.VersionRejection = _versionGate.GetRejection(
@@ -367,6 +372,12 @@ public class GumxImportService : IGumxImportService
             else
             {
                 result.NeedsManualSave = true;
+            }
+
+            // Without the reload, an overwritten element is still the old one in memory, so nothing can be compared to it.
+            if (!result.NeedsManualSave || conflictResolution != ConflictResolution.Overwrite)
+            {
+                SyncExposedNames();
             }
 
         }
@@ -1253,6 +1264,29 @@ public class GumxImportService : IGumxImportService
                 }
             }
             WriteElementToDisk(destination, DestinationComponentPath(owner, projectDir, nameMap), result);
+            _extendedComponents.Add(destination);
+        }
+    }
+
+    // An imported element can derive from a kept one, and a kept one from an overwritten one, whose exposed names differ
+    // from the names its states were saved with.
+    private void SyncExposedNames()
+    {
+        if (_projectState.GumProjectSave is not { } project)
+        {
+            return;
+        }
+
+        HashSet<string> names = _importedClones.Values.Concat(_extendedComponents)
+            .Select(element => element.Name).ToHashSet();
+        foreach (ElementSave changed in project.AllElements
+            .Where(element => names.Contains(element.Name))
+            .SelectMany(element => _exposedNameSync.Sync(element))
+            .Select(change => change.Element)
+            .Distinct()
+            .ToList())
+        {
+            _fileCommands.TryAutoSaveElement(changed);
         }
     }
 
