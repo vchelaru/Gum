@@ -650,6 +650,89 @@ public class CodeOutputTabControllerTests : BaseTestClass
         File.Exists(derivedFile).ShouldBeTrue();
     }
 
+    // Part way through an undo or redo a base and its derived elements do not match yet (#9498).
+    [Fact]
+    public void EndUndoStep_GeneratesWhatTheStepTouched_WithItsDerivedElements_AndNothingBeforeIt()
+    {
+        (ComponentSave widget, ScreenSave host, ScreenSave manualHost, CodeOutputProjectSettings settings) = SetUpDebugOnlyProject(hostAuto: true, widgetAuto: true);
+        GumProjectSave project = ObjectFinder.Self.GumProjectSave!;
+        ComponentSave derived = new() { Name = "DerivedWidget", BaseType = "Widget" };
+        ComponentSave manual = new() { Name = "ManualWidget", BaseType = "Widget" };
+        ComponentSave removed = new() { Name = "Removed" };
+        foreach (ComponentSave component in new[] { derived, manual, removed })
+        {
+            component.States.Add(new StateSave { Name = "Default", ParentContainer = component });
+            _elementSettingsManager.WriteSettingsForElement(component, new CodeOutputElementSettings
+            {
+                GenerationBehavior = component == manual ? GenerationBehavior.GenerateManually : GenerationBehavior.GenerateAutomaticallyOnPropertyChange
+            });
+        }
+        project.Components.Add(derived);
+        project.Components.Add(manual);
+        string widgetFile = GeneratedFile("Components", "Widget");
+        string derivedFile = GeneratedFile("Components", "DerivedWidget");
+        CodeOutputTabController controller = CreateController();
+        controller.HandleRefreshAndExportForElement(widget, settings);
+        File.Delete(widgetFile);
+        File.Delete(derivedFile);
+
+        controller.BeginUndoStep();
+        controller.HandleRefreshAndExportForElement(widget, settings);
+        File.Exists(widgetFile).ShouldBeFalse();
+        controller.EndUndoStep(new ElementSave[] { host, manualHost, removed }, settings);
+
+        File.Exists(widgetFile).ShouldBeTrue();
+        // Widget itself is the same as when its derived elements were last generated.
+        File.Exists(derivedFile).ShouldBeTrue();
+        File.Exists(GeneratedFile("Screens", "Host")).ShouldBeTrue();
+        File.Exists(GeneratedFile("Components", "ManualWidget")).ShouldBeFalse();
+        File.Exists(GeneratedFile("Screens", "ManualHost")).ShouldBeFalse();
+        File.Exists(GeneratedFile("Components", "Removed")).ShouldBeFalse();
+
+        // Edits after the step generate right away again.
+        File.Delete(widgetFile);
+        controller.HandleRefreshAndExportForElement(widget, settings);
+        File.Exists(widgetFile).ShouldBeTrue();
+    }
+
+    // The derived class was last written by the undo, so making the undone edit again must write it again.
+    [Fact]
+    public void RepeatingAnUndoneEdit_GeneratesTheDerivedElementsAgain()
+    {
+        (ComponentSave widget, _, _, CodeOutputProjectSettings settings) = SetUpDebugOnlyProject(hostAuto: false, widgetAuto: true);
+        ComponentSave derived = new() { Name = "DerivedWidget", BaseType = "Widget" };
+        derived.States.Add(new StateSave { Name = "Default", ParentContainer = derived });
+        ObjectFinder.Self.GumProjectSave!.Components.Add(derived);
+        _elementSettingsManager.WriteSettingsForElement(derived, new CodeOutputElementSettings { GenerationBehavior = GenerationBehavior.GenerateAutomaticallyOnPropertyChange });
+        CodeOutputTabController controller = CreateController();
+        InstanceSave added = new() { Name = "New", BaseType = "Container", ParentContainer = widget };
+        widget.Instances.Add(added);
+        controller.HandleRefreshAndExportForElement(widget, settings);
+        controller.BeginUndoStep();
+        widget.Instances.Clear();
+        controller.EndUndoStep(new ElementSave[] { widget }, settings);
+        string derivedFile = GeneratedFile("Components", "DerivedWidget");
+        File.Delete(derivedFile);
+
+        widget.Instances.Add(added);
+        controller.HandleRefreshAndExportForElement(widget, settings);
+
+        File.Exists(derivedFile).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void EndUndoStep_WithUnreadableProjectSettings_GeneratesNothing()
+    {
+        (ComponentSave widget, _, _, CodeOutputProjectSettings settings) = SetUpDebugOnlyProject(hostAuto: true, widgetAuto: true);
+        _viewModel.ProjectSettingsLoadError = "bad file";
+        CodeOutputTabController controller = CreateController();
+
+        controller.BeginUndoStep();
+        controller.EndUndoStep(new ElementSave[] { widget }, settings);
+
+        File.Exists(GeneratedFile("Components", "Widget")).ShouldBeFalse();
+    }
+
     // A Namespace edit changes the code of every element that names the edited one (#9174).
     [Fact]
     public void HandleCodeOutputPropertyChanged_NamespaceChanged_RegeneratesReferencingElementsThatAreAuto()

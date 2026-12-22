@@ -250,6 +250,8 @@ public abstract class CodeOutputPluginBase : PluginBase
         this.ElementDuplicate += _newElementCodeSettingsService.HandleElementDuplicate;
         this.ElementDelete += HandleElementDeleted;
         this.BehaviorReferencesChanged += HandleBehaviorReferencesChanged;
+        // The element's own code does not change, but the code of the elements deriving from it can.
+        this.VariablesHiddenFromInstancesChanged += HandleRefreshAndExportForElement;
 
         this.VariableAdd += HandleVariableAdd;
         this.VariableSet += HandleVariableSet;

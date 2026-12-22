@@ -5,6 +5,7 @@ using Gum.DataTypes.Variables;
 using Gum.Undo;
 using Moq;
 using Shouldly;
+using System;
 using System.Collections.Generic;
 
 namespace Gum.Presentation.Tests.Undo;
@@ -171,5 +172,67 @@ public class UndoStepsSpanningHistoriesTests : RealUndoManagerTestBase
             FileCommands.Verify(x => x.TryAutoSaveElement(component), Times.Once);
         }
         FileCommands.Verify(x => x.TryAutoSaveBehavior(behavior), Times.Once);
+    }
+
+    // Code generation waits for the second message: plugins still add and remove inherited instances after AfterUndo.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AStep_IsAnnouncedBeforeItsFirstChange_AndAfterPluginsReactedToItsInstances(bool isUndo)
+    {
+        ComponentSave card = AddComponent("Card");
+        ScreenSave screen = AddScreen("Main");
+        VariableSave removed = new VariableSave { Name = "Item.Caption", Type = "string", Value = "Hi", SetsValue = true };
+        screen.GetDefaultStateOrThrow().Variables.Add(removed);
+        Select(card);
+        using (UndoManager.RequestLock())
+        {
+            card.Instances.Add(new InstanceSave { Name = "Added", BaseType = "Container", ParentContainer = card });
+            CrossElementVariableChange change = CrossElementVariableChange.CaptureBefore(screen, screen.GetDefaultStateOrThrow(), removed);
+            screen.GetDefaultStateOrThrow().Variables.Remove(removed);
+            UndoManager.RecordCrossElementVariableChanges(new[] { change });
+        }
+        if (!isUndo)
+        {
+            UndoManager.PerformUndo();
+        }
+        PluginNotifier.Setup(x => x.InstanceAdd(card, It.IsAny<InstanceSave>())).Callback(() => _calls.Add("instances"));
+        PluginNotifier.Setup(x => x.InstancesDelete(card, It.Is<InstanceSave[]>(items => items.Length > 0))).Callback(() => _calls.Add("instances"));
+        Messenger.Register<UndoStepRestoringMessage>(this, (_, _) => _calls.Add("restoring " + card.Instances.Count));
+        Messenger.Register<AfterUndoMessage>(this, (_, _) => _calls.Add("after undo"));
+        IReadOnlyCollection<ElementSave>? elements = null;
+        Messenger.Register<UndoStepRestoredMessage>(this, (_, message) =>
+        {
+            _calls.Add("restored " + card.Instances.Count);
+            elements = message.Elements;
+        });
+
+        if (isUndo)
+        {
+            UndoManager.PerformUndo();
+        }
+        else
+        {
+            UndoManager.PerformRedo();
+        }
+
+        _calls.ShouldBe(isUndo
+            ? new[] { "restoring 1", "after undo", "instances", "restored 0" }
+            : new[] { "restoring 0", "after undo", "instances", "restored 1" });
+        elements.ShouldNotBeNull().ShouldBe(new ElementSave[] { card, screen }, ignoreOrder: true);
+    }
+
+    [Fact]
+    public void AStepWhosePluginReactionThrows_IsStillAnnouncedAsOver()
+    {
+        ComponentSave card = AddComponent("Card");
+        Select(card);
+        Edit(() => card.Instances.Add(new InstanceSave { Name = "Added", BaseType = "Container", ParentContainer = card }));
+        PluginNotifier.Setup(x => x.InstancesDelete(card, It.IsAny<InstanceSave[]>())).Throws(new InvalidOperationException("plugin"));
+        Messenger.Register<UndoStepRestoredMessage>(this, (_, _) => _calls.Add("restored"));
+
+        Should.Throw<InvalidOperationException>(() => UndoManager.PerformUndo());
+
+        _calls.ShouldBe(new[] { "restored" });
     }
 }

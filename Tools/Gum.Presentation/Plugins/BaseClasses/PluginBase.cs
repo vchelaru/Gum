@@ -333,6 +333,11 @@ public abstract class PluginBase : IPlugin
     public event Action<ElementBehaviorReference?, ElementSave?>? BehaviorReferenceSelected;
     public event Action<ElementSave>? BehaviorReferencesChanged;
 
+    /// <summary>
+    /// Raised after the user hides a variable of an element from its instances, or shows it again.
+    /// </summary>
+    public event Action<ElementSave>? VariablesHiddenFromInstancesChanged;
+
     public event Action<ElementSave?, InstanceSave?>? InstanceSelected;
 
     /// <summary>
@@ -653,6 +658,9 @@ public abstract class PluginBase : IPlugin
     public void CallBehaviorInstanceRename(BehaviorSave behavior, BehaviorInstanceSave instance) => BehaviorInstanceRename?.Invoke(behavior, instance);
 
     public void CallBehaviorReferencesChanged(ElementSave element) => BehaviorReferencesChanged?.Invoke(element);
+
+    /// <summary>Raises <see cref="VariablesHiddenFromInstancesChanged"/>. Called by the plugin manager.</summary>
+    public void CallVariablesHiddenFromInstancesChanged(ElementSave element) => VariablesHiddenFromInstancesChanged?.Invoke(element);
 
     public void CallBehaviorReferenceSelected(ElementBehaviorReference? behaviorReference, ElementSave? element) => BehaviorReferenceSelected?.Invoke(behaviorReference, element);
 
