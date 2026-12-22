@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using Gum.Plugins.ProjectUpgrade;
 
 namespace Gum.Menus;
 
@@ -29,6 +30,7 @@ public class MenuModel
                 "Force re-create all font files",
                 "View Font Cache",
             },
+            new[] { "Convert to JSON…", MainProjectUpgradePlugin.MenuHeader },
         },
     };
 

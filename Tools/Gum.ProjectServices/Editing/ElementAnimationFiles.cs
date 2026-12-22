@@ -54,6 +54,10 @@ public static class ElementAnimationFiles
 
         if (hasAnimations && index < 0)
         {
+            // The file in the project's own format replaces one an upgrade listed in the other format.
+            string otherFormatPath = GetRelativePath(element, element.Name, !GumProjectSave.IsJsonFormat(project.FullFileName));
+            element.AnimationFiles.RemoveAll(existing =>
+                string.Equals(existing.Replace('\\', '/'), otherFormatPath, System.StringComparison.OrdinalIgnoreCase));
             element.AnimationFiles.Add(relativePath);
             return true;
         }
@@ -101,6 +105,46 @@ public static class ElementAnimationFiles
         && UpdateReference(element, project, hasAnimations: true);
 
     /// <summary>
+    /// The project-relative path of the sidecar an upgrade to
+    /// <see cref="GumProjectSave.GumxVersions.ExplicitAnimationFileReferences"/> lists for <paramref name="element"/>: the
+    /// file in the project's own format or, when only that exists, the one in the other format (a <c>.ganx</c> in a
+    /// <c>.gumj</c> project), which a game loads too. Null when there is neither.
+    /// </summary>
+    internal static string? FindSidecarToList(ElementSave element, GumProjectSave project)
+    {
+        if (string.IsNullOrEmpty(project.FullFileName))
+        {
+            return null;
+        }
+        string directory = FileManager.GetDirectory(project.FullFileName);
+        bool isJsonFormat = GumProjectSave.IsJsonFormat(project.FullFileName);
+        foreach (bool format in new[] { isJsonFormat, !isJsonFormat })
+        {
+            string relativePath = GetRelativePath(element, element.Name, format);
+            if (File.Exists(Path.Combine(directory, relativePath)))
+            {
+                return relativePath;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Lists each element's <see cref="FindSidecarToList"/> file. Only for a project that just stopped finding sidecars
+    /// by name: on a later load a file in the other format is a leftover, not one the element uses.
+    /// </summary>
+    internal static void ListSidecarsInEitherFormat(GumProjectSave project)
+    {
+        foreach (ElementSave element in project.AllElements)
+        {
+            if (FindSidecarToList(element, project) is { } path && !element.AnimationFiles.Contains(path))
+            {
+                element.AnimationFiles.Add(path);
+            }
+        }
+    }
+
+    /// <summary>
     /// The sidecar path relative to the project folder, with the element name's own casing, such as
     /// <c>Components/Menus/PopupAnimations.ganx</c>.
     /// </summary>
@@ -108,8 +152,10 @@ public static class ElementAnimationFiles
         GetRelativePath(element, element.Name, project);
 
     private static string GetRelativePath(ElementSave element, string elementName, GumProjectSave project) =>
-        element.Subfolder + "/" + elementName.Replace('\\', '/') +
-        ElementAnimationsSave.GetFileNameSuffix(GumProjectSave.IsJsonFormat(project.FullFileName ?? ""));
+        GetRelativePath(element, elementName, GumProjectSave.IsJsonFormat(project.FullFileName ?? ""));
+
+    private static string GetRelativePath(ElementSave element, string elementName, bool isJsonFormat) =>
+        element.Subfolder + "/" + elementName.Replace('\\', '/') + ElementAnimationsSave.GetFileNameSuffix(isJsonFormat);
 
     /// <summary>
     /// After an element is renamed or copied from <paramref name="oldElementName"/>, replaces the sidecar path the

@@ -44,6 +44,7 @@ public static class ContextMenuIconKeys
     public const string ImportCode = "FileCode";
     public const string ImportFile = "FileInput";
     public const string ConvertToJson = "FileBraces";
+    public const string UpgradeProject = "ArrowUp";
     public const string ShowInFolder = "FolderSearch";
     public const string AddFolder = "Folder.png";
     public const string SettingsFolder = "FolderCog";

@@ -317,7 +317,7 @@ Paths are stored relative to the project file with forward slashes, so an absolu
 
 `UseFontCharacterFile` (it reads a `.gumfcs` file in the tool) and `FontRangeEntries` (per-font ranges, edited on the tool's **Fonts** page) are refused with a message naming `FontRanges` instead. Editor-only view settings such as outlines and the checkerboard are not set.
 
-`Version` upgrades the project the way opening it in the tool does after [raising the version by hand](../gum-tool/upgrading/upgrading-file-gumx-version.md): the edit adds the standard element variables the new version brings and saves them. A version cannot be lowered. Read that page's notes for the version you raise to before running it, since some versions change how the project behaves.
+`Version` upgrades the project the way **Content** -> **Upgrade Project to Version N…** does in the tool, and prints a warning for each thing in the project that will look or play differently. A version cannot be lowered. See [Upgrading File (GUMX) Version](../gum-tool/upgrading/upgrading-file-gumx-version.md) for what each version changes.
 
 ## Animations
 

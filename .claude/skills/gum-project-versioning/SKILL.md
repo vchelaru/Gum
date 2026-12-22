@@ -17,9 +17,14 @@ The `GumProjectSave` **constructor** does NOT default to `NativeVersion`. It def
 
 A **brand-new project** is the opposite case — it seeds the latest standard-element variable surface up front, so it is honestly at `NativeVersion`. The new-project factories (`ProjectManager.CreateNewProject` for the tool, `ProjectCreator.Create` for headless/CLI) therefore stamp `Version = NativeVersion` explicitly in their initializers rather than relying on the ctor default. When adding a new way to create a project, set the version there too — and keep the verbatim-copied template `.gumx` files (`Tools/Gum.ProjectServices/Templates/`: CLI, Forms, every theme) in step: **bumping `NativeVersion` requires bumping `<Version>` in every one of them and adding the new variable to each template's `Standards/*.gutx`**, or `FormsTemplateCreatorTests` (`Create_ShouldProduceLoadableProject`, `Create_ShouldNotDriftFromDefaultStandards`) fail. `verify.ps1` only runs test classes you edited, so run `Tests/Gum.ProjectServices.Tests` in full after any bump.
 
-### An upgrade step runs on every load, not only when the version crosses
+### Every new version declares what it changes in a game
 
-The documented upgrade is a hand edit of `<Version>`, so the tool and CLI never see the old version: a step that rewrites data for a new version runs on every load at or above it, and must be a no-op once done. Wire it into all three paths: `ProjectManager.LoadProject` (add a `modifications` entry so the project re-saves), `ProjectLoader.Load` (every gumcli command), and `ProjectPropertySetter.RaiseVersion` (`setProjectProperty Version`). `ElementAnimationFiles.ListExistingSidecars` (v11) is the example.
+Add an entry to `ProjectVersionEffects` (`Tools/Gum.ProjectServices/Upgrading/`): a check that names what changes in a project, or the reason nothing does. Keep the old look in the upgrade itself when it can be kept, and warn only about the rest. `ProjectVersionEffectsTests` fails without the entry, and the `*ProjectUpgradeTests` pixel tests compare drawing before and after from every older version.
+
+### Where an upgrade step goes
+
+- **Rewrites that need the old version** (`ShapeLookKeeper`, v3) go in `ProjectVersionRaiser`, which Content > Upgrade Project and `setProjectProperty Version` share. A load can't tell a project raised long ago from one raised just now, so doing it there would change settled projects.
+- **Steps that are a no-op once done** (`ElementAnimationFiles.ListExistingSidecars`, v11) also run on every load at or above the version, for a `<Version>` edited by hand: wire them into `ProjectManager.LoadProject` (with a `modifications` entry so the project re-saves) and `ProjectLoader.Load` as well.
 
 ### A version can gate behavior, not only variables
 
@@ -40,12 +45,12 @@ A standard element can be excluded from new/back-filled projects without any `Gu
 `ProjectManager.LoadProject` (~line 201 and ~288 per recent research) compares the file's `Version` against `NativeVersion` (items 1 and 3) and `AttributeVersion` (item 2):
 
 1. **File version > NativeVersion** → dialog: *"saved with a newer version of Gum... Please update Gum."* File is rejected.
-2. **File version < AttributeVersion** → Output-tab warning with an upgrade docs link (`https://docs.flatredball.com/gum/gum-tool/upgrading/upgrading-file-gumx-version`). File still opens and works.
+2. **File version < AttributeVersion** → Output-tab warning naming Content > Upgrade Project, with an upgrade docs link (`https://docs.flatredball.com/gum/gum-tool/upgrading/upgrading-file-gumx-version`). File still opens and works.
 3. **File version == NativeVersion** → normal load.
 
 ## Save doesn't auto-bump
 
-This is unusual. Most authoring tools silently upgrade on save. Gum does not — a file loaded as v1 stays v1 after the user re-saves it. Upgrading is a user-initiated action following the docs link. Don't "fix" this without discussion.
+This is unusual. Most authoring tools silently upgrade on save. Gum does not — a file loaded as v1 stays v1 after the user re-saves it. Upgrading is a user-initiated action (Content > Upgrade Project). Don't "fix" this without discussion.
 
 ## XmlSerializer tolerance as the migration mechanism
 

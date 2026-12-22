@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using Gum.DataTypes;
+using Gum.ProjectServices.Upgrading;
 using Gum.DataTypes.Variables;
 using Gum.Logic;
 using Gum.Managers;
@@ -42,6 +43,9 @@ public class ProjectEditResult
     /// The caller commits them after the save. Null when the edit failed.
     /// </summary>
     public PendingFileChanges? PendingFiles { get; init; }
+
+    /// <summary>What a <c>setProjectProperty Version</c> operation changes in the game, or null when none raised the version.</summary>
+    public ProjectUpgradeReport? UpgradeReport { get; init; }
 }
 
 /// <summary>
@@ -161,6 +165,8 @@ public partial class ProjectEditService : IProjectEditService
     private readonly ReorderEditOperations _reorder;
     private readonly IBaseTypeChangeLogic _baseTypeChange;
     private readonly InstancePropertyLogic _instanceProperties = new InstancePropertyLogic();
+    private readonly IProjectUpgradeChecker _upgradeChecker = new ProjectUpgradeChecker();
+    private ProjectUpgradeReport? _upgradeReport;
 
     public ProjectEditService(
         IElementCreationLogic elementCreation,
@@ -278,6 +284,7 @@ public partial class ProjectEditService : IProjectEditService
     public ProjectEditResult Apply(GumProjectSave project, string operationsJson)
     {
         StartRenames(project);
+        _upgradeReport = null;
         List<(string Op, JsonElement Operation)> operations;
         JsonDocument document;
         try
@@ -316,7 +323,7 @@ public partial class ProjectEditService : IProjectEditService
             }
         }
 
-        return new ProjectEditResult { PendingFiles = _pendingFiles };
+        return new ProjectEditResult { PendingFiles = _pendingFiles, UpgradeReport = _upgradeReport };
     }
 
     // An op that works on instances or custom variables has nothing to do on a standard element.
@@ -925,9 +932,19 @@ public partial class ProjectEditService : IProjectEditService
         _referenceCascade.ReactToEdit(element, state, VariableReferenceCascade.SnapshotValues(state), new[] { edit }, _ => null);
     }
 
-    private void SetProjectProperty(GumProjectSave project, JsonElement operation) =>
-        ProjectPropertySetter.Set(project, GetString(operation, "name"), operation.GetProperty("value"));
-
+    private void SetProjectProperty(GumProjectSave project, JsonElement operation)
+    {
+        string name = GetString(operation, "name");
+        JsonElement value = operation.GetProperty("value");
+        // Checked before the raise, which changes what the check looks for.
+        if (name == nameof(GumProjectSave.Version) && value.ValueKind == JsonValueKind.Number
+            && value.TryGetInt32(out int version) && version > project.Version && version <= GumProjectSave.NativeVersion)
+        {
+            ProjectUpgradeReport report = _upgradeChecker.Check(project, version);
+            _upgradeReport = _upgradeReport?.Append(report) ?? report;
+        }
+        ProjectPropertySetter.Set(project, name, value);
+    }
 
     #endregion
 
