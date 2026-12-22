@@ -12,6 +12,8 @@ Note that instances can be marked as Default Slots for automatic parenting. For 
 
 Setting an instance's `Is Slot` to true is a way to tell Gum that it should be available as a parent. Any number of instances can be slots.
 
+An instance that is not a slot can still be a parent. To use one, type its path into `Parent`, such as `MyWindow.Body`.
+
 For example, consider a Component with three children: Header, Body, and Footer. In this case all three instances should be considered slots.
 
 To set the value, select each instance and check `Is Slot`.

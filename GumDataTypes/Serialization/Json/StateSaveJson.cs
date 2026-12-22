@@ -32,8 +32,8 @@ internal static class StateSaveJsonMapper
         return new StateSaveJson
         {
             Name = source.Name,
-            Variables = source.Variables.Select(VariableSaveJsonMapper.ToJson).ToList(),
-            VariableLists = source.VariableLists.Select(VariableListSaveJsonMapper.ToJson).ToList(),
+            Variables = source.VariablesInFile.Select(VariableSaveJsonMapper.ToJson).ToList(),
+            VariableLists = source.VariableListsInFile.Select(VariableListSaveJsonMapper.ToJson).ToList(),
         };
     }
 
@@ -42,6 +42,7 @@ internal static class StateSaveJsonMapper
         StateSave result = new StateSave { Name = dto.Name };
         result.Variables = dto.Variables.Select(VariableSaveJsonMapper.FromJson).ToList();
         result.VariableLists = dto.VariableLists.Select(VariableListSaveJsonMapper.FromJson).ToList();
+        result.KeepOneEntryPerName();
         return result;
     }
 

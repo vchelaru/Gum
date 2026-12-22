@@ -72,6 +72,7 @@ public sealed class ProjectErrorCheck
             _missingBehaviors = HeadlessErrorChecker.GetMissingBehaviorFiles(_project);
             _rowsAfterBehaviors = new List<ErrorResult>();
             _rowsAfterBehaviors.AddRange(_checker.GetDuplicateReferenceErrorsFor(_project));
+            _rowsAfterBehaviors.AddRange(HeadlessErrorChecker.GetConflictingBehaviorVariableErrors(_project));
             _rowsAfterBehaviors.AddRange(_checker.GetOrphanCodeFileErrorsFor(_project));
             _tokenFiles = DesignTokenFileErrors.Prepare(_project);
             IsPrepared = true;

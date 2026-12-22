@@ -1,4 +1,3 @@
-using CommunityToolkit.Mvvm.Messaging;
 using Gum.Commands;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
@@ -28,13 +27,11 @@ public class ElementUndoStrategy
     private readonly IUndoRenameLogic _renameLogic;
     private readonly IGuiCommands _guiCommands;
     private readonly IFileCommands _fileCommands;
-    private readonly IMessenger _messenger;
     private readonly IUndoPluginNotifier _pluginNotifier;
     private readonly IAnimationUndoProvider _animationUndoProvider;
     private readonly IReferenceFinderProjectProvider _projectProvider;
     private readonly Lazy<IVariableReferenceLogic> _variableReferenceLogic;
     private readonly Func<bool> _areUndoLocksActive;
-    private readonly Action<UndoOperation> _raiseUndosChanged;
     private readonly UndoHistory _history;
 
     // The baseline of each element that may change before the next record: the selected element's
@@ -53,26 +50,22 @@ public class ElementUndoStrategy
         IUndoRenameLogic renameLogic,
         IGuiCommands guiCommands,
         IFileCommands fileCommands,
-        IMessenger messenger,
         IUndoPluginNotifier pluginNotifier,
         IAnimationUndoProvider animationUndoProvider,
         IReferenceFinderProjectProvider projectProvider,
         Lazy<IVariableReferenceLogic> variableReferenceLogic,
         Func<bool> areUndoLocksActive,
-        Action<UndoOperation> raiseUndosChanged,
         UndoHistory history)
     {
         _selectedState = selectedState;
         _renameLogic = renameLogic;
         _guiCommands = guiCommands;
         _fileCommands = fileCommands;
-        _messenger = messenger;
         _pluginNotifier = pluginNotifier;
         _animationUndoProvider = animationUndoProvider;
         _projectProvider = projectProvider;
         _variableReferenceLogic = variableReferenceLogic;
         _areUndoLocksActive = areUndoLocksActive;
-        _raiseUndosChanged = raiseUndosChanged;
         _history = history;
     }
 
@@ -154,14 +147,15 @@ public class ElementUndoStrategy
     {
         ElementAnimationsSave? currentAnimations = _animationUndoProvider.GetCurrentAnimations(element);
 
-        UndoSnapshot? undoSnapshot = TryGetUndoSnapshotToAdd(baseline.Element, element,
-            baseline.CategoryName, baseline.StateName, baseline.Animations, currentAnimations);
-        if (undoSnapshot == null)
+        ElementDifferences differences = Compare(baseline.Element, element, baseline.Animations, currentAnimations);
+        if (!differences.Any)
         {
             return null;
         }
-        UndoSnapshot redoSnapshot = TryGetUndoSnapshotToAdd(element, baseline.Element,
-            baseline.CategoryName, baseline.StateName, currentAnimations, baseline.Animations)!;
+        UndoSnapshot undoSnapshot = BuildDifferenceSnapshot(baseline.Element, differences,
+            baseline.CategoryName, baseline.StateName, baseline.Animations);
+        UndoSnapshot redoSnapshot = BuildDifferenceSnapshot(element, differences,
+            baseline.CategoryName, baseline.StateName, currentAnimations);
 
         HistoryAction step = new HistoryAction { Element = element, UndoState = undoSnapshot, RedoState = redoSnapshot };
         step.Description = DescribeAction(step, CloneWithFixedEnumerations(element));
@@ -267,68 +261,67 @@ public class ElementUndoStrategy
         }
     }
 
-    /// <summary>
-    /// Builds a snapshot of <paramref name="restoreTo"/> holding only what differs from
-    /// <paramref name="current"/>; null when nothing does.
-    /// </summary>
-    private UndoSnapshot? TryGetUndoSnapshotToAdd(ElementSave restoreTo, ElementSave current, string? categoryName, string? stateName,
-        ElementAnimationsSave? restoreAnimations, ElementAnimationsSave? currentAnimations)
+    // Which parts of an element differ between two copies of it. The same either way round, so one comparison
+    // (each serializes both copies) serves the undo and the redo snapshot.
+    private readonly record struct ElementDifferences(bool States, bool Categories, bool Instances, bool BaseType, bool Name,
+        bool Behaviors, bool VariablesHiddenFromInstances, bool Events, bool Animations)
     {
-        // Whole lists, not just the selected state: adding, renaming or deleting a category changes the
-        // default state's <Category>State variable while the category is selected.
-        bool doStatesDiffer = FileManager.AreSaveObjectsEqual(restoreTo.States, current.States) == false;
-        bool doStateCategoriesDiffer =
-            FileManager.AreSaveObjectsEqual(restoreTo.Categories, current.Categories) == false;
-        bool doInstanceListsDiffer = FileManager.AreSaveObjectsEqual(restoreTo.Instances, current.Instances) == false;
-        bool doTypesDiffer = restoreTo.BaseType != current.BaseType;
-        bool doNamesDiffer = restoreTo.Name != current.Name;
-        bool doBehaviorsDiffer = FileManager.AreSaveObjectsEqual(restoreTo.Behaviors, current.Behaviors) == false;
-        bool doVariablesHiddenFromInstancesDiffer =
-            FileManager.AreSaveObjectsEqual(restoreTo.VariablesHiddenFromInstances, current.VariablesHiddenFromInstances) == false;
-        bool doEventsDiffer = FileManager.AreSaveObjectsEqual(restoreTo.Events, current.Events) == false;
-        bool doAnimationsDiffer = FileManager.AreSaveObjectsEqual(restoreAnimations, currentAnimations) == false;
+        public bool Any => States || Categories || Instances || BaseType || Name || Behaviors || VariablesHiddenFromInstances ||
+            Events || Animations;
+    }
 
-        bool didAnythingChange = doStatesDiffer || doStateCategoriesDiffer || doInstanceListsDiffer || doTypesDiffer || doNamesDiffer ||
-            doBehaviorsDiffer || doVariablesHiddenFromInstancesDiffer || doEventsDiffer || doAnimationsDiffer;
-        if (!didAnythingChange)
-        {
-            return null;
-        }
+    private static ElementDifferences Compare(ElementSave first, ElementSave second,
+        ElementAnimationsSave? firstAnimations, ElementAnimationsSave? secondAnimations) => new ElementDifferences(
+            // Whole lists, not just the selected state: adding, renaming or deleting a category changes the
+            // default state's <Category>State variable while the category is selected.
+            States: !FileManager.AreSaveObjectsEqual(first.States, second.States),
+            Categories: !FileManager.AreSaveObjectsEqual(first.Categories, second.Categories),
+            Instances: !FileManager.AreSaveObjectsEqual(first.Instances, second.Instances),
+            BaseType: first.BaseType != second.BaseType,
+            Name: first.Name != second.Name,
+            Behaviors: !FileManager.AreSaveObjectsEqual(first.Behaviors, second.Behaviors),
+            VariablesHiddenFromInstances: !FileManager.AreSaveObjectsEqual(first.VariablesHiddenFromInstances, second.VariablesHiddenFromInstances),
+            Events: !FileManager.AreSaveObjectsEqual(first.Events, second.Events),
+            Animations: !FileManager.AreSaveObjectsEqual(firstAnimations, secondAnimations));
 
+    /// <summary>Builds a snapshot of <paramref name="restoreTo"/> holding only what <paramref name="differences"/> names.</summary>
+    private static UndoSnapshot BuildDifferenceSnapshot(ElementSave restoreTo, ElementDifferences differences,
+        string? categoryName, string? stateName, ElementAnimationsSave? restoreAnimations)
+    {
         // A null member means "unchanged, don't apply" when this snapshot is applied, which
         // the ElementSave types don't declare, so these nulls are forgiven. That works only for
         // members whose real value is never null; BaseType is null for an element with no base
         // type, so its change is marked by RestoresBaseType instead.
         var clone = CloneWithFixedEnumerations(restoreTo);
-        if (!doInstanceListsDiffer)
+        if (!differences.Instances)
         {
             clone.Instances = null!;
         }
-        if (!doStatesDiffer)
+        if (!differences.States)
         {
             clone.States = null!;
         }
-        if (!doStateCategoriesDiffer)
+        if (!differences.Categories)
         {
             clone.Categories = null!;
         }
-        if (!doNamesDiffer)
+        if (!differences.Name)
         {
             clone.Name = null!;
         }
-        if (!doTypesDiffer)
+        if (!differences.BaseType)
         {
             clone.BaseType = null;
         }
-        if (!doBehaviorsDiffer)
+        if (!differences.Behaviors)
         {
             clone.Behaviors = null!;
         }
-        if (!doVariablesHiddenFromInstancesDiffer)
+        if (!differences.VariablesHiddenFromInstances)
         {
             clone.VariablesHiddenFromInstances = null!;
         }
-        if (!doEventsDiffer)
+        if (!differences.Events)
         {
             clone.Events = null!;
         }
@@ -336,14 +329,14 @@ public class ElementUndoStrategy
         return new UndoSnapshot
         {
             Element = clone,
-            RestoresBaseType = doTypesDiffer,
+            RestoresBaseType = differences.BaseType,
             CategoryName = categoryName,
             StateName = stateName,
             // Null when unchanged (mirrors the States/Instances trick); otherwise the animations
             // to restore. restoreAnimations being null but differing means the element had no
             // animations, so restore to an empty save rather than null (null would read as
             // "no animation change to apply").
-            Animations = doAnimationsDiffer
+            Animations = differences.Animations
                 ? (restoreAnimations != null ? FileManager.CloneSaveObject(restoreAnimations) : new ElementAnimationsSave())
                 : null
         };
@@ -359,7 +352,7 @@ public class ElementUndoStrategy
             _ => throw new ArgumentException($"Unexpected element type {elementSave.GetType()}", nameof(elementSave))
         };
         {
-            // Keep an undo snapshot's "unchanged" nulls (see TryGetUndoSnapshotToAdd), which the
+            // Keep an undo snapshot's "unchanged" nulls (see BuildDifferenceSnapshot), which the
             // serializer round trip would otherwise turn into empty lists.
             if(elementSave.States == null)
             {
@@ -417,20 +410,18 @@ public class ElementUndoStrategy
     }
 
     /// <summary>
-    /// Applies an element or project-only <paramref name="step"/>: undo restores its undo snapshot and
-    /// reverses its cross-element and project changes, redo the other way round.
+    /// Restores what an element or project-only <paramref name="step"/> changed: undo restores its undo snapshot and
+    /// reverses its cross-element and project changes, redo the other way round. Returns the restored element for
+    /// <see cref="NotifyRestored"/> once every part of the step is restored; null for a project-only step.
     /// </summary>
-    public void Apply(HistoryAction step, bool isUndo)
+    public RestoredElement? Restore(HistoryAction step, bool isUndo)
     {
         ElementSave? toApplyTo = step.Element;
         if (toApplyTo == null)
         {
             ReplayCrossElementVariableChanges(step.CrossElementVariableChanges, isUndo);
             ReplayProjectChanges(step.ProjectChanges, isUndo);
-            _raiseUndosChanged(isUndo ? UndoOperation.Undo : UndoOperation.Redo);
-            _messenger.Send(new AfterUndoMessage());
-            _fileCommands.TryAutoSaveProject();
-            return;
+            return null;
         }
 
         UndoSnapshot snapshot = (isUndo ? step.UndoState : step.RedoState)!;
@@ -448,8 +439,14 @@ public class ElementUndoStrategy
             ReselectRestoredState(toApplyTo, snapshot);
         }
 
-        DoAfterUndoLogic(toApplyTo, isUndo, shouldRefreshStateTreeView, shouldRefreshBehaviorView,
-            addedAndRemovedInstances, beforeRestore, (isUndo ? step.RedoState : step.UndoState)?.Element);
+        // An undo or redo has the same effect on the rest of the app as typing the value: whatever the
+        // snapshot held for a variable a reference row feeds, the row's followers re-read their sources
+        // (#6868). Before the baseline, so the next edit starts from the cascaded values, and with no undo
+        // lock held, so no history entry is added.
+        _variableReferenceLogic.Value.ReapplyReferences(toApplyTo, beforeRestore,
+            (isUndo ? step.RedoState : step.UndoState)?.Element);
+
+        return new RestoredElement(toApplyTo, addedAndRemovedInstances, shouldRefreshStateTreeView, shouldRefreshBehaviorView);
     }
 
     /// <summary>
@@ -481,66 +478,18 @@ public class ElementUndoStrategy
         }
     }
 
-    private void DoAfterUndoLogic(ElementSave toApplyTo,
-        bool isUndo,
-        bool shouldRefreshStateTreeView,
-        bool shouldRefreshBehaviorView,
-        AddedAndRemovedInstances? addedAndRemovedInstances,
-        ElementSave beforeRestore,
-        ElementSave? otherSide)
+    /// <summary>Refreshes the element's tree nodes and tells plugins which instances the restore added and removed.</summary>
+    public void NotifyRestored(RestoredElement restored)
     {
-        // An undo or redo has the same effect on the rest of the app as typing the value: whatever the
-        // snapshot held for a variable a reference row feeds, the row's followers re-read their sources
-        // (#6868). Before the baseline, so the next edit starts from the cascaded values, and with no undo
-        // lock held, so no history entry is added.
-        _variableReferenceLogic.Value.ReapplyReferences(toApplyTo, beforeRestore, otherSide);
+        _guiCommands.RefreshElementTreeView(restored.Element);
 
-        _raiseUndosChanged(isUndo ? UndoOperation.Undo : UndoOperation.Redo);
-
-        _messenger.Send(new AfterUndoMessage());
-
-        // After AfterUndo, not before: the animation plugin repaints its tab from the restored .ganx
-        // there, and the baseline reads the tab's live animations. A baseline taken first holds the
-        // pre-undo ones, so the InstanceAdd / InstancesDelete notifications below (the undo plugin
-        // answers each with RecordUndo) diffed them as an edit, appended it, and dropped the redo tail.
-        CaptureSelectionBaseline();
-
-        _guiCommands.RefreshElementTreeView(toApplyTo);
-
-        if (addedAndRemovedInstances != null)
+        if (restored.Instances is { } instances)
         {
-            foreach (var addedInstance in addedAndRemovedInstances.Value.Added)
+            foreach (InstanceSave addedInstance in instances.Added)
             {
-                _pluginNotifier.InstanceAdd(toApplyTo, addedInstance);
+                _pluginNotifier.InstanceAdd(restored.Element, addedInstance);
             }
-            _pluginNotifier.InstancesDelete(toApplyTo, addedAndRemovedInstances.Value.Removed);
-        }
-
-        if (shouldRefreshStateTreeView)
-        {
-            _guiCommands.RefreshStateTreeView();
-        }
-
-        if(shouldRefreshBehaviorView)
-        {
-            _guiCommands.BroadcastRefreshBehaviorView();
-        }
-
-        // If an instance is removed through an undo and if that instance is the selected instance
-        // then we want to refresh that.
-        if (_selectedState.SelectedElement == null)
-        {
-            _selectedState.SelectedElement = toApplyTo;
-        }
-
-        _fileCommands.TryAutoSaveProject();
-        if (toApplyTo == _selectedState.SelectedElement)
-        {
-            _fileCommands.TryAutoSaveCurrentElement();
-        }
-        else
-        {
-            _fileCommands.TryAutoSaveElement(toApplyTo);
+            _pluginNotifier.InstancesDelete(restored.Element, instances.Removed);
         }
     }
 
@@ -693,6 +642,10 @@ public class ElementUndoStrategy
         existing.Name = to.Name;
         existing.Type = to.Type;
         existing.Value = to.Value;
+        if (from.ExposedAsName != to.ExposedAsName && existing.ExposedAsName == from.ExposedAsName)
+        {
+            existing.ExposedAsName = to.ExposedAsName;
+        }
         return true;
     }
 
@@ -960,7 +913,12 @@ public class ElementUndoStrategy
         }
     }
 
-    record struct AddedAndRemovedInstances(InstanceSave[] Added, InstanceSave[] Removed);
+    /// <summary>The instances a restore added to and removed from an element.</summary>
+    public record struct AddedAndRemovedInstances(InstanceSave[] Added, InstanceSave[] Removed);
+
+    /// <summary>An element a step restored, and what the rest of the tool has to refresh for it.</summary>
+    public record RestoredElement(ElementSave Element, AddedAndRemovedInstances? Instances,
+        bool ShouldRefreshStateTreeView, bool ShouldRefreshBehaviorView);
 
     AddedAndRemovedInstances AddAndRemoveInstances(List<InstanceSave>? undoList, List<InstanceSave>? listToApplyTo, ElementSave parent)
     {

@@ -466,6 +466,7 @@ public class DragDropManager : IDragDropManager
 
         if (droppedInstanceIndexBeforeMove != -1 && droppedInstanceIndexBeforeMove != flatListPosition)
         {
+            InstanceSave[] orderBefore = targetElementSave.Instances.ToArray();
             targetElementSave.Instances.RemoveAt(droppedInstanceIndexBeforeMove);
 
             if (flatListPosition > droppedInstanceIndexBeforeMove)
@@ -483,7 +484,7 @@ public class DragDropManager : IDragDropManager
 
             targetElementSave.Instances.Insert(flatListPosition, dragDroppedInstance);
 
-            _pluginManager.InstanceReordered(dragDroppedInstance);
+            _reorderLogic.NotifyInstanceReordered(dragDroppedInstance, orderBefore);
         }
 
         // Since the Parent property can only be set in the default state, we will

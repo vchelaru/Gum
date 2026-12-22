@@ -117,6 +117,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
             errors.AddRange(GetMissingComponentBaseTypeErrors(project));
             errors.AddRange(GetMissingBehaviorFileErrors(project, caseMismatchPaths));
             errors.AddRange(GetDuplicateReferenceErrors(project));
+            errors.AddRange(GetConflictingBehaviorVariableErrors(project));
             errors.AddRange(GetOrphanCodeFileErrors(project));
         }
         finally

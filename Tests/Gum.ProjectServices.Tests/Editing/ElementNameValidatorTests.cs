@@ -96,6 +96,24 @@ public class ElementNameValidatorTests : BaseTestClass
         validator.IsStateNameValid("Small", size, null, out _).ShouldBeTrue();
     }
 
+    [Theory]
+    [InlineData("Button")]
+    [InlineData("IconButton")]
+    [InlineData("FancyIconButton")]
+    public void IsCategoryNameValid_NamesTheElementThatOwnsTheCategory(string elementName)
+    {
+        ComponentSave button = EditingTestProject.AddComponent(Project, "Button");
+        EditingTestProject.AddCategory(button, "ButtonCategory");
+        EditingTestProject.AddComponent(Project, "IconButton", baseType: "Button");
+        EditingTestProject.AddComponent(Project, "FancyIconButton", baseType: "IconButton");
+        ComponentSave element = Project.Components.Single(item => item.Name == elementName);
+        ElementNameValidator validator = new ElementNameValidator(topLevelNameSource: null);
+
+        validator.IsCategoryNameValid("buttoncategory", element, out string? whyNotValid).ShouldBeFalse();
+
+        whyNotValid.ShouldBe("A category with the name \"ButtonCategory\" is already defined in \"Button\"");
+    }
+
     [Fact]
     public void IsCategoryNameValid_RejectsDefault_WhenAddingOrRenaming()
     {

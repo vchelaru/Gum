@@ -338,7 +338,7 @@ public class PropertyGridManagerShaderParameterVariableRowsTests : BaseTestClass
             _mocker.Get<ISelectedState>(), new Mock<INameVerifier>().Object, dialogService.Object,
             new Mock<IVariableSaveLogic>().Object, pluginManager.Object,
             new InstanceOverrideRemover(undoManager, fileCommands.Object, pluginManager.Object, new Gum.ProjectServices.Editing.VariableOverrideRemover()),
-            new Gum.ProjectServices.Editing.ExposeVariableLogic());
+            new Gum.ProjectServices.Editing.ExposeVariableLogic(new Gum.ProjectServices.Editing.ExposedNameSync()));
         _mocker.Use<IExposeVariableService>(service);
     }
 

@@ -24,7 +24,7 @@ public class BaseTypePrunerFormsPropertyTests : BaseTestClass
         StandardElementsManager.Self.PopulateProjectWithDefaultStandards(_project);
         ObjectFinder.Self.GumProjectSave = _project;
         _pruner = new BaseTypeVariablePruner(
-            new BaseTypeVariableRemover(new VariableDefinedByTypeLogic(), new Mock<IReferenceFinder>().Object, new VariableOverrideRemover()),
+            new BaseTypeVariableRemover(new VariableDefinedByTypeLogic(), new Mock<IReferenceFinder>().Object, new VariableOverrideRemover(), new ExposedNameSync()),
             new Mock<IInstanceOverrideRemover>().Object);
     }
 
