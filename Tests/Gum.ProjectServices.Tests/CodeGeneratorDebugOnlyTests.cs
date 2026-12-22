@@ -118,6 +118,23 @@ public class CodeGeneratorDebugOnlyTests : BaseTestClass
         code.ShouldContain("W = new global::MyGame.Components.Widget();");
     }
 
+    // #9498: a derived class that writes its own child order parents the inherited debug instance itself.
+    [Fact]
+    public void DerivedElementWithItsOwnOrder_InheritedDebugInstance_IsParentedInsideDebug()
+    {
+        AddComponent("Widget", debugOnly: true);
+        ComponentSave card = AddComponent("Card");
+        card.Instances.Add(new InstanceSave { Name = "W", BaseType = "Widget", ParentContainer = card });
+        ComponentSave derived = AddComponent("DerivedCard", "Card");
+        derived.Instances.Add(new InstanceSave { Name = "Background", BaseType = "Container", ParentContainer = derived });
+        derived.Instances.Add(new InstanceSave { Name = "W", BaseType = "Widget", DefinedByBase = true, ParentContainer = derived });
+
+        string code = Generate(derived);
+
+        code.ShouldContain("this.Visual.AddChild(this.W.Visual);");
+        UnguardedLinesMentioning(code, "AddChild(this.W.Visual)").ShouldBeEmpty();
+    }
+
     [Fact]
     public void DebugElement_WholeGeneratedFile_IsWrappedAfterTheHeaderLine()
     {

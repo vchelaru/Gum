@@ -4029,14 +4029,18 @@ public class CodeGenerator
 
     #region Parent
 
-    /// <summary>The instance <paramref name="instance"/> is parented to in <paramref name="container"/>, or null.</summary>
-    private static InstanceSave? GetParentInstance(ElementSave container, InstanceSave instance)
-    {
-        var parentVariable = new RecursiveVariableFinder(container.DefaultState!).GetVariable($"{instance.Name}.Parent");
-        return parentVariable?.Value is string parentValue
+    /// <summary>The instance <paramref name="parentVariable"/> names in <paramref name="container"/>, or null.</summary>
+    private static InstanceSave? GetParentInstance(ElementSave container, VariableSave? parentVariable) =>
+        parentVariable?.Value is string parentValue
             ? ObjectFinder.Self.GetInstanceRecursively(container, parentValue)
             : null;
-    }
+
+    private static VariableSave? GetRecursiveParentVariable(ElementSave container, InstanceSave instance) =>
+        new RecursiveVariableFinder(container.DefaultState!).GetVariable($"{instance.Name}.Parent");
+
+    // A Parent the engine profile hides is dormant, so the instance is attached as if it had none.
+    private bool IsParentDormant(ElementSave container, InstanceSave instance, VariableSave parentVariable, InstanceSave parentInstance) =>
+        GetIfHiddenByEngineProfile(container, instance, parentVariable) || IsInstanceBlockedByEngineProfile(parentInstance);
 
     /// <summary>
     /// The line that parents <paramref name="instance"/> as <paramref name="parentVariable"/> says, or null when it
@@ -4045,13 +4049,8 @@ public class CodeGenerator
     private string? GetParentAssignmentLine(ElementSave container, InstanceSave instance, VariableSave? parentVariable,
         VisualApi visualApi, StateSave state, CodeGenerationContext context)
     {
-        var parentValue = parentVariable?.Value as string;
-        var parentInstance = parentValue != null
-            ? ObjectFinder.Self.GetInstanceRecursively(container, parentValue)
-            : null;
-        // A Parent the engine profile hides is dormant, so the instance is attached as if it had none.
-        if (parentInstance == null || GetIfHiddenByEngineProfile(container, instance, parentVariable!) ||
-            IsInstanceBlockedByEngineProfile(parentInstance))
+        var parentInstance = GetParentInstance(container, parentVariable);
+        if (parentInstance == null || IsParentDormant(container, instance, parentVariable!, parentInstance))
         {
             return null;
         }
@@ -4088,7 +4087,84 @@ public class CodeGenerator
         context.Instance = null;
     }
 
+    /// <summary>
+    /// The children of <paramref name="element"/> as loading it from file leaves them: every instance is added to the
+    /// element in saved order, then each level's Parent variables apply, base first, in the element's own instance
+    /// order (StateApplyOrder). A Parent that names no instance leaves the instance where it is.
+    /// </summary>
+    private ChildPlacement GetLoadedPlacement(ElementSave element)
+    {
+        ChildPlacement placement = new ChildPlacement();
+        List<InstanceSave> instances = GetInstancesToParent(element);
+        foreach (InstanceSave instance in instances)
+        {
+            placement.Assign(instance, ChildPlacement.Root, parentVariable: null);
+        }
+
+        IEnumerable<ElementSave> levels = ObjectFinder.Self.GetBaseElements(element).AsEnumerable().Reverse().Append(element);
+        foreach (StateSave state in levels.Select(level => level.DefaultState).OfType<StateSave>())
+        {
+            foreach (InstanceSave instance in instances)
+            {
+                string variableName = instance.Name + ".Parent";
+                foreach (VariableSave variable in state.Variables.Where(item => item.SetsValue && item.Name == variableName))
+                {
+                    if (GetParentInstance(element, variable) != null)
+                    {
+                        AssignParent(placement, element, instance, variable);
+                    }
+                }
+            }
+        }
+        return placement;
+    }
+
+    /// <summary>
+    /// The children of the element as an AssignParents that parents <paramref name="instances"/> in order leaves them.
+    /// <paramref name="baseElement"/> is the element whose AssignParents runs first, or null when the base's is not called.
+    /// </summary>
+    private ChildPlacement GetPlacementInInstanceOrder(ElementSave element, IEnumerable<InstanceSave> instances, ElementSave? baseElement)
+    {
+        ChildPlacement placement = baseElement == null ? new ChildPlacement() : GetLoadedPlacement(baseElement);
+        foreach (InstanceSave instance in instances)
+        {
+            AssignParent(placement, element, instance, GetRecursiveParentVariable(element, instance));
+        }
+        return placement;
+    }
+
+    private void AssignParent(ChildPlacement placement, ElementSave element, InstanceSave instance, VariableSave? parentVariable)
+    {
+        InstanceSave? parentInstance = GetParentInstance(element, parentVariable);
+        if (parentInstance == null || IsParentDormant(element, instance, parentVariable!, parentInstance))
+        {
+            placement.Assign(instance, ChildPlacement.Root, parentVariable: null);
+        }
+        else
+        {
+            placement.Assign(instance, (string)parentVariable!.Value!, parentVariable);
+        }
+    }
+
+    // An instance whose type is missing gets no generated code, and one left over from a base that no longer has it
+    // has no generated member.
+    private List<InstanceSave> GetInstancesToParent(ElementSave element)
+    {
+        List<ElementSave> baseElements = ObjectFinder.Self.GetBaseElements(element);
+        return element.Instances
+            .Where(item => !IsInstanceBlockedByEngineProfile(item) && ObjectFinder.Self.GetElementSave(item) != null &&
+                (!item.DefinedByBase || baseElements.Any(baseElement => baseElement.GetInstance(item.Name) != null)))
+            .ToList();
+    }
+
     private void FillWithParentAssignments(CodeGenerationContext context)
+    {
+        // The recursive value, not only the element's own, so a derived element can parent every child itself.
+        FillWithParentAssignments(context,
+            context.Instance == null ? null : GetRecursiveParentVariable(context.Element, context.Instance));
+    }
+
+    private void FillWithParentAssignments(CodeGenerationContext context, VariableSave? parentVariable)
     {
         var instance = context.Instance;
 
@@ -4107,27 +4183,7 @@ public class CodeGenerator
         var instanceNameInCode = _codeGenerationNameVerifier.ToCSharpMemberName(instance.Name);
         //context.Instance, context.Element, context.StringBuilder, context.TabCount, context.CodeOutputProjectSettings;
 
-        // Some history on this:
-        // Initially parent assignment
-        // was mixed in with normal variable
-        // assignment. This was separated out
-        // into its own method on July 14 so that
-        // a derived element can assign parent and
-        // children elements all at once. To do this, 
-        // we'll get the recursive parent value instead
-        // of relying on top-level variables:
-
         var defaultState = container.DefaultState!;
-
-        var rfv = new RecursiveVariableFinder(defaultState);
-
-        var parentVariable = rfv.GetVariable($"{instance.Name}.Parent");
-
-        //var parentVariables = GetVariablesForValueAssignmentCode(instance, container)
-        //    // make "Parent" first
-        //    // .. actually we need to make parent last so that it can properly assign parent on scrollables
-        //    .Where(item => item.GetRootName() == "Parent")
-        //    .ToList();
 
         VisualApi visualApi = GetVisualApiForInstance(instance, container);
 
@@ -4235,7 +4291,28 @@ public class CodeGenerator
         context.StringBuilder.AppendLine(context.Tabs + "{");
         context.TabCount++;
 
-        if (isDerived && IsGumFormsFullyInCode(context))
+        List<InstanceSave> allInstances = GetInstancesToParent(context.Element);
+        bool callsBase = isDerived && IsGumFormsFullyInCode(context);
+        // base.AssignParents already parented a base child; it is assigned again only when this
+        // level sets its parent.
+        List<InstanceSave> instances = callsBase
+            ? allInstances.Where(item => !item.DefinedByBase ||
+                context.Element.DefaultState?.GetVariableSave(item.Name + ".Parent") != null).ToList()
+            : allInstances;
+
+        ChildPlacement? loadedPlacement = null;
+        if (BuildsLikeByName(context))
+        {
+            ElementSave? calledBase = callsBase ? ObjectFinder.Self.GetElementSave(context.Element.BaseType) : null;
+            ChildPlacement loaded = GetLoadedPlacement(context.Element);
+            if (!loaded.HasSameOrderAs(GetPlacementInInstanceOrder(context.Element, instances, calledBase)))
+            {
+                loadedPlacement = loaded;
+                callsBase = false;
+            }
+        }
+
+        if (callsBase)
         {
             // The root constructor runs this once for the whole chain, so base children are parented first.
             context.StringBuilder.AppendLine(context.Tabs + "base.AssignParents();");
@@ -4245,20 +4322,17 @@ public class CodeGenerator
             context.StringBuilder.AppendLine(context.Tabs + "// Intentionally do not call base.AssignParents so that this class can determine the addition of order");
         }
 
-        foreach (var instance in context.Element.Instances.Where(item => !IsInstanceBlockedByEngineProfile(item)))
+        IEnumerable<(InstanceSave Instance, VariableSave? ParentVariable)> assignments = loadedPlacement == null
+            ? instances.Select(item => (item, GetRecursiveParentVariable(context.Element, item)))
+            : loadedPlacement.GetAssignments(allInstances).Select(item => (item.Instance, item.ParentVariable));
+        foreach ((InstanceSave instance, VariableSave? parentVariable) in assignments)
         {
-            // base.AssignParents already parented a base child; it is assigned again only when this
-            // level moves it to a different parent.
-            if (isDerived && IsGumFormsFullyInCode(context) && instance.DefinedByBase &&
-                context.Element.DefaultState?.GetVariableSave(instance.Name + ".Parent") == null)
-            {
-                continue;
-            }
             context.Instance = instance;
             using (DebugOnlyElementLogic.Begin(context.StringBuilder,
-                _debugOnlyLogic.IsInstanceDebugOnly(instance) || _debugOnlyLogic.IsInstanceDebugOnly(GetParentInstance(context.Element, instance))))
+                _debugOnlyLogic.IsInstanceDebugOnly(instance) ||
+                _debugOnlyLogic.IsInstanceDebugOnly(GetParentInstance(context.Element, parentVariable))))
             {
-                FillWithParentAssignments(context);
+                FillWithParentAssignments(context, parentVariable);
             }
         }
         context.Instance = null;

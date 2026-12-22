@@ -96,6 +96,40 @@ public class CodeGeneratorDerivedBaseInstanceOverrideTests : BaseTestClass
         }
     }
 
+    // #9498: loading applies the base's Parent values first, so an own instance saved in front of an inherited one
+    // still follows it inside an inherited parent.
+    [Theory]
+    [InlineData(OutputLibrary.MonoGame)]
+    [InlineData(OutputLibrary.Skia)]
+    public void FullyInCode_OwnInstanceInAnInheritedParent_FollowsTheInheritedChildren(OutputLibrary library)
+    {
+        string code = Generate("Middle", library, ObjectInstantiationType.FullyInCode, (grand, middle, _) =>
+        {
+            grand.DefaultState.SetValue("InnerInstance.Parent", "Holder", grand.Instances[1], "string");
+            middle.Instances.Insert(0, new InstanceSave { Name = "Own", BaseType = "Container", ParentContainer = middle });
+            middle.Instances.Add(new InstanceSave { Name = "InnerInstance", BaseType = "Inner", ParentContainer = middle, DefinedByBase = true });
+            middle.DefaultState.SetValue("Own.Parent", "Holder", middle.Instances[0], "string");
+        });
+
+        int inherited = code.IndexOf("Holder.Children.Add(InnerInstance);", StringComparison.Ordinal);
+        inherited.ShouldBeGreaterThan(0);
+        code.IndexOf("Holder.Children.Add(Own);", StringComparison.Ordinal).ShouldBeGreaterThan(inherited);
+    }
+
+    // The base no longer has the instance, so the class has no member to parent.
+    [Fact]
+    public void GumForms_FullyInCode_InheritedInstanceTheBaseNoLongerHas_IsNotParented()
+    {
+        string code = Generate("Middle", OutputLibrary.GumForms, ObjectInstantiationType.FullyInCode, (_, middle, _) =>
+        {
+            middle.Instances.Insert(0, new InstanceSave { Name = "Background", BaseType = "Container", ParentContainer = middle });
+            middle.Instances.Add(new InstanceSave { Name = "Removed", BaseType = "Container", ParentContainer = middle, DefinedByBase = true });
+        });
+
+        code.ShouldContain("this.Visual.AddChild(this.Background);");
+        code.ShouldNotContain("Removed");
+    }
+
     [Fact]
     public void GumForms_FullyInCode_DerivedOverrideOfParentOwnedInstance_IsAssignedAfterBase()
     {
