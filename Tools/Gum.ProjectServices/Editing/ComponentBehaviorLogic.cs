@@ -31,6 +31,13 @@ public interface IComponentBehaviorLogic
     IReadOnlyList<StateSaveCategory> AddCategoriesFromBehavior(BehaviorSave behavior, ElementSave element);
 
     /// <summary>
+    /// Runs <see cref="AddCategoriesFromBehavior"/> on every element of <paramref name="project"/> that implements
+    /// <paramref name="behavior"/>, so a behavior that gained categories or states is reflected in them. Existing
+    /// states keep their values. Returns the elements that gained a category or state, which the caller saves.
+    /// </summary>
+    IReadOnlyList<ElementSave> AddCategoriesToImplementers(GumProjectSave project, BehaviorSave behavior);
+
+    /// <summary>
     /// Why <paramref name="behaviorName"/> cannot be removed from <paramref name="component"/> (it does not have
     /// it), or null when it can.
     /// </summary>
@@ -102,6 +109,26 @@ public class ComponentBehaviorLogic : IComponentBehaviorLogic
         }
         return created;
     }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ElementSave> AddCategoriesToImplementers(GumProjectSave project, BehaviorSave behavior)
+    {
+        List<ElementSave> changed = new List<ElementSave>();
+        foreach (ElementSave element in project.AllElements.Where(item => item.Behaviors.Any(b => b.BehaviorName == behavior.Name)))
+        {
+            int stateCountBefore = CountCategoriesAndStates(element);
+            AddCategoriesFromBehavior(behavior, element);
+            if (CountCategoriesAndStates(element) != stateCountBefore)
+            {
+                changed.Add(element);
+            }
+        }
+        return changed;
+    }
+
+    // Only ever grows, so a different count means something was added.
+    private static int CountCategoriesAndStates(ElementSave element) =>
+        element.Categories.Count + element.Categories.Sum(item => item.States.Count);
 
     /// <inheritdoc/>
     public string? GetWhyCannotRemove(ComponentSave component, string behaviorName) =>

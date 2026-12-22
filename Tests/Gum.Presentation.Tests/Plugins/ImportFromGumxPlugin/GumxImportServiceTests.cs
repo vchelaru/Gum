@@ -1200,6 +1200,54 @@ public class GumxImportServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ImportAsync_OverwriteResolution_ConflictingBehavior_AddsItsNewStatesToImplementingComponents()
+    {
+        string destPath = Path.Combine(_projectDir, "Behaviors", "ToggleBehavior.behx");
+        Directory.CreateDirectory(Path.GetDirectoryName(destPath)!);
+        BehaviorSave oldBehavior = BehaviorWithStates("ToggleBehavior", "ToggleCategory", "On");
+        oldBehavior.Save(destPath, useCompactFormat: true);
+        _gumProject.Behaviors.Add(oldBehavior);
+        _gumProject.BehaviorReferences.Add(new BehaviorReference { Name = "ToggleBehavior" });
+        ComponentSave implementer = ComponentNoAssets("MyToggle");
+        implementer.Behaviors.Add(new ElementBehaviorReference { BehaviorName = "ToggleBehavior" });
+        StateSaveCategory implementerCategory = new StateSaveCategory { Name = "ToggleCategory" };
+        implementerCategory.States.Add(new StateSave { Name = "On", ParentContainer = implementer });
+        implementer.Categories.Add(implementerCategory);
+        _gumProject.Components.Add(implementer);
+
+        BehaviorSave newBehavior = BehaviorWithStates("ToggleBehavior", "ToggleCategory", "On", "Off");
+        newBehavior.Save(Path.Combine(_sourceDir, "Behaviors", "ToggleBehavior.behx"), useCompactFormat: true);
+        GumProjectSave source = SourceProject();
+        source.Behaviors.Add(newBehavior);
+        ImportSelections selections = new ImportSelections
+        {
+            DirectComponents = new(),
+            TransitiveComponents = new(),
+            DirectScreens = new(),
+            Behaviors = new() { newBehavior },
+            Standards = new(),
+        };
+
+        await _sut.ImportAsync(selections, source, _sourceDir, destinationSubfolder: "",
+            conflictResolution: ConflictResolution.Overwrite);
+
+        implementerCategory.States.Select(s => s.Name).ShouldBe(new[] { "On", "Off" });
+        _fileCommands.SavedElements.ShouldContain(implementer);
+    }
+
+    private static BehaviorSave BehaviorWithStates(string name, string categoryName, params string[] stateNames)
+    {
+        StateSaveCategory category = new StateSaveCategory { Name = categoryName };
+        foreach (string stateName in stateNames)
+        {
+            category.States.Add(new StateSave { Name = stateName });
+        }
+        BehaviorSave behavior = new BehaviorSave { Name = name };
+        behavior.Categories.Add(category);
+        return behavior;
+    }
+
+    [Fact]
     public async Task ImportAsync_Behavior_ShouldFetchFromSourcePath_WhenSourceReferenceLinksOutsideBehaviorsFolder()
     {
         // Arrange: the source project's own Behaviors folder does NOT contain this file - it
@@ -1768,7 +1816,8 @@ public class GumxImportServiceTests : IDisposable
         public void SaveEmbeddedResource(Assembly assembly, string resourceName, string targetFileName) { }
         public void TryAutoSaveCurrentObject() { }
         public void TryAutoSaveCurrentElement() { }
-        public void TryAutoSaveElement(ElementSave elementSave) { }
+        public List<ElementSave> SavedElements { get; } = new();
+        public void TryAutoSaveElement(ElementSave? elementSave) { if (elementSave != null) SavedElements.Add(elementSave); }
         public IDisposable BeginAutoSaveBatch() => throw new NotImplementedException();
         public void TryAutoSaveBehavior(BehaviorSave behavior) { }
         public void TryAutoSaveObject(object objectToSave) { }

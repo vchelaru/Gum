@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
+using Gum.ProjectServices.Editing;
 
 namespace Gum.ProjectServices;
 
@@ -82,20 +83,29 @@ public class AddFormsToProjectService : IAddFormsToProjectService
 
             // Computed before the missing behaviors are added, so a behavior added in this run is
             // never also counted as replaced.
-            List<string> replacedBehaviors = options.OverwriteBehaviors
+            List<BehaviorSave> replacedBehaviors = options.OverwriteBehaviors
                 ? ReplaceDifferingBehaviors(template, target, targetDirectory, tempDirectory, isJsonFormat, useCompact,
                     result.SkippedLinkedBehaviors)
-                : new List<string>();
+                : new List<BehaviorSave>();
+
+            // A replaced behavior may have gained categories or states; its implementers get them the way
+            // they would on adding the behavior. Existing states keep their values.
+            IComponentBehaviorLogic componentBehaviors = new ComponentBehaviorLogic(new StateCreationLogic());
+            List<ElementSave> elementsGainingStates = replacedBehaviors
+                .SelectMany(behavior => componentBehaviors.AddCategoriesToImplementers(target, behavior))
+                .Distinct()
+                .ToList();
 
             List<BehaviorSave> addedBehaviors = AddMissingBehaviors(template, target);
 
             result.AddedComponents.AddRange(addedComponents.Select(c => c.Name));
             result.AddedStandards.AddRange(addedStandards.Select(s => s.Name));
             result.AddedBehaviors.AddRange(addedBehaviors.Select(b => b.Name));
-            result.ReplacedBehaviors.AddRange(replacedBehaviors);
+            result.ReplacedBehaviors.AddRange(replacedBehaviors.Select(b => b.Name));
+            result.ElementsGainingStates.AddRange(elementsGainingStates.Select(e => e.Name));
 
             // Save the project shell (updated reference lists) without touching any already-existing
-            // element file - only the newly-added elements are written below.
+            // element file - only the newly-added elements and those that gained states are written below.
             target.Save(projectFilePath, saveElements: false);
 
             string componentExtension = isJsonFormat ? GumProjectSave.ComponentJsonExtension : GumProjectSave.ComponentExtension;
@@ -103,6 +113,13 @@ public class AddFormsToProjectService : IAddFormsToProjectService
             {
                 componentSave.Save(
                     Path.Combine(targetDirectory, ElementReference.ComponentSubfolder, componentSave.Name + "." + componentExtension),
+                    useCompact);
+            }
+
+            foreach (ElementSave element in elementsGainingStates)
+            {
+                element.Save(
+                    Path.Combine(targetDirectory, element.Subfolder, element.Name + "." + element.GetFileExtension(isJsonFormat)),
                     useCompact);
             }
 
@@ -203,11 +220,11 @@ public class AddFormsToProjectService : IAddFormsToProjectService
     // existing file's value is kept and never counts as a difference.
     // The project's own file is overwritten in place, keeping its reference (and any override).
     // A reference with a SourcePath links a shared file, so it is skipped.
-    private static List<string> ReplaceDifferingBehaviors(
+    private static List<BehaviorSave> ReplaceDifferingBehaviors(
         GumProjectSave template, GumProjectSave target, string targetDirectory, string tempDirectory,
         bool isJsonFormat, bool useCompact, List<string> skippedLinked)
     {
-        var replaced = new List<string>();
+        var replaced = new List<BehaviorSave>();
         string extension = isJsonFormat ? BehaviorReference.JsonExtension : BehaviorReference.Extension;
         string compareDirectory = Path.Combine(tempDirectory, "BehaviorCompare");
         Directory.CreateDirectory(compareDirectory);
@@ -246,7 +263,7 @@ public class AddFormsToProjectService : IAddFormsToProjectService
             }
 
             templateBehavior.Save(existingPath, useCompact);
-            replaced.Add(templateBehavior.Name);
+            replaced.Add(templateBehavior);
         }
 
         return replaced;
