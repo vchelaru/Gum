@@ -311,7 +311,7 @@ public class StrandedExposureScenarioTests
 
         ImportResult result = await Get<IGumxImportService>().ImportAsync(selections, source, grid.Project.ProjectFolder, "", resolution);
 
-        result.NeedsManualSave.ShouldBeFalse();
+        result.WasCanceled.ShouldBeFalse();
         string derived = resolution == ConflictResolution.Skip ? "FancyImported" : "Fancy";
         Copies(derived).ShouldBe(new[] { expected + "=13", expected + "=14" });
         StrandedExposures.ShouldBeNone(resolution.ToString());

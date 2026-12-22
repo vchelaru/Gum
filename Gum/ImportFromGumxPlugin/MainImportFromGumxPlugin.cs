@@ -1,6 +1,7 @@
 using Gum.Commands;
 using Gum.ViewModels;
 using Gum.Logic.FileWatch;
+using Gum.Managers;
 using Gum.Plugins;
 using Gum.Plugins.BaseClasses;
 using Gum.Plugins.ImportPlugin.Manager;
@@ -32,10 +33,11 @@ public class MainImportFromGumxPlugin : PluginBase
         IFileCommands fileCommands,
         IDialogService dialogService,
         IDispatcher dispatcher,
+        IProjectManager projectManager,
         IFileWatchIgnoreList fileWatch)
     {
         _importFromGumxLogic = new ImportFromGumxLogic(
-            projectState, importLogic, fileCommands, dialogService, dispatcher, fileWatch);
+            projectState, importLogic, fileCommands, dialogService, dispatcher, projectManager, fileWatch);
     }
 
     public override void StartUp()

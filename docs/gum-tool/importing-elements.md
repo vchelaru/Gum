@@ -38,6 +38,8 @@ To import from a project:
 4. Select the desired objects to import. You can click entire folders to select all contained objects. Note that dependencies (such as behaviors) are automatically checked.
 5. Click the Import button
 
+The import writes to your project's files even when **Auto save** is off. If your project has unsaved changes, Gum asks to save them first. Cancel leaves your project unchanged.
+
 ### Importing Standard Elements
 
 An imported Standard element replaces the Standard of the same name in your project entirely, including its animations. Your project's own values, variables, categories, and animations on that Standard are gone after the import. The **Skip Existing** choice for elements that already exist applies only to components, screens, and behaviors, never to Standards.

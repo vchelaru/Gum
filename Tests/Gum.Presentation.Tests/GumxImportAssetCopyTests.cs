@@ -102,7 +102,7 @@ public class GumxImportAssetCopyTests : IDisposable
             .Returns((ComponentSave component, bool _) => component);
 
         return new GumxImportService(
-            importLogic.Object, projectState.Object, new Mock<IFileCommands>().Object,
-            new GumxSourceService(), new ImportVersionGate(), new Mock<IFileWatchIgnoreList>().Object);
+            importLogic.Object, projectState.Object, Mock.Of<IFileCommands>(commands => commands.SaveUnsavedChangesBefore(It.IsAny<string>())),
+            new GumxSourceService(), new ImportVersionGate(), Mock.Of<Gum.Managers.IProjectManager>(), new Mock<IFileWatchIgnoreList>().Object);
     }
 }

@@ -216,6 +216,7 @@ public class PluginDialogTests
         Services.GetRequiredService<IFileCommands>(),
         Services.GetRequiredService<IDialogService>(),
         Services.GetRequiredService<IDispatcher>(),
+        Services.GetRequiredService<Gum.Managers.IProjectManager>(),
         Services.GetRequiredService<IFileWatchIgnoreList>()).CreateImportViewModel();
 
     private static void ShouldBeInsideWindow(Control control, Window window)
