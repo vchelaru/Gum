@@ -306,7 +306,7 @@ internal class TextScreen : FrameworkElement
         {
             float cursorX = FrameworkElement.MainCursor.XRespectingGumZoomAndBounds();
             float cursorY = FrameworkElement.MainCursor.YRespectingGumZoomAndBounds();
-            int index = hitText.GetCharacterIndexAtPosition(cursorX, cursorY);
+            int index = hitText.GetCharacterIndexAtPosition(cursorX, cursorY, TextHitMode.CharacterUnderPoint);
             hitResult.Text = $"Character index at click: {index}";
         };
     }

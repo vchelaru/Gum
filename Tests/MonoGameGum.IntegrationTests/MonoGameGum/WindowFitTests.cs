@@ -302,6 +302,34 @@ public class WindowFitTests : BaseTestClass
         cursor.YRespectingGumZoomAndBounds().ShouldBe((805 - 90) / 1.5f, 0.01f);
     }
 
+    [Theory]
+    [InlineData(3f)]
+    [InlineData(4f)]
+    public void Expand_WithWholePixelLayoutOnAWindowThatIsNotAMultipleOfTheZoom_FillCoversTheWindow(float zoom)
+    {
+        const int width = 1366;
+        const int height = 770;
+        using FitGame game = new();
+        game.RunOneFrame();
+        game.GumService.EnableExpandToWindow(zoom);
+        game.GumService.Root.SnapLayoutToWholePixels = true;
+        ColoredRectangleRuntime fill = new() { Color = Color.Red };
+        fill.Dock(Dock.Fill);
+        game.GumService.Root.AddChild(fill);
+        game.Resize(width, height, new Viewport(0, 0, width, height));
+        game.Update();
+
+        using RenderTarget2D capture = new(game.GraphicsDevice, width, height);
+        game.GraphicsDevice.SetRenderTarget(capture);
+        game.GraphicsDevice.Clear(Color.Black);
+        game.GumService.Draw();
+        game.GraphicsDevice.SetRenderTarget(null);
+        Color[] pixels = new Color[width * height];
+        capture.GetData(pixels);
+
+        pixels.Count(pixel => pixel != Color.Red).ShouldBe(0);
+    }
+
     private static MouseState MouseAt(int x, int y) =>
         new MouseState(x, y, 0, ButtonState.Released, ButtonState.Released,
             ButtonState.Released, ButtonState.Released, ButtonState.Released);

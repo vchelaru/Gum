@@ -76,4 +76,45 @@ public class GumServiceCanvasRootSizingTests : BaseTestClass
             FrameworkElement.AdditionalPopupRootPairs.Remove((popupRoot, modalRoot));
         }
     }
+
+    [Fact]
+    public void CanvasSize_ChangedWhileRootsSnapToWholePixels_RoundsUpAndFollowsEveryChange()
+    {
+        Gum.GumService gum = Gum.GumService.Default;
+        ContainerRuntime extraPopupRoot = new ContainerRuntime();
+        ContainerRuntime extraModalRoot = new ContainerRuntime();
+        InteractiveGue[] roots = { gum.Root, gum.PopupRoot, gum.ModalRoot, extraPopupRoot, extraModalRoot };
+        FrameworkElement.AdditionalPopupRootPairs.Add((extraPopupRoot, extraModalRoot));
+        try
+        {
+            foreach (InteractiveGue root in roots)
+            {
+                root.SnapLayoutToWholePixels = true;
+            }
+
+            // Zoomed windows, growing and shrinking, with a whole canvas in between.
+            foreach ((float canvas, float expected) in new[] { (1366 / 3f, 456f), (400f, 400f), (1366 / 4f, 342f), (100.2f, 101f) })
+            {
+                gum.CanvasWidth = canvas;
+                gum.CanvasHeight = canvas;
+
+                foreach (InteractiveGue root in roots)
+                {
+                    root.AbsoluteLeft.ShouldBe(0);
+                    root.AbsoluteTop.ShouldBe(0);
+                    root.AbsoluteWidth.ShouldBe(expected);
+                    root.AbsoluteHeight.ShouldBe(expected);
+                }
+            }
+            gum.CanvasWidth.ShouldBe(100.2f);
+        }
+        finally
+        {
+            FrameworkElement.AdditionalPopupRootPairs.Remove((extraPopupRoot, extraModalRoot));
+            foreach (InteractiveGue root in roots)
+            {
+                root.SnapLayoutToWholePixels = null;
+            }
+        }
+    }
 }
