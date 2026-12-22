@@ -9,7 +9,7 @@ Generates C# code for elements in a Gum project. Runs error checks before genera
 ## Options
 
 - `<project.gumj>` — Path to the `.gumj` or `.gumx` project file
-- `--element <name>` — Generate code only for the named element and the elements that derive from it. Can be specified multiple times. Supports folder-qualified names.
+- `--element <name>` — Generate code only for the named element and every element that derives from it. Can be specified multiple times. Supports folder-qualified names.
 - `--prune` — After generating, delete `.Generated.cs` files under the code output folder (`CodeProjectRoot`, plus `GeneratedCodeFolder` when set; custom `.cs` files go to `CustomCodeFolder` when set; `GeneratedCodeFolderPrefix` changes the Screens and Components folders inside it) that no element in the project accounts for.
 
 ## Examples
@@ -44,9 +44,8 @@ Generated code for 11 element(s).
 - Requires `ProjectCodeSettings.codsj` with `CodeProjectRoot` configured. If the file is missing, `codegen` attempts auto-detection first and writes it before continuing. Exit code 2 only if auto-detection also fails — in that case, run [`codegen-init`](codegen-init.md) first.
 - Only Screens and Components are generated. StandardElements are excluded.
 - Elements marked `NeverGenerate` in their per-element settings are silently skipped.
-- When `--element` is specified, `codegen` also generates every element that derives from the named one, at any depth, because a derived class is written from its base's instances. The output names each file.
 - When `--element` is specified, `codegen` also auto-generates code for any referenced elements whose code files do not yet exist.
-- A generated file whose content would not change is not rewritten. `codegen` prints that it is already up to date.
+- `codegen` leaves a generated file alone when its content would not change, and prints that it is already up to date.
 - Errors go to stderr; the summary line goes to stdout.
 
 ## Public or Internal Classes
