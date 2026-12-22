@@ -376,12 +376,12 @@ public abstract class GeneratedFormsConstructionHarness : BaseTestClass
     // Generates the project, then compares each element the filter picks at its default state and after each of its
     // category states. Every case runs: generating and compiling dominates, so each case costs little.
     protected List<string> CompareElementsWithByName(OutputLibrary outputLibrary, Action<GumProjectSave> editProject,
-        Func<ElementSave, bool> includeElement)
+        Func<ElementSave, bool> includeElement, string? shareKey = null)
     {
         List<string> differences = new List<string>();
         WithGumExpressions(() =>
         {
-            Assembly generated = GenerateAndCompile(outputLibrary, editProject: editProject);
+            Assembly generated = GenerateAndCompile(outputLibrary, editProject: editProject, shareKey: shareKey);
             LoadProjectForFindByName();
             List<ElementSave> elements = ObjectFinder.Self.GumProjectSave!.Components.Cast<ElementSave>()
                 .Concat(ObjectFinder.Self.GumProjectSave.Screens).Where(includeElement).ToList();

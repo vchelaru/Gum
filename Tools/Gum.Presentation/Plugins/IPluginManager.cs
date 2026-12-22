@@ -186,6 +186,10 @@ public interface IPluginManager : Gum.ProjectServices.Editing.ITopLevelNameSourc
     void BeforeRender();
     void AfterRender();
     void BehaviorReferencesChanged(ElementSave elementSave);
+    /// <summary>
+    /// Notifies plugins that <see cref="ElementSave.VariablesHiddenFromInstances"/> changed on <paramref name="elementSave"/>.
+    /// </summary>
+    void VariablesHiddenFromInstancesChanged(ElementSave elementSave);
 
     // Widened for #3753 (concrete-field cleanup pass): SelectedState, ElementCommands, EditCommands,
     // GuiCommands, WireframeCommands, WireframeObjectManager, and ElementTreeViewManager previously took

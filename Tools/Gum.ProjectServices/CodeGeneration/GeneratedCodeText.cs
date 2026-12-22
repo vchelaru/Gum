@@ -1,3 +1,6 @@
+using System;
+using System.IO;
+
 namespace Gum.ProjectServices.CodeGeneration;
 
 /// <summary>
@@ -11,4 +14,20 @@ public static class GeneratedCodeText
     /// generation has always written on Windows.
     /// </summary>
     public static string ToCrLf(string text) => text.Replace("\r\n", "\n").Replace("\n", "\r\n");
+
+    /// <summary>
+    /// Whether the file already holds exactly <paramref name="text"/>, so writing it would only change its date.
+    /// False when the file is missing or cannot be read.
+    /// </summary>
+    public static bool IsAlreadyIn(string filePath, string text)
+    {
+        try
+        {
+            return File.Exists(filePath) && File.ReadAllText(filePath) == ToCrLf(text);
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
 }

@@ -648,6 +648,10 @@ public class PluginManager : IPluginManager, IUndoPluginNotifier, IDeletePluginN
     public void BehaviorReferencesChanged(ElementSave elementSave) =>
         CallMethodOnPlugin(plugin => plugin.CallBehaviorReferencesChanged(elementSave));
 
+    /// <inheritdoc/>
+    public void VariablesHiddenFromInstancesChanged(ElementSave elementSave) =>
+        CallMethodOnPlugin(plugin => plugin.CallVariablesHiddenFromInstancesChanged(elementSave));
+
     public void WireframeRefreshed() =>
         CallMethodOnPlugin(
             plugin => plugin.CallWireframeRefreshed());
