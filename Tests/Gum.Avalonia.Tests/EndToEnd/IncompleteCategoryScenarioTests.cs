@@ -210,7 +210,7 @@ public class IncompleteCategoryScenarioTests
     // gumcli edit does the same (EditIncompleteCategoryTests.FilledReferenceLines_StoreTheValuesTheyGive_InEveryState).
     // With no state setting Height, the default state's line stays there and no state stores a Height.
     [AvaloniaTheory]
-    [InlineData("Height = Width", false, true)]
+    [InlineData("Height = Width * 1", false, true)]
     [InlineData("Y = X", true, true)]
     [InlineData("Y = X", false, false)]
     public void FilledReferenceLines_StoreTheValuesTheyGive_AndChangeNoShownSize(string pressedLine, bool wideHasItsOwnLine, bool storesHeight)
