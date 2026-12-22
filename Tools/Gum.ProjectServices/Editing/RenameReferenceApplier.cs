@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Gum.DataTypes;
+using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Logic;
 using Gum.Managers;
@@ -70,7 +71,10 @@ public interface IRenameReferenceApplier
     /// </summary>
     void RenameInstanceInState(StateSave state, string oldName, string newName);
 
-    /// <summary>Points the base types, contained types and <c>VariableReferences</c> lines naming the element at its new name.</summary>
+    /// <summary>
+    /// Points the base types, contained types, <c>VariableReferences</c> lines and behavior default implementations naming
+    /// the element at its new name. The caller saves <see cref="ElementReferences.BehaviorsWithDefaultImplementation"/>.
+    /// </summary>
     void ApplyElementReferences(ElementReferences changes, ElementSave element, string oldName, HashSet<ElementSave> changedElements);
 
     /// <summary>Renames the variable, or its exposed name, wherever the finder found it.</summary>
@@ -377,6 +381,21 @@ public class RenameReferenceApplier : IRenameReferenceApplier
         {
             variable.Value = element.Name;
             changedElements.Add(container);
+        }
+
+        foreach ((BehaviorSave behavior, BehaviorReference? reference) in changes.BehaviorsWithDefaultImplementation)
+        {
+            bool isEffectiveDefault = behavior.DefaultImplementation == oldName;
+            if (isEffectiveDefault)
+            {
+                behavior.DefaultImplementation = element.Name;
+            }
+            // A behavior linked from a shared file keeps its default in the project, never in that file.
+            if (reference != null && (reference.DefaultImplementationOverride == oldName
+                || (isEffectiveDefault && !string.IsNullOrEmpty(reference.SourcePath))))
+            {
+                reference.DefaultImplementationOverride = element.Name;
+            }
         }
 
         string qualifiedOldName = ElementReference.GetQualifiedName(element, oldName);

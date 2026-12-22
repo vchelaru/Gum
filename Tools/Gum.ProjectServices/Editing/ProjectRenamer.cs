@@ -76,6 +76,14 @@ public class ProjectRenamer : IProjectRenamer
         project.SortElementAndBehaviors();
 
         _applier.ApplyElementReferences(references, element, oldName, new HashSet<ElementSave>());
+        foreach ((BehaviorSave behavior, BehaviorReference? reference) in references.BehaviorsWithDefaultImplementation)
+        {
+            // A linked behavior's default is in the project file, and a missing file stays missing.
+            if (!behavior.IsSourceFileMissing && string.IsNullOrEmpty(reference?.SourcePath))
+            {
+                _files.BehaviorChanged(behavior);
+            }
+        }
 
         if (element is ComponentSave)
         {

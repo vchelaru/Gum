@@ -98,6 +98,22 @@ public class FormsThemesTemplateTests
             .ShouldBeEmpty();
     }
 
+    /// <summary>GUM0054 skips a behavior no component has, so the check above does not cover every shipped behavior (#9469).</summary>
+    [Theory]
+    [MemberData(nameof(TemplateFolders))]
+    public void DefaultImplementations_ShouldNameComponentsOfTheSameTemplate(string templateFolder)
+    {
+        StandardElementsManager.Self.Initialize();
+        GumProjectSave project = new ProjectLoader().Load(Path.Combine(GetTemplateDir(templateFolder), "GumProject.gumx")).Project!;
+
+        project.Behaviors.ShouldNotBeEmpty();
+        project.Behaviors
+            .Where(behavior => !string.IsNullOrEmpty(behavior.DefaultImplementation)
+                && project.Components.All(component => component.Name != behavior.DefaultImplementation))
+            .Select(behavior => $"{behavior.Name}: {behavior.DefaultImplementation}")
+            .ShouldBeEmpty();
+    }
+
     private static readonly string[] AllTemplateFolders =
     {
         "FormsTemplate",

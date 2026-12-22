@@ -1,4 +1,5 @@
 using Gum.DataTypes;
+using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
 using System;
@@ -217,6 +218,37 @@ public partial class HeadlessErrorChecker
                         new StateVariableDetails { StateName = state.Name, VariableName = variable.Name, VariableType = variable.Type },
                         ErrorSeverity.Warning));
                 }
+            }
+        }
+        return errors;
+    }
+
+    #endregion
+
+    #region GUM0054 — Behavior default implementation names a component the project does not have
+
+    // Project-level: a behavior is not an element. Loading has already put the project's DefaultImplementationOverride
+    // in DefaultImplementation. A behavior no component has needs no default, so it stays quiet.
+    internal static List<ErrorResult> GetMissingDefaultImplementationErrors(GumProjectSave project)
+    {
+        List<ErrorResult> errors = new List<ErrorResult>();
+        HashSet<string> componentNames = new HashSet<string>(project.Components.Select(component => component.Name));
+        HashSet<string?> usedBehaviors = new HashSet<string?>(
+            project.Components.SelectMany(component => component.Behaviors).Select(reference => reference.BehaviorName));
+        foreach (BehaviorSave behavior in project.Behaviors)
+        {
+            if (behavior.DefaultImplementation is { Length: > 0 } componentName
+                && !componentNames.Contains(componentName)
+                && usedBehaviors.Contains(behavior.Name))
+            {
+                errors.Add(new ErrorResult
+                {
+                    ElementName = behavior.Name,
+                    Code = "GUM0054",
+                    Severity = ErrorSeverity.Warning,
+                    Message = $"The default implementation of \"{behavior.Name}\" names the component \"{componentName}\", which the project does not have.",
+                    Details = new MissingDefaultImplementationDetails { ComponentName = componentName }
+                });
             }
         }
         return errors;

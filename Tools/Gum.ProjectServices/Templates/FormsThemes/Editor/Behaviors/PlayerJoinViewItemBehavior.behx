@@ -53,5 +53,4 @@
   </Category>
   <RequiredInstances />
   <RequiredAnimations />
-  <DefaultImplementation>Editor/PlayerJoinViewItem</DefaultImplementation>
 </BehaviorSave>
