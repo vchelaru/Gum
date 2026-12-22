@@ -107,6 +107,12 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
                 added.AddRange(PropagateAllVariablesInCategory(element, category));
             }
         }
+        // The order they are saved in. Appended, they would be sorted after the edit's undo step was recorded and
+        // that would count as another change.
+        foreach (StateSave state in added.Select(addition => addition.State).Distinct())
+        {
+            state.Variables.Sort((first, second) => GumProjectSave.CompareNames(first.Name, second.Name));
+        }
         return added;
     }
 
