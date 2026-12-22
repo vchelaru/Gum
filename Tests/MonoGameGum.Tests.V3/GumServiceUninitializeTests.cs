@@ -244,6 +244,37 @@ public class GumServiceUninitializeTests
         }
     }
 
+    private sealed class CountingWindowTextInput : IWindowTextInputSource
+    {
+        public int SubscriberCount { get; private set; }
+
+        public void Subscribe(Action<char> onCharacter) => SubscriberCount++;
+
+        public void Unsubscribe(Action<char> onCharacter) => SubscriberCount--;
+    }
+
+    // #9438: an uninstalled keyboard no longer stays subscribed to the window.
+    [Fact]
+    public void FormsUtilities_Uninitialize_UnsubscribesKeyboardFromWindowTextInput()
+    {
+        ICursor? savedCursor = FormsUtilities.Cursor;
+        InteractiveGue? savedPopupRoot = FrameworkElement.PopupRoot;
+        InteractiveGue? savedModalRoot = FrameworkElement.ModalRoot;
+        CountingWindowTextInput window = new CountingWindowTextInput();
+        FormsUtilities.SetKeyboard(new Keyboard(window));
+
+        try
+        {
+            FormsUtilities.Uninitialize();
+
+            window.SubscriberCount.ShouldBe(0);
+        }
+        finally
+        {
+            RestoreFormsUtilitiesState(savedCursor, savedPopupRoot, savedModalRoot);
+        }
+    }
+
     [Fact]
     public void FormsUtilities_Uninitialize_ResetsGamepadsToNewArray()
     {
