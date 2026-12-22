@@ -3,6 +3,7 @@ using Gum.Commands;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
 using Gum.Logic;
+using Gum.Managers;
 using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.ToolStates;
 using System;
@@ -245,8 +246,25 @@ public class UndoManager : IUndoManager
     /// <inheritdoc cref="IUndoManager.RequestLock(ElementSave)"/>
     public UndoLock RequestLock(ElementSave element)
     {
-        _elementStrategy.CaptureBaseline(element);
+        // While a step applies nothing records, so a baseline would be left over for the next edit.
+        if (!_isApplying)
+        {
+            _elementStrategy.CaptureBaseline(element);
+        }
         return RequestLock();
+    }
+
+    /// <inheritdoc/>
+    public void IncludeInheritingElements(ElementSave container)
+    {
+        if (_isApplying || UndoLocks.Count == 0)
+        {
+            return;
+        }
+        foreach (ElementSave inheriting in ObjectFinder.Self.GetElementsInheritingFrom(container))
+        {
+            _elementStrategy.CaptureInheritingBaseline(inheriting);
+        }
     }
 
     public bool CanUndo() => _history.UndoIndex > -1;

@@ -35,6 +35,12 @@ public class HistoryAction
     /// </summary>
     public List<HistoryAction>? Parts { get; set; }
 
+    /// <summary>
+    /// Whether <see cref="Element"/> changed only because an element it inherits from did. Undo and redo then tell plugins
+    /// about the base's instances alone, as the edit itself did.
+    /// </summary>
+    public bool FollowsBase { get; set; }
+
     /// <summary>This step and its <see cref="Parts"/>.</summary>
     public IEnumerable<HistoryAction> SelfAndParts
     {

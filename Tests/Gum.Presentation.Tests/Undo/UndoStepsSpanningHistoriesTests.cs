@@ -77,6 +77,45 @@ public class UndoStepsSpanningHistoriesTests : RealUndoManagerTestBase
         screen.DefaultState.GetVariableSave("Item.Caption").ShouldNotBeNull();
     }
 
+    [Fact]
+    public void AChangeToTheSelectedElement_NamedInTheLock_RecordsWhenTheSelectionMovesBeforeRelease()
+    {
+        ComponentSave card = AddComponent("Card");
+        ComponentSave other = AddComponent("Other");
+        Select(card);
+
+        using (UndoManager.RequestLock(card))
+        {
+            card.GetDefaultStateOrThrow().SetValue("X", 10f, "float");
+            Select(other);
+        }
+
+        UndoManager.PerformUndo();
+        ValueOf(card, "X").ShouldBeNull();
+    }
+
+    [Fact]
+    public void AnElementNamedInALockDuringAnUndo_IsNotPartOfTheNextStep()
+    {
+        ComponentSave card = AddComponent("Card");
+        ComponentSave other = AddComponent("Other");
+        card.Instances.Add(new InstanceSave { Name = "Item", BaseType = "Container", ParentContainer = card });
+        PluginNotifier.Setup(x => x.InstanceAdd(card, It.IsAny<InstanceSave>()))
+            .Callback(() => UndoManager.RequestLock(other).Dispose());
+        Select(card);
+        Edit(() => card.Instances.Clear());
+        UndoManager.PerformUndo();
+        PluginNotifier.Verify(x => x.InstanceAdd(card, It.IsAny<InstanceSave>()), Times.Once);
+
+        Edit(() =>
+        {
+            card.GetDefaultStateOrThrow().SetValue("X", 10f, "float");
+            other.GetDefaultStateOrThrow().SetValue("X", 10f, "float");
+        });
+
+        UndoManager.History.Actions[^1].Parts.ShouldBeNull();
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

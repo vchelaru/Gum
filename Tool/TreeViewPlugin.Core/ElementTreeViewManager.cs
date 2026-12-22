@@ -1977,12 +1977,9 @@ public partial class ElementTreeViewManager : IRecipient<ThemeChangedMessage>, I
             }
 
             string name = instance.Name + ".Parent";
-            VariableSave? variable = element.DefaultState?.Variables.FirstOrDefault(v => v.Name == name);
-
-            if (variable != null && variable.SetsValue && variable.Value != null)
+            // Recursive: a derived element gets the Parent of an instance it inherits from its base.
+            if (element.DefaultState?.GetValueRecursive(name) is string parentName)
             {
-                string parentName = (string) variable.Value;
-
                 // This could be attached to a child inside the parent. Therefore, if ParentInstance contains a dot, return 
                 // the instance with the name before the dot
                 if (parentName.Contains('.'))
