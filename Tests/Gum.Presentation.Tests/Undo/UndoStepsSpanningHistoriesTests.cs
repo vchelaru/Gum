@@ -1,6 +1,9 @@
+using CommunityToolkit.Mvvm.Messaging;
 using Gum.DataTypes;
+using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Undo;
+using Moq;
 using Shouldly;
 using System.Collections.Generic;
 
@@ -72,5 +75,62 @@ public class UndoStepsSpanningHistoriesTests : RealUndoManagerTestBase
         UndoManager.PerformUndo();
         ValueOf(other, "X").ShouldBeNull();
         screen.DefaultState.GetVariableSave("Item.Caption").ShouldNotBeNull();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AStepWithManyParts_SavesTheProjectAndRefreshesTheToolOnce_AfterEveryPartIsRestored(bool isUndo)
+    {
+        ComponentSave card = AddComponent("Card");
+        ComponentSave first = AddComponent("First");
+        ComponentSave second = AddComponent("Second");
+        BehaviorSave behavior = new BehaviorSave { Name = "Clickable" };
+        ComponentSave[] changed = new[] { card, first, second };
+        Select(card);
+        using (UndoManager.RequestLock(first))
+        using (UndoManager.RequestLock(second))
+        {
+            UndoManager.RecordBehaviorState(behavior);
+            foreach (ComponentSave component in changed)
+            {
+                component.DefaultState.SetValue("X", 10f, "float");
+            }
+            behavior.Categories.Add(new StateSaveCategory { Name = "Look" });
+        }
+        StepCount.ShouldBe(1);
+        if (!isUndo)
+        {
+            UndoManager.PerformUndo();
+        }
+        FileCommands.Invocations.Clear();
+        float? expected = isUndo ? null : 10f;
+        int afterUndoCount = 0;
+        int undosChangedCount = 0;
+        Messenger.Register<AfterUndoMessage>(this, (_, _) =>
+        {
+            afterUndoCount++;
+            changed.ShouldAllBe(component => ValueOf(component, "X") == expected);
+            behavior.Categories.Count.ShouldBe(isUndo ? 0 : 1);
+        });
+        UndoManager.UndosChanged += (_, _) => undosChangedCount++;
+
+        if (isUndo)
+        {
+            UndoManager.PerformUndo();
+        }
+        else
+        {
+            UndoManager.PerformRedo();
+        }
+
+        afterUndoCount.ShouldBe(1);
+        undosChangedCount.ShouldBe(1);
+        FileCommands.Verify(x => x.TryAutoSaveProject(It.IsAny<bool>()), Times.Once);
+        foreach (ComponentSave component in changed)
+        {
+            FileCommands.Verify(x => x.TryAutoSaveElement(component), Times.Once);
+        }
+        FileCommands.Verify(x => x.TryAutoSaveBehavior(behavior), Times.Once);
     }
 }

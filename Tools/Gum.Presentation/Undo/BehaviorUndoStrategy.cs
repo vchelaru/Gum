@@ -1,5 +1,3 @@
-using CommunityToolkit.Mvvm.Messaging;
-using Gum.Commands;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
 using Gum.ToolStates;
@@ -17,35 +15,20 @@ namespace Gum.Undo;
 public class BehaviorUndoStrategy
 {
     private readonly ISelectedState _selectedState;
-    private readonly IGuiCommands _guiCommands;
-    private readonly IFileCommands _fileCommands;
-    private readonly IMessenger _messenger;
     private readonly IUndoRenameLogic _renameLogic;
-    private readonly IUndoPluginNotifier _pluginNotifier;
     private readonly Func<bool> _areUndoLocksActive;
-    private readonly Action<UndoOperation> _raiseUndosChanged;
 
     // The baseline of each behavior that may change before the next record: the selected one, and any a caller named
     // with CaptureBaseline(behavior).
     private readonly Dictionary<BehaviorSave, BehaviorSave> _baselines = new Dictionary<BehaviorSave, BehaviorSave>();
 
     public BehaviorUndoStrategy(ISelectedState selectedState,
-        IGuiCommands guiCommands,
-        IFileCommands fileCommands,
-        IMessenger messenger,
         IUndoRenameLogic renameLogic,
-        IUndoPluginNotifier pluginNotifier,
-        Func<bool> areUndoLocksActive,
-        Action<UndoOperation> raiseUndosChanged)
+        Func<bool> areUndoLocksActive)
     {
         _selectedState = selectedState;
-        _guiCommands = guiCommands;
-        _fileCommands = fileCommands;
-        _messenger = messenger;
         _renameLogic = renameLogic;
-        _pluginNotifier = pluginNotifier;
         _areUndoLocksActive = areUndoLocksActive;
-        _raiseUndosChanged = raiseUndosChanged;
     }
 
     /// <summary>Starts over with the selected behavior's baseline. A no-op while undo locks are held.</summary>
@@ -94,23 +77,8 @@ public class BehaviorUndoStrategy
     }
 
     /// <summary>Restores <paramref name="step"/>'s behavior as undo (or redo) leaves it.</summary>
-    public void Apply(HistoryAction step, bool isUndo)
-    {
-        BehaviorSave behavior = step.Behavior!;
-        ApplyBehaviorSnapshot((isUndo ? step.BehaviorUndoState : step.BehaviorRedoState)!, behavior);
-
-        CaptureSelectionBaseline();
-
-        _raiseUndosChanged(isUndo ? UndoOperation.Undo : UndoOperation.Redo);
-
-        _messenger.Send(new AfterUndoMessage());
-
-        _guiCommands.RefreshStateTreeView();
-
-        _pluginNotifier.BehaviorSelected(behavior);
-
-        _fileCommands.TryAutoSaveBehavior(behavior);
-    }
+    public void Restore(HistoryAction step, bool isUndo) =>
+        ApplyBehaviorSnapshot((isUndo ? step.BehaviorUndoState : step.BehaviorRedoState)!, step.Behavior!);
 
     private void ApplyBehaviorSnapshot(BehaviorSave snapshot, BehaviorSave target)
     {
