@@ -174,11 +174,11 @@ public class UndoStepsSpanningHistoriesTests : RealUndoManagerTestBase
         FileCommands.Verify(x => x.TryAutoSaveBehavior(behavior), Times.Once);
     }
 
-    // Code generation waits for the second message: plugins still add and remove inherited instances after AfterUndo.
+    // Code generation waits for this message: plugins still add and remove inherited instances after AfterUndo.
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void AStep_IsAnnouncedBeforeItsFirstChange_AndAfterPluginsReactedToItsInstances(bool isUndo)
+    public void AStep_IsAnnouncedAsOver_AfterPluginsReactedToItsInstances(bool isUndo)
     {
         ComponentSave card = AddComponent("Card");
         ScreenSave screen = AddScreen("Main");
@@ -198,7 +198,6 @@ public class UndoStepsSpanningHistoriesTests : RealUndoManagerTestBase
         }
         PluginNotifier.Setup(x => x.InstanceAdd(card, It.IsAny<InstanceSave>())).Callback(() => _calls.Add("instances"));
         PluginNotifier.Setup(x => x.InstancesDelete(card, It.Is<InstanceSave[]>(items => items.Length > 0))).Callback(() => _calls.Add("instances"));
-        Messenger.Register<UndoStepRestoringMessage>(this, (_, _) => _calls.Add("restoring " + card.Instances.Count));
         Messenger.Register<AfterUndoMessage>(this, (_, _) => _calls.Add("after undo"));
         IReadOnlyCollection<ElementSave>? elements = null;
         Messenger.Register<UndoStepRestoredMessage>(this, (_, message) =>
@@ -216,9 +215,7 @@ public class UndoStepsSpanningHistoriesTests : RealUndoManagerTestBase
             UndoManager.PerformRedo();
         }
 
-        _calls.ShouldBe(isUndo
-            ? new[] { "restoring 1", "after undo", "instances", "restored 0" }
-            : new[] { "restoring 0", "after undo", "instances", "restored 1" });
+        _calls.ShouldBe(new[] { "after undo", "instances", isUndo ? "restored 0" : "restored 1" });
         elements.ShouldNotBeNull().ShouldBe(new ElementSave[] { card, screen }, ignoreOrder: true);
     }
 

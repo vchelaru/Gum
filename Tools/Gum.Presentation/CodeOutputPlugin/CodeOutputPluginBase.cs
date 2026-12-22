@@ -261,7 +261,6 @@ public abstract class CodeOutputPluginBase : PluginBase
         this.VariableExcluded += HandleVariableExcluded;
         this.AddAndRemoveVariablesForType += CustomVariableManager.HandleAddAndRemoveVariablesForType;
 
-        _messenger.Register<Gum.Undo.UndoStepRestoringMessage>(this, (_, _) => _controller?.BeginUndoStep());
         _messenger.Register<Gum.Undo.UndoStepRestoredMessage>(this, (_, message) =>
             _controller?.EndUndoStep(message.Elements, codeOutputProjectSettings));
 

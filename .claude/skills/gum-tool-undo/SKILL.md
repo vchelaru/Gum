@@ -97,7 +97,7 @@ Consequence: after an undo, `_selectedState.SelectedInstance` may point to a sta
 
 ## Reacting To A Whole Undo Step
 
-`UndoManager.Apply` sends `UndoStepRestoringMessage` before it changes anything and `UndoStepRestoredMessage` (with the elements the step touched) once it is over, even when a reaction throws. `AfterUndo` comes in between, before `InstanceAdd`/`InstancesDelete` are raised, so inherited instances may not match their base yet. Code that reads several elements together waits for `UndoStepRestoredMessage`.
+`UndoManager.Apply` sends `UndoStepRestoredMessage` (with the elements the step touched) once it is over, even when a reaction throws. `AfterUndo` comes earlier, before `InstanceAdd`/`InstancesDelete` are raised, so inherited instances may not match their base yet. Code that reads several elements together waits for `UndoStepRestoredMessage`.
 
 ## Undo And Redo Re-Run The Reference Cascade
 

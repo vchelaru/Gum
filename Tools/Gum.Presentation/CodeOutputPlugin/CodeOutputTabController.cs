@@ -44,8 +44,6 @@ public class CodeOutputTabController
     private readonly IMessenger _messenger;
     private readonly HashSet<ElementSave> _pendingElements;
     private CodeOutputProjectSettings _pendingProjectSettings;
-    // Non-null while an undo or redo restores a step: the elements to generate once it is over.
-    private HashSet<ElementSave>? _undoStepElements;
 
     public CodeOutputTabController(
         ICodeOutputTabView view,
@@ -312,20 +310,11 @@ public class CodeOutputTabController
     }
 
     /// <summary>
-    /// Holds back automatic generation while an undo or redo restores a step, until <see cref="EndUndoStep"/>.
-    /// Part way through, an element and the ones deriving from it do not match yet.
-    /// </summary>
-    public void BeginUndoStep() => _undoStepElements = new HashSet<ElementSave>();
-
-    /// <summary>
-    /// Refreshes the display and generates <paramref name="restored"/>, the selected element and whatever the step's
-    /// events asked for, with everything deriving from them. Only elements set to generate automatically are generated.
+    /// Refreshes the display after an undo or redo and generates <paramref name="restored"/> and the selected element,
+    /// with everything deriving from them. Only elements set to generate automatically are generated.
     /// </summary>
     public void EndUndoStep(IReadOnlyCollection<ElementSave> restored, CodeOutputProjectSettings codeOutputProjectSettings)
     {
-        HashSet<ElementSave> elements = _undoStepElements ?? new HashSet<ElementSave>();
-        _undoStepElements = null;
-
         RefreshCodeDisplay(codeOutputProjectSettings);
 
         GumProjectSave? project = _projectState.GumProjectSave;
@@ -334,7 +323,7 @@ public class CodeOutputTabController
             return;
         }
 
-        elements.UnionWith(restored);
+        HashSet<ElementSave> elements = new HashSet<ElementSave>(restored);
         if (_selectedState.SelectedElement is { } selected)
         {
             elements.Add(selected);
@@ -462,12 +451,6 @@ public class CodeOutputTabController
     {
         if (element != null && element is not StandardElementSave)
         {
-            if (_undoStepElements != null && !showPopups)
-            {
-                _undoStepElements.Add(element);
-                return;
-            }
-
             settings ??= _view.CodeOutputElementSettings;
 
             // If user is using automatic generation, generate everything

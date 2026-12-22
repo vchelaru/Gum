@@ -650,9 +650,9 @@ public class CodeOutputTabControllerTests : BaseTestClass
         File.Exists(derivedFile).ShouldBeTrue();
     }
 
-    // Part way through an undo or redo a base and its derived elements do not match yet (#9498).
+    // A step can change elements other than the selected one (#9498).
     [Fact]
-    public void EndUndoStep_GeneratesWhatTheStepTouched_WithItsDerivedElements_AndNothingBeforeIt()
+    public void EndUndoStep_GeneratesWhatTheStepTouched_WithItsDerivedElements()
     {
         (ComponentSave widget, ScreenSave host, ScreenSave manualHost, CodeOutputProjectSettings settings) = SetUpDebugOnlyProject(hostAuto: true, widgetAuto: true);
         GumProjectSave project = ObjectFinder.Self.GumProjectSave!;
@@ -676,10 +676,7 @@ public class CodeOutputTabControllerTests : BaseTestClass
         File.Delete(widgetFile);
         File.Delete(derivedFile);
 
-        controller.BeginUndoStep();
-        controller.HandleRefreshAndExportForElement(widget, settings);
-        File.Exists(widgetFile).ShouldBeFalse();
-        controller.EndUndoStep(new ElementSave[] { host, manualHost, removed }, settings);
+        controller.EndUndoStep(new ElementSave[] { widget, host, manualHost, removed }, settings);
 
         File.Exists(widgetFile).ShouldBeTrue();
         // Widget itself is the same as when its derived elements were last generated.
@@ -688,11 +685,6 @@ public class CodeOutputTabControllerTests : BaseTestClass
         File.Exists(GeneratedFile("Components", "ManualWidget")).ShouldBeFalse();
         File.Exists(GeneratedFile("Screens", "ManualHost")).ShouldBeFalse();
         File.Exists(GeneratedFile("Components", "Removed")).ShouldBeFalse();
-
-        // Edits after the step generate right away again.
-        File.Delete(widgetFile);
-        controller.HandleRefreshAndExportForElement(widget, settings);
-        File.Exists(widgetFile).ShouldBeTrue();
     }
 
     // The derived class was last written by the undo, so making the undone edit again must write it again.
@@ -708,7 +700,6 @@ public class CodeOutputTabControllerTests : BaseTestClass
         InstanceSave added = new() { Name = "New", BaseType = "Container", ParentContainer = widget };
         widget.Instances.Add(added);
         controller.HandleRefreshAndExportForElement(widget, settings);
-        controller.BeginUndoStep();
         widget.Instances.Clear();
         controller.EndUndoStep(new ElementSave[] { widget }, settings);
         string derivedFile = GeneratedFile("Components", "DerivedWidget");
@@ -727,7 +718,6 @@ public class CodeOutputTabControllerTests : BaseTestClass
         _viewModel.ProjectSettingsLoadError = "bad file";
         CodeOutputTabController controller = CreateController();
 
-        controller.BeginUndoStep();
         controller.EndUndoStep(new ElementSave[] { widget }, settings);
 
         File.Exists(GeneratedFile("Components", "Widget")).ShouldBeFalse();

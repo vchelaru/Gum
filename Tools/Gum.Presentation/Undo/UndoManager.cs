@@ -311,7 +311,6 @@ public class UndoManager : IUndoManager
         _isApplying = true;
         try
         {
-            _messenger.Send(new UndoStepRestoringMessage());
             SelectTarget(step);
             _history.UndoIndex += isUndo ? -1 : 1;
             // Undo takes the parts back before the primary target; redo makes them after it.

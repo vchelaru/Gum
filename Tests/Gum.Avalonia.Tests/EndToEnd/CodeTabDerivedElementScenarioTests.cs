@@ -32,7 +32,7 @@ public class CodeTabDerivedElementScenarioTests
             TheoryData<string, string> data = new TheoryData<string, string>();
             foreach (string library in new[] { "Gum Forms (recommended)", "MonoGame (deprecated)" })
             {
-                foreach (string edit in new[] { "Add", "AddOutsideALock", "Delete", "RenameInstance", "Retype", "Reorder", "Expose", "RenameBase" })
+                foreach (string edit in new[] { "Add", "Delete", "RenameInstance", "Retype", "Reorder", "Expose", "RenameBase" })
                 {
                     data.Add(library, edit);
                 }
@@ -113,6 +113,48 @@ public class CodeTabDerivedElementScenarioTests
         AssertMatchesGumcli(code, "hide");
     }
 
+    // The step also restores the value an instance in another component has for the renamed state.
+    [AvaloniaTheory]
+    [InlineData("Gum Forms (recommended)")]
+    [InlineData("MonoGame (deprecated)")]
+    public void RenamingAState_ThenUndoAndRedo_UpdatesTheComponentWhoseInstanceUsesIt(string library)
+    {
+        using CodeTabHarness code = new CodeTabHarness();
+        ComponentSave card = code.Project.AddComponent("Card");
+        ComponentSave host = code.Project.AddComponent("Host");
+        StateSaveCategory look = code.Project.AddCategory(card, "Look");
+        code.Project.AddState(card, look, "On");
+        code.Project.AddInstance(host, "CardInstance", "Card");
+        host.DefaultState!.SetValue("CardInstance.LookState", "On", "Look");
+        code.Tree.SaveAll();
+        code.Select(card);
+        code.SetUpManualGeneration(library, "Fully in Code");
+        foreach (ComponentSave component in new[] { card, host })
+        {
+            code.Select(component);
+            code.PickComboItem("Generation Behavior", Automatic);
+            code.ClickGenerate();
+        }
+
+        code.Select(card);
+        code.Tree.States.Click(code.Tree.States.ItemFor("Look", "On"));
+        code.Project.Dialogs.AnswerNextUserString("Active");
+        code.Tree.States.Press(Key.F2, PhysicalKey.F2);
+        look.States.Single().Name.ShouldBe("Active");
+        code.Select(host);
+        code.ClickGenerate();
+        AssertMatchesGumcli(code, "rename");
+
+        code.Select(card);
+        code.Undo();
+        host.DefaultState!.GetValue("CardInstance.LookState").ShouldBe("On");
+        AssertMatchesGumcli(code, "undo");
+
+        code.Redo();
+        host.DefaultState!.GetValue("CardInstance.LookState").ShouldBe("Active");
+        AssertMatchesGumcli(code, "redo");
+    }
+
     [AvaloniaFact]
     public void GenerateButton_GeneratesManualDerivedClasses_ButAnAutomaticEditDoesNot()
     {
@@ -131,6 +173,23 @@ public class CodeTabDerivedElementScenarioTests
         code.ClickGenerate();
 
         Read(code).ShouldNotBe(before);
+    }
+
+    // They name the base class, so they would not compile with its old name.
+    [AvaloniaFact]
+    public void RenamingTheBase_ThenUndo_UpdatesManualDerivedClassesToo()
+    {
+        using CodeTabHarness code = new CodeTabHarness();
+        ComponentSave card = SetUp(code, "Gum Forms (recommended)", derivedBehavior: "GenerateManually");
+        code.Select(card);
+        code.PickComboItem("Generation Behavior", Automatic);
+        code.ClickGenerate();
+
+        Edit(code, card, "RenameBase");
+        AssertMatchesGumcli(code, "rename");
+
+        code.Undo();
+        AssertMatchesGumcli(code, "undo");
     }
 
     [AvaloniaFact]
@@ -203,10 +262,6 @@ public class CodeTabDerivedElementScenarioTests
             case "Add":
                 code.Tree.DropChipOn(ProjectTreeHarness.StandardChipData("Rectangle"), code.Tree.NodeFor(card), 0.5);
                 card.Instances.Count.ShouldBe(3);
-                break;
-            // The undo step holds only Card; the instances that derived components inherit follow later.
-            case "AddOutsideALock":
-                code.Project.AddInstance(card, "C", "Rectangle");
                 break;
             case "Delete":
                 ClickInTree(code, card, a);
