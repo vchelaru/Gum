@@ -55,7 +55,7 @@
         },
         {
           "Name": "Background.GradientX1Units",
-          "Type": "GeneralUnitType",
+          "Type": "PositionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
         },
@@ -67,9 +67,9 @@
         },
         {
           "Name": "Background.GradientX2Units",
-          "Type": "GeneralUnitType",
+          "Type": "PositionUnitType",
           "SetsValue": true,
-          "ValueAsInt": 1
+          "ValueAsInt": 4
         },
         {
           "Name": "Background.GradientY1",
@@ -79,9 +79,9 @@
         },
         {
           "Name": "Background.GradientY1Units",
-          "Type": "GeneralUnitType",
+          "Type": "PositionUnitType",
           "SetsValue": true,
-          "ValueAsInt": 2
+          "ValueAsInt": 7
         },
         {
           "Name": "Background.GradientY2",
@@ -91,9 +91,9 @@
         },
         {
           "Name": "Background.GradientY2Units",
-          "Type": "GeneralUnitType",
+          "Type": "PositionUnitType",
           "SetsValue": true,
-          "ValueAsInt": 2
+          "ValueAsInt": 7
         },
         {
           "Name": "Background.Green2",

@@ -9,29 +9,38 @@ using Gum.Managers;
 namespace Gum.ProjectServices.Editing;
 
 /// <summary>
-/// Finds position units of the other axis, such as <see cref="PositionUnitType.PixelsFromLeft"/> for <c>YUnits</c>
-/// or <c>GradientY1Units</c>. Every unit variable has the type <see cref="PositionUnitType"/>, so the type allows them.
-/// Layout reads such a value as its counterpart on the variable's own axis, so one that is already stored keeps
-/// working; only new writes are refused.
+/// Finds position units a variable cannot use: those of the other axis, such as
+/// <see cref="PositionUnitType.PixelsFromLeft"/> for <c>YUnits</c> or <c>GradientY1Units</c>, and those it ignores, such
+/// as <see cref="PositionUnitType.PixelsFromBaseline"/> for a gradient. Every such variable has the type
+/// <see cref="PositionUnitType"/>, so the type allows them. Layout reads a unit of the other axis as its counterpart on
+/// the variable's own axis, so one that is already stored keeps working; only new writes are refused.
 /// </summary>
 internal static class UnitAxis
 {
     /// <summary>
     /// Why <paramref name="variableName"/> on <paramref name="element"/> (<c>Instance.Variable</c> for an instance's
-    /// variable) cannot be set to <paramref name="value"/>, or null when the value is not a unit of the other axis.
+    /// variable) cannot be set to <paramref name="value"/>, or null when it can or the value is not a position unit.
     /// </summary>
     public static string? GetWhyCannotSet(ElementSave element, string variableName, object? value, string displayName)
     {
-        if (value is not PositionUnitType unit || !IsOtherAxis(element, variableName, unit))
+        if (value is not PositionUnitType unit || CanSet(element, variableName, unit))
         {
             return null;
         }
-        IEnumerable<string> allowed = Enum.GetValues<PositionUnitType>()
-            .Where(candidate => !IsOtherAxis(element, variableName, candidate))
+        // The inverted center is obsolete: a file that has it still works, but nobody should be sent to it.
+        IEnumerable<string> suggested = Enum.GetValues<PositionUnitType>()
+            .Where(candidate => candidate != PositionUnitType.PixelsFromCenterYInverted && CanSet(element, variableName, candidate))
             .Select(candidate => candidate.ToString());
-        return $"\"{displayName}\" cannot be set to {unit}, which is {(IsXAxisUnit(unit) ? "an X-axis" : "a Y-axis")} unit. "
-            + $"Use one of: {string.Join(", ", allowed)}.";
+        string reason = !IsOtherAxis(element, variableName, unit) ? "which it ignores"
+            : IsXAxisUnit(unit) ? "which is an X-axis unit"
+            : "which is a Y-axis unit";
+        return $"\"{displayName}\" cannot be set to {unit}, {reason}. Use one of: {string.Join(", ", suggested)}.";
     }
+
+    /// <summary>Whether <paramref name="variableName"/> can use <paramref name="unit"/>.</summary>
+    public static bool CanSet(ElementSave element, string variableName, PositionUnitType unit) =>
+        !IsOtherAxis(element, variableName, unit)
+        && ObjectFinder.Self.GetRootVariable(variableName, element)?.ExcludedValuesForEnum.Contains(unit) != true;
 
     /// <summary>Whether <paramref name="unit"/> measures the axis that <paramref name="variableName"/> does not.</summary>
     public static bool IsOtherAxis(ElementSave element, string variableName, PositionUnitType unit)

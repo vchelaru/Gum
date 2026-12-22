@@ -214,6 +214,9 @@ namespace Gum.DataTypes
                 modifications?.Add("VersionUpgradeBelow1");
             }
 
+            // Last, once every element has its default state. In-memory only, so it does not feed wasModified.
+            UnitVariableTypes.UseDeclaredTypes(gumProjectSave);
+
             return wasModified;
         }
 

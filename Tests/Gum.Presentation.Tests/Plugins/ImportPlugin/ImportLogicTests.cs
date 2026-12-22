@@ -1,4 +1,5 @@
 using Gum.DataTypes;
+using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.Plugins.ImportPlugin.Manager;
 using Gum.ProjectServices;
@@ -226,5 +227,22 @@ public class ImportLogicTests : BaseTestClass
             .Verify(x => x.ShowMessage(
                 It.Is<string>(msg => msg.Contains("Dupe")), It.IsAny<string>(), It.IsAny<MessageDialogStyle?>()),
                 Times.Once);
+    }
+
+    [Fact]
+    public void ImportComponent_UnitStoredAsGeneralUnitType_GetsTheDeclaredType()
+    {
+        GumProjectSave project = ObjectFinder.Self.GumProjectSave!;
+        StandardElementsManager.Self.PopulateProjectWithDefaultStandards(project);
+        ComponentSave hud = new ComponentSave { Name = "Hud", BaseType = "Container" };
+        hud.States.Add(new StateSave { Name = "Default" });
+        hud.Instances.Add(new InstanceSave { Name = "Panel", BaseType = "Sprite" });
+        VariableSave units = new VariableSave { Name = "Panel.YUnits", Type = "GeneralUnitType", Value = 1, SetsValue = true };
+        hud.DefaultState!.Variables.Add(units);
+
+        _importLogic.ImportComponent(hud).ShouldNotBeNull();
+
+        units.Type.ShouldBe(nameof(PositionUnitType));
+        units.Value.ShouldBe(PositionUnitType.PixelsFromBottom);
     }
 }
