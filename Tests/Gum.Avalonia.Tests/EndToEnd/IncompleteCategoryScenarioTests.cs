@@ -503,6 +503,49 @@ public class IncompleteCategoryScenarioTests
     }
 
     // The canvas needs a graphics device, which CI's Linux job lacks, so each case also runs without one.
+    // gumcli edit does the same (EditIncompleteCategoryTests.AddState_FillsEveryUnsetSelectorOfAnInstance).
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AddingAState_FillsEveryUnsetSelectorOfAnInstance(bool onCanvas)
+    {
+        using IDisposable harness = OpenTree(onCanvas, out ProjectTreeHarness tree, out CanvasHarness? canvas);
+        ComponentSave leaf = tree.Project.AddComponent("Leaf", "Container");
+        StateSaveCategory mode = tree.Project.AddCategory(leaf, "Mode");
+        tree.Project.AddState(leaf, mode, "Bright").SetValue("Height", 50f, "float");
+        tree.Project.AddState(leaf, mode, "Dim").SetValue("Height", 60f, "float");
+        StateSaveCategory style = tree.Project.AddCategory(leaf, "Style");
+        tree.Project.AddState(leaf, style, "On").SetValue("Width", 100f, "float");
+        tree.Project.AddState(leaf, style, "Off").SetValue("Width", 400f, "float");
+        foreach (StateSaveCategory category in leaf.Categories)
+        {
+            leaf.GetDefaultStateOrThrow().Variables.Add(new VariableSave { Name = category.Name + "State", Type = category.Name, SetsValue = true });
+        }
+        ComponentSave host = tree.Project.AddComponent("Host", "Container");
+        tree.Project.AddInstance(host, "Two", "Leaf");
+        StateSaveCategory looks = tree.Project.AddCategory(host, "Looks");
+        tree.Project.AddState(host, looks, "A");
+        StateSave b = tree.Project.AddState(host, looks, "B");
+        b.SetValue("Two.ModeState", "Dim", "Mode");
+        b.SetValue("Two.StyleState", "Off", "Style");
+        tree.SaveAll();
+
+        tree.Project.AddState(host, looks, "C");
+
+        looks.States.Select(state => state.GetVariableSave("Two.ModeState")?.Value).ShouldBe(new object?[] { "Bright", "Dim", "Bright" });
+        looks.States.Select(state => state.GetVariableSave("Two.StyleState")?.Value).ShouldBe(new object?[] { "On", "Off", "On" });
+        tree.Click(tree.NodeFor(host));
+        AssertShows("A", 100f);
+        AssertShows("B", 400f);
+        AssertShows("A", 100f);
+
+        void AssertShows(string state, float width)
+        {
+            tree.States.Click(tree.States.ItemFor("Looks", state));
+            canvas?.Wireframe.RootGue!.GetGraphicalUiElementByName("Two")!.Width.ShouldBe(width);
+        }
+    }
+
     // gumcli edit does the same (EditIncompleteCategoryTests.ASelectorSetByAnEdit_ShowsItsInnerValue_WhenASiblingSetsTheVariable).
     [AvaloniaTheory]
     [InlineData("A", "B", false)]

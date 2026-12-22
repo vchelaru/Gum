@@ -246,7 +246,8 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
         List<PropagatedVariable> added = new List<PropagatedVariable>();
         HashSet<string> referenceLists = new HashSet<string>();
         Queue<string> variableNames = new Queue<string>();
-        foreach (string name in names.Where(name => removedNames?.Contains(name) != true))
+        HashSet<string> givenNames = names.Where(name => removedNames?.Contains(name) != true).ToHashSet();
+        foreach (string name in givenNames)
         {
             if (!IsReferenceList(name))
             {
@@ -313,7 +314,7 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
                     continue;
                 }
                 object? shownValue = shown.GetShownValue(name);
-                if (shownValue == null && (leavesOutUnknownValues || selectorsFilledFirst.Contains(name)) && (isUnsetSelector || IsExposedFromInnerInstance(element, name)))
+                if (shownValue == null && (leavesOutUnknownValues || !givenNames.Contains(name)) && (isUnsetSelector || IsExposedFromInnerInstance(element, name)))
                 {
                     continue;
                 }

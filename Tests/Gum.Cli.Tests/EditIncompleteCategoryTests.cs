@@ -253,6 +253,40 @@ public class EditIncompleteCategoryTests : BaseTestClass
         LoadHostStates(projectPath).Select(state => state.GetValue("One.Height")).ShouldBe(new object?[] { 64f, 33f });
     }
 
+    // Without the second selector, a state keeps what the previously applied state selected.
+    // The tool does the same (IncompleteCategoryScenarioTests.AddingAState_FillsEveryUnsetSelectorOfAnInstance).
+    [Fact]
+    public void AddState_FillsEveryUnsetSelectorOfAnInstance()
+    {
+        string projectPath = Path.Combine(TempDirectory, "MyProject", "MyProject.gumx");
+        CliTestHelper.Run("new", projectPath, "--template", "empty").ExitCode.ShouldBe(0);
+        Edit(projectPath, """
+            { "op": "addComponent", "name": "Leaf" },
+            { "op": "addCategory", "element": "Leaf", "name": "Mode" },
+            { "op": "addState", "element": "Leaf", "category": "Mode", "name": "Bright" },
+            { "op": "addState", "element": "Leaf", "category": "Mode", "name": "Dim" },
+            { "op": "addCategory", "element": "Leaf", "name": "Style" },
+            { "op": "addState", "element": "Leaf", "category": "Style", "name": "On" },
+            { "op": "addState", "element": "Leaf", "category": "Style", "name": "Off" },
+            { "op": "addComponent", "name": "Host" },
+            { "op": "addInstance", "element": "Host", "name": "Two", "type": "Leaf" },
+            { "op": "addCategory", "element": "Host", "name": "Looks" },
+            { "op": "addState", "element": "Host", "category": "Looks", "name": "A" },
+            { "op": "addState", "element": "Host", "category": "Looks", "name": "B" }
+            """);
+        GumProjectSave project = new ProjectLoader().Load(projectPath).Project!;
+        StateSave b = project.Components.Single(component => component.Name == "Host").Categories.Single().States[1];
+        b.SetValue("Two.ModeState", "Dim", "Mode");
+        b.SetValue("Two.StyleState", "Off", "Style");
+        project.Save(projectPath, saveElements: true);
+
+        Edit(projectPath, """{ "op": "addState", "element": "Host", "category": "Looks", "name": "C" }""");
+
+        List<StateSave> states = LoadHostStates(projectPath);
+        states.Select(state => state.GetVariableSave("Two.ModeState")?.Value).ShouldBe(new object?[] { "Bright", "Dim", "Bright" });
+        states.Select(state => state.GetVariableSave("Two.StyleState")?.Value).ShouldBe(new object?[] { "On", "Off", "On" });
+    }
+
     // Low selects a state of the instance inside Mid, which beats the value Host's Default state gives InnerHeight.
     // The tool does the same (IncompleteCategoryScenarioTests.ASelectorSetByAnEdit_ShowsItsInnerValue_WhenASiblingSetsTheVariable).
     [Theory]
