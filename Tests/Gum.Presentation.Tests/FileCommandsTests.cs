@@ -373,6 +373,35 @@ public class FileCommandsTests : BaseTestClass
     }
 
     [Fact]
+    public void BeginAutoSaveBatch_SavesABehaviorEditedManyTimesOnce_WhenTheScopeEnds()
+    {
+        _tempDirectory = CreateTempDirectory();
+        _gumProject.FullFileName = Path.Combine(_tempDirectory, "MyProject.gumx");
+        _projectManager.Setup(p => p.AutoSave).Returns(true);
+        bool isProjectNew = false;
+        _projectManager.Setup(p => p.AskUserForProjectNameIfNecessary(out isProjectNew)).Returns(true);
+        BehaviorSave clickable = new() { Name = "Clickable" };
+        string path = Path.Combine(_tempDirectory, "Behaviors", "Clickable.behx");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+
+        using (_fileCommands.BeginAutoSaveBatch())
+        {
+            for (int i = 0; i < 5; i++)
+            {
+                clickable.RequiredInstances.Add(new BehaviorInstanceSave { Name = "Part" + i, BaseType = "Container" });
+                _fileCommands.TryAutoSaveBehavior(clickable);
+            }
+
+            File.Exists(path).ShouldBeFalse();
+            _unsavedChangesTracker.HasUnsavedChanges(clickable).ShouldBeTrue();
+        }
+
+        File.ReadAllText(path).ShouldContain("Part4");
+        _unsavedChangesTracker.HasUnsavedChanges(clickable).ShouldBeFalse();
+        _projectManager.Verify(p => p.AskUserForProjectNameIfNecessary(out isProjectNew), Times.Once);
+    }
+
+    [Fact]
     public void LoadLocalizationFile_ShouldClearPreviousDatabase_WhenSwitchingToAProjectWithNoLocalizationFiles()
     {
         _tempDirectory = CreateTempDirectory();
@@ -800,6 +829,33 @@ public class FileCommandsTests : BaseTestClass
         finally
         {
             File.SetAttributes(buttonFile, FileAttributes.Normal);
+        }
+    }
+
+    [Fact]
+    public void TryAutoSaveBehavior_ShouldLeaveTheBehaviorUnsaved_WhenAutoSaveIsOnButItsFileIsReadOnly()
+    {
+        _tempDirectory = CreateTempDirectory();
+        _gumProject.FullFileName = Path.Combine(_tempDirectory, "MyProject.gumx");
+        _projectManager.Setup(p => p.AutoSave).Returns(true);
+        bool isProjectNew = false;
+        _projectManager.Setup(p => p.AskUserForProjectNameIfNecessary(out isProjectNew)).Returns(true);
+        BehaviorSave clickable = new() { Name = "Clickable" };
+        string clickableFile = Path.Combine(_tempDirectory, "Behaviors", "Clickable.behx");
+        Directory.CreateDirectory(Path.GetDirectoryName(clickableFile)!);
+        File.WriteAllText(clickableFile, "on disk");
+        File.SetAttributes(clickableFile, FileAttributes.ReadOnly);
+        try
+        {
+            _fileCommands.TryAutoSaveBehavior(clickable);
+
+            _projectManager.Verify(p => p.ShowReadOnlyDialog(It.IsAny<string>()), Times.Once);
+            _unsavedChangesTracker.HasUnsavedChanges(clickable).ShouldBeTrue();
+            _outputCalls.ShouldNotContain(output => output.StartsWith("Saved "));
+        }
+        finally
+        {
+            File.SetAttributes(clickableFile, FileAttributes.Normal);
         }
     }
 

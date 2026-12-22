@@ -239,8 +239,7 @@ public class DeleteLogic : IDeleteLogic
         }
         else if (selectedBehavior != null && selectedInstance is BehaviorInstanceSave behaviorInstanceToDelete)
         {
-            selectedBehavior.RequiredInstances.Remove(behaviorInstanceToDelete);
-            _deletePluginNotifier.BehaviorInstanceDelete(selectedBehavior, behaviorInstanceToDelete);
+            RemoveInstanceFromBehavior(behaviorInstanceToDelete, selectedBehavior);
         }
 
         // Restore the owning element to live SelectedState before firing InstanceDelete.
@@ -267,6 +266,12 @@ public class DeleteLogic : IDeleteLogic
                 parentInstance,
                 selectedElement);
         }
+    }
+
+    private void RemoveInstanceFromBehavior(BehaviorInstanceSave instance, BehaviorSave behavior)
+    {
+        behavior.RequiredInstances.Remove(instance);
+        _deletePluginNotifier.BehaviorInstanceDelete(behavior, instance);
     }
 
     private void HandleMixedTypeDeletion(
@@ -391,7 +396,7 @@ public class DeleteLogic : IDeleteLogic
             else if (parentBehavior != null && !behaviors.Contains(parentBehavior)
                 && instance is BehaviorInstanceSave behaviorInstance)
             {
-                parentBehavior.RequiredInstances.Remove(behaviorInstance);
+                RemoveInstanceFromBehavior(behaviorInstance, parentBehavior);
             }
         }
 

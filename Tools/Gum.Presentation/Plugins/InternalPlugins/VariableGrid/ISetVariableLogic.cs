@@ -1,5 +1,4 @@
 ﻿using Gum.DataTypes;
-using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Wireframe;
 using System;
@@ -25,12 +24,9 @@ public interface ISetVariableLogic
     /// <summary>
     /// Performs the structural refresh a committed change to <paramref name="unqualifiedMember"/>
     /// needs (tree view and/or Variables grid rebuild), or nothing when the change only affects a
-    /// value. Called once per edit by the set path, and once per batch by a multi-select edit.
+    /// value. Called once per edit by the set path, and once per element or behavior a multi-select edit changed.
     /// </summary>
-    void RefreshInResponseToVariableChange(string unqualifiedMember, ElementSave parentElement, InstanceSave? instance);
-
-    GeneralResponse PropertyValueChangedOnBehaviorInstance(string memberName, object? oldValue,
-        BehaviorSave behavior, BehaviorInstanceSave instance);
+    void RefreshInResponseToVariableChange(string unqualifiedMember, IInstanceContainer container, InstanceSave? instance);
 
     /// <summary>
     /// Sets a pre-made copy decision for the current batch of file drops. When non-null,

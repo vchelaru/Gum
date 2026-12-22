@@ -754,7 +754,7 @@ public class CopyPasteLogic : ICopyPasteLogic
                 newInstance.ParentContainer = targetElement;
                 int newIndex = -1;
 
-                object? parent;
+                object parent;
 
                 // The logic for selecting the parent is:
 
@@ -765,7 +765,7 @@ public class CopyPasteLogic : ICopyPasteLogic
                     originalParent is InstanceSave originalParentInstance && instancesToCopy.Any(item => item.Name == originalParentInstance.Name);
                 if (destination == null || shouldAttachToPastedInstance)
                 {
-                    parent = originalParent;
+                    parent = originalParent ?? targetElement;
                 }
                 else
                 {
@@ -1196,7 +1196,8 @@ public class CopyPasteLogic : ICopyPasteLogic
         return -1;
     }
 
-    object GetParentElementOrInstanceFor(InstanceSave instance,
+    // Null for a behavior's instance, which has no element.
+    object? GetParentElementOrInstanceFor(InstanceSave instance,
         Dictionary<string, string> copiedParentMap,
         List<InstanceSave> instancesToCopy)
     {
@@ -1204,7 +1205,7 @@ public class CopyPasteLogic : ICopyPasteLogic
 
         if(element == null)
         {
-            throw new InvalidOperationException($"The instance {instance} must have a valid parent (its ParentContainer must be non-null)");
+            return null;
         }
 
         // Check the copied parent map first (source of truth for copied/cut instances).

@@ -1,5 +1,6 @@
 using Gum.Commands;
 using Gum.DataTypes;
+using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.Plugins;
@@ -66,7 +67,7 @@ public class MultiSelectCommitLogicTests : BaseTestClass
         return screen;
     }
 
-    private StateReferencingInstanceMember CreateRow(ScreenSave screen, InstanceSave instance, string rootVariableName)
+    private StateReferencingInstanceMember CreateRow(ScreenSave? screen, InstanceSave instance, string rootVariableName)
     {
         return new StateReferencingInstanceMember(
             Array.Empty<Attribute>(),
@@ -75,7 +76,7 @@ public class MultiSelectCommitLogicTests : BaseTestClass
             isReadOnly: false,
             isAssignedByReference: false,
             isVariable: true,
-            screen.DefaultState,
+            screen?.DefaultState!,
             stateSaveCategory: null,
             $"{instance.Name}.{rootVariableName}",
             instance,
@@ -126,7 +127,7 @@ public class MultiSelectCommitLogicTests : BaseTestClass
         _mocker.GetMock<IUndoManager>().Verify(x => x.RequestLock(), Times.Never);
         _mocker.GetMock<IUndoManager>().Verify(x => x.RecordUndo(), Times.Never);
         _mocker.GetMock<ISetVariableLogic>().Verify(
-            x => x.RefreshInResponseToVariableChange(It.IsAny<string>(), It.IsAny<ElementSave>(), It.IsAny<InstanceSave?>()),
+            x => x.RefreshInResponseToVariableChange(It.IsAny<string>(), It.IsAny<IInstanceContainer>(), It.IsAny<InstanceSave?>()),
             Times.Never);
     }
 
@@ -147,8 +148,29 @@ public class MultiSelectCommitLogicTests : BaseTestClass
         _mocker.GetMock<ISetVariableLogic>().Verify(
             x => x.RefreshInResponseToVariableChange("BaseType", screen, screen.Instances[0]), Times.Once);
         _mocker.GetMock<ISetVariableLogic>().Verify(
-            x => x.RefreshInResponseToVariableChange(It.IsAny<string>(), It.IsAny<ElementSave>(), It.IsAny<InstanceSave?>()),
+            x => x.RefreshInResponseToVariableChange(It.IsAny<string>(), It.IsAny<IInstanceContainer>(), It.IsAny<InstanceSave?>()),
             Times.Once);
+    }
+
+    [Fact]
+    public void Attach_ShouldRefreshEachContainerOnce_WhenTheInstancesLiveInAnElementAndABehavior()
+    {
+        ScreenSave screen = CreateScreenWithTextInstances(instanceCount: 2);
+        BehaviorSave behavior = new BehaviorSave { Name = "Clickable" };
+        BehaviorInstanceSave required = new BehaviorInstanceSave { Name = "Required", BaseType = "Text" };
+        behavior.RequiredInstances.Add(required);
+        ObjectFinder.Self.GumProjectSave!.Behaviors.Add(behavior);
+        MultiSelectInstanceMember multiSelect = CreateAttachedMultiSelect(screen, "BaseType");
+        multiSelect.InstanceMembers = multiSelect.InstanceMembers.Append(CreateRow(null, required, "BaseType")).ToList();
+
+        multiSelect.SetValue("Label", SetPropertyCommitType.Full);
+
+        Mock<ISetVariableLogic> setVariableLogic = _mocker.GetMock<ISetVariableLogic>();
+        setVariableLogic.Verify(x => x.RefreshInResponseToVariableChange("BaseType", screen, screen.Instances[0]), Times.Once);
+        setVariableLogic.Verify(x => x.RefreshInResponseToVariableChange("BaseType", behavior, required), Times.Once);
+        setVariableLogic.Verify(
+            x => x.RefreshInResponseToVariableChange(It.IsAny<string>(), It.IsAny<IInstanceContainer>(), It.IsAny<InstanceSave?>()),
+            Times.Exactly(2));
     }
 
     [Fact]

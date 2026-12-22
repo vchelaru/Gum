@@ -241,7 +241,8 @@ public class FileCommands : IFileCommands
         }
     }
 
-    private HashSet<ElementSave>? _deferredAutoSaves;
+    // Elements and behaviors.
+    private HashSet<IInstanceContainer>? _deferredAutoSaves;
 
     public IDisposable BeginAutoSaveBatch()
     {
@@ -251,14 +252,14 @@ public class FileCommands : IFileCommands
             return new BatchScope(() => { });
         }
 
-        _deferredAutoSaves = new HashSet<ElementSave>();
+        _deferredAutoSaves = new HashSet<IInstanceContainer>();
         return new BatchScope(() =>
         {
-            HashSet<ElementSave> pending = _deferredAutoSaves;
+            HashSet<IInstanceContainer> pending = _deferredAutoSaves;
             _deferredAutoSaves = null;
-            foreach (ElementSave element in pending)
+            foreach (IInstanceContainer container in pending)
             {
-                TryAutoSaveElement(element);
+                TryAutoSaveObject(container);
             }
         });
     }
@@ -287,8 +288,17 @@ public class FileCommands : IFileCommands
         _unsavedChangesTracker.MarkUnsaved(behavior);
         if (_projectManager.AutoSave)
         {
+            if (_deferredAutoSaves != null)
+            {
+                _deferredAutoSaves.Add(behavior);
+                return;
+            }
             _undoManager.Value.RecordUndo();
             ForceSaveBehavior(behavior);
+        }
+        else
+        {
+            ToolLog.Write("SaveBehavior.skipped", detail: $"{behavior.Name}: Auto Save is off");
         }
     }
 
@@ -770,6 +780,7 @@ public class FileCommands : IFileCommands
     {
         if (behavior.IsSourceFileMissing)
         {
+            ToolLog.Write("SaveBehavior.skipped", detail: $"{behavior.Name}: its source file is missing");
             _dialogService.ShowMessage("Cannot save " + behavior + " because its source file is missing");
         }
         else
@@ -786,7 +797,7 @@ public class FileCommands : IFileCommands
 
             if (shouldSave)
             {
-                //PluginManager.Self.BeforeBehaviorSave(behavior);
+                using ToolLog.Scope saveLog = ToolLog.Begin("SaveBehavior", detail: behavior.Name);
 
                 // shouldSave means the project has a file name, and so a path for the behavior.
                 GumProjectSave project = _projectManager.GetLoadedProject();
@@ -832,7 +843,9 @@ public class FileCommands : IFileCommands
 
                 if (isReadOnly)
                 {
+                    ToolLog.Write("SaveBehavior.skipped", detail: $"{behavior.Name}: {fileName} is read-only");
                     _projectManager.ShowReadOnlyDialog(fileName);
+                    succeeded = false;
                 }
                 else
                 {
@@ -865,6 +878,7 @@ public class FileCommands : IFileCommands
 
                     if (succeeded == false)
                     {
+                        ToolLog.Write("SaveBehavior.failed", detail: $"{behavior.Name}: {exception?.Message}");
                         _dialogService.ShowMessage("Unknown error trying to save the file\n\n" + fileName + "\n\n" + exception?.ToString());
                         succeeded = false;
                     }

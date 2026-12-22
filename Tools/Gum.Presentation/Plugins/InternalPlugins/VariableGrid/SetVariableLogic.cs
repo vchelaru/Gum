@@ -250,6 +250,7 @@ public class SetVariableLogic : ISetVariableLogic
             }
 
             var parentElement = instanceContainer as ElementSave;
+            BehaviorSave? behavior = instanceContainer as BehaviorSave;
 
             if(response.Succeeded)
             {
@@ -260,7 +261,18 @@ public class SetVariableLogic : ISetVariableLogic
                 UndoLock? undoLock = null;
                 try
                 {
-                    if (parentElement != null && currentState != null)
+                    if (behavior != null)
+                    {
+                        if (recordUndo)
+                        {
+                            undoLock = _undoManager.RequestLock();
+                        }
+                        if (refresh && isFullCommit)
+                        {
+                            RefreshInResponseToVariableChange(unqualifiedMember, behavior, instance);
+                        }
+                    }
+                    else if (parentElement != null && currentState != null)
                     {
                         string qualifiedName = unqualifiedMember;
                         if (instance != null)
@@ -329,6 +341,11 @@ public class SetVariableLogic : ISetVariableLogic
                 {
                     _fileCommands.TryAutoSaveElement(parentElement);
                 }
+                // A rename already saved the behavior, and a refused one changed nothing.
+                if (behavior != null && unqualifiedMember != "Name")
+                {
+                    _fileCommands.TryAutoSaveBehavior(behavior);
+                }
             }
         }
         finally
@@ -342,7 +359,8 @@ public class SetVariableLogic : ISetVariableLogic
     }
 
 
-    public void RefreshInResponseToVariableChange(string unqualifiedMember, ElementSave parentElement, InstanceSave? instance)
+    /// <inheritdoc/>
+    public void RefreshInResponseToVariableChange(string unqualifiedMember, IInstanceContainer container, InstanceSave? instance)
     {
         var needsToRefreshEntireElement = VariablesRequiringRefresh.ContainsKey(unqualifiedMember);
 
@@ -351,7 +369,7 @@ public class SetVariableLogic : ISetVariableLogic
             var refreshType = VariablesRequiringRefresh[unqualifiedMember];
             if(refreshType == VariableRefreshType.FullGridRefresh)
             {
-                _guiCommands.RefreshElementTreeView(parentElement);
+                _guiCommands.RefreshElementTreeView(container);
             }
 
             if(refreshType == VariableRefreshType.FullGridValueRefresh || refreshType == VariableRefreshType.ThisVariableRefresh)
@@ -363,7 +381,7 @@ public class SetVariableLogic : ISetVariableLogic
                 _guiCommands.RefreshVariables(force: true);
             }
         }
-        else if (IsStateVariable(unqualifiedMember, parentElement, instance))
+        else if (IsStateVariable(unqualifiedMember, container as ElementSave, instance))
         {
             // Assigning a categorized state can re-route which sibling variables are
             // reference-driven, change their IsDefault status, and update their subtext.
@@ -483,11 +501,6 @@ public class SetVariableLogic : ISetVariableLogic
                     _guiCommands.PrintOutput($"BaseType assignment on \"{instance.Name}\" is not allowed - reverting to previous value");
                     _guiCommands.RefreshVariables(force: true);
                 }
-
-                if(instanceContainer != null)
-                {
-                    _fileCommands.TryAutoSaveObject(instanceContainer);
-                }
             }
             else if (typeExists && instanceContainer is ElementSave element
                 && _baseTypeChange.GetWhyCannotSetElementBaseType(element, newBaseType!) is { } whyNot)
@@ -533,6 +546,13 @@ public class SetVariableLogic : ISetVariableLogic
         {
             var innerResponse = _renameLogic.HandleRename(instanceContainer, instance, (string)oldValue!, NameChangeAction.Rename);
             toReturn.SetFrom(innerResponse);
+
+            // The rename itself announces an element's instance.
+            if (innerResponse.Succeeded && instanceContainer is BehaviorSave behavior && instance is BehaviorInstanceSave behaviorInstance)
+            {
+                _pluginManager.InstanceRename(null, instance, (string)oldValue!);
+                _pluginManager.BehaviorInstanceRename(behavior, behaviorInstance);
+            }
         }
         return toReturn;
     }
@@ -1249,23 +1269,5 @@ public class SetVariableLogic : ISetVariableLogic
 
     private static string GetQualifiedName(string variableName, InstanceSave? instance) =>
         instance != null ? instance.Name + "." + variableName : variableName;
-
-    public GeneralResponse PropertyValueChangedOnBehaviorInstance(string memberName, object? oldValue,
-        BehaviorSave behavior, BehaviorInstanceSave instance)
-    {
-        if (memberName == "Name")
-        {
-            // The grid's Name row always has the previous name.
-            string oldName = (string)oldValue!;
-            var renameResponse = _renameLogic.HandleRename(behavior, instance, oldName, NameChangeAction.Rename);
-            if (!renameResponse.Succeeded)
-            {
-                return renameResponse;
-            }
-            _pluginManager.InstanceRename(null, instance, oldName);
-            _pluginManager.BehaviorInstanceRename(behavior, instance);
-        }
-        return GeneralResponse.SuccessfulResponse;
-    }
 
 }
