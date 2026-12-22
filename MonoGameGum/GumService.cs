@@ -173,22 +173,37 @@ public partial class GumService : IGumService
     /// <summary>
     /// Gets or sets the width of the canvas, which acts as the root-most coordiante space. This value
     /// represents the "internal coordinates" which can be adjusted by Camera zoom.
+    /// Setting it resizes <see cref="Root"/>, <see cref="PopupRoot"/> and <see cref="ModalRoot"/> right away.
     /// </summary>
     public float CanvasWidth
     {
         get => GraphicalUiElement.CanvasWidth;
-        set => GraphicalUiElement.CanvasWidth = value;
+        set
+        {
+            GraphicalUiElement.CanvasWidth = value;
+            SetRootsToCanvas();
+        }
     }
 
     /// <summary>
     /// Gets or sets the height of the canvas, which acts as the root-most coordiante space. This value
     /// represents the "internal coordinates" which can be adjusted by Camera zoom.
+    /// Setting it resizes <see cref="Root"/>, <see cref="PopupRoot"/> and <see cref="ModalRoot"/> right away.
     /// </summary>
     public float CanvasHeight
     {
         get => GraphicalUiElement.CanvasHeight;
-        set => GraphicalUiElement.CanvasHeight = value;
+        set
+        {
+            GraphicalUiElement.CanvasHeight = value;
+            SetRootsToCanvas();
+        }
     }
+
+    // Update also does this, but a canvas change made after Update would otherwise be drawn with the
+    // roots at the old size for a frame (#9445).
+    private void SetRootsToCanvas() =>
+        Gum.Forms.FormsUtilities.SetRootsToCanvas(_root, PopupRoot, ModalRoot);
 
     // Composed rather than owned inline so GumServiceSkiaBase (issue #4452) shares the same policy
     // state/math instead of a second copy. GetWindowSize is the platform partial's own method group.
@@ -198,9 +213,9 @@ public partial class GumService : IGumService
         (zoom, canvasWidth, canvasHeight) =>
         {
             SystemManagers.Renderer.Camera.Zoom = zoom;
+            // The setters size Root, PopupRoot and ModalRoot to the new canvas.
             CanvasWidth = canvasWidth;
             CanvasHeight = canvasHeight;
-            Root.UpdateLayout();
         });
 
     /// <summary>

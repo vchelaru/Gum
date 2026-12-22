@@ -86,7 +86,7 @@ partial class ComboBox : global::Gum.Forms.Controls.ComboBox
                 }
                 else
                 {
-                    var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "ComboBoxCategory");
+                    var category = global::Gum.DataTypes.ElementSaveExtensionMethods.GetStateSaveCategoryRecursively((global::Gum.DataTypes.ElementSave)this.Visual.Tag, @"ComboBoxCategory");
                     foreach (var state in category.States)
                     {
                         if (state.Name == stateName)

@@ -64,7 +64,7 @@ partial class PasswordBoxRuntime : ContainerRuntime
                 }
                 else
                 {
-                    var category = ((global::Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "PasswordBoxCategory");
+                    var category = global::Gum.DataTypes.ElementSaveExtensionMethods.GetStateSaveCategoryRecursively((global::Gum.DataTypes.ElementSave)this.Tag, @"PasswordBoxCategory");
                     foreach (var state in category.States)
                     {
                         if (state.Name == stateName)

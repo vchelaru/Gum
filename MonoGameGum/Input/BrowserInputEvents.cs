@@ -62,6 +62,19 @@ public sealed partial class BrowserInputEvents
 #endif
     }
 
+    /// <summary>Stops delivering key events to <paramref name="keyboard"/> if it is the one receiving them.</summary>
+    /// <returns>True if it was receiving them.</returns>
+    internal bool DetachKeyboard(Keyboard keyboard)
+    {
+        if (_keyboard != keyboard)
+        {
+            return false;
+        }
+
+        _keyboard = null;
+        return true;
+    }
+
     /// <summary>Stops delivering events to any cursor or keyboard.</summary>
     internal void Detach()
     {
