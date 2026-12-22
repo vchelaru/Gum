@@ -51,7 +51,7 @@ Program.cs
   ├── CodegenCommand  → ProjectLoader → HeadlessErrorChecker (gates) → HeadlessCodeGenerationService
   ├── CodegenInitCommand → CodeGenerationAutoSetupService
   ├── FontsCommand    → ProjectLoader → HeadlessFontGenerationService (Windows-gated)
-  ├── ScreenshotCommand → MonoGame/Raylib/SkiaGumScreenshotService (Gum.ProjectServices.MonoGame/.Raylib/.SkiaGum); shared request steps (ResolveSize, FindElement, PrepareOutputPath) live on ScreenshotRequest
+  ├── ScreenshotCommand → MonoGame/Raylib/SkiaGumScreenshotService (Gum.ProjectServices.MonoGame/.Raylib/.SkiaGum); shared request steps (ResolveSize, FindElement, PrepareOutputPath) live on ElementRenderRequest, the base of ScreenshotRequest and SvgExportRequest
   └── SvgCommand      → SkiaGumSvgExportService (Gum.ProjectServices.SkiaGum)
 ```
 

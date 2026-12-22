@@ -35,11 +35,11 @@ public static class SvgCommand
 
         Option<int?> widthOption = new Option<int?>(
             "--width",
-            "Width of the output SVG in pixels. Defaults to the project canvas width.");
+            "Width of the output SVG in pixels. Defaults to the project canvas width, or to a component's own size when neither --width nor --height is set.");
 
         Option<int?> heightOption = new Option<int?>(
             "--height",
-            "Height of the output SVG in pixels. Defaults to the project canvas height.");
+            "Height of the output SVG in pixels. Defaults to the project canvas height, or to a component's own size when neither --width nor --height is set.");
 
         Command command = new Command("svg", "Render a Gum Screen or Component to an SVG file.")
         {
