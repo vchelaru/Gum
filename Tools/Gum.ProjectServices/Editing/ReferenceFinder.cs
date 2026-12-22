@@ -139,43 +139,12 @@ public class ReferenceFinder : IReferenceFinder
             }
         }
 
-        // Parent variable references in other elements that point to this instance by name.
-        // This must run unconditionally — a Parent variable can reference any child instance
-        // directly, not only via DefaultChildContainer.
-        {
-            var elementsReferencing = ObjectFinder.Self.GetElementsReferencing(containerElement);
-            foreach (var otherElement in elementsReferencing)
-            {
-                foreach (var state in otherElement.AllStates)
-                {
-                    foreach (var variable in state.Variables)
-                    {
-                        if (variable.GetRootName() == "Parent" && variable.Value is string value && value.Contains("."))
-                        {
-                            var dotIndex = value.IndexOf(".");
-                            var valueBeforeDot = value.Substring(0, dotIndex);
-                            var valueAfterDot = value.Substring(dotIndex + 1);
-
-                            if (valueAfterDot == oldName)
-                            {
-                                var parentInstance = otherElement.GetInstance(valueBeforeDot);
-                                // A Parent can name an instance that no longer exists.
-                                var parentInstanceElement = parentInstance == null ? null : ObjectFinder.Self.GetElementSave(parentInstance);
-                                if (parentInstance != null && parentInstanceElement == containerElement)
-                                {
-                                    changes.ParentVariablesInOtherElements.Add((otherElement, variable));
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
         // VariableReferences entries in the container element and inheriting elements that
         // reference the instance name on the left or right side of the assignment
         var relevantElements = new List<ElementSave> { containerElement };
         relevantElements.AddRange(ObjectFinder.Self.GetElementsInheritingFrom(containerElement));
+
+        CollectPathReferences(new HashSet<ElementSave>(relevantElements), oldName, changes);
 
         foreach (var element in relevantElements)
         {
@@ -279,6 +248,104 @@ public class ReferenceFinder : IReferenceFinder
         }
 
         return changes;
+    }
+
+    /// <summary>
+    /// Finds the variables anywhere in the project that reach the instance through a chain of instances: a stored
+    /// value such as Outer1.Inner.Pic.X, and a Parent value such as MyDialog.Body. A path names the instance when a
+    /// segment after the first is its name and the segments before it resolve to an element that defines or inherits
+    /// it. The first segment is the element's own instance, which the container and its inheriting elements rename
+    /// themselves.
+    /// </summary>
+    private void CollectPathReferences(HashSet<ElementSave> elementsWithInstance, string oldName, InstanceReferences changes)
+    {
+        if (_projectProvider.GumProjectSave is not { } project)
+        {
+            return;
+        }
+
+        foreach (ElementSave element in project.AllElements)
+        {
+            foreach (StateSave state in element.AllStates)
+            {
+                foreach (VariableSave variable in state.Variables)
+                {
+                    // The last segment of a name is the variable, so it cannot be the instance.
+                    string[] nameSegments = variable.Name.Split('.');
+                    int nameIndex = FindSegmentNamingInstance(element, nameSegments, nameSegments.Length - 1, elementsWithInstance, oldName);
+                    if (nameIndex >= 0)
+                    {
+                        changes.PathReferences.Add(new InstancePathReference(element, state, variable, nameIndex, IsInValue: false));
+                    }
+
+                    if (variable.GetRootName() == "Parent" && variable.Value is string value)
+                    {
+                        string[] valueSegments = value.Split('.');
+                        int valueIndex = FindSegmentNamingInstance(element, valueSegments, valueSegments.Length, elementsWithInstance, oldName);
+                        if (valueIndex >= 0)
+                        {
+                            changes.PathReferences.Add(new InstancePathReference(element, state, variable, valueIndex, IsInValue: true));
+                            changes.ParentVariablesInOtherElements.Add((element, variable));
+                        }
+                    }
+                }
+
+                foreach (VariableListSave variableList in state.VariableLists)
+                {
+                    if (variableList.GetRootName() != "VariableReferences") continue;
+
+                    for (int i = 0; i < variableList.ValueAsIList.Count; i++)
+                    {
+                        if (variableList.ValueAsIList[i] is not string line || line.StartsWith("//") || !line.Contains("="))
+                        {
+                            continue;
+                        }
+
+                        string rightSide = DesignTokenReferences.RemoveStatePrefix(line.Substring(line.IndexOf("=") + 1).Trim(), out _);
+                        // The path is the leading identifier chain; an expression may follow it.
+                        int pathLength = 0;
+                        while (pathLength < rightSide.Length &&
+                            (char.IsLetterOrDigit(rightSide[pathLength]) || rightSide[pathLength] == '_' || rightSide[pathLength] == '.'))
+                        {
+                            pathLength++;
+                        }
+                        string[] segments = rightSide.Substring(0, pathLength).Split('.');
+                        int segmentIndex = FindSegmentNamingInstance(element, segments, segments.Length - 1, elementsWithInstance, oldName);
+                        if (segmentIndex >= 0)
+                        {
+                            changes.VariableReferenceChanges.Add(new VariableReferenceChange
+                            {
+                                Container = element,
+                                VariableReferenceList = variableList,
+                                LineIndex = i,
+                                ChangedSide = SideOfEquals.Right,
+                                RightSegmentIndex = segmentIndex
+                            });
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// The index of the first segment, from 1 up to <paramref name="segmentCount"/>, that is <paramref name="oldName"/>
+    /// on an element in <paramref name="elementsWithInstance"/>, or -1. Segments resolve one instance at a time, the way
+    /// <see cref="ObjectFinder.GetInstanceRecursively"/> does.
+    /// </summary>
+    private static int FindSegmentNamingInstance(ElementSave element, string[] segments, int segmentCount, HashSet<ElementSave> elementsWithInstance, string oldName)
+    {
+        ElementSave? current = element;
+        for (int i = 0; i < segmentCount - 1 && current != null; i++)
+        {
+            InstanceSave? instance = current.Instances.FirstOrDefault(item => item.Name == segments[i]);
+            current = instance == null ? null : ObjectFinder.Self.GetElementSave(instance);
+            if (current != null && segments[i + 1] == oldName && elementsWithInstance.Contains(current))
+            {
+                return i + 1;
+            }
+        }
+        return -1;
     }
 
     public BehaviorReferences GetReferencesToBehavior(BehaviorSave behavior, string oldName)

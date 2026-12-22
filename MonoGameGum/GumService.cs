@@ -382,13 +382,15 @@ public partial class GumService : IGumService
     /// <summary>
     /// Stops all layout until <see cref="ResumeLayout"/> is called. Changes made in between record the
     /// elements whose layout was skipped instead of laying them out, so a batch of changes is laid out once.
-    /// This is the recommended way to batch layout changes.
+    /// This is the recommended way to batch layout changes. If a <see cref="ResumeLayout"/> is missed, layout
+    /// stays off until <see cref="GraphicalUiElement.IsAllLayoutSuspended"/> is set to false.
     /// </summary>
     public void SuspendLayout() => GraphicalUiElement.SuspendAllLayout();
 
     /// <summary>
     /// Ends a <see cref="SuspendLayout"/> and lays out the elements whose layout was skipped while it was
     /// suspended, wherever they are, parents first. Elements that did not change are not laid out.
+    /// If layout was already suspended before that call, it stays suspended and nothing is laid out yet.
     /// </summary>
     public void ResumeLayout() => GraphicalUiElement.ResumeAllLayout();
 

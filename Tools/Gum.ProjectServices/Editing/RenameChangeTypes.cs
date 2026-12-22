@@ -56,6 +56,11 @@ public class VariableReferenceChange
     public required VariableListSave VariableReferenceList;
     public int LineIndex;
     public SideOfEquals ChangedSide;
+    /// <summary>
+    /// For a right side that reaches the instance through other instances (Outer1.Inner.Pic.X), the position of the
+    /// instance's name among the dotted segments of the right side; null for other matches.
+    /// </summary>
+    public int? RightSegmentIndex;
 }
 
 public class VariableChangeResponse
