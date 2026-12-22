@@ -94,7 +94,7 @@ public class UndoStepsSpanningHistoriesTests : RealUndoManagerTestBase
             UndoManager.RecordBehaviorState(behavior);
             foreach (ComponentSave component in changed)
             {
-                component.DefaultState.SetValue("X", 10f, "float");
+                component.GetDefaultStateOrThrow().SetValue("X", 10f, "float");
             }
             behavior.Categories.Add(new StateSaveCategory { Name = "Look" });
         }
