@@ -1183,6 +1183,30 @@ public class HeadlessFontGenerationServiceTests : BaseTestClass
     }
 
     [Fact]
+    public void CreateFontIfNecessary_ShouldRetryAtOnce_WhenTheMissingFontFileWasAdded()
+    {
+        ControllableFontFileGenerator generator = new() { ShouldFail = true };
+        HeadlessFontGenerationService service = new(generator);
+        string fontFile = Path.Combine(Path.GetTempPath(), $"GumAddedFont_{Guid.NewGuid():N}.ttf");
+        BmfcSave bmfcSave = new() { FontName = "Added", FontFile = fontFile, FontSize = 14 };
+        try
+        {
+            service.CreateFontIfNecessary(bmfcSave, projectDirectory: "/tmp/test/", autoSizeFontOutputs: false);
+            service.CreateFontIfNecessary(bmfcSave, projectDirectory: "/tmp/test/", autoSizeFontOutputs: false);
+            generator.GenerateFontCallCount.ShouldBe(1);
+
+            File.WriteAllText(fontFile, "");
+            service.CreateFontIfNecessary(bmfcSave, projectDirectory: "/tmp/test/", autoSizeFontOutputs: false);
+
+            generator.GenerateFontCallCount.ShouldBe(2);
+        }
+        finally
+        {
+            File.Delete(fontFile);
+        }
+    }
+
+    [Fact]
     public void CreateFontIfNecessary_ShouldTryAFontThatFailedInAnotherProject()
     {
         ControllableFontFileGenerator generator = new() { ShouldFail = true };

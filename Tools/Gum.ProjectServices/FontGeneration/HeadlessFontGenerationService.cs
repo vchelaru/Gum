@@ -47,12 +47,12 @@ public class HeadlessFontGenerationService : IHeadlessFontGenerationService
     /// font file is allowed to retry for real. Without
     /// this, a single bad font reference (missing file, unresolvable system font) turns into a
     /// full generation attempt — and exception/log line — per state/instance that references it
-    /// (#4254). A cooldown rather than a session-sticky cache lets an external fix (e.g. installing
+    /// (#4254). A font whose font file was added or changed since is tried again at once. A cooldown rather than a session-sticky cache lets an external fix (e.g. installing
     /// a missing font) self-heal without requiring a project reload.
     /// </summary>
     internal static readonly TimeSpan FailureCooldown = TimeSpan.FromSeconds(30);
 
-    private readonly ConcurrentDictionary<string, DateTime> _recentFailures = new();
+    private readonly ConcurrentDictionary<string, (DateTime FailedAt, DateTime FontFileWritten)> _recentFailures = new();
 
     /// <summary>
     /// Generations currently running, keyed by the target .fnt path. A second request for a file
@@ -519,8 +519,9 @@ public class HeadlessFontGenerationService : IHeadlessFontGenerationService
         // The full path: the same font can work in another project.
         string cacheKey = GetFilePath(bmfcSave, destinationDirectory: null, projectDirectory).FullPath;
 
-        if (!force && _recentFailures.TryGetValue(cacheKey, out DateTime failedAt)
-            && UtcNow - failedAt < FailureCooldown)
+        if (!force && _recentFailures.TryGetValue(cacheKey, out (DateTime FailedAt, DateTime FontFileWritten) failure)
+            && UtcNow - failure.FailedAt < FailureCooldown
+            && GetFontFileWriteTime(bmfcSave) == failure.FontFileWritten)
         {
             return new OptionallyAttemptedGeneralResponse
             {
@@ -542,7 +543,7 @@ public class HeadlessFontGenerationService : IHeadlessFontGenerationService
 
         if (response.Succeeded == false)
         {
-            _recentFailures[cacheKey] = UtcNow;
+            _recentFailures[cacheKey] = (UtcNow, GetFontFileWriteTime(bmfcSave));
 
             string prefix = "Error creating font " + bmfcSave.FontName + " size " + bmfcSave.FontSize + ". ";
 
@@ -562,6 +563,10 @@ public class HeadlessFontGenerationService : IHeadlessFontGenerationService
 
         return response;
     }
+
+    // The same value for an installed font, and one fixed value for a missing file.
+    private static DateTime GetFontFileWriteTime(BmfcSave bmfcSave) =>
+        string.IsNullOrEmpty(bmfcSave.FontFile) ? default : File.GetLastWriteTimeUtc(bmfcSave.FontFile);
 
     private async Task<OptionallyAttemptedGeneralResponse> CreateBitmapFontFilesIfNecessaryAsync(BmfcSave bmfcSave,
         bool force, bool forceMonoSpacedNumber, bool showSpinner, bool createTask,
