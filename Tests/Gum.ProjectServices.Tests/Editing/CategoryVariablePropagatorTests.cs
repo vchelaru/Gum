@@ -62,6 +62,7 @@ public class CategoryVariablePropagatorTests : BaseTestClass
         {
             root.DefaultState!.SetValue(channel, 0, "int");
         }
+        root.DefaultState!.SetValue("X", 10f, "float");
         ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud", "Root");
         EditingTestProject.AddInstance(hud, "Box", "Root");
         (linesAreInherited ? root : hud).DefaultState!.VariableLists.Add(
