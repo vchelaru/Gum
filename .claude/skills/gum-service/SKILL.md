@@ -77,7 +77,7 @@ Both stay supported long term. `GumService` is strongly typed and the more conve
 
 ## Batching Layout
 
-`SuspendLayout()` / `ResumeLayout()` (on `GumService` and as `IGumService` default members) are the documented way to batch a layout change. They forward to `GraphicalUiElement.SuspendAllLayout` / `ResumeAllLayout` (`GumRuntime/GraphicalUiElement.Suspension.cs`), the same recording that `RunWithAllLayoutSuspended` uses: resume lays out only the elements recorded while suspended. There is no nesting count; an inner `ResumeLayout` flushes.
+`SuspendLayout()` / `ResumeLayout()` (on `GumService` and as `IGumService` default members) are the documented way to batch a layout change. They forward to `GraphicalUiElement.SuspendAllLayout` / `ResumeAllLayout` (`GumRuntime/GraphicalUiElement.Suspension.cs`), the same recording that `RunWithAllLayoutSuspended` uses: resume lays out only the elements recorded while suspended. Each suspend remembers whether layout was already suspended and its resume restores that, so an inner pair (or a pair inside a raw `IsAllLayoutSuspended = true`) flushes nothing and leaves the outer suspension on. The per-element `SuspendLayout`/`ResumeLayout` does not nest: any resume ends the element's suspension.
 
 ## Multiple GumService Instances
 
