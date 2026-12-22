@@ -1316,23 +1316,22 @@ public class VariableGridEntry
         if (element!.VariablesHiddenFromInstances.Contains(rootVariableName))
         {
             actions.Add(new VariableContextMenuAction("Show on Instances", () =>
-            {
-                using var undoLock = _undoManager.RequestLock();
-                element.VariablesHiddenFromInstances.Remove(rootVariableName);
-                _fileCommands.TryAutoSaveCurrentElement();
-                _guiCommands.RefreshVariables(force: true);
-            }, ContextMenuIconKeys.Show));
+                ChangeHiddenVariables(element, hidden => hidden.Remove(rootVariableName)), ContextMenuIconKeys.Show));
         }
         else
         {
             actions.Add(new VariableContextMenuAction("Hide from Instances", () =>
-            {
-                using var undoLock = _undoManager.RequestLock();
-                element.VariablesHiddenFromInstances.Add(rootVariableName);
-                _fileCommands.TryAutoSaveCurrentElement();
-                _guiCommands.RefreshVariables(force: true);
-            }, ContextMenuIconKeys.Hide));
+                ChangeHiddenVariables(element, hidden => hidden.Add(rootVariableName)), ContextMenuIconKeys.Hide));
         }
+    }
+
+    private void ChangeHiddenVariables(ElementSave element, Action<List<string>> change)
+    {
+        using var undoLock = _undoManager.RequestLock();
+        change(element.VariablesHiddenFromInstances);
+        _fileCommands.TryAutoSaveCurrentElement();
+        _guiCommands.RefreshVariables(force: true);
+        _pluginManager.VariablesHiddenFromInstancesChanged(element);
     }
 
     #endregion

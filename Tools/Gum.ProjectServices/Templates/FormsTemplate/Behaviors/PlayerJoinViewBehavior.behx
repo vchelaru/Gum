@@ -12,5 +12,4 @@
     </InstanceSave>
   </RequiredInstances>
   <RequiredAnimations />
-  <DefaultImplementation>Controls/PlayerJoinView</DefaultImplementation>
 </BehaviorSave>

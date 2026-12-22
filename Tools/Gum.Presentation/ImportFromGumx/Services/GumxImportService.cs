@@ -37,6 +37,7 @@ public class GumxImportService : IGumxImportService
     private readonly Dictionary<string, ElementSave> _importedClones = new(StringComparer.OrdinalIgnoreCase);
     private readonly IProjectState _projectState;
     private readonly IFileCommands _fileCommands;
+    private readonly IProjectManager _projectManager;
     private readonly IGumxSourceService _sourceService;
     private readonly IImportVersionGate _versionGate;
     private readonly IFileWatchIgnoreList _fileWatch;
@@ -52,6 +53,7 @@ public class GumxImportService : IGumxImportService
         IFileCommands fileCommands,
         IGumxSourceService sourceService,
         IImportVersionGate versionGate,
+        IProjectManager projectManager,
         IFileWatchIgnoreList fileWatch,
         IFileWatchManager? fileWatchManager = null)
     {
@@ -62,6 +64,7 @@ public class GumxImportService : IGumxImportService
         _fileCommands = fileCommands;
         _sourceService = sourceService;
         _versionGate = versionGate;
+        _projectManager = projectManager;
     }
 
     /// <inheritdoc/>
@@ -150,13 +153,20 @@ public class GumxImportService : IGumxImportService
         string projectDir = _projectState.ProjectDirectory
             ?? throw new InvalidOperationException("No project is loaded");
 
+        // The import compares with, writes and reopens the project's files, so what is only in memory is saved first.
+        if (!_fileCommands.SaveUnsavedChangesBefore("Import from .gumx"))
+        {
+            result.WasCanceled = true;
+            return result;
+        }
+
         var nameMap = BuildNameMap(selections, destinationSubfolder);
         var qualifiedNameMap = BuildQualifiedNameMap(selections, destinationSubfolder);
 
         // Conflicts are file-level: a destination element file already exists at the same path.
         // The set of names is needed downstream regardless of resolution so writers can decide
-        // whether to skip the file write (Skip) or skip the IImportLogic registration (Overwrite,
-        // since the element is already known in-memory and will refresh on the post-import reload).
+        // whether to skip the file write (Skip) or write it themselves (Overwrite). An overwritten element
+        // the project already lists is not registered again: it refreshes on the post-import reload.
         // A destination file whose content already equals what would be written is not a conflict:
         // it is left alone, so re-importing an unchanged source stays a no-op.
         ExternalAssetPlan externalPlan = ExternalAssetPlan.Build(
@@ -176,8 +186,13 @@ public class GumxImportService : IGumxImportService
         var conflictNameSet = new HashSet<string>(conflicts, StringComparer.Ordinal);
         selections = selections.WithoutUnchanged(unchanged);
 
+        // The items the import got to. A failure stops it before the rest.
+        HashSet<object> reached = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        Exception? failure = null;
         try
         {
+            // The project is reopened from disk below, so everything the import saves is written whatever the Auto Save setting.
+            using IDisposable importSaves = _projectManager.ForceAutoSave();
             beforeImport?.Invoke();
 
             // Pre-fetch all assets for all candidate elements in parallel, so we can gate each
@@ -273,83 +288,104 @@ public class GumxImportService : IGumxImportService
                 }
             }
 
-            // 1. Standards (always overwritten by design — see GumxImportServiceTests on standards)
-            foreach (var standard in selections.Standards.Where(s => !skippedElements.Contains(s)))
-            {
-                string? failure = await WriteAndImportStandardAsync(standard, source, sourceBase, projectDir, result, externalPlan);
-                if (failure != null) result.AddSkipped("Standards/" + standard.Name, failure);
-            }
-
-            // 2. Transitive components — topological order (already sorted by GumxDependencyResolver)
-            foreach (var component in selections.TransitiveComponents.Where(c => !skippedElements.Contains(c)))
-            {
-                if (!ImportComponentInMemory(component, projectDir, nameMap, qualifiedNameMap, conflictNameSet, conflictResolution, result, externalPlan))
-                    result.AddSkipped(component.Name, ProjectRefusedReason);
-            }
-
-            // 3. Behaviors
             List<BehaviorSave> importedBehaviors = new();
-            foreach (var behavior in selections.Behaviors.Where(b => !b.IsSourceFileMissing))
+            try
             {
-                List<string> missingBehaviorAssets = CollectOutsideBehaviorAssetPaths(new[] { behavior }, sourceBase)
-                    .Where(p => assetCache.TryGetValue(p, out var b) && b == null).ToList();
-                if (missingBehaviorAssets.Count > 0)
+                // 1. Standards (always overwritten by design — see GumxImportServiceTests on standards)
+                foreach (var standard in selections.Standards.Where(s => !skippedElements.Contains(s)))
                 {
-                    result.AddSkipped("Behaviors/" + behavior.Name, "file(s) it uses not found: " + string.Join(", ", missingBehaviorAssets));
-                    continue;
+                    string? skipReason = await WriteAndImportStandardAsync(standard, source, sourceBase, projectDir, result, externalPlan);
+                    if (skipReason != null) result.AddSkipped("Standards/" + standard.Name, skipReason);
+                    reached.Add(standard);
                 }
-                importedBehaviors.Add(behavior);
-                string? failure = await WriteAndImportBehaviorAsync(behavior, source, sourceBase, projectDir, conflictNameSet, conflictResolution, result, externalPlan);
-                if (failure != null) result.AddSkipped("Behaviors/" + behavior.Name, failure);
+
+                // 2. Transitive components — topological order (already sorted by GumxDependencyResolver)
+                foreach (var component in selections.TransitiveComponents.Where(c => !skippedElements.Contains(c)))
+                {
+                    if (!ImportComponentInMemory(component, projectDir, nameMap, qualifiedNameMap, conflictNameSet, conflictResolution, result, externalPlan))
+                        result.AddSkipped(component.Name, ProjectRefusedReason);
+                    reached.Add(component);
+                }
+
+                // 3. Behaviors
+                foreach (var behavior in selections.Behaviors.Where(b => !b.IsSourceFileMissing))
+                {
+                    List<string> missingBehaviorAssets = CollectOutsideBehaviorAssetPaths(new[] { behavior }, sourceBase)
+                        .Where(p => assetCache.TryGetValue(p, out var b) && b == null).ToList();
+                    if (missingBehaviorAssets.Count > 0)
+                    {
+                        result.AddSkipped("Behaviors/" + behavior.Name, "file(s) it uses not found: " + string.Join(", ", missingBehaviorAssets));
+                        continue;
+                    }
+                    string? skipReason = await WriteAndImportBehaviorAsync(behavior, source, sourceBase, projectDir, nameMap, conflictNameSet, conflictResolution, result, externalPlan);
+                    if (skipReason != null) result.AddSkipped("Behaviors/" + behavior.Name, skipReason);
+                    importedBehaviors.Add(behavior);
+                    reached.Add(behavior);
+                }
+
+                // 4. Direct components
+                foreach (var component in selections.DirectComponents.Where(c => !skippedElements.Contains(c)))
+                {
+                    if (!ImportComponentInMemory(component, projectDir, nameMap, qualifiedNameMap, conflictNameSet, conflictResolution, result, externalPlan))
+                        result.AddSkipped(component.Name, ProjectRefusedReason);
+                    reached.Add(component);
+                }
+
+                // 5. Screens
+                foreach (var screen in selections.DirectScreens.Where(s => !skippedElements.Contains(s)))
+                {
+                    if (!ImportScreenInMemory(screen, projectDir, nameMap, qualifiedNameMap, conflictNameSet, conflictResolution, result, externalPlan))
+                        result.AddSkipped(screen.Name, ProjectRefusedReason);
+                    reached.Add(screen);
+                }
             }
-
-            // 4. Direct components
-            foreach (var component in selections.DirectComponents.Where(c => !skippedElements.Contains(c)))
+            catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                if (!ImportComponentInMemory(component, projectDir, nameMap, qualifiedNameMap, conflictNameSet, conflictResolution, result, externalPlan))
-                    result.AddSkipped(component.Name, ProjectRefusedReason);
+                // What was imported before it still gets its files, and is saved and reopened below.
+                failure = exception;
             }
+            result.WrittenFiles.AddRange(result.RegisteredFiles.Where(File.Exists).Except(result.WrittenFiles).ToList());
 
-            // 5. Screens
-            foreach (var screen in selections.DirectScreens.Where(s => !skippedElements.Contains(s)))
+            try
             {
-                if (!ImportScreenInMemory(screen, projectDir, nameMap, qualifiedNameMap, conflictNameSet, conflictResolution, result, externalPlan))
-                    result.AddSkipped(screen.Name, ProjectRefusedReason);
-            }
+                // 6. Write pre-fetched asset files to disk for imported elements
+                var importedElements = allCandidateElements.Where(reached.Contains);
+                List<string> importedAssetPaths = CollectReferencedAssetPaths(importedElements)
+                    .Concat(CollectOutsideBehaviorAssetPaths(importedBehaviors, sourceBase))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                await CopyCachedAssetsAsync(importedAssetPaths, assetCache, projectDir, result, externalPlan);
+                await CopyChainTexturesAsync(importedAssetPaths, chainTextures, projectDir, result, externalPlan);
 
-            // 6. Write pre-fetched asset files to disk for imported elements
-            var importedElements = allCandidateElements.Where(e => !skippedElements.Contains(e));
-            List<string> importedAssetPaths = CollectReferencedAssetPaths(importedElements)
-                .Concat(CollectOutsideBehaviorAssetPaths(importedBehaviors, sourceBase))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
-            await CopyCachedAssetsAsync(importedAssetPaths, assetCache, projectDir, result, externalPlan);
-            await CopyChainTexturesAsync(importedAssetPaths, chainTextures, projectDir, result, externalPlan);
-
-            // 7. Copy sibling .ganx (state animation) files for each imported element. A conflicting
-            // element left alone by Skip keeps its own animations too.
-            var allComponents = selections.TransitiveComponents.Cast<ElementSave>()
-                .Concat(selections.DirectComponents)
-                .Where(IsWritten);
-            await CopyGanxFilesAsync(source.UsesExplicitAnimationFileReferences, allComponents, "Components", nameMap, sourceBase, projectDir, result);
-            await CopyGanxFilesAsync(source.UsesExplicitAnimationFileReferences,
-                selections.DirectScreens.Cast<ElementSave>().Where(IsWritten),
-                "Screens", nameMap, sourceBase, projectDir, result);
-            // A standard's animations are replaced whole along with its element file (#5238, #5340),
-            // including by none when the source has none. Standards are never renamed, so no name map.
-            if (replaceStandardAnimations)
-            {
+                // 7. Copy sibling .ganx (state animation) files for each imported element. A conflicting
+                // element left alone by Skip keeps its own animations too.
+                var allComponents = selections.TransitiveComponents.Cast<ElementSave>()
+                    .Concat(selections.DirectComponents)
+                    .Where(c => reached.Contains(c) && IsWritten(c));
+                await CopyGanxFilesAsync(source.UsesExplicitAnimationFileReferences, allComponents, "Components", nameMap, sourceBase, projectDir, result);
                 await CopyGanxFilesAsync(source.UsesExplicitAnimationFileReferences,
-                    selections.Standards.Cast<ElementSave>().Where(s => !skippedElements.Contains(s)),
-                    "Standards", new Dictionary<string, string>(), sourceBase, projectDir, result,
-                    removeWhenSourceHasNone: true);
-            }
+                    selections.DirectScreens.Cast<ElementSave>().Where(s => reached.Contains(s) && IsWritten(s)),
+                    "Screens", nameMap, sourceBase, projectDir, result);
+                // A standard's animations are replaced whole along with its element file (#5238, #5340),
+                // including by none when the source has none. Standards are never renamed, so no name map.
+                if (replaceStandardAnimations)
+                {
+                    await CopyGanxFilesAsync(source.UsesExplicitAnimationFileReferences,
+                        selections.Standards.Cast<ElementSave>().Where(reached.Contains),
+                        "Standards", new Dictionary<string, string>(), sourceBase, projectDir, result,
+                        removeWhenSourceHasNone: true);
+                }
 
-            // 8. The source's design token files that written elements read are listed in the destination (#8975).
-            if (_projectState.GumProjectSave is { } destinationProject)
+                // 8. The source's design token files that written elements read are listed in the destination (#8975).
+                if (_projectState.GumProjectSave is { } destinationProject)
+                {
+                    DesignTokenFileImport.AddUsedTokenFiles(allCandidateElements.Where(e => reached.Contains(e) && IsWritten(e)), source, sourceBase,
+                        destinationProject, projectDir, result);
+                }
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                DesignTokenFileImport.AddUsedTokenFiles(allCandidateElements.Where(IsWritten), source, sourceBase,
-                    destinationProject, projectDir, result);
+                failure ??= exception;
             }
 
             // 9. Save project then reload (standards take effect only after reload)
@@ -357,7 +393,6 @@ public class GumxImportService : IGumxImportService
             bool wasSaved = _fileCommands.TryAutoSaveProject();
             // Saving the registered elements is the project's job, and a failed write there only shows
             // a dialog. With autosave on (wasSaved), a registered file that is not on disk failed.
-            result.WrittenFiles.AddRange(result.RegisteredFiles.Where(File.Exists));
             List<string> notWritten = result.RegisteredFiles.Where(file => !File.Exists(file)).ToList();
             if (wasSaved && notWritten.Count > 0)
             {
@@ -365,38 +400,44 @@ public class GumxImportService : IGumxImportService
                     "these could not be written, so the saved project lists them without a file: "
                     + string.Join(", ", notWritten.Select(Path.GetFileName)));
             }
-            if (wasSaved && fileName is not null)
+            if (fileName is not null)
             {
                 await _fileCommands.LoadProjectAsync(fileName);
             }
-            else
-            {
-                result.NeedsManualSave = true;
-            }
 
-            // Without the reload, an overwritten element is still the old one in memory, so nothing can be compared to it.
-            if (!result.NeedsManualSave || conflictResolution != ConflictResolution.Overwrite)
-            {
-                SyncExposedNames();
-            }
-
+            SyncExposedNames();
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             // The import writes in place (the project's own save and the registration of each
             // element are not stageable), so a failure leaves the files written so far.
-            throw new ImportFailedException(exception, result.WrittenFiles);
+            failure ??= exception;
         }
         finally
         {
             // Elements registered, files written and Standards or fonts changed by the import may name files the
-            // File Watch's kept set does not list. A reload tells it too, but Auto Save off and a failed import
-            // skip that, and neither fires an event of its own for what the import wrote.
+            // File Watch's kept set does not list. A reload tells it too, but a failed import skips that, and fires no
+            // event of its own for what it wrote.
             _fileWatchManager?.InvalidateReferencedFiles();
         }
 
+        if (failure != null)
+        {
+            throw new ImportFailedException(failure, result.WrittenFiles, DescribeNotImported(selections, reached, result));
+        }
         return result;
     }
+
+    // The selected items a failed import did not bring in, named the way skipped ones are.
+    private static List<string> DescribeNotImported(ImportSelections selections, HashSet<object> reached, ImportResult result) =>
+        selections.Standards.Select(standard => (Item: (object)standard, Name: "Standards/" + standard.Name))
+            .Concat(selections.TransitiveComponents.Select(component => (Item: (object)component, Name: component.Name)))
+            .Concat(selections.Behaviors.Select(behavior => (Item: (object)behavior, Name: "Behaviors/" + behavior.Name)))
+            .Concat(selections.DirectComponents.Select(component => (Item: (object)component, Name: component.Name)))
+            .Concat(selections.DirectScreens.Select(screen => (Item: (object)screen, Name: screen.Name)))
+            .Where(entry => !reached.Contains(entry.Item) || result.SkippedElements.Contains(entry.Name))
+            .Select(entry => entry.Name)
+            .ToList();
 
     /// <summary>
     /// Scans all states of each element for VariableSave entries whose value looks like
@@ -724,6 +765,10 @@ public class GumxImportService : IGumxImportService
         _importedClones[clone.Subfolder + "/" + clone.Name] = clone;
     }
 
+    // Whether this import wrote another version of the element over the file of the one in memory.
+    private bool IsOverwritten(ElementSave inMemory) =>
+        _importedClones.TryGetValue(inMemory.Subfolder + "/" + inMemory.Name, out ElementSave? clone) && clone != inMemory;
+
     // Lists the sidecar just written on the imported element and writes the element again, since it was saved before
     // the animation step.
     private void ListDestinationSidecar(string elementSubfolder, string destName, string projectDir)
@@ -811,9 +856,10 @@ public class GumxImportService : IGumxImportService
     /// here uses the destination project's own format - in a .gumj project the existing file is a
     /// .gucj, and probing for .gucx would report no conflict and then silently overwrite (issue
     /// #4595). An existing file whose content equals what the import would write is unchanged, not
-    /// a conflict; an unreadable one counts as different.
+    /// a conflict; an unreadable one counts as different. A file the project does not list is never
+    /// unchanged: when its content matches, the element is new, so that importing it lists it.
     /// </summary>
-    private static (List<string> Conflicts, HashSet<object> Unchanged, HashSet<object> Differing) ClassifyExistingDestinations(
+    private (List<string> Conflicts, HashSet<object> Unchanged, HashSet<object> Differing) ClassifyExistingDestinations(
         ImportSelections selections,
         Dictionary<string, string> nameMap,
         Dictionary<string, string> qualifiedNameMap,
@@ -829,14 +875,14 @@ public class GumxImportService : IGumxImportService
         {
             string destName = nameMap.TryGetValue(component.Name, out var mapped) ? mapped : component.Name;
             string destPath = Path.Combine(projectDir, "Components", destName + "." + ComponentExtension(isJsonFormat));
-            ClassifyElement(component, destName, destPath, nameMap, qualifiedNameMap, conflicts, unchanged, differing, externalPlan);
+            ClassifyElement(component, IsComponentListed(destName), destName, destPath, nameMap, qualifiedNameMap, conflicts, unchanged, differing, externalPlan);
         }
 
         foreach (var screen in selections.DirectScreens)
         {
             string destName = nameMap.TryGetValue(screen.Name, out var mapped) ? mapped : screen.Name;
             string destPath = Path.Combine(projectDir, "Screens", destName + "." + ScreenExtension(isJsonFormat));
-            ClassifyElement(screen, destName, destPath, nameMap, qualifiedNameMap, conflicts, unchanged, differing, externalPlan);
+            ClassifyElement(screen, IsScreenListed(destName), destName, destPath, nameMap, qualifiedNameMap, conflicts, unchanged, differing, externalPlan);
         }
 
         foreach (var behavior in selections.Behaviors)
@@ -844,9 +890,9 @@ public class GumxImportService : IGumxImportService
             string destPath = Path.Combine(projectDir, "Behaviors", behavior.Name + "." + BehaviorExtension(isJsonFormat));
             if (!File.Exists(destPath)) { continue; }
 
-            if (IsSameContent(TryReadBehavior(destPath), RewrittenBehaviorCopy(behavior, externalPlan)))
+            if (IsSameContent(TryReadBehavior(destPath), RewrittenBehaviorCopy(behavior, nameMap, externalPlan)))
             {
-                unchanged.Add(behavior);
+                if (IsBehaviorListed(behavior.Name)) { unchanged.Add(behavior); }
             }
             else
             {
@@ -858,8 +904,19 @@ public class GumxImportService : IGumxImportService
         return (conflicts, unchanged, differing);
     }
 
+    // Ignores case like the file system does, so a file already listed under another casing is not listed twice.
+    private bool IsComponentListed(string name) => IsListed(_projectState.GumProjectSave?.Components.Select(component => component.Name), name);
+
+    private bool IsScreenListed(string name) => IsListed(_projectState.GumProjectSave?.Screens.Select(screen => screen.Name), name);
+
+    private bool IsBehaviorListed(string name) => IsListed(_projectState.GumProjectSave?.Behaviors.Select(behavior => behavior.Name), name);
+
+    private static bool IsListed(IEnumerable<string>? listed, string name) =>
+        listed?.Contains(name, StringComparer.OrdinalIgnoreCase) == true;
+
     private static void ClassifyElement<T>(
         T source,
+        bool isListed,
         string destName,
         string destPath,
         Dictionary<string, string> nameMap,
@@ -875,7 +932,7 @@ public class GumxImportService : IGumxImportService
         T incoming = BuildImportClone(source, destName, nameMap, qualifiedNameMap, externalPlan);
         if (IsSameContent(TryReadElement<T>(destPath), incoming))
         {
-            unchanged.Add(source);
+            if (isListed) { unchanged.Add(source); }
         }
         else
         {
@@ -884,15 +941,22 @@ public class GumxImportService : IGumxImportService
         }
     }
 
-    /// <summary>The behavior as the import writes it: a copy whose outside file paths point at their external copies.</summary>
-    private static BehaviorSave RewrittenBehaviorCopy(BehaviorSave behavior, ExternalAssetPlan? externalPlan)
+    /// <summary>
+    /// The behavior as the import writes it: a copy whose outside file paths point at their external copies and whose
+    /// default implementation has the name its component gets in the destination.
+    /// </summary>
+    private static BehaviorSave RewrittenBehaviorCopy(BehaviorSave behavior, Dictionary<string, string> nameMap, ExternalAssetPlan? externalPlan)
     {
-        if (externalPlan == null || !externalPlan.HasEntries) return behavior;
-        BehaviorSave? copy = GumFileSerializer.DeserializeBehaviorSave(SerializeCompact(behavior), GumProjectSave.NativeVersion);
-        if (copy == null) return behavior;
-        externalPlan.Rewrite(copy);
+        string? defaultImplementation = DestinationDefaultImplementation(behavior.DefaultImplementation, nameMap);
+        if (externalPlan is not { HasEntries: true } && defaultImplementation == behavior.DefaultImplementation) return behavior;
+        BehaviorSave copy = FileManager.CloneSaveObject(behavior);
+        externalPlan?.Rewrite(copy);
+        copy.DefaultImplementation = defaultImplementation;
         return copy;
     }
+
+    private static string? DestinationDefaultImplementation(string? sourceName, Dictionary<string, string> nameMap) =>
+        sourceName != null && nameMap.TryGetValue(sourceName, out string? destinationName) ? destinationName : sourceName;
 
     private static bool IsSameContent<T>(T? existing, T incoming) where T : class
     {
@@ -1059,12 +1123,12 @@ public class GumxImportService : IGumxImportService
 
         if (isConflict && conflictResolution == ConflictResolution.Overwrite)
         {
-            // Element is already in the destination project; bypass IImportLogic registration
-            // and write the file directly. The post-import save+reload picks up the new content.
+            // Written here and not by IImportLogic, which refuses an element the project already has.
+            // The post-import save+reload picks up the new content.
             string destPath = Path.Combine(projectDir, "Components",
                 destName + "." + ComponentExtension(IsDestinationJsonFormat));
             WriteElementToDisk(clone, destPath, result);
-            return true;
+            if (IsComponentListed(destName)) { return true; }
         }
 
         if (_importLogic.ImportComponent(clone, saveProject: false) == null) return false;
@@ -1384,7 +1448,7 @@ public class GumxImportService : IGumxImportService
             string destPath = Path.Combine(projectDir, "Screens",
                 destName + "." + ScreenExtension(IsDestinationJsonFormat));
             WriteElementToDisk(clone, destPath, result);
-            return true;
+            if (IsScreenListed(destName)) { return true; }
         }
 
         if (_importLogic.ImportScreen(clone, saveProject: false) == null) return false;
@@ -1501,8 +1565,7 @@ public class GumxImportService : IGumxImportService
     }
 
     /// <summary>
-    /// Writes a cloned element to a specific destination path (used for Overwrite conflicts
-    /// where IImportLogic registration is skipped because the element is already in the project).
+    /// Writes a cloned element to a specific destination path (used for Overwrite conflicts).
     /// </summary>
     private void WriteElementToDisk(ElementSave element, string destPath, ImportResult result)
     {
@@ -1520,6 +1583,7 @@ public class GumxImportService : IGumxImportService
         GumProjectSave source,
         string sourceBase,
         string projectDir,
+        Dictionary<string, string> nameMap,
         HashSet<string> conflictNameSet,
         ConflictResolution conflictResolution,
         ImportResult result,
@@ -1546,19 +1610,26 @@ public class GumxImportService : IGumxImportService
             behaviorFile =>
             {
                 externalPlan.Rewrite(behaviorFile);
+                // The source project's override is not in the behavior's file.
+                string? sourceDefault = string.IsNullOrEmpty(matchingReference?.DefaultImplementationOverride)
+                    ? behaviorFile.DefaultImplementation
+                    : matchingReference.DefaultImplementationOverride;
+                behaviorFile.DefaultImplementation = DestinationDefaultImplementation(sourceDefault, nameMap);
                 behaviorFile.Save(destPath, UseCompact);
                 if (isConflict && _projectState.GumProjectSave is { } destinationProject)
                 {
                     // The overwritten behavior may add categories or states; its implementers get them
-                    // the way they would on adding the behavior, saved so the reload below sees them.
+                    // the way they would on adding the behavior, saved so the reload below sees them. One this
+                    // import already overwrote is still the old version in memory, so saving it would undo that.
                     foreach (ElementSave implementer in new ComponentBehaviorLogic(new StateCreationLogic())
-                        .AddCategoriesToImplementers(destinationProject, behaviorFile))
+                        .AddCategoriesToImplementers(destinationProject, behaviorFile)
+                        .Where(implementer => !IsOverwritten(implementer)))
                     {
                         _fileCommands.TryAutoSaveElement(implementer);
                     }
                 }
             });
-        if (failure == null && !isConflict
+        if (failure == null && (!isConflict || !IsBehaviorListed(behavior.Name))
             && _importLogic.ImportBehavior(new FilePath(destPath), saveProject: false) == null)
         {
             return "the project did not take it";

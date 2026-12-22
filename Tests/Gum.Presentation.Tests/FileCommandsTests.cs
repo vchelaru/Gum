@@ -258,6 +258,26 @@ public class FileCommandsTests : BaseTestClass
         _projectManager.Verify(p => p.SaveProject(It.IsAny<bool>()), Times.AtLeastOnce);
     }
 
+    /// <summary>A project made from a theme keeps the override without a link, and loading prefers the override (#9469).</summary>
+    [Fact]
+    public void TryAutoSaveBehavior_ForNonLinkedBehaviorWithAnOverride_ReplacesTheOverrideAndSavesTheProject()
+    {
+        _tempDirectory = CreateTempDirectory();
+        string projectDir = Path.Combine(_tempDirectory, "MyProject");
+        Directory.CreateDirectory(projectDir);
+        _gumProject.FullFileName = Path.Combine(projectDir, "MyProject.gumx");
+        BehaviorReference reference = new BehaviorReference { Name = "ToggleBehavior", DefaultImplementationOverride = "Meadow/Gone" };
+        _gumProject.BehaviorReferences.Add(reference);
+        _projectManager.Setup(p => p.AutoSave).Returns(true);
+        bool isProjectNew = false;
+        _projectManager.Setup(p => p.AskUserForProjectNameIfNecessary(out isProjectNew)).Returns(true);
+
+        _fileCommands.TryAutoSaveBehavior(new BehaviorSave { Name = "ToggleBehavior", DefaultImplementation = "MyToggle" });
+
+        reference.DefaultImplementationOverride.ShouldBe("MyToggle");
+        _projectManager.Verify(p => p.SaveProject(It.IsAny<bool>()), Times.Once);
+    }
+
     [Fact]
     public void TryAutoSaveBehavior_ForNonLinkedBehavior_ShouldSaveDefaultImplementationDirectlyToItsOwnFile()
     {

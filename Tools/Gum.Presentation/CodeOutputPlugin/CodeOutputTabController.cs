@@ -310,6 +310,31 @@ public class CodeOutputTabController
     }
 
     /// <summary>
+    /// Refreshes the display after an undo or redo and generates <paramref name="restored"/> and the selected element,
+    /// with everything deriving from them. Only elements set to generate automatically are generated.
+    /// </summary>
+    public void EndUndoStep(IReadOnlyCollection<ElementSave> restored, CodeOutputProjectSettings codeOutputProjectSettings)
+    {
+        RefreshCodeDisplay(codeOutputProjectSettings);
+
+        GumProjectSave? project = _projectState.GumProjectSave;
+        if (project == null || _viewModel.HasProjectSettingsLoadError)
+        {
+            return;
+        }
+
+        HashSet<ElementSave> elements = new HashSet<ElementSave>(restored);
+        if (_selectedState.SelectedElement is { } selected)
+        {
+            elements.Add(selected);
+        }
+        // A step can remove elements, such as undoing an add.
+        _codeGenerationService.GenerateCodeAfterUndo(project,
+            project.Screens.Cast<ElementSave>().Concat(project.Components).Where(elements.Contains).ToList(),
+            codeOutputProjectSettings);
+    }
+
+    /// <summary>
     /// Refresh + auto-regenerate for an explicit owning element rather than the live
     /// SelectedElement. Used by instance add/delete events because the affected instance
     /// may live in an element that is not currently selected (e.g. delete fired from a
@@ -418,7 +443,7 @@ public class CodeOutputTabController
     }
 
     /// <summary>
-    /// Generates the code file for <paramref name="element"/>, using <paramref name="settings"/> if
+    /// Generates the code files for <paramref name="element"/> and the elements that derive from it, using <paramref name="settings"/> if
     /// provided, otherwise falling back to the view's current element settings. No-ops for a null or
     /// Standard element, or when no settings are available from either source.
     /// </summary>
@@ -434,7 +459,9 @@ public class CodeOutputTabController
             if (settings != null)
             {
                 var checkForMissing = settings.GenerationBehavior == GenerationBehavior.GenerateAutomaticallyOnPropertyChange;
-                _codeGenerationService.GenerateCodeForElement(element, settings, codeOutputProjectSettings, showPopups, checkForMissing: checkForMissing);
+                // Only the Generate button shows popups.
+                _codeGenerationService.GenerateCodeForElementAndDerived(element, settings, codeOutputProjectSettings, showPopups,
+                    checkForMissing: checkForMissing, onlyAutomatic: !showPopups);
             }
         }
     }

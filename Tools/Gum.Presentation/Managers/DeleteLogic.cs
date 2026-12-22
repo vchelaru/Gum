@@ -567,6 +567,7 @@ public class DeleteLogic : IDeleteLogic
         {
             ElementReferences impactChanges = _referenceFinder.GetReferencesToElement(element, element.Name);
             impactChanges.ExcludeContainersBeingDeleted(elementItems);
+            impactChanges.ExcludeBehaviorsBeingDeleted(objectsToDelete.OfType<BehaviorSave>());
             AppendImpactSection(ref message, impactChanges.GetDeleteImpactDetails(), element.Name, multipleElements);
         }
 

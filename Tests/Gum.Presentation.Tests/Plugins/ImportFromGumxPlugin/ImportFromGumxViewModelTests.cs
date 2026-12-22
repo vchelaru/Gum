@@ -42,7 +42,7 @@ public class ImportFromGumxViewModelTests
         ImportVersionGate versionGate = new ImportVersionGate();
         GumxImportService importService = new GumxImportService(
             new FakeImportLogic(), _projectState, new FakeFileCommands(), sourceService, versionGate,
-            new Moq.Mock<Gum.Logic.FileWatch.IFileWatchIgnoreList>().Object);
+            Moq.Mock.Of<Gum.Managers.IProjectManager>(), new Moq.Mock<Gum.Logic.FileWatch.IFileWatchIgnoreList>().Object);
 
         _dialogService = new FakeDialogService();
         _sut = new ImportFromGumxViewModel(
@@ -653,6 +653,44 @@ public class ImportFromGumxViewModelTests
             lines[0].ShouldBe("30 item(s) were not imported:");
             lines[1].ShouldBe("Item0: texture missing");
             lines[6].ShouldBe("(and 25 more)");
+        }
+        finally
+        {
+            Directory.Delete(sourceDir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task OnAffirmative_WhenTheUserKeepsTheirUnsavedChanges_StaysOpenWithWhatWasPicked()
+    {
+        string sourceDir = Path.Combine(Path.GetTempPath(), "GumImportCanceled_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(sourceDir);
+        try
+        {
+            string path = WriteSourceProject(sourceDir);
+            _projectState.GumProjectSave.Version = 5;
+            RecordingImportService importService = new RecordingImportService { Result = new ImportResult { WasCanceled = true } };
+            ImportFromGumxViewModel viewModel = new ImportFromGumxViewModel(
+                new GumxSourceService(), new GumxDependencyResolver(), importService, _projectState,
+                _dialogService, new SynchronousDispatcher(), new ImportVersionGate());
+            await viewModel.UseFixedSourceAsync(new FixedImportSource(path, "Add Forms: Neon", false, () => { }));
+            ImportTreeNodeViewModel behavior = viewModel.RootNodes.First(n => n.DisplayName == "Behaviors").Children[0];
+            behavior.InclusionState = InclusionState.Explicit;
+            bool isClosed = false;
+            viewModel.RequestClose += (_, _) => isClosed = true;
+
+            viewModel.OnAffirmative();
+
+            isClosed.ShouldBeFalse();
+            viewModel.WasImported.ShouldBeFalse();
+            behavior.InclusionState.ShouldBe(InclusionState.Explicit);
+            viewModel.CanExecuteAffirmative().ShouldBeTrue("Import can be pressed again");
+
+            importService.Result = new ImportResult();
+            viewModel.OnAffirmative();
+
+            viewModel.WasImported.ShouldBeTrue();
+            isClosed.ShouldBeTrue();
         }
         finally
         {

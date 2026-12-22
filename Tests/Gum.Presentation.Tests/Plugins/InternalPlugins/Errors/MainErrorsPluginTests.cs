@@ -250,6 +250,15 @@ public class MainErrorsPluginTests : BaseTestClass
         _errorChecker.Verify(c => c.GetProjectErrors(It.IsAny<GumProjectSave>()), Times.Never);
     }
 
+    /// <summary>GUM0054 is reported only for a behavior some component has (#9469).</summary>
+    [Fact]
+    public void BehaviorReferencesChanged_QueuesTheProjectPass()
+    {
+        _plugin.CallBehaviorReferencesChanged(_screen);
+
+        _posted.ShouldHaveSingleItem();
+    }
+
     [Fact]
     public void ReactToFileChanged_QueuesTheProjectPass_WhenTheFileIsRelevantToTheProject()
     {

@@ -89,8 +89,8 @@ public class FormsThemeBehaviorImportTests : IDisposable
 
         GumxSourceService sourceService = new GumxSourceService();
         GumxImportService importService = new GumxImportService(
-            importLogic.Object, projectState.Object, new Mock<Gum.Commands.IFileCommands>().Object,
-            sourceService, new ImportVersionGate(), new Mock<IFileWatchIgnoreList>().Object);
+            importLogic.Object, projectState.Object, Mock.Of<Gum.Commands.IFileCommands>(commands => commands.SaveUnsavedChangesBefore(It.IsAny<string>())),
+            sourceService, new ImportVersionGate(), Mock.Of<Gum.Managers.IProjectManager>(), new Mock<IFileWatchIgnoreList>().Object);
 
         string themeProjectPath = Path.Combine(themeDirectory, "GumProject.gumx");
         GumProjectSave? theme = await sourceService.LoadProjectAsync(themeProjectPath);

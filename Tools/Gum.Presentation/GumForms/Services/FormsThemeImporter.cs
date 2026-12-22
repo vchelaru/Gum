@@ -1,3 +1,4 @@
+using Gum.Commands;
 using Gum.DataTypes;
 using Gum.Logic;
 using Gum.Logic.FileWatch;
@@ -38,6 +39,7 @@ public class FormsThemeImporter : IFormsThemeImporter
     private readonly IGumxSourceService _sourceService;
     private readonly IGumxDependencyResolver _dependencyResolver;
     private readonly IGumxImportService _importService;
+    private readonly IFileCommands _fileCommands;
     private readonly IModifiedStandardsFinder _modifiedStandards;
 
     public FormsThemeImporter(
@@ -52,6 +54,7 @@ public class FormsThemeImporter : IFormsThemeImporter
         IGumxSourceService sourceService,
         IGumxDependencyResolver dependencyResolver,
         IGumxImportService importService,
+        IFileCommands fileCommands,
         IModifiedStandardsFinder modifiedStandards)
     {
         _formsFileService = formsFileService;
@@ -65,6 +68,7 @@ public class FormsThemeImporter : IFormsThemeImporter
         _sourceService = sourceService;
         _dependencyResolver = dependencyResolver;
         _importService = importService;
+        _fileCommands = fileCommands;
         _modifiedStandards = modifiedStandards;
     }
 
@@ -132,6 +136,12 @@ public class FormsThemeImporter : IFormsThemeImporter
             return false;
         }
 
+        // What the project already has is read from its files, so what is only in memory is saved first.
+        if (!_fileCommands.SaveUnsavedChangesBefore("Add Forms"))
+        {
+            return false;
+        }
+
         ImportDecision decision = GetImportDecision(theme, selections, isDefaultTheme);
         if (decision == ImportDecision.PickWhatToImport)
         {
@@ -171,10 +181,6 @@ public class FormsThemeImporter : IFormsThemeImporter
         {
             _dialogService.ShowMessage(
                 "These were not added:\n\n" + ImportResult.CapLines(result.DescribeSkipped()));
-        }
-        if (result.NeedsManualSave)
-        {
-            _dialogService.ShowMessage("You must Save, then close/reopen the project.");
         }
 
         return true;

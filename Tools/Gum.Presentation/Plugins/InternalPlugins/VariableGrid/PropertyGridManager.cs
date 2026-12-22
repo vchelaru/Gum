@@ -1,4 +1,5 @@
 using System;
+using CommunityToolkit.Mvvm.Messaging;
 using Gum.ViewModels;
 using System.Collections.Generic;
 using System.Globalization;
@@ -161,7 +162,8 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
         IProjectRestrictions projectRestrictions,
         Lazy<IDesignTokenPicker> designTokenPicker,
         ICanvasValuePreviewService canvasValuePreviewService,
-        ReferencedFileChoices referencedFileChoices)
+        ReferencedFileChoices referencedFileChoices,
+        IMessenger messenger)
     {
         _canvasValuePreviewService = canvasValuePreviewService;
         _projectRestrictions = projectRestrictions;
@@ -197,7 +199,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
         VariableViewModel = new MainControlViewModel(_deleteVariableService, _editVariableService);
         VariableViewModel.IsAddVariableButtonVisible = false;
         _stateSaveCategoryDisplayer = new StateSaveCategoryDisplayer(variableInCategoryPropagationLogic, compositeMemberRegistry, _objectFinder);
-        _behaviorShowingLogic = new BehaviorShowingLogic(fileCommands, projectState);
+        _behaviorShowingLogic = new BehaviorShowingLogic(fileCommands, projectState, messenger);
         _variableCategoryCopyPasteService = new VariableCategoryCopyPasteService(_undoManager);
         _variableCategoryRowAdapter = new VariableCategoryRowAdapter();
         _scrollMemory = new VariableGridScrollMemory();

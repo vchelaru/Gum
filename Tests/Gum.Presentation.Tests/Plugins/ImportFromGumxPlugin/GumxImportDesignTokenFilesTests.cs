@@ -47,6 +47,7 @@ public class GumxImportDesignTokenFilesTests : IDisposable
             new Fakes.FakeFileCommands(),
             new GumxSourceService(),
             new ImportVersionGate(),
+            Mock.Of<Gum.Managers.IProjectManager>(),
             new Mock<IFileWatchIgnoreList>().Object,
             new Mock<IFileWatchManager>().Object);
     }
