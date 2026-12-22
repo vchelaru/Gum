@@ -95,7 +95,7 @@ public class ProjectGeneralRowsTests
         _project.FontGenerator = FontGeneratorType.KernSmith;
         _project.UseFontOversampling = true;
         _viewModel.SetFrom(_project);
-        string description = Member(nameof(ProjectPropertiesViewModel.UseFontOversampling))!.DetailText;
+        string? description = Member(nameof(ProjectPropertiesViewModel.UseFontOversampling))!.DetailText;
         _project.AppliesFontOversampling.ShouldBeTrue();
 
         _project.FontGenerator = FontGeneratorType.BmFont;
