@@ -1,3 +1,4 @@
+using System.Numerics;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.ProjectServices.Editing;
@@ -47,6 +48,46 @@ public class CategoryVariablePropagatorTests : BaseTestClass
         bigWidth.Value.ShouldBe(10f);
         bigWidth.SetsValue.ShouldBeTrue();
     }
+
+    // The Default state's lines would change what the state shows, and overwrite the values it stores (#9464).
+    [Theory]
+    [InlineData("VariableReferences", false)]
+    [InlineData("Box.VariableReferences", false)]
+    [InlineData("VariableReferences", true)]
+    public void PropagateAllVariablesInCategory_MissingReferenceLines_AreFilledWithAnEmptyList(string listName, bool linesAreInherited)
+    {
+        ComponentSave root = EditingTestProject.AddComponent(Project, "Root");
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud", "Root");
+        EditingTestProject.AddInstance(hud, "Box", "Container");
+        (linesAreInherited ? root : hud).DefaultState!.VariableLists.Add(Lines(listName, "Height = Width"));
+        StateSaveCategory category = EditingTestProject.AddCategory(hud, "Size", "Normal", "Big");
+        category.States[1].VariableLists.Add(Lines(listName, "Y = Width"));
+
+        IReadOnlyList<PropagatedVariable> added = new CategoryVariablePropagator().PropagateAllVariablesInCategory(hud, category);
+
+        added.ShouldBe(new[] { new PropagatedVariable(category.States[0], listName) });
+        category.States[0].GetVariableListSave(listName).ShouldNotBeNull().ValueAsIList.Count.ShouldBe(0);
+        category.States[1].GetVariableListSave(listName).ShouldNotBeNull().ValueAsIList.ShouldBe(new[] { "Y = Width" });
+    }
+
+    [Fact]
+    public void PropagateAllVariablesInCategory_MissingPoints_StillGetTheDefaultStatesPoints()
+    {
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+        EditingTestProject.AddInstance(hud, "Shape", "Polygon");
+        VariableListSave<Vector2> defaultPoints = new VariableListSave<Vector2> { Name = "Shape.Points", Type = "Vector2" };
+        defaultPoints.Value.Add(new Vector2(3, 4));
+        hud.DefaultState!.VariableLists.Add(defaultPoints);
+        StateSaveCategory category = EditingTestProject.AddCategory(hud, "Size", "Normal", "Big");
+        category.States[1].VariableLists.Add(new VariableListSave<Vector2> { Name = "Shape.Points", Type = "Vector2", Value = { new Vector2(9, 9) } });
+
+        new CategoryVariablePropagator().PropagateAllVariablesInCategory(hud, category);
+
+        category.States[0].GetVariableListSave("Shape.Points").ShouldNotBeNull().ValueAsIList.ShouldBe(new[] { new Vector2(3, 4) });
+    }
+
+    private static VariableListSave<string> Lines(string listName, string line) =>
+        new VariableListSave<string> { Name = listName, Type = "string", Value = new List<string> { line } };
 
     [Fact]
     public void CompleteEditedCategories_FillsOnlyTheCategoryWhoseStateChanged()

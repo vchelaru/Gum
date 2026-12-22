@@ -63,7 +63,45 @@ public class EditIncompleteCategoryTests : BaseTestClass
         states[1].GetVariableListSave("VariableReferences").ShouldNotBeNull().ValueAsIList.Count.ShouldBe(0);
     }
 
-    // An edit after the clear fills the category's gaps, with the Default state's lines among them.
+    // Pressed's line leaves Hover without a list. Hover is given an empty one: the Default state's line would
+    // turn Hover's Height into its Width on the next edit.
+    [Theory]
+    [InlineData("own lines")]
+    [InlineData("an instance's lines")]
+    [InlineData("lines inherited from a base component")]
+    public void AStateWithoutReferenceLines_KeepsItsValues_WhenASiblingGetsLines(string lines)
+    {
+        string projectPath = Path.Combine(TempDirectory, "MyProject", "MyProject.gumx");
+        CliTestHelper.Run("new", projectPath, "--template", "empty").ExitCode.ShouldBe(0);
+        string prefix = lines == "an instance's lines" ? "Box." : "";
+        string instance = lines == "an instance's lines" ? "\"instance\": \"Box\", " : "";
+        string lineOwner = lines == "lines inherited from a base component" ? "Root" : "Button";
+        Edit(projectPath, $$"""
+            { "op": "addComponent", "name": "Root" },
+            { "op": "addComponent", "name": "Button", "baseType": "Root" },
+            { "op": "addInstance", "element": "Button", "name": "Box", "type": "Container" },
+            { "op": "setVariable", "element": "{{lineOwner}}", "name": "{{prefix}}Width", "value": 10 },
+            { "op": "setVariableReferences", "element": "{{lineOwner}}", {{instance}}"lines": [ "Height = {{prefix}}Width" ] },
+            { "op": "addCategory", "element": "Button", "name": "Looks" },
+            { "op": "addState", "element": "Button", "category": "Looks", "name": "Pressed" },
+            { "op": "addState", "element": "Button", "category": "Looks", "name": "Hover" },
+            { "op": "setVariable", "element": "Button", "category": "Looks", "state": "Hover", "name": "{{prefix}}Height", "value": 50 }
+            """);
+
+        Edit(projectPath, $$"""{ "op": "setVariableReferences", "element": "Button", {{instance}}"category": "Looks", "state": "Pressed", "lines": [ "Y = {{prefix}}Width" ] }""");
+        Edit(projectPath, $$"""{ "op": "setVariable", "element": "Button", "category": "Looks", "state": "Hover", "name": "{{prefix}}X", "value": 30 }""");
+        Edit(projectPath, $$"""{ "op": "setVariable", "element": "Button", "category": "Looks", "state": "Hover", "name": "{{prefix}}Width", "value": 70 }""");
+        Edit(projectPath, """{ "op": "addState", "element": "Button", "category": "Looks", "name": "Disabled" }""");
+
+        List<StateSave> states = LoadStates(projectPath);
+        states[1].GetValue(prefix + "Height").ShouldBe(50f);
+        states[1].GetVariableListSave(prefix + "VariableReferences").ShouldNotBeNull().ValueAsIList.Count.ShouldBe(0);
+        // The added state shows what the Default state shows: both are 10.
+        states[2].GetValue(prefix + "Width").ShouldBe(10f);
+        states[2].GetValue(prefix + "Height").ShouldBe(10f);
+        states[2].GetVariableListSave(prefix + "VariableReferences").ShouldNotBeNull().ValueAsIList.Count.ShouldBe(0);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

@@ -191,6 +191,52 @@ public class IncompleteCategoryScenarioTests
         AssertHoverHasNoLines(tree.Grid.ReadSaved(button), width: 70f);
     }
 
+    [AvaloniaFact]
+    public void MakeDefaultOnAStatesReferenceLines_LeavesNoLines_AndLaterEditsKeepTheStatesValues()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave button = AddButtonWithIncompleteCategory(tree);
+        tree.Grid.TypeLinesAndApply("VariableReferences", "Height = Width");
+        tree.States.Click(tree.States.ItemFor("Looks", "Hover"));
+        tree.Grid.TypeLinesAndApply("VariableReferences", "Y = Width");
+
+        tree.Grid.PickSetMarkerMenuItem("VariableReferences", "Make Default");
+        tree.Grid.TypeAndEnter("Width", "70");
+
+        AssertHoverHasNoLines(tree.Grid.ReadSaved(button), width: 70f);
+    }
+
+    // Pressed's line leaves Hover without a list, which is filled with an empty one.
+    [AvaloniaFact]
+    public void AStateWithoutReferenceLines_KeepsItsValues_WhenASiblingGetsLines_AndAnAddedStateShowsTheDefaultValues()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave button = AddButtonWithIncompleteCategory(tree);
+        tree.Grid.TypeLinesAndApply("VariableReferences", "Height = Width");
+        tree.States.Click(tree.States.ItemFor("Looks", "Pressed"));
+        tree.Grid.TypeLinesAndApply("VariableReferences", "Y = Width");
+        tree.States.Click(tree.States.ItemFor("Looks", "Hover"));
+
+        tree.Grid.TypeAndEnter("X", "30");
+        tree.Grid.TypeAndEnter("Width", "70");
+
+        AssertHoverHasNoLines(tree.Grid.ReadSaved(button), width: 70f);
+        tree.Undo();
+        AssertHoverHasNoLines(tree.Grid.ReadSaved(button), width: 10f);
+        tree.Redo();
+        AssertHoverHasNoLines(tree.Grid.ReadSaved(button), width: 70f);
+
+        tree.Dialogs.AnswerNext<AddStateDialogViewModel>(dialog => { dialog.Value = "Disabled"; return true; });
+        tree.States.ClickAddState(tree.States.ItemFor("Looks"));
+
+        ElementSave saved = tree.Grid.ReadSaved(button);
+        StateSave defaultState = saved.GetDefaultStateOrThrow();
+        StateSave added = saved.Categories.Single().States[2];
+        added.GetVariableListSave("VariableReferences").ShouldNotBeNull().ValueAsIList.Count.ShouldBe(0);
+        added.GetValue("Width").ShouldBe(defaultState.GetValue("Width"));
+        added.GetValue("Height").ShouldBe(defaultState.GetValue("Height"));
+    }
+
     // The default state's line would make Height follow Width.
     private static void AssertHoverHasNoLines(ElementSave button, float width)
     {

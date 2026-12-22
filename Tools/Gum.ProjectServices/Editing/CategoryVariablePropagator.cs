@@ -22,7 +22,8 @@ public interface ICategoryVariablePropagator
 {
     /// <summary>
     /// Adds <paramref name="memberName"/> to every state in <paramref name="states"/> that lacks it, with the value
-    /// the default state (or the type) gives it, and marks an existing unset entry as setting its value.
+    /// the default state (or the type) gives it, and marks an existing unset entry as setting its value. Missing
+    /// <c>VariableReferences</c> lines are added as an empty list, so a state never gets lines nobody gave it.
     /// </summary>
     /// <returns>The variables that were added.</returns>
     IReadOnlyList<PropagatedVariable> PropagateVariablesInCategory(string memberName, ElementSave element, IList<StateSave> states);
@@ -154,10 +155,19 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
         return changed;
     }
 
-    // What a state that lacks the variable or list is given, and the default state's (or its type's) entry for it.
+    // What a state that lacks the variable or list is given: the default state's (or its type's) entry for it. A
+    // state's missing reference lines are an empty list instead. The default state's lines would set variables the
+    // state never had, and overwrite values it stores, the next time references are applied.
     private static object? GetDefaultValue(string memberName, ElementSave element,
         out VariableSave? defaultVariable, out VariableListSave? defaultVariableList)
     {
+        if (VariableSave.GetRootName(memberName) == "VariableReferences")
+        {
+            defaultVariable = null;
+            defaultVariableList = new VariableListSave<string> { Name = memberName, Type = "string" };
+            return defaultVariableList.ValueAsIList;
+        }
+
         var defaultState = element.GetDefaultStateOrThrow();
         defaultVariable = defaultState.GetVariableSave(memberName);
         if (defaultVariable == null)
