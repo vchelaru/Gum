@@ -32,7 +32,7 @@ public class CodeTabDerivedElementScenarioTests
             TheoryData<string, string> data = new TheoryData<string, string>();
             foreach (string library in new[] { "Gum Forms (recommended)", "MonoGame (deprecated)" })
             {
-                foreach (string edit in new[] { "Add", "Delete", "RenameInstance", "Retype", "Reorder", "Expose", "RenameBase" })
+                foreach (string edit in new[] { "Add", "AddOutsideALock", "Delete", "RenameInstance", "Retype", "Reorder", "Expose", "RenameBase" })
                 {
                     data.Add(library, edit);
                 }
@@ -201,6 +201,11 @@ public class CodeTabDerivedElementScenarioTests
         switch (edit)
         {
             case "Add":
+                code.Tree.DropChipOn(ProjectTreeHarness.StandardChipData("Rectangle"), code.Tree.NodeFor(card), 0.5);
+                card.Instances.Count.ShouldBe(3);
+                break;
+            // The undo step holds only Card; the instances that derived components inherit follow later.
+            case "AddOutsideALock":
                 code.Project.AddInstance(card, "C", "Rectangle");
                 break;
             case "Delete":

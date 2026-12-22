@@ -95,6 +95,10 @@ Both element and behavior snapshots use `CloneElement`/`CloneBehavior`, so every
 
 Consequence: after an undo, `_selectedState.SelectedInstance` may point to a stale object. Reference-based lookups (e.g. tree node searches using `==`) will fail. Name-based fallback is required to re-locate the logically equivalent node. If undo also changes the instance's name, or removes it, the instance selection is dropped and, for a behavior, the behavior stays selected: `ElementTreeViewManager.SelectRecordedSelection` uses `GetBehaviorOfStaleInstance` instead of assigning the stale instance, because a behavior is found through its required instances and a stale one would clear `SelectedBehavior`. The element path is left as it was: selecting the element in place of a dropped instance sends no `SelectionChangedMessage`, so the add destination would stay anchored to the old container.
 
+## Reacting To A Whole Undo Step
+
+`UndoManager.Apply` sends `UndoStepRestoringMessage` before it changes anything and `UndoStepRestoredMessage` (with the elements the step touched) once it is over, even when a reaction throws. `AfterUndo` comes in between, before `InstanceAdd`/`InstancesDelete` are raised, so inherited instances may not match their base yet. Code that reads several elements together waits for `UndoStepRestoredMessage`.
+
 ## Undo And Redo Re-Run The Reference Cascade
 
 After restoring a snapshot, `ElementUndoStrategy.Restore` calls `IVariableReferenceLogic.ReapplyReferences` (before the baseline is retaken, with recording off, so no history entry) so reference followers re-read the restored sources like a typed edit. A snapshot's follower values are therefore never trusted; do not put a second cascade in an `AfterUndo` plugin handler. `ReapplyReferences` also re-runs `BehaviorToolOnlyReferencesApplier.Apply` on every restore, so a snapshot's derived tool-only values (`ButtonCategoryState`) are never trusted either; `RebaseStoredValues` covers only reference-row values.
