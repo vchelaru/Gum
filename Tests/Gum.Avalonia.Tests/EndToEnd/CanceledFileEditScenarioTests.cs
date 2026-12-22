@@ -198,6 +198,24 @@ public class CanceledFileEditScenarioTests
         SavedElements(tree).ShouldBe(elementsAfter);
     }
 
+    [AvaloniaFact]
+    public void AQuestionTheTestDidNotAnswer_LeavesTheNextTestAWorkingWindow()
+    {
+        using OutsideFolder outside = new OutsideFolder();
+        string file = outside.Add("Outside.png");
+        using (ProjectTreeHarness failed = new ProjectTreeHarness())
+        {
+            Build(failed, "SourceFile", "one", storedFile: null);
+            Should.Throw<InvalidOperationException>(() => failed.Grid.TypeAndEnter("SourceFile", file));
+        }
+
+        using ProjectTreeHarness next = new ProjectTreeHarness();
+        InstanceSave front = Build(next, "SourceFile", "one", storedFile: null).Single();
+        next.Grid.TypeAndEnter("X", "42");
+
+        VariableGridHarness.StoredValue(front.ParentContainer!, "Front.X").ShouldBe(42f);
+    }
+
     // The copied file stays in the project folder after an undo, so only the elements are compared.
     private static string SavedElements(ProjectTreeHarness tree) =>
         string.Join("\n", Directory.GetFiles(Path.Combine(tree.Project.ProjectFolder, "Components")).Order().Select(File.ReadAllText));

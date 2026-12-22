@@ -709,8 +709,8 @@ public class SetVariableLogic : ISetVariableLogic
                 variableToSet = unitVariable;
                 XOrY xOrY = changedMember is "XUnits" or "WidthUnits" ? XOrY.X : XOrY.Y;
 
-                float valueOnObject = 0;
-                if (AttemptToPersistPositionsOnUnitChanges && stateSave.TryGetValue<float>(GetQualifiedName(unitVariable, instance), out valueOnObject))
+                // The value the edited state shows: its own, else what it inherits.
+                if (AttemptToPersistPositionsOnUnitChanges && stateSave.GetValueRecursive(GetQualifiedName(unitVariable, instance)) is float valueOnObject)
                 {
 
                     var defaultUnitType = GeneralUnitType.PixelsFromSmall;
@@ -740,7 +740,7 @@ public class SetVariableLogic : ISetVariableLogic
         if (wasAnythingSet && variableToSet != null && stateSave != null &&
             AttemptToPersistPositionsOnUnitChanges && !float.IsPositiveInfinity(valueToSet))
         {
-            stateSave.SetValue(GetQualifiedName(variableToSet, instance), valueToSet, instance);
+            SetAndPropagate(parentElement, instance, stateSave, variableToSet, valueToSet, "float");
 
             // Force update everything on the spot. We know we can just set this value instead of forcing a full refresh:
             GetCanvasRepresentation(parentElement, instance)?.SetProperty(variableToSet, valueToSet);

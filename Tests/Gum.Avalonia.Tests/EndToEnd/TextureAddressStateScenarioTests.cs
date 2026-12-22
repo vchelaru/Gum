@@ -75,6 +75,37 @@ public class TextureAddressStateScenarioTests
         tree.AssertOracles();
     }
 
+    [AvaloniaTheory]
+    [InlineData("Front")]
+    [InlineData("Front,Back")]
+    public void AnAnimationChainFileInACategoryState_MakesTheAddressCustomThroughoutTheCategory(string selected)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        string[] prefixes = selected.Split(',').Select(name => name + ".").ToArray();
+        ComponentSave card = BuildCard(tree, prefixes, defaultHasCrop: false);
+        File.WriteAllText(Path.Combine(tree.Project.ProjectFolder, "Walk.achx"),
+            "<AnimationChainArraySave><AnimationChain><Name>Walk</Name></AnimationChain></AnimationChainArraySave>");
+        SelectInBig(tree, card, selected);
+        string[] defaultBefore = Describe(Default(tree));
+        ProjectFileSnapshot filesBefore = tree.SnapshotFiles();
+        int stepsBefore = tree.UndoManager.History.Actions.Count;
+
+        tree.Grid.TypeAndEnter("SourceFile", "Walk.achx");
+
+        foreach (string prefix in prefixes)
+        {
+            Stored(tree, "Big", prefix + "TextureAddress").ShouldBe(TextureAddress.Custom);
+            Stored(tree, "Small", prefix + "TextureAddress").ShouldBe(TextureAddress.EntireTexture);
+        }
+        Describe(Default(tree)).ShouldBe(defaultBefore);
+        tree.UndoManager.History.Actions.Count.ShouldBe(stepsBefore + 1);
+        ProjectFileSnapshot filesAfter = tree.SnapshotFiles();
+        tree.Undo();
+        tree.SnapshotFiles().ShouldMatch(filesBefore, "undo restores the files");
+        tree.Redo();
+        tree.SnapshotFiles().ShouldMatch(filesAfter, "redo writes what the edit wrote");
+    }
+
     [AvaloniaFact]
     public void PickingCustomAgainInACategoryState_KeepsThatStatesOwnCrop()
     {

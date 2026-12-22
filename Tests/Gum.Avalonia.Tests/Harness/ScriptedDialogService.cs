@@ -21,6 +21,7 @@ internal sealed class ScriptedDialogService : IDialogService
     private readonly Queue<string?> _saveFiles;
     private readonly Queue<string?> _folders;
     private readonly List<OpenFolderDialogOptions?> _folderRequests;
+    private bool _isCanceling;
 
     public ScriptedDialogService()
     {
@@ -33,6 +34,13 @@ internal sealed class ScriptedDialogService : IDialogService
         _folders = new Queue<string?>();
         _folderRequests = new List<OpenFolderDialogOptions?>();
     }
+
+    /// <summary>
+    /// Cancels every dialog from here on. A harness calls it before it closes its windows: in a failed test a field can
+    /// still hold typed text, which is applied when the window closes, and a dialog that throws then leaves the window
+    /// open and breaks every later test.
+    /// </summary>
+    public void CancelEverythingFromHere() => _isCanceling = true;
 
     /// <summary>Every message the code under test showed, in order.</summary>
     public IReadOnlyList<string> Messages => _messages;
@@ -131,6 +139,10 @@ internal sealed class ScriptedDialogService : IDialogService
     public MessageDialogResult ShowMessage(string message, string? title = null, MessageDialogStyle? style = null)
     {
         _messages.Add(message);
+        if (_isCanceling)
+        {
+            return MessageDialogResult.Canceled;
+        }
         if (_messageAnswers.Count == 0)
         {
             throw new InvalidOperationException($"No answer was queued for the message \"{message}\".");
@@ -147,6 +159,10 @@ internal sealed class ScriptedDialogService : IDialogService
     /// <inheritdoc/>
     public bool Show<T>(T dialogViewModel) where T : DialogViewModel
     {
+        if (_isCanceling)
+        {
+            return false;
+        }
         if (_dialogAnswers.Count == 0)
         {
             throw new InvalidOperationException($"No answer was queued for the {typeof(T).Name} dialog.");
@@ -188,6 +204,10 @@ internal sealed class ScriptedDialogService : IDialogService
     /// <inheritdoc/>
     public string? GetUserString(string message, string? title = null, GetUserStringOptions? options = null)
     {
+        if (_isCanceling)
+        {
+            return null;
+        }
         if (_userStrings.Count == 0)
         {
             throw new InvalidOperationException($"No answer was queued for the text prompt \"{message}\".");

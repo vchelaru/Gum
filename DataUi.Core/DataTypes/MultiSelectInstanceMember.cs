@@ -26,13 +26,8 @@ public class MultiSelectInstanceMember : InstanceMember
     {
         get => InstanceMembers.All(item => item.IsDefault); 
 
-        set
-        {
-            foreach(var item in InstanceMembers)
-            {
-                item.IsDefault = value;
-            }
-        }
+        set => SetEachMember(new SetPropertyArgs { CommitType = SetPropertyCommitType.Full },
+            member => member.IsDefault = value);
     }
 
     public override bool IsIndeterminate
@@ -101,21 +96,25 @@ public class MultiSelectInstanceMember : InstanceMember
         SetValueError = HandleValueError;
     }
 
-    private void HandleCustomSetEvent(object? owner, SetPropertyArgs value)
+    private void HandleCustomSetEvent(object? owner, SetPropertyArgs value) =>
+        SetEachMember(value, member => member.SetValue(value.Value, value.CommitType));
+
+    /// <summary>Changes every wrapped member as one edit, between <see cref="BeforeMultiSet"/> and <see cref="AfterMultiSet"/>.</summary>
+    private void SetEachMember(SetPropertyArgs args, Action<InstanceMember> set)
     {
-        BeforeMultiSet?.Invoke(value);
+        BeforeMultiSet?.Invoke(args);
 
         try
         {
             foreach(var innerMember in InstanceMembers)
             {
-                innerMember.SetValue(value.Value, value.CommitType);
+                set(innerMember);
             }
         }
         finally
         {
             // BeforeMultiSet may have opened batches and locks; they must close even if a set throws.
-            AfterMultiSet?.Invoke(value);
+            AfterMultiSet?.Invoke(args);
         }
     }
 
