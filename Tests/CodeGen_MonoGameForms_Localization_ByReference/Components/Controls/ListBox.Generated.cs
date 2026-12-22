@@ -76,7 +76,7 @@ partial class ListBox : global::Gum.Forms.Controls.ListBox
                 }
                 else
                 {
-                    var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "ListBoxCategory");
+                    var category = global::Gum.DataTypes.ElementSaveExtensionMethods.GetStateSaveCategoryRecursively((global::Gum.DataTypes.ElementSave)this.Visual.Tag, @"ListBoxCategory");
                     foreach (var state in category.States)
                     {
                         if (state.Name == stateName)

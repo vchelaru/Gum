@@ -52,7 +52,7 @@ partial class Spaced_ComponentRuntime : ContainerRuntime
                 }
                 else
                 {
-                    var category = ((global::Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "Spaced State Category");
+                    var category = global::Gum.DataTypes.ElementSaveExtensionMethods.GetStateSaveCategoryRecursively((global::Gum.DataTypes.ElementSave)this.Tag, @"Spaced State Category");
                     foreach (var state in category.States)
                     {
                         if (state.Name == stateName)
