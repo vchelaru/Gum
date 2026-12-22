@@ -718,16 +718,21 @@ public static class BehaviorToolOnlyReferencesApplier
 
     /// <summary>
     /// The Forms properties of <paramref name="component"/> that its behaviors' lines compute
-    /// <paramref name="variableName"/> from, in name order.
+    /// <paramref name="variableName"/> (its own name, or the name it is exposed as) from, in name order.
     /// </summary>
-    public static IReadOnlyList<string> GetFormsPropertiesDriving(ComponentSave component, string variableName) =>
-        GetReferenceLines(component)
-            .Where(line => line.Left == variableName)
+    public static IReadOnlyList<string> GetFormsPropertiesDriving(ComponentSave component, string variableName)
+    {
+        string storedName = ObjectFinder.Self.GetBaseElements(component).Prepend(component)
+            .SelectMany(element => element.DefaultState?.Variables ?? Enumerable.Empty<VariableSave>())
+            .FirstOrDefault(variable => variable.ExposedAsName == variableName)?.Name ?? variableName;
+        return GetReferenceLines(component)
+            .Where(line => line.Left == storedName)
             .SelectMany(line => ReadIdentifiers(line.Right))
             .Where(name => FormsBehaviorChain.FindFormsPropertyDeclaration(component, name) != null)
             .Distinct()
             .OrderBy(name => name, StringComparer.Ordinal)
             .ToList();
+    }
 
     /// <param name="component">The component whose behaviors' lines are evaluated.</param>
     /// <param name="instance">The instance of <paramref name="component"/> the lines write through, or null for the component itself.</param>
@@ -776,9 +781,16 @@ public static class BehaviorToolOnlyReferencesApplier
                 VariableSave? stale = stateSave.Variables.FirstOrDefault(v => v.Name == line.EffectiveLeft);
                 if (instance != null)
                 {
-                    if (stale != null)
+                    if (stale != null && string.IsNullOrEmpty(stale.ExposedAsName))
                     {
                         stateSave.Variables.Remove(stale);
+                        written?.Add(line.EffectiveLeft);
+                    }
+                    else if (stale != null && (stale.SetsValue || stale.Value != null))
+                    {
+                        // The entry also holds the exposure, so only its value goes.
+                        stale.Value = null;
+                        stale.SetsValue = false;
                         written?.Add(line.EffectiveLeft);
                     }
                 }

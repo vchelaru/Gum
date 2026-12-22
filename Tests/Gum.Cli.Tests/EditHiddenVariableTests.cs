@@ -120,6 +120,68 @@ public class EditHiddenVariableTests : BaseTestClass
     }
 
     [Fact]
+    public void Edit_OfAnotherInstance_KeepsAValueStoredWithAllowHidden()
+    {
+        string projectPath = CreateProject();
+        EditSucceeds(projectPath, """
+            { "op": "addCategory", "element": "Menu", "name": "Mode" },
+            { "op": "addInstance", "element": "Menu", "name": "Box", "type": "Container" },
+            { "op": "setVariable", "element": "Menu", "name": "Play.ButtonCategoryState", "value": "Disabled", "allowHidden": true }
+            """);
+
+        EditSucceeds(projectPath, """
+            { "op": "setVariable", "element": "Menu", "name": "Box.X", "value": 5 }
+            """);
+
+        GetDefaultValue(projectPath, "Menu", "Play.ButtonCategoryState").ShouldBe("Disabled");
+    }
+
+    [Fact]
+    public void Edit_SetHiddenExposedVariable_NamesThePropertyThatComputesIt()
+    {
+        string projectPath = CreateProject();
+
+        EditFails(projectPath, """
+            { "op": "addInstance", "element": "Menu", "name": "Volume", "type": "Controls/Slider" },
+            { "op": "setVariable", "element": "Menu", "name": "Volume.SliderPercent", "value": 50 }
+            """, "\"SliderPercent\" is hidden from instances of \"Controls/Slider\". Set \"Maximum\", \"Minimum\" or \"Value\" instead.");
+    }
+
+    [Fact]
+    public void Edit_SetExposedVariableABehaviorComputes_FailsAndTheExposureSurvivesOtherEdits()
+    {
+        string projectPath = CreateProject();
+        EditSucceeds(projectPath, """
+            { "op": "addInstance", "element": "Tile", "name": "Btn", "type": "Controls/ButtonStandard" },
+            { "op": "exposeVariable", "element": "Tile", "instance": "Btn", "variable": "ButtonCategoryState", "name": "Mood" }
+            """);
+
+        EditFails(projectPath, """
+            { "op": "setVariable", "element": "Tile", "name": "Mood", "value": "Disabled" }
+            """, "A behavior computes \"Mood\" on \"Tile\", so the value would not be kept. Set \"Btn.IsEnabled\" instead.");
+        EditSucceeds(projectPath, """
+            { "op": "setVariable", "element": "Tile", "name": "Btn.IsEnabled", "value": false }
+            """);
+        EditSucceeds(projectPath, """
+            { "op": "setVariable", "element": "Tile", "name": "Btn.IsEnabled", "value": true }
+            """);
+
+        VariableSave exposed = Load(projectPath, "Tile").GetDefaultStateOrThrow().GetVariableSave("Btn.ButtonCategoryState")!;
+        exposed.ExposedAsName.ShouldBe("Mood");
+        exposed.Value.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Edit_SetVariableABehaviorComputes_OnTheComponentItself_Fails()
+    {
+        string projectPath = CreateProject();
+
+        EditFails(projectPath, """
+            { "op": "setVariable", "element": "Controls/RadioButton", "name": "RadioButtonCategoryState", "value": "EnabledOn" }
+            """, "A behavior computes \"RadioButtonCategoryState\" on \"Controls/RadioButton\", so the value would not be kept. Set \"IsChecked\" or \"IsEnabled\" instead.");
+    }
+
+    [Fact]
     public void Edit_SetHiddenVariable_OnTheComponentItself_StillWorks()
     {
         string projectPath = CreateProject();

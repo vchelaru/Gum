@@ -287,7 +287,9 @@ public class VariableReferenceCascade : IVariableReferenceCascade
         HashSet<string> changedNames = new HashSet<string>(editedNames);
         foreach (VariableSave variable in state.Variables)
         {
-            if (!valuesBefore.TryGetValue(variable.Name, out object? oldValue) || !ElementSaveExtensions.ValueEquality(oldValue, variable.Value))
+            // ValueEquality gives false for two nulls, and a variable that never had a value (an unset {Category}State) did not change.
+            if (!valuesBefore.TryGetValue(variable.Name, out object? oldValue)
+                || (!(oldValue == null && variable.Value == null) && !ElementSaveExtensions.ValueEquality(oldValue, variable.Value)))
             {
                 changedNames.Add(variable.Name);
             }

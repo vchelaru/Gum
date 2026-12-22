@@ -545,6 +545,14 @@ public partial class ProjectEditService : IProjectEditService
             _propagator.PropagateVariablesInCategory(variableName, element, category.States);
         }
         ReactToEdit(element, state, valuesBefore, instance, variableName, keepsValue: allowHidden);
+
+        // The behavior's line ran over the value just set.
+        if (!allowHidden && value != null && state == element.DefaultState
+            && !ElementSaveExtensions.ValueEquality(state.GetValueRecursive(variableName), value)
+            && HiddenInstanceVariable.GetWhyComputed(element, instance, variableName, requestedName) is { } whyComputed)
+        {
+            throw new EditException(whyComputed);
+        }
     }
 
     private static void RefuseHiddenVariable(InstanceSave instance, string rootName)
