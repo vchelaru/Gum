@@ -70,6 +70,7 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
         public ICanvasFontUpload? Upload;
         // Reserved from the start: an estimate, then what the finished pages take.
         public long Bytes;
+        // The last frame with a text that wants this size.
         public long LastRequestedFrame;
     }
 
@@ -340,6 +341,10 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
         Dictionary<char, float>? keptCharacters = kept is { IsOutgrown: false } ? kept.Characters : null;
         Job? started = _jobs.Find(job => job.Work != null && job.Style == style && IsSameSize(job.Size, size));
         Job? waiting = _jobs.Find(job => job.Work == null && job.Style == style && IsSameSize(job.Size, size));
+        if (started != null)
+        {
+            started.LastRequestedFrame = _frame;
+        }
 
         for (int i = firstLine; i < endLineExclusive; i++)
         {
@@ -456,7 +461,8 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
                 Size = job.Size,
                 Bytes = job.Bytes,
                 LastDrawnFrame = _frame,
-                LastWantedFrame = _frame,
+                // Not the frame it arrives in: its zoom may have been left, and then it must make room.
+                LastWantedFrame = job.LastRequestedFrame,
                 Characters = job.Characters,
             });
             if (bytesLeft <= 0)

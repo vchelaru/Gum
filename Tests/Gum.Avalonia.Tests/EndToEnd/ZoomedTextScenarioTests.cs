@@ -147,6 +147,25 @@ public class ZoomedTextScenarioTests
         DifferingPixels(off, canvas.PixelsIn(canvas.WindowPointOf(0, 0), 500, 400)).ShouldBe(0);
     });
 
+    [Fact]
+    public void LoadingAProject_FreesTheZoomFonts_AndMakesThemAgain() => OnCanvas(canvas =>
+    {
+        ScreenSave screen = AddTexts(canvas);
+        TurnOversampling(canvas, on: true);
+        canvas.Editor.PercentZoom = 300;
+        WaitForZoomFonts(canvas);
+        canvas.Frame();
+        canvas.Plugin.IsMakingZoomFonts.ShouldBeFalse();
+
+        canvas.Plugin.CallProjectLoad(canvas.Project.Project);
+        canvas.Editor.PercentZoom = 300;
+        canvas.Frame();
+        LettersOf(canvas, screen, "Wrapped").ShouldAllBe(letter => letter.FontPixelsPerScreenPixel < 0.5f);
+
+        WaitForZoomFonts(canvas);
+        LettersOf(canvas, screen, "Wrapped").ShouldAllBe(letter => Math.Abs(letter.FontPixelsPerScreenPixel - 1) < 0.01f);
+    });
+
     // With the setting off, the canvas draws what it draws without any of this.
     [Theory]
     [InlineData(300)]

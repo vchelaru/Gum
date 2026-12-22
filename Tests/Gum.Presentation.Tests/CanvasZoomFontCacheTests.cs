@@ -300,6 +300,97 @@ public class CanvasZoomFontCacheTests
     }
 
     [Fact]
+    public void AWideProjectRange_AddsNoCharacters()
+    {
+        CanvasZoomFontCache sut = CreateSut();
+        BitmapFont font = CreateFont();
+        sut.Sources.Add(font, new BmfcSave { FontName = "Arial", FontSize = 10, Ranges = "32-126,19968-40959" });
+
+        Settle(sut, 2, font, "ab");
+
+        _maker.LastLetters.ShouldBe("ab");
+        sut.KeptBytes.ShouldBe(SmallestPage, "the memory set aside follows the characters too");
+    }
+
+    [Fact]
+    public void AZoomLeftWhileItsFontIsMade_IsSharpOnTheWayBack()
+    {
+        CanvasZoomFontCache sut = CreateSut();
+        BitmapFont font = AddTextFont(sut, 10);
+        Settle(sut, 2, font);
+
+        Frame(sut, 3, font).ShouldBe(1);
+        _maker.Finish(20);
+        Frame(sut, 3, font).ShouldBe(2, "the best font there is while zooming");
+
+        Frame(sut, 2, font).ShouldBe(2);
+        _time.Advance(CanvasZoomFontCache.SettleDelay);
+        Frame(sut, 2, font);
+        Frame(sut, 2, font);
+        _maker.StartedSizes.ShouldBe(new[] { 20f });
+    }
+
+    [Fact]
+    public void AFontFinishedForAZoomAlreadyLeft_MakesRoomForTheOneNeededNow()
+    {
+        CanvasZoomFontCache sut = CreateSut(maxBytes: 4 * SmallestPage);
+        BitmapFont font = AddTextFont(sut, 10);
+        Settle(sut, 2, font);
+
+        // At 30 the letter needs the whole limit, and the font for 20 still holds a part of it.
+        Settle(sut, 3, font);
+        _maker.StartedSizes.ShouldBe(new[] { 20f });
+        sut.IsBusy.ShouldBeTrue();
+
+        _maker.Finish(20);
+        Frame(sut, 3, font);
+        _maker.StartedSizes.ShouldBe(new[] { 20f, 30f }, "not a smaller size");
+        _maker.Uploaded.Single().IsDisposed.ShouldBeTrue();
+        _maker.Finish(30, 4 * SmallestPage);
+        Frame(sut, 3, font).ShouldBe(3);
+    }
+
+    [Fact]
+    public void TurnedOffWhileAFontIsMade_TheFontIsDropped()
+    {
+        CanvasZoomFontCache sut = CreateSut();
+        BitmapFont font = AddTextFont(sut, 10);
+        Settle(sut, 2, font);
+
+        sut.IsEnabled = false;
+        sut.IsBusy.ShouldBeFalse();
+        sut.KeptBytes.ShouldBe(0);
+        _maker.Finish(20);
+        Frame(sut, 2, font).ShouldBe(1);
+
+        sut.IsEnabled = true;
+        Frame(sut, 2, font).ShouldBe(1);
+        Frame(sut, 2, font);
+        _maker.Uploaded.ShouldBeEmpty();
+        _maker.StartedSizes.ShouldBe(new[] { 20f, 20f }, "made again");
+    }
+
+    [Fact]
+    public void AProjectLoadedWhileAFontIsMade_GetsItsOwnFont()
+    {
+        CanvasZoomFontCache sut = CreateSut();
+        Settle(sut, 2, AddTextFont(sut, 10));
+
+        // What the canvas does on a project load.
+        sut.Clear();
+        BitmapFont font = AddTextFont(sut, 10);
+        _maker.Finish(20);
+        Frame(sut, 2, font);
+        Frame(sut, 2, font).ShouldBe(1);
+        _maker.Uploaded.ShouldBeEmpty("it belongs to the project that was closed");
+        _maker.Started.Count.ShouldBe(2);
+
+        _maker.Finish(20);
+        Frame(sut, 2, font).ShouldBe(2);
+        sut.IsBusy.ShouldBeFalse();
+    }
+
+    [Fact]
     public void ANewCharacter_IsAdded_WhileTheTextKeepsItsFont()
     {
         CanvasZoomFontCache sut = CreateSut();
