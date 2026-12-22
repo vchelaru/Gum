@@ -45,18 +45,18 @@ public class MainPropertiesWindowPluginTests
     }
 
     [Fact]
-    public void StartUp_RegistersGeneralCanvasAndLocalizationPagesInTheProjectSection()
+    public void StartUp_RegistersRenderingCanvasAndLocalizationPagesInTheProjectSection()
     {
         _registry.Pages.Select(page => page.Id).ShouldBe(new[]
         {
-            SettingsPageIds.ProjectGeneral,
+            SettingsPageIds.ProjectRendering,
             SettingsPageIds.Canvas,
             SettingsPageIds.Localization,
         }, ignoreOrder: true);
         _registry.Pages.ShouldAllBe(page => page.Section == SettingsSection.Project);
         _registry.Pages.Select(page => ((ProjectPropertiesPageViewModel)page.Content).Section).ShouldBe(new[]
         {
-            ProjectPropertiesSection.General,
+            ProjectPropertiesSection.Rendering,
             ProjectPropertiesSection.Canvas,
             ProjectPropertiesSection.Localization,
         }, ignoreOrder: true);
@@ -78,6 +78,14 @@ public class MainPropertiesWindowPluginTests
         SettingsPage canvas = _registry.Pages.Single(page => page.Id == SettingsPageIds.Canvas);
 
         canvas.SearchTerms.ShouldNotBeNull().Invoke().ShouldContain("Canvas width");
+    }
+
+    [Fact]
+    public void StartUp_NamesThePages_AndFindsUnitValuesOnlyOnCanvas()
+    {
+        _registry.Pages.Select(page => page.Title).ShouldBe(new[] { "Rendering", "Canvas", "Localization" }, ignoreOrder: true);
+        _registry.Pages.Where(page => page.Keywords.Concat(page.SearchTerms!()).Any(term => term.Contains("unit values")))
+            .ShouldHaveSingleItem().Title.ShouldBe("Canvas");
     }
 
     [Fact]

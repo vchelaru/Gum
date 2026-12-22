@@ -65,6 +65,16 @@ public sealed class FontsRows : IRowsSettingsPage
             generator.DetailText = $"KernSmith is used on {_operatingSystem.DisplayName}";
         }
 
+        InstanceMember oversampling = SettingsRows.Toggle(nameof(vm.UseFontOversampling), "Zoomed text",
+            "Redraws zoomed text at its size on screen so it stays sharp, on the canvas and in the game.",
+            () => vm.UseFontOversampling, value => vm.UseFontOversampling = value, toggleText: "Use font oversampling");
+        // The stored generator decides, as in GumProjectSave.AppliesFontOversampling.
+        if (vm.FontGenerator != FontGeneratorType.KernSmith)
+        {
+            oversampling.IsReadOnly = true;
+            oversampling.DetailText += " Needs Font Generator set to KernSmith.";
+        }
+
         InstanceMember sharedAtlas = SettingsRows.Toggle(nameof(vm.PackFontsIntoSharedAtlas), "Shared font atlas",
             "Packs every generated font into shared 4096x4096 PNG pages, adding a page when one fills, so text using several fonts draws from one texture.",
             () => vm.PackFontsIntoSharedAtlas, value => vm.PackFontsIntoSharedAtlas = value,
@@ -81,6 +91,7 @@ public sealed class FontsRows : IRowsSettingsPage
             SettingsRows.Section("Generation", new[]
             {
                 generator,
+                oversampling,
                 SettingsRows.Number(nameof(vm.FontSpacingHorizontal), "Font Spacing Horizontal",
                     "Pixels between glyphs in an atlas, left to right.",
                     () => vm.FontSpacingHorizontal, value => vm.FontSpacingHorizontal = value),

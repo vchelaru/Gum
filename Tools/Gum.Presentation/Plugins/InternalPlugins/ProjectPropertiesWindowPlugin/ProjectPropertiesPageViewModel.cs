@@ -3,10 +3,10 @@ namespace Gum.Plugins.PropertiesWindowPlugin;
 /// <summary>The pages the project's settings are split across in the Settings window.</summary>
 public enum ProjectPropertiesSection
 {
-    /// <summary>Texture filter, unit and Android file name restrictions, the single pixel texture.</summary>
-    General,
+    /// <summary>Texture filter, whole-pixel layout, the Android file name restriction, the single pixel texture, the engine profile.</summary>
+    Rendering,
 
-    /// <summary>The default canvas size and the guides drawn on it.</summary>
+    /// <summary>The default canvas size, the guides drawn on it, and the whole-number restriction.</summary>
     Canvas,
 
     /// <summary>The localization files and whether localization shows in Gum.</summary>

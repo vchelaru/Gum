@@ -6,7 +6,7 @@ The Code generation page (#6775) is the first page built this way. Mock: `mock-s
 and `code-generation-light.png`.
 
 ## Page shape
-- Title, one line saying where it is saved, then collapsible section bars (the ones Canvas, Fonts and Project General use). No flat lists.
+- Title, one line saying where it is saved, then collapsible section bars (the ones Canvas, Fonts and Project Rendering use). No flat lists.
 - Sections group by what the user is thinking about (Output, Locations, Namespaces and usings), not by how the settings file is laid out.
 
 ## Row shape

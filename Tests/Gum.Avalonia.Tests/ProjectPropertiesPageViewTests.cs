@@ -44,7 +44,7 @@ public class ProjectPropertiesPageViewTests
         Window window = new Window { Content = view, Width = 500, Height = 600 };
         window.Show();
 
-        view.DataContext = new ProjectPropertiesPageViewModel(properties, ProjectPropertiesSection.General);
+        view.DataContext = new ProjectPropertiesPageViewModel(properties, ProjectPropertiesSection.Rendering);
         window.UpdateLayout();
 
         view.Grid.GetInstanceMember(nameof(ProjectPropertiesViewModel.CanvasWidth)).ShouldBeNull();
@@ -53,14 +53,14 @@ public class ProjectPropertiesPageViewTests
     }
 
     [AvaloniaFact]
-    public void GeneralPage_CustomBoundsToggle_ShowsTheFourFieldsOnlyWhileOn()
+    public void RenderingPage_CustomBoundsToggle_ShowsTheFourFieldsOnlyWhileOn()
     {
         GumProjectSave project = new GumProjectSave();
         ProjectPropertiesViewModel properties = new ProjectPropertiesViewModel();
         properties.SetFrom(project);
         ProjectPropertiesPageView view = new ProjectPropertiesPageView
         {
-            DataContext = new ProjectPropertiesPageViewModel(properties, ProjectPropertiesSection.General),
+            DataContext = new ProjectPropertiesPageViewModel(properties, ProjectPropertiesSection.Rendering),
         };
         Window window = new Window { Content = view, Width = 500, Height = 600 };
         window.Show();

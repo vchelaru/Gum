@@ -3,8 +3,8 @@ using Gum.Plugins.PropertiesWindowPlugin;
 namespace Gum.Avalonia.Settings;
 
 /// <summary>
-/// One Project page of the Settings window (General, Canvas or Localization), each built from rows
-/// (<see cref="ProjectGeneralRows"/>, <see cref="CanvasRows"/>, <see cref="LocalizationRows"/>) like the Code
+/// One Project page of the Settings window (Rendering, Canvas or Localization), each built from rows
+/// (<see cref="ProjectRenderingRows"/>, <see cref="CanvasRows"/>, <see cref="LocalizationRows"/>) like the Code
 /// generation page, over the settings of their <see cref="ProjectPropertiesPageViewModel"/>.
 /// </summary>
 public sealed class ProjectPropertiesPageView : SettingsRowsPageView
@@ -19,7 +19,7 @@ public sealed class ProjectPropertiesPageView : SettingsRowsPageView
         }
         Rows = page.Section switch
         {
-            ProjectPropertiesSection.General => new ProjectGeneralRows(page.Properties),
+            ProjectPropertiesSection.Rendering => new ProjectRenderingRows(page.Properties),
             ProjectPropertiesSection.Canvas => new CanvasRows(page.Properties),
             _ => new LocalizationRows(page.Properties),
         };

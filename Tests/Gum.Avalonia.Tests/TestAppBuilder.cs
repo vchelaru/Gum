@@ -26,6 +26,8 @@ public static class TestAppBuilder
             // font (FluentIcons) the Variables tab and States tree use.
             .UseSkia()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+            // The font the theme falls back to for characters the system font lacks, as Program registers it.
+            .WithInterFont()
             // The tool's own startup steps, before any test body can raise a plugin event at a
             // manager that has not been initialized yet. The head runs them once the window opens,
             // which the headless lifetime never does.

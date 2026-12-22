@@ -544,7 +544,7 @@ public class DialogScenarioTests
             return true;
         });
         tree.PickMainMenu("Edit", "Settings...");
-        projectPages.ShouldBe(new[] { "General", "Canvas", "Fonts", "Localization", "Code generation" }, ignoreOrder: false, customMessage: "the Project section lists every project page, in order");
+        projectPages.ShouldBe(new[] { "Rendering", "Canvas", "Fonts", "Localization", "Code generation" }, ignoreOrder: false, customMessage: "the Project section lists every project page, in order");
 
         properties.RestrictToUnitValues = true;
         properties.ShowLocalization = !properties.ShowLocalization;
