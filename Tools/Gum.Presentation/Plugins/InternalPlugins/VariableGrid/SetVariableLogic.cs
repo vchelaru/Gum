@@ -341,7 +341,8 @@ public class SetVariableLogic : ISetVariableLogic
                 {
                     _fileCommands.TryAutoSaveElement(parentElement);
                 }
-                if (behavior != null)
+                // A rename already saved the behavior, and a refused one changed nothing.
+                if (behavior != null && unqualifiedMember != "Name")
                 {
                     _fileCommands.TryAutoSaveBehavior(behavior);
                 }

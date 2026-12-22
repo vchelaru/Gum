@@ -1256,6 +1256,12 @@ public class ElementSaveDisplayer
         if (shouldInclude)
         {
             TypeConverter typeConverter = _variableSaveLogic.GetTypeConverter(defaultVariable, elementSave);
+            if (typeConverter is AvailableAnimationNamesConverter animationNamesConverter)
+            {
+                // The selection can hold instances of several elements, so the row names its own instance and state.
+                animationNamesConverter.InstanceSave = instanceSave;
+                animationNamesConverter.StateSave = currentState;
+            }
 
             Attribute[] customAttributes = GetAttributesForVariable(defaultVariable);
 

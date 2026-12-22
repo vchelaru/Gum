@@ -33,8 +33,8 @@ namespace Gum.Plugins.ParentPlugin
             }
             /////////////////////End Early Out////////////////
 
-            var currentState = _selectedState.SelectedStateSave ?? 
-                // This can happen if the user drag+drops one item on another without anything selected:
+            var currentState = _selectedState.GetStateFor(container) ??
+                // Only a category is selected, so no state is:
                 container.GetDefaultStateOrThrow();
             var newParentName = currentState.GetValueOrDefault<string>($"{instance.Name}.Parent");
             InstanceSave? newParent = null;

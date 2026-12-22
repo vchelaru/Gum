@@ -11,14 +11,17 @@ namespace Gum.PropertyGridHelpers.Converters
 {
     internal class AvailableAnimationNamesConverter : TypeConverter
     {
-        private readonly ISelectedState _selectedState;
-        
         ElementSave container;
-        
+
+        /// <summary>The instance the row edits; null for an element's own row.</summary>
+        public InstanceSave? InstanceSave { get; set; }
+
+        /// <summary>The state the row reads, which belongs to the element that owns the row.</summary>
+        public StateSave? StateSave { get; set; }
+
         public AvailableAnimationNamesConverter(ElementSave container)
         {
             this.container = container;
-            _selectedState = Locator.GetRequiredService<ISelectedState>();
         }
         
         public override bool GetStandardValuesSupported(ITypeDescriptorContext? context)
@@ -33,14 +36,11 @@ namespace Gum.PropertyGridHelpers.Converters
 
         public override TypeConverter.StandardValuesCollection GetStandardValues(ITypeDescriptorContext? context)
         {
-            var stateSave = _selectedState.SelectedStateSave;
-            var instance = _selectedState.SelectedInstance;
-            // The grid only shows this row while an element state is selected.
-            if (stateSave == null)
+            if (StateSave == null)
             {
                 return new StandardValuesCollection(new List<string>());
             }
-            List<string> values = GetAvailableValues(container, instance, stateSave);
+            List<string> values = GetAvailableValues(container, InstanceSave, StateSave);
 
             return new StandardValuesCollection(values);
         }

@@ -3,6 +3,7 @@ using Avalonia.Input;
 using Gum.Commands;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
+using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.Services.Dialogs;
 using Microsoft.Extensions.DependencyInjection;
@@ -132,6 +133,106 @@ public class BehaviorInstanceEditScenarioTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData("BaseType", "One", "Two", "Three")]
+    [InlineData("BaseType", "One")]
+    [InlineData("Name", "One")]
+    public void Edit_WritesTheBehaviorsFileOnce(string gesture, params string[] selected)
+    {
+        using ProjectTreeHarness tree = CreateProject();
+        Select(tree, selected);
+        int outputBefore = tree.OutputWritten.Length;
+
+        Perform(tree, gesture, selected);
+
+        SavesOf("Clickable", tree, outputBefore).ShouldBe(1);
+    }
+
+    [AvaloniaFact]
+    public void RenamingToATakenName_WritesNothing()
+    {
+        using ProjectTreeHarness tree = CreateProject();
+        string[] original = Contents(tree);
+        int stepsBefore = tree.UndoManager.History.Actions.Count;
+        Select(tree, new[] { "One" });
+        int outputBefore = tree.OutputWritten.Length;
+        tree.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+
+        tree.Grid.TypeAndEnter("Name", "Two");
+
+        Contents(tree).ShouldBe(original);
+        SavesOf("Clickable", tree, outputBefore).ShouldBe(0);
+        tree.UndoManager.History.Actions.Count.ShouldBe(stepsBefore);
+    }
+
+    // A behavior's selected state stays selected next to an element's instance, whose rows must not read it.
+    [AvaloniaFact]
+    public void ChangingTheBaseType_WithABehaviorStateSelected_EditsBothInstances()
+    {
+        using ProjectTreeHarness tree = CreateProject();
+        SelectBehaviorState(tree);
+        tree.Click(NodeFor(tree, "One"));
+        tree.Click(NodeFor(tree, "Front"), RawInputModifiers.Control);
+        tree.Grid.Settle();
+
+        Perform(tree, "BaseType", new[] { "One", "Front" });
+
+        Contents(tree).ShouldBe(new[] { "Card: Front Sprite, Back Container", "Clickable: One Sprite, Two Container, Three Container", Draggable });
+        tree.AssertOracles();
+    }
+
+    [AvaloniaFact]
+    public void CtrlClickingASprite_WithABehaviorStateSelected_KeepsTheVariablesTabWorking()
+    {
+        using ProjectTreeHarness tree = CreateProject();
+        tree.Project.Project.Components.Single().Instances[0].BaseType = "Sprite";
+        tree.SaveAll();
+        SelectBehaviorState(tree);
+        tree.Click(NodeFor(tree, "One"));
+
+        tree.Click(NodeFor(tree, "Front"), RawInputModifiers.Control);
+        tree.Grid.Settle();
+
+        tree.Grid.ShownMemberNames().ShouldContain("Front.X");
+        tree.AssertOracles();
+    }
+
+    // A contained type the dropped instance does not have refuses the drop.
+    [AvaloniaTheory]
+    [InlineData(null, "Back")]
+    [InlineData("Sprite", null)]
+    public void DroppingOnAComponentInstance_WithABehaviorStateSelected_ReadsTheComponentsState(string? containedType, string? expectedParent)
+    {
+        using ProjectTreeHarness tree = CreateProject();
+        ComponentSave card = tree.Project.Project.Components.Single();
+        tree.Project.AddComponent("Panel");
+        card.Instances[1].BaseType = "Panel";
+        if (containedType != null)
+        {
+            card.GetDefaultStateOrThrow().SetValue("Back.ContainedType", containedType, "string");
+        }
+        TestAppBuilder.Services.GetRequiredService<IGuiCommands>().RefreshElementTreeView();
+        tree.Input.Layout();
+        SelectBehaviorState(tree);
+
+        tree.Drag(NodeFor(tree, "Front"), NodeFor(tree, "Back"));
+
+        card.GetDefaultStateOrThrow().GetValue("Front.Parent").ShouldBe(expectedParent);
+        tree.ThrowIfCrashed();
+    }
+
+    private static void SelectBehaviorState(ProjectTreeHarness tree)
+    {
+        _ = tree.Grid;
+        tree.Click(NodeFor(tree, "Clickable"));
+        tree.States.Click(tree.States.ItemFor("Looks", "On"));
+        tree.Grid.Settle();
+        tree.SelectedState.SelectedStateSave?.Name.ShouldBe("On");
+    }
+
+    private static int SavesOf(string name, ProjectTreeHarness tree, int outputBefore) =>
+        tree.OutputWritten.Substring(outputBefore).Split('\n').Count(line => line.Contains("Saved " + name + " "));
+
     private static string? SelectedContainerName(ProjectTreeHarness tree) =>
         tree.SelectedState.SelectedBehavior?.Name ?? tree.SelectedState.SelectedElement?.Name;
 
@@ -238,6 +339,9 @@ public class BehaviorInstanceEditScenarioTests
     {
         BehaviorSave behavior = new BehaviorSave { Name = name };
         behavior.RequiredInstances.AddRange(instanceNames.Select(instance => new BehaviorInstanceSave { Name = instance, BaseType = "Container" }));
+        StateSaveCategory looks = new StateSaveCategory { Name = "Looks" };
+        looks.States.Add(new StateSave { Name = "On" });
+        behavior.Categories.Add(looks);
         tree.Project.Project.Behaviors.Add(behavior);
         tree.Project.Project.BehaviorReferences.Add(new BehaviorReference { Name = name });
     }

@@ -445,7 +445,7 @@ public class DragDropManager : IDragDropManager
         if (parentInstance != null)
         {
             parentName = parentInstance.Name;
-            string? defaultChild = ObjectFinder.Self.GetDefaultChildName(parentInstance, _selectedState.SelectedStateSave);
+            string? defaultChild = ObjectFinder.Self.GetDefaultChildName(parentInstance, _selectedState.GetStateFor(targetElementSave));
             if (!string.IsNullOrEmpty(defaultChild))
             {
                 parentName += "." + defaultChild;

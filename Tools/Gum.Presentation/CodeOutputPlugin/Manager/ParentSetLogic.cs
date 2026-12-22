@@ -35,7 +35,7 @@ public class ParentSetLogic
 
     public void HandleVariableSet(ElementSave? element, InstanceSave? instance, string variableName, object? oldValue, CodeOutputProjectSettings codeOutputProjectSettings)
     {
-        var currentState = _selectedState.SelectedStateSave;
+        var currentState = element == null ? null : _selectedState.GetStateFor(element);
         ///////////////////////Early Out//////////////////
         if(variableName != "Parent" || instance == null || currentState == null || element == null)
         {

@@ -241,7 +241,8 @@ public class FileCommands : IFileCommands
         }
     }
 
-    private HashSet<ElementSave>? _deferredAutoSaves;
+    // Elements and behaviors.
+    private HashSet<IInstanceContainer>? _deferredAutoSaves;
 
     public IDisposable BeginAutoSaveBatch()
     {
@@ -251,14 +252,14 @@ public class FileCommands : IFileCommands
             return new BatchScope(() => { });
         }
 
-        _deferredAutoSaves = new HashSet<ElementSave>();
+        _deferredAutoSaves = new HashSet<IInstanceContainer>();
         return new BatchScope(() =>
         {
-            HashSet<ElementSave> pending = _deferredAutoSaves;
+            HashSet<IInstanceContainer> pending = _deferredAutoSaves;
             _deferredAutoSaves = null;
-            foreach (ElementSave element in pending)
+            foreach (IInstanceContainer container in pending)
             {
-                TryAutoSaveElement(element);
+                TryAutoSaveObject(container);
             }
         });
     }
@@ -287,6 +288,11 @@ public class FileCommands : IFileCommands
         _unsavedChangesTracker.MarkUnsaved(behavior);
         if (_projectManager.AutoSave)
         {
+            if (_deferredAutoSaves != null)
+            {
+                _deferredAutoSaves.Add(behavior);
+                return;
+            }
             _undoManager.Value.RecordUndo();
             ForceSaveBehavior(behavior);
         }
@@ -861,6 +867,7 @@ public class FileCommands : IFileCommands
 
                     if (succeeded == false)
                     {
+                        ToolLog.Write("SaveBehavior.failed", detail: $"{behavior.Name}: {exception?.Message}");
                         _dialogService.ShowMessage("Unknown error trying to save the file\n\n" + fileName + "\n\n" + exception?.ToString());
                         succeeded = false;
                     }

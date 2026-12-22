@@ -131,6 +131,30 @@ public class MixedContainerSelectionScenarioTests
         tree.AssertOracles();
     }
 
+    // The tab leaves out a row whose instances offer different choices.
+    [AvaloniaTheory]
+    [InlineData("Run", "Run", true)]
+    [InlineData("Run", "Walk", false)]
+    public void AnimationNames_AreReadFromEachInstancesOwnSourceFile(string componentAnimation, string screenAnimation, bool isRowShown)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Dictionary<string, (GumTreeNode Node, InstanceSave Instance)> targets = BuildProject(tree);
+        foreach ((string container, string animation) in new[] { ("Component", componentAnimation), ("Screen", screenAnimation) })
+        {
+            File.WriteAllText(Path.Combine(tree.Project.ProjectFolder, animation + ".achx"),
+                $"<AnimationChainArraySave><AnimationChain><Name>{animation}</Name></AnimationChain></AnimationChainArraySave>");
+            InstanceSave instance = targets[container].Instance;
+            instance.BaseType = "Sprite";
+            instance.ParentContainer!.GetDefaultStateOrThrow().SetValue(instance.Name + ".SourceFile", animation + ".achx", "string");
+        }
+        _ = tree.Grid;
+
+        SelectBoth(tree, targets["Component"].Node, targets["Screen"].Node);
+
+        tree.Grid.ShownMemberNames().Contains("Front.CurrentChainName").ShouldBe(isRowShown);
+        ShouldHaveNoFailedPlugin();
+    }
+
     private static List<string> ShownRows(ProjectTreeHarness tree) =>
         tree.Grid.Grid.Categories.SelectMany(category => category.Members).Select(member => member.DisplayName).ToList();
 
