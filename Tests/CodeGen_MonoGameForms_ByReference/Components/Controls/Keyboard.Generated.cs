@@ -71,7 +71,7 @@ partial class Keyboard : global::Gum.Forms.Controls.FrameworkElement
                 }
                 else
                 {
-                    var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "CursorMoveCategory");
+                    var category = global::Gum.DataTypes.ElementSaveExtensionMethods.GetStateSaveCategoryRecursively((global::Gum.DataTypes.ElementSave)this.Visual.Tag, @"CursorMoveCategory");
                     foreach (var state in category.States)
                     {
                         if (state.Name == stateName)

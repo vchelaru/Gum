@@ -65,7 +65,7 @@ partial class Spaced_Component : global::Gum.Forms.Controls.FrameworkElement
                 }
                 else
                 {
-                    var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "Category");
+                    var category = global::Gum.DataTypes.ElementSaveExtensionMethods.GetStateSaveCategoryRecursively((global::Gum.DataTypes.ElementSave)this.Visual.Tag, @"Category");
                     foreach (var state in category.States)
                     {
                         if (state.Name == stateName)

@@ -72,7 +72,7 @@ partial class ButtonConfirmRuntime : ContainerRuntime
                 }
                 else
                 {
-                    var category = ((global::Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "ButtonCategory");
+                    var category = global::Gum.DataTypes.ElementSaveExtensionMethods.GetStateSaveCategoryRecursively((global::Gum.DataTypes.ElementSave)this.Tag, @"ButtonCategory");
                     foreach (var state in category.States)
                     {
                         if (state.Name == stateName)

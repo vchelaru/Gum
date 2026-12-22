@@ -73,6 +73,26 @@ public class GeneratedFormsConstructorTests : GeneratedFormsConstructionHarness
         applied["ButtonCategory"].ShouldBe("Highlighted");
     }
 
+    // #9439: when the visual's Categories lack the key, the setter finds a category the element inherits from its base.
+    [Theory]
+    [InlineData(OutputLibrary.GumForms, "ButtonCloseDerived")]
+    [InlineData(OutputLibrary.MonoGame, "ButtonCloseDerivedRuntime")]
+    public void StateProperty_FindByName_AppliesInheritedCategory_WhenVisualCategoriesLackIt(OutputLibrary outputLibrary, string typeName)
+    {
+        Assembly generated = GenerateAndCompile(outputLibrary, ObjectInstantiationType.FindByName);
+        LoadProjectForFindByName();
+        Type type = generated.GetTypes().Single(item => item.Name == typeName);
+        object built = outputLibrary == OutputLibrary.GumForms
+            ? Activator.CreateInstance(type)!
+            : Activator.CreateInstance(type, true, true)!;
+        Gum.Wireframe.GraphicalUiElement visual = RootVisual(built);
+        visual.Categories.Remove("ButtonCategory").ShouldBeTrue();
+
+        SetGeneratedState(built, "ButtonCategory", "Highlighted").ShouldBeNull();
+
+        visual.GetAppliedState("ButtonCategory").ShouldBe("Highlighted");
+    }
+
     // #9188: the by-name getter reads the state the visual last applied, whichever way it was set.
     [Theory]
     [InlineData(OutputLibrary.GumForms, "ButtonStandard")]

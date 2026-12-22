@@ -85,7 +85,7 @@ partial class Slider : global::Gum.Forms.Controls.Slider
                 }
                 else
                 {
-                    var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "SliderCategory");
+                    var category = global::Gum.DataTypes.ElementSaveExtensionMethods.GetStateSaveCategoryRecursively((global::Gum.DataTypes.ElementSave)this.Visual.Tag, @"SliderCategory");
                     foreach (var state in category.States)
                     {
                         if (state.Name == stateName)

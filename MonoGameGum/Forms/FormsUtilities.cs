@@ -91,16 +91,35 @@ public class FormsUtilities
             throw new ArgumentNullException(nameof(keyboard));
         }
 
+        IInputReceiverKeyboard? replaced = FrameworkElement.MainKeyboard;
+
         var keyboardsForUiControl = FrameworkElement.KeyboardsForUiControl;
         for (int i = 0; i < keyboardsForUiControl.Count; i++)
         {
-            if (keyboardsForUiControl[i] == FrameworkElement.MainKeyboard)
+            if (keyboardsForUiControl[i] == replaced)
             {
                 keyboardsForUiControl[i] = keyboard;
             }
         }
 
         FrameworkElement.MainKeyboard = keyboard;
+
+        // The replaced keyboard stops buffering the window's typed text, and one installed again resumes (#9438).
+        if (replaced != keyboard)
+        {
+#if XNALIKE
+            (replaced as Gum.Input.Keyboard)?.StopWindowTextInput();
+            (keyboard as Gum.Input.Keyboard)?.ResumeWindowTextInput();
+#endif
+            if (replaced is Gum.Input.PolledKeyboard replacedPolledKeyboard)
+            {
+                replacedPolledKeyboard.IsTextInputStopped = true;
+            }
+            if (keyboard is Gum.Input.PolledKeyboard polledKeyboard)
+            {
+                polledKeyboard.IsTextInputStopped = false;
+            }
+        }
     }
 
     // Typed explicitly as Gum.Input.GamePad (the platform-neutral holder in GumCommon) rather
@@ -654,6 +673,31 @@ public class FormsUtilities
         popupModalRootPairs.AddRange(FrameworkElement.AdditionalPopupRootPairs);
     }
 
+    /// <summary>
+    /// Sizes a service's roots and every <see cref="FrameworkElement.AdditionalPopupRootPairs"/> root to the
+    /// canvas now, so a canvas change made between two Updates applies to the next draw (#9445).
+    /// </summary>
+    internal static void SetRootsToCanvas(InteractiveGue? root, InteractiveGue? popupRoot, InteractiveGue? modalRoot)
+    {
+        if (root != null)
+        {
+            SetDimensionsToCanvas(root);
+        }
+        if (popupRoot != null)
+        {
+            SetDimensionsToCanvas(popupRoot);
+        }
+        if (modalRoot != null)
+        {
+            SetDimensionsToCanvas(modalRoot);
+        }
+        foreach (var (additionalPopupRoot, additionalModalRoot) in FrameworkElement.AdditionalPopupRootPairs)
+        {
+            SetDimensionsToCanvas(additionalPopupRoot);
+            SetDimensionsToCanvas(additionalModalRoot);
+        }
+    }
+
     internal static void SetDimensionsToCanvas(InteractiveGue container)
     {
         // Just to be safe, we'll set X and Y:
@@ -667,6 +711,10 @@ public class FormsUtilities
 
     internal static void Uninitialize()
     {
+#if XNALIKE
+        // Like a keyboard replaced through SetKeyboard: once uninstalled it stops buffering typed text (#9438).
+        (FrameworkElement.MainKeyboard as Gum.Input.Keyboard)?.StopWindowTextInput();
+#endif
         FrameworkElement.MainCursor = null!;
         FrameworkElement.MainKeyboard = null!;
         Gamepads = new Gum.Input.GamePad[4];
