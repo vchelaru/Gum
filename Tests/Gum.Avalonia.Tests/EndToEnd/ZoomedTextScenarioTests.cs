@@ -316,7 +316,12 @@ public class ZoomedTextScenarioTests
         float zoom = canvas.Camera.Zoom;
         spriteRenderer.DrawObserver = (position, scale, source) =>
         {
-            letters.Add(new Letter(' ', position.X + source!.Value.Width * scale.X / 2, position.Y + source.Value.Height * scale.Y, 1 / (scale.X * zoom)));
+            // Drawn without a larger font, a space is an empty letter; with one it is not drawn.
+            if (source!.Value.Width == 0)
+            {
+                return;
+            }
+            letters.Add(new Letter(' ', position.X + source.Value.Width * scale.X / 2, position.Y + source.Value.Height * scale.Y, 1 / (scale.X * zoom)));
         };
         try
         {
@@ -326,11 +331,10 @@ public class ZoomedTextScenarioTests
         {
             spriteRenderer.DrawObserver = null;
         }
-        // Every character is drawn, a second time for a shadow. Only the visible ones are compared.
-        string characters = string.Concat(text.WrappedText);
+        // Every visible character is drawn, a second time for a shadow.
+        string characters = string.Concat(string.Concat(text.WrappedText).Where(character => !char.IsWhiteSpace(character)));
         (letters.Count % characters.Length).ShouldBe(0, $"{letters.Count} draws for \"{characters}\"");
-        return letters.Select((letter, index) => letter with { Character = characters[index % characters.Length] })
-            .Where(letter => !char.IsWhiteSpace(letter.Character)).ToList();
+        return letters.Select((letter, index) => letter with { Character = characters[index % characters.Length] }).ToList();
     }
 
     private static string HashFontCache(CanvasHarness canvas)

@@ -41,6 +41,8 @@ public class CanvasZoomFontCacheTests
 
         public int AbandonedUploads;
 
+        public string? FailingStep;
+
         public Task<RasterizedCanvasFont> Rasterize(BmfcSave font, int maxPageSize)
         {
             TaskCompletionSource<RasterizedCanvasFont> work = new TaskCompletionSource<RasterizedCanvasFont>();
@@ -48,7 +50,19 @@ public class CanvasZoomFontCacheTests
             return work.Task;
         }
 
-        public ICanvasFontUpload BeginUpload(RasterizedCanvasFont font) => new Upload(this, font.Pages.Sum(page => page.Pixels.LongLength));
+        public ICanvasFontUpload BeginUpload(RasterizedCanvasFont font)
+        {
+            FailIf(nameof(BeginUpload));
+            return new Upload(this, font.Pages.Sum(page => page.Pixels.LongLength));
+        }
+
+        private void FailIf(string step)
+        {
+            if (FailingStep == step)
+            {
+                throw new InvalidOperationException("device failure");
+            }
+        }
 
         public void Finish(float size, long bytes = SmallestPage)
         {
@@ -77,6 +91,7 @@ public class CanvasZoomFontCacheTests
 
             public long Copy(long maxBytes)
             {
+                _maker.FailIf(nameof(Copy));
                 long copied = System.Math.Min(maxBytes, _bytesLeft);
                 _bytesLeft -= copied;
                 _maker.Copies.Add(copied);
@@ -85,6 +100,7 @@ public class CanvasZoomFontCacheTests
 
             public BitmapFont Finish()
             {
+                _maker.FailIf(nameof(Finish));
                 _isFinished = true;
                 BitmapFont uploaded = CreateFont();
                 _maker.Uploaded.Add(uploaded);
@@ -672,6 +688,66 @@ public class CanvasZoomFontCacheTests
 
         _errors.Single().ShouldContain("no such font");
         _maker.Started.Count.ShouldBe(1);
+        sut.IsBusy.ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData("BeginUpload", 0)]
+    [InlineData("Copy", 1)]
+    [InlineData("Finish", 1)]
+    public void AnUploadThatFails_IsReportedOnce_AndGivesUpItsTextures(string step, int expectedAbandoned)
+    {
+        CanvasZoomFontCache sut = CreateSut();
+        BitmapFont font = AddTextFont(sut, 10);
+        Settle(sut, 2, font);
+        _maker.FailingStep = step;
+        _maker.Finish(20);
+
+        for (int i = 0; i < 4; i++)
+        {
+            Frame(sut, 2, font).ShouldBe(1);
+        }
+
+        _errors.Single().ShouldContain("device failure");
+        _maker.AbandonedUploads.ShouldBe(expectedAbandoned);
+        _maker.Started.Count.ShouldBe(1);
+        sut.IsBusy.ShouldBeFalse();
+        sut.KeptBytes.ShouldBe(0);
+    }
+
+    [Fact]
+    public void AfterAFailure_OnlyANewCharacter_AsksForTheSizeAgain()
+    {
+        CanvasZoomFontCache sut = CreateSut();
+        BitmapFont font = AddTextFont(sut, 10);
+        Settle(sut, 2, font, "a");
+        _maker.Finish(20);
+        Frame(sut, 2, font, "ab");
+        Frame(sut, 2, font, "ab");
+        _maker.Started[^1].Work.SetException(new InvalidOperationException("out of memory"));
+
+        for (int i = 0; i < 4; i++)
+        {
+            Frame(sut, 2, font, "ab").ShouldBe(2, "the font it has stays");
+        }
+        _maker.Started.Count.ShouldBe(2, "the same letters would fail the same way");
+
+        Frame(sut, 2, font, "abc");
+        Frame(sut, 2, font, "abc");
+        _maker.Started.Count.ShouldBe(3);
+        _maker.LastLetters.ShouldBe("abc");
+        _maker.Started[^1].Work.SetException(new InvalidOperationException("out of memory"));
+        for (int i = 0; i < 4; i++)
+        {
+            Frame(sut, 2, font, "abc");
+        }
+        _maker.Started.Count.ShouldBe(3);
+        _errors.Count.ShouldBe(1, "once for the size, not for each letter typed");
+
+        Frame(sut, 2, font, "abcd");
+        Frame(sut, 2, font, "abcd");
+        _maker.Finish(20);
+        Frame(sut, 2, font, "abcd").ShouldBe(2);
         sut.IsBusy.ShouldBeFalse();
     }
 

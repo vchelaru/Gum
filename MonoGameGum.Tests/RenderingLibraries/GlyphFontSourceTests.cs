@@ -1,5 +1,6 @@
 using Gum.DataTypes;
 using Gum.GueDeriving;
+using Gum.Graphics;
 using Microsoft.Xna.Framework.Graphics;
 using RenderingLibrary.Graphics;
 using RenderingLibrary.Graphics.Fonts;
@@ -68,17 +69,19 @@ public class GlyphFontSourceTests : BaseTestClass
     }
 
     private static List<SpriteDrawCommand> DrawLetters(BitmapFont font, string value, float zoom, IGlyphFontSource? source,
-        HorizontalAlignment alignment = HorizontalAlignment.Left)
+        HorizontalAlignment alignment = HorizontalAlignment.Left, OverlapDirection overlapDirection = OverlapDirection.RightOnTop)
     {
         TextRuntime runtime = new() { Width = 200, WidthUnits = DimensionUnitType.Absolute, HorizontalAlignment = alignment };
         Text text = (Text)runtime.RenderableComponent!;
         text.BitmapFont = font;
+        text.OverlapDirection = overlapDirection;
         runtime.Text = value;
         SpriteRenderer spriteRenderer = new() { CurrentZoom = zoom, GlyphFontSource = source };
-        return SpriteSubmissions.Record(spriteRenderer, () => text.DrawCharacterByCharacterForTests(spriteRenderer))
-            .Where(command => command.SourceRectangle!.Value.Width > 0)
-            .ToList();
+        return SpriteSubmissions.Record(spriteRenderer, () => text.DrawCharacterByCharacterForTests(spriteRenderer));
     }
+
+    private static List<SpriteDrawCommand> WithoutSpaces(List<SpriteDrawCommand> commands) =>
+        commands.Where(command => command.SourceRectangle!.Value.Width > 0).ToList();
 
     // The larger font's rounding differs from three times the text's own: its baseline is a pixel lower and its
     // letters advance a pixel more.
@@ -92,8 +95,8 @@ public class GlyphFontSourceTests : BaseTestClass
         BitmapFont font = CreateFont(lineHeight: 12, baseline: 9, spaceAdvance: 3, width: 5, height: 6, xOffset: 1, advance: 6);
         BitmapFont larger = CreateFont(lineHeight: 37, baseline: 28, spaceAdvance: 10, width: 15, height: 18, xOffset: 2, advance: 19);
 
-        List<SpriteDrawCommand> own = DrawLetters(font, "aaa aa\naaa", 1, source: null, alignment);
-        List<SpriteDrawCommand> letters = DrawLetters(font, "aaa aa\naaa", zoom, new FixedGlyphFont(larger, sizeRatio: 3), alignment);
+        List<SpriteDrawCommand> own = WithoutSpaces(DrawLetters(font, "aaa aa\naaa", 1, source: null, alignment));
+        List<SpriteDrawCommand> letters = WithoutSpaces(DrawLetters(font, "aaa aa\naaa", zoom, new FixedGlyphFont(larger, sizeRatio: 3), alignment));
 
         letters.Count.ShouldBe(8);
         own.Count.ShouldBe(8);
@@ -119,7 +122,7 @@ public class GlyphFontSourceTests : BaseTestClass
         BitmapFont font = CreateFont(lineHeight: 12, baseline: 9, spaceAdvance: 3, width: 5, height: 6, xOffset: 1, advance: 6);
         BitmapFont larger = CreateFont(lineHeight: 24, baseline: 18, spaceAdvance: 6, width: 10, height: 12, xOffset: 2, advance: 12);
 
-        List<SpriteDrawCommand> letters = DrawLetters(font, "aa a", zoom, new FixedGlyphFont(larger, sizeRatio: 2));
+        List<SpriteDrawCommand> letters = WithoutSpaces(DrawLetters(font, "aa a", zoom, new FixedGlyphFont(larger, sizeRatio: 2)));
 
         letters.Select(letter => letter.Position.X).ShouldBe(new[] { 1f, 7f, 16f }, 0.13);
         letters.ShouldAllBe(letter => System.Math.Abs(letter.Scale.X - 0.5f) < 0.0001f);
@@ -133,9 +136,9 @@ public class GlyphFontSourceTests : BaseTestClass
         const float zoom = 3;
         BitmapFont font = CreateFont(lineHeight: 12, baseline: 9, spaceAdvance: 3, width: 5, height: 6, xOffset: 1, advance: 6, letters: "ab");
         BitmapFont larger = CreateFont(lineHeight: 37, baseline: 28, spaceAdvance: 10, width: 15, height: 18, xOffset: 2, advance: 18);
-        List<SpriteDrawCommand> own = DrawLetters(font, "aba bb", 1, source: null);
+        List<SpriteDrawCommand> own = WithoutSpaces(DrawLetters(font, "aba bb", 1, source: null));
 
-        List<SpriteDrawCommand> letters = DrawLetters(font, "aba bb", zoom, new FixedGlyphFont(larger, sizeRatio: 3));
+        List<SpriteDrawCommand> letters = WithoutSpaces(DrawLetters(font, "aba bb", zoom, new FixedGlyphFont(larger, sizeRatio: 3)));
 
         letters.Select(letter => letter.SourceRectangle!.Value.Height).ShouldBe(new[] { 18, 6, 18, 6, 6 });
         letters.Select(letter => letter.Texture == font.Texture).ShouldBe(new[] { false, true, false, true, true });
@@ -156,7 +159,31 @@ public class GlyphFontSourceTests : BaseTestClass
         List<SpriteDrawCommand> without = DrawLetters(font, "aaa aa\naaa", 2.5f, source: null);
         List<SpriteDrawCommand> with = DrawLetters(font, "aaa aa\naaa", 2.5f, new FixedGlyphFont(null, sizeRatio: 1));
 
-        without.Count.ShouldBe(8);
+        without.Count.ShouldBe(10, "the space and the line break are submitted too");
         with.ShouldBe(without);
+    }
+
+    // Each change of texture is another draw call. A space has nothing to draw, so it must not cause two.
+    [Theory]
+    [InlineData(OverlapDirection.RightOnTop)]
+    [InlineData(OverlapDirection.LeftOnTop)]
+    public void Draw_WithSpaces_StaysOnTheGlyphFontsTexture(OverlapDirection overlapDirection)
+    {
+        BitmapFont font = CreateFont(lineHeight: 12, baseline: 9, spaceAdvance: 3, width: 5, height: 6, xOffset: 1, advance: 6);
+        BitmapFont larger = CreateFont(lineHeight: 36, baseline: 27, spaceAdvance: 9, width: 15, height: 18, xOffset: 3, advance: 18);
+        const string value = "a aa  a a\na a";
+
+        List<SpriteDrawCommand> off = DrawLetters(font, value, 3, source: null, overlapDirection: overlapDirection);
+        List<SpriteDrawCommand> on = DrawLetters(font, value, 3, new FixedGlyphFont(larger, sizeRatio: 3), overlapDirection: overlapDirection);
+
+        off.Count.ShouldBe(value.Length, "without a larger font every character is submitted");
+        CountTextureChanges(off).ShouldBe(0);
+        CountTextureChanges(on).ShouldBe(0);
+        on.Select(command => command.Texture).Distinct().ShouldBe(new[] { larger.Texture });
+        // The letters are where they are without the larger font.
+        on.Select(command => command.Position.X).ShouldBe(WithoutSpaces(off).Select(command => command.Position.X), 0.05);
+
+        static int CountTextureChanges(List<SpriteDrawCommand> commands) =>
+            commands.Zip(commands.Skip(1)).Count(pair => pair.First.Texture != pair.Second.Texture);
     }
 }

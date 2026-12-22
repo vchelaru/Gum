@@ -80,7 +80,8 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
     {
         public string? FontFile;
         public List<KeptFont> Fonts = new List<KeptFont>();
-        public HashSet<float> FailedSizes = new HashSet<float>();
+        // The characters that were asked for at each size that could not be made.
+        public Dictionary<float, HashSet<char>> FailedSizes = new Dictionary<float, HashSet<char>>();
         // Sizes that do not fit in memory at the current zoom, with the size made instead, or 0 to make none.
         public Dictionary<float, float> LimitedSizes = new Dictionary<float, float>();
 
@@ -369,10 +370,8 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
     private void Request(TextFont textFont, BitmapFont font, float size, List<string> lines, int firstLine, int endLineExclusive)
     {
         Style style = textFont.Style;
-        if (style.FailedSizes.Contains(size))
-        {
-            return;
-        }
+        style.FailedSizes.TryGetValue(size, out HashSet<char>? failed);
+        HashSet<char>? missing = null;
         KeptFont? kept = style.Find(size);
         Dictionary<char, float>? keptCharacters = kept is { IsOutgrown: false } ? kept.Characters : null;
         Job? started = _jobs.Find(job => job.Work != null && job.Style == style && IsSameSize(job.Size, size));
@@ -391,18 +390,28 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
                 {
                     continue;
                 }
-                if (waiting == null)
-                {
-                    waiting = new Job { Style = style, Size = size, TextFont = textFont, Characters = new Dictionary<char, float>() };
-                    _jobs.Add(waiting);
-                }
-                if (!waiting.Characters.ContainsKey(drawn))
-                {
-                    waiting.Characters.Add(drawn, GetAtlasShare(textFont, font, drawn));
-                }
-                waiting.LastRequestedFrame = _frame;
+                (missing ??= new HashSet<char>()).Add(drawn);
             }
         }
+        // Asking for the same characters would fail the same way.
+        if (missing == null || failed?.IsSupersetOf(missing) == true)
+        {
+            return;
+        }
+
+        if (waiting == null)
+        {
+            waiting = new Job { Style = style, Size = size, TextFont = textFont, Characters = new Dictionary<char, float>() };
+            _jobs.Add(waiting);
+        }
+        foreach (char character in missing)
+        {
+            if (!waiting.Characters.ContainsKey(character))
+            {
+                waiting.Characters.Add(character, GetAtlasShare(textFont, font, character));
+            }
+        }
+        waiting.LastRequestedFrame = _frame;
     }
 
     // From the letter's size in the text's own font, with a pixel around it for the packing.
@@ -474,15 +483,25 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
                     continue;
                 }
                 job.Bytes = bytes;
-                job.Upload = _maker.BeginUpload(job.Work.Result);
-            }
-            bytesLeft -= job.Upload.Copy(bytesLeft);
-            if (!job.Upload.IsDone)
-            {
-                return;
             }
 
-            BitmapFont font = job.Upload.Finish();
+            BitmapFont font;
+            try
+            {
+                job.Upload ??= _maker.BeginUpload(job.Work.Result);
+                bytesLeft -= job.Upload.Copy(bytesLeft);
+                if (!job.Upload.IsDone)
+                {
+                    return;
+                }
+                font = job.Upload.Finish();
+            }
+            catch (Exception exception)
+            {
+                job.Upload?.Dispose();
+                Fail(job, exception);
+                continue;
+            }
             _jobs.Remove(job);
             // The one with fewer characters. Nothing holds these between frames: a text asks each time it draws.
             KeptFont? replaced = job.Style.Find(job.Size);
@@ -520,11 +539,16 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
         _jobs.RemoveAll(predicate);
     }
 
-    // The text keeps the font it has. Asking again would fail the same way until the font changes.
+    // The text keeps the font it has.
     private void Fail(Job job, Exception? exception)
     {
         _jobs.Remove(job);
-        job.Style.FailedSizes.Add(job.Size);
+        if (job.Style.FailedSizes.TryGetValue(job.Size, out HashSet<char>? failed))
+        {
+            failed.UnionWith(job.Characters.Keys);
+            return;
+        }
+        job.Style.FailedSizes.Add(job.Size, job.Characters.Keys.ToHashSet());
         _reportError($"Could not make the font \"{job.TextFont.Source.FontName}\" at size {job.Size} for the zoomed canvas: {exception?.Message}");
     }
 

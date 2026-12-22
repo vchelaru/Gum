@@ -1350,6 +1350,12 @@ public class BitmapFont : IDisposable
                     int charIndex = overlapDirection == OverlapDirection.RightOnTop ? drawIndex : lineBoundExclusive - 1 - drawIndex;
                     LetterRenderInfo letterRenderInfo = letterInfos[charIndex];
 
+                    // An empty letter, such as a space, would switch to the text font's texture and back.
+                    if (glyphPlacer != null && (letterRenderInfo.SourceRectangle.Width == 0 || letterRenderInfo.SourceRectangle.Height == 0))
+                    {
+                        continue;
+                    }
+
                     spriteRenderer.Draw(
                         // Only a font with loaded pages can draw.
                         (letterRenderInfo.IsFromTextFont ? mTextures : glyphTextures)[letterRenderInfo.PageIndex]!,
