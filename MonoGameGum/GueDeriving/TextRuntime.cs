@@ -782,7 +782,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     /// <returns>
     /// True if the font was regenerated. False if <see cref="UseFontOversampling"/> is off,
     /// <paramref name="oversampleRatio"/> is not positive, or nothing could supply the raster size:
-    /// no in-memory font creator is registered (Raylib), or the creator returned nothing and the
+    /// no in-memory font creator is registered (Raylib), or the creator could not build it and the
     /// project's FontCache has no pre-built font at that size (MonoGame, KNI, FNA; issue #7157).
     /// </returns>
     public bool RegenerateOversampledFont(float oversampleRatio)
@@ -795,43 +795,64 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         return RegenerateOversampledFontAtRasterSize(GetOversampleRasterFontSize(oversampleRatio));
     }
 
-    // Issue #8035: font families the creator could not build at an oversampled size, for the rest of the
-    // run. Automatic oversampling asks every frame for every zoomed text, so without this each would call
-    // the creator (a full font generation) and re-report the same error per frame. Keyed by BmfcSave.FontName
-    // (not raster size: a family the creator cannot build at one size will not build at another), valued by
-    // the creator version it failed under; assigning InMemoryFontCreator bumps the version, which makes
-    // every entry stale. Size is bounded by the distinct families a game uses. The text keeps its regular
-    // (non-oversampled) font meanwhile.
-    static readonly Dictionary<string, int> _oversampleFailedFamilies = new(StringComparer.OrdinalIgnoreCase);
+    // Issues #8035 and #9436: what the creator could not supply, for the rest of the run. Automatic
+    // oversampling asks every frame for every zoomed text, so without this each would call the creator and
+    // report the same error per frame. A creator that throws cannot find the font at all, so the family is
+    // remembered (GetOversampleFamilyKey). A creator that returns null may only lack that size, so the exact
+    // font is remembered (GetOversampleFontKey). A failed family still looks in FontCache once per exact
+    // font. Valued by the creator version it failed under; assigning InMemoryFontCreator bumps the version,
+    // which makes every entry stale. The text keeps the font it has meanwhile.
+    static readonly Dictionary<string, int> _oversampleFailures = new(StringComparer.OrdinalIgnoreCase);
 
-    static bool IsOversampleFailureRemembered(string family)
+    // The raster size this text last failed to get and the creator version it failed under, so holding
+    // the zoom still does not even rebuild the BmfcSave to look it up in _oversampleFailures.
+    (float RasterFontSize, int CreatorVersion)? _failedOversample;
+
+    static string GetOversampleFamilyKey(BmfcSave bmfcSave) => bmfcSave.FontFile ?? bmfcSave.FontName;
+
+    static string GetOversampleFontKey(BmfcSave bmfcSave) =>
+        $"{GetOversampleFamilyKey(bmfcSave)}|{bmfcSave.FontCacheFileName}";
+
+    static bool IsOversampleFailureRemembered(string key)
     {
-        lock (_oversampleFailedFamilies)
+        lock (_oversampleFailures)
         {
-            return _oversampleFailedFamilies.TryGetValue(family, out int version)
+            return _oversampleFailures.TryGetValue(key, out int version)
                 && version == CustomSetPropertyOnRenderableType.InMemoryFontCreatorVersion;
         }
     }
 
-    // Returns true if this family had no live failure yet, so the caller reports the error only then.
-    static bool RememberOversampleFailure(string family)
+    static void RememberOversampleFailure(string key, int creatorVersion)
     {
-        if (CustomSetPropertyOnRenderableType.InMemoryFontCreator == null)
+        lock (_oversampleFailures)
         {
-            // Nothing to retry: the FontCache lookup has its own memo (_prebuiltFontMisses).
-            return false;
-        }
-        lock (_oversampleFailedFamilies)
-        {
-            bool isNew = !IsOversampleFailureRememberedLocked(family);
-            _oversampleFailedFamilies[family] = CustomSetPropertyOnRenderableType.InMemoryFontCreatorVersion;
-            return isNew;
+            _oversampleFailures[key] = creatorVersion;
         }
     }
 
-    static bool IsOversampleFailureRememberedLocked(string family) =>
-        _oversampleFailedFamilies.TryGetValue(family, out int version)
-        && version == CustomSetPropertyOnRenderableType.InMemoryFontCreatorVersion;
+    static void HandleOversampleCreatorException(BmfcSave bmfcSave, int creatorVersion, Exception exception)
+    {
+        RememberOversampleFailure(GetOversampleFamilyKey(bmfcSave), creatorVersion);
+        CustomSetPropertyOnRenderableType.RaisePropertyAssignmentError(
+            $"Error creating oversampled font via {CustomSetPropertyOnRenderableType.InMemoryFontCreator!.GetType().Name}:\n{exception}");
+    }
+
+    // creatorVersion is the version that was asked, since an error handler can assign a new creator.
+    void HandleOversampleFontNotFound(BmfcSave bmfcSave, int creatorVersion, bool isFamilyFailed)
+    {
+        if (CustomSetPropertyOnRenderableType.InMemoryFontCreator == null)
+        {
+            // Documented as silent, and the FontCache lookup has its own memo (_prebuiltFontMisses).
+            return;
+        }
+        RememberOversampleFailure(GetOversampleFontKey(bmfcSave), creatorVersion);
+        _failedOversample = (bmfcSave.FontSize, creatorVersion);
+        if (!isFamilyFailed)
+        {
+            CustomSetPropertyOnRenderableType.RaisePropertyAssignmentError(
+                $"No oversampled font could be found for '{bmfcSave.FontName}' at size {bmfcSave.FontSize} - keeping the current font.");
+        }
+    }
 
     bool RegenerateOversampledFontAtRasterSize(float rasterFontSize)
     {
@@ -842,16 +863,18 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
 
         // ReplayGrownCharacters below also reuses this as the growth ceiling for this same font.
         BmfcSave bmfcSave = CreateInMemoryBmfcSave(rasterFontSize);
+        int creatorVersion = CustomSetPropertyOnRenderableType.InMemoryFontCreatorVersion;
+        bool isFamilyFailed = IsOversampleFailureRemembered(GetOversampleFamilyKey(bmfcSave));
 
 #if XNALIKE
         BitmapFont? font = FindSharedOversampledFont(bmfcSave.FontCacheFileName);
-        if (font == null && IsOversampleFailureRemembered(bmfcSave.FontName))
+        if (font == null && IsOversampleFailureRemembered(GetOversampleFontKey(bmfcSave)))
         {
             return false;
         }
         try
         {
-            if (font == null)
+            if (font == null && !isFamilyFailed)
             {
                 // A native font baked on demand makes a display font baked on demand from the same ranges.
                 HashSet<int>? onDemandRanges = NativeOnDemandRanges;
@@ -868,19 +891,15 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             // would escape past End(), leaving the SpriteBatch open and every subsequent frame's Begin()
             // throwing "Begin has already been called" (found via a BlazorGL/WASM repro where the default
             // FreeType rasterizer backend can't run and TryCreateFont throws instead of returning null).
-            if (RememberOversampleFailure(bmfcSave.FontName))
-            {
-                CustomSetPropertyOnRenderableType.RaisePropertyAssignmentError(
-                    $"Error creating oversampled font via {CustomSetPropertyOnRenderableType.InMemoryFontCreator!.GetType().Name}:\n{ex}");
-            }
-            return false;
+            HandleOversampleCreatorException(bmfcSave, creatorVersion, ex);
+            isFamilyFailed = true;
         }
 
         // Issue #7157: a size the project built ahead of time (gumcli fonts) needs no runtime creator.
         font ??= TryLoadPrebuiltOversampledFont(bmfcSave.FontCacheFileName);
         if (font == null)
         {
-            RememberOversampleFailure(bmfcSave.FontName);
+            HandleOversampleFontNotFound(bmfcSave, creatorVersion, isFamilyFailed);
             return false;
         }
 
@@ -904,27 +923,26 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         // Raylib_cs.Font (a live GPU-resident font, not a BitmapFont) -- see IRaylibFontCreator and
         // Text.SetOversampledDisplayFont/MeasureLinesWidth (Runtimes/RaylibGum/Renderables/Text.cs).
         Raylib_cs.Font? font = FindSharedOversampledFont(bmfcSave.FontCacheFileName);
-        if (font == null && IsOversampleFailureRemembered(bmfcSave.FontName))
+        if (font == null && IsOversampleFailureRemembered(GetOversampleFontKey(bmfcSave)))
         {
             return false;
         }
         try
         {
-            font ??= CustomSetPropertyOnRenderableType.InMemoryFontCreator.TryCreateFont(bmfcSave);
+            if (font == null && !isFamilyFailed)
+            {
+                font = CustomSetPropertyOnRenderableType.InMemoryFontCreator.TryCreateFont(bmfcSave);
+            }
         }
         catch (Exception ex)
         {
             // See the matching try/catch in the XNALIKE branch above -- same render-time reentrancy risk.
-            if (RememberOversampleFailure(bmfcSave.FontName))
-            {
-                CustomSetPropertyOnRenderableType.RaisePropertyAssignmentError(
-                    $"Error creating oversampled font via {CustomSetPropertyOnRenderableType.InMemoryFontCreator.GetType().Name}:\n{ex}");
-            }
-            return false;
+            HandleOversampleCreatorException(bmfcSave, creatorVersion, ex);
+            isFamilyFailed = true;
         }
         if (font == null || font.Value.BaseSize == 0)
         {
-            RememberOversampleFailure(bmfcSave.FontName);
+            HandleOversampleFontNotFound(bmfcSave, creatorVersion, isFamilyFailed);
             return false;
         }
 
@@ -975,7 +993,8 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     // Paths with no usable pre-built font, and when each was found missing or broken. Automatic
     // oversampling asks every frame for every zoomed text, so without this each one would probe the disk
     // (or, on KNI, throw) per frame. Retried after a second because a font written later, such as by hot
-    // reload, has no hook into TextRuntime. Bounded by the distinct sizes a game asks for.
+    // reload, has no hook into TextRuntime. Bounded by the distinct sizes a game asks for. Read only
+    // while no creator is set; with one, _oversampleFailures remembers the miss.
     static readonly Dictionary<string, DateTime> _prebuiltFontMisses = new(StringComparer.OrdinalIgnoreCase);
     static readonly TimeSpan PrebuiltFontRetryDelay = TimeSpan.FromSeconds(1);
     const int MaxPrebuiltFontMisses = 256;
@@ -993,7 +1012,9 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         DateTime now = OversamplingClock();
         lock (_prebuiltFontMisses)
         {
-            if (_prebuiltFontMisses.TryGetValue(fullFileName, out DateTime missedAt) && now - missedAt < PrebuiltFontRetryDelay)
+            if (CustomSetPropertyOnRenderableType.InMemoryFontCreator == null
+                && _prebuiltFontMisses.TryGetValue(fullFileName, out DateTime missedAt)
+                && now - missedAt < PrebuiltFontRetryDelay)
             {
                 return null;
             }
@@ -1133,6 +1154,10 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         _isFontChangeRebuildPending = false;
 
         float rasterFontSize = GetOversampleRasterFontSize(effectiveZoom);
+        if (_failedOversample == (rasterFontSize, CustomSetPropertyOnRenderableType.InMemoryFontCreatorVersion))
+        {
+            return false;
+        }
         float currentRasterFontSize = _oversampledRasterFontSize ?? FontSize;
 
         var rasterDelta = System.MathF.Abs(rasterFontSize - currentRasterFontSize);
@@ -1173,6 +1198,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     internal void ResetAutomaticOversamplingState()
     {
         _oversampledRasterFontSize = null;
+        _failedOversample = null;
         _isFontChangeRebuildPending = true;
         // The caller is about to put this text back on its native font. The font is not disposed here,
         // since this runs before the native font replaces it on the renderable.
