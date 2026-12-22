@@ -1,4 +1,5 @@
 using Gum.DataTypes;
+using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Logic;
 using Shouldly;
@@ -74,20 +75,59 @@ public class GumProjectRepairLogicTests
     }
 
     [Fact]
-    public void RemoveDuplicateVariables_RemovesLaterDuplicate_KeepingFirstOccurrence()
+    public void RemoveDuplicateVariables_KeepsEntriesWithDifferentValues()
     {
         ComponentSave component = new ComponentSave { Name = "MyComponent" };
         StateSave state = new StateSave();
         component.States.Add(state);
-        state.Variables.Add(new VariableSave { Name = "X", Value = 1f });
-        state.Variables.Add(new VariableSave { Name = "X", Value = 2f });
+        state.Variables.Add(new VariableSave { Name = "X", Value = 1f, SetsValue = true });
+        state.Variables.Add(new VariableSave { Name = "X", Value = 2f, SetsValue = true });
+        // Same value, but only one is exposed: dropping either would lose something.
+        state.Variables.Add(new VariableSave { Name = "Label.Text", Value = "Hi", SetsValue = true, ExposedAsName = "LabelText" });
+        state.Variables.Add(new VariableSave { Name = "Label.Text", Value = "Hi", SetsValue = true });
+        state.VariableLists.Add(new VariableListSave<string> { Name = "Names", Value = new List<string> { "A" } });
+        state.VariableLists.Add(new VariableListSave<string> { Name = "Names", Value = new List<string> { "B" } });
         GumProjectSave gumProjectSave = new GumProjectSave();
         gumProjectSave.Components.Add(component);
 
-        bool didChange = _repairLogic.RemoveDuplicateVariables(gumProjectSave);
+        _repairLogic.RemoveDuplicateVariables(gumProjectSave).ShouldBeFalse();
 
-        didChange.ShouldBeTrue();
-        state.Variables.Count(v => v.Name == "X").ShouldBe(1);
+        state.Variables.Count.ShouldBe(4);
+        state.VariableLists.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public void RemoveDuplicateVariables_CollapsesEntriesThatLoseNothing_InElementsAndBehaviors()
+    {
+        ComponentSave component = new ComponentSave { Name = "MyComponent" };
+        StateSave state = new StateSave();
+        component.States.Add(state);
+        VariableSave normalized = new VariableSave { Name = "X", Value = 20f, SetsValue = true, Category = "Position" };
+        state.Variables.Add(new VariableSave { Name = "X", Value = 20, SetsValue = true });
+        state.Variables.Add(normalized);
+        VariableSave width = new VariableSave { Name = "Width", Value = 5f, SetsValue = true };
+        state.Variables.Add(width);
+        state.Variables.Add(new VariableSave { Name = "Width", Value = null, SetsValue = false });
+        // One pair collapses while the differing entry stays.
+        foreach (float value in new[] { 1f, 2f, 1f })
+        {
+            state.Variables.Add(new VariableSave { Name = "Y", Value = value, SetsValue = true });
+        }
+        BehaviorSave behavior = new BehaviorSave { Name = "MyBehavior" };
+        StateSave behaviorState = new StateSave { Name = "On" };
+        behavior.Categories.Add(new StateSaveCategory { Name = "Look", States = { behaviorState } });
+        behaviorState.VariableLists.Add(new VariableListSave<string> { Name = "Names", Value = new List<string> { "A" } });
+        behaviorState.VariableLists.Add(new VariableListSave<string> { Name = "Names", Value = new List<string> { "A" } });
+        GumProjectSave gumProjectSave = new GumProjectSave();
+        gumProjectSave.Components.Add(component);
+        gumProjectSave.Behaviors.Add(behavior);
+
+        _repairLogic.RemoveDuplicateVariables(gumProjectSave).ShouldBeTrue();
+
+        state.Variables.Where(variable => variable.Name == "X").ShouldHaveSingleItem().ShouldBe(normalized);
+        state.Variables.Where(variable => variable.Name == "Width").ShouldHaveSingleItem().ShouldBe(width);
+        state.Variables.Where(variable => variable.Name == "Y").Select(variable => variable.Value).ShouldBe(new object?[] { 2f, 1f });
+        behaviorState.VariableLists.ShouldHaveSingleItem();
     }
 
     [Fact]

@@ -155,7 +155,7 @@ public class RenameReferenceApplier : IRenameReferenceApplier
         {
             foreach (StateSave state in ownerAsElement.AllStates)
             {
-                state.Variables.Sort((first, second) => GumProjectSave.CompareNames(first.Name, second.Name));
+                state.SortVariablesByName();
             }
         }
 

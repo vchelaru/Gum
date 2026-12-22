@@ -76,8 +76,8 @@ public class StateSave
 
     /// <summary>
     /// Performs a non-recursive search for the variable with the given name. 
-    /// This will return the first variable found with the given name or null if 
-    /// not found.
+    /// Returns the last variable with the given name, which is the one that applies when a state
+    /// holds several, or null if not found.
     /// </summary>
     /// <param name="variableName">The variable name</param>
     /// <returns>The found variable, or null if not found.</returns>
@@ -94,10 +94,13 @@ public class StateSave
         return null;
     }
 
+    /// <summary>
+    /// Performs a non-recursive search for the list with the given name. Returns the last one, which is the one
+    /// that applies when a state holds several, or null if not found.
+    /// </summary>
     public VariableListSave? GetVariableListSave(string variableName)
     {
-        var count = VariableLists.Count;
-        for (int i = 0; i < count; i++)
+        for (int i = VariableLists.Count - 1; i > -1; i--)
         {
             var variableList = VariableLists[i];
             if (variableList.Name == variableName)

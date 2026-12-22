@@ -255,58 +255,93 @@ namespace Gum.DataTypes
             return modified;
         }
 
-        public static void RemoveDuplicateVariables(this GumProjectSave gumProjectSave)
+        /// <summary>
+        /// Collapses variables and variable lists stored more than once in a state when nothing is lost by it: the
+        /// entries are identical, or an entry holds no value. Entries with different values all stay, for the user to
+        /// pick one (GUM0022). Returns whether anything was removed.
+        /// </summary>
+        public static bool RemoveDuplicateVariables(this GumProjectSave gumProjectSave)
         {
-            foreach (var component in gumProjectSave.Components)
+            bool didChange = false;
+            foreach (StateSave state in gumProjectSave.AllElements.SelectMany(element => element.AllStates)
+                .Concat(gumProjectSave.Behaviors.SelectMany(behavior => behavior.AllStates)))
             {
-                RemoveDuplicateVariables(component);
+                didChange |= RemoveRedundant(state.Variables, variable => variable.Name, HoldsNothing, AreSame);
+                didChange |= RemoveRedundant(state.VariableLists, list => list.Name, _ => false, AreSame);
             }
-            foreach (var screen in gumProjectSave.Screens)
+            return didChange;
+        }
+
+        private static bool RemoveRedundant<T>(List<T> items, Func<T, string> getName, Func<T, bool> holdsNothing, Func<T, T, bool> areSame)
+        {
+            HashSet<string> names = new HashSet<string>();
+            HashSet<string> duplicateNames = new HashSet<string>();
+            foreach (T item in items)
             {
-                RemoveDuplicateVariables(screen);
-            }
-            foreach (var element in gumProjectSave.StandardElements)
-            {
-                RemoveDuplicateVariables(element);
-            }
-            foreach(var behavior in gumProjectSave.Behaviors)
-            {
-                foreach(var state in behavior.AllStates)
+                string name = getName(item);
+                if (!string.IsNullOrEmpty(name) && !names.Add(name))
                 {
-                    RemoveDuplicateVariables(state);
+                    duplicateNames.Add(name);
                 }
             }
 
-        }
-
-        private static void RemoveDuplicateVariables(ElementSave element)
-        {
-            foreach (var state in element.AllStates)
+            bool didChange = false;
+            foreach (string name in duplicateNames)
             {
-                RemoveDuplicateVariables(state);
-
-            }
-        }
-
-        private static void RemoveDuplicateVariables(StateSave state)
-        {
-            List<string> alreadyVisitedVariables = new List<string>();
-
-            for (int i = 0; i < state.Variables.Count; i++)
-            {
-                string variableName = state.Variables[i].Name;
-
-                if (alreadyVisitedVariables.Contains(variableName))
+                List<T> kept = new List<T>();
+                // From the end, so the last entry, the one that applies, is the one that stays.
+                for (int i = items.Count - 1; i >= 0; i--)
                 {
-                    state.Variables.RemoveAt(i);
-                    i--;
-                }
-                else
-                {
-                    alreadyVisitedVariables.Add(variableName);
+                    if (getName(items[i]) != name)
+                    {
+                        continue;
+                    }
+                    T item = items[i];
+                    bool anotherRemains = kept.Count > 0 || items.Take(i).Any(other => getName(other) == name);
+                    if ((holdsNothing(item) && anotherRemains) || kept.Any(other => areSame(item, other)))
+                    {
+                        items.RemoveAt(i);
+                        didChange = true;
+                    }
+                    else
+                    {
+                        kept.Add(item);
+                    }
                 }
             }
+            return didChange;
         }
+
+        private static bool HoldsNothing(VariableSave variable) =>
+            !variable.SetsValue && variable.Value == null && string.IsNullOrEmpty(variable.ExposedAsName) && !variable.IsCustomVariable;
+
+        // Category is compared only for a custom variable; for any other the load fills it in on one entry alone.
+        private static bool AreSame(VariableSave first, VariableSave second) =>
+            HoldSameValue(first.Value, second.Value) &&
+            first.SetsValue == second.SetsValue &&
+            AreSameText(first.Type, second.Type) &&
+            AreSameText(first.ExposedAsName, second.ExposedAsName) &&
+            first.IsCustomVariable == second.IsCustomVariable &&
+            (!first.IsCustomVariable || AreSameText(first.Category, second.Category)) &&
+            first.IsFile == second.IsFile &&
+            first.IsFont == second.IsFont &&
+            first.IsHiddenInPropertyGrid == second.IsHiddenInPropertyGrid &&
+            AreSameText(first.StandardizedName, second.StandardizedName) &&
+            AreSameText(first.ShaderParameter, second.ShaderParameter) &&
+            AreSameText(first.Description, second.Description);
+
+        // Type and Category are left out: the load corrects them on one entry alone.
+        private static bool AreSame(VariableListSave first, VariableListSave second) =>
+            first.IsFile == second.IsFile &&
+            first.IsHiddenInPropertyGrid == second.IsHiddenInPropertyGrid &&
+            first.ValueAsIList.Cast<object>().SequenceEqual(second.ValueAsIList.Cast<object>());
+
+        private static bool AreSameText(string? first, string? second) => (first ?? "") == (second ?? "");
+
+        // The load converts an int stored for a float variable on one entry alone, so 20 and 20f are the same value.
+        private static bool HoldSameValue(object? first, object? second) =>
+            Equals(first, second) ||
+            (first is int or float or double && second is int or float or double && Convert.ToDouble(first) == Convert.ToDouble(second));
 
         /// <summary>
         /// Returns the standard-element default state to use when back-filling a loaded element,

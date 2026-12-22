@@ -113,15 +113,32 @@ public partial class HeadlessErrorChecker
 
         foreach (StateSave state in element.AllStates)
         {
-            foreach (string name in DuplicatesOf(state.Variables.Select(variable => variable.Name)))
-            {
-                errors.Add(Error(element, "GUM0022",
-                    $"State \"{state.Name}\" of \"{element.Name}\" sets \"{name}\" more than once. Delete all but one; which value wins is arbitrary.",
-                    new DuplicateNameDetails { Kind = DuplicateKind.Variable, Name = name, StateName = state.Name }));
-            }
+            string? categoryName = element.Categories.FirstOrDefault(category => category.States.Contains(state))?.Name;
+            errors.AddRange(GetDuplicateVariableErrorsFor(element, state, categoryName));
         }
 
         return errors;
+    }
+
+    private static IEnumerable<ErrorResult> GetDuplicateVariableErrorsFor(ElementSave element, StateSave state, string? categoryName)
+    {
+        ErrorResult Create(string name, DuplicateKind kind, string message) => Error(element, "GUM0022", message,
+            new DuplicateNameDetails { Kind = kind, Name = name, StateName = state.Name, CategoryName = categoryName });
+
+        string where = $"State \"{state.Name}\" of \"{element.Name}\"";
+        foreach (string name in DuplicatesOf(state.Variables.Select(variable => variable.Name)))
+        {
+            IEnumerable<string> values = state.Variables.Where(variable => variable.Name == name)
+                .Select(variable => Convert.ToString(variable.Value, CultureInfo.InvariantCulture) is { Length: > 0 } text ? text : "(no value)");
+            yield return Create(name, DuplicateKind.Variable,
+                $"{where} sets \"{name}\" more than once ({string.Join(", ", values)}). The last value is used. Delete all but one.");
+        }
+        foreach (string name in DuplicatesOf(state.VariableLists.Select(list => list.Name)))
+        {
+            yield return Create(name, DuplicateKind.VariableList, VariableSave.GetRootName(name) == "VariableReferences"
+                ? $"{where} has more than one \"{name}\" list. The rows of all of them apply. Combine them into one."
+                : $"{where} sets the list \"{name}\" more than once. The last list is used. Delete all but one.");
+        }
     }
 
     private static IEnumerable<string> DuplicatesOf(IEnumerable<string?> names) =>

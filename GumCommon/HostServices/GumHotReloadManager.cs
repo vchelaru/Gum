@@ -2618,7 +2618,8 @@ public class GumHotReloadManager : IGumHotReloadManager
         Dictionary<string, object?> Defaults(ElementSave element) =>
             (element.DefaultState?.Variables ?? new List<VariableSave>())
                 .Where(AppliesAValue)
-                .ToDictionary(variable => variable.Name, variable => variable.Value, StringComparer.Ordinal);
+                .GroupBy(variable => variable.Name, StringComparer.Ordinal)
+                .ToDictionary(group => group.Key, group => group.Last().Value, StringComparer.Ordinal);
 
         Dictionary<string, object?> before = Defaults(builtFrom);
         Dictionary<string, object?> after = Defaults(current);

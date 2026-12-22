@@ -206,13 +206,13 @@ A variable saved as `float` or `int` must hold a number, and a `bool` variable m
 
 ## Duplicate Names (GUM0020, GUM0021, GUM0022)
 
-Names inside one element must be unique, because Gum finds an item by name and takes one of the matches. `gumcli check` reports an error when an element has:
+Names inside one element must be unique, because Gum finds an item by name and takes one of the matches. The Errors tab and `gumcli check` report an error when an element has:
 
 * two instances with the same name (**GUM0020**)
 * two states with the same name, in the element or within one category, or two categories with the same name (**GUM0021**)
-* the same variable twice in one state (**GUM0022**)
+* the same variable or list twice in one state (**GUM0022**)
 
-To resolve it, rename or delete all but one of them.
+To resolve it, rename or delete all but one of them. For a variable, Gum uses the last value in the file and keeps the others until you delete them.
 
 ## Element Referenced Twice (GUM0023)
 

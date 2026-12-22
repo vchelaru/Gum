@@ -35,7 +35,34 @@ public static class StateSaveExtensionMethods
         {
             variable.FixEnumerations();
         }
-        stateSave.Variables.Sort((a, b) => GumProjectSave.CompareNames(a.Name, b.Name));
+        stateSave.SortVariablesByName();
+    }
+
+    /// <summary>
+    /// Sorts the state's variables by name (<see cref="GumProjectSave.CompareNames"/>). Entries with the same name
+    /// keep their order, because the last one is the value that applies.
+    /// </summary>
+    public static void SortVariablesByName(this StateSave stateSave) =>
+        StableSort(stateSave.Variables, (first, second) => GumProjectSave.CompareNames(first.Name, second.Name));
+
+    // List.Sort may reorder entries that compare equal.
+    internal static void StableSort(List<VariableSave> variables, Comparison<VariableSave> comparison)
+    {
+        bool isSorted = true;
+        for (int i = 1; i < variables.Count && isSorted; i++)
+        {
+            isSorted = comparison(variables[i - 1], variables[i]) <= 0;
+        }
+        if (isSorted)
+        {
+            return;
+        }
+
+        VariableSave[] sorted = variables.OrderBy(variable => variable, Comparer<VariableSave>.Create(comparison)).ToArray();
+        for (int i = 0; i < sorted.Length; i++)
+        {
+            variables[i] = sorted[i];
+        }
     }
 
     /// <summary>
@@ -681,7 +708,7 @@ public static class StateSaveExtensionMethods
                     variableSave.Name = exposedVariableSourceName;
                 }
 
-                stateSave.Variables.Sort((first, second) => GumProjectSave.CompareNames(first.Name, second.Name));
+                stateSave.SortVariablesByName();
             }
         }
 

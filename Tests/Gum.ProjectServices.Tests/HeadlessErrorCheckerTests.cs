@@ -3081,6 +3081,33 @@ public class HeadlessErrorCheckerTests : BaseTestClass
     }
 
     [Fact]
+    public void Gum0022_ListsTheValues_AndCoversListsAndCategoryStates()
+    {
+        ComponentSave component = ComponentWithDefaultVariable(
+            new VariableSave { Name = "Width", Type = "float", Value = 1.5f, SetsValue = true },
+            new VariableSave { Name = "Width", Type = "float", Value = 2f, SetsValue = true });
+        StateSave on = new StateSave { Name = "On", ParentContainer = component };
+        component.Categories.Add(new StateSaveCategory { Name = "Look", States = { on } });
+        foreach (string row in new[] { "X = Y", "Width = Height" })
+        {
+            on.VariableLists.Add(new VariableListSave<string> { Name = "VariableReferences", Type = "string", Value = new List<string> { row } });
+            on.VariableLists.Add(new VariableListSave<string> { Name = "Names", Type = "string", Value = new List<string> { row } });
+        }
+
+        ErrorResult[] errors = _sut.GetErrorsFor(component, Project).Where(item => item.Code == "GUM0022").ToArray();
+
+        errors.Select(error => error.Message).ShouldBe(new[]
+        {
+            "State \"Default\" of \"Holder\" sets \"Width\" more than once (1.5, 2). The last value is used. Delete all but one.",
+            "State \"On\" of \"Holder\" has more than one \"VariableReferences\" list. The rows of all of them apply. Combine them into one.",
+            "State \"On\" of \"Holder\" sets the list \"Names\" more than once. The last list is used. Delete all but one."
+        }, ignoreOrder: true);
+        DuplicateNameDetails[] details = errors.Select(error => (DuplicateNameDetails)error.Details!).ToArray();
+        details.Count(item => item.Kind == DuplicateKind.VariableList && item.CategoryName == "Look").ShouldBe(2);
+        details.Single(item => item.Kind == DuplicateKind.Variable).CategoryName.ShouldBeNull();
+    }
+
+    [Fact]
     public void Details_Gum0023_NamesDuplicateReference()
     {
         Project.ComponentReferences.Add(new ElementReference { Name = "Button", ElementType = ElementType.Component });

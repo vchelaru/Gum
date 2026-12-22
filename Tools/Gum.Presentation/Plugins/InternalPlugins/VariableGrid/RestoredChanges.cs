@@ -28,7 +28,7 @@ internal sealed class RestoredChanges
         foreach (StateSave state in after.AllStates)
         {
             StateSave? old = FindState(before, state, after);
-            Dictionary<string, object?> oldValues = old?.Variables.ToDictionary(item => item.Name, item => item.Value)
+            Dictionary<string, object?> oldValues = old?.Variables.GroupBy(item => item.Name).ToDictionary(group => group.Key, group => group.Last().Value)
                 ?? new Dictionary<string, object?>();
             foreach (VariableSave variable in state.Variables)
             {
