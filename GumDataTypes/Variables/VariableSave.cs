@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
@@ -392,8 +392,6 @@ public class VariableSave
 
     public VariableSave()
     {
-        ExcludedValuesForEnum = new List<object>();
-
         DesiredOrder = int.MaxValue;
     }
 
