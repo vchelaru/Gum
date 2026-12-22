@@ -2,6 +2,7 @@ using System;
 using Gum.DataTypes;
 using Gum.GueDeriving;
 using Gum.Wireframe;
+using MonoGameGum.TestsCommon;
 using RenderingLibrary;
 using Shouldly;
 using Xunit;
@@ -270,6 +271,93 @@ public class GlobalSuspensionFlushTests : BaseTestClass
         child.AbsoluteWidth.ShouldBe(80);
         service.ResumeLayout();
         child.AbsoluteWidth.ShouldBe(90);
+    }
+
+    [Fact]
+    public void GumServiceUpdate_AfterMissedResumeAndFlagClearedDirectly_LaysOutDeferredWorkAndReleasesLaterElements()
+    {
+        ContainerRuntime child = CreateChildOf300WideParent();
+        Gum.GumService service = Gum.GumService.Default;
+        service.SuspendLayout();
+        child.Width = 80;
+        GraphicalUiElement.IsAllLayoutSuspended = false;
+
+        // A later pair must not put the missed one back to recording for good.
+        service.SuspendLayout();
+        service.ResumeLayout();
+        WeakReference beforeUpdate = ChangeUnderTheFlagAndDrop();
+        service.Update(new Microsoft.Xna.Framework.GameTime());
+        WeakReference afterUpdate = ChangeUnderTheFlagAndDrop();
+        for (int i = 0; i < 3; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        child.AbsoluteWidth.ShouldBe(80);
+        beforeUpdate.IsAlive.ShouldBeFalse();
+        afterUpdate.IsAlive.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void GumServiceUpdate_AfterMissedResumeWithNoLaterPair_LaysOutDeferredWork()
+    {
+        ContainerRuntime child = CreateChildOf300WideParent();
+        Gum.GumService.Default.SuspendLayout();
+        child.Width = 80;
+        GraphicalUiElement.IsAllLayoutSuspended = false;
+        child.AbsoluteWidth.ShouldBe(10);
+
+        Gum.GumService.Default.Update(new Microsoft.Xna.Framework.GameTime());
+
+        child.AbsoluteWidth.ShouldBe(80);
+    }
+
+    [Fact]
+    public void GumServiceUpdate_SeveralTimesWhileSuspended_LeavesDeferredWorkToResume()
+    {
+        ContainerRuntime child = CreateChildOf300WideParent();
+        Gum.GumService service = Gum.GumService.Default;
+        service.SuspendLayout();
+        service.SuspendLayout();
+        child.Width = 80;
+
+        for (int i = 0; i < 3; i++)
+        {
+            service.Update(new Microsoft.Xna.Framework.GameTime());
+            GraphicalUiElement.IsAllLayoutSuspended.ShouldBeTrue();
+            child.AbsoluteWidth.ShouldBe(10);
+        }
+
+        service.ResumeLayout();
+        child.AbsoluteWidth.ShouldBe(10);
+        service.ResumeLayout();
+        child.AbsoluteWidth.ShouldBe(80);
+    }
+
+    [Fact]
+    public void EndAbandonedLayoutSuspension_NothingRecording_DoesNoWork()
+    {
+        Gum.GumService.Default.SuspendLayout();
+        Gum.GumService.Default.ResumeLayout();
+        GraphicalUiElement.EndAbandonedLayoutSuspension();
+        int flushesBefore = GraphicalUiElement.DeferredLayoutFlushCount;
+
+        AllocationResult result = AllocationMeasurer.Measure(GraphicalUiElement.EndAbandonedLayoutSuspension);
+
+        result.TotalBytes.ShouldBe(0);
+        GraphicalUiElement.DeferredLayoutFlushCount.ShouldBe(flushesBefore);
+    }
+
+    // Sets the flag directly around a change, as the Forms controls do.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static WeakReference ChangeUnderTheFlagAndDrop()
+    {
+        ContainerRuntime dropped = new();
+        GraphicalUiElement.IsAllLayoutSuspended = true;
+        dropped.Width = 50;
+        GraphicalUiElement.IsAllLayoutSuspended = false;
+        return new WeakReference(dropped);
     }
 
     [Fact]
