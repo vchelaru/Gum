@@ -143,6 +143,54 @@ public class CategoryVariablePropagatorTests : BaseTestClass
         category.States.Select(state => state.GetVariableSave("Blue")?.Value).ShouldBe(new object[] { 40, 40 });
     }
 
+    // The line can also be further down: in a category state of the type, or in the type of an instance whose variable
+    // the type exposes. A value the Default state sets itself follows no line, so it is filled.
+    [Theory]
+    [InlineData("category state", false)]
+    [InlineData("exposed", false)]
+    [InlineData("base of the type", false)]
+    [InlineData("overridden", true)]
+    public void PropagateAllVariablesInCategory_ALineOfTheInstancesTypeAndASiblingsLine_FillsNothing(string where, bool isFilled)
+    {
+        ComponentSave root = EditingTestProject.AddComponent(Project, "Root");
+        root.DefaultState!.SetValue("Height", 18f, "float");
+        root.DefaultState!.SetValue("Width", 18f, "float");
+        ComponentSave label = EditingTestProject.AddComponent(Project, "Label", "Root");
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+        EditingTestProject.AddInstance(hud, "Caption", "Label");
+        string name = "Caption.Height";
+        if (where == "category state")
+        {
+            StateSaveCategory modes = EditingTestProject.AddCategory(label, "Mode", "Tall");
+            modes.States[0].SetValue("Height", 18f, "float");
+            modes.States[0].VariableLists.Add(Lines("VariableReferences", "Height = Width"));
+            hud.DefaultState!.SetValue("Caption.ModeState", "Tall", "Mode");
+        }
+        else
+        {
+            root.DefaultState!.VariableLists.Add(Lines("VariableReferences", "Height = Width"));
+        }
+        if (where == "exposed")
+        {
+            EditingTestProject.AddInstance(label, "Inner", "Root");
+            label.DefaultState!.Variables.Add(new VariableSave { Name = "Inner.Height", ExposedAsName = "InnerHeight", Type = "float" });
+            name = "Caption.InnerHeight";
+        }
+        if (where == "overridden")
+        {
+            hud.DefaultState!.SetValue("Caption.Height", 18f, "float");
+        }
+        StateSaveCategory category = EditingTestProject.AddCategory(hud, "Size", "Normal", "Big");
+        category.States[1].SetValue(name, 30f, "float");
+        category.States[1].VariableLists.Add(Lines("Caption.VariableReferences", name.Replace("Caption.", "") + " = 15 * 2"));
+
+        new CategoryVariablePropagator().PropagateAllVariablesInCategory(hud, category);
+
+        category.States[0].GetVariableSave(name)?.Value.ShouldBe(isFilled ? 18f : null);
+        (category.States[0].GetVariableSave(name) != null).ShouldBe(isFilled);
+        category.States[1].GetValue(name).ShouldBe(30f);
+    }
+
     // A reset gives a state back the Default state's line and the value it gives, which is not a value the user set.
     [Fact]
     public void CompleteEditedCategories_ValuesFromLinesAResetGives_FillNoOtherGap()

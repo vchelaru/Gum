@@ -29,7 +29,8 @@ public interface ICategoryVariablePropagator
     /// the default state (or the type) gives it, and marks an existing unset entry as setting its value. A state that
     /// is given a value that a line of the default state writes gets the line too, so it keeps following what it followed.
     /// A state that lacks a <c>VariableReferences</c> list gets an empty one, plus those lines. A variable a reference line
-    /// writes gets the line's value for that state in place of the default state's.
+    /// writes gets the line's value for that state in place of the default state's. A variable that follows a line in the
+    /// type of an instance is not added while only reference lines set it in <paramref name="states"/>.
     /// </summary>
     /// <returns>The variables that were added.</returns>
     IReadOnlyList<PropagatedVariable> PropagateVariablesInCategory(string memberName, ElementSave element, IList<StateSave> states);
@@ -266,6 +267,10 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
             }
 
             object? defaultValue = GetDefaultValue(name, element, out VariableSave? defaultVariable, out VariableListSave? defaultList);
+            // Read before the states are filled. A state can't be given a line of an instance's type, so storing the value
+            // would stop it from following that line. When only lines set the variable, it is left as it is.
+            bool keepsTypeLine = states.All(state => state.GetVariableSave(name)?.SetsValue != true || IsWrittenByOwnLine(state, name)) &&
+                IsDrivenByInstanceType(element, name);
             foreach (StateSave state in states)
             {
                 VariableSave? existingVariable = state.GetVariableSave(name);
@@ -279,6 +284,10 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
                 {
                     lines = new StateLines(element, state);
                     linesByState[state] = lines;
+                }
+                if (keepsTypeLine && !lines.HasLine(name))
+                {
+                    continue;
                 }
                 if (lines.TryGetValue(name, out object? valueFromLine))
                 {
@@ -339,6 +348,41 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
         }
         return added;
     }
+
+    private static bool IsWrittenByOwnLine(StateSave state, string name) =>
+        state.GetVariableListSave(GetReferenceListName(name)) is { } list &&
+        SelectedStateReferenceMerger.GetVariablesWrittenBy(list, state).Contains(name);
+
+    // Whether the instance's value for the variable comes from a reference line inside its type: in the type's default
+    // state or a base's, in the category state the instance is in, or further down through an exposed variable.
+    private static bool IsDrivenByInstanceType(ElementSave element, string name)
+    {
+        InstanceSave? instance = VariableSave.GetSourceObject(name) is { Length: > 0 } instanceName ? element.GetInstance(instanceName) : null;
+        List<StateSave> ownStates = GetDefaultStates(element);
+        if (instance == null || ObjectFinder.Self.GetElementSave(instance) is not { } type ||
+            // An exposed variable without a value of its own has an entry with no value.
+            ownStates.Any(state => state.GetVariableSave(name) is { SetsValue: true, Value: not null }))
+        {
+            return false;
+        }
+
+        List<StateSave> typeStates = GetDefaultStates(type);
+        string rootName = VariableSave.GetRootName(name);
+        string typeName = typeStates.SelectMany(state => state.Variables).FirstOrDefault(variable => variable.ExposedAsName == rootName)?.Name ?? rootName;
+        StateSave? selected = ObjectFinder.Self.GetBaseElements(type).Prepend(type).SelectMany(item => item.Categories)
+            .Select(category => category.States.FirstOrDefault(state =>
+                state.Name == element.GetDefaultStateOrThrow().GetValueRecursive($"{instance.Name}.{category.Name}State") as string))
+            .LastOrDefault(state => state?.GetVariableSave(typeName)?.SetsValue == true);
+        if (selected != null)
+        {
+            return IsWrittenByOwnLine(selected, typeName);
+        }
+        return typeStates.Any(state => IsWrittenByOwnLine(state, typeName)) || IsDrivenByInstanceType(type, typeName);
+    }
+
+    // The element's default state and those of its base elements.
+    private static List<StateSave> GetDefaultStates(ElementSave element) =>
+        ObjectFinder.Self.GetBaseElements(element).Prepend(element).Select(item => item.DefaultState).OfType<StateSave>().ToList();
 
     private static void EnqueueAll(Queue<string> queue, IEnumerable<string> names)
     {
@@ -414,6 +458,9 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
             }
         }
 
+        /// <summary>Whether a line of the state, the default state or a base element writes the variable.</summary>
+        public bool HasLine(string name) => _rows.ContainsKey(name);
+
         /// <summary>The value a line gives the variable; false when no line writes it or the line has no value now.</summary>
         public bool TryGetValue(string name, [NotNullWhen(true)] out object? value) => _values.TryGetValue(name, out value);
 
@@ -448,8 +495,7 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
 
         /// <summary>The lines that can drive a state from outside it: the default state's and those of the base elements.</summary>
         public static IEnumerable<string> GetInheritedLines(ElementSave element, string listName) =>
-            ObjectFinder.Self.GetBaseElements(element).Prepend(element).Select(item => item.DefaultState).OfType<StateSave>()
-                .SelectMany(state => GetLines(state.GetVariableListSave(listName)));
+            GetDefaultStates(element).SelectMany(state => GetLines(state.GetVariableListSave(listName)));
 
         private static IEnumerable<string> GetLines(VariableListSave? list) =>
             list?.ValueAsIList.OfType<string>() ?? Enumerable.Empty<string>();

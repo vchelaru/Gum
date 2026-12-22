@@ -162,6 +162,45 @@ public class EditIncompleteCategoryTests : BaseTestClass
         CliTestHelper.Run("check-references", projectPath).ExitCode.ShouldBe(0);
     }
 
+    // The line that drives Caption is in Label, its type. Normal keeps following it when Big gets a line of its own. A
+    // plain value in Big is stored in every state, so Normal stops following.
+    [Theory]
+    [InlineData("Components/Styles.Strong.Height", "Styles", "Strong.Height", true)]
+    [InlineData("Width", "Label", "Width", true)]
+    [InlineData("Components/Styles.Strong.Height", "Styles", "Strong.Height", false)]
+    public void AStateThatFollowsALineOfTheInstancesType_IsFilledOnlyForAPlainValue(string typeSource, string sourceElement, string sourceName, bool bigGetsALine)
+    {
+        string projectPath = Path.Combine(TempDirectory, "MyProject", "MyProject.gumx");
+        CliTestHelper.Run("new", projectPath, "--template", "empty").ExitCode.ShouldBe(0);
+        string SetSource(int value) => $$"""{ "op": "setVariable", "element": "{{sourceElement}}", "name": "{{sourceName}}", "value": {{value}} }""";
+        Edit(projectPath, $$"""
+            { "op": "addComponent", "name": "Styles" },
+            { "op": "addInstance", "element": "Styles", "name": "Strong", "type": "Container" },
+            { "op": "addComponent", "name": "Label" },
+            {{SetSource(18)}},
+            { "op": "setVariableReferences", "element": "Label", "lines": [ "Height = {{typeSource}}" ] },
+            { "op": "addComponent", "name": "Button" },
+            { "op": "addInstance", "element": "Button", "name": "Caption", "type": "Label" },
+            { "op": "addCategory", "element": "Button", "name": "Looks" },
+            { "op": "addState", "element": "Button", "category": "Looks", "name": "Normal" },
+            { "op": "addState", "element": "Button", "category": "Looks", "name": "Big" }
+            """);
+
+        Edit(projectPath, bigGetsALine
+            ? """{ "op": "setVariableReferences", "element": "Button", "instance": "Caption", "category": "Looks", "state": "Big", "lines": [ "Height = 15 * 2" ] }"""
+            : """{ "op": "setVariable", "element": "Button", "category": "Looks", "state": "Big", "name": "Caption.Height", "value": 30 }""");
+
+        foreach (int value in new[] { 18, 77, 99 })
+        {
+            Edit(projectPath, SetSource(value));
+            List<StateSave> states = LoadStates(projectPath);
+            states[0].GetVariableSave("Caption.Height")?.Value.ShouldBe(bigGetsALine ? null : 18f);
+            (states[0].GetVariableSave("Caption.Height") == null).ShouldBe(bigGetsALine);
+            states[1].GetVariableSave("Caption.Height").ShouldNotBeNull().Value.ShouldBe(30f);
+        }
+        CliTestHelper.Run("check-references", projectPath).ExitCode.ShouldBe(0);
+    }
+
     // The Default state's Height line is copied only into a category that sets Height, and then its value is stored too.
     [Theory]
     [InlineData("Height = Width", 1, 10f)]
