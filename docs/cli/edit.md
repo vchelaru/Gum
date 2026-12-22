@@ -94,7 +94,7 @@ A variable that a component hides from its instances, such as `RadioButtonCatego
 
 A variable that a tool plugin adds to a standard element is accepted once the standard's `.gutx` declares it. The tool writes it there when you open and save the project with the plugin installed, or you can add it to the `.gutx` by hand. The Skia standards, such as `Arc`, work without either step.
 
-Enum values such as `ChildrenLayout` take the value's name, for example `"TopToBottomStack"`. A category's state variable, such as `SizeState`, takes the state's name. A units variable takes only its own axis' units: `YUnits` takes `PixelsFromTop`, not `PixelsFromLeft`.
+Enum values such as `ChildrenLayout` take the value's name, for example `"TopToBottomStack"`. A category's state variable, such as `SizeState`, takes the state's name. A units variable takes only its own axis' units: `YUnits` takes `PixelsFromTop`, not `PixelsFromLeft`. A gradient units variable does not take `PixelsFromBaseline`, which gradients ignore.
 
 {% hint style="warning" %}
 `setVariable` only sets variables the element's type defines. To create a new variable, use `addVariable`.
