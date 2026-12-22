@@ -133,7 +133,7 @@
     <Variable Type="float" Name="Height" SetsValue="true">
       <Value xsi:type="xsd:float">32</Value>
     </Variable>
-    <Variable Type="ColorCategory" Name="Icon.ColorCategoryState" SetsValue="true">
+    <Variable Type="ColorCategory" Name="Icon.ColorCategoryState" ExposedAsName="IconColor" SetsValue="true">
       <Value xsi:type="xsd:string">PrimaryDark</Value>
     </Variable>
     <Variable Type="IconCategory" Name="Icon.IconCategoryState" ExposedAsName="ButtonIcon" SetsValue="false" />

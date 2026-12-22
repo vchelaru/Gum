@@ -169,8 +169,39 @@ public class RenameReferenceApplier : IRenameReferenceApplier
     /// <inheritdoc/>
     public void ApplyInstanceReferences(InstanceReferences changes, string newName, string oldName, HashSet<ElementSave> changedElements, IRenameChangeObserver? observer = null)
     {
+        HashSet<VariableSave> rewrittenParents = new HashSet<VariableSave>();
+        foreach (InstancePathReference reference in changes.PathReferences)
+        {
+            VariableSave variable = reference.Variable;
+            string path = reference.IsInValue ? variable.Value as string ?? "" : variable.Name;
+            string[] segments = path.Split('.');
+            if (reference.SegmentIndex >= segments.Length || segments[reference.SegmentIndex] != oldName)
+            {
+                continue;
+            }
+            segments[reference.SegmentIndex] = newName;
+
+            object? token = observer?.BeforeChange(reference.Container, reference.State, variable);
+            if (reference.IsInValue)
+            {
+                variable.Value = string.Join(".", segments);
+                rewrittenParents.Add(variable);
+            }
+            else
+            {
+                variable.Name = string.Join(".", segments);
+            }
+            changedElements.Add(reference.Container);
+            observer?.AfterChange(token, variable);
+        }
+
+        // An InstanceReferences built by hand can list a Parent without a path reference.
         foreach ((ElementSave container, VariableSave variable) in changes.ParentVariablesInOtherElements)
         {
+            if (rewrittenParents.Contains(variable))
+            {
+                continue;
+            }
             if (variable.Value is string value)
             {
                 int dotIndex = value.IndexOf(".");
@@ -219,7 +250,17 @@ public class RenameReferenceApplier : IRenameReferenceApplier
                     // Preserve optional state prefix (e.g. "Highlighted:OldName.X")
                     string rightCore = DesignTokenReferences.RemoveStatePrefix(rightSide, out string statePrefix);
 
-                    if (rightCore.StartsWith(oldName + "."))
+                    if (referenceChange.RightSegmentIndex is int segmentIndex)
+                    {
+                        // Reaches the instance through other instances: Outer1.Inner.Pic.X.
+                        string[] segments = rightCore.Split('.');
+                        if (segmentIndex < segments.Length && segments[segmentIndex] == oldName)
+                        {
+                            segments[segmentIndex] = newName;
+                            rightCore = string.Join(".", segments);
+                        }
+                    }
+                    else if (rightCore.StartsWith(oldName + "."))
                     {
                         rightCore = newName + rightCore.Substring(oldName.Length);
                     }

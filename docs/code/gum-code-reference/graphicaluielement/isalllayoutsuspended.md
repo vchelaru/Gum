@@ -74,6 +74,8 @@ parent.UpdateLayout();
 
 Elements keep their old positions and sizes until you call `UpdateLayout`, which must come after the flag is false. `parent.UpdateLayout()` lays out `parent` and every element below it, including elements that did not change, and misses elements outside `parent` that changed, which `GumService.ResumeLayout` lays out.
 
+A `GumService.SuspendLayout` and `ResumeLayout` pair called while the flag is true leaves it true, and its changes wait for your `UpdateLayout` too.
+
 Without any suspension, each change also lays out only what it affects, so a few changes are often cheaper with layout left running. [Updating UI Every Frame](../../performance-and-optimization/updating-ui-every-frame.md#batch-changes-that-resize-elements) compares the two.
 
 ## Text While Layout Is Suspended

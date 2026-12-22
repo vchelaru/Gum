@@ -75,7 +75,7 @@ partial class ComboBoxRuntime : ContainerRuntime
                 }
                 else
                 {
-                    var category = ((global::Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "ComboBoxCategory");
+                    var category = global::Gum.DataTypes.ElementSaveExtensionMethods.GetStateSaveCategoryRecursively((global::Gum.DataTypes.ElementSave)this.Tag, @"ComboBoxCategory");
                     foreach (var state in category.States)
                     {
                         if (state.Name == stateName)

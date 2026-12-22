@@ -135,6 +135,7 @@
     <Variable Type="DimensionUnitType" Name="HeightUnits" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>
     </Variable>
+    <Variable Type="ColorCategory" Name="Icon.ColorCategoryState" ExposedAsName="IconColor" SetsValue="false" />
     <Variable Type="IconCategory" Name="Icon.IconCategoryState" SetsValue="true">
       <Value xsi:type="xsd:string">Close</Value>
     </Variable>

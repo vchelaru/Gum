@@ -162,6 +162,13 @@ public class ElementReferences
 
 #region InstanceReferences Class
 
+/// <summary>
+/// A variable in <paramref name="Container"/> whose name (or, when <paramref name="IsInValue"/>, whose Parent value)
+/// is a dotted path that reaches an instance through other instances. <paramref name="SegmentIndex"/> is the
+/// position of the instance's name in that path: 2 for Pic in Outer1.Inner.Pic.X.
+/// </summary>
+public sealed record InstancePathReference(ElementSave Container, StateSave State, VariableSave Variable, int SegmentIndex, bool IsInValue);
+
 public class InstanceReferences
 {
     // Variables across all states in the containing element that reference the instance by name
@@ -170,8 +177,12 @@ public class InstanceReferences
     public List<EventSave> EventsToRename = new();
     // Whether any DefaultChildContainer in the containing element equals the instance's old name
     public bool DefaultChildContainerWillChange;
-    // Parent variable references in other elements that point through DefaultChildContainer
+    // Parent variables in other elements whose value names the instance through a chain of instances
+    // (MyDialog.Body, Outer1.Inner.Pic), including instances of components that inherit the container
     public List<(ElementSave Container, VariableSave Variable)> ParentVariablesInOtherElements = new();
+    // Variable names and Parent values in other elements that reach the instance through a chain of instances,
+    // such as Outer1.Inner.Pic.X; each names the path segment that is the instance
+    public List<InstancePathReference> PathReferences = new();
     // VariableReferences list entries that contain the instance name on the left or right side
     public List<VariableReferenceChange> VariableReferenceChanges = new();
 
@@ -186,6 +197,19 @@ public class InstanceReferences
             {
                 details += $"\n• {variable.Name} in {container.Name}";
             }
+        }
+
+        bool hasNestedValues = false;
+        foreach (InstancePathReference reference in PathReferences)
+        {
+            if (reference.IsInValue) continue;
+            if (!hasNestedValues)
+            {
+                if (!string.IsNullOrEmpty(details)) details += "\n\n";
+                details += "The following variables in other elements will be renamed:";
+                hasNestedValues = true;
+            }
+            details += $"\n• {reference.Variable.Name} in {reference.Container.Name}";
         }
 
         if (EventsToRename.Count > 0)

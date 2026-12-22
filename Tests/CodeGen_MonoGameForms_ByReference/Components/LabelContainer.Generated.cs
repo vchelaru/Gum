@@ -66,7 +66,7 @@ partial class LabelContainer : global::Gum.Forms.Controls.FrameworkElement
                 }
                 else
                 {
-                    var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "Category1");
+                    var category = global::Gum.DataTypes.ElementSaveExtensionMethods.GetStateSaveCategoryRecursively((global::Gum.DataTypes.ElementSave)this.Visual.Tag, @"Category1");
                     foreach (var state in category.States)
                     {
                         if (state.Name == stateName)

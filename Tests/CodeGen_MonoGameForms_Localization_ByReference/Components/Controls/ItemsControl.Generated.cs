@@ -76,7 +76,7 @@ partial class ItemsControl : global::Gum.Forms.Controls.ItemsControl
                 }
                 else
                 {
-                    var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "ItemsControlCategory");
+                    var category = global::Gum.DataTypes.ElementSaveExtensionMethods.GetStateSaveCategoryRecursively((global::Gum.DataTypes.ElementSave)this.Visual.Tag, @"ItemsControlCategory");
                     foreach (var state in category.States)
                     {
                         if (state.Name == stateName)
