@@ -53,6 +53,7 @@ public class ProjectGeneralRowsTests
         {
             nameof(ProjectPropertiesViewModel.TextureFilter),
             nameof(ProjectPropertiesViewModel.SnapLayoutToWholePixels),
+            nameof(ProjectPropertiesViewModel.UseFontOversampling),
         });
 
         row.Value = true;
@@ -72,6 +73,33 @@ public class ProjectGeneralRowsTests
 
         sections.SelectMany(section => section.Members)
             .Single(row => row.Name == nameof(ProjectPropertiesViewModel.SnapLayoutToWholePixels))
+            .IsSearchMatch.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void UseFontOversamplingRow_ReachesTheProject()
+    {
+        InstanceMember row = Member(nameof(ProjectPropertiesViewModel.UseFontOversampling))!;
+        row.DisplayName.ShouldBe("Text");
+
+        row.Value = true;
+        _viewModel.ApplyToModelObjects();
+
+        _project.UseFontOversampling.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("font")]
+    [InlineData("oversampling")]
+    [InlineData("sharp")]
+    public void SettingsSearch_FindsTheUseFontOversamplingRow(string search)
+    {
+        IReadOnlyList<MemberCategory> sections = _sut.BuildCategories();
+
+        SettingsRows.MarkMatches(sections, search);
+
+        sections.SelectMany(section => section.Members)
+            .Single(row => row.Name == nameof(ProjectPropertiesViewModel.UseFontOversampling))
             .IsSearchMatch.ShouldBeTrue();
     }
 

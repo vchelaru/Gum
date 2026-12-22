@@ -1843,7 +1843,7 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
     }
 
     /// <summary>Whether zoomed text is about to get sharper, so the canvas has to keep drawing.</summary>
-    protected bool IsMakingZoomFonts => _zoomFonts?.IsBusy == true;
+    protected internal bool IsMakingZoomFonts => _zoomFonts?.IsBusy == true;
 
     private void HandleStateSelected(StateSave? save)
     {

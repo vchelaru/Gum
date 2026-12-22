@@ -196,7 +196,7 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
         TextFont? textFont = GetTextFont(owner ?? font);
         if (textFont == null)
         {
-            return null;
+            return font;
         }
 
         float needed = Math.Max(1, Math.Min(textFont.Size * zoom, Math.Max(MaxFontSize, textFont.Size)));
@@ -208,11 +208,15 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
         }
         if (best == null)
         {
-            return null;
+            return font;
         }
         best.LastDrawnFrame = _frame;
         BitmapFont? result = isShadow ? best.Font.ShadowFont : best.Font;
-        sizeRatio = result == null ? 1 : best.Size / textFont.Size;
+        if (result == null)
+        {
+            return font;
+        }
+        sizeRatio = best.Size / textFont.Size;
         return result;
     }
 

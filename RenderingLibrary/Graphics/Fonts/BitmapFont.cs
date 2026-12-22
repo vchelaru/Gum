@@ -1078,13 +1078,28 @@ public class BitmapFont : IDisposable
 
         int lineNumber = firstLine;
 
+        float drawnXOffset = xOffset;
+        float drawnYOffset = yOffset;
+        // Layout below always runs on this font; with a glyph font, only the letters drawn are replaced.
+        float glyphSizeRatio = 1;
+        BitmapFont? glyphFont = spriteRenderer.GlyphFontSource?.GetGlyphFont(this,
+            spriteRenderer.CurrentZoom > 0 ? spriteRenderer.CurrentZoom : 1, out glyphSizeRatio);
+        if (glyphFont != null && rotationDegrees == 0 && scaleX == 1 && scaleY == 1 &&
+            (overrideTextRenderingPositionMode ?? Text.TextRenderingPositionMode) == TextRenderingPositionMode.SnapToPixel)
+        {
+            // Unzoomed, a block between two pixels is drawn on one of them. Zoomed in it stays there, or it would
+            // move by up to half a pixel of the unzoomed text (centered text of an odd width).
+            drawnXOffset = MathFunctions.RoundToInt(xOffset);
+            drawnYOffset = MathFunctions.RoundToInt(yOffset);
+        }
+
         // The block origin in whole screen pixels, used when snapping to pixels.
         // No TextPositionRoundingMode (Floor/Ceiling) knob here -- away-from-zero rounding is hardcoded
         // and no one has reported spacing jitter needing it. Raylib-only is fine (#3708).
         // CurrentZoom is 0 until a SpriteBatch has begun.
         float zoom = spriteRenderer.CurrentZoom > 0 ? spriteRenderer.CurrentZoom : 1;
-        int xOffsetAsScreenPixels = MathFunctions.RoundToInt(xOffset * zoom);
-        int yOffsetAsScreenPixels = MathFunctions.RoundToInt(yOffset * zoom);
+        int xOffsetAsScreenPixels = MathFunctions.RoundToInt(drawnXOffset * zoom);
+        int yOffsetAsScreenPixels = MathFunctions.RoundToInt(drawnYOffset * zoom);
 
         // otherwise, we use rounded to the zoom value, to try to get close:
         float xOffsetRoundedToZoom = MathFunctions.RoundFloat(xOffset, scaleX);
@@ -1146,11 +1161,8 @@ public class BitmapFont : IDisposable
             
         var scale = new Vector2(scaleX, scaleY);
 
-        // Layout below always runs on this font; with a glyph font, only the letters drawn are replaced.
-        float glyphSizeRatio = 1;
-        BitmapFont? glyphFont = spriteRenderer.GlyphFontSource?.GetGlyphFont(this, zoom, out glyphSizeRatio);
         ZoomedGlyphPlacer? glyphPlacer = null;
-        if (glyphFont != null)
+        if (glyphFont != null && glyphFont != this)
         {
             glyphPlacer = _zoomedGlyphPlacer;
             glyphPlacer.Begin(this, glyphFont, glyphSizeRatio, scaleX, scaleY, letterSpacing, zoom);
@@ -1298,7 +1310,7 @@ public class BitmapFont : IDisposable
                     if (glyphPlacer != null)
                     {
                         finalPosition = glyphPlacer.Place(line, charIndex, penX,
-                            xOffset, yOffset, lineNumber * EffectiveLineHeight(scaleY, lineHeightMultiplier),
+                            drawnXOffset, drawnYOffset, lineNumber * EffectiveLineHeight(scaleY, lineHeightMultiplier),
                             isFreeFloating ? 0 : lineOffset, rotationDegrees != 0, xAxis, yAxis,
                             out sourceRect, out pageIndex);
                     }

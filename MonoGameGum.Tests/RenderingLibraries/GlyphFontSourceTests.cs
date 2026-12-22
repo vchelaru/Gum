@@ -1,0 +1,136 @@
+using Gum.DataTypes;
+using Gum.GueDeriving;
+using Microsoft.Xna.Framework.Graphics;
+using RenderingLibrary.Graphics;
+using RenderingLibrary.Graphics.Fonts;
+using Shouldly;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Text;
+using Xunit;
+using Text = RenderingLibrary.Graphics.Text;
+
+namespace MonoGameGum.Tests.RenderingLibraries;
+
+/// <summary>
+/// The Gum tool draws zoomed text with the letters of a larger font (#9456). The text must stay where its own font
+/// puts it: same baseline, and every word starting where it did.
+/// </summary>
+public class GlyphFontSourceTests : BaseTestClass
+{
+    private sealed class FixedGlyphFont : IGlyphFontSource
+    {
+        private readonly BitmapFont? _font;
+        private readonly float _sizeRatio;
+
+        public FixedGlyphFont(BitmapFont? font, float sizeRatio)
+        {
+            _font = font;
+            _sizeRatio = sizeRatio;
+        }
+
+        public BitmapFont? GetGlyphFont(BitmapFont font, float zoom, out float sizeRatio)
+        {
+            sizeRatio = _sizeRatio;
+            return _font;
+        }
+    }
+
+    // A font with a space and the letter 'a'. The letter stands on the baseline.
+    private static BitmapFont CreateFont(int lineHeight, int baseline, int spaceAdvance, int width, int height, int xOffset, int advance)
+    {
+        StringBuilder fnt = new StringBuilder();
+        fnt.AppendLine("info face=\"Stub\" size=-10 bold=0 italic=0 charset=\"\" unicode=1 stretchH=100 smooth=1 aa=1 padding=0,0,0,0 spacing=1,1 outline=0");
+        fnt.AppendLine($"common lineHeight={lineHeight} base={baseline} scaleW=64 scaleH=64 pages=1 packed=0 alphaChnl=0 redChnl=4 greenChnl=4 blueChnl=4");
+        fnt.AppendLine("page id=0 file=\"Stub.png\"");
+        fnt.AppendLine("chars count=2");
+        fnt.AppendLine($"char id=32 x=0 y=0 width=0 height=0 xoffset=0 yoffset=0 xadvance={spaceAdvance} page=0 chnl=15");
+        fnt.AppendLine($"char id=97 x=0 y=0 width={width} height={height} xoffset={xOffset} yoffset={baseline - height} xadvance={advance} page=0 chnl=15");
+        return new BitmapFont(new Texture2D?[] { CreateTexture(64, 64) }, fnt.ToString());
+    }
+
+    // A texture with a size but no graphics device, which is all recording a draw needs.
+    private static Texture2D CreateTexture(int width, int height)
+    {
+        Type type = typeof(Texture2D);
+        Texture2D texture = (Texture2D)RuntimeHelpers.GetUninitializedObject(type);
+        BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        type.GetField("width", flags)!.SetValue(texture, width);
+        type.GetField("height", flags)!.SetValue(texture, height);
+        return texture;
+    }
+
+    private static List<SpriteDrawCommand> DrawLetters(BitmapFont font, string value, float zoom, IGlyphFontSource? source,
+        HorizontalAlignment alignment = HorizontalAlignment.Left)
+    {
+        TextRuntime runtime = new() { Width = 200, WidthUnits = DimensionUnitType.Absolute, HorizontalAlignment = alignment };
+        Text text = (Text)runtime.RenderableComponent!;
+        text.BitmapFont = font;
+        runtime.Text = value;
+        SpriteRenderer spriteRenderer = new() { CurrentZoom = zoom, GlyphFontSource = source };
+        return SpriteSubmissions.Record(spriteRenderer, () => text.DrawCharacterByCharacterForTests(spriteRenderer))
+            .Where(command => command.SourceRectangle!.Value.Width > 0)
+            .ToList();
+    }
+
+    // The larger font's rounding differs from three times the text's own: its baseline is a pixel lower and its
+    // letters advance a pixel more.
+    [Theory]
+    [InlineData(HorizontalAlignment.Left)]
+    [InlineData(HorizontalAlignment.Center)]
+    [InlineData(HorizontalAlignment.Right)]
+    public void Draw_WithALargerGlyphFont_KeepsTheBaselineAndWordStarts(HorizontalAlignment alignment)
+    {
+        const float zoom = 3;
+        BitmapFont font = CreateFont(lineHeight: 12, baseline: 9, spaceAdvance: 3, width: 5, height: 6, xOffset: 1, advance: 6);
+        BitmapFont larger = CreateFont(lineHeight: 37, baseline: 28, spaceAdvance: 10, width: 15, height: 18, xOffset: 2, advance: 19);
+
+        List<SpriteDrawCommand> own = DrawLetters(font, "aaa aa\naaa", 1, source: null, alignment);
+        List<SpriteDrawCommand> letters = DrawLetters(font, "aaa aa\naaa", zoom, new FixedGlyphFont(larger, sizeRatio: 3), alignment);
+
+        letters.Count.ShouldBe(8);
+        own.Count.ShouldBe(8);
+        for (int i = 0; i < letters.Count; i++)
+        {
+            letters[i].Scale.X.ShouldBe(1 / zoom, 0.0001f);
+            letters[i].SourceRectangle!.Value.Height.ShouldBe(18);
+            // The larger letter starts 2 screen pixels after its pen, and the text's own at 100% a pixel, 3 on screen.
+            float ownPen = own[i].Position.X * zoom - 3;
+            (letters[i].Position.X * zoom - 2).ShouldBe(ownPen, 0.51f, $"start of letter {i}");
+            float bottom = letters[i].Position.Y * zoom + 18;
+            bottom.ShouldBe((own[i].Position.Y + 6) * zoom, 0.05f, $"bottom of letter {i}");
+        }
+        // Each word ends where it does in its own font too, so its advance of 19 is drawn as 18.
+        (letters[1].Position.X * zoom - letters[0].Position.X * zoom).ShouldBe(18, 0.05f);
+    }
+
+    // While a zoom changes, the letters come from a font of another size than the screen needs.
+    [Fact]
+    public void Draw_WithAGlyphFontOfAnotherSize_ScalesTheLettersToTheTextsOwnSize()
+    {
+        const float zoom = 4;
+        BitmapFont font = CreateFont(lineHeight: 12, baseline: 9, spaceAdvance: 3, width: 5, height: 6, xOffset: 1, advance: 6);
+        BitmapFont larger = CreateFont(lineHeight: 24, baseline: 18, spaceAdvance: 6, width: 10, height: 12, xOffset: 2, advance: 12);
+
+        List<SpriteDrawCommand> letters = DrawLetters(font, "aa a", zoom, new FixedGlyphFont(larger, sizeRatio: 2));
+
+        letters.Select(letter => letter.Position.X).ShouldBe(new[] { 1f, 7f, 16f }, 0.13);
+        letters.ShouldAllBe(letter => System.Math.Abs(letter.Scale.X - 0.5f) < 0.0001f);
+        letters.ShouldAllBe(letter => System.Math.Abs(letter.Position.Y - 3) < 0.13f);
+    }
+
+    [Fact]
+    public void Draw_WhenTheSourceHasNoGlyphFont_IsTheSameAsWithoutASource()
+    {
+        BitmapFont font = CreateFont(lineHeight: 12, baseline: 9, spaceAdvance: 3, width: 5, height: 6, xOffset: 1, advance: 6);
+
+        List<SpriteDrawCommand> without = DrawLetters(font, "aaa aa\naaa", 2.5f, source: null);
+        List<SpriteDrawCommand> with = DrawLetters(font, "aaa aa\naaa", 2.5f, new FixedGlyphFont(null, sizeRatio: 1));
+
+        without.Count.ShouldBe(8);
+        with.ShouldBe(without);
+    }
+}

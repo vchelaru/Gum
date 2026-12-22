@@ -58,6 +58,7 @@ public class ProjectPropertiesGridPresenterTests
     {
         nameof(ProjectPropertiesViewModel.TextureFilter),
         nameof(ProjectPropertiesViewModel.SnapLayoutToWholePixels),
+        nameof(ProjectPropertiesViewModel.UseFontOversampling),
         nameof(ProjectPropertiesViewModel.RestrictToUnitValues),
         nameof(ProjectPropertiesViewModel.RestrictFileNamesForAndroid),
         nameof(ProjectPropertiesViewModel.SinglePixelTextureFile),

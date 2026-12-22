@@ -9,8 +9,9 @@ namespace RenderingLibrary.Graphics.Fonts;
 internal interface IGlyphFontSource
 {
     /// <summary>
-    /// The font to draw <paramref name="font"/>'s letters with at <paramref name="zoom"/>, or null to draw them
-    /// from <paramref name="font"/> itself.
+    /// The font to draw <paramref name="font"/>'s letters with at <paramref name="zoom"/>, which can be
+    /// <paramref name="font"/> itself. Its text then stays on the pixels it is on at a zoom of 1. Null draws the
+    /// text as if there were no source.
     /// </summary>
     /// <param name="font">The font the text uses, or its <see cref="BitmapFont.ShadowFont"/>.</param>
     /// <param name="zoom">Screen pixels per world unit.</param>

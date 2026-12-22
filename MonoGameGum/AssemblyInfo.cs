@@ -10,3 +10,4 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("KniGumShapes")]
 // The tool's canvas draws zoomed text from its own fonts through IGlyphFontSource.
 [assembly: InternalsVisibleTo("EditorTabPlugin.Core")]
+[assembly: InternalsVisibleTo("Gum.Avalonia.Tests")]

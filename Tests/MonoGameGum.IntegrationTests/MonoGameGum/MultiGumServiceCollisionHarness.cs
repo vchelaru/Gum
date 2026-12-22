@@ -136,6 +136,9 @@ internal sealed class GumProjectFolder
     /// <summary>The project's whole-pixel layout setting, applied to the service's roots at load.</summary>
     public bool SnapLayoutToWholePixels { get; set; }
 
+    /// <summary>The project's font oversampling setting, applied to every text at load.</summary>
+    public bool UseFontOversampling { get; set; }
+
     private readonly List<GumElement> _elements = new();
     private readonly List<string> _behaviorNames = new();
 
@@ -226,6 +229,7 @@ internal sealed class GumProjectFolder
               <DefaultCanvasHeight>480</DefaultCanvasHeight>
               <TextureFilter>{TextureFilter}</TextureFilter>
               <SnapLayoutToWholePixels>{(SnapLayoutToWholePixels ? "true" : "false")}</SnapLayoutToWholePixels>
+              <UseFontOversampling>{(UseFontOversampling ? "true" : "false")}</UseFontOversampling>
             {references}{standards}{behaviors}</GumProjectSave>
             """);
         return GumxPath;
