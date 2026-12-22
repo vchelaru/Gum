@@ -242,6 +242,26 @@ public class CategoryVariablePropagatorTests : BaseTestClass
         (category.States[1].GetVariableSave("One.ToneState") != null).ShouldBe(isExposed);
     }
 
+    // Saving sorts the variables, so after a load StyleState is applied last although ModeState was set last.
+    [Fact]
+    public void PropagateVariablesInCategory_TwoSelectors_FillsTheValueShownInSavedOrder()
+    {
+        ComponentSave leaf = EditingTestProject.AddComponent(Project, "Leaf");
+        leaf.DefaultState!.SetValue("Height", 20f, "float");
+        EditingTestProject.AddCategory(leaf, "Mode", "Dim").States[0].SetValue("Height", 33f, "float");
+        EditingTestProject.AddCategory(leaf, "Style", "On").States[0].SetValue("Height", 44f, "float");
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+        EditingTestProject.AddInstance(hud, "One", "Leaf");
+        StateSaveCategory category = EditingTestProject.AddCategory(hud, "Size", "Normal", "Big");
+        category.States[0].SetValue("One.StyleState", "On", "Style");
+        category.States[0].SetValue("One.ModeState", "Dim", "Mode");
+        category.States[1].SetValue("One.Height", 30f, "float");
+
+        new CategoryVariablePropagator().PropagateVariablesInCategory("One.Height", hud, category.States);
+
+        category.States[0].GetVariableSave("One.Height").ShouldNotBeNull().Value.ShouldBe(44f);
+    }
+
     // Normal's StyleState gets the first state, On. Big sets Height, so Normal keeps its 20 as a fill of Height would.
     [Fact]
     public void PropagateVariablesInCategory_UnsetSelector_KeepsTheValueOfAVariableTheCategorySets()
