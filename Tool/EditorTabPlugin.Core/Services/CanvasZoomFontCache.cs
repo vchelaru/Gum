@@ -510,6 +510,11 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
                 job.Style.Fonts.Remove(replaced);
                 replaced.Font.Dispose();
             }
+            // The size stays listed, so it is reported once.
+            if (job.Style.FailedSizes.TryGetValue(job.Size, out HashSet<char>? failed))
+            {
+                failed.ExceptWith(job.Characters.Keys);
+            }
             job.Style.Fonts.Add(new KeptFont
             {
                 Font = font,

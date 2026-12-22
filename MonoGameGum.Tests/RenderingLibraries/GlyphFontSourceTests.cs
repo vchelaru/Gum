@@ -42,14 +42,14 @@ public class GlyphFontSourceTests : BaseTestClass
 
     // A font with a space and the letters, which all look the same and stand on the baseline.
     private static BitmapFont CreateFont(int lineHeight, int baseline, int spaceAdvance, int width, int height, int xOffset, int advance,
-        string letters = "a")
+        string letters = "a", int spaceSize = 0)
     {
         StringBuilder fnt = new StringBuilder();
         fnt.AppendLine("info face=\"Stub\" size=-10 bold=0 italic=0 charset=\"\" unicode=1 stretchH=100 smooth=1 aa=1 padding=0,0,0,0 spacing=1,1 outline=0");
         fnt.AppendLine($"common lineHeight={lineHeight} base={baseline} scaleW=64 scaleH=64 pages=1 packed=0 alphaChnl=0 redChnl=4 greenChnl=4 blueChnl=4");
         fnt.AppendLine("page id=0 file=\"Stub.png\"");
         fnt.AppendLine($"chars count={letters.Length + 1}");
-        fnt.AppendLine($"char id=32 x=0 y=0 width=0 height=0 xoffset=0 yoffset=0 xadvance={spaceAdvance} page=0 chnl=15");
+        fnt.AppendLine($"char id=32 x=40 y=40 width={spaceSize} height={spaceSize} xoffset=0 yoffset=0 xadvance={spaceAdvance} page=0 chnl=15");
         foreach (char letter in letters)
         {
             fnt.AppendLine($"char id={(int)letter} x=0 y=0 width={width} height={height} xoffset={xOffset} yoffset={baseline - height} xadvance={advance} page=0 chnl=15");
@@ -185,5 +185,22 @@ public class GlyphFontSourceTests : BaseTestClass
 
         static int CountTextureChanges(List<SpriteDrawCommand> commands) =>
             commands.Zip(commands.Skip(1)).Count(pair => pair.First.Texture != pair.Second.Texture);
+    }
+
+    // An outlined font's space takes room in the texture, though nothing shows. A character the font lacks shows as '?'.
+    [Fact]
+    public void Draw_WithSpacesThatTakeRoomInTheTexture_SkipsThemButNotAMissingCharacter()
+    {
+        BitmapFont font = CreateFont(lineHeight: 12, baseline: 9, spaceAdvance: 3, width: 5, height: 6, xOffset: 1, advance: 6, letters: "a?", spaceSize: 3);
+        BitmapFont larger = CreateFont(lineHeight: 36, baseline: 27, spaceAdvance: 9, width: 15, height: 18, xOffset: 3, advance: 18, letters: "a?", spaceSize: 5);
+
+        List<SpriteDrawCommand> off = DrawLetters(font, "a a Z a", 3, source: null);
+        List<SpriteDrawCommand> on = DrawLetters(font, "a a Z a", 3, new FixedGlyphFont(larger, sizeRatio: 3));
+
+        off.Count.ShouldBe(7, "without a larger font every character is submitted");
+        on.Count.ShouldBe(4);
+        on.ShouldAllBe(command => command.Texture == larger.Texture);
+        on.Select(command => command.Position.X).ShouldBe(
+            off.Where(command => command.SourceRectangle!.Value.Width == 5).Select(command => command.Position.X), 0.05);
     }
 }

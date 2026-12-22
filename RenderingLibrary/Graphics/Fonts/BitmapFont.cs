@@ -1350,8 +1350,10 @@ public class BitmapFont : IDisposable
                     int charIndex = overlapDirection == OverlapDirection.RightOnTop ? drawIndex : lineBoundExclusive - 1 - drawIndex;
                     LetterRenderInfo letterRenderInfo = letterInfos[charIndex];
 
-                    // An empty letter, such as a space, would switch to the text font's texture and back.
-                    if (glyphPlacer != null && (letterRenderInfo.SourceRectangle.Width == 0 || letterRenderInfo.SourceRectangle.Height == 0))
+                    // A letter that shows nothing would switch to the text font's texture and back. An outlined
+                    // font's space has a source rectangle too.
+                    if (glyphPlacer != null && (IsBlank(GetDrawnCharacter(line[charIndex]))
+                        || letterRenderInfo.SourceRectangle.Width == 0 || letterRenderInfo.SourceRectangle.Height == 0))
                     {
                         continue;
                     }

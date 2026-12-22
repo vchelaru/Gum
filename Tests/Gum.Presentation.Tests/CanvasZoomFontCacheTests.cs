@@ -752,6 +752,31 @@ public class CanvasZoomFontCacheTests
     }
 
     [Fact]
+    public void ACharacterMadeAfterItFailed_IsAskedForAgain_WhenItsFontIsGone()
+    {
+        CanvasZoomFontCache sut = CreateSut(maxBytes: 4 * SmallestPage);
+        BitmapFont font = AddTextFont(sut, 10);
+        Settle(sut, 2, font, "a");
+        _maker.Started[^1].Work.SetException(new InvalidOperationException("out of memory"));
+        Frame(sut, 2, font, "a");
+        Frame(sut, 2, font, "ab");
+        Frame(sut, 2, font, "ab");
+        _maker.Finish(20);
+        Frame(sut, 2, font, "ab").ShouldBe(2);
+        // A larger font takes its room.
+        Settle(sut, 3, font, "a");
+        _maker.Finish(30, 4 * SmallestPage);
+        Frame(sut, 3, font, "a").ShouldBe(3);
+        _maker.Uploaded[0].IsDisposed.ShouldBeTrue();
+        int startedBefore = _maker.Started.Count;
+
+        Settle(sut, 2, font, "a");
+
+        _maker.Started.Count.ShouldBe(startedBefore + 1);
+        _maker.LastLetters.ShouldBe("a");
+    }
+
+    [Fact]
     public void TurnedOff_ItFreesItsFonts_AndTheTextUsesItsOwn()
     {
         CanvasZoomFontCache sut = CreateSut();
