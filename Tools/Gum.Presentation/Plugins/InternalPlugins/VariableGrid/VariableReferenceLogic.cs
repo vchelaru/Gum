@@ -658,10 +658,10 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         List<string>? storedLines = (oldValue as IEnumerable<object>)?.OfType<string>().ToList();
         bool didChange = ModifyLines(oldValue, newValueAsList, stateSave.ParentContainer, instance, storedLines);
 
-        // A newly typed row that sets another instance's variable is refused; a stored one stays.
+        // A newly typed row that sets another instance's variable or a unit of the other axis is refused; a stored one stays.
         if (newValueList != null && newValueAsList != null && stateSave.ParentContainer is { } parentElement)
         {
-            List<(string, GeneralResponse)> failures = _validator.GetQualifiedLeftSideFailures(
+            List<(string, GeneralResponse)> failures = _validator.GetNewRowFailures(
                 parentElement, instance, newValueAsList, storedLines);
             if (failures.Count > 0)
             {

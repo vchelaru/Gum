@@ -137,7 +137,10 @@ internal class VariableValueConverter
     {
         if (!IsStateSelector(element, variableName))
         {
-            return ConvertValue(value, type, displayName);
+            object? converted = ConvertValue(value, type, displayName);
+            return UnitAxis.GetWhyCannotSet(element, variableName, converted, displayName) is { } whyNot
+                ? throw new EditException(whyNot)
+                : converted;
         }
         return value.ValueKind switch
         {

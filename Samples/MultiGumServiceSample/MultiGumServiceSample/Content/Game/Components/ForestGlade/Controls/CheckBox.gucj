@@ -201,7 +201,7 @@
           "Name": "BoxContainer.YUnits",
           "Type": "PositionUnitType",
           "SetsValue": true,
-          "ValueAsInt": 6
+          "ValueAsInt": 7
         },
         {
           "Name": "BoxFill.CornerRadius",
@@ -832,7 +832,7 @@
           "Name": "TextInstance.YUnits",
           "Type": "PositionUnitType",
           "SetsValue": true,
-          "ValueAsInt": 6
+          "ValueAsInt": 7
         },
         {
           "Name": "Width",

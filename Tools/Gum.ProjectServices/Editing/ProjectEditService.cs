@@ -976,7 +976,7 @@ public partial class ProjectEditService : IProjectEditService
         }
         // A row reading the alias of an unlisted token file adds the file, as typing or picking the row in the tool does.
         project.DesignTokenFiles.AddRange(DesignTokenFileDiscovery.FindUnlistedFilesReadBy(project, lines.Except(oldRows)));
-        if (_referenceValidator.GetQualifiedLeftSideFailures(element, instance, lines, oldRows)
+        if (_referenceValidator.GetNewRowFailures(element, instance, lines, oldRows)
                 .Concat(_referenceValidator.GetFailures(element, instance, lines, liveRoot: null))
                 .FirstOrDefault() is { Line: { } badLine } failure)
         {
