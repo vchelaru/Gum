@@ -14,8 +14,8 @@ Renders a Gum Screen or Component to a vector SVG file. Useful when you need sca
 ## Options
 
 - `--output` — Path for the output SVG file. Defaults to `<element>.svg` in the current directory.
-- `--width` — Width of the output SVG in pixels. Defaults to the project canvas width.
-- `--height` — Height of the output SVG in pixels. Defaults to the project canvas height.
+- `--width` — Width of the output SVG in pixels. Defaults to the project canvas width, or to the component's own size when neither `--width` nor `--height` is set.
+- `--height` — Height of the output SVG in pixels. Defaults to the project canvas height, with the same exception for components.
 
 ## Examples
 

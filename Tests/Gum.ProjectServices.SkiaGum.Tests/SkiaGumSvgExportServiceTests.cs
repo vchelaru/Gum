@@ -1,9 +1,13 @@
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Managers;
 using Gum.ProjectServices;
 using Gum.ProjectServices.SvgExport;
 using Gum.Wireframe;
+using RenderingLibrary.Graphics;
 using Shouldly;
+using System.Globalization;
+using System.Xml.Linq;
 
 namespace Gum.ProjectServices.SkiaGum.Tests;
 
@@ -312,6 +316,173 @@ public class SkiaGumSvgExportServiceTests : IDisposable
             new[] { standard },
             new VariableSave { Name = "ShapeInstance.SourceFile", Type = "string", Value = svgPath, SetsValue = true });
     }
+
+    // Issue #9504: the element laid out against a 1 x 1 canvas, so anything positioned or sized from its parent was wrong.
+    [Theory]
+    [InlineData(null, null, 640, 360)]
+    [InlineData(1000, 500, 1000, 500)]
+    [InlineData(1000, null, 1000, 360)]
+    public void ExportSvg_ScreenWithAnchoredAndDockedInstances_ShouldLayOutAtTheOutputSize(
+        int? requestWidth, int? requestHeight, int expectedWidth, int expectedHeight)
+    {
+        ScreenSave screen = new ScreenSave { Name = "Screen" };
+        StateSave state = AddDefaultState(screen);
+        AddRectangle(screen, "Docked", width: 0, height: 0);
+        SetVariable(state, "Docked.WidthUnits", "DimensionUnitType", DimensionUnitType.RelativeToParent);
+        SetVariable(state, "Docked.HeightUnits", "DimensionUnitType", DimensionUnitType.RelativeToParent);
+        AddRectangle(screen, "BottomRight", width: 100, height: 80);
+        SetVariable(state, "BottomRight.XUnits", "PositionUnitType", PositionUnitType.PixelsFromRight);
+        SetVariable(state, "BottomRight.XOrigin", "HorizontalAlignment", HorizontalAlignment.Right);
+        SetVariable(state, "BottomRight.YUnits", "PositionUnitType", PositionUnitType.PixelsFromBottom);
+        SetVariable(state, "BottomRight.YOrigin", "VerticalAlignment", VerticalAlignment.Bottom);
+
+        XElement svg = ExportElement(screen, canvasWidth: 640, canvasHeight: 360, requestWidth, requestHeight);
+
+        GetSize(svg).ShouldBe((expectedWidth, expectedHeight));
+        GetRectangles(svg).ShouldBe(new[]
+        {
+            (0f, 0f, (float)expectedWidth, (float)expectedHeight),
+            (expectedWidth - 100f, expectedHeight - 80f, 100f, 80f),
+        });
+    }
+
+    [Fact]
+    public void ExportSvg_ComponentSizedToChildren_ShouldUseItsLaidOutSize()
+    {
+        ComponentSave component = CreateComponent(
+            width: 10, DimensionUnitType.RelativeToChildren, height: 20, DimensionUnitType.RelativeToChildren);
+        AddRectangle(component, "Child", width: 120, height: 60);
+
+        XElement svg = ExportElement(component, canvasWidth: 640, canvasHeight: 360);
+
+        GetSize(svg).ShouldBe((130, 80));
+        GetRectangles(svg).ShouldBe(new[] { (0f, 0f, 120f, 60f) });
+    }
+
+    [Theory]
+    [InlineData(null, null, 540, 180)]
+    [InlineData(1000, 500, 1000, 500)]
+    public void ExportSvg_ComponentSizedToParent_ShouldLayOutInTheCanvas(
+        int? requestWidth, int? requestHeight, int expectedWidth, int expectedHeight)
+    {
+        ComponentSave component = CreateComponent(
+            width: -100, DimensionUnitType.RelativeToParent, height: 50, DimensionUnitType.PercentageOfParent);
+        AddRectangle(component, "Child", width: 0, height: 0);
+        SetVariable(component.DefaultState, "Child.WidthUnits", "DimensionUnitType", DimensionUnitType.RelativeToParent);
+        SetVariable(component.DefaultState, "Child.HeightUnits", "DimensionUnitType", DimensionUnitType.RelativeToParent);
+
+        XElement svg = ExportElement(component, canvasWidth: 640, canvasHeight: 360, requestWidth, requestHeight);
+
+        GetSize(svg).ShouldBe((expectedWidth, expectedHeight));
+        float childWidth = (requestWidth ?? 640) - 100;
+        float childHeight = (requestHeight ?? 360) / 2f;
+        GetRectangles(svg).ShouldBe(new[] { (0f, 0f, childWidth, childHeight) });
+    }
+
+    // Unchanged by #9504: a fixed size never depended on the canvas, and the component is drawn at the SVG's origin
+    // wherever its own X and Y put it.
+    [Fact]
+    public void ExportSvg_ComponentWithFixedSize_ShouldUseThatSizeAndDrawAtTheOrigin()
+    {
+        ComponentSave component = CreateComponent(
+            width: 200.5f, DimensionUnitType.Absolute, height: 50, DimensionUnitType.Absolute);
+        SetVariable(component.DefaultState, "X", "float", 30f);
+        SetVariable(component.DefaultState, "Y", "float", 40f);
+        AddRectangle(component, "Child", width: 120, height: 25);
+        SetVariable(component.DefaultState, "Child.X", "float", 7f);
+
+        XElement svg = ExportElement(component, canvasWidth: 640, canvasHeight: 360);
+
+        GetSize(svg).ShouldBe((201, 50));
+        GetRectangles(svg).ShouldBe(new[] { (7f, 0f, 120f, 25f) });
+    }
+
+    private static StateSave AddDefaultState(ElementSave element)
+    {
+        StateSave state = new StateSave { Name = "Default", ParentContainer = element };
+        element.States.Add(state);
+        return state;
+    }
+
+    private static void SetVariable(StateSave state, string name, string type, object value) =>
+        state.Variables.Add(new VariableSave { Name = name, Type = type, Value = value, SetsValue = true });
+
+    private static ComponentSave CreateComponent(
+        float width, DimensionUnitType widthUnits, float height, DimensionUnitType heightUnits)
+    {
+        ComponentSave component = new ComponentSave { Name = "Component", BaseType = "Container" };
+        StateSave state = AddDefaultState(component);
+        SetVariable(state, "Width", "float", width);
+        SetVariable(state, "WidthUnits", "DimensionUnitType", widthUnits);
+        SetVariable(state, "Height", "float", height);
+        SetVariable(state, "HeightUnits", "DimensionUnitType", heightUnits);
+        return component;
+    }
+
+    // Filled with no stroke, so the exported rect is exactly the instance's bounds.
+    private static void AddRectangle(ElementSave element, string name, float width, float height)
+    {
+        element.Instances.Add(new InstanceSave { Name = name, BaseType = "Rectangle", ParentContainer = element });
+        StateSave state = element.DefaultState;
+        SetVariable(state, name + ".Width", "float", width);
+        SetVariable(state, name + ".Height", "float", height);
+        SetVariable(state, name + ".IsFilled", "bool", true);
+        SetVariable(state, name + ".StrokeWidth", "float", 0f);
+    }
+
+    private XElement ExportElement(
+        ElementSave element, int canvasWidth, int canvasHeight, int? requestWidth = null, int? requestHeight = null)
+    {
+        string projectPath = Path.Combine(_tempDirectory, "Project.gumx");
+        GumProjectSave project = new ProjectCreator().Create(projectPath);
+        project.DefaultCanvasWidth = canvasWidth;
+        project.DefaultCanvasHeight = canvasHeight;
+        if (element is ScreenSave screen)
+        {
+            project.Screens.Add(screen);
+            project.ScreenReferences.Add(new ElementReference { Name = screen.Name, ElementType = ElementType.Screen });
+        }
+        else
+        {
+            project.Components.Add((ComponentSave)element);
+            project.ComponentReferences.Add(new ElementReference { Name = element.Name, ElementType = ElementType.Component });
+        }
+        project.Save(projectPath, saveElements: true);
+
+        string outputPath = Path.Combine(_tempDirectory, "out.svg");
+        SvgExportResult result = new SkiaGumSvgExportService().ExportSvg(new SvgExportRequest
+        {
+            ProjectPath = projectPath,
+            ElementName = element.Name,
+            OutputPath = outputPath,
+            Width = requestWidth,
+            Height = requestHeight,
+        });
+        result.Success.ShouldBeTrue(result.ErrorMessage);
+        return XDocument.Load(outputPath).Root!;
+    }
+
+    private static (int Width, int Height) GetSize(XElement svg) =>
+        ((int)GetNumber(svg, "width"), (int)GetNumber(svg, "height"));
+
+    // Bounds in the SVG's own coordinates, including the translate Skia writes as a transform.
+    private static (float X, float Y, float Width, float Height)[] GetRectangles(XElement svg) =>
+        svg.Descendants().Where(item => item.Name.LocalName == "rect").Select(rectangle =>
+        {
+            string transform = (string?)rectangle.Attribute("transform") ?? "translate(0 0)";
+            transform.ShouldStartWith("translate(");
+            float[] offset = transform["translate(".Length..^1]
+                .Split(new[] { ' ', ',' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(item => float.Parse(item, CultureInfo.InvariantCulture)).ToArray();
+            return (
+                GetNumber(rectangle, "x") + offset[0],
+                GetNumber(rectangle, "y") + (offset.Length > 1 ? offset[1] : 0),
+                GetNumber(rectangle, "width"),
+                GetNumber(rectangle, "height"));
+        }).ToArray();
+
+    private static float GetNumber(XElement element, string attribute) =>
+        float.Parse((string?)element.Attribute(attribute) ?? "0", CultureInfo.InvariantCulture);
 
     public void Dispose()
     {
