@@ -47,4 +47,46 @@ public class CategoryVariablePropagatorTests : BaseTestClass
         bigWidth.Value.ShouldBe(10f);
         bigWidth.SetsValue.ShouldBeTrue();
     }
+
+    [Fact]
+    public void CompleteEditedCategories_FillsOnlyTheCategoryWhoseStateChanged()
+    {
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+        hud.DefaultState!.SetValue("Width", 10f, "float");
+        hud.DefaultState!.SetValue("Height", 20f, "float");
+        StateSaveCategory edited = EditingTestProject.AddCategory(hud, "Size", "Normal", "Big");
+        edited.States[1].SetValue("Width", 50f, "float");
+        StateSaveCategory untouched = EditingTestProject.AddCategory(hud, "Other", "On", "Off");
+        untouched.States[0].SetValue("Width", 70f, "float");
+        List<StateSaveCategory> before = hud.Categories.Select(category => category.Clone()).ToList();
+        // A rename changes no value.
+        untouched.Name = "Renamed";
+        untouched.States[0].Name = "Renamed";
+
+        edited.States[0].SetValue("Height", 5f, "float");
+        IReadOnlyList<PropagatedVariable> added = new CategoryVariablePropagator().CompleteEditedCategories(hud, before);
+
+        added.Select(addition => $"{addition.State.Name}.{addition.Name}").ShouldBe(new[] { "Normal.Width", "Big.Height" }, ignoreOrder: true);
+        edited.States[0].GetValue("Width").ShouldBe(10f);
+        edited.States[1].GetValue("Height").ShouldBe(20f);
+        untouched.States[1].Variables.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void CompleteEditedCategories_CompleteCategory_KeepsEveryValueButTheEditedOne()
+    {
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+        hud.DefaultState!.SetValue("Width", 10f, "float");
+        StateSaveCategory category = EditingTestProject.AddCategory(hud, "Size", "Normal", "Big");
+        category.States[0].SetValue("Width", 30f, "float");
+        category.States[1].SetValue("Width", 50f, "float");
+        List<StateSaveCategory> before = hud.Categories.Select(item => item.Clone()).ToList();
+
+        category.States[0].SetValue("Width", 35f, "float");
+        IReadOnlyList<PropagatedVariable> added = new CategoryVariablePropagator().CompleteEditedCategories(hud, before);
+
+        added.ShouldBeEmpty();
+        category.States[0].Variables.ShouldHaveSingleItem().Value.ShouldBe(35f);
+        category.States[1].Variables.ShouldHaveSingleItem().Value.ShouldBe(50f);
+    }
 }

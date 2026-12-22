@@ -56,7 +56,7 @@ public class CategoryColorEditingTests : BaseTestClass
             Mock.Of<IUndoPluginNotifier>(),
             _animationUndoProvider.Object,
             projectProvider.Object,
-            new Lazy<IVariableReferenceLogic>(() => Mock.Of<IVariableReferenceLogic>()));
+            new Lazy<IVariableReferenceLogic>(() => Mock.Of<IVariableReferenceLogic>()), new Gum.ProjectServices.Editing.CategoryVariablePropagator());
 
         _mocker.Use<ISelectedState>(_selectedState.Object);
         _mocker.Use<IUndoManager>(_undoManager);

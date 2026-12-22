@@ -196,7 +196,7 @@ public class DesignTokenFileWatchTests : BaseTestClass
         UndoManager undo = new UndoManager(selectedState.Object, new Mock<IUndoRenameLogic>().Object, new Mock<IGuiCommands>().Object,
             fileCommands.Object, new Mock<CommunityToolkit.Mvvm.Messaging.IMessenger>().Object, new Mock<IUndoPluginNotifier>().Object,
             new Mock<IAnimationUndoProvider>().Object, projectProvider.Object,
-            new Lazy<IVariableReferenceLogic>(() => new Mock<IVariableReferenceLogic>().Object));
+            new Lazy<IVariableReferenceLogic>(() => new Mock<IVariableReferenceLogic>().Object), new Gum.ProjectServices.Editing.CategoryVariablePropagator());
         undo.HandleProjectLoaded(_project);
         undo.RecordState();
         FileChangeReactionLogic sut = new FileChangeReactionLogic(

@@ -1607,7 +1607,7 @@ public class GumxImportService : IGumxImportService
                     // The overwritten behavior may add categories or states; its implementers get them
                     // the way they would on adding the behavior, saved so the reload below sees them. One this
                     // import already overwrote is still the old version in memory, so saving it would undo that.
-                    foreach (ElementSave implementer in new ComponentBehaviorLogic(new StateCreationLogic())
+                    foreach (ElementSave implementer in new ComponentBehaviorLogic(new StateCreationLogic(), new CategoryVariablePropagator())
                         .AddCategoriesToImplementers(destinationProject, behaviorFile)
                         .Where(implementer => !IsOverwritten(implementer)))
                     {

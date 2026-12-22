@@ -218,6 +218,10 @@ public class EditorContext
 
         RemoveVariablesAddedWithoutChange(stateSave);
 
+        // Copied before the save, which sets the category's missing variables: the gesture did not change those.
+        List<VariableSave> editedVariables = stateSave.Variables.ToList();
+        List<VariableListSave> editedVariableLists = stateSave.VariableLists.ToList();
+
         FileCommands.TryAutoSaveElement(selectedElement);
 
         using var undoLock = UndoManager.RequestLock();
@@ -226,7 +230,7 @@ public class EditorContext
 
         var element = selectedElement;
 
-        foreach (var possiblyChangedVariable in stateSave.Variables.ToList())
+        foreach (var possiblyChangedVariable in editedVariables)
         {
             var oldValue = grabbedStateSave.GetValue(possiblyChangedVariable.Name);
 
@@ -244,7 +248,7 @@ public class EditorContext
             }
         }
 
-        foreach (var possiblyChangedVariableList in stateSave.VariableLists)
+        foreach (var possiblyChangedVariableList in editedVariableLists)
         {
             var oldValue = grabbedStateSave.GetVariableListSave(possiblyChangedVariableList.Name);
 

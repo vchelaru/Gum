@@ -457,7 +457,7 @@ public class FileChangeReloadBehaviorTests : BaseTestClass
         _undo = new UndoManager(_selectedState.Object, new Mock<IUndoRenameLogic>().Object, _guiCommands.Object,
             _fileCommands.Object, new Mock<IMessenger>().Object, new Mock<IUndoPluginNotifier>().Object,
             new Mock<IAnimationUndoProvider>().Object, projectProvider.Object,
-            new Lazy<IVariableReferenceLogic>(() => _referenceLogic));
+            new Lazy<IVariableReferenceLogic>(() => _referenceLogic), new Gum.ProjectServices.Editing.CategoryVariablePropagator());
         Arrange(elements);
     }
 

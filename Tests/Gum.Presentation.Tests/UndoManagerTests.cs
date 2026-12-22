@@ -117,7 +117,7 @@ public class UndoManagerTests : BaseTestClass
             _animationUndoProvider,
             _projectProvider.Object,
             new Lazy<IVariableReferenceLogic>(() => new Mock<IVariableReferenceLogic>().Object)
-            );
+            , new Gum.ProjectServices.Editing.CategoryVariablePropagator());
     }
 
     [Fact]

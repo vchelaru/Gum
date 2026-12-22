@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.Messaging;
 using Gum.Commands;
 using Gum.DataTypes;
+using Gum.ProjectServices.Editing;
 using Gum.DataTypes.Behaviors;
 using Gum.Logic;
 using Gum.Managers;
@@ -74,7 +75,8 @@ public class UndoManager : IUndoManager
         IUndoPluginNotifier pluginNotifier,
         IAnimationUndoProvider animationUndoProvider,
         IReferenceFinderProjectProvider projectProvider,
-        Lazy<IVariableReferenceLogic> variableReferenceLogic)
+        Lazy<IVariableReferenceLogic> variableReferenceLogic,
+        ICategoryVariablePropagator categoryVariablePropagator)
     {
         _selectedState = selectedState;
         _guiCommands = guiCommands;
@@ -87,7 +89,8 @@ public class UndoManager : IUndoManager
         bool AreUndoLocksActive() => UndoLocks.Count > 0;
 
         _elementStrategy = new ElementUndoStrategy(selectedState, renameLogic, guiCommands, fileCommands,
-            pluginNotifier, animationUndoProvider, projectProvider, variableReferenceLogic, AreUndoLocksActive, _history);
+            pluginNotifier, animationUndoProvider, projectProvider, variableReferenceLogic, AreUndoLocksActive, _history,
+            categoryVariablePropagator);
         _behaviorStrategy = new BehaviorUndoStrategy(selectedState, renameLogic, AreUndoLocksActive);
     }
 
@@ -127,6 +130,7 @@ public class UndoManager : IUndoManager
             return;
         }
 
+        _elementStrategy.CompleteEditedCategories();
         List<HistoryAction> steps = new List<HistoryAction>();
         _elementStrategy.CollectSteps(steps);
         _behaviorStrategy.CollectSteps(steps);
@@ -146,6 +150,15 @@ public class UndoManager : IUndoManager
         }
         _history.Append(primary);
         InvokeUndosChanged(UndoOperation.HistoryAppended);
+    }
+
+    /// <inheritdoc/>
+    public void CompleteEditedCategories(ElementSave element)
+    {
+        if (!_isApplying)
+        {
+            _elementStrategy.CompleteEditedCategories(element);
+        }
     }
 
     private void AttachPending(List<HistoryAction> steps)

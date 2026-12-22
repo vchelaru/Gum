@@ -59,7 +59,7 @@ public abstract class RealUndoManagerTestBase : BaseTestClass
             PluginNotifier.Object,
             animations.Object,
             projectProvider.Object,
-            new Lazy<IVariableReferenceLogic>(() => new Mock<IVariableReferenceLogic>().Object));
+            new Lazy<IVariableReferenceLogic>(() => new Mock<IVariableReferenceLogic>().Object), new Gum.ProjectServices.Editing.CategoryVariablePropagator());
     }
 
     protected ComponentSave AddComponent(string name)

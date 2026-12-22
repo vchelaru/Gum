@@ -1,8 +1,10 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
+using ToolsUtilities;
 
 namespace Gum.ProjectServices.Editing;
 
@@ -35,6 +37,17 @@ public interface ICategoryVariablePropagator
     IReadOnlyList<PropagatedVariable> PropagateAllVariablesInCategory(ElementSave element, StateSaveCategory category);
 
     /// <summary>
+    /// Runs <see cref="PropagateAllVariablesInCategory"/> on each category of <paramref name="element"/> in which an
+    /// edit added a state or changed a state's variables since <paramref name="before"/> was copied. The tool calls it
+    /// when it records or saves an edit, <c>gumcli edit</c> after each operation, so no edit has to call it itself and
+    /// selecting a state adds nothing.
+    /// </summary>
+    /// <param name="element">The edited element.</param>
+    /// <param name="before">A copy of the element's categories from before the edit.</param>
+    /// <returns>The variables that were added.</returns>
+    IReadOnlyList<PropagatedVariable> CompleteEditedCategories(ElementSave element, IReadOnlyList<StateSaveCategory> before);
+
+    /// <summary>
     /// Removes the variable or variable list named <paramref name="variableName"/> from every state in
     /// <paramref name="category"/>: the data change behind the X on a category's variable.
     /// </summary>
@@ -50,6 +63,17 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
     {
         // Tools and hand-edited files leave variables set in only some states, so take the union
         // of every state's names, not just the first state's.
+        List<PropagatedVariable> added = new List<PropagatedVariable>();
+        foreach (string name in GetIncompleteNames(category))
+        {
+            added.AddRange(PropagateVariablesInCategory(name, element, category.States));
+        }
+        return added;
+    }
+
+    // The variables and lists that some states of the category set and others don't.
+    private static List<string> GetIncompleteNames(StateSaveCategory category)
+    {
         HashSet<string> names = new HashSet<string>();
         foreach (StateSave state in category.States)
         {
@@ -63,13 +87,53 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
             }
         }
 
+        return names
+            .Where(name => category.States.Any(state =>
+                state.GetVariableSave(name)?.SetsValue != true && state.GetVariableListSave(name) == null))
+            .ToList();
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<PropagatedVariable> CompleteEditedCategories(ElementSave element, IReadOnlyList<StateSaveCategory> before)
+    {
         List<PropagatedVariable> added = new List<PropagatedVariable>();
-        foreach (string name in names)
+        for (int i = 0; i < element.Categories.Count; i++)
         {
-            added.AddRange(PropagateVariablesInCategory(name, element, category.States));
+            StateSaveCategory category = element.Categories[i];
+            // Checked first because it is cheap and nearly every category is complete.
+            if (GetIncompleteNames(category).Count > 0 &&
+                WasEdited(category, FindBefore(before, item => item.Name, category.Name, i, element.Categories.Count)))
+            {
+                added.AddRange(PropagateAllVariablesInCategory(element, category));
+            }
         }
         return added;
     }
+
+    private static bool WasEdited(StateSaveCategory category, StateSaveCategory? before)
+    {
+        if (before == null)
+        {
+            return true;
+        }
+        for (int i = 0; i < category.States.Count; i++)
+        {
+            StateSave state = category.States[i];
+            StateSave? stateBefore = FindBefore(before.States, item => item.Name, state.Name, i, category.States.Count);
+            if (stateBefore == null ||
+                !FileManager.AreSaveObjectsEqual(stateBefore.Variables, state.Variables) ||
+                !FileManager.AreSaveObjectsEqual(stateBefore.VariableLists, state.VariableLists))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // A rename keeps the position and changes no value, so it does not count as an edit.
+    private static T? FindBefore<T>(IReadOnlyList<T> before, Func<T, string> getName, string name, int index, int countNow)
+        where T : class =>
+        before.FirstOrDefault(item => getName(item) == name) ?? (before.Count == countNow ? before[index] : null);
 
     /// <inheritdoc/>
     public IReadOnlyList<StateSave> RemoveVariableFromCategory(string variableName, StateSaveCategory category)

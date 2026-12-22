@@ -70,7 +70,7 @@ public class DesignTokenSaveAsTokenUndoAndWatchTests : BaseTestClass
         _undo = new UndoManager(selectedState.Object, new Mock<IUndoRenameLogic>().Object, new Mock<IGuiCommands>().Object,
             _fileCommands.Object, new Mock<CommunityToolkit.Mvvm.Messaging.IMessenger>().Object, new Mock<IUndoPluginNotifier>().Object,
             new Mock<IAnimationUndoProvider>().Object, projectProvider.Object,
-            new Lazy<IVariableReferenceLogic>(() => new Mock<IVariableReferenceLogic>().Object));
+            new Lazy<IVariableReferenceLogic>(() => new Mock<IVariableReferenceLogic>().Object), new Gum.ProjectServices.Editing.CategoryVariablePropagator());
         _undo.HandleProjectLoaded(_project);
         _undo.RecordState();
 

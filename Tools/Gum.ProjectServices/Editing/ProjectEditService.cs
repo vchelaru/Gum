@@ -228,7 +228,7 @@ public partial class ProjectEditService : IProjectEditService
         _elementRemoval = elementRemoval;
         _referenceValidator = referenceValidator;
         _referenceCascade = referenceCascade;
-        _componentBehaviors = new ComponentBehaviorLogic(stateCreation);
+        _componentBehaviors = new ComponentBehaviorLogic(stateCreation, propagator);
         _inheritanceSync = inheritanceSync;
         _baseTypeChange = baseTypeChange;
 
@@ -324,7 +324,7 @@ public partial class ProjectEditService : IProjectEditService
                 {
                     OperationSpec spec = _operations[operations[i].Op];
                     RefuseStandardElement(project, operations[i].Op, spec, operations[i].Operation);
-                    spec.Apply(project, operations[i].Operation);
+                    ApplyAndCompleteCategories(project, spec, operations[i].Operation);
                 }
                 catch (EditException ex)
                 {
@@ -334,6 +334,23 @@ public partial class ProjectEditService : IProjectEditService
         }
 
         return new ProjectEditResult { PendingFiles = _pendingFiles, UpgradeReport = _upgradeReport, Notes = _reorder.Notes.ToList() };
+    }
+
+    // Every op that edits a state names its element, so the categories' missing variables are set here for all of them,
+    // as the tool does when it records or saves an edit.
+    private void ApplyAndCompleteCategories(GumProjectSave project, OperationSpec spec, JsonElement operation)
+    {
+        ElementSave? element = operation.TryGetProperty("element", out JsonElement name)
+            ? ProjectElementFinder.Find(project, name.GetString()!)
+            : null;
+        List<StateSaveCategory>? before = element?.Categories.Select(category => category.Clone()).ToList();
+
+        spec.Apply(project, operation);
+
+        if (element != null && before != null)
+        {
+            _propagator.CompleteEditedCategories(element, before);
+        }
     }
 
     // An op that works on instances or custom variables has nothing to do on a standard element.
@@ -971,7 +988,7 @@ public partial class ProjectEditService : IProjectEditService
             instance = element.GetInstance(instanceName)
                 ?? throw new EditException($"\"{element.Name}\" has no instance named \"{instanceName}\".");
         }
-        (StateSave state, _) = GetState(element, operation);
+        (StateSave state, StateSaveCategory? category) = GetState(element, operation);
         string listName = instance == null ? "VariableReferences" : instance.Name + ".VariableReferences";
 
         List<string> lines = operation.GetProperty("lines").EnumerateArray().Select(item => item.GetString()!).ToList();
@@ -995,6 +1012,12 @@ public partial class ProjectEditService : IProjectEditService
         {
             VariableReferenceCascade.RemoveValuesOfRemovedNestedRows(element, state, instance, listName, oldRows);
             VariableReferenceCascade.SyncPropagatedValues(element, instance, oldRows, Array.Empty<string>());
+            if (category?.States.Any(item => item.GetVariableListSave(listName) != null) == true)
+            {
+                // The other states set the list, so this one sets it empty; with no entry it would be given the
+                // default state's rows.
+                state.VariableLists.Add(new VariableListSave<string> { Name = listName, Type = "string" });
+            }
             return;
         }
         state.VariableLists.Add(new VariableListSave<string>

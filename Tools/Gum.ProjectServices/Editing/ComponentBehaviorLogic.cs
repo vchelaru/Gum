@@ -26,7 +26,8 @@ public interface IComponentBehaviorLogic
 
     /// <summary>
     /// Copies <paramref name="behavior"/>'s categories and states into <paramref name="element"/>, creating the
-    /// ones it lacks. Returns the categories it created.
+    /// ones it lacks. A state added to a category that sets variables gets them too, as any added state does.
+    /// Returns the categories it created.
     /// </summary>
     IReadOnlyList<StateSaveCategory> AddCategoriesFromBehavior(BehaviorSave behavior, ElementSave element);
 
@@ -54,10 +55,12 @@ public interface IComponentBehaviorLogic
 public class ComponentBehaviorLogic : IComponentBehaviorLogic
 {
     private readonly IStateCreationLogic _stateCreation;
+    private readonly ICategoryVariablePropagator _propagator;
 
-    public ComponentBehaviorLogic(IStateCreationLogic stateCreation)
+    public ComponentBehaviorLogic(IStateCreationLogic stateCreation, ICategoryVariablePropagator propagator)
     {
         _stateCreation = stateCreation;
+        _propagator = propagator;
     }
 
     /// <inheritdoc/>
@@ -99,12 +102,18 @@ public class ComponentBehaviorLogic : IComponentBehaviorLogic
                 created.Add(category);
             }
 
+            bool addedState = false;
             foreach (StateSave behaviorState in behaviorCategory.States)
             {
                 if (category.States.All(item => item.Name != behaviorState.Name))
                 {
                     _stateCreation.AddState(element, category, new StateSave { Name = behaviorState.Name }, null);
+                    addedState = true;
                 }
+            }
+            if (addedState)
+            {
+                _propagator.PropagateAllVariablesInCategory(element, category);
             }
         }
         return created;

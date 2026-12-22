@@ -2,7 +2,6 @@
 using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
-using Gum.PropertyGridHelpers;
 using Gum.Services.Dialogs;
 using Gum.ToolStates;
 using Moq;
@@ -20,28 +19,26 @@ namespace Gum.Presentation.Tests;
 public class StateTreeControllerTests : BaseTestClass
 {
     private static (StateTreeController Controller, Mock<IStateTreeViewRightClickService> RightClickService,
-        Mock<ISelectedState> SelectedState, Mock<IVariableInCategoryPropagationLogic> PropagationLogic)
+        Mock<ISelectedState> SelectedState)
         CreateSut()
     {
         var rightClickService = new Mock<IStateTreeViewRightClickService>();
         var selectedState = new Mock<ISelectedState>();
-        var propagationLogic = new Mock<IVariableInCategoryPropagationLogic>();
         var dialogService = new Mock<IDialogService>();
 
         var controller = new StateTreeController(
             rightClickService.Object,
             selectedState.Object,
             ObjectFinder.Self,
-            propagationLogic.Object,
             dialogService.Object);
 
-        return (controller, rightClickService, selectedState, propagationLogic);
+        return (controller, rightClickService, selectedState);
     }
 
     [Fact]
     public void HandleElementSelected_PopulatesContextMenuAndRaisesTabTitleWithElementName()
     {
-        var (controller, rightClickService, selectedState, _) = CreateSut();
+        var (controller, rightClickService, selectedState) = CreateSut();
         ComponentSave element = new() { Name = "MyComponent" };
         selectedState.SetupGet(s => s.SelectedElement).Returns(element);
         selectedState.SetupGet(s => s.SelectedStateContainer).Returns(element);
@@ -57,7 +54,7 @@ public class StateTreeControllerTests : BaseTestClass
     [Fact]
     public void HandleElementSelected_NoElement_RaisesTabTitleAsPlainStates()
     {
-        var (controller, _, selectedState, _) = CreateSut();
+        var (controller, _, selectedState) = CreateSut();
         selectedState.SetupGet(s => s.SelectedElement).Returns((ElementSave?)null);
         selectedState.SetupGet(s => s.SelectedStateContainer).Returns((IStateContainer?)null);
         string? raisedTitle = null;
@@ -71,7 +68,7 @@ public class StateTreeControllerTests : BaseTestClass
     [Fact]
     public void HandleVariableSet_IntermediateTick_WaitsForTheFullCommitToRefreshTheTree()
     {
-        var (controller, _, _, _) = CreateSut();
+        var (controller, _, _) = CreateSut();
         ComponentSave element = new() { Name = "MyComponent" };
         element.Categories.Add(new StateSaveCategory { Name = "ButtonCategory" });
 
@@ -88,7 +85,7 @@ public class StateTreeControllerTests : BaseTestClass
     public void HandleVariableSet_OnABehaviorInstance_KeepsTheBehaviorsCategories()
     {
         // Renaming a behavior's instance (F2) raises VariableSet with no element.
-        var (controller, _, selectedState, _) = CreateSut();
+        var (controller, _, selectedState) = CreateSut();
         BehaviorSave behavior = new() { Name = "ButtonBehavior" };
         behavior.Categories.Add(new StateSaveCategory { Name = "ButtonCategory" });
         BehaviorInstanceSave instance = new() { Name = "TextInstance" };
@@ -103,15 +100,20 @@ public class StateTreeControllerTests : BaseTestClass
     }
 
     [Fact]
-    public void HandleStateSelected_CategorizedState_PropagatesEachVariableInThatState()
+    public void HandleStateSelected_IncompleteCategory_ChangesNoState()
     {
-        var (controller, rightClickService, selectedState, propagationLogic) = CreateSut();
+        // Selecting used to give the category's other states the variables of the selected one, a change nobody made:
+        // it had no undo step and was written by the next save. Only an edit sets missing variables (UndoManager).
+        var (controller, rightClickService, selectedState) = CreateSut();
         ComponentSave element = new() { Name = "MyComponent" };
         StateSaveCategory category = new() { Name = "Category" };
         StateSave state = new() { Name = "State" };
         state.Variables.Add(new VariableSave { Name = "X" });
-        state.Variables.Add(new VariableSave { Name = "Y" });
+        StateSave sibling = new() { Name = "Sibling" };
+        sibling.Variables.Add(new VariableSave { Name = "Y" });
         category.States.Add(state);
+        category.States.Add(sibling);
+        element.Categories.Add(category);
         selectedState.SetupGet(s => s.SelectedElement).Returns(element);
         selectedState.SetupGet(s => s.SelectedStateCategorySave).Returns(category);
         selectedState.SetupGet(s => s.SelectedStateSave).Returns(state);
@@ -119,69 +121,14 @@ public class StateTreeControllerTests : BaseTestClass
         controller.HandleStateSelected(state);
 
         rightClickService.Verify(x => x.PopulateContextMenu(), Times.Once);
-        propagationLogic.Verify(x => x.PropagateVariablesInCategory("X", element, category), Times.Once);
-        propagationLogic.Verify(x => x.PropagateVariablesInCategory("Y", element, category), Times.Once);
-    }
-
-    [Fact]
-    public void HandleStateSelected_SelectedStateOutsideTheCategory_DoesNotPropagateItsVariables()
-    {
-        // An animation preview's combined state is reported as the selected state while a category stays selected.
-        var (controller, _, selectedState, propagationLogic) = CreateSut();
-        ComponentSave element = new() { Name = "MyComponent" };
-        StateSaveCategory category = new() { Name = "Category" };
-        StateSave preview = new() { Name = "Default" };
-        preview.Variables.Add(new VariableSave { Name = "Width" });
-        selectedState.SetupGet(s => s.SelectedElement).Returns(element);
-        selectedState.SetupGet(s => s.SelectedStateCategorySave).Returns(category);
-        selectedState.SetupGet(s => s.SelectedStateSave).Returns(preview);
-
-        controller.HandleStateSelected(null);
-
-        propagationLogic.Verify(
-            x => x.PropagateVariablesInCategory(It.IsAny<string>(), It.IsAny<ElementSave>(), It.IsAny<StateSaveCategory>()),
-            Times.Never);
-    }
-
-    [Fact]
-    public void HandleStateSelected_CategoryButNoElement_DoesNotPropagateVariables()
-    {
-        var (controller, _, selectedState, propagationLogic) = CreateSut();
-        StateSaveCategory category = new() { Name = "Category" };
-        StateSave state = new() { Name = "State" };
-        state.Variables.Add(new VariableSave { Name = "X" });
-        category.States.Add(state);
-        selectedState.SetupGet(s => s.SelectedElement).Returns((ElementSave?)null);
-        selectedState.SetupGet(s => s.SelectedStateCategorySave).Returns(category);
-        selectedState.SetupGet(s => s.SelectedStateSave).Returns(state);
-
-        controller.HandleStateSelected(state);
-
-        propagationLogic.Verify(
-            x => x.PropagateVariablesInCategory(It.IsAny<string>(), It.IsAny<ElementSave>(), It.IsAny<StateSaveCategory>()),
-            Times.Never);
-    }
-
-    [Fact]
-    public void HandleStateSelected_NoCategory_DoesNotPropagateVariables()
-    {
-        var (controller, _, selectedState, propagationLogic) = CreateSut();
-        StateSave state = new() { Name = "State" };
-        state.Variables.Add(new VariableSave { Name = "X" });
-        selectedState.SetupGet(s => s.SelectedStateCategorySave).Returns((StateSaveCategory?)null);
-        selectedState.SetupGet(s => s.SelectedStateSave).Returns(state);
-
-        controller.HandleStateSelected(state);
-
-        propagationLogic.Verify(
-            x => x.PropagateVariablesInCategory(It.IsAny<string>(), It.IsAny<ElementSave>(), It.IsAny<StateSaveCategory>()),
-            Times.Never);
+        state.Variables.Select(variable => variable.Name).ShouldBe(new[] { "X" });
+        sibling.Variables.Select(variable => variable.Name).ShouldBe(new[] { "Y" });
     }
 
     [Fact]
     public void HandleTreeNodeSelected_NoBehaviorOrElementSelected_PopulatesContextMenuAndRaisesPlainStatesTitle()
     {
-        var (controller, rightClickService, selectedState, _) = CreateSut();
+        var (controller, rightClickService, selectedState) = CreateSut();
         selectedState.SetupGet(s => s.SelectedBehavior).Returns((BehaviorSave?)null);
         selectedState.SetupGet(s => s.SelectedElement).Returns((ElementSave?)null);
         selectedState.SetupGet(s => s.SelectedStateContainer).Returns((IStateContainer?)null);
@@ -197,7 +144,7 @@ public class StateTreeControllerTests : BaseTestClass
     [Fact]
     public void HandleTreeNodeSelected_ElementSelected_DoesNotPopulateContextMenuAgain()
     {
-        var (controller, rightClickService, selectedState, _) = CreateSut();
+        var (controller, rightClickService, selectedState) = CreateSut();
         ComponentSave element = new() { Name = "MyComponent" };
         selectedState.SetupGet(s => s.SelectedElement).Returns(element);
 
@@ -211,7 +158,7 @@ public class StateTreeControllerTests : BaseTestClass
     [Fact]
     public void HandleCategoryRename_DelegatesToViewModelHandleRenameAndPopulatesContextMenu()
     {
-        var (controller, rightClickService, _, _) = CreateSut();
+        var (controller, rightClickService, _) = CreateSut();
         StateSaveCategory category = new() { Name = "Category" };
         controller.ViewModel.Categories.Add(new Gum.Plugins.InternalPlugins.StatePlugin.ViewModels.CategoryViewModel { Data = category });
 

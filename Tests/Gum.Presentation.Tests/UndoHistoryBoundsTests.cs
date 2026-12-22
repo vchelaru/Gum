@@ -52,7 +52,7 @@ public class UndoHistoryBoundsTests : BaseTestClass
             new Mock<IUndoPluginNotifier>().Object,
             animations.Object,
             projectProvider.Object,
-            new Lazy<IVariableReferenceLogic>(() => new Mock<IVariableReferenceLogic>().Object));
+            new Lazy<IVariableReferenceLogic>(() => new Mock<IVariableReferenceLogic>().Object), new Gum.ProjectServices.Editing.CategoryVariablePropagator());
 
         _viewModel = new UndosViewModel(_selectedState.Object, _undoManager, new UndoContext(_undoManager));
         _undoManager.RecordState();

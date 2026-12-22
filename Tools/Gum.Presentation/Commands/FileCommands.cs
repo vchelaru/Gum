@@ -228,6 +228,7 @@ public class FileCommands : IFileCommands
         {
             return;
         }
+        _undoManager.Value.CompleteEditedCategories(elementSave);
         // A successful save clears the mark; a failed one (read-only file, missing source) keeps it.
         _unsavedChangesTracker.MarkUnsaved(elementSave);
         if (_projectManager.AutoSave)
