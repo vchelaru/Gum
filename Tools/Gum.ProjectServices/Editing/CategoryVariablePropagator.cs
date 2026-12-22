@@ -26,7 +26,7 @@ public interface ICategoryVariablePropagator
 {
     /// <summary>
     /// Adds <paramref name="memberName"/> to every state in <paramref name="states"/> that lacks it, with the value
-    /// the default state (or the type) gives it, and marks an existing unset entry as setting its value. A state that
+    /// the state shows for it, and marks an existing unset entry as setting its value. A state that
     /// is given a value that a line of the default state writes gets the line too, so it keeps following what it followed.
     /// A state that lacks a <c>VariableReferences</c> list gets an empty one, plus those lines. A variable a reference line
     /// writes gets the line's value for that state in place of the default state's. A variable that follows a line in the
@@ -231,8 +231,10 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
     public IReadOnlyList<PropagatedVariable> PropagateVariablesInCategory(string memberName, ElementSave element, IList<StateSave> states) =>
         PropagateVariablesInCategory(new[] { memberName }, element, states);
 
-    // A fill never changes a value a state stores or shows, or what the state follows. One pass: the only names added to
-    // the given ones are those reference lines of the category write, and every state gets them here.
+    // A fill never changes a value a state stores or shows, or what the state follows. Two exceptions: a selector with no
+    // value gets its category's first state, and a plain value stops states from following a line in an instance's type.
+    // One pass: the only names added to the given ones are those reference lines of the category write, and every state
+    // gets them here.
     private static List<PropagatedVariable> PropagateVariablesInCategory(IEnumerable<string> names, ElementSave element, IList<StateSave> states)
     {
         List<PropagatedVariable> added = new List<PropagatedVariable>();
