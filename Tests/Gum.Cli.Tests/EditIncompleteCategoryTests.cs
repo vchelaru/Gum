@@ -240,6 +240,62 @@ public class EditIncompleteCategoryTests : BaseTestClass
         CliTestHelper.Run("check-references", projectPath).ExitCode.ShouldBe(0);
     }
 
+    // A's own selector is applied after the Default state's plain value, so it wins.
+    [Fact]
+    public void AStatesOwnTypeState_BeatsTheDefaultStatesPlainValue_InAFill()
+    {
+        string projectPath = CreateProjectWithSelectors("One.StyleState", "Icon", """
+            { "op": "setVariable", "element": "Host", "name": "One.Height", "value": 50 }
+            """);
+
+        Edit(projectPath, """{ "op": "setVariable", "element": "Host", "category": "Looks", "state": "B", "name": "One.Height", "value": 33 }""");
+
+        LoadHostStates(projectPath).Select(state => state.GetValue("One.Height")).ShouldBe(new object?[] { 64f, 33f });
+    }
+
+    // Mid exposes its icon's selector: the icon's Big state sets the icon's Height, not Mid's.
+    [Fact]
+    public void AnExposedSelectorOfAnInnerInstance_DoesNotGiveTheInstanceTheInnerValue_InAFill()
+    {
+        string projectPath = CreateProjectWithSelectors("One.InnerStyle", "Mid", """
+            { "op": "setVariable", "element": "Mid", "name": "Height", "value": 30 }
+            """);
+
+        Edit(projectPath, """{ "op": "setVariable", "element": "Host", "category": "Looks", "state": "B", "name": "One.Height", "value": 33 }""");
+
+        LoadHostStates(projectPath).Select(state => state.GetValue("One.Height")).ShouldBe(new object?[] { 30f, 33f });
+    }
+
+    // Host has the states A and B, which both set the selector of its instance One to Big, a state in which Icon is 64 high.
+    private string CreateProjectWithSelectors(string selector, string typeOfOne, string operations)
+    {
+        string projectPath = Path.Combine(TempDirectory, "MyProject", "MyProject.gumx");
+        CliTestHelper.Run("new", projectPath, "--template", "empty").ExitCode.ShouldBe(0);
+        Edit(projectPath, $$"""
+            { "op": "addComponent", "name": "Icon" },
+            { "op": "setVariable", "element": "Icon", "name": "Height", "value": 16 },
+            { "op": "addCategory", "element": "Icon", "name": "Style" },
+            { "op": "addState", "element": "Icon", "category": "Style", "name": "Small" },
+            { "op": "addState", "element": "Icon", "category": "Style", "name": "Big" },
+            { "op": "setVariable", "element": "Icon", "category": "Style", "state": "Big", "name": "Height", "value": 64 },
+            { "op": "addComponent", "name": "Mid" },
+            { "op": "addInstance", "element": "Mid", "name": "Inner", "type": "Icon" },
+            { "op": "exposeVariable", "element": "Mid", "instance": "Inner", "variable": "StyleState", "name": "InnerStyle" },
+            { "op": "addComponent", "name": "Host" },
+            { "op": "addInstance", "element": "Host", "name": "One", "type": "{{typeOfOne}}" },
+            { "op": "addCategory", "element": "Host", "name": "Looks" },
+            { "op": "addState", "element": "Host", "category": "Looks", "name": "A" },
+            { "op": "addState", "element": "Host", "category": "Looks", "name": "B" },
+            { "op": "setVariable", "element": "Host", "category": "Looks", "state": "A", "name": "{{selector}}", "value": "Big" },
+            { "op": "setVariable", "element": "Host", "category": "Looks", "state": "B", "name": "{{selector}}", "value": "Big" },
+            {{operations}}
+            """);
+        return projectPath;
+    }
+
+    private List<StateSave> LoadHostStates(string projectPath) =>
+        new ProjectLoader().Load(projectPath).Project!.Components.Single(component => component.Name == "Host").Categories.Single().States;
+
     // The Default state's Height line is copied only into a category that sets Height, and then its value is stored too.
     [Theory]
     [InlineData("Height = Width", 1, 10f)]

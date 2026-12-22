@@ -117,7 +117,7 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
             if (detector.HasNewStateOrValue(category))
             {
                 added.AddRange(PropagateVariablesInCategory(
-                    incompleteNames.Except(detector.GetRemovedNames(category)), element, category.States));
+                    incompleteNames.Except(detector.GetRemovedNames(category)), element, category.States, leavesOutUnknownValues: true));
             }
         }
         // The order they are saved in. Appended, they would be sorted after the edit's undo step was recorded and
@@ -155,8 +155,9 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
 
     // What a state that lacks the variable or list is given, and the default state's (or its type's) entry for it.
     private static object? GetDefaultValue(string memberName, ElementSave element,
-        out VariableSave? defaultVariable, out VariableListSave? defaultVariableList)
+        out VariableSave? defaultVariable, out VariableListSave? defaultVariableList, out bool isUnsetSelector)
     {
+        isUnsetSelector = false;
         var defaultState = element.GetDefaultStateOrThrow();
         defaultVariable = defaultState.GetVariableSave(memberName);
         if (defaultVariable == null)
@@ -198,6 +199,7 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
 
             if (isState)
             {
+                isUnsetSelector = true;
                 // A value is assigned below, so clone rather than modify the original.
                 defaultVariable = defaultVariable.Clone();
                 if (category != null)
@@ -231,11 +233,14 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
     public IReadOnlyList<PropagatedVariable> PropagateVariablesInCategory(string memberName, ElementSave element, IList<StateSave> states) =>
         PropagateVariablesInCategory(new[] { memberName }, element, states);
 
-    // A fill never changes a value a state stores or shows, or what the state follows. Two exceptions: a selector with no
-    // value gets its category's first state, and a plain value stops states from following a line in an instance's type.
+    // A fill aims to never change a value a state stores or shows, or what the state follows. Exceptions: an unset selector
+    // gets its category's first state, a plain value stops states from following a line in an instance's type, and
+    // selectors inside an instance's type are not followed.
     // One pass: the only names added to the given ones are those reference lines of the category write, and every state
     // gets them here.
-    private static List<PropagatedVariable> PropagateVariablesInCategory(IEnumerable<string> names, ElementSave element, IList<StateSave> states)
+    // leavesOutUnknownValues: skips a variable whose shown value can't be told, for names the edit itself did not set.
+    private static List<PropagatedVariable> PropagateVariablesInCategory(IEnumerable<string> names, ElementSave element, IList<StateSave> states,
+        bool leavesOutUnknownValues = false)
     {
         List<PropagatedVariable> added = new List<PropagatedVariable>();
         HashSet<string> referenceLists = new HashSet<string>();
@@ -268,7 +273,7 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
                 continue;
             }
 
-            object? defaultValue = GetDefaultValue(name, element, out VariableSave? defaultVariable, out VariableListSave? defaultList);
+            object? defaultValue = GetDefaultValue(name, element, out VariableSave? defaultVariable, out VariableListSave? defaultList, out bool isUnsetSelector);
             // Read before the states are filled.
             bool isSetOnlyByLines = states.All(state => state.GetVariableSave(name)?.SetsValue != true || IsWrittenByOwnLine(state, name));
             foreach (StateSave state in states)
@@ -291,7 +296,12 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
                 {
                     continue;
                 }
-                object? shownValue = shown.GetShownValue(name) ?? defaultValue;
+                object? shownValue = shown.GetShownValue(name);
+                if (shownValue == null && leavesOutUnknownValues && (isUnsetSelector || IsExposedFromInnerInstance(element, name)))
+                {
+                    continue;
+                }
+                shownValue ??= defaultValue;
                 if (shown.TryGetValue(name, out object? valueFromLine))
                 {
                     if (existingVariable == null)
@@ -356,30 +366,76 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
         state.GetVariableListSave(GetReferenceListName(name)) is { } list &&
         SelectedStateReferenceMerger.GetVariablesWrittenBy(list, state).Contains(name);
 
-    // Whether the instance's value for the variable comes from a reference line inside its type: in the type state that
-    // the shown state selects, in the type's default state or a base's, or further down through an exposed variable.
-    private static bool IsDrivenByInstanceType(ElementSave element, StateSave shown, string name)
+    // The value the first of the layers that has one gives the variable. A layer's own value beats that of the type state
+    // it selects. TypeState is the selected state the value is from. A selector the type exposes from an instance of its
+    // own, or one inside the type state, is not followed.
+    private static (object? Value, StateSave? TypeState) FindInLayers(ElementSave element, IEnumerable<StateSave> layers, string name)
     {
-        InstanceSave? instance = VariableSave.GetSourceObject(name) is { Length: > 0 } instanceName ? element.GetInstance(instanceName) : null;
-        if (instance == null || ObjectFinder.Self.GetElementSave(instance) is not { DefaultState: { } typeDefault } type ||
+        string? instanceName = VariableSave.GetSourceObject(name);
+        bool isOnInstance = !string.IsNullOrEmpty(instanceName);
+        ElementSave? owner = isOnInstance ? GetInstanceType(element, instanceName!) : element;
+        List<StateSaveCategory> categories = owner == null
+            ? new List<StateSaveCategory>()
+            : ObjectFinder.Self.GetBaseElements(owner).Prepend(owner).SelectMany(item => item.Categories).ToList();
+        string nameInOwner = isOnInstance && owner != null ? GetNameInType(owner, name) : name;
+        foreach (StateSave layer in layers)
+        {
             // An exposed variable without a value of its own has an entry with no value.
-            GetDefaultStates(element).Any(state => state.GetVariableSave(name) is { SetsValue: true, Value: not null }))
+            if (layer.GetVariableSave(name) is { SetsValue: true, Value: { } ownValue })
+            {
+                return (ownValue, null);
+            }
+            // The last selector applied wins.
+            for (int i = layer.Variables.Count - 1; i >= 0; i--)
+            {
+                VariableSave selector = layer.Variables[i];
+                if (!selector.SetsValue || selector.Value is not string stateName || (selector.SourceObject ?? "") != (instanceName ?? ""))
+                {
+                    continue;
+                }
+                // Looked up in the selector's own category: another one can have a state of the same name.
+                StateSave? selected = categories.FirstOrDefault(category => category.Name + "State" == selector.GetRootName())?
+                    .States.FirstOrDefault(state => state.Name == stateName);
+                if (selected?.GetVariableSave(nameInOwner) is { SetsValue: true, Value: { } selectedValue })
+                {
+                    return (selectedValue, selected);
+                }
+            }
+        }
+        return (null, null);
+    }
+
+    // Whether the instance's value for the variable comes from a reference line inside its type: in the type state that a
+    // layer selects, in the type's default state or a base's, or further down through an exposed variable.
+    private static bool IsDrivenByInstanceType(ElementSave element, IEnumerable<StateSave> layers, string name)
+    {
+        if (VariableSave.GetSourceObject(name) is not { Length: > 0 } instanceName || GetInstanceType(element, instanceName) is not { } type)
         {
             return false;
         }
-
-        List<StateSave> typeStates = GetDefaultStates(type);
-        string rootName = VariableSave.GetRootName(name);
-        string typeName = typeStates.SelectMany(state => state.Variables).FirstOrDefault(variable => variable.ExposedAsName == rootName)?.Name ?? rootName;
-        StateSave? selected = ObjectFinder.Self.GetBaseElements(type).Prepend(type).SelectMany(item => item.Categories)
-            .Select(category => category.States.FirstOrDefault(state =>
-                state.Name == shown.GetValueRecursive($"{instance.Name}.{category.Name}State") as string))
-            .FirstOrDefault(state => state?.GetVariableSave(typeName)?.SetsValue == true);
-        if (selected != null)
+        string typeName = GetNameInType(type, name);
+        (object? value, StateSave? typeState) = FindInLayers(element, layers, name);
+        if (value != null)
         {
-            return IsWrittenByOwnLine(selected, typeName);
+            return typeState != null && IsWrittenByOwnLine(typeState, typeName);
         }
-        return typeStates.Any(state => IsWrittenByOwnLine(state, typeName)) || IsDrivenByInstanceType(type, typeDefault, typeName);
+        List<StateSave> typeStates = GetDefaultStates(type);
+        return typeStates.Any(state => IsWrittenByOwnLine(state, typeName)) || IsDrivenByInstanceType(type, typeStates, typeName);
+    }
+
+    private static ElementSave? GetInstanceType(ElementSave element, string instanceName) =>
+        element.GetInstance(instanceName) is { } instance ? ObjectFinder.Self.GetElementSave(instance) : null;
+
+    // Such a variable can get its value from a state selected inside the type, which is not followed.
+    private static bool IsExposedFromInnerInstance(ElementSave element, string name) =>
+        VariableSave.GetSourceObject(name) is { Length: > 0 } instanceName && GetInstanceType(element, instanceName) is { } type &&
+        GetNameInType(type, name).Contains('.');
+
+    // The name the instance's variable has in its type, which differs for an exposed variable.
+    private static string GetNameInType(ElementSave type, string name)
+    {
+        string rootName = VariableSave.GetRootName(name);
+        return GetDefaultStates(type).SelectMany(state => state.Variables).FirstOrDefault(variable => variable.ExposedAsName == rootName)?.Name ?? rootName;
     }
 
     // The element's default state and those of its base elements.
@@ -421,7 +477,7 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
         StateSave withoutIt = state.Clone();
         withoutIt.ParentContainer = element;
         withoutIt.Variables.RemoveAll(variable => variable.Name == name);
-        return new ShownState(element, withoutIt).GetShownValue(name) ?? GetDefaultValue(name, element, out _, out _);
+        return new ShownState(element, withoutIt).GetShownValue(name) ?? GetDefaultValue(name, element, out _, out _, out _);
     }
 
     /// <summary>
@@ -432,7 +488,7 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
     {
         private readonly ElementSave _element;
         private readonly StateSave _default;
-        private readonly StateSave _shown;
+        private readonly List<StateSave> _layers;
         private readonly HashSet<string> _setByState;
         private readonly HashSet<string> _writtenByState = new HashSet<string>();
         private readonly Dictionary<string, ReferenceRow> _rows = new Dictionary<string, ReferenceRow>();
@@ -448,37 +504,30 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
                 _writtenByState.UnionWith(SelectedStateReferenceMerger.GetVariablesWrittenBy(list, state));
             }
 
-            _shown = new SelectedStateReferenceMerger().Merge(_default, state);
-            foreach (ReferenceRow row in SelectedStateReferenceMerger.GetRowsToEvaluate(element, _shown, new[] { state }))
+            _layers = GetDefaultStates(element).Prepend(state.Clone()).ToList();
+            StateSave shown = new SelectedStateReferenceMerger().Merge(_default, state);
+            foreach (ReferenceRow row in SelectedStateReferenceMerger.GetRowsToEvaluate(element, shown, new[] { state }))
             {
                 _rows[row.WrittenName] = row;
                 ElementSaveExtensions.VariableReferenceAssignmentResult result =
-                    ElementSaveExtensions.ApplyVariableReferencesOnSpecificOwner(row.Instance, row.Line, _shown);
+                    ElementSaveExtensions.ApplyVariableReferencesOnSpecificOwner(row.Instance, row.Line, shown);
                 if (result.VariableName != null && result.NewValue != null)
                 {
-                    _values[result.VariableName] = _shown.GetValue(result.VariableName) ?? result.NewValue;
+                    _values[result.VariableName] = shown.GetValue(result.VariableName) ?? result.NewValue;
                 }
             }
-
-            // GetValueRecursive reads the instance states a state selects before the type's default only for the default
-            // state of an element, so the shown values are made one.
-            ElementSave shownElement = element is ScreenSave ? new ScreenSave() : new ComponentSave();
-            shownElement.Name = element.Name;
-            shownElement.BaseType = element.BaseType;
-            shownElement.Instances = element.Instances;
-            shownElement.Categories = element.Categories;
-            shownElement.States.Add(_shown);
-            _shown.ParentContainer = shownElement;
         }
 
         /// <summary>
-        /// The value the state shows for the variable: its own, a line's, the default state's, or that of the instance's
-        /// type in the type state that is selected. Null when none of them has one.
+        /// The value the state shows for the variable, in the order values are applied: a reference line's, the state's own,
+        /// that of the type state it selects, then the same two of the default state and of each base element. Null when
+        /// none of them has one, so the value is the type's.
         /// </summary>
-        public object? GetShownValue(string name) => _shown.GetValueRecursive(name);
+        public object? GetShownValue(string name) =>
+            _values.TryGetValue(name, out object? value) ? value : FindInLayers(_element, _layers, name).Value;
 
         /// <inheritdoc cref="CategoryVariablePropagator.IsDrivenByInstanceType"/>
-        public bool IsDrivenByInstanceType(string name) => CategoryVariablePropagator.IsDrivenByInstanceType(_element, _shown, name);
+        public bool IsDrivenByInstanceType(string name) => CategoryVariablePropagator.IsDrivenByInstanceType(_element, _layers, name);
 
         /// <summary>Whether a line of the state, the default state or a base element writes the variable.</summary>
         public bool HasLine(string name) => _rows.ContainsKey(name);

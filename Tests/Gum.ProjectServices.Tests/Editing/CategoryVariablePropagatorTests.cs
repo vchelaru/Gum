@@ -210,18 +210,29 @@ public class CategoryVariablePropagatorTests : BaseTestClass
         category.States[0].GetValue("Caption.Height").ShouldBe(44f);
     }
 
+    // The first state of an unset selector, or a value from inside the type, could change what the state shows.
     [Fact]
-    public void GetVariableListRecursive_TwoStatesOfTheTypeShareAName_ReadsTheSelectedCategorysState()
+    public void CompleteEditedCategories_ValuesTheEditDidNotSetAndThatCannotBeTold_AreLeftOut()
     {
-        ComponentSave label = EditingTestProject.AddComponent(Project, "Label");
-        EditingTestProject.AddCategory(label, "Mode", "Tall").States[0].VariableLists.Add(Lines("VariableReferences", "Height = X"));
-        EditingTestProject.AddCategory(label, "Style", "Tall").States[0].VariableLists.Add(Lines("VariableReferences", "Height = Y"));
+        ComponentSave leaf = EditingTestProject.AddComponent(Project, "Leaf");
+        leaf.DefaultState!.SetValue("Height", 20f, "float");
+        ComponentSave mid = EditingTestProject.AddComponent(Project, "Mid");
+        EditingTestProject.AddInstance(mid, "Inner", "Leaf");
+        mid.DefaultState!.Variables.Add(new VariableSave { Name = "Inner.Height", ExposedAsName = "InnerHeight", Type = "float" });
+        mid.DefaultState!.Variables.Add(new VariableSave { Name = "ToneState", Type = "Tone", SetsValue = true });
+        mid.DefaultState!.SetValue("Width", 5f, "float");
+        EditingTestProject.AddCategory(mid, "Tone", "Low", "High");
         ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
-        EditingTestProject.AddInstance(hud, "Caption", "Label");
-        hud.DefaultState!.SetValue("Caption.StyleState", "Tall", "Style");
+        EditingTestProject.AddInstance(hud, "One", "Mid");
+        StateSaveCategory category = EditingTestProject.AddCategory(hud, "Size", "Normal", "Big");
+        category.States[1].SetValue("One.ToneState", "High", "Tone");
+        category.States[1].SetValue("One.InnerHeight", 30f, "float");
+        ElementSave before = hud.Clone();
+        category.States[1].SetValue("One.Width", 9f, "float");
 
-        hud.DefaultState!.GetVariableListRecursive("Caption.VariableReferences").ShouldNotBeNull().ValueAsIList
-            .ShouldBe(new[] { "Height = Y" });
+        new CategoryVariablePropagator().CompleteEditedCategories(hud, before);
+
+        category.States[0].Variables.Select(variable => variable.Name).ShouldBe(new[] { "One.Width" });
     }
 
     // A reset gives a state back the Default state's line and the value it gives, which is not a value the user set.

@@ -402,6 +402,8 @@ public class IncompleteCategoryScenarioTests
     [AvaloniaTheory]
     [InlineData("value", false)]
     [InlineData("value", true)]
+    [InlineData("value, and the Default state has one", false)]
+    [InlineData("value, and the Default state has one", true)]
     [InlineData("line", false)]
     [InlineData("line", true)]
     [InlineData("line, and the type state has one", false)]
@@ -423,6 +425,10 @@ public class IncompleteCategoryScenarioTests
         ComponentSave button = tree.Project.AddComponent("Button", "Container");
         InstanceSave caption = tree.Project.AddInstance(button, "Caption", "Label");
         StateSaveCategory looks = tree.Project.AddCategory(button, "Looks");
+        if (edit.Contains("Default state"))
+        {
+            button.GetDefaultStateOrThrow().SetValue("Caption.Height", 50f, "float");
+        }
         tree.Project.AddState(button, looks, "Normal").SetValue("Caption.StyleState", "Tall", "Style");
         tree.Project.AddState(button, looks, "Big").SetValue("Caption.StyleState", "Plain", "Style");
         tree.SaveAll();
@@ -431,7 +437,7 @@ public class IncompleteCategoryScenarioTests
         tree.States.Click(tree.States.ItemFor("Looks", "Big"));
         tree.Click(tree.NodeFor(caption));
 
-        if (edit == "value")
+        if (edit.StartsWith("value"))
         {
             tree.Grid.TypeAndEnter("Height", "30");
         }
