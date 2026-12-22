@@ -138,9 +138,18 @@ public class ReorderLogic : IReorderLogic
     /// <inheritdoc/>
     public void NotifyInstanceReordered(InstanceSave instance, IReadOnlyList<InstanceSave> orderBefore)
     {
-        // The inheritance plugin moves the instance in the derived elements in response to the event.
+        // The inheritance plugin moves the instance in the derived elements in response to the event, so each needs its
+        // baseline first for its change to join the move's undo step.
+        List<UndoLock> derivedLocks = instance.ParentContainer is { } container
+            ? ObjectFinder.Self.GetElementsInheritingFrom(container).Select(_undoManager.RequestLock).ToList()
+            : new List<UndoLock>();
         IReadOnlyList<string> notes = _inheritedOrderNotes.SyncAndDescribe(
             instance, orderBefore, () => _pluginManager.InstanceReordered(instance));
+        foreach (UndoLock derivedLock in derivedLocks)
+        {
+            derivedLock.Dispose();
+        }
+
         foreach (string note in notes)
         {
             _outputManager.AddOutput(note);
