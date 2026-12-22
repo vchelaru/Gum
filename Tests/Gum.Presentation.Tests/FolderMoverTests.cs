@@ -31,8 +31,8 @@ public class FolderMoverTests
         Action? redo = null;
         Mock<IUndoManager> undoManager = new Mock<IUndoManager>();
         undoManager
-            .Setup(manager => manager.RecordProjectChange(It.IsAny<Action>(), It.IsAny<Action>(), It.IsAny<string?>(), It.IsAny<Func<bool, string?>?>()))
-            .Callback((Action undoChange, Action redoChange, string? _, Func<bool, string?>? _) => (undo, redo) = (undoChange, redoChange));
+            .Setup(manager => manager.RecordProjectChange(It.IsAny<Action>(), It.IsAny<Action>(), It.IsAny<string>(), It.IsAny<Func<bool, string?>>()))
+            .Callback((Action undoChange, Action redoChange, string _, Func<bool, string?> _) => (undo, redo) = (undoChange, redoChange));
         FolderMover sut = new FolderMover(Mock.Of<IRenameLogic>(), fileCommands.Object, Mock.Of<IGuiCommands>(), projectState.Object,
             Mock.Of<ISelectedState>(), undoManager.Object, new PathCaseSensitivity());
         FolderMove folder = new FolderMove(false, "/gumtest/Components/", "/gumtest/Components/Widgets/", "/gumtest/Components/Controls/");

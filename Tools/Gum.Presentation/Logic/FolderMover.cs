@@ -62,7 +62,7 @@ internal class FolderMover
             if (ElementsIn(folder.IsScreens, folder.ElementsRoot, folder.NewPath).Count > 0)
             {
                 _undoManager.RecordProjectChange(() => MoveElements(folder.Reversed()), () => MoveElements(folder),
-                    Describe(action, oldName, newName), null);
+                    Describe(action, oldName, newName), _ => null);
             }
             throw;
         }
