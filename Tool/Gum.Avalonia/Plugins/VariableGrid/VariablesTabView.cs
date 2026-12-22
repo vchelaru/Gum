@@ -241,6 +241,9 @@ public sealed class VariablesTabView : DockPanel, IVariablesTabView
             : null;
 
     /// <inheritdoc/>
+    public void ScrollToTop() => _variablesGrid.ScrollToTop();
+
+    /// <inheritdoc/>
     public void RestoreScrollPosition(VariableGridScrollPosition position)
     {
         // Posted: the selection change replaces the rows after this call, and they exist only after layout.

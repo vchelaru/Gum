@@ -591,7 +591,8 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
     // A kind of selection the user scrolled before goes back to the same row by name, so any two
     // instances show the same variables; when the new selection lacks that row, or nothing is stored,
     // the grid keeps the offset it already has. The restore is posted by the view, so it lands after
-    // the new rows are laid out.
+    // the new rows are laid out. With nothing selected the grid is hidden and so never laid out, which
+    // would keep the offset of the rows it no longer has.
     private void KeepScrollPositionPerSelection(ElementSave? element, StateSave? state, StateSaveCategory? stateCategory,
         List<InstanceSave> instances, BehaviorSave? behaviorSave)
     {
@@ -608,6 +609,10 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
         if (_scrollMemory.SwitchTo(key, instance) is VariableGridScrollPosition position)
         {
             mainControl.RestoreScrollPosition(position);
+        }
+        else if (element == null && behaviorSave == null && instances.Count == 0)
+        {
+            mainControl.ScrollToTop();
         }
     }
 

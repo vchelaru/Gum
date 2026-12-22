@@ -5,6 +5,7 @@ using Gum.Managers;
 using Gum.Plugins;
 using Gum.PropertyGridHelpers;
 using Gum.Services.Dialogs;
+using Gum.Services.Fonts;
 using Gum.ToolStates;
 using Gum.Undo;
 using Gum.Wireframe;

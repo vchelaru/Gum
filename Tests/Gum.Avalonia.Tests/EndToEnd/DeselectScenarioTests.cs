@@ -1,7 +1,7 @@
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Gum.DataTypes;
-using Gum.Dialogs;
+using Gum.Services.Dialogs;
 using Shouldly;
 
 namespace Gum.Avalonia.Tests.EndToEnd;

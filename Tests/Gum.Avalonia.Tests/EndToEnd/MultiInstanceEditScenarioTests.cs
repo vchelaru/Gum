@@ -3,11 +3,9 @@ using Avalonia.Input;
 using Gum.Avalonia.Tests.VariableGrid;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Graphics;
 using Gum.Managers;
-using Gum.PropertyGridHelpers;
 using Gum.Services.Dialogs;
-using Gum.Wireframe;
-using Microsoft.Extensions.DependencyInjection;
 using RenderingLibrary.Graphics;
 using Shouldly;
 
@@ -28,10 +26,13 @@ public class MultiInstanceEditScenarioTests
         using ProjectTreeHarness tree = new ProjectTreeHarness();
         InstanceSave[] pair = SelectPair(tree, "Sprite", twoElements);
 
+        tree.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+        tree.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+
         tree.Grid.TypeAndEnter("SourceFile", "bad.xyz");
 
         tree.Dialogs.Messages.Count(message => message.Contains("xyz")).ShouldBe(2);
-        Values(pair, "SourceFile").ShouldBe(new object?[] { null, null });
+        Values(pair, "SourceFile").ShouldBe(new object?[] { "", "" });
     }
 
     [AvaloniaTheory]

@@ -399,6 +399,9 @@ public class DataUiGrid : UserControl, IDataUiGrid
         return (member, -_anchorViewportTop);
     }
 
+    /// <summary>Scrolls to the first row.</summary>
+    public void ScrollToTop() => _scrollViewer.Offset = default;
+
     /// <summary>
     /// Scrolls so the viewport's top sits <paramref name="offsetWithinRow"/> below the top of
     /// <paramref name="member"/>'s row; does nothing when it has no live row (a collapsed category).
