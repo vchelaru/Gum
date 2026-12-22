@@ -311,9 +311,9 @@ public static class BehaviorToolOnlyReferencesApplier
     /// The category state each Forms control instance in <paramref name="element"/> shows in a running game, where the
     /// control always applies one on creation (<c>ButtonCategoryState = IsEnabled ? ...</c> evaluated with the Forms
     /// defaults gives Enabled). Covers the element's own instances and the instances nested inside its component
-    /// instances, at any depth. A category state set explicitly for the instance by any state in effect wins and is
-    /// left out: the element's Default and bases with <paramref name="selectedState"/> on top, the Default and bases of
-    /// each component on the way down, the category states those select, and what an owner sets for a nested instance.
+    /// instances, at any depth. As in a game, this replaces a category state stored in a Default state or in a category
+    /// state a Default selects. What <paramref name="selectedState"/> sets, directly or through a category state it
+    /// selects, is applied after the control is created, so it wins and is left out.
     /// For the in-memory canvas only; the project data is not touched.
     /// </summary>
     public static StateSave GetFormsDefaultCategoryStates(ElementSave element, StateSave? selectedState)
@@ -327,7 +327,7 @@ public static class BehaviorToolOnlyReferencesApplier
         IEnumerable<VariableSave> onTop = selectedState != null && selectedState != element.DefaultState
             ? selectedState.Variables
             : Enumerable.Empty<VariableSave>();
-        CollectFormsDefaultCategoryStates(element, BuildStateInEffect(element, onTop), outputPrefix: "", result, depth: 0);
+        CollectFormsDefaultCategoryStates(element, BuildStateInEffect(element, onTop), BuildAppliedAfterLoad(element, onTop), outputPrefix: "", result, depth: 0);
         return result;
     }
 
@@ -390,10 +390,11 @@ public static class BehaviorToolOnlyReferencesApplier
 
     /// <param name="owner">The element whose instances are visited.</param>
     /// <param name="ownerState">Every value in effect inside the owner (<see cref="BuildStateInEffect"/>).</param>
+    /// <param name="applied">What the selected state sets inside the owner (<see cref="BuildAppliedAfterLoad"/>).</param>
     /// <param name="outputPrefix">The owner's instance path from the top element, ending in a dot; empty for the top element.</param>
     /// <param name="result">Gets one value per instance category-state line.</param>
     /// <param name="depth">How deep the owner is nested; the walk stops past 16 so a component containing itself ends.</param>
-    private static void CollectFormsDefaultCategoryStates(ElementSave owner, StateSave ownerState, string outputPrefix,
+    private static void CollectFormsDefaultCategoryStates(ElementSave owner, StateSave ownerState, StateSave applied, string outputPrefix,
         StateSave result, int depth)
     {
         if (depth > 16)
@@ -417,7 +418,7 @@ public static class BehaviorToolOnlyReferencesApplier
                 {
                     string outputName = $"{instancePath}.{left}";
                     string ownerName = $"{instance.Name}.{left}";
-                    if (ownerState.Variables.Any(item => item.Name == ownerName) || !GetCategoryStatesWrittenBy(component, left, componentDefault).Any())
+                    if (applied.Variables.Any(item => item.Name == ownerName) || !GetCategoryStatesWrittenBy(component, left, componentDefault).Any())
                     {
                         continue;
                     }
@@ -435,18 +436,38 @@ public static class BehaviorToolOnlyReferencesApplier
                 }
 
                 // What the owner sets for this instance (Row1.RowModeState, Row1.Play.IsEnabled) applies inside it.
-                string ownerPrefix = instance.Name + ".";
-                IEnumerable<VariableSave> setByOwner = ownerState.Variables
-                    .Where(item => item.Name.StartsWith(ownerPrefix, StringComparison.Ordinal))
-                    .Select(item =>
-                    {
-                        VariableSave inner = item.Clone();
-                        inner.Name = item.Name.Substring(ownerPrefix.Length);
-                        return inner;
-                    });
-                CollectFormsDefaultCategoryStates(component, BuildStateInEffect(component, setByOwner), instancePath + ".", result, depth + 1);
+                CollectFormsDefaultCategoryStates(component, BuildStateInEffect(component, ValuesInside(ownerState, instance.Name)),
+                    BuildAppliedAfterLoad(component, ValuesInside(applied, instance.Name)), instancePath + ".", result, depth + 1);
             }
         }
+    }
+
+    /// <summary>The values <paramref name="ownerState"/> sets for one instance, named as that instance's component names them.</summary>
+    private static List<VariableSave> ValuesInside(StateSave ownerState, string instanceName)
+    {
+        string prefix = instanceName + ".";
+        List<VariableSave> inside = new List<VariableSave>();
+        foreach (VariableSave item in ownerState.Variables.Where(item => item.Name.StartsWith(prefix, StringComparison.Ordinal)))
+        {
+            VariableSave inner = item.Clone();
+            inner.Name = item.Name.Substring(prefix.Length);
+            inside.Add(inner);
+        }
+        return inside;
+    }
+
+    /// <summary>What the selected state alone sets inside <paramref name="element"/>: its values and the category states it selects.</summary>
+    private static StateSave BuildAppliedAfterLoad(ElementSave element, IEnumerable<VariableSave> selected)
+    {
+        StateSave applied = new StateSave { Name = "Applied", ParentContainer = element };
+        List<VariableSave> values = selected.ToList();
+        foreach (StateSaveCategory category in InheritedCategories.GetCategories(element))
+        {
+            object? stateName = values.LastOrDefault(item => item.Name == category.Name + "State" && item.SetsValue)?.Value;
+            SetValuesOn(applied, category.States.FirstOrDefault(item => item.Name == stateName as string)?.Variables);
+        }
+        SetValuesOn(applied, values);
+        return applied;
     }
 
     /// <summary>The states of the category whose state variable <paramref name="left"/> names; empty when it names no category.</summary>

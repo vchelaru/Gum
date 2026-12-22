@@ -184,6 +184,65 @@ public class FormsPropertyCanvasPreviewTests : BaseTestClass
         property.GetValue(owner).ShouldBe(c.Expected, c.Runtime);
     }
 
+    /// <summary>A Slider's own states set its thumb's look, so clicking one shows it.</summary>
+    [Theory]
+    [InlineData("Disabled", "Disabled")]
+    [InlineData("DisabledFocused", "Disabled")]
+    [InlineData("Highlighted", "Highlighted")]
+    [InlineData("HighlightedFocused", "Highlighted")]
+    public void Canvas_SliderStateSelected_ShowsTheThumbLookItSets(string sliderState, string thumbState)
+    {
+        GumProjectSave project = LoadStandard();
+        ComponentSave slider = project.Components.Single(item => item.Name == "Controls/Slider");
+        ComponentSave thumb = project.Components.Single(item => item.Name == "Controls/SliderThumb");
+        StateSave selected = slider.Categories.Single(item => item.Name == "SliderCategory").States.Single(item => item.Name == sliderState);
+        StateSaveCategory thumbStates = thumb.Categories.Single(item => item.Name == "ButtonCategory");
+
+        GraphicalUiElement shown = StateSelectionCanvasHarness.Show(slider, selected).GetGraphicalUiElementByName("ThumbInstance")!;
+
+        (int, int, int) expected = BackgroundColor(StateSelectionCanvasHarness.Show(thumb, thumbStates.States.Single(item => item.Name == thumbState)));
+        expected.ShouldNotBe(BackgroundColor(StateSelectionCanvasHarness.Show(thumb, thumbStates.States.Single(item => item.Name == "Enabled"))));
+        BackgroundColor(shown).ShouldBe(expected);
+    }
+
+    /// <summary>
+    /// A game replaces the stored look with the one IsChecked gives when it loads the screen, and shows the stored
+    /// look when the state is applied later (#9454).
+    /// </summary>
+    [Fact]
+    public void Canvas_ComponentStatePicksRadioButtonLook_ShowsWhenSelectedAndNotWhenStoredByAScreen()
+    {
+        GumProjectSave project = LoadStandard();
+        ComponentSave tile = new ComponentSave { Name = "Tile", BaseType = "Container" };
+        tile.States.Add(new StateSave { Name = "Default", ParentContainer = tile });
+        tile.Instances.Add(new InstanceSave { Name = "Option", BaseType = "Controls/RadioButton", ParentContainer = tile });
+        StateSave picked = new StateSave { Name = "Picked", ParentContainer = tile };
+        picked.Variables.Add(new VariableSave { Type = "RadioButtonCategory", Name = "Option.RadioButtonCategoryState", Value = "EnabledOn", SetsValue = true });
+        StateSaveCategory status = new StateSaveCategory { Name = "Status" };
+        status.States.Add(picked);
+        tile.Categories.Add(status);
+        project.Components.Add(tile);
+
+        ScreenSave screen = new ScreenSave { Name = "MainScreen" };
+        StateSave state = new StateSave { Name = "Default", ParentContainer = screen };
+        state.Variables.Add(new VariableSave { Type = "Status", Name = "Tile1.StatusState", Value = "Picked", SetsValue = true });
+        screen.States.Add(state);
+        screen.Instances.Add(new InstanceSave { Name = "Tile1", BaseType = "Tile", ParentContainer = screen });
+        project.Screens.Add(screen);
+
+        IsPicked(StateSelectionCanvasHarness.Show(tile, picked)).ShouldBeTrue();
+        IsPicked(StateSelectionCanvasHarness.Show(screen, state).GetGraphicalUiElementByName("Tile1")!).ShouldBeFalse();
+    }
+
+    private static bool IsPicked(GraphicalUiElement tile) =>
+        tile.GetGraphicalUiElementByName("Option")!.GetGraphicalUiElementByName("Radio")!.Visible;
+
+    private static (int, int, int) BackgroundColor(GraphicalUiElement control)
+    {
+        StateSelectionCanvasHarness.RecordingRenderable background = StateSelectionCanvasHarness.BackgroundOf(control);
+        return (background.Red, background.Green, background.Blue);
+    }
+
     [Fact]
     public void Catalog_EveryStandardFormsProperty_IsPreviewedOrListed()
     {

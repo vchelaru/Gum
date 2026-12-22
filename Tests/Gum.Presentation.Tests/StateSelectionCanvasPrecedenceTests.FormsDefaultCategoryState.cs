@@ -12,7 +12,8 @@ namespace Gum.Presentation.Tests;
 /// <summary>
 /// A Forms control instance with nothing authored shows the category state its Forms defaults choose (Enabled for a
 /// Button), as a running game does, not the bare Default state. This holds for an instance in a screen, in a
-/// component, and nested inside a component instance. A category state set explicitly on the instance wins.
+/// component, and nested inside a component instance. A category state stored in a Default state loses to it; one the
+/// selected state sets wins, because a game applies that state after the control is created.
 /// </summary>
 public partial class StateSelectionCanvasPrecedenceTests
 {
@@ -55,29 +56,29 @@ public partial class StateSelectionCanvasPrecedenceTests
     }
 
     [Fact]
-    public void RefreshAll_ButtonInsideComponentInstanceWithCategoryStateSetByTheComponent_ShowsThatState()
+    public void RefreshAll_ButtonInsideComponentInstanceWithCategoryStateStoredInTheComponentDefault_ShowsEnabled()
     {
         ScreenSave screen = BuildScreenWithRowOfButton(rowCategoryState: "Highlighted");
 
-        NestedButtonColor(Show(screen, screen.DefaultState!)).ShouldBe(ButtonColors["Highlighted"]);
+        NestedButtonColor(Show(screen, screen.DefaultState!)).ShouldBe(ButtonColors["Enabled"]);
     }
 
     [Fact]
-    public void RefreshAll_ButtonInsideComponentInstanceWithCategoryStateSetByTheScreen_ShowsThatState()
+    public void RefreshAll_ButtonInsideComponentInstanceWithCategoryStateStoredInTheScreenDefault_ShowsEnabled()
     {
         ScreenSave screen = BuildScreenWithRowOfButton(rowCategoryState: null);
         screen.DefaultState!.Variables.Add(new VariableSave { Name = "Row1.Play.ButtonCategoryState", Value = "Pushed", Type = "ButtonCategory", SetsValue = true });
 
-        NestedButtonColor(Show(screen, screen.DefaultState!)).ShouldBe(ButtonColors["Pushed"]);
+        NestedButtonColor(Show(screen, screen.DefaultState!)).ShouldBe(ButtonColors["Enabled"]);
     }
 
     [Fact]
-    public void RefreshAll_ScreenButtonInstanceWithExplicitCategoryState_ShowsThatState()
+    public void RefreshAll_ScreenButtonInstanceWithCategoryStateStoredInDefault_ShowsEnabled()
     {
         ScreenSave screen = BuildContainerWithButton(new ScreenSave { Name = "Menu" });
         screen.DefaultState!.Variables.Add(new VariableSave { Name = "Play.ButtonCategoryState", Value = "Highlighted", Type = "ButtonCategory", SetsValue = true });
 
-        ButtonInstanceColor(Show(screen, screen.DefaultState!)).ShouldBe(ButtonColors["Highlighted"]);
+        ButtonInstanceColor(Show(screen, screen.DefaultState!)).ShouldBe(ButtonColors["Enabled"]);
     }
 
     [Fact]
@@ -136,7 +137,7 @@ public partial class StateSelectionCanvasPrecedenceTests
     }
 
     [Fact]
-    public void RefreshAll_ScreenActivatesRowCategoryStateThatSetsNestedButtonState_ShowsThatState()
+    public void RefreshAll_ScreenDefaultActivatesRowCategoryStateThatSetsNestedButtonState_ShowsEnabled()
     {
         ScreenSave screen = BuildScreenWithRowOfButton(rowCategoryState: null);
         ComponentSave row = (ComponentSave)ObjectFinder.Self.GetElementSave("Row")!;
@@ -144,11 +145,24 @@ public partial class StateSelectionCanvasPrecedenceTests
             s.Variables.Add(new VariableSave { Name = "Play.ButtonCategoryState", Value = "Pushed", Type = "ButtonCategory", SetsValue = true }));
         screen.DefaultState!.Variables.Add(new VariableSave { Name = "Row1.RowModeState", Value = "Busy", Type = "RowMode", SetsValue = true });
 
-        NestedButtonColor(Show(screen, screen.DefaultState!)).ShouldBe(ButtonColors["Pushed"]);
+        NestedButtonColor(Show(screen, screen.DefaultState!)).ShouldBe(ButtonColors["Enabled"]);
     }
 
     [Fact]
-    public void RefreshAll_BaseScreenDefaultSetsButtonInstanceState_DerivedScreenShowsThatState()
+    public void RefreshAll_SelectedScreenStateActivatesRowCategoryStateThatSetsNestedButtonState_ShowsThatState()
+    {
+        ScreenSave screen = BuildScreenWithRowOfButton(rowCategoryState: null);
+        ComponentSave row = (ComponentSave)ObjectFinder.Self.GetElementSave("Row")!;
+        AddCategoryState(row, "RowMode", "Busy", s =>
+            s.Variables.Add(new VariableSave { Name = "Play.ButtonCategoryState", Value = "Pushed", Type = "ButtonCategory", SetsValue = true }));
+        StateSave loading = AddCategoryState(screen, "ModeCategory", "Loading", s =>
+            s.Variables.Add(new VariableSave { Name = "Row1.RowModeState", Value = "Busy", Type = "RowMode", SetsValue = true }));
+
+        NestedButtonColor(Show(screen, loading)).ShouldBe(ButtonColors["Pushed"]);
+    }
+
+    [Fact]
+    public void RefreshAll_BaseScreenDefaultStoresButtonInstanceState_DerivedScreenShowsEnabled()
     {
         ScreenSave baseScreen = BuildContainerWithButton(new ScreenSave { Name = "MenuBase" });
         baseScreen.DefaultState!.Variables.Add(new VariableSave { Name = "Play.ButtonCategoryState", Value = "Highlighted", Type = "ButtonCategory", SetsValue = true });
@@ -157,7 +171,7 @@ public partial class StateSelectionCanvasPrecedenceTests
         derived.Instances.Add(new InstanceSave { Name = "Play", BaseType = "Controls/ButtonStandard", DefinedByBase = true, ParentContainer = derived });
         ObjectFinder.Self.GumProjectSave!.Screens.Add(derived);
 
-        ButtonInstanceColor(Show(derived, derived.DefaultState!)).ShouldBe(ButtonColors["Highlighted"]);
+        ButtonInstanceColor(Show(derived, derived.DefaultState!)).ShouldBe(ButtonColors["Enabled"]);
     }
 
     [Fact]
