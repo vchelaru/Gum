@@ -75,7 +75,7 @@ partial class ScrollViewer : global::Gum.Forms.Controls.ScrollViewer
                 }
                 else
                 {
-                    var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "ScrollBarVisibility");
+                    var category = global::Gum.DataTypes.ElementSaveExtensionMethods.GetStateSaveCategoryRecursively((global::Gum.DataTypes.ElementSave)this.Visual.Tag, @"ScrollBarVisibility");
                     foreach (var state in category.States)
                     {
                         if (state.Name == stateName)
@@ -118,7 +118,7 @@ partial class ScrollViewer : global::Gum.Forms.Controls.ScrollViewer
                 }
                 else
                 {
-                    var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "ScrollViewerCategory");
+                    var category = global::Gum.DataTypes.ElementSaveExtensionMethods.GetStateSaveCategoryRecursively((global::Gum.DataTypes.ElementSave)this.Visual.Tag, @"ScrollViewerCategory");
                     foreach (var state in category.States)
                     {
                         if (state.Name == stateName)

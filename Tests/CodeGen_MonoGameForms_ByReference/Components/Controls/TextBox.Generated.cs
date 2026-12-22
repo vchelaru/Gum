@@ -81,7 +81,7 @@ partial class TextBox : global::Gum.Forms.Controls.TextBox
                 }
                 else
                 {
-                    var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "TextBoxCategory");
+                    var category = global::Gum.DataTypes.ElementSaveExtensionMethods.GetStateSaveCategoryRecursively((global::Gum.DataTypes.ElementSave)this.Visual.Tag, @"TextBoxCategory");
                     foreach (var state in category.States)
                     {
                         if (state.Name == stateName)
@@ -124,7 +124,7 @@ partial class TextBox : global::Gum.Forms.Controls.TextBox
                 }
                 else
                 {
-                    var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "LineModeCategory");
+                    var category = global::Gum.DataTypes.ElementSaveExtensionMethods.GetStateSaveCategoryRecursively((global::Gum.DataTypes.ElementSave)this.Visual.Tag, @"LineModeCategory");
                     foreach (var state in category.States)
                     {
                         if (state.Name == stateName)

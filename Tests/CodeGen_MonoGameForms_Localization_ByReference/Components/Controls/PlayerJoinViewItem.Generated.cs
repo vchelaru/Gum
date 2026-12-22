@@ -92,7 +92,7 @@ partial class PlayerJoinViewItem : global::Gum.Forms.Controls.FrameworkElement
                 }
                 else
                 {
-                    var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "PlayerJoinCategory");
+                    var category = global::Gum.DataTypes.ElementSaveExtensionMethods.GetStateSaveCategoryRecursively((global::Gum.DataTypes.ElementSave)this.Visual.Tag, @"PlayerJoinCategory");
                     foreach (var state in category.States)
                     {
                         if (state.Name == stateName)
@@ -139,7 +139,7 @@ partial class PlayerJoinViewItem : global::Gum.Forms.Controls.FrameworkElement
                 }
                 else
                 {
-                    var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "PlayerIndexCategory");
+                    var category = global::Gum.DataTypes.ElementSaveExtensionMethods.GetStateSaveCategoryRecursively((global::Gum.DataTypes.ElementSave)this.Visual.Tag, @"PlayerIndexCategory");
                     foreach (var state in category.States)
                     {
                         if (state.Name == stateName)
@@ -198,7 +198,7 @@ partial class PlayerJoinViewItem : global::Gum.Forms.Controls.FrameworkElement
                 }
                 else
                 {
-                    var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "GamepadLayoutCategory");
+                    var category = global::Gum.DataTypes.ElementSaveExtensionMethods.GetStateSaveCategoryRecursively((global::Gum.DataTypes.ElementSave)this.Visual.Tag, @"GamepadLayoutCategory");
                     foreach (var state in category.States)
                     {
                         if (state.Name == stateName)
