@@ -13,34 +13,40 @@ public static class ElementSaveInstanceHierarchyExtensions
     /// <paramref name="instances"/> followed by every instance attached under one of them, at any depth, each
     /// listed once, in the order found. Used by copy and by Create Component.
     /// </summary>
-    public static List<InstanceSave> GetInstancesAndChildrenOf(this ElementSave container, IEnumerable<InstanceSave> instances)
+    /// <param name="includeInheritedParents">Whether an instance whose Parent is only set in a base element counts too.</param>
+    public static List<InstanceSave> GetInstancesAndChildrenOf(this ElementSave container, IEnumerable<InstanceSave> instances,
+        bool includeInheritedParents = false)
     {
+        StateSave state = container.GetDefaultStateOrThrow();
+        List<(string? Child, string? Parent)> parents = includeInheritedParents
+            ? container.Instances.Select(item => ((string?)item.Name, state.GetValueRecursive($"{item.Name}.Parent") as string)).ToList()
+            : state.Variables.Where(item => item.GetRootName() == "Parent").Select(item => (item.SourceObject, item.Value as string)).ToList();
         List<InstanceSave> found = new List<InstanceSave>();
         foreach (InstanceSave instance in instances)
         {
             if (!found.Any(item => item.Name == instance.Name))
             {
                 found.Add(instance);
-                AddChildrenOf(instance, container, found);
+                AddChildrenOf(instance, container, parents, found);
             }
         }
         return found;
     }
 
-    private static void AddChildrenOf(InstanceSave instance, ElementSave container, List<InstanceSave> found)
+    private static void AddChildrenOf(InstanceSave instance, ElementSave container, List<(string? Child, string? Parent)> parents,
+        List<InstanceSave> found)
     {
-        foreach (VariableSave variable in container.GetDefaultStateOrThrow().Variables)
+        foreach ((string? childName, string? parent) in parents)
         {
-            if (variable.GetRootName() != "Parent" || variable.Value is not string value || string.IsNullOrEmpty(value)
-                || (value != instance.Name && !value.StartsWith(instance.Name + ".")))
+            if (parent == null || (parent != instance.Name && !parent.StartsWith(instance.Name + ".")))
             {
                 continue;
             }
-            InstanceSave? child = container.GetInstance(variable.SourceObject);
+            InstanceSave? child = container.GetInstance(childName);
             if (child != null && !found.Any(item => item.Name == child.Name))
             {
                 found.Add(child);
-                AddChildrenOf(child, container, found);
+                AddChildrenOf(child, container, parents, found);
             }
         }
     }

@@ -297,7 +297,7 @@ public class CopyPasteLogic : ICopyPasteLogic
             var parentContainer = selected.FirstOrDefault()?.ParentContainer;
             if (parentContainer != null)
             {
-                var recursiveInstances = parentContainer.GetInstancesAndChildrenOf(selected)
+                var recursiveInstances = parentContainer.GetInstancesAndChildrenOf(selected, includeInheritedParents: true)
                             // Sort by index in parent at the end so the children are sorted properly:
                             .OrderBy(item =>
                             {
