@@ -163,6 +163,27 @@ public class TreeNavigationScenarioTests
         tree.AssertOracles();
     }
 
+    [AvaloniaFact]
+    public void ScreensAndComponentsInNestedFolders_ShowUnderTheirFolders_AfterAReload()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        tree.Project.AddScreen("Menus/Options/Audio");
+        tree.Project.AddScreen("Windows/Credits");
+        tree.Project.AddComponent("Cards/Small/IconCard");
+
+        tree.Project.SaveAndReload();
+        tree.TreeManager.RefreshUi();
+
+        tree.ChildTexts(tree.RootNode("Screens")).ShouldBe(new[] { "Menus", "Windows" });
+        tree.ChildTexts(tree.FolderNode("Screens", "Menus")).ShouldBe(new[] { "Options" });
+        tree.ChildTexts(tree.FolderNode("Screens", "Menus/Options")).ShouldBe(new[] { "Audio" });
+        tree.ChildTexts(tree.FolderNode("Screens", "Windows")).ShouldBe(new[] { "Credits" });
+        tree.ChildTexts(tree.FolderNode("Components", "Cards/Small")).ShouldBe(new[] { "IconCard" });
+        tree.Click(tree.FolderNode("Screens", "Menus/Options").Nodes.Single());
+        tree.SelectedState.SelectedScreen.ShouldNotBeNull().Name.ShouldBe("Menus/Options/Audio");
+        tree.AssertOracles();
+    }
+
     #endregion
 
     #region Showing files

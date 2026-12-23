@@ -4,9 +4,12 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Gum.Avalonia.Plugins.TreeView;
 using Gum.DataTypes;
+using Gum.DataTypes.Variables;
 using Gum.Dialogs;
 using Gum.Services.Dialogs;
 using Gum.Managers;
+using Gum.ProjectServices.Editing;
+using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 
 namespace Gum.Avalonia.Tests.EndToEnd;
@@ -303,6 +306,118 @@ public class AddDestinationScenarioTests
         ClickChip(tree, "Circle");
 
         ParentOf(screen, Single(screen, "Circle")).ShouldBe("Container1");
+    }
+
+    #endregion
+
+    #region Component instances and derived components
+
+    // The slot is on the instance's own component (Scroll) or on that component's base (FancyScroll).
+    [AvaloniaTheory]
+    [InlineData("Scroll", false)]
+    [InlineData("FancyScroll", true)]
+    public void AddingOntoAComponentInstance_GoesInItsDefaultSlot(string type, bool selectsCategoryState)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave scroll = tree.Project.AddComponent("Scroll");
+        tree.Project.AddInstance(scroll, "InnerPanel", "Container");
+        scroll.GetDefaultStateOrThrow().SetValue("DefaultChildContainer", "InnerPanel", "string");
+        AddDerivedComponent(tree, "FancyScroll", "Scroll");
+        ComponentSave icon = tree.Project.AddComponent("Icon");
+        ScreenSave screen = tree.Project.AddScreen("MainScreen");
+        InstanceSave list = tree.Project.AddInstance(screen, "List", type);
+        InstanceSave loose = tree.Project.AddInstance(screen, "Loose", "Sprite");
+        StateSave compact = tree.Project.AddState(screen, tree.Project.AddCategory(screen, "Size"), "Compact");
+        tree.SaveAll();
+        tree.TreeManager.RefreshUi();
+
+        void SelectList()
+        {
+            tree.Click(tree.NodeFor(list));
+            if (selectsCategoryState)
+            {
+                tree.States.Click(tree.States.ItemFor("Size", "Compact"));
+                tree.Click(tree.NodeFor(list));
+                tree.SelectedState.SelectedStateSave.ShouldBeSameAs(compact);
+            }
+        }
+        string AddedBy(Action add)
+        {
+            List<InstanceSave> before = screen.Instances.ToList();
+            add();
+            return screen.Instances.Except(before).Single().Name;
+        }
+
+        SelectList();
+        string clicked = AddedBy(() => ClickChip(tree, "Text"));
+        SelectList();
+        string chip = AddedBy(() => tree.DropChipOn(ProjectTreeHarness.StandardChipData("Circle"), tree.NodeFor(list), 0.5));
+        SelectList();
+        string component = AddedBy(() => tree.Drag(tree.NodeFor(icon), tree.NodeFor(list)));
+        tree.Click(tree.NodeFor(loose));
+        tree.Press(Key.C, PhysicalKey.C, RawInputModifiers.Control);
+        SelectList();
+        string pasted = AddedBy(() => tree.Press(Key.V, PhysicalKey.V, RawInputModifiers.Control));
+        SelectList();
+        tree.Drag(tree.NodeFor(loose), tree.NodeFor(list));
+
+        StateSave saved = tree.Grid.ReadSaved(screen).GetDefaultStateOrThrow();
+        string[] children = { clicked, chip, component, pasted, "Loose" };
+        children.Select(child => $"{child} in {saved.GetValue(child + ".Parent")}")
+            .ShouldBe(children.Select(child => $"{child} in List.InnerPanel"));
+        tree.ChildTexts(tree.NodeFor(list)).ShouldBe(children, ignoreOrder: true);
+        compact.Variables.ShouldBeEmpty();
+        tree.AssertOracles();
+    }
+
+    [AvaloniaFact]
+    public void AddingInADerivedComponent_KeepsItsOwnInstancesUnderAndAmongTheInheritedOnes()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave baseComponent = tree.Project.AddComponent("Base");
+        tree.Project.AddInstance(baseComponent, "Background", "Container");
+        InstanceSave baseContent = tree.Project.AddInstance(baseComponent, "Content", "Container");
+        tree.Project.AddInstance(baseComponent, "Label", "Rectangle");
+        baseComponent.GetDefaultStateOrThrow().SetValue("Label.Parent", "Content", "string");
+        ComponentSave derived = AddDerivedComponent(tree, "Derived", "Base");
+        tree.SaveAll();
+        tree.TreeManager.RefreshUi();
+        string baseFile = Path.Combine(tree.Project.ProjectFolder, "Components", "Base.gucx");
+        string baseBefore = File.ReadAllText(baseFile);
+
+        tree.Click(tree.NodeFor(derived.GetInstance("Content")!));
+        ClickChip(tree, "Sprite");
+        InstanceSave sprite = Single(derived, "Sprite");
+        sprite.DefinedByBase.ShouldBeFalse();
+        ParentOf(derived, sprite).ShouldBe("Content");
+        tree.ChildTexts(tree.NodeFor(derived.GetInstance("Content")!)).ShouldBe(new[] { "Label", sprite.Name });
+
+        tree.Click(tree.NodeFor(derived));
+        ClickChip(tree, "Circle");
+        string circle = Single(derived, "Circle").Name;
+        tree.Press(Key.Up, PhysicalKey.ArrowUp, RawInputModifiers.Alt);
+        tree.ChildTexts(tree.NodeFor(derived)).ShouldBe(new[] { "Background", circle, "Content" });
+        File.ReadAllText(baseFile).ShouldBe(baseBefore, "nothing here changes the base");
+
+        tree.Click(tree.NodeFor(baseContent));
+        ClickChip(tree, "NineSlice");
+
+        ComponentSave saved = tree.Grid.ReadSaved(derived);
+        string late = Single(saved, "NineSlice").Name;
+        Single(saved, "NineSlice").DefinedByBase.ShouldBeTrue();
+        saved.Instances.Select(instance => instance.Name).Where(name => name != late)
+            .ShouldBe(new[] { "Background", circle, "Content", "Label", sprite.Name });
+        ParentOf(saved, Single(saved, "Sprite")).ShouldBe("Content");
+        tree.ChildTexts(tree.NodeFor(derived)).ShouldBe(new[] { "Background", circle, "Content" });
+        tree.ChildTexts(tree.NodeFor(derived.GetInstance("Content")!)).ShouldBe(new[] { "Label", late, sprite.Name });
+        tree.AssertOracles();
+    }
+
+    private static ComponentSave AddDerivedComponent(ProjectTreeHarness tree, string name, string baseType)
+    {
+        ComponentSave derived = tree.Project.AddComponent(name, baseType);
+        TestAppBuilder.Services.GetRequiredService<IInheritanceSync>().ReplaceInheritedInstances(derived);
+        return derived;
     }
 
     #endregion
