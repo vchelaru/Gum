@@ -5,6 +5,7 @@ using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Avalonia.Tests.Harness;
 using Gum.Dialogs;
+using Gum.Managers;
 using Gum.Services;
 using Gum.Services.Dialogs;
 using Microsoft.Extensions.DependencyInjection;
@@ -512,6 +513,42 @@ public class CodeGenScenarioTests
         File.ReadAllText(file).ShouldNotContain("250", customMessage: "manual generation waits for Generate");
         code.ClickGenerate();
         File.ReadAllText(file).ShouldContain("250");
+
+        code.AssertOracles();
+    }
+
+    [AvaloniaFact]
+    [Trait("Feature", "CODE-003")]
+    public void AutomaticGeneration_WhileTheFileIsReadOnly_KeepsTheEdit_AndGeneratesAgainOnceItIsWritable()
+    {
+        using CodeTabHarness code = new CodeTabHarness();
+        ComponentSave card = code.Project.AddComponent("Card");
+        code.Tree.SaveAll();
+        code.Select(card);
+        code.SetUpManualGeneration(instantiation: "Fully in Code");
+        code.PickComboItem("Generation Behavior", "GenerateAutomaticallyOnPropertyChange");
+        code.Tree.Grid.TypeAndEnter("Width", "175");
+        string file = code.CodeFile("Components/Card.Generated.cs");
+        MainOutputViewModel output = TestAppBuilder.Services.GetRequiredService<MainOutputViewModel>();
+        int dialogs = code.Project.Dialogs.Messages.Count;
+
+        File.SetAttributes(file, FileAttributes.ReadOnly);
+        try
+        {
+            code.Tree.Grid.TypeAndEnter("Width", "250");
+        }
+        finally
+        {
+            File.SetAttributes(file, FileAttributes.Normal);
+        }
+
+        card.DefaultState.GetValueOrDefault<float>("Width").ShouldBe(250);
+        File.ReadAllText(file).ShouldContain("175");
+        output.OutputText.ShouldContain($"Error writing \"{file}\": ");
+        code.Project.Dialogs.Messages.Count.ShouldBe(dialogs);
+
+        code.Tree.Grid.TypeAndEnter("Width", "300");
+        File.ReadAllText(file).ShouldContain("300", customMessage: "a failed write must not turn code generation off");
 
         code.AssertOracles();
     }

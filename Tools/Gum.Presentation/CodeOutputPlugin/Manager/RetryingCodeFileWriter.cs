@@ -1,6 +1,7 @@
 using Gum.ProjectServices.CodeGeneration;
 using Gum.Services;
 using System;
+using System.IO;
 
 namespace CodeOutputPlugin.Manager;
 
@@ -8,38 +9,27 @@ namespace CodeOutputPlugin.Manager;
 /// Writes generated files through <see cref="IRetryService"/>, so a file an editor or antivirus
 /// scanner briefly holds open is retried instead of failing the generation.
 /// </summary>
-public class RetryingCodeFileWriter : ICodeFileWriter
+public class RetryingCodeFileWriter : DirectCodeFileWriter
 {
     private readonly IRetryService _retryService;
-    private readonly ICodeGenLogger _logger;
 
-    public RetryingCodeFileWriter(IRetryService retryService, ICodeGenLogger logger)
+    public RetryingCodeFileWriter(IRetryService retryService, ICodeGenLogger logger) : base(logger)
     {
         _retryService = retryService;
-        _logger = logger;
     }
 
     /// <inheritdoc/>
-    public bool TryWrite(string filePath, string contents)
+    protected override void Attempt(string filePath, Action write)
     {
-        string text = GeneratedCodeText.ToCrLf(contents);
-        try
+        // Retrying blocks the UI thread, and a read-only file does not become writable by waiting.
+        FileInfo file = new FileInfo(filePath);
+        if (file.Exists && file.IsReadOnly)
         {
-            _retryService.TryMultipleTimes(() =>
-            {
-                string? directory = System.IO.Path.GetDirectoryName(filePath);
-                if (!string.IsNullOrEmpty(directory))
-                {
-                    System.IO.Directory.CreateDirectory(directory);
-                }
-                System.IO.File.WriteAllText(filePath, text);
-            });
-            return true;
+            write();
         }
-        catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException)
+        else
         {
-            _logger.PrintError($"Error writing \"{filePath}\": {e.Message}");
-            return false;
+            _retryService.TryMultipleTimes(write);
         }
     }
 }

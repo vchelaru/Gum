@@ -268,28 +268,80 @@ public class CodeGenerationServiceTests : BaseTestClass
 
         _codeGenerationService.GenerateCodeForElement(card, new CodeOutputElementSettings(), folders.Settings, showPopups: true).ShouldBeFalse();
 
-        log.Count.ShouldBe(2);
+        log.Count.ShouldBe(3);
         log[0].ShouldBe("retry");
-        log[1].ShouldStartWith("output: Error creating directory \"");
+        log[1].ShouldStartWith("output: Error writing \"");
+        log[2].ShouldStartWith("dialog : Could not write \"");
         folders.Files().ShouldBe(new[] { "Gum" });
     }
 
-    // Both failures reach the caller; only the generated file's write is retried.
     [Theory]
-    [InlineData("Gum/Gen/Components/Card.Generated.cs/", 1)]
-    [InlineData("Gum/Custom/Components/", 2)]
-    public void GenerateCodeForElement_WhenAFileCannotBeWritten_Throws(string blockedPath, int retries)
+    [InlineData("Gum/Gen/Components/Card.Generated.cs/", "Gum/Gen/Components/Card.Generated.cs", 1)]
+    [InlineData("Gum/Custom/Components/", "Gum/Custom/Components/Card.cs", 2)]
+    public void GenerateCodeForElement_WhenAFileCannotBeWritten_ReportsItOnce_AndReturnsFalse(string blockedPath, string reportedFile, int retries)
     {
         using GeneratedCodeFolders folders = CreateGeneratedCodeFolders();
         ComponentSave card = AddComponent("Card");
         List<string> log = RecordMessagesAndRetries(MessageDialogResult.Negative);
         folders.Block(blockedPath);
 
-        Exception thrown = Should.Throw<Exception>(() =>
-            _codeGenerationService.GenerateCodeForElement(card, new CodeOutputElementSettings(), folders.Settings, showPopups: true));
+        _codeGenerationService.GenerateCodeForElement(card, new CodeOutputElementSettings(), folders.Settings, showPopups: true).ShouldBeFalse();
 
-        (thrown is IOException or UnauthorizedAccessException).ShouldBeTrue(thrown.ToString());
-        log.ShouldBe(Enumerable.Repeat("retry", retries));
+        string path = folders.FullPath(reportedFile);
+        log.Count.ShouldBe(retries + 2);
+        log.Take(retries).ShouldAllBe(line => line == "retry");
+        log[^2].ShouldStartWith($"output: Error writing \"{path}\": ");
+        log[^1].ShouldBe($"dialog : Could not write \"{path}\". The Output tab says why.");
+    }
+
+    // A read-only file stays read-only, so retrying it would only freeze the tool.
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(false, 1)]
+    public void GenerateCodeForAllElements_WhenOneFileIsReadOnlyOrLocked_ReportsItOnce_AndGeneratesTheRest(bool isReadOnly, int retriesOfThatFile)
+    {
+        using GeneratedCodeFolders folders = CreateGeneratedCodeFolders();
+        AddComponent("Badge");
+        AddComponent("Card");
+        AddComponent("Panel");
+        const string cardFile = "Gum/Gen/Components/Card.Generated.cs";
+        string cardPath = folders.FullPath(cardFile);
+        Directory.CreateDirectory(Path.GetDirectoryName(cardPath)!);
+        folders.Write(cardFile, "// old");
+        List<string> log = RecordMessagesAndRetries(MessageDialogResult.Negative);
+
+        int count;
+        FileStream? otherProgram = null;
+        try
+        {
+            if (isReadOnly)
+            {
+                File.SetAttributes(cardPath, FileAttributes.ReadOnly);
+            }
+            else
+            {
+                otherProgram = new FileStream(cardPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            }
+            count = _codeGenerationService.GenerateCodeForAllElements(ObjectFinder.Self.GumProjectSave!, folders.Settings);
+        }
+        finally
+        {
+            otherProgram?.Dispose();
+            File.SetAttributes(cardPath, FileAttributes.Normal);
+        }
+
+        count.ShouldBe(2);
+        log.Where(line => line.Contains("Error")).ShouldHaveSingleItem().ShouldStartWith($"output: Error writing \"{cardPath}\": ");
+        log.ShouldNotContain(line => line.StartsWith("dialog"));
+        // Two files each for Badge and Panel, and StandardElements.Generated.cs.
+        log.Count(line => line == "retry").ShouldBe(5 + retriesOfThatFile);
+        folders.Read(cardFile).ShouldBe("// old");
+        folders.Files().ShouldBe(new[]
+        {
+            "Gum/Custom/Components/Badge.cs", "Gum/Custom/Components/Panel.cs",
+            "Gum/Gen/Components/Badge.Generated.cs", cardFile, "Gum/Gen/Components/Panel.Generated.cs",
+            "Gum/Gen/StandardElements.Generated.cs",
+        });
     }
 
     [Fact]
@@ -389,6 +441,8 @@ public class CodeGenerationServiceTests : BaseTestClass
 
         public string[] Files() => Directory.GetFiles(_root, "*", SearchOption.AllDirectories)
             .Select(path => Path.GetRelativePath(_root, path).Replace('\\', '/')).OrderBy(path => path, StringComparer.Ordinal).ToArray();
+
+        public string FullPath(string relativePath) => Path.Combine(_root, relativePath.Replace('/', Path.DirectorySeparatorChar));
 
         public string Read(string relativePath) => File.ReadAllText(Path.Combine(_root, relativePath));
 
