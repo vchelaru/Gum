@@ -361,7 +361,7 @@ public class BaseTypeChangePrunesVariablesTests : BaseTestClass
     {
         ComponentSave label = Component("Label");
         label.Instances.Add(new InstanceSave { Name = "Slot", BaseType = "Container", ParentContainer = label });
-        label.DefaultState.SetValue("DefaultChildContainer", "Slot", "string");
+        label.GetDefaultStateOrThrow().SetValue("DefaultChildContainer", "Slot", "string");
 
         ChangeElementBaseType(label, "Rectangle");
 
