@@ -406,4 +406,322 @@ public class BindingPausedOutOfRootTests : BaseTestClass
 
         label.Text.ShouldBe("2", "because a modal is shown, so its bindings stay live");
     }
+
+    private static TextBox CreateBoundTextBox()
+    {
+        TextBox textBox = new();
+        textBox.SetBinding(nameof(TextBox.Text), nameof(Vm.Text));
+        return textBox;
+    }
+
+    // Four text boxes that showed "before" and paused with the screen; the view model now says "after".
+    private static (StackPanel screen, TextBox[] boxes, Vm vm) CreatePausedScreenOfTextBoxes()
+    {
+        Vm vm = new() { Text = "before" };
+        StackPanel screen = new();
+        TextBox[] boxes = new TextBox[4];
+        for (int i = 0; i < boxes.Length; i++)
+        {
+            boxes[i] = CreateBoundTextBox();
+            screen.AddChild(boxes[i]);
+        }
+        screen.BindingContext = vm;
+        screen.AddToRoot();
+        screen.RemoveFromRoot();
+        vm.Text = "after";
+        return (screen, boxes, vm);
+    }
+
+    [Fact]
+    public void ScreenResumed_ChildRemovesItself_EverySiblingResumes()
+    {
+        (StackPanel screen, TextBox[] boxes, Vm vm) = CreatePausedScreenOfTextBoxes();
+        TextBox removed = boxes[1];
+        removed.TextChanged += (_, _) => screen.RemoveChild(removed);
+
+        screen.AddToRoot();
+
+        boxes[0].Text.ShouldBe("after");
+        boxes[2].Text.ShouldBe("after");
+        boxes[3].Text.ShouldBe("after");
+        vm.Text = "later";
+        boxes[2].Text.ShouldBe("later");
+        removed.Visual.AreBindingsPaused.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void ScreenResumed_ChildSwapsItsSiblings_EveryChildResumes()
+    {
+        (StackPanel screen, TextBox[] boxes, Vm vm) = CreatePausedScreenOfTextBoxes();
+        bool hasSwapped = false;
+        boxes[1].TextChanged += (_, _) =>
+        {
+            if (!hasSwapped)
+            {
+                hasSwapped = true;
+                screen.Visual.Children.Move(3, 0);
+                screen.Visual.Children.Move(1, 3);
+            }
+        };
+
+        screen.AddToRoot();
+
+        hasSwapped.ShouldBeTrue();
+        boxes.ShouldAllBe(box => box.Text == "after");
+    }
+
+    [Fact]
+    public void ScreenResumed_ChildRemovesTheScreenAgain_LaterSiblingsStayPaused()
+    {
+        (StackPanel screen, TextBox[] boxes, Vm vm) = CreatePausedScreenOfTextBoxes();
+        StackPanel outer = new();
+        outer.AddChild(screen);
+        boxes[0].TextChanged += (_, _) => outer.RemoveChild(screen);
+
+        outer.AddToRoot();
+
+        screen.Visual.AreBindingsPaused.ShouldBeTrue();
+        boxes.ShouldAllBe(box => box.Visual.AreBindingsPaused);
+        boxes[3].Text.ShouldBe("before");
+    }
+
+    [Fact]
+    public void ChildAddedToShownScreen_ItsHandlerRemovesTheScreen_ChildIsPaused()
+    {
+        Vm vm = new() { Text = "before" };
+        StackPanel screen = new();
+        screen.BindingContext = vm;
+        screen.AddToRoot();
+        TextBox added = CreateBoundTextBox();
+        added.BindingContextChanged += (_, _) => screen.RemoveFromRoot();
+
+        screen.AddChild(added);
+        vm.Text = "after";
+
+        added.Visual.AreBindingsPaused.ShouldBeTrue();
+        added.Text.ShouldBe("before");
+    }
+
+    [Fact]
+    public void ChildAddedToRemovedScreen_ItsHandlerShowsTheScreen_ChildIsLive()
+    {
+        Vm vm = new() { Text = "before" };
+        StackPanel screen = new();
+        screen.BindingContext = vm;
+        screen.AddToRoot();
+        // Paused itself, so adding it to the paused screen changes nothing before its handler runs.
+        TextBox added = CreateBoundTextBox();
+        added.AddToRoot();
+        added.RemoveFromRoot();
+        screen.RemoveFromRoot();
+        added.Visual.BindingContextChanged += (_, _) => screen.AddToRoot();
+
+        screen.AddChild(added);
+        vm.Text = "after";
+
+        added.Visual.AreBindingsPaused.ShouldBeFalse();
+        added.Text.ShouldBe("after");
+    }
+
+    [Fact]
+    public void ChildAddedToShownScreen_ItsHandlerMovesItToADetachedPanel_ChildIsPaused()
+    {
+        Vm vm = new() { Text = "before" };
+        StackPanel detached = new();
+        StackPanel screen = new();
+        screen.BindingContext = vm;
+        screen.AddToRoot();
+        TextBox added = CreateBoundTextBox();
+        added.Visual.BindingContextChanged += (_, args) =>
+        {
+            if (args.NewBindingContext == vm)
+            {
+                detached.AddChild(added);
+            }
+        };
+
+        screen.AddChild(added);
+
+        added.Visual.Parent.ShouldBeSameAs(detached.Visual);
+        added.Visual.AreBindingsPaused.ShouldBeTrue();
+    }
+
+    // The row is live and holds a paused text box, so only going into the row shows that something is left to resume.
+    [Fact]
+    public void PanelShown_ChildRemovesItself_PausedTextBoxInsideALiveSiblingResumes()
+    {
+        Vm vm = new() { Text = "before" };
+        StackPanel panel = new() { BindingContext = vm };
+        TextBox first = CreateBoundTextBox();
+        TextBox nested = CreateBoundTextBox();
+        StackPanel row = new();
+        foreach (TextBox box in new[] { first, nested })
+        {
+            box.AddToRoot();
+            box.RemoveFromRoot();
+        }
+        panel.AddChild(first);
+        panel.AddChild(row);
+        row.AddChild(nested);
+        row.Visual.AreBindingsPaused.ShouldBeFalse();
+        nested.Visual.AreBindingsPaused.ShouldBeTrue();
+        vm.Text = "after";
+        first.TextChanged += (_, _) => panel.RemoveChild(first);
+
+        panel.AddToRoot();
+
+        nested.Visual.AreBindingsPaused.ShouldBeFalse();
+        nested.Text.ShouldBe("after");
+    }
+
+    // The row leaves the panel after the panel is in the root but before the panel's children resume.
+    [Fact]
+    public void PanelShown_ItsHandlerMovesARowToAnotherShownPanel_PausedTextBoxInsideTheRowResumes()
+    {
+        Vm vm = new() { Text = "before" };
+        StackPanel shown = new() { BindingContext = vm };
+        shown.AddToRoot();
+        StackPanel otherShown = new() { BindingContext = vm };
+        otherShown.AddToRoot();
+        TextBox nested = CreateBoundTextBox();
+        nested.AddToRoot();
+        nested.RemoveFromRoot();
+        StackPanel row = new();
+        row.AddChild(nested);
+        StackPanel panel = new();
+        panel.AddChild(row);
+        panel.Visual.BindingContextChanged += (_, _) => otherShown.AddChild(row);
+
+        shown.AddChild(panel);
+
+        row.Visual.Parent.ShouldBeSameAs(otherShown.Visual);
+        nested.Visual.AreBindingsPaused.ShouldBeFalse();
+        nested.Text.ShouldBe("before");
+    }
+
+    [Fact]
+    public void DeepScreenResumed_EachElementIsVisitedOnce()
+    {
+        const int elementCount = 50;
+        ContainerRuntime screen = new();
+        ContainerRuntime current = screen;
+        for (int i = 1; i < elementCount; i++)
+        {
+            ContainerRuntime next = new();
+            current.AddChild(next);
+            current = next;
+        }
+        screen.AddToRoot();
+        screen.RemoveFromRoot();
+        current.AreBindingsPaused.ShouldBeTrue();
+        int before = Gum.Wireframe.GraphicalUiElement.SetBindingsPausedCallCount;
+
+        screen.AddToRoot();
+
+        current.AreBindingsPaused.ShouldBeFalse();
+        (Gum.Wireframe.GraphicalUiElement.SetBindingsPausedCallCount - before).ShouldBe(elementCount);
+    }
+
+    // Handlers add, remove, move and re-root elements while contexts are pushed and bindings resume.
+    [Fact]
+    public void RandomTreeChangesFromHandlers_ContextsAndPausedStatesMatchTheTree()
+    {
+        // Under the root for the whole test: the root's own children cannot change while it announces a change.
+        ContainerRuntime shown = new();
+        shown.AddToRoot();
+        int cases = SweepScale.Cases(3000);
+        for (int seed = 0; seed < cases; seed++)
+        {
+            System.Random random = new(seed);
+            ContainerRuntime[] elements = new ContainerRuntime[8];
+            int handlerRuns = 0;
+            for (int i = 0; i < elements.Length; i++)
+            {
+                elements[i] = new ContainerRuntime();
+                elements[i].BindingContextChanged += (_, _) => ChangeFromHandler();
+                elements[i].SetBinding(nameof(ContainerRuntime.X), nameof(Vm.Gold));
+                elements[i].PropertyChanged += (_, args) =>
+                {
+                    if (args.PropertyName == nameof(ContainerRuntime.X)) { ChangeFromHandler(); }
+                };
+            }
+
+            void ChangeFromHandler()
+            {
+                if (handlerRuns < 6 && random.Next(2) == 0)
+                {
+                    handlerRuns++;
+                    ChangeTree(shown, elements, random);
+                }
+            }
+
+            for (int step = 0; step < 12; step++)
+            {
+                handlerRuns = 0;
+                ChangeTree(shown, elements, random);
+            }
+
+            foreach (ContainerRuntime element in elements)
+            {
+                Gum.Wireframe.GraphicalUiElement? parent = element.Parent;
+                element.InheritedBindingContext.ShouldBeSameAs(parent?.BindingContext, $"seed {seed}");
+                if (IsInRoot(element))
+                {
+                    element.AreBindingsPaused.ShouldBeFalse($"seed {seed}");
+                }
+                else if (parent?.AreBindingsPaused == true)
+                {
+                    element.AreBindingsPaused.ShouldBeTrue($"seed {seed}");
+                }
+            }
+            foreach (ContainerRuntime element in elements)
+            {
+                element.Parent = null;
+            }
+        }
+    }
+
+    private static bool IsInRoot(Gum.Wireframe.GraphicalUiElement element)
+    {
+        Gum.Wireframe.GraphicalUiElement? current = element;
+        while (current != null && current != GumService.Default.Root)
+        {
+            current = current.Parent;
+        }
+        return current != null;
+    }
+
+    private static void ChangeTree(ContainerRuntime shown, ContainerRuntime[] elements, System.Random random)
+    {
+        ContainerRuntime element = elements[random.Next(elements.Length)];
+        switch (random.Next(6))
+        {
+            case 0:
+                element.BindingContext = new Vm { Gold = random.Next(1, 1000) };
+                break;
+            case 1:
+                element.Parent = null;
+                break;
+            case 2:
+                shown.AddChild(element);
+                break;
+            case 3:
+                if (element.Children.Count > 1)
+                {
+                    element.Children.Move(random.Next(element.Children.Count), random.Next(element.Children.Count));
+                }
+                break;
+            default:
+                ContainerRuntime parent = elements[random.Next(elements.Length)];
+                for (Gum.Wireframe.GraphicalUiElement? current = parent; current != null; current = current.Parent)
+                {
+                    if (current == element) { return; }
+                }
+                if (element.Parent != parent)
+                {
+                    parent.Children.Insert(random.Next(parent.Children.Count + 1), element);
+                }
+                break;
+        }
+    }
 }

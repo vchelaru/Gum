@@ -16,6 +16,7 @@
 
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <DefineConstants>$(DefineConstants);RAYLIB_LINKED_TESTS</DefineConstants>
     <!-- xunit v3 builds the tests as an exe. The linked MainThreadTestHost.cs owns Main so every test
          runs on the process main thread, which macOS requires for a raylib window (#6987). -->
     <OutputType>Exe</OutputType>
@@ -97,6 +98,7 @@
     <Compile Include="..\..\MonoGameGum.Tests\Forms\V3TextStyleTests.cs" Link="Forms\Linked\V3TextStyleTests.cs" />
     <Compile Include="..\..\MonoGameGum.Tests\Forms\DefaultVisualTextConstructionTests.cs" Link="Forms\Linked\DefaultVisualTextConstructionTests.cs" />
     <Compile Include="..\..\MonoGameGum.Tests\Runtimes\PlainTextElementLayoutTests.cs" Link="Runtimes\Linked\PlainTextElementLayoutTests.cs" />
+    <Compile Include="..\..\MonoGameGum.Tests\Runtimes\RenderableSizeSetterLayoutTests.cs" Link="Runtimes\Linked\RenderableSizeSetterLayoutTests.cs" />
     <Compile Include="..\..\MonoGameGum.Tests\Runtimes\TextDrawnLineTopCostTests.cs" Link="Runtimes\Linked\TextDrawnLineTopCostTests.cs" />
     <Compile Include="..\MonoGameGum.TestsCommon\RuntimeEventRecorder.cs" Link="Shared\RuntimeEventRecorder.cs" />
     <Compile Include="..\TestOrdering\TestShuffle.cs" Link="TestOrdering\TestShuffle.cs" />

@@ -306,7 +306,7 @@ public class ElementCommands : IElementCommands
         foreach (InstanceSave instance in instances)
         {
             // A behavior's instance has no element to move it in.
-            if (instance.Locked || _selectedState.GetOwnerOf(instance) == null || ShouldSkipDraggingMovementOn(instance))
+            if (instance.Locked || _selectedState.GetOwnerOf(instance) == null)
             {
                 continue;
             }
@@ -314,12 +314,12 @@ public class ElementCommands : IElementCommands
             // Read once for both axes: this runs on every step of a drag.
             VariableLocks? locks = _selectedState.GetVariableLocks(instance);
             // This could prevent a double-layout by locking layout until all values have been set
-            if (xToMoveBy != 0 && locks?.IsLocked("X") != true)
+            if (xToMoveBy != 0 && locks?.IsLocked("X") != true && !ShouldSkipDraggingMovementOn(instance, "X"))
             {
                 hasChangeOccurred = true;
                 ModifyVariable("X", xToMoveBy, instance, offCanvas, locks);
             }
-            if (yToMoveBy != 0 && locks?.IsLocked("Y") != true)
+            if (yToMoveBy != 0 && locks?.IsLocked("Y") != true && !ShouldSkipDraggingMovementOn(instance, "Y"))
             {
                 hasChangeOccurred = true;
                 ModifyVariable("Y", yToMoveBy, instance, offCanvas, locks);
@@ -334,49 +334,43 @@ public class ElementCommands : IElementCommands
         return hasChangeOccurred;
     }
 
-    public bool ShouldSkipDraggingMovementOn(InstanceSave instanceSave)
+    /// <inheritdoc/>
+    public bool ShouldSkipDraggingMovementOn(InstanceSave instanceSave, string variableName) =>
+        GetAncestors(instanceSave).Any(ancestor => !ancestor.Locked &&
+            _selectedState.SelectedInstances.Contains(ancestor) &&
+            !_selectedState.IsVariableLocked(ancestor, variableName));
+
+    private IEnumerable<InstanceSave> GetAncestors(InstanceSave instance)
     {
-        // The canvas shows no representation of another element's instance, so its Parent variable tells.
-        if (instanceSave.ParentContainer is { } owner && owner != _selectedState.SelectedElement)
+        if (instance.ParentContainer is { } owner && owner != _selectedState.SelectedElement)
         {
-            string? parentPath = owner.DefaultState?.GetValueRecursive(instanceSave.Name + ".Parent") as string;
-            return owner.GetInstance(parentPath?.Split('.')[0]) is { } parent && _selectedState.SelectedInstances.Contains(parent);
-        }
-
-        // A behavior's instances have no element and no representation to be attached to.
-        if (_selectedState.SelectedElement is not { } selectedElement)
-        {
-            return false;
-        }
-
-        ElementWithState element = new ElementWithState(selectedElement);
-
-        List<ElementWithState> stack = new List<ElementWithState>() { element };
-
-        var selectedInstances = _selectedState.SelectedInstances;
-
-        bool shouldSkip = false;
-        // Make sure this isn't attached to another instance
-        var representation = _wireframeObjectManager.GetRepresentation(instanceSave, stack);
-
-        if (representation != null && representation.Parent != null)
-        {
-            var parentRepresentation = representation.Parent;
-
-            if (parentRepresentation != null)
+            // The canvas shows no representation of another element's instance, so its Parent variable tells.
+            // Seen instances are remembered because a file can hold a parent loop.
+            HashSet<InstanceSave> seen = new HashSet<InstanceSave> { instance };
+            InstanceSave? parent = GetParent(owner, instance);
+            while (parent != null && seen.Add(parent))
             {
-                var parentInstance = _wireframeObjectManager.GetInstance(parentRepresentation, InstanceFetchType.InstanceInCurrentElement, stack);
+                yield return parent;
+                parent = GetParent(owner, parent);
+            }
+            yield break;
+        }
 
-                if (selectedInstances.Contains(parentInstance))
-                {
-                    shouldSkip = true;
-                }
+        for (GraphicalUiElement? parent = _wireframeObjectManager.GetRepresentation(instance)?.Parent as GraphicalUiElement;
+            parent != null; parent = parent.Parent as GraphicalUiElement)
+        {
+            if (parent.Tag is InstanceSave parentInstance)
+            {
+                yield return parentInstance;
             }
         }
-
-        return shouldSkip;
     }
 
+    private static InstanceSave? GetParent(ElementSave owner, InstanceSave instance)
+    {
+        string? parentPath = owner.DefaultState?.GetValueRecursive(instance.Name + ".Parent") as string;
+        return owner.GetInstance(parentPath?.Split('.')[0]);
+    }
 
     public float ModifyVariable(string baseVariableName, float modificationAmount, InstanceSave instanceSave)
     {
@@ -384,9 +378,17 @@ public class ElementCommands : IElementCommands
         return ModifyVariable(baseVariableName, modificationAmount, instanceSave, offCanvas, _selectedState.GetVariableLocks(instanceSave));
     }
 
+    /// <inheritdoc/>
+    public float AddToVariable(string baseVariableName, float amount, InstanceSave instanceSave)
+    {
+        using OffCanvasElements offCanvas = new OffCanvasElements(_pluginManager);
+        return ModifyVariable(baseVariableName, amount, instanceSave, offCanvas, _selectedState.GetVariableLocks(instanceSave),
+            isCanvasMovement: false);
+    }
+
     // The value goes in the instance's own element, which need not be the selected one.
     private float ModifyVariable(string baseVariableName, float modificationAmount, InstanceSave instanceSave, OffCanvasElements offCanvas,
-        VariableLocks? locks)
+        VariableLocks? locks, bool isCanvasMovement = true)
     {
         using IDisposable unsnapped = _wireframeObjectManager.LayoutWithoutSnapping();
         GetCurrentValueForVariable(baseVariableName, instanceSave, out string nameWithInstance, out object? currentValueAsObject);
@@ -418,7 +420,8 @@ public class ElementCommands : IElementCommands
                 throw new InvalidOperationException("Cannot be infinite");
             }
 
-            if ((baseVariableName == "Width" || baseVariableName == "Height") &&
+            if (isCanvasMovement &&
+                (baseVariableName == "Width" || baseVariableName == "Height") &&
                 unitsVariableAsObject is DimensionUnitType.Ratio &&
                 graphicalUiElement != null)
             {
@@ -426,15 +429,18 @@ public class ElementCommands : IElementCommands
                     graphicalUiElement, currentValue, nameWithInstance, stateSave, element, rootGue);
             }
 
-            modificationAmount = ConvertAmountToPixelAccordingToUnitType(baseVariableName, modificationAmount, unitsVariableAsObject,
-                graphicalUiElement);
+            if (isCanvasMovement)
+            {
+                modificationAmount = ConvertAmountToPixelAccordingToUnitType(baseVariableName, modificationAmount,
+                    unitsVariableAsObject, graphicalUiElement);
+            }
 
             if (float.IsPositiveInfinity(modificationAmount))
             {
                 throw new InvalidOperationException("Cannot be infinite");
             }
 
-            if (graphicalUiElement?.Parent?.GetAbsoluteFlipHorizontal() == true && baseVariableName == "X")
+            if (isCanvasMovement && graphicalUiElement?.Parent?.GetAbsoluteFlipHorizontal() == true && baseVariableName == "X")
             {
                 modificationAmount *= -1;
             }
@@ -528,7 +534,14 @@ public class ElementCommands : IElementCommands
     }
 
 
-    public float ModifyVariable(string baseVariableName, float modificationAmount, ElementSave elementSave)
+    public float ModifyVariable(string baseVariableName, float modificationAmount, ElementSave elementSave) =>
+        ModifyVariable(baseVariableName, modificationAmount, elementSave, isCanvasMovement: true);
+
+    /// <inheritdoc/>
+    public float AddToVariable(string baseVariableName, float amount, ElementSave elementSave) =>
+        ModifyVariable(baseVariableName, amount, elementSave, isCanvasMovement: false);
+
+    private float ModifyVariable(string baseVariableName, float modificationAmount, ElementSave elementSave, bool isCanvasMovement)
     {
         using IDisposable unsnapped = _wireframeObjectManager.LayoutWithoutSnapping();
         object? currentValueAsObject = GetCurrentValueForVariable(baseVariableName, null);
@@ -548,8 +561,11 @@ public class ElementCommands : IElementCommands
         string unitsVariableName = baseVariableName + "Units";
         GetCurrentValueForVariable(unitsVariableName, null, out _, out object? unitsVariableAsObject);
 
-        modificationAmount = ConvertAmountToPixelAccordingToUnitType(baseVariableName, modificationAmount, unitsVariableAsObject,
-            _wireframeObjectManager.GetRepresentation(elementSave));
+        if (isCanvasMovement)
+        {
+            modificationAmount = ConvertAmountToPixelAccordingToUnitType(baseVariableName, modificationAmount, unitsVariableAsObject,
+                _wireframeObjectManager.GetRepresentation(elementSave));
+        }
 
         float newValue = currentValue + modificationAmount;
         selectedStateSave.SetValue(baseVariableName, newValue, null, "float");
