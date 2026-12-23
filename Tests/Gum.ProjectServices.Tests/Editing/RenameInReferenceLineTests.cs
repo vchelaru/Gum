@@ -35,8 +35,8 @@ public class RenameInReferenceLineTests : BaseTestClass
         _card.Categories.Add(new StateSaveCategory { Name = "Mode" });
         _card.Categories[0].States.Add(new StateSave { Name = "On", ParentContainer = _card });
         AddVariable(_card, "Mood", isCustom: true);
-        _big = AddComponent("Big", "UI/Card", ("Front", "Badge"));
-        _huge = AddComponent("Huge", "Big", ("Front", "Badge"));
+        _big = AddInheriting("Big", "UI/Card", ("Front", "Badge"));
+        _huge = AddInheriting("Huge", "Big", ("Front", "Badge"));
         _reader = AddComponent("Reader", null, ("Shown", "UI/Card"), ("Deep", "Huge"), ("Front", "Text"));
         AddVariable(_reader, "Shown.ModeState", exposedAs: "ShownMode");
         AddVariable(_reader, "Front.Parent", value: "Shown");
@@ -51,6 +51,13 @@ public class RenameInReferenceLineTests : BaseTestClass
             component.Instances.Add(new InstanceSave { Name = instanceName, BaseType = type, ParentContainer = component });
         }
         Project.Components.Add(component);
+        return component;
+    }
+
+    private ComponentSave AddInheriting(string name, string baseType, params (string Name, string Type)[] inherited)
+    {
+        ComponentSave component = AddComponent(name, baseType, inherited);
+        component.Instances.ForEach(item => item.DefinedByBase = true);
         return component;
     }
 

@@ -163,7 +163,7 @@ public class ReferenceLineParser : IReferenceLineParser
 
                 if (isParent)
                 {
-                    (element, instance) = FindParent(instance);
+                    (element, instance) = FindParent(instance!);
                 }
                 else
                 {

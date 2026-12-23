@@ -46,8 +46,8 @@ public class EditRenameTests : BaseTestClass
             { "op": "addInstance", "element": "Card", "name": "Own", "type": "Text" },
             { "op": "addInstance", "element": "Card", "name": "Front", "type": "Text" },
             { "op": "addInstance", "element": "Card", "name": "Target", "type": "Text" },
-            { "op": "setVariable", "element": "Card", "variable": "Own.X", "value": 3 },
-            { "op": "setVariable", "element": "Card", "variable": "Front.X", "value": 4 },
+            { "op": "setVariable", "element": "Card", "name": "Own.X", "value": 3 },
+            { "op": "setVariable", "element": "Card", "name": "Front.X", "value": 4 },
             { "op": "setVariableReferences", "element": "Card", "instance": "Target", "lines": [ "Width = Own.X + Front.X" ] }
             """);
 
