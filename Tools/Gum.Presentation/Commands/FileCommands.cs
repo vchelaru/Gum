@@ -408,6 +408,7 @@ public class FileCommands : IFileCommands
     // Whether the project was saved. A failure is shown in a dialog.
     private bool SaveProjectAndReport(bool forceSaveContainedElements)
     {
+        _undoManager.Value.FinishOpenGesture("project save");
         if (_projectManager.HaveErrorsOccurredLoadingProject)
         {
             _dialogService.ShowMessage("Cannot save project because of earlier errors");
@@ -470,6 +471,8 @@ public class FileCommands : IFileCommands
     /// <inheritdoc/>
     public bool ConfirmDiscardUnsavedChanges()
     {
+        // Its change is one of those asked about, and the project it edits is about to go.
+        _undoManager.Value.FinishOpenGesture("project close");
         if (_projectState.GumProjectSave is not { } project || !_unsavedChangesTracker.HasAnyUnsavedChanges(project))
         {
             return true;

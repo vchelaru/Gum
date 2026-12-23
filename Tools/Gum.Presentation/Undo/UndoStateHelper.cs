@@ -1,9 +1,39 @@
+using System.Linq;
+using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.ToolStates;
 
 namespace Gum.Undo;
 
 internal static class UndoStateHelper
 {
+    /// <summary>
+    /// Selects the state of <paramref name="container"/> with these names, or the category when
+    /// <paramref name="stateName"/> is empty. Returns false, changing nothing, when the container has neither.
+    /// </summary>
+    public static bool TrySelectState(ISelectedState selectedState, IStateContainer container, string? categoryName, string? stateName)
+    {
+        StateSaveCategory? category = string.IsNullOrEmpty(categoryName)
+            ? null
+            : container.Categories.FirstOrDefault(item => item.Name == categoryName);
+        if (category == null && !string.IsNullOrEmpty(categoryName))
+        {
+            return false;
+        }
+
+        if ((category?.States ?? container.UncategorizedStates).FirstOrDefault(item => item.Name == stateName) is { } state)
+        {
+            selectedState.SelectedStateSave = state;
+            return true;
+        }
+        if (category != null && string.IsNullOrEmpty(stateName))
+        {
+            selectedState.SelectedStateCategorySave = category;
+            return true;
+        }
+        return false;
+    }
+
     // Copies a state's name, variables, and variable lists onto another state. This was the tool-only
     // StateSave.SetFrom extension; it moved into the headless layer along with UndoManager (ADR-0005
     // Phase 3) since UndoManager was its only caller. FixEnumerations is called unconditionally,

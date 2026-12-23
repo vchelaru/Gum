@@ -45,6 +45,8 @@ A value to save is worked out inside `IWireframeObjectManager.LayoutWithoutSnapp
 
 `PrimaryClick` is a one-frame edge that needs the cursor on the canvas, so a release during a camera pan (`WireframeCanvasCore` skips `SelectionManager.Activity` while `CameraController.IsPanning`) or off the canvas is never seen. `WireframeEditor.ProcessHandleInput` treats an active handler with `PrimaryDownIgnoringIsInWindow == false` as that lost release, and `SelectionManager.ProcessInputForSelection` calls it on idle frames so the check runs; the texture-coordinate `RectangleSelector.ClickActivity` (`TextureCoordinatePlugin.Core`) does the same for `mSideGrabbed`.
 
+`SelectionManager.ProcessHandleInput` holds an active handler as the open gesture (see `gum-tool-undo`), so Ctrl+Z or another action can end a drag while the button is down. The rest of that press then does nothing (`_isPressUsedUp`); without that, the same press would start a marquee or change the selection.
+
 ### `IsActive` Flag
 
 `IsActive = true` signals that a handler owns the current drag gesture. It suppresses the rectangle selector — `SelectionManager` passes `isHandlerActive = true` to `RectangleSelector.HandleDrag`, which returns immediately. Must be set in `HandlePush` when claiming a gesture and reset in `OnRelease`.
