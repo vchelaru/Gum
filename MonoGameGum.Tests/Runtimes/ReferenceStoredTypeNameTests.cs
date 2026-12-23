@@ -15,7 +15,6 @@ namespace MonoGameGum.Tests.Runtimes;
 public class ReferenceStoredTypeNameTests : BaseTestClass
 {
     [Theory]
-    [InlineData("System.Double", "double", 1.0, 5.0)]
     [InlineData("double", "System.Double", 1.0, 5.0)]
     [InlineData("Gum.Forms.Controls.Orientation", "Orientation", Orientation.Vertical, Orientation.Horizontal)]
     [InlineData("Orientation?", "Gum.Forms.Controls.Orientation", Orientation.Vertical, Orientation.Horizontal)]

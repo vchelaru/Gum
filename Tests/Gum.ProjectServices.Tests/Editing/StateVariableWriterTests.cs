@@ -120,4 +120,17 @@ public class StateVariableWriterTests : BaseTestClass
 
         hud.DefaultState!.GetVariableSave("Speed")!.Type.ShouldBe("double");
     }
+
+    [Theory]
+    [InlineData("double")]
+    [InlineData("System.Double")]
+    public void SetVariable_NullOnADouble_LeavesItInheriting_UnderEitherStoredName(string storedType)
+    {
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+        hud.DefaultState!.Variables.Add(new VariableSave { Name = "Speed", Type = storedType, Value = 2.0, SetsValue = true });
+
+        new StateVariableWriter().SetVariable(hud, hud.DefaultState!, "Speed", null, null, fallbackType: null);
+
+        hud.DefaultState!.GetVariableSave("Speed")!.SetsValue.ShouldBeFalse();
+    }
 }
