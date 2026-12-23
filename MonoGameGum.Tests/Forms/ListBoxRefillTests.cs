@@ -213,6 +213,57 @@ public class ListBoxRefillTests : BaseTestClass
         return WorkCounters.Measure(() => stack.AddChild(added));
     }
 
+    public enum RowHandler
+    {
+        SizeChanged,
+        PositionChanged,
+        ChildSizeChanged,
+        ParentChanged,
+        SizeChangedHides,
+    }
+
+    // The scroll bar that appears part way narrows every row, so each handler runs inside its row's own layout.
+    [Theory]
+    [InlineData(RowHandler.SizeChanged)]
+    [InlineData(RowHandler.PositionChanged)]
+    [InlineData(RowHandler.ChildSizeChanged)]
+    [InlineData(RowHandler.ParentChanged)]
+    [InlineData(RowHandler.SizeChangedHides)]
+    public void ItemsAdd_ShouldMatchPlacingEveryRow_WhenARowsHandlerEditsTheRow(RowHandler handler)
+    {
+        string expected = AddRowsThatEditThemselves(handler, skip: false);
+
+        AddRowsThatEditThemselves(handler, skip: true).ShouldBe(expected);
+    }
+
+    private static string AddRowsThatEditThemselves(RowHandler handler, bool skip)
+    {
+        GraphicalUiElement.SkipUnchangedChildrenOnAppend = skip;
+        ItemsControl control = new() { Width = 200, Height = 100 };
+        Gum.GumService.Default.Root.Children!.Add(control.Visual);
+        for (int i = 0; i < 9; i++)
+        {
+            ContainerRuntime row = new() { Width = 0, WidthUnits = DimensionUnitType.RelativeToParent, Height = 20 };
+            ContainerRuntime child = new() { Width = 0, WidthUnits = DimensionUnitType.RelativeToParent, Height = 5 };
+            row.AddChild(child);
+            void FitHeight() => row.Height = (float)Math.Round(row.AbsoluteWidth / 10);
+            switch (handler)
+            {
+                case RowHandler.SizeChanged: row.SizeChanged += (_, _) => FitHeight(); break;
+                case RowHandler.PositionChanged: row.PositionChanged += (_, _) => FitHeight(); break;
+                case RowHandler.ChildSizeChanged: child.SizeChanged += (_, _) => FitHeight(); break;
+                case RowHandler.ParentChanged: row.ParentChanged += (_, _) => FitHeight(); break;
+                case RowHandler.SizeChangedHides: row.SizeChanged += (_, _) => row.Visible = row.AbsoluteWidth > 190; break;
+            }
+            control.Items.Add(row);
+        }
+
+        StringBuilder log = new StringBuilder();
+        Describe(control.Visual, log);
+        control.Visual.Parent = null;
+        return log.ToString();
+    }
+
     private static string AppendAfterEdit(StackEdit edit, bool fromHandler, bool skip, out bool wasEdited)
     {
         GraphicalUiElement.SkipUnchangedChildrenOnAppend = skip;

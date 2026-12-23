@@ -1076,6 +1076,8 @@ public partial class GraphicalUiElement
             }
         }
         _lastLayoutChangedNothing = s_layoutChangeCount == changesAtLayoutStart;
+        // An event above may have run a layout of the stack, which placed this while its own layout was unfinished.
+        _settledPlacementVersion = 0;
 
     }
 
