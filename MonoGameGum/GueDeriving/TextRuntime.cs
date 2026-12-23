@@ -872,7 +872,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
 #if XNALIKE
         // A native font baked on demand makes a display font baked on demand from the same ranges.
         bmfcSave.OversampleZoom = zoom;
-        BitmapFont? font = FindSharedOversampledFont(bmfcSave.FontCacheFileName)
+        BitmapFont? font = FindSharedOversampledFont(GetSharedOversampledFontKey(bmfcSave))
             ?? CreateOversampledFont(bmfcSave, NativeOnDemandRanges);
         if (font == null)
         {
@@ -884,7 +884,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         // nothing about characters grown in at runtime, so replay this Text's own growth history into
         // it before it becomes live, or continuous zooming would silently drop them on every regenerate.
         ReplayGrownCharacters(font, bmfcSave);
-        UseSharedOversampledFont(bmfcSave.FontCacheFileName, font);
+        UseSharedOversampledFont(GetSharedOversampledFontKey(bmfcSave), font);
 
         // Issue #4309: pins the OUTGOING (native) font as the measurement source, if nothing is pinned
         // yet, before swapping in this new (oversampled) display font -- see Text.SetOversampledDisplayFont.
@@ -895,8 +895,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         // hinting rounds advances differently at each raster size. The drawn text can then differ from
         // the box by that rounding; Text aligns on the drawn width so it stays centered or right-aligned.
         ContainedText.OversampleCompensationScale = FontSize / rasterFontSize;
-        _oversampledZoom = zoom;
-        UseOversampledRunFonts(rasterFontSize / FontSize);
+        UseOversampledRunFonts(rasterFontSize / FontSize, zoom);
 #else
         bool isFamilyFailed = IsOversampleFailureRemembered(GetOversampleFamilyKey(bmfcSave));
         // Raylib parity for #4317 (issue #4330): same shape as the XNALIKE branch above, but against
@@ -943,6 +942,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
 #endif
 
         _oversampledRasterFontSize = rasterFontSize;
+        _oversampledZoom = zoom;
 
         // BitmapFont/OversampleCompensationScale are renderable-level properties -- assigning them
         // directly (bypassing the normal property-setter cascade a call like FontSize= goes through)
@@ -991,6 +991,15 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             isFamilyFailed = true;
         }
 
+        if (font != null && CustomSetPropertyOnRenderableType.HasDisposedTexture(font))
+        {
+            // The creator keeps its fonts and returned one that was freed when the last text left it.
+            RememberOversampleFailure(GetOversampleFontKey(bmfcSave), creatorVersion);
+            CustomSetPropertyOnRenderableType.RaisePropertyAssignmentError(
+                $"{CustomSetPropertyOnRenderableType.InMemoryFontCreator?.GetType().Name} returned a disposed font for '{bmfcSave.FontName}' at size {bmfcSave.FontSize} - keeping the current font. TryCreateFont must return a new font each time, because Gum disposes the fonts it makes for a zoom.");
+            return null;
+        }
+
         // Issue #7157: a size the project built ahead of time (gumcli fonts) needs no runtime creator.
         font ??= TryLoadPrebuiltOversampledFont(bmfcSave.FontCacheFileName, bmfcSave.HasDropshadow);
         if (font == null)
@@ -1004,7 +1013,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     /// Gives each BBCode font run its own font <paramref name="ratio"/> times larger to draw from, as the base text
     /// has. A run keeps its normal font, which draws at the right size, when no larger one can be made.
     /// </summary>
-    void UseOversampledRunFonts(float ratio)
+    void UseOversampledRunFonts(float ratio, float zoom)
     {
         Text text = ContainedText;
         text.HasNewFontRuns = false;
@@ -1033,8 +1042,8 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
 
             float rasterFontSize = System.MathF.Max(1f, source!.FontSize * ratio);
             BmfcSave bmfcSave = ToInMemorySize(source, rasterFontSize);
-            bmfcSave.OversampleZoom = _oversampledZoom;
-            string key = bmfcSave.FontCacheFileName;
+            bmfcSave.OversampleZoom = zoom;
+            string key = GetSharedOversampledFontKey(bmfcSave);
             BitmapFont? font = FindSharedOversampledFont(key);
             if (font == null)
             {
@@ -1169,10 +1178,8 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     // The raster size of the live oversampled display font, or null while this text draws with its
     // native font. Automatic oversampling compares against it, and glyph growth bakes at it.
     float? _oversampledRasterFontSize;
-#if XNALIKE
-    // The zoom the live oversampled font was made for, which fonts added for new markup are packed with.
+    // The zoom the live oversampled font was made for. Meaningless while _oversampledRasterFontSize is null.
     float _oversampledZoom;
-#endif
 
     // How long the zoom must hold still before automatic oversampling rebuilds. Time, not frames: a
     // wheel zoom changes the zoom only on frames with a wheel notch.
@@ -1249,7 +1256,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         if (ContainedText.HasNewFontRuns && _oversampledRasterFontSize != null)
         {
             // New markup while oversampled. The base font stays, so this does not wait for the zoom to settle.
-            UseOversampledRunFonts(_oversampledRasterFontSize.Value / FontSize);
+            UseOversampledRunFonts(_oversampledRasterFontSize.Value / FontSize, _oversampledZoom);
         }
 #endif
 
@@ -1273,15 +1280,82 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         }
         _isFontChangeRebuildPending = false;
 
-        float rasterFontSize = GetOversampleRasterFontSize(effectiveZoom);
-        if (_failedOversample == (rasterFontSize, CustomSetPropertyOnRenderableType.InMemoryFontCreatorVersion))
+        float? level = GetSettledLevel(effectiveZoom, now);
+        if (level == null)
+        {
+            if (_oversampledRasterFontSize == null)
+            {
+                return false;
+            }
+            ResetAutomaticOversamplingState();
+            _isFontChangeRebuildPending = false;
+            UpdateLayout();
+            return true;
+        }
+
+        float rasterFontSize = GetOversampleRasterFontSize(level.Value);
+        if ((_oversampledRasterFontSize == rasterFontSize && _oversampledZoom == level)
+            || _failedOversample == (rasterFontSize, CustomSetPropertyOnRenderableType.InMemoryFontCreatorVersion))
         {
             return false;
         }
-        float currentRasterFontSize = _oversampledRasterFontSize ?? FontSize;
+        return RegenerateOversampledFontAtRasterSize(rasterFontSize, level.Value);
+    }
 
-        var rasterDelta = System.MathF.Abs(rasterFontSize - currentRasterFontSize);
-        return rasterDelta >= OversamplingRegenerateThresholdPixels && RegenerateOversampledFontAtRasterSize(rasterFontSize, effectiveZoom);
+    // Issue #9559: the zoom whose fonts texts at a settled zoom draw with, by that zoom; null for their normal fonts.
+    // Shared, because each level has its own texture: texts deciding one by one would split a frame into many batches.
+    static readonly Dictionary<(float Zoom, float GlobalFontScale), SettledLevel> _settledLevels = new();
+    static readonly TimeSpan SettledLevelLifetime = TimeSpan.FromSeconds(1);
+
+    readonly record struct SettledLevel(float? Level, DateTime UsedAt, int CreatorVersion)
+    {
+        public bool IsCurrent(DateTime now) => CreatorVersion == CustomSetPropertyOnRenderableType.InMemoryFontCreatorVersion
+            && now >= UsedAt && now - UsedAt < SettledLevelLifetime;
+    }
+
+    /// <summary>
+    /// The zoom level this text should use at <paramref name="zoom"/>, or null for its normal font. The first text to
+    /// ask keeps the level it has while the size is within <see cref="OversamplingRegenerateThresholdPixels"/>, and
+    /// the others join it. Once one text is further off than that, all of them move to the exact zoom; those already
+    /// drawn this frame do so on the next.
+    /// </summary>
+    float? GetSettledLevel(float zoom, DateTime now)
+    {
+        if (zoom * SystemManagers.GlobalFontScale == 1)
+        {
+            return null;
+        }
+
+        var key = (zoom, SystemManagers.GlobalFontScale);
+        float? level;
+        float levelFontSize;
+        if (_settledLevels.TryGetValue(key, out SettledLevel settled) && settled.IsCurrent(now))
+        {
+            level = settled.Level;
+            levelFontSize = level == null ? FontSize : GetOversampleRasterFontSize(level.Value);
+        }
+        else
+        {
+            RemoveOldSettledLevels(now);
+            level = _oversampledRasterFontSize == null ? null : _oversampledZoom;
+            levelFontSize = _oversampledRasterFontSize ?? FontSize;
+        }
+
+        if (System.MathF.Abs(GetOversampleRasterFontSize(zoom) - levelFontSize) >= OversamplingRegenerateThresholdPixels)
+        {
+            level = zoom;
+        }
+        _settledLevels[key] = new SettledLevel(level, now, CustomSetPropertyOnRenderableType.InMemoryFontCreatorVersion);
+        return level;
+    }
+
+    // Its own method so the lambda allocates only here, not for every text every frame.
+    static void RemoveOldSettledLevels(DateTime now)
+    {
+        foreach ((float Zoom, float GlobalFontScale) key in _settledLevels.Keys.Where(key => !_settledLevels[key].IsCurrent(now)).ToList())
+        {
+            _settledLevels.Remove(key);
+        }
     }
 
     /// <summary>
@@ -1449,7 +1523,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         public int UserCount;
     }
 
-    // Issue #6810: oversampled fonts in use, keyed by BmfcSave.FontCacheFileName, so texts asking for the
+    // Issue #6810: oversampled fonts in use, keyed by GetSharedOversampledFontKey, so texts asking for the
     // same font at the same raster size share one generation instead of each building its own. A font
     // leaves the map when the last text using it moves to another raster size or back to its native
     // font, so continuous zooming does not keep every size alive. The map owns disposal (#6814): a font
@@ -1457,6 +1531,10 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     static readonly Dictionary<string, SharedOversampledFont> _sharedOversampledFonts = new(StringComparer.OrdinalIgnoreCase);
 
 #if XNALIKE
+    // Size 24 at 1.5x and size 12 at 3x are the same font, but each belongs in its own level's texture.
+    static string GetSharedOversampledFontKey(BmfcSave bmfcSave) =>
+        FormattableString.Invariant($"{bmfcSave.FontCacheFileName}|{bmfcSave.OversampleZoom}");
+
     static BitmapFont? FindSharedOversampledFont(string key)
 #else
     static Raylib_cs.Font? FindSharedOversampledFont(string key)
@@ -1540,6 +1618,12 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             _sharedOversampledFonts.Remove(shared.Key);
         }
 #if XNALIKE
+        // A creator that keeps its fonts can return one for several zooms, or one that is a text's normal font.
+        if (CustomSetPropertyOnRenderableType.ResolvedFontSources?.TryGetValue(shared.Font, out _) == true
+            || _sharedOversampledFonts.Values.Any(other => other.Font == shared.Font))
+        {
+            return;
+        }
         // GumBatch draws a text the moment it is asked to, so letters drawn earlier in this batch may still need it.
         SpriteBatchStack.DisposeWhenFlushed(shared.Font);
 #else
