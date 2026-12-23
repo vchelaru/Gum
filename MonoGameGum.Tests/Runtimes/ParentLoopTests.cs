@@ -29,8 +29,8 @@ public class ParentLoopTests : BaseTestClass
         host.SetProperty("Parent", "Box");
         page.UpdateLayout();
 
-        box.Parent.ShouldBe(host);
-        host.Parent.ShouldBe(page);
+        host.Parent.ShouldBe(box);
+        box.Parent.ShouldBe(page);
     }
 
     [Fact]

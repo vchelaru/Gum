@@ -575,16 +575,24 @@ public partial class GraphicalUiElement
         }
     }
 
-    private bool IsThisOrInside(GraphicalUiElement container)
+    // Sets a Parent that came from a variable. When newParent is inside this object, the child it is in first takes this
+    // object's place, so the two never contain each other: a state can swap a parent and its child, in either variable
+    // order, and a saved project can hold Parents that form a loop.
+    private void SetParentFromVariable(GraphicalUiElement newParent)
     {
-        for (GraphicalUiElement? current = this; current != null; current = current._parent)
+        if (newParent == this)
         {
-            if (current == container)
+            return;
+        }
+        for (GraphicalUiElement? current = newParent; current != null; current = current._parent)
+        {
+            if (current._parent == this)
             {
-                return true;
+                current.Parent = _parent;
+                break;
             }
         }
-        return false;
+        Parent = newParent;
     }
 
     partial void OnParentChangedForBinding(GraphicalUiElement? oldParent, GraphicalUiElement? newParent);
