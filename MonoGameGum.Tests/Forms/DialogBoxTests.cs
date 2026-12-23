@@ -7,6 +7,10 @@ using Gum.GueDeriving;
 using RenderingLibrary.Graphics;
 using Shouldly;
 using Xunit;
+#if RAYLIB_LINKED_TESTS
+using Gum.Renderables;
+using RaylibGum.Renderables;
+#endif
 
 namespace MonoGameGum.Tests.Forms;
 

@@ -934,8 +934,21 @@ public class Text : IVisible, IRenderableIpso,
         }
     }
 
-    public TextOverflowVerticalMode TextOverflowVerticalMode { get; set; }
-    
+    TextOverflowVerticalMode _textOverflowVerticalMode;
+    public TextOverflowVerticalMode TextOverflowVerticalMode
+    {
+        get => _textOverflowVerticalMode;
+        set
+        {
+            if (_textOverflowVerticalMode != value)
+            {
+                _textOverflowVerticalMode = value;
+                UpdateWrappedText();
+
+                UpdatePreRenderDimensions();
+            }
+        }
+    }
 
 
     public HorizontalAlignment HorizontalAlignment

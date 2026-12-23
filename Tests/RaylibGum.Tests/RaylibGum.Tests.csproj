@@ -12,6 +12,8 @@
          Image's raw pixel data to verify glyph placement/pixel content. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 
+    <DefineConstants>$(DefineConstants);RAYLIB_LINKED_TESTS</DefineConstants>
+
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
     <!-- xunit v3 builds the tests as an exe. The linked MainThreadTestHost.cs owns Main so every test
@@ -87,6 +89,11 @@
     <Compile Include="..\MonoGameGum.TestsCommon\AllocationMeasurer.cs" Link="Shared\AllocationMeasurer.cs" />
     <Compile Include="..\MonoGameGum.TestsCommon\BbCodeEffectParityCases.cs" Link="Shared\BbCodeEffectParityCases.cs" />
     <Compile Include="..\..\MonoGameGum.Tests\Forms\TextBoxBbCodeTests.cs" Link="Forms\Linked\TextBoxBbCodeTests.cs" />
+    <Compile Include="..\..\MonoGameGum.Tests\Forms\DialogBoxBbCodeTests.cs" Link="Forms\Linked\DialogBoxBbCodeTests.cs" />
+    <Compile Include="..\..\MonoGameGum.Tests\Forms\DialogBoxTests.cs" Link="Forms\Linked\DialogBoxTests.cs" />
+    <Compile Include="..\..\MonoGameGum.Tests\Forms\DialogBoxNavigationTests.cs" Link="Forms\Linked\DialogBoxNavigationTests.cs" />
+    <Compile Include="..\..\MonoGameGum.Tests\Forms\BeginnerDriverTestBase.cs" Link="Forms\Linked\BeginnerDriverTestBase.cs" />
+    <Compile Include="..\..\MonoGameGum.Tests\Runtimes\TextOverflowModeChangeTests.cs" Link="Runtimes\Linked\TextOverflowModeChangeTests.cs" />
     <Compile Include="..\..\MonoGameGum.Tests\Forms\V3TextStyleTests.cs" Link="Forms\Linked\V3TextStyleTests.cs" />
     <Compile Include="..\..\MonoGameGum.Tests\Forms\DefaultVisualTextConstructionTests.cs" Link="Forms\Linked\DefaultVisualTextConstructionTests.cs" />
     <Compile Include="..\..\MonoGameGum.Tests\Runtimes\PlainTextElementLayoutTests.cs" Link="Runtimes\Linked\PlainTextElementLayoutTests.cs" />
