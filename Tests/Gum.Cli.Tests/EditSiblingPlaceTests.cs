@@ -210,6 +210,41 @@ public class EditSiblingPlaceTests : BaseTestClass, IClassFixture<PreparedProjec
     }
 
     [Fact]
+    public void Edit_AddingAnObjectBeforeTheTabs_KeepsTheSelectedTabs()
+    {
+        string projectPath = CreateTabs(hasCategory: false);
+        EditSucceeds(projectPath, CreateInheritingPages);
+
+        EditSucceeds(projectPath, """
+            { "op": "addInstance", "element": "Page", "name": "Line", "type": "Container", "parent": "TA" },
+            { "op": "moveInstance", "element": "Page", "name": "Line", "before": "I0" }
+            """);
+
+        GetShown(projectPath, "Page").ShouldBe(new[] { "I1", "J1" });
+        GetShown(projectPath, "BigPage").ShouldBe(new[] { "I2", "J1" });
+        GetShown(projectPath, "HugePage").ShouldBe(new[] { "I0", "J1" });
+    }
+
+    // BigPage's default state selects the category state of Page, and Page's own does not.
+    [Fact]
+    public void Edit_IndexInACategoryStateThatADefaultStateSelects_SelectsItsTab()
+    {
+        string projectPath = CreateTabs(hasCategory: true);
+        EditSucceeds(projectPath, """
+            { "op": "clearVariable", "element": "Page", "name": "TA.SelectedIndex" },
+            { "op": "addState", "element": "Page", "category": "Mode", "name": "On" },
+            { "op": "addComponent", "name": "BigPage", "baseType": "Page" },
+            { "op": "setVariable", "element": "BigPage", "name": "ModeState", "value": "On" }
+            """);
+        GetShown(projectPath, "BigPage").ShouldBe(new[] { "I0", "J1" });
+
+        EditSucceeds(projectPath, """{ "op": "setVariable", "element": "Page", "category": "Mode", "state": "On", "name": "TA.SelectedIndex", "value": 2 }""");
+
+        GetShown(projectPath, "Page").ShouldBe(new[] { "I0", "J1" });
+        GetShown(projectPath, "BigPage").ShouldBe(new[] { "I2", "J1" });
+    }
+
+    [Fact]
     public void Edit_AddInstanceAtAnIndexThatHadNoTab_SelectsOnlyTheNewTab()
     {
         string projectPath = CreateTabs(hasCategory: false);

@@ -45,25 +45,60 @@ public class TabIndexWithoutTabPreviewTests : BaseTestClass
     private static string SavedAsSelected(ComponentSave component, IEnumerable<string> names, string variable) =>
         string.Join("+", names.Where(name => component.DefaultState!.GetValueRecursive($"{name}.{variable}") as string == "Selected"));
 
-    private static string DrawnPages(TabIndexCase tabCase, GraphicalUiElement root) =>
-        string.Join("+", tabCase.PageNames.Where(name => root.GetGraphicalUiElementByName(name)!.Visible));
+    // An instance at any depth, such as a tab inside the tab control's component.
+    private static GraphicalUiElement? Find(GraphicalUiElement root, string name) =>
+        root.GetGraphicalUiElementByName(name) ??
+        root.ContainedElements.Select(item => Find(item, name)).FirstOrDefault(found => found != null);
 
-    // The tool does not derive the state of a tab inside the tab control's own component.
-    private static string SelectedInElement(TabIndexCase tabCase) => tabCase.Selected.StartsWith("In") ? "" : tabCase.Selected;
+    private static string DrawnPages(TabIndexCase tabCase, GraphicalUiElement root) =>
+        string.Join("+", tabCase.PageNames.Where(name => Find(root, name)?.Visible == true));
+
+    // The Selected state gives a tab's background another color.
+    private static string DrawnTabs(TabIndexCase tabCase, GraphicalUiElement root) =>
+        string.Join("+", tabCase.AllTabNames.Where(name => Find(root, name) is { } tab &&
+            StateSelectionCanvasHarness.BackgroundOf(tab).Green == StateSelectionCanvasHarness.Teal.Green));
 
     [Theory]
     [MemberData(nameof(TabIndexCase.Indexes), MemberType = typeof(TabIndexCase))]
     public void Apply_SavesAndDrawsTheTabAGameSelects(int caseIndex)
     {
         TabIndexCase tabCase = TabIndexCase.All[caseIndex];
-        (ComponentSave baseComponent, ComponentSave derived) = tabCase.AddTo(_project);
+        TabIndexParts parts = tabCase.AddTo(_project);
+        ComponentSave shown = tabCase.GetShown(parts);
+        StateSave state = tabCase.State == null ? shown.DefaultState! : parts.Mode(tabCase.State);
 
-        BehaviorToolOnlyReferencesApplier.Apply(baseComponent, baseComponent.DefaultState!);
-        BehaviorToolOnlyReferencesApplier.Apply(derived, derived.DefaultState!);
+        foreach (ComponentSave component in new[] { parts.Control, parts.Base, parts.Derived, parts.User })
+        {
+            BehaviorToolOnlyReferencesApplier.Apply(component, component.DefaultState!);
+        }
 
-        SavedAsSelected(derived, tabCase.TabNames, "TabItemCategoryState").ShouldBe(SelectedInElement(tabCase), tabCase.ToString());
-        SavedAsSelected(derived, tabCase.PageNames, "TabPageCategoryState").ShouldBe(tabCase.SelectedPage, tabCase.ToString());
-        DrawnPages(tabCase, StateSelectionCanvasHarness.Show(derived, derived.DefaultState!)).ShouldBe(tabCase.SelectedPage, tabCase.ToString());
+        if (tabCase.State == null && tabCase.Shows == TabIndexShown.Derived)
+        {
+            // A tab inside the tab control's component has no saved state: it differs per instance.
+            SavedAsSelected(shown, tabCase.AllTabNames.Where(name => shown.GetInstance(name) != null), "TabItemCategoryState")
+                .ShouldBe(tabCase.Selected.StartsWith("In") ? "" : tabCase.Selected, tabCase.ToString());
+            SavedAsSelected(shown, tabCase.PageNames, "TabPageCategoryState").ShouldBe(tabCase.SelectedPage, tabCase.ToString());
+        }
+        GraphicalUiElement root = StateSelectionCanvasHarness.Show(shown, state);
+        DrawnTabs(tabCase, root).ShouldBe(tabCase.Selected, tabCase.ToString());
+        DrawnPages(tabCase, root).ShouldBe(tabCase.SelectedPage, tabCase.ToString());
+    }
+
+    [Fact]
+    public void Canvas_StateSelectedAndDeselected_ShowsTheTabOfEach()
+    {
+        TabIndexCase tabCase = new TabIndexCase("T0", Setup: parts => parts.AddMode(1));
+        TabIndexParts parts = tabCase.AddTo(_project);
+        BehaviorToolOnlyReferencesApplier.Apply(parts.Base, parts.Base.DefaultState!);
+        StateSelectionCanvasHarness.CanvasSession canvas = new StateSelectionCanvasHarness.CanvasSession(parts.Derived, parts.Derived.DefaultState!);
+        DrawnTabs(tabCase, canvas.Root!).ShouldBe("T0");
+
+        canvas.Select(parts.Mode("On"));
+        DrawnTabs(tabCase, canvas.Root!).ShouldBe("T1");
+
+        canvas.Select(parts.Derived.DefaultState!);
+        DrawnTabs(tabCase, canvas.Root!).ShouldBe("T0");
+        DrawnPages(tabCase, canvas.Root!).ShouldBe("P0");
     }
 
     // What the tool saved before it knew the rule: no tab selected for an index with no tab.
@@ -73,7 +108,7 @@ public class TabIndexWithoutTabPreviewTests : BaseTestClass
     public void Canvas_ProjectSavedWithNoTabSelected_DrawsTheTabAGameSelects_AndKeepsTheSavedData(int? componentIndex)
     {
         TabIndexCase tabCase = new TabIndexCase(componentIndex == null ? "T0" : "T1", Base: 5, Component: componentIndex);
-        (ComponentSave baseComponent, ComponentSave derived) = tabCase.AddTo(_project);
+        (_, ComponentSave baseComponent, ComponentSave derived, _) = tabCase.AddTo(_project);
         foreach (string tab in tabCase.TabNames)
         {
             baseComponent.DefaultState!.SetValue(tab + ".TabItemCategoryState", "Unselected", baseComponent.GetInstance(tab));
@@ -105,7 +140,7 @@ public class TabIndexWithoutTabPreviewTests : BaseTestClass
     public void Canvas_StateWithAnIndexWithoutTab_KeepsTheTabOfTheDefaultState()
     {
         TabIndexCase tabCase = new TabIndexCase("T1", Base: 1);
-        (ComponentSave baseComponent, _) = tabCase.AddTo(_project);
+        ComponentSave baseComponent = tabCase.AddTo(_project).Base;
         BehaviorToolOnlyReferencesApplier.Apply(baseComponent, baseComponent.DefaultState!);
         StateSave state = new StateSave { Name = "On", ParentContainer = baseComponent };
         state.Variables.Add(new VariableSave { Type = "int", Name = "Tabs.SelectedIndex", Value = 9, SetsValue = true });

@@ -54,7 +54,7 @@ public static class BehaviorToolOnlyReferencesApplier
         }
 
         // The lines write category states and visuals, never a tab's place or a SelectedIndex, so these hold for the pass.
-        Dictionary<string, int?> shownTabs = new Dictionary<string, int?>();
+        TabPlaces tabs = new TabPlaces(InstancePlaces.GetChainBaseFirst(element));
         int passes = 0;
         if (includeElement && element is ComponentSave component)
         {
@@ -66,7 +66,7 @@ public static class BehaviorToolOnlyReferencesApplier
         {
             if (includeInstance(instance) && ObjectFinder.Self.GetElementSave(instance) is ComponentSave instanceComponent)
             {
-                ApplyBehaviorsOf(instanceComponent, instance, stateSave, written, keptNames, skipsInherited, shownTabs);
+                ApplyBehaviorsOf(instanceComponent, instance, stateSave, written, keptNames, skipsInherited, tabs);
                 passes++;
             }
         }
@@ -179,6 +179,7 @@ public static class BehaviorToolOnlyReferencesApplier
         }
 
         StateSave effective = MergeSelectedOverDefault(element, defaultState, selectedState);
+        TabPlaces tabs = GetTabPlaces(element, selectedState);
 
         foreach (InstanceSave instance in element.Instances)
         {
@@ -199,7 +200,7 @@ public static class BehaviorToolOnlyReferencesApplier
                     continue;
                 }
 
-                EvaluatedLine? line = EvaluateLine(left, right, instance, effective, fallback);
+                EvaluatedLine? line = EvaluateLine(left, right, instance, effective, fallback, tabs);
                 if (line != null)
                 {
                     toReassert.SetValue(line.EffectiveLeft, line.Value, instance);
@@ -321,7 +322,8 @@ public static class BehaviorToolOnlyReferencesApplier
     /// instances, at any depth. A category state set explicitly for the instance by any state in effect wins and is
     /// left out: the element's Default and bases with <paramref name="selectedState"/> on top, the Default and bases of
     /// each component on the way down, the category states those select, and what an owner sets for a nested instance.
-    /// The exception is a tab or page whose tab control has a <c>SelectedIndex</c> with no tab: it shows what a game does.
+    /// The exception is a tab or page: its tab control always decides, so it shows what a game does. The tabs inside a tab
+    /// control's own component are covered too.
     /// For the in-memory canvas only; the project data is not touched.
     /// </summary>
     public static StateSave GetFormsDefaultCategoryStates(ElementSave element, StateSave? selectedState)
@@ -335,8 +337,16 @@ public static class BehaviorToolOnlyReferencesApplier
         IEnumerable<VariableSave> onTop = selectedState != null && selectedState != element.DefaultState
             ? selectedState.Variables
             : Enumerable.Empty<VariableSave>();
-        CollectFormsDefaultCategoryStates(element, BuildStateInEffect(element, onTop), outputPrefix: "", result, depth: 0);
+        CollectFormsDefaultCategoryStates(element, BuildStateInEffect(element, onTop), GetTabPlaces(element, selectedState),
+            outputPrefix: "", result, depth: 0);
         return result;
+    }
+
+    /// <summary>The tabs of <paramref name="element"/> shown on its own, its own strip included, with <paramref name="stateOnTop"/> applied.</summary>
+    private static TabPlaces GetTabPlaces(ElementSave element, StateSave? stateOnTop)
+    {
+        StateSave? onTop = stateOnTop == element.DefaultState ? null : stateOnTop;
+        return new TabPlaces(InstancePlaces.GetChainBaseFirst(element), onTop, ShownTabs.FindOwn(element, onTop));
     }
 
     /// <summary>
@@ -398,11 +408,12 @@ public static class BehaviorToolOnlyReferencesApplier
 
     /// <param name="owner">The element whose instances are visited.</param>
     /// <param name="ownerState">Every value in effect inside the owner (<see cref="BuildStateInEffect"/>).</param>
+    /// <param name="tabs">Where the owner's tabs are.</param>
     /// <param name="outputPrefix">The owner's instance path from the top element, ending in a dot; empty for the top element.</param>
     /// <param name="result">Gets one value per instance category-state line.</param>
     /// <param name="depth">How deep the owner is nested; the walk stops past 16 so a component containing itself ends.</param>
-    private static void CollectFormsDefaultCategoryStates(ElementSave owner, StateSave ownerState, string outputPrefix,
-        StateSave result, int depth)
+    private static void CollectFormsDefaultCategoryStates(ElementSave owner, StateSave ownerState, TabPlaces tabs,
+        string outputPrefix, StateSave result, int depth)
     {
         if (depth > 16)
         {
@@ -425,15 +436,15 @@ public static class BehaviorToolOnlyReferencesApplier
                 {
                     string outputName = $"{instancePath}.{left}";
                     string ownerName = $"{instance.Name}.{left}";
-                    // A project can hold the tab states of a SelectedIndex that has no tab, where a game shows another tab.
+                    // The stored state of a tab is the one of the default state, saved by an older version perhaps.
                     bool isStored = ownerState.Variables.Any(item => item.Name == ownerName)
-                        && AncestorFinder.ReplaceTabIndexWithoutTab(right, instance, ownerState) == null;
+                        && AncestorFinder.ReplaceTabIndexes(right, instance, tabs) == null;
                     if (isStored || !GetCategoryStatesWrittenBy(component, left, componentDefault).Any())
                     {
                         continue;
                     }
 
-                    if (EvaluateLine(left, right, instance, ownerState, fallback)?.Value is string stateName)
+                    if (EvaluateLine(left, right, instance, ownerState, fallback, tabs)?.Value is string stateName)
                     {
                         result.Variables.Add(new VariableSave
                         {
@@ -447,15 +458,19 @@ public static class BehaviorToolOnlyReferencesApplier
 
                 // What the owner sets for this instance (Row1.RowModeState, Row1.Play.IsEnabled) applies inside it.
                 string ownerPrefix = instance.Name + ".";
-                IEnumerable<VariableSave> setByOwner = ownerState.Variables
+                List<VariableSave> setByOwner = ownerState.Variables
                     .Where(item => item.Name.StartsWith(ownerPrefix, StringComparison.Ordinal))
                     .Select(item =>
                     {
                         VariableSave inner = item.Clone();
                         inner.Name = item.Name.Substring(ownerPrefix.Length);
                         return inner;
-                    });
-                CollectFormsDefaultCategoryStates(component, BuildStateInEffect(component, setByOwner), instancePath + ".", result, depth + 1);
+                    }).ToList();
+                StateSave onTop = new StateSave { Name = "SetByOwner", ParentContainer = component, Variables = setByOwner };
+                TabPlaces tabsInside = new TabPlaces(InstancePlaces.GetChainBaseFirst(component), onTop,
+                    ShownTabs.IsTabControl(component) ? tabs.GetTabControl(instance.Name) : null);
+                CollectFormsDefaultCategoryStates(component, BuildStateInEffect(component, setByOwner), tabsInside, instancePath + ".",
+                    result, depth + 1);
             }
         }
     }
@@ -812,9 +827,9 @@ public static class BehaviorToolOnlyReferencesApplier
     /// <param name="written">Gets each name whose stored value this pass changed or removed; null when no caller asks.</param>
     /// <param name="keptNames">Names (qualified) whose stored value the lines leave alone.</param>
     /// <param name="skipsInherited">Whether a value the state does not store and already inherits is left unstored.</param>
-    /// <param name="shownTabs">See <see cref="BehaviorAncestorFinder.ReplaceTabIndexWithoutTab"/>.</param>
+    /// <param name="tabs">Where the tabs of the instance's element are; null to compute it when a line reads it.</param>
     private static void ApplyBehaviorsOf(ComponentSave component, InstanceSave? instance, StateSave stateSave, ISet<string>? written,
-        ICollection<string>? keptNames = null, bool skipsInherited = false, Dictionary<string, int?>? shownTabs = null)
+        ICollection<string>? keptNames = null, bool skipsInherited = false, TabPlaces? tabs = null)
     {
         Func<string, object?> fallback = FormsBehaviorChain.BuildFormsPropertyDefaultsFallback(component, instance);
 
@@ -828,7 +843,7 @@ public static class BehaviorToolOnlyReferencesApplier
             {
                 continue;
             }
-            EvaluatedLine? line = EvaluateLine(left, right, instance, stateSave, fallback, shownTabs);
+            EvaluatedLine? line = EvaluateLine(left, right, instance, stateSave, fallback, tabs);
             if (line == null)
             {
                 continue;
@@ -905,19 +920,23 @@ public static class BehaviorToolOnlyReferencesApplier
     /// "with nothing authored" lives in FromSyntaxNodeUsingDefaultsOnly (issue #3082).
     /// </summary>
     private static EvaluatedLine? EvaluateLine(string left, string right, InstanceSave? instance, StateSave stateSave, Func<string, object?> fallback,
-        Dictionary<string, int?>? shownTabs = null)
+        TabPlaces? tabs = null)
     {
         bool isReplaced = false;
         if (instance != null)
         {
+            if (tabs == null && (instance.ParentContainer ?? stateSave.ParentContainer) is { } container)
+            {
+                tabs = new TabPlaces(InstancePlaces.GetChainBaseFirst(container));
+            }
+            if (tabs != null && AncestorFinder.ReplaceTabIndexes(right, instance, tabs) is { } withTabIndexes)
+            {
+                right = withTabIndexes;
+                isReplaced = true;
+            }
             if (AncestorFinder.ReplaceIndexOutsideSlots(right, instance, stateSave) is { } withoutIndex)
             {
                 right = withoutIndex;
-                isReplaced = true;
-            }
-            if (AncestorFinder.ReplaceTabIndexWithoutTab(right, instance, stateSave, shownTabs) is { } withShownTab)
-            {
-                right = withShownTab;
                 isReplaced = true;
             }
             // FindAncestor runs first so an ancestor name that is not an identifier (tab-control) is still

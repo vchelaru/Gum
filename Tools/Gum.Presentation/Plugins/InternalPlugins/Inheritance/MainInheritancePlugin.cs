@@ -70,8 +70,9 @@ public class MainInheritancePlugin : CorePriorityPlugin
             else
             {
                 _inheritanceLogic.HandleElementBaseType(container, oldValue as string);
-                _variableReferenceLogic.ReapplySiblingDependentReferences(container);
             }
+            // The new type can bring tabs of its own.
+            _variableReferenceLogic.ReapplySiblingDependentReferences(container);
         }
     }
 }
