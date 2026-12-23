@@ -422,12 +422,7 @@ internal static class LiveReferenceNames
             return -1;
         }
 
-        List<StateSave> states = InstancePlaces.GetDefaultStatesBaseFirst(element);
-        if (!states.Contains(state))
-        {
-            states.Add(state);
-        }
-        return InstancePlaces.Get(element.Instances, states).TryGetValue(path.Substring(0, lastDot), out var place) ? place.Index : -1;
+        return InstancePlaces.Get(InstancePlaces.GetChainBaseFirst(element), state).TryGetValue(path.Substring(0, lastDot), out var place) ? place.Index : -1;
     }
 
     // The live element a path like Source.AbsoluteWidth reads from: everything before the last dot is the instance

@@ -222,8 +222,8 @@ public static class SiblingDependentReferences
         }
 
         // The same places Index reads, so an instance counts as moved exactly when its index or parent changed.
-        Dictionary<string, (string Parent, int Index)> direct = InstancePlaces.Get(shown.Instances, GetDefaultStatesBaseFirst(element, beforeEdit));
-        foreach (KeyValuePair<string, (string Parent, int Index)> place in direct)
+        Dictionary<string, (string Parent, int Index)> direct = InstancePlaces.Get(InstancePlaces.GetChainBaseFirst(element, beforeEdit));
+        foreach (KeyValuePair<string, (string Parent, int Index)> place in direct.Where(place => shown.GetInstance(place.Key) != null))
         {
             places[place.Key] = (GetParentPath(place.Key, direct), place.Value.Index);
         }
@@ -239,23 +239,5 @@ public static class SiblingDependentReferences
             path.Add(parent);
         }
         return string.Join("/", path);
-    }
-
-    private static List<StateSave> GetDefaultStatesBaseFirst(ElementSave element, Func<ElementSave, ElementSave?> beforeEdit)
-    {
-        List<StateSave> states = new List<StateSave>();
-        HashSet<ElementSave> visited = new HashSet<ElementSave>();
-        ElementSave? current = element;
-        while (current != null && visited.Add(current))
-        {
-            ElementSave shown = beforeEdit(current) ?? current;
-            if (shown.DefaultState != null)
-            {
-                states.Add(shown.DefaultState);
-            }
-            current = string.IsNullOrEmpty(shown.BaseType) ? null : ObjectFinder.Self.GetElementSave(shown.BaseType);
-        }
-        states.Reverse();
-        return states;
     }
 }

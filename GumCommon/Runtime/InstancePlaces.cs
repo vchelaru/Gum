@@ -1,6 +1,7 @@
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -18,25 +19,53 @@ internal static class InstancePlaces
     /// among that parent's children. A tab on <c>Tabs</c> and one on <c>Tabs.InnerPanelInstance</c> have different
     /// parents, and the children the parent's own component gives it come first.
     /// </summary>
-    /// <param name="instances">The element's instances, in order.</param>
-    /// <param name="statesBaseFirst">The states that are applied, most base first.</param>
-    internal static Dictionary<string, (string Parent, int Index)> Get(IReadOnlyList<InstanceSave> instances, IEnumerable<StateSave> statesBaseFirst) =>
-        Get(instances, statesBaseFirst, new HashSet<ElementSave>());
+    /// <param name="chainBaseFirst">The element and what it inherits from (<see cref="GetChainBaseFirst"/>).</param>
+    /// <param name="stateOnTop">A state applied after the default states, or null.</param>
+    internal static Dictionary<string, (string Parent, int Index)> Get(List<ElementSave> chainBaseFirst, StateSave? stateOnTop = null) =>
+        Get(chainBaseFirst, stateOnTop, new HashSet<ElementSave>());
 
-    /// <summary>The default states of the elements <paramref name="element"/> inherits from, most base first, then its own.</summary>
-    internal static List<StateSave> GetDefaultStatesBaseFirst(ElementSave element)
+    /// <summary>The elements <paramref name="element"/> inherits from, most base first, then itself.</summary>
+    /// <param name="shownAs">Gives the version of an element to read in its place, such as the one before an edit.</param>
+    internal static List<ElementSave> GetChainBaseFirst(ElementSave element, Func<ElementSave, ElementSave?>? shownAs = null)
     {
-        List<ElementSave> chain = new List<ElementSave>(ObjectFinder.Self.GetBaseElements(element));
-        chain.Remove(element);
+        List<ElementSave> chain = new List<ElementSave>();
+        HashSet<ElementSave> visited = new HashSet<ElementSave>();
+        ElementSave? current = element;
+        while (current != null && visited.Add(current))
+        {
+            ElementSave shown = shownAs?.Invoke(current) ?? current;
+            chain.Add(shown);
+            current = string.IsNullOrEmpty(shown.BaseType) ? null : ObjectFinder.Self.GetElementSave(shown.BaseType);
+        }
         chain.Reverse();
-        chain.Add(element);
-        return chain.Where(item => item.DefaultState != null).Select(item => item.DefaultState!).ToList();
+        return chain;
+    }
+
+    // An element lists the instances it inherits. One that is out of step with its base gets the missing ones first,
+    // as if it had been brought up to date.
+    private static IReadOnlyList<InstanceSave> GetInstances(List<ElementSave> chainBaseFirst)
+    {
+        List<InstanceSave> own = chainBaseFirst[chainBaseFirst.Count - 1].Instances;
+        if (chainBaseFirst.All(item => item.Instances.Count == 0 || item.Instances == own))
+        {
+            return own;
+        }
+        HashSet<string> names = new HashSet<string>(own.Select(instance => instance.Name));
+        List<InstanceSave> missing = chainBaseFirst.SelectMany(item => item.Instances).Where(instance => names.Add(instance.Name)).ToList();
+        return missing.Count == 0 ? own : missing.Concat(own).ToList();
     }
 
     // building holds the elements being computed further out, so a component that contains itself ends.
-    private static Dictionary<string, (string Parent, int Index)> Get(IReadOnlyList<InstanceSave> instances,
-        IEnumerable<StateSave> statesBaseFirst, HashSet<ElementSave> building)
+    private static Dictionary<string, (string Parent, int Index)> Get(List<ElementSave> chainBaseFirst,
+        StateSave? stateOnTop, HashSet<ElementSave> building)
     {
+        IReadOnlyList<InstanceSave> instances = GetInstances(chainBaseFirst);
+        List<StateSave> statesBaseFirst = chainBaseFirst.Where(item => item.DefaultState != null).Select(item => item.DefaultState!).ToList();
+        if (stateOnTop != null && !statesBaseFirst.Contains(stateOnTop))
+        {
+            statesBaseFirst.Add(stateOnTop);
+        }
+
         Dictionary<string, int> order = new Dictionary<string, int>();
         foreach (InstanceSave instance in instances)
         {
@@ -117,11 +146,12 @@ internal static class InstancePlaces
         }
         try
         {
+            List<ElementSave> chain = GetChainBaseFirst(element);
             string rest = isWholePath ? "" : path.Substring(first.Length + 1);
-            int inside = isWholePath ? 0 : CountOwnChildren(element.Instances, rest, building);
+            int inside = isWholePath ? 0 : CountOwnChildren(GetInstances(chain), rest, building);
             return inside < 0
                 ? -1
-                : inside + Get(element.Instances, GetDefaultStatesBaseFirst(element), building).Values.Count(place => place.Parent == rest);
+                : inside + Get(chain, stateOnTop: null, building).Values.Count(place => place.Parent == rest);
         }
         finally
         {
