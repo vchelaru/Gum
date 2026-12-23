@@ -175,7 +175,7 @@ public class BehaviorUndoStrategy
             return null;
         }
         BehaviorSave? match = reloaded.Behaviors.FirstOrDefault(behavior => behavior.Name == old.Name);
-        return match != null && FileManager.AreSaveObjectsEqual(CloneBehavior(old), CloneBehavior(match)) ? match : null;
+        return match != null && AreEqual(old, match) ? match : null;
     }
 
     /// <summary>
@@ -264,4 +264,8 @@ public class BehaviorUndoStrategy
 
         return parts.Count > 0 ? string.Join("\n    ", parts) : "Behavior change";
     }
+
+    /// <summary>Whether two behaviors hold the same contents, compared as <see cref="ElementUndoStrategy.AreEqual"/> does.</summary>
+    public static bool AreEqual(BehaviorSave first, BehaviorSave second) =>
+        FileManager.AreSaveObjectsEqual(CloneBehavior(first), CloneBehavior(second));
 }

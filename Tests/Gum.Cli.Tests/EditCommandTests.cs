@@ -651,6 +651,13 @@ public class EditCommandTests : BaseTestClass, IClassFixture<PreparedProjectFixt
     [InlineData("Label.MaxWidth", "100", "float?", "xsd:float", "100")]
     [InlineData("Label.MaxWidth", "null", "float?", null, null)]
     [InlineData("Label.MaxLettersToShow", "5", "int?", "xsd:int", "5")]
+    [InlineData("Stack.WidthUnits", "\"RelativeToChildren\"", "DimensionUnitType", "xsd:int", "4")]
+    [InlineData("Stack.XUnits", "\"PixelsFromCenterX\"", "PositionUnitType", "xsd:int", "6")]
+    [InlineData("Stack.XOrigin", "\"Center\"", "HorizontalAlignment", "xsd:int", "1")]
+    [InlineData("Stack.YOrigin", "\"Bottom\"", "VerticalAlignment", "xsd:int", "2")]
+    [InlineData("Label.HorizontalAlignment", "\"Right\"", "HorizontalAlignment", "xsd:int", "2")]
+    [InlineData("Pic.TextureAddress", "\"Custom\"", "TextureAddress", "xsd:int", "1")]
+    [InlineData("Stack.Visible", "false", "bool", "xsd:boolean", "false")]
     public void Edit_SetVariable_StoresTheValueAsTheToolDoes(string name, string jsonValue, string expectedType,
         string? expectedXsiType, string? expectedText)
     {
@@ -659,7 +666,8 @@ public class EditCommandTests : BaseTestClass, IClassFixture<PreparedProjectFixt
             { "version": 1, "operations": [
               { "op": "addComponent", "name": "Hud" },
               { "op": "addInstance", "element": "Hud", "name": "Stack", "type": "Container" },
-              { "op": "addInstance", "element": "Hud", "name": "Label", "type": "Text" }
+              { "op": "addInstance", "element": "Hud", "name": "Label", "type": "Text" },
+              { "op": "addInstance", "element": "Hud", "name": "Pic", "type": "Sprite" }
             ] }
             """);
         CliTestHelper.Run("edit", projectPath, setup).ExitCode.ShouldBe(0);
@@ -995,6 +1003,30 @@ public class EditCommandTests : BaseTestClass, IClassFixture<PreparedProjectFixt
         project.Components.Single(item => item.Name == "C").DefaultState.GetValue(categoryName + "State").ShouldBe("Keyboard");
         project.Components.Single(item => item.Name == "Derived").DefaultState.GetValue(categoryName + "State").ShouldBe("Keyboard");
         project.Screens.Single().DefaultState.GetValue("CInstance." + categoryName + "State").ShouldBe("Keyboard");
+    }
+
+    [Fact]
+    public void Edit_SetCategoryStateOnInstance_StoresItTypedByTheCategory()
+    {
+        string projectPath = CreateEmptyProject();
+        string operations = WriteOperations("""
+            { "version": 1, "operations": [
+              { "op": "addComponent", "name": "C" },
+              { "op": "addCategory", "element": "C", "name": "Size" },
+              { "op": "addState", "element": "C", "category": "Size", "name": "Big" },
+              { "op": "addScreen", "name": "Game" },
+              { "op": "addInstance", "element": "Game", "name": "CInstance", "type": "C" },
+              { "op": "setVariable", "element": "Game", "name": "CInstance.SizeState", "value": "Big" }
+            ] }
+            """);
+
+        CliTestHelper result = CliTestHelper.Run("edit", projectPath, operations);
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        XElement variable = XDocument.Load(Path.Combine(Path.GetDirectoryName(projectPath)!, "Screens", "Game.gusx"))
+            .Descendants("Variable").Single(item => (string?)item.Attribute("Name") == "CInstance.SizeState");
+        ((string?)variable.Attribute("Type")).ShouldBe("Size");
+        variable.Element("Value")!.Value.ShouldBe("Big");
     }
 
     [Fact]
