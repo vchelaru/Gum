@@ -8,10 +8,9 @@ namespace Gum.Managers;
 
 /// <summary>
 /// The sibling lists of every instance in one element: the one source of the order the tree shows and the reorder
-/// commands move through. In an element that inherits instances it is the order the canvas draws them in
-/// (<see cref="InstancePlaces"/>), which the list does not always give: each level's children of a parent are drawn after
-/// the ones its bases put there. An element that inherits none has its list order. Each instance's Parent is read once for
-/// the whole element.
+/// commands move through. It is the order the canvas draws them in (<see cref="InstancePlaces"/>), which the list does not
+/// always give: each level's children of a parent are drawn after the ones its bases put there, and children of a part of
+/// their parent (<c>Host.Other</c>) where that part is. Each instance's Parent is read once for the whole element.
 /// </summary>
 internal sealed class InstanceSiblingGroups
 {
@@ -48,19 +47,8 @@ internal sealed class InstanceSiblingGroups
             _groupOf[instance] = group;
         }
 
-        List<ElementSave> chain = InstancePlaces.GetChainBaseFirst(element);
-        IsDrawnOrder = chain.Take(chain.Count - 1).Any(item => item.Instances.Count > 0);
-        if (IsDrawnOrder)
-        {
-            SortAsDrawn(chain);
-        }
+        SortAsDrawn(InstancePlaces.GetChainBaseFirst(element));
     }
-
-    /// <summary>
-    /// Whether the lists are in drawn order rather than list order, so moving an instance in the element's list does not
-    /// always move it here.
-    /// </summary>
-    public bool IsDrawnOrder { get; }
 
     /// <summary>
     /// Every instance of the element: its list, with the places each sibling list has in it filled in that list's order.

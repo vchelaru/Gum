@@ -12,8 +12,8 @@ using Xunit;
 namespace MonoGameGum.Tests.DataTypes;
 
 /// <summary>
-/// The sibling order the tree, the reorder commands and <c>gumcli edit</c> share is the drawn order in an element
-/// that inherits instances, and the list order in one that does not (#9615).
+/// The sibling order the tree, the reorder commands and <c>gumcli edit</c> share is the drawn order in every
+/// element (#9615).
 /// </summary>
 public class DrawnSiblingOrderTests : BaseTestClass
 {
@@ -92,7 +92,7 @@ public class DrawnSiblingOrderTests : BaseTestClass
         ComponentSave derived = Add(new ComponentSave { Name = "PageDerived" }, page);
         SetParent(derived, "InUnder", "Host.Under");
 
-        Siblings(page, "InHost").ShouldBe("InHost InOther");
+        Siblings(page, "InHost").ShouldBe("InOther InHost");
         Siblings(derived, "InHost").ShouldBe("InUnder InOther InHost");
     }
 
@@ -112,7 +112,7 @@ public class DrawnSiblingOrderTests : BaseTestClass
     }
 
     [Fact]
-    public void Siblings_InAnElementThatInheritsNone_KeepTheListOrder()
+    public void Siblings_InAnElementThatInheritsNone_AreInDrawnOrder_WhichIsTheListOrderWithinOnePart()
     {
         ComponentSave holder = Add(new ComponentSave { Name = "Holder" });
         AddInstance(holder, "Other");
@@ -120,10 +120,11 @@ public class DrawnSiblingOrderTests : BaseTestClass
         AddInstance(page, "Second", parent: "Host");
         AddInstance(page, "Host", "Holder");
         AddInstance(page, "InOther", parent: "Host.Other");
+        AddInstance(page, "Third", parent: "Host");
         AddInstance(page, "Tail");
         AddInstance(page, "Lost", parent: "Nothing");
 
-        Siblings(page, "Second").ShouldBe("Second InOther");
+        Siblings(page, "Second").ShouldBe("InOther Second Third");
         Siblings(page, "Tail").ShouldBe("Host Tail Lost");
     }
 
@@ -143,7 +144,7 @@ public class DrawnSiblingOrderTests : BaseTestClass
         int unlikeTheListCount = 0;
         for (int i = 0; i < SweepScale.Cases(400); i++)
         {
-            foreach (ElementSave element in AddRandomElements(random, "P" + i, movesInherited: i % 2 == 0).Skip(1))
+            foreach (ElementSave element in AddRandomElements(random, "P" + i, movesInherited: i % 2 == 0))
             {
                 comparedCount++;
                 List<GraphicalUiElement> drawn = new List<GraphicalUiElement>();

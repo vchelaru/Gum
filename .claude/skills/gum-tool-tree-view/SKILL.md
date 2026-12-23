@@ -70,10 +70,10 @@ headless `TreeNodeImageLogic`) to a pack URI plus a theme color key; `TreeNodeIc
 `ElementSave`/`BehaviorSave`; instance nodes an `InstanceSave`.
 
 Siblings are listed in `InstanceSiblingGroups` order (`GumCommon/Runtime/`), which `GetSiblingsIncludingThis`, the reorder
-commands, a tree drag and `gumcli edit` share. In an element that inherits instances it is the drawn order, which
-`element.Instances` alone does not give (a level's own children of a parent draw after the inherited ones); in any other
-element it is list order. Reorder through `IInstanceMover`,
-which refuses an order no list can give, never by moving in `element.Instances` directly.
+commands, a tree drag and `gumcli edit` share. It is the drawn order, which
+`element.Instances` alone does not give: a level's own children of a parent draw after the inherited ones, and children of
+`Host.Part` draw where that part is. Reorder through `IInstanceMover`,
+which refuses an order no list can give (and advises a change only after trying it), never by moving in `element.Instances` directly.
 
 `MainTreeViewPlugin.HandleElementImported` requests a refresh through a `RefreshCoalescer` rather than
 calling `RefreshUi()` directly, so importing N elements in one batch (Forms theme, `.gumx` import)

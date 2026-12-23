@@ -4,16 +4,13 @@ using Gum.DataTypes;
 using Gum.Managers;
 using Gum.ProjectServices.Editing;
 using Gum.Wireframe;
-using GumRuntime;
 using Microsoft.Extensions.DependencyInjection;
-using RenderingLibrary;
-using RenderingLibrary.Graphics;
 using Shouldly;
 
 namespace Gum.Avalonia.Tests.EndToEnd;
 
 /// <summary>
-/// #9615: in a component that inherits instances, the tree lists the drawn order, and Alt+Up/Down and a
+/// #9615: the tree lists the drawn order, and Alt+Up/Down and a
 /// tree drag move past the neighbor the tree shows or are refused.
 /// </summary>
 [Trait("Category", "EndToEnd")]
@@ -48,23 +45,8 @@ public class DrawnOrderScenarioTests
     private static void ShouldShowTheDrawnOrder(ProjectTreeHarness tree, ElementSave element, string expected)
     {
         Shown(tree, element).ShouldBe(expected);
-        GraphicalUiElement built = BuildAsTheCanvasDoes(element);
+        GraphicalUiElement built = ProjectOracles.BuildAsTheCanvasDoes(element);
         string.Join(" ", built.Children.Select(child => child.Name)).ShouldBe(expected, "the canvas");
-    }
-
-    // The runtime the canvas and a game build the element with, over renderables that draw nothing.
-    private static GraphicalUiElement BuildAsTheCanvasDoes(ElementSave element)
-    {
-        Func<string, ISystemManagers, IRenderable?>? previous = ElementSaveExtensions.CustomCreateGraphicalComponentFunc;
-        ElementSaveExtensions.CustomCreateGraphicalComponentFunc = (_, _) => new InvisibleRenderable();
-        try
-        {
-            return element.ToGraphicalUiElement(systemManagers: null!, addToManagers: false);
-        }
-        finally
-        {
-            ElementSaveExtensions.CustomCreateGraphicalComponentFunc = previous;
-        }
     }
 
     private static void PressUp(ProjectTreeHarness tree) => tree.Press(Key.Up, PhysicalKey.ArrowUp, RawInputModifiers.Alt);
@@ -200,6 +182,86 @@ public class DrawnOrderScenarioTests
         tree.SnapshotFiles().ShouldMatch(dropped, "redo should save the drop again");
     }
 
+    [AvaloniaTheory]
+    [InlineData("chip")]
+    [InlineData("instance")]
+    public void DroppingSomethingNew_AtAPlaceTheListCannotGive_AddsItLast_AndSaysWhy_AsOneUndoStep(string dropped)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave other = tree.Project.AddComponent("Other");
+        tree.Project.AddInstance(other, "Sprite0", "Sprite");
+        ComponentSave bigCard = BuildCards(tree);
+        tree.NodeFor(other).IsExpanded = true;
+        tree.Click(tree.NodeFor(bigCard));
+        ProjectFileSnapshot start = tree.SnapshotFiles();
+        MainOutputViewModel output = TestAppBuilder.Services.GetRequiredService<MainOutputViewModel>();
+        output.ClearOutputCommand.Execute(null);
+        List<string> namesBefore = bigCard.Instances.Select(item => item.Name).ToList();
+
+        void DropAt(string target, double fraction)
+        {
+            GumTreeNode node = tree.NodeFor(bigCard.GetInstance(target)!);
+            if (dropped == "chip")
+            {
+                tree.DropChipOn(ProjectTreeHarness.StandardChipData("Sprite"), node, fraction);
+            }
+            else
+            {
+                tree.Drag(tree.NodeFor(other.GetInstance("Sprite0")!), node, fraction);
+            }
+        }
+        DropAt("Label", 0.1);
+
+        string added = bigCard.Instances.Select(item => item.Name).Except(namesBefore).Single();
+        output.OutputText.ShouldContain($"\"{added}\" cannot be moved behind \"More\"");
+        output.OutputText.ShouldContain($"define \"{added}\" in \"Card\" with Parent \"Box\" instead.");
+        tree.ChildTexts(tree.NodeFor(bigCard.GetInstance("Box")!)).ShouldBe(new[] { "Label", "More", added, "Own" });
+        ShouldShowTheDrawnOrderEverywhere(tree, bigCard, "Box");
+        tree.Undo();
+        tree.SnapshotFiles().ShouldMatch(start, "one undo should restore the files");
+
+        // A place the list can give says nothing.
+        output.ClearOutputCommand.Execute(null);
+        DropAt("Own", 0.1);
+        output.OutputText.ShouldNotContain("cannot be moved");
+        tree.ChildTexts(tree.NodeFor(bigCard.GetInstance("Box")!)).Last().ShouldBe("Own");
+        ShouldShowTheDrawnOrderEverywhere(tree, bigCard, "Box");
+    }
+
+    [AvaloniaFact]
+    public void InAComponentThatInheritsNothing_ChildrenOfAPartAreShownWhereItIsDrawn_AndMovesFollow()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave holder = tree.Project.AddComponent("Holder");
+        tree.Project.AddInstance(holder, "Other", "Container");
+        ComponentSave page = tree.Project.AddComponent("Page");
+        tree.Project.AddInstance(page, "Host", "Holder");
+        foreach (string name in new[] { "A", "B", "C" })
+        {
+            tree.Project.AddInstance(page, name, "Rectangle");
+            page.DefaultState!.SetValue(name + ".Parent", name == "B" ? "Host.Other" : "Host", "string");
+        }
+        tree.SaveAll();
+        tree.TreeManager.RefreshUi();
+        tree.NodeFor(page).IsExpanded = true;
+        GumTreeNode host = tree.NodeFor(page.GetInstance("Host")!);
+        host.IsExpanded = true;
+        tree.ChildTexts(host).ShouldBe(new[] { "B", "A", "C" });
+        GraphicalUiElement built = ProjectOracles.BuildAsTheCanvasDoes(page).GetGraphicalUiElementByName("Host")!;
+        built.Children.Select(child => child.Name).ShouldBe(new[] { "Other", "A", "C" });
+        tree.Click(tree.NodeFor(holder));
+
+        tree.Click(tree.NodeFor(page.GetInstance("C")!));
+        PressUp(tree);
+        tree.ChildTexts(host).ShouldBe(new[] { "B", "C", "A" });
+        ProjectFileSnapshot moved = tree.SnapshotFiles();
+        PressUp(tree);
+        tree.SnapshotFiles().ShouldMatch(moved, "C cannot go behind what is inside Other");
+        tree.OutputWritten.ShouldContain("Their Parents are \"Host\" and \"Host.Other\"");
+        tree.Drag(tree.NodeFor(page.GetInstance("A")!), tree.NodeFor(page.GetInstance("C")!), 0.1);
+        tree.ChildTexts(host).ShouldBe(new[] { "B", "A", "C" });
+    }
+
     // The list has Own first, but it is drawn, and shown, last.
     [AvaloniaFact]
     public void DraggingTwoInstances_KeepsTheOrderTheTreeShows()
@@ -252,7 +314,7 @@ public class DrawnOrderScenarioTests
 
     private static void ShouldShowTheDrawnOrderEverywhere(ProjectTreeHarness tree, ComponentSave derived, params string[] parents)
     {
-        GraphicalUiElement built = BuildAsTheCanvasDoes(derived);
+        GraphicalUiElement built = ProjectOracles.BuildAsTheCanvasDoes(derived);
         Shown(tree, derived).ShouldBe(string.Join(" ", built.Children.Select(child => child.Name)));
         foreach (string parent in parents)
         {

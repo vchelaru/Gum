@@ -1,4 +1,5 @@
 using Gum.DataTypes;
+using Gum.ProjectServices.Editing;
 using System;
 
 namespace Gum.Plugins.InternalPlugins.TreeView;
@@ -47,6 +48,14 @@ public abstract record DropPosition
 
     /// <summary>Insert immediately after the given existing sibling in the flat list.</summary>
     public sealed record AfterSibling(InstanceSave Sibling) : DropPosition;
+
+    /// <summary>The move that puts an instance beside the sibling this position names, or null when it names none.</summary>
+    public (ReorderPlacement Placement, InstanceSave Anchor)? GetPlacement() => this switch
+    {
+        BeforeSibling before => (ReorderPlacement.Before, before.Sibling),
+        AfterSibling after => (ReorderPlacement.After, after.Sibling),
+        _ => null,
+    };
 
     /// <summary>
     /// The index in <paramref name="element"/>'s flat instance list this position names, or null

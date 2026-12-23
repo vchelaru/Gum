@@ -1918,8 +1918,7 @@ public static class InstanceExtensionMethods
     }
 
     /// <summary>
-    /// The instances sharing <paramref name="thisInstance"/>'s parent, itself included, in the element's order. An
-    /// element that inherits instances has them in the order they are drawn.
+    /// The instances sharing <paramref name="thisInstance"/>'s parent, itself included, in the order they are drawn.
     /// </summary>
     public static List<InstanceSave> GetSiblingsIncludingThis(this InstanceSave thisInstance)
     {

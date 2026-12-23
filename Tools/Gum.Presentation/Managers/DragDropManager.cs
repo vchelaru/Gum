@@ -407,6 +407,10 @@ public class DragDropManager : IDragDropManager
 
                     _reorderLogic.RefreshInResponseToReorder(firstInstance);
                 }
+                if (firstInstance != null)
+                {
+                    _reorderLogic.PlaceAddedInstance(firstInstance, dropTarget?.Position);
+                }
 
                 _selectedState.SelectedInstances = newInstances;
             }
@@ -490,9 +494,8 @@ public class DragDropManager : IDragDropManager
             return;
         }
 
-        // The flat list does not decide every order there, so the reorder commands' move finds the place or refuses it.
-        bool isPlacedByMove = dropTarget.Position is DropPosition.BeforeSibling or DropPosition.AfterSibling
-            && new InstanceSiblingGroups(targetElementSave).IsDrawnOrder;
+        // The flat list does not decide every order, so the reorder commands' move finds the place or refuses it.
+        bool isPlacedByMove = dropTarget.Position is DropPosition.BeforeSibling or DropPosition.AfterSibling;
         bool keepsParent = ParentVariableAlreadyMatches(targetElementSave, dragDroppedInstance, parentName);
         if (isPlacedByMove && keepsParent && !ReorderBesideSibling(dragDroppedInstance, dropTarget.Position))
         {
@@ -592,17 +595,9 @@ public class DragDropManager : IDragDropManager
     }
 
     // Dropping an instance beside itself, or into the parent it already has, changes nothing. False when refused.
-    private bool ReorderBesideSibling(InstanceSave instance, DropPosition position)
-    {
-        (ReorderPlacement Placement, InstanceSave Anchor)? move = position switch
-        {
-            DropPosition.BeforeSibling before => (ReorderPlacement.Before, before.Sibling),
-            DropPosition.AfterSibling after => (ReorderPlacement.After, after.Sibling),
-            _ => null,
-        };
-        return move is not { } target || target.Anchor == instance
+    private bool ReorderBesideSibling(InstanceSave instance, DropPosition position) =>
+        position.GetPlacement() is not { } target || target.Anchor == instance
             || _reorderLogic.MoveInstance(instance, target.Placement, target.Anchor);
-    }
 
     /// <summary>
     /// Whether <paramref name="instance"/> sits under <paramref name="parent"/>, in any of its slots, or at the
@@ -644,16 +639,6 @@ public class DragDropManager : IDragDropManager
                     : element.Instances.IndexOf(dropTarget.ParentInstance) + 1;
             case DropPosition.InsertAt insertAt:
                 return Math.Clamp(insertAt.Index, 0, element.Instances.Count);
-            case DropPosition.BeforeSibling before:
-            {
-                int idx = element.Instances.IndexOf(before.Sibling);
-                return idx < 0 ? element.Instances.Count : idx;
-            }
-            case DropPosition.AfterSibling after:
-            {
-                int idx = element.Instances.IndexOf(after.Sibling);
-                return idx < 0 ? element.Instances.Count : idx + 1;
-            }
             default:
                 return element.Instances.Count;
         }

@@ -4,6 +4,7 @@ using Gum.DataTypes.Behaviors;
 using Gum.Diagnostics;
 using Gum.Managers;
 using Gum.Plugins;
+using Gum.Plugins.InternalPlugins.TreeView;
 using Gum.ProjectServices.Editing;
 using Gum.Services;
 using Gum.ToolStates;
@@ -142,6 +143,21 @@ public class ReorderLogic : IReorderLogic
 
         NotifyInstanceReordered(instance, orderBefore);
         return true;
+    }
+
+    /// <inheritdoc/>
+    public void PlaceAddedInstance(InstanceSave instance, DropPosition? position)
+    {
+        if (position?.GetPlacement() is not { } target)
+        {
+            return;
+        }
+        List<InstanceSave> siblings = instance.GetSiblingsIncludingThis();
+        int distance = target.Placement == ReorderPlacement.Before ? 1 : -1;
+        if (siblings.IndexOf(instance) + distance != siblings.IndexOf(target.Anchor))
+        {
+            MoveInstance(instance, target.Placement, target.Anchor);
+        }
     }
 
     /// <inheritdoc/>

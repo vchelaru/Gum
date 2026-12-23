@@ -1,4 +1,5 @@
 using Gum.DataTypes;
+using Gum.Plugins.InternalPlugins.TreeView;
 using Gum.ProjectServices.Editing;
 using System.Collections.Generic;
 
@@ -21,6 +22,14 @@ public interface IReorderLogic
     /// <param name="anchor">The other instance <paramref name="placement"/> refers to, if it refers to one.</param>
     /// <returns>False when the move was refused because the canvas could not follow it; Output says why.</returns>
     bool MoveInstance(InstanceSave instance, ReorderPlacement placement, InstanceSave? anchor);
+
+    /// <summary>
+    /// Moves an instance a drop just added to the sibling it was dropped beside, when its place in the list does not draw
+    /// it there. If the canvas cannot draw it there it stays, and Output says why. The caller holds the undo lock.
+    /// </summary>
+    /// <param name="instance">The new instance, with its Parent set.</param>
+    /// <param name="position">Where it was dropped.</param>
+    void PlaceAddedInstance(InstanceSave instance, DropPosition? position);
 
     /// <summary>
     /// Refreshes, saves and notifies plugins after a newly added instance was put in its place.
