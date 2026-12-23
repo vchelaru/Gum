@@ -40,6 +40,36 @@ char id=66 x=0 y=0 width={s} height=13 xoffset=0 yoffset=4 xadvance={s} page=0 c
     }
 
     [Fact]
+    public void FontScaleBelowOne_AsksForTheSameFontSizeAsOne()
+    {
+        bool savedUse = TextRuntime.UseFontOversampling;
+        IInMemoryFontCreator? savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
+        try
+        {
+            TextRuntime.UseFontOversampling = true;
+            foreach (float zoom in new[] { 1f, 2f, 3f })
+            {
+                foreach (float fontScale in new[] { 0.25f, 0.4f, 0.5f, 0.75f, 0.9f, 0.99f })
+                {
+                    RoundingCreator creator = new();
+                    CustomSetPropertyOnRenderable.InMemoryFontCreator = creator;
+                    TextRuntime text = new() { FontSize = 20, FontScale = fontScale, Text = "AB" };
+                    creator.LastSize = 20;
+
+                    text.UpdateAutomaticFontOversampling(zoom).ShouldBe(zoom > 1);
+
+                    creator.LastSize.ShouldBe(20 * zoom, $"FontScale {fontScale} at zoom {zoom}");
+                }
+            }
+        }
+        finally
+        {
+            TextRuntime.UseFontOversampling = savedUse;
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = savedCreator;
+        }
+    }
+
+    [Fact]
     public void Sweep_DrawnAndMeasuredSize_Invariant_AndDisableReverts()
     {
         bool savedUse = TextRuntime.UseFontOversampling;

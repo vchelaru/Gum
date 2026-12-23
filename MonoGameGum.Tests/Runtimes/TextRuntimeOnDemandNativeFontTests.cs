@@ -36,7 +36,7 @@ public class TextRuntimeOnDemandNativeFontTests : BaseTestClass
             textRuntime.Font = "OnDemandStubA";
 
             BmfcSave created = creator.Created.Single(b => b.FontName == "OnDemandStubA");
-            BmfcSave.ParseCharRanges(created.Ranges).ShouldBe(new[] { (int)' ', '?', 'H', 'i' }, ignoreOrder: true);
+            BmfcSave.ParseCharRanges(created.Ranges).ShouldBe(new[] { (int)' ', '.', '?', 'H', 'i' }, ignoreOrder: true);
 
             textRuntime.Text = "Hiz€";
 
@@ -74,7 +74,7 @@ public class TextRuntimeOnDemandNativeFontTests : BaseTestClass
             textRuntime.RegenerateOversampledFont(2).ShouldBeTrue();
 
             BmfcSave oversampled = creator.Created.Single(b => b.FontName == "OnDemandStubC" && b.FontSize == 40);
-            BmfcSave.ParseCharRanges(oversampled.Ranges).ShouldBe(new[] { (int)' ', '?', 'H', 'i' }, ignoreOrder: true);
+            BmfcSave.ParseCharRanges(oversampled.Ranges).ShouldBe(new[] { (int)' ', '.', '?', 'H', 'i' }, ignoreOrder: true);
 
             textRuntime.Text = "Hiz€";
 

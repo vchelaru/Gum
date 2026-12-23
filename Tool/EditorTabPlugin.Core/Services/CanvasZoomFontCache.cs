@@ -503,24 +503,10 @@ internal sealed class CanvasZoomFontCache : IGlyphFontSource
 
     private static BmfcSave AtSize(TextFont textFont, float size, IEnumerable<char> characters)
     {
-        BmfcSave source = textFont.Source;
-        float ratio = size / textFont.Size;
-        return new BmfcSave
-        {
-            FontName = source.FontName,
-            FontFile = source.FontFile,
-            FontSize = size,
-            IsBold = source.IsBold,
-            IsItalic = source.IsItalic,
-            UseSmoothing = source.UseSmoothing,
-            OutlineThickness = source.OutlineThickness == 0 ? 0 : Math.Max(1, (int)MathF.Round(source.OutlineThickness * ratio)),
-            HasDropshadow = source.HasDropshadow,
-            DropshadowBlur = source.DropshadowBlur * ratio,
-            // A font needs a space, whether or not the text has one.
-            Ranges = string.Join(",", characters.Append(' ').Select(character => (int)character).Order()),
-            SpacingHorizontal = source.SpacingHorizontal,
-            SpacingVertical = source.SpacingVertical,
-        };
+        BmfcSave zoomed = textFont.Source.AtSize(size);
+        // A font needs a space, whether or not the text has one.
+        zoomed.Ranges = string.Join(",", characters.Append(' ').Select(character => (int)character).Order());
+        return zoomed;
     }
 
     private void UploadFinished()

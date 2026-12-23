@@ -8,6 +8,7 @@ using Gum.Wireframe;
 using Microsoft.Xna.Framework;
 using MonoGameGum.TestsCommon;
 using RenderingLibrary.Graphics;
+using RenderingLibrary.Graphics.Fonts;
 using Shouldly;
 using System;
 
@@ -735,6 +736,143 @@ public class GumServiceRedrawTests : BaseTestClass
         finally
         {
             Text.Customizations.Remove("Redraw9130Alloc");
+        }
+    }
+
+    [Theory]
+    [InlineData("on its own")]
+    [InlineData("in a render target")]
+    [InlineData("in a render target too big for Manual")]
+    public void IsRedrawNeeded_ShouldBeTrue_UntilASettledZoomHasItsFont(string where)
+    {
+        (float compensation, int draws) = ZoomAndDrawOnDemand((game, text) =>
+        {
+            if (where == "on its own")
+            {
+                game.A.Root.Children.Add(text);
+                return null;
+            }
+            ContainerRuntime container = AddRenderTarget(game, text, isManual: where.Contains("Manual"));
+            if (where.Contains("Manual"))
+            {
+                container.Width = 5000;
+            }
+            return null;
+        });
+
+        compensation.ShouldBe(0.5f);
+        // The zoom, the rebuild once it has settled, and the frame that sees the new font.
+        draws.ShouldBeLessThanOrEqualTo(3);
+    }
+
+    // The second step is drawn after the first one's wait is over, and so is the frame after it.
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeTrue_UntilTheLastZoomStepHasItsFont_OnSlowFrames()
+    {
+        (float compensation, int draws) = ZoomAndDrawOnDemand((game, text) =>
+        {
+            game.A.Root.Children.Add(text);
+            return () => game.A.SystemManagers.Renderer.Camera.Zoom = 4;
+        }, frameMilliseconds: 300);
+
+        compensation.ShouldBe(0.25f);
+        draws.ShouldBeLessThanOrEqualTo(4);
+    }
+
+    // The game redraws a Manual container, so a text baked in one never asks for a draw.
+    [Theory]
+    [InlineData("plain", 100)]
+    [InlineData("refreshed while waiting", 100)]
+    [InlineData("nested", 100)]
+    [InlineData("sprite source", 100)]
+    [InlineData("plain", 300)]
+    [InlineData("nested", 300)]
+    [InlineData("sprite source", 300)]
+    public void IsRedrawNeeded_ShouldBeFalse_AfterAZoomedTextIsBakedInAManualContainer(string variant, int frameMilliseconds)
+    {
+        (float compensation, int draws) = ZoomAndDrawOnDemand((game, text) =>
+        {
+            ContainerRuntime container = AddRenderTarget(game, text, isManual: true);
+            if (variant == "nested")
+            {
+                container.Children.Clear();
+                ContainerRuntime inner = AddRenderTarget(game, text, isManual: false);
+                container.Children.Add(inner);
+            }
+            else if (variant == "sprite source")
+            {
+                container.Visible = false;
+                game.A.Root.Children.Add(new SpriteRuntime { RenderTargetTextureSource = container });
+            }
+            return variant == "refreshed while waiting" ? container.RefreshRenderTarget : null;
+        }, frameMilliseconds);
+
+        compensation.ShouldBe(1f);
+        draws.ShouldBe(variant == "refreshed while waiting" ? 2 : 1);
+    }
+
+    private static ContainerRuntime AddRenderTarget(RedrawGame game, TextRuntime text, bool isManual)
+    {
+        ContainerRuntime container = new()
+        {
+            Width = 100,
+            Height = 50,
+            WidthUnits = Gum.DataTypes.DimensionUnitType.Absolute,
+            HeightUnits = Gum.DataTypes.DimensionUnitType.Absolute,
+            IsRenderTarget = true,
+            RenderTargetRefreshMode = isManual ? RenderTargetRefreshMode.Manual : RenderTargetRefreshMode.EveryFrame,
+        };
+        container.Children.Add(text);
+        game.A.Root.Children.Add(container);
+        return container;
+    }
+
+    /// <summary>
+    /// Zooms to 200% and runs 20 frames of a game that draws only when IsRedrawNeeded says so, which has to end idle.
+    /// The function <paramref name="add"/> returns, if any, runs one frame after the zoom.
+    /// </summary>
+    private static (float Compensation, int Draws) ZoomAndDrawOnDemand(Func<RedrawGame, TextRuntime, Action?> add, int frameMilliseconds = 100)
+    {
+        Func<DateTime> savedClock = TextRuntime.OversamplingClock;
+        IInMemoryFontCreator? savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
+        DateTime now = new(2026, 1, 1);
+        try
+        {
+            TextRuntime.OversamplingClock = () => now;
+            TextRuntime.UseFontOversampling = true;
+            using RedrawGame game = new RedrawGame(serviceCount: 1);
+            game.RunOneFrame();
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = new KernSmith.Gum.KernSmithFontCreator(game.GraphicsDevice);
+            RenderingLibrary.IGumService.Default = game.A;
+            TextRuntime text = new() { Font = "Arial", FontSize = 20, Text = "abc" };
+            Action? runWhileWaiting = add(game, text);
+            game.Settle(game.A);
+            game.Settle(game.A);
+
+            game.A.SystemManagers.Renderer.Camera.Zoom = 2;
+            int draws = 0;
+            for (int frame = 0; frame < 20; frame++)
+            {
+                if (frame == 1)
+                {
+                    runWhileWaiting?.Invoke();
+                }
+                if (game.A.IsRedrawNeeded)
+                {
+                    game.A.Draw();
+                    draws++;
+                }
+                now = now.AddMilliseconds(frameMilliseconds);
+            }
+
+            game.A.IsRedrawNeeded.ShouldBeFalse();
+            return (((Text)text.RenderableComponent!).OversampleCompensationScale, draws);
+        }
+        finally
+        {
+            TextRuntime.OversamplingClock = savedClock;
+            TextRuntime.UseFontOversamplingFromCode = null;
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = savedCreator;
         }
     }
 

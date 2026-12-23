@@ -26,7 +26,7 @@ You need two things:
 TextRuntime.UseFontOversampling = true;
 ```
 
-**Build them ahead of time (MonoGame/KNI/FNA).** With no creator set, or when the creator cannot build the font, Gum looks for the larger size in your project's `FontCache` folder, using the same file name any font of that size has. A text with `FontSize` 12 that is drawn at 2x needs `Font24...fnt`, and at 3x it needs `Font36...fnt`. No code is needed beyond the flag.
+**Build them ahead of time (MonoGame/KNI/FNA).** With no creator set, or when the creator cannot build the font, Gum looks for the larger size in your project's `FontCache` folder, using the same file name any font of that size has. A text with `FontSize` 12 that is drawn at 2x needs `Font24...fnt`, and at 3x it needs `Font36...fnt`. The outline, the shadow blur and the size of a `[FontSize]` run are multiplied by the zoom too, so at 2x an outline of 1 and a blur of 2 need `Font24..._o2_ds4.fnt`. No code is needed beyond the flag.
 
 ```csharp
 // Initialize
@@ -50,6 +50,8 @@ After that it runs on its own. Each frame, every text you can see checks the zoo
 {% hint style="info" %}
 **As of January 2027:** oversampling waits for the zoom to stop changing before it builds a font. Before this, it built a new font on every frame of a zoom. Available in January 2027, or now if building Gum from source.
 {% endhint %}
+
+Two kinds of text keep their normal font: text with a custom `.fnt` file, which exists at one size only, and text with no `Font`.
 
 The layer matters here. A layer with `LayerCameraSettings.IsInScreenSpace = true`, which is how most HUDs are set up, keeps its own `Zoom` (1 by default) no matter where the camera goes. Text on that layer never builds a new font, which is right, because it never looks zoomed. Only text on a layer that follows the camera zoom is oversampled. See [Layer, LayerCameraSettings](../gum-code-reference/layer.md#layercamerasettings).
 
