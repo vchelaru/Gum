@@ -267,10 +267,10 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     internal bool HasNewFontRuns;
 
     /// <summary>
-    /// Whether the owning <c>TextRuntime</c> waits for the zoom to hold still before it makes the oversampled font. It
-    /// is only checked while drawing, so a game that draws on demand has to keep drawing until then.
+    /// While the owning <c>TextRuntime</c> waits for the zoom to hold still, when a draw will make the oversampled font.
+    /// A game that draws on demand has to draw once then.
     /// </summary>
-    internal bool IsWaitingForZoomToSettle;
+    internal System.DateTime? ZoomSettlesAt;
 
     Action? _layoutInputChanged;
     Action? ILayoutInputRenderable.LayoutInputChanged { get => _layoutInputChanged; set => _layoutInputChanged = value; }
@@ -2898,7 +2898,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
         newInstance.mNeedsBitmapFontRefresh = true;
         // These call back into the source's runtime; the clone's runtime wires its own.
         newInstance.OnPreRender = null;
-        newInstance.IsWaitingForZoomToSettle = false;
+        newInstance.ZoomSettlesAt = null;
         newInstance.OnGlyphGrowthCheck = null;
         newInstance._layoutInputChanged = null;
         newInstance.UpdatePreRenderDimensions();

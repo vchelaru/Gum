@@ -1223,7 +1223,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     internal bool UpdateAutomaticFontOversampling(float effectiveZoom)
     {
 #if XNALIKE
-        ContainedText.IsWaitingForZoomToSettle = false;
+        ContainedText.ZoomSettlesAt = null;
 #endif
         if (!CanOversample)
         {
@@ -1264,7 +1264,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         if (!_isFontChangeRebuildPending && now - _automaticOversamplingZoomChangedAt < OversamplingSettleDelay)
         {
 #if XNALIKE
-            ContainedText.IsWaitingForZoomToSettle = true;
+            ContainedText.ZoomSettlesAt = _automaticOversamplingZoomChangedAt + OversamplingSettleDelay;
 #endif
             return false;
         }

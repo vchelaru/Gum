@@ -739,8 +739,82 @@ public class GumServiceRedrawTests : BaseTestClass
         }
     }
 
-    [Fact]
-    public void IsRedrawNeeded_ShouldBeTrue_UntilASettledZoomHasItsFont()
+    [Theory]
+    [InlineData("on its own")]
+    [InlineData("in a render target")]
+    [InlineData("in a render target too big for Manual")]
+    public void IsRedrawNeeded_ShouldBeTrue_UntilASettledZoomHasItsFont(string where)
+    {
+        (float compensation, int draws) = ZoomAndDrawOnDemand((game, text) =>
+        {
+            if (where == "on its own")
+            {
+                game.A.Root.Children.Add(text);
+                return null;
+            }
+            ContainerRuntime container = AddRenderTarget(game, text, isManual: where.Contains("Manual"));
+            if (where.Contains("Manual"))
+            {
+                container.Width = 5000;
+            }
+            return null;
+        });
+
+        compensation.ShouldBe(0.5f);
+        // The zoom, the rebuild once it has settled, and the frame that sees the new font.
+        draws.ShouldBeLessThanOrEqualTo(3);
+    }
+
+    // The game redraws a Manual container, so a text baked in one never asks for a draw.
+    [Theory]
+    [InlineData("plain")]
+    [InlineData("refreshed while waiting")]
+    [InlineData("nested")]
+    [InlineData("sprite source")]
+    public void IsRedrawNeeded_ShouldBeFalse_AfterAZoomedTextIsBakedInAManualContainer(string variant)
+    {
+        (float compensation, int draws) = ZoomAndDrawOnDemand((game, text) =>
+        {
+            ContainerRuntime container = AddRenderTarget(game, text, isManual: true);
+            if (variant == "nested")
+            {
+                container.Children.Clear();
+                ContainerRuntime inner = AddRenderTarget(game, text, isManual: false);
+                container.Children.Add(inner);
+            }
+            else if (variant == "sprite source")
+            {
+                container.Visible = false;
+                game.A.Root.Children.Add(new SpriteRuntime { RenderTargetTextureSource = container });
+            }
+            return variant == "refreshed while waiting" ? container.RefreshRenderTarget : null;
+        });
+
+        compensation.ShouldBe(1f);
+        draws.ShouldBe(variant == "refreshed while waiting" ? 2 : 1);
+    }
+
+    private static ContainerRuntime AddRenderTarget(RedrawGame game, TextRuntime text, bool isManual)
+    {
+        ContainerRuntime container = new()
+        {
+            Width = 100,
+            Height = 50,
+            WidthUnits = Gum.DataTypes.DimensionUnitType.Absolute,
+            HeightUnits = Gum.DataTypes.DimensionUnitType.Absolute,
+            IsRenderTarget = true,
+            RenderTargetRefreshMode = isManual ? RenderTargetRefreshMode.Manual : RenderTargetRefreshMode.EveryFrame,
+        };
+        container.Children.Add(text);
+        game.A.Root.Children.Add(container);
+        return container;
+    }
+
+    /// <summary>
+    /// Zooms to 200% and runs two seconds of a game that draws only when IsRedrawNeeded says so, which has to end idle.
+    /// The function <paramref name="add"/> returns, if any, runs 100 ms after the zoom.
+    /// </summary>
+    private static (float Compensation, int Draws) ZoomAndDrawOnDemand(Func<RedrawGame, TextRuntime, Action?> add)
     {
         Func<DateTime> savedClock = TextRuntime.OversamplingClock;
         IInMemoryFontCreator? savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
@@ -754,15 +828,18 @@ public class GumServiceRedrawTests : BaseTestClass
             CustomSetPropertyOnRenderable.InMemoryFontCreator = new KernSmith.Gum.KernSmithFontCreator(game.GraphicsDevice);
             RenderingLibrary.IGumService.Default = game.A;
             TextRuntime text = new() { Font = "Arial", FontSize = 20, Text = "abc" };
-            game.A.Root.Children.Add(text);
+            Action? runWhileWaiting = add(game, text);
             game.Settle(game.A);
-            Text renderable = (Text)text.RenderableComponent;
+            game.Settle(game.A);
 
             game.A.SystemManagers.Renderer.Camera.Zoom = 2;
-            // A game that draws on demand, at 100 ms a frame.
             int draws = 0;
             for (int frame = 0; frame < 20; frame++)
             {
+                if (frame == 1)
+                {
+                    runWhileWaiting?.Invoke();
+                }
                 if (game.A.IsRedrawNeeded)
                 {
                     game.A.Draw();
@@ -771,10 +848,8 @@ public class GumServiceRedrawTests : BaseTestClass
                 now = now.AddMilliseconds(100);
             }
 
-            renderable.OversampleCompensationScale.ShouldBe(0.5f);
-            // The zoom, two waiting frames, the rebuild and the frame that sees the new font.
-            draws.ShouldBeLessThanOrEqualTo(5);
             game.A.IsRedrawNeeded.ShouldBeFalse();
+            return (((Text)text.RenderableComponent).OversampleCompensationScale, draws);
         }
         finally
         {
