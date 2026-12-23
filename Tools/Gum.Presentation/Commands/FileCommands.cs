@@ -260,10 +260,21 @@ public class FileCommands : IFileCommands
             _deferredAutoSaves = null;
             foreach (IInstanceContainer container in pending)
             {
-                TryAutoSaveObject(container);
+                if (!WasRemovedFromProject(container))
+                {
+                    TryAutoSaveObject(container);
+                }
             }
         });
     }
+
+    // Deleted during the batch: writing it would bring its file back.
+    private bool WasRemovedFromProject(IInstanceContainer container) => _projectState.GumProjectSave is { } project && container switch
+    {
+        ElementSave element => !project.AllElements.Contains(element),
+        BehaviorSave behavior => !project.Behaviors.Contains(behavior),
+        _ => false,
+    };
 
     private sealed class BatchScope : IDisposable
     {

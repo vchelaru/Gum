@@ -396,14 +396,11 @@ public class VariableReferenceCascade : IVariableReferenceCascade
             // variable, forceDefault: true) expansion, without depending on that Locator-touching, Gum-only file.
             var variableOnInstance = instanceElement.GetDefaultStateOrThrow().GetVariableRecursive(unqualifiedVariableName);
 
-            List<TypedElementReference> references = ObjectFinder.Self.GetElementReferencesToThis(instanceElement);
-            var filteredReferences = references
-                .Where(item => item.ReferenceType == ReferenceType.VariableReference)
-                .ToArray();
+            List<TypedElementReference> references = ObjectFinder.Self.GetVariableReferencesToThis(instanceElement);
 
             if (variableOnInstance != null)
             {
-                foreach (var reference in filteredReferences)
+                foreach (var reference in references)
                 {
                     if (reference.ReferencingObject is VariableListSave variableListSave &&
                         variableListSave.ValueAsIList is List<string> stringList)

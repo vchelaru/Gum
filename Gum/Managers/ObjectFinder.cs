@@ -1330,7 +1330,7 @@ public class ObjectFinder : IObjectFinder
                 }
             }
 
-            AddVariableReferences(screen);
+            AddVariableReferences(references, screen, elementQualifiedName);
         }
 
         foreach (var component in GumProjectSave.Components)
@@ -1362,38 +1362,56 @@ public class ObjectFinder : IObjectFinder
                 }
             }
 
-            AddVariableReferences(component);
+            AddVariableReferences(references, component, elementQualifiedName);
         }
 
         foreach(var standard in GumProjectSave.StandardElements)
         {
-            AddVariableReferences(standard);
+            AddVariableReferences(references, standard, elementQualifiedName);
         }
 
-        void AddVariableReferences(ElementSave ownerElement)
+        return references;
+    }
+
+    /// <summary>
+    /// The <see cref="ReferenceType.VariableReference"/> entries of <see cref="GetElementReferencesToThis"/>, without
+    /// looking at every instance and variable in the project.
+    /// </summary>
+    public List<TypedElementReference> GetVariableReferencesToThis(ElementSave element)
+    {
+        List<TypedElementReference> references = new List<TypedElementReference>();
+        if (GumProjectSave is { } project)
         {
-            foreach (var state in ownerElement.AllStates)
+            string elementQualifiedName = GetQualifiedElementName(element);
+            foreach (ElementSave owner in project.Screens.Cast<ElementSave>().Concat(project.Components).Concat(project.StandardElements))
             {
-                foreach (var variableList in state.VariableLists)
+                AddVariableReferences(references, owner, elementQualifiedName);
+            }
+        }
+        return references;
+    }
+
+    private static void AddVariableReferences(List<TypedElementReference> references, ElementSave ownerElement, string elementQualifiedName)
+    {
+        foreach (var state in ownerElement.AllStates)
+        {
+            foreach (var variableList in state.VariableLists)
+            {
+                if (variableList.GetRootName() == "VariableReferences")
                 {
-                    if (variableList.GetRootName() == "VariableReferences")
+                    foreach (string reference in variableList.ValueAsIList)
                     {
-                        foreach (string reference in variableList.ValueAsIList)
+                        if (reference != null && GumRuntime.ReferenceDependencies.RowReadsElement(reference, elementQualifiedName))
                         {
-                            if (reference != null && GumRuntime.ReferenceDependencies.RowReadsElement(reference, elementQualifiedName))
-                            {
-                                var newReference = new TypedElementReference(variableList, ReferenceType.VariableReference);
-                                newReference.OwnerOfReferencingObject = ownerElement;
-                                newReference.StateSave = state;
-                                references.Add(newReference);
-                            }
+                            var newReference = new TypedElementReference(variableList, ReferenceType.VariableReference);
+                            newReference.OwnerOfReferencingObject = ownerElement;
+                            newReference.StateSave = state;
+                            references.Add(newReference);
                         }
                     }
                 }
             }
         }
-
-        return references;
     }
 
     /// <remarks>Contains null for a referenced type that is missing from the project.</remarks>

@@ -29,13 +29,20 @@ public class InheritedTabSelectionScenarioTests
         public ComponentSave[] All => new[] { Card, Big, Huge, Plain };
     }
 
-    private static Cards Build(ProjectTreeHarness tree)
+    // With parts, the tab control is built as the Forms one is: the tabs go in its InnerPanelInstance.
+    private static Cards Build(ProjectTreeHarness tree, bool hasParts = false)
     {
         AddBehavior(tree, "TabControlBehavior").FormsProperties.Add(new VariableSave { Type = "int", Name = "SelectedIndex", Value = 0 });
         AddBehavior(tree, "TabItemBehavior").ToolOnlyVariableReferences.Add(
             "TabItemCategoryState = @FindAncestor<TabControlBehavior>().SelectedIndex == @Index ? \"Selected\" : \"Unselected\"");
         ComponentSave tabControl = tree.Project.AddComponent("TabControl");
         tabControl.Behaviors.Add(new ElementBehaviorReference { BehaviorName = "TabControlBehavior" });
+        if (hasParts)
+        {
+            tree.Project.AddInstance(tabControl, "InnerPanelInstance", "Container");
+            tree.Project.AddInstance(tabControl, "ContentBackground", "NineSlice");
+            tree.Project.AddInstance(tabControl, "ContentPanelInstance", "Container");
+        }
         ComponentSave tabItem = tree.Project.AddComponent("TabItem");
         tabItem.Behaviors.Add(new ElementBehaviorReference { BehaviorName = "TabItemBehavior" });
         StateSaveCategory category = tree.Project.AddCategory(tabItem, "TabItemCategory");
@@ -48,7 +55,7 @@ public class InheritedTabSelectionScenarioTests
         foreach (string name in new[] { "A", "B", "C" })
         {
             tree.Project.AddInstance(card, name, "TabItem");
-            card.DefaultState!.SetValue($"{name}.Parent", "Tabs", "string");
+            card.DefaultState!.SetValue($"{name}.Parent", hasParts ? "Tabs.InnerPanelInstance" : "Tabs", "string");
         }
         tree.Project.AddInstance(card, "Other", "TabControl");
         tree.Project.AddInstance(card, "Box", "Container");
@@ -235,6 +242,76 @@ public class InheritedTabSelectionScenarioTests
         tree.Drag(tree.NodeFor(cards.Card.GetInstance("B")!), tree.NodeFor(cards.Card.GetInstance("Tabs")!));
         // B is the last tab now.
         Selected(cards).ShouldBe(new[] { "C", "B", "A", "-" });
+    }
+
+    // On plain Tabs a tab is a child of the tab control itself, after its parts, so it is not one of the strip's tabs. A
+    // game builds it there too and shows the strip's two tabs.
+    [AvaloniaFact]
+    public void PickingTheTabControlItselfAsTheParent_DoesNotCountTheTabInTheStrip()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Cards cards = Build(tree, hasParts: true);
+
+        Perform(tree, cards.Card, Gesture.PickParent);
+        tree.Grid.PickComboItem("Parent", "Tabs");
+
+        Stored(cards.Card, "B.Parent").ShouldBe("Tabs");
+        Selected(cards).ShouldBe(new[] { "C", "", "A", "-" });
+    }
+
+    [AvaloniaTheory]
+    [InlineData("3", "Own", "")]
+    [InlineData("4", "", "")]
+    [InlineData("2", "C", "Own")]
+    public void ATabADerivedComponentAdds_IsCountedOnceAfterTheInheritedTabs(string index, string before, string after)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Cards cards = Build(tree);
+        InstanceSave own = tree.Project.AddInstance(cards.Big, "Own", "TabItem");
+        tree.TreeManager.RefreshUi();
+        tree.Click(tree.NodeFor(own));
+        tree.Grid.PickComboItem("Parent", "Tabs");
+        SelectTab(tree, cards.Big, index);
+        Selected(cards)[1].ShouldBe(before);
+        tree.SaveAll();
+        ShowCard(tree, cards.Card);
+
+        Perform(tree, cards.Card, Gesture.Delete);
+
+        Selected(cards)[1].ShouldBe(after);
+    }
+
+    [AvaloniaFact]
+    public void DraggingTwoTabs_SavesEachFileOnce()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Cards cards = Build(tree);
+        GumTreeNode a = tree.NodeFor(cards.Card.GetInstance("A")!);
+        GumTreeNode b = tree.NodeFor(cards.Card.GetInstance("B")!);
+        tree.Click(a);
+        tree.Click(b, RawInputModifiers.Control);
+
+        List<string> saved = SavedDuring(tree, () => tree.Drag(b, tree.NodeFor(cards.Card.GetInstance("Box")!)));
+
+        Stored(cards.Card, "A.Parent").ShouldBe("Box");
+        Selected(cards).ShouldBe(new[] { "", "", "C", "-" });
+        saved.ShouldBe(new[] { "BigCard", "Card", "HugeCard", "PlainCard" });
+    }
+
+    [AvaloniaFact]
+    public void DeletingATabTogetherWithAComponent_SavesEachFileOnce_AndLeavesTheDeletedFileGone()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Cards cards = Build(tree);
+        ComponentSave empty = tree.Project.Project.Components.Single(item => item.Name == "Empty");
+        tree.Click(tree.NodeFor(cards.Card.GetInstance("B")!));
+        tree.Click(tree.NodeFor(empty), RawInputModifiers.Control);
+
+        List<string> saved = SavedDuring(tree, () => PressDelete(tree));
+
+        tree.Project.Project.Components.ShouldNotContain(empty);
+        Selected(cards).ShouldBe(new[] { "C", "", "A", "-" });
+        saved.ShouldBe(new[] { "BigCard", "Card", "HugeCard", "PlainCard" });
     }
 
     [AvaloniaFact]

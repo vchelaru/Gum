@@ -916,6 +916,8 @@ public class DragDropManager : IDragDropManager
         using var undoLock = changedElement != null
             ? _undoManager.RequestLock(changedElement)
             : _undoManager.RequestLock();
+        // Each dragged node saves what it changes: one write per file once all have landed.
+        using IDisposable saveBatch = _fileCommands.BeginAutoSaveBatch();
 
         foreach (var node in sortedNodes)
         {

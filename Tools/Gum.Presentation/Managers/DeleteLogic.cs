@@ -346,8 +346,8 @@ public class DeleteLogic : IDeleteLogic
         using IDisposable? recycles = deletesFromProject ? _fileCommands.RecordRecyclesForUndo() : null;
         DeletedItems? deleted = deletesFromProject ? RecordUndoableDelete(elements, behaviors) : null;
 
-        // One write per file, as for a single instance. Not when an element goes: its file must not be written afterwards.
-        using IDisposable? saveBatch = deletesFromProject ? null : _fileCommands.BeginAutoSaveBatch();
+        // One write per file, as for a single instance.
+        using IDisposable saveBatch = _fileCommands.BeginAutoSaveBatch();
 
         // Cache behavior parents before removal (GetBehaviorContainerOf won't find them after)
         var affectedBehaviorParents = deletableInstances

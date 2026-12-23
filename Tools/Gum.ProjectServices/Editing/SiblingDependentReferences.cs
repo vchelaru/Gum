@@ -109,6 +109,11 @@ public static class SiblingDependentReferences
         }
 
         ElementSave? before = beforeEdit(target);
+        if (isInheriting && StoresNothingForInstances(target) && (before == null || StoresNothingForInstances(before)) && HasInstancesOfBase(target))
+        {
+            return;
+        }
+
         Dictionary<string, (string Parent, int Index)> placesBefore = GetPlacesByName(target, beforeEdit);
         Dictionary<string, (string Parent, int Index)> placesNow = GetPlacesByName(target, _ => null);
         HashSet<string> moved = placesNow
@@ -164,6 +169,15 @@ public static class SiblingDependentReferences
         }
     }
 
+    private static bool StoresNothingForInstances(ElementSave element) =>
+        element.AllStates.All(state => state.VariableLists.Count == 0 &&
+            state.Variables.All(variable => variable.Value == null || string.IsNullOrEmpty(variable.SourceObject)));
+
+    // Every place is then the base's, which is already done, so there is nothing to derive.
+    private static bool HasInstancesOfBase(ElementSave element) =>
+        ObjectFinder.Self.GetElementSave(element.BaseType) is { } baseElement &&
+        element.Instances.Select(instance => instance.Name).SequenceEqual(baseElement.Instances.Select(instance => instance.Name));
+
     // One gesture can change the places in steps (a drop sets the parent, then the order), so an instance that is back
     // where it was may hold what an earlier step derived.
     private static void RestoreInstancesInPlace(ElementSave target, StateSave state, StateSave stateBefore, HashSet<string> moved)
@@ -207,41 +221,27 @@ public static class SiblingDependentReferences
             return places;
         }
 
-        List<StateSave> defaultStates = GetDefaultStatesThroughBases(element, beforeEdit);
-        Dictionary<string, string> parents = new Dictionary<string, string>();
-        foreach (InstanceSave instance in shown.Instances)
+        // The same places Index reads, so an instance counts as moved exactly when its index or parent changed.
+        Dictionary<string, (string Parent, int Index)> direct = InstancePlaces.Get(shown.Instances, GetDefaultStatesBaseFirst(element, beforeEdit));
+        foreach (KeyValuePair<string, (string Parent, int Index)> place in direct)
         {
-            // A slot path (TabControl1.TabStripInstance) counts as the instance it starts with, and a parent that
-            // is not an instance counts as none, the way Index does.
-            string parentVariable = $"{instance.Name}.Parent";
-            string parent = (defaultStates
-                .Select(state => state.Variables.FirstOrDefault(variable => variable.Name == parentVariable && variable.SetsValue)?.Value as string)
-                .FirstOrDefault(value => value != null) ?? "").Split('.')[0];
-            parents[instance.Name] = shown.GetInstance(parent) == null ? "" : parent;
-        }
-
-        Dictionary<string, int> childCounts = new Dictionary<string, int>();
-        foreach (InstanceSave instance in shown.Instances)
-        {
-            string parent = parents[instance.Name];
-            childCounts.TryGetValue(parent, out int index);
-            places[instance.Name] = (GetParentPath(instance.Name, parents), index);
-            childCounts[parent] = index + 1;
+            places[place.Key] = (GetParentPath(place.Key, direct), place.Value.Index);
         }
         return places;
     }
 
-    private static string GetParentPath(string instanceName, Dictionary<string, string> parents)
+    private static string GetParentPath(string instanceName, Dictionary<string, (string Parent, int Index)> places)
     {
         List<string> path = new List<string>();
-        for (string parent = parents[instanceName]; parent != "" && !path.Contains(parent); parent = parents[parent])
+        for (string parent = places[instanceName].Parent; parent != "" && !path.Contains(parent);
+            parent = places[InstancePlaces.GetFirstSegment(parent)].Parent)
         {
             path.Add(parent);
         }
         return string.Join("/", path);
     }
 
-    private static List<StateSave> GetDefaultStatesThroughBases(ElementSave element, Func<ElementSave, ElementSave?> beforeEdit)
+    private static List<StateSave> GetDefaultStatesBaseFirst(ElementSave element, Func<ElementSave, ElementSave?> beforeEdit)
     {
         List<StateSave> states = new List<StateSave>();
         HashSet<ElementSave> visited = new HashSet<ElementSave>();
@@ -255,6 +255,7 @@ public static class SiblingDependentReferences
             }
             current = string.IsNullOrEmpty(shown.BaseType) ? null : ObjectFinder.Self.GetElementSave(shown.BaseType);
         }
+        states.Reverse();
         return states;
     }
 }
