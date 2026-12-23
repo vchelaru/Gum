@@ -178,18 +178,55 @@ public class ExposedParentDropDownScenarioTests
             StateSaveCategory category = canvas.Project.AddCategory(page, "Size");
             canvas.Project.AddState(page, category, "Big");
             canvas.Tree.SaveAll();
+            canvas.Tree.TreeManager.RefreshUi();
+            canvas.Tree.NodeFor(page.GetInstance("Label")!).Parent!.Text.ShouldBe("Box");
             canvas.Tree.Click(canvas.Tree.NodeFor(page));
             canvas.Tree.Click(canvas.Tree.NodeFor(page.GetInstance("Label")!));
             canvas.Tree.Grid.Select(page.AllStates.Single(item => item.Name == editedState));
             canvas.Frame();
 
             canvas.Tree.Grid.PickComboItem("Parent", "<NONE>");
+            // The tree shows the default state.
+            canvas.Tree.NodeFor(page.GetInstance("Label")!).Parent!.Text.ShouldBe(editedState == "Default" ? "Page" : "Box");
             canvas.Frame();
 
             VariableGridHarness.StoredValue(page, "Label.Parent", page.AllStates.Single(item => item.Name == editedState)).ShouldBe(stored);
             GraphicalUiElement label = canvas.Wireframe.GetRepresentation(page.GetInstance("Label")!)!;
             label.Parent.ShouldBe(label.ElementGueContainingThis);
             canvas.AssertOracles();
+        });
+    }
+
+    // The Variables tab has no Parent row for an inherited instance, so only gumcli or a file edit stores this.
+    [Fact]
+    public void AnEmptyParentOverTheBaseComponentsOne_IsOutsideItInTheTree()
+    {
+        OnCanvas(canvas =>
+        {
+            ComponentSave page = canvas.Project.AddComponent("Page");
+            canvas.Project.AddInstance(page, "Box", "Container");
+            canvas.Project.AddInstance(page, "Label", "Text");
+            page.GetDefaultStateOrThrow().SetValue("Label.Parent", "Box", "string");
+            ComponentSave derived = canvas.Project.AddComponent("PageDerived");
+            derived.BaseType = "Page";
+            foreach (InstanceSave instance in page.Instances)
+            {
+                InstanceSave inherited = instance.Clone();
+                inherited.DefinedByBase = true;
+                inherited.ParentContainer = derived;
+                derived.Instances.Add(inherited);
+            }
+            canvas.Tree.SaveAll();
+            canvas.Tree.TreeManager.RefreshUi();
+            InstanceSave label = derived.GetInstance("Label")!;
+            canvas.Tree.NodeFor(label).Parent!.Text.ShouldBe("Box");
+
+            derived.GetDefaultStateOrThrow().SetValue("Label.Parent", "", "string");
+            canvas.Tree.SaveAll();
+            canvas.Tree.TreeManager.RefreshUi();
+
+            canvas.Tree.NodeFor(label).Parent!.Text.ShouldBe("PageDerived");
+            canvas.Tree.NodeFor(page.GetInstance("Label")!).Parent!.Text.ShouldBe("Box");
         });
     }
 
