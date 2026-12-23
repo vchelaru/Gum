@@ -24,11 +24,16 @@ public class CanvasTextureFilterScenarioTests
             // A Linear project was open before.
             canvas.Project.Project.TextureFilter = nameof(TextureFilter.Linear);
             canvas.Plugin.CallProjectLoad(canvas.Project.Project);
-            canvas.Project.Project.TextureFilter = nameof(TextureFilter.Point);
-            canvas.Plugin.CallProjectLoad(canvas.Project.Project);
-            ShowRedBlueSprite(canvas, percentZoom);
+            ComponentSave card = ShowRedBlueSprite(canvas, percentZoom);
+            int zoom = percentZoom / 100;
+            ShouldBlendColumn(SpritePixels(canvas, zoom), zoom - 1);
 
-            ShouldDrawBlocks(canvas, percentZoom / 100);
+            canvas.Project.Project.TextureFilter = nameof(TextureFilter.Point);
+            canvas.Tree.SaveAll();
+            canvas.Plugin.CallProjectLoad(canvas.Project.Project);
+            ShowZoomed(canvas, card, percentZoom);
+
+            ShouldDrawBlocks(canvas, zoom);
 
             canvas.AssertOracles();
         });
@@ -45,11 +50,8 @@ public class CanvasTextureFilterScenarioTests
             properties.PickComboItem("TextureFilter", nameof(TextureFilter.Linear));
             Color[,] linear = SpritePixels(canvas, zoom: 3);
             // The two columns where the texels meet hold some of both colors.
-            foreach (int x in new[] { 2, 3 })
-            {
-                linear[x, 1].R.ShouldBeInRange((byte)20, (byte)235, $"column {x}");
-                linear[x, 1].B.ShouldBeInRange((byte)20, (byte)235, $"column {x}");
-            }
+            ShouldBlendColumn(linear, 2);
+            ShouldBlendColumn(linear, 3);
 
             properties.PickComboItem("TextureFilter", nameof(TextureFilter.Point));
             ShouldDrawBlocks(canvas, zoom: 3);
@@ -59,7 +61,7 @@ public class CanvasTextureFilterScenarioTests
     }
 
     // A component holding a 2x1 sprite, red then blue, away from the canvas outline.
-    private static void ShowRedBlueSprite(CanvasHarness canvas, int percentZoom)
+    private static ComponentSave ShowRedBlueSprite(CanvasHarness canvas, int percentZoom)
     {
         using (SkiaSharp.SKBitmap bitmap = new SkiaSharp.SKBitmap(2, 1))
         {
@@ -72,6 +74,12 @@ public class CanvasTextureFilterScenarioTests
         canvas.AddInstance(card, "Pixels", "Sprite", x: 20, y: 20);
         card.DefaultState!.SetValue("Pixels.SourceFile", "pixels.png", "string");
         canvas.Tree.SaveAll();
+        ShowZoomed(canvas, card, percentZoom);
+        return card;
+    }
+
+    private static void ShowZoomed(CanvasHarness canvas, ComponentSave card, int percentZoom)
+    {
         canvas.Tree.Click(canvas.Tree.NodeFor(card));
         canvas.Wireframe.RefreshAll(forceLayout: true);
         canvas.Editor.PercentZoom = percentZoom;
@@ -83,6 +91,12 @@ public class CanvasTextureFilterScenarioTests
     {
         Point topLeft = canvas.WindowPointOf(20, 20);
         return canvas.PixelsIn(new Point(Math.Round(topLeft.X), Math.Round(topLeft.Y)), 2 * zoom, zoom);
+    }
+
+    private static void ShouldBlendColumn(Color[,] pixels, int x)
+    {
+        pixels[x, 0].R.ShouldBeInRange((byte)20, (byte)235, $"column {x}");
+        pixels[x, 0].B.ShouldBeInRange((byte)20, (byte)235, $"column {x}");
     }
 
     private static void ShouldDrawBlocks(CanvasHarness canvas, int zoom)
