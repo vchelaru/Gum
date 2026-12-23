@@ -1098,7 +1098,8 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     /// required (issue #7157); Raylib still needs its creator.
     /// </summary>
     bool CanOversample =>
-        UseFontOversampling && HasFontToOversample
+        // A FontScale below 1 is left as it was (#9431).
+        UseFontOversampling && (HasFontToOversample || ContainedText.FontScale < 1)
 #if XNALIKE
         ;
 #else
