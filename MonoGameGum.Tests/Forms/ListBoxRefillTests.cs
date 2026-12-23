@@ -170,6 +170,49 @@ public class ListBoxRefillTests : BaseTestClass
         AppendAfterEdit(edit, fromHandler, skip: true, out _).ShouldBe(expected);
     }
 
+    [Fact]
+    public void Append_ShouldLeaveALayoutPendingOnASuspendedRow()
+    {
+        ContainerRuntime stack = CreateStack(new ContainerRuntime());
+        for (int i = 0; i < 5; i++)
+        {
+            ContainerRuntime row = new() { Width = 20, Height = 10 };
+            row.HeightUnits = DimensionUnitType.AbsoluteMultipliedByFontScale;
+            stack.AddChild(row);
+        }
+        GraphicalUiElement suspendedRow = stack.Children![1];
+
+        suspendedRow.SuspendLayout();
+        stack.AddChild(new ContainerRuntime { Width = 20, Height = 10 });
+        GraphicalUiElement.GlobalFontScale = 2;
+        suspendedRow.ResumeLayout();
+
+        suspendedRow.AbsoluteHeight.ShouldBe(20);
+    }
+
+    [Fact]
+    public void Append_ShouldVisitTheFirstRowOnce_WhenItsSizeStandsForEveryRow()
+    {
+        MeasureAppendToFixedSizeRows(skip: true).ShouldBe(MeasureAppendToFixedSizeRows(skip: false));
+    }
+
+    // The first append after a layout of every row, which finds nothing to skip yet.
+    private static WorkCounters MeasureAppendToFixedSizeRows(bool skip)
+    {
+        GraphicalUiElement.SkipUnchangedChildrenOnAppend = skip;
+        ContainerRuntime stack = CreateStack(new ContainerRuntime());
+        stack.WidthUnits = DimensionUnitType.Absolute;
+        stack.UseFixedStackChildrenSize = true;
+        for (int i = 0; i < 5; i++)
+        {
+            stack.AddChild(new ContainerRuntime { Width = 20, Height = 10 });
+        }
+        stack.UpdateLayout();
+        ContainerRuntime added = new() { Width = 20, Height = 10 };
+
+        return WorkCounters.Measure(() => stack.AddChild(added));
+    }
+
     private static string AppendAfterEdit(StackEdit edit, bool fromHandler, bool skip, out bool wasEdited)
     {
         GraphicalUiElement.SkipUnchangedChildrenOnAppend = skip;

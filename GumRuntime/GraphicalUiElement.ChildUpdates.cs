@@ -430,8 +430,9 @@ public partial class GraphicalUiElement
                 {
                     var child = _childrenWrapper[i];
                     child._cachedSiblingIndex = i;
+                    // A suspended child is still visited, so that resuming it does the layout it missed.
                     if (isUnchangedSoFar && i < _firstAppendedIndex &&
-                        child._settledPlacementVersion == placementVersion)
+                        child._settledPlacementVersion == placementVersion && !child.mIsLayoutSuspended)
                     {
                         lastSkipped = child;
                         continue;
