@@ -138,9 +138,10 @@ internal static class SkiaHostRegistrationChecker
             missing.Add($"Skia host {host} is missing from docs/SUMMARY.md. Add \"* [{display}](code/getting-started/setup/adding-initializing-gum/{page})\" under Adding and Initializing Gum.");
         }
 
-        if (!Regex.IsMatch(readme, $@"^\|\s*{Regex.Escape(display)}\b", RegexOptions.Multiline))
+        // The name may be a link, and one row may cover several engines.
+        if (!Regex.IsMatch(readme, $@"^\|[^|\r\n]*\b{Regex.Escape(display)}\b", RegexOptions.Multiline))
         {
-            missing.Add($"Skia host {host} has no row in the root README.md platform table. Add a row starting with \"| {display} |\".");
+            missing.Add($"Skia host {host} has no row in the root README.md platform table. Name {display} in the first column.");
         }
     }
 

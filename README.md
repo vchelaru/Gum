@@ -1,60 +1,130 @@
 <div align="center">
-  <img align="center" src="https://github.com/user-attachments/assets/90d1625b-1d9a-4fca-b9a7-f0fb42badcbb" alt="gum-logo-normal-512"/>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/gum-logo-dark.png"><img src=".github/readme/gum-logo.png" alt="Gum" width="150"></picture>
+
+# The game UI framework for C#
+
+Build menus, HUDs and inventories in a visual editor or in code.<br>Works with MonoGame, BRUTAL, raylib, KNI, FNA and more.
+
+[**Get started**](#get-started-with-code) &nbsp;·&nbsp; [**Docs**](https://docs.flatredball.com/gum) &nbsp;·&nbsp; [**Discord**](https://discord.gg/uQSam6w36d)
+
+[![NuGet version](https://img.shields.io/nuget/v/Gum.MonoGame?label=NuGet)](https://www.nuget.org/packages/Gum.MonoGame) [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+<br>
+
+<img src=".github/readme/editor-item-card.png" alt="An item card for a sword, open in the Gum editor" width="830">
+
 </div>
-<div align="center">A general purpose UI layout tool built on object-oriented principles.</div>
-<br/>
-<div align="center">
-  <a href="https://discord.gg/tG5RBgw"><img src="https://img.shields.io/discord/586997072373481494" alt="Join the chat" /></a>
-  <a href="https://twitter.com/FlatRedBall"><img src="https://img.shields.io/twitter/url?style=social&url=https%3A%2F%2Ftwitter.com%2FFlatRedBall" alt="Twitter"/></a>
-  <img src="https://img.shields.io/github/last-commit/vchelaru/Gum/main" alt="Activity" />
-</div>
-<div align="center">
-  <a href="https://alternativeto.net/software/gum-ui/about/?utm_source=badge&utm_medium=referral"><img src="https://alternativeto.net/static/badges/badge-compact-color.svg" alt="Gum UI | AlternativeTo" width="150" /></a>
-</div>
-<br/>
 
-![Gum tool](docs/.gitbook/assets/GumToolMainScreenshot.png)
+## Design your UI in the editor
 
-Specifically it supports:
+Lay out a screen, try it in a live preview, then [load it in your game](https://docs.flatredball.com/gum/code/getting-started/setup/loading-a-gum-project-.gumx). The editor is free and runs on Windows, macOS and Linux.
 
-* Inheritance
-* Object instances
-* Default/overriding variables
-* States (categorized and uncategorized)
-* Incredibly flexible layout engine
+[**Download the editor**](https://github.com/vchelaru/Gum/releases/latest)
 
-Gum exports to human-readable JSON, and can be extended either using MEF or by modifying the source code directly.
+To see it in use, watch the [video series](https://www.youtube.com/playlist?list=PLMXdwE8S8rfI) by Gum's creator on MonoGame's YouTube channel.
 
-## Beautiful UI, styled in one line
+## Get started with code
 
-Gum Forms controls look clean by default, and a single line of code restyles **every** control with a built-in theme — same UI, completely different look. Pick one of the shipped themes or author your own.
+Add the package for your engine. Each name links to its setup guide:
+
+| Engine | Install |
+|---|---|
+| [MonoGame](https://docs.flatredball.com/gum/code/getting-started/setup/adding-initializing-gum/monogame-kni-fna) | `dotnet add package Gum.MonoGame` |
+| [BRUTAL](https://docs.flatredball.com/gum/code/getting-started/setup/adding-initializing-gum/brutal) | `dotnet add package Gum.Brutal.OGL` (OpenGL)<br>`dotnet add package Gum.Brutal.Vulkan` (Vulkan) |
+| [raylib](https://docs.flatredball.com/gum/code/getting-started/setup/adding-initializing-gum/raylib-raylib-cs) | `dotnet add package Gum.raylib` |
+| [KNI](https://docs.flatredball.com/gum/code/getting-started/setup/adding-initializing-gum/monogame-kni-fna) | `dotnet add package Gum.KNI` |
+| [FNA](https://docs.flatredball.com/gum/code/getting-started/setup/adding-initializing-gum/monogame-kni-fna) | `dotnet add package Gum.FNA` |
+| [Silk.NET](https://docs.flatredball.com/gum/code/getting-started/setup/adding-initializing-gum/silk.net) | `dotnet add package Gum.SilkNet` |
+| [Stride](https://docs.flatredball.com/gum/code/getting-started/setup/adding-initializing-gum/stride) | `dotnet add package Gum.Stride` |
+| [Unity, SDL3, .NET MAUI and others](https://docs.flatredball.com/gum/code/getting-started/setup/adding-initializing-gum) | See the guides |
+
+Then connect Gum to your game. Most engines use the same three calls:
 
 ```csharp
-DarkProTheme.Apply(GraphicsDevice); // one line — every control restyled
+using Gum;
+using Gum.Forms.Controls;
+using Gum.Wireframe;
+
+// In your game class
+GumService GumUI => GumService.Default;
 ```
+
+```csharp
+GumUI.Initialize(this);   // once at startup (your setup guide shows what to pass)
+GumUI.Update(gameTime);   // every frame
+GumUI.Draw();             // every frame, after clearing the screen
+```
+
+Now build your UI, right after `GumUI.Initialize`. From here on, the code is the same on every engine:
+
+```csharp
+var menu = new StackPanel { Spacing = 10 };
+menu.Anchor(Anchor.Center);
+menu.AddToRoot();
+
+var volume = new Slider { Width = 220, Value = 70 };
+menu.AddChild(new Label { Text = "Music volume" });
+menu.AddChild(volume);
+menu.AddChild(new CheckBox { Width = 220, Text = "Fullscreen", IsChecked = true });
+
+var reset = new Button { Width = 220, Text = "Reset" };
+reset.Click += (_, _) => volume.Value = 50;
+menu.AddChild(reset);
+
+var close = new Button { Width = 220, Text = "Close" };
+close.Click += (_, _) => menu.RemoveFromRoot();
+menu.AddChild(close);
+```
+
+Run the game. There are no fonts or images to set up:
+
+<p align="center"><img src=".github/readme/menu.png" alt="The finished menu, with a volume slider, a checkbox and two buttons" width="480"></p>
+
+To keep going, follow the [code tutorial](https://docs.flatredball.com/gum/code/getting-started/tutorials/code-only-gum-forms-tutorial).
+
+## Change the whole look with one line
+
+Gum comes with ready-made themes. Add the package for the theme you want, then apply it after `GumUI.Initialize` and before you create your controls:
+
+```csharp
+using Gum.Themes.Neon;
+
+NeonTheme.Apply();
+```
+
+That theme's package is `Gum.Themes.Neon.MonoGame`. On other engines the ending changes: `.Kni` for KNI, `.Raylib` for raylib, and `.Skia` for BRUTAL, Silk.NET and Stride.
+
+Here is the same menu in six of them:
 
 <table>
   <tr>
-    <td align="center"><img src="docs/.gitbook/assets/DarkProThemeScreenshot.png" alt="DarkPro theme" width="260"><br/>DarkPro</td>
-    <td align="center"><img src="docs/.gitbook/assets/BubblegumThemeScreenshot.png" alt="Bubblegum theme" width="260"><br/>Bubblegum</td>
-    <td align="center"><img src="docs/.gitbook/assets/NeonThemeScreenshot.png" alt="Neon theme" width="260"><br/>Neon</td>
+    <td align="center"><img src=".github/readme/menu-neon.png" alt="Neon theme" width="250"><br>Neon</td>
+    <td align="center"><img src=".github/readme/menu-forestglade.png" alt="Forest Glade theme" width="250"><br>Forest Glade</td>
+    <td align="center"><img src=".github/readme/menu-hazard.png" alt="Hazard theme" width="250"><br>Hazard</td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/.gitbook/assets/Retro95ThemeScreenshot.png" alt="Retro 95 theme" width="260"><br/>Retro 95</td>
-    <td align="center"><img src="docs/.gitbook/assets/ForestGladeThemeScreenshot.png" alt="Forest Glade theme" width="260"><br/>Forest Glade</td>
-    <td align="center"><img src="docs/.gitbook/assets/EditorThemeScreenshot.png" alt="Editor theme" width="260"><br/>Editor</td>
+    <td align="center"><img src=".github/readme/menu-bubblegum.png" alt="Bubblegum theme" width="250"><br>Bubblegum</td>
+    <td align="center"><img src=".github/readme/menu-meadow.png" alt="Meadow theme" width="250"><br>Meadow</td>
+    <td align="center"><img src=".github/readme/menu-retro95.png" alt="Retro 95 theme" width="250"><br>Retro 95</td>
   </tr>
 </table>
 
-See the [full theme gallery and usage →](https://docs.flatredball.com/gum/code/styling/themes)
+[Browse the themes or make your own](https://docs.flatredball.com/gum/code/styling/themes)
 
-Tutorials and documentation can be found here:
+## Made with Gum
 
-https://docs.flatredball.com/gum/
+<p align="center">
+  <a href="https://store.steampowered.com/app/2188930"><img src=".github/readme/battlecrypt-bombers.jpg" alt="BattleCrypt Bombers" width="32%"></a>
+  <a href="https://store.steampowered.com/app/503050"><img src=".github/readme/joan-of-arc.jpg" alt="Heroes from the Past: Joan of Arc" width="32%"></a>
+  <a href="https://wagenheimer.com/blog/kings-valley-ii-level-editor"><img src=".github/readme/kings-valley-2.jpg" alt="King's Valley II level editor" width="32%"></a>
+</p>
 
-![Alt](https://repobeats.axiom.co/api/embed/43574f096866fcf9b5addde4589447d1b532ade4.svg "Repobeats analytics image")
+BattleCrypt Bombers, Joan of Arc and the King's Valley II level editor. [See more in the showcase](https://docs.flatredball.com/gum/gum-tool/showcase).
 
-### Star History
+## Open source
+
+Gum is free under the [MIT license](LICENSE), with a new release every month. Found a bug or need a feature? [Open an issue](https://github.com/vchelaru/Gum/issues).
 
 <a href="https://kaltinril.github.io/gum_stats/">
   <picture>
@@ -63,50 +133,8 @@ https://docs.flatredball.com/gum/
   </picture>
 </a>
 
-[Open the interactive chart](https://kaltinril.github.io/gum_stats/) to compare Gum with other MonoGame UI libraries, switch to a log scale, and download the data. It is built and updated daily by [kaltinril/gum_stats](https://github.com/kaltinril/gum_stats).
+Built with help from these contributors:
 
-### Contributors
-
-<a href="https://github.com/vchelaru/gum/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=vchelaru/gum" />
+<a href="https://github.com/vchelaru/Gum/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=vchelaru/gum" alt="Gum's contributors on GitHub">
 </a>
-
-## Need Help?
-
-The fastest way to get help is to ask in our Discord: https://discord.gg/uQSam6w36d
-
-You can also post an issue: https://github.com/vchelaru/Gum/issues
-
-You can also check the docs: https://docs.flatredball.com/gum/
-
-## Installation
-
-Gum's runtimes are published to NuGet. Install the package for your platform. All packages share the same version number, so they stay in sync.
-
-| Platform | Runtime | Shapes |
-|---|---|---|
-| MonoGame | [![NuGet](https://img.shields.io/nuget/v/Gum.MonoGame?label=Gum.MonoGame)](https://www.nuget.org/packages/Gum.MonoGame) | [![NuGet](https://img.shields.io/nuget/v/Gum.Shapes.MonoGame?label=Gum.Shapes.MonoGame)](https://www.nuget.org/packages/Gum.Shapes.MonoGame) |
-| KNI | [![NuGet](https://img.shields.io/nuget/v/Gum.KNI?label=Gum.KNI)](https://www.nuget.org/packages/Gum.KNI) | [![NuGet](https://img.shields.io/nuget/v/Gum.Shapes.KNI?label=Gum.Shapes.KNI)](https://www.nuget.org/packages/Gum.Shapes.KNI) |
-| raylib | [![NuGet](https://img.shields.io/nuget/v/Gum.raylib?label=Gum.raylib)](https://www.nuget.org/packages/Gum.raylib) | Built-in |
-| Maui | [![NuGet](https://img.shields.io/nuget/v/Gum.SkiaSharp.Maui?label=Gum.SkiaSharp.Maui)](https://www.nuget.org/packages/Gum.SkiaSharp.Maui) | Built-in |
-| SDL3 | [![NuGet](https://img.shields.io/nuget/v/Gum.Sdl3?label=Gum.Sdl3)](https://www.nuget.org/packages/Gum.Sdl3) | Built-in |
-| Silk.NET | [![NuGet](https://img.shields.io/nuget/v/Gum.SilkNet?label=Gum.SilkNet)](https://www.nuget.org/packages/Gum.SilkNet) | Built-in |
-| Stride | [![NuGet](https://img.shields.io/nuget/v/Gum.Stride?label=Gum.Stride)](https://www.nuget.org/packages/Gum.Stride) | Built-in |
-| BRUTAL | [![NuGet](https://img.shields.io/nuget/v/Gum.Brutal.OGL?label=Gum.Brutal.OGL)](https://www.nuget.org/packages/Gum.Brutal.OGL) [![NuGet](https://img.shields.io/nuget/v/Gum.Brutal.Vulkan?label=Gum.Brutal.Vulkan)](https://www.nuget.org/packages/Gum.Brutal.Vulkan) | Built-in |
-| Unity *(experimental)* | Unity Package Manager git URL `https://github.com/vchelaru/Gum.git#upm`, plus SkiaGameRendering ([setup](https://docs.flatredball.com/gum/code/getting-started/setup/adding-initializing-gum/unity)) | Built-in |
-| FNA | [![NuGet](https://img.shields.io/nuget/v/Gum.FNA?label=Gum.FNA)](https://www.nuget.org/packages/Gum.FNA) | — *(not supported)* |
-
-> Shapes is the recommended way to draw rectangles, circles, and other primitives in Gum. On MonoGame and KNI it ships as a separate add-on package (install it alongside the runtime); on the other platforms it's built into the runtime.
-
-> **Sokol** is no longer published. `Gum.sokol` versions up to `2026.9.2.1` remain on NuGet and still work, but receive no further updates: the backend depends on [Sokol.NET](https://github.com/wiredmatt/Sokol.NET), which is not actively maintained and whose submodule tree broke `git pull` for the Gum repo. The source still lives at `Runtimes/SokolGum/` and builds against a hand-cloned Sokol.NET — see [its README](Runtimes/SokolGum/README.md).
-
-### Core libraries
-
-Use these to build Gum into your own runtime or renderer.
-
-| Library | NuGet |
-|---|---|
-| GumCommon: layout, `GraphicalUiElement`, and Forms logic, with no rendering or input of its own | [![NuGet](https://img.shields.io/nuget/v/FlatRedBall.GumCommon?label=FlatRedBall.GumCommon)](https://www.nuget.org/packages/FlatRedBall.GumCommon) |
-| SkiaSharp: the Skia renderer that Maui, Silk.NET, SDL3, Stride, BRUTAL, and Unity build on | [![NuGet](https://img.shields.io/nuget/v/Gum.SkiaSharp?label=Gum.SkiaSharp)](https://www.nuget.org/packages/Gum.SkiaSharp) |
-
-Gum produces general-purpose XML, so it can be used in virtually any C# environment. Beyond the packages listed above, integrations also exist for environments such as FlatRedBall, Meadow, WPF, and Avalonia. For integration details, or for using GumCommon to integrate with your own runtime, see the main documentation: https://docs.flatredball.com/gum/
