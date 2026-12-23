@@ -175,7 +175,7 @@ namespace Gum.DataTypes
 
             // Still haven't found a variable yet, so look in the instanceBase if one exists
             if ((variableSave == null || 
-                (onlyIfSetsValue && (variableSave.SetsValue == false || variableSave.Value == null))) && instanceBase != null)
+                (onlyIfSetsValue && !SetsValueOrClears(variableSave))) && instanceBase != null)
             {
                 VariableSave? foundVariableSave = TryGetVariableFromStatesOnInstance(instance, variable, instanceBase, statesToPullFrom, elementStack.Last().Element);
 
@@ -192,7 +192,7 @@ namespace Gum.DataTypes
             //    variableSave = StandardElementsManager.Self.DefaultStates["Component"].GetVariableSave(variable);
             //}
 
-            if (variableSave != null && variableSave.Value == null && instanceBase != null && onlyIfSetsValue)
+            if (variableSave != null && variableSave.Value == null && !variableSave.IsAppliedNull() && instanceBase != null && onlyIfSetsValue)
             {
                 // This can happen if there is a tunneled variable that is null
                 VariableSave? possibleVariable = instanceBase.DefaultState!.GetVariableSave(variable);
@@ -250,7 +250,7 @@ namespace Gum.DataTypes
             for (int depth = 0; found == null && below != null && depth < ElementSaveExtensionMethods.MaxBaseTypeDepth; depth++)
             {
                 VariableSave? setHere = below.GetVariableSave(qualifiedName);
-                found = setHere is { SetsValue: true, Value: not null }
+                found = setHere != null && SetsValueOrClears(setHere)
                     ? setHere
                     : StateSaveExtensionMethods.GetVariableFromSelectors(below, container, qualifiedName, applying: default);
                 below = StateSaveExtensionMethods.GetStateBelow(below, ref owner);
@@ -258,6 +258,10 @@ namespace Gum.DataTypes
 
             return found ?? instanceBase.DefaultState?.GetVariableRecursive(variable);
         }
+
+        // A null clears a nullable variable, such as MaxHeight.
+        private static bool SetsValueOrClears(VariableSave variable) =>
+            variable.SetsValue && (variable.Value != null || variable.IsAppliedNull());
 
         // The last of the states wins, as it is applied last.
         private static VariableSave? TryGetVariableFromSelectedStates(InstanceSave instance, string variable, ElementSave container, List<StateSave> states)
