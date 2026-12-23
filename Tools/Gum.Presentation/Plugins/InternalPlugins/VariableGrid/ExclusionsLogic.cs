@@ -2,6 +2,7 @@ using Gum.Commands;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
+using Gum.PropertyGridHelpers;
 using Gum.ToolStates;
 using RenderingLibrary.Graphics;
 using System.Linq;
@@ -36,7 +37,7 @@ public class ExclusionsLogic
     /// </summary>
     public void HandleVariableSet(ElementSave? save1, InstanceSave? save2, string variableName, object? oldValue)
     {
-        if (variableName == "ChildrenLayout")
+        if (new VariableBehindName(variableName, save2).RootName == "ChildrenLayout")
         {
             // Changing these can result in different values being shown in the property grid
             _guiCommands.RefreshVariables(force: true);
@@ -49,7 +50,21 @@ public class ExclusionsLogic
     /// </summary>
     public bool GetIfVariableIsExcluded(VariableSave variable, RecursiveVariableFinder finder)
     {
-        var rootName = variable.GetRootName();
+        VariableBehindName behind = GetVariableBehindRow(variable, finder);
+        string rootName = behind.RootName;
+
+        // Reads another variable of the object that has the row's variable, under the name the shown object knows it by.
+        object? GetValue(string name)
+        {
+            string readableName = behind.GetReadableName(name);
+            if (finder.InstanceSave == null)
+            {
+                return finder.GetValue(GetPrefix(variable) + readableName);
+            }
+            return behind.IsExposed
+                ? finder.ElementStack.Last().StateSave.GetValueRecursive(finder.InstanceSave.Name + "." + readableName)
+                : finder.GetValue(readableName);
+        }
 
         switch (rootName)
         {
@@ -57,60 +72,76 @@ public class ExclusionsLogic
             case "Blend":
             case "SourceShaderFile":
             case "ShaderParameters":
-                return GetIfRenderTargetOnlyVariableIsExcluded(finder);
+                // These only have an effect on a render-target Container, so hide them on any other Container
+                // (mirroring how the runtime ignores them there).
+                return GetRootStandardTypeName(behind) == "Container" && GetValue("IsRenderTarget") is false;
             case "AutoGridHorizontalCells":
             case "AutoGridVerticalCells":
-                return GetIfAutoGridIsExcluded(finder);
+                return GetValue("ChildrenLayout") is not (ChildrenLayout.AutoGridHorizontal or ChildrenLayout.AutoGridVertical);
             case "ClipMode":
                 // ClipMode only picks how children are clipped, so it does nothing without clipping.
-                return finder.GetValue(GetPrefix(variable) + "ClipsChildren") is false;
+                return GetValue("ClipsChildren") is false;
             case "BaseType":
-                return GetIfBaseTypeIsExcluded(finder);
+                return GetIfBaseTypeIsExcluded();
             case "StackSpacing":
-                return GetIfStackSpacingIsExcluded(finder);
+                return GetValue("ChildrenLayout") is not (ChildrenLayout.LeftToRightStack or ChildrenLayout.TopToBottomStack or
+                    ChildrenLayout.AutoGridHorizontal or ChildrenLayout.AutoGridVertical);
             case "WrapsChildren":
-                return GetIfWrapsChildrenIsExcluded(finder);
+                return GetValue("ChildrenLayout") is not (ChildrenLayout.LeftToRightStack or ChildrenLayout.TopToBottomStack);
             case "ReversesChildren":
-                return GetIfReversesChildrenIsExcluded(finder);
+                return GetValue("ChildrenLayout") is not ChildrenLayout or ChildrenLayout.Regular;
             case "TextOverflowHorizontalMode":
-                return GetIfOverflowHorizontalModeExcluded(finder);
+                return GetValue("TextOverflowVerticalMode") is TextOverflowVerticalMode.SpillOver;
             case "Wrap":
-                return GetIfWrapIsExcluded(finder);
+                return GetValue("TextureAddress") is TextureAddress.EntireTexture;
+            // An address that is not set reads as EntireTexture.
+            case "TextureTop":
+            case "TextureLeft":
+                return GetValue("TextureAddress") is not (TextureAddress.Custom or TextureAddress.DimensionsBased);
+            case "TextureWidth":
+            case "TextureHeight":
+                return GetValue("TextureAddress") is not TextureAddress.Custom;
+            case "TextureWidthScale":
+            case "TextureHeightScale":
+                return GetValue("TextureAddress") is not TextureAddress.DimensionsBased;
+            case "Font":
+            case "FontSize":
+            case "OutlineThickness":
+            case "UseFontSmoothing":
+            case "IsItalic":
+            case "IsBold":
+                return GetValue("UseCustomFont") is true;
+            case "CustomFontFile":
+                return GetValue("UseCustomFont") is not true;
         }
 
-        // Shape gradient / dropshadow / stroke channel exclusions
-        var prefix = GetPrefix(variable);
-        if (_shapeVariableExclusionLogic.GetIfShapeVariableIsExcluded(rootName, finder, GetRootStandardTypeName(finder), prefix, out bool shapeExcluded))
-        {
-            return shapeExcluded;
-        }
-
-        // Sprite texture exclusions
-        if (GetIfSpriteVariableIsExcluded(variable, rootName, finder, out bool spriteExcluded))
-        {
-            return spriteExcluded;
-        }
-
-        // Text font exclusions
-        if (GetIfTextVariableIsExcluded(rootName, finder, out bool textExcluded))
-        {
-            return textExcluded;
-        }
-
-        return false;
+        _shapeVariableExclusionLogic.GetIfShapeVariableIsExcluded(rootName, GetValue, GetRootStandardTypeName(behind), out bool shapeExcluded);
+        return shapeExcluded;
     }
 
     private static string GetPrefix(VariableSave variable) =>
         string.IsNullOrEmpty(variable.SourceObject) ? "" : variable.SourceObject + '.';
 
-    #region Shape Exclusions (gradient / dropshadow / stroke)
+    // An instance's row for an exposed variable is given the variable in its component, "Content.TextureWidth", which
+    // the instance only knows by its exposed name.
+    private static VariableBehindName GetVariableBehindRow(VariableSave variable, RecursiveVariableFinder finder)
+    {
+        if (finder.InstanceSave != null)
+        {
+            return new VariableBehindName(string.IsNullOrEmpty(variable.ExposedAsName) ? variable.Name : variable.ExposedAsName, finder.InstanceSave);
+        }
+        InstanceSave? instance = string.IsNullOrEmpty(variable.SourceObject)
+            ? null
+            : VariableBehindName.FindInstance(finder.ElementStack.Last().Element, variable.SourceObject);
+        return new VariableBehindName(variable.GetRootName(), instance);
+    }
 
-    // The type of the instance the finder reads, which is not always the selected one: every instance of a
+    // The type of the object that has the row's variable, which is not always the selected one: every instance of a
     // multi-selection gets its own rows, and those can belong to different elements.
-    private string? GetRootStandardTypeName(RecursiveVariableFinder finder)
+    private string? GetRootStandardTypeName(VariableBehindName behind)
     {
         ElementSave? element = _selectedState.SelectedElement;
-        InstanceSave? instance = finder.InstanceSave ?? (element != null ? _selectedState.SelectedInstance : null);
+        InstanceSave? instance = behind.Instance ?? (element != null ? _selectedState.SelectedInstance : null);
         if (instance != null)
         {
             element = _objectFinder.GetElementSave(instance);
@@ -119,20 +150,7 @@ public class ExclusionsLogic
         return element == null ? null : _objectFinder.GetRootStandardElementSave(element)?.Name;
     }
 
-    #endregion
-
-    // Alpha, Blend, SourceShaderFile, and ShaderParameters only have an effect on a render-target Container, so hide
-    // them on a non-render-target Container (mirroring how the runtime ignores them there).
-    private bool GetIfRenderTargetOnlyVariableIsExcluded(RecursiveVariableFinder finder)
-    {
-        if (GetRootStandardTypeName(finder) == "Container")
-        {
-            return finder.GetValue("IsRenderTarget") as bool? == false;
-        }
-        return false;
-    }
-
-    private bool GetIfBaseTypeIsExcluded(RecursiveVariableFinder finder)
+    private bool GetIfBaseTypeIsExcluded()
     {
         // only if we are dealing with a screen:
         var currentElement = _selectedState.SelectedScreen;
@@ -148,135 +166,4 @@ public class ExclusionsLogic
 
         return false;
     }
-
-    private bool GetIfOverflowHorizontalModeExcluded(RecursiveVariableFinder finder)
-    {
-        var overflowVertical = finder.GetVariable("TextOverflowVerticalMode")?.Value;
-
-        if (overflowVertical is TextOverflowVerticalMode textOverflowVerticalMode &&
-            textOverflowVerticalMode == TextOverflowVerticalMode.SpillOver)
-        {
-            return true;
-        }
-
-        return false;
-    }
-
-    private bool GetIfWrapIsExcluded(RecursiveVariableFinder finder)
-    {
-        var textureAddress = finder.GetVariable("TextureAddress")?.Value;
-
-        if (textureAddress is TextureAddress.EntireTexture)
-        {
-            return true;
-        }
-        return false;
-    }
-
-    private bool GetIfStackSpacingIsExcluded(RecursiveVariableFinder finder)
-    {
-        var childrenLayoutVariable = finder.GetVariable("ChildrenLayout");
-        var showSpacing = false;
-        if (childrenLayoutVariable?.Value is ChildrenLayout childrenLayout)
-        {
-            showSpacing =
-                childrenLayout == ChildrenLayout.LeftToRightStack ||
-                childrenLayout == ChildrenLayout.TopToBottomStack ||
-                childrenLayout == ChildrenLayout.AutoGridHorizontal ||
-                childrenLayout == ChildrenLayout.AutoGridVertical;
-        }
-        return !showSpacing;
-    }
-
-    private bool GetIfReversesChildrenIsExcluded(RecursiveVariableFinder finder)
-    {
-        var childrenLayoutVariable = finder.GetVariable("ChildrenLayout");
-        return !(childrenLayoutVariable?.Value is ChildrenLayout childrenLayout) || childrenLayout == ChildrenLayout.Regular;
-    }
-
-    private bool GetIfWrapsChildrenIsExcluded(RecursiveVariableFinder finder)
-    {
-        var childrenLayoutVariable = finder.GetVariable("ChildrenLayout");
-        var isStack = false;
-        if (childrenLayoutVariable?.Value is ChildrenLayout childrenLayout)
-        {
-            isStack = childrenLayout == ChildrenLayout.LeftToRightStack || childrenLayout == ChildrenLayout.TopToBottomStack;
-        }
-        return !isStack;
-    }
-
-    private bool GetIfAutoGridIsExcluded(RecursiveVariableFinder finder)
-    {
-        var childrenLayoutVariable = finder.GetVariable("ChildrenLayout");
-
-        var isAuto = false;
-        if (childrenLayoutVariable?.Value is ChildrenLayout childrenLayout)
-        {
-            isAuto = childrenLayout == ChildrenLayout.AutoGridHorizontal || childrenLayout == ChildrenLayout.AutoGridVertical;
-        }
-        return !isAuto;
-    }
-
-    #region Sprite Exclusions
-
-    private bool GetIfSpriteVariableIsExcluded(VariableSave variable, string rootName, RecursiveVariableFinder rvf, out bool shouldExclude)
-    {
-        string prefix = string.IsNullOrEmpty(variable.SourceObject) ? "" : variable.SourceObject + ".";
-
-        if (string.IsNullOrEmpty(prefix) && !string.IsNullOrEmpty(rvf.ElementStack.Last().InstanceName) && rvf.ContainerType != RecursiveVariableFinder.VariableContainerType.InstanceSave)
-        {
-            prefix = rvf.ElementStack.Last().InstanceName + ".";
-        }
-
-        if (rootName == "TextureTop" || rootName == "TextureLeft")
-        {
-            var addressMode = rvf.GetValue<TextureAddress>($"{prefix}TextureAddress");
-            shouldExclude = addressMode == TextureAddress.EntireTexture;
-            return true;
-        }
-
-        if (rootName == "TextureWidth" || rootName == "TextureHeight")
-        {
-            var addressMode = rvf.GetValue<TextureAddress>($"{prefix}TextureAddress");
-            shouldExclude = addressMode == TextureAddress.EntireTexture ||
-                addressMode == TextureAddress.DimensionsBased;
-            return true;
-        }
-
-        if (rootName == "TextureWidthScale" || rootName == "TextureHeightScale")
-        {
-            var addressMode = rvf.GetValue<TextureAddress>($"{prefix}TextureAddress");
-            shouldExclude = addressMode == TextureAddress.EntireTexture ||
-                addressMode == TextureAddress.Custom;
-            return true;
-        }
-
-        shouldExclude = false;
-        return false;
-    }
-
-    #endregion
-
-    #region Text Exclusions
-
-    private bool GetIfTextVariableIsExcluded(string rootName, RecursiveVariableFinder rvf, out bool shouldExclude)
-    {
-        if (rootName == "Font" || rootName == "FontSize" || rootName == "OutlineThickness" || rootName == "UseFontSmoothing" || rootName == "IsItalic" || rootName == "IsBold")
-        {
-            bool useCustomFont = rvf.GetValue<bool>("UseCustomFont");
-            shouldExclude = useCustomFont;
-            return true;
-        }
-        else if (rootName == "CustomFontFile")
-        {
-            bool useCustomFont = rvf.GetValue<bool>("UseCustomFont");
-            shouldExclude = !useCustomFont;
-            return true;
-        }
-
-        shouldExclude = false;
-        return false;
-    }
-
-    #endregion
 }

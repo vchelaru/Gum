@@ -221,7 +221,7 @@ InstanceMember.AfterSetByUi
 
 ### Reactions to an exposed name (`SetVariableLogic`)
 
-On an instance, `ReactToChangedMember` gets the exposed name. Decide by `VariableBehindName.RootName`, never by comparing the name itself, and store a value that follows from the edit under `GetStorableName` (null: not exposed, so there is nowhere to store it). `GetReadableName` and `GetVisual` read the inner instance's value and its laid-out visual.
+On an instance, `ReactToChangedMember` gets the exposed name. Decide by `VariableBehindName.RootName`, never by comparing the name itself, and store a value that follows from the edit under `GetStorableName` (null: not exposed, so there is nowhere to store it). `GetReadableName` and `GetVisual` read the inner instance's value and its laid-out visual. A state picked through a second exposed variable can set the value too, and the save-data lookup misses it, so read the visual when the instance stores none. Row visibility (`ExclusionsLogic`) resolves names the same way: every rule reads its deciding variable through the local `GetValue`.
 
 ### Post-set Selective Refresh (`SetVariableLogic`)
 

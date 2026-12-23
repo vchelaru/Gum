@@ -281,6 +281,123 @@ public class ExclusionsLogicTests : BaseTestClass
         _logic.GetIfVariableIsExcluded(variable, finder).ShouldBeFalse();
     }
 
+    public static TheoryData<string, string, string, object, object> ExposedRules => new()
+    {
+        // Type of the inner instance, variable, the variable that decides, its value that hides, its value that shows.
+        { "Sprite", "TextureLeft", "TextureAddress", TextureAddress.EntireTexture, TextureAddress.Custom },
+        { "Sprite", "TextureWidth", "TextureAddress", TextureAddress.DimensionsBased, TextureAddress.Custom },
+        { "Sprite", "TextureWidthScale", "TextureAddress", TextureAddress.Custom, TextureAddress.DimensionsBased },
+        { "Sprite", "Wrap", "TextureAddress", TextureAddress.EntireTexture, TextureAddress.Custom },
+        { "Container", "StackSpacing", "ChildrenLayout", ChildrenLayout.Regular, ChildrenLayout.TopToBottomStack },
+        { "Container", "WrapsChildren", "ChildrenLayout", ChildrenLayout.Regular, ChildrenLayout.TopToBottomStack },
+        { "Container", "ReversesChildren", "ChildrenLayout", ChildrenLayout.Regular, ChildrenLayout.TopToBottomStack },
+        { "Container", "AutoGridVerticalCells", "ChildrenLayout", ChildrenLayout.Regular, ChildrenLayout.AutoGridVertical },
+        { "Container", "Alpha", "IsRenderTarget", false, true },
+        { "Container", "ClipMode", "ClipsChildren", false, true },
+        { "Text", "FontSize", "UseCustomFont", true, false },
+        { "Text", "CustomFontFile", "UseCustomFont", false, true },
+        { "Text", "TextOverflowHorizontalMode", "TextOverflowVerticalMode", TextOverflowVerticalMode.SpillOver, TextOverflowVerticalMode.TruncateLine },
+        { "Rectangle", "GradientType", "UseGradient", false, true },
+        { "Rectangle", "DropshadowBlur", "HasDropshadow", false, true },
+        { "Rectangle", "StrokeRed", "StrokeWidth", 0f, 2f },
+    };
+
+    [Theory]
+    [MemberData(nameof(ExposedRules))]
+    public void AnExposedRow_IsDecidedByTheInstanceItIsShownFor(string type, string variable, string decider, object hides, object shows)
+    {
+        foreach (int levels in new[] { 1, 2 })
+        {
+            foreach (bool isShown in new[] { true, false })
+            {
+                (ComponentSave card, InstanceSave front, ComponentSave owner) = BuildExposed(type, variable, decider,
+                    componentValue: isShown ? hides : shows, isDeciderExposed: true, levels);
+                card.DefaultState!.SetValue("Front." + ExposedName(decider, levels), isShown ? shows : hides);
+                _selectedState.Setup(s => s.SelectedElement).Returns(card);
+                _selectedState.Setup(s => s.SelectedInstance).Returns(front);
+                VariableSave row = owner.DefaultState!.Variables.Single(item => item.ExposedAsName == ExposedName(variable, levels));
+
+                _logic.GetIfVariableIsExcluded(row, new RecursiveVariableFinder(front, card))
+                    .ShouldBe(!isShown, $"{variable} with {decider} {(isShown ? shows : hides)}, {levels} level(s)");
+            }
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(ExposedRules))]
+    public void AnExposedRow_IsDecidedByTheComponent_WhenTheDeciderIsNotExposedOrTheComponentIsSelected(string type, string variable,
+        string decider, object hides, object shows)
+    {
+        foreach (bool isShown in new[] { true, false })
+        {
+            (ComponentSave card, InstanceSave front, ComponentSave badge) = BuildExposed(type, variable, decider,
+                componentValue: isShown ? shows : hides, isDeciderExposed: false, levels: 1);
+            VariableSave row = badge.DefaultState!.Variables.Single(item => item.ExposedAsName == ExposedName(variable, 1));
+
+            _selectedState.Setup(s => s.SelectedElement).Returns(card);
+            _selectedState.Setup(s => s.SelectedInstance).Returns(front);
+            _logic.GetIfVariableIsExcluded(row, new RecursiveVariableFinder(front, card)).ShouldBe(!isShown, "on the instance");
+
+            _selectedState.Setup(s => s.SelectedElement).Returns(badge);
+            _selectedState.Setup(s => s.SelectedInstance).Returns((InstanceSave?)null);
+            _logic.GetIfVariableIsExcluded(row, new RecursiveVariableFinder(badge.DefaultState!)).ShouldBe(!isShown, "on the component");
+        }
+    }
+
+    [Fact]
+    public void HandleVariableSet_ExposedChildrenLayoutChanged_ForcesVariableRefresh()
+    {
+        (ComponentSave card, InstanceSave front, _) = BuildExposed("Container", "StackSpacing", "ChildrenLayout",
+            ChildrenLayout.Regular, isDeciderExposed: true, levels: 1);
+
+        _logic.HandleVariableSet(card, front, ExposedName("ChildrenLayout", 1), oldValue: null);
+
+        _guiCommands.Verify(g => g.RefreshVariables(true), Times.Once);
+    }
+
+    private static string ExposedName(string variable, int levels) => (levels == 2 ? "O" : "") + "C" + variable;
+
+    // Card holds Front, a Badge (one level) or an Outer that holds the Badge Mid (two levels). Badge holds Content.
+    private static (ComponentSave Card, InstanceSave Front, ComponentSave Owner) BuildExposed(string type, string variable, string decider,
+        object componentValue, bool isDeciderExposed, int levels)
+    {
+        GumProjectSave project = new();
+        ObjectFinder.Self.GumProjectSave = project;
+        foreach (string standardName in new[] { "Container", type }.Distinct())
+        {
+            StandardElementSave standard = new() { Name = standardName };
+            standard.States.Add(new StateSave { Name = "Default", ParentContainer = standard });
+            project.StandardElements.Add(standard);
+        }
+        ComponentSave badge = AddComponent(project, "Badge", "Content", type);
+        badge.DefaultState!.Variables.Add(new VariableSave { Name = "Content." + variable, ExposedAsName = ExposedName(variable, 1) });
+        badge.DefaultState.Variables.Add(new VariableSave
+        {
+            Name = "Content." + decider, Value = componentValue, SetsValue = true,
+            ExposedAsName = isDeciderExposed ? ExposedName(decider, 1) : null
+        });
+        ComponentSave owner = badge;
+        if (levels == 2)
+        {
+            owner = AddComponent(project, "Outer", "Mid", "Badge");
+            foreach (string name in new[] { variable, decider })
+            {
+                owner.DefaultState!.Variables.Add(new VariableSave { Name = "Mid." + ExposedName(name, 1), ExposedAsName = ExposedName(name, 2) });
+            }
+        }
+        ComponentSave card = AddComponent(project, "Card", "Front", owner.Name);
+        return (card, card.Instances[0], owner);
+    }
+
+    private static ComponentSave AddComponent(GumProjectSave project, string name, string instanceName, string instanceType)
+    {
+        ComponentSave component = new() { Name = name, BaseType = "Container" };
+        component.States.Add(new StateSave { Name = "Default", ParentContainer = component });
+        component.Instances.Add(new InstanceSave { Name = instanceName, BaseType = instanceType, ParentContainer = component });
+        project.Components.Add(component);
+        return component;
+    }
+
     private static RecursiveVariableFinder MakeFinder(params (string name, object value)[] variables)
     {
         ComponentSave element = new() { Name = "Test" };

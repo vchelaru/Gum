@@ -118,6 +118,125 @@ public class ExposedUnitsAndTextureAddressScenarioTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ChangingExposedUnits_ConvertsTheValueOfAStatePickedThroughAnotherExposedVariable(bool isPickedByAnOuterState)
+    {
+        OnCanvas(canvas =>
+        {
+            Scene scene = new Scene(canvas, 2, "Front", "Container", new[] { "X", "XUnits", "Width", "WidthUnits" });
+            scene.PickWideThroughOuter(isPickedByAnOuterState, ("X", 7f, "float"), ("Width", 44f, "float"));
+            scene.Select("Default");
+            float[] placeBefore = scene.Places();
+            placeBefore.ShouldBe(new[] { 7f, 20f, 44f, 50f });
+
+            scene.EditAsOneUndoStep("WidthUnits", DimensionUnitType.PercentageOfParent);
+            scene.Places().ShouldBe(placeBefore, tolerance: 0.01);
+            scene.EditAsOneUndoStep("XUnits", PositionUnitType.PixelsFromRight);
+            scene.Places().ShouldBe(placeBefore, tolerance: 0.01);
+
+            scene.Stored("Default", "Front.OCWidth").ShouldBe(22f);
+            scene.Stored("Default", "Front.OCX").ShouldBe(7f - 200f);
+        });
+    }
+
+    [Fact]
+    public void PickingCustomForAnExposedAddress_StartsFromTheAreaOfAStatePickedThroughAnotherExposedVariable()
+    {
+        OnCanvas(canvas =>
+        {
+            Scene scene = new Scene(canvas, 2, "Front", "Sprite", Coordinates.Append("TextureAddress"));
+            scene.SetOnContent("TextureAddress", TextureAddress.DimensionsBased, "TextureAddress");
+            scene.PickWideThroughOuter(isPickedByAnOuterState: false, ("TextureLeft", 7, "int"));
+            scene.Select("Default");
+
+            scene.EditAsOneUndoStep("TextureAddress", TextureAddress.Custom);
+
+            scene.SourceArea("Front").ShouldBe(new System.Drawing.Rectangle(7, 0, 60, 50));
+        });
+    }
+
+    [Fact]
+    public void ChangingExposedUnits_ConvertsAValueSetByAReference()
+    {
+        OnCanvas(canvas =>
+        {
+            Scene scene = new Scene(canvas, 1, "Front", "Container", new[] { "Width", "WidthUnits" });
+            scene.Select("Default");
+            canvas.Tree.Grid.TypeLinesAndApply("VariableReferences", "CWidth = Front.Height");
+            canvas.Frame();
+            scene.Places()[2].ShouldBe(100f);
+
+            scene.Edit("WidthUnits", DimensionUnitType.PercentageOfParent);
+
+            // The reference keeps setting the number, as it does for a variable that is not exposed.
+            scene.Stored("Default", "Front.CWidth").ShouldBe(100f);
+        });
+    }
+
+    [Theory]
+    [InlineData("Front", "Side")]
+    [InlineData("Side", "Front")]
+    public void ChangingExposedUnits_ConvertsEachInstance_WhenTheSelectionSpansElements(string first, string second)
+    {
+        OnCanvas(canvas =>
+        {
+            Scene scene = new Scene(canvas, 2, "Front", "Container", new[] { "Width", "WidthUnits" });
+            ComponentSave other = canvas.Project.AddComponent("Other");
+            canvas.Project.AddInstance(other, "Side", "Outer");
+            scene.PickWideThroughOuter(isPickedByAnOuterState: false, ("Width", 44f, "float"));
+            canvas.Tree.SaveAll();
+            InstanceSave Find(string name) => scene.Card.GetInstance(name) ?? other.GetInstance(name)!;
+            canvas.Tree.Click(canvas.Tree.NodeFor(Find(first).ParentContainer!));
+            canvas.Tree.Click(canvas.Tree.NodeFor(Find(first)));
+            canvas.Tree.Click(canvas.Tree.NodeFor(Find(second)), RawInputModifiers.Control);
+            canvas.Frame();
+
+            scene.Edit("WidthUnits", DimensionUnitType.PercentageOfParent);
+
+            VariableGridHarness.StoredValue(scene.Card, "Front.OCWidth").ShouldBe(22f);
+            VariableGridHarness.StoredValue(other, "Side.OCWidth").ShouldBe(30f);
+        });
+    }
+
+    [Theory]
+    [InlineData("Default")]
+    [InlineData("Big")]
+    public void ChangingUnitsOnAComponentThatInheritsTheExposure_KeepsTheObjectInPlace(string editedState)
+    {
+        OnCanvas(canvas =>
+        {
+            Scene scene = new Scene(canvas, 1, "Front", "Container", new[] { "Width", "WidthUnits" });
+            ComponentSave derived = canvas.Project.AddComponent("Derived", "Badge");
+            using (canvas.Tree.UndoManager.RequestLock(derived))
+            {
+                derived.Instances.Add(new InstanceSave { Name = "Content", BaseType = "Container", DefinedByBase = true, ParentContainer = derived });
+            }
+            StateSaveCategory category = canvas.Project.AddCategory(derived, "Size");
+            canvas.Project.AddState(derived, category, "Big");
+            canvas.Tree.SaveAll();
+            scene.Select("Default"); // so that selecting the new component draws it with its instance
+            canvas.Tree.Click(canvas.Tree.NodeFor(derived));
+            canvas.Tree.Grid.Select(derived.AllStates.Single(state => state.Name == editedState));
+            canvas.Frame();
+            float ContentWidth() => canvas.Wireframe.GetRepresentation(
+                canvas.Tree.SelectedState.SelectedElement!.GetInstance("Content")!)!.AbsoluteWidth;
+            ContentWidth().ShouldBe(60f);
+            string[] componentsBefore = scene.DescribeComponents();
+            ProjectFileSnapshot filesBefore = canvas.Tree.SnapshotFiles();
+            int stepsBefore = canvas.Tree.UndoManager.History.Actions.Count;
+
+            scene.Edit("WidthUnits", DimensionUnitType.PercentageOfParent);
+
+            ContentWidth().ShouldBe(60f, 0.01f);
+            scene.DescribeComponents().ShouldBe(componentsBefore);
+            canvas.Tree.UndoManager.History.Actions.Count.ShouldBe(stepsBefore + 1);
+            canvas.Tree.Undo();
+            canvas.Tree.SnapshotFiles().ShouldMatch(filesBefore, "undo restores the files");
+        });
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void MakeDefaultOnExposedUnits_StoresNoNewValue(bool isValueStored)
@@ -186,11 +305,7 @@ public class ExposedUnitsAndTextureAddressScenarioTests
                 Coordinates.Select(name => scene.Stored(editedState, $"{instance}.{name}")).ShouldAllBe(value => value == null);
                 scene.SourceArea(instance).ShouldBe(new System.Drawing.Rectangle(expected[0], expected[1], expected[2], expected[3]));
             }
-            if (levels == 2)
-            {
-                // With one level the grid hides the coordinates by the component's own address, not the instance's.
-                canvas.Tree.Grid.Member(scene.Exposed("TextureWidth")).Value.ShouldBe(expected[2]);
-            }
+            canvas.Tree.Grid.Member(scene.Exposed("TextureWidth")).Value.ShouldBe(expected[2]);
             scene.DescribeComponents().ShouldBe(componentsBefore);
             if (editedState != "Default")
             {
@@ -365,6 +480,42 @@ public class ExposedUnitsAndTextureAddressScenarioTests
             using (_canvas.Tree.UndoManager.RequestLock(Badge))
             {
                 Badge.GetDefaultStateOrThrow().SetValue("Content." + name, value, type);
+            }
+            _canvas.Tree.SaveAll();
+        }
+
+        /// <summary>
+        /// Gives Badge the state Wide with <paramref name="values"/> for Content, exposes the state variable on Outer, and
+        /// picks Wide on Front: through that variable, or through a state of Outer that sets it.
+        /// </summary>
+        public void PickWideThroughOuter(bool isPickedByAnOuterState, params (string Name, object Value, string Type)[] values)
+        {
+            StateSave wide = _canvas.Project.AddState(Badge, _canvas.Project.AddCategory(Badge, "Looks"), "Wide");
+            using (_canvas.Tree.UndoManager.RequestLock(Badge))
+            {
+                foreach ((string name, object value, string type) in values)
+                {
+                    wide.SetValue("Content." + name, value, type);
+                    wide.GetVariableSave("Content." + name)!.ExposedAsName = _exposedName(name);
+                }
+            }
+            using (_canvas.Tree.UndoManager.RequestLock(Outer!))
+            {
+                Outer!.GetDefaultStateOrThrow().Variables.Add(new VariableSave { Name = "Mid.LooksState", Type = "Looks", ExposedAsName = "MidLooks" });
+            }
+            if (isPickedByAnOuterState)
+            {
+                StateSave broad = _canvas.Project.AddState(Outer, _canvas.Project.AddCategory(Outer, "Breadth"), "Broad");
+                using IDisposable outerLock = _canvas.Tree.UndoManager.RequestLock(Outer);
+                broad.SetValue("Mid.LooksState", "Wide", "Looks");
+                broad.GetVariableSave("Mid.LooksState")!.ExposedAsName = "MidLooks";
+            }
+            using (_canvas.Tree.UndoManager.RequestLock(Card))
+            {
+                (string variable, string state, string type) = isPickedByAnOuterState
+                    ? ("Front.BreadthState", "Broad", "Breadth")
+                    : ("Front.MidLooks", "Wide", "Looks");
+                Card.GetDefaultStateOrThrow().SetValue(variable, state, type);
             }
             _canvas.Tree.SaveAll();
         }

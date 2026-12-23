@@ -656,8 +656,9 @@ public class SetVariableLogic : ISetVariableLogic
             {
                 using IDisposable unsnapped = _wireframeObjectManager.LayoutWithoutSnapping();
                 using OffCanvasElements? offCanvas = BuildIfNotOnCanvas(parentElement, instance, stateSave, changedMember, oldValueAsObject);
-                IRenderableIpso? currentIpso = behind.GetVisual(
+                GraphicalUiElement? visual = behind.GetVisual(
                     (instance == null ? null : offCanvas?.GetRepresentation(instance)) ?? GetCanvasRepresentation(parentElement, instance));
+                IRenderableIpso? currentIpso = visual;
                 if (behind.IsExposed && currentIpso == null)
                 {
                     // The parent to measure against is inside the component, so there is no size to fall back to.
@@ -697,10 +698,14 @@ public class SetVariableLogic : ISetVariableLogic
 
                 XOrY xOrY = behind.RootName is "XUnits" or "WidthUnits" ? XOrY.X : XOrY.Y;
 
-                // The value the edited state shows: its own, else what it inherits.
+                // The value the edited state shows: its own, else what it inherits. For an exposed name that is what the
+                // visual has, because a state picked through another exposed variable can set it too.
+                object? shownValue = behind.IsExposed && !isStored
+                    ? GetRawValue(visual!, unitVariable)
+                    : stateSave.GetValueRecursive(GetQualifiedName(variableToSet, instance));
                 if (AttemptToPersistPositionsOnUnitChanges &&
                     CanConvertSize(oldValueAsObject, unitTypeAsObject, isStored) &&
-                    stateSave.GetValueRecursive(GetQualifiedName(variableToSet, instance)) is float valueOnObject)
+                    shownValue is float valueOnObject)
                 {
 
                     var defaultUnitType = GeneralUnitType.PixelsFromSmall;
@@ -737,6 +742,15 @@ public class SetVariableLogic : ISetVariableLogic
             _guiCommands.RefreshVariables(force: true);
         }
     }
+
+    private static float GetRawValue(GraphicalUiElement visual, string variable) => variable switch
+    {
+        "X" => visual.X,
+        "Y" => visual.Y,
+        "Width" => visual.Width,
+        "Height" => visual.Height,
+        _ => throw new ArgumentOutOfRangeException(nameof(variable), variable, null)
+    };
 
     /// <summary>
     /// Whether a size in <paramref name="oldUnit"/> can be converted to <paramref name="newUnit"/>. An inherited size is
@@ -1297,7 +1311,21 @@ public class SetVariableLogic : ISetVariableLogic
             return;
         }
 
-        int GetShown(string coordinate) => shown.GetValue<int>(GetQualifiedName(behind.GetReadableName(coordinate), instance));
+        using OffCanvasElements? offCanvas = BuildIfNotOnCanvas(parentElement, instance, stateSave, changedMember, oldAddress);
+        GraphicalUiElement? visual = behind.GetVisual(
+            (instance != null ? offCanvas?.GetRepresentation(instance) : null) ?? GetCanvasRepresentation(parentElement, instance));
+
+        // A state picked through another exposed variable can set a coordinate too, which only the visual shows.
+        int GetShown(string coordinate) => (behind.IsExposed ? visual : null) is { } exposed
+            ? coordinate switch
+            {
+                "TextureLeft" => exposed.TextureLeft,
+                "TextureTop" => exposed.TextureTop,
+                "TextureWidth" => exposed.TextureWidth,
+                "TextureHeight" => exposed.TextureHeight,
+                _ => throw new ArgumentOutOfRangeException(nameof(coordinate), coordinate, null)
+            }
+            : shown.GetValue<int>(GetQualifiedName(behind.GetReadableName(coordinate), instance));
 
         int left = 0;
         int top = 0;
@@ -1315,9 +1343,8 @@ public class SetVariableLogic : ISetVariableLogic
         }
         else if (oldAddress is TextureAddress.DimensionsBased)
         {
-            using OffCanvasElements? offCanvas = BuildIfNotOnCanvas(parentElement, instance, stateSave, changedMember, oldAddress);
             // As GraphicalUiElement computes the area from its size.
-            if (behind.GetVisual((instance != null ? offCanvas?.GetRepresentation(instance) : null) ?? GetCanvasRepresentation(parentElement, instance)) is { TextureWidthScale: not 0, TextureHeightScale: not 0 } visual)
+            if (visual is { TextureWidthScale: not 0, TextureHeightScale: not 0 })
             {
                 width = (int)(visual.AbsoluteWidth / visual.TextureWidthScale);
                 height = (int)(visual.AbsoluteHeight / visual.TextureHeightScale);

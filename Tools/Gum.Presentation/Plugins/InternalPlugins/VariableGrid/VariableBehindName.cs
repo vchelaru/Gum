@@ -22,6 +22,9 @@ internal sealed class VariableBehindName
 
     public bool IsExposed => _path.Count > 0;
 
+    /// <summary>The instance that has the variable; null when the element itself is edited.</summary>
+    public InstanceSave? Instance { get; }
+
     /// <param name="name">The edited variable's name without the instance.</param>
     /// <param name="instance">The edited instance, or null when the element itself is edited.</param>
     public VariableBehindName(string name, InstanceSave? instance)
@@ -39,6 +42,7 @@ internal sealed class VariableBehindName
         }
 
         RootName = name;
+        Instance = _path.Count > 0 ? _path[^1].Instance : instance;
     }
 
     /// <summary>
@@ -87,7 +91,8 @@ internal sealed class VariableBehindName
         return name;
     }
 
-    private static InstanceSave? FindInstance(ElementSave owner, string? name) =>
+    /// <summary>The instance named <paramref name="name"/> in <paramref name="owner"/> or one of its base elements.</summary>
+    public static InstanceSave? FindInstance(ElementSave owner, string? name) =>
         ObjectFinder.Self.GetBaseElements(owner).Prepend(owner)
             .Select(element => element.GetInstance(name!))
             .FirstOrDefault(item => item != null);
