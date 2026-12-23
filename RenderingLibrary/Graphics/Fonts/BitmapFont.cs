@@ -573,6 +573,7 @@ public class BitmapFont : IDisposable
 
         var charArraySize = parsedData.Chars.Count == 0 ? 0 : parsedData.Chars.Max(c => c.Id) + 1;
         mCharacterInfo = new BitmapCharacterInfo[charArraySize];
+        _hasGlyphVerticalExtent = false;
         mKnownCharacterIds.Clear();
         var common = parsedData.Common ??
             throw new InvalidOperationException("The font file has no common line.");
@@ -720,6 +721,7 @@ public class BitmapFont : IDisposable
 
         BitmapCharacterInfo filled = FillBitmapCharacterInfo(charInfo, textureWidth, textureHeight, mLineHeightInPixels);
         mCharacterInfo[charInfo.Id] = filled;
+        _hasGlyphVerticalExtent = false;
         mKnownCharacterIds.Add(charInfo.Id);
 
         if (charInfo.Id == (int)' ')
@@ -1525,7 +1527,7 @@ public class BitmapFont : IDisposable
     /// <summary>
     /// The rows, in font pixels from the top of a line, that this font's glyphs can cover: the smallest
     /// distance from the line top and the largest distance to a glyph's bottom over every character. Text
-    /// uses it to tell which lines of a clipped block can show (#8503). Computed once.
+    /// uses it to tell which lines of a clipped block can show (#8503). Kept until the font's characters change.
     /// </summary>
     internal void GetGlyphVerticalExtent(out int top, out int bottom)
     {

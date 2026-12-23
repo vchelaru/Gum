@@ -6,6 +6,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using RenderingLibrary;
 using RenderingLibrary.Graphics;
+using RenderingLibrary.Graphics.Fonts;
 using Shouldly;
 using System.Collections.Generic;
 using System.Linq;
@@ -298,8 +299,86 @@ public class TextClipLineCullTests : BaseTestClass
         Draw(text, 205, 255).ShouldBe(Draw(text));
     }
 
+    // A font gains letters after its first clipped draw when it grows (#9641).
+    [Theory]
+    [InlineData("plain")]
+    [InlineData("scaled")]
+    [InlineData("styled")]
+    [InlineData("drop shadow")]
+    [InlineData("shadow of a normal font")]
+    [InlineData("oversampled")]
+    public void Draw_FontGainsATallerLetterAfterAClippedDraw_DrawsEveryLineTheLetterReaches(string kind)
+    {
+        string line = kind == "styled" ? "[Color=Red]a[/Color]\u00FEc[FontScale=1.5]b[/FontScale]" : "a\u00FEc";
+        Text text = (Text)CreateRuntime(Lines(60, line), fontScale: kind == "scaled" ? 2 : 1).RenderableComponent!;
+        if (kind == "oversampled")
+        {
+            text.SetOversampledDisplayFont(CreateFont());
+            text.OversampleCompensationScale = 0.5f;
+        }
+        BitmapFont font = text.BitmapFont!;
+        if (kind.Contains("shadow"))
+        {
+            font.ShadowFont = CreateFont();
+            text.HasDropshadow = true;
+            text.DropshadowOffsetY = 40;
+        }
+        Draw(text, 205, 206);
+
+        if (kind != "shadow of a normal font")
+        {
+            AddTallLetter(font);
+        }
+        if (font.ShadowFont != null)
+        {
+            AddTallLetter(font.ShadowFont);
+        }
+
+        List<Glyph> full = Draw(text);
+        for (float top = 205.25f; top < 245; top += 0.5f)
+        {
+            List<Glyph> clipped = Draw(text, top, top + 1);
+            ShouldDrawEveryGlyphTouching(full, clipped, top, top + 1);
+            clipped.Count.ShouldBeLessThan(full.Count / 4);
+        }
+
+        // Covers rows -6 to 18 of its line.
+        static void AddTallLetter(BitmapFont font) => font.AddOrUpdateCharacter(
+            new FontFileCharLine { Id = '\u00FE', Width = 6, Height = 24, YOffset = -6, XAdvance = 7 }, 512, 512);
+    }
+
+    // Hot reload reads the .fnt into the same font.
+    [Fact]
+    public void Draw_FontReadAgainWithTallerLettersAfterAClippedDraw_DrawsEveryLineTheyReach()
+    {
+        Text text = (Text)CreateRuntime(Lines(60)).RenderableComponent!;
+        Draw(text, 205, 206);
+
+        string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"{System.Guid.NewGuid():N}.fnt");
+        try
+        {
+            System.IO.File.WriteAllText(path, CreateFontText(glyphHeight: 24, yOffset: -6));
+            text.BitmapFont!.SetFontPatternFromFile(path);
+        }
+        finally
+        {
+            System.IO.File.Delete(path);
+        }
+
+        List<Glyph> full = Draw(text);
+        ShouldDrawEveryGlyphTouching(full, Draw(text, 205, 206), 205, 206);
+    }
+
     // Every printable character is the same 6x8 glyph 2 rows below its line top.
     static BitmapFont CreateFont()
+    {
+        Texture2D placeholderTexture = (Texture2D)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Texture2D));
+        BitmapFont font = new BitmapFont(placeholderTexture, CreateFontText(glyphHeight: 8, yOffset: 2));
+        font.SetFontPattern(512, 512);
+        return font;
+    }
+
+    static string CreateFontText(int glyphHeight, int yOffset)
     {
         System.Text.StringBuilder builder = new();
         builder.AppendLine("info face=\"Stub\" size=-10 bold=0 italic=0 charset=\"\" unicode=1 stretchH=100 smooth=1 aa=1 padding=0,0,0,0 spacing=1,1 outline=0");
@@ -309,13 +388,10 @@ public class TextClipLineCullTests : BaseTestClass
         for (char c = ' '; c <= '~'; c++)
         {
             int glyphWidth = c == ' ' ? 0 : 6;
-            int glyphHeight = c == ' ' ? 0 : 8;
-            builder.AppendLine($"char id={(int)c} x=0 y=0 width={glyphWidth} height={glyphHeight} xoffset=0 yoffset=2 xadvance=7 page=0 chnl=15");
+            int height = c == ' ' ? 0 : glyphHeight;
+            builder.AppendLine($"char id={(int)c} x=0 y=0 width={glyphWidth} height={height} xoffset=0 yoffset={yOffset} xadvance=7 page=0 chnl=15");
         }
 
-        Texture2D placeholderTexture = (Texture2D)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Texture2D));
-        BitmapFont font = new BitmapFont(placeholderTexture, builder.ToString());
-        font.SetFontPattern(512, 512);
-        return font;
+        return builder.ToString();
     }
 }
