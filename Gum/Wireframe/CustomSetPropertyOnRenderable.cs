@@ -1609,14 +1609,22 @@ public partial class CustomSetPropertyOnRenderable
         }
         else if (propertyName == "LineHeightMultiplier")
         {
-            if (textRuntime != null) { textRuntime.LineHeightMultiplier = (float)value; } else
-            { textRenderable.LineHeightMultiplier = (float)value; }
+            if (textRuntime != null) { textRuntime.LineHeightMultiplier = (float)value; }
+            else if (textRenderable.LineHeightMultiplier != (float)value)
+            {
+                textRenderable.LineHeightMultiplier = (float)value;
+                graphicalUiElement.UpdateLayout();
+            }
             handled = true;
         }
         else if (propertyName == "LetterSpacing")
         {
-            if (textRuntime != null) { textRuntime.LetterSpacing = (float)value; } else
-            { textRenderable.LetterSpacing = (float)value; }
+            if (textRuntime != null) { textRuntime.LetterSpacing = (float)value; }
+            else if (textRenderable.LetterSpacing != (float)value)
+            {
+                textRenderable.LetterSpacing = (float)value;
+                graphicalUiElement.UpdateLayout();
+            }
             handled = true;
         }
         else if (propertyName == nameof(fontTarget.UseFontSmoothing))
@@ -1787,8 +1795,12 @@ public partial class CustomSetPropertyOnRenderable
         }
         else if (propertyName == "MaxNumberOfLines")
         {
-            if (textRuntime != null) { textRuntime.MaxNumberOfLines = (int?)value; } else
-            { textRenderable.MaxNumberOfLines = (int?)value; }
+            if (textRuntime != null) { textRuntime.MaxNumberOfLines = (int?)value; }
+            else if (textRenderable.MaxNumberOfLines != (int?)value)
+            {
+                textRenderable.MaxNumberOfLines = (int?)value;
+                graphicalUiElement.UpdateLayout();
+            }
             handled = true;
         }
 
