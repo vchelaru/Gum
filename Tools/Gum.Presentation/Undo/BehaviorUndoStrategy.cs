@@ -21,7 +21,10 @@ public class BehaviorUndoStrategy
 
     // The baseline of each behavior that may change before the next record: the selected one, those of the selected
     // instances, and any a caller named with CaptureBaseline(behavior).
-    private readonly Dictionary<BehaviorSave, BehaviorSave> _baselines = new Dictionary<BehaviorSave, BehaviorSave>();
+    private readonly Dictionary<BehaviorSave, Baseline> _baselines = new Dictionary<BehaviorSave, Baseline>();
+
+    // A copy of a behavior, and the category and state selected in it.
+    private readonly record struct Baseline(BehaviorSave Copy, (string? CategoryName, string? StateName) SelectedState);
 
     public BehaviorUndoStrategy(ISelectedState selectedState,
         IUndoRenameLogic renameLogic,
@@ -61,23 +64,30 @@ public class BehaviorUndoStrategy
     {
         if (!_baselines.ContainsKey(behavior))
         {
-            _baselines[behavior] = CloneBehavior(behavior);
+            _baselines[behavior] = new Baseline(CloneBehavior(behavior), GetSelectedStateNames(behavior));
         }
     }
+
+    private (string? CategoryName, string? StateName) GetSelectedStateNames(BehaviorSave behavior) =>
+        _selectedState.SelectedBehavior == behavior
+            ? (_selectedState.SelectedStateCategorySave?.Name, _selectedState.SelectedStateSave?.Name)
+            : (null, null);
 
     /// <summary>Adds a step for each baseline behavior that changed, then starts over with the selected behavior's baseline.</summary>
     public void CollectSteps(List<HistoryAction> steps)
     {
-        foreach (KeyValuePair<BehaviorSave, BehaviorSave> pair in _baselines)
+        foreach (KeyValuePair<BehaviorSave, Baseline> pair in _baselines)
         {
             BehaviorSave behavior = pair.Key;
-            if (!FileManager.AreSaveObjectsEqual(pair.Value, behavior))
+            if (!FileManager.AreSaveObjectsEqual(pair.Value.Copy, behavior))
             {
                 HistoryAction step = new HistoryAction
                 {
                     Behavior = behavior,
-                    BehaviorUndoState = pair.Value,
+                    BehaviorUndoState = pair.Value.Copy,
                     BehaviorRedoState = CloneBehavior(behavior),
+                    BehaviorStateBeforeEdit = pair.Value.SelectedState,
+                    BehaviorStateAfterEdit = GetSelectedStateNames(behavior),
                 };
                 step.Description = GetBehaviorActionDescription(step);
                 steps.Add(step);
@@ -87,8 +97,27 @@ public class BehaviorUndoStrategy
     }
 
     /// <summary>Restores <paramref name="step"/>'s behavior as undo (or redo) leaves it.</summary>
-    public void Restore(HistoryAction step, bool isUndo) =>
-        ApplyBehaviorSnapshot((isUndo ? step.BehaviorUndoState : step.BehaviorRedoState)!, step.Behavior!);
+    public void Restore(HistoryAction step, bool isUndo)
+    {
+        BehaviorSave behavior = step.Behavior!;
+        ApplyBehaviorSnapshot((isUndo ? step.BehaviorUndoState : step.BehaviorRedoState)!, behavior);
+        if (_selectedState.SelectedBehavior == behavior)
+        {
+            ReselectRestoredState(behavior, step);
+        }
+    }
+
+    // The restore replaced the behavior's categories and states with copies, so the selected one is stale.
+    private void ReselectRestoredState(BehaviorSave behavior, HistoryAction step)
+    {
+        bool isSelected = new[] { step.BehaviorStateBeforeEdit, step.BehaviorStateAfterEdit, GetSelectedStateNames(behavior) }
+            .Any(names => UndoStateHelper.TrySelectState(_selectedState, behavior, names.CategoryName, names.StateName));
+        if (!isSelected)
+        {
+            _selectedState.SelectedStateSave = null;
+            _selectedState.SelectedStateCategorySave = null;
+        }
+    }
 
     private void ApplyBehaviorSnapshot(BehaviorSave snapshot, BehaviorSave target)
     {

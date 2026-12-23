@@ -137,6 +137,35 @@ public interface IUndoManager
     void RecordProjectChange(System.Action undo, System.Action redo, string description, System.Func<bool, string?> whyCannotApply);
 
 
+    /// <summary>
+    /// Holds a canvas gesture that has changed the project and not recorded it yet (an arrow key still down, a drag with
+    /// the button down). Anything that starts another action runs <paramref name="finish"/> first, so the gesture is a
+    /// step of its own. Replaces the gesture held before. The gesture releases its hold while it writes, or a lock its
+    /// own edit takes would finish it.
+    /// </summary>
+    /// <param name="name">What the log calls the gesture.</param>
+    /// <param name="finish">Saves the gesture's result and records its step. Runs at most once.</param>
+    /// <param name="drop">Ends the gesture so that nothing later, such as the button's release, saves or records it.</param>
+    void HoldOpenGesture(string name, System.Action finish, System.Action drop);
+
+    /// <summary>Lets go of the held gesture without finishing it.</summary>
+    void ReleaseOpenGesture();
+
+    /// <summary>
+    /// Finishes the held gesture, if there is one. Undo, redo and <see cref="RequestLock()"/> do this themselves; call it
+    /// before anything else that must see the gesture's result, such as a selection change or a save. Does nothing while
+    /// a lock is held or a step applies.
+    /// </summary>
+    /// <param name="reason">What ends the gesture, for the log.</param>
+    void FinishOpenGesture(string reason);
+
+    /// <summary>
+    /// Drops the held gesture, if there is one, without saving or recording it. Call it before a reload from disk
+    /// replaces what the gesture edits: finishing it would save the replaced object over the file.
+    /// </summary>
+    /// <param name="reason">What ends the gesture, for the log.</param>
+    void DropOpenGesture(string reason);
+
     void PerformUndo();
 
     void PerformRedo();

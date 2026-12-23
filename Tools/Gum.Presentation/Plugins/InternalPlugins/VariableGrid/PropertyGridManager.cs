@@ -1976,9 +1976,8 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
 
     private static bool HasReferenceLines(ElementSave? element, InstanceSave? instance)
     {
-        StateSave? state = element?.DefaultState;
-        string listName = instance == null ? "VariableReferences" : instance.Name + ".VariableReferences";
-        return state?.GetValueRecursive(listName) is System.Collections.IList { Count: > 0 };
+        return element?.DefaultState is { } state && ReferenceListDeclaration.FindAll(
+            state, instance?.Name, instance == null ? null : ObjectFinder.Self.GetElementSave(instance), ObjectFinder.Self).Count > 0;
     }
 
     internal void HandleVariableSet(ElementSave? element, InstanceSave? instance, string strippedName, object? oldValue,

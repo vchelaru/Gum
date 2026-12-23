@@ -1023,7 +1023,6 @@ public partial class ProjectEditService : IProjectEditService
 
         ComponentExtraction extraction = _componentExtraction.CreateComponent(instance, name, replace);
         _elementCreation.AddComponent(project, extraction.Component);
-        _inheritanceSync.ReplaceInheritedInstances(extraction.Component);
         if (replace)
         {
             // Runs while the moved instances are still in the element, so their references still resolve.
@@ -1036,7 +1035,7 @@ public partial class ProjectEditService : IProjectEditService
                 },
                 replaced =>
                 {
-                    _instanceRemoval.RemoveInstanceKeepingInheritingValues(replaced, element);
+                    _instanceRemoval.RemoveReplacedInstance(replaced, element);
                     _inheritanceSync.RemoveInstance(element, replaced);
                 });
             _inheritanceSync.AddInstance(element, replacement);
@@ -1059,10 +1058,10 @@ public partial class ProjectEditService : IProjectEditService
                 ?? throw new EditException($"\"{element.Name}\" has no instance named \"{instanceName}\".");
         }
         (StateSave state, StateSaveCategory? category) = GetState(element, operation);
-        string listName = instance == null ? "VariableReferences" : instance.Name + ".VariableReferences";
+        string listName = OwnReferenceLines.GetListName(instance);
 
         List<string> lines = operation.GetProperty("lines").EnumerateArray().Select(item => item.GetString()!).ToList();
-        List<string> oldRows = state.GetVariableListSave(listName)?.ValueAsIList?.OfType<string>().ToList() ?? new List<string>();
+        List<string> oldRows = OwnReferenceLines.Get(state, instance);
         _referenceValidator.NormalizeLines(lines, element, instance, oldRows);
         if (instance != null && !GetOptionalBool(operation, AllowHidden.Name))
         {
@@ -1077,9 +1076,8 @@ public partial class ProjectEditService : IProjectEditService
             throw new EditException($"line \"{badLine}\": {failure.Response.Message}");
         }
 
-        // A category's state says it has no lines with an empty list, as typing them away in the tool does.
-        bool keepsEmptyList = category != null && (state.GetVariableListSave(listName) != null ||
-            element.DefaultState?.GetVariableListRecursive(listName)?.ValueAsIList?.Count > 0);
+        // Every state in a category has the list when one has it, so clearing the lines of one leaves an empty list, as in the tool.
+        bool keepsEmptyList = category != null && state.GetVariableListSave(listName) != null;
         state.VariableLists.RemoveAll(item => item.Name == listName);
         if (lines.Count > 0 || keepsEmptyList)
         {

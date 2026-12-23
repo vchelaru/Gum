@@ -186,10 +186,15 @@ public abstract class WireframeEditor
             // canvas is never seen as a click. An active handler with the button up is that lost
             // release; without this it stays active, suppressing marquee selection and dragging
             // again on the next unrelated left-drag.
-            var activeHandler = _inputHandlers.FirstOrDefault(h => h.IsActive);
-            activeHandler?.HandleRelease();
+            FinishActiveHandler();
         }
     }
+
+    /// <summary>Ends the drag in progress, if any, as releasing the button does.</summary>
+    public void FinishActiveHandler() => _inputHandlers.FirstOrDefault(handler => handler.IsActive)?.HandleRelease();
+
+    /// <summary>Makes the drag in progress end without saving, as if it had moved nothing.</summary>
+    public void ForgetDragChanges() => _context.HasChangedAnythingSinceLastPush = false;
 
     /// <summary>
     /// Updates visual state only. Called separately from input processing.

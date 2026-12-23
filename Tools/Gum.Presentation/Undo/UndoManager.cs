@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.Messaging;
 using Gum.Commands;
+using Gum.Diagnostics;
 using Gum.DataTypes;
 using Gum.ProjectServices.Editing;
 using Gum.DataTypes.Behaviors;
@@ -45,6 +46,8 @@ public class UndoManager : IUndoManager
     // True while an undo or redo applies a step: what it changes, and what plugins change in reaction, is
     // not a new step.
     private bool _isApplying;
+
+    private (string Name, Action Finish, Action Drop)? _openGesture;
 
     // The project of the last load. Its file name is read at the next load, not stored now: a new
     // project gets its file only when first saved.
@@ -249,8 +252,40 @@ public class UndoManager : IUndoManager
         }
     }
 
+    /// <inheritdoc/>
+    public void HoldOpenGesture(string name, Action finish, Action drop) => _openGesture = (name, finish, drop);
+
+    /// <inheritdoc/>
+    public void ReleaseOpenGesture() => _openGesture = null;
+
+    /// <inheritdoc/>
+    public void FinishOpenGesture(string reason)
+    {
+        if (_openGesture is not { } gesture || UndoLocks.Count > 0 || _isApplying)
+        {
+            return;
+        }
+        _openGesture = null;
+        ToolLog.Write("gesture.finishedEarly", detail: $"{gesture.Name}: {reason}");
+        gesture.Finish();
+    }
+
+    /// <inheritdoc/>
+    public void DropOpenGesture(string reason)
+    {
+        if (_openGesture is not { } gesture)
+        {
+            return;
+        }
+        _openGesture = null;
+        ToolLog.Write("gesture.dropped", detail: $"{gesture.Name}: {reason}");
+        gesture.Drop();
+    }
+
     public UndoLock RequestLock()
     {
+        FinishOpenGesture("another edit");
+
         // UndoLock lives in the headless Gum.Presentation assembly and can no longer reach back
         // into UndoManager directly, so we hand it the removal as a callback (ADR-0005 Phase 3).
         UndoLock undoLock = null!;
@@ -264,6 +299,8 @@ public class UndoManager : IUndoManager
     /// <inheritdoc cref="IUndoManager.RequestLock(ElementSave)"/>
     public UndoLock RequestLock(ElementSave element)
     {
+        // Before the baseline, which must hold the gesture's result.
+        FinishOpenGesture("another edit");
         // While a step applies nothing records, so a baseline would be left over for the next edit.
         if (!_isApplying)
         {
@@ -301,6 +338,7 @@ public class UndoManager : IUndoManager
 
     public void PerformUndo()
     {
+        FinishOpenGesture("undo");
         if (CanUndo())
         {
             Apply(_history.Actions[_history.UndoIndex], isUndo: true);
@@ -309,6 +347,7 @@ public class UndoManager : IUndoManager
 
     public void PerformRedo()
     {
+        FinishOpenGesture("redo");
         if (CanRedo())
         {
             Apply(_history.Actions[_history.UndoIndex + 1], isUndo: false);
@@ -371,7 +410,8 @@ public class UndoManager : IUndoManager
                     restoredElements.Add(restored);
                 }
             }
-            _elementStrategy.ApplyToReaders(restoredElements);
+            // Bases before the elements that follow them, as the edit recorded them.
+            _elementStrategy.ReapplyReferences(isUndo ? Enumerable.Reverse(restoredElements).ToList() : restoredElements);
             FinishStep(step, isUndo, restoredElements, parts.Select(part => part.Behavior).OfType<BehaviorSave>().ToList());
         }
         finally
@@ -464,6 +504,8 @@ public class UndoManager : IUndoManager
     /// <inheritdoc/>
     public void HandleProjectLoaded(GumProjectSave project)
     {
+        // One still held edited the project this load replaced.
+        DropOpenGesture("project load");
         if (_loadedProject != null && IsSameFile(_loadedProject.FullFileName, project.FullFileName))
         {
             CarryOverTo(_loadedProject, project);

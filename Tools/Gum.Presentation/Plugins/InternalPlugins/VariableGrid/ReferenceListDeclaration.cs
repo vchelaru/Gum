@@ -1,106 +1,199 @@
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
+using Gum.Wireframe;
 using GumRuntime;
-using System.Collections;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
 namespace Gum.Plugins.InternalPlugins.VariableGrid;
 
 /// <summary>
-/// The state that holds the reference list a row reads. A row on an instance can read a list of the element it is shown
-/// on (or a base of it), or the element-level list of the instance's own type (or a base of that type, #9073); the
-/// second is evaluated in that type's scope.
+/// One of the reference lists that set variables of a selected instance or element, and the state that holds it. An
+/// instance can get lines from the element it is shown on (or a base of it) and from its own type: a state selected on
+/// it, or the type's default state or a base's. The type's lines are evaluated in that type's scope (#9073).
 /// </summary>
 /// <param name="Element">The element whose state holds the list.</param>
 /// <param name="State">The state holding the list.</param>
+/// <param name="List">The list.</param>
 /// <param name="IsInstanceType">True when <see cref="Element"/> is the instance's type or a base of it.</param>
-public record ReferenceListDeclaration(ElementSave Element, StateSave State, bool IsInstanceType)
+public record ReferenceListDeclaration(ElementSave Element, StateSave State, VariableListSave List, bool IsInstanceType)
 {
     /// <summary>
-    /// Finds the state holding <paramref name="list"/>: first in <paramref name="owner"/> and its bases, then in the
-    /// type of <paramref name="instance"/> and its bases. Null when <paramref name="list"/> is null or no state holds it.
+    /// The variables, by their name on the instance or element, that keep the value of a state applied after this list,
+    /// so its lines do not set them.
     /// </summary>
-    public static ReferenceListDeclaration? Find(VariableListSave? list, InstanceSave? instance, ElementSave owner, IObjectFinder objectFinder)
-    {
-        if (list == null)
-        {
-            return null;
-        }
-
-        ReferenceListDeclaration? found = FindIn(list, owner, objectFinder, isInstanceType: false);
-        if (found == null && instance != null && objectFinder.GetElementSave(instance) is ElementSave instanceType)
-        {
-            found = FindIn(list, instanceType, objectFinder, isInstanceType: true);
-        }
-        return found;
-    }
+    public IReadOnlyCollection<string> OverriddenNames { get; init; } = Array.Empty<string>();
 
     /// <summary>
-    /// The declaration in the instance's type (or a base of it) of the line that sets <paramref name="variableName"/> on
-    /// <paramref name="instance"/>'s row in <paramref name="state"/>, so the line resolves in that type's scope; otherwise null.
-    /// The type's own list applies inside the instance even when the shown element has an instance list too
-    /// (lists of different elements merge), so a variable that list does not set falls through to the type's.
+    /// Every list that sets variables in <paramref name="state"/>, the one that wins first. The lists of different states
+    /// and elements add up: no list hides another, an empty one included, as on the canvas and in a running game.
     /// </summary>
-    public static ReferenceListDeclaration? FindInInstanceType(InstanceSave? instance, ElementSave owner, StateSave state,
-        string variableName, IObjectFinder objectFinder)
+    /// <param name="state">The selected state.</param>
+    /// <param name="instanceName">The selected instance, or null for the element itself.</param>
+    /// <param name="instanceType">The type of that instance.</param>
+    /// <param name="objectFinder">Finds base elements.</param>
+    public static List<ReferenceListDeclaration> FindAll(StateSave state, string? instanceName, ElementSave? instanceType, IObjectFinder objectFinder)
     {
-        if (instance == null)
+        List<ReferenceListDeclaration> found = new List<ReferenceListDeclaration>();
+        if (state.ParentContainer is not { } owner)
         {
-            return null;
+            return found;
         }
-        ElementSave? instanceType = objectFinder.GetElementSave(instance);
-        VariableListSave? list = state.GetVariableListRecursive(instance.Name + ".VariableReferences");
-        if (instanceType == null || (list != null && Assigns(list, variableName, instanceType)))
-        {
-            ReferenceListDeclaration? found = Find(list, instance, owner, objectFinder);
-            return found?.IsInstanceType == true ? found : null;
-        }
-        VariableListSave? typeList = GetInstanceTypeList(instanceType);
-        return typeList != null && Assigns(typeList, variableName, instanceType)
-            ? FindIn(typeList, instanceType, objectFinder, isInstanceType: true)
-            : null;
-    }
 
-    /// <summary>The element-level reference list of <paramref name="instanceType"/>'s default state or the nearest base's.</summary>
-    public static VariableListSave? GetInstanceTypeList(ElementSave instanceType) =>
-        instanceType.DefaultState?.GetVariableListRecursive("VariableReferences");
+        string listName = instanceName == null ? "VariableReferences" : instanceName + ".VariableReferences";
+        // What a category state sets and the lines below it (on the element, in the type) do not set again.
+        HashSet<string> keptFromElement = new HashSet<string>();
+        HashSet<string> keptFromType = new HashSet<string>();
+        // The states selected on the instance and the values stored on it, nearest first, so far.
+        HashSet<string> readSelectors = new HashSet<string>();
+        HashSet<string> storedNearer = new HashSet<string>();
 
-    private static bool Assigns(VariableListSave list, string variableName, ElementSave lineOwner)
-    {
-        if (list.ValueAsIList is not IList lines)
+        AddLayer(state, owner, readsSelectors: true);
+        if (state != owner.DefaultState && owner.DefaultState is { } defaultState)
         {
-            return false;
+            FindNamesKeptByCategoryState(state, defaultState);
+            // A state that Default selects does not lock the variables it sets in a category state, which can override them.
+            AddLayer(defaultState, owner, readsSelectors: false);
         }
-        foreach (string line in lines.OfType<string>())
+        foreach (ElementSave baseElement in objectFinder.GetBaseElements(owner))
         {
-            if (line.TrimStart().StartsWith("//"))
+            if (baseElement.DefaultState is { } baseState)
             {
-                continue;
+                AddLayer(baseState, baseElement, readsSelectors: true);
             }
-            foreach (string expanded in ElementSaveExtensions.ExpandCompositeReferenceLine(line, lineOwner, lines))
+        }
+        if (instanceName != null && instanceType != null)
+        {
+            AddDefaultStates(instanceType);
+        }
+        return found;
+
+        void AddLayer(StateSave layer, ElementSave element, bool readsSelectors)
+        {
+            Add(layer, element, listName, isInstanceType: false, keptFromElement);
+            if (instanceName == null || instanceType == null)
             {
-                int equalsIndex = expanded.IndexOf('=');
-                if (equalsIndex > 0 && expanded.Substring(0, equalsIndex).Trim() == variableName)
+                return;
+            }
+            storedNearer.UnionWith(layer.Variables.Where(variable => variable.SetsValue && variable.SourceObject == instanceName)
+                .Select(variable => variable.GetRootName()));
+            // The last selector in a state is applied last. A selector hides the same one in the states below.
+            foreach (VariableSave variable in Enumerable.Reverse(layer.Variables))
+            {
+                if (variable.SetsValue && variable.Value is string stateName && variable.SourceObject == instanceName &&
+                    instanceType.GetStateSelectedBy(variable.GetRootName(), stateName) is { } selected &&
+                    readSelectors.Add(variable.GetRootName()))
                 {
-                    return true;
+                    if (readsSelectors)
+                    {
+                        Add(selected, selected.ParentContainer ?? instanceType, "VariableReferences", isInstanceType: true,
+                            new HashSet<string>(storedNearer));
+                    }
+                    storedNearer.UnionWith(selected.Variables.Where(item => item.SetsValue).Select(item => item.Name));
                 }
             }
         }
-        return false;
-    }
 
-    private static ReferenceListDeclaration? FindIn(VariableListSave list, ElementSave element, IObjectFinder objectFinder, bool isInstanceType)
-    {
-        foreach (ElementSave candidate in new List<ElementSave> { element }.Concat(objectFinder.GetBaseElements(element)))
+        void AddDefaultStates(ElementSave type)
         {
-            StateSave? declaring = candidate.AllStates.FirstOrDefault(state => state.VariableLists.Contains(list));
-            if (declaring != null)
+            foreach (ElementSave element in objectFinder.GetBaseElements(type).Prepend(type))
             {
-                return new ReferenceListDeclaration(candidate, declaring, isInstanceType);
+                if (element.DefaultState is { } typeState)
+                {
+                    Add(typeState, element, "VariableReferences", isInstanceType: true, keptFromType);
+                }
             }
         }
-        return null;
+
+        void Add(StateSave declaring, ElementSave element, string name, bool isInstanceType, IReadOnlyCollection<string> overridden)
+        {
+            if (declaring.GetVariableListSave(name) is { ValueAsIList.Count: > 0 } list && !found.Any(item => item.List == list))
+            {
+                found.Add(new ReferenceListDeclaration(element, declaring, list, isInstanceType) { OverriddenNames = overridden });
+            }
+        }
+
+        // A value the category state stores, or gets from a state it picks on an instance, beats a line below it, unless
+        // the state also changes what the line reads: a running game then evaluates the line again.
+        void FindNamesKeptByCategoryState(StateSave categoryState, StateSave defaultState)
+        {
+            HashSet<string> set = SelectedStateReferenceMerger.GetVariablesSetBy(categoryState, defaultState);
+            foreach (VariableSave variable in categoryState.Variables)
+            {
+                if (variable.SetsValue && variable.Value is string stateName && variable.SourceObject is { Length: > 0 } sourceObject &&
+                    owner.GetInstance(sourceObject) is { } instance && objectFinder.GetElementSave(instance) is { } type &&
+                    type.GetStateSelectedBy(variable.GetRootName(), stateName) is { } selected)
+                {
+                    set.UnionWith(SelectedStateReferenceMerger.GetVariablesSetBy(selected).Select(name => sourceObject + "." + name));
+                }
+            }
+
+            List<ReferenceRow> evaluatedAgain = new List<ReferenceRow>();
+            VariableReferenceGraph.GetFor(owner).FindAffectedRows(set, evaluatedAgain);
+            keptFromElement = GetNamesInInstance(set.Except(evaluatedAgain.Select(row => row.WrittenName)));
+            if (instanceName != null && instanceType != null)
+            {
+                VariableReferenceGraph.GetFor(instanceType).FindAffectedRows(GetNamesInInstance(set), evaluatedAgain);
+                keptFromType = GetNamesInInstance(set);
+                keptFromType.ExceptWith(evaluatedAgain.Select(row => row.WrittenName));
+            }
+        }
+
+        HashSet<string> GetNamesInInstance(IEnumerable<string> names) => instanceName == null ? names.ToHashSet()
+            : names.Where(name => VariableSave.GetSourceObject(name) == instanceName).Select(VariableSave.GetRootName).ToHashSet();
     }
+
+    /// <summary>
+    /// The variables that reference lines set in <paramref name="state"/>, by their name on the instance or element, each
+    /// with the line that wins.
+    /// </summary>
+    /// <param name="state">The selected state.</param>
+    /// <param name="instanceName">The selected instance, or null for the element itself.</param>
+    /// <param name="channelOwner">The type of that instance, or the element: what has the channels of a composite line.</param>
+    /// <param name="objectFinder">Finds base elements.</param>
+    public static Dictionary<string, ReferenceSetter> FindSetters(StateSave state, string? instanceName, ElementSave? channelOwner, IObjectFinder objectFinder)
+    {
+        Dictionary<string, ReferenceSetter> setters = new Dictionary<string, ReferenceSetter>();
+        List<ReferenceListDeclaration> declarations = FindAll(state, instanceName, instanceName == null ? null : channelOwner, objectFinder);
+        foreach (ReferenceListDeclaration declaration in declarations)
+        {
+            Dictionary<string, ReferenceSetter> inList = new Dictionary<string, ReferenceSetter>();
+            foreach (string line in declaration.List.ValueAsIList.OfType<string>())
+            {
+                if (line.TrimStart().StartsWith("//"))
+                {
+                    continue;
+                }
+                foreach (string expanded in ElementSaveExtensions.ExpandCompositeReferenceLine(line, channelOwner, declaration.List.ValueAsIList))
+                {
+                    int equalsIndex = expanded.IndexOf('=');
+                    if (equalsIndex > 0)
+                    {
+                        inList[expanded.Substring(0, equalsIndex).Trim()] = new ReferenceSetter(declaration, line, expanded);
+                    }
+                }
+            }
+            foreach ((string name, ReferenceSetter setter) in inList)
+            {
+                if (!declaration.OverriddenNames.Contains(name))
+                {
+                    setters.TryAdd(name, setter);
+                }
+            }
+        }
+        return setters;
+    }
+
+    /// <summary>The line that sets <paramref name="variableName"/> on the row of an instance or element, or null.</summary>
+    public static ReferenceSetter? FindSetter(InstanceSave? instance, ElementSave owner, StateSave state, string variableName, IObjectFinder objectFinder) =>
+        FindSetters(state, instance?.Name, instance == null ? owner : objectFinder.GetElementSave(instance), objectFinder)
+            .GetValueOrDefault(variableName);
 }
+
+/// <summary>A reference line that sets a variable.</summary>
+/// <param name="Declaration">Where the line is written.</param>
+/// <param name="Line">The line as written.</param>
+/// <param name="Expanded">The part of it that sets the variable, which differs for a composite such as <c>Color</c>.</param>
+public record ReferenceSetter(ReferenceListDeclaration Declaration, string Line, string Expanded);

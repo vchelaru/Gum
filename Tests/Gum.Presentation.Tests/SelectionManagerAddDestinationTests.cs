@@ -73,7 +73,8 @@ public class SelectionManagerAddDestinationTests : BaseTestClass
             Mock.Of<IGuiCommands>(),
             Mock.Of<IPluginManager>(),
             _messenger,
-            new Lazy<IBehaviorVariablePropertyGridSink>(() => Mock.Of<IBehaviorVariablePropertyGridSink>()));
+            new Lazy<IBehaviorVariablePropertyGridSink>(() => Mock.Of<IBehaviorVariablePropertyGridSink>()),
+            new Lazy<IUndoManager>(() => Mock.Of<IUndoManager>()));
 
         Mock<IWireframeObjectManager> wireframe = new();
         wireframe.SetupGet(x => x.AllIpsos).Returns(_allIpsos);

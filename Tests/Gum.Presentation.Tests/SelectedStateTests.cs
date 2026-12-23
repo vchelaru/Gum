@@ -5,6 +5,7 @@ using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.Plugins;
 using Gum.ToolStates;
+using Gum.Undo;
 using Moq;
 using Shouldly;
 using System;
@@ -29,7 +30,8 @@ public class SelectedStateTests : BaseTestClass
             _guiCommands.Object,
             _pluginManager.Object,
             _messenger.Object,
-            new Lazy<IBehaviorVariablePropertyGridSink>(() => _propertyGridSink.Object));
+            new Lazy<IBehaviorVariablePropertyGridSink>(() => _propertyGridSink.Object),
+            new Lazy<IUndoManager>(() => Mock.Of<IUndoManager>()));
     }
 
     [Fact]
