@@ -559,6 +559,96 @@ public class OwnLineOverInheritedLineTests : BaseTestClass
         }
     }
 
+    // Nest is a Leaf, which exposes its Source.Width as LeafW; Icon exposes Nest.LeafW as NestW.
+    [Theory]
+    [InlineData("Nest.LeafW", false)]
+    [InlineData("NestW", false)]
+    [InlineData("Components/Icon.NestW", false)]
+    [InlineData("Own.Width", false)]
+    [InlineData("OwnW", false)]
+    [InlineData("Nest.LeafW", true)]
+    [InlineData("NestW", true)]
+    [InlineData("Components/Icon.NestW", true)]
+    [InlineData("Own.Width", true)]
+    [InlineData("OwnW", true)]
+    public void StateLineEnds_DefaultLineReadsTheLiveValueHoweverItNamesTheSource(string source, bool useExpressions)
+    {
+        UseExpressions(useExpressions);
+        GumProjectSave project = CreateProject();
+        ComponentSave icon = AddIconWithNamedSources(project, source);
+        GraphicalUiElement visual = Build(project, icon);
+        GraphicalUiElement changed = source.Contains("Own") ? Child(visual, "Own") : Child(Child(visual, "Nest"), "Source");
+        visual.ApplyState("Style", "Lined");
+        changed.Width = 70;
+
+        visual.ApplyState("Style", "Empty");
+        visual.Width.ShouldBe(70);
+
+        changed.Width = 80;
+        visual.Width.ShouldBe(80);
+    }
+
+    [Theory]
+    [InlineData("Nest.LeafW", "NestW")]
+    [InlineData("NestW", "Nest.LeafW")]
+    [InlineData("Own.Width", "OwnW")]
+    [InlineData("OwnW", "Own.Width")]
+    public void RecordAppliedState_LineAndStateNameTheSourceDifferently_DefaultLineRunsOnlyIfTheSourceChanged(string source, string stored)
+    {
+        GumProjectSave project = CreateProject();
+        ComponentSave icon = AddIconWithNamedSources(project, source);
+        icon.Categories[0].States[1].Variables.Add(new VariableSave { Name = "Width", Type = "float", Value = 44f, SetsValue = true });
+        icon.Categories[0].States[1].Variables.Add(new VariableSave { Name = stored, Type = "float", Value = 33f, SetsValue = true });
+
+        foreach (bool changes in new[] { false, true })
+        {
+            GraphicalUiElement visual = Build(project, icon);
+            GraphicalUiElement changed = source.Contains("Own") ? Child(visual, "Own") : Child(Child(visual, "Nest"), "Source");
+            visual.ApplyState("Style", "Lined");
+            changed.Width = changes ? 60 : 33;
+
+            changed.Width = 33;
+            visual.Width = 44;
+            visual.RecordAppliedState("Style", "Empty");
+
+            visual.Width.ShouldBe(changes ? 33 : 44);
+        }
+    }
+
+    [Fact]
+    public void LineAddedBetweenTwoStates_IsFollowedByTheSecond()
+    {
+        GumProjectSave project = CreateProject();
+        ComponentSave icon = AddSources(AddComponent(project, "Icon", "Container"), ("Source", 50));
+        AddLine(icon, "VariableReferences", "X = Source.X");
+        AddCategory(icon, "Style", ("Wide", null, null), ("Wider", null, null));
+        icon.Categories[0].States[0].Variables.Add(new VariableSave { Name = "Source.Width", Type = "float", Value = 60f, SetsValue = true });
+        icon.Categories[0].States[1].Variables.Add(new VariableSave { Name = "Source.Width", Type = "float", Value = 70f, SetsValue = true });
+        GraphicalUiElement visual = Build(project, icon);
+        visual.ApplyState("Style", "Wide");
+
+        ((VariableListSave<string>)icon.DefaultState!.VariableLists[0]).Value.Add("Width = Source.Width");
+        visual.ApplyState("Style", "Wider");
+
+        visual.Width.ShouldBe(70);
+    }
+
+    // Default: Width = source. Lined: Width = Other.Width. Empty: nothing.
+    private static ComponentSave AddIconWithNamedSources(GumProjectSave project, string source)
+    {
+        ComponentSave leaf = AddSources(AddComponent(project, "Leaf", "Container"), ("Source", 50));
+        leaf.DefaultState!.GetVariableSave("Source.Width")!.ExposedAsName = "LeafW";
+        ComponentSave icon = AddSources(AddComponent(project, "Icon", "Container"), ("Own", 50), ("Other", 100));
+        icon.DefaultState!.GetVariableSave("Own.Width")!.ExposedAsName = "OwnW";
+        AddInstance(icon, "Nest", "Leaf");
+        SetFloat(icon, "Nest.LeafW", 50);
+        icon.DefaultState!.GetVariableSave("Nest.LeafW")!.ExposedAsName = "NestW";
+        SetFloat(icon, "Width", 50);
+        AddLine(icon, "VariableReferences", "Width = " + source);
+        AddCategory(icon, "Style", ("Lined", "VariableReferences", "Width = Other.Width"), ("Empty", null, null));
+        return icon;
+    }
+
     [Fact]
     public void RecordAppliedState_OfTheStateAppliedByName_KeepsItsLine()
     {

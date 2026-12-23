@@ -503,40 +503,34 @@ public sealed class VariableReferenceGraph
     }
 
     /// <summary>
-    /// Whether the row reads, directly or through other rows, a variable that setting the values of <paramref name="state"/>
-    /// on <paramref name="stateOwner"/> changed. <paramref name="instanceName"/> is the instance this graph's element
-    /// is in the element that has the state, or null when it is that element.
+    /// Whether the row reads, directly or through other rows of <paramref name="liveRoot"/>, one of the changed variables,
+    /// each given as <see cref="GraphicalUiElement.ResolveVariable"/> finds it. The results of the rows in between are added.
     /// </summary>
-    internal bool IsRowDrivenBy(ReferenceRow target, StateSave state, GraphicalUiElement stateOwner, string? instanceName)
+    internal bool IsRowDrivenBy(ReferenceRow target, HashSet<(GraphicalUiElement? Owner, string VariableName)> changed,
+        GraphicalUiElement liveRoot)
     {
-        _scratch.Clear();
-        foreach (VariableSave variable in state.Variables)
-        {
-            if (!variable.IsAppliedWhenStateApplies(state)
-                || (instanceName != null && variable.SourceObject != instanceName))
-            {
-                continue;
-            }
-            if (stateOwner.DidLastWriteReport(variable.Name))
-            {
-                string name = instanceName == null ? variable.Name : variable.GetRootName();
-                _scratch.Add(name);
-                // Rows can read the instance variable behind an exposed name.
-                if (ExposedVariables.TryGetValue(name, out string? underlying))
-                {
-                    _scratch.Add(underlying);
-                }
-            }
-        }
         foreach (ReferenceRow row in _liveRows)
         {
-            if (ReadsAny(row, _scratch))
+            bool isDriven = false;
+            for (int i = 0; i < row.ReadNames.Length && !isDriven; i++)
+            {
+                isDriven = changed.Contains(liveRoot.ResolveVariable(row.ReadNames[i]));
+            }
+            foreach (string member in row.ParentMembers)
+            {
+                // Any instance can be the parent at runtime.
+                foreach ((GraphicalUiElement? _, string variableName) in changed)
+                {
+                    isDriven |= variableName == member;
+                }
+            }
+            if (isDriven)
             {
                 if (row == target)
                 {
                     return true;
                 }
-                _scratch.Add(row.WrittenName);
+                changed.Add(liveRoot.ResolveVariable(row.WrittenName));
             }
         }
         return false;
@@ -2084,14 +2078,7 @@ public sealed class VariableReferenceGraph
     // only, so it is cheap enough to run before every use.
     internal bool IsCurrent(ElementSave element)
     {
-        if (_baseType != element.BaseType)
-        {
-            return false;
-        }
-
-        // A visual keeps its graph when hot reload gives it a new element of the same name, so the
-        // graph must also be for this element's states and not an earlier copy's.
-        if (_sourceStates.Length > 0 && element.DefaultState != null && !ReferenceEquals(_sourceStates[_defaultStateIndex], element.DefaultState))
+        if (!IsFor(element))
         {
             return false;
         }
@@ -2129,4 +2116,10 @@ public sealed class VariableReferenceGraph
 
         return listIndex == _sourceLists.Count;
     }
+
+    // A visual keeps its graph when hot reload gives it a new element of the same name, so the
+    // graph must also be for this element's states and not an earlier copy's.
+    internal bool IsFor(ElementSave element) => _baseType == element.BaseType
+        && (_sourceStates.Length == 0 || element.DefaultState == null
+            || ReferenceEquals(_sourceStates[_defaultStateIndex], element.DefaultState));
 }

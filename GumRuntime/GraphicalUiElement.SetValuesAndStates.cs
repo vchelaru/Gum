@@ -1125,6 +1125,11 @@ public partial class GraphicalUiElement
         {
             return false;
         }
+        // An exposed name is the instance variable behind it, which can be another exposed name.
+        if (owner.ExposedVariables is { } exposedVariables && exposedVariables.TryGetValue(propertyName, out string? underlying))
+        {
+            return owner.TryReadLiveInput(underlying, out value);
+        }
 
 #if !FRB
         // The property reader is not part of the FlatRedBall build.
@@ -1407,6 +1412,13 @@ public partial class GraphicalUiElement
     [ThreadStatic]
     private static int _stateBatchDepth;
 
+    // Identifies the outermost state being applied, across threads. Lines don't change while a state is applied, so a
+    // visual validates its reference graph once per batch instead of once per variable.
+    [ThreadStatic]
+    private static int s_stateBatch;
+    private static int s_lastStateBatch;
+    private int _graphValidatedInBatch;
+
     [ThreadStatic]
     private static List<PendingReferenceChange>? _pendingReferenceChanges;
 
@@ -1455,22 +1467,53 @@ public partial class GraphicalUiElement
 
     private static bool ReportsFromTypedSetter(string propertyName) => GetTypedVariable(propertyName) != TypedVariables.None;
 
-    /// <summary>
-    /// Whether the last write of the variable (<c>Width</c>, <c>Instance.Width</c> or an exposed name) reported a change.
-    /// </summary>
-    internal bool DidLastWriteReport(string variableName)
+    // Whether the last write of the variable, by its own name rather than an exposed one, reported a change.
+    private bool DidLastWriteReport(string variableName)
     {
-        if (ExposedVariables is { } exposedVariables && exposedVariables.TryGetValue(variableName, out string? underlying))
-        {
-            variableName = underlying;
-        }
-        int dot = variableName.IndexOf('.');
-        if (dot > 0)
-        {
-            return GetGraphicalUiElementByName(variableName.Substring(0, dot))?.DidLastWriteReport(variableName.Substring(dot + 1)) != false;
-        }
         TypedVariables variable = GetTypedVariable(variableName);
         return variable == TypedVariables.None || (_changedByLastWrite & variable) != 0;
+    }
+
+    /// <summary>
+    /// Follows a name (<c>Width</c>, <c>Instance.Width</c>, an exposed name) to the visual that has the variable and the
+    /// variable's own name. The visual is null when the name goes through an instance that does not exist.
+    /// </summary>
+    internal (GraphicalUiElement? Owner, string VariableName) ResolveVariable(string name)
+    {
+        GraphicalUiElement? owner = this;
+        while (owner != null)
+        {
+            if (owner.ExposedVariables is { } exposedVariables && exposedVariables.TryGetValue(name, out string? underlying))
+            {
+                name = underlying;
+            }
+            int dot = name.IndexOf('.');
+            if (dot <= 0)
+            {
+                break;
+            }
+            owner = owner.GetGraphicalUiElementByName(name.Substring(0, dot));
+            name = name.Substring(dot + 1);
+        }
+        return (owner, name);
+    }
+
+    // The variables that setting the values of the state on this visual changed. They are already set.
+    private HashSet<(GraphicalUiElement? Owner, string VariableName)> FindChangedVariables(StateSave state)
+    {
+        HashSet<(GraphicalUiElement?, string)> changed = new HashSet<(GraphicalUiElement?, string)>();
+        foreach (VariableSave variable in state.Variables)
+        {
+            if (variable.IsAppliedWhenStateApplies(state))
+            {
+                (GraphicalUiElement? Owner, string VariableName) resolved = ResolveVariable(variable.Name);
+                if (resolved.Owner?.DidLastWriteReport(resolved.VariableName) == true)
+                {
+                    changed.Add(resolved);
+                }
+            }
+        }
+        return changed;
     }
 
     // Which elements have a reference that reads the variable: this element's own, and the one
@@ -1514,7 +1557,7 @@ public partial class GraphicalUiElement
             // The container may expose this variable under its own name (IsMyButtonVisible for
             // MyButton.Visible). That is the same value, so rows reading the exposed name follow a write
             // through the instance. A write made through the exposed name is reported under it already.
-            if (container._exposedForwardDepth == 0 && container.ExposedVariables?.Count > 0 &&
+            if (container._exposedForwardDepth == 0 && (container.mExposedVariables ?? containerGraph?.ExposedVariables)?.Count > 0 &&
                 container.FindExposedNameOf(instance.Name, propertyName) is string exposedName &&
                 container.GetReferenceAudience(exposedName, forFormsProperty) != ReferenceAudience.None)
             {
@@ -1546,12 +1589,9 @@ public partial class GraphicalUiElement
         }
         if (mWhatContainsThis is GraphicalUiElement container && container.IsFullyCreated)
         {
+            VariableReferenceGraph? containerGraph = container.GetReferenceGraph();
             // An exposed name reports to whatever reads the container, which this does not walk.
-            if (container.ExposedVariables?.Count > 0)
-            {
-                return true;
-            }
-            if (container.GetReferenceGraph() is VariableReferenceGraph containerGraph && containerGraph.HasRows)
+            if (containerGraph?.HasRows == true || (container.mExposedVariables ?? containerGraph?.ExposedVariables)?.Count > 0)
             {
                 return true;
             }
@@ -1769,7 +1809,7 @@ public partial class GraphicalUiElement
     private void ReplacePickedReferenceState(string categoryName, string? pickedStateName, StateSave newState,
         string? storedPrefix, bool valuesAreSet)
     {
-        VariableReferenceGraph? before = GetReferenceGraph();
+        VariableReferenceGraph? before = GetReferenceGraph(trustCached: true);
         ForgetPickedReferenceState(categoryName);
         if (pickedStateName != null)
         {
@@ -1804,7 +1844,7 @@ public partial class GraphicalUiElement
             }
             // Values set while the ended line was in force did not run this one. A stored value stands unless the state
             // also changed what the line reads, as when the state is applied by name.
-            if (!isStored || owner.IsDrivenBy(row, newState, this))
+            if (!isStored || owner.GetReferenceGraph()!.IsRowDrivenBy(row, FindChangedVariables(newState), owner))
             {
                 owner.RunLineAndReaders(row);
             }
@@ -1884,17 +1924,6 @@ public partial class GraphicalUiElement
             return TryFindLineInForce(underlying.Substring(0, dot), underlying.Substring(dot + 1), out owner, out row);
         }
         return false;
-    }
-
-    // Whether the values of a state of stateOwner, which are already set, changed what a line of this visual reads.
-    private bool IsDrivenBy(ReferenceRow row, StateSave state, GraphicalUiElement stateOwner)
-    {
-        if (this == stateOwner)
-        {
-            return GetReferenceGraph()!.IsRowDrivenBy(row, state, stateOwner, null);
-        }
-        return mWhatContainsThis == stateOwner && Tag is InstanceSave instance
-            && GetReferenceGraph()!.IsRowDrivenBy(row, state, stateOwner, instance.Name);
     }
 
     private void RunLineAndReaders(ReferenceRow row)
@@ -2034,6 +2063,14 @@ public partial class GraphicalUiElement
         if (trustCached && graph != null && !_pickedReferenceStatesChanged)
         {
             return graph;
+        }
+        if (_stateBatchDepth > 0)
+        {
+            if (graph != null && !_pickedReferenceStatesChanged && _graphValidatedInBatch == s_stateBatch && graph.IsFor(element))
+            {
+                return graph;
+            }
+            _graphValidatedInBatch = s_stateBatch;
         }
         if (graph == null || _pickedReferenceStatesChanged || !graph.IsCurrent(element))
         {
@@ -2844,7 +2881,10 @@ public partial class GraphicalUiElement
 #endif
         (statesInStack ??= new HashSet<StateSave>()).Add(state);
         TrackPickedReferenceState(state);
-        _stateBatchDepth++;
+        if (_stateBatchDepth++ == 0)
+        {
+            s_stateBatch = System.Threading.Interlocked.Increment(ref s_lastStateBatch);
+        }
         try
         {
 
