@@ -1,11 +1,17 @@
+using System.CommandLine;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Gum.Avalonia.Shell;
 using Gum.Avalonia.Tests.Harness;
+using Gum.Cli.Commands;
 using Gum.Commands;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
+using Gum.ProjectServices;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 
@@ -89,6 +95,141 @@ public class ProjectOracleTests
         fixture.SaveAndReload();
 
         ProjectFileSnapshot.Take(fixture.ProjectFolder).ShouldMatch(created, "saving a reopened new project changed it");
+    }
+
+    [AvaloniaFact]
+    public void AJsonProjectGumcliResaved_OpensUnchanged_AndSaveAllWritesGumclisBytes()
+    {
+        using EnumFixups fixups = new EnumFixups();
+        using ToolProjectFixture fixture = new ToolProjectFixture("GumProjectOracles", "Harness.gumj");
+        WriteFormsProject(fixture.ProjectFilePath);
+        ResaveWithGumcli(fixture.ProjectFilePath);
+        ProjectFileSnapshot resaved = TakeWithoutUserSettings(fixture);
+        using ToolExceptionWatch watch = new ToolExceptionWatch();
+
+        fixture.OpenProject(fixture.ProjectFilePath);
+
+        Services.GetRequiredService<IProjectManager>().HaveErrorsOccurredLoadingProject.ShouldBeFalse();
+        watch.OutputWritten.ShouldNotContain("Re-saving");
+        TakeWithoutUserSettings(fixture).ShouldMatch(resaved, "opening what gumcli resave wrote changed it");
+
+        Services.GetRequiredService<IFileCommands>().SaveAll();
+
+        TakeWithoutUserSettings(fixture).ShouldMatch(resaved, "the tool's Save All and gumcli resave write different bytes");
+        watch.AssertClean();
+        StateSave main = fixture.Project.Screens.Single(item => item.Name == "Main").DefaultState!;
+        main.GetValue("Item2.Target1.NameText.Text").ShouldBe("Hello");
+        main.GetValue("Icon.MyPluginId").ShouldBe(7);
+    }
+
+    [AvaloniaFact]
+    public void AJsonElementFileWrittenByAnotherTool_TheToolsSaveAndGumclisResaveAgree()
+    {
+        using EnumFixups fixups = new EnumFixups();
+        using ToolProjectFixture fixture = new ToolProjectFixture("GumProjectOracles", "Harness.gumj");
+        WriteFormsProject(fixture.ProjectFilePath);
+        ResaveWithGumcli(fixture.ProjectFilePath);
+        string componentFile = Path.Combine(fixture.ProjectFolder, "Components", "Leaf.gucj");
+        string foreign = RewriteAsAnotherTool(File.ReadAllText(componentFile));
+        File.WriteAllText(componentFile, foreign);
+
+        fixture.OpenProject(fixture.ProjectFilePath);
+        Services.GetRequiredService<IFileCommands>().SaveAll();
+        ProjectFileSnapshot savedByTool = TakeWithoutUserSettings(fixture);
+        File.ReadAllText(componentFile).ShouldNotBe(foreign);
+
+        File.WriteAllText(componentFile, foreign);
+        ResaveWithGumcli(fixture.ProjectFilePath);
+
+        TakeWithoutUserSettings(fixture).ShouldMatch(savedByTool, "gumcli resave and the tool's Save All write different bytes");
+    }
+
+    // A Forms project plus what the template lacks: a category with no states, values stored two instances
+    // deep, values no type declares, a variable that sets nothing, a file outside the project, a slot and a lock.
+    private static void WriteFormsProject(string projectPath)
+    {
+        new FormsTemplateCreator().Create(projectPath);
+        GumProjectSave project = GumProjectSave.Load(projectPath, out _)!;
+
+        ComponentSave leaf = new ComponentSave { Name = "Leaf", BaseType = "Container" };
+        StateSave leafState = AddDefaultState(leaf);
+        AddInstance(leaf, "NameText", "Text");
+        leafState.SetValue("NameText.Text", "Say \"hi\" & <go>", "string");
+        leafState.SetValue("NameText.X", 4f, "float");
+        leafState.Variables.Add(new VariableSave { Name = "NameText.Y", Type = "float", Value = 0f, SetsValue = false });
+        ComponentSave row = new ComponentSave { Name = "Row", BaseType = "Container" };
+        AddDefaultState(row);
+        AddInstance(row, "Target1", "Leaf").IsSlot = true;
+        ScreenSave main = new ScreenSave { Name = "Main" };
+        StateSave mainState = AddDefaultState(main);
+        main.Categories.Add(new StateSaveCategory { Name = "Mode" });
+        AddInstance(main, "Item2", "Row");
+        AddInstance(main, "Icon", "Sprite").Locked = true;
+        mainState.SetValue("Item2.Target1.NameText.Text", "Hello", "string");
+        mainState.SetValue("Icon.MyPluginId", 7, "int");
+        mainState.SetValue("Icon.MyPluginName", "Icon_A", "string");
+        mainState.SetValue("Icon.SourceFile", "../Content/a.png", "string");
+
+        project.Components.Add(leaf);
+        project.Components.Add(row);
+        project.Screens.Add(main);
+        project.ComponentReferences.Add(new ElementReference { Name = leaf.Name, ElementType = ElementType.Component });
+        project.ComponentReferences.Add(new ElementReference { Name = row.Name, ElementType = ElementType.Component });
+        project.ScreenReferences.Add(new ElementReference { Name = main.Name, ElementType = ElementType.Screen });
+        project.Save(projectPath, saveElements: true);
+    }
+
+    private static StateSave AddDefaultState(ElementSave element)
+    {
+        StateSave state = new StateSave { Name = "Default", ParentContainer = element };
+        element.States.Add(state);
+        return state;
+    }
+
+    private static InstanceSave AddInstance(ElementSave element, string name, string type)
+    {
+        InstanceSave instance = new InstanceSave { Name = name, BaseType = type, ParentContainer = element };
+        element.Instances.Add(instance);
+        return instance;
+    }
+
+    // The first variable moved last, characters Gum escapes left as they are, a wider indent and LF line ends.
+    private static string RewriteAsAnotherTool(string json)
+    {
+        JsonNode element = JsonNode.Parse(json)!;
+        JsonArray variables = element["States"]![0]!["Variables"]!.AsArray();
+        variables.Count.ShouldBeGreaterThan(1);
+        JsonNode first = variables[0]!;
+        variables.RemoveAt(0);
+        variables.Add(first);
+        return element.ToJsonString(new JsonSerializerOptions
+        {
+            WriteIndented = true,
+            IndentSize = 4,
+            NewLine = "\n",
+            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        });
+    }
+
+    private static void ResaveWithGumcli(string projectPath)
+    {
+        // Loading a project points the global finder at it; the tool's must come back.
+        GumProjectSave? toolProject = ObjectFinder.Self.GumProjectSave;
+        try
+        {
+            ResaveCommand.Create().Invoke(new[] { projectPath }).ShouldBe(0);
+        }
+        finally
+        {
+            ObjectFinder.Self.GumProjectSave = toolProject;
+        }
+    }
+
+    // The tool keeps the user's own settings for a project beside it; gumcli does not write them.
+    private static ProjectFileSnapshot TakeWithoutUserSettings(ToolProjectFixture fixture)
+    {
+        File.Delete(Path.ChangeExtension(fixture.ProjectFilePath, ".user.setj"));
+        return ProjectFileSnapshot.Take(fixture.ProjectFolder);
     }
 
     [AvaloniaFact]

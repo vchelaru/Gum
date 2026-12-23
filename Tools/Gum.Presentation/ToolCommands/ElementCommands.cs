@@ -384,9 +384,17 @@ public class ElementCommands : IElementCommands
         return ModifyVariable(baseVariableName, modificationAmount, instanceSave, offCanvas, _selectedState.GetVariableLocks(instanceSave));
     }
 
+    /// <inheritdoc/>
+    public float AddToVariable(string baseVariableName, float amount, InstanceSave instanceSave)
+    {
+        using OffCanvasElements offCanvas = new OffCanvasElements(_pluginManager);
+        return ModifyVariable(baseVariableName, amount, instanceSave, offCanvas, _selectedState.GetVariableLocks(instanceSave),
+            isCanvasMovement: false);
+    }
+
     // The value goes in the instance's own element, which need not be the selected one.
     private float ModifyVariable(string baseVariableName, float modificationAmount, InstanceSave instanceSave, OffCanvasElements offCanvas,
-        VariableLocks? locks)
+        VariableLocks? locks, bool isCanvasMovement = true)
     {
         using IDisposable unsnapped = _wireframeObjectManager.LayoutWithoutSnapping();
         GetCurrentValueForVariable(baseVariableName, instanceSave, out string nameWithInstance, out object? currentValueAsObject);
@@ -418,7 +426,8 @@ public class ElementCommands : IElementCommands
                 throw new InvalidOperationException("Cannot be infinite");
             }
 
-            if ((baseVariableName == "Width" || baseVariableName == "Height") &&
+            if (isCanvasMovement &&
+                (baseVariableName == "Width" || baseVariableName == "Height") &&
                 unitsVariableAsObject is DimensionUnitType.Ratio &&
                 graphicalUiElement != null)
             {
@@ -426,15 +435,18 @@ public class ElementCommands : IElementCommands
                     graphicalUiElement, currentValue, nameWithInstance, stateSave, element, rootGue);
             }
 
-            modificationAmount = ConvertAmountToPixelAccordingToUnitType(baseVariableName, modificationAmount, unitsVariableAsObject,
-                graphicalUiElement);
+            if (isCanvasMovement)
+            {
+                modificationAmount = ConvertAmountToPixelAccordingToUnitType(baseVariableName, modificationAmount,
+                    unitsVariableAsObject, graphicalUiElement);
+            }
 
             if (float.IsPositiveInfinity(modificationAmount))
             {
                 throw new InvalidOperationException("Cannot be infinite");
             }
 
-            if (graphicalUiElement?.Parent?.GetAbsoluteFlipHorizontal() == true && baseVariableName == "X")
+            if (isCanvasMovement && graphicalUiElement?.Parent?.GetAbsoluteFlipHorizontal() == true && baseVariableName == "X")
             {
                 modificationAmount *= -1;
             }
@@ -528,7 +540,14 @@ public class ElementCommands : IElementCommands
     }
 
 
-    public float ModifyVariable(string baseVariableName, float modificationAmount, ElementSave elementSave)
+    public float ModifyVariable(string baseVariableName, float modificationAmount, ElementSave elementSave) =>
+        ModifyVariable(baseVariableName, modificationAmount, elementSave, isCanvasMovement: true);
+
+    /// <inheritdoc/>
+    public float AddToVariable(string baseVariableName, float amount, ElementSave elementSave) =>
+        ModifyVariable(baseVariableName, amount, elementSave, isCanvasMovement: false);
+
+    private float ModifyVariable(string baseVariableName, float modificationAmount, ElementSave elementSave, bool isCanvasMovement)
     {
         using IDisposable unsnapped = _wireframeObjectManager.LayoutWithoutSnapping();
         object? currentValueAsObject = GetCurrentValueForVariable(baseVariableName, null);
@@ -548,8 +567,11 @@ public class ElementCommands : IElementCommands
         string unitsVariableName = baseVariableName + "Units";
         GetCurrentValueForVariable(unitsVariableName, null, out _, out object? unitsVariableAsObject);
 
-        modificationAmount = ConvertAmountToPixelAccordingToUnitType(baseVariableName, modificationAmount, unitsVariableAsObject,
-            _wireframeObjectManager.GetRepresentation(elementSave));
+        if (isCanvasMovement)
+        {
+            modificationAmount = ConvertAmountToPixelAccordingToUnitType(baseVariableName, modificationAmount, unitsVariableAsObject,
+                _wireframeObjectManager.GetRepresentation(elementSave));
+        }
 
         float newValue = currentValue + modificationAmount;
         selectedStateSave.SetValue(baseVariableName, newValue, null, "float");

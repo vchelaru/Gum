@@ -406,6 +406,22 @@ internal sealed class VariableGridHarness : IDisposable
         Settle();
     }
 
+    /// <summary>Clicks the "Is Null" box of a nullable text-box row, which enables or clears its field.</summary>
+    public void ClickIsNull(string memberName)
+    {
+        _driver.Click(Editor<TextBoxDisplay>(memberName).GetVisualDescendants().OfType<CheckBox>()
+            .Single(box => box.Content as string == "Is Null"));
+        Settle();
+    }
+
+    /// <summary>Clicks a text-box row's field and tabs out of it without typing.</summary>
+    public void ClickAndLeave(string memberName)
+    {
+        _driver.Click(TextField(memberName));
+        _driver.Press(Key.Tab, PhysicalKey.Tab);
+        Settle();
+    }
+
     /// <summary>Presses the toggle of an option row whose tooltip or value names <paramref name="option"/>.</summary>
     public void PressToggle(string memberName, object value)
     {
@@ -478,13 +494,8 @@ internal sealed class VariableGridHarness : IDisposable
             ComponentSave => "Components",
             _ => "Standards",
         };
-        string extension = element switch
-        {
-            ScreenSave => GumProjectSave.ScreenExtension,
-            ComponentSave => GumProjectSave.ComponentExtension,
-            _ => GumProjectSave.StandardExtension,
-        };
-        string path = Path.Combine(Project.ProjectFolder, folder, element.Name + "." + extension);
+        string extension = element.GetFileExtension(GumProjectSave.IsJsonFormat(Project.ProjectFilePath));
+        string path = Path.Combine(Path.GetDirectoryName(Project.ProjectFilePath)!, folder, element.Name + "." + extension);
         return ElementReference.DeserializeElement<T>(path, GumProjectSave.NativeVersion);
     }
 

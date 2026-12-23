@@ -2335,6 +2335,7 @@ public class GraphicalUiElementTests : BaseTestClass
         "_settledDefaultPicks",
         "_buildTimeCategoryStates", "_pickedReferenceStates",
         "<StackedRowOrColumnDimensions>k__BackingField",
+        "_placementInputs",
         "_ratioSiblingTotals",
         "<Animations>k__BackingField",
         "_animationController",
@@ -2417,6 +2418,8 @@ public class GraphicalUiElementTests : BaseTestClass
         ContainerRuntime source = new() { ChildrenLayout = Gum.Managers.ChildrenLayout.TopToBottomStack };
         parent.AddChild(source);
         source.ElementGueContainingThis = parent;
+        source.AddChild(new ContainerRuntime());
+        // An append to a stack that has a child leaves it with what its children were placed from.
         source.AddChild(new ContainerRuntime());
         // A Ratio child leaves the source with totals for its Ratio children.
         source.AddChild(new ContainerRuntime { HeightUnits = Gum.DataTypes.DimensionUnitType.Ratio });
