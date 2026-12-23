@@ -20,7 +20,7 @@ internal sealed class ModelBackedGrid : IDataUiGrid
         remove => Model.PropertyChange -= value;
     }
     public void SetCategories(IList<MemberCategory> newCategories) => Model.SetCategories(newCategories);
-    public void SetMultipleCategoryLists(List<List<MemberCategory>> listOfCategoryLists) => Model.SetMultipleCategoryLists(listOfCategoryLists);
+    public IReadOnlyList<string> SetMultipleCategoryLists(List<List<MemberCategory>> listOfCategoryLists) => Model.SetMultipleCategoryLists(listOfCategoryLists);
     public void ApplyMemberFilter(Func<InstanceMember, bool>? isMatch) => Model.ApplyMemberFilter(isMatch);
     public InstanceMember? GetInstanceMember(string memberName) => Model.GetInstanceMember(memberName);
     public void InsertSpacesInCamelCaseMemberNames() => Model.InsertSpacesInCamelCaseMemberNames();
