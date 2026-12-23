@@ -298,7 +298,27 @@ public class BehaviorFindAncestorReferenceTests : BaseTestClass
         }, selectedIndex: 0, customizeTabControl: tabControl =>
             tabControl.DefaultState.Variables.Add(new VariableSave { Type = "int", Name = "SelectedIndex", Value = 2, SetsValue = true }));
         BehaviorToolOnlyReferencesApplier.Apply(screen, screen.DefaultState);
-        States(screen.DefaultState).ShouldBe(new string?[] { "Selected", "Unselected", "Unselected" });
+        // A game puts these tabs next to the strip, where the control does not count them as its tabs.
+        States(screen.DefaultState).ShouldBe(new string?[] { "Unselected", "Unselected", "Unselected" });
+    }
+
+    // 1 to 3 are the tabs' places among the control's children, after its strip.
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void Apply_ParentIsBareControlName_SelectsNoTabAtAnySelectedIndex(int selectedIndex)
+    {
+        ScreenSave screen = Build((s, state) =>
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                state.Variables.First(v => v.Name == $"Tab{i}.Parent").Value = "TabControl1";
+            }
+        }, selectedIndex);
+        BehaviorToolOnlyReferencesApplier.Apply(screen, screen.DefaultState);
+        States(screen.DefaultState).ShouldBe(new string?[] { "Unselected", "Unselected", "Unselected" });
     }
 
     [Fact]

@@ -892,8 +892,14 @@ public static class BehaviorToolOnlyReferencesApplier
     /// </summary>
     private static EvaluatedLine? EvaluateLine(string left, string right, InstanceSave? instance, StateSave stateSave, Func<string, object?> fallback)
     {
+        bool isOutsideSlots = false;
         if (instance != null)
         {
+            if (AncestorFinder.ReplaceIndexOutsideSlots(right, instance, stateSave) is { } withoutIndex)
+            {
+                right = withoutIndex;
+                isOutsideSlots = true;
+            }
             // FindAncestor runs first so an ancestor name that is not an identifier (tab-control) is still
             // encoded by ResolveOwnerPrefix, which also turns @Index into Owner.Index.
             string? withAncestors = AncestorFinder.Resolve(right, instance, stateSave);
@@ -917,7 +923,8 @@ public static class BehaviorToolOnlyReferencesApplier
         string effectiveLeft = instance == null ? left : $"{instance.Name}.{left}";
 
         EvaluatedSyntax? resting = EvaluatedSyntax.FromSyntaxNodeUsingDefaultsOnly(rightSyntax, fallback);
-        bool isResting = resting != null && Equals(resting.Value, evaluated.Value);
+        // A line that reads Index has no resting value, so neither has one whose Index was replaced.
+        bool isResting = !isOutsideSlots && resting != null && Equals(resting.Value, evaluated.Value);
 
         // Coerce the evaluated value to the left-hand variable's declared type - the same step the
         // state-level VariableReferences apply path performs via EvaluatedSyntax.CastTo (see

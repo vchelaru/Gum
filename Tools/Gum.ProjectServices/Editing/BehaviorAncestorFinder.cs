@@ -22,6 +22,28 @@ internal sealed class BehaviorAncestorFinder
     private static readonly Regex FindAncestorCall =
         new Regex(@"(""(?:[^""\\]|\\.)*"")|@?FindAncestor\s*<\s*(\w+)\s*>\s*\(\s*\)");
 
+    // Group 1: a string literal, left untouched. Otherwise the owner's own Index, not another instance's (Item1.Index).
+    private static readonly Regex OwnIndex = new Regex(@"(""(?:[^""\\]|\\.)*"")|(?<![\w.@])@?Index\b");
+
+    // No item has this index, and SelectedIndex gives -1 a meaning of its own.
+    private const string NoItemIndex = "(-2147483647)";
+
+    /// <summary>
+    /// <paramref name="right"/>, which <see cref="Resolve"/> gives a value, with <c>Index</c> replaced by one no item has
+    /// when <paramref name="instance"/> sits directly on the ancestor (<c>Parent = Tabs</c>) and not in one of its slots
+    /// (<c>Tabs.InnerPanelInstance</c>). A game then does not count it as an item, although it has siblings.
+    /// </summary>
+    /// <returns>Null when that is not the case.</returns>
+    public string? ReplaceIndexOutsideSlots(string right, InstanceSave instance, StateSave stateSave)
+    {
+        string? parent = new RecursiveVariableFinder(stateSave).GetValue(instance.Name + ".Parent") as string;
+        bool isOnAncestor = FindAncestorCall.Matches(right).Cast<Match>().Any(match =>
+            !match.Groups[1].Success && FindAncestorWithBehavior(instance, stateSave, match.Groups[2].Value) == parent);
+        return isOnAncestor && OwnIndex.Matches(right).Cast<Match>().Any(match => !match.Groups[1].Success)
+            ? OwnIndex.Replace(right, match => match.Groups[1].Success ? match.Value : NoItemIndex)
+            : null;
+    }
+
     /// <summary>
     /// <paramref name="right"/> with each <c>FindAncestor&lt;Behavior&gt;()</c> replaced by the ancestor's instance
     /// name; unchanged when it has no call; null when any call finds no ancestor.
