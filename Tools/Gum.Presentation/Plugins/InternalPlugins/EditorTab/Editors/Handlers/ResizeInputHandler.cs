@@ -179,9 +179,9 @@ public class ResizeInputHandler : InputHandlerBase
             SnapSelectedToGrid();
         }
 
-        foreach (CarriedResize resize in carried)
+        if (carried.Count > 0)
         {
-            hasChange |= ApplyCarriedResize(resize);
+            hasChange |= ApplyCarriedResizes(carried);
         }
 
         if (hasChange)
@@ -608,10 +608,72 @@ public class ResizeInputHandler : InputHandlerBase
     }
 
     /// <summary>
+    /// Resizes the carried instances, parents before their children.
+    /// </summary>
+    private bool ApplyCarriedResizes(List<CarriedResize> carried)
+    {
+        bool hasChange = false;
+        List<(InstanceSave Instance, GraphicalUiElement Visual, Vector2 Size)> sized = new List<(InstanceSave, GraphicalUiElement, Vector2)>();
+        foreach (InstanceSave instance in Context.SelectedState.SelectedInstances)
+        {
+            if (!instance.Locked && !_carriedAtPush.ContainsKey(instance) &&
+                Context.WireframeObjectManager.GetRepresentation(instance) is { } visual)
+            {
+                sized.Add((instance, visual, new Vector2(visual.AbsoluteWidth, visual.AbsoluteHeight)));
+            }
+        }
+        foreach (CarriedResize resize in carried)
+        {
+            hasChange |= ApplyCarriedResize(resize, sized);
+            sized.Add((resize.Instance, resize.Visual, new Vector2(resize.Visual.AbsoluteWidth, resize.Visual.AbsoluteHeight)));
+        }
+        return hasChange;
+    }
+
+    /// <summary>
+    /// Gives back to each object sized by its children the size its own share of the drag gave it, which a change inside
+    /// it changed again.
+    /// </summary>
+    private bool RestoreSizesFromChildren(List<(InstanceSave Instance, GraphicalUiElement Visual, Vector2 Size)> sized)
+    {
+        bool hasChange = false;
+        List<ElementWithState> elementStack = Context.SelectedState.GetTopLevelElementStack();
+        // Innermost first: each one's size depends on what is inside it.
+        for (int i = sized.Count - 1; i >= 0; i--)
+        {
+            (InstanceSave instance, GraphicalUiElement visual, Vector2 size) = sized[i];
+            GetEditableMultipliers(_sideGrabbed, instance, elementStack, out _, out _, out float widthMultiplier, out float heightMultiplier);
+            if (widthMultiplier != 0 && IsSizedByChildren(visual.WidthUnits))
+            {
+                hasChange |= ModifyCarried(instance, "Width", size.X - visual.AbsoluteWidth);
+            }
+            if (heightMultiplier != 0 && IsSizedByChildren(visual.HeightUnits))
+            {
+                hasChange |= ModifyCarried(instance, "Height", size.Y - visual.AbsoluteHeight);
+            }
+        }
+        return hasChange;
+
+        static bool IsSizedByChildren(DimensionUnitType units) =>
+            units is DimensionUnitType.RelativeToChildren or DimensionUnitType.RelativeToMaxParentOrChildren;
+    }
+
+    private bool ModifyCarried(InstanceSave instance, string name, float change)
+    {
+        // Less than this is float noise from the parent's layout.
+        if (Math.Abs(change) < .001f || Context.SelectedState.IsVariableLocked(instance, name))
+        {
+            return false;
+        }
+        Context.ElementCommands.ModifyVariable(name, change, instance);
+        return true;
+    }
+
+    /// <summary>
     /// Gives a carried instance its share of the drag, then puts its edge opposite the handle back where it was on the
     /// canvas at the push, as if it had no selected parent. Its parents already have this frame's size and position.
     /// </summary>
-    private bool ApplyCarriedResize(CarriedResize resize)
+    private bool ApplyCarriedResize(CarriedResize resize, List<(InstanceSave Instance, GraphicalUiElement Visual, Vector2 Size)> parents)
     {
         (InstanceSave instance, GraphicalUiElement visual) = (resize.Instance, resize.Visual);
         CanvasBox atPush = _carriedAtPush[instance];
@@ -620,12 +682,15 @@ public class ResizeInputHandler : InputHandlerBase
         (float anchorRatioX, float anchorRatioNowX, float widthChange) = GetCarriedAxisChange(resize.WidthMultiplier, isFromCenter,
             atPush.TopLeft.X, atPush.Size.X, resize.OffsetBefore.X, resize.OffsetAfter.X, resize.SizeBefore.X, visual.AbsoluteWidth,
             visual.Width, visual.WidthUnits, visual.XUnits.GetIsPixelBased(), atPush.Radians == 0, resize.FollowsWidth);
+        // Before the height is read, which can depend on it.
+        bool hasChange = ModifyCarried(instance, "Width", widthChange);
         (float anchorRatioY, float anchorRatioNowY, float heightChange) = GetCarriedAxisChange(resize.HeightMultiplier, isFromCenter,
             atPush.TopLeft.Y, atPush.Size.Y, resize.OffsetBefore.Y, resize.OffsetAfter.Y, resize.SizeBefore.Y, visual.AbsoluteHeight,
             visual.Height, visual.HeightUnits, visual.YUnits.GetIsPixelBased(), atPush.Radians == 0, resize.FollowsHeight);
 
-        bool hasChange = ModifyCarried("Width", widthChange);
-        hasChange |= ModifyCarried("Height", heightChange);
+        hasChange |= ModifyCarried(instance, "Height", heightChange);
+        // Before the position is read: a parent with a center or far origin moves with its size.
+        hasChange |= RestoreSizesFromChildren(parents);
         // In a rotated parent, a change of one axis alone leaves the object in the wrong place until a full layout.
         visual.UpdateLayout();
 
@@ -639,21 +704,11 @@ public class ResizeInputHandler : InputHandlerBase
         bool isWrapped = parent?.WrapsChildren == true;
         bool isXFree = layout == ChildrenLayout.Regular || (layout == ChildrenLayout.TopToBottomStack && !isWrapped);
         bool isYFree = layout == ChildrenLayout.Regular || (layout == ChildrenLayout.LeftToRightStack && !isWrapped);
-        hasChange |= isXFree && ModifyCarried("X", toAnchor.X);
-        hasChange |= isYFree && ModifyCarried("Y", toAnchor.Y);
+        hasChange |= isXFree && ModifyCarried(instance, "X", toAnchor.X);
+        hasChange |= isYFree && ModifyCarried(instance, "Y", toAnchor.Y);
+        hasChange |= RestoreSizesFromChildren(parents);
         visual.UpdateLayout();
         return hasChange;
-
-        bool ModifyCarried(string name, float change)
-        {
-            // Less than this is float noise from the parent's layout.
-            if (Math.Abs(change) < .001f || Context.SelectedState.IsVariableLocked(instance, name))
-            {
-                return false;
-            }
-            Context.ElementCommands.ModifyVariable(name, change, instance);
-            return true;
-        }
     }
 
     /// <summary>

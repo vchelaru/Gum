@@ -52,7 +52,7 @@ public class HeadCommandLineScenarioTests
 
         HeadOptions options = HeadOptions.Parse(args);
         CommandLineManager commandLine = NewCommandLineManager();
-        Pump(commandLine.ReadCommandLine(args));
+        TaskPump.Run(commandLine.ReadCommandLine(args));
 
         options.ExitAfterSeconds.ShouldBe(60);
         options.ScreenshotPath.ShouldBe(Path.Combine(folder, "shot.png"));
@@ -77,9 +77,9 @@ public class HeadCommandLineScenarioTests
         fixture.SelectedState.SelectedElement = null;
         CommandLineManager commandLine = NewCommandLineManager();
 
-        Pump(commandLine.ReadCommandLine(new[] { cardFile }));
+        TaskPump.Run(commandLine.ReadCommandLine(new[] { cardFile }));
         // What ProjectManager.Initialize does with a project on the command line.
-        Pump(Services.GetRequiredService<IFileCommands>().LoadProjectAsync(commandLine.GlueProjectToLoad!));
+        TaskPump.Run(Services.GetRequiredService<IFileCommands>().LoadProjectAsync(commandLine.GlueProjectToLoad!));
         fixture.SelectedState.SelectedElement = ObjectFinder.Self.GetElementSave(commandLine.ElementName!);
 
         new FilePath(commandLine.GlueProjectToLoad!).ShouldBe(new FilePath(fixture.ProjectFilePath));
@@ -157,7 +157,7 @@ public class HeadCommandLineScenarioTests
         messenger.Register<CloseMainWindowMessage>(this, (_, _) => closeRequests++);
         CommandLineManager commandLine = NewCommandLineManager(messenger);
 
-        Pump(commandLine.ReadCommandLine(new[] { "--rebuildfonts", fixture.ProjectFilePath }));
+        TaskPump.Run(commandLine.ReadCommandLine(new[] { "--rebuildfonts", fixture.ProjectFilePath }));
 
         commandLine.ShouldExitImmediately.ShouldBeTrue();
         commandLine.UsageError.ShouldBeNull();
@@ -167,7 +167,7 @@ public class HeadCommandLineScenarioTests
         closeRequests.ShouldBe(1);
 
         CommandLineManager withoutProject = NewCommandLineManager(messenger);
-        Pump(withoutProject.ReadCommandLine(new[] { "--rebuildfonts" }));
+        TaskPump.Run(withoutProject.ReadCommandLine(new[] { "--rebuildfonts" }));
         withoutProject.UsageError.ShouldBe("--rebuildfonts requires a project file");
     }
 
@@ -183,12 +183,12 @@ public class HeadCommandLineScenarioTests
         Services.GetRequiredService<IFileCommands>().ForceSaveProject(forceSaveContainedElements: true);
         CommandLineManager commandLine = NewCommandLineManager();
 
-        Pump(commandLine.ReadCommandLine(new[] { "--generatecode", fixture.ProjectFilePath }));
+        TaskPump.Run(commandLine.ReadCommandLine(new[] { "--generatecode", fixture.ProjectFilePath }));
         commandLine.ShouldCodeGenAll.ShouldBeTrue();
         commandLine.ShouldExitImmediately.ShouldBeTrue();
         // What ProjectManager.Initialize does for --generatecode.
-        Pump(Services.GetRequiredService<IFileCommands>().LoadProjectAsync(commandLine.GlueProjectToLoad!));
-        Pump(Services.GetRequiredService<IMessenger>().SendAsync(new RequestCodeGenerationMessage()));
+        TaskPump.Run(Services.GetRequiredService<IFileCommands>().LoadProjectAsync(commandLine.GlueProjectToLoad!));
+        TaskPump.Run(Services.GetRequiredService<IMessenger>().SendAsync(new RequestCodeGenerationMessage()));
 
         string code = Path.Combine(fixture.ProjectFolder, "Code");
         File.ReadAllText(Path.Combine(code, "Components", "Card.Generated.cs")).ShouldContain("partial class Card");
@@ -196,7 +196,7 @@ public class HeadCommandLineScenarioTests
         File.Exists(Path.Combine(code, "StandardElements.Generated.cs")).ShouldBeTrue();
 
         CommandLineManager withoutProject = NewCommandLineManager();
-        Pump(withoutProject.ReadCommandLine(new[] { "--generatecode" }));
+        TaskPump.Run(withoutProject.ReadCommandLine(new[] { "--generatecode" }));
         withoutProject.UsageError.ShouldBe("--generatecode requires a project file");
     }
 
@@ -212,9 +212,9 @@ public class HeadCommandLineScenarioTests
         Services.GetRequiredService<IFileCommands>().ForceSaveProject(forceSaveContainedElements: true);
         File.WriteAllText(Path.Combine(fixture.ProjectFolder, "Components", "Skipped.codsj"),
             """{ "GenerationBehavior": "NeverGenerate" }""");
-        Pump(Services.GetRequiredService<IFileCommands>().LoadProjectAsync(fixture.ProjectFilePath));
+        TaskPump.Run(Services.GetRequiredService<IFileCommands>().LoadProjectAsync(fixture.ProjectFilePath));
 
-        Pump(Services.GetRequiredService<IMessenger>().SendAsync(new RequestCodeGenerationMessage()));
+        TaskPump.Run(Services.GetRequiredService<IMessenger>().SendAsync(new RequestCodeGenerationMessage()));
 
         string code = Path.Combine(fixture.ProjectFolder, "Code");
         File.Exists(Path.Combine(code, "Components", "Card.Generated.cs")).ShouldBeTrue();
@@ -241,7 +241,7 @@ public class HeadCommandLineScenarioTests
         Dispatcher.UIThread.RunJobs();
         new FilePath(ProjectManager.GumProjectSave!.FullFileName!).ShouldBe(new FilePath(fixture.ProjectFilePath), "startup has not finished");
 
-        Pump(router.CompleteStartupAsync());
+        TaskPump.Run(router.CompleteStartupAsync());
         new FilePath(ProjectManager.GumProjectSave!.FullFileName!).ShouldBe(new FilePath(otherProject));
 
         handler.HandleActivated(null, Activation(fixture.ProjectFilePath));
@@ -307,23 +307,6 @@ public class HeadCommandLineScenarioTests
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             File.Copy(file, target);
         }
-    }
-
-    // [AvaloniaFact] tests stay synchronous; the work posts to the UI thread it waits on.
-    private static void Pump(Task task)
-    {
-        DateTime deadline = DateTime.UtcNow + AsyncWork;
-        while (!task.IsCompleted)
-        {
-            if (DateTime.UtcNow > deadline)
-            {
-                throw new TimeoutException("The command line's work did not finish.");
-            }
-            Thread.Sleep(10);
-            Dispatcher.UIThread.RunJobs();
-        }
-        task.GetAwaiter().GetResult();
-        Dispatcher.UIThread.RunJobs();
     }
 
     private static void WaitUntil(Func<bool> condition, string what)

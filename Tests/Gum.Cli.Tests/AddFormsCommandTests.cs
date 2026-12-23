@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Text.Json.Nodes;
 using Gum.DataTypes;
 using Gum.ProjectServices;
 using Shouldly;
@@ -131,6 +132,40 @@ public class AddFormsCommandTests : BaseTestClass
         ComponentSave myToggle = new ProjectLoader().Load(filePath).Project!.Components.First(c => c.Name == "MyToggle");
         myToggle.Categories.Single(c => c.Name == "ToggleCategory").States.Select(s => s.Name)
             .ShouldContain("HighlightedFocusedOff");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AddForms_WithOverwriteBehaviorsOnJsonProject_ShouldReplaceAnOlderBehaviorAndKeepTheRest(bool raisedFromVersion6)
+    {
+        string filePath = Path.Combine(TempDirectory, "MyProject.gumj");
+        CliTestHelper.Run("new", filePath, "--template", "forms").ExitCode.ShouldBe(0);
+        if (raisedFromVersion6)
+        {
+            ProjectFiles.LowerToVersion6(filePath);
+            string opsPath = Path.Combine(TempDirectory, "ops.json");
+            File.WriteAllText(opsPath, "{ \"version\": 1, \"operations\": [ { \"op\": \"setProjectProperty\", \"name\": \"Version\", \"value\": "
+                + GumProjectSave.NativeVersion + " } ] }");
+            CliTestHelper.Run("edit", filePath, opsPath).ExitCode.ShouldBe(0);
+        }
+        string sliderPath = Path.Combine(TempDirectory, "Behaviors", "SliderBehavior.behj");
+        string togglePath = Path.Combine(TempDirectory, "Behaviors", "ToggleBehavior.behj");
+        byte[] releasedSlider = File.ReadAllBytes(sliderPath);
+        ProjectFiles.ChangeJson(sliderPath, behavior => behavior["ToolOnlyVariableReferences"] = new JsonArray());
+        ProjectFiles.ChangeJson(togglePath, behavior => behavior["DefaultImplementation"] = "Controls/TreeViewToggle");
+        Dictionary<string, byte[]> before = ProjectFiles.Read(TempDirectory);
+
+        CliTestHelper result = CliTestHelper.Run("add-forms", filePath, "--behaviors-only", "--overwrite-behaviors");
+
+        result.ExitCode.ShouldBe(0, result.StandardError);
+        result.StandardOutput.ShouldContain("Replaced 1 behavior(s)");
+        result.StandardOutput.ShouldContain("  SliderBehavior");
+        File.ReadAllText(sliderPath).ShouldContain("ThumbInstance.X = ");
+        File.ReadAllBytes(sliderPath).ShouldBe(releasedSlider);
+        // Nothing else changed or was added: not the edited ToggleBehavior, the project file or a .behx.
+        ProjectFiles.ChangedSince(TempDirectory, before).ShouldBe(new[] { "Behaviors/SliderBehavior.behj" });
+        new ProjectLoader().Load(filePath).LoadErrors.ShouldBeEmpty();
     }
 
     [Fact]

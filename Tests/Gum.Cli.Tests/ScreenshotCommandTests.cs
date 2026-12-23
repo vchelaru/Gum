@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Gum.Cli.Tests.EndToEnd;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.ProjectServices;
@@ -11,9 +12,8 @@ public class ScreenshotCommandTests : BaseTestClass
 {
     // Proves `--backend raylib` actually dispatches to RaylibScreenshotService end-to-end through
     // the CLI's option parsing (#4174) — pixel-level rendering correctness is covered by
-    // Gum.ProjectServices.Raylib.Tests. The default ("monogame") backend's dispatch is pre-existing,
-    // unchanged behavior and is not covered here to avoid initializing both graphics backends in
-    // this shared, non-graphics-focused test process.
+    // Gum.ProjectServices.Raylib.Tests. The default (MonoGame) backend is covered by
+    // Screenshot_DefaultBackend_JsonProject_DrawsOnlyTheCardOverExactBackground, in its own process.
     //
     // Windows-only: raylib's window creation hangs on macOS CI runners (GLFW/Cocoa needs the main
     // thread — see RaylibGum.Tests' CI history, #3233), and this project's CI step runs on both
@@ -97,6 +97,49 @@ public class ScreenshotCommandTests : BaseTestClass
     }
 
     [Fact]
+    public void Screenshot_Help_ShowsMonoGameAsTheDefaultBackend() =>
+        CliTestHelper.Run("screenshot", "--help").StandardOutput.ShouldContain("[default: monogame]");
+
+    // The default backend, MonoGame, opens a window, so gumcli runs as its own process.
+    [SkippableTheory]
+    [InlineData("Cards/Card", true)]
+    [InlineData("CardScreen", true)]
+    [InlineData("Cards/Blank", false)]
+    public void Screenshot_DefaultBackend_JsonProject_DrawsOnlyTheCardOverExactBackground(string element, bool drawsCard)
+    {
+        Skip.If(OperatingSystem.IsLinux() && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")),
+            "MonoGame's window needs a display.");
+        string projectPath = CreateJsonCardProject(canvasWidth: 64, canvasHeight: 48, cardWidth: 32, cardHeight: 16);
+        string outputPath = Path.Combine(TempDirectory, "Element.png");
+
+        GumCliProcess result = GumCliProcess.Run(TempDirectory,
+            "screenshot", projectPath, element, "--output", outputPath, "--background", "1E1E24");
+
+        result.ExitCode.ShouldBe(0, result.Transcript);
+        result.StandardOutput.ShouldContain("Screenshot written to:");
+        using SKBitmap bitmap = SKBitmap.Decode(outputPath);
+        (bitmap.Width, bitmap.Height).ShouldBe((64, 48));
+        SKColor background = new SKColor(30, 30, 36, 255);
+        for (int y = 0; y < bitmap.Height; y++)
+        {
+            for (int x = 0; x < bitmap.Width; x++)
+            {
+                SKColor pixel = bitmap.GetPixel(x, y);
+                if (drawsCard && x < 32 && y < 16)
+                {
+                    // Apos.Shapes dithers shape colors, so a solid fill can be one level off.
+                    Math.Min(pixel.Red, Math.Min(pixel.Green, pixel.Blue)).ShouldBeGreaterThanOrEqualTo((byte)254, $"pixel ({x}, {y})");
+                    pixel.Alpha.ShouldBe((byte)255, $"pixel ({x}, {y})");
+                }
+                else
+                {
+                    pixel.ShouldBe(background, $"pixel ({x}, {y})");
+                }
+            }
+        }
+    }
+
+    [Fact]
     public void Screenshot_WithInvalidBackgroundOption_ReturnsExitCode2()
     {
         string projectPath = CreateProjectWithScreen();
@@ -141,6 +184,55 @@ public class ScreenshotCommandTests : BaseTestClass
 
         result.ExitCode.ShouldBe(0, result.StandardError);
         result.StandardError.ShouldNotContain("gumcli fonts");
+    }
+
+    // A .gumj project with no XML files left: component Cards/Card (a filled white Rectangle its own size), component
+    // Cards/Blank (one hidden Sprite) and screen CardScreen (one Card).
+    private string CreateJsonCardProject(int canvasWidth, int canvasHeight, float cardWidth, float cardHeight)
+    {
+        string xmlPath = Path.Combine(TempDirectory, "Project.gumx");
+        GumProjectSave project = new ProjectCreator().Create(xmlPath);
+        project.DefaultCanvasWidth = canvasWidth;
+        project.DefaultCanvasHeight = canvasHeight;
+
+        ComponentSave card = new ComponentSave { Name = "Cards/Card", BaseType = "Container" };
+        StateSave cardState = new StateSave { Name = "Default", ParentContainer = card };
+        card.States.Add(cardState);
+        card.Instances.Add(new InstanceSave { Name = "Fill", BaseType = "Rectangle", ParentContainer = card });
+        cardState.SetValue("Width", cardWidth, "float");
+        cardState.SetValue("Height", cardHeight, "float");
+        cardState.SetValue("Fill.Width", cardWidth, "float");
+        cardState.SetValue("Fill.Height", cardHeight, "float");
+        cardState.SetValue("Fill.IsFilled", true, "bool");
+
+        ComponentSave blank = new ComponentSave { Name = "Cards/Blank", BaseType = "Container" };
+        StateSave blankState = new StateSave { Name = "Default", ParentContainer = blank };
+        blank.States.Add(blankState);
+        blank.Instances.Add(new InstanceSave { Name = "Icon", BaseType = "Sprite", ParentContainer = blank });
+        blankState.SetValue("Icon.Visible", false, "bool");
+
+        ScreenSave screen = new ScreenSave { Name = "CardScreen" };
+        screen.States.Add(new StateSave { Name = "Default", ParentContainer = screen });
+        screen.Instances.Add(new InstanceSave { Name = "Card", BaseType = "Cards/Card", ParentContainer = screen });
+
+        foreach (ComponentSave component in new[] { card, blank })
+        {
+            project.Components.Add(component);
+            project.ComponentReferences.Add(new ElementReference { Name = component.Name, ElementType = ElementType.Component });
+        }
+        project.Screens.Add(screen);
+        project.ScreenReferences.Add(new ElementReference { Name = screen.Name, ElementType = ElementType.Screen });
+        project.Save(xmlPath, saveElements: true);
+
+        CliTestHelper.Run("convert-to-json", xmlPath).ExitCode.ShouldBe(0);
+        foreach (string file in Directory.GetFiles(TempDirectory, "*", SearchOption.AllDirectories))
+        {
+            if (Path.GetExtension(file) is ".gumx" or ".gusx" or ".gucx" or ".gutx" or ".behx")
+            {
+                File.Delete(file);
+            }
+        }
+        return Path.ChangeExtension(xmlPath, ".gumj");
     }
 
     private string CreateProjectWithScreen(bool addText = false)

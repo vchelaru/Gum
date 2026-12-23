@@ -33,6 +33,13 @@ public class ResizeParentAndChildScenarioTests
     [InlineData("right and bottom units")]
     [InlineData("center origin")]
     [InlineData("size relative to parent")]
+    [InlineData("parents sized by their children")]
+    [InlineData("parents sized by their children, past zero and back")]
+    [InlineData("parents sized by their children, center origin")]
+    [InlineData("parents sized by their children, bottom right origin")]
+    [InlineData("parents sized by their children, whole numbers")]
+    [InlineData("height is a percent of the width")]
+    [InlineData("height is a percent of the width, past zero and back")]
     [InlineData("child selected first")]
     [InlineData("middle not selected")]
     [InlineData("locked parent")]
@@ -60,8 +67,15 @@ public class ResizeParentAndChildScenarioTests
             separate = DragEveryHandle(canvas, card, kind);
         });
 
+        // Whole numbers: the padding of an object sized by its children is rounded apart from the child's size.
+        double tolerance = kind == "parents sized by their children, whole numbers" ? 1.02 : .02;
         for (int handle = 0; handle < Handles.Length; handle++)
         {
+            if (kind.StartsWith("height is a percent of the width") && Handles[handle].Y == 0)
+            {
+                // Only the width is dragged, and the height goes with it.
+                separate[handle][1][3] = separate[handle][1][2] * .75f;
+            }
             for (int i = 0; i < Names.Length; i++)
             {
                 if ((kind == "middle not selected" || kind == "locked middle") && Names[i] == "Kid")
@@ -71,7 +85,7 @@ public class ResizeParentAndChildScenarioTests
                 }
                 for (int j = 0; j < 4; j++)
                 {
-                    parented[handle][i][j].ShouldBe(separate[handle][i][j], tolerance: .02f,
+                    parented[handle][i][j].ShouldBe(separate[handle][i][j], tolerance: tolerance,
                         $"{kind}, handle {Handles[handle]}: {Names[i]} {new[] { "left", "top", "width", "height" }[j]}");
                 }
             }
@@ -183,7 +197,7 @@ public class ResizeParentAndChildScenarioTests
         };
         card.GetInstance("Panel")!.Locked = kind == "locked parent";
         card.GetInstance("Kid")!.Locked = kind == "locked middle";
-        canvas.Project.Project.RestrictToUnitValues = kind == "whole numbers";
+        canvas.Project.Project.RestrictToUnitValues = kind.EndsWith("whole numbers");
         TestAppBuilder.Services.GetRequiredService<IPluginManager>().ProjectPropertySet(nameof(GumProjectSave.RestrictToUnitValues));
         canvas.Tree.SaveAll();
         bool snap = canvas.Editor.SnapToGrid;
@@ -214,7 +228,18 @@ public class ResizeParentAndChildScenarioTests
                 {
                     canvas.HoldKey(key, physicalKey, modifiers);
                 }
-                canvas.Drag(from, from + by, modifiers, steps: 4);
+                if (kind.EndsWith("past zero and back"))
+                {
+                    Vector past = new Vector(-handleX * 330, -handleY * 260);
+                    canvas.PressButton(from, modifiers);
+                    canvas.DragTo(from + past, modifiers, steps: 4);
+                    canvas.DragTo(from + by, modifiers, steps: 4);
+                    canvas.ReleaseButton(modifiers);
+                }
+                else
+                {
+                    canvas.Drag(from, from + by, modifiers, steps: 4);
+                }
                 if (modifiers != RawInputModifiers.None)
                 {
                     canvas.ReleaseKey(key, physicalKey);
@@ -239,6 +264,27 @@ public class ResizeParentAndChildScenarioTests
         StateSave state = card.GetDefaultStateOrThrow();
         state.SetValue("Kid.Parent", "Panel", "string");
         state.SetValue("Deep.Parent", "Kid", "string");
+        if (kind.StartsWith("parents sized by their children"))
+        {
+            SetSize("Panel", 20, 20, DimensionUnitType.RelativeToChildren);
+            SetSize("Kid", 10, 10, DimensionUnitType.RelativeToChildren);
+            // Panel is 140 by 80 and Kid 40 by 40; they stay where they are.
+            if (kind.EndsWith("center origin"))
+            {
+                SetOrigin("Panel", 110, 80, HorizontalAlignment.Center, VerticalAlignment.Center);
+                SetOrigin("Kid", 100, 40, HorizontalAlignment.Center, VerticalAlignment.Center);
+            }
+            else if (kind.EndsWith("bottom right origin"))
+            {
+                SetOrigin("Panel", 180, 120, HorizontalAlignment.Right, VerticalAlignment.Bottom);
+                SetOrigin("Kid", 120, 60, HorizontalAlignment.Right, VerticalAlignment.Bottom);
+            }
+        }
+        else if (kind.StartsWith("height is a percent of the width"))
+        {
+            state.SetValue("Kid.Height", 75f, "float");
+            state.SetValue("Kid.HeightUnits", DimensionUnitType.PercentageOfOtherDimension, nameof(DimensionUnitType));
+        }
         switch (kind)
         {
             case "rotated":
@@ -279,6 +325,14 @@ public class ResizeParentAndChildScenarioTests
             state.SetValue(name + ".Height", height, "float");
             state.SetValue(name + ".WidthUnits", units, nameof(DimensionUnitType));
             state.SetValue(name + ".HeightUnits", units, nameof(DimensionUnitType));
+        }
+
+        void SetOrigin(string name, float x, float y, HorizontalAlignment xOrigin, VerticalAlignment yOrigin)
+        {
+            state.SetValue(name + ".X", x, "float");
+            state.SetValue(name + ".Y", y, "float");
+            state.SetValue(name + ".XOrigin", xOrigin, nameof(HorizontalAlignment));
+            state.SetValue(name + ".YOrigin", yOrigin, nameof(VerticalAlignment));
         }
 
         void SetPosition(string name, float x, float y, PositionUnitType xUnits, PositionUnitType yUnits)
