@@ -284,16 +284,16 @@ internal sealed class InstanceInternalValues
             List<(string Name, string Path)> reads = row.Reads.Select(read => (read, GetPath(type, read))).ToList();
             bool isAffected = changed.Contains(written) || ReadsChangedElement(row) || reads.Any(read => changed.Contains(read.Path)) ||
                 changed.RowOwners.Contains(row.SourceObject is { Length: > 0 } owner ? owner + "." : "");
-            if (!isAffected)
-            {
-                continue;
-            }
-
             string name = prefix + row.WrittenName;
-            changed.Add(written);
+            // An unaffected row stores nothing, but still runs: a later row can read its result.
+            bool isStored = isAffected && IsInternal(name);
+            if (isAffected)
+            {
+                changed.Add(written);
+            }
             if (!reads.Any(read => own.Contains(read.Path)))
             {
-                if (IsInternal(name))
+                if (isStored)
                 {
                     results[name] = null;
                 }
@@ -311,7 +311,7 @@ internal sealed class InstanceInternalValues
                 if (reads.Any(read => own.Contains(read.Path)))
                 {
                     own.Add(written);
-                    if (IsInternal(name))
+                    if (isStored)
                     {
                         results[name] = value;
                     }

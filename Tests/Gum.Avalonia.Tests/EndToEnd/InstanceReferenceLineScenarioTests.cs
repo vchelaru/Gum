@@ -210,6 +210,35 @@ public class InstanceReferenceLineScenarioTests
         CheckIn(tree, "In.Box.Height", null);
     }
 
+    // Other's own Width line does not change, but Box's new line reads its result. Main never stores In.Width. Wide of Main's
+    // category sets only Gap, so there Width comes from the Size that the Default state sets.
+    [AvaloniaFact]
+    public void LineTypedInTheComponent_ThatReadsTheResultOfAnotherLine()
+    {
+        using ProjectTreeHarness tree = Build("Height = Size");
+        tree.Click(tree.NodeFor(Other(tree)));
+        tree.Grid.TypeLinesAndApply("VariableReferences", "Width = Size * 3");
+        TypeUndoRedo(tree, "In", "Size", "9", () => CheckIn(tree, "In.Box.Height", 9f));
+        StateSaveCategory mode = tree.Project.AddCategory(Main(tree), "Mode");
+        StateSave wide = tree.Project.AddState(Main(tree), mode, "Wide");
+        wide.SetValue("In.Gap", 4f, variableType: "float");
+        tree.SaveAll();
+        object? InWide() => Main(tree).Categories.Single().States.Single().GetValue("In.Box.Height");
+
+        tree.Click(tree.NodeFor(Other(tree).GetInstance("Box")!));
+        UndoRedo(tree, () => tree.Grid.TypeLinesAndApply("VariableReferences", "Height = Width"), () =>
+        {
+            CheckIn(tree, "In.Box.Height", 27f);
+            InWide().ShouldBeNull();
+        });
+        tree.Click(tree.NodeFor(Other(tree).GetInstance("Box")!));
+        UndoRedo(tree, () => tree.Grid.TypeLinesAndApply("VariableReferences", "Height = Width + Gap"), () =>
+        {
+            CheckIn(tree, "In.Box.Height", 28f);
+            InWide().ShouldBe(31f);
+        });
+    }
+
     // Main also reads Other by name, so the same edit changes Main through a line and inside In.
     [AvaloniaFact]
     public void LineTypedInTheComponent_WhenTheScreenAlsoReadsIt()
