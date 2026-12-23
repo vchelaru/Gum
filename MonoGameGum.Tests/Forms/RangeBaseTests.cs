@@ -1,7 +1,13 @@
+using Gum.DataTypes;
+using Gum.DataTypes.Variables;
+using Gum.Forms.Controls;
 using Gum.Forms.Controls.Primitives;
+using Gum.Mvvm;
 using Gum.Wireframe;
 using Gum.GueDeriving;
 using Shouldly;
+using System;
+using System.Collections.Generic;
 using Xunit;
 
 namespace MonoGameGum.Tests.Forms;
@@ -11,6 +17,112 @@ public class RangeBaseTests : BaseTestClass
     class ValueOnlyRange : RangeBase
     {
         public ValueOnlyRange(InteractiveGue visual) : base(visual) { }
+    }
+
+    private static RangeBase CreateControl(Type type)
+    {
+        return (RangeBase)Activator.CreateInstance(type)!;
+    }
+
+    // The defaults are 0 to 100 with a Value of 0, so either range below is invalid after its first assignment.
+    [Theory]
+    [InlineData(typeof(Slider))]
+    [InlineData(typeof(ProgressBar))]
+    [InlineData(typeof(ScrollBar))]
+    public void MinimumThenMaximum_SetAboveTheOldRange_MovesValueToMinimumOnce(Type type)
+    {
+        RangeBase range = CreateControl(type);
+        int changes = 0;
+        range.ValueChanged += (_, _) => changes++;
+
+        range.Minimum = 200;
+        range.Maximum = 300;
+
+        range.Value.ShouldBe(200);
+        changes.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(typeof(Slider))]
+    [InlineData(typeof(ProgressBar))]
+    [InlineData(typeof(ScrollBar))]
+    public void MaximumThenMinimum_SetBelowTheOldRange_MovesValueToMaximumOnce(Type type)
+    {
+        RangeBase range = CreateControl(type);
+        int changes = 0;
+        range.ValueChanged += (_, _) => changes++;
+
+        range.Maximum = -200;
+        range.Minimum = -300;
+
+        range.Value.ShouldBe(-200);
+        changes.ShouldBe(1);
+    }
+
+    // Value is bound before the range fits it, so the control's old range cuts it off on the way.
+    [Theory]
+    [InlineData(200.0, 300.0, 250.0, "Value", "Minimum", "Maximum")]
+    [InlineData(200.0, 300.0, 250.0, "Minimum", "Value", "Maximum")]
+    [InlineData(-300.0, -200.0, -250.0, "Value", "Maximum", "Minimum")]
+    [InlineData(-300.0, -200.0, -250.0, "Maximum", "Value", "Minimum")]
+    public void BoundRange_ViewModelValueInRange_IsShownAndNotOverwritten(
+        double minimum, double maximum, double value, params string[] bindingOrder)
+    {
+        RangeViewModel viewModel = new() { Minimum = minimum, Maximum = maximum, Value = value };
+        List<string?> written = new();
+        viewModel.PropertyChanged += (_, args) => written.Add(args.PropertyName);
+        Slider slider = new();
+        foreach (string property in bindingOrder)
+        {
+            slider.SetBinding(property, property);
+        }
+
+        slider.BindingContext = viewModel;
+
+        slider.Value.ShouldBe(value);
+        written.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void BoundRange_MovedAwayFromTheValue_ClampsControlAndViewModelOnce()
+    {
+        RangeViewModel viewModel = new() { Minimum = 0, Maximum = 100, Value = 50 };
+        Slider slider = new() { BindingContext = viewModel };
+        slider.SetBinding(nameof(Slider.Minimum), nameof(RangeViewModel.Minimum));
+        slider.SetBinding(nameof(Slider.Maximum), nameof(RangeViewModel.Maximum));
+        slider.SetBinding(nameof(Slider.Value), nameof(RangeViewModel.Value));
+        int changes = 0;
+        slider.ValueChanged += (_, _) => changes++;
+
+        viewModel.Minimum = 200;
+        viewModel.Maximum = 300;
+
+        slider.Value.ShouldBe(200);
+        viewModel.Value.ShouldBe(200);
+        changes.ShouldBe(1);
+    }
+
+    [Fact]
+    public void ApplyState_MovingTheRange_MovesValueIntoIt()
+    {
+        ComponentSave component = new ComponentSave { Name = "Controls/ProgressBar", BaseType = "Container" };
+        StateSave state = new StateSave { Name = "High", ParentContainer = component };
+        state.Variables.Add(new VariableSave { Name = "Minimum", Type = "double", Value = 200.0, SetsValue = true });
+        state.Variables.Add(new VariableSave { Name = "Maximum", Type = "double", Value = 300.0, SetsValue = true });
+        ProgressBar progressBar = new();
+        progressBar.Visual.ElementSave = component;
+
+        progressBar.Visual.ApplyState(state);
+
+        progressBar.Maximum.ShouldBe(300);
+        progressBar.Value.ShouldBe(200);
+    }
+
+    private class RangeViewModel : ViewModel
+    {
+        public double Minimum { get => Get<double>(); set => Set(value); }
+        public double Maximum { get => Get<double>(); set => Set(value); }
+        public double Value { get => Get<double>(); set => Set(value); }
     }
 
     [Fact]

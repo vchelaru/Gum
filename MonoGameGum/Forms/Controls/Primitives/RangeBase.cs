@@ -3,10 +3,12 @@ using System;
 
 #if FRB
 using InteractiveGue = global::Gum.Wireframe.GraphicalUiElement;
+using FlatRedBall.Forms.Data;
 namespace FlatRedBall.Forms.Controls.Primitives;
 #endif
 
 #if !FRB
+using Gum.Forms.Data;
 namespace Gum.Forms.Controls.Primitives;
 #endif
 
@@ -176,20 +178,35 @@ public abstract class RangeBase :
 
     protected virtual void OnValueChanged(double oldValue, double newValue) { }
 
+    // Skipped while Minimum is above Maximum, which happens between the two assignments that move a range.
+    // Either bound can be the one that makes the range valid again, so each checks Value against both.
+    private void ClampValueToRange(bool wasRangeValid)
+    {
+        if (Minimum > Maximum)
+        {
+            return;
+        }
+
+        if (!wasRangeValid && PropertyRegistry.GetBindingExpression(nameof(Value)) is NpcBindingExpression binding)
+        {
+            // The view model's value may fit the new range even though the old one cut it off, so it is read
+            // again before the clamp below can write over it.
+            binding.RefreshTarget();
+            PushValueToViewModel(nameof(Value));
+        }
+
+        // The setter clamps, and does nothing when Value is already in range.
+        Value = Value;
+    }
+
     protected virtual void OnMaximumChanged(double oldMaximum, double newMaximum)
     {
-        if (Value > Maximum && Maximum >= Minimum)
-        {
-            Value = Maximum;
-        }
+        ClampValueToRange(wasRangeValid: Minimum <= oldMaximum);
     }
 
     protected virtual void OnMinimumChanged(double oldMinimum, double newMinimum)
     {
-        if (Value < Minimum && Minimum <= Maximum)
-        {
-            Value = Minimum;
-        }
+        ClampValueToRange(wasRangeValid: oldMinimum <= Maximum);
     }
 
     #endregion
