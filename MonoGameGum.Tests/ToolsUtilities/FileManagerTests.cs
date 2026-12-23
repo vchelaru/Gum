@@ -281,13 +281,15 @@ public class FileManagerTests : IDisposable
 
     // #5225: a .gumpkg hook serves only its bundle and throws for anything else. FileExists reports a
     // loose file as existing, so GetStreamForFile must read it from disk rather than asking only the hook.
-    [Fact]
-    public void GetStreamForFile_WhenLooseFileExistsAndHookDoesNotServeIt_ShouldReadTheLooseFile()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void GetStreamForFile_WhenLooseFileExistsAndHookDoesNotServeIt_ShouldReadTheLooseFile(bool doesHookThrow)
     {
         string loosePath = Path.Combine(Path.GetTempPath(), "GumLooseOverHook_" + Guid.NewGuid().ToString("N") + ".txt");
         File.WriteAllText(loosePath, "loose");
         FileManager.CustomGetStreamFromFile = requestedPath =>
-            throw new FileNotFoundException("Not in the bundle.", requestedPath);
+            doesHookThrow ? throw new FileNotFoundException("Not in the bundle.", requestedPath) : null!;
 
         try
         {

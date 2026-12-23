@@ -118,6 +118,29 @@ public class TextRuntimeBbCodeSameStringSetTests : BaseTestClass
     }
 
     [Fact]
+    public void Text_SamePlainString_DoesNotLayOutAgain()
+    {
+        const string plain = "Score: 12";
+        TextRuntime runtime = Make(plain, relativeToChildren: true);
+        ContainerRuntime stack = new();
+        stack.ChildrenLayout = Gum.Managers.ChildrenLayout.TopToBottomStack;
+        ContainerRuntime sibling = new();
+        stack.AddChild(runtime);
+        stack.AddChild(sibling);
+        float siblingTop = sibling.AbsoluteTop;
+        siblingTop.ShouldBeGreaterThan(0);
+        int layoutsBefore = GraphicalUiElement.UpdateLayoutCallCount;
+
+        for (int i = 0; i < 20; i++)
+        {
+            runtime.Text = plain;
+        }
+
+        GraphicalUiElement.UpdateLayoutCallCount.ShouldBe(layoutsBefore);
+        sibling.AbsoluteTop.ShouldBe(siblingTop);
+    }
+
+    [Fact]
     public void SetTextNoTranslate_SameTaggedString_DoesNotReparse()
     {
         TextRuntime runtime = Make(null);

@@ -204,9 +204,12 @@ public partial class GraphicalUiElement
         }
         else if (e.Action == NotifyCollectionChangedAction.Move)
         {
-            // for now let's just do a layout on this and the children
-            // Lays out every child, which runs their rows reading Index (#8890).
-            UpdateLayout();
+            // A move to the index the child already has raises the event too, but changes no position.
+            if (e.OldStartingIndex != e.NewStartingIndex)
+            {
+                // Lays out every child, which runs their rows reading Index (#8890).
+                UpdateLayout();
+            }
         }
         else if (e.Action == NotifyCollectionChangedAction.Remove)
         {

@@ -43,6 +43,8 @@ public class TextWrapCharacterizationTests : IDisposable
         new("fits-one-line", "short text", Width: 1000),
         new("no-width", "the quick brown fox", Width: null),
         new("newlines", "line one\nline two\n\nline four", Width: 1000),
+        new("indent-after-newline", "a. ab cd\n  ef gh", Width: 1000),
+        new("indent-after-newline-wrapped", "a. ab cd\n  ef gh", Width: 40),
         new("newlines-wrapped", "line one is long\nline two is long too\n\nfour", Width: 70),
         new("crlf", "line one\r\nline two", Width: 60),
         new("leading-newline", "\nstart here", Width: 40),
@@ -88,6 +90,8 @@ public class TextWrapCharacterizationTests : IDisposable
         ["fits-one-line"] = "short text #1 w=67 h=20",
         ["no-width"] = "the quick brown fox #1 w=135 h=20",
         ["newlines"] = "line one\\n|line two\\n|\\n|line four #4 w=64 h=80",
+        ["indent-after-newline"] = "a. ab cd\\n|  ef gh #2 w=53 h=40",
+        ["indent-after-newline-wrapped"] = "a. ab |cd\\n|  ef |gh #4 w=38 h=80",
         ["newlines-wrapped"] = "line one |is long\\n|line two |is long |too\\n|\\n|four #7 w=60 h=140",
         ["crlf"] = "line one\\n|line two #2 w=56 h=40",
         ["leading-newline"] = "\\n|start |here #3 w=40 h=60",
@@ -438,6 +442,50 @@ public class TextWrapCharacterizationTests : IDisposable
         Text text = BuildText(raw, width: 50, isMidWordLineBreakEnabled: true);
 
         string.Concat(text.WrappedText).ShouldBe(raw);
+    }
+
+    // The display font of an oversampled text is only drawn, so it must not move a break.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void UpdateWrappedText_AtHalfFontScale_BreaksAsFullScaleAtDoubleWidth(bool isOversampled)
+    {
+        const string raw = "self-delivering items here";
+        Text fullScale = BuildText(raw, width: 75, isMidWordLineBreakEnabled: true);
+        Text halfScale = new() { BitmapFont = CreateFont(), FontScale = 0.5f, Width = 37.5f };
+        if (isOversampled)
+        {
+            halfScale.SetOversampledDisplayFont(CreateFont());
+            halfScale.OversampleCompensationScale = 0.5f;
+        }
+
+        halfScale.RawText = raw;
+
+        halfScale.WrappedText.ShouldBe(new[] { "self-", "delivering ", "items here" });
+        halfScale.WrappedText.ShouldBe(fullScale.WrappedText);
+    }
+
+    [Fact]
+    public void Draw_LineIndentedAfterANewline_StartsAfterTheSpaces()
+    {
+        Text text = BuildText("ab\n  ef", width: 1000, isMidWordLineBreakEnabled: true);
+        text.BitmapFont!.Texture = (Texture2D)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Texture2D));
+        List<(float X, float Y)> glyphs = new();
+        SpriteRenderer spriteRenderer = new() { CurrentZoom = 1 };
+        spriteRenderer.DrawObserver = (position, scale, source) =>
+        {
+            // The test font's space is 4 wide and its letters 6 or more.
+            if (source!.Value.Width > 4)
+            {
+                glyphs.Add((position.X, position.Y));
+            }
+        };
+
+        text.DrawCharacterByCharacterForTests(spriteRenderer);
+
+        glyphs.Count.ShouldBe(4);
+        glyphs[2].Y.ShouldBe(glyphs[0].Y + 20);
+        glyphs[2].X.ShouldBe(glyphs[0].X + 2 * 4);
     }
 
     static Text BuildText(string raw, float width, bool isMidWordLineBreakEnabled)

@@ -1,6 +1,7 @@
 using System;
 using Gum.DataTypes;
 using Gum.GueDeriving;
+using Gum.Managers;
 using Gum.Wireframe;
 using MonoGameGum.TestsCommon;
 using RenderingLibrary;
@@ -121,6 +122,52 @@ public class GlobalSuspensionFlushTests : BaseTestClass
         Gum.GumService.Default.ResumeLayout();
 
         parent.AbsoluteWidth.ShouldBe(120);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void GumServiceResumeLayout_RestacksAfterInsertMoveHideAndReparent(bool suspended)
+    {
+        static ContainerRuntime CreateStack(params float[] rowHeights)
+        {
+            ContainerRuntime stack = new();
+            stack.ChildrenLayout = ChildrenLayout.TopToBottomStack;
+            stack.StackSpacing = 2;
+            stack.HeightUnits = DimensionUnitType.RelativeToChildren;
+            stack.Height = 0;
+            foreach (float rowHeight in rowHeights)
+            {
+                stack.AddChild(new ContainerRuntime { Height = rowHeight });
+            }
+            return stack;
+        }
+        ContainerRuntime stack = CreateStack(10, 20, 30);
+        ContainerRuntime otherStack = CreateStack(8);
+        GraphicalUiElement row10 = stack.Children[0];
+        GraphicalUiElement row20 = stack.Children[1];
+        GraphicalUiElement row30 = stack.Children[2];
+        ContainerRuntime inserted = new() { Height = 5 };
+
+        if (suspended)
+        {
+            Gum.GumService.Default.SuspendLayout();
+        }
+        stack.Children.Insert(0, inserted);
+        stack.Children.Move(3, 1);
+        row20.Visible = false;
+        row30.Parent = null;
+        row30.Parent = otherStack;
+        if (suspended)
+        {
+            Gum.GumService.Default.ResumeLayout();
+        }
+
+        inserted.AbsoluteTop.ShouldBe(0);
+        row10.AbsoluteTop.ShouldBe(7);
+        stack.AbsoluteHeight.ShouldBe(17);
+        row30.AbsoluteTop.ShouldBe(10);
+        otherStack.AbsoluteHeight.ShouldBe(40);
     }
 
     [Fact]
