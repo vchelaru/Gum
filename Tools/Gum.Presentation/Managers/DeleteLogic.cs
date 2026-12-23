@@ -789,20 +789,20 @@ public class DeleteLogic : IDeleteLogic
     /// <param name="instanceToRemove">The instance to remove.</param>
     /// <param name="elementToRemoveFrom">The element to remove from.</param>
     public void RemoveInstance(InstanceSave instanceToRemove, ElementSave elementToRemoveFrom) =>
-        RemoveInstance(instanceToRemove, elementToRemoveFrom, isReplaced: false);
+        RemoveInstance(instanceToRemove, elementToRemoveFrom, keepsInheritingValues: false);
 
     /// <inheritdoc/>
-    public void RemoveInstanceToReplace(InstanceSave instanceToRemove, ElementSave elementToRemoveFrom) =>
-        RemoveInstance(instanceToRemove, elementToRemoveFrom, isReplaced: true);
+    public void RemoveInstanceKeepingInheritingValues(InstanceSave instanceToRemove, ElementSave elementToRemoveFrom) =>
+        RemoveInstance(instanceToRemove, elementToRemoveFrom, keepsInheritingValues: true);
 
-    private void RemoveInstance(InstanceSave instanceToRemove, ElementSave elementToRemoveFrom, bool isReplaced)
+    private void RemoveInstance(InstanceSave instanceToRemove, ElementSave elementToRemoveFrom, bool keepsInheritingValues)
     {
         if (!elementToRemoveFrom.Instances.Contains(instanceToRemove))
         {
             throw new Exception("Could not find the instance " + instanceToRemove.Name + " in " + elementToRemoveFrom.Name);
         }
 
-        RemoveInstanceFromElement(instanceToRemove, elementToRemoveFrom, isReplaced);
+        RemoveInstanceFromElement(instanceToRemove, elementToRemoveFrom, keepsInheritingValues);
 
         // Plugins handling InstanceDelete (e.g. CodeOutputPlugin) read
         // _selectedState.SelectedElement to decide what to regenerate. Earlier steps
@@ -819,12 +819,12 @@ public class DeleteLogic : IDeleteLogic
         }
     }
 
-    private void RemoveInstanceFromElement(InstanceSave instance, ElementSave element, bool isReplaced = false)
+    private void RemoveInstanceFromElement(InstanceSave instance, ElementSave element, bool keepsInheritingValues = false)
     {
         // Before the removal, which also clears values the inheriting elements set.
         _undoManager.Value.IncludeInheritingElements(element);
-        _instanceOverrideRemover.Value.RecordRemoved(isReplaced
-            ? _instanceRemovalLogic.RemoveInstanceToReplace(instance, element)
+        _instanceOverrideRemover.Value.RecordRemoved(keepsInheritingValues
+            ? _instanceRemovalLogic.RemoveInstanceKeepingInheritingValues(instance, element)
             : _instanceRemovalLogic.RemoveInstance(instance, element));
     }
 

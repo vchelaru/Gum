@@ -28,10 +28,10 @@ public interface IInstanceRemovalLogic
     IReadOnlyList<RemovedVariable> RemoveInstance(InstanceSave instance, ElementSave element);
 
     /// <summary>
-    /// As <see cref="RemoveInstance"/>, for an instance the caller replaces with another of the same name: what the
-    /// inheriting elements store for it and put in it stays for the replacement.
+    /// As <see cref="RemoveInstance"/>, but what the inheriting elements store for the instance and put in it stays:
+    /// for an instance the caller replaces with another of the same name, or that Cut may paste back.
     /// </summary>
-    IReadOnlyList<RemovedVariable> RemoveInstanceToReplace(InstanceSave instance, ElementSave element);
+    IReadOnlyList<RemovedVariable> RemoveInstanceKeepingInheritingValues(InstanceSave instance, ElementSave element);
 
     /// <summary>
     /// After <paramref name="element"/>'s base type changed and its inherited instances were replaced
@@ -79,7 +79,7 @@ public class InstanceRemovalLogic : IInstanceRemovalLogic
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<RemovedVariable> RemoveInstanceToReplace(InstanceSave instance, ElementSave element)
+    public IReadOnlyList<RemovedVariable> RemoveInstanceKeepingInheritingValues(InstanceSave instance, ElementSave element)
     {
         IReadOnlyList<RemovedVariable> removed = RemoveWhatNames(new[] { instance.Name }, element,
             ObjectFinder.Self.GetBaseElement(element), includesInheriting: false);

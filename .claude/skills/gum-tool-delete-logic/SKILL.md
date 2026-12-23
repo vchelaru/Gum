@@ -40,12 +40,13 @@ Used for screens, components, behaviors, and instances. All go through one share
 
 ## What a removal does to children and inheriting elements
 
-`InstanceRemovalLogic.RemoveInstance` holds the rules for Delete, Cut and `gumcli edit`; add no second copy in a caller.
+`InstanceRemovalLogic.RemoveInstance` holds the rules for Delete and `gumcli edit`; add no second copy in a caller.
 
 - A child that stays (inherited, or a derived element's own) moves to the removed instance's parent. A child in a slot path (`Box.Slot`) loses its parent. "Delete children" in a base never deletes a derived element's own instances.
 - Inheriting elements at any depth lose what they stored for the instance: values, lists, events, exposures. It runs before the base's data goes, because the parent can be stored only there. `InheritanceSync.RemoveInstance` later takes out only their instance copies.
 - An element with its own instance of that name (`DefinedByBase` false), and what derives from it, is left alone (`InheritsInstance`).
-- `RemoveInstanceToReplace` leaves inheriting elements' data for a replacement of the same name (Create Component).
+- `RemoveInstanceKeepingInheritingValues` leaves inheriting elements' data: for Cut, so pasting back restores it, and for Create Component's replacement of the same name.
+- Create Component with replace leaves an inherited child in the element, inside the replacement, and out of the new component (`ComponentExtractionLogic`, `willReplace`).
 - A base type change calls `CleanUpAfterBaseTypeChange` for the instances that went with the old base.
 
 ## Contributing an option to DeleteOptionsWindow

@@ -995,17 +995,12 @@ public partial class ProjectEditService : IProjectEditService
             ?? throw new EditException($"\"{element.Name}\" has no instance named \"{instanceName}\".");
         ValidateNewElementName(name);
         if (_componentExtraction.GetWhyCannotCreateComponent(instance, (exposedName, component) =>
-                _nameValidator.IsVariableNameValid(exposedName, component, null, out string? why) ? null : why) is { } whyCannotCreate)
+                _nameValidator.IsVariableNameValid(exposedName, component, null, out string? why) ? null : why, replace) is { } whyCannotCreate)
         {
             throw new EditException(whyCannotCreate);
         }
 
-        ComponentExtraction extraction = _componentExtraction.CreateComponent(instance, name);
-        if (replace && extraction.MovedInstances.Prepend(instance)
-            .Select(_instanceRemoval.GetWhyCannotRemove).FirstOrDefault(item => item != null) is { } whyNot)
-        {
-            throw new EditException(whyNot);
-        }
+        ComponentExtraction extraction = _componentExtraction.CreateComponent(instance, name, replace);
         _elementCreation.AddComponent(project, extraction.Component);
         _inheritanceSync.ReplaceInheritedInstances(extraction.Component);
         if (replace)
@@ -1020,7 +1015,7 @@ public partial class ProjectEditService : IProjectEditService
                 },
                 replaced =>
                 {
-                    _instanceRemoval.RemoveInstanceToReplace(replaced, element);
+                    _instanceRemoval.RemoveInstanceKeepingInheritingValues(replaced, element);
                     _inheritanceSync.RemoveInstance(element, replaced);
                 });
             _inheritanceSync.AddInstance(element, replacement);

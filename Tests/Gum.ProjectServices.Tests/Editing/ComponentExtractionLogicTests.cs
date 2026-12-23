@@ -102,7 +102,7 @@ public class ComponentExtractionLogicTests : BaseTestClass
             replaced =>
             {
                 removed.Add(replaced.Name);
-                removal.RemoveInstanceToReplace(replaced, _screen);
+                removal.RemoveInstanceKeepingInheritingValues(replaced, _screen);
             });
 
         removed.ShouldBe(new[] { "ChildText", "GrandChild", "MyButton" });

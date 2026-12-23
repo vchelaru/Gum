@@ -263,4 +263,48 @@ public class EditInheritanceSyncTests : BaseTestClass
         SavedParent(project, "DerivedPanel", "Icon").ShouldBe("Box");
         SavedParent(project, "DerivedPanel", "Leaf").ShouldBe("Box");
     }
+
+    // The tool's result for the same edit is in RemoveFromBaseScenarioTests (Gum.Avalonia.Tests).
+    [Fact]
+    public void ExtractToComponent_Replace_LeavesInheritedInstancesInTheReplacement()
+    {
+        string projectPath = CreateEmptyProject();
+
+        CliTestHelper result = Edit(projectPath, InheritedKidInOwnBox("OwnBox"));
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        SavedInstances(projectPath, "Derived").Select(item => item.Name).ShouldBe(new[] { "Kid", "Kid2", "Outer", "OwnBox", "InKid" });
+        SavedInstances(projectPath, "BoxPart").Select(item => item.Name).ShouldBe(new[] { "Inside" });
+        GumProjectSave project = new ProjectLoader().Load(projectPath).Project.ShouldNotBeNull();
+        SavedParent(project, "Derived", "Kid").ShouldBe("OwnBox");
+        SavedParent(project, "Derived", "Kid2").ShouldBe("OwnBox");
+        SavedParent(project, "Derived", "InKid").ShouldBe("Kid");
+        SavedParent(project, "Derived", "OwnBox").ShouldBe("Outer");
+        CliTestHelper.Run("check", projectPath).ExitCode.ShouldBe(0);
+    }
+
+    [Fact]
+    public void ExtractToComponent_Replace_RefusesAnInheritedInstance()
+    {
+        CliTestHelper result = Edit(CreateEmptyProject(), InheritedKidInOwnBox("Kid"));
+
+        result.ExitCode.ShouldBe(1);
+        (result.StandardOutput + result.StandardError).ShouldContain("defined in a base object");
+    }
+
+    private static string InheritedKidInOwnBox(string promoted) => $$"""
+        { "version": 1, "operations": [
+          { "op": "addComponent", "name": "Card" },
+          { "op": "addInstance", "element": "Card", "name": "Kid", "type": "Container" },
+          { "op": "addInstance", "element": "Card", "name": "Kid2", "type": "Container" },
+          { "op": "addComponent", "name": "Derived", "baseType": "Card" },
+          { "op": "addInstance", "element": "Derived", "name": "Outer", "type": "Container" },
+          { "op": "addInstance", "element": "Derived", "name": "OwnBox", "type": "Container", "parent": "Outer" },
+          { "op": "addInstance", "element": "Derived", "name": "Inside", "type": "Container", "parent": "OwnBox" },
+          { "op": "addInstance", "element": "Derived", "name": "InKid", "type": "Sprite", "parent": "Kid" },
+          { "op": "setVariable", "element": "Derived", "name": "Kid.Parent", "value": "OwnBox" },
+          { "op": "setVariable", "element": "Derived", "name": "Kid2.Parent", "value": "Inside" },
+          { "op": "extractToComponent", "element": "Derived", "instance": "{{promoted}}", "name": "BoxPart", "replace": true }
+        ] }
+        """;
 }

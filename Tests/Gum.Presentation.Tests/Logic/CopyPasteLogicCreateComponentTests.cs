@@ -61,11 +61,11 @@ public class CopyPasteLogicCreateComponentTests : BaseTestClass
                 removal.RemoveInstance(instance, element);
             });
         mocker.GetMock<IDeleteLogic>()
-            .Setup(x => x.RemoveInstanceToReplace(It.IsAny<InstanceSave>(), It.IsAny<ElementSave>()))
+            .Setup(x => x.RemoveInstanceKeepingInheritingValues(It.IsAny<InstanceSave>(), It.IsAny<ElementSave>()))
             .Callback((InstanceSave instance, ElementSave element) =>
             {
                 removed.Add(instance.Name);
-                removal.RemoveInstanceToReplace(instance, element);
+                removal.RemoveInstanceKeepingInheritingValues(instance, element);
             });
         string output = "";
         mocker.GetMock<IOutputManager>().Setup(x => x.AddOutput(It.IsAny<string>())).Callback((string text) => output += text);
@@ -121,8 +121,8 @@ public class CopyPasteLogicCreateComponentTests : BaseTestClass
             .Setup(x => x.RemoveInstance(It.IsAny<InstanceSave>(), It.IsAny<ElementSave>()))
             .Callback((InstanceSave instance, ElementSave element) => removal.RemoveInstance(instance, element));
         mocker.GetMock<IDeleteLogic>()
-            .Setup(x => x.RemoveInstanceToReplace(It.IsAny<InstanceSave>(), It.IsAny<ElementSave>()))
-            .Callback((InstanceSave instance, ElementSave element) => removal.RemoveInstanceToReplace(instance, element));
+            .Setup(x => x.RemoveInstanceKeepingInheritingValues(It.IsAny<InstanceSave>(), It.IsAny<ElementSave>()))
+            .Callback((InstanceSave instance, ElementSave element) => removal.RemoveInstanceKeepingInheritingValues(instance, element));
         Mock<ISelectedState> selectedState = mocker.GetMock<ISelectedState>();
         selectedState.Setup(x => x.SelectedElement).Returns(card);
         selectedState.Setup(x => x.SelectedStateContainer).Returns(card);

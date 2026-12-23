@@ -183,7 +183,6 @@ public class RemoveFromBaseScenarioTests
     [AvaloniaTheory]
     [InlineData("delete", true)]
     [InlineData("delete with children", false)]
-    [InlineData("cut", false)]
     [InlineData("base type", false)]
     public void ABaseLosingAContainer_MovesTheDerivedComponentsOwnChildrenUp_AndDropsTheirValuesForIt(string route, bool keepsKid)
     {
@@ -194,7 +193,6 @@ public class RemoveFromBaseScenarioTests
 
         switch (route)
         {
-            case "cut": Cut(tree, chain.Card, "Box"); break;
             case "base type":
                 tree.Click(tree.NodeFor(chain.Derived));
                 tree.Grid.PickComboItem("BaseType", "Other");
@@ -219,6 +217,40 @@ public class RemoveFromBaseScenarioTests
         tree.AssertOracles();
         UndoAndRedoShouldBeExact(tree, before, steps);
     }
+
+    // Cut and paste is how a container moves, so what derived components have for it must still be there after the paste.
+    [AvaloniaFact]
+    public void CuttingABaseContainerAndPastingItBack_KeepsWhatDerivedComponentsHaveInItAndSetOnIt()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Chain chain = BuildChain(tree);
+        ElementSave[] elements = { chain.Card, chain.Derived, chain.Deep, chain.Game };
+        string[][] before = elements.Select(item => SavedLines(tree, item)).ToArray();
+        ProjectFileSnapshot files = tree.SnapshotFiles();
+
+        Cut(tree, chain.Card, "Box");
+
+        SavedNames(tree, chain.Derived).ShouldBe(new[] { "Outer", "Icon", "Pinned", "InKid" }, ignoreOrder: true);
+        SavedNames(tree, chain.Deep).ShouldBe(new[] { "Outer", "Icon", "Pinned", "InKid", "Leaf" }, ignoreOrder: true);
+        Saved(tree, chain.Derived, "Box.X").ShouldBe(12f);
+        Saved(tree, chain.Derived, "Icon.Parent").ShouldBe("Box");
+
+        tree.Click(tree.NodeFor(chain.Card.GetInstance("Outer")!));
+        tree.Press(Key.V, PhysicalKey.V, RawInputModifiers.Control);
+
+        // Sorted, because the pasted instances come last in the instance order.
+        for (int i = 0; i < elements.Length; i++)
+        {
+            SavedLines(tree, elements[i]).ShouldBe(before[i], elements[i].Name);
+        }
+        tree.Undo();
+        tree.Undo();
+        tree.SnapshotFiles().ShouldMatch(files, "after undoing the paste and the cut");
+    }
+
+    private static string[] SavedLines(ProjectTreeHarness tree, ElementSave element) =>
+        File.ReadAllLines(Path.Combine(tree.Project.ProjectFolder, element is ScreenSave ? "Screens" : "Components",
+            element.Name + (element is ScreenSave ? ".gusx" : ".gucx"))).Order(StringComparer.Ordinal).ToArray();
 
     // Derived's Box is its own, although Card has one too.
     [AvaloniaTheory]
@@ -298,5 +330,42 @@ public class RemoveFromBaseScenarioTests
         Mentions(tree, derived, "Inside").ShouldBeEmpty();
         tree.Undo();
         tree.SnapshotFiles().ShouldMatch(before, "after undo");
+    }
+
+    // The gumcli result for the same edit is in EditInheritanceSyncTests (Gum.Cli.Tests).
+    [AvaloniaFact]
+    public void ReplacingAnOwnContainerWithAComponent_LeavesInheritedInstancesInTheReplacement()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave card = tree.Project.AddComponent("Card");
+        AddIn(tree, card, "Kid", "Container", null);
+        AddIn(tree, card, "Kid2", "Container", null);
+        ComponentSave derived = AddDerived(tree, "Derived", "Card");
+        AddIn(tree, derived, "Outer", "Container", null);
+        AddIn(tree, derived, "OwnBox", "Container", "Outer");
+        AddIn(tree, derived, "Inside", "Container", "OwnBox");
+        AddIn(tree, derived, "InKid", "Sprite", "Kid");
+        derived.GetDefaultStateOrThrow().SetValue("Kid.Parent", "OwnBox", "string");
+        derived.GetDefaultStateOrThrow().SetValue("Kid.X", 8f, "float");
+        derived.GetDefaultStateOrThrow().SetValue("Kid2.Parent", "Inside", "string");
+        Finish(tree, derived);
+        tree.Click(tree.NodeFor(derived.GetInstance("OwnBox")!));
+        ProjectFileSnapshot before = tree.SnapshotFiles();
+
+        Get<Gum.Logic.ICopyPasteLogic>().CreateComponentFromInstance(derived.GetInstance("OwnBox")!, "BoxPart", replaceWithInstance: true);
+
+        SavedNames(tree, derived).ShouldBe(new[] { "Kid", "Kid2", "Outer", "OwnBox", "InKid" });
+        Saved(tree, derived, "Kid.Parent").ShouldBe("OwnBox");
+        Saved(tree, derived, "Kid.X").ShouldBe(8f);
+        Saved(tree, derived, "Kid2.Parent").ShouldBe("OwnBox", "Inside moved into the new component");
+        Saved(tree, derived, "InKid.Parent").ShouldBe("Kid");
+        Saved(tree, derived, "OwnBox.Parent").ShouldBe("Outer");
+        ComponentSave part = tree.Project.Project.Components.Single(item => item.Name == "BoxPart");
+        SavedNames(tree, part).ShouldBe(new[] { "Inside" });
+        Mentions(tree, part, "Kid").ShouldBeEmpty();
+        tree.Undo();
+        tree.SnapshotFiles().ShouldMatch(before, "after undo");
+        tree.Redo();
+        tree.AssertOracles();
     }
 }
