@@ -31,12 +31,17 @@ internal sealed class BehaviorAncestorFinder
     /// <summary>
     /// <paramref name="right"/>, which <see cref="Resolve"/> gives a value, with <c>Index</c> replaced by one no item has
     /// when <paramref name="instance"/> sits directly on the ancestor (<c>Parent = Tabs</c>) and not in one of its slots
-    /// (<c>Tabs.InnerPanelInstance</c>). A game then does not count it as an item, although it has siblings.
+    /// (<c>Tabs.InnerPanelInstance</c>). A game then does not count it as an item, although it has siblings. An ancestor
+    /// with no instances of its own has no slots, so what is on it are its items.
     /// </summary>
     /// <returns>Null when that is not the case.</returns>
     public string? ReplaceIndexOutsideSlots(string right, InstanceSave instance, StateSave stateSave)
     {
         string? parent = new RecursiveVariableFinder(stateSave).GetValue(instance.Name + ".Parent") as string;
+        if (string.IsNullOrEmpty(parent) || !HasInstances(parent, instance.ParentContainer ?? stateSave.ParentContainer))
+        {
+            return null;
+        }
         bool isOnAncestor = FindAncestorCall.Matches(right).Cast<Match>().Any(match =>
             !match.Groups[1].Success && FindAncestorWithBehavior(instance, stateSave, match.Groups[2].Value) == parent);
         return isOnAncestor && OwnIndex.Matches(right).Cast<Match>().Any(match => !match.Groups[1].Success)
@@ -73,6 +78,11 @@ internal sealed class BehaviorAncestorFinder
         });
         return allFound ? result : null;
     }
+
+    private bool HasInstances(string name, ElementSave? container) =>
+        container != null && FindInstanceInElementOrBase(container, name) is { } instance &&
+        ObjectFinder.Self.GetElementSave(instance.BaseType) is { } element &&
+        ObjectFinder.Self.GetBaseElements(element).Prepend(element).Any(item => item.Instances.Count > 0);
 
     /// <summary>The instance named <paramref name="name"/> in <paramref name="container"/> or one of its base elements.</summary>
     public InstanceSave? FindInstanceInElementOrBase(ElementSave container, string name) =>
