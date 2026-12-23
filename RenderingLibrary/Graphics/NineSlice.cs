@@ -36,6 +36,10 @@ public class NineSlice : SpriteBatchRenderableBase,
     //Sprites which make up NineSlice indexed by NineSliceSections enum
     private Sprite[] mSprites;
 
+    // Shared by every nine-slice; the disposed-texture error in Sprite.Render shows them.
+    private static readonly string[] _sectionNames =
+        Enumerable.Range(0, 9).Select(section => "Unnamed nineslice Sprite" + section).ToArray();
+
 
     /// <summary>
     /// Shared AnimationChain playback state. Exposed so consumers can subscribe
@@ -1309,7 +1313,7 @@ public class NineSlice : SpriteBatchRenderableBase,
         for (var sprite = 0; sprite < 9; sprite++)
         {
             mSprites[sprite] = new Sprite(null);
-            mSprites[sprite].Name = "Unnamed nineslice Sprite" + sprite;
+            mSprites[sprite].Name = _sectionNames[sprite];
         }
 
         AnimationLogic = new AnimationChainLogic();
