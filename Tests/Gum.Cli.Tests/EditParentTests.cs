@@ -147,6 +147,30 @@ public class EditParentTests : BaseTestClass, IClassFixture<PreparedProjectFixtu
         GetValue(projectPath, "Shelf", $"Front.{exposedName}").ShouldBe(error == null ? parent : null);
     }
 
+    // The instance's own Contained Type counts, not the one Page starts with.
+    [Theory]
+    [InlineData("SpritesType", "Text", "Sprites", null)]
+    [InlineData("PlainType", "Sprite", "Plain", "The instance \"Plain\" has a type restriction of Sprite so \"Label\" cannot be added as a child.")]
+    public void Edit_ExposedParent_IsCheckedAgainstTheContainedTypeSetOnTheInstance(string typeVariable, string containedType, string parent, string? error)
+    {
+        string projectPath = CreateProject();
+        EditSucceeds(projectPath, """
+            { "op": "exposeVariable", "element": "Page", "instance": "Label", "variable": "Parent", "name": "LabelParent" },
+            { "op": "exposeVariable", "element": "Page", "instance": "Sprites", "variable": "ContainedType", "name": "SpritesType" },
+            { "op": "exposeVariable", "element": "Page", "instance": "Plain", "variable": "ContainedType", "name": "PlainType" },
+            { "op": "addComponent", "name": "Shelf" },
+            { "op": "addInstance", "element": "Shelf", "name": "Front", "type": "Page" }
+            """);
+
+        CliTestHelper result = Edit(projectPath,
+            "{ \"op\": \"setVariable\", \"element\": \"Shelf\", \"name\": \"Front." + typeVariable + "\", \"value\": \"" + containedType + "\" }, " +
+            "{ \"op\": \"setVariable\", \"element\": \"Shelf\", \"name\": \"Front.LabelParent\", \"value\": \"" + parent + "\" }");
+
+        result.ExitCode.ShouldBe(error == null ? 0 : 1, result.StandardOutput + result.StandardError);
+        result.StandardError.ShouldContain(error ?? "");
+        GetValue(projectPath, "Shelf", "Front.LabelParent").ShouldBe(error == null ? parent : null);
+    }
+
     [Fact]
     public void Edit_ParentWhoseContainedTypeMatches_IsSet()
     {

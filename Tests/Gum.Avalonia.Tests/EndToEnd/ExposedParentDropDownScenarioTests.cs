@@ -1,4 +1,5 @@
 using Gum.Avalonia.Tests.VariableGrid;
+using Gum.Presentation.Tests;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.ProjectServices.Editing;
@@ -153,6 +154,98 @@ public class ExposedParentDropDownScenarioTests
         });
     }
 
+    [Theory]
+    [InlineData("Badge")]
+    [InlineData("Outer")]
+    public void SeveralInstances_ShowTheRowsBehindTheirExposedNames(string type)
+    {
+        OnCanvas(canvas =>
+        {
+            Scene scene = new Scene(canvas, type);
+            InstanceSave second = canvas.Project.AddInstance(scene.Card, "Second", type);
+            canvas.Tree.SaveAll();
+            canvas.Tree.Grid.Select(scene.Card.GetInstance("Front")!, second);
+            canvas.Frame();
+
+            scene.Choices("Parent").ShouldBe(Parents);
+            scene.Choices("RenderTargetTextureSource").ShouldBe(new[] { "<NONE>", "Box" });
+            scene.Choices("CurrentChainName").ShouldBe(new[] { "Walk" });
+            scene.Choices("ContainedType").First().ShouldBe("Chip");
+            canvas.Tree.Grid.PickComboItem(scene.Exposed("Parent"), "Box");
+
+            scene.Stored("Default", "Parent").ShouldBe("Box");
+            VariableGridHarness.StoredValue(scene.Card, "Second." + scene.Exposed("Parent")).ShouldBe("Box");
+        });
+    }
+
+    [Fact]
+    public void ContainersWithDifferentChildren_StillShowContainedType()
+    {
+        OnCanvas(canvas =>
+        {
+            ComponentSave panel = canvas.Project.AddComponent("Panel");
+            InstanceSave first = canvas.Project.AddInstance(panel, "First", "Container");
+            InstanceSave second = canvas.Project.AddInstance(panel, "Second", "Container");
+            canvas.Project.AddInstance(panel, "Icon", "Sprite");
+            canvas.Project.AddInstance(panel, "Label", "Text");
+            panel.GetDefaultStateOrThrow().SetValue("Icon.Parent", "First", "string");
+            panel.GetDefaultStateOrThrow().SetValue("Label.Parent", "Second", "string");
+            canvas.Tree.SaveAll();
+
+            canvas.Tree.Grid.Select(first, second);
+            canvas.Tree.Grid.Combo("ContainedType").Items.First().ShouldBe("Sprite");
+            canvas.Tree.Grid.PickComboItem("ContainedType", "Text");
+
+            VariableGridHarness.StoredValue(panel, "First.ContainedType").ShouldBe("Text");
+            VariableGridHarness.StoredValue(panel, "Second.ContainedType").ShouldBe("Text");
+        });
+    }
+
+    [Theory]
+    [InlineData("Badge")]
+    [InlineData("Outer")]
+    public void AParent_IsCheckedAgainstTheContainedTypeSetOnTheInstance(string type)
+    {
+        OnCanvas(canvas =>
+        {
+            Scene scene = new Scene(canvas, type);
+            scene.Expose("TextsOnly", "ContainedType", "CTextsType");
+            scene.Select("Default");
+            canvas.Tree.Grid.PickComboItem(scene.Exposed("TextsType"), "Sprite");
+            canvas.Tree.Grid.PickComboItem(scene.Exposed("ContainedType"), "Text");
+
+            canvas.Tree.Grid.PickComboItem(scene.Exposed("Parent"), "Box");
+            scene.Stored("Default", "Parent").ShouldBeNull();
+            canvas.Tree.OutputWritten.ShouldContain("\"Box\" has a type restriction of Text");
+
+            canvas.Tree.Grid.PickComboItem(scene.Exposed("Parent"), "TextsOnly");
+            canvas.Frame();
+            scene.Stored("Default", "Parent").ShouldBe("TextsOnly");
+            scene.IconParent().ShouldBe("TextsOnly");
+        });
+    }
+
+    [Fact]
+    public void TheLog_NamesTheParentPicked_AndWhyOneWasRefused()
+    {
+        OnCanvas(canvas =>
+        {
+            Scene scene = new Scene(canvas, "Badge");
+            scene.Select("Default");
+            using CapturedToolLog log = new CapturedToolLog();
+
+            canvas.Tree.Grid.PickComboItem("CParent", "TextsOnly");
+            canvas.Tree.Grid.PickComboItem("CParent", "Host.Slot");
+            canvas.Tree.Grid.PickComboItem("CParent", "<NONE>");
+
+            string[] lines = log.Lines("edit.parent");
+            lines.Length.ShouldBe(3, string.Join("\n", lines));
+            lines[0].ShouldContain("Card: Front.CParent refused \"TextsOnly\" in Default: The instance \"TextsOnly\" has a type restriction of Text");
+            lines[1].ShouldContain("Card: Front.CParent set to \"Host.Slot\" in Default");
+            lines[2].ShouldContain("Card: Front.CParent set to <NONE> in Default");
+        });
+    }
+
     [Fact]
     public void PickingARenderTarget_ShowsTheContainerInsideTheComponent()
     {
@@ -256,7 +349,7 @@ public class ExposedParentDropDownScenarioTests
 
         public ComponentSave Badge { get; }
 
-        private ComponentSave Card { get; }
+        public ComponentSave Card { get; }
 
         private bool IsComponentShown => _canvas.Tree.SelectedState.SelectedElement == Badge;
 

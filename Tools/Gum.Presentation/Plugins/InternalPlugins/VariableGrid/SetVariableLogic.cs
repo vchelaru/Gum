@@ -81,7 +81,7 @@ public class SetVariableLogic : ISetVariableLogic
 
 
     private readonly IVariableReferenceLogic _variableReferenceLogic;
-    private readonly ExposedParentRule _exposedParentRule;
+    private readonly ParentRule _parentRule;
     private readonly IProjectRestrictions _projectRestrictions;
     private readonly IBaseTypeChangeLogic _baseTypeChange;
     private readonly IFontManager _fontManager;
@@ -133,7 +133,7 @@ public class SetVariableLogic : ISetVariableLogic
         _undoManager = undoManager;
         _wireframeCommands = wireframeCommands;
         _variableReferenceLogic = variableReferenceLogic;
-        _exposedParentRule = new ExposedParentRule();
+        _parentRule = new ParentRule();
         _guiCommands = guiCommands;
         _fontManager = fontManager;
         _fileCommands = fileCommands;
@@ -1155,7 +1155,7 @@ public class SetVariableLogic : ISetVariableLogic
     private void ReactIfChangedMemberIsParent(ElementSave parentElement, InstanceSave? instance, StateSave? stateSave, VariableSave? variable, string changedMember,
         VariableBehindName behind, object? oldValue, GeneralResponse response)
     {
-        VariableBehindName? exposed = _exposedParentRule.Find(changedMember, instance);
+        VariableBehindName? exposed = _parentRule.FindExposed(changedMember, instance);
         if (variable != null && behind.RootName == "Parent" && response.Succeeded)
         {
             if (variable.Value != null)
@@ -1173,7 +1173,7 @@ public class SetVariableLogic : ISetVariableLogic
                     bool closesLoop;
                     if (exposed != null && stateSave != null)
                     {
-                        closesLoop = _exposedParentRule.GetLoop(exposed, instance, stateSave, newName) != null;
+                        closesLoop = _parentRule.GetLoop(exposed, instance, stateSave, newName) != null;
                     }
                     else
                     {

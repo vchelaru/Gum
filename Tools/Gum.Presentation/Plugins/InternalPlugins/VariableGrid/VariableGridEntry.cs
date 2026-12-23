@@ -1046,14 +1046,14 @@ public class VariableGridEntry
 
         GeneralResponse response = ReactToWrittenValue(gumElementOrInstanceSaveAsObject, commitType, trySave);
 
-        if (!response.Succeeded || parentBeforeEdit.CurrentValue != written)
+        bool isRefused = !response.Succeeded || parentBeforeEdit.CurrentValue != written;
+        if (ToolLog.IsEnabled)
+        {
+            ToolLog.Write("edit.parent", detail: parentBeforeEdit.Describe(written, isRefused, response));
+        }
+        if (isRefused)
         {
             parentBeforeEdit.Restore();
-            if (ToolLog.IsEnabled)
-            {
-                ToolLog.Write("edit.parent", detail: $"{parentBeforeEdit.Element.Name}: {parentBeforeEdit.VariableName} refused \"{written}\" " +
-                    (response.Succeeded ? "(a plugin put the old parent back)" : response.Message));
-            }
             // The tree and the canvas were refreshed while the refused parent was in.
             _guiCommands.RefreshElementTreeView(parentBeforeEdit.Element);
             _wireframeObjectManager.RefreshAll(true);

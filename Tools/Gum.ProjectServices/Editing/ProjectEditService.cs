@@ -173,7 +173,7 @@ public partial class ProjectEditService : IProjectEditService
     private readonly ReorderEditOperations _reorder;
     private readonly IBaseTypeChangeLogic _baseTypeChange;
     private readonly ContainedTypeRule _containedTypeRule;
-    private readonly ExposedParentRule _exposedParentRule;
+    private readonly ParentRule _parentRule;
     private readonly DefaultSlotRule _defaultSlotRule;
     private readonly InstancePropertyLogic _instanceProperties = new InstancePropertyLogic();
     private readonly IProjectUpgradeChecker _upgradeChecker = new ProjectUpgradeChecker();
@@ -235,7 +235,7 @@ public partial class ProjectEditService : IProjectEditService
         _inheritanceSync = inheritanceSync;
         _baseTypeChange = baseTypeChange;
         _containedTypeRule = new ContainedTypeRule();
-        _exposedParentRule = new ExposedParentRule();
+        _parentRule = new ParentRule();
         _defaultSlotRule = new DefaultSlotRule();
 
         _operations = new Dictionary<string, OperationSpec>
@@ -597,12 +597,7 @@ public partial class ProjectEditService : IProjectEditService
         {
             RefuseDefaultSlot(element, category, value as string);
         }
-        if (instance != null && VariableSave.GetRootName(variableName) == "Parent")
-        {
-            RefuseParent(element, state, instance, value as string);
-        }
-        else if (_exposedParentRule.Find(VariableSave.GetRootName(variableName), instance) is { } exposedParent
-            && _exposedParentRule.GetWhyCannotContain(exposedParent, value as string) is { } whyNot)
+        if (instance != null && _parentRule.GetWhyCannotContain(instance, VariableSave.GetRootName(variableName), state, value as string) is { } whyNot)
         {
             throw new EditException(whyNot);
         }

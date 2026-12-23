@@ -78,15 +78,21 @@ public sealed class VariableBehindName
 
     /// <summary>
     /// A name to read <paramref name="rootName"/> with from the edited instance, whether it is exposed or not:
-    /// the names of the instances that do not expose it, then the outermost name it has. With <paramref name="sibling"/>,
-    /// another instance in <see cref="Owner"/>, the name is for that instance's variable.
+    /// the names of the instances that do not expose it, then the outermost name it has.
     /// </summary>
-    public string GetReadableName(string rootName, InstanceSave? sibling = null)
+    public string GetReadableName(string rootName)
     {
-        string name = GetOutermostName(rootName, out int hiddenLevels, sibling);
+        string name = GetOutermostName(rootName, out int hiddenLevels);
         return string.Concat(_path.Take(hiddenLevels)
-            .Select((level, index) => (index == _path.Count - 1 && sibling != null ? sibling : level.Instance).Name + ".")) + name;
+            .Select(level => level.Instance.Name + ".")) + name;
     }
+
+    /// <summary>
+    /// The instance names that lead from the element of <paramref name="editedInstance"/> to <see cref="Owner"/>; empty when
+    /// the name is not exposed.
+    /// </summary>
+    public IReadOnlyList<string> GetOwnerPath(InstanceSave editedInstance) =>
+        _path.Select(level => level.Instance.Name).Prepend(editedInstance.Name).Take(_path.Count).ToList();
 
     /// <summary>The visual that has the variable, inside <paramref name="editedInstance"/>'s.</summary>
     public GraphicalUiElement? GetVisual(GraphicalUiElement? editedInstance)
@@ -99,16 +105,12 @@ public sealed class VariableBehindName
         return visual;
     }
 
-    private string GetOutermostName(string rootName, out int hiddenLevels, InstanceSave? sibling = null)
+    private string GetOutermostName(string rootName, out int hiddenLevels)
     {
         string name = rootName;
         for (hiddenLevels = _path.Count; hiddenLevels > 0; hiddenLevels--)
         {
             (ElementSave owner, InstanceSave inner) = _path[hiddenLevels - 1];
-            if (hiddenLevels == _path.Count && sibling != null)
-            {
-                inner = sibling;
-            }
             if (ExposedVariableLookup.GetExposure(owner, inner, name)?.ExposedAsName is not { } exposedName)
             {
                 break;

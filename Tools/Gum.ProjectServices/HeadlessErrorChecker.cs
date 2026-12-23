@@ -1438,14 +1438,14 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
     private static List<ErrorResult> GetExposedParentErrorsFor(ElementSave element)
     {
         List<ErrorResult> errors = new List<ErrorResult>();
-        ExposedParentRule rule = new ExposedParentRule();
+        ParentRule rule = new ParentRule();
         foreach (StateSave state in element.AllStates)
         {
             foreach (VariableSave variable in state.Variables)
             {
                 if (string.IsNullOrEmpty(variable.SourceObject) || variable.Value is not string { Length: > 0 } parentName ||
                     element.GetInstance(variable.SourceObject) is not { } instance ||
-                    rule.Find(variable.GetRootName(), instance) is not { } exposed)
+                    rule.FindExposed(variable.GetRootName(), instance) is not { } exposed)
                 {
                     continue;
                 }

@@ -11,15 +11,13 @@ namespace Gum.Plugins.ParentPlugin
     public class MainParentPlugin : CorePriorityPlugin
     {
         private readonly ISelectedState _selectedState;
-        private readonly ContainedTypeRule _containedTypeRule;
-        private readonly ExposedParentRule _exposedParentRule;
+        private readonly ParentRule _parentRule;
 
         [ImportingConstructor]
         public MainParentPlugin(ISelectedState selectedState)
         {
             _selectedState = selectedState;
-            _containedTypeRule = new ContainedTypeRule();
-            _exposedParentRule = new ExposedParentRule();
+            _parentRule = new ParentRule();
         }
         
         public override void StartUp()
@@ -35,8 +33,7 @@ namespace Gum.Plugins.ParentPlugin
             {
                 return;
             }
-            VariableBehindName? exposed = _exposedParentRule.Find(variableName, instance);
-            if (variableName != "Parent" && exposed == null)
+            if (new VariableBehindName(variableName, instance).RootName != "Parent")
             {
                 return;
             }
@@ -48,9 +45,7 @@ namespace Gum.Plugins.ParentPlugin
             string parentVariable = $"{instance.Name}.{variableName}";
             string? newParentName = currentState.GetValueRecursive(parentVariable) as string;
 
-            string? whyNot = exposed != null
-                ? _exposedParentRule.GetWhyCannotContain(exposed, newParentName)
-                : _containedTypeRule.GetWhyCannotContain(container, currentState, newParentName, instance.Name, instance.BaseType);
+            string? whyNot = _parentRule.GetWhyCannotContain(instance, variableName, currentState, newParentName);
             if (whyNot != null)
             {
                 // Parent is often written in the default state while another state is selected.
