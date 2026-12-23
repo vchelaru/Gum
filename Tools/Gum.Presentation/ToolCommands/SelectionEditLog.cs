@@ -26,7 +26,7 @@ internal static class SelectionEditLog
         {
             string? whyNot = instance.ParentContainer == null ? "a behavior's instance has no position"
                 : instance.Locked ? "locked"
-                : elementCommands.ShouldSkipDraggingMovementOn(instance) ? "moves with its selected parent"
+                : new[] { "X", "Y" }.All(name => elementCommands.ShouldSkipDraggingMovementOn(instance, name)) ? "moves with its selected parent"
                 : null;
             whyNot = whyNot == null ? null : $"skipped {instance.Name} ({whyNot})";
             parts.Add(whyNot ??

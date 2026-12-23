@@ -123,7 +123,8 @@ public abstract class InputHandlerBase : IInputHandler
     /// With <see cref="EditorContext.RestrictToUnitValues"/> on, rounds the selection's X, Y, Width and Height to
     /// whole numbers. Only values in pixel-based units are rounded. Called on release, before the edit is saved.
     /// </summary>
-    protected void RoundSelectionToUnitValues()
+    /// <param name="isMove">Whether the edit was a move, which leaves alone what a selected parent carried.</param>
+    protected void RoundSelectionToUnitValues(bool isMove)
     {
         if (!Context.RestrictToUnitValues)
         {
@@ -145,7 +146,7 @@ public abstract class InputHandlerBase : IInputHandler
         }
         else
         {
-            wasAnythingModified = RoundInstancesToUnitValues(Context.SelectionManager.SelectedGues.ToArray());
+            wasAnythingModified = RoundInstancesToUnitValues(Context.SelectionManager.SelectedGues.ToArray(), isMove);
         }
 
         if (wasAnythingModified)
@@ -155,26 +156,29 @@ public abstract class InputHandlerBase : IInputHandler
     }
 
     /// <summary>Rounds each unlocked instance in <paramref name="gues"/>. Returns whether anything changed.</summary>
-    protected bool RoundInstancesToUnitValues(IReadOnlyCollection<GraphicalUiElement> gues)
+    protected bool RoundInstancesToUnitValues(IReadOnlyCollection<GraphicalUiElement> gues, bool isMove)
     {
         bool wasAnythingModified = false;
         foreach (GraphicalUiElement gue in gues)
         {
-            if (gue.Tag is InstanceSave { Locked: false } instance && !Context.ElementCommands.ShouldSkipDraggingMovementOn(instance))
+            if (gue.Tag is InstanceSave { Locked: false } instance)
             {
+                bool roundsX = !isMove || !Context.ElementCommands.ShouldSkipDraggingMovementOn(instance, "X");
+                bool roundsY = !isMove || !Context.ElementCommands.ShouldSkipDraggingMovementOn(instance, "Y");
                 wasAnythingModified |= RoundToUnitValues(gue,
-                    (name, difference) => Context.ElementCommands.AddToVariable(name, difference, instance));
+                    (name, difference) => Context.ElementCommands.AddToVariable(name, difference, instance), roundsX, roundsY);
             }
         }
         return wasAnythingModified;
     }
 
-    private static bool RoundToUnitValues(GraphicalUiElement gue, Func<string, float, float> addToVariable)
+    private static bool RoundToUnitValues(GraphicalUiElement gue, Func<string, float, float> addToVariable,
+        bool roundsX = true, bool roundsY = true)
     {
-        float differenceX = GetDifferenceToUnit(gue.X, gue.XUnits.GetIsPixelBased());
-        float differenceY = GetDifferenceToUnit(gue.Y, gue.YUnits.GetIsPixelBased());
-        float differenceWidth = GetDifferenceToUnit(gue.Width, gue.WidthUnits.GetIsPixelBased());
-        float differenceHeight = GetDifferenceToUnit(gue.Height, gue.HeightUnits.GetIsPixelBased());
+        float differenceX = GetDifferenceToUnit(gue.X, roundsX && gue.XUnits.GetIsPixelBased());
+        float differenceY = GetDifferenceToUnit(gue.Y, roundsY && gue.YUnits.GetIsPixelBased());
+        float differenceWidth = GetDifferenceToUnit(gue.Width, roundsX && gue.WidthUnits.GetIsPixelBased());
+        float differenceHeight = GetDifferenceToUnit(gue.Height, roundsY && gue.HeightUnits.GetIsPixelBased());
 
         if (differenceX != 0)
         {

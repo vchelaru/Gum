@@ -94,7 +94,7 @@ public class MoveInputHandler : InputHandlerBase
                 Context.GuiCommands.RefreshVariables();
             }
 
-            RoundSelectionToUnitValues();
+            RoundSelectionToUnitValues(isMove: true);
 
             // The canvas edit and the move in the other elements are one undo step.
             using IDisposable undoLock = Context.UndoManager.RequestLock();
@@ -151,7 +151,7 @@ public class MoveInputHandler : InputHandlerBase
             }
             if (Context.RestrictToUnitValues)
             {
-                RoundInstancesToUnitValues(gues);
+                RoundInstancesToUnitValues(gues, isMove: true);
             }
         }
 
@@ -171,7 +171,7 @@ public class MoveInputHandler : InputHandlerBase
             : 0;
 
         var vector2 = new Vector2(xToMoveBy, yToMoveBy);
-        var selectedObject = Context.WireframeObjectManager.GetSelectedRepresentation();
+        var selectedObject = GetFirstMovedRepresentation();
 
         if (selectedObject?.Parent != null)
         {
@@ -249,6 +249,20 @@ public class MoveInputHandler : InputHandlerBase
 
             MarkAsChanged();
         }
+    }
+
+    // One that is locked, or that its selected parent carries, does not move itself, so its parent's rotation does not count.
+    private GraphicalUiElement? GetFirstMovedRepresentation()
+    {
+        InstanceSave? firstMoved = Context.SelectedState.SelectedInstances.FirstOrDefault(instance =>
+            !instance.Locked && (Moves(instance, "X") || Moves(instance, "Y")));
+        return firstMoved == null || firstMoved == Context.SelectedState.SelectedInstance
+            ? Context.WireframeObjectManager.GetSelectedRepresentation()
+            : Context.WireframeObjectManager.GetRepresentation(firstMoved);
+
+        bool Moves(InstanceSave instance, string variableName) =>
+            !Context.SelectedState.IsVariableLocked(instance, variableName) &&
+            !Context.ElementCommands.ShouldSkipDraggingMovementOn(instance, variableName);
     }
 
     private void AccumulateTrueOffsetForGridSnap(float deltaX, float deltaY)
@@ -424,7 +438,7 @@ public class MoveInputHandler : InputHandlerBase
         {
             InstanceSave? instanceSave = gue.Tag as InstanceSave;
 
-            if (instanceSave != null && !instanceSave.Locked && !Context.ElementCommands.ShouldSkipDraggingMovementOn(instanceSave))
+            if (instanceSave != null && !instanceSave.Locked)
             {
                 Vector2 grabStartLocal = Context.GrabbedState.InstancePositions.TryGetValue(instanceSave, out var grabbedPosition)
                     ? new Vector2(grabbedPosition.AbsoluteX, grabbedPosition.AbsoluteY) // despite the field name, these are local X/Y at grab
@@ -435,12 +449,12 @@ public class MoveInputHandler : InputHandlerBase
                     out float differenceToGridX, out float differenceToGridY);
                 ClearHeldAxis(axisHeldAtGrab, ref differenceToGridX, ref differenceToGridY);
 
-                if (differenceToGridX != 0)
+                if (differenceToGridX != 0 && !Context.ElementCommands.ShouldSkipDraggingMovementOn(instanceSave, "X"))
                 {
                     gue.X = Context.ElementCommands.ModifyVariable("X", differenceToGridX, instanceSave);
                     wasAnythingModified = true;
                 }
-                if (differenceToGridY != 0)
+                if (differenceToGridY != 0 && !Context.ElementCommands.ShouldSkipDraggingMovementOn(instanceSave, "Y"))
                 {
                     gue.Y = Context.ElementCommands.ModifyVariable("Y", differenceToGridY, instanceSave);
                     wasAnythingModified = true;
