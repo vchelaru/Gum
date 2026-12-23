@@ -1,5 +1,7 @@
 using Gum.Bundle;
 using Gum.DataTypes;
+using Gum.DataTypes.Behaviors;
+using Gum.DataTypes.Variables;
 using Gum.Localization;
 using Gum.ProjectServices;
 using RenderingLibrary.Graphics.Fonts;
@@ -361,20 +363,10 @@ public class PackCommandTests : BaseTestClass
         string projectDir = Path.Combine(TempDirectory, "JsonProject");
         string projectPath = Path.Combine(projectDir, "JsonProject.gumx");
         CliTestHelper.Run("new", projectPath, "--template", "empty").ExitCode.ShouldBe(0);
-        CliTestHelper.Run("convert-to-json", projectPath).ExitCode.ShouldBe(0);
-        string gumjPath = Path.Combine(projectDir, "JsonProject.gumj");
+        // Without the XML originals, as in a JSON-only project: the old, broken extension resolution
+        // would find the XML sibling and pass.
+        string gumjPath = ProjectFiles.ConvertToJsonOnly(projectPath);
         string outputPath = Path.Combine(projectDir, "out.gumpkg");
-
-        // convert-to-json writes JSON siblings without touching the XML originals, so a converted
-        // project has both on disk. Delete the XML originals to reproduce a real JSON-only project
-        // (e.g. one where the user removed the XML after converting) - otherwise the old, broken
-        // extension resolution would silently succeed by finding the XML sibling instead.
-        string[] xmlExtensions = { "gumx", "gusx", "gucx", "gutx", "behx", "ganx" };
-        foreach (string xmlFile in Directory.EnumerateFiles(projectDir, "*.*", SearchOption.AllDirectories)
-                     .Where(f => xmlExtensions.Contains(Path.GetExtension(f).TrimStart('.'), StringComparer.OrdinalIgnoreCase)))
-        {
-            File.Delete(xmlFile);
-        }
 
         CliTestHelper result = CliTestHelper.Run("pack", gumjPath, "-o", outputPath, "--include", "core");
 
@@ -383,6 +375,93 @@ public class PackCommandTests : BaseTestClass
         Dictionary<string, byte[]> entries = ReadBundleEntries(outputPath);
         entries.Keys.ShouldContain("JsonProject.gumj");
         entries.Keys.Any(k => k.EndsWith(".gutj")).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Pack_of_JSON_project_with_core_keeps_every_element_and_behavior_file_byte_for_byte()
+    {
+        string projectDir = Path.Combine(TempDirectory, "Nested");
+        string projectPath = Path.Combine(projectDir, "Nested.gumx");
+        CliTestHelper.Run("new", projectPath, "--template", "empty").ExitCode.ShouldBe(0);
+        string gumjPath = ProjectFiles.ConvertToJsonOnly(projectPath);
+        GumProjectSave project = new ProjectLoader().Load(gumjPath).Project!;
+        ComponentSave card = new ComponentSave { Name = "Cards/Card", BaseType = "Container" };
+        card.States.Add(new StateSave { Name = "Default", ParentContainer = card });
+        card.Instances.Add(new InstanceSave { Name = "Inner", BaseType = "Container", ParentContainer = card });
+        card.Instances.Add(new InstanceSave { Name = "Label", BaseType = "Text", ParentContainer = card });
+        card.DefaultState.SetValue("Label.Parent", "Inner", "string");
+        card.DefaultState.SetValue("Inner.Label.Text", "Hi", "string");
+        card.DefaultState.SetValue("Inner.MyPluginValue", 3, "int");
+        project.Components.Add(card);
+        project.ComponentReferences.Add(new ElementReference { Name = card.Name, ElementType = ElementType.Component });
+        ScreenSave main = new ScreenSave { Name = "Menus/Main" };
+        main.States.Add(new StateSave { Name = "Default", ParentContainer = main });
+        main.Instances.Add(new InstanceSave { Name = "Card", BaseType = card.Name, ParentContainer = main });
+        main.Instances.Add(new InstanceSave { Name = "Picture", BaseType = "Sprite", ParentContainer = main });
+        main.DefaultState.SetValue("Card.Inner.Label.Text", "Override", "string");
+        main.DefaultState.SetValue("Picture.SourceFile", "../Outside/a.png", "string");
+        project.Screens.Add(main);
+        project.ScreenReferences.Add(new ElementReference { Name = main.Name, ElementType = ElementType.Screen });
+        project.BehaviorReferences.Add(new BehaviorReference { Name = "Toggle" });
+        project.Save(gumjPath, saveElements: true);
+        string behaviorPath = Path.Combine(projectDir, "Behaviors", "Toggle.behj");
+        Directory.CreateDirectory(Path.GetDirectoryName(behaviorPath)!);
+        new BehaviorSave { Name = "Toggle" }.Save(behaviorPath, useCompactFormat: true);
+        string[] files = Directory.GetFiles(projectDir, "*.*j", SearchOption.AllDirectories);
+        foreach (string file in files)
+        {
+            // Not how Gum writes it, so a pack that saves the file again instead of copying it shows.
+            File.AppendAllText(file, " \n");
+        }
+        string outputPath = Path.Combine(TempDirectory, "out", "Nested.gumpkg");
+
+        CliTestHelper result = CliTestHelper.Run("pack", gumjPath, "--include", "core", "-o", outputPath);
+
+        result.ExitCode.ShouldBe(0, result.StandardError);
+        result.StandardError.ShouldNotContain("missing:");
+        result.StandardError.ShouldNotContain("not bundled");
+        Dictionary<string, byte[]> entries = ReadBundleEntries(outputPath);
+        entries.Keys.ShouldBe(files.Select(file => Path.GetRelativePath(projectDir, file).Replace('\\', '/')), ignoreOrder: true);
+        entries.Keys.ShouldContain("Components/Cards/Card.gucj");
+        entries.Keys.ShouldContain("Screens/Menus/Main.gusj");
+        entries.Keys.ShouldContain("Behaviors/Toggle.behj");
+        foreach (KeyValuePair<string, byte[]> entry in entries)
+        {
+            entry.Value.ShouldBe(File.ReadAllBytes(Path.Combine(projectDir, entry.Key)), entry.Key);
+        }
+    }
+
+    // A bundle looks its keys up case-sensitively on every OS, so the spelling has to match the file's.
+    [Theory]
+    [InlineData("Menus/Options/Panel", true)]
+    [InlineData("menus/options/panel", false)]
+    public void Pack_on_any_OS_keys_subfolder_elements_with_forward_slashes_and_their_disk_case(string referenceName, bool isBundled)
+    {
+        string projectDir = Path.Combine(TempDirectory, "Cased");
+        string gumjPath = Path.Combine(projectDir, "Cased.gumj");
+        Directory.CreateDirectory(projectDir);
+        GumProjectSave project = new GumProjectSave();
+        project.ComponentReferences.Add(new ElementReference { Name = referenceName, ElementType = ElementType.Component });
+        project.Save(gumjPath, saveElements: false);
+        ComponentSave panel = new ComponentSave { Name = "Menus/Options/Panel", BaseType = "Container" };
+        panel.States.Add(new StateSave { Name = "Default", ParentContainer = panel });
+        string panelPath = Path.Combine(projectDir, "Components", "Menus", "Options", "Panel.gucj");
+        Directory.CreateDirectory(Path.GetDirectoryName(panelPath)!);
+        panel.Save(panelPath);
+        string outputPath = Path.Combine(TempDirectory, "Cased.gumpkg");
+
+        CliTestHelper result = CliTestHelper.Run("pack", gumjPath, "--include", "core", "-o", outputPath);
+
+        result.ExitCode.ShouldBe(isBundled ? 0 : 1, result.StandardError);
+        if (isBundled)
+        {
+            ReadBundleEntries(outputPath).Keys.ShouldBe(new[] { "Cased.gumj", "Components/Menus/Options/Panel.gucj" }, ignoreOrder: true);
+        }
+        else
+        {
+            result.StandardError.ShouldContain("missing: Components/menus/options/panel.gucj");
+            File.Exists(outputPath).ShouldBeFalse();
+        }
     }
 
     [Fact]
@@ -396,18 +475,10 @@ public class PackCommandTests : BaseTestClass
         string projectDir = Path.Combine(TempDirectory, "JsonLoadProject");
         string projectPath = Path.Combine(projectDir, "JsonLoadProject.gumx");
         CliTestHelper.Run("new", projectPath, "--template", "empty").ExitCode.ShouldBe(0);
-        CliTestHelper.Run("convert-to-json", projectPath).ExitCode.ShouldBe(0);
-        string gumjPath = Path.Combine(projectDir, "JsonLoadProject.gumj");
+        string gumjPath = ProjectFiles.ConvertToJsonOnly(projectPath);
         // GumBundleLoader.Resolve derives the internal project entry's base name from the
         // .gumpkg's own base name, so the two must match - use the project's name, not "out".
         string outputPath = Path.Combine(projectDir, "JsonLoadProject.gumpkg");
-
-        string[] xmlExtensions = { "gumx", "gusx", "gucx", "gutx", "behx", "ganx" };
-        foreach (string xmlFile in Directory.EnumerateFiles(projectDir, "*.*", SearchOption.AllDirectories)
-                     .Where(f => xmlExtensions.Contains(Path.GetExtension(f).TrimStart('.'), StringComparer.OrdinalIgnoreCase)))
-        {
-            File.Delete(xmlFile);
-        }
 
         CliTestHelper.Run("pack", gumjPath, "-o", outputPath, "--include", "core").ExitCode.ShouldBe(0);
 
