@@ -1956,12 +1956,29 @@ public partial class CustomSetPropertyOnRenderable
         var results = BbCodeParser.Parse(normalized, Tags);
         var strippedText = BbCodeParser.RemoveTags(normalized, results);
 
-        asText.RawText = strippedText;
+        asText.SetRawTextBeforeRuns(strippedText);
 #if !FRB
         // Kept as parsed (before ExpandTags) so TextRuntime.GetTagAtIndex can find a tag by its range.
         asText.ParsedBbCodeTags = results;
 #endif
 
+        try
+        {
+            AddInlineVariables(asText, graphicalUiElement, results, strippedText);
+        }
+        finally
+        {
+            // Wrapped and measured once, after the runs exist, so line breaks (#3520, #3532) and the reported size
+            // (#3481) account for a run's real size. Also when a run's font throws, so the lines show the new text.
+            asText.UpdateWrappedText();
+            asText.UpdatePreRenderDimensions();
+        }
+
+        RememberBbCodeParse(asText, graphicalUiElement, bbcode);
+    }
+
+    private static void AddInlineVariables(Text asText, GraphicalUiElement graphicalUiElement, List<FoundTag> results, string strippedText)
+    {
         // Must happen after RemoveTags (see ExpandStateTags) - expanded entries are for value
         // application only, not text stripping.
         var expandedResults = ExpandTags(results, graphicalUiElement);
@@ -2141,17 +2158,6 @@ public partial class CustomSetPropertyOnRenderable
 
             ApplyFontVariables(asText, expandedResults);
         }
-
-        // #3481: RawText was assigned above (which wrapped + measured the text) before any InlineVariables
-        // existed, so that first pass was blind to inline [FontScale=N]/[FontSize=N] runs. Re-wrap first so
-        // line breaks account for an enlarged run's real size (#3520 MonoGame / #3532 Raylib), then re-measure
-        // so the reported size accounts for per-line scale (#3481) — otherwise a tall run overflows its slot
-        // and overlaps the next stacked sibling, or a wide run spills past a fixed wrap width. Runs
-        // unconditionally (the text must wrap whether or not per-run fonts were resolved).
-        asText.UpdateWrappedText();
-        asText.UpdatePreRenderDimensions();
-
-        RememberBbCodeParse(asText, graphicalUiElement, bbcode);
     }
 
     /// <summary>

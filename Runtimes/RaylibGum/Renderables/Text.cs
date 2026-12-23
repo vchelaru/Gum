@@ -144,7 +144,7 @@ public class ParameterizedLetterCustomizationCall
 #endregion
 
 public class Text : IVisible, IRenderableIpso,
-    IWrappedText, IFormsText, ICloneable
+    IWrappedText, IFormsText, ICloneable, IStyledLineMeasurer
 {
     public Text Clone()
     {
@@ -815,6 +815,20 @@ public class Text : IVisible, IRenderableIpso,
         }
     }
 
+    /// <summary>
+    /// Sets <see cref="RawText"/> without wrapping or measuring, for the markup path, which wraps once after it has
+    /// filled <see cref="InlineVariables"/>. Fonts still grow here, because the runs' fonts are resolved next.
+    /// </summary>
+    internal void SetRawTextBeforeRuns(string? value)
+    {
+        if (mRawText != value)
+        {
+            mRawText = value;
+            ParsedBbCodeTags = null;
+            OnGlyphGrowthCheck?.Invoke();
+        }
+    }
+
     /// <inheritdoc/>
     /// <remarks>Read from the font the text is measured with, so it matches <see cref="WrappedTextHeight"/>.</remarks>
     public float DescenderHeight => _measurementFont != null ? _measurementDescenderHeight : _descenderHeight;
@@ -1196,9 +1210,8 @@ public class Text : IVisible, IRenderableIpso,
 
     /// <summary>
     /// Re-runs the shared wrap loop (<see cref="IWrappedTextExtensions.RebuildLines"/>) to rebuild
-    /// <see cref="WrappedText"/>. Public so the BBCode dispatch (CustomSetPropertyOnRenderable) can
-    /// re-wrap once <see cref="InlineVariables"/> populate — the first wrap runs when RawText is set,
-    /// before the runs exist, so it is blind to any enlarged [FontSize]/[FontScale] run (#3532).
+    /// <see cref="WrappedText"/>. Public so the BBCode dispatch (CustomSetPropertyOnRenderable) can wrap
+    /// once <see cref="InlineVariables"/> are populated, so an enlarged [FontSize]/[FontScale] run counts (#3532).
     /// </summary>
     public void UpdateWrappedText()
     {
@@ -1443,7 +1456,7 @@ public class Text : IVisible, IRenderableIpso,
     /// line's advance by the tallest inline [FontSize]/[FontScale] run on it so a line following an
     /// enlarged run is placed below that run's full height rather than one base line-height down — which
     /// overlapped it (issue #3532). Matches the per-line height the size pass reports
-    /// (<see cref="GetInlineVariableAwareWidthAndHeight"/>). Consumed by <see cref="Render"/>; public so
+    /// (<see cref="MeasureStyledLine"/>). Consumed by <see cref="Render"/>; public so
     /// the vertical stacking can be unit-tested without rendering.
     /// </summary>
     public IReadOnlyList<float> GetLineTopOffsets()
@@ -1685,7 +1698,7 @@ public class Text : IVisible, IRenderableIpso,
     /// #4365): draw call sites (<see cref="DrawStyledLine"/>, <see cref="GetTallestSizeRunScale"/>) pass the
     /// LIVE <see cref="Font"/> and the current <see cref="OversampleCompensationScale"/>, so the run's
     /// DRAWN size tracks the oversample ratio the same way plain text does; the measurement call site
-    /// (<see cref="MeasureStyledLineInBaseUnits"/>, used for both wrap and pre-render size) passes
+    /// (<see cref="MeasureStyledLine"/>, used for both wrap and pre-render size) passes
     /// <see cref="EffectiveMeasurementFont"/> with no compensation, so a run measures against the SAME
     /// stable font regardless of what the live Font is currently oversampled to -- otherwise a word
     /// straddling a wrap boundary could land on a different line depending on oversampling (manual-test
@@ -1695,7 +1708,7 @@ public class Text : IVisible, IRenderableIpso,
     /// could be built - falls back to scaling the base atlas to N px (its inline value is a float);
     /// neither depends on <paramref name="baseFont"/>/<paramref name="oversampleCompensationScale"/> (see
     /// <see cref="OversampleCompensationScale"/>'s doc comment). Shared by <see cref="DrawStyledLine"/>
-    /// (draw) and <see cref="GetInlineVariableAwareWidthAndHeight"/> (measure) so the drawn and measured
+    /// (draw) and <see cref="MeasureStyledLine"/> (measure) so the drawn and measured
     /// size of a run cannot diverge - that drift is what reproduced the RelativeToChildren spill (#3524).
     /// </summary>
     private ResolvedRunFont ResolveRunFont(List<InlineVariable> variables, Font baseFont, float oversampleCompensationScale)
@@ -2110,7 +2123,8 @@ public class Text : IVisible, IRenderableIpso,
             // Text.UpdatePreRenderDimensions (RenderingLibrary/Graphics/Text.cs).
             if (InlineVariables.Count > 0 && NominalFontScale > 0)
             {
-                GetInlineVariableAwareWidthAndHeight(out requiredWidth, out requiredHeight);
+                StyledTextMeasurement.GetRequiredSize(this, WrappedText, PlacedLineHeight, LineHeightMultiplier,
+                    out requiredWidth, out requiredHeight);
                 usedStyledSizePass = true;
             }
             else
@@ -2127,116 +2141,64 @@ public class Text : IVisible, IRenderableIpso,
     }
 
     /// <summary>
-    /// Mirrors <see cref="GetRequiredWidthAndHeight"/> but grows each line by the largest inline
-    /// <see cref="FontScale"/> run covering it (issue #3481).
+    /// The width in base units (<see cref="NominalFontScale"/> factored out, like <see cref="MeasureString(string)"/>)
+    /// of a line whose runs are each measured with the font and size <see cref="DrawStyledLine"/> draws them with, and
+    /// the tallest size run's scale over the base scale (0 without one). Used by both the wrap and the size pass, so
+    /// the measured, wrapped and drawn size of a run cannot drift (#3481, #3524, #3532).
     /// </summary>
-    /// <remarks>
-    /// <see cref="mPreRenderWidth"/>/<see cref="mPreRenderHeight"/> are stored in BASE units (the
-    /// caller multiplies by <see cref="FontScale"/> downstream), while an inline [FontScale=N] is an
-    /// ABSOLUTE per-run scale (matching how <see cref="DrawStyledLine"/> draws it). So each run's
-    /// contribution is divided by <see cref="FontScale"/> to land back in base units. Each line's height
-    /// is <see cref="StyledLineHeight"/>: the larger of the multiplied base and the tallest size run
-    /// ([FontScale] or [FontSize]), so the multiplier applies to the base but not to a run, and a line
-    /// with no size run (plain, or only Color runs) is the multiplied base. This matches the drawn
-    /// advance (<see cref="GetLineAdvance"/>); the caller does not multiply the result again.
-    /// Line-wrapping is intentionally still base-scale-only (deferred per #3471); this only affects
-    /// size reporting.
-    /// </remarks>
-    private void GetInlineVariableAwareWidthAndHeight(out int requiredWidth, out int requiredHeight)
+    private float MeasureStyledLine(ReadOnlySpan<char> line, int startOfLineIndex, bool isDrawnLine, out float lineHeightFactor)
     {
-        float maxWidth = 0;
-        float totalHeight = 0;
-
-        int startOfLineIndex = 0;
-        for (int lineIndex = 0; lineIndex < WrappedText.Count; lineIndex++)
-        {
-            var line = WrappedText[lineIndex];
-            var substrings = GetCachedStyledSubstrings(lineIndex, startOfLineIndex, line);
-
-            float lineHeightFactor;
-            float lineWidthInBaseUnits;
-
-            if (substrings.Count == 0)
-            {
-                lineHeightFactor = 0;
-                lineWidthInBaseUnits = MeasureString(line);
-            }
-            else
-            {
-                lineWidthInBaseUnits = MeasureStyledLineInBaseUnits(substrings, out lineHeightFactor);
-            }
-
-            maxWidth = System.Math.Max(maxWidth, lineWidthInBaseUnits);
-            totalHeight += TextLineHeight.Compute(PlacedLineHeight, 1, LineHeightMultiplier, lineHeightFactor);
-
-            startOfLineIndex += line.Length;
-        }
-
-        // Width must round UP (not to-nearest): this value becomes the Text's own self-imposed wrap
-        // width (RelativeToChildren sets Text.Width to it), which is then compared against the same
-        // line's raw, unrounded measurement in IWrappedTextExtensions.UpdateLines. Rounding to-nearest
-        // can round DOWN when the fractional part is < 0.5 (e.g. maxWidth=152.4 -> 152), making that
-        // self-imposed width narrower than the content that produced it, so the very run that determined
-        // the width no longer "fits" and gets force-wrapped (#3645). Only affects fractional widths, which
-        // only occur via inline-run scaling (e.g. [FontScale]) - the non-inline-variable path measures
-        // whole bitmap-font glyph advances, which are already integers.
-        // No upper limit, so siblings and parents lay out after every drawn line (#8506).
-        requiredWidth = (int)System.Math.Ceiling(maxWidth);
-        requiredHeight = (int)(totalHeight + .5f);
-    }
-
-    /// <summary>
-    /// Sums the base-unit width of a single line already split into styled runs, measuring each run with
-    /// the same per-run font/size <see cref="DrawStyledLine"/> draws it with (a [FontSize] crisp-swap or
-    /// scaled-atlas run, or a [FontScale] multiplier run), and reports the tallest run's height factor
-    /// relative to the base scale (0 when the line has no size run).
-    /// </summary>
-    /// <remarks>
-    /// Shared by the size pass (<see cref="GetInlineVariableAwareWidthAndHeight"/>, #3481/#3524) and the
-    /// font-aware wrap seam (<see cref="MeasureString(string, int)"/>, #3532) so the measured, drawn, and
-    /// wrapped size of a run cannot drift. Widths are returned in BASE units (<see cref="NominalFontScale"/>
-    /// factored out), matching <see cref="MeasureString(string)"/>; the multiplied base is the floor
-    /// (<see cref="StyledLineHeight"/>), so an inline run smaller than it does not shrink the line. Guards <see cref="FontScale"/> == 0
-    /// because the wrap seam calls this regardless of scale (the size pass is already gated on scale &gt; 0).
-    /// </remarks>
-    private float MeasureStyledLineInBaseUnits(List<StyledSubstring> substrings, out float lineHeightFactor)
-    {
+        lineHeightFactor = 0;
         float baseScale = NominalFontScale;
-        // Same resolver the draw loop uses, but against EffectiveMeasurementFont with no
-        // compensation (issue #4365) -- measuring against the LIVE oversampled Font here would
-        // measure a DIFFERENT, non-linearly hinted raster than pre-oversampling, drifting a wrap
-        // decision or pre-render size by a few pixels depending on live zoom state. Draw/measure
-        // still can't drift on SIZE (#3524): compensation composes DrawSize back down to the exact
-        // same on-screen size EffectiveMeasurementFont already represents in native units.
-        float lineWidthAtScale = SumStyledRunWidths(substrings, EffectiveMeasurementFont, oversampleCompensationScale: 1f, out float maxRunScale);
-        lineHeightFactor = baseScale > 0 ? maxRunScale / baseScale : 0;
-        return baseScale > 0 ? lineWidthAtScale / baseScale : 0;
+
+        // The measurement font with no compensation (issue #4365), as the plain path measures: the live oversampled
+        // font's hinting differs, so measuring with it would move line breaks with the zoom.
+        float lineWidthAtScale = SumStyledRunWidths(line, startOfLineIndex, isDrawnLine, EffectiveMeasurementFont, oversampleCompensationScale: 1f, out float maxRunScale);
+        if (baseScale <= 0)
+        {
+            return 0;
+        }
+        lineHeightFactor = maxRunScale / baseScale;
+        return lineWidthAtScale / baseScale;
     }
 
+    float IStyledLineMeasurer.MeasureDrawnLine(string line, int startOfLineIndex, out float lineHeightFactor)
+    {
+        lineHeightFactor = 0;
+        return MeasuresAsPlainLine(line.AsSpan())
+            ? MeasureString(line)
+            : MeasureStyledLine(line.AsSpan(), startOfLineIndex, isDrawnLine: true, out lineHeightFactor);
+    }
+
+    // Runs that keep every letter's size (colors, [Custom], built-in effects) add up to the plain line. Only at scale 1
+    // with no letter spacing, where the sum has no rounding to preserve.
+    private bool MeasuresAsPlainLine(ReadOnlySpan<char> line) =>
+        InlineVariables.Count == 0 || line.Length == 0 ||
+        (NominalFontScale == 1 && LetterSpacing == 0 && !IsSizeRun(InlineVariables) && StyledTextMeasurement.CanMeasureAsOneRun(line));
+
     /// <summary>
-    /// The width of a line already split into styled runs, each run measured with the font and size
+    /// The width of a line with inline runs, each run measured with the font and size
     /// <see cref="ResolveRunFont"/> gives it against <paramref name="baseFont"/>, and the tallest size run's
     /// layout scale. Layout passes the measurement font; hit testing passes the drawn font, so both follow
     /// the runs the way <see cref="DrawStyledLine"/> does (#8321).
     /// </summary>
-    private float SumStyledRunWidths(List<StyledSubstring> substrings, Font baseFont, float oversampleCompensationScale, out float maxRunScale)
+    private float SumStyledRunWidths(ReadOnlySpan<char> line, int startOfLineIndex, bool isDrawnLine, Font baseFont, float oversampleCompensationScale, out float maxRunScale)
     {
         maxRunScale = 0;
         float lineWidthAtScale = 0;
         bool lineHasLetter = false;
-        for (int substringIndex = 0; substringIndex < substrings.Count; substringIndex++)
+        StyledRunReader reader = _styledSubstringSplitter.ReadRuns(startOfLineIndex, line, InlineVariables, isDrawnLine);
+        while (reader.MoveNext())
         {
-            var substring = substrings[substringIndex];
-            var resolvedFont = ResolveRunFont(substring.Variables, baseFont, oversampleCompensationScale);
+            var resolvedFont = ResolveRunFont(reader.Variables, baseFont, oversampleCompensationScale);
             float runSpacing = LetterSpacing * resolvedFont.SpacingScale;
-            bool runHasLetter = substring.Substring.Length > 0;
-            if (runHasLetter && lineHasLetter)
+            if (lineHasLetter)
             {
                 lineWidthAtScale += runSpacing;
             }
-            lineHasLetter |= runHasLetter;
-            lineWidthAtScale += MeasureBlankedText(resolvedFont.Font, substring.Substring, resolvedFont.DrawSize, runSpacing).X;
-            if (IsSizeRun(substring.Variables))
+            lineHasLetter = true;
+            lineWidthAtScale += MeasureBlankedText(resolvedFont.Font, reader.Run.ToString(), resolvedFont.DrawSize, runSpacing).X;
+            if (IsSizeRun(reader.Variables))
             {
                 maxRunScale = System.Math.Max(maxRunScale, resolvedFont.LayoutScale);
             }
@@ -2253,18 +2215,12 @@ public class Text : IVisible, IRenderableIpso,
     /// </summary>
     public float MeasureDrawnString(string value, int absoluteStartIndexInStrippedText, HorizontalMeasurementStyle style)
     {
-        if (InlineVariables.Count == 0)
+        if (InlineVariables.Count == 0 || value.Length == 0)
         {
             return MeasureDrawnString(value, style);
         }
 
-        var substrings = GetStyledSubstrings(absoluteStartIndexInStrippedText, value);
-        if (substrings.Count == 0)
-        {
-            return MeasureDrawnString(value, style);
-        }
-
-        return SumStyledRunWidths(substrings, Font, _oversampleCompensationScale, out _);
+        return SumStyledRunWidths(value.AsSpan(), absoluteStartIndexInStrippedText, isDrawnLine: false, Font, _oversampleCompensationScale, out _);
     }
 
     /// <summary>
@@ -2275,21 +2231,16 @@ public class Text : IVisible, IRenderableIpso,
     /// <see cref="MeasureString(string)"/> when no inline runs cover the range, keeping plain-text wrapping
     /// byte-identical.
     /// </summary>
-    public float MeasureString(string whatToMeasure, int absoluteStartIndexInStrippedText)
-    {
-        if (InlineVariables.Count == 0)
-        {
-            return MeasureString(whatToMeasure);
-        }
+    public float MeasureString(string whatToMeasure, int absoluteStartIndexInStrippedText) =>
+        MeasuresAsPlainLine(whatToMeasure.AsSpan())
+            ? MeasureString(whatToMeasure)
+            : MeasureStyledLine(whatToMeasure.AsSpan(), absoluteStartIndexInStrippedText, isDrawnLine: false, out _);
 
-        var substrings = GetStyledSubstrings(absoluteStartIndexInStrippedText, whatToMeasure);
-        if (substrings.Count == 0)
-        {
-            return MeasureString(whatToMeasure);
-        }
-
-        return MeasureStyledLineInBaseUnits(substrings, out _);
-    }
+    /// <summary>Span form of <see cref="MeasureString(string, int)"/>.</summary>
+    public float MeasureString(ReadOnlySpan<char> whatToMeasure, int absoluteStartIndexInStrippedText) =>
+        MeasuresAsPlainLine(whatToMeasure)
+            ? MeasureString(whatToMeasure.ToString())
+            : MeasureStyledLine(whatToMeasure, absoluteStartIndexInStrippedText, isDrawnLine: false, out _);
 
     public void GetRequiredWidthAndHeight(IEnumerable<string> lines, out int requiredWidth, out int requiredHeight, List<float>? widths)
     {
