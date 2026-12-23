@@ -90,13 +90,10 @@ public class RenameLogic : IRenameLogic, IUndoRenameLogic
             // I don't think we need to save the project when renaming a state:
             //_fileCommands.TryAutoSaveProject();
 
-            // Renaming the state should refresh the property grid
-            // because it displays the state name at the top
-            _guiCommands.RefreshVariables(force: true);
-
-            _renamePluginNotifier.StateRename(stateSave, oldName);
-
             ApplyStateReferences(stateChanges, stateSave);
+
+            // After the references are renamed, so a plugin that reads them (the Variables tab) finds the new name.
+            _renamePluginNotifier.StateRename(stateSave, oldName);
 
             _fileCommands.TryAutoSaveCurrentObject();
         }
@@ -201,19 +198,22 @@ public class RenameLogic : IRenameLogic, IUndoRenameLogic
         // I don't think we need to save the project when renaming a state:
         //_fileCommands.TryAutoSaveProject();
 
-        _renamePluginNotifier.CategoryRename(category, oldName);
-
-        _fileCommands.TryAutoSaveCurrentObject();
-
         if (owner is ElementSave ownerAsElementSave)
         {
             _standardElementsManagerGumTool.FixCustomTypeConverters(ownerAsElementSave);
         }
-
         foreach (var item in elementsWithChangedVariables)
         {
             _standardElementsManagerGumTool.FixCustomTypeConverters(item);
+        }
 
+        // After the converters are fixed, so a plugin that reads them (the Variables tab) lists the states.
+        _renamePluginNotifier.CategoryRename(category, oldName);
+
+        _fileCommands.TryAutoSaveCurrentObject();
+
+        foreach (var item in elementsWithChangedVariables)
+        {
             _fileCommands.TryAutoSaveElement(item);
         }
     }

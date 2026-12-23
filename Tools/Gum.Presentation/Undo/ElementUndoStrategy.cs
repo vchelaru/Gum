@@ -231,6 +231,11 @@ public class ElementUndoStrategy
             baseline.CategoryName, baseline.StateName, baseline.Animations);
         UndoSnapshot redoSnapshot = BuildDifferenceSnapshot(element, differences,
             baseline.CategoryName, baseline.StateName, currentAnimations);
+        if (element == _selectedState.SelectedElement)
+        {
+            redoSnapshot.StateNameAfterEdit = _selectedState.SelectedStateSave?.Name;
+            redoSnapshot.CategoryNameAfterEdit = _selectedState.SelectedStateCategorySave?.Name;
+        }
 
         HistoryAction step = new HistoryAction { Element = element, UndoState = undoSnapshot, RedoState = redoSnapshot };
         step.Description = DescribeAction(step, CloneWithFixedEnumerations(element));
@@ -528,30 +533,38 @@ public class ElementUndoStrategy
     /// <summary>
     /// Restoring a snapshot replaces the element's states and categories with clones, so the selected
     /// state or category is a stale object. Select the live one with the snapshot's names; a category
-    /// selected without a state is reselected as the category.
+    /// selected without a state is reselected as the category. A redone rename, move or delete leaves
+    /// nothing with the names from before the edit, so it selects what the edit left selected.
     /// </summary>
     private void ReselectRestoredState(ElementSave element, UndoSnapshot snapshot)
     {
-        StateSave? state;
-        StateSaveCategory? category = null;
-        if (!string.IsNullOrEmpty(snapshot.CategoryName))
+        if (!TrySelectState(element, snapshot.CategoryName, snapshot.StateName))
         {
-            category = element.Categories.FirstOrDefault(item => item.Name == snapshot.CategoryName);
-            state = category?.States.FirstOrDefault(item => item.Name == snapshot.StateName);
+            TrySelectState(element, snapshot.CategoryNameAfterEdit, snapshot.StateNameAfterEdit);
         }
-        else
+    }
+
+    private bool TrySelectState(ElementSave element, string? categoryName, string? stateName)
+    {
+        StateSaveCategory? category = string.IsNullOrEmpty(categoryName)
+            ? null
+            : element.Categories.FirstOrDefault(item => item.Name == categoryName);
+        if (category == null && !string.IsNullOrEmpty(categoryName))
         {
-            state = element.States.FirstOrDefault(item => item.Name == snapshot.StateName);
+            return false;
         }
 
-        if (state != null)
+        if ((category?.States ?? element.States).FirstOrDefault(item => item.Name == stateName) is { } state)
         {
             _selectedState.SelectedStateSave = state;
+            return true;
         }
-        else if (category != null && string.IsNullOrEmpty(snapshot.StateName))
+        if (category != null && string.IsNullOrEmpty(stateName))
         {
             _selectedState.SelectedStateCategorySave = category;
+            return true;
         }
+        return false;
     }
 
     /// <summary>Refreshes the element's tree nodes and tells plugins which instances the restore added and removed.</summary>
