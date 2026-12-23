@@ -46,6 +46,12 @@ public interface IUndoManager
     /// </summary>
     void IncludeInheritingElements(ElementSave container);
 
+    /// <summary>
+    /// True while an undo or redo applies a step. The step restores every element its edit changed, so a reaction that
+    /// changes other elements must do nothing then.
+    /// </summary>
+    bool IsApplyingStep { get; }
+
     void ClearAll();
 
     /// <summary>

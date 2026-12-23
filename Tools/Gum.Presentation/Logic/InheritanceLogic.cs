@@ -34,44 +34,39 @@ public class InheritanceLogic
         _inheritanceSync = inheritanceSync;
     }
 
+    // Undo and redo raise the container's instance events too, but restore the inheriting elements themselves. Following
+    // the container then would change what they restored, such as an element's own instance of the same name.
+
     public void HandleInstanceAdded(ElementSave container, InstanceSave instance)
     {
-        // Adding the instance again would not always find the same place in an element with its own order.
+        if (_undoManager.IsApplyingStep) return;
+
         _undoManager.IncludeInheritingElements(container);
         SaveAndRefresh(_inheritanceSync.AddInstance(container, instance));
     }
 
     public void HandleInstanceDeleted(ElementSave? container, InstanceSave instance)
     {
-        if (container == null) return;
+        if (container == null || _undoManager.IsApplyingStep) return;
 
         SaveAndRefresh(_inheritanceSync.RemoveInstance(container, instance));
     }
 
     public void HandleInstanceRenamed(ElementSave? container, InstanceSave instance, string oldName)
     {
-        if (container == null) return;
+        if (container == null || _undoManager.IsApplyingStep) return;
 
-        IReadOnlyList<ElementSave> renamedIn = _inheritanceSync.RenameInstance(container, instance, oldName);
-        SaveAndRefresh(renamedIn);
-
+        _undoManager.IncludeInheritingElements(container);
         // The plugins hear a rename once per state; only the first renames anything.
-        if (renamedIn.Count > 0)
-        {
-            // Undoing the container's rename removes one instance and adds another, which would leave the values the
-            // inheriting elements set on it under the undone name.
-            string newName = instance.Name;
-            _undoManager.RecordProjectChange(
-                undo: () => RenameInInheritingElements(container, newName, oldName),
-                redo: () => RenameInInheritingElements(container, oldName, newName));
-        }
+        SaveAndRefresh(_inheritanceSync.RenameInstance(container, instance, oldName));
     }
 
-    private void RenameInInheritingElements(ElementSave container, string from, string to) =>
-        SaveAndRefresh(_inheritanceSync.RenameInstance(container, new InstanceSave { Name = to }, from));
+    public void HandleInstanceReordered(InstanceSave instance)
+    {
+        if (_undoManager.IsApplyingStep) return;
 
-    public void HandleInstanceReordered(InstanceSave instance) =>
         SaveAndRefresh(_inheritanceSync.ReorderInstance(instance));
+    }
 
     /// <summary>
     /// Reacts to the instance's base type having changed: removes the variables the new type cannot have from the
