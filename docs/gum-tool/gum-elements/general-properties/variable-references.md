@@ -546,7 +546,7 @@ A component can still list an exposed variable after its instance changed type, 
 
 ## Reference That Cannot Be Evaluated (GUM0047)
 
-A variable reference whose names all exist can still fail to give a value: the right side is not a valid expression (`Width = TotalHealth *`), it divides by zero with the stored values (`Width = TotalHealth / 0`), or it gives a number that is out of range. The variable keeps its current value.
+A variable reference whose names all exist can still fail to give a value: the right side is not a valid expression (`Width = TotalHealth *`), or it divides by zero with the stored values (`Width = TotalHealth / 0`). The variable keeps its current value.
 
 Gum reports a **GUM0047** warning in the **Errors** tab and in `gumcli check`. A game that uses Gum.Expressions writes the same problem to the console when it applies the line. To fix it, correct the expression.
 
