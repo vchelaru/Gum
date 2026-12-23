@@ -142,7 +142,8 @@ public partial class GraphicalUiElement : IBindingTarget
     [UnconditionalSuppressMessage("Trimming", "IL2026",
         Justification = "Resuming re-resolves bindings the app already set up; their trim risk was surfaced at " +
             "SetBinding or BindingContext.")]
-    private void SetBindingsPaused(bool isLeftRoot, bool isAncestorPaused, bool clearsLeftRoot)
+    // Returns whether this element or anything below it paused or resumed.
+    private bool SetBindingsPaused(bool isLeftRoot, bool isAncestorPaused, bool clearsLeftRoot)
     {
         bool wasPaused = AreBindingsPaused;
         _isLeftRoot = isLeftRoot;
@@ -151,7 +152,7 @@ public partial class GraphicalUiElement : IBindingTarget
 
         if (wasPaused == isPaused && !clearsLeftRoot)
         {
-            return;
+            return false;
         }
 
         // Top down, so a descendant with a bound BindingContext resumes after its parent's context is current.
@@ -164,13 +165,56 @@ public partial class GraphicalUiElement : IBindingTarget
             }
         }
 
-        // Indexed, so the walk a popup opening runs allocates nothing.
-        IList<GraphicalUiElement> children = GetAllBindableChildren();
-        for (int i = 0; i < children.Count; i++)
+        bool isAnyChildChanged = PushToChildren(pushesContext: false, clearsLeftRoot);
+        return wasPaused != isPaused || isAnyChildChanged;
+    }
+
+    /// <summary>
+    /// Gives every child this element's BindingContext, or its paused state when <paramref name="pushesContext"/>
+    /// is false. Returns whether any child changed.
+    /// </summary>
+    /// <remarks>
+    /// Indexed, so it allocates nothing, and repeated until no child changes: a child's handler can add, remove or
+    /// move its siblings, which shifts children not reached yet past the index. The state is read for each child,
+    /// since a handler can change this element's too.
+    /// </remarks>
+    [RequiresUnreferencedCode(
+        "Each binding re-resolves its VM member by name on the context's own type. Those members may " +
+        "be removed under PublishTrimmed if nothing else in the app references them.")]
+    private bool PushToChildren(bool pushesContext, bool clearsLeftRoot = false)
+    {
+        bool isAnyChildChanged = false;
+        bool isChangedInPass;
+        do
         {
-            GraphicalUiElement child = children[i];
-            child.SetBindingsPaused(clearsLeftRoot ? false : child._isLeftRoot, isPaused, clearsLeftRoot);
+            isChangedInPass = false;
+            IList<GraphicalUiElement> children = GetAllBindableChildren();
+            for (int i = 0; i < children.Count; i++)
+            {
+                GraphicalUiElement child = children[i];
+                if (pushesContext)
+                {
+                    object? context = BindingContext;
+                    if (child.InheritedBindingContext != context)
+                    {
+                        child.InheritedBindingContext = context;
+                        isChangedInPass = true;
+                    }
+                }
+                else
+                {
+                    bool isPaused = AreBindingsPaused;
+                    bool clearsChild = clearsLeftRoot && !isPaused;
+                    if (child.SetBindingsPaused(!clearsChild && child._isLeftRoot, isPaused, clearsChild))
+                    {
+                        isChangedInPass = true;
+                    }
+                }
+            }
+            isAnyChildChanged |= isChangedInPass;
         }
+        while (isChangedInPass);
+        return isAnyChildChanged;
     }
 
     public event EventHandler<BindingContextChangedEventArgs>? InheritedBindingContextChanged;
@@ -335,26 +379,7 @@ public partial class GraphicalUiElement : IBindingTarget
         // This element's own bindings follow the new context before its children inherit it.
         _bindingTargetContextChanged?.Invoke(this, args);
 
-        // Indexed, and repeated until every child has the context: a child's handler can add, remove or move its
-        // siblings, which shifts children not reached yet past the index.
-        bool isAnyChildPushed;
-        do
-        {
-            isAnyChildPushed = false;
-            IList<GraphicalUiElement> children = GetAllBindableChildren();
-            for (int i = 0; i < children.Count; i++)
-            {
-                GraphicalUiElement child = children[i];
-                // Read each time: a child's handler can replace this element's context during the loop.
-                object? context = BindingContext;
-                if (child.InheritedBindingContext != context)
-                {
-                    child.InheritedBindingContext = context;
-                    isAnyChildPushed = true;
-                }
-            }
-        }
-        while (isAnyChildPushed);
+        PushToChildren(pushesContext: true);
 
         BindingContextChanged?.Invoke(this, args);
     }

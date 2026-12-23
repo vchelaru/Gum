@@ -406,4 +406,82 @@ public class BindingPausedOutOfRootTests : BaseTestClass
 
         label.Text.ShouldBe("2", "because a modal is shown, so its bindings stay live");
     }
+
+    private static TextBox CreateBoundTextBox()
+    {
+        TextBox textBox = new();
+        textBox.SetBinding(nameof(TextBox.Text), nameof(Vm.Text));
+        return textBox;
+    }
+
+    // Four text boxes that showed "before" and paused with the screen; the view model now says "after".
+    private static (StackPanel screen, TextBox[] boxes, Vm vm) CreatePausedScreenOfTextBoxes()
+    {
+        Vm vm = new() { Text = "before" };
+        StackPanel screen = new();
+        TextBox[] boxes = new TextBox[4];
+        for (int i = 0; i < boxes.Length; i++)
+        {
+            boxes[i] = CreateBoundTextBox();
+            screen.AddChild(boxes[i]);
+        }
+        screen.BindingContext = vm;
+        screen.AddToRoot();
+        screen.RemoveFromRoot();
+        vm.Text = "after";
+        return (screen, boxes, vm);
+    }
+
+    [Fact]
+    public void ScreenResumed_ChildRemovesItself_EverySiblingResumes()
+    {
+        (StackPanel screen, TextBox[] boxes, Vm vm) = CreatePausedScreenOfTextBoxes();
+        TextBox removed = boxes[1];
+        removed.TextChanged += (_, _) => screen.RemoveChild(removed);
+
+        screen.AddToRoot();
+
+        boxes[0].Text.ShouldBe("after");
+        boxes[2].Text.ShouldBe("after");
+        boxes[3].Text.ShouldBe("after");
+        vm.Text = "later";
+        boxes[2].Text.ShouldBe("later");
+        removed.Visual.AreBindingsPaused.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void ScreenResumed_ChildSwapsItsSiblings_EveryChildResumes()
+    {
+        (StackPanel screen, TextBox[] boxes, Vm vm) = CreatePausedScreenOfTextBoxes();
+        bool hasSwapped = false;
+        boxes[1].TextChanged += (_, _) =>
+        {
+            if (!hasSwapped)
+            {
+                hasSwapped = true;
+                screen.Visual.Children.Move(3, 0);
+                screen.Visual.Children.Move(1, 3);
+            }
+        };
+
+        screen.AddToRoot();
+
+        hasSwapped.ShouldBeTrue();
+        boxes.ShouldAllBe(box => box.Text == "after");
+    }
+
+    [Fact]
+    public void ScreenResumed_ChildRemovesTheScreenAgain_LaterSiblingsStayPaused()
+    {
+        (StackPanel screen, TextBox[] boxes, Vm vm) = CreatePausedScreenOfTextBoxes();
+        StackPanel outer = new();
+        outer.AddChild(screen);
+        boxes[0].TextChanged += (_, _) => outer.RemoveChild(screen);
+
+        outer.AddToRoot();
+
+        screen.Visual.AreBindingsPaused.ShouldBeTrue();
+        boxes.ShouldAllBe(box => box.Visual.AreBindingsPaused);
+        boxes[3].Text.ShouldBe("before");
+    }
 }
