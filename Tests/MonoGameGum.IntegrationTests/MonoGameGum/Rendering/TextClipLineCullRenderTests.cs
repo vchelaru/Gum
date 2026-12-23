@@ -224,8 +224,6 @@ public class TextClipLineCullRenderTests : BaseTestClass
             TextRuntime text = new() { UseCustomFont = true, CustomFontFile = TestFontPath, FontSize = 32, Text = "acemno\nacemno" };
             text.HasDropshadow = hasShadow;
             text.DropshadowOffsetY = 9;
-            // A blurred shadow reaches past the bounds the whole text is culled by, which is not about its lines.
-            text.DropshadowBlur = 0;
             text.DropshadowColor = new XnaColor(0, 120, 255);
             clip.AddChild(text);
             clip.AddToManagers(managers, null);
@@ -233,7 +231,8 @@ public class TextClipLineCullRenderTests : BaseTestClass
 
             text.Text = "Wgyj\nWgyj";
 
-            for (int y = -90; y <= -50; y += 2)
+            // Further up, the text's box is outside the clip and the renderer skips the whole text.
+            for (int y = -80; y <= -40; y += 2)
             {
                 text.Y = y;
                 CameraScissorExtensions.CullOffscreenWhenClipped = false;
