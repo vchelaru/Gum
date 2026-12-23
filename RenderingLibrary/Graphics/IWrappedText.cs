@@ -140,6 +140,54 @@ internal static class TextWrapSettings
     public static void NotifyChanged() => Version++;
 }
 
+/// <summary>A text that can wrap and measure itself again, for <see cref="TextWrapInput"/>.</summary>
+internal interface IRewrappableText : IWrappedText
+{
+    /// <summary>Rebuilds the wrapped lines.</summary>
+    void UpdateWrappedText();
+
+    /// <summary>Measures the wrapped lines.</summary>
+    void UpdatePreRenderDimensions();
+}
+
+/// <summary>
+/// The setter of a property that the wrap or the measured size reads. A plain auto-property there leaves the lines
+/// and size of the old value in place.
+/// </summary>
+internal static class TextWrapInput
+{
+    /// <summary>Stores a changed value, then wraps and measures again, or only measures when no line depends on it.</summary>
+    public static void Set<T>(IRewrappableText text, ref T field, T value, bool affectsLines = true, bool affectsSize = true)
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value))
+        {
+            return;
+        }
+
+        field = value;
+        if (affectsLines)
+        {
+            text.UpdateWrappedText();
+            text.UpdatePreRenderDimensions();
+        }
+        else if (affectsSize)
+        {
+            text.UpdatePreRenderDimensions();
+        }
+    }
+
+    /// <summary>
+    /// Whether the overflow mode cuts lines at the height. Only then does the wrap read the height and what decides
+    /// how many lines fit in it.
+    /// </summary>
+    public static bool IsTruncatingLines(this IWrappedText text) =>
+        text.TextOverflowVerticalMode == TextOverflowVerticalMode.TruncateLine;
+
+    /// <summary>Whether lines can be cut, by the height or by a line cap. Only then does the wrap read the ellipsis setting.</summary>
+    public static bool CanCutLines(this IWrappedText text) =>
+        text.IsTruncatingLines() || text.MaxNumberOfLines != null;
+}
+
 public static class IWrappedTextExtensions
 {
     const string ellipsis = "...";
