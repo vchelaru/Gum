@@ -11,6 +11,7 @@ using RenderingLibrary.Graphics;
 using RenderingLibrary.Graphics.Fonts;
 using Shouldly;
 using System.Collections.Generic;
+using System.Linq;
 using ToolsUtilities;
 using Xunit;
 
@@ -37,6 +38,62 @@ public class FontServiceTests : BaseTestClass
     {
         CustomSetPropertyOnRenderable.FontService = null;
         base.Dispose();
+    }
+
+    // A font option in a settings menu: dispose the cached font, replace the creator, update every text.
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void UpdateToFontValues_AfterTheFontIsReplaced_UsesTheNewFont(bool isInContainer, bool isVisible)
+    {
+        IInMemoryFontCreator? savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
+        string? cachedName = null;
+        try
+        {
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = CreateCreator(advance: 10);
+            TextRuntime text = new();
+            text.WidthUnits = DimensionUnitType.RelativeToChildren;
+            text.Font = "FontReplacedAtRuntime";
+            text.FontSize = 12;
+            text.Text = "AB";
+            if (isInContainer)
+            {
+                ContainerRuntime container = new();
+                container.AddChild(text);
+            }
+            text.Visible = isVisible;
+            text.AbsoluteWidth.ShouldBe(20);
+            BitmapFont oldFont = ((Text)text.RenderableComponent!).BitmapFont!;
+            cachedName = LoaderManager.Self.CachedDisposables.Single(x => x.Value == oldFont).Key;
+
+            LoaderManager.Self.Dispose(cachedName);
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = CreateCreator(advance: 16);
+            text.UpdateToFontValues();
+
+            text.AbsoluteWidth.ShouldBe(32);
+            BitmapFont newFont = ((Text)text.RenderableComponent!).BitmapFont!;
+            newFont.ShouldNotBeSameAs(oldFont);
+            LoaderManager.Self.CachedDisposables[cachedName].ShouldBeSameAs(newFont);
+        }
+        finally
+        {
+            if (cachedName != null)
+            {
+                LoaderManager.Self.Dispose(cachedName);
+            }
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = savedCreator;
+        }
+
+        static IInMemoryFontCreator CreateCreator(int advance)
+        {
+            Mock<IInMemoryFontCreator> creator = new();
+            creator.Setup(x => x.TryCreateFont(It.IsAny<BmfcSave>())).Returns(() => new BitmapFont((Texture2D)null!,
+                FntPattern +
+                $"char id=65 x=0 y=0 width=8 height=13 xoffset=0 yoffset=4 xadvance={advance} page=0 chnl=15\r\n" +
+                $"char id=66 x=0 y=0 width=8 height=13 xoffset=0 yoffset=4 xadvance={advance} page=0 chnl=15\r\n"));
+            return creator.Object;
+        }
     }
 
     #region CreateFontIfNecessary
