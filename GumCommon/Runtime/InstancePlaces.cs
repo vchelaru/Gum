@@ -25,6 +25,7 @@ internal static class InstancePlaces
         Get(chainBaseFirst, stateOnTop, new HashSet<ElementSave>());
 
     /// <summary>The elements <paramref name="element"/> inherits from, most base first, then itself.</summary>
+    /// <param name="element">The element the chain ends with.</param>
     /// <param name="shownAs">Gives the version of an element to read in its place, such as the one before an edit.</param>
     internal static List<ElementSave> GetChainBaseFirst(ElementSave element, Func<ElementSave, ElementSave?>? shownAs = null)
     {

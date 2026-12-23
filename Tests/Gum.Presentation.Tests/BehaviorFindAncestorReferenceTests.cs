@@ -317,7 +317,7 @@ public class BehaviorFindAncestorReferenceTests : BaseTestClass
                 state.Variables.First(v => v.Name == $"Tab{i}.Parent").Value = "TabControl1";
             }
         }, selectedIndex);
-        BehaviorToolOnlyReferencesApplier.Apply(screen, screen.DefaultState);
+        BehaviorToolOnlyReferencesApplier.Apply(screen, screen.DefaultState!);
         States(screen.DefaultState).ShouldBe(new string?[] { "Unselected", "Unselected", "Unselected" });
     }
 
