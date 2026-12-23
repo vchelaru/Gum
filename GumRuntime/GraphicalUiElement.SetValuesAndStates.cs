@@ -1824,11 +1824,12 @@ public partial class GraphicalUiElement
                     break;
                 case "Parent":
                     {
-                        string valueAsString = (string)value!;
-
-                        if (!string.IsNullOrEmpty(valueAsString) && mWhatContainsThis != null)
+                        // Empty is directly in the containing element; null sets nothing.
+                        if (value is string parentName && mWhatContainsThis != null)
                         {
-                            var newParent = this.mWhatContainsThis.GetGraphicalUiElementByName(valueAsString);
+                            var newParent = parentName.Length == 0
+                                ? mWhatContainsThis
+                                : mWhatContainsThis.GetGraphicalUiElementByName(parentName);
                             if (newParent != null)
                             {
                                 SetParentFromVariable(newParent);

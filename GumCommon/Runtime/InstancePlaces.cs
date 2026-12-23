@@ -81,9 +81,9 @@ internal static class InstancePlaces
         Dictionary<string, int> ownChildCounts = new Dictionary<string, int> { [""] = 0 };
         foreach (StateSave state in statesBaseFirst)
         {
-            // An empty value moves nothing: the build leaves the instance on the parent a base gave it.
+            // An empty value moves the instance to the root; null moves nothing.
             IEnumerable<VariableSave> moves = state.Variables
-                .Where(variable => variable.SetsValue && variable.GetRootName() == "Parent" && variable.Value is string value && value != ""
+                .Where(variable => variable.SetsValue && variable.GetRootName() == "Parent" && variable.Value is string
                     && variable.SourceObject != null && order.ContainsKey(variable.SourceObject))
                 .OrderBy(variable => order[variable.SourceObject!]);
             foreach (VariableSave move in moves)
