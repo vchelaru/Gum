@@ -12,6 +12,7 @@
 		<PackAsTool>true</PackAsTool>
 		<ToolCommandName>gumcli</ToolCommandName>
 		<PackageId>GumCli</PackageId>
+		<PackageTags>gum;ui;game-ui;cli;codegen</PackageTags>
 		<Description>CLI for Gum UI projects — create projects, check errors, generate C# code</Description>
 		<!-- dotnet pack writes a small GumCli pointer package plus one GumCli.<rid> package per RID, so `dotnet tool install`
 		     downloads only the current platform's natives (#9190). The `any` package is the framework-dependent fallback for

@@ -1,0 +1,9 @@
+<Project>
+  <!-- Packs PackageReadmes/<PackageId>.md as the package's page on nuget.org. Import after PackageId is set. -->
+  <PropertyGroup>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)$(PackageId).md" Pack="true" PackagePath="README.md" Visible="false" />
+  </ItemGroup>
+</Project>

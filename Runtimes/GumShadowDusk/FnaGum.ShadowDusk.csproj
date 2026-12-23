@@ -6,6 +6,8 @@
 	-->
 	<PropertyGroup>
 		<PackageId>Gum.FNA.ShadowDusk</PackageId>
+		<Description>Optional .fx and .slang shader file support for Gum UI on FNA. Sets itself up when referenced.</Description>
+		<PackageTags>gum;shader;effects;fna</PackageTags>
 		<DefineConstants>$(DefineConstants);FNA;XNALIKE</DefineConstants>
 	</PropertyGroup>
 

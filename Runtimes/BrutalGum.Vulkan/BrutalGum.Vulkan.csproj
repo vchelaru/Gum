@@ -11,6 +11,8 @@
 
 	<PropertyGroup>
 		<PackageId>Gum.Brutal.Vulkan</PackageId>
+		<Description>Game UI framework for BRUTAL (Vulkan) in C#. Build menus, HUDs and inventories in code or in a free visual editor.</Description>
+		<PackageTags>gum;ui;gui;game-ui;gamedev;csharp;brutal;vulkan;skiasharp</PackageTags>
 		<AssemblyName>BrutalGum.Vulkan</AssemblyName>
 		<RootNamespace>BrutalGum</RootNamespace>
 		<Version>2026.11.1</Version>
@@ -19,6 +21,8 @@
 		<TargetFramework>net10.0</TargetFramework>
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 	</PropertyGroup>
+
+	<Import Project="..\PackageReadmes\PackageReadme.props" />
 
 	<PropertyGroup>
 		<GumSkiaHostSymbol>BRUTAL;BRUTAL_VULKAN</GumSkiaHostSymbol>

@@ -8,10 +8,14 @@
 		     Recs/Glyphs pointer arrays (see ContentLoader bitmap-font stream loading, #3037). -->
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 		<PackageId>Gum.raylib</PackageId>
+		<Description>Game UI framework for raylib (raylib-cs) in C#. Build menus, HUDs and inventories in code or in a free visual editor.</Description>
+		<PackageTags>gum;ui;gui;game-ui;gamedev;csharp;raylib;raylib-cs</PackageTags>
 		<Version>2026.4.5.1</Version>
 		<GenerateAssemblyInfo>false</GenerateAssemblyInfo>
 		<NoWarn>$(NoWarn);1591</NoWarn>
 	</PropertyGroup>
+
+	<Import Project="..\PackageReadmes\PackageReadme.props" />
 
 	<!-- Compile-time Native AOT guard (#5460): a new unannotated caller of FileManager's XML methods
 	     (XmlSerializer) or another dynamic-code API reports IL3050 here, not only in a consumer's AOT

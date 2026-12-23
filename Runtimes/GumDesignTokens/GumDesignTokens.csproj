@@ -10,6 +10,7 @@
 		<Title>Gum.DesignTokens</Title>
 		<Description>Optional design token (DTCG) support for Gum games. Sets itself up when referenced.</Description>
 		<PackageId>Gum.DesignTokens</PackageId>
+		<PackageTags>gum;ui;game-ui;design-tokens;dtcg</PackageTags>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 
 		<Version>2026.4.5.1</Version>

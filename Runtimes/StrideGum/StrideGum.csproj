@@ -21,6 +21,8 @@
 
 	<PropertyGroup>
 		<PackageId>Gum.Stride</PackageId>
+		<Description>Game UI framework for Stride in C#. Build menus, HUDs and inventories in code or in a free visual editor.</Description>
+		<PackageTags>gum;ui;gui;game-ui;gamedev;csharp;stride;stride3d;skiasharp</PackageTags>
 		<Version>2026.9.4.1</Version>
 		<NoWarn>1591</NoWarn>
 		<GenerateAssemblyInfo>false</GenerateAssemblyInfo>
@@ -36,6 +38,8 @@
 		<TargetFramework></TargetFramework>
 		<TargetFrameworks>net10.0;net10.0-windows7.0</TargetFrameworks>
 	</PropertyGroup>
+
+	<Import Project="..\PackageReadmes\PackageReadme.props" />
 
 	<PropertyGroup>
 		<GumSkiaHostSymbol>STRIDE</GumSkiaHostSymbol>

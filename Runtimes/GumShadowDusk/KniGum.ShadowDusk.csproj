@@ -5,6 +5,8 @@
 	-->
 	<PropertyGroup>
 		<PackageId>Gum.KNI.ShadowDusk</PackageId>
+		<Description>Optional .fx and .slang shader file support for Gum UI on KNI. Sets itself up when referenced.</Description>
+		<PackageTags>gum;shader;effects;kni</PackageTags>
 		<DefineConstants>$(DefineConstants);KNI;XNALIKE</DefineConstants>
 	</PropertyGroup>
 

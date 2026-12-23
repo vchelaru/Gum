@@ -11,6 +11,8 @@
 		<TargetFramework>net8.0</TargetFramework>
 		<Nullable>enable</Nullable>
 		<PackageId>Gum.SkiaSharp.Standalone</PackageId>
+		<Description>Gum UI for any SkiaSharp canvas. Lay out UI in code or in a free visual editor.</Description>
+		<PackageTags>gum;ui;gui;csharp;skiasharp;skia</PackageTags>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 		<Version>2026.4.5.1</Version>
 
@@ -21,6 +23,8 @@
 		<SymbolPackageFormat>snupkg</SymbolPackageFormat>
 		<Configurations>Debug;Release;Release_No_Diagnostics</Configurations>
 	</PropertyGroup>
+
+	<Import Project="..\PackageReadmes\PackageReadme.props" />
 
 	<PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
 		<DefineConstants>TRACE;SKIA;FULL_DIAGNOSTICS</DefineConstants>

@@ -15,10 +15,14 @@
 
 	<PropertyGroup>
 		<PackageId>Gum.KniSkia</PackageId>
+		<Description>Game UI framework for KNI in C#, drawn with SkiaSharp. Build menus, HUDs and inventories in code or in a free visual editor.</Description>
+		<PackageTags>gum;ui;gui;game-ui;gamedev;csharp;kni;xna;skiasharp</PackageTags>
 		<Version>2026.4.5.1</Version>
 		<NoWarn>1591</NoWarn>
 		<GenerateAssemblyInfo>false</GenerateAssemblyInfo>
 	</PropertyGroup>
+
+	<Import Project="..\PackageReadmes\PackageReadme.props" />
 
 	<PropertyGroup>
 		<GumSkiaHostSymbol>KNISKIA</GumSkiaHostSymbol>

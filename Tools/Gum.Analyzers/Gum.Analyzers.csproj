@@ -3,6 +3,8 @@
 	<PropertyGroup>
 		<TargetFramework>netstandard2.0</TargetFramework>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
+		<Description>Roslyn analyzers and code fixes that help move C# code to newer versions of Gum.</Description>
+		<PackageTags>gum;roslyn;analyzers</PackageTags>
 		<LangVersion>12.0</LangVersion>
 		<Nullable>enable</Nullable>
 		<EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>

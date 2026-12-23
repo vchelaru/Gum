@@ -5,6 +5,8 @@
 
 	  <Nullable>enable</Nullable>
 	  <PackageId>Gum.SkiaSharp.Maui</PackageId>
+	  <Description>Gum UI for .NET MAUI, drawn with SkiaSharp. Lay out UI in code or in a free visual editor.</Description>
+	  <PackageTags>gum;ui;gui;csharp;maui;skiasharp</PackageTags>
 	  <PackageLicenseExpression>MIT</PackageLicenseExpression>
 	  <Version>2026.4.5.1</Version>
 
@@ -17,6 +19,8 @@
 	  
 	  
   </PropertyGroup>
+
+	<Import Project="..\PackageReadmes\PackageReadme.props" />
 
   <ItemGroup>
 	  <PackageReference Include="Microsoft.Maui.Controls" Version="9.0.120" />
