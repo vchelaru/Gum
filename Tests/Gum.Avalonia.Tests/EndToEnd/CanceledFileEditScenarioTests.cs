@@ -1,8 +1,10 @@
+using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using AvaloniaDataUi.Controls;
+using Gum.Avalonia.Tests.Harness;
 using Gum.Avalonia.Tests.VariableGrid;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
@@ -198,8 +200,99 @@ public class CanceledFileEditScenarioTests
         SavedElements(tree).ShouldBe(elementsAfter);
     }
 
+    [AvaloniaTheory]
+    [InlineData("SourceFile", "type")]
+    [InlineData("SourceFile", "pick")]
+    [InlineData("SourceFile", "unsupported")]
+    [InlineData("Font", "type")]
+    public void AnExposedFileOnAnInstanceOfTheComponent_IsAskedAboutLikeTheFileItself(string variable, string gesture)
+    {
+        using OutsideFolder outside = new OutsideFolder();
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        string fileName = variable == "Font" ? "Outside.ttf" : "Outside.png";
+        string file = outside.Add(fileName);
+        InstanceSave front = BuildExposed(tree, variable);
+        string[] storedBefore = Describe(new[] { front });
+        ProjectFileSnapshot filesBefore = tree.SnapshotFiles();
+        int stepsBefore = tree.UndoManager.History.Actions.Count;
+
+        void Edit()
+        {
+            if (gesture == "pick")
+            {
+                tree.Dialogs.AnswerNextOpenFile(file);
+                tree.Grid.Input.Click(tree.Grid.Row("Exposed").GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, "...")));
+            }
+            else
+            {
+                tree.Grid.TypeAndEnter("Exposed", gesture == "unsupported" ? "bad.xyz" : file);
+            }
+            tree.Grid.Settle();
+        }
+
+        if (gesture == "unsupported")
+        {
+            tree.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+        }
+        else
+        {
+            Answer(tree, null);
+        }
+        Edit();
+
+        Describe(new[] { front }).ShouldBe(storedBefore);
+        tree.SnapshotFiles().ShouldMatch(filesBefore, "a canceled edit saves nothing");
+        tree.UndoManager.History.Actions.Count.ShouldBe(stepsBefore);
+
+        if (gesture != "unsupported")
+        {
+            Answer(tree, "copy-relative");
+            Edit();
+
+            VariableGridHarness.StoredValue(front.ParentContainer!, "Front.Exposed").ShouldBe(fileName);
+            File.Exists(Path.Combine(tree.Project.ProjectFolder, fileName)).ShouldBeTrue();
+            tree.UndoManager.History.Actions.Count.ShouldBe(stepsBefore + 1);
+        }
+        tree.AssertOracles();
+    }
+
     [AvaloniaFact]
-    public void AQuestionTheTestDidNotAnswer_LeavesTheNextTestAWorkingWindow()
+    public void AnAnimationChainInAnExposedFile_StoresNoTextureAddress_ForAVariableTheComponentDoesNotExpose()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        InstanceSave front = BuildExposed(tree, "SourceFile");
+        File.WriteAllText(Path.Combine(tree.Project.ProjectFolder, "Walk.achx"),
+            "<AnimationChainArraySave><AnimationChain><Name>Walk</Name></AnimationChain></AnimationChainArraySave>");
+
+        tree.Grid.TypeAndEnter("Exposed", "Walk.achx");
+
+        VariableGridHarness.StoredValue(front.ParentContainer!, "Front.Exposed").ShouldBe("Walk.achx");
+        front.ParentContainer!.GetDefaultStateOrThrow().GetVariableSave("Front.TextureAddress").ShouldBeNull();
+    }
+
+    // Card holds Front, a Badge, which exposes the variable of the instance it holds as Exposed.
+    private static InstanceSave BuildExposed(ProjectTreeHarness tree, string variable)
+    {
+        ComponentSave badge = tree.Project.AddComponent("Badge");
+        InstanceSave content = tree.Project.AddInstance(badge, "Content", variable == "Font" ? "Text" : "Sprite");
+        ComponentSave card = tree.Project.AddComponent("Card");
+        InstanceSave front = tree.Project.AddInstance(card, "Front", "Badge");
+        using (tree.UndoManager.RequestLock(badge))
+        {
+            StateSave state = badge.GetDefaultStateOrThrow();
+            state.SetValue("Content." + variable, variable == "Font" ? "Arial" : "", content);
+            state.GetVariableSave("Content." + variable)!.ExposedAsName = "Exposed";
+        }
+        tree.SaveAll();
+        _ = tree.Grid;
+        tree.Click(tree.NodeFor(card));
+        tree.Click(tree.NodeFor(front));
+        tree.Grid.Settle();
+        return front;
+    }
+
+    [AvaloniaFact]
+    public void AQuestionTheTestDidNotAnswer_FailsThatTest_AndLeavesTheNextOneAWorkingWindow()
     {
         using OutsideFolder outside = new OutsideFolder();
         string file = outside.Add("Outside.png");
@@ -209,6 +302,9 @@ public class CanceledFileEditScenarioTests
             // The field keeps the text, so closing its window applies it and asks again.
             failed.Grid.TypeAndEnter("SourceFile", file);
         }
+        MethodInfo thisTest = (MethodInfo)MethodBase.GetCurrentMethod()!;
+        Should.Throw<InvalidOperationException>(() => new UnansweredDialogGuardAttribute().After(thisTest, null!))
+            .Message.ShouldContain("No answer was queued for the ChoiceDialogViewModel dialog.");
 
         using ProjectTreeHarness next = new ProjectTreeHarness();
         InstanceSave front = Build(next, "SourceFile", "one", storedFile: null).Single();

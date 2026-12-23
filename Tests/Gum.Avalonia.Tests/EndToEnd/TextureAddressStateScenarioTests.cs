@@ -107,7 +107,7 @@ public class TextureAddressStateScenarioTests
     }
 
     [AvaloniaFact]
-    public void PickingCustomAgainInACategoryState_KeepsThatStatesOwnCrop()
+    public void PickingCustomAgainInACategoryState_StartsFromTheWholeTextureThatWasShown()
     {
         using ProjectTreeHarness tree = new ProjectTreeHarness();
         ComponentSave card = BuildCard(tree, new[] { "Front." }, defaultHasCrop: true);
@@ -119,9 +119,65 @@ public class TextureAddressStateScenarioTests
         tree.Grid.PickComboItem("TextureAddress", nameof(TextureAddress.EntireTexture));
         tree.Grid.PickComboItem("TextureAddress", nameof(TextureAddress.Custom));
 
-        Stored(tree, "Big", "Front.TextureLeft").ShouldBe(7);
+        System.Drawing.Size size = ImageHeader.GetDimensions(ExampleImage)!.Value;
+        Coordinates.Select(name => Stored(tree, "Big", "Front." + name)).ShouldBe(new object?[] { 0, 0, size.Width, size.Height });
         Stored(tree, "Default", "Front.TextureLeft").ShouldBe(3);
     }
+
+    [Theory]
+    [InlineData("Big", "Front", TextureAddress.EntireTexture, null, new[] { 0, 0, 24, 24 })]
+    [InlineData("Big", "Card", TextureAddress.EntireTexture, null, new[] { 0, 0, 24, 24 })]
+    [InlineData("Big", "Front", TextureAddress.DimensionsBased, null, new[] { 3, 2, 24, 24 })]
+    [InlineData("Big", "Front,Back", TextureAddress.DimensionsBased, null, new[] { 3, 2, 24, 24 })]
+    [InlineData("Big", "Card", TextureAddress.DimensionsBased, null, new[] { 3, 2, 24, 24 })]
+    [InlineData("Big", "Front", TextureAddress.DimensionsBased, 60f, new[] { 3, 2, 30, 24 })]
+    [InlineData("Default", "Front", TextureAddress.DimensionsBased, 60f, new[] { 3, 2, 30, 24 })]
+    public void PickingCustom_StartsFromTheAreaThatWasShown_NotFromAnOldCrop(string editedState, string selected, TextureAddress shownBefore, float? width, int[] expected)
+    {
+        Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);
+        CanvasHarness.OnUiThread(() =>
+        {
+            using CanvasHarness canvas = new CanvasHarness();
+            ProjectTreeHarness tree = canvas.Tree;
+            string[] prefixes = selected == "Card" ? new[] { "" } : selected.Split(',').Select(name => name + ".").ToArray();
+            ComponentSave card = BuildCard(tree, prefixes, defaultHasCrop: true);
+            using (tree.UndoManager.RequestLock(card))
+            {
+                StateSave state = card.GetDefaultStateOrThrow();
+                foreach (string prefix in prefixes)
+                {
+                    state.SetValue(prefix + "TextureAddress", shownBefore, "TextureAddress");
+                    if (width != null)
+                    {
+                        state.SetValue(prefix + "Width", width.Value, "float");
+                        state.SetValue(prefix + "WidthUnits", DimensionUnitType.Absolute, "DimensionUnitType");
+                        state.SetValue(prefix + "TextureWidthScale", 2f, "float");
+                    }
+                }
+            }
+            tree.SaveAll();
+            SelectInBig(tree, card, selected);
+            tree.Grid.Select(card.AllStates.Single(state => state.Name == editedState));
+            canvas.Frame();
+            float[] sizeBefore = Sizes(canvas, card, prefixes);
+
+            tree.Grid.PickComboItem("TextureAddress", nameof(TextureAddress.Custom));
+            canvas.Frame();
+
+            foreach (string prefix in prefixes)
+            {
+                Coordinates.Select(name => Stored(tree, editedState, prefix + name)).ShouldBe(expected.Cast<object?>());
+            }
+            Sizes(canvas, card, prefixes).ShouldBe(sizeBefore);
+        });
+    }
+
+    private static float[] Sizes(CanvasHarness canvas, ComponentSave card, string[] prefixes) =>
+        prefixes.Select(prefix => prefix == ""
+                ? canvas.Wireframe.GetRepresentation(card)!
+                : canvas.Wireframe.GetRepresentation(card.GetInstance(prefix.TrimEnd('.'))!)!)
+            .SelectMany(visual => new[] { visual.AbsoluteWidth, visual.AbsoluteHeight })
+            .ToArray();
 
     [AvaloniaFact]
     public void PickingCustomInTheDefaultState_FillsInTheWholeTexture_AndKeepsAnExposedName()

@@ -21,6 +21,7 @@ internal sealed class ScriptedDialogService : IDialogService
     private readonly Queue<string?> _saveFiles;
     private readonly Queue<string?> _folders;
     private readonly List<OpenFolderDialogOptions?> _folderRequests;
+    private static readonly List<string> UnansweredAtClose = new List<string>();
     private bool _isCanceling;
 
     public ScriptedDialogService()
@@ -38,9 +39,35 @@ internal sealed class ScriptedDialogService : IDialogService
     /// <summary>
     /// Cancels every dialog from here on. A harness calls it before it closes its windows: in a failed test a field can
     /// still hold typed text, which is applied when the window closes, and a dialog that throws then leaves the window
-    /// open and breaks every later test.
+    /// open and breaks every later test. <see cref="UnansweredDialogGuardAttribute"/> fails the test for each one that
+    /// nothing answered.
     /// </summary>
     public void CancelEverythingFromHere() => _isCanceling = true;
+
+    /// <summary>What went wrong in each dialog canceled since the last call because nothing answered it.</summary>
+    public static IReadOnlyList<string> TakeUnansweredAtClose()
+    {
+        string[] unanswered = UnansweredAtClose.ToArray();
+        UnansweredAtClose.Clear();
+        return unanswered;
+    }
+
+    private T AnswerOrCancel<T>(Func<T> answer, T canceled)
+    {
+        if (!_isCanceling)
+        {
+            return answer();
+        }
+        try
+        {
+            return answer();
+        }
+        catch (Exception e)
+        {
+            UnansweredAtClose.Add(e.Message);
+            return canceled;
+        }
+    }
 
     /// <summary>Every message the code under test showed, in order.</summary>
     public IReadOnlyList<string> Messages => _messages;
@@ -136,13 +163,12 @@ internal sealed class ScriptedDialogService : IDialogService
     public (string Message, string? Title, GetUserStringOptions? Options)? LastUserStringPrompt { get; private set; }
 
     /// <inheritdoc/>
-    public MessageDialogResult ShowMessage(string message, string? title = null, MessageDialogStyle? style = null)
+    public MessageDialogResult ShowMessage(string message, string? title = null, MessageDialogStyle? style = null) =>
+        AnswerOrCancel(() => AnswerMessage(message, title, style), MessageDialogResult.Canceled);
+
+    private MessageDialogResult AnswerMessage(string message, string? title, MessageDialogStyle? style)
     {
         _messages.Add(message);
-        if (_isCanceling)
-        {
-            return MessageDialogResult.Canceled;
-        }
         if (_messageAnswers.Count == 0)
         {
             throw new InvalidOperationException($"No answer was queued for the message \"{message}\".");
@@ -157,12 +183,11 @@ internal sealed class ScriptedDialogService : IDialogService
     public MessageDialogViewModel? LastMessage { get; private set; }
 
     /// <inheritdoc/>
-    public bool Show<T>(T dialogViewModel) where T : DialogViewModel
+    public bool Show<T>(T dialogViewModel) where T : DialogViewModel =>
+        AnswerOrCancel(() => AnswerDialog(dialogViewModel), canceled: false);
+
+    private bool AnswerDialog<T>(T dialogViewModel) where T : DialogViewModel
     {
-        if (_isCanceling)
-        {
-            return false;
-        }
         if (_dialogAnswers.Count == 0)
         {
             throw new InvalidOperationException($"No answer was queued for the {typeof(T).Name} dialog.");
@@ -202,12 +227,11 @@ internal sealed class ScriptedDialogService : IDialogService
     }
 
     /// <inheritdoc/>
-    public string? GetUserString(string message, string? title = null, GetUserStringOptions? options = null)
+    public string? GetUserString(string message, string? title = null, GetUserStringOptions? options = null) =>
+        AnswerOrCancel(() => AnswerUserString(message, title, options), canceled: null);
+
+    private string? AnswerUserString(string message, string? title, GetUserStringOptions? options)
     {
-        if (_isCanceling)
-        {
-            return null;
-        }
         if (_userStrings.Count == 0)
         {
             throw new InvalidOperationException($"No answer was queued for the text prompt \"{message}\".");

@@ -87,6 +87,86 @@ public class UnitChangeStateScenarioTests
         });
     }
 
+    [Theory]
+    [InlineData("Default", 0f, DimensionUnitType.RelativeToParent, DimensionUnitType.RelativeToChildren, 40f, 30f)]
+    [InlineData("Big", 0f, DimensionUnitType.RelativeToParent, DimensionUnitType.RelativeToChildren, 40f, 30f)]
+    [InlineData("Default", 0f, DimensionUnitType.RelativeToChildren, DimensionUnitType.RelativeToParent, 300f, 190f)]
+    [InlineData("Default", 1f, DimensionUnitType.Ratio, DimensionUnitType.RelativeToParent, 301f, 191f)]
+    [InlineData("Default", 50f, DimensionUnitType.PercentageOfOtherDimension, DimensionUnitType.Absolute, 50f, 50f)]
+    [InlineData("Default", 50f, DimensionUnitType.MaintainFileAspectRatio, DimensionUnitType.Absolute, 50f, 50f)]
+    public void ChangingUnits_LeavesAnInheritedSize_WhenItHasNoFixedPixelSize(string editedState, float size,
+        DimensionUnitType oldUnit, DimensionUnitType newUnit, float expectedWidth, float expectedHeight)
+    {
+        Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);
+        CanvasHarness.OnUiThread(() =>
+        {
+            foreach (bool isWidth in new[] { true, false })
+            {
+                using CanvasHarness canvas = new CanvasHarness();
+                (ComponentSave card, InstanceSave front) = BuildSized(canvas, isWidth, size, oldUnit, storedOnInstance: false);
+                Select(canvas, card, new[] { front }, editedState);
+                string variable = isWidth ? "Width" : "Height";
+
+                canvas.Tree.Grid.Member(variable + "Units").Value = newUnit;
+                canvas.Tree.Grid.Settle();
+                canvas.Frame();
+
+                Stored(card, editedState, "Front." + variable + "Units").ShouldBe(newUnit);
+                Stored(card, editedState, "Front." + variable).ShouldBeNull();
+                GraphicalUiElement visual = canvas.Wireframe.GetRepresentation(front)!;
+                (isWidth ? visual.AbsoluteWidth : visual.AbsoluteHeight).ShouldBe(isWidth ? expectedWidth : expectedHeight, 0.01f);
+            }
+        });
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ChangingUnitsFromTheFileAspectRatio_KeepsTheStoredNumber_AndIsRecorded(bool isWidth)
+    {
+        Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);
+        CanvasHarness.OnUiThread(() =>
+        {
+            using CanvasHarness canvas = new CanvasHarness();
+            (ComponentSave card, InstanceSave front) = BuildSized(canvas, isWidth, 50f, DimensionUnitType.MaintainFileAspectRatio, storedOnInstance: true);
+            Select(canvas, card, new[] { front }, "Default");
+            string variable = isWidth ? "Width" : "Height";
+            int stepsBefore = canvas.Tree.UndoManager.History.Actions.Count;
+
+            canvas.Tree.Grid.Member(variable + "Units").Value = DimensionUnitType.Absolute;
+            canvas.Tree.Grid.Settle();
+
+            Stored(card, "Default", "Front." + variable).ShouldBe(50f);
+            canvas.Tree.UndoManager.History.Actions.Count.ShouldBe(stepsBefore + 1);
+            ((DimensionUnitType)(int)canvas.SavedValue(card, "Front." + variable + "Units")!).ShouldBe(DimensionUnitType.Absolute);
+        });
+    }
+
+    // Card (300 by 190) holds a Badge, which holds a 40 by 30 container.
+    private static (ComponentSave Card, InstanceSave Front) BuildSized(CanvasHarness canvas, bool isWidth, float size,
+        DimensionUnitType unit, bool storedOnInstance)
+    {
+        canvas.Project.Project.ConvertVariablesOnUnitTypeChange = true;
+        ComponentSave badge = canvas.Project.AddComponent("Badge");
+        canvas.AddInstance(badge, "Content", "Container", x: 0, y: 0, width: 40, height: 30);
+        ComponentSave card = canvas.Project.AddComponent("Card");
+        InstanceSave front = canvas.Project.AddInstance(card, "Front", "Badge");
+        StateSaveCategory category = canvas.Project.AddCategory(card, "Size");
+        canvas.Project.AddState(card, category, "Big");
+        using (canvas.Tree.UndoManager.RequestLock(card))
+        {
+            StateSave cardState = card.GetDefaultStateOrThrow();
+            cardState.SetValue("Width", 300f, "float");
+            cardState.SetValue("Height", 190f, "float");
+            StateSave owner = storedOnInstance ? cardState : badge.GetDefaultStateOrThrow();
+            string variable = (storedOnInstance ? "Front." : "") + (isWidth ? "Width" : "Height");
+            owner.SetValue(variable, size, "float");
+            owner.SetValue(variable + "Units", unit, "DimensionUnitType");
+        }
+        canvas.Tree.SaveAll();
+        return (card, front);
+    }
+
     private static (string Variable, object Unit)[] UnitChanges => new (string Variable, object Unit)[]
     {
         ("XUnits", PositionUnitType.PixelsFromRight),

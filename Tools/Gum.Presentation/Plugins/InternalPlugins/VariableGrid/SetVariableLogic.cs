@@ -435,24 +435,27 @@ public class SetVariableLogic : ISetVariableLogic
         var parentElement = instanceContainer as ElementSave;
         if (parentElement != null)
         {
-            var fontFileResponse = ReactIfChangedMemberIsFontFile(parentElement, instance, stateSave, rootVariableName, oldValue);
+            // What kind of variable it is comes from the one behind an exposed name.
+            string underlyingName = GetUnderlyingVariableName(rootVariableName, instance);
+
+            var fontFileResponse = ReactIfChangedMemberIsFontFile(parentElement, instance, stateSave, rootVariableName, underlyingName, oldValue);
             if (!fontFileResponse.Succeeded)
             {
                 response = fontFileResponse;
                 return response;
             }
 
-            ReactIfChangedMemberIsFont(instance, stateSave, rootVariableName);
+            ReactIfChangedMemberIsFont(stateSave, underlyingName);
 
             ReactIfChangedMemberIsUnitType(parentElement, instance, stateSave, rootVariableName, oldValue);
 
-            var sourceFileResponse = ReactIfChangedMemberIsSourceFile(parentElement, instance, stateSave, rootVariableName, oldValue);
+            var sourceFileResponse = ReactIfChangedMemberIsSourceFile(parentElement, instance, stateSave, rootVariableName, underlyingName, oldValue);
             if (!sourceFileResponse.Succeeded)
             {
                 response = sourceFileResponse;
             }
 
-            ReactIfChangedMemberIsTextureAddress(parentElement, instance, stateSave, rootVariableName);
+            ReactIfChangedMemberIsTextureAddress(parentElement, instance, stateSave, rootVariableName, oldValue);
 
             ReactIfChangedMemberIsParent(parentElement, instance, changedVariable, rootVariableName, oldValue, response);
 
@@ -579,25 +582,15 @@ public class SetVariableLogic : ISetVariableLogic
     /// exposes an inner Text's "FontSize" as "LabelFontSize", we must unwrap to the root
     /// name "FontSize" before checking whether it's a font property.
     /// </summary>
-    private void ReactIfChangedMemberIsFont(InstanceSave? instance, StateSave? stateSave, string changedMember)
+    /// <summary>
+    /// The variable an instance's exposed variable stands for: "FontSize" when its component exposes an inner Text's
+    /// "FontSize" as "LabelFontSize". Any other name is returned as it is.
+    /// </summary>
+    private static string GetUnderlyingVariableName(string changedMember, InstanceSave? instance) =>
+        (instance == null ? null : ObjectFinder.Self.GetRootVariable(changedMember, instance)?.GetRootName()) ?? changedMember;
+
+    private void ReactIfChangedMemberIsFont(StateSave? stateSave, string changedMember)
     {
-        // Resolve exposed variables to their root font property name. For example, a component
-        // might expose an inner Text instance's "FontSize" as "LabelFontSize". We need to
-        // unwrap to "FontSize" so the check below recognizes it as a font property.
-        var instanceElement = instance != null ? ObjectFinder.Self.GetElementSave(instance) : null;
-        if (instanceElement != null)
-        {
-            var variable = instanceElement.GetDefaultStateOrThrow().Variables
-                .FirstOrDefault(item => item.ExposedAsName == changedMember);
-
-            if (variable != null)
-            {
-                var innerInstance = instanceElement.GetInstance(variable.SourceObject);
-                ReactIfChangedMemberIsFont(innerInstance, stateSave, variable.GetRootName());
-                return;
-            }
-        }
-
         if (changedMember == "Font" || changedMember == "FontSize" || changedMember == "OutlineThickness" ||
             changedMember == "UseFontSmoothing" || changedMember == "IsItalic" || changedMember == "IsBold")
         {
@@ -609,10 +602,10 @@ public class SetVariableLogic : ISetVariableLogic
         }
     }
 
-    private GeneralResponse ReactIfChangedMemberIsFontFile(ElementSave parentElement, InstanceSave? instance, StateSave? stateSave, string changedMember, object? oldValue)
+    private GeneralResponse ReactIfChangedMemberIsFontFile(ElementSave parentElement, InstanceSave? instance, StateSave? stateSave, string changedMember, string underlyingName, object? oldValue)
     {
         ////////////Early Out /////////////////////////////
-        if (changedMember != "Font")
+        if (underlyingName != "Font")
         {
             return GeneralResponse.SuccessfulResponse;
         }
@@ -710,7 +703,9 @@ public class SetVariableLogic : ISetVariableLogic
                 XOrY xOrY = changedMember is "XUnits" or "WidthUnits" ? XOrY.X : XOrY.Y;
 
                 // The value the edited state shows: its own, else what it inherits.
-                if (AttemptToPersistPositionsOnUnitChanges && stateSave.GetValueRecursive(GetQualifiedName(unitVariable, instance)) is float valueOnObject)
+                if (AttemptToPersistPositionsOnUnitChanges &&
+                    CanConvertSize(oldValueAsObject, unitTypeAsObject, isStored: stateSave.TryGetValue<float>(GetQualifiedName(unitVariable, instance), out _)) &&
+                    stateSave.GetValueRecursive(GetQualifiedName(unitVariable, instance)) is float valueOnObject)
                 {
 
                     var defaultUnitType = GeneralUnitType.PixelsFromSmall;
@@ -746,6 +741,23 @@ public class SetVariableLogic : ISetVariableLogic
             GetCanvasRepresentation(parentElement, instance)?.SetProperty(variableToSet, valueToSet);
             _guiCommands.RefreshVariables(force: true);
         }
+    }
+
+    /// <summary>
+    /// Whether a size in <paramref name="oldUnit"/> can be converted to <paramref name="newUnit"/>. An inherited size is
+    /// left alone when a unit has no fixed pixel size: writing the pixels in as padding or as a ratio moves the object
+    /// further than keeping the inherited number.
+    /// </summary>
+    private static bool CanConvertSize(object? oldUnit, object? newUnit, bool isStored)
+    {
+        // UnitConverter cannot read a size in this unit.
+        if (oldUnit is DimensionUnitType.MaintainFileAspectRatio)
+        {
+            return false;
+        }
+        return isStored ||
+            (oldUnit is not (DimensionUnitType.RelativeToChildren or DimensionUnitType.Ratio or DimensionUnitType.PercentageOfOtherDimension) &&
+            newUnit is not (DimensionUnitType.RelativeToChildren or DimensionUnitType.Ratio));
     }
 
     private GraphicalUiElement? GetCanvasRepresentation(ElementSave element, InstanceSave? instance) =>
@@ -799,17 +811,15 @@ public class SetVariableLogic : ISetVariableLogic
         public void Dispose() => _root.RemoveFromManagers();
     }
 
-    private GeneralResponse ReactIfChangedMemberIsSourceFile(ElementSave parentElement, InstanceSave? instance, StateSave? stateSave, string changedMember, object? oldValue)
+    private GeneralResponse ReactIfChangedMemberIsSourceFile(ElementSave parentElement, InstanceSave? instance, StateSave? stateSave, string changedMember, string underlyingName, object? oldValue)
     {
         ////////////Early Out /////////////////////////////
 
         VariableSave? variable = stateSave?.GetVariableSave(GetQualifiedName(changedMember, instance));
 
-        bool isSourcefile = variable?.GetRootName() == "SourceFile";
-
         string? sourceFileValue = variable?.Value as string;
 
-        if (variable == null || stateSave == null || !isSourcefile || string.IsNullOrWhiteSpace(sourceFileValue))
+        if (variable == null || stateSave == null || underlyingName != "SourceFile" || string.IsNullOrWhiteSpace(sourceFileValue))
         {
             return GeneralResponse.SuccessfulResponse;
         }
@@ -838,7 +848,9 @@ public class SetVariableLogic : ISetVariableLogic
             }
 
             string extension = FileManager.GetExtension(sourceFileValue);
-            if (extension == "achx" || extension == "achj")
+            bool isAnimation = extension == "achx" || extension == "achj";
+            // The instance of a component that exposes the file has no Texture Address of its own.
+            if (isAnimation && changedMember == underlyingName)
             {
                 SetAndPropagate(parentElement, instance, stateSave, "TextureAddress", TextureAddress.Custom, "TextureAddress");
                 _guiCommands.RefreshVariables(force: true);
@@ -1237,7 +1249,7 @@ public class SetVariableLogic : ISetVariableLogic
         return toReturn;
     }
 
-    private void ReactIfChangedMemberIsTextureAddress(ElementSave parentElement, InstanceSave? instance, StateSave? stateSave, string changedMember)
+    private void ReactIfChangedMemberIsTextureAddress(ElementSave parentElement, InstanceSave? instance, StateSave? stateSave, string changedMember, object? oldValue)
     {
         if (changedMember == "TextureAddress" && stateSave != null)
         {
@@ -1290,7 +1302,7 @@ public class SetVariableLogic : ISetVariableLogic
 
                             if (size != null)
                             {
-                                StoreTextureCoordinates(parentElement, instance, stateSave, rvf, size.Value);
+                                StoreTextureCoordinates(parentElement, instance, stateSave, rvf, size.Value, oldValue);
                             }
                         }
                     }
@@ -1300,28 +1312,43 @@ public class SetVariableLogic : ISetVariableLogic
     }
 
     /// <summary>
-    /// Stores the coordinates of a Custom texture address in the edited state. The default state of an instance starts
-    /// over with the whole texture. A category state keeps the crop it shows, and takes the whole texture when it shows none.
+    /// Stores the coordinates of a Custom texture address in the edited state: the area that was showing with
+    /// <paramref name="oldAddress"/>. A stored crop that address did not use is ignored.
     /// </summary>
     private void StoreTextureCoordinates(ElementSave parentElement, InstanceSave? instance, StateSave stateSave,
-        RecursiveVariableFinder shown, System.Drawing.Size size)
+        RecursiveVariableFinder shown, System.Drawing.Size size, object? oldAddress)
     {
-        bool isDefaultState = stateSave == parentElement.DefaultState;
-        if (isDefaultState && instance == null)
+        if (stateSave == parentElement.DefaultState && instance == null)
         {
             return;
         }
 
-        int GetCoordinate(string name, int wholeTexture)
+        int left = 0;
+        int top = 0;
+        int width = 0;
+        int height = 0;
+        if (oldAddress is TextureAddress.Custom or TextureAddress.DimensionsBased)
         {
-            int shownValue = isDefaultState ? 0 : shown.GetValue<int>(GetQualifiedName(name, instance));
-            return shownValue != 0 ? shownValue : wholeTexture;
+            left = shown.GetValue<int>(GetQualifiedName("TextureLeft", instance));
+            top = shown.GetValue<int>(GetQualifiedName("TextureTop", instance));
         }
-
-        int left = GetCoordinate("TextureLeft", 0);
-        int top = GetCoordinate("TextureTop", 0);
-        int width = GetCoordinate("TextureWidth", size.Width);
-        int height = GetCoordinate("TextureHeight", size.Height);
+        if (oldAddress is TextureAddress.Custom)
+        {
+            width = shown.GetValue<int>(GetQualifiedName("TextureWidth", instance));
+            height = shown.GetValue<int>(GetQualifiedName("TextureHeight", instance));
+        }
+        else if (oldAddress is TextureAddress.DimensionsBased)
+        {
+            using OffCanvasRepresentation? offCanvas = BuildIfNotOnCanvas(parentElement, instance, stateSave, "TextureAddress", oldAddress);
+            // As GraphicalUiElement computes the area from its size.
+            if ((offCanvas?.Representation ?? GetCanvasRepresentation(parentElement, instance)) is { TextureWidthScale: not 0, TextureHeightScale: not 0 } visual)
+            {
+                width = (int)(visual.AbsoluteWidth / visual.TextureWidthScale);
+                height = (int)(visual.AbsoluteHeight / visual.TextureHeightScale);
+            }
+        }
+        width = width == 0 ? size.Width : width;
+        height = height == 0 ? size.Height : height;
         SetAndPropagate(parentElement, instance, stateSave, "TextureTop", top, "int");
         SetAndPropagate(parentElement, instance, stateSave, "TextureLeft", left, "int");
         SetAndPropagate(parentElement, instance, stateSave, "TextureWidth", width, "int");

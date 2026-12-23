@@ -358,6 +358,8 @@ public class FileDropdownScenarioTests
 
         TextBox field = TypedField(grid);
         field.IsEffectivelyEnabled.ShouldBeFalse();
+        // A disabled field takes no focus, so the text would go into the references box.
+        grid.Input.Window.FocusManager!.Focus(null);
         grid.Input.TypeAndEnter(field, "Other.png");
 
         VariableGridHarness.StoredValue(card, "Follower.SourceFile").ShouldBe("Hero.png");
