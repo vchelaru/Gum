@@ -87,6 +87,8 @@ public class InheritanceLogic
         _undoManager.IncludeInheritingElements(container);
         // The plugins hear a rename once per state; only the first renames anything.
         SaveAndRefresh(_inheritanceSync.RenameInstance(container, instance, oldName));
+        // An element whose own instance had the old name inherits this one now that the names differ.
+        SaveAndRefresh(_inheritanceSync.AddInstance(container, instance));
 
         // The restored container only tells that one instance went and another came.
         string newName = instance.Name;

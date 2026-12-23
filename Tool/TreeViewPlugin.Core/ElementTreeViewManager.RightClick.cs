@@ -606,6 +606,16 @@ public partial class ElementTreeViewManager
 
     private void HandleMoveToBase(IEnumerable<InstanceSave> instances, ElementSave derivedElement, ElementSave baseElement)
     {
+        // The derived element inherits the instance by its name, so the base cannot take it under another one.
+        foreach (InstanceSave instance in instances)
+        {
+            if (!_nameVerifier.IsInstanceNameValid(instance.Name, instance, baseElement, out string? whyNotValid))
+            {
+                _dialogService.ShowMessage(whyNotValid);
+                return;
+            }
+        }
+
         // Each element records its own undo step. The derived element's is recorded first, while it is
         // still selected: the paste below selects the new instances in the base element.
         using (_undoManager.RequestLock(derivedElement))

@@ -4,6 +4,7 @@ using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
+using Gum.ProjectServices.Editing;
 using GumRuntime;
 
 namespace Gum.Logic;
@@ -155,7 +156,9 @@ public class ReferenceFinder : IReferenceFinder
         // VariableReferences entries in the container element and inheriting elements that
         // reference the instance name on the left or right side of the assignment
         var relevantElements = new List<ElementSave> { containerElement };
-        relevantElements.AddRange(ObjectFinder.Self.GetElementsInheritingFrom(containerElement));
+        // One with its own instance of that name means its own.
+        relevantElements.AddRange(ObjectFinder.Self.GetElementsInheritingFrom(containerElement)
+            .Where(item => item.InheritsInstance(containerElement, oldName)));
 
         CollectPathReferences(new HashSet<ElementSave>(relevantElements), oldName, changes);
 

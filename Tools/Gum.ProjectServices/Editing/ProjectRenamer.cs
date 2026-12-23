@@ -112,6 +112,8 @@ public class ProjectRenamer : IProjectRenamer
         {
             _files.InstanceRenamed(inheriting, oldName, newName);
         }
+        // An element whose own instance had the old name inherits this one now that the names differ.
+        _inheritanceSync.AddInstance(container, instance);
     }
 
     /// <inheritdoc/>

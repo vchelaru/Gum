@@ -30,7 +30,8 @@ public interface IInheritanceSync
 
     /// <summary>
     /// Renames the instance called <paramref name="oldName"/> in every element inheriting from
-    /// <paramref name="container"/> to <paramref name="instance"/>'s name.
+    /// <paramref name="container"/> to <paramref name="instance"/>'s name. An element with its own instance of that name,
+    /// and what derives from it, keeps it.
     /// </summary>
     IReadOnlyList<ElementSave> RenameInstance(ElementSave container, InstanceSave instance, string oldName, Func<ElementSave, bool>? follows = null);
 
@@ -41,7 +42,8 @@ public interface IInheritanceSync
 
     /// <summary>
     /// Gives the instance named like <paramref name="instance"/> in every element inheriting from
-    /// <paramref name="container"/> the same base type.
+    /// <paramref name="container"/> the same base type. An element with its own instance of that name, and what derives
+    /// from it, keeps its type.
     /// </summary>
     IReadOnlyList<ElementSave> SetInstanceBaseType(ElementSave container, InstanceSave instance, Func<ElementSave, bool>? follows = null);
 
@@ -101,7 +103,8 @@ public class InheritanceSync : IInheritanceSync
         List<ElementSave> changed = new List<ElementSave>();
         foreach (ElementSave inheritingElement in ObjectFinder.Self.GetElementsInheritingFrom(container))
         {
-            if (follows?.Invoke(inheritingElement) != false && inheritingElement.GetInstance(oldName) is { } toRename)
+            if (follows?.Invoke(inheritingElement) != false && inheritingElement.InheritsInstance(container, oldName)
+                && inheritingElement.GetInstance(oldName) is { } toRename)
             {
                 toRename.Name = instance.Name;
                 // What the inheriting element set on the inherited instance is keyed by its name.
@@ -135,7 +138,8 @@ public class InheritanceSync : IInheritanceSync
         List<ElementSave> changed = new List<ElementSave>();
         foreach (ElementSave inheritingElement in ObjectFinder.Self.GetElementsInheritingFrom(container))
         {
-            if (follows?.Invoke(inheritingElement) != false && inheritingElement.GetInstance(instance.Name) is { } toChange)
+            if (follows?.Invoke(inheritingElement) != false && inheritingElement.InheritsInstance(container, instance.Name)
+                && inheritingElement.GetInstance(instance.Name) is { } toChange)
             {
                 toChange.BaseType = instance.BaseType;
                 changed.Add(inheritingElement);

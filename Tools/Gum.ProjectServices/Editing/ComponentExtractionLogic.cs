@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Managers;
 using GumRuntime;
 
 namespace Gum.ProjectServices.Editing;
@@ -61,7 +62,8 @@ public interface IComponentExtractionLogic
     /// <summary>
     /// Why <paramref name="instance"/> cannot become a component, or null. The new component exposes what the
     /// source element exposes from the instances under <paramref name="instance"/>, so each exposed name must be
-    /// free in a component of the instance's type, by the check Expose Variable uses.
+    /// free in a component of the instance's type, by the check Expose Variable uses. The instances under
+    /// <paramref name="instance"/> keep their names, so its type must not have instances with those names.
     /// </summary>
     /// <param name="getWhyVariableNameInvalid">The Expose Variable name check: why a new variable name is invalid
     /// in an element, or null when it is valid.</param>
@@ -120,6 +122,12 @@ public class ComponentExtractionLogic : IComponentExtractionLogic
         }
         HashSet<string> movedNames = new HashSet<string>(GetMoved(instance, instance.ParentContainer!, willReplace)
             .Select(item => item.Name), StringComparer.Ordinal);
+        if (ObjectFinder.Self.GetElementSave(instance.BaseType) is { } newBase
+            && movedNames.Select(name => InheritedInstanceExtensions.FindNamed(newBase.Instances, name))
+                .FirstOrDefault(item => item != null) is { } taken)
+        {
+            return InheritedInstanceExtensions.GetNameTakenMessage(newBase, taken);
+        }
         List<VariableSave> exposed = sourceDefault.Variables
             .Where(item => !string.IsNullOrEmpty(item.ExposedAsName) && item.SourceObject is { } owner && movedNames.Contains(owner))
             .ToList();
