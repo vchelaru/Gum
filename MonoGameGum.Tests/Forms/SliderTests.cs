@@ -308,4 +308,89 @@ public class SliderTests : BaseTestClass
         track.AbsoluteWidth.ShouldBeGreaterThan(0);
         thumb.AbsoluteX.ShouldBe(track.AbsoluteLeft + track.AbsoluteWidth, 0.01f);
     }
+
+    [Fact]
+    public void Value_SetFromCode_DoesNotRaiseValueChangedByUi()
+    {
+        Slider slider = new Slider();
+        slider.Maximum = 1;
+        int changedCount = 0;
+        int byUiCount = 0;
+        slider.ValueChanged += (_, _) => changedCount++;
+        slider.ValueChangedByUi += (_, _) => byUiCount++;
+
+        slider.Value = 0.4;
+
+        changedCount.ShouldBe(1);
+        byUiCount.ShouldBe(0);
+    }
+
+    // Finds its part after base.ReactToVisualChanged, the way generated code does.
+    class RecordingSlider : Slider
+    {
+        public readonly List<(string Method, double Minimum, double Maximum, double Value, bool HasPart)> Calls = new();
+        GraphicalUiElement? _part;
+
+        protected override void ReactToVisualChanged()
+        {
+            base.ReactToVisualChanged();
+            _part = Visual.GetGraphicalUiElementByName("TrackInstance");
+        }
+
+        protected override void OnValueChanged(double oldValue, double newValue)
+        {
+            base.OnValueChanged(oldValue, newValue);
+            Record(nameof(OnValueChanged));
+        }
+
+        protected override void OnMinimumChanged(double oldMinimum, double newMinimum)
+        {
+            base.OnMinimumChanged(oldMinimum, newMinimum);
+            Record(nameof(OnMinimumChanged));
+        }
+
+        protected override void OnMaximumChanged(double oldMaximum, double newMaximum)
+        {
+            base.OnMaximumChanged(oldMaximum, newMaximum);
+            Record(nameof(OnMaximumChanged));
+        }
+
+        void Record(string method) => Calls.Add((method, Minimum, Maximum, Value, _part != null));
+    }
+
+    [Fact]
+    public void RangeOverrides_InASubclass_AreCalledBeforeItFindsItsParts()
+    {
+        RecordingSlider slider = new RecordingSlider();
+
+        slider.Calls.ShouldNotBeEmpty();
+        slider.Calls.ShouldAllBe(call => !call.HasPart);
+    }
+
+    [Fact]
+    public void RangeOverrides_InASubclass_SeeTheFinalRangeOnEveryLaterChange()
+    {
+        RecordingSlider slider = new RecordingSlider();
+        slider.Calls.Clear();
+
+        slider.Maximum = 1;
+        slider.Value = 0.4;
+        slider.Maximum = 0.25;
+        slider.Minimum = 0.1;
+        slider.Maximum = 1;
+        slider.Minimum = 0.3;
+
+        // base.OnMaximumChanged and base.OnMinimumChanged move Value into the range, so OnValueChanged comes first.
+        slider.Calls.ShouldBe(new[]
+        {
+            ("OnMaximumChanged", 0, 1, 0, true),
+            ("OnValueChanged", 0, 1, 0.4, true),
+            ("OnValueChanged", 0, 0.25, 0.25, true),
+            ("OnMaximumChanged", 0, 0.25, 0.25, true),
+            ("OnMinimumChanged", 0.1, 0.25, 0.25, true),
+            ("OnMaximumChanged", 0.1, 1, 0.25, true),
+            ("OnValueChanged", 0.3, 1, 0.3, true),
+            ("OnMinimumChanged", 0.3, 1, 0.3, true),
+        });
+    }
 }

@@ -134,7 +134,7 @@ public class BehaviorFindAncestorReferenceTests : BaseTestClass
     }
 
     [Fact]
-    public void Apply_TabsInsideIntermediateContainer_StillFindsTheControl()
+    public void Apply_TabsInsideIntermediateContainer_FindsTheControl_AndSelectsNone()
     {
         ScreenSave screen = Build((s, state) =>
         {
@@ -149,7 +149,7 @@ public class BehaviorFindAncestorReferenceTests : BaseTestClass
             }
         });
         BehaviorToolOnlyReferencesApplier.Apply(screen, screen.DefaultState);
-        States(screen.DefaultState).ShouldBe(new string?[] { "Unselected", "Selected", "Unselected" });
+        States(screen.DefaultState).ShouldBe(new string?[] { "Unselected", "Unselected", "Unselected" });
     }
 
     [Fact]
@@ -322,7 +322,8 @@ public class BehaviorFindAncestorReferenceTests : BaseTestClass
         States(screen.DefaultState!).ShouldBe(new string?[] { "Unselected", "Unselected", "Unselected" });
     }
 
-    // A Forms tab control takes its tabs from InnerPanelInstance and its pages from ContentPanelInstance.
+    // A Forms tab control takes its tabs from InnerPanelInstance and its pages from ContentPanelInstance, and only what is
+    // directly in them.
     [Theory]
     [InlineData("TabItemBehavior", "TabControl1.ContentPanelInstance", "Unselected")]
     [InlineData("TabItemBehavior", "TabControl1.InnerPanelInstance", "Selected")]
@@ -350,7 +351,7 @@ public class BehaviorFindAncestorReferenceTests : BaseTestClass
 
             BehaviorToolOnlyReferencesApplier.Apply(screen, screen.DefaultState!);
 
-            States(screen.DefaultState!)[0].ShouldBe(expected);
+            States(screen.DefaultState!)[0].ShouldBe(isInContainer ? "Unselected" : expected);
         }
     }
 

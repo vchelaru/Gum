@@ -29,11 +29,11 @@ public class ScreenHasEventsTests : BaseTestClass
         return screen;
     }
 
-    private static void AddContainerInstance(ScreenSave screen, string name, float size)
+    private static void AddContainerInstance(ScreenSave screen, string name, float size, float x = 0)
     {
         screen.Instances.Add(new InstanceSave { Name = name, BaseType = "Container", ParentContainer = screen });
         StateSave state = screen.DefaultState!;
-        state.SetValue(name + ".X", 0f, "float");
+        state.SetValue(name + ".X", x, "float");
         state.SetValue(name + ".Y", 0f, "float");
         state.SetValue(name + ".Width", size, "float");
         state.SetValue(name + ".WidthUnits", DimensionUnitType.Absolute, nameof(DimensionUnitType));
@@ -49,6 +49,49 @@ public class ScreenHasEventsTests : BaseTestClass
         ObjectFinder.Self.GumProjectSave = project;
         StandardRuntimeRegistrations.Register();
         return project;
+    }
+
+    // Fills the canvas, as generated screens do, so the screen is under the cursor everywhere.
+    private static GraphicalUiElement BuildFullCanvas(ScreenSave screen)
+    {
+        GraphicalUiElement built = screen.ToGraphicalUiElement();
+        built.Width = 0;
+        built.WidthUnits = DimensionUnitType.RelativeToParent;
+        built.Height = 0;
+        built.HeightUnits = DimensionUnitType.RelativeToParent;
+        built.UpdateLayout();
+        return built;
+    }
+
+    // Runs the cursor walk over the roots with a scripted cursor.
+    private class ScriptedWalk
+    {
+        private readonly List<GraphicalUiElement> _roots;
+        private readonly Mock<ICursor> _cursor = new();
+        private readonly Mock<IInputReceiverKeyboard> _keyboard = new();
+
+        public ScriptedWalk(List<GraphicalUiElement> roots)
+        {
+            _roots = roots;
+            _cursor.SetupProperty(c => c.VisualOver);
+            _cursor.SetupProperty(c => c.WindowPushed);
+            _cursor.SetupProperty(c => c.VisualRightPushed);
+            _cursor.Setup(c => c.LastInputDevice).Returns(InputDevice.Mouse);
+        }
+
+        public InteractiveGue? VisualOver => _cursor.Object.VisualOver;
+
+        public void Frame(float x, float y, bool push, bool click)
+        {
+            _cursor.Setup(c => c.X).Returns((int)x);
+            _cursor.Setup(c => c.Y).Returns((int)y);
+            _cursor.Setup(c => c.XRespectingGumZoomAndBounds()).Returns(x);
+            _cursor.Setup(c => c.YRespectingGumZoomAndBounds()).Returns(y);
+            _cursor.Setup(c => c.PrimaryPush).Returns(push);
+            _cursor.Setup(c => c.PrimaryDown).Returns(push);
+            _cursor.Setup(c => c.PrimaryClick).Returns(click);
+            GueInteractiveExtensionMethods.DoUiActivityRecursively(_roots, _cursor.Object, _keyboard.Object, 0);
+        }
     }
 
     public enum ScreenVisualSource
@@ -134,13 +177,7 @@ public class ScreenHasEventsTests : BaseTestClass
         behind.Height = 600;
         behind.HasEvents = true;
 
-        GraphicalUiElement builtScreen = screen.ToGraphicalUiElement();
-        // Fills the canvas, as generated screens do, so the screen is under the cursor everywhere.
-        builtScreen.Width = 0;
-        builtScreen.WidthUnits = DimensionUnitType.RelativeToParent;
-        builtScreen.Height = 0;
-        builtScreen.HeightUnits = DimensionUnitType.RelativeToParent;
-        builtScreen.UpdateLayout();
+        GraphicalUiElement builtScreen = BuildFullCanvas(screen);
         builtScreen.AbsoluteWidth.ShouldBe(800);
         InteractiveGue button = (InteractiveGue)builtScreen.GetGraphicalUiElementByName("ButtonInstance")!;
         button.HasEvents.ShouldBeTrue();
@@ -149,31 +186,49 @@ public class ScreenHasEventsTests : BaseTestClass
 
         // Roots are tested from the last one to the first, so the screen is checked before the element behind it.
         List<GraphicalUiElement> roots = new() { behind, builtScreen };
-        Mock<ICursor> cursor = new();
-        cursor.SetupProperty(c => c.VisualOver);
-        cursor.SetupProperty(c => c.WindowPushed);
-        cursor.SetupProperty(c => c.VisualRightPushed);
-        cursor.Setup(c => c.LastInputDevice).Returns(InputDevice.Mouse);
-        Mock<IInputReceiverKeyboard> keyboard = new();
+        ScriptedWalk walk = new ScriptedWalk(roots);
 
-        void Frame(float x, float y, bool push, bool click)
-        {
-            cursor.Setup(c => c.X).Returns((int)x);
-            cursor.Setup(c => c.Y).Returns((int)y);
-            cursor.Setup(c => c.XRespectingGumZoomAndBounds()).Returns(x);
-            cursor.Setup(c => c.YRespectingGumZoomAndBounds()).Returns(y);
-            cursor.Setup(c => c.PrimaryPush).Returns(push);
-            cursor.Setup(c => c.PrimaryDown).Returns(push);
-            cursor.Setup(c => c.PrimaryClick).Returns(click);
-            GueInteractiveExtensionMethods.DoUiActivityRecursively(roots, cursor.Object, keyboard.Object, 0);
-        }
+        walk.Frame(400, 300, push: false, click: false);
+        walk.VisualOver.ShouldBe(behind);
 
-        Frame(400, 300, push: false, click: false);
-        cursor.Object.VisualOver.ShouldBe(behind);
-
-        Frame(5, 5, push: true, click: false);
-        Frame(5, 5, push: false, click: true);
-        cursor.Object.VisualOver.ShouldBe(button);
+        walk.Frame(5, 5, push: true, click: false);
+        walk.Frame(5, 5, push: false, click: true);
+        walk.VisualOver.ShouldBe(button);
         buttonClicks.ShouldBe(1);
+    }
+
+    // Both screens under one root (as under GumService.Default.Root) go through the children walk.
+    [Fact]
+    public void Cursor_OverEmptyAreaOfALaterSiblingScreen_HitsTheEarlierScreensChild()
+    {
+        ScreenSave lower = CreateScreen("LowerScreen");
+        AddContainerInstance(lower, "ButtonInstance", size: 10);
+        ScreenSave upper = CreateScreen("UpperScreen");
+        AddContainerInstance(upper, "PanelInstance", size: 10, x: 100);
+        CreateProject(lower, upper);
+        ElementSaveExtensions.RegisterGueInstantiation("LowerScreen", () => new ContainerRuntime());
+        ElementSaveExtensions.RegisterGueInstantiation("UpperScreen", () => new ContainerRuntime());
+        ContainerRuntime root = new ContainerRuntime { Width = 800, Height = 600, HasEvents = false };
+        GraphicalUiElement lowerVisual = BuildFullCanvas(lower);
+        GraphicalUiElement upperVisual = BuildFullCanvas(upper);
+        root.AddChild(lowerVisual);
+        root.AddChild(upperVisual);
+        upperVisual.AbsoluteWidth.ShouldBe(800);
+        InteractiveGue button = (InteractiveGue)lowerVisual.GetGraphicalUiElementByName("ButtonInstance")!;
+        InteractiveGue panel = (InteractiveGue)upperVisual.GetGraphicalUiElementByName("PanelInstance")!;
+        int buttonClicks = 0;
+        button.Click += (_, _) => buttonClicks++;
+        ScriptedWalk walk = new ScriptedWalk(new List<GraphicalUiElement> { root });
+
+        walk.Frame(5, 5, push: true, click: false);
+        walk.Frame(5, 5, push: false, click: true);
+        walk.VisualOver.ShouldBe(button);
+        buttonClicks.ShouldBe(1);
+
+        walk.Frame(105, 5, push: false, click: false);
+        walk.VisualOver.ShouldBe(panel);
+
+        walk.Frame(400, 300, push: false, click: false);
+        walk.VisualOver.ShouldBeNull();
     }
 }
