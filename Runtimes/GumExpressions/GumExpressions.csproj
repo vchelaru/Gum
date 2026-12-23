@@ -8,6 +8,7 @@
 		<Title>GumExpressions</Title>
 		<Description>Optional Roslyn-based expression evaluator for Gum variable references</Description>
 		<PackageId>Gum.Expressions</PackageId>
+		<PackageTags>gum;ui;game-ui;expressions</PackageTags>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 
 		<Version>2026.4.5.1</Version>

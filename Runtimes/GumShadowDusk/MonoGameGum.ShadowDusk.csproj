@@ -10,6 +10,8 @@
 	-->
 	<PropertyGroup>
 		<PackageId>Gum.MonoGame.ShadowDusk</PackageId>
+		<Description>Optional .fx and .slang shader file support for Gum UI on MonoGame. Sets itself up when referenced.</Description>
+		<PackageTags>gum;shader;effects;monogame</PackageTags>
 		<DefineConstants>$(DefineConstants);MONOGAME;XNALIKE</DefineConstants>
 	</PropertyGroup>
 

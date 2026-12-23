@@ -1,0 +1,9 @@
+<Project>
+  <!-- Keep the repo-wide Directory.Build.props settings; this file would otherwise shadow it. -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <!-- No engine or "ui" tag: a search such as "raylib ui" should find Gum.raylib before its themes. -->
+  <PropertyGroup>
+    <PackageTags>gum;gum-theme;theme;game-ui</PackageTags>
+  </PropertyGroup>
+</Project>

@@ -7,8 +7,9 @@
 		<Nullable>enable</Nullable>
 		<LangVersion>12.0</LangVersion>
 		<Title>GumCommon</Title>
-		<Description>Flexible layout tool for graphics in any .NET environment</Description>
+		<Description>Layout engine and UI control logic for Gum, with no rendering or input of its own. Use it to bring Gum to your own engine; otherwise install the package for your engine, such as Gum.MonoGame.</Description>
 		<PackageId>FlatRedBall.GumCommon</PackageId>
+		<PackageTags>gum;ui;layout;layout-engine;game-ui</PackageTags>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 
 		<Version>2026.4.10.1</Version>

@@ -7,6 +7,8 @@
 		<!-- [JSImport] in BrowserInputEvents generates unsafe marshalling code (#9129). -->
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 		<PackageId>Gum.FNA</PackageId>
+		<Description>Game UI framework for FNA in C#. Build menus, HUDs and inventories in code or in a free visual editor.</Description>
+		<PackageTags>gum;ui;gui;game-ui;gamedev;csharp;fna;xna</PackageTags>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 		<Version>2026.4.5.1</Version>
 		<GenerateAssemblyInfo>false</GenerateAssemblyInfo>
@@ -16,6 +18,8 @@
 		<Configurations>Debug;Release;Release_No_Diagnostics</Configurations>
 
 	</PropertyGroup>
+
+	<Import Project="..\..\Runtimes\PackageReadmes\PackageReadme.props" />
 
 	<PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
 		<DefineConstants>$(DefineConstants);FNA;USE_GUMCOMMON;XNA4;XNALIKE;FULL_DIAGNOSTICS</DefineConstants>

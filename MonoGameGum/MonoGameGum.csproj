@@ -25,6 +25,8 @@
 		<!-- [JSImport] in BrowserInputEvents generates unsafe marshalling code (#9129). -->
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 		<PackageId>Gum.MonoGame</PackageId>
+		<Description>Game UI framework for MonoGame in C#. Build menus, HUDs and inventories in code or in a free visual editor.</Description>
+		<PackageTags>gum;ui;gui;game-ui;gamedev;csharp;monogame;xna</PackageTags>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 		<Version>2026.4.5.1</Version>
 
@@ -39,6 +41,8 @@
 		<Configurations>Debug;Release;TEST;Release_No_Diagnostics</Configurations>
 
 	</PropertyGroup>
+
+	<Import Project="..\Runtimes\PackageReadmes\PackageReadme.props" />
 
 	<!-- Compile-time Native AOT guard (#5460): a new unannotated caller of FileManager's XML methods
 	     (XmlSerializer) or another dynamic-code API reports IL3050 here, not only in a consumer's AOT

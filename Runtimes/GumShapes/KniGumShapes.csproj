@@ -3,6 +3,8 @@
 	<!-- Shared metadata, item excludes, and the SkiaGum source links live in Directory.Build.props. -->
 	<PropertyGroup>
 		<PackageId>Gum.Shapes.KNI</PackageId>
+		<Description>Filled and rounded shapes, gradients, drop shadows and dashed outlines for Gum UI on KNI.</Description>
+		<PackageTags>gum;ui;game-ui;shapes;vector;kni</PackageTags>
 	</PropertyGroup>
 
 	<ItemGroup>

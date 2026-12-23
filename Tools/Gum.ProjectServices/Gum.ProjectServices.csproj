@@ -3,6 +3,7 @@
 	<PropertyGroup>
 		<TargetFramework>net10.0</TargetFramework>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
+		<PackageTags>gum</PackageTags>
 		<Description>Gum project services shared by the Gum tool and gumcli. Embeds AngelCode BMFont (bmfont.exe), which is under the zlib License; see BMFont-LICENSE.txt in the package.</Description>
 		<Nullable>enable</Nullable>
 		<LangVersion>12.0</LangVersion>

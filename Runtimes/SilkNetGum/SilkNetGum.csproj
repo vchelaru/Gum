@@ -16,10 +16,14 @@
 
 	<PropertyGroup>
 		<PackageId>Gum.SilkNet</PackageId>
+		<Description>Game UI framework for Silk.NET in C#. Build menus, HUDs and inventories in code or in a free visual editor.</Description>
+		<PackageTags>gum;ui;gui;game-ui;gamedev;csharp;silknet;silk.net;opengl;skiasharp</PackageTags>
 		<Version>2026.4.5.1</Version>
 		<NoWarn>1591</NoWarn>
 		<GenerateAssemblyInfo>false</GenerateAssemblyInfo>
 	</PropertyGroup>
+
+	<Import Project="..\PackageReadmes\PackageReadme.props" />
 
 	<PropertyGroup>
 		<GumSkiaHostSymbol>SILK</GumSkiaHostSymbol>
