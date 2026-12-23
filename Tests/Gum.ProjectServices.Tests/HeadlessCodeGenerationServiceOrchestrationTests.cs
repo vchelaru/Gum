@@ -9,6 +9,7 @@ using Shouldly;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace Gum.ProjectServices.Tests;
 
@@ -464,6 +465,59 @@ public class HeadlessCodeGenerationServiceOrchestrationTests : BaseTestClass
 
         logger.Lines.ShouldBe(new[] { expected });
     }
+
+    [Theory]
+    [InlineData("Title")]
+    [InlineData("Title", "Bad")]
+    [InlineData("Bad", "Title")]
+    public void GenerateCodeForElements_WhenGateRejectsAMissingReference_SkipsAndCountsItOnce(params string[] elements)
+    {
+        AddTitleReferencing("Good", "Bad");
+        List<string> gated = new List<string>();
+
+        CodeGenerationRunResult result = CreateService().GenerateCodeForElements(
+            Project, CreateProjectSettings(), new CodeGenerationRunOptions
+            {
+                Elements = elements.Select(name => ObjectFinder.Self.GetElementSave(name)!).ToList(),
+                Gate = element => { gated.Add(element.Name); return element.Name != "Bad"; }
+            });
+
+        gated.ShouldBe(new[] { "Title", "Good", "Bad" }, ignoreOrder: true);
+        GeneratedFiles().ShouldBe(new[] { "GoodRuntime.Generated.cs", "TitleRuntime.Generated.cs" });
+        result.GeneratedCount.ShouldBe(1);
+        result.BlockedCount.ShouldBe(1);
+    }
+
+    [Fact]
+    public void GenerateCodeForElements_WhenAMissingReferenceIsNeverGenerate_LeavesItOut()
+    {
+        AddTitleReferencing("Good", "Off");
+        SetBehavior("Off", GenerationBehavior.NeverGenerate);
+        List<string> gated = new List<string>();
+
+        CreateService().GenerateCodeForElements(Project, CreateProjectSettings(), new CodeGenerationRunOptions
+        {
+            Elements = new[] { ObjectFinder.Self.GetElementSave("Title")! },
+            Gate = element => { gated.Add(element.Name); return true; }
+        });
+
+        gated.ShouldBe(new[] { "Title", "Good" });
+        GeneratedFiles().ShouldBe(new[] { "GoodRuntime.Generated.cs", "TitleRuntime.Generated.cs" });
+    }
+
+    private void AddTitleReferencing(params string[] components)
+    {
+        ObjectFinder.Self.GumProjectSave = Project;
+        ScreenSave title = AddScreen("Title");
+        foreach (string component in components)
+        {
+            AddComponent(component);
+            title.Instances.Add(new InstanceSave { Name = component + "1", BaseType = component, ParentContainer = title });
+        }
+    }
+
+    private string[] GeneratedFiles() => Directory.GetFiles(_tempDirectory, "*.Generated.cs", SearchOption.AllDirectories)
+        .Select(path => Path.GetFileName(path)).OrderBy(name => name, StringComparer.Ordinal).ToArray();
 
     private class RecordingCodeGenLogger : ICodeGenLogger
     {

@@ -7,17 +7,19 @@ namespace Gum.ProjectServices.CodeGeneration;
 
 /// <summary>
 /// gumcli's side of generating one element: every message goes to the logger, nothing is asked, and a file that
-/// cannot be written is reported by the writer. Element errors are checked before this, by the run's gate.
+/// cannot be written is reported by the writer. Element errors are the run's gate to find and report.
 /// </summary>
 internal class LoggingElementCodeFileHost : IElementCodeFileHost
 {
     private readonly ICodeGenLogger _logger;
     private readonly ICodeFileWriter _fileWriter;
+    private readonly ElementRunGate? _gate;
 
-    public LoggingElementCodeFileHost(ICodeGenLogger logger, ICodeFileWriter fileWriter)
+    public LoggingElementCodeFileHost(ICodeGenLogger logger, ICodeFileWriter fileWriter, ElementRunGate? gate = null)
     {
         _logger = logger;
         _fileWriter = fileWriter;
+        _gate = gate;
     }
 
     public IElementCodeFileHost MissingElementHost => this;
@@ -26,7 +28,7 @@ internal class LoggingElementCodeFileHost : IElementCodeFileHost
         ? "Code project root must be specified before generating code"
         : $"Generated file name could not be determined for \"{element.Name}\"");
 
-    public bool CanGenerate(ElementSave element, CodeOutputProjectSettings projectSettings) => true;
+    public bool CanGenerate(ElementSave element, CodeOutputProjectSettings projectSettings) => _gate?.Passes(element) ?? true;
 
     public bool ShouldGenerateMissing(IReadOnlyList<ElementSave> missing)
     {
