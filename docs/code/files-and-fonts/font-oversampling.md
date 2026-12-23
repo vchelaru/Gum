@@ -51,9 +51,7 @@ After that it runs on its own. Each frame, every text you can see checks the zoo
 **As of January 2027:** oversampling waits for the zoom to stop changing before it builds a font. Before this, it built a new font on every frame of a zoom. Available in January 2027, or now if building Gum from source.
 {% endhint %}
 
-An oversampled font has its own texture, which is freed when no text uses the font any more. A text that was removed or hidden, or whose parent was, gives up its font after about a second. When it is shown again, Gum builds the font again before drawing it. A font another text still uses is kept, so two screens that show the same text at the same zoom build it once.
-
-Text in different fonts or sizes draws from different textures while it is oversampled, which can add draw calls. The [Batch Key Grouped Orderer](../performance-and-optimization/batchkeygroupedorderer.md) groups draws by texture.
+The oversampled fonts of one zoom level share a texture, apart from the game's other fonts. The texture is freed when no text uses any of its fonts any more, so zooming back to an earlier level builds its fonts again. A text that was removed or hidden, or whose parent was, gives up its font after about a second. When it is shown again, Gum builds the font again before drawing it. A font another text still uses is kept, so two screens that show the same text at the same zoom build it once.
 
 {% hint style="info" %}
 **As of January 2027:** Gum frees the fonts of removed and hidden text. Available in January 2027, or now if building Gum from source.

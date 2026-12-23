@@ -56,7 +56,7 @@ This same flag also reduces general layout call counts. See [Measuring Layout Ca
 
 ## Atlas Memory Cost
 
-On MonoGame, KNI, and FNA, KernSmith packs every `(font, size, style, outline, smoothing)` combination into one shared atlas. Its first page grows up to 4096x4096, then more 4096x4096 pages are added. Glyphs stay in the atlas until the game exits, including glyphs of fonts no text uses anymore. Fonts built for a zoom level by [font oversampling](font-oversampling.md) are the exception: each has its own texture, which is freed when no text uses it.
+On MonoGame, KNI, and FNA, KernSmith packs every `(font, size, style, outline, smoothing)` combination into one shared atlas. Its first page grows up to 4096x4096, then more 4096x4096 pages are added. Glyphs stay in the atlas until the game exits, including glyphs of fonts no text uses anymore. Fonts built for a zoom level by [font oversampling](font-oversampling.md) are the exception: each zoom level has its own atlas, which is freed when no text uses any of its fonts.
 
 {% hint style="info" %}
 The shared atlas is available in January 2027, or now if building Gum from source.
