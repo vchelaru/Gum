@@ -36,11 +36,9 @@ public static class SiblingDependentReferences
     /// </summary>
     /// <param name="element">The element whose instances changed places.</param>
     /// <param name="liveRoot">The element's displayed tree, or null to read the saved data.</param>
-    /// <param name="movedInstance">The instances that changed places. Only their lines derive again, and one that left the
-    /// ancestor its line reads loses the value that line wrote. Null derives every instance and removes nothing.</param>
-    public static void Apply(ElementSave element, GraphicalUiElement? liveRoot, Func<InstanceSave, bool>? movedInstance = null) =>
-        Apply(element, liveRoot, derivesInstance: movedInstance, leftInstance: movedInstance ?? (_ => false), skipsInherited: false);
-
+    /// <param name="derivesInstance">The instances whose lines derive again; null for all.</param>
+    /// <param name="leftInstance">The instances that lose what their lines wrote when they have no such ancestor anymore.</param>
+    /// <param name="skipsInherited">Whether a value the element already inherits is not stored.</param>
     private static void Apply(ElementSave element, GraphicalUiElement? liveRoot, Func<InstanceSave, bool>? derivesInstance,
         Func<InstanceSave, bool> leftInstance, bool skipsInherited)
     {
@@ -67,7 +65,7 @@ public static class SiblingDependentReferences
     }
 
     /// <summary>
-    /// The whole reaction to instances of <paramref name="element"/> having changed places: <see cref="Apply(ElementSave, GraphicalUiElement?, Func{InstanceSave, bool}?)"/>
+    /// The whole reaction to instances of <paramref name="element"/> having changed places: <see cref="Apply"/>
     /// on it, then on every element that inherits from it, bases first, and everything that reads a value this changed.
     /// An inheriting element derives again only the instances whose place there changed, so a value it stores for an
     /// instance that stayed where it was is kept, and it stores nothing it already inherits.
@@ -76,15 +74,17 @@ public static class SiblingDependentReferences
     /// <param name="beforeEdit">An element as it was before the edit, or null when it was not changed by it.</param>
     /// <param name="cascade">Re-applies what reads the changed values.</param>
     /// <param name="liveRootFor">An element's displayed tree, or null when nothing is displayed.</param>
+    /// <param name="onlyMovedInstances">Whether <paramref name="element"/> too derives only the instances whose place changed,
+    /// so a value written past its line on another instance is kept. It needs a <paramref name="beforeEdit"/> of the element.</param>
     /// <returns>The elements whose values changed, which the caller saves.</returns>
     public static IReadOnlyCollection<ElementSave> ApplyWithInheritingElements(ElementSave element, Func<ElementSave, ElementSave?> beforeEdit,
-        IVariableReferenceCascade cascade, Func<ElementSave, GraphicalUiElement?> liveRootFor)
+        IVariableReferenceCascade cascade, Func<ElementSave, GraphicalUiElement?> liveRootFor, bool onlyMovedInstances = false)
     {
         HashSet<ElementSave> changedElements = new HashSet<ElementSave>();
         HashSet<string> changedNames = new HashSet<string>();
         foreach (ElementSave target in GetInheritingElements(element).Prepend(element))
         {
-            ApplyToMoved(target, target != element, beforeEdit, cascade, liveRootFor, changedNames, changedElements);
+            ApplyToMoved(target, target != element, onlyMovedInstances || target != element, beforeEdit, cascade, liveRootFor, changedNames, changedElements);
         }
         return changedElements;
     }
@@ -99,7 +99,7 @@ public static class SiblingDependentReferences
             : ObjectFinder.Self.GetElementsInheritingFrom(element).OrderBy(item => ObjectFinder.Self.GetBaseElements(item).Count).ToList();
 
     // changedNames holds what changed in the elements the target inherits from, and gets what changes here.
-    private static void ApplyToMoved(ElementSave target, bool isInheriting, Func<ElementSave, ElementSave?> beforeEdit,
+    private static void ApplyToMoved(ElementSave target, bool isInheriting, bool onlyMovedInstances, Func<ElementSave, ElementSave?> beforeEdit,
         IVariableReferenceCascade cascade, Func<ElementSave, GraphicalUiElement?> liveRootFor, HashSet<string> changedNames,
         HashSet<ElementSave> changedElements)
     {
@@ -109,15 +109,17 @@ public static class SiblingDependentReferences
         }
 
         ElementSave? before = beforeEdit(target);
-        if (isInheriting && StoresNothingForInstances(target) && (before == null || StoresNothingForInstances(before)) && HasInstancesOfBase(target))
+        if (isInheriting && FollowsBase(target) && (before == null || StoresNothingForInstances(before)))
         {
             return;
         }
 
-        Dictionary<string, (string Parent, int Index)> placesBefore = GetPlacesByName(target, beforeEdit);
-        Dictionary<string, (string Parent, int Index)> placesNow = GetPlacesByName(target, _ => null);
+        Dictionary<string, (string Parent, int Index)> placesBefore = GetPlaces(target, beforeEdit);
+        Dictionary<string, (string Parent, int Index)> placesNow = GetPlaces(target, _ => null);
+        // One replaced by an instance of another type is new: it holds nothing its own lines derived.
         HashSet<string> moved = placesNow
-            .Where(place => !placesBefore.TryGetValue(place.Key, out (string Parent, int Index) old) || old != place.Value)
+            .Where(place => !placesBefore.TryGetValue(place.Key, out (string Parent, int Index) old) || old != place.Value
+                || (before?.GetInstance(place.Key) is { } instanceBefore && instanceBefore.BaseType != target.GetInstance(place.Key)?.BaseType))
             .Select(place => place.Key).ToHashSet();
         List<InstanceSave> removed = before?.Instances.Where(instance => target.GetInstance(instance.Name) == null).ToList()
             ?? new List<InstanceSave>();
@@ -133,17 +135,17 @@ public static class SiblingDependentReferences
             }
         }
 
-        if (!isInheriting)
+        if (!onlyMovedInstances)
         {
             Apply(target, liveRootFor(target), derivesInstance: null, instance => moved.Contains(instance.Name), skipsInherited: false);
         }
         else if (moved.Count > 0 || removed.Count > 0)
         {
-            if (before?.DefaultState is { } defaultBefore)
+            if (isInheriting && before?.DefaultState is { } defaultBefore)
             {
                 RestoreInstancesInPlace(target, defaultState, defaultBefore, moved);
             }
-            Apply(target, liveRootFor(target), instance => moved.Contains(instance.Name), instance => moved.Contains(instance.Name), skipsInherited: true);
+            Apply(target, liveRootFor(target), instance => moved.Contains(instance.Name), instance => moved.Contains(instance.Name), skipsInherited: isInheriting);
         }
 
         HashSet<string> changedHere = cascade.GetChangedNames(defaultState, valuesBefore[defaultState], Enumerable.Empty<string>());
@@ -169,11 +171,35 @@ public static class SiblingDependentReferences
         }
     }
 
+    /// <summary>
+    /// Copies of <paramref name="element"/> and the elements that inherit from it, for a caller with no undo baseline to
+    /// pass as <c>beforeEdit</c>. An element that only follows its base has none, because nothing is derived in it.
+    /// </summary>
+    public static IReadOnlyDictionary<ElementSave, ElementSave> CopyBeforeEdit(ElementSave element) =>
+        GetInheritingElements(element).Where(item => !FollowsBase(item)).Prepend(element).ToDictionary(item => item, CopyPlaces);
+
+    // What the places and the values of the lines are read from. ElementSave.Clone round trips through XML.
+    private static ElementSave CopyPlaces(ElementSave element)
+    {
+        ComponentSave copy = new ComponentSave { Name = element.Name, BaseType = element.BaseType };
+        copy.States.AddRange(element.States.Select(state => state.Clone()));
+        copy.Categories.AddRange(element.Categories.Select(category => category.Clone()));
+        copy.Instances.AddRange(element.Instances.Select(instance =>
+            new InstanceSave { Name = instance.Name, BaseType = instance.BaseType, ParentContainer = copy }));
+        foreach (StateSave state in copy.AllStates)
+        {
+            state.ParentContainer = copy;
+        }
+        return copy;
+    }
+
+    // Every place is then the base's, which is already done, so there is nothing to derive.
+    private static bool FollowsBase(ElementSave element) => StoresNothingForInstances(element) && HasInstancesOfBase(element);
+
     private static bool StoresNothingForInstances(ElementSave element) =>
         element.AllStates.All(state => state.VariableLists.Count == 0 &&
             state.Variables.All(variable => variable.Value == null || string.IsNullOrEmpty(variable.SourceObject)));
 
-    // Every place is then the base's, which is already done, so there is nothing to derive.
     private static bool HasInstancesOfBase(ElementSave element) =>
         ObjectFinder.Self.GetElementSave(element.BaseType) is { } baseElement &&
         element.Instances.Select(instance => instance.Name).SequenceEqual(baseElement.Instances.Select(instance => instance.Name));
@@ -204,15 +230,9 @@ public static class SiblingDependentReferences
         state.Variables.Count == values.Count &&
         state.Variables.All(variable => values.TryGetValue(variable.Name, out object? value) && Equals(value, variable.Value));
 
-    /// <summary>
-    /// Each instance's parents and position among the children of its parent, to compare before and after an edit.
-    /// Empty when nothing in <paramref name="element"/> depends on a place.
-    /// </summary>
-    public static Dictionary<InstanceSave, (string Parent, int Index)> GetPlaces(ElementSave element) =>
-        GetPlacesByName(element, _ => null).ToDictionary(place => element.GetInstance(place.Key)!, place => place.Value);
-
-    // Parent is the path of parents up to the element, so moving a container moves what is inside it.
-    private static Dictionary<string, (string Parent, int Index)> GetPlacesByName(ElementSave element, Func<ElementSave, ElementSave?> beforeEdit)
+    // Each instance's parents and position among the children of its parent, empty when nothing in element depends on a
+    // place. Parent is the path of parents up to the element, so moving a container moves what is inside it.
+    private static Dictionary<string, (string Parent, int Index)> GetPlaces(ElementSave element, Func<ElementSave, ElementSave?> beforeEdit)
     {
         Dictionary<string, (string Parent, int Index)> places = new Dictionary<string, (string Parent, int Index)>();
         ElementSave shown = beforeEdit(element) ?? element;
