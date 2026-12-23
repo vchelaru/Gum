@@ -264,6 +264,36 @@ public class ListBoxRefillTests : BaseTestClass
         return log.ToString();
     }
 
+    [Fact]
+    public void Append_ShouldMatchAForcedLayout_WhenTheStackAndARowAreClones()
+    {
+        ContainerRuntime source = CreateStack(new ContainerRuntime());
+        for (int i = 0; i < 5; i++)
+        {
+            source.AddChild(new ContainerRuntime { Width = 20, Height = 10 + i });
+        }
+        GraphicalUiElement stack = source.Clone();
+        source.Parent!.AddChild(stack);
+        stack.AddChild(new ContainerRuntime { Width = 20, Height = 7 });
+        for (int i = 0; i < 3; i++)
+        {
+            stack.AddChild(source.Children![i + 1].Clone());
+            stack.AddChild(new ContainerRuntime { Width = 20, Height = 3 });
+        }
+
+        StringBuilder appended = new StringBuilder();
+        Describe(stack, appended);
+        GraphicalUiElement.SkipRepeatedChildLayouts = false;
+        stack.UpdateLayout();
+        GraphicalUiElement.SkipRepeatedChildLayouts = true;
+        StringBuilder forced = new StringBuilder();
+        Describe(stack, forced);
+
+        stack.Children!.Count.ShouldBe(7);
+        appended.ToString().ShouldBe(forced.ToString());
+        source.Children![4].AbsoluteTop.ShouldBe(source.AbsoluteTop + 10 + 11 + 12 + 13);
+    }
+
     private static string AppendAfterEdit(StackEdit edit, bool fromHandler, bool skip, out bool wasEdited)
     {
         GraphicalUiElement.SkipUnchangedChildrenOnAppend = skip;

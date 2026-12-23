@@ -1,3 +1,5 @@
+using Gum.DataTypes.Variables;
+
 namespace Gum.ProjectServices.Editing;
 
 /// <summary>
@@ -8,7 +10,7 @@ public static class TypeZeroValue
 {
     public static object? For(string? type)
     {
-        switch (type)
+        switch (VariableSave.GetSimpleTypeName(type))
         {
             case "float": return 0f;
             case "double": return 0.0;

@@ -345,13 +345,19 @@ public class VariableSave
     }
 
     /// <summary>
+    /// The name Gum writes for <paramref name="type"/>. Older tools stored a double as <c>System.Double</c>, which means
+    /// the same as <c>double</c>. Any other name is returned as it is.
+    /// </summary>
+    public static string? GetSimpleTypeName(string? type) => type == "System.Double" ? "double" : type;
+
+    /// <summary>
     /// Whether <paramref name="type"/> names a value type that cannot hold null: a primitive such as float or bool, or
     /// an enum, recognized when <paramref name="knownValue"/> is a value of that enum. A null written to such a variable
     /// means "inherit". Returns false for nullable, string, state and unrecognized types.
     /// </summary>
     public static bool IsNonNullableValueType(string? type, object? knownValue)
     {
-        switch (type)
+        switch (GetSimpleTypeName(type))
         {
             case "float":
             case "int":
