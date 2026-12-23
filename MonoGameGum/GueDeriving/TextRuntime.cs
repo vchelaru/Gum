@@ -1222,6 +1222,9 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     /// <returns>True if the font was regenerated.</returns>
     internal bool UpdateAutomaticFontOversampling(float effectiveZoom)
     {
+#if XNALIKE
+        ContainedText.IsWaitingForZoomToSettle = false;
+#endif
         if (!CanOversample)
         {
             // Issue #4330 (manual-test finding): oversampling is meant to be a live toggle, not a
@@ -1260,6 +1263,9 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         _lastAutomaticOversamplingZoom = effectiveZoom;
         if (!_isFontChangeRebuildPending && now - _automaticOversamplingZoomChangedAt < OversamplingSettleDelay)
         {
+#if XNALIKE
+            ContainedText.IsWaitingForZoomToSettle = true;
+#endif
             return false;
         }
         _isFontChangeRebuildPending = false;

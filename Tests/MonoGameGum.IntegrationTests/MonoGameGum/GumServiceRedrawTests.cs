@@ -8,6 +8,7 @@ using Gum.Wireframe;
 using Microsoft.Xna.Framework;
 using MonoGameGum.TestsCommon;
 using RenderingLibrary.Graphics;
+using RenderingLibrary.Graphics.Fonts;
 using Shouldly;
 using System;
 
@@ -735,6 +736,51 @@ public class GumServiceRedrawTests : BaseTestClass
         finally
         {
             Text.Customizations.Remove("Redraw9130Alloc");
+        }
+    }
+
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeTrue_UntilASettledZoomHasItsFont()
+    {
+        Func<DateTime> savedClock = TextRuntime.OversamplingClock;
+        IInMemoryFontCreator? savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
+        DateTime now = new(2026, 1, 1);
+        try
+        {
+            TextRuntime.OversamplingClock = () => now;
+            TextRuntime.UseFontOversampling = true;
+            using RedrawGame game = new RedrawGame(serviceCount: 1);
+            game.RunOneFrame();
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = new KernSmith.Gum.KernSmithFontCreator(game.GraphicsDevice);
+            RenderingLibrary.IGumService.Default = game.A;
+            TextRuntime text = new() { Font = "Arial", FontSize = 20, Text = "abc" };
+            game.A.Root.Children.Add(text);
+            game.Settle(game.A);
+            Text renderable = (Text)text.RenderableComponent;
+
+            game.A.SystemManagers.Renderer.Camera.Zoom = 2;
+            // A game that draws on demand, at 100 ms a frame.
+            int draws = 0;
+            for (int frame = 0; frame < 20; frame++)
+            {
+                if (game.A.IsRedrawNeeded)
+                {
+                    game.A.Draw();
+                    draws++;
+                }
+                now = now.AddMilliseconds(100);
+            }
+
+            renderable.OversampleCompensationScale.ShouldBe(0.5f);
+            // The zoom, two waiting frames, the rebuild and the frame that sees the new font.
+            draws.ShouldBeLessThanOrEqualTo(5);
+            game.A.IsRedrawNeeded.ShouldBeFalse();
+        }
+        finally
+        {
+            TextRuntime.OversamplingClock = savedClock;
+            TextRuntime.UseFontOversamplingFromCode = null;
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = savedCreator;
         }
     }
 

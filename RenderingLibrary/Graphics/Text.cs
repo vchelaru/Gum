@@ -266,6 +266,12 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     /// </summary>
     internal bool HasNewFontRuns;
 
+    /// <summary>
+    /// Whether the owning <c>TextRuntime</c> waits for the zoom to hold still before it makes the oversampled font. It
+    /// is only checked while drawing, so a game that draws on demand has to keep drawing until then.
+    /// </summary>
+    internal bool IsWaitingForZoomToSettle;
+
     Action? _layoutInputChanged;
     Action? ILayoutInputRenderable.LayoutInputChanged { get => _layoutInputChanged; set => _layoutInputChanged = value; }
 
@@ -351,8 +357,6 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
         public float Scale;
         public BitmapFont? DrawnFont;
         public float DrawnScale;
-        // The text's LetterSpacing in units of DrawnFont.
-        public float DrawnLetterSpacing;
 
         // How far below the top of the normal font's row DrawnFont starts, so both have the same baseline. The small
         // bias keeps float error from rounding a row exactly between two pixels differently in plain and styled text.
@@ -1653,10 +1657,16 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
             }
             else
             {
-                BitmapFont.GetRotatedAxes(absoluteRotation, out _, out Vector2 yAxis);
-                ResolveRunFont(null, fontToUse, out RunFont font);
-                var absoluteLeft = mTempForRendering.GetAbsoluteLeft() + font.DrawnTop * yAxis.X;
-                var absoluteTop = mTempForRendering.GetAbsoluteTop() + font.DrawnTop * yAxis.Y;
+                var absoluteLeft = mTempForRendering.GetAbsoluteLeft();
+                var absoluteTop = mTempForRendering.GetAbsoluteTop();
+                bool snapsBaseline = IsPlacedAsNormalFont;
+                if (snapsBaseline)
+                {
+                    BitmapFont.GetRotatedAxes(absoluteRotation, out _, out Vector2 yAxis);
+                    ResolveRunFont(null, fontToUse, out RunFont font);
+                    absoluteLeft += font.DrawnTop * yAxis.X;
+                    absoluteTop += font.DrawnTop * yAxis.Y;
+                }
 
                 var sourceRectangle = new Rectangle(0, 0, 32, 32);
 
@@ -1680,7 +1690,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                         // stays proportional when the text is scaled.
                         // The shadow's lines get their own visible range from where the shadow draws, so a
                         // shadow line shows whenever it is inside the clip, whether or not its line is.
-                        Vector2 shadowOffset = GetDropshadowOffset(absoluteRotation, font.Scale);
+                        Vector2 shadowOffset = GetDropshadowOffset(absoluteRotation, MeasurementFontScale);
                         float shadowTop = absoluteTop + shadowOffset.Y;
                         GetVisibleLineRange(fontToUse.ShadowFont, shadowTop, visibleSpan, out int firstShadowLine, out int endShadowLine);
                         fontToUse.ShadowFont.DrawTextLineRange(firstShadowLine, endShadowLine, WrappedText,
@@ -1692,7 +1702,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                             absoluteRotation,
                             EffectiveFontScale, EffectiveFontScale, maxLettersToShow,
                             OverrideTextRenderingPositionMode, DrawLineHeightMultiplier,
-                            shiftForOutline: true, OverlapDirection, DrawnLetterSpacing, IsPlacedAsNormalFont);
+                            shiftForOutline: true, OverlapDirection, DrawnLetterSpacing, snapsBaseline);
                     }
 
                     GetVisibleLineRange(fontToUse, absoluteTop, visibleSpan, out int firstLine, out int endLine);
@@ -1705,7 +1715,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                         absoluteRotation,
                         EffectiveFontScale, EffectiveFontScale, maxLettersToShow,
                         OverrideTextRenderingPositionMode, DrawLineHeightMultiplier,
-                        shiftForOutline: true, OverlapDirection, DrawnLetterSpacing, IsPlacedAsNormalFont);
+                        shiftForOutline: true, OverlapDirection, DrawnLetterSpacing, snapsBaseline);
                 }
             }
 
@@ -1817,6 +1827,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
         Vector2 startOfLine = new Vector2(tempForRendering.GetAbsoluteLeft(), tempForRendering.GetAbsoluteTop());
         ResolveRunFont(null, fontToUse, out RunFont baseRun);
         bool snapsBaseline = IsPlacedAsNormalFont;
+        float letterSpacing = DrawnLetterSpacing;
         var lettersLeft = maxLettersToShow;
         for (int i = 0; i < WrappedText.Count; i++)
         {
@@ -1901,13 +1912,17 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                     ResolveRunFont(substring.Variables, fontToUse, out RunFont run);
                     BitmapFont effectiveFont = run.DrawnFont!;
                     float fontScale = run.DrawnScale;
+                    if (snapsBaseline)
+                    {
+                        letterSpacing = GetDrawnLetterSpacing(run);
+                    }
                     startOfRun += GetKerningAcrossRunBoundary(previousSubstring, previousFont, previousScale, substring, effectiveFont, fontScale) * xAxis;
                     // The first letter of a run after an earlier letter on the line is spaced at this run's scale,
                     // matching SumStyledRunWidths.
                     bool runHasLetter = ContainsLetter(substring.Substring);
                     if (runHasLetter && lineHasEarlierLetter)
                     {
-                        startOfRun += run.DrawnLetterSpacing * fontScale * xAxis;
+                        startOfRun += letterSpacing * fontScale * xAxis;
                     }
                     lineHasEarlierLetter |= runHasLetter;
                     previousSubstring = substring;
@@ -2036,22 +2051,26 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                     var baselineDifference = maxBaseline - (run.Scale * run.Font!.BaselineY);
                     // The baseline shift and the letter offsets are in the text's own space, so they turn with it.
                     Vector2 runPosition = startOfRun + (baselineDifference * yAxis) + (xOffset * xAxis) + (yOffset * yAxis);
-                    if (run.DrawnTop != 0)
-                    {
-                        // Inside the letter's own cell, so a [Custom] scale and turn apply to it.
-                        BitmapFont.GetRotatedAxes(rotation + rotationOffset, out _, out Vector2 letterYAxis);
-                        runPosition += run.DrawnTop * scaleY * letterYAxis;
-                    }
-
-                    // The line widths are in units of the base text's drawn font. A run no larger font could be made
-                    // for draws from another size, so its line's start is worked out here.
                     HorizontalAlignment runAlignment = HorizontalAlignment;
-                    float baseDrawnRatio = baseRun.DrawnScale * run.Scale;
-                    if (runAlignment != HorizontalAlignment.Left && System.Math.Abs(baseDrawnRatio - fontScale * baseRun.Scale) > baseDrawnRatio * 1e-3f)
+                    if (snapsBaseline)
                     {
-                        float lineStart = baseDrawnRatio / baseRun.Scale * scaleX * (requiredWidth - individualLineWidth[0]);
-                        runPosition += (runAlignment == HorizontalAlignment.Center ? lineStart / 2 : lineStart) * xAxis;
-                        runAlignment = HorizontalAlignment.Left;
+                        float drawnTop = run.DrawnTop;
+                        if (drawnTop != 0)
+                        {
+                            // Inside the letter's own cell, so a [Custom] scale and turn apply to it.
+                            BitmapFont.GetRotatedAxes(rotation + rotationOffset, out _, out Vector2 letterYAxis);
+                            runPosition += drawnTop * scaleY * letterYAxis;
+                        }
+
+                        // The line widths are in units of the base text's drawn font. A run no larger font could be made
+                        // for draws from another size, so its line's start is worked out here.
+                        float baseDrawnRatio = baseRun.DrawnScale * run.Scale;
+                        if (runAlignment != HorizontalAlignment.Left && System.Math.Abs(baseDrawnRatio - fontScale * baseRun.Scale) > baseDrawnRatio * 1e-3f)
+                        {
+                            float lineStart = baseDrawnRatio / baseRun.Scale * scaleX * (requiredWidth - individualLineWidth[0]);
+                            runPosition += (runAlignment == HorizontalAlignment.Center ? lineStart / 2 : lineStart) * xAxis;
+                            runAlignment = HorizontalAlignment.Left;
+                        }
                     }
 
                     // Issue #3528: gate on the per-run resolved font's own ShadowFont, not the whole-Text
@@ -2080,7 +2099,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                             lineHeightMultiplier: LineHeightMultiplier,
                             shiftForOutline: substringIndex == 0,
                             overlapDirection: OverlapDirection,
-                            letterSpacing: run.DrawnLetterSpacing,
+                            letterSpacing: letterSpacing,
                             snapsBaseline);
                     }
 
@@ -2100,7 +2119,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                         lineHeightMultiplier: LineHeightMultiplier,
                         shiftForOutline:substringIndex == 0,
                         overlapDirection: OverlapDirection,
-                        letterSpacing: run.DrawnLetterSpacing,
+                        letterSpacing: letterSpacing,
                         snapsBaseline);
 
                     if (lettersLeft != null)
@@ -2127,10 +2146,9 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     /// </summary>
     public float ComputeStyledLineHeight(BitmapFont fontToUse, List<StyledSubstring> substrings, out float maxBaseline)
     {
-        ResolveRunFont(null, fontToUse, out RunFont baseRun);
         float tallestSizeRunHeight = 0;
 
-        maxBaseline = baseRun.Scale * baseRun.Font!.BaselineY;
+        maxBaseline = MeasurementFontScale * (IsPlacedAsNormalFont ? mMeasurementFont! : fontToUse).BaselineY;
 
         foreach (var substring in substrings)
         {
@@ -2160,37 +2178,45 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     {
         // Oversampling's compensation belongs to the larger font, so the normal font's scale leaves it out (#7282).
         bool isNormalFont = forMeasurement ? mMeasurementFont != null : IsPlacedAsNormalFont;
+        BitmapFont? font = isNormalFont ? mMeasurementFont : baseFont;
+        BitmapFont? drawnFont = baseFont;
+        float scale = isNormalFont ? NominalFontScale : EffectiveFontScale;
         float drawnRatio = isNormalFont ? mOversampleCompensationScale : 1;
-        run = new RunFont
-        {
-            Font = isNormalFont ? mMeasurementFont : baseFont,
-            Scale = isNormalFont ? NominalFontScale : EffectiveFontScale,
-            DrawnFont = baseFont,
-        };
         bool isSizeRun = false;
-        for (int variableIndex = 0; variableIndex < (variables?.Count ?? 0); variableIndex++)
+        int variableCount = variables == null ? 0 : variables.Count;
+        for (int variableIndex = 0; variableIndex < variableCount; variableIndex++)
         {
             var variable = variables![variableIndex];
             if (variable.VariableName == nameof(FontScale))
             {
-                run.Scale = isNormalFont
+                scale = isNormalFont
                     ? (float)variable.Value * SystemManagers.GlobalFontScale
                     : ComposeFontScale((float)variable.Value);
                 isSizeRun = true;
             }
             else if (variable.VariableName == nameof(BitmapFont))
             {
-                run.Font = (BitmapFont?)variable.Value ?? baseFont;
-                BitmapFont? oversampledFont = isNormalFont ? variable.OversampledFont as BitmapFont : null;
-                run.DrawnFont = oversampledFont ?? run.Font;
-                drawnRatio = oversampledFont != null ? variable.OversampledFontScale : 1;
+                font = (BitmapFont?)variable.Value ?? baseFont;
+                drawnFont = font;
+                drawnRatio = 1;
+                if (isNormalFont && variable.OversampledFont is BitmapFont oversampledFont)
+                {
+                    drawnFont = oversampledFont;
+                    drawnRatio = variable.OversampledFontScale;
+                }
                 isSizeRun = true;
             }
         }
-        run.DrawnScale = run.Scale * drawnRatio;
-        run.DrawnLetterSpacing = isNormalFont ? _letterSpacing / drawnRatio : DrawnLetterSpacing;
+        run.Font = font;
+        run.Scale = scale;
+        run.DrawnFont = drawnFont;
+        run.DrawnScale = scale * drawnRatio;
         return isSizeRun;
     }
+
+    // The text's LetterSpacing in units of the font an oversampled run draws from.
+    private float GetDrawnLetterSpacing(in RunFont run) =>
+        _letterSpacing == 0 || run.DrawnScale <= 0 ? 0 : _letterSpacing * run.Scale / run.DrawnScale;
 
     /// <summary>
     /// The kerning pair between the last letter of <paramref name="previous"/> and the first of <paramref name="run"/>,
@@ -2675,6 +2701,8 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     {
         maxRunHeightScale = 0;
         float lineWidthAtScale = 0;
+        float letterSpacing = forMeasurement ? _letterSpacing : DrawnLetterSpacing;
+        bool isOversampledDraw = !forMeasurement && IsPlacedAsNormalFont;
         bool hasEarlierLetter = false;
         StyledSubstring? previousSubstring = null;
         BitmapFont? previousFont = null;
@@ -2686,7 +2714,10 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
             // runFont is null when no font is loaded yet (see MeasureString); that run then measures as 0.
             BitmapFont? runFont = forMeasurement ? run.Font : run.DrawnFont;
             float runScale = forMeasurement ? run.Scale : run.DrawnScale;
-            float letterSpacing = forMeasurement ? _letterSpacing : run.DrawnLetterSpacing;
+            if (isOversampledDraw)
+            {
+                letterSpacing = GetDrawnLetterSpacing(run);
+            }
             float runHeightScale = 0;
             if (isSizeRun)
             {
@@ -2867,6 +2898,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
         newInstance.mNeedsBitmapFontRefresh = true;
         // These call back into the source's runtime; the clone's runtime wires its own.
         newInstance.OnPreRender = null;
+        newInstance.IsWaitingForZoomToSettle = false;
         newInstance.OnGlyphGrowthCheck = null;
         newInstance._layoutInputChanged = null;
         newInstance.UpdatePreRenderDimensions();

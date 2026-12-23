@@ -194,6 +194,10 @@ public partial class Renderer
                 hash = Mix(hash, text.DropshadowColor);
                 hash = Mix(Mix(hash, text.DropshadowOffsetX), text.DropshadowOffsetY);
                 hash = MixInlineVariables(hash, text.InlineVariables);
+                if (text.IsWaitingForZoomToSettle)
+                {
+                    hash = Mix(hash, ++_unknownRenderableCounter);
+                }
                 hash = Mix(hash, text.RenderBoundary);
                 break;
             case NineSlice nineSlice:

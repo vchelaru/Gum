@@ -1161,6 +1161,8 @@ public class BitmapFont : IDisposable
         bool glyphsAtOneScreenPixelPerSourcePixel =
             System.Math.Abs(zoom * scaleX - 1) < 1e-4f && System.Math.Abs(zoom * scaleY - 1) < 1e-4f;
 
+        snapsBaseline &= glyphsAtOneScreenPixelPerSourcePixel;
+
         if (!isFreeFloating)
         {
             // Any other scale up/down uses free floating
@@ -1320,7 +1322,7 @@ public class BitmapFont : IDisposable
                         float glyphBottom = destRect.Y + destRect.Height;
 
                         destRect.X = (xOffsetAsScreenPixels + MathFunctions.RoundToInt(glyphX * zoom)) / zoom;
-                        if (snapsBaseline && glyphsAtOneScreenPixelPerSourcePixel)
+                        if (snapsBaseline)
                         {
                             float baseline = lineNumber * EffectiveLineHeight(scaleY, lineHeightMultiplier) + BaselineY * scaleY;
                             destRect.Y = (GetBaselineRow(drawnYOffset + baseline, zoom)
