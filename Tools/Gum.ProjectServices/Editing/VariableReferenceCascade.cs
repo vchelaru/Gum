@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Expressions;
 using Gum.Managers;
 using Gum.Undo;
 using Gum.Wireframe;
@@ -277,8 +278,7 @@ public class VariableReferenceCascade : IVariableReferenceCascade
                         object? value = state.Variables.FirstOrDefault(item => item.Name == instance.Name + "." + read)?.Value;
                         if (value != null)
                         {
-                            state.SetValue(prefix + left, value);
-                            didChange = true;
+                            didChange |= SetInstanceInternal(state, instance, element, rowOwner.Name + "." + left, value);
                         }
                     }
                 }
@@ -289,6 +289,23 @@ public class VariableReferenceCascade : IVariableReferenceCascade
             }
         }
         return changed;
+    }
+
+    // Stores value for name ("Box.Height") inside instance, as the type name has in the instance's type. A null value, or one
+    // that type can't hold, removes what was stored. Returns whether anything was written or removed.
+    private static bool SetInstanceInternal(StateSave state, InstanceSave instance, ElementSave instanceType, string name, object? value)
+    {
+        string? declaredType = ObjectFinder.Self.GetRootVariable(name, instanceType)?.Type;
+        object? cast = value == null
+            ? null
+            : EvaluatedSyntax.CastValue(value, ElementSaveExtensions.GetReferenceCastType(declaredType, name, instanceType));
+        string qualifiedName = instance.Name + "." + name;
+        if (cast == null)
+        {
+            return state.Variables.RemoveAll(item => item.Name == qualifiedName) > 0;
+        }
+        state.SetValue(qualifiedName, cast, declaredType);
+        return true;
     }
 
     // Rows whose right side is one of the element's own variables, which ApplyToInstanceInternals carries deeper.
@@ -674,17 +691,8 @@ public class VariableReferenceCascade : IVariableReferenceCascade
                                         // of instanceElement in container, and assign those.
                                         var qualifiedNameInInstanceElement = ownerOfVariableReferenceInstanceSave.Name + "." + leftSide;
 
-                                        var deepQualifiedName = instance.Name + "." + qualifiedNameInInstanceElement;
-
-                                        if (newValue == null)
-                                        {
-                                            didAssignDeepReference |= stateSave.Variables.RemoveAll(item => item.Name == deepQualifiedName) > 0;
-                                        }
-                                        else
-                                        {
-                                            stateSave.SetValue(deepQualifiedName, newValue);
-                                            didAssignDeepReference = true;
-                                        }
+                                        didAssignDeepReference |= SetInstanceInternal(stateSave, instance, instanceElement,
+                                            qualifiedNameInInstanceElement, newValue);
                                     }
                                 }
                             }

@@ -295,7 +295,7 @@ public class HotReloadMatchesRestartTests : BaseTestClass
         HotReloadResult result = Edit(Screens("BaseA"), Screens("BaseB"));
 
         ShouldHaveOneIssue(result, HotReloadIssueKind.ComponentBaseTypeChanged).ElementName.ShouldBe("MainScreen");
-        SweepWorld.Describe(_world.Screen).ShouldNotBe(_world.DescribeAFreshLoad(), "sanity: the oracle can tell");
+        SweepWorld.Describe(_world.Screen).ShouldBe(_world.DescribeAFreshLoad());
     }
 
     [Fact]
@@ -308,7 +308,7 @@ public class HotReloadMatchesRestartTests : BaseTestClass
     public void ScreenBaseAddedAndRemoved_AreListed()
     {
         ShouldHaveOneIssue(Edit(Screens(null), Screens("BaseA")), HotReloadIssueKind.ComponentBaseTypeChanged);
-        SweepWorld.Describe(_world.Screen).ShouldNotBe(_world.DescribeAFreshLoad(), "sanity: the oracle can tell");
+        SweepWorld.Describe(_world.Screen).ShouldBe(_world.DescribeAFreshLoad());
     }
 
     [Fact]
