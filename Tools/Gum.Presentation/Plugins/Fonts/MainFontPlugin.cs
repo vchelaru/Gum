@@ -43,7 +43,7 @@ public class MainFontPlugin : CorePriorityPlugin
 
     public override void StartUp()
     {
-        AddMenuEntry(new[] { "Content", "Clear Font Cache" }, HandleClearFontCache, ContextMenuIconKeys.ClearCache);
+        AddMenuEntry(new[] { "Content", "Clear Font Cache" }, async () => await HandleClearFontCache(), ContextMenuIconKeys.ClearCache);
         AddMenuEntry(new[] { "Content", "Re-create missing font files" }, async () => await HandleRefreshFontCache(forceRecreate: false), ContextMenuIconKeys.Regenerate);
         AddMenuEntry(new[] { "Content", "Force re-create all font files" }, async () => await HandleRefreshFontCache(forceRecreate: true), ContextMenuIconKeys.ForceRegenerate);
         AddMenuEntry(new[] { "Content", "View Font Cache" }, HandleViewFontCache, ContextMenuIconKeys.Fonts);
@@ -61,11 +61,11 @@ public class MainFontPlugin : CorePriorityPlugin
         _fontCacheLogic.ScheduleMissingFontCreationForLoadedProject();
     }
 
-    private void HandleClearFontCache()
+    private async Task HandleClearFontCache()
     {
         try
         {
-            _fontManager.DeleteFontCacheFolder();
+            await _fontManager.DeleteFontCacheFolderAfterRebuilds();
         }
         catch (Exception exception)
         {

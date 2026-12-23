@@ -3,6 +3,7 @@ using Gum.ViewModels;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
+using Gum.Diagnostics;
 using Gum.Input;
 using Gum.Managers;
 using Gum.ProjectServices.Editing;
@@ -722,6 +723,7 @@ public class VariableGridEntry
 
         if (_isVariable)
         {
+            StateBeforeEdit? beforeEdit = null;
             StoreLastOldValue(gumElementOrInstanceSaveAsObject, commitType, instanceSave, elementSave);
 
             // <None> is a reserved value for when we want to allow the user to reset a value through a
@@ -767,6 +769,10 @@ public class VariableGridEntry
             }
             else if (stateSave != null && elementSave != null)
             {
+                if (commitType == VariablePropertyCommitType.Full)
+                {
+                    beforeEdit = new StateBeforeEdit(stateSave, Name);
+                }
                 _stateVariableWriter.SetVariable(elementSave, stateSave, Name, newValue, instanceSave, ShaderBinding?.VariableType);
                 if (ShaderBinding != null)
                 {
@@ -782,7 +788,13 @@ public class VariableGridEntry
                 }
             }
 
-            return NotifyVariableLogic(gumElementOrInstanceSaveAsObject, commitType, trySave: commitType == VariablePropertyCommitType.Full);
+            GeneralResponse response = NotifyVariableLogic(gumElementOrInstanceSaveAsObject, commitType, trySave: commitType == VariablePropertyCommitType.Full);
+            if (beforeEdit != null && !response.Succeeded)
+            {
+                beforeEdit.Restore();
+                _guiCommands.RefreshVariableValues();
+            }
+            return response;
         }
         else
         {
@@ -811,6 +823,7 @@ public class VariableGridEntry
 
         if (commitType == VariablePropertyCommitType.Full)
         {
+            _parentBeforeEdit = GetParentBeforeEdit(elementSave, instanceSave);
             LastOldFullCommitValue = oldValue;
 
             // if the value that changed was a list, we want to store off a copy of it or else the modified
@@ -827,6 +840,21 @@ public class VariableGridEntry
             }
         }
     }
+
+    // Null for every row but an instance's Parent and an element's exposed one.
+    private ParentBeforeEdit? GetParentBeforeEdit(ElementSave? element, InstanceSave? instance)
+    {
+        if (element == null || GetStateToEdit(element) is not { } state)
+        {
+            return null;
+        }
+        string? name = instance != null
+            ? Name
+            : element.DefaultState?.Variables.FirstOrDefault(variable => variable.ExposedAsName == RootVariableName)?.Name;
+        return name?.EndsWith(".Parent") == true ? new ParentBeforeEdit(element, state, name) : null;
+    }
+
+    private ParentBeforeEdit? _parentBeforeEdit;
 
     // The selected state belongs to the selected element. A row of another element's instance, in a selection
     // spanning elements, edits its own state. Nothing is edited while an animation preview shows.
@@ -876,6 +904,9 @@ public class VariableGridEntry
             // Reached by a multi-select, where the wrapper does not read SupportsMakeDefault.
             return;
         }
+
+        // What follows from the reset (a converted position) belongs to its undo step.
+        using UndoLock undoLock = _undoManager.RequestLock();
 
         string variableName = Name;
 
@@ -956,7 +987,6 @@ public class VariableGridEntry
 
         if (wasChangeMade)
         {
-            _undoManager.RecordUndo();
             _guiCommands.RefreshVariables(force: true);
             _wireframeObjectManager.RefreshAll(true);
 
@@ -971,7 +1001,15 @@ public class VariableGridEntry
             _fileCommands.TryAutoSaveElement(selectedElement);
         }
 
-        NotifyVariableLogic(Instance, VariablePropertyCommitType.Full, trySave: true);
+        _setVariableLogic.IsMakingDefault = true;
+        try
+        {
+            NotifyVariableLogic(Instance, VariablePropertyCommitType.Full, trySave: true);
+        }
+        finally
+        {
+            _setVariableLogic.IsMakingDefault = false;
+        }
     }
 
     #endregion
@@ -985,6 +1023,41 @@ public class VariableGridEntry
     /// <param name="commitType">Whether this is a final commit or an in-progress edit.</param>
     /// <param name="trySave">Whether the change should attempt to auto-save/record undo.</param>
     public GeneralResponse NotifyVariableLogic(object gumElementOrInstanceSaveAsObject, VariablePropertyCommitType commitType, bool trySave = true)
+    {
+        ParentBeforeEdit? parentBeforeEdit = _parentBeforeEdit;
+        _parentBeforeEdit = null;
+        if (parentBeforeEdit == null || commitType != VariablePropertyCommitType.Full)
+        {
+            return ReactToWrittenValue(gumElementOrInstanceSaveAsObject, commitType, trySave);
+        }
+
+        // Held until a refused parent is taken out again, so it is neither an undo step nor written to the file.
+        using UndoLock undoLock = _undoManager.RequestLock();
+        using IDisposable saveBatch = _fileCommands.BeginAutoSaveBatch();
+        string? written = parentBeforeEdit.CurrentValue;
+
+        GeneralResponse response = ReactToWrittenValue(gumElementOrInstanceSaveAsObject, commitType, trySave);
+
+        if (!response.Succeeded || parentBeforeEdit.CurrentValue != written)
+        {
+            parentBeforeEdit.Restore();
+            if (ToolLog.IsEnabled)
+            {
+                ToolLog.Write("edit.parent", detail: $"{parentBeforeEdit.Element.Name}: {parentBeforeEdit.VariableName} refused \"{written}\" " +
+                    (response.Succeeded ? "(a plugin put the old parent back)" : response.Message));
+            }
+            // The tree and the canvas were refreshed while the refused parent was in.
+            _guiCommands.RefreshElementTreeView(parentBeforeEdit.Element);
+            _wireframeObjectManager.RefreshAll(true);
+            if (IsCallingRefresh)
+            {
+                _guiCommands.RefreshVariables(force: true);
+            }
+        }
+        return response;
+    }
+
+    private GeneralResponse ReactToWrittenValue(object gumElementOrInstanceSaveAsObject, VariablePropertyCommitType commitType, bool trySave)
     {
         GeneralResponse response = GeneralResponse.SuccessfulResponse;
 

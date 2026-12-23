@@ -132,7 +132,16 @@ public class ReorderLogic : IReorderLogic
     /// <inheritdoc/>
     public void RefreshInResponseToReorder(InstanceSave instance)
     {
-        RefreshAndSave();
+        // The instance's own element, which need not be the selected one.
+        if (instance.ParentContainer is { } element)
+        {
+            _guiCommands.RefreshElementTreeView(element);
+            _fileCommands.TryAutoSaveElement(element);
+        }
+        else
+        {
+            RefreshAndSave();
+        }
         _pluginManager.InstanceReordered(instance);
     }
 

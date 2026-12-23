@@ -34,13 +34,13 @@ public class CommonControlLogicTests
     }
 
     [Fact]
-    public void RefreshAndSave_CallsAllThreeInjectedCommands()
+    public void ApplyAndSave_RefreshesOnce_AndSavesNothingWithoutAWrite()
     {
-        _commonControlLogic.RefreshAndSave();
+        _commonControlLogic.ApplyAndSave(() => { });
 
         _guiCommands.Verify(x => x.RefreshVariables(true), Times.Once);
         _wireframeCommands.Verify(x => x.Refresh(true, false), Times.Once);
-        _fileCommands.Verify(x => x.TryAutoSaveCurrentElement(), Times.Once);
+        _fileCommands.Verify(x => x.TryAutoSaveCurrentElement(), Times.Never);
     }
 
     [Fact]

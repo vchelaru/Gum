@@ -87,17 +87,34 @@ public class FontsRowsTests
     }
 
     [Theory]
-    [InlineData(true, "Windows", false, "The program that bakes the font atlases.")]
-    [InlineData(false, "macOS", true, "KernSmith is used on macOS")]
-    [InlineData(false, "Linux", true, "KernSmith is used on Linux")]
-    public void FontGenerator_IsReadOnlyAndNamesTheOs_WhereBmFontCannotRun(bool isWindows, string osName, bool expectedReadOnly, string expectedDetail)
+    [InlineData("Windows", "The program that bakes the font atlases.")]
+    [InlineData("macOS", "BMFont only runs on Windows. On macOS, Gum uses KernSmith instead.")]
+    [InlineData("Linux", "BMFont only runs on Windows. On Linux, Gum uses KernSmith instead.")]
+    public void FontGenerator_ChangesBothWaysOnEveryOs_AndItsHintAndOversamplingFollow(string osName, string expectedBmFontDetail)
     {
-        FontsRows rows = new FontsRows(CreateViewModel(), Os(isWindows, osName));
+        GumProjectSave project = new GumProjectSave { FontGenerator = FontGeneratorType.BmFont };
+        FontsViewModel viewModel = new FontsViewModel();
+        viewModel.SetFrom(project);
+        FontsRows rows = new FontsRows(viewModel, Os(osName == "Windows", osName));
 
-        InstanceMember member = Row(rows, nameof(FontsViewModel.FontGenerator));
+        ShouldShow(FontGeneratorType.BmFont, expectedBmFontDetail);
 
-        member.IsReadOnly.ShouldBe(expectedReadOnly);
-        member.DetailText.ShouldBe(expectedDetail);
+        Row(rows, nameof(FontsViewModel.FontGenerator)).Value = FontGeneratorType.KernSmith;
+        ShouldShow(FontGeneratorType.KernSmith, "The program that bakes the font atlases.");
+
+        Row(rows, nameof(FontsViewModel.FontGenerator)).Value = FontGeneratorType.BmFont;
+        ShouldShow(FontGeneratorType.BmFont, expectedBmFontDetail);
+
+        void ShouldShow(FontGeneratorType expected, string expectedDetail)
+        {
+            InstanceMember generator = Row(rows, nameof(FontsViewModel.FontGenerator));
+            generator.IsReadOnly.ShouldBeFalse();
+            generator.Value.ShouldBe(expected);
+            generator.DetailText.ShouldBe(expectedDetail);
+            Row(rows, nameof(FontsViewModel.UseFontOversampling)).IsReadOnly.ShouldBe(expected != FontGeneratorType.KernSmith);
+            viewModel.ApplyToModelObjects();
+            project.FontGenerator.ShouldBe(expected);
+        }
     }
 
     [Theory]

@@ -1,5 +1,8 @@
 ﻿using System;
+using System.Collections.Generic;
 using Gum.DataTypes;
+using Gum.DataTypes.Variables;
+using Gum.Diagnostics;
 using Gum.Managers;
 using Gum.ToolStates;
 using Gum.Commands;
@@ -14,6 +17,7 @@ public class CommonControlLogic
     private readonly IGuiCommands _guiCommands;
     private readonly IFileCommands _fileCommands;
     private readonly ISetVariableLogic _setVariableLogic;
+    private readonly Dictionary<string, List<string>> _logged;
 
     public CommonControlLogic(ISelectedState selectedState, IWireframeCommands wireframeCommands,
         IGuiCommands guiCommands, IFileCommands fileCommands, ISetVariableLogic setVariableLogic)
@@ -23,6 +27,7 @@ public class CommonControlLogic
         _guiCommands = guiCommands;
         _fileCommands = fileCommands;
         _setVariableLogic = setVariableLogic;
+        _logged = new Dictionary<string, List<string>>();
     }
 
     static bool InheritsFromText(InstanceSave instance) =>
@@ -70,62 +75,88 @@ public class CommonControlLogic
     /// </summary>
     private void SetAndCallReact(string unqualified, object value, string typeName, Func<InstanceSave, bool>? instanceFilter)
     {
-        // The Alignment tab is only shown while a state is selected.
-        if (_selectedState.SelectedStateSave is not { } state)
-        {
-            return;
-        }
-
         bool handledByInstance = false;
         foreach(var instance in _selectedState.SelectedInstances)
         {
             handledByInstance = true;
             // A locked instance keeps its position and size. It still counts as handled so the
             // write does not fall through to the element.
-            if (instance.Locked || instanceFilter?.Invoke(instance) == false)
+            if (instance.Locked)
+            {
+                Log($"skipped {instance.ParentContainer?.Name}.{instance.Name}: locked", written: null);
+                continue;
+            }
+            if (instanceFilter?.Invoke(instance) == false)
             {
                 continue;
             }
-            string GetVariablePrefix()
+            // The selection can hold instances of several elements; a behavior's instance has none, so no layout.
+            if (_selectedState.GetOwnerOf(instance) is { } owner && _selectedState.GetStateFor(owner) is { } ownerState)
             {
-                string prefixInternal = "";
-                if (instance != null)
-                {
-                    prefixInternal = instance.Name + ".";
-                }
-                return prefixInternal;
+                Write(owner, instance, ownerState, unqualified, value, typeName);
             }
-            string prefix = GetVariablePrefix();
-
-            var oldValue = state.GetValue(prefix + unqualified);
-            state.SetValue(prefix + unqualified, value, typeName);
-
-            // do this so the SetVariableLogic doesn't attempt to hold the object in-place which causes all kinds of weirdness
-            RecordSetVariablePersistPositions();
-            _setVariableLogic.ReactToPropertyValueChanged(unqualified, oldValue, _selectedState.SelectedElement, instance, state, refresh: false);
-            ResumeSetVariablePersistOptions();
+            else
+            {
+                Log($"skipped {instance.Name}: a behavior's instance has no position", written: null);
+            }
         }
 
         if(!handledByInstance && instanceFilter == null)
         {
-            if (_selectedState.SelectedComponent != null || _selectedState.SelectedStandardElement != null)
+            ElementSave? element = _selectedState.SelectedComponent ?? (ElementSave?)_selectedState.SelectedStandardElement;
+            // The Alignment tab is only shown while a state is selected.
+            if (element != null && _selectedState.SelectedStateSave is { } state)
             {
-                var oldValue = state.GetValue(unqualified);
-                state.SetValue(unqualified, value, typeName);
-
-                // do this so the SetVariableLogic doesn't attempt to hold the object in-place which causes all kinds of weirdness
-                RecordSetVariablePersistPositions();
-                _setVariableLogic.ReactToPropertyValueChanged(unqualified, oldValue, _selectedState.SelectedElement, null, state, refresh: false);
-                ResumeSetVariablePersistOptions();
+                Write(element, instance: null, state, unqualified, value, typeName);
             }
         }
     }
 
-    public void RefreshAndSave()
+    private void Write(ElementSave element, InstanceSave? instance, StateSave state, string unqualified, object value, string typeName)
     {
+        string variableName = instance == null ? unqualified : $"{instance.Name}.{unqualified}";
+        object? oldValue = state.GetValue(variableName);
+        state.SetValue(variableName, value, typeName);
+        Log($"{element.Name}/{state.Name}: {instance?.Name ?? "the element itself"}", $"{unqualified} = {value}");
+
+        // do this so the SetVariableLogic doesn't attempt to hold the object in-place which causes all kinds of weirdness
+        RecordSetVariablePersistPositions();
+        _setVariableLogic.ReactToPropertyValueChanged(unqualified, oldValue, element, instance, state, refresh: false);
+        ResumeSetVariablePersistOptions();
+    }
+
+    /// <summary>
+    /// Runs one button's writes, saves each element they changed once and refreshes the Variables tab and the canvas.
+    /// </summary>
+    public void ApplyAndSave(Action setValues)
+    {
+        // Each write asks for its own element's save.
+        using IDisposable saveBatch = _fileCommands.BeginAutoSaveBatch();
+        _logged.Clear();
+        setValues();
+        foreach ((string target, List<string> written) in _logged)
+        {
+            ToolLog.Write("edit.align", detail: written.Count == 0 ? target : $"{target}: {string.Join(", ", written)}");
+        }
         _guiCommands.RefreshVariables(force: true);
         _wireframeCommands.Refresh();
-        _fileCommands.TryAutoSaveCurrentElement();
+    }
+
+    // One click writes several variables on each instance; they are logged as one line per instance.
+    private void Log(string target, string? written)
+    {
+        if (!ToolLog.IsEnabled)
+        {
+            return;
+        }
+        if (!_logged.TryGetValue(target, out List<string>? values))
+        {
+            _logged[target] = values = new List<string>();
+        }
+        if (written != null)
+        {
+            values.Add(written);
+        }
     }
 
     bool StoredAttemptToPersistPositionsOnUnitChanges;

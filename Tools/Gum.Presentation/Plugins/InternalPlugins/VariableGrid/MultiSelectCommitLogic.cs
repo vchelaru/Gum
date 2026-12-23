@@ -53,6 +53,7 @@ public class MultiSelectCommitLogic : IMultiSelectCommitLogic
         }
 
         IDisposable? batch = null;
+        IDisposable? fileCopyBatch = null;
 
         ToolLog.Scope commitLog = default;
         member.BeforeMultiSet += (args) =>
@@ -62,11 +63,14 @@ public class MultiSelectCommitLogic : IMultiSelectCommitLogic
             if (args.CommitType == SetPropertyCommitType.Full)
             {
                 batch = BeginBatch(_undoManager, _pluginManager, _fileCommands, _variableReferenceLogic);
+                fileCopyBatch = _setVariableLogic.BeginFileCopyBatch();
             }
         };
 
         member.AfterMultiSet += (args) =>
         {
+            fileCopyBatch?.Dispose();
+            fileCopyBatch = null;
             // Disposing records the batch's one undo step.
             batch?.Dispose();
             batch = null;

@@ -3,6 +3,7 @@ using Gum.Commands;
 using Gum.Input;
 using Gum.Controls;
 using Gum.DataTypes;
+using Gum.Diagnostics;
 using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Logic;
@@ -352,7 +353,11 @@ public partial class ElementTreeViewManager : IRecipient<ThemeChangedMessage>, I
         View.ExternalDrop += HandleTreeDrop;
         View.ValidateSortingDrop += HandleValidateSortingDrop;
         View.NodeSortingDropped += HandleNodeSortingDropped;
-        View.DragEnded += () => _dispatcher.Post(() => OnSelect(Selection.SelectedNode));
+        View.DragEnded += () =>
+        {
+            LogRefusedHover();
+            _dispatcher.Post(() => OnSelect(Selection.SelectedNode));
+        };
     }
 
     /// <summary>
@@ -396,6 +401,8 @@ public partial class ElementTreeViewManager : IRecipient<ThemeChangedMessage>, I
         }
     }
 
+    private TreeDropValidationEventArgs? _refusedHover;
+
     private void HandleValidateSortingDrop(object? sender, TreeDropValidationEventArgs e)
     {
         e.Allow = false;
@@ -404,6 +411,18 @@ public partial class ElementTreeViewManager : IRecipient<ThemeChangedMessage>, I
         {
             e.Allow = _dragDropManager.ValidateNodeSorting(e.DraggedNodes, drop.TreeTarget, drop.Drop);
         }
+        _refusedHover = e.Allow ? null : e;
+    }
+
+    // A place that takes no drop raises no drop event, so the last one hovered is logged when the drag ends.
+    private void LogRefusedHover()
+    {
+        if (_refusedHover is { } refused && ToolLog.IsEnabled)
+        {
+            ToolLog.Write("tree.drop", detail: $"refused: the tree takes no \"{string.Join(", ", refused.DraggedNodes.Select(node => node.Text))}\" " +
+                $"on \"{refused.TargetNode?.Text}\" ({refused.Kind})");
+        }
+        _refusedHover = null;
     }
 
     private void HandleNodeSortingDropped(object? sender, TreeDropEventArgs e)

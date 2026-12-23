@@ -174,20 +174,14 @@ public class MainFontsPlugin : PluginBase, IPriorityPlugin
         {
             string ranges = BmfcSave.GenerateRangesFromFile(_fontCharacterFileAbsolute.FullPath);
 
+            // The changed ranges save and rebuild the fonts, as when they are typed.
             _dispatcher.Invoke(() => _viewModel.DefaultEntry.Ranges = ranges);
 
-            try
+            // That rebuild waits until every row is valid, which must not hold back the file's characters.
+            if (_viewModel.Entries.Any(entry => !BmfcSave.GetIfIsValidRange(entry.Ranges))
+                && _projectState.GumProjectSave is { } project)
             {
-                _fontManager.DeleteFontCacheFolder();
-            }
-            catch (System.IO.IOException)
-            {
-                // ignore, if the folder is locked fonts will be recreated on next change
-            }
-
-            if (_projectState.GumProjectSave is { } project)
-            {
-                await _fontManager.CreateAllMissingFontFiles(project);
+                await _fontManager.RemakeAllFonts(project);
             }
         }
     }

@@ -30,8 +30,9 @@ public interface IHeadlessFontGenerationService
     /// <summary>
     /// Generates missing font files for all elements that recursively reference the element
     /// containing the given state. Called when a font property changes in the property grid.
+    /// The task completes when the files are written.
     /// </summary>
-    void GenerateMissingFontsForReferencingElements(GumProjectSave gumProject,
+    Task GenerateMissingFontsForReferencingElements(GumProjectSave gumProject,
         StateSave stateSave, string projectDirectory);
 
     /// <summary>

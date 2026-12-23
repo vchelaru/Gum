@@ -62,7 +62,8 @@ public class PropertyGridManagerRefreshGuardTests : BaseTestClass
             Mock.Of<ICanvasValuePreviewService>(),
             new ReferencedFileChoices(Mock.Of<IProjectState>(), Mock.Of<IProjectChangeVersion>(),
                 new Lazy<Gum.Logic.FileWatch.IFileWatchManager>(Mock.Of<Gum.Logic.FileWatch.IFileWatchManager>)),
-            Mock.Of<CommunityToolkit.Mvvm.Messaging.IMessenger>());
+            Mock.Of<CommunityToolkit.Mvvm.Messaging.IMessenger>(),
+            Mock.Of<IOperatingSystemInfo>());
         Should.Throw<InvalidOperationException>(() => sut.RefreshEntireGrid());
 
         // The second refresh may fail further in (the view was never created), which is not what is

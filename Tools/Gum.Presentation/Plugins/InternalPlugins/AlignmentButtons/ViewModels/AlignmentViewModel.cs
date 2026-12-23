@@ -120,8 +120,7 @@ public class AlignmentViewModel : ViewModel
 
         using (_undoManager.RequestLock())
         {
-            setValues();
-            _commonControlLogic.RefreshAndSave();
+            _commonControlLogic.ApplyAndSave(setValues);
         }
     }
 

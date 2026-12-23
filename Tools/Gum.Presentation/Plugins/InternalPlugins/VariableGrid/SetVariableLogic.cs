@@ -103,6 +103,9 @@ public class SetVariableLogic : ISetVariableLogic
     // Used by OnWireframeDrop to consolidate the per-file copy prompt into one dialog.
     private bool? _batchFileCopyDecision;
 
+    // The answers given so far in an edit of several instances, by file; null outside one.
+    private Dictionary<string, bool?>? _fileCopyAnswers;
+
     public SetVariableLogic(ISelectedState selectedState,
         INameVerifier nameVerifier,
         IRenameLogic renameLogic,
@@ -143,6 +146,9 @@ public class SetVariableLogic : ISetVariableLogic
     }
 
     public bool AttemptToPersistPositionsOnUnitChanges { get; set; } = true;
+
+    /// <inheritdoc/>
+    public bool IsMakingDefault { get; set; }
 
 
 
@@ -288,12 +294,7 @@ public class SetVariableLogic : ISetVariableLogic
 
                         using (ToolLog.Begin("PropagateVariablesInCategory", detail: qualifiedName))
                         {
-                        // Only a change to a state of the selected category spreads to its other states. A
-                        // write to the default state (a new instance's Parent while a category state is
-                        // selected) must not copy the value into that category.
-                        StateSaveCategory? selectedCategory = _selectedState.SelectedStateCategorySave;
-                        _variableInCategoryPropagationLogic.PropagateVariablesInCategory(qualifiedName, parentElement,
-                            selectedCategory?.States.Contains(currentState) == true ? selectedCategory : null);
+                            PropagateInCategory(qualifiedName, parentElement, currentState);
                         }
 
                         if (recordUndo)
@@ -335,7 +336,8 @@ public class SetVariableLogic : ISetVariableLogic
             // Plugins may make modifications
             // to the element, so save *after*
             // calling _pluginManager.VariableSet
-            if (trySave)
+            // A canceled or rejected edit changed nothing, and the caller may still have to put its value back.
+            if (trySave && response.Succeeded)
             {
                 using (ToolLog.Begin("TryAutoSaveElement"))
                 {
@@ -358,6 +360,17 @@ public class SetVariableLogic : ISetVariableLogic
         return response;
     }
 
+
+    /// <summary>
+    /// Adds a variable just written into <paramref name="state"/> to the other states of the selected category. A write
+    /// to the default state (a new instance's Parent while a category state is selected) does not spread.
+    /// </summary>
+    private void PropagateInCategory(string qualifiedName, ElementSave element, StateSave state)
+    {
+        StateSaveCategory? selectedCategory = _selectedState.SelectedStateCategorySave;
+        _variableInCategoryPropagationLogic.PropagateVariablesInCategory(qualifiedName, element,
+            selectedCategory?.States.Contains(state) == true ? selectedCategory : null);
+    }
 
     /// <inheritdoc/>
     public void RefreshInResponseToVariableChange(string unqualifiedMember, IInstanceContainer container, InstanceSave? instance)
@@ -425,24 +438,27 @@ public class SetVariableLogic : ISetVariableLogic
         var parentElement = instanceContainer as ElementSave;
         if (parentElement != null)
         {
-            var fontFileResponse = ReactIfChangedMemberIsFontFile(parentElement, instance, stateSave, rootVariableName, oldValue);
+            // What kind of variable it is comes from the one behind an exposed name.
+            string underlyingName = GetUnderlyingVariableName(rootVariableName, instance);
+
+            var fontFileResponse = ReactIfChangedMemberIsFontFile(parentElement, instance, stateSave, rootVariableName, underlyingName, oldValue);
             if (!fontFileResponse.Succeeded)
             {
                 response = fontFileResponse;
                 return response;
             }
 
-            ReactIfChangedMemberIsFont(instance, stateSave, rootVariableName);
+            ReactIfChangedMemberIsFont(stateSave, underlyingName);
 
             ReactIfChangedMemberIsUnitType(parentElement, instance, stateSave, rootVariableName, oldValue);
 
-            var sourceFileResponse = ReactIfChangedMemberIsSourceFile(parentElement, instance, stateSave, rootVariableName, oldValue);
+            var sourceFileResponse = ReactIfChangedMemberIsSourceFile(parentElement, instance, stateSave, rootVariableName, underlyingName, oldValue);
             if (!sourceFileResponse.Succeeded)
             {
                 response = sourceFileResponse;
             }
 
-            ReactIfChangedMemberIsTextureAddress(parentElement, instance, rootVariableName);
+            ReactIfChangedMemberIsTextureAddress(parentElement, instance, stateSave, rootVariableName, oldValue);
 
             ReactIfChangedMemberIsParent(parentElement, instance, changedVariable, rootVariableName, oldValue, response);
 
@@ -558,36 +574,22 @@ public class SetVariableLogic : ISetVariableLogic
     }
 
     /// <summary>
+    /// The variable an instance's exposed variable stands for: "FontSize" when its component exposes an inner Text's
+    /// "FontSize" as "LabelFontSize". Any other name is returned as it is.
+    /// </summary>
+    private static string GetUnderlyingVariableName(string changedMember, InstanceSave? instance) =>
+        (instance == null ? null : ObjectFinder.Self.GetRootVariable(changedMember, instance)?.GetRootName()) ?? changedMember;
+
+    /// <summary>
     /// When a font property changes in the property grid, trigger propagation to generate
     /// missing font files for all elements that reference the changed element. This ensures
     /// font files exist on disk even if those elements are never viewed before the tool closes.
     ///
     /// The actual font creation for the directly-changed element is handled by the shared
     /// CustomSetPropertyOnRenderable.UpdateToFontValues path via IRuntimeFontService.
-    ///
-    /// The recursive resolution at the top handles exposed variables: e.g., if a component
-    /// exposes an inner Text's "FontSize" as "LabelFontSize", we must unwrap to the root
-    /// name "FontSize" before checking whether it's a font property.
     /// </summary>
-    private void ReactIfChangedMemberIsFont(InstanceSave? instance, StateSave? stateSave, string changedMember)
+    private void ReactIfChangedMemberIsFont(StateSave? stateSave, string changedMember)
     {
-        // Resolve exposed variables to their root font property name. For example, a component
-        // might expose an inner Text instance's "FontSize" as "LabelFontSize". We need to
-        // unwrap to "FontSize" so the check below recognizes it as a font property.
-        var instanceElement = instance != null ? ObjectFinder.Self.GetElementSave(instance) : null;
-        if (instanceElement != null)
-        {
-            var variable = instanceElement.GetDefaultStateOrThrow().Variables
-                .FirstOrDefault(item => item.ExposedAsName == changedMember);
-
-            if (variable != null)
-            {
-                var innerInstance = instanceElement.GetInstance(variable.SourceObject);
-                ReactIfChangedMemberIsFont(innerInstance, stateSave, variable.GetRootName());
-                return;
-            }
-        }
-
         if (changedMember == "Font" || changedMember == "FontSize" || changedMember == "OutlineThickness" ||
             changedMember == "UseFontSmoothing" || changedMember == "IsItalic" || changedMember == "IsBold")
         {
@@ -599,10 +601,10 @@ public class SetVariableLogic : ISetVariableLogic
         }
     }
 
-    private GeneralResponse ReactIfChangedMemberIsFontFile(ElementSave parentElement, InstanceSave? instance, StateSave? stateSave, string changedMember, object? oldValue)
+    private GeneralResponse ReactIfChangedMemberIsFontFile(ElementSave parentElement, InstanceSave? instance, StateSave? stateSave, string changedMember, string underlyingName, object? oldValue)
     {
         ////////////Early Out /////////////////////////////
-        if (changedMember != "Font")
+        if (underlyingName != "Font")
         {
             return GeneralResponse.SuccessfulResponse;
         }
@@ -625,7 +627,7 @@ public class SetVariableLogic : ISetVariableLogic
 
         if (!string.IsNullOrEmpty(value))
         {
-            GeneralResponse copyResponse = OfferToCopyIntoProject(variable, value, oldValue, parentElement, instance);
+            GeneralResponse copyResponse = OfferToCopyIntoProject(variable, value, oldValue, parentElement, instance, stateSave!);
             if (!copyResponse.Succeeded)
             {
                 return copyResponse;
@@ -660,8 +662,8 @@ public class SetVariableLogic : ISetVariableLogic
             if (UnitConverter.TryConvertToGeneralUnit(oldValueAsObject, out oldValue))
             {
                 using IDisposable unsnapped = _wireframeObjectManager.LayoutWithoutSnapping();
-                using OffCanvasRepresentation? offCanvas = BuildIfNotOnCanvas(parentElement, instance, stateSave, changedMember, oldValueAsObject);
-                IRenderableIpso? currentIpso = offCanvas?.Representation ?? GetCanvasRepresentation(parentElement, instance);
+                using OffCanvasElements? offCanvas = BuildIfNotOnCanvas(parentElement, instance, stateSave, changedMember, oldValueAsObject);
+                IRenderableIpso? currentIpso = (instance == null ? null : offCanvas?.GetRepresentation(instance)) ?? GetCanvasRepresentation(parentElement, instance);
 
                 // ObjectFinder holds the same project as _projectState, checked non-null above.
                 GumProjectSave project = ObjectFinder.Self.GumProjectSave!;
@@ -699,8 +701,10 @@ public class SetVariableLogic : ISetVariableLogic
                 variableToSet = unitVariable;
                 XOrY xOrY = changedMember is "XUnits" or "WidthUnits" ? XOrY.X : XOrY.Y;
 
-                float valueOnObject = 0;
-                if (AttemptToPersistPositionsOnUnitChanges && stateSave.TryGetValue<float>(GetQualifiedName(unitVariable, instance), out valueOnObject))
+                // The value the edited state shows: its own, else what it inherits.
+                if (AttemptToPersistPositionsOnUnitChanges &&
+                    CanConvertSize(oldValueAsObject, unitTypeAsObject, isStored: stateSave.TryGetValue<float>(GetQualifiedName(unitVariable, instance), out _)) &&
+                    stateSave.GetValueRecursive(GetQualifiedName(unitVariable, instance)) is float valueOnObject)
                 {
 
                     var defaultUnitType = GeneralUnitType.PixelsFromSmall;
@@ -730,12 +734,29 @@ public class SetVariableLogic : ISetVariableLogic
         if (wasAnythingSet && variableToSet != null && stateSave != null &&
             AttemptToPersistPositionsOnUnitChanges && !float.IsPositiveInfinity(valueToSet))
         {
-            stateSave.SetValue(GetQualifiedName(variableToSet, instance), valueToSet, instance);
+            SetAndPropagate(parentElement, instance, stateSave, variableToSet, valueToSet, "float");
 
             // Force update everything on the spot. We know we can just set this value instead of forcing a full refresh:
             GetCanvasRepresentation(parentElement, instance)?.SetProperty(variableToSet, valueToSet);
             _guiCommands.RefreshVariables(force: true);
         }
+    }
+
+    /// <summary>
+    /// Whether a size in <paramref name="oldUnit"/> can be converted to <paramref name="newUnit"/>. An inherited size is
+    /// left alone when a unit has no fixed pixel size: writing the pixels in as padding or as a ratio moves the object
+    /// further than keeping the inherited number.
+    /// </summary>
+    private static bool CanConvertSize(object? oldUnit, object? newUnit, bool isStored)
+    {
+        // UnitConverter cannot read a size in this unit.
+        if (oldUnit is DimensionUnitType.MaintainFileAspectRatio)
+        {
+            return false;
+        }
+        return isStored ||
+            (oldUnit is not (DimensionUnitType.RelativeToChildren or DimensionUnitType.Ratio or DimensionUnitType.PercentageOfOtherDimension) &&
+            newUnit is not (DimensionUnitType.RelativeToChildren or DimensionUnitType.Ratio));
     }
 
     private GraphicalUiElement? GetCanvasRepresentation(ElementSave element, InstanceSave? instance) =>
@@ -748,7 +769,7 @@ public class SetVariableLogic : ISetVariableLogic
     /// element, with the changed variable at its old value as on the canvas. Null when the canvas shows the
     /// element, or when nothing can build it.
     /// </summary>
-    private OffCanvasRepresentation? BuildIfNotOnCanvas(ElementSave element, InstanceSave? instance, StateSave stateSave,
+    private OffCanvasElements? BuildIfNotOnCanvas(ElementSave element, InstanceSave? instance, StateSave stateSave,
         string changedMember, object? oldValue)
     {
         if (instance == null || element == _selectedState.SelectedElement ||
@@ -761,12 +782,9 @@ public class SetVariableLogic : ISetVariableLogic
         variable.Value = oldValue;
         try
         {
-            if (_pluginManager.CreateGraphicalUiElement(element) is not { } root)
-            {
-                return null;
-            }
-            root.UpdateLayout();
-            return new OffCanvasRepresentation(root, instance);
+            OffCanvasElements offCanvas = new OffCanvasElements(_pluginManager);
+            offCanvas.GetRoot(element);
+            return offCanvas;
         }
         finally
         {
@@ -774,32 +792,15 @@ public class SetVariableLogic : ISetVariableLogic
         }
     }
 
-    private sealed class OffCanvasRepresentation : IDisposable
-    {
-        private readonly GraphicalUiElement _root;
-
-        public OffCanvasRepresentation(GraphicalUiElement root, InstanceSave instance)
-        {
-            _root = root;
-            Representation = root.ContainedElements.FirstOrDefault(item => item.Tag == instance);
-        }
-
-        public GraphicalUiElement? Representation { get; }
-
-        public void Dispose() => _root.RemoveFromManagers();
-    }
-
-    private GeneralResponse ReactIfChangedMemberIsSourceFile(ElementSave parentElement, InstanceSave? instance, StateSave? stateSave, string changedMember, object? oldValue)
+    private GeneralResponse ReactIfChangedMemberIsSourceFile(ElementSave parentElement, InstanceSave? instance, StateSave? stateSave, string changedMember, string underlyingName, object? oldValue)
     {
         ////////////Early Out /////////////////////////////
 
         VariableSave? variable = stateSave?.GetVariableSave(GetQualifiedName(changedMember, instance));
 
-        bool isSourcefile = variable?.GetRootName() == "SourceFile";
-
         string? sourceFileValue = variable?.Value as string;
 
-        if (variable == null || stateSave == null || !isSourcefile || string.IsNullOrWhiteSpace(sourceFileValue))
+        if (variable == null || stateSave == null || underlyingName != "SourceFile" || string.IsNullOrWhiteSpace(sourceFileValue))
         {
             return GeneralResponse.SuccessfulResponse;
         }
@@ -810,26 +811,9 @@ public class SetVariableLogic : ISetVariableLogic
 
         if (!string.IsNullOrEmpty(errorMessage))
         {
-            LogFileDecision("rejected", sourceFileValue, parentElement, instance);
+            LogFileDecision($"rejected ({errorMessage}), previous value kept", sourceFileValue, parentElement, instance, stateSave);
             _dialogService.ShowMessage(errorMessage);
-
-            if (oldValue != null)
-            {
-                // Case 3: variable had a previous value — restore it
-                variable.Value = oldValue;
-            }
-            else if (!string.IsNullOrEmpty(variable.ExposedAsName))
-            {
-                // Case 2: variable is part of the exposed variable system and must remain
-                // in the state with SetsValue=false. Removing it would break exposed variable resolution.
-                variable.Value = null;
-                variable.SetsValue = false;
-            }
-            else
-            {
-                // Case 1: variable didn't exist before the property grid created it — remove entirely.
-                stateSave.Variables.Remove(variable);
-            }
+            RestoreOldValue(stateSave, variable, oldValue);
             return GeneralResponse.UnsuccessfulWith(errorMessage);
         }
         else
@@ -837,7 +821,7 @@ public class SetVariableLogic : ISetVariableLogic
             // A URL is never copied.
             if (!FileManager.IsUrl(sourceFileValue))
             {
-                GeneralResponse copyResponse = OfferToCopyIntoProject(variable, sourceFileValue, oldValue, parentElement, instance);
+                GeneralResponse copyResponse = OfferToCopyIntoProject(variable, sourceFileValue, oldValue, parentElement, instance, stateSave);
                 if (!copyResponse.Succeeded)
                 {
                     return copyResponse;
@@ -845,9 +829,11 @@ public class SetVariableLogic : ISetVariableLogic
             }
 
             string extension = FileManager.GetExtension(sourceFileValue);
-            if (extension == "achx" || extension == "achj")
+            bool isAnimation = extension == "achx" || extension == "achj";
+            // The instance of a component that exposes the file has no Texture Address of its own.
+            if (isAnimation && changedMember == underlyingName)
             {
-                stateSave.SetValue(GetQualifiedName("TextureAddress", instance), Gum.Managers.TextureAddress.Custom, "TextureAddress");
+                SetAndPropagate(parentElement, instance, stateSave, "TextureAddress", TextureAddress.Custom, "TextureAddress");
                 _guiCommands.RefreshVariables(force: true);
             }
 
@@ -866,6 +852,28 @@ public class SetVariableLogic : ISetVariableLogic
         }
 
         return GeneralResponse.SuccessfulResponse;
+    }
+
+    /// <summary>
+    /// Takes a refused value back out of <paramref name="state"/>. <paramref name="oldValue"/> can be a value the row
+    /// inherited, which only the caller that wrote the new one can tell from a stored one (<see cref="StateBeforeEdit"/>).
+    /// </summary>
+    private static void RestoreOldValue(StateSave state, VariableSave variable, object? oldValue)
+    {
+        if (oldValue != null)
+        {
+            variable.Value = oldValue;
+        }
+        else if (!string.IsNullOrEmpty(variable.ExposedAsName))
+        {
+            // Removing the entry would un-expose the variable.
+            variable.Value = null;
+            variable.SetsValue = false;
+        }
+        else
+        {
+            state.Variables.Remove(variable);
+        }
     }
 
     public string? GetWhySourcefileIsInvalid(string value, ElementSave parentElement, InstanceSave? instance, string changedMember)
@@ -928,12 +936,28 @@ public class SetVariableLogic : ISetVariableLogic
         _batchFileCopyDecision = shouldCopy;
     }
 
+    /// <inheritdoc/>
+    public IDisposable BeginFileCopyBatch()
+    {
+        _fileCopyAnswers = new Dictionary<string, bool?>();
+        return new FileCopyBatch(this);
+    }
+
+    private sealed class FileCopyBatch : IDisposable
+    {
+        private readonly SetVariableLogic _owner;
+
+        public FileCopyBatch(SetVariableLogic owner) => _owner = owner;
+
+        public void Dispose() => _owner._fileCopyAnswers = null;
+    }
+
     /// <summary>
     /// Asks what to do with a file outside the project and copies it in when the user says so. Fails, with
     /// the old value restored, when the user cancels.
     /// </summary>
     private GeneralResponse OfferToCopyIntoProject(VariableSave variable, string value, object? oldValue,
-        ElementSave parentElement, InstanceSave? instance)
+        ElementSave parentElement, InstanceSave? instance, StateSave stateSave)
     {
         // A project that was never saved has no directory to copy into, so there is nothing to ask.
         if (_projectState.ProjectDirectory is not { } projectDirectory)
@@ -953,16 +977,26 @@ public class SetVariableLogic : ISetVariableLogic
             return GeneralResponse.SuccessfulResponse;
         }
 
-        bool? shouldCopy = AskIfShouldCopy(value, projectDirectory);
+        if (_fileCopyAnswers == null || !_fileCopyAnswers.TryGetValue(value, out bool? shouldCopy))
+        {
+            shouldCopy = AskIfShouldCopy(value, projectDirectory);
+            _fileCopyAnswers?.Add(value, shouldCopy);
+        }
+
         if (shouldCopy == true)
         {
-            LogFileDecision("copied into the project", value, parentElement, instance);
-            PerformCopy(variable, value, projectDirectory);
+            string? copyError = PerformCopy(variable, value, projectDirectory);
+            LogFileDecision(copyError == null ? "copied into the project" : $"copy failed ({copyError}), referenced where it is",
+                value, parentElement, instance, stateSave);
         }
-        else if (shouldCopy == null)
+        else if (shouldCopy == false)
         {
-            LogFileDecision("canceled", value, parentElement, instance);
-            variable.Value = oldValue;
+            LogFileDecision("referenced where it is", value, parentElement, instance, stateSave);
+        }
+        else
+        {
+            LogFileDecision("canceled, previous value kept", value, parentElement, instance, stateSave);
+            RestoreOldValue(stateSave, variable, oldValue);
             _guiCommands.RefreshVariableValues();
             // User cancelled rather than a validation failure. If callers need to
             // distinguish cancellation from real errors, this could return an
@@ -973,13 +1007,16 @@ public class SetVariableLogic : ISetVariableLogic
         return GeneralResponse.SuccessfulResponse;
     }
 
-    private static void LogFileDecision(string decision, string file, ElementSave element, InstanceSave? instance)
+    private static void LogFileDecision(string decision, string file, ElementSave element, InstanceSave? instance, StateSave state)
     {
         if (ToolLog.IsEnabled)
         {
-            ToolLog.Write("variable.file", detail: $"{decision}: {file} on {element.Name}{(instance == null ? "" : "." + instance.Name)}");
+            ToolLog.Write("variable.file", detail: $"{decision}: {file} on {DescribeTarget(element, instance, state)}");
         }
     }
+
+    private static string DescribeTarget(ElementSave element, InstanceSave? instance, StateSave state) =>
+        $"{element.Name}{(instance == null ? "" : "." + instance.Name)} in state {state.Name}";
 
     private bool? AskIfShouldCopy(string value, string projectDirectory)
     {
@@ -1043,7 +1080,8 @@ public class SetVariableLogic : ISetVariableLogic
         return shouldCopy;
     }
 
-    private void PerformCopy(VariableSave variable, string value, string directory)
+    /// <summary>Copies the file and points <paramref name="variable"/> at the copy. Returns why it failed, or null.</summary>
+    private string? PerformCopy(VariableSave variable, string value, string directory)
     {
         string targetAbsoluteFile = directory + FileManager.RemovePath(value);
         try
@@ -1060,13 +1098,13 @@ public class SetVariableLogic : ISetVariableLogic
             CopyFilesListedBy(sourceAbsoluteFile, directory);
 
             variable.Value = FileManager.RemovePath(value);
-
+            return null;
         }
         catch (Exception e)
         {
             _dialogService.ShowMessage("Error copying file:\n" + e.ToString());
+            return e.Message;
         }
-
     }
 
     /// <summary>
@@ -1192,26 +1230,18 @@ public class SetVariableLogic : ISetVariableLogic
         return toReturn;
     }
 
-    private void ReactIfChangedMemberIsTextureAddress(ElementSave parentElement, InstanceSave? instance, string changedMember)
+    private void ReactIfChangedMemberIsTextureAddress(ElementSave parentElement, InstanceSave? instance, StateSave? stateSave, string changedMember, object? oldValue)
     {
-        if (changedMember == "TextureAddress")
+        if (changedMember == "TextureAddress" && stateSave != null && !IsMakingDefault)
         {
-            RecursiveVariableFinder rvf;
+            // What the edited state shows: its own value, else what it inherits.
+            RecursiveVariableFinder rvf = new RecursiveVariableFinder(stateSave);
 
-            if (instance != null)
-            {
-                rvf = new RecursiveVariableFinder(instance, parentElement);
-            }
-            else
-            {
-                rvf = new RecursiveVariableFinder(parentElement.GetDefaultStateOrThrow());
-            }
-
-            var textureAddress = rvf.GetValue<TextureAddress>("TextureAddress");
+            var textureAddress = rvf.GetValue<TextureAddress>(GetQualifiedName("TextureAddress", instance));
 
             if (textureAddress == TextureAddress.Custom)
             {
-                string? sourceFile = rvf.GetValue<string>("SourceFile");
+                string? sourceFile = rvf.GetValue<string>(GetQualifiedName("SourceFile", instance));
 
                 if (!string.IsNullOrEmpty(sourceFile))
                 {
@@ -1251,20 +1281,74 @@ public class SetVariableLogic : ISetVariableLogic
                                 _outputManager.AddError($"Could not read the size of \"{sourceFile}\" ({failure}), so the texture coordinates were left unchanged. Set them manually or add an IImageDecoder for this format.");
                             }
 
-                            if (size != null && instance != null)
+                            if (size != null)
                             {
-                                parentElement.GetDefaultStateOrThrow().SetValue(instance.Name + ".TextureTop", 0, "int");
-                                parentElement.GetDefaultStateOrThrow().SetValue(instance.Name + ".TextureLeft", 0, "int");
-                                parentElement.GetDefaultStateOrThrow().SetValue(instance.Name + ".TextureWidth", size.Value.Width, "int");
-                                parentElement.GetDefaultStateOrThrow().SetValue(instance.Name + ".TextureHeight", size.Value.Height, "int");
-
-                                _wireframeCommands.Refresh();
+                                StoreTextureCoordinates(parentElement, instance, stateSave, rvf, size.Value, oldValue);
                             }
                         }
                     }
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Stores the coordinates of a Custom texture address in the edited state: the area that was showing with
+    /// <paramref name="oldAddress"/>. A stored crop that address did not use is ignored.
+    /// </summary>
+    private void StoreTextureCoordinates(ElementSave parentElement, InstanceSave? instance, StateSave stateSave,
+        RecursiveVariableFinder shown, System.Drawing.Size size, object? oldAddress)
+    {
+        if (stateSave == parentElement.DefaultState && instance == null)
+        {
+            return;
+        }
+
+        int left = 0;
+        int top = 0;
+        int width = 0;
+        int height = 0;
+        if (oldAddress is TextureAddress.Custom or TextureAddress.DimensionsBased)
+        {
+            left = shown.GetValue<int>(GetQualifiedName("TextureLeft", instance));
+            top = shown.GetValue<int>(GetQualifiedName("TextureTop", instance));
+        }
+        if (oldAddress is TextureAddress.Custom)
+        {
+            width = shown.GetValue<int>(GetQualifiedName("TextureWidth", instance));
+            height = shown.GetValue<int>(GetQualifiedName("TextureHeight", instance));
+        }
+        else if (oldAddress is TextureAddress.DimensionsBased)
+        {
+            using OffCanvasElements? offCanvas = BuildIfNotOnCanvas(parentElement, instance, stateSave, "TextureAddress", oldAddress);
+            // As GraphicalUiElement computes the area from its size.
+            if (((instance != null ? offCanvas?.GetRepresentation(instance) : null) ?? GetCanvasRepresentation(parentElement, instance)) is { TextureWidthScale: not 0, TextureHeightScale: not 0 } visual)
+            {
+                width = (int)(visual.AbsoluteWidth / visual.TextureWidthScale);
+                height = (int)(visual.AbsoluteHeight / visual.TextureHeightScale);
+            }
+        }
+        width = width == 0 ? size.Width : width;
+        height = height == 0 ? size.Height : height;
+        SetAndPropagate(parentElement, instance, stateSave, "TextureTop", top, "int");
+        SetAndPropagate(parentElement, instance, stateSave, "TextureLeft", left, "int");
+        SetAndPropagate(parentElement, instance, stateSave, "TextureWidth", width, "int");
+        SetAndPropagate(parentElement, instance, stateSave, "TextureHeight", height, "int");
+        if (ToolLog.IsEnabled)
+        {
+            ToolLog.Write("variable.textureCoordinates",
+                detail: $"stored left {left}, top {top}, width {width}, height {height} on {DescribeTarget(parentElement, instance, stateSave)}, because Texture Address was set to Custom");
+        }
+
+        _wireframeCommands.Refresh();
+    }
+
+    /// <summary>Stores a value that follows from an edit in the state the edit was made in, and in the other states of its category.</summary>
+    private void SetAndPropagate(ElementSave element, InstanceSave? instance, StateSave state, string variableName, object value, string type)
+    {
+        string qualifiedName = GetQualifiedName(variableName, instance);
+        state.SetValue(qualifiedName, value, instance, type);
+        PropagateInCategory(qualifiedName, element, state);
     }
 
     private static string GetQualifiedName(string variableName, InstanceSave? instance) =>
