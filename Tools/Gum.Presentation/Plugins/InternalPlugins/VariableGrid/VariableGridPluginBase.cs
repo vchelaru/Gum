@@ -54,9 +54,15 @@ public abstract class VariableGridPluginBase : PluginBase, IPriorityPlugin
         this.TreeNodeSelected += HandleTreeNodeSelected;
         this.ReactToStateSaveSelected += HandleStateSelected;
         this.ReactToStateSaveCategorySelected += HandleStateSaveCategorySelected;
-        this.StateMovedToCategory += HandleStateMovedToCategory;
-        // A "Set by" category link selects the category's first state setting the variable, in state order.
-        this.StatesReordered += _ => _propertyGridManager.RefreshEntireGrid(force: true);
+        // Rows are named after categories and list their states, and a "Set by" link follows the state order.
+        this.CategoryAdd += _ => HandleStatesChanged();
+        this.CategoryRename += (_, _) => HandleStatesChanged();
+        this.CategoryDelete += _ => HandleStatesChanged();
+        this.StateAdd += _ => HandleStatesChanged();
+        this.StateRename += (_, _) => HandleStatesChanged();
+        this.StateDelete += _ => HandleStatesChanged();
+        this.StateMovedToCategory += (_, _, _) => HandleStatesChanged();
+        this.StatesReordered += _ => HandleStatesChanged();
         this.InstanceSelected += HandleInstanceSelected;
         this.ElementSelected += HandleElementSelected;
         this.ElementDelete += HandleElementDeleted;
@@ -207,10 +213,9 @@ public abstract class VariableGridPluginBase : PluginBase, IPriorityPlugin
         _propertyGridManager.RefreshEntireGrid(force: true);
     }
 
-    private void HandleStateMovedToCategory(StateSave state, StateSaveCategory newCategory, StateSaveCategory oldCategory)
-    {
-        _propertyGridManager.RefreshEntireGrid(force: true);
-    }
+    // The changed categories can belong to the selected element, a base of it, or an instance's type, so
+    // the grid is rebuilt whichever element changed.
+    private void HandleStatesChanged() => HandleRefreshVariableView(force: true);
 
     private void HandleStateSelected(StateSave? save)
     {

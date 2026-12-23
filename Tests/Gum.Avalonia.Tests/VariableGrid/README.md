@@ -36,6 +36,10 @@ VariableGridHarness.StoredValue(button, "Label.X").ShouldBe(42f);
 - A value equal to the inherited one stores nothing visible to `StoredValue` checks that expect a
   change (Container's default Width is 150, Text's default text is "Hello", its color is white). Pick
   values that differ.
+- The gestures don't check that a row can be edited, so an edit a user can't make reads as a tool defect.
+  A nullable field (Max Width) is disabled until its "Is Null" box is cleared, and a row set by a
+  reference is read-only, also for several instances when one of them has the reference. Check
+  `IsEffectivelyEnabled` when an edit stores nothing.
 - Text is a multi-line field: Enter adds a line, so commit it with `TypeAndLeave`.
 - A combo's drop-down is its own top level that window input does not reach; `PickComboItem` makes
   the selection a click would make while it is open.
