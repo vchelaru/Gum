@@ -94,7 +94,7 @@ public class ParameterizedLetterCustomizationCall
 
 #endregion
 
-public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrappedText, IFormsText, ICloneable, IStencilRenderable,
+public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IRewrappableText, IFormsText, ICloneable, IStencilRenderable,
     IAnimatingRenderable, IRestorableWrapWidth, ILayoutInputRenderable, IStyledLineMeasurer
 {
     #region Fields
@@ -539,10 +539,33 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
         }
     }
 
-    public bool IsTruncatingWithEllipsisOnLastLine { get; set; }
+    bool _isTruncatingWithEllipsisOnLastLine;
+    public bool IsTruncatingWithEllipsisOnLastLine
+    {
+        get => _isTruncatingWithEllipsisOnLastLine;
+        set => TextWrapInput.Set(this, ref _isTruncatingWithEllipsisOnLastLine, value,
+            affectsLines: this.CanCutLines(), affectsSize: false);
+    }
 
+    bool _isHeightDependentOnLines;
     /// <inheritdoc/>
-    public bool IsHeightDependentOnLines { get; set; }
+    public bool IsHeightDependentOnLines
+    {
+        get => _isHeightDependentOnLines;
+        set
+        {
+            if (_isHeightDependentOnLines != value)
+            {
+                _isHeightDependentOnLines = value;
+                if (this.IsTruncatingLines())
+                {
+                    UpdateWrappedText();
+                    // Layout writes this, so like Width it measures without reporting a layout input change.
+                    MeasurePreRenderDimensions();
+                }
+            }
+        }
+    }
 
     float? _wrapWidthOverride;
     /// <inheritdoc/>
@@ -1062,14 +1085,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     public float LineHeightMultiplier 
     { 
         get => _lineHeightMultiplier;
-        set
-        {
-            if(value != _lineHeightMultiplier)
-            {
-                _lineHeightMultiplier = value;
-                UpdatePreRenderDimensions();
-            }
-        }
+        set => TextWrapInput.Set(this, ref _lineHeightMultiplier, value, affectsLines: this.IsTruncatingLines());
     }
 
     float _letterSpacing;

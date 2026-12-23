@@ -1,13 +1,18 @@
+using System;
 using Gum.GueDeriving;
-using Gum.Renderables;
 using RenderingLibrary.Graphics;
 using Shouldly;
+using Xunit;
+#if RAYLIB_LINKED_TESTS
+using Gum.Renderables;
+#endif
 
-namespace RaylibGum.Tests.Renderables;
+namespace MonoGameGum.Tests.RenderingLibraries;
 
 /// <summary>
 /// Changing a property that decides the wrap or the measured size after the text is set gives the same lines and size
 /// as setting it first, and setting the value it already has does not wrap again.
+/// Linked into RaylibGum.Tests so both runtimes run the same cases.
 /// </summary>
 public class TextWrapInputSetterTests : BaseTestClass
 {

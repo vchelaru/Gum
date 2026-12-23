@@ -144,7 +144,7 @@ public class ParameterizedLetterCustomizationCall
 #endregion
 
 public class Text : IVisible, IRenderableIpso,
-    IWrappedText, IFormsText, ICloneable, IStyledLineMeasurer
+    IRewrappableText, IFormsText, ICloneable, IStyledLineMeasurer
 {
     public Text Clone()
     {
@@ -408,7 +408,7 @@ public class Text : IVisible, IRenderableIpso,
         get => _oversampleCompensationScale;
         set
         {
-            SetWrapInput(ref _oversampleCompensationScale, value);
+            TextWrapInput.Set(this, ref _oversampleCompensationScale, value);
         }
     }
 
@@ -766,8 +766,8 @@ public class Text : IVisible, IRenderableIpso,
     {
         get => _isTruncatingWithEllipsisOnLastLine;
         // An ellipsis replaces lines that a cap cuts, so without a cap the wrap never reads this.
-        set => SetWrapInput(ref _isTruncatingWithEllipsisOnLastLine, value,
-            affectsLines: IsTruncatingLines || MaxNumberOfLines != null, affectsSize: false);
+        set => TextWrapInput.Set(this, ref _isTruncatingWithEllipsisOnLastLine, value,
+            affectsLines: this.CanCutLines(), affectsSize: false);
     }
 
     bool _isHeightDependentOnLines;
@@ -776,7 +776,7 @@ public class Text : IVisible, IRenderableIpso,
     {
         get => _isHeightDependentOnLines;
         // Layout sets this on every new text, so it must not cost a wrap that would not read it.
-        set => SetWrapInput(ref _isHeightDependentOnLines, value, affectsLines: IsTruncatingLines, affectsSize: false);
+        set => TextWrapInput.Set(this, ref _isHeightDependentOnLines, value, affectsLines: this.IsTruncatingLines(), affectsSize: false);
     }
 
     float? _wrapWidthOverride;
@@ -786,7 +786,7 @@ public class Text : IVisible, IRenderableIpso,
         get => _wrapWidthOverride;
         set
         {
-            SetWrapInput(ref _wrapWidthOverride, value);
+            TextWrapInput.Set(this, ref _wrapWidthOverride, value);
         }
     }
 
@@ -834,7 +834,7 @@ public class Text : IVisible, IRenderableIpso,
     public float FontScale
     {
         get => _fontScale;
-        set => SetWrapInput(ref _fontScale, value);
+        set => TextWrapInput.Set(this, ref _fontScale, value);
     }
 
     public object? Tag { get; set; }
@@ -926,7 +926,7 @@ public class Text : IVisible, IRenderableIpso,
         get => maxNumberOfLines;
         set
         {
-            SetWrapInput(ref maxNumberOfLines, value);
+            TextWrapInput.Set(this, ref maxNumberOfLines, value);
         }
     }
 
@@ -936,7 +936,7 @@ public class Text : IVisible, IRenderableIpso,
         get => _textOverflowVerticalMode;
         set
         {
-            SetWrapInput(ref _textOverflowVerticalMode, value);
+            TextWrapInput.Set(this, ref _textOverflowVerticalMode, value);
         }
     }
 
@@ -995,7 +995,7 @@ public class Text : IVisible, IRenderableIpso,
         set
         {
             global::RenderingLibrary.Graphics.NonFiniteCheck.ThrowIfNotFinite(value, "Width");
-            SetWrapInput(ref mWidth, value);
+            TextWrapInput.Set(this, ref mWidth, value);
 
         }
     }
@@ -1134,7 +1134,7 @@ public class Text : IVisible, IRenderableIpso,
     public float LineHeightMultiplier
     {
         get => _lineHeightMultiplier;
-        set => SetWrapInput(ref _lineHeightMultiplier, value, affectsLines: IsTruncatingLines);
+        set => TextWrapInput.Set(this, ref _lineHeightMultiplier, value, affectsLines: this.IsTruncatingLines());
     }
 
     float _letterSpacing;
@@ -1149,7 +1149,7 @@ public class Text : IVisible, IRenderableIpso,
         set
         {
             global::RenderingLibrary.Graphics.NonFiniteCheck.ThrowIfNotFinite(value, nameof(LetterSpacing));
-            SetWrapInput(ref _letterSpacing, value);
+            TextWrapInput.Set(this, ref _letterSpacing, value);
         }
     }
 
@@ -1227,29 +1227,6 @@ public class Text : IVisible, IRenderableIpso,
         UpdateWrappedText();
         UpdatePreRenderDimensions();
     }
-
-    // The setter of every property the wrap or the measured size reads. A plain auto-property there leaves the lines
-    // and size of the old value in place.
-    private void SetWrapInput<T>(ref T field, T value, bool affectsLines = true, bool affectsSize = true)
-    {
-        if (EqualityComparer<T>.Default.Equals(field, value))
-        {
-            return;
-        }
-
-        field = value;
-        if (affectsLines)
-        {
-            WrapAndMeasure();
-        }
-        else if (affectsSize)
-        {
-            UpdatePreRenderDimensions();
-        }
-    }
-
-    // The wrap reads the height, and what decides how many lines fit in it, only in this mode.
-    private bool IsTruncatingLines => TextOverflowVerticalMode == TextOverflowVerticalMode.TruncateLine;
 
     /// <summary>
     /// Returns the size of the string, ignoring font scale, but considering the bitmap font.

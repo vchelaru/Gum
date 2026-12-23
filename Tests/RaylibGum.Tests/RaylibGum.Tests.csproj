@@ -94,6 +94,7 @@
     <Compile Include="..\..\MonoGameGum.Tests\Forms\DialogBoxNavigationTests.cs" Link="Forms\Linked\DialogBoxNavigationTests.cs" />
     <Compile Include="..\..\MonoGameGum.Tests\Forms\BeginnerDriverTestBase.cs" Link="Forms\Linked\BeginnerDriverTestBase.cs" />
     <Compile Include="..\..\MonoGameGum.Tests\Runtimes\TextOverflowModeChangeTests.cs" Link="Runtimes\Linked\TextOverflowModeChangeTests.cs" />
+    <Compile Include="..\..\MonoGameGum.Tests\RenderingLibraries\TextWrapInputSetterTests.cs" Link="Renderables\Linked\TextWrapInputSetterTests.cs" />
     <Compile Include="..\..\MonoGameGum.Tests\Forms\V3TextStyleTests.cs" Link="Forms\Linked\V3TextStyleTests.cs" />
     <Compile Include="..\..\MonoGameGum.Tests\Forms\DefaultVisualTextConstructionTests.cs" Link="Forms\Linked\DefaultVisualTextConstructionTests.cs" />
     <Compile Include="..\..\MonoGameGum.Tests\Runtimes\PlainTextElementLayoutTests.cs" Link="Runtimes\Linked\PlainTextElementLayoutTests.cs" />
