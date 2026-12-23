@@ -12,7 +12,8 @@ public interface IStateVariableWriter
 {
     /// <summary>
     /// The type of <paramref name="variableName"/> as <paramref name="state"/> sees it: from the state or the
-    /// element's base chain, else from the variable's root definition. Null when nothing defines it. A units variable
+    /// element's base chain, else from the variable's root definition, else as a behavior declares it (a Forms
+    /// property such as a Slider's Maximum). Null when nothing defines it. A units variable
     /// has its declared type even when an entry is stored with another unit type.
     /// </summary>
     string? ResolveVariableType(ElementSave element, StateSave state, string variableName);
@@ -43,7 +44,24 @@ public class StateVariableWriter : IStateVariableWriter
         {
             variableType = ObjectFinder.Self.GetRootVariable(variableName, element)?.Type;
         }
+        if (string.IsNullOrEmpty(variableType))
+        {
+            variableType = GetFormsPropertyType(element, variableName);
+        }
         return UnitVariableTypes.GetDeclaredType(variableType, variableName, element);
+    }
+
+    // A Forms property (a Slider's Maximum) that nothing sets yet is declared only by a behavior.
+    private static string? GetFormsPropertyType(ElementSave element, string variableName)
+    {
+        string? instanceName = VariableSave.GetSourceObject(variableName);
+        ElementSave? typeElement = string.IsNullOrEmpty(instanceName)
+            ? element
+            : ObjectFinder.Self.GetElementSave(element.GetInstance(instanceName)?.BaseType);
+        string? declaredType = typeElement == null
+            ? null
+            : FormsBehaviorChain.FindFormsPropertyDeclaration(typeElement, VariableSave.GetRootName(variableName))?.Type;
+        return string.IsNullOrEmpty(declaredType) ? null : declaredType;
     }
 
     /// <inheritdoc/>

@@ -11,6 +11,7 @@ public class TypeZeroValueTests
     {
         TypeZeroValue.For("float").ShouldBe(0f);
         TypeZeroValue.For("double").ShouldBe(0.0);
+        TypeZeroValue.For("System.Double").ShouldBe(0.0);
         TypeZeroValue.For("int").ShouldBe(0);
         TypeZeroValue.For("bool").ShouldBe(false);
     }

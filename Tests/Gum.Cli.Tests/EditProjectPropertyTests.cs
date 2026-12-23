@@ -230,4 +230,13 @@ public class EditProjectPropertyTests : BaseTestClass
             result.StandardError.ShouldNotContain("is not a project property", customMessage: name);
         }
     }
+
+    [Fact]
+    public void EditSchema_RestrictToUnitValues_SaysItRoundsToWholeNumbers()
+    {
+        CliTestHelper result = CliTestHelper.Run("edit", "--schema");
+
+        result.ExitCode.ShouldBe(0, result.StandardError);
+        result.StandardOutput.Split('\n').Single(line => line.Contains("RestrictToUnitValues")).ShouldContain("whole numbers");
+    }
 }
