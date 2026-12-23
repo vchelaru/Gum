@@ -199,7 +199,7 @@ public class ToolSaveHotReloadScenarioTests
     }
 
     [AvaloniaFact]
-    public void ComponentBaseTypeChangedInTheTool_IsListed_BecauseTheTreeDiffersFromARestart()
+    public void ComponentBaseTypeChangedInTheTool_IsListed_AndTheValuesMatchARestart()
     {
         using ProjectTreeHarness tree = new ProjectTreeHarness();
         ComponentSave pad = tree.Project.AddComponent("Pad");
@@ -217,7 +217,7 @@ public class ToolSaveHotReloadScenarioTests
         world.WaitForReload(_reloadDeadline).ShouldBeTrue("a base type change should reach the running game");
         world.ReloadsDuring(TimeSpan.FromMilliseconds(500));
 
-        ToolSaveRuntimeWorld.Describe(world.Screen).ShouldNotBe(world.DescribeAFreshLoad(), "sanity: the visual keeps what it inherited");
+        ToolSaveRuntimeWorld.Describe(world.Screen).ShouldBe(world.DescribeAFreshLoad());
         HotReloadIssue issue = world.Results.SelectMany(result => result.Issues)
             .First(candidate => candidate.Kind == HotReloadIssueKind.ComponentBaseTypeChanged);
         issue.ElementName.ShouldBe("Card");
