@@ -5,6 +5,7 @@ using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Diagnostics;
 using Gum.Input;
+using Gum.Logic;
 using Gum.Managers;
 using Gum.ProjectServices.Editing;
 using Gum.PropertyGridHelpers;
@@ -1075,7 +1076,8 @@ public class VariableGridEntry
         // change using the underlying variable if so:
         if (gumElementOrInstanceSaveAsObject is ElementSave elementSave)
         {
-            var variable = elementSave.GetDefaultStateOrThrow().Variables
+            // The exposure can come from a base element.
+            var variable = ExposedVariableLookup.GetExposures(elementSave)
                 .FirstOrDefault(item => item.ExposedAsName == RootVariableName);
             if (variable != null)
             {

@@ -1,5 +1,5 @@
-using Gum.DataTypes;
 using RenderingLibrary.Graphics;
+using System;
 
 namespace Gum.Plugins.InternalPlugins.VariableGrid;
 
@@ -7,7 +7,7 @@ namespace Gum.Plugins.InternalPlugins.VariableGrid;
 /// Pure decision logic for hiding shape variables (gradient / dropshadow / stroke / fill
 /// channels) in the variable grid for Circle / Rectangle / ColoredCircle / RoundedRectangle /
 /// Arc / Line. Kept free of services (the caller supplies the resolved standard type name and
-/// variable prefix) so it can be unit tested without a loaded project or selection state.
+/// reads the other variables of the same object) so it can be unit tested without a loaded project or selection state.
 /// </summary>
 internal class ShapeVariableExclusionLogic
 {
@@ -15,8 +15,8 @@ internal class ShapeVariableExclusionLogic
     // rules historically lived in MainSkiaPlugin because gradient/dropshadow/IsFilled were
     // Skia-only, but #2929/#2933/#2931 promoted them to plain Circle/Rectangle. The gating
     // is shape-agnostic now.
-    public bool GetIfShapeVariableIsExcluded(string rootName, RecursiveVariableFinder finder,
-        string? rootStandardTypeName, string prefix, out bool shouldExclude)
+    public bool GetIfShapeVariableIsExcluded(string rootName, Func<string, object?> getValue,
+        string? rootStandardTypeName, out bool shouldExclude)
     {
         // Issue #3009 — Arc's gradient start is now its primary Color; the Red1/Green1/Blue1/Alpha1
         // surface is kept only as obsolete back-compat shims (mapping onto Color), so hide all four
@@ -38,7 +38,7 @@ internal class ShapeVariableExclusionLogic
             // solid Color is hidden under a gradient (the pre-existing behavior).
             if (rootStandardTypeName != "Arc")
             {
-                var usesGradients = finder.GetValue(prefix + "UseGradient");
+                var usesGradients = getValue("UseGradient");
                 if (usesGradients is bool asBool && asBool)
                 {
                     shouldExclude = true;
@@ -52,17 +52,17 @@ internal class ShapeVariableExclusionLogic
             rootName == "Red2" || rootName == "Green2" || rootName == "Blue2" || rootName == "Alpha2" ||
             rootName == "GradientType")
         {
-            var usesGradients = finder.GetValue(prefix + "UseGradient");
+            var usesGradients = getValue("UseGradient");
             var effectiveUsesGradient = usesGradients is bool asBool && asBool;
             shouldExclude = !effectiveUsesGradient;
             return true;
         }
         else if (rootName == "GradientX2" || rootName == "GradientY2" || rootName == "GradientX2Units" || rootName == "GradientY2Units")
         {
-            var usesGradients = finder.GetValue(prefix + "UseGradient");
+            var usesGradients = getValue("UseGradient");
             var effectiveUsesGradient = usesGradients is bool asBool && asBool;
 
-            var gradientTypeAsObject = finder.GetValue(prefix + "GradientType");
+            var gradientTypeAsObject = getValue("GradientType");
             GradientType? gradientType = gradientTypeAsObject as GradientType?;
 
             shouldExclude = effectiveUsesGradient == false || gradientType != GradientType.Linear;
@@ -71,10 +71,10 @@ internal class ShapeVariableExclusionLogic
         else if (rootName == "GradientInnerRadius" || rootName == "GradientOuterRadius" ||
             rootName == "GradientInnerRadiusUnits" || rootName == "GradientOuterRadiusUnits")
         {
-            var usesGradients = finder.GetValue(prefix + "UseGradient");
+            var usesGradients = getValue("UseGradient");
             var effectiveUsesGradient = usesGradients is bool asBool && asBool;
 
-            var gradientTypeAsObject = finder.GetValue(prefix + "GradientType");
+            var gradientTypeAsObject = getValue("GradientType");
             GradientType? gradientType = gradientTypeAsObject as GradientType?;
 
             shouldExclude = effectiveUsesGradient == false || gradientType != GradientType.Radial;
@@ -84,7 +84,7 @@ internal class ShapeVariableExclusionLogic
         if (rootName == "DropshadowOffsetX" || rootName == "DropshadowOffsetY" || rootName == "DropshadowBlur" ||
             rootName == "DropshadowAlpha" || rootName == "DropshadowRed" || rootName == "DropshadowGreen" || rootName == "DropshadowBlue")
         {
-            var hasDropshadow = finder.GetValue(prefix + "HasDropshadow");
+            var hasDropshadow = getValue("HasDropshadow");
             var effectiveHasDropshadow = hasDropshadow is bool asBool && asBool;
             shouldExclude = !effectiveHasDropshadow;
             return true;
@@ -108,7 +108,7 @@ internal class ShapeVariableExclusionLogic
         {
             if (!hasSeparateFillAndStroke)
             {
-                var isFilled = finder.GetValue(prefix + "IsFilled");
+                var isFilled = getValue("IsFilled");
                 if (isFilled is true)
                 {
                     shouldExclude = true;
@@ -119,7 +119,7 @@ internal class ShapeVariableExclusionLogic
             // StrokeWidth <= 0 draws no stroke (rendering gates on StrokeWidth > 0), so the
             // dash pattern is meaningless. StrokeWidth itself stays visible so the user can
             // re-enable the stroke.
-            if (rootName != "StrokeWidth" && IsStrokeAbsent(finder, prefix))
+            if (rootName != "StrokeWidth" && IsStrokeAbsent(getValue))
             {
                 shouldExclude = true;
                 return true;
@@ -130,7 +130,7 @@ internal class ShapeVariableExclusionLogic
             (rootName == "StrokeRed" || rootName == "StrokeGreen" || rootName == "StrokeBlue" || rootName == "StrokeAlpha"))
         {
             // No stroke drawn means its color channels are meaningless.
-            shouldExclude = IsStrokeAbsent(finder, prefix);
+            shouldExclude = IsStrokeAbsent(getValue);
             return true;
         }
 
@@ -142,7 +142,7 @@ internal class ShapeVariableExclusionLogic
             // Color1), so the fill channels stay visible when UseGradient is on; the user sets the
             // gradient start by editing FillColor. (They used to be hidden under UseGradient when
             // the gradient had its own Color1.)
-            var isFilled = finder.GetValue(prefix + "IsFilled");
+            var isFilled = getValue("IsFilled");
             shouldExclude = isFilled is false;
             return true;
         }
@@ -151,9 +151,9 @@ internal class ShapeVariableExclusionLogic
         return false;
     }
 
-    private bool IsStrokeAbsent(RecursiveVariableFinder finder, string prefix)
+    private bool IsStrokeAbsent(Func<string, object?> getValue)
     {
-        var strokeWidth = finder.GetValue(prefix + "StrokeWidth");
+        var strokeWidth = getValue("StrokeWidth");
         return strokeWidth is float asFloat && asFloat <= 0f;
     }
 }

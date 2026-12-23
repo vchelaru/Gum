@@ -589,6 +589,51 @@ public class SetVariableLogicTests : BaseTestClass
         variable.Value.ShouldBeNull();
     }
 
+    [Theory]
+    [InlineData("RenderTargetTextureSource")]
+    [InlineData("DefaultChildContainer")]
+    [InlineData("Parent")]
+    public void ReactToPropertyValueChanged_ShouldClearAnExposedVariable_WhenNoneSelected(string variableName)
+    {
+        (ComponentSave card, InstanceSave front) = CreateInstanceExposing(variableName, "Exposed");
+        card.DefaultState!.SetValue("Front.Exposed", "<NONE>", "string");
+
+        _setVariableLogic.ReactToPropertyValueChanged(
+            "Exposed", null, card, front, card.DefaultState, refresh: false, recordUndo: false, trySave: false);
+
+        card.DefaultState.GetVariableSave("Front.Exposed").ShouldNotBeNull().Value.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData("TextureAddress", "Exposed", true)]
+    [InlineData("Red", "TextureAddress", false)]
+    public void RefreshInResponseToVariableChange_ShouldGoByTheVariableBehindAnExposedName(string variableName, string exposedName, bool isRebuilt)
+    {
+        (ComponentSave card, InstanceSave front) = CreateInstanceExposing(variableName, exposedName);
+
+        _setVariableLogic.RefreshInResponseToVariableChange(exposedName, card, front);
+
+        mocker.GetMock<IGuiCommands>().Verify(x => x.RefreshVariables(true), isRebuilt ? Times.Once() : Times.Never());
+    }
+
+    // Card holds Front, a Badge, which exposes the variable of the Sprite it holds.
+    private static (ComponentSave Card, InstanceSave Front) CreateInstanceExposing(string variableName, string exposedName)
+    {
+        GumProjectSave project = new GumProjectSave();
+        ObjectFinder.Self.GumProjectSave = project;
+        ComponentSave badge = new ComponentSave { Name = "Badge" };
+        badge.States.Add(new StateSave { Name = "Default", ParentContainer = badge });
+        badge.Instances.Add(new InstanceSave { Name = "Content", BaseType = "Sprite", ParentContainer = badge });
+        badge.DefaultState!.Variables.Add(new VariableSave { Name = "Content." + variableName, Type = "string", ExposedAsName = exposedName });
+        ComponentSave card = new ComponentSave { Name = "Card" };
+        card.States.Add(new StateSave { Name = "Default", ParentContainer = card });
+        InstanceSave front = new InstanceSave { Name = "Front", BaseType = "Badge", ParentContainer = card };
+        card.Instances.Add(front);
+        project.Components.Add(badge);
+        project.Components.Add(card);
+        return (card, front);
+    }
+
     [Fact]
     public void ReactToPropertyValueChanged_ShouldForceRefreshVariables_WhenAssigningStateOnInstance()
     {

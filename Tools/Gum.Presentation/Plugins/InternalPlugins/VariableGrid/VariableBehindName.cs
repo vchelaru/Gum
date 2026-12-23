@@ -1,0 +1,99 @@
+using Gum.DataTypes;
+using Gum.DataTypes.Variables;
+using Gum.Logic;
+using Gum.Managers;
+using Gum.Wireframe;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Gum.PropertyGridHelpers;
+
+/// <summary>
+/// The variable an edited name stands for. An instance's exposed variable stands for a variable of an instance inside
+/// its component, possibly several levels down; any other name stands for itself.
+/// </summary>
+internal sealed class VariableBehindName
+{
+    // From the edited instance's type inward: the element, and the instance in it that the name leads to.
+    private readonly List<(ElementSave Owner, InstanceSave Instance)> _path;
+
+    /// <summary>The variable's own name on the instance that has it, such as "WidthUnits".</summary>
+    public string RootName { get; }
+
+    public bool IsExposed => _path.Count > 0;
+
+    /// <summary>The instance that has the variable; null when the element itself is edited.</summary>
+    public InstanceSave? Instance { get; }
+
+    /// <param name="name">The edited variable's name without the instance.</param>
+    /// <param name="instance">The edited instance, or null when the element itself is edited.</param>
+    public VariableBehindName(string name, InstanceSave? instance)
+    {
+        _path = new List<(ElementSave Owner, InstanceSave Instance)>();
+
+        ElementSave? owner = instance == null ? null : ObjectFinder.Self.GetElementSave(instance);
+        while (owner != null &&
+            ExposedVariableLookup.GetExposures(owner).FirstOrDefault(item => item.ExposedAsName == name) is { } exposure &&
+            FindInstance(owner, exposure.SourceObject) is { } inner)
+        {
+            _path.Add((owner, inner));
+            name = exposure.GetRootName();
+            owner = ObjectFinder.Self.GetElementSave(inner);
+        }
+
+        RootName = name;
+        Instance = _path.Count > 0 ? _path[^1].Instance : instance;
+    }
+
+    /// <summary>
+    /// The name under which the edited instance can store <paramref name="rootName"/>, a variable of the same instance
+    /// as this one; null when it is not exposed all the way up.
+    /// </summary>
+    public string? GetStorableName(string rootName)
+    {
+        string name = GetOutermostName(rootName, out int hiddenLevels);
+        return hiddenLevels == 0 ? name : null;
+    }
+
+    /// <summary>
+    /// A name to read <paramref name="rootName"/> with from the edited instance, whether it is exposed or not:
+    /// the names of the instances that do not expose it, then the outermost name it has.
+    /// </summary>
+    public string GetReadableName(string rootName)
+    {
+        string name = GetOutermostName(rootName, out int hiddenLevels);
+        return string.Concat(_path.Take(hiddenLevels).Select(level => level.Instance.Name + ".")) + name;
+    }
+
+    /// <summary>The visual that has the variable, inside <paramref name="editedInstance"/>'s.</summary>
+    public GraphicalUiElement? GetVisual(GraphicalUiElement? editedInstance)
+    {
+        GraphicalUiElement? visual = editedInstance;
+        foreach ((_, InstanceSave inner) in _path)
+        {
+            visual = visual?.ContainedElements.FirstOrDefault(item => item.Name == inner.Name);
+        }
+        return visual;
+    }
+
+    private string GetOutermostName(string rootName, out int hiddenLevels)
+    {
+        string name = rootName;
+        for (hiddenLevels = _path.Count; hiddenLevels > 0; hiddenLevels--)
+        {
+            (ElementSave owner, InstanceSave inner) = _path[hiddenLevels - 1];
+            if (ExposedVariableLookup.GetExposure(owner, inner, name)?.ExposedAsName is not { } exposedName)
+            {
+                break;
+            }
+            name = exposedName;
+        }
+        return name;
+    }
+
+    /// <summary>The instance named <paramref name="name"/> in <paramref name="owner"/> or one of its base elements.</summary>
+    public static InstanceSave? FindInstance(ElementSave owner, string? name) =>
+        ObjectFinder.Self.GetBaseElements(owner).Prepend(owner)
+            .Select(element => element.GetInstance(name!))
+            .FirstOrDefault(item => item != null);
+}
