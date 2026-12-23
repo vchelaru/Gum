@@ -349,6 +349,73 @@ public class IncompleteCategoryScenarioTests
         canvas.Wireframe.RootGue!.Height.ShouldBe(50f);
     }
 
+    // The Variables tab doesn't let X be typed, because Label's line sets it, but the canvas can move Caption. Moving it in
+    // Big stores an X in Normal too, with Label's line, so Normal still follows the source (#9534).
+    [Theory]
+    [InlineData("Components/Styles.Strong.X", "Components/Styles.Strong.X")]
+    [InlineData("Y", "@Y")]
+    public void AStateThatFollowsALineOfTheInstancesType_KeepsFollowing_WhenASiblingIsMovedOnTheCanvas(string typeSource, string normalSource)
+    {
+        Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);
+        CanvasHarness.OnUiThread(() =>
+        {
+            using CanvasHarness canvas = new CanvasHarness();
+            ProjectTreeHarness tree = canvas.Tree;
+            ComponentSave styles = tree.Project.AddComponent("Styles");
+            InstanceSave strong = tree.Project.AddInstance(styles, "Strong", "Container");
+            styles.GetDefaultStateOrThrow().SetValue("Strong.X", 18f, "float");
+            ComponentSave label = tree.Project.AddComponent("Label", "Container");
+            label.GetDefaultStateOrThrow().SetValue("Y", 18f, "float");
+            label.GetDefaultStateOrThrow().SetValue("Width", 60f, "float");
+            label.GetDefaultStateOrThrow().SetValue("Height", 40f, "float");
+            ComponentSave button = tree.Project.AddComponent("Button", "Container");
+            InstanceSave caption = tree.Project.AddInstance(button, "Caption", "Label");
+            StateSaveCategory looks = tree.Project.AddCategory(button, "Looks");
+            tree.Project.AddState(button, looks, "Normal");
+            tree.Project.AddState(button, looks, "Big");
+            tree.SaveAll();
+            tree.Click(tree.NodeFor(label));
+            tree.Grid.TypeLinesAndApply("VariableReferences", "X = " + typeSource);
+            tree.Click(tree.NodeFor(button));
+            tree.States.Click(tree.States.ItemFor("Looks", "Big"));
+            tree.Click(tree.NodeFor(caption));
+            canvas.Click(canvas.WindowPointOf(40, 40));
+            ProjectFileSnapshot start = tree.SnapshotFiles();
+
+            canvas.Press(Key.Right, PhysicalKey.ArrowRight);
+
+            AssertStates(18f);
+            canvas.Undo();
+            tree.SnapshotFiles().ShouldMatch(start, "one undo should take back the move and the line");
+            canvas.Redo();
+            AssertStates(18f);
+
+            // Coming from another component selects the Default state.
+            tree.Click(tree.NodeFor(strong));
+            if (typeSource == "Y")
+            {
+                tree.Click(tree.NodeFor(button));
+                tree.Click(tree.NodeFor(caption));
+            }
+            tree.Grid.TypeAndEnter(typeSource == "Y" ? "Y" : "X", "77");
+            AssertStates(77f);
+            foreach ((string state, float x) in new[] { ("Normal", 77f), ("Big", 19f) })
+            {
+                tree.Click(tree.NodeFor(button));
+                tree.States.Click(tree.States.ItemFor("Looks", state));
+                canvas.Wireframe.RootGue!.GetGraphicalUiElementByName("Caption")!.X.ShouldBe(x);
+            }
+
+            void AssertStates(float normalX)
+            {
+                List<StateSave> saved = canvas.SavedElement(button).Categories.Single().States;
+                saved[0].GetVariableSave("Caption.X").ShouldNotBeNull().Value.ShouldBe(normalX);
+                saved[0].GetVariableListSave("Caption.VariableReferences").ShouldNotBeNull().ValueAsIList.ShouldBe(new[] { "X = " + normalSource });
+                saved[1].GetVariableSave("Caption.X").ShouldNotBeNull(canvas.Describe()).Value.ShouldBe(19f);
+            }
+        });
+    }
+
     // gumcli edit does the same (EditIncompleteCategoryTests.AStateThatFollowsALineOfTheInstancesType_IsFilledOnlyForAPlainValue).
     [AvaloniaTheory]
     [InlineData("Components/Styles.Strong.Height", false)]

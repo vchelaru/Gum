@@ -163,7 +163,7 @@ public class EditIncompleteCategoryTests : BaseTestClass
     }
 
     // The line that drives Caption is in Label, its type. Normal keeps following it when Big gets a line of its own. A
-    // plain value in Big is stored in every state, so Normal stops following.
+    // plain value in Big is stored in every state, and Normal gets Label's line with it, so it follows too (#9534).
     [Theory]
     [InlineData("Components/Styles.Strong.Height", "Styles", "Strong.Height", true)]
     [InlineData("Width", "Label", "Width", true)]
@@ -194,7 +194,7 @@ public class EditIncompleteCategoryTests : BaseTestClass
         {
             Edit(projectPath, SetSource(value));
             List<StateSave> states = LoadStates(projectPath);
-            states[0].GetVariableSave("Caption.Height")?.Value.ShouldBe(bigGetsALine ? null : 18f);
+            states[0].GetVariableSave("Caption.Height")?.Value.ShouldBe(bigGetsALine ? null : (float)value);
             (states[0].GetVariableSave("Caption.Height") == null).ShouldBe(bigGetsALine);
             states[1].GetVariableSave("Caption.Height").ShouldNotBeNull().Value.ShouldBe(30f);
         }

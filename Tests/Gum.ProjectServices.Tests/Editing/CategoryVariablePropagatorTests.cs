@@ -1,6 +1,7 @@
 using System.Numerics;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Expressions;
 using Gum.ProjectServices.Editing;
 using Shouldly;
 
@@ -189,6 +190,128 @@ public class CategoryVariablePropagatorTests : BaseTestClass
         category.States[0].GetVariableSave(name)?.Value.ShouldBe(isFilled ? 18f : null);
         (category.States[0].GetVariableSave(name) != null).ShouldBe(isFilled);
         category.States[1].GetValue(name).ShouldBe(30f);
+    }
+
+    // Label has two Root instances, Inner and In-ner. Every variable read is given its own value, so a line pointed at
+    // the wrong one shows.
+    [Theory]
+    [InlineData("", "Height", "Height = Components/Styles.Strong.Height / 2", "Height = Components/Styles.Strong.Height / 2", 9f)]
+    [InlineData("", "Height", "Height = Width", "Height = @Width", 90f)]
+    [InlineData("", "Height", "Height = Components/Label.Width", "Height = @Width", 90f)]
+    [InlineData("", "Height", "Height = Max(Inner.Width, Y) + 1", "Height = Max(@Inner.Width, @Y) + 1", 13f)]
+    [InlineData("", "Height", "Height = Width > 5 ? 3 : Y", "Height = @Width > 5 ? 3 : @Y", 3f)]
+    [InlineData("Inner", "InnerHeight", "Height = Width", "InnerHeight = @Width", 90f)]
+    [InlineData("Inner", "InnerHeight", "Height = @Width", "InnerHeight = @Inner.Width", 12f)]
+    // These can't be written on Caption, so the value is stored without a line.
+    [InlineData("", "Height", "Height = In-ner.Width", null, 40f)]
+    [InlineData("", "Height", "// Height = Width", null, 40f)]
+    public void PropagateVariablesInCategory_ALineOfTheInstancesType_IsWrittenAsALineOnTheInstance(
+        string rowOwner, string variable, string typeLine, string? expectedLine, float expectedValue)
+    {
+        GumExpressionService.Initialize();
+        ComponentSave styles = EditingTestProject.AddComponent(Project, "Styles");
+        EditingTestProject.AddInstance(styles, "Strong", "Container");
+        styles.DefaultState!.SetValue("Strong.Height", 18f, "float");
+        ComponentSave root = EditingTestProject.AddComponent(Project, "Root");
+        ComponentSave label = EditingTestProject.AddComponent(Project, "Label");
+        EditingTestProject.AddInstance(label, "Inner", "Root");
+        EditingTestProject.AddInstance(label, "In-ner", "Root");
+        foreach (ComponentSave component in new[] { root, label })
+        {
+            component.DefaultState!.SetValue("Width", 20f, "float");
+            component.DefaultState!.SetValue("Height", 40f, "float");
+            component.DefaultState!.SetValue("Y", 7f, "float");
+        }
+        label.DefaultState!.SetValue("Inner.Width", 12f, "float");
+        label.DefaultState!.Variables.Add(new VariableSave { Name = "Inner.Height", ExposedAsName = "InnerHeight", Type = "float", Value = 40f, SetsValue = true });
+        label.DefaultState!.VariableLists.Add(Lines(rowOwner == "" ? "VariableReferences" : rowOwner + ".VariableReferences", typeLine));
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+        EditingTestProject.AddInstance(hud, "Caption", "Label");
+        hud.DefaultState!.SetValue("Caption.Width", 90f, "float");
+        StateSaveCategory category = EditingTestProject.AddCategory(hud, "Size", "Normal", "Big");
+        string name = "Caption." + variable;
+        category.States[1].SetValue(name, 30f, "float");
+
+        new CategoryVariablePropagator().PropagateVariablesInCategory(name, hud, category.States);
+
+        category.States[0].GetVariableSave(name).ShouldNotBeNull().Value.ShouldBe(expectedValue);
+        category.States[0].GetVariableListSave("Caption.VariableReferences")?.ValueAsIList.Cast<string>().SingleOrDefault().ShouldBe(expectedLine);
+        category.States[1].GetValue(name).ShouldBe(30f);
+        (category.States[1].GetVariableListSave("Caption.VariableReferences")?.ValueAsIList.Count ?? 0).ShouldBe(0);
+    }
+
+    // Label selects nothing; Normal selects its Tall state, whose line reads what Tall sets.
+    [Fact]
+    public void PropagateVariablesInCategory_ALineOfTheSelectedTypeState_IsWrittenAsALineOnTheInstance()
+    {
+        ComponentSave label = EditingTestProject.AddComponent(Project, "Label");
+        label.DefaultState!.SetValue("Width", 20f, "float");
+        label.DefaultState!.SetValue("Height", 40f, "float");
+        StateSaveCategory modes = EditingTestProject.AddCategory(label, "Mode", "Short", "Tall");
+        modes.States[1].SetValue("Width", 44f, "float");
+        modes.States[1].SetValue("Height", 44f, "float");
+        modes.States[1].VariableLists.Add(Lines("VariableReferences", "Height = Width"));
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+        EditingTestProject.AddInstance(hud, "Caption", "Label");
+        StateSaveCategory category = EditingTestProject.AddCategory(hud, "Size", "Normal", "Other", "Big");
+        category.States[0].SetValue("Caption.ModeState", "Tall", "Mode");
+        category.States[1].SetValue("Caption.ModeState", "Short", "Mode");
+        category.States[2].SetValue("Caption.Height", 30f, "float");
+
+        new CategoryVariablePropagator().PropagateVariablesInCategory("Caption.Height", hud, category.States);
+
+        category.States.Select(state => state.GetVariableSave("Caption.Height")?.Value).ShouldBe(new object[] { 44f, 40f, 30f });
+        category.States.Select(state => state.GetVariableListSave("Caption.VariableReferences")!.ValueAsIList.Cast<string>().SingleOrDefault())
+            .ShouldBe(new[] { "Height = @Width", null, null });
+    }
+
+    // Default overrides Red in the second case, so only the channels that still follow the line get one.
+    [Theory]
+    [InlineData(false, new[] { "Color = Components/Styles.Color" })]
+    [InlineData(true, new[] { "Green = Components/Styles.Green" })]
+    public void PropagateVariablesInCategory_ACompositeLineOfTheInstancesType_NeverDrivesAnOverriddenChannel(bool isRedOverridden, string[] expectedLines)
+    {
+        ComponentSave styles = EditingTestProject.AddComponent(Project, "Styles");
+        ComponentSave label = EditingTestProject.AddComponent(Project, "Label");
+        foreach (string channel in new[] { "Red", "Green", "Blue" })
+        {
+            styles.DefaultState!.SetValue(channel, 50, "int");
+            label.DefaultState!.SetValue(channel, 50, "int");
+        }
+        label.DefaultState!.VariableLists.Add(Lines("VariableReferences", "Color = Components/Styles.Color"));
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+        EditingTestProject.AddInstance(hud, "Caption", "Label");
+        if (isRedOverridden)
+        {
+            hud.DefaultState!.SetValue("Caption.Red", 9, "int");
+        }
+        StateSaveCategory category = EditingTestProject.AddCategory(hud, "Size", "Normal", "Big");
+        category.States[1].SetValue("Caption.Green", 3, "int");
+
+        new CategoryVariablePropagator().PropagateVariablesInCategory("Caption.Green", hud, category.States);
+
+        category.States[0].GetVariableListSave("Caption.VariableReferences").ShouldNotBeNull().ValueAsIList.ShouldBe(expectedLines);
+        category.States[0].GetVariableSave("Caption.Green").ShouldNotBeNull().Value.ShouldBe(50);
+        category.States[1].GetVariableSave("Caption.Green").ShouldNotBeNull().Value.ShouldBe(3);
+    }
+
+    // The fill's own line is not a value the edit set, so taking the edit back in one state fills no other gap.
+    [Fact]
+    public void CompleteEditedCategories_ALineOfTheInstancesTypeThatAFillWouldGive_IsNoNewValue()
+    {
+        ComponentSave label = EditingTestProject.AddComponent(Project, "Label");
+        label.DefaultState!.SetValue("Width", 20f, "float");
+        label.DefaultState!.SetValue("Height", 20f, "float");
+        label.DefaultState!.VariableLists.Add(Lines("VariableReferences", "Height = Width"));
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+        EditingTestProject.AddInstance(hud, "Caption", "Label");
+        StateSaveCategory category = EditingTestProject.AddCategory(hud, "Size", "Normal", "Big");
+        category.States[1].SetValue("X", 5f, "float");
+        ComponentSave before = (ComponentSave)hud.Clone();
+        category.States[0].SetValue("Caption.Height", 20f, "float");
+        category.States[0].VariableLists.Add(Lines("Caption.VariableReferences", "Height = @Width"));
+
+        new CategoryVariablePropagator().CompleteEditedCategories(hud, before).ShouldBeEmpty();
     }
 
     // The type has another category with a state of the same name.

@@ -28,6 +28,7 @@ public interface ICategoryVariablePropagator
     /// Adds <paramref name="memberName"/> to every state in <paramref name="states"/> that lacks it, with the value
     /// the state shows for it, and marks an existing unset entry as setting its value. A state that
     /// is given a value that a line of the default state writes gets the line too, so it keeps following what it followed.
+    /// A line in the type of an instance is written as the equivalent line on the instance.
     /// A state that lacks a <c>VariableReferences</c> list gets an empty one, plus those lines. A variable a reference line
     /// writes gets the line's value for that state in place of the default state's. A variable that follows a line in the
     /// type of an instance is not added while only reference lines set it in <paramref name="states"/>.
@@ -234,7 +235,7 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
         PropagateVariablesInCategory(new[] { memberName }, element, states);
 
     // A fill aims to never change a value a state stores or shows, or what the state follows. Exceptions: an unset selector
-    // gets its category's first state, a plain value stops states from following a line in an instance's type, and
+    // gets its category's first state, a line in an instance's type that can't be written on the instance is not kept, and
     // selectors inside an instance's type are not followed.
     // One pass: the only names added to the given ones are those reference lines of the category write and those kept
     // for a selector, and every state gets them here.
@@ -307,8 +308,8 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
                     shown = new ShownState(element, state);
                     shownStates[state] = shown;
                 }
-                // A state can't be given a line of an instance's type, so storing the value would stop it from following
-                // that line. When only lines set the variable, it is left as it is.
+                // The state already follows the line in the instance's type. When only lines set the variable, it is left
+                // as it is.
                 if (isSetOnlyByLines && !shown.HasLine(name) && shown.IsDrivenByInstanceType(name))
                 {
                     continue;
@@ -376,7 +377,7 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
                     continue;
                 }
 
-                if (shown.FindInheritedLine(name) is { } line)
+                if ((shown.FindInheritedLine(name) ?? shown.FindTypeLine(name)) is { } line)
                 {
                     string listName = GetReferenceListName(name);
                     referenceLists.Add(listName);
@@ -433,24 +434,52 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
     {
         string path = AppliedStateValues.GetPath(element, name);
         return layers.Select(layer => AppliedStateValues.Get(element, layer, VariableSave.GetSourceObject(name) ?? "")
-            .LastOrDefault(applied => applied.Path == path)).FirstOrDefault(applied => applied != null);
+            // Only a reference stores a value further inside an instance (Caption.Inner.Height), so it is not a value of its own.
+            .LastOrDefault(applied => applied.Path == path && applied.NameInSource.Count(character => character == '.') < 2))
+            .FirstOrDefault(applied => applied != null);
     }
 
-    // Whether the instance's value for the variable comes from a reference line inside its type: in the type state that a
-    // layer selects, in the type's default state or a base's, or further down through an exposed variable.
-    private static bool IsDrivenByInstanceType(ElementSave element, IEnumerable<StateSave> layers, string name)
+    // The state with the reference line inside the instance's type that gives the variable its value, and the variable's
+    // name there: in the type state that a layer selects, in the type's default state or a base's, or further down through
+    // an exposed variable. Null when no such line does.
+    private static (StateSave Source, string Name)? FindDriverInInstanceType(ElementSave element, IEnumerable<StateSave> layers, string name)
     {
         if (VariableSave.GetSourceObject(name) is not { Length: > 0 } instanceName || GetInstanceType(element, instanceName) is not { } type)
         {
-            return false;
+            return null;
         }
-        string typeName = GetNameInType(type, name);
         if (FindInLayers(element, layers, name) is { } applied)
         {
-            return !layers.Contains(applied.Source) && IsWrittenByOwnLine(applied.Source, applied.NameInSource);
+            return !layers.Contains(applied.Source) && IsWrittenByOwnLine(applied.Source, applied.NameInSource)
+                ? (applied.Source, applied.NameInSource)
+                : null;
         }
+        string typeName = GetNameInType(type, name);
         List<StateSave> typeStates = GetDefaultStates(type);
-        return typeStates.Any(state => IsWrittenByOwnLine(state, typeName)) || IsDrivenByInstanceType(type, typeStates, typeName);
+        return typeStates.FirstOrDefault(state => IsWrittenByOwnLine(state, typeName)) is { } source
+            ? (source, typeName)
+            : FindDriverInInstanceType(type, typeStates, typeName);
+    }
+
+    // The type that holds the driver's state, and the instances between the outer instance and it.
+    private static (ElementSave Type, string InnerPath)? FindDriverType(ElementSave element, string name, (StateSave Source, string Name) driver)
+    {
+        string[] path = AppliedStateValues.GetPath(element, name).Split('.');
+        ElementSave? type = element;
+        for (int i = 0; i < path.Length - 1; i++)
+        {
+            type = GetInstanceType(type, path[i]);
+            if (type == null)
+            {
+                return null;
+            }
+            if (AppliedStateValues.GetPath(type, driver.Name) == string.Join(".", path.Skip(i + 1)) &&
+                ObjectFinder.Self.GetBaseElements(type).Prepend(type).Any(item => item.AllStates.Contains(driver.Source)))
+            {
+                return (type, string.Join(".", path.Skip(1).Take(i)));
+            }
+        }
+        return null;
     }
 
     internal static ElementSave? GetInstanceType(ElementSave element, string instanceName) =>
@@ -501,13 +530,29 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
         if (IsReferenceList(name))
         {
             ElementSave? channelOwner = ElementSaveExtensions.ResolveChannelOwner(element.GetDefaultStateOrThrow(), VariableSave.GetSourceObject(name));
-            return ShownState.GetInheritedLines(element, name)
+            return ShownState.GetInheritedLines(element, name).Concat(GetTypeLines(element, state, name))
                 .SelectMany(line => ElementSaveExtensions.ExpandCompositeReferenceLine(line, channelOwner).Prepend(line)).ToList();
         }
         StateSave withoutIt = state.Clone();
         withoutIt.ParentContainer = element;
         withoutIt.Variables.RemoveAll(variable => variable.Name == name);
         return new ShownState(element, withoutIt).GetShownValue(name) ?? GetDefaultValue(name, element, out _, out _, out _);
+    }
+
+    // The lines of the instance's type that a fill would give the state for the variables its list writes.
+    private static IEnumerable<string> GetTypeLines(ElementSave element, StateSave state, string listName)
+    {
+        if (state.GetVariableListSave(listName) is not { } list)
+        {
+            return Enumerable.Empty<string>();
+        }
+        HashSet<string> written = SelectedStateReferenceMerger.GetVariablesWrittenBy(list, state);
+        StateSave withoutThem = state.Clone();
+        withoutThem.ParentContainer = element;
+        withoutThem.VariableLists.RemoveAll(item => item.Name == listName);
+        withoutThem.Variables.RemoveAll(variable => written.Contains(variable.Name));
+        ShownState shown = new ShownState(element, withoutThem);
+        return written.Select(shown.FindTypeLine).OfType<string>().ToList();
     }
 
     /// <summary>
@@ -519,10 +564,12 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
         private readonly ElementSave _element;
         private readonly StateSave _default;
         private readonly List<StateSave> _layers;
+        private readonly StateSave _shown;
         private readonly HashSet<string> _setByState;
         private readonly HashSet<string> _writtenByState = new HashSet<string>();
         private readonly Dictionary<string, ReferenceRow> _rows = new Dictionary<string, ReferenceRow>();
         private readonly Dictionary<string, object> _values = new Dictionary<string, object>();
+        private readonly Dictionary<string, (string? Line, object? Value)> _typeLines = new Dictionary<string, (string? Line, object? Value)>();
         private readonly Dictionary<string, Dictionary<string, object>> _appliedValues = new Dictionary<string, Dictionary<string, object>>();
 
         public ShownState(ElementSave element, StateSave state)
@@ -536,7 +583,7 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
             }
 
             _layers = GetDefaultStates(element).Prepend(state.Clone()).ToList();
-            StateSave shown = new SelectedStateReferenceMerger().Merge(_default, state);
+            StateSave shown = _shown = new SelectedStateReferenceMerger().Merge(_default, state);
             foreach (ReferenceRow row in SelectedStateReferenceMerger.GetRowsToEvaluate(element, shown, new[] { state }))
             {
                 _rows[row.WrittenName] = row;
@@ -551,7 +598,8 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
 
         /// <summary>
         /// The value the state shows for the variable, in the order values are applied: a reference line's, the state's own,
-        /// that of the type state it selects, the same two of the default state and of each base element, then the type's.
+        /// that of the type state it selects, the same two of the default state and of each base element, then the type's
+        /// (a line's before a stored one).
         /// Null when none of them has one.
         /// </summary>
         public object? GetShownValue(string name)
@@ -559,6 +607,10 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
             if (_values.TryGetValue(name, out object? value))
             {
                 return value;
+            }
+            if (GetTypeLine(name).Value is { } typeLineValue)
+            {
+                return typeLineValue;
             }
             string path = AppliedStateValues.GetPath(_element, name);
             return GetAppliedValues(path).GetValueOrDefault(path);
@@ -622,8 +674,83 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
             return values;
         }
 
-        /// <inheritdoc cref="CategoryVariablePropagator.IsDrivenByInstanceType"/>
-        public bool IsDrivenByInstanceType(string name) => CategoryVariablePropagator.IsDrivenByInstanceType(_element, _layers, name);
+        /// <summary>Whether the instance's value for the variable comes from a reference line inside its type.</summary>
+        public bool IsDrivenByInstanceType(string name) => FindDriverInInstanceType(_element, _layers, name) != null;
+
+        /// <summary>
+        /// The line inside the instance's type that drives the variable, written as a line on the instance. Null when there
+        /// is none, a line outside the type drives the variable, or it can't be written on the instance.
+        /// </summary>
+        public string? FindTypeLine(string name) => GetTypeLine(name).Line;
+
+        private (string? Line, object? Value) GetTypeLine(string name)
+        {
+            if (!_typeLines.TryGetValue(name, out (string? Line, object? Value) found))
+            {
+                found = ReadTypeLine(name);
+                _typeLines[name] = found;
+            }
+            return found;
+        }
+
+        private (string? Line, object? Value) ReadTypeLine(string name)
+        {
+            if (HasLine(name) || _writtenByState.Contains(name) ||
+                FindDriverInInstanceType(_element, _layers, name) is not { } driver ||
+                FindDriverType(_element, name, driver) is not var (type, innerPath))
+            {
+                return (null, null);
+            }
+            string rowOwner = VariableSave.GetSourceObject(driver.Name) ?? "";
+            VariableListSave list = driver.Source.GetVariableListSave(GetReferenceListName(driver.Name))!;
+            ElementSave? channelOwner = rowOwner.Length == 0 ? type : GetInstanceType(type, rowOwner);
+            string driverLeft = VariableSave.GetRootName(driver.Name);
+            string left = VariableSave.GetRootName(name);
+            foreach (string stored in GetLines(list))
+            {
+                List<string> expanded = ElementSaveExtensions.ExpandCompositeReferenceLine(stored, channelOwner, list.ValueAsIList).ToList();
+                if (expanded.FirstOrDefault(item => GetLeft(item) == driverLeft) is not { } single)
+                {
+                    continue;
+                }
+                if (ToInstanceLine(single, left) is not { } line)
+                {
+                    return (null, null);
+                }
+                InstanceSave instance = _element.GetInstance(VariableSave.GetSourceObject(name)!)!;
+                ElementSaveExtensions.VariableReferenceAssignmentResult result =
+                    ElementSaveExtensions.ApplyVariableReferencesOnSpecificOwner(instance, line, _shown);
+                // A line that reads the layout has no value until it is displayed.
+                if (result.NewValue == null && !VariableReferenceGraph.ScanReads(GetRight(line), new List<string>()))
+                {
+                    return (null, null);
+                }
+                object? value = result.NewValue == null ? null : _shown.GetValue(name) ?? result.NewValue;
+                return (GetWholeLine(stored, expanded) ?? line, value);
+            }
+            return (null, null);
+
+            string? ToInstanceLine(string line, string newLeft) =>
+                InstanceTypeLineTranslator.Translate(GetRight(line), type, rowOwner, innerPath) is { } right ? newLeft + " = " + right : null;
+
+            // The composite line (Color), when it drives every variable it writes and means the same on the instance.
+            string? GetWholeLine(string stored, List<string> expanded)
+            {
+                if (expanded.Count < 2 || driver.Name != left || ToInstanceLine(stored, GetLeft(stored)) is not { } whole)
+                {
+                    return null;
+                }
+                string prefix = VariableSave.GetSourceObject(name) + ".";
+                bool drivesAll = expanded.All(item => !_setByState.Contains(prefix + GetLeft(item)) && !HasLine(prefix + GetLeft(item)) &&
+                    FindDriverInInstanceType(_element, _layers, prefix + GetLeft(item)) == (driver.Source, GetLeft(item)));
+                return drivesAll && ElementSaveExtensions.ExpandCompositeReferenceLine(whole, GetInstanceType(_element, VariableSave.GetSourceObject(name)!))
+                    .SequenceEqual(expanded.Select(item => ToInstanceLine(item, GetLeft(item)))) ? whole : null;
+            }
+        }
+
+        private static string GetLeft(string line) => line.Split('=')[0].Trim();
+
+        private static string GetRight(string line) => line.Substring(line.IndexOf('=') + 1).Trim();
 
         /// <summary>Whether a line of the state, the default state or a base element writes the variable.</summary>
         public bool HasLine(string name) => _rows.ContainsKey(name);
