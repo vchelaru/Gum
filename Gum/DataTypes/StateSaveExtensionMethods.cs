@@ -138,7 +138,9 @@ public static class StateSaveExtensionMethods
                 VariableSave? applied = null;
                 for (int depth = 0; state != null && applied == null && depth < ElementSaveExtensionMethods.MaxBaseTypeDepth; depth++)
                 {
-                    if ((state != stateSave || !ignoreOwnValue) && state.GetVariableSave(variableName) is { } setHere && setHere.IsAppliedWhenStateApplies(state))
+                    // A value of stateSave was returned above, so what it can still set is a null, on the entry found first.
+                    bool canSetHere = state != stateSave || (!ignoreOwnValue && foundVariable?.IsAppliedNull() == true);
+                    if (canSetHere && state.GetVariableSave(variableName) is { } setHere && setHere.IsAppliedWhenStateApplies(state))
                     {
                         applied = setHere;
                     }
