@@ -5,6 +5,7 @@ using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Avalonia.Plugins.EditorTab;
 using Gum.Avalonia.Plugins.TextureCoordinates;
+using Gum.Gui.Plugins;
 using Gum.Managers;
 using Gum.Plugins;
 using Gum.Plugins.BaseClasses;
@@ -60,6 +61,8 @@ internal sealed class ToolProjectFixture : IDisposable
         // and so does the Texture Coordinates tab, which reads the visuals the editor tab builds.
         _pluginManager = Services.GetRequiredService<PluginManager>();
         _originalPlugins = _pluginManager.Plugins;
+        // The delete dialog opens on the last "Delete children?" pick, which must not be another test's.
+        _pluginManager.InitializedPlugins.OfType<DeleteObjectPlugin>().Single().LastShouldDeleteChildren = false;
         _pluginManager.Plugins = _pluginManager.InitializedPlugins.Where(plugin => !IsCanvasPlugin(plugin)).ToList();
         try
         {
