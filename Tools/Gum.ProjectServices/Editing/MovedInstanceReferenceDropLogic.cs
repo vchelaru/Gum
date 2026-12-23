@@ -124,8 +124,8 @@ public interface IMovedInstanceReferenceDropLogic
     /// Finds each reference that stops applying once <paramref name="movedInstances"/> leave
     /// <paramref name="sourceElement"/>, with one report per reference, grouped by the moved instance it names. The
     /// reports also list, without dropping them, the <c>VariableReferences</c> lines the moved instances and
-    /// <paramref name="promotedInstance"/> own in the default state that read from outside the subtree: the move
-    /// leaves those behind and carries their values. Changes nothing.
+    /// <paramref name="promotedInstance"/> own in the default state: the move leaves those behind and carries their
+    /// values, except for lines that read only design tokens, which it copies. Changes nothing.
     /// </summary>
     /// <param name="animations">The source element's animations, or null to leave animations out.</param>
     MovedInstanceReferenceDrops Find(ElementSave sourceElement, InstanceSave promotedInstance,
@@ -178,7 +178,7 @@ public class MovedInstanceReferenceDropLogic : IMovedInstanceReferenceDropLogic
         // The new component has no animations, so the replacement has none to play.
         FindSubAnimationsOf(promotedInstance.Name, sourceElement, animations, drops);
 
-        drops.Reports.AddRange(GetLinesReadingOutside(sourceElement, defaultState, insideNames));
+        drops.Reports.AddRange(GetLinesLeftBehind(sourceElement, defaultState, insideNames));
         return drops;
     }
 
@@ -338,10 +338,10 @@ public class MovedInstanceReferenceDropLogic : IMovedInstanceReferenceDropLogic
     }
 
     /// <summary>
-    /// The default-state lines owned by an instance inside the subtree whose right side reads from
-    /// outside it. The move drops the whole list and carries each line's stored value.
+    /// The default-state lines owned by an instance inside the subtree that the new component does not get. The move
+    /// carries each line's stored value.
     /// </summary>
-    private static IEnumerable<MovedInstanceReference> GetLinesReadingOutside(ElementSave sourceElement, StateSave defaultState,
+    private static IEnumerable<MovedInstanceReference> GetLinesLeftBehind(ElementSave sourceElement, StateSave defaultState,
         HashSet<string> insideNames)
     {
         foreach (VariableListSave list in defaultState.VariableLists)
@@ -350,16 +350,9 @@ public class MovedInstanceReferenceDropLogic : IMovedInstanceReferenceDropLogic
             {
                 continue;
             }
-            foreach (object item in list.ValueAsIList)
+            foreach (string line in list.ValueAsIList.OfType<string>())
             {
-                if (item is not string line || line.StartsWith("//") || !line.Contains('='))
-                {
-                    continue;
-                }
-                string rightSide = line.Substring(line.IndexOf('=') + 1).Trim();
-                string read = DesignTokenReferences.RemoveStatePrefix(rightSide, out _);
-                // A row reading only tokens moves with its instance (ComponentExtractionLogic), so nothing is lost.
-                if (!DesignTokenReferences.ReadsOnlyTokens(read) && !insideNames.Any(inside => read.StartsWith(inside + ".", StringComparison.Ordinal)))
+                if (!line.StartsWith("//") && line.Contains('=') && !ComponentExtractionLogic.IsLineCopied(line))
                 {
                     yield return new MovedInstanceReference(owner,
                         $"{sourceElement.Name} ({defaultState.Name}): {list.Name} line \"{line}\"", GetKeptValue(defaultState, list, line));

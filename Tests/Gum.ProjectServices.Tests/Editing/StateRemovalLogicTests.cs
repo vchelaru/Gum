@@ -52,6 +52,34 @@ public class StateRemovalLogicTests : BaseTestClass
         removed.Select(item => item.Variable).ShouldBe(new[] { instanceValue, ownSelector }, ignoreOrder: true);
     }
 
+    /// <summary>A value on an instance inside an instance has no row in the tool, so nobody could remove one left behind.</summary>
+    [Fact]
+    public void RemoveCategory_ValuesOnNestedInstances_RemovesOnlyThoseOfItsOwnType()
+    {
+        ComponentSave badge = EditingTestProject.AddComponent(Project, "Badge");
+        EditingTestProject.AddCategory(badge, "Mode", "On");
+        ComponentSave card = EditingTestProject.AddComponent(Project, "Card");
+        StateSaveCategory mode = EditingTestProject.AddCategory(card, "Mode", "On");
+        EditingTestProject.AddInstance(card, "Corner", "Badge");
+        EditingTestProject.AddComponent(Project, "Big", "Card");
+        EditingTestProject.AddComponent(Project, "Huge", "Big");
+        ComponentSave panel = EditingTestProject.AddComponent(Project, "Panel");
+        EditingTestProject.AddInstance(panel, "Inner", "Huge");
+        ScreenSave game = EditingTestProject.AddScreen(Project, "Game");
+        EditingTestProject.AddInstance(game, "Side", "Panel");
+        EditingTestProject.AddInstance(game, "Plain", "Card");
+        StateSave wide = EditingTestProject.AddCategory(game, "Size", "Wide").States[0];
+        VariableSave nested = new VariableSave { Name = "Side.Inner.ModeState", Type = "Mode", Value = "On" };
+        VariableSave badgeValue = new VariableSave { Name = "Plain.Corner.ModeState", Type = "Mode", Value = "On" };
+        wide.Variables.Add(nested);
+        wide.Variables.Add(badgeValue);
+
+        IReadOnlyList<RemovedVariable> removed = CreateLogic().RemoveCategory(mode, card);
+
+        wide.Variables.ShouldBe(new[] { badgeValue });
+        removed.ShouldHaveSingleItem().ShouldBe(new RemovedVariable(game, wide, nested));
+    }
+
     [Fact]
     public void GetWhyCannotRemove_DefaultStateOrWhatABehaviorNeeds_ExplainsWhy()
     {
