@@ -32,14 +32,8 @@ public class ImportResult
         SkippedReasons.TryAdd(name, reason);
     }
 
-    /// <summary>Every file the import wrote before it finished (or failed), in order. Only files seen on disk.</summary>
+    /// <summary>Every file the import wrote before it finished (or failed), in order.</summary>
     public List<string> WrittenFiles { get; } = new();
-
-    /// <summary>
-    /// Files of elements handed to <see cref="IImportLogic"/>, which writes them itself and reports a
-    /// failed write only in a dialog. They join <see cref="WrittenFiles"/> once seen on disk.
-    /// </summary>
-    internal List<string> RegisteredFiles { get; } = new();
 
     /// <summary>
     /// The lines joined one per line, with all but the first <paramref name="max"/> collapsed into
@@ -163,7 +157,8 @@ public interface IGumxImportService
 }
 
 /// <summary>
-/// The import failed partway (for example a disk error), after <see cref="WrittenFiles"/> were
+/// The import as a whole failed (for example the project file could not be saved; a single file that could not be is a
+/// <see cref="ImportResult.SkippedElements"/> entry instead), after <see cref="WrittenFiles"/> were
 /// already written. The import writes in place, so those files are left behind, and the elements
 /// among them are part of the project.
 /// </summary>

@@ -14,7 +14,7 @@ namespace ImportFromGumxPlugin.Services;
 /// land in the destination: an <c>external</c> folder at the destination project's root (#7392). Built before
 /// anything is written, from reads only, so the elements can be compared and written with their final paths.
 /// A file with the same content already there is reused; a different file with the same name gets
-/// <c>name-2.ext</c>; an animation chain keeps its textures' layout relative to it.
+/// <c>name-2.ext</c>; an animation chain or bitmap font keeps its textures' layout relative to it.
 /// </summary>
 internal sealed class ExternalAssetPlan
 {
@@ -84,12 +84,10 @@ internal sealed class ExternalAssetPlan
             || SourceProjectContainment.GetRefusal(sourceBase, written) == SourceProjectContainment.LeavesProjectReason);
 
     /// <param name="assetPaths">Every asset path the imported elements name, as written.</param>
-    /// <param name="readChainTextures">Reads the texture names and FileRelativeTextures of the chain file at a full path, or null if unreadable.</param>
     public static ExternalAssetPlan Build(
         IEnumerable<string> assetPaths,
         string sourceBase,
-        string projectDir,
-        Func<string, (List<string> Names, bool FileRelative)?> readChainTextures)
+        string projectDir)
     {
         if (sourceBase.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
             || sourceBase.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
@@ -120,9 +118,9 @@ internal sealed class ExternalAssetPlan
             string full = group.Key;
             if (!destinationByFull.TryGetValue(full, out string? destination))
             {
-                bool isChain = full.EndsWith(".achx", StringComparison.OrdinalIgnoreCase)
-                    || full.EndsWith(".achj", StringComparison.OrdinalIgnoreCase);
-                (List<string> Names, bool FileRelative)? chain = isChain ? readChainTextures(full) : null;
+                // A font's pages are placed the way a chain's textures are.
+                (List<string> Names, bool FileRelative)? chain =
+                    LinkedTextureNames.IsLinkingFile(full) ? LinkedTextureNames.TryRead(full) : null;
                 if (chain == null)
                 {
                     destination = planner.PlaceSingle(full);

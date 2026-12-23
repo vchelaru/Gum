@@ -89,7 +89,14 @@ public interface IFileCommands
     /// </summary>
     Task CloseProjectAsync();
 
+    /// <summary>Saves the project while Auto Save is on. Returns whether it was saved.</summary>
     bool TryAutoSaveProject(bool forceSaveContainedElements = false);
+
+    /// <summary>
+    /// Opens the project again from its saved files, dropping what is only in memory without asking. For an operation
+    /// that rewrote those files, where saving what is in memory would undo it.
+    /// </summary>
+    Task ReloadSavedProjectAsync();
 
     void ForceSaveProject(bool forceSaveContainedElements = false);
 
