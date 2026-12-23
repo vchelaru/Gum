@@ -14,9 +14,9 @@ public interface IInstanceMover
 {
     /// <summary>
     /// Moves <paramref name="instance"/> in its element's list so its siblings are drawn in the order asked for. In an
-    /// element that gives an inherited instance another parent, the list does not decide every order: a place it cannot
-    /// give is refused and nothing changes. <see cref="ReorderPlacement.ToStart"/> and <see cref="ReorderPlacement.ToEnd"/>
-    /// go as far as the list can take the instance.
+    /// element that inherits instances, the list does not decide every order: a place it cannot give is refused and
+    /// nothing changes. <see cref="ReorderPlacement.ToStart"/> and <see cref="ReorderPlacement.ToEnd"/> go as far as the
+    /// list can take the instance.
     /// </summary>
     /// <param name="instance">The instance to move. It must be in an element.</param>
     /// <param name="placement">Where it goes.</param>
@@ -42,11 +42,6 @@ public class InstanceMover : IInstanceMover
 
         List<InstanceSave> wanted = siblings.ToList();
         ListMover.Move(wanted, instance, placement, anchor);
-        if (wanted.SequenceEqual(siblings))
-        {
-            return null;
-        }
-
         // Only the siblings the list orders against this one can bring it there, and one of its new neighbors is one.
         int index = wanted.IndexOf(instance);
         List<(ReorderPlacement Placement, InstanceSave? Anchor)> attempts = new() { (placement, anchor) };
@@ -71,7 +66,7 @@ public class InstanceMover : IInstanceMover
             element.Instances.Clear();
             element.Instances.AddRange(listBefore);
         }
-        return DescribeRefusal(element, instance, siblings, index);
+        return wanted.SequenceEqual(siblings) ? null : DescribeRefusal(element, instance, siblings, index);
     }
 
     private static string DescribeRefusal(ElementSave element, InstanceSave instance, List<InstanceSave> siblings, int wantedIndex)

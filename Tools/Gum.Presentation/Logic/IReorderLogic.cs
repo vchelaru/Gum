@@ -19,7 +19,8 @@ public interface IReorderLogic
     /// <param name="instance">The instance to move.</param>
     /// <param name="placement">Where it goes.</param>
     /// <param name="anchor">The other instance <paramref name="placement"/> refers to, if it refers to one.</param>
-    void MoveInstance(InstanceSave instance, ReorderPlacement placement, InstanceSave? anchor);
+    /// <returns>False when the move was refused because the canvas could not follow it; Output says why.</returns>
+    bool MoveInstance(InstanceSave instance, ReorderPlacement placement, InstanceSave? anchor);
 
     /// <summary>
     /// Refreshes, saves and notifies plugins after a newly added instance was put in its place.

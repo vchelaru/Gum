@@ -202,56 +202,19 @@ public class RightClickViewModel
     private void PopulateMoveInFrontOfChildren(ContextMenuItemViewModel moveInFrontOf)
     {
         var selectedInstance = _selectedState.SelectedInstance;
-        var selectedElement = _selectedState.SelectedElement;
 
-        if (selectedInstance == null || selectedElement == null)
+        if (selectedInstance == null || _selectedState.SelectedElement == null)
         {
             return;
         }
 
-        var selectedParent = GetEffectiveParentNameFor(selectedInstance, selectedElement);
-
-        foreach (var instance in selectedElement.Instances)
+        foreach (InstanceSave sibling in selectedInstance.GetSiblingsIncludingThis().Where(item => item != selectedInstance))
         {
-            if (instance != selectedInstance)
+            moveInFrontOf.Children.Add(new ContextMenuItemViewModel
             {
-                var instanceParent = GetEffectiveParentNameFor(instance, selectedElement);
-                var hasSameParent = instanceParent == selectedParent;
-
-                if (hasSameParent)
-                {
-                    var capturedInstance = instance;
-                    moveInFrontOf.Children.Add(new ContextMenuItemViewModel
-                    {
-                        Text = instance.Name,
-                        Action = () => _reorderLogic.MoveSelectedInstanceInFrontOf(capturedInstance)
-                    });
-                }
-            }
+                Text = sibling.Name,
+                Action = () => _reorderLogic.MoveSelectedInstanceInFrontOf(sibling)
+            });
         }
     }
-
-    public static string? GetEffectiveParentNameFor(InstanceSave instance, ElementSave owner)
-    {
-        var variableName = instance.Name + ".Parent";
-
-        var parentVariableValue = owner.DefaultState?.Variables.Find(item => item.Name == variableName)?.Value;
-
-        var parentName = (string?)parentVariableValue;
-
-        // even though an instance may have a parent variable, we don't consider
-        // it an actual parent if there is no instance with that name (it could be
-        // a left-over variable).
-        if (!string.IsNullOrEmpty(parentName))
-        {
-            var matchingInstance = owner.GetInstance(parentName);
-            if (matchingInstance == null)
-            {
-                parentName = null;
-            }
-        }
-
-        return parentName;
-    }
-
 }

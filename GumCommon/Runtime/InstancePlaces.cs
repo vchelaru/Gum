@@ -37,34 +37,6 @@ internal static class InstancePlaces
     }
 
     /// <summary>
-    /// Whether an element of the chain gives an instance it inherits another parent. The instance is then drawn after the
-    /// ones already there, whatever the element's list says.
-    /// </summary>
-    internal static bool MovesAnInheritedInstance(List<ElementSave> chainBaseFirst)
-    {
-        for (int i = 1; i < chainBaseFirst.Count; i++)
-        {
-            List<string> candidates = chainBaseFirst[i].DefaultState?.Variables
-                .Where(variable => variable.SetsValue && variable.Value is string && variable.SourceObject != null
-                    && variable.GetRootName() == "Parent"
-                    && chainBaseFirst.Take(i).Any(item => item.Instances.Any(instance => instance.Name == variable.SourceObject)))
-                .Select(variable => variable.SourceObject!)
-                .ToList() ?? new List<string>();
-            if (candidates.Count == 0)
-            {
-                continue;
-            }
-            Dictionary<string, (string Parent, int Index)> inherited = Get(chainBaseFirst.GetRange(0, i));
-            Dictionary<string, (string Parent, int Index)> own = Get(chainBaseFirst.GetRange(0, i + 1));
-            if (candidates.Any(name => inherited[name].Parent != own[name].Parent))
-            {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /// <summary>
     /// The index in the chain of the last element that moves the instance to another parent, or -1 when none does and it
     /// stays at the root. Among one parent's children, a lower level is drawn first.
     /// </summary>

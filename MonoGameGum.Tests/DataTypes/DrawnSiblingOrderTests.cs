@@ -12,8 +12,8 @@ using Xunit;
 namespace MonoGameGum.Tests.DataTypes;
 
 /// <summary>
-/// The sibling order the tree, the reorder commands and <c>gumcli edit</c> share is the drawn order once an element gives
-/// an instance it inherits another parent, and the element's list order until then (#9615).
+/// The sibling order the tree, the reorder commands and <c>gumcli edit</c> share is the drawn order in an element
+/// that inherits instances, and the list order in one that does not (#9615).
 /// </summary>
 public class DrawnSiblingOrderTests : BaseTestClass
 {
@@ -96,23 +96,41 @@ public class DrawnSiblingOrderTests : BaseTestClass
         Siblings(derived, "InHost").ShouldBe("InUnder InOther InHost");
     }
 
-    // Own children, own reordering, an own copy of a value the base gives and a Parent that names nothing are not moves.
     [Fact]
-    public void Siblings_WhenNoInheritedInstanceMoves_KeepTheListOrder()
+    public void Siblings_OfAnInstanceTheDerivedComponentAdds_AreDrawnBeforeIt_ThoughNoInheritedInstanceMoves()
     {
         ComponentSave page = Add(new ComponentSave { Name = "Page" });
-        AddInstance(page, "Label", parent: "Box");
         AddInstance(page, "Box");
+        AddInstance(page, "Label", parent: "Box");
         AddInstance(page, "Tail");
         ComponentSave derived = Add(new ComponentSave { Name = "PageDerived" }, page);
-        InstanceSave own = AddInstance(derived, "Own", parent: "Box");
-        derived.Instances.Remove(own);
-        derived.Instances.Insert(0, own);
-        SetParent(derived, "Label", "Box");
-        SetParent(derived, "Tail", "Nothing");
+        MoveToStart(derived, AddInstance(derived, "Own", parent: "Box"));
+        MoveToStart(derived, AddInstance(derived, "OwnAtRoot"));
 
-        Siblings(derived, "Label").ShouldBe("Own Label");
-        Siblings(derived, "Tail").ShouldBe("Box Tail");
+        Siblings(derived, "Own").ShouldBe("Label Own");
+        Siblings(derived, "Tail").ShouldBe("OwnAtRoot Box Tail");
+    }
+
+    [Fact]
+    public void Siblings_InAnElementThatInheritsNone_KeepTheListOrder()
+    {
+        ComponentSave holder = Add(new ComponentSave { Name = "Holder" });
+        AddInstance(holder, "Other");
+        ComponentSave page = Add(new ComponentSave { Name = "Page" });
+        AddInstance(page, "Second", parent: "Host");
+        AddInstance(page, "Host", "Holder");
+        AddInstance(page, "InOther", parent: "Host.Other");
+        AddInstance(page, "Tail");
+        AddInstance(page, "Lost", parent: "Nothing");
+
+        Siblings(page, "Second").ShouldBe("Second InOther");
+        Siblings(page, "Tail").ShouldBe("Host Tail Lost");
+    }
+
+    private static void MoveToStart(ElementSave element, InstanceSave instance)
+    {
+        element.Instances.Remove(instance);
+        element.Instances.Insert(0, instance);
     }
 
     /// <summary>Random screens and components, three levels deep, against the order of the same instances once built.</summary>
@@ -121,20 +139,20 @@ public class DrawnSiblingOrderTests : BaseTestClass
     {
         Random random = new Random(9615);
         List<string> differences = new List<string>();
-        int movedCount = 0;
+        int comparedCount = 0;
+        int unlikeTheListCount = 0;
         for (int i = 0; i < SweepScale.Cases(400); i++)
         {
-            foreach (ElementSave element in AddRandomElements(random, "P" + i))
+            foreach (ElementSave element in AddRandomElements(random, "P" + i, movesInherited: i % 2 == 0).Skip(1))
             {
-                InstanceSiblingGroups groups = new InstanceSiblingGroups(element);
-                if (!groups.IsDrawnOrder)
-                {
-                    continue;
-                }
-                movedCount++;
+                comparedCount++;
                 List<GraphicalUiElement> drawn = new List<GraphicalUiElement>();
                 GraphicalUiElement built = element.ToGraphicalUiElement();
                 AddInDrawnOrder(built, drawn);
+                if (element.Instances.Any(item => !IsInListOrder(item.GetSiblingsIncludingThis())))
+                {
+                    unlikeTheListCount++;
+                }
                 foreach (InstanceSave instance in element.Instances)
                 {
                     List<string> siblings = instance.GetSiblingsIncludingThis().Select(item => item.Name).ToList();
@@ -150,9 +168,12 @@ public class DrawnSiblingOrderTests : BaseTestClass
             }
         }
 
-        movedCount.ShouldBeGreaterThan(20);
-        string.Join("\n", differences.Take(5)).ShouldBeEmpty($"{differences.Count} of {movedCount} elements differ");
+        unlikeTheListCount.ShouldBeInRange(comparedCount / 20, comparedCount * 19 / 20);
+        string.Join("\n", differences.Take(5)).ShouldBeEmpty($"{differences.Count} of {comparedCount} elements differ");
     }
+
+    private static bool IsInListOrder(List<InstanceSave> siblings) =>
+        siblings.SequenceEqual(siblings.OrderBy(item => item.ParentContainer!.Instances.IndexOf(item)));
 
     private static void AddInDrawnOrder(GraphicalUiElement element, List<GraphicalUiElement> drawn)
     {
@@ -163,8 +184,8 @@ public class DrawnSiblingOrderTests : BaseTestClass
         }
     }
 
-    // Three levels over a Host with parts of its own. Each level moves some inherited instances, adds some and mixes its list.
-    private List<ElementSave> AddRandomElements(Random random, string prefix)
+    // Three levels over a Host with parts of its own. Each level can move some inherited instances, adds some and mixes its list.
+    private List<ElementSave> AddRandomElements(Random random, string prefix, bool movesInherited)
     {
         ComponentSave holder = Add(new ComponentSave { Name = prefix + "Holder" });
         AddInstance(holder, "First");
@@ -185,7 +206,7 @@ public class DrawnSiblingOrderTests : BaseTestClass
             }
             foreach (InstanceSave inherited in element.Instances.Where(item => item.Name.StartsWith("Item")).ToList())
             {
-                if (random.Next(4) == 0)
+                if (movesInherited && random.Next(4) == 0)
                 {
                     SetParent(element, inherited.Name, PickParent(random));
                 }

@@ -7,7 +7,7 @@ using Shouldly;
 namespace Gum.ProjectServices.Tests.Editing;
 
 /// <summary>
-/// In a component that gives an inherited instance another parent, a move puts the instance past the sibling it is asked
+/// In a component that inherits instances, a move puts the instance past the sibling it is asked
 /// to pass, or changes nothing and says what to do instead (#9615).
 /// </summary>
 public class InstanceMoverTests : BaseTestClass
@@ -148,16 +148,35 @@ public class InstanceMoverTests : BaseTestClass
     }
 
     [Fact]
-    public void Move_WhenNoInheritedInstanceMoves_ChangesTheListAsAsked()
+    public void Move_OfAnOwnInstancePastAnInheritedOne_WhenNoInheritedInstanceMoves_IsRefusedInTheSameParent_AndWorksAtTheRoot()
     {
         ComponentSave page = Add("Page", null, "Box", "Label", "Tail");
         SetParent(page, "Label", "Box");
-        ComponentSave derived = Add("PageDerived", page, "Own");
+        ComponentSave derived = Add("PageDerived", page, "Own", "Free");
         SetParent(derived, "Own", "Box");
 
-        Move(derived, "Own", ReorderPlacement.Before, "Label").ShouldBeNull();
-        List(derived).ShouldBe("Box Own Label Tail");
-        Move(derived, "Box", ReorderPlacement.ToEnd).ShouldBeNull();
-        List(derived).ShouldBe("Own Label Tail Box");
+        Move(derived, "Own", ReorderPlacement.Before, "Label").ShouldBe(
+            "\"Own\" cannot be moved behind \"Label\" in \"PageDerived\". \"PageDerived\" sets \"Own\"'s Parent, which draws it in front of "
+            + "the instances already there. To order them, add \"Own\" to \"Page\" instead.");
+        List(derived).ShouldBe("Box Label Tail Own Free");
+        Move(derived, "Free", ReorderPlacement.Before, "Tail").ShouldBeNull();
+        List(derived).ShouldBe("Box Label Free Tail Own");
+        Move(derived, "Tail", ReorderPlacement.ToEnd).ShouldBeNull();
+        List(derived).ShouldBe("Box Label Free Own Tail");
+    }
+
+    [Fact]
+    public void Move_InAnElementThatInheritsNone_ChangesTheListAsAsked()
+    {
+        ComponentSave holder = Add("Holder", null, "Other");
+        ComponentSave page = Add("Page", null, "Host", "InOther", "InHost", "Tail");
+        page.GetInstance("Host")!.BaseType = holder.Name;
+        SetParent(page, "InOther", "Host.Other");
+        SetParent(page, "InHost", "Host");
+
+        Move(page, "InHost", ReorderPlacement.Before, "InOther").ShouldBeNull();
+        List(page).ShouldBe("Host InHost InOther Tail");
+        Move(page, "Host", ReorderPlacement.ToEnd).ShouldBeNull();
+        List(page).ShouldBe("InHost InOther Tail Host");
     }
 }

@@ -8,9 +8,10 @@ namespace Gum.Managers;
 
 /// <summary>
 /// The sibling lists of every instance in one element: the one source of the order the tree shows and the reorder
-/// commands move through. It is the element's list order, until the element or one it inherits from gives an inherited
-/// instance another parent; then it is the order the canvas draws them in (<see cref="InstancePlaces"/>), which the list
-/// no longer gives. Each instance's Parent is read once for the whole element.
+/// commands move through. In an element that inherits instances it is the order the canvas draws them in
+/// (<see cref="InstancePlaces"/>), which the list does not always give: each level's children of a parent are drawn after
+/// the ones its bases put there. An element that inherits none has its list order. Each instance's Parent is read once for
+/// the whole element.
 /// </summary>
 internal sealed class InstanceSiblingGroups
 {
@@ -48,7 +49,7 @@ internal sealed class InstanceSiblingGroups
         }
 
         List<ElementSave> chain = InstancePlaces.GetChainBaseFirst(element);
-        IsDrawnOrder = InstancePlaces.MovesAnInheritedInstance(chain);
+        IsDrawnOrder = chain.Take(chain.Count - 1).Any(item => item.Instances.Count > 0);
         if (IsDrawnOrder)
         {
             SortAsDrawn(chain);
@@ -61,9 +62,23 @@ internal sealed class InstanceSiblingGroups
     /// </summary>
     public bool IsDrawnOrder { get; }
 
-    /// <summary>Every instance of the element, each after the siblings before it.</summary>
-    public IEnumerable<InstanceSave> InOrder =>
-        IsDrawnOrder ? _groupsByParent.Values.Prepend(_unparented).SelectMany(group => group) : _element.Instances;
+    /// <summary>
+    /// Every instance of the element: its list, with the places each sibling list has in it filled in that list's order.
+    /// </summary>
+    public IEnumerable<InstanceSave> InOrder
+    {
+        get
+        {
+            Dictionary<List<InstanceSave>, int> next = new Dictionary<List<InstanceSave>, int>();
+            foreach (InstanceSave instance in _element.Instances)
+            {
+                List<InstanceSave> group = _groupOf[instance];
+                next.TryGetValue(group, out int index);
+                next[group] = index + 1;
+                yield return group[index];
+            }
+        }
+    }
 
     /// <summary>
     /// The instances sharing <paramref name="instance"/>'s parent, itself included, or null for an

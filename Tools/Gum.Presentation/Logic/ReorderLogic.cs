@@ -109,7 +109,7 @@ public class ReorderLogic : IReorderLogic
     }
 
     /// <inheritdoc/>
-    public void MoveInstance(InstanceSave instance, ReorderPlacement placement, InstanceSave? anchor)
+    public bool MoveInstance(InstanceSave instance, ReorderPlacement placement, InstanceSave? anchor)
     {
         ElementSave? element = instance.ParentContainer;
         using IDisposable undoLock = element != null
@@ -129,7 +129,7 @@ public class ReorderLogic : IReorderLogic
                 {
                     ToolLog.Write("instance.reorder", detail: "refused: " + refusal);
                 }
-                return;
+                return false;
             }
             _guiCommands.RefreshElementTreeView(element);
             _fileCommands.TryAutoSaveElement(element);
@@ -141,6 +141,7 @@ public class ReorderLogic : IReorderLogic
         }
 
         NotifyInstanceReordered(instance, orderBefore);
+        return true;
     }
 
     /// <inheritdoc/>
