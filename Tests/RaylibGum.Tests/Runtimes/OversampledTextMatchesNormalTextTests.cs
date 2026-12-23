@@ -57,7 +57,7 @@ public class OversampledTextMatchesNormalTextTests : BaseTestClass
         WithCreator(() =>
         {
             TextRuntime text = new() { Font = "Arial", FontSize = 18, Text = "A[FontScale=2]B[/FontScale]\nC" };
-            Text contained = (Text)text.RenderableComponent;
+            Text contained = (Text)text.RenderableComponent!;
             float normal = contained.GetLineTopOffsets()[1];
 
             text.RegenerateOversampledFont(3f).ShouldBeTrue();
@@ -92,7 +92,7 @@ public class OversampledTextMatchesNormalTextTests : BaseTestClass
                 BeginTextureMode(target);
                 ClearBackground(Color.Blank);
                 BeginMode2D(new Camera2D { Zoom = Zoom });
-                ((Text)text.RenderableComponent).Render(SystemManagers.Default);
+                ((Text)text.RenderableComponent!).Render(SystemManagers.Default);
                 EndMode2D();
                 EndTextureMode();
 
