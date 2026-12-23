@@ -1,7 +1,7 @@
 using Gum.ProjectServices.CodeGeneration;
 using Gum.Services;
 using System;
-using System.IO;
+using System.Runtime.ExceptionServices;
 
 namespace CodeOutputPlugin.Manager;
 
@@ -21,15 +21,20 @@ public class RetryingCodeFileWriter : DirectCodeFileWriter
     /// <inheritdoc/>
     protected override void Attempt(string filePath, Action write)
     {
-        // Retrying blocks the UI thread, and a read-only file does not become writable by waiting.
-        FileInfo file = new FileInfo(filePath);
-        if (file.Exists && file.IsReadOnly)
+        // A read-only file or a folder Gum may not write to stays that way, and each retry blocks the UI thread.
+        // A file another program has open throws IOException, which is retried.
+        ExceptionDispatchInfo? refused = null;
+        _retryService.TryMultipleTimes(() =>
         {
-            write();
-        }
-        else
-        {
-            _retryService.TryMultipleTimes(write);
-        }
+            try
+            {
+                write();
+            }
+            catch (UnauthorizedAccessException e)
+            {
+                refused = ExceptionDispatchInfo.Capture(e);
+            }
+        });
+        refused?.Throw();
     }
 }

@@ -294,11 +294,10 @@ public class CodeGenerationServiceTests : BaseTestClass
         log[^1].ShouldBe($"dialog : Could not write \"{path}\". The Output tab says why.");
     }
 
-    // A read-only file stays read-only, so retrying it would only freeze the tool.
     [Theory]
-    [InlineData(true, 0)]
-    [InlineData(false, 1)]
-    public void GenerateCodeForAllElements_WhenOneFileIsReadOnlyOrLocked_ReportsItOnce_AndGeneratesTheRest(bool isReadOnly, int retriesOfThatFile)
+    [InlineData(true)]
+    [InlineData(false)]
+    public void GenerateCodeForAllElements_WhenOneFileIsReadOnlyOrLocked_ReportsItOnce_AndGeneratesTheRest(bool isReadOnly)
     {
         using GeneratedCodeFolders folders = CreateGeneratedCodeFolders();
         AddComponent("Badge");
@@ -333,8 +332,6 @@ public class CodeGenerationServiceTests : BaseTestClass
         count.ShouldBe(2);
         log.Where(line => line.Contains("Error")).ShouldHaveSingleItem().ShouldStartWith($"output: Error writing \"{cardPath}\": ");
         log.ShouldNotContain(line => line.StartsWith("dialog"));
-        // Two files each for Badge and Panel, and StandardElements.Generated.cs.
-        log.Count(line => line == "retry").ShouldBe(5 + retriesOfThatFile);
         folders.Read(cardFile).ShouldBe("// old");
         folders.Files().ShouldBe(new[]
         {

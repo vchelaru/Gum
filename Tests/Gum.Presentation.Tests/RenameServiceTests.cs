@@ -703,6 +703,108 @@ public class RenameServiceTests : BaseTestClass
             .ShouldBe(CustomCodeWithMarker("MyGame.Components", "partial class MyComponent : global::Gum.Forms.Controls.FrameworkElement", fileScoped));
     }
 
+    [Fact]
+    public void HandleRename_WhenTheCustomFileIsReadOnly_SaysWhatToChangeInIt_AndRegeneratesTheRest()
+    {
+        string original = CustomCodeWithMarker("MyGame.Components", "partial class OldName : IMine", fileScoped: true);
+        GivenFile("Components/OldName.cs", original);
+        string oldPath = Path.Combine(_codeProjectRoot, "Components", "OldName.cs");
+        string newPath = Path.Combine(_codeProjectRoot, "Components", "Moved", "NewName.cs");
+        ComponentSave element = GivenComponentInProject("Moved/NewName");
+        ComponentSave user = new ComponentSave { Name = "User", BaseType = "Container" };
+        user.States.Add(new StateSave { Name = "Default", ParentContainer = user });
+        user.Instances.Add(new InstanceSave { Name = "Inner", BaseType = "Moved/NewName", ParentContainer = user });
+        ObjectFinder.Self.GumProjectSave!.Components.Add(user);
+        List<string> messages = RecordMessages();
+
+        File.SetAttributes(oldPath, FileAttributes.ReadOnly);
+        try
+        {
+            _renameService.HandleRename(element, oldName: "OldName", GivenProjectSettings("MyGame", appendFolderToNamespace: true), VisualApi.Gum);
+        }
+        finally
+        {
+            File.SetAttributes(File.Exists(newPath) ? newPath : oldPath, FileAttributes.Normal);
+        }
+
+        string message = messages.ShouldHaveSingleItem();
+        message.ShouldContain(newPath);
+        message.ShouldContain("Change \"partial class OldName : IMine\" to \"partial class NewName : IMine\".");
+        message.ShouldContain("Change \"namespace MyGame.Components\" to \"namespace MyGame.Components.Moved\".");
+        message.ShouldNotContain(nameof(UnauthorizedAccessException));
+        File.ReadAllText(newPath).ShouldBe(original);
+        File.ReadAllText(Path.ChangeExtension(newPath, ".Generated.cs")).ShouldContain("partial class NewName");
+        File.ReadAllText(Path.Combine(_codeProjectRoot, "Components", "User.Generated.cs")).ShouldContain("Moved.NewName");
+    }
+
+    // The base is declared in the generated half, so nothing in the custom file has to change.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void HandleVariableSet_WhenTheCustomFileIsReadOnlyOrMissing_AndNeedsNoChange_SaysNothing(bool exists)
+    {
+        string path = Path.Combine(_codeProjectRoot, "Components", "MyComponent.cs");
+        ComponentSave element = GivenComponentInProject("MyComponent");
+        List<string> messages = RecordMessages();
+        if (exists)
+        {
+            GivenFile("Components/MyComponent.cs", CustomCodeWithMarker("MyGame.Components", "partial class MyComponent", fileScoped: true));
+            File.SetAttributes(path, FileAttributes.ReadOnly);
+        }
+
+        try
+        {
+            _renameService.HandleVariableSet(element, instance: null, "BaseType", oldValue: "Rectangle",
+                GivenProjectSettings("MyGame", appendFolderToNamespace: true));
+        }
+        finally
+        {
+            if (exists)
+            {
+                File.SetAttributes(path, FileAttributes.Normal);
+            }
+        }
+
+        messages.ShouldBeEmpty();
+        File.Exists(path).ShouldBe(exists);
+    }
+
+    [Fact]
+    public void HandleVariableSet_WhenTheReadOnlyCustomFileDeclaresTheOldBase_SaysWhatToChangeInIt()
+    {
+        string original = CustomCodeWithMarker("MyGame.Components", "partial class MyComponent : SomeOldBase", fileScoped: true);
+        GivenFile("Components/MyComponent.cs", original);
+        string path = Path.Combine(_codeProjectRoot, "Components", "MyComponent.cs");
+        ComponentSave element = GivenComponentInProject("MyComponent");
+        CodeOutputProjectSettings projectSettings = GivenProjectSettings("MyGame", appendFolderToNamespace: true);
+        projectSettings.InheritanceLocation = InheritanceLocation.InCustomCode;
+        List<string> messages = RecordMessages();
+
+        File.SetAttributes(path, FileAttributes.ReadOnly);
+        try
+        {
+            _renameService.HandleVariableSet(element, instance: null, "BaseType", oldValue: "Container", projectSettings);
+        }
+        finally
+        {
+            File.SetAttributes(path, FileAttributes.Normal);
+        }
+
+        messages.ShouldHaveSingleItem().ShouldContain(
+            "Change \"partial class MyComponent : SomeOldBase\" to \"partial class MyComponent : global::Gum.Forms.Controls.FrameworkElement\".");
+        File.ReadAllText(path).ShouldBe(original);
+    }
+
+    private List<string> RecordMessages()
+    {
+        List<string> messages = new List<string>();
+        _dialogService
+            .Setup(x => x.ShowMessage(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<MessageDialogStyle?>()))
+            .Callback<string, string, MessageDialogStyle?>((message, _, _) => messages.Add(message))
+            .Returns(MessageDialogResult.Affirmative);
+        return messages;
+    }
+
     /// <summary>
     /// A custom code file holding hand-written code, laid out the way <see cref="CustomCodeGenerator"/>
     /// writes it in either namespace form.
