@@ -105,4 +105,27 @@ public class AnimationTickAllocationTests : BaseTestClass
         // Measured: 2,512 before, 496 now.
         Measure("two instance variables", element, animation).ShouldBeLessThanOrEqualTo(600);
     }
+
+    private static AnimationRuntime Containing(StateDiscardingContainer element, AnimationRuntime subAnimation)
+    {
+        AnimationRuntime container = new() { Name = "Container", Loops = true };
+        container.Keyframes.Add(new KeyframeRuntime { Time = 0, AnimationName = subAnimation.Name, SubAnimation = subAnimation });
+        container.RefreshCumulativeStates(element);
+        return container;
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void ApplyAtTimeTo_AnimationMadeOnlyOfAnimations_DoesNotAllocateAStateOrVariablesPerTick(int levels)
+    {
+        (StateDiscardingContainer element, AnimationRuntime animation) = Build("X");
+        for (int i = 0; i < levels; i++)
+        {
+            animation = Containing(element, animation);
+        }
+
+        // On top of the sub-animation played directly, each level boxes each value once more when it merges it (#9638).
+        Measure(levels + " levels of sub-animations", element, animation).ShouldBeLessThanOrEqualTo(440);
+    }
 }

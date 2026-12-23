@@ -290,24 +290,15 @@ internal abstract class UntypedBindingExpression : BindingExpressionBase
         }
     }
 
-    protected object? GetSourceValue()
-    {
-        if (SourceGetter is null || !PathObserver.HasResolution || TargetElement.BindingContext is not { } bindingContext)
-        {
-            // binding error: broken path
-            return GumProperty.UnsetValue;
-        }
-        return SourceGetter(bindingContext);
-
-    }
-
-    /// <summary>The object <see cref="GetSourceValue"/> reads from, or false when the path is broken.</summary>
+    /// <summary>The object <see cref="GetRootSourceValue"/> reads from, or false when the path is broken.</summary>
     protected bool TryGetSourceRoot([NotNullWhen(true)] out object? root)
     {
-        root = SourceGetter is null || !PathObserver.HasResolution ? null : TargetElement.BindingContext;
+        root = SourceGetter is null || !PathObserver.HasResolution ? null : CurrentRoot;
         return root is not null;
     }
 
+    // Read from the source the getter was built for. During a BindingContext change the target's context is
+    // already the new one, possibly of another type.
     protected object? GetRootSourceValue()
     {
         if (SourceGetter is null || !PathObserver.HasResolution || CurrentRoot is null)

@@ -1473,6 +1473,12 @@ public class Text : IVisible, IRenderableIpso,
 
     float IWrappedText.PlainLineAdvance => GetLineAdvance(0);
 
+    /// <inheritdoc cref="IFormsText.GetDrawnLineTop"/>
+    public float GetDrawnLineTop(int lineIndex) => lineIndex * GetLineAdvance(0);
+
+    /// <inheritdoc cref="IFormsText.DrawnGlyphRowHeight"/>
+    public float DrawnGlyphRowHeight => PlacedLineHeight * MeasurementFontScale;
+
     // The line's drawn advance (GetLineAdvance, as Render steps) over a plain line's.
     float IWrappedText.GetDrawnLineHeightInBaseLines(string line, int absoluteStartIndexInStrippedText)
     {
