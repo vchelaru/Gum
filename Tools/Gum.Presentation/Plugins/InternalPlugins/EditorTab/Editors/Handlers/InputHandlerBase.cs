@@ -37,6 +37,8 @@ public abstract class InputHandlerBase : IInputHandler
         }
         if (IsOverLockedHandle(worldX, worldY))
         {
+            // Active, so no marquee starts and the release picks nothing. OnPush did not run, so OnDrag has nothing to move.
+            IsActive = true;
             return true;
         }
         if (HasCursorOver(worldX, worldY))

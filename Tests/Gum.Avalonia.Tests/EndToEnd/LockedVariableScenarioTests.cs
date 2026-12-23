@@ -90,11 +90,14 @@ public class LockedVariableScenarioTests
 
     // Front is (40, 40) to (100, 80). Its handles are 12 across, and its rotation handle is 24 right of it.
     [Theory]
-    [InlineData("Height = Width", 70, 34)]
-    [InlineData("Height = Width", 34, 34)]
-    [InlineData("Width = Height", 106, 60)]
-    [InlineData("Rotation = X", 124, 40)]
-    public void DraggingALockedHandle_DoesNothing_AndKeepsTheSelection(string line, float x, float y)
+    [InlineData("Height = Width", 70, 34, RawInputModifiers.None)]
+    [InlineData("Height = Width", 34, 34, RawInputModifiers.None)]
+    [InlineData("Width = Height", 106, 60, RawInputModifiers.None)]
+    [InlineData("Rotation = X", 124, 40, RawInputModifiers.None)]
+    [InlineData("Height = Width", 70, 34, RawInputModifiers.Shift)]
+    [InlineData("Width = Height", 106, 60, RawInputModifiers.Shift)]
+    [InlineData("Rotation = X", 124, 40, RawInputModifiers.Shift)]
+    public void DraggingALockedHandle_DoesNothing_AndKeepsTheSelection(string line, float x, float y, RawInputModifiers modifiers)
     {
         OnCanvas((canvas, card, front, _) =>
         {
@@ -103,7 +106,7 @@ public class LockedVariableScenarioTests
             ProjectFileSnapshot start = canvas.Tree.SnapshotFiles();
             int steps = Steps(canvas);
 
-            canvas.Drag(canvas.WindowPointOf(x, y), canvas.WindowPointOf(x - 20, y - 12), steps: 5);
+            canvas.Drag(canvas.WindowPointOf(x, y), canvas.WindowPointOf(x - 60, y + 12), modifiers, steps: 5);
 
             canvas.Tree.SelectedState.SelectedInstance.ShouldBe(front, canvas.Describe());
             canvas.Tree.SnapshotFiles().ShouldMatch(start, "the handle is locked");
