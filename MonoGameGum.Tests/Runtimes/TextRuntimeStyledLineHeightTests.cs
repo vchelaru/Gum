@@ -60,6 +60,25 @@ public class TextRuntimeStyledLineHeightTests : BaseTestClass
         return total;
     }
 
+    // 15 x 0.9333 is 14 in whole base pixels per line, and only then halved.
+    [Theory]
+    [InlineData("Ag", 7f)]
+    [InlineData("a\nb\nc", 21f)]
+    public void PlainText_RelativeToChildrenHeight_IsRoundedMultipliedLineHeight_WhenMultiplierBelowOne(string value, float expectedHeight)
+    {
+        TextRuntime runtime = new();
+        runtime.HeightUnits = Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+        runtime.FontScale = 0.5f;
+        runtime.LineHeightMultiplier = 0.93333334f;
+        Text text = (Text)runtime.RenderableComponent!;
+        text.BitmapFont = StubFont.Create(15, ('A', 7), ('g', 7), ('a', 7), ('b', 7), ('c', 7));
+
+        runtime.Text = value;
+
+        runtime.AbsoluteHeight.ShouldBe(expectedHeight);
+        text.GetDrawnLineTop(1).ShouldBe(7f, tolerance: 0.001f);
+    }
+
     public static IEnumerable<object[]> BaseRunMultiplier()
     {
         foreach (float baseScale in new[] { 0.5f, 1f, 2f })

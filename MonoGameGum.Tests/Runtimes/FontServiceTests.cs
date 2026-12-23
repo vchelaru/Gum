@@ -88,10 +88,7 @@ public class FontServiceTests : BaseTestClass
         static IInMemoryFontCreator CreateCreator(int advance)
         {
             Mock<IInMemoryFontCreator> creator = new();
-            creator.Setup(x => x.TryCreateFont(It.IsAny<BmfcSave>())).Returns(() => new BitmapFont((Texture2D)null!,
-                FntPattern +
-                $"char id=65 x=0 y=0 width=8 height=13 xoffset=0 yoffset=4 xadvance={advance} page=0 chnl=15\r\n" +
-                $"char id=66 x=0 y=0 width=8 height=13 xoffset=0 yoffset=4 xadvance={advance} page=0 chnl=15\r\n"));
+            creator.Setup(x => x.TryCreateFont(It.IsAny<BmfcSave>())).Returns(() => StubFont.Create(15, ('A', advance), ('B', advance)));
             return creator.Object;
         }
     }

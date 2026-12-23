@@ -24,6 +24,24 @@ public class TextRuntimeBbCodeGlyphTests : BaseTestClass
     }
 
     [Fact]
+    public void GlyphFromFnt_InColorRun_MeasuresByItsXAdvance_AtHalfFontScale()
+    {
+        TextRuntime textRuntime = new();
+        textRuntime.WidthUnits = Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+        textRuntime.FontScale = 0.5f;
+        Text text = (Text)textRuntime.RenderableComponent!;
+        text.BitmapFont = StubFont.Create(15, ('A', 10), (0xE001, 9));
+
+        textRuntime.Text = "[Color=0xFFFFFFFF][Glyph=0xE001][/Color]A";
+
+        text.BitmapFont.HasCharacter(0xE001).ShouldBeTrue();
+        textRuntime.AbsoluteWidth.ShouldBe(9.5f);
+        InlineVariable color = text.InlineVariables.Single(v => v.VariableName == "Color");
+        color.StartIndex.ShouldBe(0);
+        color.CharacterCount.ShouldBe(1);
+    }
+
+    [Fact]
     public void Text_WithInvalidGlyphTag_RemovesTag()
     {
         TextRuntime textRuntime = new();

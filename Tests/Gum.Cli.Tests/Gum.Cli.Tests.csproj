@@ -15,6 +15,7 @@
     <PackageReference Include="Shouldly" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="Xunit.SkippableFact" />
     <!-- Decodes the raylib backend's rendered PNG to assert on pixel color in
          Screenshot_WithBackgroundOption_RendersOpaqueBackground; already a transitive
          dependency via Gum.Cli -> Gum.ProjectServices -> Gum.ImageDiff. -->

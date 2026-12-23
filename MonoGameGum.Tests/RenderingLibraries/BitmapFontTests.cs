@@ -43,6 +43,37 @@ char id=37   x=161   y=0     width=22    height=20    xoffset=1     yoffset=6   
   </chars>
 </font>";
 
+    // Game code that draws a font with its own SpriteBatch calls this once per character.
+    [Fact]
+    public void GetCharacterRect_AdvancesPositionByXAdvance_AndPlacesDestinationAtXOffsetAndTop()
+    {
+        const string fnt =
+            "info face=\"Stub\" size=-12 bold=0 italic=0 charset=\"\" unicode=1 stretchH=100 smooth=1 aa=1 padding=0,0,0,0 spacing=1,1 outline=0\n" +
+            "common lineHeight=14 base=11 scaleW=64 scaleH=64 pages=1 packed=0 alphaChnl=0 redChnl=4 greenChnl=4 blueChnl=4\n" +
+            "page id=0 file=\"x.png\"\nchars count=2\n" +
+            "char id=63 x=30 y=40 width=4 height=6 xoffset=0 yoffset=2 xadvance=5 page=0 chnl=15\n" +
+            "char id=65 x=10 y=20 width=5 height=7 xoffset=1 yoffset=3 xadvance=6 page=0 chnl=15\n";
+        Texture2D texture = (Texture2D)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Texture2D));
+        BitmapFont font = new(new Texture2D?[] { texture }, fnt);
+        font.SetFontPattern(64, 64);
+        System.Numerics.Vector2 position = new(100, 0);
+
+        System.Drawing.Rectangle source = font.GetCharacterRect('A', 0, ref position, out RenderingLibrary.Math.FloatRectangle destination, out int page);
+
+        source.ShouldBe(new System.Drawing.Rectangle(10, 20, 5, 7));
+        destination.X.ShouldBe(101);
+        destination.Y.ShouldBe(3);
+        destination.Width.ShouldBe(5);
+        destination.Height.ShouldBe(7);
+        position.X.ShouldBe(106);
+        page.ShouldBe(0);
+        font.GetCharacterInfo('A')!.GetXAdvanceInPixels(14).ShouldBe(6);
+
+        // A character the font lacks draws as its '?'.
+        font.GetCharacterRect('B', 0, ref position, out _, out _).ShouldBe(new System.Drawing.Rectangle(30, 40, 4, 6));
+        position.X.ShouldBe(111);
+    }
+
     [Theory]
     [InlineData(basicBMFontFileData)]
     [InlineData(basicBMFontXMLData)]
