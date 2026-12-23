@@ -37,7 +37,7 @@ Where a repeat paste lands is owned by `IAddDestinationTracker` (`Tools/Gum.Pres
 
 A canvas press on what is already selected names it as the destination only when released inside the drag dead zone (`GrabbedState.HasMovedEnough`); `SelectionManager` holds the `SelectionPickedMessage` until the release, so a press that becomes a move, a handle drag, an arrow-key nudge or a Variables-tab edit keeps the destination.
 
-`OnCopy`/`OnCut` call `MarkSelectionUnchanged()` (the destination is kept); `ForceSelectionChanged()` (drag-drop's cross-element move) calls `MarkSelectionChanged()`. Every other way of adding an instance goes through `IAddInstanceLogic` (`Tools/Gum.Presentation/Logic/AddInstanceLogic.cs`), which anchors the same tracker, so chip clicks, drags, the right-click menus, the Add Instance dialog and pastes keep adding siblings into one container until the user selects something else.
+`OnCopy`/`OnCut` call `MarkSelectionUnchanged()` (the destination is kept). A paste given a `forcedSelectedState` (drag-drop's cross-element move) goes there, whatever the tracker holds. Every other way of adding an instance goes through `IAddInstanceLogic` (`Tools/Gum.Presentation/Logic/AddInstanceLogic.cs`), which anchors the same tracker, so chip clicks, drags, the right-click menus, the Add Instance dialog and pastes keep adding siblings into one container until the user selects something else.
 
 ## A Contained Type Refuses Per Instance
 
