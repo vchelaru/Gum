@@ -282,6 +282,13 @@ public partial class GraphicalUiElement
 
                 this.TextureTop = asSprite.SourceRectangle.Value.Top;
                 this.TextureHeight = asSprite.SourceRectangle.Value.Height;
+
+                if (this.TextureAddress == TextureAddress.DimensionsBased)
+                {
+                    // The frame wrote its own region to the renderable. Only layout puts the DimensionsBased one
+                    // back, and the setters above do not ask for it when the values are the ones already set.
+                    UpdateLayout(updateParent: false, updateChildren: false);
+                }
             }
 
             this.FlipHorizontal = asSprite.FlipHorizontal;
