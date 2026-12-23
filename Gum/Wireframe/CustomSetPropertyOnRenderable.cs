@@ -768,10 +768,17 @@ public partial class CustomSetPropertyOnRenderable
             handled = true;
         }
 #if !FRB
-        // Through the runtime, which copies the frame's region to the texture values the next layout applies.
-        else if (propertyName == "CurrentChainName" && nineSliceRuntime != null)
+        // The next layout applies the texture values, so the shown frame's region has to reach them. A Forms-behavior
+        // root is not a NineSliceRuntime, whose setter does that.
+        else if (propertyName == "CurrentChainName")
         {
-            nineSliceRuntime.CurrentChainName = (string)value;
+            if (nineSliceRuntime != null) { nineSliceRuntime.CurrentChainName = (string)value; }
+            else
+            {
+                nineSlice.AnimationLogic.CurrentChainName = (string)value;
+                graphicalUiElement.UpdateTextureValuesFrom(nineSlice);
+                graphicalUiElement.UpdateLayout();
+            }
             handled = true;
         }
 #endif

@@ -1,17 +1,25 @@
 using Gum.DataTypes;
+using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Graphics.Animation;
 using Gum.GueDeriving;
 using Gum.Managers;
 using Gum.Wireframe;
+using GumRuntime;
+using RenderingLibrary;
 using RenderingLibrary.Graphics;
 using Shouldly;
+using System;
+using System.IO;
 using Xunit;
 #if SKIA_LINKED_TESTS
+using NineSlice = SkiaGum.Renderables.NineSlice;
 using Texture = SkiaSharp.SKBitmap;
 #elif RAYLIB_LINKED_TESTS
+using NineSlice = Gum.Renderables.NineSlice;
 using Texture = Raylib_cs.Texture2D;
 #else
+using NineSlice = RenderingLibrary.Graphics.NineSlice;
 using Texture = Microsoft.Xna.Framework.Graphics.Texture2D;
 #endif
 
@@ -175,7 +183,63 @@ public class RenderableSizeSetterLayoutTests : BaseTestClass
         ((ITextureCoordinate)nineSlice.RenderableComponent!).SourceRectangle!.Value.Left.ShouldBe(20);
     }
 
-    private static int LayoutsRunBy(System.Action action)
+    // A NineSlice component with a Forms behavior builds as a DefaultFromFile*Runtime holding the renderable, not as
+    // a NineSliceRuntime.
+    [Fact]
+    public void CurrentChainName_SetByAStateOfANineSliceFormsComponent_KeepsItsRegionInTheNextLayout()
+    {
+        ComponentSave component = new() { Name = "NineSliceButton", BaseType = "NineSlice" };
+        component.Behaviors.Add(new ElementBehaviorReference { BehaviorName = StandardFormsBehaviorNames.ButtonBehaviorName });
+        component.States.Add(new StateSave { Name = "Default", ParentContainer = component });
+        StateSave state = new() { Name = "Highlighted", ParentContainer = component };
+        state.Variables.Add(new VariableSave { Name = "CurrentChainName", Type = "string", Value = "Second", SetsValue = true });
+        StateSaveCategory category = new() { Name = "Look" };
+        category.States.Add(state);
+        component.Categories.Add(category);
+        GraphicalUiElement button = BuildInFormsProject(component);
+        button.ShouldNotBeAssignableTo<NineSliceRuntime>();
+        NineSlice nineSlice = button.RenderableComponent.ShouldBeOfType<NineSlice>();
+        AnimationFrame right = Frame(40, 10, rightCoordinate: 1);
+        right.LeftCoordinate = .5f;
+        nineSlice.AnimationLogic.AnimationChains =
+            new AnimationChainList { Chain("First", Frame(40, 10, rightCoordinate: .5f)), Chain("Second", right) };
+        nineSlice.AnimationLogic.CurrentChainName = "First";
+        button.UpdateTextureValuesFrom(nineSlice);
+
+        button.ApplyState("Look", "Highlighted");
+        button.UpdateLayout();
+
+        nineSlice.AnimationLogic.CurrentChainName.ShouldBe("Second");
+        button.TextureLeft.ShouldBe(20);
+        ((ITextureCoordinate)nineSlice).SourceRectangle!.Value.Left.ShouldBe(20);
+    }
+
+    private static GraphicalUiElement BuildInFormsProject(ComponentSave component)
+    {
+        string directory = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(directory, "GumFull.sln")))
+        {
+            directory = Path.GetDirectoryName(directory)!;
+        }
+        GumProjectSave project = GumProjectSave.Load(
+            Path.Combine(directory, "Tools", "Gum.ProjectServices", "Templates", "FormsTemplate", "GumProject.gumx"), out _)!;
+        project.Components.Add(component);
+        StandardElementsManager.Self.Initialize();
+        project.Initialize();
+        ObjectFinder.Self.GumProjectSave = project;
+        Gum.Forms.FormsUtilities.RegisterFromFileFormRuntimeDefaults();
+        try
+        {
+            return component.ToGraphicalUiElement(SystemManagers.Default, addToManagers: false);
+        }
+        finally
+        {
+            // Not every platform's test base undoes it.
+            Gum.Forms.FormsUtilities.UnregisterFromFileFormRuntimeDefaults();
+        }
+    }
+
+    private static int LayoutsRunBy(Action action)
     {
         int before = GraphicalUiElement.UpdateLayoutCallCount;
         action();

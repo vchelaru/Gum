@@ -1789,6 +1789,15 @@ public partial class CustomSetPropertyOnRenderable
                     asNineSlice.AnimationLogic.Animate = animate;
                 }
                 return true;
+            case nameof(NineSliceRuntime.CurrentChainName):
+                if (nineSliceRuntime != null) { nineSliceRuntime.CurrentChainName = (string)value; }
+                else
+                {
+                    asNineSlice.AnimationLogic.CurrentChainName = (string)value;
+                    graphicalUiElement.UpdateTextureValuesFrom(asNineSlice);
+                    graphicalUiElement.UpdateLayout();
+                }
+                return true;
             case nameof(NineSliceRuntime.ColorOperation):
                 if (!TryConvert(value, GraphicalUiElement.ToEnum<ColorOperation>, out ColorOperation nineSliceColorOperation))
                 {
