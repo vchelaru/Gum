@@ -145,5 +145,74 @@ public class GraphicalUiElementFormsExtensionsTests : BaseTestClass
         found.ShouldBeNull();
     }
 
+    [Fact]
+    public void FindFormsControlOfTByName_PrefersOwnInstance_OverShallowerOneInsideAComponent()
+    {
+        ContainerRuntime root = new();
+        AddDecoyInComponent(root, "CloseButton");
+        Button own = AddOwnButtonTwoLevelsDeep(root, "CloseButton");
+
+        root.FindFormsControl<Button>("CloseButton").ShouldBe(own);
+        root.FindFormsControlByName("CloseButton").ShouldBe(own);
+    }
+
+    [Fact]
+    public void FindFormsControlOfTByName_SearchesDescendants_WhenOwnInstanceIsAnotherType()
+    {
+        ContainerRuntime root = new();
+        Button decoy = AddDecoyInComponent(root, "Target");
+        CheckBox own = new();
+        own.Visual.Name = "Target";
+        root.AddChild(own.Visual);
+        own.Visual.ElementGueContainingThis = root;
+
+        root.FindFormsControl<Button>("Target").ShouldBe(decoy);
+        root.FindFormsControl<CheckBox>("Target").ShouldBe(own);
+    }
+
+    [Fact]
+    public void FindFormsControlOfTByName_ReturnsReplacement_WhenOwnInstanceWasRemovedFromTheTree()
+    {
+        ContainerRuntime root = new();
+        Button own = AddOwnButtonTwoLevelsDeep(root, "Target");
+        own.Visual.Parent = null;
+        root.FindFormsControl<Button>("Target").ShouldBeNull();
+
+        Button replacement = new();
+        replacement.Visual.Name = "Target";
+        root.AddChild(replacement.Visual);
+
+        root.FindFormsControl<Button>("Target").ShouldBe(replacement);
+    }
+
+    // A component instance directly in root that holds its own button with the name.
+    private static Button AddDecoyInComponent(ContainerRuntime root, string name)
+    {
+        ContainerRuntime component = new() { Name = "Component" };
+        root.AddChild(component);
+        component.ElementGueContainingThis = root;
+        Button decoy = new();
+        decoy.Visual.Name = name;
+        component.AddChild(decoy.Visual);
+        decoy.Visual.ElementGueContainingThis = component;
+        return decoy;
+    }
+
+    private static Button AddOwnButtonTwoLevelsDeep(ContainerRuntime root, string name)
+    {
+        ContainerRuntime outer = new() { Name = "Outer" };
+        ContainerRuntime inner = new() { Name = "Inner" };
+        root.AddChild(outer);
+        outer.AddChild(inner);
+        Button own = new();
+        own.Visual.Name = name;
+        inner.AddChild(own.Visual);
+        foreach (GraphicalUiElement instance in new GraphicalUiElement[] { outer, inner, own.Visual })
+        {
+            instance.ElementGueContainingThis = root;
+        }
+        return own;
+    }
+
     #endregion
 }
