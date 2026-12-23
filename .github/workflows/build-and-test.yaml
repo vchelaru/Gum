@@ -526,10 +526,11 @@ jobs:
 
   # The required contexts are `Build-and-Test (windows-latest)` and `Build-and-Test (macos-15)`, so the
   # name is pinned here and the legs always run; a leg with nothing to do (docs-only PR, the Windows
-  # leg on a push to main or the nightly run, the macOS leg on every PR) runs on ubuntu-latest and goes
-  # green in seconds instead of waiting for a Windows or macOS runner (#6282). macOS runs only on push,
-  # the nightly run and workflow_dispatch (#8164): hosted macOS runners took 15-30 minutes to acquire,
-  # holding up PRs. A Windows leg is only sent to ubuntu on an explicit `false`/`fast` from Changes, so a
+  # leg on any push or the nightly run, the macOS leg on every PR and every push to main) runs on
+  # ubuntu-latest and goes green in seconds instead of waiting for a Windows or macOS runner (#6282).
+  # macOS runs only on the nightly run, workflow_dispatch and a push to release/** (#8164): hosted macOS
+  # runners took 15-30 minutes to acquire, holding up PRs, and a push to main went red when none came.
+  # A Windows leg is only sent to ubuntu on an explicit `false`/`fast` from Changes, so a
   # failed Changes job can never turn real work into a no-op. The steps below are gated on
   # `steps.plan.outputs.active`, never on runner.os alone.
   Build-and-Test:
@@ -552,7 +553,7 @@ jobs:
             mesa: true
           - os: macos-15
             leg: macos-15
-    runs-on: ${{ ((github.event_name == 'pull_request' && needs.Changes.outputs.non-docs == 'false') || (matrix.mesa && needs.Changes.outputs.scope == 'fast') || ((github.event_name == 'push' || github.event_name == 'schedule') && matrix.os == 'windows-latest') || (github.event_name == 'pull_request' && matrix.os == 'macos-15')) && 'ubuntu-latest' || matrix.os }}
+    runs-on: ${{ ((github.event_name == 'pull_request' && needs.Changes.outputs.non-docs == 'false') || (matrix.mesa && needs.Changes.outputs.scope == 'fast') || ((github.event_name == 'push' || github.event_name == 'schedule') && matrix.os == 'windows-latest') || ((github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && matrix.os == 'macos-15')) && 'ubuntu-latest' || matrix.os }}
     # Final net; slowest normal run is about 19.5 minutes.
     timeout-minutes: 60
     steps:
@@ -570,9 +571,9 @@ jobs:
 
       # Whether this leg has anything to do. Every later step keys off this instead of repeating the
       # event logic. A docs-only PR does nothing (the Changes job's non-docs output; required contexts
-      # must always report, so the trigger stays unfiltered and the steps skip instead); a push to main
-      # only seeds the macOS workload cache (Windows installs no workloads, so its leg is a no-op on
-      # push); the nightly run is macOS only; on a PR the macOS leg is always a no-op (#8164), and in
+      # must always report, so the trigger stays unfiltered and the steps skip instead); on a push to
+      # main every leg is a no-op, because the nightly run tests macOS and saves its caches; a push to
+      # release/** and the nightly run are macOS only; on a PR the macOS leg is always a no-op (#8164), and in
       # fast scope the Windows leg runs only the headless test stream. A failed Changes job fails the
       # leg: its outputs would otherwise read as docs-only and turn real work into a green no-op.
       - name: Plan
@@ -580,6 +581,7 @@ jobs:
         shell: bash
         env:
           EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
           CHANGES_RESULT: ${{ needs.Changes.result }}
           NON_DOCS: ${{ needs.Changes.outputs.non-docs }}
           SCOPE: ${{ needs.Changes.outputs.scope }}
@@ -596,6 +598,10 @@ jobs:
           if [ "$EVENT" = "pull_request" ] && [ "$MATRIX_OS" = "macos-15" ]; then
             active=false
             echo "macOS leg skipped: pull requests never run it; the nightly run does (#8164)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "$EVENT" = "push" ] && [ "$REF" = "refs/heads/main" ] && [ "$MATRIX_OS" = "macos-15" ]; then
+            active=false
+            echo "macOS leg skipped: a push to main never runs it; the nightly run does." >> "$GITHUB_STEP_SUMMARY"
           fi
           if [ "$SCOPE" = "fast" ] && [ "$MESA_LEG" = "true" ]; then active=false; fi
           echo "active=$active" >> "$GITHUB_OUTPUT"
@@ -643,11 +649,12 @@ jobs:
       # (windows-latest 10.0.401, macos-15 10.0.400) and the 8.0/9.0 runtimes the test projects target.
       # Installing 10.0.x cost ~32 s on Windows and ~20 s on macOS for the same SDK band (#6092).
 
-      # On main: full cache (restore + save). On PRs: restore only, no save.
+      # On main (the nightly run and workflow_dispatch): full cache (restore + save). On other refs:
+      # restore only, no save.
       # PR branch caches are scoped to that branch and never reused, so saving
       # the 3.6 GB cache on PRs is wasted upload time.
       # Keyed on the SDK and the workload list (not the workflow file), so an unrelated edit to this
-      # file no longer costs a PR a full workload install and a re-seed on main.
+      # file no longer costs a full workload install and a re-seed on main.
       - name: Workload cache key
         id: workload-key
         if: runner.os == 'macOS' && steps.plan.outputs.active == 'true'
@@ -711,8 +718,6 @@ jobs:
       # Re-tested in #6282 with the Windows leg's restore split out (~100 s cold): the NuGet cache pays
       # off on the Windows temp drive, so the Windows leg uses it (see "Restore cached NuGet packages").
 
-      # On push to main, the only purpose is to seed the workload cache.
-      # If the cache already exists, skip the entire build and test.
       # (The frozen WPF tool, Gum.Wpf.sln, is no longer built or tested in CI.)
 
       # IncludeAndroid=true forces KniGum's net9.0-android TFM to be included so CI
@@ -729,7 +734,7 @@ jobs:
       # The file logger writes as it goes, so the diagnostics step below can tail it after a timeout.
       - name: Build AllLibraries
         id: build-alllibraries
-        if: runner.os == 'macOS' && steps.plan.outputs.active == 'true' && (github.event_name != 'push' || steps.cache-workloads.outputs.cache-hit != 'true')
+        if: runner.os == 'macOS' && steps.plan.outputs.active == 'true'
         timeout-minutes: 15
         run: |
           dotnet restore "AllLibraries.sln" -p:IncludeAndroid=true --verbosity quiet
@@ -937,7 +942,7 @@ jobs:
       # and each project still writes its own trx for Publish Test Results. The runner has no `timeout`
       # command, so this step's timeout-minutes is the hang guard.
       - name: Test projects (macOS, concurrent streams)
-        if: runner.os == 'macOS' && steps.plan.outputs.active == 'true' && (github.event_name != 'push' || steps.cache-workloads.outputs.cache-hit != 'true')
+        if: runner.os == 'macOS' && steps.plan.outputs.active == 'true'
         timeout-minutes: 30
         shell: bash
         run: bash .github/scripts/test-concurrent.sh .github/scripts/macos-test-groups.txt -
@@ -1025,13 +1030,13 @@ jobs:
       # Slowest classes and tests in the job summary, so a slow suite can be explained from the run
       # page alone (#6092).
       - name: Slowest tests
-        if: always() && steps.plan.outputs.active == 'true' && (github.event_name != 'push' || steps.cache-workloads.outputs.cache-hit != 'true')
+        if: always() && steps.plan.outputs.active == 'true'
         continue-on-error: true
         shell: pwsh
         run: ./.github/scripts/trx-slowest.ps1 -ResultsDirectory TestResults
 
       - name: Publish Test Results
-        if: always() && steps.plan.outputs.active == 'true' && (github.event_name != 'push' || steps.cache-workloads.outputs.cache-hit != 'true')
+        if: always() && steps.plan.outputs.active == 'true'
         uses: dorny/test-reporter@v2
         with:
           name: Tests ${{ matrix.leg }}
@@ -1046,7 +1051,7 @@ jobs:
       # running it from Contents/MacOS/. The harness exits non-zero if Gum fails to resolve the content,
       # so `set -e` turns that into a failed build. This is what removes the need to test #731 by hand.
       - name: macOS .app bundle content resolution (issue #731)
-        if: runner.os == 'macOS' && steps.plan.outputs.active == 'true' && (github.event_name != 'push' || steps.cache-workloads.outputs.cache-hit != 'true')
+        if: runner.os == 'macOS' && steps.plan.outputs.active == 'true'
         run: |
           set -euo pipefail
 
