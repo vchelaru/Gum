@@ -2892,8 +2892,7 @@ public class GumHotReloadManager : IGumHotReloadManager
                 continue;
             }
 
-            // Un-applying a categorized state would mean undoing everything it set.
-            if (variable.IsState(oldEs))
+            if (StaysWhenDropped(variable, oldEs))
             {
                 continue;
             }
@@ -2911,7 +2910,7 @@ public class GumHotReloadManager : IGumHotReloadManager
             }
 
             VariableSave variable = new VariableSave { Name = target };
-            if (variable.GetRootName() != "Parent" && !variable.IsState(oldEs))
+            if (variable.GetRootName() != "Parent" && !StaysWhenDropped(variable, oldEs))
             {
                 ResetToDefault(element, newState, variable, context);
             }
@@ -2967,7 +2966,7 @@ public class GumHotReloadManager : IGumHotReloadManager
 
                     foreach (VariableSave variable in oldState.Variables)
                     {
-                        if (!AppliesAValue(variable) || variable.IsState(oldEs))
+                        if (!AppliesAValue(variable) || StaysWhenDropped(variable, oldEs))
                         {
                             continue;
                         }
@@ -3005,6 +3004,25 @@ public class GumHotReloadManager : IGumHotReloadManager
             current = string.IsNullOrEmpty(current.BaseType) ? null : resolve(current.BaseType!);
         }
         return null;
+    }
+
+    // Whether a dropped variable is a state assignment, which stays: un-applying a state would mean undoing everything it set.
+    // One made through an exposed name that the instance's component inherits, at any level, is reset like a value instead, so
+    // the state a lower layer picks comes back. #9609 is to give both the same rule.
+    private static bool StaysWhenDropped(VariableSave variable, ElementSave owner) =>
+        variable.IsState(owner) && !UsesInheritedExposedName(variable, owner);
+
+    // Ends because IsState, checked first, found the state behind the same names.
+    private static bool UsesInheritedExposedName(VariableSave variable, ElementSave owner)
+    {
+        if (string.IsNullOrEmpty(variable.SourceObject)
+            || owner.GetInstance(variable.SourceObject) is not { } instance
+            || ObjectFinder.Self.GetElementSave(instance) is not { } type
+            || ElementSaveExtensionMethods.FindExposedVariable(type, variable.GetRootName(), out ElementSave? exposer) is not { } exposed)
+        {
+            return false;
+        }
+        return exposer != type || UsesInheritedExposedName(exposed, type);
     }
 
     private static void ResetToDefault(
