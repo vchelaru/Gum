@@ -2349,6 +2349,10 @@ public class GumHotReloadManager : IGumHotReloadManager
             {
                 names.Add(variable.ExposedAsName!);
             }
+            if (element.ElementSave is { } owner)
+            {
+                names.Add(ElementSaveExtensionMethods.GetPathBehindExposed(owner, variable.Name));
+            }
         }
     }
 
@@ -2666,7 +2670,10 @@ public class GumHotReloadManager : IGumHotReloadManager
 
             if (!applies)
             {
-                applies = WasResetThisReload(element, variable.Name, context);
+                applies = WasResetThisReload(element, variable.Name, context)
+                    || (element.ElementSave is { } owner
+                        && ElementSaveExtensionMethods.GetPathBehindExposed(owner, variable.Name) is { } path && path != variable.Name
+                        && WasResetThisReload(element, path, context));
             }
 
             if (applies)
@@ -2724,7 +2731,9 @@ public class GumHotReloadManager : IGumHotReloadManager
     // Whether this reload applied the element's own assignment of the state (an empty LookState applies nothing).
     private static bool AppliedAssignment(GraphicalUiElement element, string assignment, string stateName, ReloadContext context) =>
         context.Applied.TryGetValue(element, out HashSet<string>? applied) && applied.Contains(assignment)
-        && element.ElementSave?.DefaultState?.GetValueRecursive(assignment) as string == stateName;
+        && element.ElementSave is { } owner
+        && (owner.DefaultState?.GetValueRecursive(assignment) as string == stateName
+            || GraphicalUiElement.IsStateAssignedBy(owner, assignment, stateName));
 
     // The same-named state of the same-named category in the previous project's version of the element
     // that owns the state, or null when there is none to compare against.
@@ -2850,12 +2859,8 @@ public class GumHotReloadManager : IGumHotReloadManager
                 continue;
             }
 
-            // Un-applying a categorized state would mean undoing everything it set.
-            if (variable.IsState(oldEs))
-            {
-                continue;
-            }
-
+            // A dropped state assignment falls back to the state the layers below pick. With none there, it stays:
+            // un-applying a state would mean undoing everything it set.
             ResetToDefault(element, newState, variable, context);
         }
 
@@ -2869,7 +2874,7 @@ public class GumHotReloadManager : IGumHotReloadManager
             }
 
             VariableSave variable = new VariableSave { Name = target };
-            if (variable.GetRootName() != "Parent" && !variable.IsState(oldEs))
+            if (variable.GetRootName() != "Parent")
             {
                 ResetToDefault(element, newState, variable, context);
             }
@@ -2925,7 +2930,7 @@ public class GumHotReloadManager : IGumHotReloadManager
 
                     foreach (VariableSave variable in oldState.Variables)
                     {
-                        if (!AppliesAValue(variable) || stillSet.Contains(variable.Name) || variable.IsState(oldEs))
+                        if (!AppliesAValue(variable) || stillSet.Contains(variable.Name))
                         {
                             continue;
                         }

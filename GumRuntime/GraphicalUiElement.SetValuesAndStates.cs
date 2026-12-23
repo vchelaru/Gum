@@ -2236,12 +2236,13 @@ public partial class GraphicalUiElement
         ElementSave? containerElement = container?.ElementSave ?? instance.ParentContainer;
         while (containerElement != null)
         {
-            bool assignedHere = !reassert && IsStateAssignedBy(containerElement, path + "." + stateVariable, stateName);
+            VariableSave? assignment = reassert ? null : FindExplicitVariable(containerElement, path + "." + stateVariable);
+            bool assignedHere = assignment?.Value as string == stateName;
             reassert |= assignedHere;
-            // A build orders a state assignment before the element's other values only for a direct instance
-            // (StateApplyOrder); a nested one (Holder1.W.LookState) applies in list order, so the assigning
-            // element's values are left as the state set them.
-            if (reassert && !(assignedHere && path.Contains('.')))
+            // A build orders a state assignment before the element's other values only for a direct instance, by its own
+            // name or an exposed one (StateApplyOrder); a nested one (Holder1.W.LookState) applies in list order, so the
+            // assigning element's values are left as the state set them.
+            if (reassert && !(assignedHere && path.Contains('.') && !assignment!.IsState(containerElement)))
             {
                 ReassertExplicitValues(state, containerElement, path + ".");
             }
@@ -2269,12 +2270,13 @@ public partial class GraphicalUiElement
         }
     }
 
-    private static bool IsStateAssignedBy(ElementSave element, string name, string stateName) =>
+    internal static bool IsStateAssignedBy(ElementSave element, string name, string stateName) =>
         FindExplicitVariable(element, name)?.Value as string == stateName;
 
     // Only a value an element (or one of its base types) writes for the path counts as an override. The
     // instance's own base component default, which GetValueRecursive falls back to, is not one: putting it
     // back would replace what the instance's state set (a standalone ScrollBar's Vertical Height).
+    // The element can write the path (Holder1.Inner.Height) under an exposed name (Holder1.InnerHeight).
     private static VariableSave? FindExplicitVariable(ElementSave element, string name)
     {
         for (ElementSave? current = element; current != null; current = ObjectFinder.Self.GetBaseElement(current))
@@ -2284,16 +2286,27 @@ public partial class GraphicalUiElement
             {
                 continue;
             }
+            VariableSave? found = null;
             foreach (VariableSave variable in defaultState.Variables)
             {
-                if (variable.IsAppliedWhenStateApplies(defaultState) && variable.Name == name)
+                if (variable.IsAppliedWhenStateApplies(defaultState) && (variable.Name == name || IsExposedNameOf(element, variable, name)))
                 {
-                    return variable;
+                    // The last one a build applies wins.
+                    found = variable;
                 }
+            }
+            if (found != null)
+            {
+                return found;
             }
         }
         return null;
     }
+
+    private static bool IsExposedNameOf(ElementSave element, VariableSave variable, string path) =>
+        path.Contains('.')
+        && (string.IsNullOrEmpty(variable.SourceObject) || path.StartsWith(variable.SourceObject + ".", StringComparison.Ordinal))
+        && ElementSaveExtensionMethods.GetPathBehindExposed(element, variable.Name) == path;
 
     internal static readonly Dictionary<string, StateSaveCategory> EmptyCategories = new();
     HashSet<StateSave>? statesInStack;

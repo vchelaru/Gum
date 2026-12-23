@@ -3248,6 +3248,33 @@ public class HeadlessErrorCheckerTests : BaseTestClass
         details.Value.ShouldBe("Missing");
     }
 
+    // The variable that picks the state can be exposed by a base of the instance's component (#9580).
+    [Theory]
+    [InlineData("Big", false)]
+    [InlineData("Missing", true)]
+    public void GetErrorsFor_StatePickedThroughAnInheritedExposedVariable_ReportsOnlyAnUnknownState(string picked, bool isReported)
+    {
+        ComponentSave icon = new ComponentSave { Name = "Icon", BaseType = "Container" };
+        icon.States.Add(new StateSave { Name = "Default", ParentContainer = icon });
+        StateSaveCategory style = new StateSaveCategory { Name = "Style" };
+        style.States.Add(new StateSave { Name = "Big", ParentContainer = icon });
+        icon.Categories.Add(style);
+        Project.Components.Add(icon);
+        ComponentSave mid = new ComponentSave { Name = "Mid", BaseType = "Container" };
+        mid.States.Add(new StateSave { Name = "Default", ParentContainer = mid });
+        mid.Instances.Add(new InstanceSave { Name = "Inner", BaseType = "Icon", ParentContainer = mid });
+        mid.DefaultState!.Variables.Add(new VariableSave { Name = "Inner.StyleState", Type = "Style", ExposedAsName = "InnerStyleState", SetsValue = false });
+        Project.Components.Add(mid);
+        ComponentSave derived = new ComponentSave { Name = "Derived", BaseType = "Mid" };
+        derived.States.Add(new StateSave { Name = "Default", ParentContainer = derived });
+        derived.Instances.Add(new InstanceSave { Name = "Inner", BaseType = "Icon", DefinedByBase = true, ParentContainer = derived });
+        Project.Components.Add(derived);
+        ComponentSave component = ComponentWithDefaultVariable(new VariableSave { Name = "One.InnerStyleState", Type = "Style", Value = picked, SetsValue = true });
+        component.Instances.Add(new InstanceSave { Name = "One", BaseType = "Derived", ParentContainer = component });
+
+        _sut.GetErrorsFor(component, Project).Count(item => item.Code == "GUM0026").ShouldBe(isReported ? 1 : 0);
+    }
+
     [Fact]
     public void Details_Gum0027_NamesStateAndVariable()
     {

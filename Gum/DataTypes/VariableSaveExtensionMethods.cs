@@ -140,9 +140,12 @@ namespace Gum.DataTypes
 
 
 
+        // Deeper than any real nesting; a component that contains itself and exposes a name through itself ends here.
+        private const int MaxExposureDepth = 256;
+
         // Whether a variable named rootName, set on an instance whose element is instanceElement, is a state.
-        // scanExposedVariables false skips looking for an exposed variable of that name; pass it only when the
-        // element's default state exposes nothing. nullNamedCategoryFound, when given, is whether the element (or a base)
+        // scanExposedVariables false skips looking for an exposed variable of that name; pass it only when neither the
+        // element nor a base of it exposes anything. nullNamedCategoryFound, when given, is whether the element (or a base)
         // has a category with a null name; the category outs are then left null for a name not ending in "State".
         internal static bool IsStateOnInstanceElement(string rootName, ElementSave instanceElement, bool scanExposedVariables,
             out ElementSave? categoryContainer, out StateSaveCategory? category, bool recursive, bool? nullNamedCategoryFound = null)
@@ -150,24 +153,31 @@ namespace Gum.DataTypes
             category = null;
             categoryContainer = null;
 
-            var defaultState = instanceElement.DefaultState;
-            if (defaultState == null)
-            {
-                throw new NullReferenceException(
-                    $"Could not find a default state for {instanceElement} - this happens if the element wasn't initialized, or if its file was not loaded properly.");
-            }
+            ThrowIfNoDefaultState(instanceElement);
 
-            if (scanExposedVariables && recursive)
+            // An exposed name is a state when the variable behind it is one, which can be exposed in turn by the inner
+            // instance's own component.
+            for (int depth = 0; scanExposedVariables && recursive; depth++)
             {
-                var variables = defaultState.Variables;
-                for (int i = 0; i < variables.Count; i++)
+                VariableSave? exposed = ElementSaveExtensionMethods.FindExposedVariable(instanceElement, rootName, out ElementSave? owner);
+                if (exposed == null || owner == null)
                 {
-                    var variableAtI = variables[i];
-                    if (variableAtI.ExposedAsName == rootName)
-                    {
-                        return variableAtI.IsState(instanceElement, out categoryContainer, out category);
-                    }
+                    break;
                 }
+                if (string.IsNullOrEmpty(exposed.SourceObject))
+                {
+                    return exposed.IsState(owner, out categoryContainer, out category);
+                }
+                InstanceSave? inner = owner.GetInstance(exposed.SourceObject);
+                ElementSave? innerElement = inner == null ? null : ObjectFinder.Self.GetElementSave(inner);
+                if (innerElement == null || depth == MaxExposureDepth)
+                {
+                    return false;
+                }
+                ThrowIfNoDefaultState(innerElement);
+                instanceElement = innerElement;
+                rootName = exposed.GetRootName();
+                nullNamedCategoryFound = null;
             }
 
             if (rootName == "State")
@@ -188,6 +198,15 @@ namespace Gum.DataTypes
             category = instanceElement.GetStateSaveCategoryRecursively(categoryName, out IStateContainer? foundCategoryContainer);
             categoryContainer = foundCategoryContainer as ElementSave;
             return category != null;
+        }
+
+        private static void ThrowIfNoDefaultState(ElementSave element)
+        {
+            if (element.DefaultState == null)
+            {
+                throw new NullReferenceException(
+                    $"Could not find a default state for {element} - this happens if the element wasn't initialized, or if its file was not loaded properly.");
+            }
         }
 
         internal static bool EndsWithState(string variableName) =>

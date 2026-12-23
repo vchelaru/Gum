@@ -167,7 +167,7 @@ internal sealed class StateApplyOrder
             _runSourceObject = sourceObject;
             InstanceSave? instance = container.GetInstance(sourceObject);
             _runElement = instance == null ? null : ObjectFinder.Self.GetElementSave(instance);
-            _runElementExposesVariables = _runElement != null && ExposesVariables(_runElement);
+            _runElementExposesVariables = _runElement != null && ElementSaveExtensionMethods.ExposesAnyVariable(_runElement);
             _runNullNamedCategoryFound = null;
         }
         if (_runElement == null)
@@ -181,26 +181,6 @@ internal sealed class StateApplyOrder
         }
         return VariableSaveExtensionMethods.IsStateOnInstanceElement(rootName, _runElement,
             scanExposedVariables: _runElementExposesVariables, out _, out _, recursive: true, _runNullNamedCategoryFound);
-    }
-
-    // True when the element's default state exposes any variable, or has no default state (IsStateOnInstanceElement
-    // then throws, as IsState does).
-    private static bool ExposesVariables(ElementSave element)
-    {
-        StateSave? defaultState = element.DefaultState;
-        if (defaultState == null)
-        {
-            return true;
-        }
-        List<VariableSave> variables = defaultState.Variables;
-        for (int i = 0; i < variables.Count; i++)
-        {
-            if (variables[i].ExposedAsName != null)
-            {
-                return true;
-            }
-        }
-        return false;
     }
 
     private void ResetRun()

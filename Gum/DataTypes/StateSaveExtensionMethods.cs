@@ -336,27 +336,10 @@ public static class StateSaveExtensionMethods
     }
 
     // A state can set an exposed variable without repeating the exposed name.
-    private static string GetNameBehindExposed(ElementSave type, string name)
-    {
-        if (StringFunctions.ContainsNoAlloc(name, '.'))
-        {
-            return name;
-        }
-        ElementSave owner = type;
-        StateSave? state = type.DefaultState;
-        for (int depth = 0; state != null && depth < ElementSaveExtensionMethods.MaxBaseTypeDepth; depth++)
-        {
-            for (int i = 0; i < state.Variables.Count; i++)
-            {
-                if (state.Variables[i].ExposedAsName == name)
-                {
-                    return state.Variables[i].Name;
-                }
-            }
-            state = GetStateBelow(state, ref owner);
-        }
-        return name;
-    }
+    private static string GetNameBehindExposed(ElementSave type, string name) =>
+        StringFunctions.ContainsNoAlloc(name, '.')
+            ? name
+            : ElementSaveExtensionMethods.FindExposedVariable(type, name, out _)?.Name ?? name;
 
     // The state of the type that the variable selects on the instance, or null if it selects none.
     private static StateSave? GetSelectedState(VariableSave variable, string? instanceName, ElementSave type) =>
