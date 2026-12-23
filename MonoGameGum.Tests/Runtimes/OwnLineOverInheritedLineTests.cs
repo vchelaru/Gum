@@ -703,6 +703,24 @@ public class OwnLineOverInheritedLineTests : BaseTestClass
         }
     }
 
+    [Fact]
+    public void LineAddedBetweenTwoStates_IsFollowedByTheSecond()
+    {
+        GumProjectSave project = CreateProject();
+        ComponentSave icon = AddSources(AddComponent(project, "Icon", "Container"), ("Source", 50));
+        AddLine(icon, "VariableReferences", "X = Source.X");
+        AddCategory(icon, "Style", ("Wide", null, null), ("Wider", null, null));
+        icon.Categories[0].States[0].Variables.Add(new VariableSave { Name = "Source.Width", Type = "float", Value = 60f, SetsValue = true });
+        icon.Categories[0].States[1].Variables.Add(new VariableSave { Name = "Source.Width", Type = "float", Value = 70f, SetsValue = true });
+        GraphicalUiElement visual = Build(project, icon);
+        visual.ApplyState("Style", "Wide");
+
+        ((VariableListSave<string>)icon.DefaultState!.VariableLists[0]).Value.Add("Width = Source.Width");
+        visual.ApplyState("Style", "Wider");
+
+        visual.Width.ShouldBe(70);
+    }
+
     // Default: Width = source. Lined: Width = Other.Width. Empty: nothing.
     private static ComponentSave AddIconWithNamedSources(GumProjectSave project, string source)
     {

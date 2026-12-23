@@ -2090,14 +2090,7 @@ public sealed class VariableReferenceGraph
     // only, so it is cheap enough to run before every use.
     internal bool IsCurrent(ElementSave element)
     {
-        if (_baseType != element.BaseType)
-        {
-            return false;
-        }
-
-        // A visual keeps its graph when hot reload gives it a new element of the same name, so the
-        // graph must also be for this element's states and not an earlier copy's.
-        if (_sourceStates.Length > 0 && element.DefaultState != null && !ReferenceEquals(_sourceStates[_defaultStateIndex], element.DefaultState))
+        if (!IsFor(element))
         {
             return false;
         }
@@ -2145,4 +2138,10 @@ public sealed class VariableReferenceGraph
 
         return listIndex == _sourceLists.Count;
     }
+
+    // A visual keeps its graph when hot reload gives it a new element of the same name, so the
+    // graph must also be for this element's states and not an earlier copy's.
+    internal bool IsFor(ElementSave element) => _baseType == element.BaseType
+        && (_sourceStates.Length == 0 || element.DefaultState == null
+            || ReferenceEquals(_sourceStates[_defaultStateIndex], element.DefaultState));
 }

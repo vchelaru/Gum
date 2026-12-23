@@ -1412,6 +1412,13 @@ public partial class GraphicalUiElement
     [ThreadStatic]
     private static int _stateBatchDepth;
 
+    // Identifies the outermost state being applied, across threads. Lines don't change while a state is applied, so a
+    // visual validates its reference graph once per batch instead of once per variable.
+    [ThreadStatic]
+    private static int s_stateBatch;
+    private static int s_lastStateBatch;
+    private int _graphValidatedInBatch;
+
     [ThreadStatic]
     private static List<PendingReferenceChange>? _pendingReferenceChanges;
 
@@ -2154,6 +2161,14 @@ public partial class GraphicalUiElement
         if (trustCached && graph != null && !_pickedReferenceStatesChanged)
         {
             return graph;
+        }
+        if (_stateBatchDepth > 0)
+        {
+            if (graph != null && !_pickedReferenceStatesChanged && _graphValidatedInBatch == s_stateBatch && graph.IsFor(element))
+            {
+                return graph;
+            }
+            _graphValidatedInBatch = s_stateBatch;
         }
         if (graph == null || _pickedReferenceStatesChanged || !graph.IsCurrent(element))
         {
@@ -2962,7 +2977,10 @@ public partial class GraphicalUiElement
 #endif
         (statesInStack ??= new HashSet<StateSave>()).Add(state);
         TrackPickedReferenceState(state);
-        _stateBatchDepth++;
+        if (_stateBatchDepth++ == 0)
+        {
+            s_stateBatch = System.Threading.Interlocked.Increment(ref s_lastStateBatch);
+        }
         try
         {
 
