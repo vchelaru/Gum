@@ -50,6 +50,7 @@ public class ScreenshotVariableReferenceTests : BaseTestClass
     [Theory]
     [InlineData("TotalHealth *", "is not a valid expression")]
     [InlineData("TotalHealth / 0", "divides by zero")]
+    [InlineData("TotalHealth - 79228162514264337593543950335m - 3000000000", "gives a number that is out of range")]
     public void Screenshot_ExpressionThatCannotEvaluate_PrintsWarningOnce(string rightSide, string problem)
     {
         string projectPath = CreateSegmentBarProject(rightSide);
@@ -70,6 +71,7 @@ public class ScreenshotVariableReferenceTests : BaseTestClass
     [Theory]
     [InlineData("TotalHealth *", "is not a valid expression")]
     [InlineData("TotalHealth / 0", "divides by zero")]
+    [InlineData("TotalHealth - 79228162514264337593543950335m - 3000000000", "gives a number that is out of range")]
     public void Check_ExpressionThatCannotEvaluate_ReportsGum0047(string rightSide, string problem)
     {
         string projectPath = CreateSegmentBarProject(rightSide);

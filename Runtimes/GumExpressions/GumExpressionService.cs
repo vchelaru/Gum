@@ -51,7 +51,7 @@ public static class GumExpressionService
         return null;
     }
 
-    // "is not a valid expression", "divides by zero" or "cannot be evaluated"; null for a missing name, which is silent.
+    // "is not a valid expression", "divides by zero", "gives a number that is out of range" or "cannot be evaluated"; null for a missing name, which is silent.
     private static string? DescribeFailure(ExpressionSyntax syntax)
     {
         string? failure = syntax.ContainsDiagnostics ? "is not a valid expression" : EvaluatedSyntax.Failure;

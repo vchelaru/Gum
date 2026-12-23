@@ -1119,6 +1119,18 @@ public class VariableReferenceLogicTests : BaseTestClass
     }
 
     [Theory]
+    [InlineData("Width = (ZeroInt - 1) + 3000000000")]
+    [InlineData("Width = 79228162514264337593543950335m + 1")]
+    public void DoVariableReferenceReaction_ResultOutOfRange_CommentsLineAndSaysOutOfRange(string line)
+    {
+        string? shownMessage = ReactToLineAndGetShownMessage(line, out VariableListSave<string> varList);
+
+        varList.Value[0].ShouldStartWith("//");
+        shownMessage.ShouldNotBeNull();
+        shownMessage.ShouldContain("gives a number that is out of range");
+    }
+
+    [Theory]
     [InlineData("Width = 5 / 2")]
     [InlineData("Width = 5 % 2")]
     [InlineData("Width = 5 / (Zero + 1)")]

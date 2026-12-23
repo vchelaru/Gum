@@ -19,10 +19,11 @@ public class EvaluatedSyntax
     #region Fields/Properties
 
     private const string DividesByZero = "divides by zero";
+    private const string OutOfRange = "gives a number that is out of range";
 
     /// <summary>
     /// Why the last evaluation on this thread produced no value although every name it read exists (a division by
-    /// zero, an operator the operands do not support), or null. Callers clear it before evaluating.
+    /// zero, an overflow, an operator the operands do not support), or null. Callers clear it before evaluating.
     /// </summary>
     [ThreadStatic]
     internal static string? Failure;
@@ -156,6 +157,18 @@ public class EvaluatedSyntax
         {
             yield return evaluated;
         }
+    }
+
+    /// <summary>
+    /// True if <paramref name="syntaxNode"/> has no value because a number in it is too large or too small for its
+    /// type (<c>79228162514264337593543950335m + 1</c>). Tool-side validation uses this to say why.
+    /// </summary>
+    public static bool IsOutOfRange(SyntaxNode syntaxNode, StateSave stateForUnqualifiedRightSide, GraphicalUiElement? liveRoot = null)
+    {
+        Failure = null;
+        bool isOutOfRange = Evaluate(syntaxNode, stateForUnqualifiedRightSide, liveRoot: liveRoot)?.Value == null && Failure == OutOfRange;
+        Failure = null;
+        return isOutOfRange;
     }
 
     /// <summary>
@@ -469,7 +482,15 @@ public class EvaluatedSyntax
             && TryGetNumericType(left, out Type leftType) && TryGetNumericType(right, out Type rightType))
         {
             Type widerType = GetWiderNumericType(leftType, rightType);
-            return object.Equals(Convert.ChangeType(left, widerType), Convert.ChangeType(right, widerType));
+            try
+            {
+                return object.Equals(Convert.ChangeType(left, widerType), Convert.ChangeType(right, widerType));
+            }
+            catch (OverflowException)
+            {
+                // A value the other's type cannot hold (-1 == 3000000000, a uint) is a different number.
+                return false;
+            }
         }
         if (left is Enum leftEnum && right is string rightString)
         {
@@ -559,6 +580,12 @@ public class EvaluatedSyntax
         {
             // Integer and decimal division by zero returns null rather than crashing
             Failure = DividesByZero;
+            return null;
+        }
+        catch (OverflowException)
+        {
+            // int.MinValue / -1, a decimal result beyond decimal, or an operand the wider type cannot hold (-1 + 3000000000)
+            Failure = OutOfRange;
             return null;
         }
 
