@@ -100,6 +100,18 @@ public partial class GraphicalUiElement
 
         Gum.DataTypes.Variables.StateSaveExtensionMethods.Merge(first, second, interpolationValue, values);
 
+        // The merged values replace the state applied in the category of either one, so its lines end.
+        for (int i = (_pickedReferenceStates?.Count ?? 0) - 1; i >= 0; i--)
+        {
+            string categoryName = _pickedReferenceStates![i].Key;
+            if (TryGetCategory(categoryName, out StateSaveCategory? category)
+                && (category.States.Contains(first) || category.States.Contains(second)))
+            {
+                EndPickedReferenceState(categoryName, second, this);
+                break;
+            }
+        }
+
         this.ApplyState(values);
         numberOfUsedInterpolationLists--;
     }
@@ -642,19 +654,7 @@ public partial class GraphicalUiElement
             try
             {
                 graph.FindLiveLayoutRows(rows, skipRowsNeedingExpressions: withoutExpressions, liveRoot: this);
-#if !FRB
-                if (withoutExpressions && TryApplyPlainRows(element, rows, null))
-                {
-                    return;
-                }
-#endif
-                DataTypes.Variables.StateSave evaluationState = new DataTypes.Variables.StateSave
-                {
-                    Name = "ReferenceLayout",
-                    ParentContainer = element
-                };
-                AddLiveInputs(rows, evaluationState);
-                VariableReferenceGraph.Evaluate(rows, evaluationState, this);
+                ApplyRowsWithLiveInputs(element, rows);
             }
             finally
             {
@@ -665,6 +665,27 @@ public partial class GraphicalUiElement
     }
 
     [ThreadStatic] private static List<ReferenceRow>? s_liveLayoutRows;
+
+    private void ApplyRowsWithLiveInputs(ElementSave element, List<ReferenceRow> rows)
+    {
+        if (rows.Count == 0)
+        {
+            return;
+        }
+#if !FRB
+        if (ElementSaveExtensions.CustomEvaluateExpression == null && TryApplyPlainRows(element, rows, null))
+        {
+            return;
+        }
+#endif
+        DataTypes.Variables.StateSave evaluationState = new DataTypes.Variables.StateSave
+        {
+            Name = "LiveReferences",
+            ParentContainer = element
+        };
+        AddLiveInputs(rows, evaluationState);
+        VariableReferenceGraph.Evaluate(rows, evaluationState, this);
+    }
 
 #if !FRB
     #region Plain rows without Gum.Expressions
@@ -1662,7 +1683,8 @@ public partial class GraphicalUiElement
     // Called before a state's values are applied, so the default-state lines its own lines override don't run for the
     // values it sets, and the ones overridden by the state it replaces run again. A state the element's own default state
     // picks is not kept: that default state is applied over it.
-    private void TrackPickedReferenceState(StateSave state)
+    // mayHaveValues: the values may already be set (RecordAppliedState), see ReplacePickedReferenceState.
+    private void TrackPickedReferenceState(StateSave state, bool mayHaveValues = false)
     {
         if (_referenceLoadDepth > 0 || mCategories == null
             || (_pickedReferenceStates == null && !VariableReferenceGraph.HasReferenceLines(state)))
@@ -1683,14 +1705,188 @@ public partial class GraphicalUiElement
             {
                 return;
             }
-            ForgetPickedReferenceState(category.Key);
-            if (hasLines)
+            if (hasLines || IsPickedReferenceState(category.Key))
             {
-                (_pickedReferenceStates ??= new List<KeyValuePair<string, string>>())
-                    .Add(new KeyValuePair<string, string>(category.Key, state.Name));
-                _pickedReferenceStatesChanged = true;
+                ReplacePickedReferenceState(category.Key, hasLines ? state.Name : null, state, null, mayHaveValues);
             }
             return;
+        }
+    }
+
+    // Puts the lines of another state (null for none) in force for the category. A variable whose line ends takes the value
+    // of the line now in force, unless newState stores one for it. storedPrefix: where newState names this visual's variables
+    // (One. for an instance), or null when they are its own.
+    private void ReplacePickedReferenceState(string categoryName, string? pickedStateName, StateSave newState,
+        string? storedPrefix, bool mayHaveValues)
+    {
+        VariableReferenceGraph? before = GetReferenceGraph();
+        StateSave? previousState = null;
+        if (mayHaveValues && TryGetCategory(categoryName, out StateSaveCategory? category))
+        {
+            foreach (KeyValuePair<string, string> picked in _pickedReferenceStates ?? s_noPickedStates)
+            {
+                if (picked.Key == categoryName)
+                {
+                    previousState = category.States.FindByName(picked.Value);
+                }
+            }
+        }
+
+        ForgetPickedReferenceState(categoryName);
+        if (pickedStateName != null)
+        {
+            (_pickedReferenceStates ??= new List<KeyValuePair<string, string>>())
+                .Add(new KeyValuePair<string, string>(categoryName, pickedStateName));
+            _pickedReferenceStatesChanged = true;
+        }
+
+        VariableReferenceGraph? after = GetReferenceGraph();
+        if (before == null || after == null || before == after)
+        {
+            return;
+        }
+
+        foreach (VariableReferenceGraph.LineTarget target in before.PickedTargets)
+        {
+            StateSave? writer = after.GetWriter(target);
+            if (writer == before.GetWriter(target))
+            {
+                continue;
+            }
+            bool isStored = FindStoredVariable(newState, target, storedPrefix) != null;
+            if ((isStored && (!mayHaveValues || writer == newState))
+                || !TryFindLineInForce(target.InstanceName, target.VariableName, out GraphicalUiElement? owner, out ReferenceRow? row))
+            {
+                continue;
+            }
+            // A line reading another element never runs for a change in this one (see NotifyVariablesChanged).
+            if (row.ElementReads.Count > 0)
+            {
+                continue;
+            }
+            // Values set while the ended line was in force did not run this one. A stored value stands unless the state
+            // also changed what the line reads, as when the state is applied by name.
+            if (!isStored || owner.IsDrivenBy(row, newState, previousState, this))
+            {
+                owner.RunLineAndReaders(row);
+            }
+        }
+
+        if (mayHaveValues && pickedStateName != null)
+        {
+            // The line this state overrides may have run for the values already set.
+            foreach (VariableReferenceGraph.LineTarget target in after.PickedTargets)
+            {
+                if (after.GetWriter(target) == newState && before.GetWriter(target) != newState
+                    && FindStoredVariable(newState, target, storedPrefix) is { } stored)
+                {
+                    SetProperty(stored.Name, stored.SourceObject, stored.GetRootName(), stored.Value);
+                }
+            }
+        }
+    }
+
+    private static readonly List<KeyValuePair<string, string>> s_noPickedStates = new List<KeyValuePair<string, string>>();
+
+    /// <summary>
+    /// Ends the lines of the category's applied state, for values about to be applied that replace it without being a state of
+    /// the category (an animation tick, an interpolation). <paramref name="valuesOwner"/> is the visual that
+    /// <paramref name="values"/> is applied to: this one or one that contains it.
+    /// </summary>
+    internal void EndPickedReferenceState(string categoryName, StateSave values, GraphicalUiElement valuesOwner)
+    {
+        if (!IsPickedReferenceState(categoryName))
+        {
+            return;
+        }
+        string? prefix = null;
+        for (GraphicalUiElement? visual = this; visual != null && visual != valuesOwner; visual = visual.ElementGueContainingThis)
+        {
+            prefix = (visual.Tag as InstanceSave)?.Name + "." + prefix;
+        }
+        ReplacePickedReferenceState(categoryName, null, values, prefix, mayHaveValues: false);
+    }
+
+    // The value the state stores for the variable, under its own name or the name it is exposed under.
+    private VariableSave? FindStoredVariable(StateSave state, in VariableReferenceGraph.LineTarget target, string? prefix)
+    {
+        string name = prefix == null ? target.WrittenName : prefix + target.WrittenName;
+        string? exposedName = target.InstanceName == null ? null : FindExposedNameOf(target.InstanceName, target.VariableName);
+        if (exposedName != null && prefix != null)
+        {
+            exposedName = prefix + exposedName;
+        }
+        foreach (VariableSave variable in state.Variables)
+        {
+            if ((variable.Name == name || (exposedName != null && variable.Name == exposedName))
+                && variable.IsAppliedWhenStateApplies(state))
+            {
+                return variable;
+            }
+        }
+        return null;
+    }
+
+    // Finds the line in force for a variable of this visual (or of an instance in it): one outside it, its own, or one inside.
+    private bool TryFindLineInForce(string? instanceName, string variableName, [NotNullWhen(true)] out GraphicalUiElement? owner,
+        [NotNullWhen(true)] out ReferenceRow? row)
+    {
+        if (mWhatContainsThis is { } container && Tag is InstanceSave instance
+            && IsWrittenFromOutside(instanceName, variableName))
+        {
+            string outsideName = string.IsNullOrEmpty(instanceName) ? variableName : FindExposedNameOf(instanceName!, variableName)!;
+            return container.TryFindLineInForce(instance.Name, outsideName, out owner, out row);
+        }
+
+        owner = null;
+        row = null;
+        // Its own load runs its lines when it is done.
+        if (_referenceLoadDepth > 0 || GetReferenceGraph() is not { } graph)
+        {
+            return false;
+        }
+        if (graph.Writes(instanceName, variableName))
+        {
+            owner = this;
+            row = graph.FindRowWriting(instanceName, variableName);
+            return row != null;
+        }
+        if (instanceName != null)
+        {
+            return GetGraphicalUiElementByName(instanceName)?.TryFindLineInForce(null, variableName, out owner, out row) == true;
+        }
+        if (mExposedVariables != null && mExposedVariables.TryGetValue(variableName, out string? underlying)
+            && underlying.IndexOf('.') is var dot and > 0)
+        {
+            return TryFindLineInForce(underlying.Substring(0, dot), underlying.Substring(dot + 1), out owner, out row);
+        }
+        return false;
+    }
+
+    // Whether the values of a state of stateOwner change what a line of this visual reads.
+    private bool IsDrivenBy(ReferenceRow row, StateSave state, StateSave? previousState, GraphicalUiElement stateOwner)
+    {
+        if (this == stateOwner)
+        {
+            return GetReferenceGraph()!.IsRowDrivenBy(row, state, previousState, null);
+        }
+        return mWhatContainsThis == stateOwner && Tag is InstanceSave instance
+            && GetReferenceGraph()!.IsRowDrivenBy(row, state, previousState, instance.Name);
+    }
+
+    private void RunLineAndReaders(ReferenceRow row)
+    {
+        List<ReferenceRow> rows = s_liveLayoutRows ?? new List<ReferenceRow>();
+        s_liveLayoutRows = null;
+        try
+        {
+            GetReferenceGraph()!.FindRowAndReaders(row, rows, ElementSaveExtensions.CustomEvaluateExpression == null, this);
+            ApplyRowsWithLiveInputs(ElementSave!, rows);
+        }
+        finally
+        {
+            rows.Clear();
+            s_liveLayoutRows = rows;
         }
     }
 
@@ -1729,9 +1925,11 @@ public partial class GraphicalUiElement
         }
     }
 
-    private List<StateSave> ResolvePickedReferenceStates()
+    private VariableReferenceGraph GetPickedReferenceGraph(ElementSave element)
     {
-        List<StateSave> states = new List<StateSave>();
+        // Rented, so changing between states with lines allocates nothing once their graphs exist.
+        List<StateSave> states = s_pickedStates ?? new List<StateSave>();
+        s_pickedStates = null;
         foreach (KeyValuePair<string, string> picked in _pickedReferenceStates!)
         {
             if (TryGetCategory(picked.Key, out StateSaveCategory? category)
@@ -1740,8 +1938,13 @@ public partial class GraphicalUiElement
                 states.Add(state);
             }
         }
-        return states;
+        VariableReferenceGraph graph = VariableReferenceGraph.GetFor(element, states);
+        states.Clear();
+        s_pickedStates = states;
+        return graph;
     }
+
+    [ThreadStatic] private static List<StateSave>? s_pickedStates;
 
     internal bool HasPickedReferenceStates => _pickedReferenceStates?.Count > 0;
 
@@ -1814,7 +2017,7 @@ public partial class GraphicalUiElement
             bool readParent = graph?.ReadsOwnParent == true;
             graph = _pickedReferenceStates == null
                 ? VariableReferenceGraph.GetFor(element)
-                : VariableReferenceGraph.GetFor(element, ResolvePickedReferenceStates());
+                : GetPickedReferenceGraph(element);
             _pickedReferenceStatesChanged = false;
             _referenceGraph = graph;
             if (readParent != graph.ReadsOwnParent)
@@ -2266,8 +2469,10 @@ public partial class GraphicalUiElement
 
     /// <summary>
     /// Records the state as applied in the category without applying it, so <see cref="GetAppliedState"/>
-    /// returns it. Generated Fully In Code <c>&lt;Category&gt;State</c> setters call it after setting the
-    /// state's values in code; other code should call <see cref="ApplyState(string, string)"/>.
+    /// returns it, and puts the state's variable reference lines in force. Generated Fully In Code
+    /// <c>&lt;Category&gt;State</c> setters call it before setting the state's values in code. Calling it after them, as
+    /// code generated by older versions does, leaves the same values. Other code should call
+    /// <see cref="ApplyState(string, string)"/>.
     /// </summary>
     public void RecordAppliedState(string categoryName, string stateName)
     {
@@ -2275,7 +2480,7 @@ public partial class GraphicalUiElement
         if (TryGetCategory(categoryName, out StateSaveCategory? category)
             && category.States.FindByName(stateName) is { } state)
         {
-            TrackPickedReferenceState(state);
+            TrackPickedReferenceState(state, mayHaveValues: true);
         }
     }
 

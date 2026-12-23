@@ -616,12 +616,55 @@ public class AnimationRuntime
             StateSave state = graphicalUiElement.ElementSave != null
                 ? BuildStateToSet(secondsFromBeginning, graphicalUiElement.ElementSave, null, graphicalUiElement, shouldFirstKeyframeBeDefaultState, scratch)
                 : BuildStateToSet(secondsFromBeginning, null, graphicalUiElement, null, shouldFirstKeyframeBeDefaultState, scratch);
+            EndAppliedStateLines(secondsFromBeginning, graphicalUiElement, state, graphicalUiElement);
             graphicalUiElement.ApplyState(state);
         }
         finally
         {
             _scratch = scratch;
         }
+    }
+
+    // The animation replaces the state applied in each category it has keyframes for, so that state's reference lines end.
+    private void EndAppliedStateLines(double animationTime, GraphicalUiElement visual, StateSave values, GraphicalUiElement valuesOwner)
+    {
+        if (visual.HasPickedReferenceStates)
+        {
+            foreach (KeyValuePair<string, List<KeyframeRuntime>> track in _tracks)
+            {
+                visual.EndPickedReferenceState(track.Key, values, valuesOwner);
+            }
+        }
+        foreach (KeyframeRuntime keyframe in Keyframes)
+        {
+            if (keyframe.SubAnimation == null || keyframe.Time > animationTime)
+            {
+                continue;
+            }
+            // The name is Animation for one of this element's own, or Instance.Animation.
+            string animationName = keyframe.AnimationName ?? string.Empty;
+            int dot = animationName.IndexOf('.');
+            GraphicalUiElement? animated = dot < 0 ? visual : FindContained(visual, animationName, dot);
+            if (animated != null)
+            {
+                keyframe.SubAnimation.EndAppliedStateLines(animationTime - keyframe.Time, animated, values, valuesOwner);
+            }
+        }
+    }
+
+    // The contained element named by the first nameLength characters of text, without building that string every tick.
+    private static GraphicalUiElement? FindContained(GraphicalUiElement visual, string text, int nameLength)
+    {
+        IList<GraphicalUiElement> contained = visual.ContainedElements;
+        for (int i = 0; i < contained.Count; i++)
+        {
+            string? name = contained[i].Name;
+            if (name?.Length == nameLength && string.CompareOrdinal(name, 0, text, 0, nameLength) == 0)
+            {
+                return contained[i];
+            }
+        }
+        return null;
     }
 
     private TickScratch? _scratch;

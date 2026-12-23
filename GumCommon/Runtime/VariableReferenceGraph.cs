@@ -145,6 +145,9 @@ public sealed class ReferenceRow
     internal bool HasPlainConstant { get; set; }
     internal ElementSaveExtensions.PlainArithmetic PlainConstant { get; set; }
 
+    // What the row writes, with an exposed name replaced by the instance variable it stands for.
+    internal VariableReferenceGraph.LineTarget Target { get; set; }
+
     /// <summary>The element whose state holds the row: a base element for a row the element inherits.</summary>
     internal ElementSave? DeclaredIn { get; set; }
 
@@ -200,10 +203,13 @@ public sealed class VariableReferenceGraph
     // Where the element's own default state is in _sourceStates; the states after it are picked category states.
     private int _defaultStateIndex;
 
-    // What the lines write, by instance ("" for the element itself) and variable: a line counts even when it is not
-    // evaluated (a design token without a resolver, a loop), since its stored value replaces what it overrides.
-    private readonly Dictionary<string, HashSet<string>> _writes = new Dictionary<string, HashSet<string>>();
-    private readonly Dictionary<string, HashSet<string>> _pickedStateWrites = new Dictionary<string, HashSet<string>>();
+    // What the lines write, by instance ("" for the element itself) and variable, with the last state that has a line for it
+    // (an index in _sourceStates). A line counts even when it is not evaluated (a design token without a resolver, a loop),
+    // since its stored value replaces what it overrides.
+    private readonly Dictionary<string, Dictionary<string, int>> _writes = new Dictionary<string, Dictionary<string, int>>();
+
+    /// <summary>What the lines of the picked category states write.</summary>
+    internal LineTarget[] PickedTargets { get; private set; } = Array.Empty<LineTarget>();
 
     private VariableReferenceGraph(ReferenceRow[] ordered, ReferenceRow[] cyclic, StateSave[] sourceStates,
         string? baseType, bool hasChains)
@@ -355,7 +361,7 @@ public sealed class VariableReferenceGraph
     /// <paramref name="pickedStates"/> (the last applied one last) have lines. Such a line replaces the default-state line
     /// for the same variable. One that replaces nothing is not re-evaluated: the state's stored value stands.
     /// </summary>
-    internal static VariableReferenceGraph GetFor(ElementSave element, IReadOnlyList<StateSave> pickedStates)
+    internal static VariableReferenceGraph GetFor(ElementSave element, List<StateSave> pickedStates)
     {
         if (pickedStates.Count == 0)
         {
@@ -391,7 +397,7 @@ public sealed class VariableReferenceGraph
         }
     }
 
-    private bool HasPickedStates(IReadOnlyList<StateSave> pickedStates)
+    private bool HasPickedStates(List<StateSave> pickedStates)
     {
         int first = _defaultStateIndex + 1;
         if (_sourceStates.Length - first != pickedStates.Count)
@@ -442,14 +448,94 @@ public sealed class VariableReferenceGraph
     }
 
     /// <summary>Whether a line writes the variable of the instance, or of the element itself when it is null.</summary>
-    internal bool Writes(string? instanceName, string variableName) => Contains(_writes, instanceName, variableName);
+    internal bool Writes(string? instanceName, string variableName) => GetWriterIndex(instanceName, variableName) >= 0;
 
     /// <summary><see cref="Writes"/> for the lines of the picked category states only.</summary>
     internal bool PickedStateWrites(string? instanceName, string variableName) =>
-        Contains(_pickedStateWrites, instanceName, variableName);
+        GetWriterIndex(instanceName, variableName) > _defaultStateIndex;
 
-    private static bool Contains(Dictionary<string, HashSet<string>> writes, string? instanceName, string variableName) =>
-        writes.TryGetValue(instanceName ?? "", out HashSet<string>? names) && names.Contains(variableName);
+    /// <summary>The state whose line for the variable is in force, or null when no line writes it.</summary>
+    internal StateSave? GetWriter(in LineTarget target)
+    {
+        int index = GetWriterIndex(target.InstanceName, target.VariableName);
+        return index < 0 ? null : _sourceStates[index];
+    }
+
+    private int GetWriterIndex(string? instanceName, string variableName) =>
+        _writes.TryGetValue(instanceName ?? "", out Dictionary<string, int>? names)
+            && names.TryGetValue(variableName, out int index) ? index : -1;
+
+    /// <summary>The re-evaluable row that writes the variable, or null.</summary>
+    internal ReferenceRow? FindRowWriting(string? instanceName, string variableName)
+    {
+        for (int i = _liveRows.Length - 1; i >= 0; i--)
+        {
+            if (_liveRows[i].Target.InstanceName == instanceName && _liveRows[i].Target.VariableName == variableName)
+            {
+                return _liveRows[i];
+            }
+        }
+        return null;
+    }
+
+    /// <summary>The row, and the rows that read its result, in evaluation order.</summary>
+    internal void FindRowAndReaders(ReferenceRow first, List<ReferenceRow> results, bool skipRowsNeedingExpressions,
+        GraphicalUiElement liveRoot)
+    {
+        results.Clear();
+        if (skipRowsNeedingExpressions && first.NeedsExpressions)
+        {
+            return;
+        }
+        results.Add(first);
+        _scratch.Clear();
+        _scratch.Add(first.WrittenName);
+        for (int i = Array.IndexOf(_liveRows, first) + 1; i < _liveRows.Length; i++)
+        {
+            ReferenceRow row = _liveRows[i];
+            if ((!skipRowsNeedingExpressions || !row.NeedsExpressions) && ReadsAny(row, _scratch)
+                && !liveRoot.IsWrittenFromOutside(row.SourceObject, row.Left))
+            {
+                results.Add(row);
+                _scratch.Add(row.WrittenName);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether the row reads, directly or through other rows, a variable that <paramref name="state"/> sets to another
+    /// value than <paramref name="previousState"/> does. <paramref name="instanceName"/> is the instance this graph's element
+    /// is in the element that has the states, or null when it is that element.
+    /// </summary>
+    internal bool IsRowDrivenBy(ReferenceRow target, StateSave state, StateSave? previousState, string? instanceName)
+    {
+        _scratch.Clear();
+        foreach (VariableSave variable in state.Variables)
+        {
+            if (!variable.IsAppliedWhenStateApplies(state)
+                || (instanceName != null && variable.SourceObject != instanceName))
+            {
+                continue;
+            }
+            VariableSave? previous = previousState?.GetVariableSave(variable.Name);
+            if (previous == null || !Equals(previous.Value, variable.Value))
+            {
+                _scratch.Add(instanceName == null ? variable.Name : variable.GetRootName());
+            }
+        }
+        foreach (ReferenceRow row in _liveRows)
+        {
+            if (ReadsAny(row, _scratch))
+            {
+                if (row == target)
+                {
+                    return true;
+                }
+                _scratch.Add(row.WrittenName);
+            }
+        }
+        return false;
+    }
 
     // Whether the type's own lines write the variable, through an exposed name too.
     private static bool TypeWrites(ElementSave? type, string variableName)
@@ -491,11 +577,32 @@ public sealed class VariableReferenceGraph
     }
 
     // A variable a line writes and the state (as an index in the states given to Create) that holds the line.
-    private struct LineTarget
+    internal struct LineTarget
     {
         public string? InstanceName;
         public string VariableName;
         public int StateIndex;
+        // The variable relative to the element, such as Instance.Width.
+        public string WrittenName;
+        // The line reads an instance the element does not have, so it never gives a value and overrides nothing.
+        public bool IsBroken;
+    }
+
+    // A plain path is Instance.Variable; anything else with a dot can name a type (Math.PI), which only Gum.Expressions knows.
+    private static bool ReadsMissingInstance(ElementSave element, string right, List<string> reads)
+    {
+        if (reads.Count == 0 || ElementSaveExtensions.NeedsExpressions(right))
+        {
+            return false;
+        }
+        string read = reads[0];
+        int dot = read.IndexOf('.');
+        if (dot <= 0 || LiveReferenceNames.IsLiveName(read))
+        {
+            return false;
+        }
+        string owner = read.Substring(0, dot);
+        return owner != "Parent" && element.GetInstance(owner) == null;
     }
 
     // Leaves one state's lines per variable, the last one's: the lines it overrides don't run. A picked state's line that
@@ -507,6 +614,10 @@ public sealed class VariableReferenceGraph
         Dictionary<(string, string), int> firstState = new Dictionary<(string, string), int>();
         foreach (LineTarget target in targets)
         {
+            if (target.IsBroken)
+            {
+                continue;
+            }
             // Targets are in state order.
             (string, string) key = (target.InstanceName ?? "", target.VariableName);
             lastState[key] = target.StateIndex;
@@ -520,6 +631,11 @@ public sealed class VariableReferenceGraph
         for (int i = 0; i < rows.Count; i++)
         {
             LineTarget target = targets[rowTargets[i]];
+            if (target.IsBroken)
+            {
+                rows[kept++] = rows[i];
+                continue;
+            }
             (string, string) key = (target.InstanceName ?? "", target.VariableName);
             bool runs = lastState[key] == target.StateIndex;
             if (runs && target.StateIndex > defaultStateIndex && firstState[key] > defaultStateIndex)
@@ -650,6 +766,9 @@ public sealed class VariableReferenceGraph
                             target.InstanceName = exposed.SourceObject;
                             target.VariableName = exposed.GetRootName();
                         }
+                        target.WrittenName = target.InstanceName == null
+                            ? target.VariableName
+                            : target.InstanceName + "." + target.VariableName;
                         targets.Add(target);
                         if (DesignTokenReferences.IsTokenReference(right))
                         {
@@ -677,6 +796,9 @@ public sealed class VariableReferenceGraph
                             parentMembers = AddParentReads(right, states[stateIndex], reads);
                         }
 
+                        target.IsBroken = ReadsMissingInstance(element, right, reads);
+                        targets[targets.Count - 1] = target;
+
                         // Assigning these through a state renames the element itself, which a live
                         // re-evaluation must never do.
                         bool isLiveEvaluable = !(instance == null && (left == "Name" || left == "BaseType"));
@@ -684,6 +806,7 @@ public sealed class VariableReferenceGraph
                         rows.Add(new ReferenceRow(sourceObject, instance, left, line, reads.ToArray(),
                             elementReads.ToArray(), readsLiveLayout, isLiveEvaluable, rows.Count, ElementSaveExtensions.NeedsExpressions(right))
                         {
+                            Target = target,
                             DeclaredIn = states[stateIndex].ParentContainer,
                             ParentMembers = parentMembers
                         });
@@ -725,27 +848,22 @@ public sealed class VariableReferenceGraph
         graph.HasInheritedRows = hasInheritedRows;
         graph.HasElementReads = hasElementReads;
         graph._defaultStateIndex = defaultStateIndex;
+        targets.RemoveAll(target => target.IsBroken);
         foreach (LineTarget target in targets)
         {
-            AddWrite(graph._writes, target);
-            if (target.StateIndex > defaultStateIndex)
+            // Targets are in state order, so the last state's index stays.
+            string instanceName = target.InstanceName ?? "";
+            if (!graph._writes.TryGetValue(instanceName, out Dictionary<string, int>? names))
             {
-                AddWrite(graph._pickedStateWrites, target);
+                names = new Dictionary<string, int>();
+                graph._writes[instanceName] = names;
             }
+            names[target.VariableName] = target.StateIndex;
         }
+        targets.RemoveAll(target => target.StateIndex <= defaultStateIndex);
+        graph.PickedTargets = targets.ToArray();
         graph.RecordSources();
         return graph;
-    }
-
-    private static void AddWrite(Dictionary<string, HashSet<string>> writes, LineTarget target)
-    {
-        string instanceName = target.InstanceName ?? "";
-        if (!writes.TryGetValue(instanceName, out HashSet<string>? names))
-        {
-            names = new HashSet<string>();
-            writes[instanceName] = names;
-        }
-        names.Add(target.VariableName);
     }
 
     /// <summary>
