@@ -49,6 +49,26 @@ public class CategoryVariablePropagatorTests : BaseTestClass
         bigWidth.SetsValue.ShouldBeTrue();
     }
 
+    // Disabled picks a state of its Icon instance. Enabled gets what Icon itself picks, which is not the first state.
+    [Fact]
+    public void PropagateVariablesInCategory_InstanceCategoryState_GivesSiblingsTheComponentsPick()
+    {
+        ComponentSave icon = EditingTestProject.AddComponent(Project, "Icon");
+        EditingTestProject.AddCategory(icon, "Color", "Black", "White", "Gray");
+        icon.DefaultState!.Variables.Add(new VariableSave { Name = "ColorState", Type = "Color", Value = "White", SetsValue = true });
+        ComponentSave button = EditingTestProject.AddComponent(Project, "Button");
+        EditingTestProject.AddInstance(button, "Icon", "Icon");
+        StateSaveCategory look = EditingTestProject.AddCategory(button, "Look", "Enabled", "Disabled");
+        look.States[1].SetValue("Icon.ColorState", "Gray", "Color");
+
+        new CategoryVariablePropagator().PropagateVariablesInCategory("Icon.ColorState", button, look.States);
+
+        VariableSave enabled = look.States[0].GetVariableSave("Icon.ColorState").ShouldNotBeNull();
+        enabled.Value.ShouldBe("White");
+        enabled.SetsValue.ShouldBeTrue();
+        look.States[1].GetValue("Icon.ColorState").ShouldBe("Gray");
+    }
+
     // A line that writes a value the state stores would overwrite it on the next edit, and one for a variable no state
     // of the category sets stays with the Default state (#9464).
     [Theory]
