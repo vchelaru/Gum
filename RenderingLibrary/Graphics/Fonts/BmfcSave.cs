@@ -299,6 +299,12 @@ public class BmfcSave
         return $"{FontName} {FontSize}";
     }
 
+    /// <summary>
+    /// The zoom this font is made for, or null for a font the game keeps. An in-memory font creator packs the fonts of
+    /// one zoom together, apart from the fonts the game keeps, so their texture can be freed with them (#9559).
+    /// </summary>
+    internal float? OversampleZoom { get; set; }
+
     /// <summary>A copy that can be edited without changing this one; every member is a value or a string.</summary>
     public BmfcSave Clone() => (BmfcSave)MemberwiseClone();
 

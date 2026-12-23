@@ -899,6 +899,22 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
         }
     }
 
+    /// <summary>
+    /// Undoes <see cref="SetOversampledDisplayFont"/>: draws with the normal font again, which layout measured with all
+    /// along. Does nothing when this no longer draws with <paramref name="oversampledFont"/>.
+    /// </summary>
+    internal void RestoreNormalFont(BitmapFont oversampledFont)
+    {
+        if (mBitmapFont != oversampledFont)
+        {
+            return;
+        }
+        BitmapFont? normalFont = mMeasurementFont;
+        mMeasurementFont = null;
+        mOversampleCompensationScale = 1;
+        AssignBitmapFontAndRefresh(normalFont);
+    }
+
     private void AssignBitmapFontAndRefresh(BitmapFont? value)
     {
         mBitmapFont = value;
@@ -2887,7 +2903,8 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
         // would otherwise rewrite the other's lines and inline-styling runs.
         newInstance.mWrappedText = new List<string>(mWrappedText);
         newInstance.mPreviousWrappedText = new List<string>();
-        newInstance.InlineVariables = new List<InlineVariable>(InlineVariables);
+        // Copies, because each run holds the larger font its own text draws it with.
+        newInstance.InlineVariables = InlineVariables.ConvertAll(variable => variable.Clone());
         // The splitter caches runs for this instance's lines and variables; shared, two Texts would clear
         // each other's cache every frame.
         newInstance.styledSubstringSplitter = new StyledSubstringSplitter();

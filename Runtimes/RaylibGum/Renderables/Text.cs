@@ -526,6 +526,23 @@ public class Text : IVisible, IRenderableIpso,
         }
     }
 
+    /// <summary>
+    /// Undoes <see cref="SetOversampledDisplayFont"/>: draws with the normal font again, which layout measured with all
+    /// along. Does nothing when this no longer draws with <paramref name="oversampledFont"/>.
+    /// </summary>
+    internal void RestoreNormalFont(Font oversampledFont)
+    {
+        if (_measurementFont is not Font normalFont || _font.Texture.Id != oversampledFont.Texture.Id)
+        {
+            return;
+        }
+        _measurementFont = null;
+        _oversampleCompensationScale = 1;
+        Font = normalFont;
+        UpdateWrappedText();
+        UpdatePreRenderDimensions();
+    }
+
     // raylib's text functions take no kerning input, so .fnt kerning pairs are not applied on raylib by design.
     // See https://github.com/vchelaru/Gum/issues/8210.
     private static Vector2 MeasureBlankedText(Font font, string text, float fontSize, float spacing) =>

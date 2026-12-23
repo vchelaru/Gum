@@ -1085,6 +1085,10 @@ public partial class GumService : IGumService
     // FormsUtilities.Update (issue #3608).
     private void UpdatePreamble(IEnumerable<GraphicalUiElement> roots)
     {
+#if RAYLIB
+        // Elsewhere SystemManagers.Activity does this; raylib's is not called.
+        TextRuntime.ReleaseOversampledFontsOfUnshownTexts();
+#endif
         GraphicalUiElement.EndAbandonedLayoutSuspension();
         _syncContext?.Update();
         DeferredQueue.ProcessPending();
