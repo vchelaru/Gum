@@ -78,8 +78,9 @@ public class FullyInCodeOverriddenReferenceLineTests : GeneratedFormsConstructio
     // Default: Inner.Width = Source.Width. Lined: Inner.Width = Other.Width. The card: One.InnerWidth = Outside.Width.
     private static void AddExposedElements(GumProjectSave project)
     {
-        ComponentSave icon = AddComponent(project, "Lines/ExposedIcon", "Container",
-            ("Source", "Container"), ("Other", "Container"), ("Inner", "Container"));
+        ComponentSave icon = AddComponent(project, "Lines/ExposedIcon", "Container", ("Source", "Container"));
+        icon.Instances.Add(new InstanceSave { Name = "Other", BaseType = "Container", ParentContainer = icon });
+        icon.Instances.Add(new InstanceSave { Name = "Inner", BaseType = "Container", ParentContainer = icon });
         SetValue(icon, "Source.Width", "float", 50f);
         SetValue(icon, "Other.Width", "float", 100f);
         SetValue(icon, "Inner.Width", "float", 50f);
