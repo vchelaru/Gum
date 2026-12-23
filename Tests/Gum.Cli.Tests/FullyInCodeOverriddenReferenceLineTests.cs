@@ -60,18 +60,22 @@ public class FullyInCodeOverriddenReferenceLineTests : GeneratedFormsConstructio
             SetGeneratedState(generatedIcon, "Style", "Plain").ShouldBeNull();
             Child(icon, "Inner").Width.ShouldBe(44);
 
-            GraphicalUiElement card = RootVisual(ConstructWithDefaults(generated, "ExposedCard" + suffix));
-            GraphicalUiElement one = Child(card, "One");
-            GraphicalUiElement inner = Child(one, "Inner");
-            Child(one, "Source").Width = 61;
-            inner.Width.ShouldBe(300, "the type's own line lost to the container's");
-            one.ApplyState("Style", "Lined");
-            Child(one, "Other").Width = 121;
-            inner.Width.ShouldBe(300, "the line of the applied state lost to the container's");
-            one.ApplyState("Style", "Empty");
-            inner.Width.ShouldBe(300, "the line of the applied state ended");
-            Child(card, "Outside").Width = 310;
-            inner.Width.ShouldBe(310);
+            GraphicalUiElement generatedCard = RootVisual(ConstructWithDefaults(generated, "ExposedCard" + suffix));
+            foreach (GraphicalUiElement card in new[] { generatedCard, BuildByReference("Lines/ExposedCard") })
+            {
+                GraphicalUiElement one = Child(card, "One");
+                GraphicalUiElement inner = Child(one, "Inner");
+                Child(one, "Source").Width = 61;
+                inner.Width.ShouldBe(300, "the type's own line ran over the container's");
+                one.ApplyState("Style", "Lined");
+                inner.Width.ShouldBe(100, "the value the state stores");
+                Child(one, "Other").Width = 121;
+                inner.Width.ShouldBe(100, "the line of the applied state ran over the container's");
+                one.ApplyState("Style", "Empty");
+                inner.Width.ShouldBe(300, "the line of the applied state ended");
+                Child(card, "Outside").Width = 310;
+                inner.Width.ShouldBe(310);
+            }
         });
     }
 
