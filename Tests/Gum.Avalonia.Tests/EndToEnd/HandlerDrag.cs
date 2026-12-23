@@ -40,7 +40,8 @@ internal sealed class HandlerDrag : IDisposable
     private readonly SystemManagers? _previousManagers = SystemManagers.Default;
 
     /// <summary>Takes the currently selected instances.</summary>
-    public HandlerDrag()
+    /// <param name="restrictToUnitValues">The project setting, which the canvas would pass on.</param>
+    public HandlerDrag(bool restrictToUnitValues = false)
     {
         // A polygon's outline needs managers to be created and to change its points.
         SystemManagers.Default = new SystemManagers { Renderer = new Renderer(), ShapeManager = new ShapeManager() };
@@ -81,7 +82,10 @@ internal sealed class HandlerDrag : IDisposable
             services.GetRequiredService<ISetVariableLogic>(), _undoManager,
             services.GetRequiredService<IVariableInCategoryPropagationLogic>(), services.GetRequiredService<IHotkeyManager>(),
             wireframe.Object, services.GetRequiredService<IUiSettingsService>(), new Layer(), Color.White, Color.White, new Camera(),
-            _cursor.Object, services.GetRequiredService<IPluginManager>(), new CanvasDisplayScale());
+            _cursor.Object, services.GetRequiredService<IPluginManager>(), new CanvasDisplayScale())
+        {
+            RestrictToUnitValues = restrictToUnitValues
+        };
         _context.SelectedObjects.AddRange(selected);
     }
 
