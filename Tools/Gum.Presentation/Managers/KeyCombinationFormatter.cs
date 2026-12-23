@@ -111,6 +111,7 @@ public class KeyCombinationFormatter : IKeyCombinationFormatter
             GumKey.Oemplus => "=",
             GumKey.OemMinus => "-",
             GumKey.OemQuestion => "/",
+            GumKey.Escape => "Esc",
             _ => key.ToString(),
         };
     }

@@ -196,6 +196,12 @@ public abstract class WireframeEditor
     /// <summary>Makes the drag in progress end without saving, as if it had moved nothing.</summary>
     public void ForgetDragChanges() => _context.HasChangedAnythingSinceLastPush = false;
 
+    /// <summary>Whether the drag in progress has changed anything since the press.</summary>
+    public bool HasDragChanges => _context.HasChangedAnythingSinceLastPush;
+
+    /// <summary>Puts back what the selected state and its category held at the press. The canvas is not redrawn.</summary>
+    public void RestoreStatesAtPush() => _context.GrabbedState.RestoreStates();
+
     /// <summary>
     /// Updates visual state only. Called separately from input processing.
     /// This is the new preferred way to update visuals.

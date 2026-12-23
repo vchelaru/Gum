@@ -8,12 +8,14 @@ namespace Gum.Wireframe;
 
 /// <summary>
 /// What a state held when a gesture that writes into it on every step (a canvas drag, a held arrow key) began, so the
-/// end of the gesture can take back what it wrote without changing a value.
+/// end of the gesture can take back what it wrote without changing a value, and a canceled gesture all it wrote.
 /// </summary>
 public class GestureStartState
 {
-    // The variable names each state of the category had.
-    private readonly Dictionary<StateSave, HashSet<string>> _categoryVariableNames;
+    private readonly StateSave _state;
+
+    // Each state of the category, with a copy from before the gesture.
+    private readonly Dictionary<StateSave, StateSave> _categoryStatesBefore;
 
     /// <summary>A copy of the state from before the gesture.</summary>
     public StateSave Before { get; }
@@ -23,14 +25,31 @@ public class GestureStartState
     /// variable the gesture adds. Null for a Default state.</param>
     public GestureStartState(StateSave state, StateSaveCategory? category)
     {
+        _state = state;
         Before = state.Clone();
-        _categoryVariableNames = new Dictionary<StateSave, HashSet<string>>();
+        _categoryStatesBefore = new Dictionary<StateSave, StateSave>();
         foreach (StateSave categoryState in category?.States ?? Enumerable.Empty<StateSave>())
         {
-            _categoryVariableNames[categoryState] = categoryState.Variables.Select(variable => variable.Name)
-                .Concat(categoryState.VariableLists.Select(variableList => variableList.Name))
-                .ToHashSet();
+            _categoryStatesBefore[categoryState] = categoryState.Clone();
         }
+    }
+
+    /// <summary>Puts back everything the state and the other states of its category held before the gesture.</summary>
+    public void Restore()
+    {
+        Restore(_state, Before);
+        foreach ((StateSave state, StateSave before) in _categoryStatesBefore)
+        {
+            Restore(state, before);
+        }
+    }
+
+    private static void Restore(StateSave state, StateSave before)
+    {
+        // Cloned, so a later edit of the state does not change the copy.
+        StateSave copy = before.Clone();
+        state.Variables = copy.Variables;
+        state.VariableLists = copy.VariableLists;
     }
 
     /// <summary>
@@ -98,11 +117,12 @@ public class GestureStartState
 
         foreach (StateSave otherState in category?.States ?? Enumerable.Empty<StateSave>())
         {
-            if (otherState == state || !_categoryVariableNames.TryGetValue(otherState, out HashSet<string>? names))
+            if (otherState == state || !_categoryStatesBefore.TryGetValue(otherState, out StateSave? otherBefore))
             {
                 continue;
             }
-            foreach (string name in removedNames.Where(name => !names.Contains(name)))
+            foreach (string name in removedNames.Where(name =>
+                otherBefore.Variables.All(variable => variable.Name != name) && otherBefore.GetVariableListSave(name) == null))
             {
                 otherState.Variables.RemoveAll(variable => variable.Name == name);
                 otherState.VariableLists.RemoveAll(variableList => variableList.Name == name);

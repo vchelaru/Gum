@@ -64,6 +64,7 @@ public class HotkeyManager : IHotkeyManager
     public KeyCombination SnapRotationTo15Degrees { get; private set; } = KeyCombination.Shift();
     public KeyCombination MultiSelect { get; private set; } = KeyCombination.Shift();
     public KeyCombination ResizeFromCenter { get; private set; } = KeyCombination.Alt();
+    public KeyCombination CancelDrag { get; private set; } = KeyCombination.Pressed(GumKey.Escape);
 
     public KeyCombination MoveCameraLeft { get; private set; } = KeyCombination.Ctrl(GumKey.Left);
     public KeyCombination MoveCameraRight { get; private set; } = KeyCombination.Ctrl(GumKey.Right);

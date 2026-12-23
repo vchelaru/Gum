@@ -53,6 +53,7 @@ namespace Gum.Plugins.InternalPlugins.Hotkey.ViewModels
             Add(_hotkeyManager.SnapRotationTo15Degrees, "Snap Rotation to 15 Degrees", HotkeyGroups.CanvasKeys);
             Add(_hotkeyManager.MultiSelect, "Multi-select (click)", HotkeyGroups.CanvasKeys);
             Add(_hotkeyManager.ResizeFromCenter, "Resize from Center", HotkeyGroups.CanvasKeys);
+            Add(_hotkeyManager.CancelDrag, "Cancel Drag", HotkeyGroups.CanvasKeys);
 
             Add(_hotkeyManager.MoveCameraUp, "Move Camera Up", HotkeyGroups.Camera);
             Add(_hotkeyManager.MoveCameraDown, "Move Camera Down", HotkeyGroups.Camera);

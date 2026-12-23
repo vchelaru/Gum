@@ -47,6 +47,8 @@ A value to save is worked out inside `IWireframeObjectManager.LayoutWithoutSnapp
 
 `SelectionManager.ProcessHandleInput` holds an active handler as the open gesture (see `gum-tool-undo`), so Ctrl+Z or another action can end a drag while the button is down. The rest of that press then does nothing (`_isPressUsedUp`); without that, the same press would start a marquee or change the selection.
 
+Esc goes through `SelectionManager.TryCancelDrag`, one path for every handler and the marquee: it drops the open gesture, puts back the state and its category from the copies made at the push (`GestureStartState.Restore`) and rebuilds the canvas. So a drag writes only to the selected state and its category before release; anything else it writes would survive Esc.
+
 ### `IsActive` Flag
 
 `IsActive = true` signals that a handler owns the current drag gesture. It suppresses the rectangle selector — `SelectionManager` passes `isHandlerActive = true` to `RectangleSelector.HandleDrag`, which returns immediately. Must be set in `HandlePush` when claiming a gesture and reset in `OnRelease`.
