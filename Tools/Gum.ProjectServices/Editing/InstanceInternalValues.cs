@@ -97,8 +97,8 @@ internal sealed class InstanceInternalValues
     /// <param name="changedNames">What changed in it, or null when the caller does not know.</param>
     /// <param name="changes">What changed in the elements that read it.</param>
     /// <param name="removedNames">The variables the rows removed from <paramref name="edited"/> wrote.</param>
-    /// <param name="addsMissing">False after an undo or redo, which only corrects what is stored: a file from an older version
-    /// can lack a value, and undoing an edit that did not add it must not add it either.</param>
+    /// <param name="addsMissing">False after an undo, a redo or a reload from disk, which only correct what is stored. A file can
+    /// lack a value, the shipped themes do, and the game works it out from the row.</param>
     public InstanceInternalValues(ElementSave edited, IReadOnlyCollection<string>? changedNames, IEnumerable<StoredValueChange> changes,
         IReadOnlyCollection<string> removedNames, bool addsMissing)
     {

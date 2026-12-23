@@ -83,7 +83,8 @@ public interface IVariableReferenceCascade
     /// Elements in <paramref name="restored"/>, which an undo or redo just restored, keep the values it gave them.
     /// <paramref name="changedNames"/> is what changed in <paramref name="element"/>: an element that inherits from it
     /// re-reads only the rows that depend on those. Null when the caller does not know, which re-reads all of them.
-    /// It also brings up to date what these elements store inside their component instances (<c>In.Box.Height</c>).
+    /// It also brings up to date what these elements store inside their component instances (<c>In.Box.Height</c>), and
+    /// adds such a value only for an edit whose <paramref name="changedNames"/> are known, never for a reload or an undo.
     /// </summary>
     ReferenceCascadeResult ApplyToElementsReading(ElementSave element, Func<ElementSave, GraphicalUiElement?> liveRootFor,
         bool isFullCommit, IReadOnlyCollection<ElementSave>? restored = null, IReadOnlyCollection<string>? changedNames = null);
@@ -440,7 +441,7 @@ public class VariableReferenceCascade : IVariableReferenceCascade
         }
 
         InstanceInternalValues internals = new InstanceInternalValues(element, changedNames, changes, removedNames ?? Array.Empty<string>(),
-            addsMissing: restored == null);
+            addsMissing: restored == null && changedNames != null);
         foreach (ElementSave container in readers.InOrder.Prepend(element).Where(item => restored?.Contains(item) != true))
         {
             // An undo derives again what the rows above changed, so its baseline must not be taken after them.

@@ -3,10 +3,12 @@ using Avalonia.Input;
 using Gum.Avalonia.Tests.VariableGrid;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Managers;
 using Gum.ProjectServices.Editing;
 using Gum.Wireframe;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
+using ToolsUtilities;
 
 namespace Gum.Avalonia.Tests.EndToEnd;
 
@@ -237,6 +239,32 @@ public class InstanceReferenceLineScenarioTests
             CheckIn(tree, "In.Box.Height", 28f);
             InWide().ShouldBe(31f);
         });
+    }
+
+    // In stores the result and Large, as in a file from an older version, does not. The game shows the right value for both.
+    [AvaloniaFact]
+    public void ComponentFileChangedOutsideTheTool_CorrectsStoredValuesAndAddsNone()
+    {
+        using ProjectTreeHarness tree = Build("Height = Size + Gap");
+        TypeUndoRedo(tree, "In", "Size", "9", () => CheckIn(tree, "In.Box.Height", 10f));
+        Main(tree).DefaultState!.SetValue("Large.Size", 8f, variableType: "float");
+        Other(tree).DefaultState!.SetValue("Gap", 4f);
+        tree.SaveAll();
+        string file = Path.Combine(tree.Project.ProjectFolder, "Components", "Other.gucx");
+        string changed = File.ReadAllText(file);
+        Other(tree).DefaultState!.SetValue("Gap", 1f);
+        tree.SaveAll();
+        File.WriteAllText(file, changed);
+
+        FileChangeReactionLogic fileChanges = TestAppBuilder.Services.GetRequiredService<FileChangeReactionLogic>();
+        using (fileChanges.DeferDependentUpdates())
+        {
+            fileChanges.ReactToFileChanged(new FilePath(file));
+        }
+
+        CheckIn(tree, "In.Box.Height", 13f);
+        CheckIn(tree, "Large.Box.Height", null);
+        Shown(Main(tree), "Large.Box.Height").ShouldBe(12f);
     }
 
     // Main also reads Other by name, so the same edit changes Main through a line and inside In.
