@@ -34,12 +34,6 @@ public interface IWireframeObjectManager
     GraphicalUiElement? GetRepresentation(InstanceSave instanceSave, List<ElementWithState>? elementStack = null);
 
 
-    InstanceSave? GetInstance(IRenderableIpso representation, InstanceFetchType fetchType,
-        List<ElementWithState> elementStack);
-
-    InstanceSave? GetInstance(IRenderableIpso representation, ElementSave? instanceContainer,
-        string prefix, InstanceFetchType fetchType, List<ElementWithState> elementStack);
-
     /// <summary>
     /// Lays the canvas out without the project's whole-pixel rounding until the result is disposed. Code that works
     /// out a value to save from the canvas objects reads them inside this, so the setting never changes what is

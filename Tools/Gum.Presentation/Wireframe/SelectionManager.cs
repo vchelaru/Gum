@@ -606,7 +606,8 @@ public class SelectionManager : ISelectionManager
             {
                 if (selectedRepresentations != null)
                 {
-                    foreach (var selectedRepresentation in selectedRepresentations)
+                    // Unlocked ones first, so a locked parent does not hide the selected child inside it.
+                    foreach (var selectedRepresentation in selectedRepresentations.OrderBy(item => item?.Tag is InstanceSave { Locked: true }))
                     {
                         // If this is a container, and dotted lines are not drawn, then this has no renderable component:
                         if (selectedRepresentation?.RenderableComponent != null)

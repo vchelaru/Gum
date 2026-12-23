@@ -255,8 +255,11 @@ public class SpriteRuntime : GraphicalUiElement
         get => ContainedSprite.AnimationLogic.CurrentChainName;
         set
         {
-            ContainedSprite.AnimationLogic.CurrentChainName = value;
-            UpdateTextureValuesFromCurrentFrame();
+            ChangeAnimationFrame((logic: ContainedSprite.AnimationLogic, value), static state =>
+            {
+                state.logic.CurrentChainName = state.value;
+                return state.logic.UpdateToCurrentAnimationFrame();
+            });
             NotifyPropertyChanged();
         }
     }
@@ -269,8 +272,11 @@ public class SpriteRuntime : GraphicalUiElement
         get => ContainedSprite.AnimationLogic.AnimationChains;
         set
         {
-            ContainedSprite.AnimationLogic.AnimationChains = value;
-            UpdateTextureValuesFromCurrentFrame();
+            ChangeAnimationFrame((logic: ContainedSprite.AnimationLogic, value), static state =>
+            {
+                state.logic.AnimationChains = state.value;
+                return state.logic.UpdateToCurrentAnimationFrame();
+            });
         }
     }
 
@@ -283,8 +289,11 @@ public class SpriteRuntime : GraphicalUiElement
         get => ContainedSprite.AnimationLogic.CurrentFrameIndex;
         set
         {
-            ContainedSprite.AnimationLogic.CurrentFrameIndex = value;
-            UpdateTextureValuesFromCurrentFrame();
+            ChangeAnimationFrame((logic: ContainedSprite.AnimationLogic, value), static state =>
+            {
+                state.logic.CurrentFrameIndex = state.value;
+                return state.logic.UpdateToCurrentAnimationFrame();
+            });
         }
     }
 
@@ -297,18 +306,11 @@ public class SpriteRuntime : GraphicalUiElement
         get => ContainedSprite.AnimationLogic.TimeIntoAnimation;
         set
         {
-            ContainedSprite.AnimationLogic.TimeIntoAnimation = value;
-            UpdateTextureValuesFromCurrentFrame();
-        }
-    }
-
-    // The current frame's source rectangle changed on the renderable; copy it to the texture
-    // values layout reads, as AnimateSelf does.
-    void UpdateTextureValuesFromCurrentFrame()
-    {
-        if (ContainedSprite.AnimationLogic.UpdateToCurrentAnimationFrame())
-        {
-            UpdateTextureValuesFrom(ContainedSprite);
+            ChangeAnimationFrame((logic: ContainedSprite.AnimationLogic, value), static state =>
+            {
+                state.logic.TimeIntoAnimation = state.value;
+                return state.logic.UpdateToCurrentAnimationFrame();
+            });
         }
     }
 

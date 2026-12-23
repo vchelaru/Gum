@@ -200,6 +200,26 @@ public class TextRuntimeMissingCharacterReportTests : BaseTestClass
         }, "");
     }
 
+    // The deferred load finds the font already in use, so no new font wraps the text again.
+    [Fact]
+    public void Text_WhenDeferredFontLoadKeepsTheFont_ReportsOnceAfterTheLoad()
+    {
+        RunWithStubCreator(growth: false, messages =>
+        {
+            TextRuntime textRuntime = NewText("ReportFontI");
+            textRuntime.Text = "A";
+            messages.Clear();
+            textRuntime.SuspendLayout(true);
+            textRuntime.Font = "ReportFontI";
+            textRuntime.Text = "\u25BC";
+            textRuntime.ResumeLayout(true);
+
+            messages.ShouldHaveSingleItem();
+            messages[0].ShouldContain("U+25BC");
+            messages[0].ShouldContain("ReportFontI");
+        });
+    }
+
     private static TextRuntime NewText(string fontName)
     {
         TextRuntime textRuntime = new();
