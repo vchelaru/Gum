@@ -17,6 +17,8 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+		<!-- The tool supplies its own IElementCodeFileHost. -->
+		<InternalsVisibleTo Include="Gum.Presentation" />
 		<InternalsVisibleTo Include="Gum.ProjectServices.Tests" />
 		<InternalsVisibleTo Include="Gum.Avalonia.Tests" />
 	</ItemGroup>
