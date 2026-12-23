@@ -80,8 +80,8 @@ public class MultiSelectReferenceErrorScenarioTests
         foreach (string name in new[] { "Divisor", "Other", "Big" })
         {
             // TextureLeft is shown only for a custom texture address.
-            screen.DefaultState.SetValue(name + ".TextureAddress", TextureAddress.Custom, "TextureAddress");
-            screen.DefaultState.SetValue(name + ".TextureLeft", name == "Big" ? int.MinValue : 1, "int");
+            screen.GetDefaultStateOrThrow().SetValue(name + ".TextureAddress", TextureAddress.Custom, "TextureAddress");
+            screen.GetDefaultStateOrThrow().SetValue(name + ".TextureLeft", name == "Big" ? int.MinValue : 1, "int");
         }
         grid.Select(target);
         grid.TypeLinesAndApply("VariableReferences", OverflowingLine);
@@ -98,7 +98,7 @@ public class MultiSelectReferenceErrorScenarioTests
         TextureLefts(screen).ShouldBe((1, 1));
         TextureLefts(grid.ReadSaved(screen)).ShouldBe((1, 1));
         // The step before it is the typed reference line, which this undo leaves alone.
-        screen.DefaultState.GetVariableListSave("Target.VariableReferences").ShouldNotBeNull();
+        screen.GetDefaultStateOrThrow().GetVariableListSave("Target.VariableReferences").ShouldNotBeNull();
 
         grid.Redo();
         TextureLefts(screen).ShouldBe((-1, -1));
