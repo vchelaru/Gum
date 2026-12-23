@@ -312,6 +312,15 @@ public class VectorSprite : IRenderableIpso, IVisible, IAspectRatio, ITextureCoo
                 canvas.ClipRect(clipRect);
 
             }
+            SvgRecorder? svg = ((SystemManagers)managers).SvgRecorderFor(canvas);
+            if (svg != null)
+            {
+                // The SVG canvas drops a picture drawn with a paint, which needs a layer.
+                svg.BeginGroup(new SvgTint(ColorOperation.Modulate, Color), Color.Alpha, isAdditive: false);
+                canvas.DrawPicture(picture, in result);
+                svg.EndGroup();
+            }
+            else
             {
                 // Currently this supports "multiply". Other color operations could be supported...
                 if (Color.Red != 255 || Color.Green != 255 || Color.Blue != 255 || Color.Alpha != 255)
@@ -322,8 +331,8 @@ public class VectorSprite : IRenderableIpso, IVisible, IAspectRatio, ITextureCoo
                 {
                     canvas.DrawPicture(picture, in result);
                 }
-                ((SystemManagers)managers).RenderStatisticsIfInitialized?.RecordDrawCall();
             }
+            ((SystemManagers)managers).RenderStatisticsIfInitialized?.RecordDrawCall();
             if (shouldClip)
             {
                 canvas.Restore();

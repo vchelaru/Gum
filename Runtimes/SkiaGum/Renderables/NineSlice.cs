@@ -509,7 +509,8 @@ public class NineSlice : RenderableShapeBase, IAnimatable, IAnimationChainRender
         SKSamplingOptions sampling = global::RenderingLibrary.Graphics.Renderer.TextureSampling;
         SectionDraw draw = new(canvas, paint, sampling, UseSectionImages: sampling.Filter != SKFilterMode.Nearest);
 
-        if (TryDrawLattice(
+        // An SVG draws the sections as pieces of one image draw; a lattice would embed the image once per section.
+        if (SvgRecorder == null && TryDrawLattice(
                 canvas, paint, sampling, boundingRect,
                 srcLeft, srcTop, usedWidth, usedHeight, cut, borders))
         {
@@ -579,6 +580,8 @@ public class NineSlice : RenderableShapeBase, IAnimatable, IAnimationChainRender
             tileHorizontally: IsTilingMiddleSections, tileVertically: IsTilingMiddleSections,
             BorderScale, BorderScale,
             draw);
+
+        SvgRecorder?.DrawPieces(boundingRect, GetSvgTint(), paint.Color.Alpha, sampling);
     }
 
     // Divisions handed to DrawImageLattice, kept so a frame allocates nothing.
@@ -913,6 +916,19 @@ public class NineSlice : RenderableShapeBase, IAnimatable, IAnimationChainRender
         _sectionImages = null;
     }
 
+    private void DrawPiece(SKImage image, SKRect source, SKRect destination, SectionDraw draw)
+    {
+        if (SvgRecorder != null)
+        {
+            SvgRecorder.AddPiece(image, source, destination);
+        }
+        else
+        {
+            draw.Canvas.DrawImage(image, source, destination, draw.Sampling, draw.Paint);
+        }
+        DrawStatistics?.RecordDrawCall();
+    }
+
     private void DrawSection(
         int srcX, int srcY, int srcW, int srcH,
         float destX, float destY, float destW, float destH,
@@ -951,8 +967,7 @@ public class NineSlice : RenderableShapeBase, IAnimatable, IAnimationChainRender
         {
             SKRect src = new SKRect(srcX, srcY, srcX + srcW, srcY + srcH);
             SKRect dest = new SKRect(destX, destY, destX + destW, destY + destH);
-            draw.Canvas.DrawImage(sourceImage, src, dest, draw.Sampling, draw.Paint);
-            DrawStatistics?.RecordDrawCall();
+            DrawPiece(sourceImage, src, dest, draw);
             return;
         }
 
@@ -995,8 +1010,7 @@ public class NineSlice : RenderableShapeBase, IAnimatable, IAnimationChainRender
                     destY + currentY,
                     destX + currentX + thisTileDestW,
                     destY + currentY + thisTileDestH);
-                draw.Canvas.DrawImage(sourceImage, src, dest, draw.Sampling, draw.Paint);
-                DrawStatistics?.RecordDrawCall();
+                DrawPiece(sourceImage, src, dest, draw);
 
                 currentX += thisTileDestW;
             }

@@ -1259,7 +1259,16 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             systemManagers.ActiveTextBatch?.Flush();
             SKPaint fadePaint = _fadeLayerPaint ??= new SKPaint();
             fadePaint.Color = SKColors.White.WithAlpha((byte)ContainerAlpha.Apply(255));
-            systemManagers.Canvas.SaveLayer(fadePaint);
+            // The SVG canvas drops what a layer holds.
+            SvgRecorder? svg = systemManagers.SvgRecorderFor(systemManagers.Canvas);
+            if (svg != null)
+            {
+                svg.BeginGroup(SvgTint.None, fadePaint.Color.Alpha, isAdditive: false);
+            }
+            else
+            {
+                systemManagers.Canvas.SaveLayer(fadePaint);
+            }
             ContainerAlpha.Current = 1;
             _drawsInFadeLayer = true;
             try
@@ -1270,7 +1279,14 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             {
                 _drawsInFadeLayer = false;
                 ContainerAlpha.Current = containerAlpha;
-                systemManagers.Canvas.Restore();
+                if (svg != null)
+                {
+                    svg.EndGroup();
+                }
+                else
+                {
+                    systemManagers.Canvas.Restore();
+                }
             }
             return;
         }
@@ -1336,6 +1352,7 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             // their final positions (typewriter reveal). Null MaxLettersToShow returns the full block.
             var paintBlock = GetPaintTextBlock(textBlock);
             _blobCache.BeginFrame(paintBlock, _effectLetters);
+            _blobCache.SvgRecorder = ((SystemManagers)managers).SvgRecorderFor(canvas);
 
             // Drop shadow and Blend are canvas effects (not RichTextKit Style properties): paint the
             // text into an offscreen layer whose paint carries the ImageFilter (shadow) and/or
@@ -1406,7 +1423,17 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             {
                 canvas.SetMatrix(result);
             }
-            if (renderPaint != null && HasDropshadow && CanDrawShadowAsPaint)
+            if (renderPaint != null && _blobCache.SvgRecorder is { } svg)
+            {
+                // The SVG canvas drops what a layer holds. A group stands in for it; blends other than Additive draw as Normal.
+                SvgShadow shadow = new SvgShadow(DropshadowOffsetX, DropshadowOffsetY,
+                    global::Gum.Wireframe.DropshadowBlur.GetSigma(DropshadowBlurX),
+                    global::Gum.Wireframe.DropshadowBlur.GetSigma(DropshadowBlurY), DropshadowColor);
+                svg.BeginShadowGroup(HasDropshadow ? shadow : null, Blend == Gum.RenderingLibrary.Blend.Additive);
+                PaintTextBlockCached(canvas, paintBlock);
+                svg.EndGroup();
+            }
+            else if (renderPaint != null && HasDropshadow && CanDrawShadowAsPaint)
             {
                 if (HasActiveBlend)
                 {
@@ -2673,7 +2700,25 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             text = new SKColor(red, green, blue, alpha);
         }
 
+        /// <summary>The SVG export this text draws to, or null.</summary>
+        public SvgRecorder? SvgRecorder { get; set; }
+
         private void DrawRun(SKCanvas canvas, BlobRun run, Action<SKPaint, IStyle, bool>? configure, float x, float y,
+            SKColor textColor, SKColor haloColor)
+        {
+            if (SvgRecorder != null && (run.Embolden || run.SkewX != 0))
+            {
+                // Skia's SVG text takes its weight and slant from the typeface, which has neither when the bold or italic is synthetic.
+                SvgRecorder.BeginTextStyle(isBold: run.Embolden, isItalic: run.SkewX != 0);
+                run.BoldStrokeWidth = 0;
+                DrawRunGlyphs(canvas, run, configure, x, y, textColor, haloColor);
+                SvgRecorder.EndGroup();
+                return;
+            }
+            DrawRunGlyphs(canvas, run, configure, x, y, textColor, haloColor);
+        }
+
+        private void DrawRunGlyphs(SKCanvas canvas, BlobRun run, Action<SKPaint, IStyle, bool>? configure, float x, float y,
             SKColor textColor, SKColor haloColor)
         {
             IStyle style = run.Style;
@@ -2889,6 +2934,8 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
                 Style = style,
                 VerticalOffset = verticalOffset,
                 BoldStrokeWidth = Content.Fonts.GumFontMapper.GetSyntheticBoldStrokeWidth(font.Embolden, font.Size),
+                Embolden = font.Embolden,
+                SkewX = font.SkewX,
             };
             if (_transientCanvas != null)
             {
@@ -2902,8 +2949,6 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             blobRun.Typeface = run.Typeface;
             blobRun.FontSize = font.Size;
             blobRun.Edging = font.Edging;
-            blobRun.Embolden = font.Embolden;
-            blobRun.SkewX = font.SkewX;
             blobRun.Effect = effect;
             blobRun.LetterX = letterX;
             _runs.Add(blobRun);

@@ -92,8 +92,17 @@ namespace RenderingLibrary
         internal RenderingLibrary.Graphics.RenderStateChangeStatistics? RenderStatisticsIfInitialized =>
             _renderer?.RenderStateChangeStatistics;
 
-        // Null outside a Renderer draw entry point, so a sprite rendered by hand draws immediately.
-        internal RenderingLibrary.Graphics.SpriteAtlasBatch? ActiveSpriteBatch => _renderer?.ActiveSpriteBatch;
+        /// <summary>Set while an SVG export draws; null in a game.</summary>
+        internal RenderingLibrary.Graphics.SvgRecorder? SvgRecorder { get; set; }
+
+        // Null unless an SVG export is drawing to this canvas. A render target's own surface is an ordinary raster canvas.
+        internal RenderingLibrary.Graphics.SvgRecorder? SvgRecorderFor(SkiaSharp.SKCanvas canvas) =>
+            SvgRecorder is { } recorder && ReferenceEquals(recorder.Canvas, canvas) ? recorder : null;
+
+        // Null outside a Renderer draw entry point, so a sprite rendered by hand draws immediately. Null for an SVG
+        // too, whose canvas ignores DrawAtlas.
+        internal RenderingLibrary.Graphics.SpriteAtlasBatch? ActiveSpriteBatch =>
+            SvgRecorder != null && SvgRecorderFor(Canvas) != null ? null : _renderer?.ActiveSpriteBatch;
 
         // Null outside a Renderer draw entry point, so a NineSlice or Text rendered by hand draws immediately.
         internal RenderingLibrary.Graphics.NineSliceVertexBatch? ActiveNineSliceBatch => _renderer?.ActiveNineSliceBatch;
