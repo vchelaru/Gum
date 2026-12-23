@@ -384,8 +384,7 @@ public class Text : IVisible, IRenderableIpso,
                 // BitmapFont setter (RenderingLibrary/Graphics/Text.cs), which already calls
                 // AssignBitmapFontAndRefresh on every real font reassignment. Both calls are no-ops
                 // while RawText is still null (e.g. the very first assignment, from the constructor).
-                UpdateWrappedText();
-                UpdatePreRenderDimensions();
+                WrapAndMeasure();
             }
         }
     }
@@ -409,12 +408,7 @@ public class Text : IVisible, IRenderableIpso,
         get => _oversampleCompensationScale;
         set
         {
-            if (value != _oversampleCompensationScale)
-            {
-                _oversampleCompensationScale = value;
-                UpdateWrappedText();
-                UpdatePreRenderDimensions();
-            }
+            SetWrapInput(ref _oversampleCompensationScale, value);
         }
     }
 
@@ -441,8 +435,7 @@ public class Text : IVisible, IRenderableIpso,
             {
                 GetLineHeightAndDescender(value.Value, out _measurementLineHeight, out _measurementDescenderHeight);
             }
-            UpdateWrappedText();
-            UpdatePreRenderDimensions();
+            WrapAndMeasure();
         }
     }
 
@@ -521,8 +514,7 @@ public class Text : IVisible, IRenderableIpso,
         if (_font.Texture.Id != oversampledFont.Texture.Id || _font.BaseSize != oversampledFont.BaseSize)
         {
             Font = oversampledFont;
-            UpdateWrappedText();
-            UpdatePreRenderDimensions();
+            WrapAndMeasure();
         }
     }
 
@@ -539,8 +531,7 @@ public class Text : IVisible, IRenderableIpso,
         _measurementFont = null;
         _oversampleCompensationScale = 1;
         Font = normalFont;
-        UpdateWrappedText();
-        UpdatePreRenderDimensions();
+        WrapAndMeasure();
     }
 
     // raylib's text functions take no kerning input, so .fnt kerning pairs are not applied on raylib by design.
@@ -770,10 +761,20 @@ public class Text : IVisible, IRenderableIpso,
     public float DropshadowOffsetY { get; set; }
 
 
-    public bool IsTruncatingWithEllipsisOnLastLine { get; set; }
+    bool _isTruncatingWithEllipsisOnLastLine;
+    public bool IsTruncatingWithEllipsisOnLastLine
+    {
+        get => _isTruncatingWithEllipsisOnLastLine;
+        set => SetWrapInput(ref _isTruncatingWithEllipsisOnLastLine, value);
+    }
 
+    bool _isHeightDependentOnLines;
     /// <inheritdoc/>
-    public bool IsHeightDependentOnLines { get; set; }
+    public bool IsHeightDependentOnLines
+    {
+        get => _isHeightDependentOnLines;
+        set => SetWrapInput(ref _isHeightDependentOnLines, value);
+    }
 
     float? _wrapWidthOverride;
     /// <inheritdoc/>
@@ -782,12 +783,7 @@ public class Text : IVisible, IRenderableIpso,
         get => _wrapWidthOverride;
         set
         {
-            if (_wrapWidthOverride != value)
-            {
-                _wrapWidthOverride = value;
-                UpdateWrappedText();
-                UpdatePreRenderDimensions();
-            }
+            SetWrapInput(ref _wrapWidthOverride, value);
         }
     }
 
@@ -808,9 +804,7 @@ public class Text : IVisible, IRenderableIpso,
                 mRawText = value;
                 // The tags belong to the previous text. The markup path sets them again after assigning RawText.
                 ParsedBbCodeTags = null;
-                UpdateWrappedText();
-
-                UpdatePreRenderDimensions();
+                WrapAndMeasure();
             }
         }
     }
@@ -833,7 +827,12 @@ public class Text : IVisible, IRenderableIpso,
     /// <remarks>Read from the font the text is measured with, so it matches <see cref="WrappedTextHeight"/>.</remarks>
     public float DescenderHeight => _measurementFont != null ? _measurementDescenderHeight : _descenderHeight;
 
-    public float FontScale { get; set; } = 1;
+    float _fontScale = 1;
+    public float FontScale
+    {
+        get => _fontScale;
+        set => SetWrapInput(ref _fontScale, value);
+    }
 
     public object? Tag { get; set; }
 
@@ -924,13 +923,7 @@ public class Text : IVisible, IRenderableIpso,
         get => maxNumberOfLines;
         set
         {
-            if (maxNumberOfLines != value)
-            {
-                maxNumberOfLines = value;
-                UpdateWrappedText();
-
-                UpdatePreRenderDimensions();
-            }
+            SetWrapInput(ref maxNumberOfLines, value);
         }
     }
 
@@ -940,13 +933,7 @@ public class Text : IVisible, IRenderableIpso,
         get => _textOverflowVerticalMode;
         set
         {
-            if (_textOverflowVerticalMode != value)
-            {
-                _textOverflowVerticalMode = value;
-                UpdateWrappedText();
-
-                UpdatePreRenderDimensions();
-            }
+            SetWrapInput(ref _textOverflowVerticalMode, value);
         }
     }
 
@@ -1005,13 +992,7 @@ public class Text : IVisible, IRenderableIpso,
         set
         {
             global::RenderingLibrary.Graphics.NonFiniteCheck.ThrowIfNotFinite(value, "Width");
-            if (mWidth != value)
-            {
-                mWidth = value;
-                UpdateWrappedText();
-                //UpdateLinePrimitive();
-                UpdatePreRenderDimensions();
-            }
+            SetWrapInput(ref mWidth, value);
 
         }
     }
@@ -1146,7 +1127,12 @@ public class Text : IVisible, IRenderableIpso,
     /// </summary>
     public List<InlineVariable> InlineVariables { get; private set; }
 
-    public float LineHeightMultiplier { get; set; } = 1;
+    float _lineHeightMultiplier = 1;
+    public float LineHeightMultiplier
+    {
+        get => _lineHeightMultiplier;
+        set => SetWrapInput(ref _lineHeightMultiplier, value);
+    }
 
     float _letterSpacing;
     /// <summary>
@@ -1160,11 +1146,7 @@ public class Text : IVisible, IRenderableIpso,
         set
         {
             global::RenderingLibrary.Graphics.NonFiniteCheck.ThrowIfNotFinite(value, nameof(LetterSpacing));
-            if (value != _letterSpacing)
-            {
-                _letterSpacing = value;
-                UpdateWrappedText();
-            }
+            SetWrapInput(ref _letterSpacing, value);
         }
     }
 
@@ -1231,6 +1213,23 @@ public class Text : IVisible, IRenderableIpso,
         OnGlyphGrowthCheck?.Invoke();
 
         this.RebuildLines(mWrappedText, mPreviousWrappedText);
+    }
+
+    private void WrapAndMeasure()
+    {
+        UpdateWrappedText();
+        UpdatePreRenderDimensions();
+    }
+
+    // The setter of every property the wrap or the measured size reads. A plain auto-property there leaves the lines
+    // and size of the old value in place.
+    private void SetWrapInput<T>(ref T field, T value)
+    {
+        if (!EqualityComparer<T>.Default.Equals(field, value))
+        {
+            field = value;
+            WrapAndMeasure();
+        }
     }
 
     /// <summary>
