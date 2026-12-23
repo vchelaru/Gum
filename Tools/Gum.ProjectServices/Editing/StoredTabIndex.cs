@@ -49,7 +49,7 @@ internal static class StoredTabIndex
             {
                 tabCount = CountTabs(chainBaseFirst, tabControlName, component, stateOnTop);
             }
-            if (index == NoSelection || (index >= 0 && index < tabCount))
+            if (IsUsed(index, tabCount))
             {
                 return isStored ? null : index;
             }
@@ -57,6 +57,27 @@ internal static class StoredTabIndex
         }
         return isStored ? null : NoSelection;
     }
+
+    /// <summary>
+    /// Whether <paramref name="instanceName"/> gets <paramref name="variable"/> from its component: nothing in the chain
+    /// stores it, or each <c>SelectedIndex</c> stored there has no tab.
+    /// </summary>
+    internal static bool IsFromComponent(List<ElementSave> chainBaseFirst, string instanceName, string variable)
+    {
+        List<object> stored = chainBaseFirst.Select(element => element.DefaultState?.GetValue($"{instanceName}.{variable}")).OfType<object>().ToList();
+        if (stored.Count == 0)
+        {
+            return true;
+        }
+        if (variable != VariableName || FindInstance(chainBaseFirst, instanceName) is not { } instance || GetElementWithBehavior(instance) is not { } component)
+        {
+            return false;
+        }
+        int tabCount = CountTabs(chainBaseFirst, instanceName, component, stateOnTop: null);
+        return stored.All(value => value is int index && !IsUsed(index, tabCount));
+    }
+
+    private static bool IsUsed(int index, int tabCount) => index == NoSelection || (index >= 0 && index < tabCount);
 
     /// <summary>The nearest tab control around <paramref name="instanceName"/>, or null.</summary>
     /// <param name="chainBaseFirst">The element and what it inherits from.</param>

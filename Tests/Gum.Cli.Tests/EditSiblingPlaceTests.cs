@@ -95,6 +95,34 @@ public class EditSiblingPlaceTests : BaseTestClass, IClassFixture<PreparedProjec
         GetShown(projectPath, "HugePage").ShouldBe(new[] { expected, "J1" });
     }
 
+    // Page's TA has no usable index of its own, so it shows what Tabs, or its base BaseTabs, says. TB sets its own.
+    [Theory]
+    [InlineData("Tabs", "2", "I2")]
+    [InlineData("Tabs", "-1", "")]
+    [InlineData("Tabs", "-2", "")]
+    [InlineData("Tabs", "4", "")]
+    [InlineData("BaseTabs", "2", "I2")]
+    [InlineData("BaseTabs", "-1", "")]
+    public void Edit_IndexOfTheTabControlComponent_SelectsTheTabInEveryElementThatUsesIt(string edited, string index, string expected)
+    {
+        string projectPath = CreateTabs(hasCategory: false);
+        EditSucceeds(projectPath, """
+            { "op": "addComponent", "name": "BaseTabs", "baseType": "Controls/TabControl" },
+            { "op": "addComponent", "name": "Tabs", "baseType": "BaseTabs" },
+            { "op": "setBaseType", "element": "Page", "instance": "TA", "baseType": "Tabs" },
+            { "op": "setBaseType", "element": "Page", "instance": "TB", "baseType": "Tabs" },
+            { "op": "setVariable", "element": "Page", "name": "TA.SelectedIndex", "value": 5 },
+            """ + CreateInheritingPages);
+        GetShown(projectPath, "Page").ShouldBe(new[] { "I0", "J1" });
+        string[] bigBefore = GetShown(projectPath, "BigPage");
+
+        EditSucceeds(projectPath, $$"""{ "op": "setVariable", "element": "{{edited}}", "name": "SelectedIndex", "value": {{index}} }""");
+
+        GetShown(projectPath, "Page").ShouldBe(expected == "" ? new[] { "J1" } : new[] { expected, "J1" });
+        // BigPage sets an index that has a tab.
+        GetShown(projectPath, "BigPage").ShouldBe(bigBefore);
+    }
+
     [Fact]
     public void Edit_AddInstanceAtAnIndexThatHadNoTab_SelectsOnlyTheNewTab()
     {

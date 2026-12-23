@@ -661,7 +661,7 @@ public partial class ProjectEditService : IProjectEditService
     private void ReactToEdit(ElementSave element, StateSave state, Dictionary<string, object?> valuesBefore, EditedMember edit)
     {
         EditReaction reaction = _referenceCascade.ReactToEdit(element, state, valuesBefore, new[] { edit }, _ => null);
-        SiblingDependentReferences.ApplyEditToInheritingElements(element, state, new[] { edit }, reaction.ChangedNames,
+        SiblingDependentReferences.ApplyEditToDependentElements(element, state, new[] { edit }, reaction.ChangedNames,
             _referenceCascade, _ => null);
     }
 

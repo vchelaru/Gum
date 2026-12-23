@@ -182,7 +182,9 @@ public static class SiblingDependentReferences
     /// <summary>
     /// The behavior lines of the elements that inherit from <paramref name="element"/>, after an edit of a value they inherit
     /// (<c>Tabs.SelectedIndex</c>). An inheriting element derives only the instances the change reaches, and stores nothing
-    /// it already inherits. A <c>Parent</c> edit is <see cref="ApplyWithInheritingElements"/>'s.
+    /// it already inherits. An edit of a value of the element itself (a tab control component's <c>SelectedIndex</c>) also
+    /// reaches the tabs inside its instances in other elements, where the instance does not set its own.
+    /// A <c>Parent</c> edit is <see cref="ApplyWithInheritingElements"/>'s.
     /// </summary>
     /// <param name="element">The edited element.</param>
     /// <param name="state">The edited state. Behavior lines write only a Default state, so another one reaches nothing.</param>
@@ -190,11 +192,11 @@ public static class SiblingDependentReferences
     /// <param name="changedNames">What the edit changed in <paramref name="state"/>, from <see cref="EditReaction"/>.</param>
     /// <param name="cascade">Re-applies what reads the changed values.</param>
     /// <param name="liveRootFor">An element's displayed tree, or null when nothing is displayed.</param>
-    /// <param name="beforeChange">Runs before the first inheriting element is looked at, for a caller that records undo.</param>
+    /// <param name="beforeChange">Gets the elements this can change before it changes any, for a caller that records undo.</param>
     /// <returns>The elements whose values changed, which the caller saves.</returns>
-    public static IReadOnlyCollection<ElementSave> ApplyEditToInheritingElements(ElementSave element, StateSave state,
+    public static IReadOnlyCollection<ElementSave> ApplyEditToDependentElements(ElementSave element, StateSave state,
         IReadOnlyList<EditedMember> edits, IReadOnlyCollection<string> changedNames, IVariableReferenceCascade cascade,
-        Func<ElementSave, GraphicalUiElement?> liveRootFor, Action? beforeChange = null)
+        Func<ElementSave, GraphicalUiElement?> liveRootFor, Action<IReadOnlyCollection<ElementSave>>? beforeChange = null)
     {
         HashSet<ElementSave> changedElements = new HashSet<ElementSave>();
         if (state != element.DefaultState || edits.Any(edit => edit.UnqualifiedMember == "Parent"))
@@ -203,12 +205,16 @@ public static class SiblingDependentReferences
         }
         HashSet<string> namesInLines = changedNames.Where(IsInBehaviorLine).ToHashSet();
         List<ElementSave> inheriting = namesInLines.Count == 0 ? new List<ElementSave>() : GetInheritingElements(element).ToList();
-        if (inheriting.Count == 0)
+        List<string> namesReadFromInside = namesInLines.Where(IsReadFromInside).ToList();
+        List<ElementSave> users = namesReadFromInside.Count == 0
+            ? new List<ElementSave>()
+            : GetElementsWithInstanceOf(inheriting.Prepend(element).ToHashSet());
+        if (inheriting.Count == 0 && users.Count == 0)
         {
             return changedElements;
         }
 
-        beforeChange?.Invoke();
+        beforeChange?.Invoke(inheriting.Concat(users).ToList());
         List<string> keptNames = edits.Where(edit => edit.KeepsValue).Select(edit => edit.QualifiedName).ToList();
         // What changed in each element, for the ones that inherit from it directly.
         Dictionary<ElementSave, HashSet<string>> changedIn = new Dictionary<ElementSave, HashSet<string>> { [element] = namesInLines };
@@ -239,7 +245,58 @@ public static class SiblingDependentReferences
                 changedElements.Add(target);
             }
         }
+
+        foreach (ElementSave user in users)
+        {
+            ApplyToInstancesInside(user, changedIn, namesReadFromInside, cascade, liveRootFor, changedElements);
+        }
         return changedElements;
+    }
+
+    // Derives what is inside each instance in user that takes one of names from a component it changed in.
+    private static void ApplyToInstancesInside(ElementSave user, Dictionary<ElementSave, HashSet<string>> changedIn, List<string> names,
+        IVariableReferenceCascade cascade, Func<ElementSave, GraphicalUiElement?> liveRootFor, HashSet<ElementSave> changedElements)
+    {
+        if (user.DefaultState is not { } defaultState || FollowsBase(user))
+        {
+            return;
+        }
+
+        List<ElementSave> chain = InstancePlaces.GetChainBaseFirst(user);
+        HashSet<string> reached = user.Instances
+            .Where(instance => ObjectFinder.Self.GetElementSave(instance.BaseType) is { } component &&
+                changedIn.TryGetValue(component, out HashSet<string>? changed) &&
+                names.Any(name => changed.Contains(name) && StoredTabIndex.IsFromComponent(chain, instance.Name, name)))
+            .Select(instance => instance.Name).ToHashSet();
+        if (reached.Count == 0)
+        {
+            return;
+        }
+
+        Dictionary<string, object?> valuesBefore = VariableReferenceCascade.SnapshotValues(defaultState);
+        bool isInheriting = chain.Any(element => element != user && reached.Any(name => element.GetInstance(name) != null));
+        BehaviorToolOnlyReferencesApplier.ApplyToInstancesWithLineMatching(user, defaultState, PlaceInBehaviorLine,
+            instance => BehaviorToolOnlyReferencesApplier.IsOrIsInside(instance.Name, reached, defaultState), skipsInherited: isInheriting);
+        if (ReactToWrittenValues(user, defaultState, valuesBefore, cascade, liveRootFor, changedElements).Count > 0)
+        {
+            changedElements.Add(user);
+        }
+    }
+
+    // Bases first.
+    private static List<ElementSave> GetElementsWithInstanceOf(HashSet<ElementSave> components) =>
+        ObjectFinder.Self.GumProjectSave is { } project
+            ? project.AllElements
+                .Where(item => item.Instances.Any(instance => ObjectFinder.Self.GetElementSave(instance.BaseType) is { } type && components.Contains(type)))
+                .OrderBy(item => ObjectFinder.Self.GetBaseElements(item).Count).ToList()
+            : new List<ElementSave>();
+
+    // Whether an instance's line reads this value of an ancestor's component: FindAncestor<TabControlBehavior>().SelectedIndex.
+    private static bool IsReadFromInside(string variableName)
+    {
+        Regex read = new Regex($@"\bFindAncestor\s*<[^>]*>\s*\(\s*\)\s*\.\s*{Regex.Escape(variableName)}\b");
+        return string.IsNullOrEmpty(VariableSave.GetSourceObject(variableName)) &&
+            ObjectFinder.Self.GumProjectSave?.Behaviors.Any(behavior => behavior.ToolOnlyVariableReferences.Any(read.IsMatch)) == true;
     }
 
     private static bool IsInBehaviorLine(string variableName)

@@ -47,6 +47,12 @@ public interface IUndoManager
     void IncludeInheritingElements(ElementSave container);
 
     /// <summary>
+    /// As <see cref="IncludeInheritingElements"/>, for <paramref name="elements"/>: the ones an edit of another element is
+    /// about to change. Call it before they change.
+    /// </summary>
+    void IncludeDependentElements(IEnumerable<ElementSave> elements);
+
+    /// <summary>
     /// A copy of <paramref name="element"/> as it was before the edit in progress, or null when the next step does not
     /// cover it or an undo or redo is applying. Never change it.
     /// </summary>

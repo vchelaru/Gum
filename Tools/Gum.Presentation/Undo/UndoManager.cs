@@ -268,15 +268,19 @@ public class UndoManager : IUndoManager
     }
 
     /// <inheritdoc/>
-    public void IncludeInheritingElements(ElementSave container)
+    public void IncludeInheritingElements(ElementSave container) =>
+        IncludeDependentElements(ObjectFinder.Self.GetElementsInheritingFrom(container));
+
+    /// <inheritdoc/>
+    public void IncludeDependentElements(IEnumerable<ElementSave> elements)
     {
         if (_isApplying || UndoLocks.Count == 0)
         {
             return;
         }
-        foreach (ElementSave inheriting in ObjectFinder.Self.GetElementsInheritingFrom(container))
+        foreach (ElementSave element in elements)
         {
-            _elementStrategy.CaptureInheritingBaseline(inheriting);
+            _elementStrategy.CaptureInheritingBaseline(element);
         }
     }
 

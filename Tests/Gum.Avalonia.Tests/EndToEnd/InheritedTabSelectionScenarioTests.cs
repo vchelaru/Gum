@@ -390,6 +390,53 @@ public class InheritedTabSelectionScenarioTests
         Selected(cards)[0].ShouldBe("A");
     }
 
+    // Card's own index has no tab, so Card shows what the tab control component says. BigCard and HugeCard set their own.
+    [AvaloniaTheory]
+    [InlineData("2", "C")]
+    [InlineData("-1", "")]
+    [InlineData("4", "")]
+    public void EditingTheIndexOfTheTabControlComponent_UpdatesTheComponentsThatUseIt_AsOneStep(string index, string expected)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Cards cards = Build(tree, hasParts: true);
+        SelectTab(tree, cards.Card, "5");
+        Shown(cards).ShouldBe(new[] { "A", "C", "A", "A" });
+        ComponentSave tabControl = tree.Project.Project.Components.Single(item => item.Name == "TabControl");
+        tree.Click(tree.NodeFor(tabControl));
+        ProjectFileSnapshot start = tree.SnapshotFiles();
+        int step = tree.UndoManager.History.UndoIndex;
+
+        tree.Grid.TypeAndEnter("SelectedIndex", index);
+
+        Shown(cards).ShouldBe(new[] { expected, "C", "A", expected });
+        tree.UndoManager.History.UndoIndex.ShouldBe(step + 1);
+        ProjectFileSnapshot changed = tree.SnapshotFiles();
+        tree.SaveAll();
+        tree.SnapshotFiles().ShouldMatch(changed, "every change was saved");
+        tree.Undo();
+        tree.SnapshotFiles().ShouldMatch(start, "undo should restore every file");
+        tree.Redo();
+        tree.SnapshotFiles().ShouldMatch(changed, "redo should bring back every file");
+    }
+
+    // Undoing Card's edit derives its tabs again, so it restores the file only when the component's edit had updated them.
+    [AvaloniaFact]
+    public void UndoOfAnIndexEditAfterTheTabControlComponentChanged_RestoresTheFile()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Cards cards = Build(tree, hasParts: true);
+        SelectTab(tree, cards.Card, "5");
+        tree.Click(tree.NodeFor(tree.Project.Project.Components.Single(item => item.Name == "TabControl")));
+        tree.Grid.TypeAndEnter("SelectedIndex", "2");
+        ShowCard(tree, cards.Card);
+        ProjectFileSnapshot start = tree.SnapshotFiles();
+
+        SelectTab(tree, cards.Card, "0");
+        tree.Undo();
+
+        tree.SnapshotFiles().ShouldMatch(start, "undo should restore every file");
+    }
+
     [AvaloniaFact]
     public void AddingTheTabAnIndexWasMissing_SelectsIt()
     {

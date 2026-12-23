@@ -115,7 +115,8 @@ public static class BehaviorToolOnlyReferencesApplier
     public static void ApplyToInstance(ElementSave element, InstanceSave instance, StateSave stateSave) =>
         ApplyTo(element, stateSave, includeElement: false, includeInstance: item => item == instance, written: null);
 
-    private static bool IsOrIsInside(string instanceName, ISet<string> touched, StateSave stateSave)
+    /// <summary>Whether the instance or anything it is inside, by <c>Parent</c>, is in <paramref name="touched"/>.</summary>
+    internal static bool IsOrIsInside(string instanceName, ISet<string> touched, StateSave stateSave)
     {
         HashSet<string> visited = new HashSet<string>();
         string? current = instanceName;
