@@ -1,7 +1,4 @@
-using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
-using Avalonia.VisualTree;
-using AvaloniaDataUi.Controls;
 using Gum.DataTypes;
 using Shouldly;
 
@@ -52,7 +49,7 @@ public class LargeChangeVariableScenarioTests
         ElementSave owner = grid.SelectedState.SelectedElement!;
         grid.Select(instance);
 
-        ClearIsNull(grid);
+        grid.ClickIsNull("LargeChange");
         grid.TypeAndEnter("LargeChange", "25");
 
         VariableGridHarness.StoredValue(owner, "Instance.LargeChange").ShouldBe(25.0);
@@ -66,18 +63,11 @@ public class LargeChangeVariableScenarioTests
         InstanceSave instance = FormsTemplateInstanceVariablesScenarioTests.AddStandardInstance(grid, "Instance", "Controls/ScrollBar");
         ElementSave owner = grid.SelectedState.SelectedElement!;
         grid.Select(instance);
-        ClearIsNull(grid);
+        grid.ClickIsNull("LargeChange");
         grid.TypeAndEnter("LargeChange", "25");
 
         grid.PickRowMenuItem("LargeChange", "Make Default");
 
         VariableGridHarness.StoredValue(grid.SelectedState.SelectedElement!, "Instance.LargeChange").ShouldBeNull();
-    }
-
-    private static void ClearIsNull(VariableGridHarness grid)
-    {
-        CheckBox isNull = grid.Editor<TextBoxDisplay>("LargeChange").GetVisualDescendants().OfType<CheckBox>()
-            .Single(box => box.Content as string == "Is Null");
-        grid.Input.Click(isNull);
     }
 }

@@ -125,7 +125,13 @@ public partial class GraphicalUiElement
     public static bool SetPropertyThroughReflection(IRenderableIpso mContainedObjectAsIpso, GraphicalUiElement graphicalUiElement, string propertyName, object? value)
     {
         ReflectionFallbackObserver?.Invoke(graphicalUiElement, propertyName);
-        return TrySetPropertyThroughReflection(mContainedObjectAsIpso.GetType(), mContainedObjectAsIpso, propertyName, value);
+        bool wasSet = TrySetPropertyThroughReflection(mContainedObjectAsIpso.GetType(), mContainedObjectAsIpso, propertyName, value);
+        if (wasSet)
+        {
+            // Gum does not know the property, so layout may read it.
+            graphicalUiElement.MarkLayoutInputChanged();
+        }
+        return wasSet;
     }
 
     // Shared by SetPropertyThroughReflection (targets the contained renderable) and
@@ -443,8 +449,25 @@ public partial class GraphicalUiElement
         }
     }
 
+    /// <summary>While a hot reload applies the edited files, the last value set by name on each visual; otherwise null.</summary>
+    [ThreadStatic]
+    internal static Dictionary<GraphicalUiElement, Dictionary<string, object?>>? WritesOfReload;
+
+    /// <summary>The variable behind each exposed name, or null when this visual keeps none.</summary>
+    internal Dictionary<string, string>? OwnExposedVariables => mExposedVariables;
+
     private void SetPropertyCore(string propertyName, string? splitInstanceName, string? splitInstanceVariable, object? value)
     {
+
+        if (WritesOfReload is { } writes)
+        {
+            if (!writes.TryGetValue(this, out Dictionary<string, object?>? written))
+            {
+                written = new Dictionary<string, object?>(StringComparer.Ordinal);
+                writes[this] = written;
+            }
+            written[propertyName] = value;
+        }
 
         if (mExposedVariables != null && mExposedVariables.TryGetValue(propertyName, out string? underlyingProperty))
         {
@@ -2658,6 +2681,23 @@ public partial class GraphicalUiElement
         {
             TrackRecordedReferenceState(categoryName, state);
         }
+    }
+
+    internal Dictionary<string, string>? AppliedCategoryStates => _appliedCategoryStates;
+
+    internal bool IsBuildTimeCategoryState(string categoryName) => _buildTimeCategoryStates?.Contains(categoryName) == true;
+
+    /// <summary>Records the state the project picks after a hot reload, or that it picks none, without applying anything.</summary>
+    internal void RecordProjectPick(string categoryName, string? stateName)
+    {
+        if (stateName != null)
+        {
+            (_appliedCategoryStates ??= new Dictionary<string, string>())[categoryName] = stateName;
+            return;
+        }
+        _appliedCategoryStates?.Remove(categoryName);
+        _buildTimeCategoryStates?.Remove(categoryName);
+        ForgetPickedReferenceState(categoryName);
     }
 
     private void RecordAppliedCategoryState(string categoryName, string stateName)
