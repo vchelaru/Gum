@@ -53,7 +53,7 @@ public class MovedInstanceReferenceDrops
     /// <summary>The variables to rename to the replacement's exposed variables.</summary>
     public List<MovedReferenceVariableRename> Renames { get; } = new List<MovedReferenceVariableRename>();
 
-    /// <summary>The moved instances whose sub-animations the source element's animations play.</summary>
+    /// <summary>The moved instances, and the promoted one, whose sub-animations the source element's animations play.</summary>
     public HashSet<string> InstancesWithSubAnimations { get; } = new HashSet<string>(StringComparer.Ordinal);
 
     internal void Report(string name, string description)
@@ -172,8 +172,11 @@ public class MovedInstanceReferenceDropLogic : IMovedInstanceReferenceDropLogic
         foreach (InstanceSave moved in movedInstances)
         {
             FindReferencesTo(moved.Name, sourceElement, promotedInstance.Name, insideNames, exposedNames, defaultState,
-                animations, drops);
+                drops);
+            FindSubAnimationsOf(moved.Name, sourceElement, animations, drops);
         }
+        // The new component has no animations, so the replacement has none to play.
+        FindSubAnimationsOf(promotedInstance.Name, sourceElement, animations, drops);
 
         drops.Reports.AddRange(GetLinesReadingOutside(sourceElement, defaultState, insideNames));
         return drops;
@@ -218,7 +221,7 @@ public class MovedInstanceReferenceDropLogic : IMovedInstanceReferenceDropLogic
     }
 
     private void FindReferencesTo(string name, ElementSave sourceElement, string promotedName, HashSet<string> insideNames,
-        ExposedNameMap exposedNames, StateSave defaultState, ElementAnimationsSave? animations, MovedInstanceReferenceDrops drops)
+        ExposedNameMap exposedNames, StateSave defaultState, MovedInstanceReferenceDrops drops)
     {
         InstanceSave moved = sourceElement.GetInstance(name)!;
         InstanceReferences references = _referenceFinder.GetReferencesToInstance(sourceElement, moved, name);
@@ -316,7 +319,11 @@ public class MovedInstanceReferenceDropLogic : IMovedInstanceReferenceDropLogic
                 }
             }
         }
+    }
 
+    private static void FindSubAnimationsOf(string name, ElementSave sourceElement, ElementAnimationsSave? animations,
+        MovedInstanceReferenceDrops drops)
+    {
         if (animations != null)
         {
             foreach (AnimationSave animation in animations.Animations)

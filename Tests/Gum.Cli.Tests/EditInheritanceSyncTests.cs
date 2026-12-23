@@ -328,6 +328,30 @@ public class EditInheritanceSyncTests : BaseTestClass
         (result.StandardOutput + result.StandardError).ShouldContain("defined in a base object");
     }
 
+    // The order is the draw order. The tool's result is in CreateComponentReplaceScenarioTests (Gum.Avalonia.Tests).
+    [Theory]
+    [InlineData("true")]
+    [InlineData("false")]
+    public void ExtractToComponent_PutsInheritedInstancesBeforeTheMovedOnes(string replace)
+    {
+        string projectPath = CreateEmptyProject();
+
+        CliTestHelper result = Edit(projectPath, $$"""
+            { "version": 1, "operations": [
+              { "op": "addComponent", "name": "Frame" },
+              { "op": "addInstance", "element": "Frame", "name": "Back", "type": "Rectangle" },
+              { "op": "addInstance", "element": "Frame", "name": "Slot", "type": "Container" },
+              { "op": "addComponent", "name": "Card" },
+              { "op": "addInstance", "element": "Card", "name": "Box", "type": "Frame" },
+              { "op": "addInstance", "element": "Card", "name": "Kid", "type": "Rectangle", "parent": "Box" },
+              { "op": "extractToComponent", "element": "Card", "instance": "Box", "name": "BoxPart", "replace": {{replace}} }
+            ] }
+            """);
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        SavedInstances(projectPath, "BoxPart").Select(item => item.Name).ShouldBe(new[] { "Back", "Slot", "Kid" });
+    }
+
     // The tool's result for the same edit is in CreateComponentReplaceScenarioTests (Gum.Avalonia.Tests).
     [Theory]
     [InlineData("Slot", "Box", "true")]

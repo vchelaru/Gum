@@ -170,6 +170,8 @@ public class ComponentExtractionLogic : IComponentExtractionLogic
 
         ComponentSave component = new ComponentSave();
         _elementCreation.PrepareNewComponent(component, componentName, instance.BaseType);
+        // Before the moved ones are added: the order is the draw order, and the base's instances are under the children.
+        _inheritanceSync.ReplaceInheritedInstances(component);
         StateSave componentDefault = component.GetDefaultStateOrThrow();
 
         // The promoted instance becomes the component root, not one of its instances.
@@ -276,9 +278,6 @@ public class ComponentExtractionLogic : IComponentExtractionLogic
                 component.Events.Add(CloneEvent(sourceEvent, sourceEvent.Name));
             }
         }
-
-        // A moved instance can be in a slot the base type has (Box.Slot).
-        _inheritanceSync.ReplaceInheritedInstances(component);
 
         return new ComponentExtraction(component, instance, sourceElement, descendants);
     }

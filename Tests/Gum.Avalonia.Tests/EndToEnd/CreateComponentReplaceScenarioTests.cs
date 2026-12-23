@@ -135,7 +135,7 @@ public class CreateComponentReplaceScenarioTests
             game.GetVariableSave(instance + ".Kid.X").ShouldBeNull("Kid is no longer in Card");
         }
         Saved(tree, "BoxPart").Instances.Select(item => (item.Name, item.DefinedByBase))
-            .ShouldBe(new[] { ("Kid", false), ("Side", false), ("Slot", true) });
+            .ShouldBe(new[] { ("Slot", true), ("Kid", false), ("Side", false) });
         Saved(tree, "BoxPart").GetDefaultStateOrThrow().GetValue("Kid.Parent").ShouldBe("Slot");
         StateSave derived = Saved(tree, "Derived").GetDefaultStateOrThrow();
         derived.GetValue("Box.X").ShouldBe(12f);
@@ -174,6 +174,71 @@ public class CreateComponentReplaceScenarioTests
         GumcliExtract(tree, instance, replace);
 
         tree.SnapshotFiles().ShouldMatch(byTheTool, "gumcli edit extractToComponent against the tool");
+    }
+
+    // The order is the draw order: Frame's background stays under Kid. The gumcli result is in EditInheritanceSyncTests.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheNewComponent_HasInheritedInstancesBeforeTheMovedOnes(bool replace)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave frame = tree.Project.AddComponent("Frame");
+        AddIn(tree, frame, "Back", "Rectangle", null);
+        AddIn(tree, frame, "Slot", "Container", null);
+        ComponentSave card = tree.Project.AddComponent("Card");
+        AddIn(tree, card, "Box", "Frame", null);
+        AddIn(tree, card, "Kid", "Rectangle", "Box");
+        tree.SaveAll();
+        tree.TreeManager.RefreshUi();
+        ProjectFileSnapshot before = tree.SnapshotFiles();
+
+        CreateComponent(tree, card.GetInstance("Box")!, replace);
+
+        string[] expected = { "Back", "Slot", "Kid" };
+        Saved(tree, "BoxPart").Instances.Select(item => item.Name).ShouldBe(expected);
+        TreeShouldShowTheFiles(tree);
+        ProjectFileSnapshot after = tree.SnapshotFiles();
+        tree.Undo();
+        tree.SnapshotFiles().ShouldMatch(before, "after undo");
+        tree.Redo();
+        Saved(tree, "BoxPart").Instances.Select(item => item.Name).ShouldBe(expected);
+        tree.SnapshotFiles().ShouldMatch(after, "after redo");
+        tree.AssertOracles();
+    }
+
+    [AvaloniaFact]
+    public void Replace_DropsAKeyframeThatPlaysAnAnimationOfTheContainer_AndUndoRestoresIt()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave frame = tree.Project.AddComponent("Frame");
+        tree.Project.AddState(frame, tree.Project.AddCategory(frame, "Turns"), "One").SetValue("Width", 5f, "float");
+        AnimationFixtures.Write(tree.Project, frame, "Spin", "Turns/One");
+        ComponentSave card = tree.Project.AddComponent("Card");
+        AddIn(tree, card, "Box", "Frame", null);
+        AnimationFixtures.WriteSubAnimation(tree.Project, card, "Go", "Box.Spin");
+        tree.SaveAll();
+        tree.Project.SaveAndReload();
+        tree.TreeManager.RefreshUi();
+        card = tree.Project.Project.Components.Single(item => item.Name == "Card");
+        ProjectFileSnapshot before = tree.SnapshotFiles();
+        AnimationKeyframeErrors(tree).ShouldBeEmpty();
+
+        CreateComponent(tree, card.GetInstance("Box")!, replace: true);
+
+        AnimationKeyframeErrors(tree).ShouldBeEmpty();
+        tree.Undo();
+        tree.SnapshotFiles().ShouldMatch(before, "after undo");
+        tree.Redo();
+        AnimationKeyframeErrors(tree).ShouldBeEmpty();
+    }
+
+    // What gumcli check reports about keyframes in the saved files.
+    private static List<string> AnimationKeyframeErrors(ProjectTreeHarness tree)
+    {
+        GumProjectSave saved = GumProjectSave.Load(tree.Project.ProjectFilePath, out GumLoadResult _)!;
+        AnimationKeyframeErrorSource source = new AnimationKeyframeErrorSource(new FileElementAnimationsProvider());
+        return saved.AllElements.SelectMany(item => source.GetErrors(item, saved)).Select(item => item.Message).ToList();
     }
 
     // Clashing is a child of Box, or in its Holder. The gumcli result is in EditInheritanceSyncTests (Gum.Cli.Tests).
