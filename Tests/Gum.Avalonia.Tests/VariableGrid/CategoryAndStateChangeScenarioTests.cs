@@ -87,12 +87,24 @@ public class CategoryAndStateChangeScenarioTests
     }
 
     [AvaloniaFact]
-    public void DeletingACategory_RemovesTheRowOfSeveralInstances()
+    public void AddingOrDeletingAState_UpdatesTheChoices_AndDeletingTheCategoryRemovesTheRow()
     {
         using VariableGridHarness grid = new VariableGridHarness();
         Scene scene = new Scene(grid);
         grid.Select(scene.One, scene.Two);
 
+        StateSave added = grid.Project.AddState(scene.Type, scene.Look, "C");
+        grid.Settle();
+        Choices(grid, "LookState").ShouldBe(new[] { "A", "B", "C" });
+
+        // A state is deleted from the selected element.
+        grid.Select(scene.Type);
+        grid.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+        EditCommands.AskToDeleteState(added, scene.Type);
+        grid.Settle();
+        Choices(grid, "LookState").ShouldBe(new[] { "A", "B" });
+
+        grid.Select(scene.One, scene.Two);
         grid.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
         EditCommands.AskToDeleteStateCategory(scene.Look, scene.Type);
         grid.Settle();
