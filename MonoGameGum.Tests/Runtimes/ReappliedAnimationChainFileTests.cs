@@ -122,6 +122,28 @@ public class ReappliedAnimationChainFileTests : BaseTestClass
             .ShouldBe(new System.Drawing.Rectangle(16, 8, 16, 8));
     }
 
+    // A NineSlice root with a Forms behavior is a plain element, which takes the name through the dispatcher's own branch.
+    [Theory]
+    [InlineData("Walk", false)]
+    [InlineData("Walk", true)]
+    [InlineData("Missing", false)]
+    [InlineData("Missing", true)]
+    public void CurrentChainNameOnAPlainNineSliceElement_KeepsTheFrameSize_WhenDimensionsBased(string chainName, bool setByState)
+    {
+        CacheChain(NewFrame(NewTexture(64, 32), 0.25f));
+        GraphicalUiElement plain = new((IRenderable)new NineSliceRuntime().RenderableComponent!);
+        (GraphicalUiElement element, ContainerRuntime parent) = Build(plain, TextureAddress.DimensionsBased, animate: false);
+        SetSourceFile(element, parent, setByState);
+
+        SetVariable(element, parent, "CurrentChainName", chainName, setByState);
+        SetVariable(element, parent, "CurrentChainName", chainName, setByState);
+
+        ITextureCoordinate renderable = (ITextureCoordinate)element.RenderableComponent!;
+        renderable.SourceRectangle.ShouldBe(new System.Drawing.Rectangle(16, 8, 40, 20));
+        element.TextureAddress = TextureAddress.Custom;
+        renderable.SourceRectangle.ShouldBe(new System.Drawing.Rectangle(16, 8, 16, 8));
+    }
+
     // Applying the file reaches a different method on a NineSlice, with no name variable involved.
     [Theory]
     [InlineData(false)]
@@ -146,10 +168,12 @@ public class ReappliedAnimationChainFileTests : BaseTestClass
         element.TextureHeight.ShouldBe(8);
     }
 
-    private static (GraphicalUiElement element, ContainerRuntime parent) Build(bool isNineSlice, TextureAddress address, bool animate)
+    private static (GraphicalUiElement element, ContainerRuntime parent) Build(bool isNineSlice, TextureAddress address, bool animate) =>
+        Build(isNineSlice ? new NineSliceRuntime() : new SpriteRuntime(), address, animate);
+
+    private static (GraphicalUiElement element, ContainerRuntime parent) Build(GraphicalUiElement element, TextureAddress address, bool animate)
     {
         ContainerRuntime parent = new();
-        GraphicalUiElement element = isNineSlice ? new NineSliceRuntime() : new SpriteRuntime();
         element.Name = "Picture";
         element.WidthUnits = DimensionUnitType.Absolute;
         element.HeightUnits = DimensionUnitType.Absolute;

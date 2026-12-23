@@ -776,7 +776,7 @@ public partial class CustomSetPropertyOnRenderable
             else
             {
                 nineSlice.AnimationLogic.CurrentChainName = (string)value;
-                graphicalUiElement.UpdateTextureValuesFrom(nineSlice);
+                graphicalUiElement.UpdateTextureValuesAfterChainChange(nineSlice, nineSlice.AnimationLogic.UpdateToCurrentAnimationFrame());
                 graphicalUiElement.UpdateLayout();
             }
             handled = true;

@@ -12,9 +12,6 @@
          Image's raw pixel data to verify glyph placement/pixel content. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 
-    <!-- Set for test files linked from MonoGameGum.Tests that need a raylib type. -->
-    <DefineConstants>$(DefineConstants);RAYLIB_LINKED_TESTS</DefineConstants>
-
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
     <DefineConstants>$(DefineConstants);RAYLIB_LINKED_TESTS</DefineConstants>
