@@ -871,6 +871,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
 
 #if XNALIKE
         // A native font baked on demand makes a display font baked on demand from the same ranges.
+        bmfcSave.UsesOwnTexture = true;
         BitmapFont? font = FindSharedOversampledFont(bmfcSave.FontCacheFileName)
             ?? CreateOversampledFont(bmfcSave, NativeOnDemandRanges);
         if (font == null)
@@ -998,9 +999,6 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         return font;
     }
 
-    // The larger fonts this text's font runs draw with, held like _sharedOversampledFont.
-    List<SharedOversampledFont>? _sharedRunFonts;
-
     /// <summary>
     /// Gives each BBCode font run its own font <paramref name="ratio"/> times larger to draw from, as the base text
     /// has. A run keeps its normal font, which draws at the right size, when no larger one can be made.
@@ -1009,8 +1007,9 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     {
         Text text = ContainedText;
         text.HasNewFontRuns = false;
-        List<SharedOversampledFont>? previous = _sharedRunFonts;
-        _sharedRunFonts = null;
+        OversampledFontHold hold = _oversampledFontHold!;
+        List<SharedOversampledFont>? previous = hold.RunFonts;
+        hold.RunFonts = null;
         for (int i = 0; i < text.InlineVariables.Count; i++)
         {
             InlineVariable run = text.InlineVariables[i];
@@ -1033,6 +1032,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
 
             float rasterFontSize = System.MathF.Max(1f, source!.FontSize * ratio);
             BmfcSave bmfcSave = ToInMemorySize(source, rasterFontSize);
+            bmfcSave.UsesOwnTexture = true;
             string key = bmfcSave.FontCacheFileName;
             BitmapFont? font = FindSharedOversampledFont(key);
             if (font == null)
@@ -1052,20 +1052,12 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
 
             SharedOversampledFont shared = GetSharedOversampledFont(key, font);
             shared.UserCount++;
-            (_sharedRunFonts ??= new List<SharedOversampledFont>()).Add(shared);
+            (hold.RunFonts ??= new List<SharedOversampledFont>()).Add(shared);
             run.OversampledFont = font;
             run.OversampledFontScale = source.FontSize / rasterFontSize;
         }
-        ReleaseSharedRunFonts(previous);
-    }
-
-    // Only once no run draws with them.
-    static void ReleaseSharedRunFonts(List<SharedOversampledFont>? fonts)
-    {
-        for (int i = 0; i < (fonts?.Count ?? 0); i++)
-        {
-            ReleaseSharedOversampledFont(fonts![i], disposeWhenUnused: true);
-        }
+        // Only once no run draws with them.
+        ReleaseSharedOversampledFonts(previous);
     }
 #endif
 
@@ -1209,6 +1201,12 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         {
             UpdateAutomaticFontOversampling(GetEffectiveZoom(this.Layer, camera));
         }
+        if (_oversampledFontHold != null)
+        {
+            _oversampledFontHold.LastDrawnAt = OversamplingClock();
+            // For a host that draws without calling SystemManagers.Activity.
+            ReleaseOversampledFontsOfUnshownTexts();
+        }
     }
 
     /// <summary>
@@ -1317,20 +1315,121 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         _oversampledRasterFontSize = null;
         _failedOversample = null;
         _isFontChangeRebuildPending = true;
-        // The caller is about to put this text back on its native font. The font is not disposed here,
-        // since this runs before the native font replaces it on the renderable.
-        SharedOversampledFont? shared = _sharedOversampledFont;
-        _sharedOversampledFont = null;
-        ReleaseSharedOversampledFont(shared, disposeWhenUnused: false);
+
+        OversampledFontHold? hold = _oversampledFontHold;
+        if (hold == null)
+        {
+            return;
+        }
+        _oversampledFontHold = null;
+        // Before the release, which can dispose the fonts this text draws with.
+        ContainedText.RestoreNormalFont(hold.Font.Font);
 #if XNALIKE
-        List<SharedOversampledFont>? runFonts = _sharedRunFonts;
-        _sharedRunFonts = null;
-        for (int i = 0; runFonts != null && i < ContainedText.InlineVariables.Count; i++)
+        for (int i = 0; hold.RunFonts != null && i < ContainedText.InlineVariables.Count; i++)
         {
             ContainedText.InlineVariables[i].OversampledFont = null;
         }
-        ReleaseSharedRunFonts(runFonts);
 #endif
+        ReleaseOversampledFontHold(hold);
+    }
+
+    // The oversampled fonts one text uses. Kept apart from the text and holding it weakly, so the fonts are
+    // released also when a game drops the text without another call to it.
+    sealed class OversampledFontHold
+    {
+        public OversampledFontHold(TextRuntime text, SharedOversampledFont font)
+        {
+            Text = new WeakReference<TextRuntime>(text);
+            Font = font;
+        }
+
+        public WeakReference<TextRuntime> Text { get; }
+
+        public SharedOversampledFont Font;
+
+        // The larger fonts the text's BBCode font runs draw with.
+        public List<SharedOversampledFont>? RunFonts;
+
+        // Null until the text is drawn with Font, so a font made before its text is shown is kept.
+        public DateTime? LastDrawnAt;
+    }
+
+    OversampledFontHold? _oversampledFontHold;
+
+    static readonly HashSet<OversampledFontHold> _oversampledFontHolds = new();
+    static readonly List<OversampledFontHold> _oversampledFontHoldScratch = new();
+
+    // How long a text must be gone or hidden before its oversampled fonts are released. Long enough that swapping
+    // screens or blinking a text does not make them again.
+    static readonly TimeSpan UnshownFontReleaseDelay = TimeSpan.FromSeconds(1);
+    static readonly TimeSpan UnshownFontCheckInterval = TimeSpan.FromMilliseconds(250);
+    static DateTime _unshownFontsCheckedAt;
+
+    /// <summary>
+    /// Issue #9559: puts each text that is no longer shown (removed, hidden, or removed or hidden with a parent) back
+    /// on its normal font, so its oversampled fonts are freed once no other text uses them. Shown again, it gets its
+    /// oversampled font back on its first draw. Asks the tree instead of listening for a removal, because no element
+    /// is told that an ancestor was removed or hidden. Runs every frame.
+    /// </summary>
+    internal static void ReleaseOversampledFontsOfUnshownTexts()
+    {
+        if (_oversampledFontHolds.Count == 0)
+        {
+            return;
+        }
+        DateTime now = OversamplingClock();
+        if (now >= _unshownFontsCheckedAt && now - _unshownFontsCheckedAt < UnshownFontCheckInterval)
+        {
+            return;
+        }
+        _unshownFontsCheckedAt = now;
+
+        _oversampledFontHoldScratch.AddRange(_oversampledFontHolds);
+        foreach (OversampledFontHold hold in _oversampledFontHoldScratch)
+        {
+            if (!hold.Text.TryGetTarget(out TextRuntime? text))
+            {
+                ReleaseOversampledFontHold(hold);
+            }
+            else if (now - hold.LastDrawnAt >= UnshownFontReleaseDelay && !text.IsInShownTree())
+            {
+                text.ResetAutomaticOversamplingState();
+            }
+        }
+        _oversampledFontHoldScratch.Clear();
+    }
+
+    // Whether the next Draw would reach this text, which it may not have done for a while (draw on demand, a cached
+    // render target). A text drawn only through GumBatch is in no layer; its draws keep LastDrawnAt recent.
+    bool IsInShownTree()
+    {
+        bool isInLayer = false;
+        for (GraphicalUiElement? element = this; element != null; element = element.Parent)
+        {
+            // A hidden render target container is still baked for whatever shows its texture.
+            if (!element.Visible && !element.IsRenderTarget)
+            {
+                return false;
+            }
+            isInLayer = isInLayer || IsInLayer(element);
+        }
+        return isInLayer;
+    }
+
+    static bool IsInLayer(GraphicalUiElement element)
+    {
+        if (element.Managers == null || element.RenderableComponent is not IRenderableIpso renderable)
+        {
+            return false;
+        }
+        for (int i = 0; i < element.Managers.Renderer.Layers.Count; i++)
+        {
+            if (element.Managers.Renderer.Layers[i].Renderables.Contains(renderable))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     sealed class SharedOversampledFont
@@ -1349,11 +1448,8 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     // same font at the same raster size share one generation instead of each building its own. A font
     // leaves the map when the last text using it moves to another raster size or back to its native
     // font, so continuous zooming does not keep every size alive. The map owns disposal (#6814): a font
-    // is disposed when the last text using it moves to another oversampled font (#4364), never while
-    // another text still draws it.
+    // is disposed when the last text using it leaves it (#4364), never while another text still draws it.
     static readonly Dictionary<string, SharedOversampledFont> _sharedOversampledFonts = new(StringComparer.OrdinalIgnoreCase);
-
-    SharedOversampledFont? _sharedOversampledFont;
 
 #if XNALIKE
     static BitmapFont? FindSharedOversampledFont(string key)
@@ -1394,22 +1490,40 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
 #endif
     {
         SharedOversampledFont shared = GetSharedOversampledFont(key, font);
-        if (_sharedOversampledFont == shared)
+        SharedOversampledFont? previous = _oversampledFontHold?.Font;
+        if (previous == shared)
         {
             return;
         }
-        SharedOversampledFont? previous = _sharedOversampledFont;
         shared.UserCount++;
-        _sharedOversampledFont = shared;
-        ReleaseSharedOversampledFont(previous, disposeWhenUnused: true);
+        if (_oversampledFontHold == null)
+        {
+            _oversampledFontHold = new OversampledFontHold(this, shared);
+            _oversampledFontHolds.Add(_oversampledFontHold);
+            return;
+        }
+        _oversampledFontHold.Font = shared;
+        _oversampledFontHold.LastDrawnAt = null;
+        ReleaseSharedOversampledFont(previous!);
     }
 
-    static void ReleaseSharedOversampledFont(SharedOversampledFont? shared, bool disposeWhenUnused)
+    static void ReleaseOversampledFontHold(OversampledFontHold hold)
     {
-        if (shared == null)
+        _oversampledFontHolds.Remove(hold);
+        ReleaseSharedOversampledFont(hold.Font);
+        ReleaseSharedOversampledFonts(hold.RunFonts);
+    }
+
+    static void ReleaseSharedOversampledFonts(List<SharedOversampledFont>? fonts)
+    {
+        for (int i = 0; fonts != null && i < fonts.Count; i++)
         {
-            return;
+            ReleaseSharedOversampledFont(fonts[i]);
         }
+    }
+
+    static void ReleaseSharedOversampledFont(SharedOversampledFont shared)
+    {
         shared.UserCount--;
         if (shared.UserCount > 0)
         {
@@ -1420,15 +1534,13 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         {
             _sharedOversampledFonts.Remove(shared.Key);
         }
-        if (disposeWhenUnused)
-        {
 #if XNALIKE
-            shared.Font.Dispose();
+        // GumBatch draws a text the moment it is asked to, so letters drawn earlier in this batch may still need it.
+        SpriteBatchStack.DisposeWhenFlushed(shared.Font);
 #else
-            // ManagedFont also unloads the drop-shadow companion and clears the line-metrics entry.
-            new ManagedFont(shared.Font).Dispose();
+        // ManagedFont also unloads the drop-shadow companion and clears the line-metrics entry.
+        new ManagedFont(shared.Font).Dispose();
 #endif
-        }
     }
 #endif
 #endif
@@ -1703,9 +1815,11 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
                 : null;
             if (present == null)
             {
+                DisposeUnusedFont();
                 bmfcSave.Ranges = string.Join(",", fullRanges.OrderBy(codepoint => codepoint));
                 return creator.TryCreateFont(bmfcSave);
             }
+            DisposeUnusedFont();
             toBake.Add(present.Value);
             bmfcSave.Ranges = string.Join(",", toBake);
             font = creator.TryCreateFont(bmfcSave);
@@ -1715,6 +1829,14 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             _onDemandFontRanges.AddOrUpdate(font, fullRanges);
         }
         return font;
+
+        void DisposeUnusedFont()
+        {
+            if (bmfcSave.UsesOwnTexture)
+            {
+                font.Dispose();
+            }
+        }
     }
 
     // The full ranges of this Text's native font when it is baked on demand, else null. An oversampled
@@ -2245,6 +2367,13 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         {
             clonedText.OnPreRender = toReturn.UpdateAutomaticFontOversampling;
             clonedText.OnGlyphGrowthCheck = toReturn.CheckAndGrowFont;
+            if (_oversampledFontHold != null)
+            {
+                // The fonts are the source's to release; the clone gets its own hold on them when it draws.
+                toReturn._oversampledFontHold = null;
+                clonedText.RestoreNormalFont(_oversampledFontHold.Font.Font);
+                toReturn.ResetAutomaticOversamplingState();
+            }
         }
 #endif
 

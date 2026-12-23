@@ -37,6 +37,8 @@ public class InlineVariable
     /// <summary>The scale that brings <see cref="OversampledFont"/> back to the size of <see cref="Value"/>.</summary>
     internal float OversampledFontScale = 1;
 
+    internal InlineVariable Clone() => (InlineVariable)MemberwiseClone();
+
     public override string ToString()
     {
         return $"{VariableName} = {Value} at [{StartIndex}] for {CharacterCount} characters";

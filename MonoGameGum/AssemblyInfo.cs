@@ -11,3 +11,8 @@ using System.Runtime.CompilerServices;
 // The tool's canvas draws zoomed text from its own fonts through IGlyphFontSource.
 [assembly: InternalsVisibleTo("EditorTabPlugin.Core")]
 [assembly: InternalsVisibleTo("Gum.Avalonia.Tests")]
+
+// KernSmithFontCreator reads BmfcSave.UsesOwnTexture and frees textures through SpriteBatchStack.DisposeWhenFlushed.
+[assembly: InternalsVisibleTo("KernSmith.MonoGameGum")]
+[assembly: InternalsVisibleTo("KernSmith.KniGum")]
+[assembly: InternalsVisibleTo("KernSmith.FnaGum")]

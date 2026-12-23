@@ -299,6 +299,12 @@ public class BmfcSave
         return $"{FontName} {FontSize}";
     }
 
+    /// <summary>
+    /// Whether an in-memory font creator should give this font a texture of its own, which disposing the font frees,
+    /// instead of packing it with the fonts the game keeps. Set for fonts made for a zoom level (#9559).
+    /// </summary>
+    internal bool UsesOwnTexture { get; set; }
+
     /// <summary>A copy that can be edited without changing this one; every member is a value or a string.</summary>
     public BmfcSave Clone() => (BmfcSave)MemberwiseClone();
 

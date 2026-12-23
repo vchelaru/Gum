@@ -67,3 +67,8 @@ using System.Runtime.CompilerServices;
 // FlatRedBall's Glue GumPlugin (FRB1) source-links GumRuntime/BbCodeParser.cs,
 // which uses the internal BbCodeTextEffect.
 [assembly: InternalsVisibleTo("GumPlugin")]
+
+// KernSmithFontCreator reads BmfcSave.UsesOwnTexture and frees textures through SpriteBatchStack.DisposeWhenFlushed.
+[assembly: InternalsVisibleTo("KernSmith.MonoGameGum")]
+[assembly: InternalsVisibleTo("KernSmith.KniGum")]
+[assembly: InternalsVisibleTo("KernSmith.FnaGum")]
