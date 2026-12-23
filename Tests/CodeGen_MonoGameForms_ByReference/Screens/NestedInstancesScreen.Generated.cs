@@ -27,11 +27,11 @@ partial class NestedInstancesScreen : global::Gum.Forms.Controls.FrameworkElemen
             visual.HasEvents = false;
             var element = ObjectFinder.Self.GetRequiredElementSave("NestedInstancesScreen");
             element.SetGraphicalUiElement(visual, global::RenderingLibrary.SystemManagers.Default);
-            if(createForms) visual.FormsControlAsObject = new NestedInstancesScreen(visual);
             visual.Width = 0;
             visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
             visual.Height = 0;
             visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            if(createForms) visual.FormsControlAsObject = new NestedInstancesScreen(visual);
             return visual;
         });
         global::Gum.Forms.Controls.FrameworkElement.DefaultFormsTemplates[typeof(NestedInstancesScreen)] = template;
