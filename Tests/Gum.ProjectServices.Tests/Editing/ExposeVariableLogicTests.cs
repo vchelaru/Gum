@@ -16,7 +16,7 @@ public class ExposeVariableLogicTests : BaseTestClass
         ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
         InstanceSave counter = new InstanceSave { Name = "Counter1", BaseType = "Text", ParentContainer = hud };
         hud.Instances.Add(counter);
-        ExposeVariableLogic logic = new ExposeVariableLogic(new ExposedNameSync());
+        ExposeVariableLogic logic = new ExposeVariableLogic(new ExposedNameSync(), EditingTestProject.CreateReferenceFinder());
 
         VariableSave exposed = logic.Expose(hud, counter, "Text", "Counter1Text");
 
@@ -39,11 +39,9 @@ public class ExposeVariableLogicTests : BaseTestClass
         EditingTestProject.AddInstance(game, "HudInstance", "Hud");
         VariableSave instanceValue = new VariableSave { Name = "HudInstance.LabelText", Type = "string", Value = "Yo" };
         game.DefaultState.Variables.Add(instanceValue);
-        ExposeVariableLogic logic = new ExposeVariableLogic(new ExposedNameSync());
-        VariableChangeResponse references = EditingTestProject.CreateReferenceFinder()
-            .GetReferencesToVariable(hud, exposed.Name, "LabelText");
+        ExposeVariableLogic logic = new ExposeVariableLogic(new ExposedNameSync(), EditingTestProject.CreateReferenceFinder());
 
-        string? whyNot = logic.GetWhyCannotUnexpose(references, "LabelText", out List<VariableChange> valuesToClear);
+        string? whyNot = logic.GetWhyCannotUnexpose(hud, exposed, out List<VariableChange> valuesToClear);
         logic.Unexpose(hud, exposed);
 
         whyNot.ShouldBeNull();
@@ -68,7 +66,7 @@ public class ExposeVariableLogicTests : BaseTestClass
         category.States.Add(happy);
         hud.Categories.Add(category);
 
-        new ExposeVariableLogic(new ExposedNameSync()).Unexpose(hud, exposed);
+        new ExposeVariableLogic(new ExposedNameSync(), EditingTestProject.CreateReferenceFinder()).Unexpose(hud, exposed);
 
         happyCopy.ExposedAsName.ShouldBeNull();
         happyCopy.Value.ShouldBe("Yay");
@@ -76,11 +74,37 @@ public class ExposeVariableLogicTests : BaseTestClass
     }
 
     [Fact]
+    public void GetWhyCannotUnexpose_OnAnInheritingElementsCopy_ClearsNothing()
+    {
+        // The base still exposes the name, so what others set through it keeps working.
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+        EditingTestProject.AddInstance(hud, "Label", "Text");
+        hud.DefaultState.Variables.Add(new VariableSave { Name = "Label.Text", Type = "string", ExposedAsName = "LabelText" });
+        VariableSave copy = new VariableSave { Name = "Label.Text", Type = "string", Value = "Derived", ExposedAsName = "LabelText" };
+        VariableSave leafValue = new VariableSave { Name = "Label.Text", Type = "string", Value = "Leaf", ExposedAsName = "LabelText" };
+        ComponentSave derived = EditingTestProject.AddComponent(Project, "HudDerived");
+        ComponentSave leaf = EditingTestProject.AddComponent(Project, "HudLeaf");
+        foreach ((ComponentSave element, string baseType, VariableSave value) in new[] { (derived, "Hud", copy), (leaf, "HudDerived", leafValue) })
+        {
+            element.BaseType = baseType;
+            element.Instances.Add(new InstanceSave { Name = "Label", BaseType = "Text", ParentContainer = element, DefinedByBase = true });
+            element.DefaultState.Variables.Add(value);
+        }
+
+        string? whyNot = new ExposeVariableLogic(new ExposedNameSync(), EditingTestProject.CreateReferenceFinder())
+            .GetWhyCannotUnexpose(derived, copy, out List<VariableChange> valuesToClear);
+
+        whyNot.ShouldBeNull();
+        valuesToClear.ShouldBeEmpty();
+    }
+
+    [Fact]
     public void GetWhyCannotUnexpose_WhenAVariableReferenceUsesTheName_NamesTheLine()
     {
         ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
         EditingTestProject.AddInstance(hud, "Label", "Text");
-        hud.DefaultState.Variables.Add(new VariableSave { Name = "Label.Text", Type = "string", ExposedAsName = "LabelText" });
+        VariableSave exposed = new VariableSave { Name = "Label.Text", Type = "string", ExposedAsName = "LabelText" };
+        hud.DefaultState.Variables.Add(exposed);
         ScreenSave game = EditingTestProject.AddScreen(Project, "Game");
         EditingTestProject.AddInstance(game, "HudInstance", "Hud");
         EditingTestProject.AddInstance(game, "Title", "Text");
@@ -90,10 +114,8 @@ public class ExposeVariableLogicTests : BaseTestClass
             Type = "string",
             Value = new List<string> { "LabelText = Title.Text" }
         });
-        VariableChangeResponse references = EditingTestProject.CreateReferenceFinder()
-            .GetReferencesToVariable(hud, "Label.Text", "LabelText");
 
-        string? whyNot = new ExposeVariableLogic(new ExposedNameSync()).GetWhyCannotUnexpose(references, "LabelText", out List<VariableChange> valuesToClear);
+        string? whyNot = new ExposeVariableLogic(new ExposedNameSync(), EditingTestProject.CreateReferenceFinder()).GetWhyCannotUnexpose(hud, exposed, out List<VariableChange> valuesToClear);
 
         whyNot.ShouldBe("Cannot unexpose variable \"LabelText\" because it is referenced by:\n\n" +
             "LabelText = Title.Text in HudInstance.VariableReferences (Game)\n");

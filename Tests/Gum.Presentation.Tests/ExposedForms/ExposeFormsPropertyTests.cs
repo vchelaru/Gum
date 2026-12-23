@@ -40,14 +40,13 @@ public class ExposeFormsPropertyTests : BaseTestClass
             undoManager.Object,
             new Mock<IGuiCommands>().Object,
             fileCommands.Object,
-            new Mock<IRenameLogic>().Object,
             _selectedState.Object,
             new Mock<INameVerifier>().Object,
             _dialogService.Object,
             variableSaveLogic.Object,
             _pluginManager.Object,
             new InstanceOverrideRemover(undoManager.Object, fileCommands.Object, _pluginManager.Object, new Gum.ProjectServices.Editing.VariableOverrideRemover()),
-            new Gum.ProjectServices.Editing.ExposeVariableLogic(new Gum.ProjectServices.Editing.ExposedNameSync()));
+            new Gum.ProjectServices.Editing.ExposeVariableLogic(new Gum.ProjectServices.Editing.ExposedNameSync(), new Mock<IReferenceFinder>().Object));
     }
 
     [Theory]

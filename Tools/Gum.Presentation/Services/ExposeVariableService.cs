@@ -21,7 +21,6 @@ public class ExposeVariableService : IExposeVariableService
     private readonly IUndoManager _undoManager;
     private readonly IGuiCommands _guiCommands;
     private readonly IFileCommands _fileCommands;
-    private readonly IRenameLogic _renameLogic;
     private readonly ISelectedState _selectedState;
     private readonly INameVerifier _nameVerifier;
     private readonly IDialogService _dialogService;
@@ -34,7 +33,6 @@ public class ExposeVariableService : IExposeVariableService
         IUndoManager undoManager,
         IGuiCommands guiCommands,
         IFileCommands fileCommands,
-        IRenameLogic renameLogic,
         ISelectedState selectedState,
         INameVerifier nameVerifier,
         IDialogService dialogService,
@@ -47,7 +45,6 @@ public class ExposeVariableService : IExposeVariableService
         _undoManager = undoManager;
         _guiCommands = guiCommands;
         _fileCommands = fileCommands;
-        _renameLogic = renameLogic;
         _selectedState = selectedState;
         _nameVerifier = nameVerifier;
         _dialogService = dialogService;
@@ -235,8 +232,7 @@ public class ExposeVariableService : IExposeVariableService
             return;
         }
 
-        var renames = _renameLogic.GetChangesForRenamedVariable(elementSave, variableSave.Name, oldExposedName);
-        if (_exposeVariableLogic.GetWhyCannotUnexpose(renames, oldExposedName, out List<VariableChange> valuesToClear) is { } whyNot)
+        if (_exposeVariableLogic.GetWhyCannotUnexpose(elementSave, variableSave, out List<VariableChange> valuesToClear) is { } whyNot)
         {
             _dialogService.ShowMessage(whyNot);
             return;
@@ -268,7 +264,7 @@ public class ExposeVariableService : IExposeVariableService
 
     /// <summary>
     /// Asks whether to clear the values instances and inheriting elements set for the variable being
-    /// un-exposed. Returns null when the user cancels.
+    /// un-exposed, and its exposures on other elements. Returns null when the user cancels.
     /// </summary>
     private bool? AskWhetherToClearValues(string exposedName, List<VariableChange> valuesToClear)
     {
@@ -276,13 +272,19 @@ public class ExposeVariableService : IExposeVariableService
             .Select(change =>
             {
                 string containerName = (change.Container as ElementSave)?.Name ?? change.Container.ToString() ?? string.Empty;
-                return change.IsInheritingElementValue
-                    ? $"\u2022 {containerName} (derived)"
-                    : $"\u2022 {change.Variable.SourceObject} in {containerName}";
+                if (change.IsInheritingElementValue)
+                {
+                    return $"\u2022 {containerName} (derived)";
+                }
+                string line = $"\u2022 {change.Variable.SourceObject} in {containerName}";
+                return string.IsNullOrEmpty(change.Variable.ExposedAsName)
+                    ? line
+                    : $"{line}, exposed as \"{change.Variable.ExposedAsName}\"";
             })
             .Distinct();
 
-        string message = $"{exposedName} is set on:\n\n{string.Join("\n", valueLines)}\n\n" +
+        string use = valuesToClear.Any(change => !change.IsRemovableValue) ? "set or exposed again" : "set";
+        string message = $"{exposedName} is {use} on:\n\n{string.Join("\n", valueLines)}\n\n" +
             "Kept values stay in the files and return if the variable is exposed again.";
 
         // String keys: ShowChoices returns default(T) on cancel, which for a value type is a valid key.

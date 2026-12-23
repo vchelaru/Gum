@@ -316,8 +316,8 @@ public class EditCommands : IEditCommands
         }
         else
         {
-            CategoryReferences categoryChanges = _referenceFinder.GetReferencesToStateCategory(
-                stateCategoryListContainer, category, category.Name);
+            CategoryReferences categoryChanges = _stateRemovalLogic.GetVariablesRemovedWithCategory(
+                category, stateCategoryListContainer);
             string impactDetails = categoryChanges.GetDeleteImpactDetails();
 
             string confirmMessage = $"Are you sure you want to delete the category \"{category.Name}\"?";

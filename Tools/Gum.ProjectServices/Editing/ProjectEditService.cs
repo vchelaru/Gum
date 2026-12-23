@@ -782,8 +782,7 @@ public partial class ProjectEditService : IProjectEditService
             .FirstOrDefault(item => item.ExposedAsName == exposedName)
             ?? throw new EditException($"\"{element.Name}\" has no variable exposed as \"{exposedName}\".");
 
-        VariableChangeResponse references = _referenceFinder.GetReferencesToVariable(element, variable.Name, exposedName);
-        if (_exposeVariables.GetWhyCannotUnexpose(references, exposedName, out List<VariableChange> valuesToClear) is { } whyNot)
+        if (_exposeVariables.GetWhyCannotUnexpose(element, variable, out List<VariableChange> valuesToClear) is { } whyNot)
         {
             throw new EditException(whyNot);
         }
