@@ -257,6 +257,7 @@ public class GumxImportAnimationChainTextureTests : IDisposable
 #pragma warning restore CS0067
         public FilePath? ProjectDirectory => null;
         public bool TryAutoSaveProject(bool forceSaveContainedElements = false) => false;
+        public Task ReloadSavedProjectAsync() => Task.CompletedTask;
         public Task LoadProjectAsync(string fileName) => Task.CompletedTask;
         public void DeleteDirectory(FilePath filePath) { }
         public void ClearDirectoryContents(FilePath filePath) { }

@@ -366,8 +366,7 @@ public class FileCommands : IFileCommands
         }
         if (_projectManager.AutoSave && !_projectManager.HaveErrorsOccurredLoadingProject)
         {
-            ForceSaveProject(forceSaveContainedElements);
-            return true;
+            return SaveProjectAndReport(forceSaveContainedElements);
         }
         LogProjectSave(_projectManager.AutoSave ? "skipped, the project loaded with errors" : "skipped, Auto Save is off");
         return false;
@@ -381,12 +380,15 @@ public class FileCommands : IFileCommands
         }
     }
 
-    public void ForceSaveProject(bool forceSaveContainedElements = false)
+    public void ForceSaveProject(bool forceSaveContainedElements = false) => SaveProjectAndReport(forceSaveContainedElements);
+
+    // Whether the project was saved. A failure is shown in a dialog.
+    private bool SaveProjectAndReport(bool forceSaveContainedElements)
     {
         if (_projectManager.HaveErrorsOccurredLoadingProject)
         {
             _dialogService.ShowMessage("Cannot save project because of earlier errors");
-            return;
+            return false;
         }
 
         var succeeded = _projectManager.SaveProject(forceSaveContainedElements);
@@ -396,13 +398,13 @@ public class FileCommands : IFileCommands
         {
             // The user most likely canceled the save, as such, we have no filename
             // Do nothing, do not error.
-            return;
+            return false;
         }
 
         if (!succeeded)
         {
             _dialogService.ShowMessage("Cannot save project because of earlier errors");
-            return;
+            return false;
         }
 
         _outputManager.AddOutput("Saved Gum project to " + _projectState.GumProjectSave.FullFileName);
@@ -423,6 +425,7 @@ public class FileCommands : IFileCommands
         }
 
         CreateDefaultFontCharacterFile();
+        return true;
     }
 
     /// <summary>Shown when Save Project or Save All is asked for with no project loaded.</summary>
@@ -675,6 +678,15 @@ public class FileCommands : IFileCommands
             return Task.CompletedTask;
         }
 
+        return ReplaceOpenProjectAsync(fileName);
+    }
+
+    /// <inheritdoc/>
+    public Task ReloadSavedProjectAsync() =>
+        _projectState.GumProjectSave?.FullFileName is { Length: > 0 } fileName ? ReplaceOpenProjectAsync(fileName) : Task.CompletedTask;
+
+    private Task ReplaceOpenProjectAsync(string fileName)
+    {
         _selectedState.SelectedInstance = null;
         _selectedState.SelectedElement = null;
 

@@ -1782,6 +1782,8 @@ namespace ToolsUtilities
         /// Writes <paramref name="bytes"/> to <paramref name="fileName"/> unless the file already holds
         /// exactly those bytes, so saving an unchanged object leaves the file (and its timestamp) alone and
         /// raises no file-watcher event. Returns whether the file was written. The directory must exist.
+        /// A file with other content that is read-only is left alone with an <see cref="UnauthorizedAccessException"/>,
+        /// and a write that fails keeps the old file.
         /// </summary>
         public static bool WriteBytesIfChanged(string fileName, byte[] bytes)
         {
@@ -1792,19 +1794,54 @@ namespace ToolsUtilities
                 return false;
             }
 
-            // for info on why we do this:
-            // https://stackoverflow.com/questions/8515720/how-to-prevent-system-io-file-open-with-filemode-truncate-from-causing-a-file-ch
-            if (System.IO.File.Exists(fileName))
-            {
-                System.IO.File.Delete(fileName);
-            }
-
-            using (var fs = System.IO.File.Open(fileName, FileMode.OpenOrCreate))
-            {
-                fs.Write(bytes, 0, bytes.Length);
-            }
+            ReplaceFile(fileName, stream => stream.Write(bytes, 0, bytes.Length));
 
             return true;
+        }
+
+        // Writes a file beside the target and moves it over, so a failed write keeps the old file and a watcher never
+        // sees a half-written one. The ".tmp." in its name is how the tool's file watch recognizes such a file.
+        internal static void ReplaceFile(string fileName, Action<Stream> write)
+        {
+            bool isReplacing = System.IO.File.Exists(fileName);
+            // Only Windows refuses this by itself: elsewhere a writable folder is enough to replace the file.
+            if (isReplacing && new FileInfo(fileName).IsReadOnly)
+            {
+                throw new UnauthorizedAccessException($"Access to the path '{fileName}' is denied.");
+            }
+
+            string temporaryFile = Path.Combine(Path.GetDirectoryName(fileName) ?? "", ".gum.tmp." + Guid.NewGuid().ToString("N"));
+            try
+            {
+                using (FileStream stream = System.IO.File.Open(temporaryFile, FileMode.CreateNew))
+                {
+                    write(stream);
+                }
+#if NET5_0_OR_GREATER
+                System.IO.File.Move(temporaryFile, fileName, overwrite: true);
+#else
+                if (isReplacing)
+                {
+                    System.IO.File.Replace(temporaryFile, fileName, destinationBackupFileName: null);
+                }
+                else
+                {
+                    System.IO.File.Move(temporaryFile, fileName);
+                }
+#endif
+            }
+            catch
+            {
+                try
+                {
+                    System.IO.File.Delete(temporaryFile);
+                }
+                catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+                {
+                    // The write's own failure is the one to report.
+                }
+                throw;
+            }
         }
 
         // A loop rather than Span.SequenceEqual, which netstandard2.0 lacks without System.Memory.
