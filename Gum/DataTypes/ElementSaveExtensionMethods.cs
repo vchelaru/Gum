@@ -356,7 +356,7 @@ namespace Gum.DataTypes
             StateSaveCategory? category = FindCategoryRecursively(element, selectorName, static (item, selector) =>
                 item.Name != null && item.Name.Length == selector.Length - "State".Length &&
                 selector.StartsWith(item.Name, StringComparison.Ordinal), out _);
-            if (category == null || IsExposedRecursively(element, selectorName))
+            if (category == null || FindExposedVariable(element, selectorName, out _) != null)
             {
                 return null;
             }
@@ -372,7 +372,11 @@ namespace Gum.DataTypes
             return null;
         }
 
-        private static bool IsExposedRecursively(ElementSave element, string name)
+        /// <summary>
+        /// The variable that <paramref name="element"/> or the nearest of its bases exposes as <paramref name="name"/>, or
+        /// null. <paramref name="owner"/> is the element that exposes it. Allocates nothing.
+        /// </summary>
+        internal static VariableSave? FindExposedVariable(ElementSave element, string name, out ElementSave? owner)
         {
             ElementSave? current = element;
             for (int depth = 0; current != null && depth < MaxBaseTypeDepth; depth++)
@@ -384,13 +388,44 @@ namespace Gum.DataTypes
                     {
                         if (variables[i].ExposedAsName == name)
                         {
+                            owner = current;
+                            return variables[i];
+                        }
+                    }
+                }
+                current = GetBaseThatCanExpose(current);
+            }
+            owner = null;
+            return null;
+        }
+
+        /// <summary>Whether <paramref name="element"/> or one of its bases exposes any variable.</summary>
+        internal static bool ExposesAnyVariable(ElementSave element)
+        {
+            ElementSave? current = element;
+            for (int depth = 0; current != null && depth < MaxBaseTypeDepth; depth++)
+            {
+                if (current.DefaultState is { } defaultState)
+                {
+                    List<VariableSave> variables = defaultState.Variables;
+                    for (int i = 0; i < variables.Count; i++)
+                    {
+                        if (variables[i].ExposedAsName != null)
+                        {
                             return true;
                         }
                     }
                 }
-                current = string.IsNullOrEmpty(current.BaseType) ? null : ObjectFinder.Self.GetBaseElement(current);
+                current = GetBaseThatCanExpose(current);
             }
             return false;
+        }
+
+        // A standard element has no instances whose variables it could expose, so its long variable list is not read.
+        private static ElementSave? GetBaseThatCanExpose(ElementSave element)
+        {
+            ElementSave? baseElement = string.IsNullOrEmpty(element.BaseType) ? null : ObjectFinder.Self.GetBaseElement(element);
+            return baseElement is StandardElementSave ? null : baseElement;
         }
 
         public static StateSaveCategory? GetStateSaveCategoryRecursively(this IStateContainer element, Func<StateSaveCategory, bool> condition) =>

@@ -5912,6 +5912,12 @@ public class CodeGenerator
         VariableSave[] variablesToConsider = GetVariablesToAssignOnState(stateSave)
             .Where(item => GetIfVariableSupportedBySyntaxVersion(item, context))
             .ToArray();
+        // Like the runtime's StateApplyOrder: a value beats a state picked next to it. A pick of the element's own state
+        // can set variables of any instance, so it goes ahead of all of them; an instance's pick is ordered in its group.
+        if (variablesToConsider.Any(item => IsRootCategoryState(item, context.Element)))
+        {
+            variablesToConsider = variablesToConsider.OrderBy(item => item.IsState(context.Element) ? 0 : 1).ToArray();
+        }
 
         var variableGroups = variablesToConsider.GroupBy(item => item.SourceObject);
 
@@ -5978,6 +5984,7 @@ public class CodeGenerator
                 List<VariableSave> variablesForThisInstance = group
                     .Where(item => GetIfVariableShouldBeIncludedForInstance(
                         instance, item, stateSave, baseRecursiveVariableFinder, baseElement, controlElement, context.Element, context.CodeOutputProjectSettings.OutputLibrary))
+                    .OrderBy(item => item.IsState(context.Element) ? 0 : 1)
                     .ToList();
 
 
