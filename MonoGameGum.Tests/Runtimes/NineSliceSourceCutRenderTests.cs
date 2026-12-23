@@ -92,6 +92,81 @@ public class NineSliceSourceCutRenderTests : BaseTestClass
         ShouldBe(sut.GetSection(NineSliceSections.BottomRight), 8, 11, 4, 5, 4, 5);
     }
 
+    // A region of a 64x64 atlas, neither at its corner nor at a third of it.
+    private static NineSlice CreateOnCustomRect(float width, float height)
+    {
+        NineSlice nineSlice = Create(64, 64, width, height);
+        nineSlice.SourceRectangle = new System.Drawing.Rectangle(20, 10, 12, 9);
+        return nineSlice;
+    }
+
+    [Fact]
+    public void Refresh_FrameWidthOnACustomRect_ShouldCutInsideTheRect()
+    {
+        NineSlice sut = CreateOnCustomRect(40, 20);
+        sut.CustomFrameTextureCoordinateWidth = 3;
+
+        sut.RefreshSections();
+
+        ShouldBe(sut.GetSection(NineSliceSections.TopLeft), 20, 10, 3, 3, 3, 3);
+        ShouldBe(sut.GetSection(NineSliceSections.Top), 23, 10, 6, 3, 34, 3);
+        ShouldBe(sut.GetSection(NineSliceSections.TopRight), 29, 10, 3, 3, 3, 3);
+        ShouldBe(sut.GetSection(NineSliceSections.Left), 20, 13, 3, 3, 3, 14);
+        ShouldBe(sut.GetSection(NineSliceSections.Center), 23, 13, 6, 3, 34, 14);
+        ShouldBe(sut.GetSection(NineSliceSections.Right), 29, 13, 3, 3, 3, 14);
+        ShouldBe(sut.GetSection(NineSliceSections.BottomLeft), 20, 16, 3, 3, 3, 3);
+        ShouldBe(sut.GetSection(NineSliceSections.Bottom), 23, 16, 6, 3, 34, 3);
+        ShouldBe(sut.GetSection(NineSliceSections.BottomRight), 29, 16, 3, 3, 3, 3);
+    }
+
+    [Fact]
+    public void Refresh_NoCutOnACustomRect_ShouldCutAThirdOfTheRect()
+    {
+        NineSlice sut = CreateOnCustomRect(40, 20);
+
+        sut.RefreshSections();
+
+        ShouldBe(sut.GetSection(NineSliceSections.TopLeft), 20, 10, 4, 3, 4, 3);
+        ShouldBe(sut.GetSection(NineSliceSections.TopRight), 28, 10, 4, 3, 4, 3);
+        ShouldBe(sut.GetSection(NineSliceSections.BottomRight), 28, 16, 4, 3, 4, 3);
+    }
+
+    [Fact]
+    public void Refresh_NarrowerThanItsBandsOnACustomRect_ShouldSampleFromBothEndsOfTheRect()
+    {
+        NineSlice sut = CreateOnCustomRect(4, 20);
+        sut.CustomFrameTextureCoordinateWidth = 3;
+
+        sut.RefreshSections();
+
+        // Two 3 pixel bands share a width of 4, so each shows its outer 2 texels.
+        ShouldBe(sut.GetSection(NineSliceSections.TopLeft), 20, 10, 2, 3, 2, 3);
+        ShouldBe(sut.GetSection(NineSliceSections.TopRight), 30, 10, 2, 3, 2, 3);
+    }
+
+    [Fact]
+    public void Runtime_CustomTextureAddress_ShouldReachTheNineSlicesCut()
+    {
+        NineSliceRuntime sut = new();
+        sut.Texture = MakeTexture(64, 64);
+        sut.TextureAddress = Gum.Managers.TextureAddress.Custom;
+        sut.TextureLeft = 20;
+        sut.TextureTop = 10;
+        sut.TextureWidth = 12;
+        sut.TextureHeight = 9;
+        sut.CustomFrameTextureCoordinateWidth = 3;
+        sut.WidthUnits = Gum.DataTypes.DimensionUnitType.Absolute;
+        sut.HeightUnits = Gum.DataTypes.DimensionUnitType.Absolute;
+        sut.Width = 40;
+        sut.Height = 20;
+
+        NineSlice contained = (NineSlice)sut.RenderableComponent;
+        contained.RefreshSections();
+
+        ShouldBe(contained.GetSection(NineSliceSections.TopLeft), 20, 10, 3, 3, 3, 3);
+        ShouldBe(contained.GetSection(NineSliceSections.BottomRight), 29, 16, 3, 3, 3, 3);
+    }
+
     [Fact]
     public void Runtime_CustomFrameTextureCoordinateSides_ShouldForwardAndNotify()
     {
