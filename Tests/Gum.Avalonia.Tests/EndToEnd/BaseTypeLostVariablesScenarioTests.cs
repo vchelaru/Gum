@@ -109,6 +109,42 @@ public class BaseTypeLostVariablesScenarioTests
         UndoAndRedoShouldBeExact(tree, before, steps);
     }
 
+    // The own value is stored on the old base's Box, and the new base exposes BoxHeight from another instance.
+    [AvaloniaTheory]
+    [InlineData("Derived")]
+    [InlineData("Fancy")]
+    public void ChangingTheBaseType_KeepsValuesOfAVariableTheNewBaseHas_WhenAComponentStoresItsOwn(string storing)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Scene scene = Build(tree);
+        ComponentSave same = tree.Project.AddComponent("Same");
+        tree.Project.AddInstance(same, "Q", "Container");
+        Expose(same, "Q", "Height", "BoxHeight");
+        (storing == "Derived" ? scene.Derived : scene.Fancy).GetDefaultStateOrThrow().Variables.Add(new VariableSave
+        {
+            Name = "Box.Height", Type = "float", Value = 33f, SetsValue = true, ExposedAsName = "BoxHeight"
+        });
+        tree.SaveAll();
+        tree.TreeManager.RefreshUi();
+        tree.Input.Layout();
+        tree.Click(tree.NodeFor(scene.Game));
+        tree.Click(tree.NodeFor(scene.Derived));
+        ProjectFileSnapshot before = tree.SnapshotFiles();
+        int steps = tree.UndoManager.History.UndoIndex;
+
+        tree.Grid.PickComboItem("BaseType", "Same");
+
+        string[] game = Saved(tree, scene.Game);
+        foreach (string kept in new[] { "D.BoxHeight", "F.BoxHeight", "O.CardHeight", "OD.CardHeight", "O.Inst.BoxHeight" })
+        {
+            game.ShouldContain("Default: " + kept);
+            game.ShouldContain("Paused: " + kept);
+        }
+        Saved(tree, scene.Outer).ShouldContain("Default: Inst.BoxHeight");
+        tree.AssertOracles();
+        UndoAndRedoShouldBeExact(tree, before, steps);
+    }
+
     [AvaloniaFact]
     public void ChangingTheBaseType_KeepsReferenceLinesThatReadOrSetALostVariable_AndUndoIsExact()
     {

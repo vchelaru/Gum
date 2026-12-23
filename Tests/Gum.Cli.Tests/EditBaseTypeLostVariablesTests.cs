@@ -133,20 +133,67 @@ public class EditBaseTypeLostVariablesTests : BaseTestClass
         Names(projectPath, "Game").ShouldBe(AlwaysKept, ignoreOrder: true);
     }
 
-    // The name alone decides, as when an instance's type changes.
+    // An own value is stored on the old base's instance (Box.Height), which goes away.
     [Theory]
-    [InlineData("Same")]
-    [InlineData("OtherType")]
-    public void SetBaseType_KeepsTheValuesOfAVariableTheNewBaseAlsoHas(string newBase)
+    [InlineData("")]
+    [InlineData("""{ "op": "setVariable", "element": "Derived", "name": "BoxHeight", "value": 33 },""")]
+    [InlineData("""{ "op": "setVariable", "element": "Fancy", "name": "BoxHeight", "value": 34 },""")]
+    public void SetBaseType_KeepsTheValuesOfAVariableTheNewBaseAlsoHas(string ownValue)
     {
         string projectPath = CreateScene();
 
-        EditOk(projectPath, SetBase(newBase));
+        EditOk(projectPath, ownValue + SetBase("Same"));
 
         Names(projectPath, "Game").ShouldBe(
             AlwaysKept.Concat(new[] { "D.BoxHeight", "F.BoxHeight", "O.CardHeight", "OD.CardHeight" }), ignoreOrder: true);
         Load(projectPath, "Game").DefaultState!.GetVariableSave("D.BoxHeight")!.Value.ShouldBe(41f);
         Load(projectPath, "Outer").DefaultState!.GetVariableSave("Inst.BoxHeight")!.ExposedAsName.ShouldBe("CardHeight");
+    }
+
+    [Theory]
+    [InlineData("Derived", "Plain")]
+    [InlineData("Fancy", "Plain")]
+    [InlineData("Derived", "OtherType")]
+    [InlineData("Fancy", "OtherType")]
+    public void SetBaseType_RemovesTheValuesWhenAComponentStoresItsOwn(string storing, string newBase)
+    {
+        string projectPath = CreateScene();
+
+        EditOk(projectPath, $$"""{ "op": "setVariable", "element": "{{storing}}", "name": "BoxHeight", "value": 33 },""" + SetBase(newBase));
+
+        Names(projectPath, "Game").ShouldBe(AlwaysKept, ignoreOrder: true);
+        Names(projectPath, "Outer").ShouldBeEmpty();
+    }
+
+    // The new type's BoxHeight is a string, which can't hold the number.
+    [Theory]
+    [InlineData("""{ "op": "setBaseType", "element": "Derived", "baseType": "OtherType" }""")]
+    [InlineData("""{ "op": "setBaseType", "element": "Game", "instance": "D", "baseType": "OtherType" }""")]
+    public void SetBaseType_RemovesAValueWhoseVariableNowHasAnotherType(string operation)
+    {
+        string projectPath = CreateScene();
+
+        EditOk(projectPath, operation);
+
+        Names(projectPath, "Game").ShouldNotContain("D.BoxHeight");
+        Names(projectPath, "Game", "Paused").ShouldNotContain("D.BoxHeight");
+    }
+
+    [Fact]
+    public void SetBaseType_RemovesAVariableExposedAgainUnderTheSameName()
+    {
+        string projectPath = CreateScene("""
+            , { "op": "addComponent", "name": "Wrapper" }
+            , { "op": "addInstance", "element": "Wrapper", "name": "Inst", "type": "Derived" }
+            , { "op": "exposeVariable", "element": "Wrapper", "instance": "Inst", "variable": "BoxHeight", "name": "BoxHeight" }
+            , { "op": "addInstance", "element": "Game", "name": "W", "type": "Wrapper" }
+            , { "op": "setVariable", "element": "Game", "name": "W.BoxHeight", "value": 60 }
+            """);
+
+        EditOk(projectPath, SetBase("Plain"));
+
+        Names(projectPath, "Wrapper").ShouldBeEmpty();
+        Names(projectPath, "Game").ShouldNotContain("W.BoxHeight");
     }
 
     [Fact]

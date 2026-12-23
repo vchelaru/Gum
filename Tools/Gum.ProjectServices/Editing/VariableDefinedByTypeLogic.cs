@@ -14,6 +14,18 @@ public class VariableDefinedByTypeLogic : IVariableDefinedByTypeLogic
         GetCandidates(typeElement).Any(candidate => candidate.Name == variableName);
 
     /// <inheritdoc/>
+    public bool GetIfVariableIsDefinedByType(string variableName, string? storedType, ElementSave typeElement) =>
+        GetCandidates(typeElement).Any(candidate => candidate.Name == variableName
+            && (candidate.Category != null || candidate.Type == "State" || IsSameType(candidate.Type, storedType)));
+
+    private static bool IsSameType(string? first, string? second) =>
+        string.IsNullOrEmpty(first) || string.IsNullOrEmpty(second) || UnitVariableTypes.AreUnitTypes(first, second)
+        || GetShortName(first!) == GetShortName(second!);
+
+    // float? and float hold the same values, and a file can name an enum with or without its namespace.
+    private static string GetShortName(string type) => type.TrimEnd('?').Split('.').Last();
+
+    /// <inheritdoc/>
     public bool GetIfVariableListIsDefinedByType(string variableListName, ElementSave typeElement) =>
         GetDefaultStatesDefiningType(typeElement).Any(state => state.VariableLists.Any(list => list.Name == variableListName));
 

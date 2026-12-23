@@ -100,7 +100,7 @@ public class BaseTypeVariableRemover : IBaseTypeVariableRemover
         List<RemovedVariable> removed = new List<RemovedVariable>();
         foreach ((string fullName, string exposedName) in prunedExposures)
         {
-            removed.AddRange(_lostVariableRemover.Remove(container, fullName, exposedName, _ => true));
+            removed.AddRange(_lostVariableRemover.Remove(container, fullName, exposedName));
         }
         return removed;
     }
@@ -111,7 +111,7 @@ public class BaseTypeVariableRemover : IBaseTypeVariableRemover
         {
             return false;
         }
-        return !_variableDefinedByType.GetIfVariableIsDefinedByType(rootName, typeElement);
+        return !_variableDefinedByType.GetIfVariableIsDefinedByType(rootName, variable.Type, typeElement);
     }
 
     private void PruneVariableLists(StateSave state, string? instanceName, ElementSave typeElement)

@@ -137,9 +137,7 @@ public class InstanceRemovalLogic : IInstanceRemovalLogic
         List<RemovedVariable> removed = new List<RemovedVariable>();
         foreach (string name in names)
         {
-            // An inheriting element can have a variable of the name itself.
-            removed.AddRange(_lostVariableRemover.Remove(element, name, name,
-                item => !_variableDefinedByType.GetIfVariableIsDefinedByType(name, item)));
+            removed.AddRange(_lostVariableRemover.Remove(element, name, name));
         }
         return removed;
     }
@@ -154,6 +152,7 @@ public class InstanceRemovalLogic : IInstanceRemovalLogic
     {
         List<ElementSave> inheriting = ObjectFinder.Self.GetElementsInheritingFrom(element).ToList();
         List<(string Name, ElementSave Owner, string? NewParent)> removals = new List<(string, ElementSave, string?)>();
+        List<(ElementSave Owner, string Name, string ExposedName)> exposures = new List<(ElementSave, string, string)>();
         List<RemovedVariable> removed = new List<RemovedVariable>();
         foreach (string name in names)
         {
@@ -162,8 +161,9 @@ public class InstanceRemovalLogic : IInstanceRemovalLogic
             {
                 // All read before anything is removed: the parent can be stored in a base, or be another removed instance.
                 removals.Add((name, owner, GetParentThatStays(name, names, owner, element, baseElement)));
-                // Must run before the instance's exposed variables are removed below.
-                removed.AddRange(RemoveValuesSetOnExposedVariablesOf(name, owner, owners));
+                exposures.AddRange((owner.DefaultState?.Variables ?? new List<VariableSave>())
+                    .Where(item => item.SourceObject == name && !string.IsNullOrEmpty(item.ExposedAsName))
+                    .Select(item => (owner, item.Name, item.ExposedAsName!)));
             }
             if (!keepsValuesSetThroughOtherInstances)
             {
@@ -176,6 +176,12 @@ public class InstanceRemovalLogic : IInstanceRemovalLogic
             _childDetacher.DetachChildren(name, newParent, owner);
             owner.Events.RemoveAll(item => item.GetSourceObject() == name);
             RemoveReferencesToInstance(name, owner);
+        }
+
+        // Last, because an element can still have a variable of the exposed name, such as one its new base exposes.
+        foreach ((ElementSave owner, string name, string exposedName) in exposures)
+        {
+            removed.AddRange(_lostVariableRemover.Remove(owner, name, exposedName));
         }
         return removed;
     }
@@ -237,23 +243,6 @@ public class InstanceRemovalLogic : IInstanceRemovalLogic
     private static bool ReachesOneOf(HashSet<ElementSave> owners, InstancePathReference reference) =>
         LostVariableRemover.GetElementAt(reference.Container, reference.Variable.Name, reference.SegmentIndex) is { } target
         && owners.Contains(target);
-
-    /// <summary>
-    /// Removing an instance removes the variables the element exposes from it, so the values other elements set
-    /// for those exposed names (RowA.Caption, a derived component's own value) would be orphans. An inheriting element
-    /// that is not one of <paramref name="owners"/> has its own instance of the name, so those values are its own.
-    /// </summary>
-    private IReadOnlyList<RemovedVariable> RemoveValuesSetOnExposedVariablesOf(string name, ElementSave element, HashSet<ElementSave> owners)
-    {
-        List<RemovedVariable> removed = new List<RemovedVariable>();
-        foreach (VariableSave exposed in (element.DefaultState?.Variables ?? new List<VariableSave>())
-            .Where(v => v.SourceObject == name && !string.IsNullOrEmpty(v.ExposedAsName))
-            .ToList())
-        {
-            removed.AddRange(_lostVariableRemover.Remove(element, exposed.Name, exposed.ExposedAsName!, owners.Contains));
-        }
-        return removed;
-    }
 
     /// <inheritdoc/>
     public void RemoveReferencesToInstance(InstanceSave instance, ElementSave element) =>
