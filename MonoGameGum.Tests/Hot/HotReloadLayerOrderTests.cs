@@ -1,3 +1,4 @@
+using Gum.DataTypes;
 using Gum.Managers;
 using Gum.Wireframe;
 using GumRuntime;
@@ -121,6 +122,34 @@ public class HotReloadLayerOrderTests : BaseTestClass
 
         reloaded["One.X"].ShouldBe("99");
         reloaded["One.Height"].ShouldBe("11");
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("Card")]
+    public void InstanceAddedOrRetyped_InTheSaveThatPicksAStateUnderItsValues_MatchesARestart(string? oldType)
+    {
+        string[] project =
+        {
+            "Icon/Big Height=44", "CardDerived One.StyleState=Small", "CardDerived One.Height=5",
+        };
+
+        (Dictionary<string, string> reloaded, Dictionary<string, string> restarted) = LayerOrderProject.Reload(
+            project, project.Append("Icon StyleState=Big").ToArray(), changeFirst: first =>
+            {
+                InstanceSave card = first.Screens[0].GetInstance("Card1")!;
+                if (oldType == null)
+                {
+                    first.Screens[0].Instances.Remove(card);
+                }
+                else
+                {
+                    card.BaseType = oldType;
+                }
+            });
+
+        restarted["One.Height"].ShouldBe("5");
+        reloaded.ShouldBe(restarted);
     }
 
     private static string HeightAfter(IEnumerable<string> before, IEnumerable<string> after)

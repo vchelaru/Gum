@@ -26,12 +26,13 @@ internal static class LayerOrderProject
     /// <summary>
     /// Builds a tree from the first project and reloads it with the second. Values are written as
     /// "Element/State Variable=value", without the state for a default state. <paramref name="code"/> is what the game does
-    /// to the Card before the reload.
+    /// to the Card before the reload, and <paramref name="changeFirst"/> changes the first project before it is loaded.
     /// </summary>
     public static (Dictionary<string, string> Reloaded, Dictionary<string, string> Restarted) Reload(
-        string[] before, string[] after, Action<GraphicalUiElement>? code = null)
+        string[] before, string[] after, Action<GraphicalUiElement>? code = null, Action<GumProjectSave>? changeFirst = null)
     {
         GumProjectSave running = Build(Parse(before));
+        changeFirst?.Invoke(running);
         GraphicalUiElement screen = Load(running);
         code?.Invoke(screen.GetGraphicalUiElementByName("Card1")!);
         GumHotReloadManager.ApplyDiff(new[] { screen }, Build(Parse(after)), SystemManagers.Default, running);

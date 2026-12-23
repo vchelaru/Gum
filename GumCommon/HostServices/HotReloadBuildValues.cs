@@ -442,7 +442,7 @@ internal sealed class HotReloadBuildValues
     /// <summary>
     /// Sets every variable whose value a build of the new project (this) and of the old one (<paramref name="before"/>)
     /// disagree on, or that the reload wrote (<paramref name="reloadWrites"/>) with another value than a build leaves.
-    /// Any other variable keeps its live value, such as one set in code.
+    /// Any other variable keeps its live value, such as one set in code. A visual the reload created has no old value to keep.
     /// </summary>
     public void CorrectAfterReload(HotReloadBuildValues before, Dictionary<GraphicalUiElement, Dictionary<string, object?>> reloadWrites)
     {
@@ -464,7 +464,7 @@ internal sealed class HotReloadBuildValues
                 {
                     isWritten = writes.TryGetValue(name, out lastWritten);
                 }
-                bool isChanged = old != null && !GumHotReloadManager.ValuesMatch(GetValue(old, name), value);
+                bool isChanged = old == null || !GumHotReloadManager.ValuesMatch(GetValue(old, name), value);
                 bool isWrong = isWritten ? !GumHotReloadManager.ValuesMatch(lastWritten, value) : isChanged;
                 if (visual.FromCodePicks != null && visual.FromCodePicks.TryGetValue(name, out VariableSave? fromCode))
                 {
