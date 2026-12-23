@@ -69,7 +69,7 @@ public class MainInheritancePlugin : CorePriorityPlugin
             }
             else
             {
-                _inheritanceLogic.HandleElementBaseType(container);
+                _inheritanceLogic.HandleElementBaseType(container, oldValue as string);
                 _variableReferenceLogic.ReapplySiblingDependentReferences(container);
             }
         }

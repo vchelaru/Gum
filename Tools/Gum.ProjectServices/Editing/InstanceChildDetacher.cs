@@ -15,18 +15,26 @@ public interface IInstanceChildDetacher
     /// instance has no parent. A child parented to a named object inside the instance loses its parent.
     /// </summary>
     void DetachChildren(InstanceSave instance, ElementSave element);
+
+    /// <summary>
+    /// As <see cref="DetachChildren(InstanceSave, ElementSave)"/>, onto <paramref name="newParent"/>; null or empty is
+    /// the element.
+    /// </summary>
+    void DetachChildren(string instanceName, string? newParent, ElementSave element);
 }
 
 /// <inheritdoc/>
 public class InstanceChildDetacher : IInstanceChildDetacher
 {
     /// <inheritdoc/>
-    public void DetachChildren(InstanceSave instance, ElementSave element)
-    {
-        string? grandparentValue = element.DefaultState?.Variables
+    public void DetachChildren(InstanceSave instance, ElementSave element) =>
+        DetachChildren(instance.Name, element.DefaultState?.Variables
             .FirstOrDefault(v => v.SourceObject == instance.Name && v.GetRootName() == "Parent")
-            ?.Value as string;
+            ?.Value as string, element);
 
+    /// <inheritdoc/>
+    public void DetachChildren(string instanceName, string? newParent, ElementSave element)
+    {
         foreach (StateSave state in element.AllStates)
         {
             for (int i = state.Variables.Count - 1; i > -1; i--)
@@ -37,19 +45,19 @@ public class InstanceChildDetacher : IInstanceChildDetacher
                     continue;
                 }
 
-                if (valueAsString == instance.Name)
+                if (valueAsString == instanceName)
                 {
                     // In a loop of Parents the instance's own parent can be the child itself.
-                    if (grandparentValue == null || grandparentValue.Split('.')[0] == variable.SourceObject)
+                    if (string.IsNullOrEmpty(newParent) || newParent!.Split('.')[0] == variable.SourceObject)
                     {
                         state.Variables.RemoveAt(i);
                     }
                     else
                     {
-                        variable.Value = grandparentValue;
+                        variable.Value = newParent;
                     }
                 }
-                else if (valueAsString.StartsWith(instance.Name + "."))
+                else if (valueAsString.StartsWith(instanceName + "."))
                 {
                     // A named object inside the removed instance does not exist under the grandparent.
                     state.Variables.RemoveAt(i);

@@ -268,6 +268,10 @@ public class MovedInstanceReferenceDropLogic : IMovedInstanceReferenceDropLogic
                             $"{sourceElement.Name} ({state.Name}): {variable.Name} = {variable.Value}");
                     }
                 }
+                else if (isDefault && variable.GetRootName() == "Parent" && variable.Value as string == name)
+                {
+                    // A child: it moves too, or a base defines it and removing its parent moves it up one level.
+                }
                 else if (!insideNames.Contains(variable.SourceObject ?? "") &&
                     InstanceNamingVariableRootNames.Contains(variable.GetRootName()) &&
                     variable.Value is string value && (value == name || value.StartsWith(name + ".", StringComparison.Ordinal)))

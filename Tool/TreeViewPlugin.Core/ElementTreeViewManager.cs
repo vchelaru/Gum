@@ -1639,9 +1639,47 @@ public partial class ElementTreeViewManager : IRecipient<ThemeChangedMessage>, I
         if(foundNode != null)
         {
             RecordSelection();
+            HashSet<(string, string)> parentsBefore = InstanceParents(foundNode);
             RefreshUi(foundNode);
+            // An inheriting element's instances take the Parent their base sets, so its nodes move with the base's.
+            if (instanceContainer is ElementSave element && !parentsBefore.SetEquals(InstanceParents(foundNode)))
+            {
+                HashSet<ElementSave> inheriting = ObjectFinder.Self.GetElementsInheritingFrom(element).ToHashSet();
+                foreach (GumTreeNode inheritingNode in ElementNodes().Where(node => inheriting.Contains((ElementSave)node.Tag!)).ToList())
+                {
+                    RefreshInstanceNodes(inheritingNode, (ElementSave)inheritingNode.Tag!);
+                }
+            }
             SelectRecordedSelection();
         }
+    }
+
+    // Every component and screen node, in one walk: searching for each node would walk the tree once per element.
+    private IEnumerable<GumTreeNode> ElementNodes()
+    {
+        IEnumerable<GumTreeNode> Walk(GumTreeNode? node) => node == null ? Enumerable.Empty<GumTreeNode>()
+            : node.Tag is ElementSave ? new[] { node }
+            : node.Nodes.SelectMany(Walk);
+        return Walk((GumTreeNode?)mComponentsTreeNode).Concat(Walk((GumTreeNode?)mScreensTreeNode));
+    }
+
+    // Each instance shown under another instance, with that instance.
+    private static HashSet<(string, string)> InstanceParents(GumTreeNode elementNode)
+    {
+        HashSet<(string, string)> parents = new HashSet<(string, string)>();
+        void Add(GumTreeNode parent)
+        {
+            foreach (GumTreeNode child in parent.Nodes)
+            {
+                if (parent != elementNode)
+                {
+                    parents.Add((child.Text, parent.Text));
+                }
+                Add(child);
+            }
+        }
+        Add(elementNode);
+        return parents;
     }
 
     /// <summary>
@@ -1751,9 +1789,6 @@ public partial class ElementTreeViewManager : IRecipient<ThemeChangedMessage>, I
         {
             throw new ArgumentException("ElementSave cannot have a null name");
         }
-        List<InstanceSave> expandedInstances = new List<InstanceSave>();
-        List<InstanceSave> allInstances = elementSave.Instances;
-
         if(elementSave is ScreenSave || elementSave is ComponentSave)
         {
 
@@ -1781,17 +1816,6 @@ public partial class ElementTreeViewManager : IRecipient<ThemeChangedMessage>, I
             }
         }
 
-        foreach (InstanceSave instance in allInstances)
-        {
-            // use name because an undo can change references. Same with reloads if were called there
-            var treeNode = GetInstanceTreeNodeByName(instance.Name, node);
-
-            if (treeNode?.Nodes.Count > 0 && treeNode?.IsExpanded == true)
-            {
-                expandedInstances.Add(instance);
-            }
-        }
-
         var nodeText = FileManager.RemovePath(elementSave.Name);
         if(nodeText != node.Text)
         {
@@ -1801,6 +1825,25 @@ public partial class ElementTreeViewManager : IRecipient<ThemeChangedMessage>, I
             if(hadTextBefore && node.Parent != null)
             {
                 ((ITreeNodeMutable)node.Parent).SortByName();
+            }
+        }
+
+        RefreshInstanceNodes(node, elementSave);
+    }
+
+    private void RefreshInstanceNodes(GumTreeNode node, ElementSave elementSave)
+    {
+        List<InstanceSave> expandedInstances = new List<InstanceSave>();
+        List<InstanceSave> allInstances = elementSave.Instances;
+
+        foreach (InstanceSave instance in allInstances)
+        {
+            // use name because an undo can change references. Same with reloads if were called there
+            var treeNode = GetInstanceTreeNodeByName(instance.Name, node);
+
+            if (treeNode?.Nodes.Count > 0 && treeNode?.IsExpanded == true)
+            {
+                expandedInstances.Add(instance);
             }
         }
 
@@ -1819,14 +1862,21 @@ public partial class ElementTreeViewManager : IRecipient<ThemeChangedMessage>, I
             }
         }
 
+        // All of them before any is placed: an instance can come before its parent in the list.
+        Dictionary<InstanceSave, GumTreeNode> nodesByInstance = new Dictionary<InstanceSave, GumTreeNode>();
+        foreach (InstanceSave instance in allInstances)
+        {
+            nodesByInstance[instance] = GetTreeNodeFor(instance, node)
+                ?? (GumTreeNode)AddTreeNodeForInstance(instance, node, tolerateMissingTypes: false);
+        }
+
         // Built on first use: per sibling group, GetSiblingsIncludingThis read every instance's Parent again.
         InstanceSiblingGroups? siblingGroups = null;
         List<(GumTreeNode Node, int Index)> desiredPlaces = new List<(GumTreeNode, int)>();
 
         foreach (InstanceSave instance in allInstances)
         {
-            GumTreeNode nodeForInstance = GetTreeNodeFor(instance, node)
-                ?? (GumTreeNode)AddTreeNodeForInstance(instance, node, tolerateMissingTypes:false);
+            GumTreeNode nodeForInstance = nodesByInstance[instance];
 
             if(instance.DefinedByBase)
             {
@@ -1868,7 +1918,7 @@ public partial class ElementTreeViewManager : IRecipient<ThemeChangedMessage>, I
 
                 if(instanceParent != null)
                 {
-                    desiredParentNode = GetTreeNodeFor(instanceParent, node);
+                    desiredParentNode = nodesByInstance[instanceParent];
                 }
             }
             // A saved project can hold Parents that form a loop. One instance of the loop stays directly under the

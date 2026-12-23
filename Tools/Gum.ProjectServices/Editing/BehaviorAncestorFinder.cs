@@ -3,6 +3,7 @@ using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.ProjectServices;
+using GumRuntime;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -29,8 +30,40 @@ internal sealed class BehaviorAncestorFinder
     // No item has this index, and SelectedIndex gives -1 a meaning of its own.
     private const string NoItemIndex = "(-2147483647)";
 
-    // The part of a tab control whose children the Forms TabControl takes as its tabs.
-    private const string TabStripName = "InnerPanelInstance";
+    // Group 1: a string literal, left untouched. Otherwise a read of the tab control's index.
+    private static readonly Regex TabControlIndex = new Regex(@"(""(?:[^""\\]|\\.)*"")|@?FindAncestor\s*<\s*"
+        + StandardFormsBehaviorNames.TabControlBehaviorName + @"\s*>\s*\(\s*\)\s*\.\s*" + StoredTabIndex.VariableName + @"\b");
+
+    /// <summary>
+    /// <paramref name="right"/> with the tab control's <c>SelectedIndex</c> replaced by the index a game shows when the
+    /// stored one has no tab (<see cref="StoredTabIndex"/>).
+    /// </summary>
+    /// <param name="right">The right side of the line.</param>
+    /// <param name="instance">The instance the line is on.</param>
+    /// <param name="stateSave">The state the line reads.</param>
+    /// <param name="found">Keeps the result per tab control for the other lines of one pass; null to keep none.</param>
+    /// <returns>Null when the line reads no such index.</returns>
+    public string? ReplaceTabIndexWithoutTab(string right, InstanceSave instance, StateSave stateSave, Dictionary<string, int?>? found = null)
+    {
+        if (!TabControlIndex.Matches(right).Cast<Match>().Any(match => !match.Groups[1].Success) ||
+            (instance.ParentContainer ?? stateSave.ParentContainer) is not { } container ||
+            FindAncestorWithBehavior(instance, stateSave, StandardFormsBehaviorNames.TabControlBehaviorName) is not { } tabControl)
+        {
+            return null;
+        }
+        string name = tabControl.Instance.Name;
+        int? shown = null;
+        if (found?.TryGetValue(name, out shown) != true)
+        {
+            shown = StoredTabIndex.FindReplacement(InstancePlaces.GetChainBaseFirst(container), name, stateSave);
+            found?.Add(name, shown);
+        }
+        if (shown is not { } index)
+        {
+            return null;
+        }
+        return TabControlIndex.Replace(right, match => match.Groups[1].Success ? match.Value : $"({index})");
+    }
 
     /// <summary>
     /// <paramref name="right"/>, which <see cref="Resolve"/> gives a value, with <c>Index</c> replaced by one no item has
@@ -90,8 +123,8 @@ internal sealed class BehaviorAncestorFinder
             return ObjectFinder.Self.GetBaseElements(ancestorElement).Prepend(ancestorElement).Any(item => item.Instances.Count > 0);
         }
         // A page has the same line as a tab, and its place is the other slot.
-        return slot != TabStripName &&
-            FormsBehaviorChain.FindInstanceInElementOrBase(ancestorElement, TabStripName) != null &&
+        return slot != StoredTabIndex.TabStripName &&
+            FormsBehaviorChain.FindInstanceInElementOrBase(ancestorElement, StoredTabIndex.TabStripName) != null &&
             ObjectFinder.Self.GetElementSave(instance.BaseType) is { } element &&
             FormsBehaviorChain.GetBehaviors(element).Any(behavior => behavior.Name == StandardFormsBehaviorNames.TabItemBehaviorName);
     }

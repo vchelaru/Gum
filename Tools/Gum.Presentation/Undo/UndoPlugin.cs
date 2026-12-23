@@ -30,6 +30,7 @@ public class UndoPlugin : CorePriorityPlugin
         this.BehaviorSelected += _ => _undoManager.RecordState();
 
         this.ProjectLoad += _undoManager.HandleProjectLoaded;
+        this.ElementReloaded += _undoManager.HandleElementReloaded;
         this.InstanceAdd += (_, _) => _undoManager.RecordUndo();
         this.InstanceDelete += (_, _) => _undoManager.RecordUndo();
         this.InstancesDelete += (_, _) => _undoManager.RecordUndo();
