@@ -10,6 +10,7 @@ using Gum.Logic.FileWatch;
 using Gum.Managers;
 using Gum.Plugins.InternalPlugins.DesignTokens;
 using Gum.ProjectServices;
+using Gum.ProjectServices.Editing;
 using Gum.Services.Dialogs;
 using AmberIndex;
 using ToolsUtilities;
@@ -116,7 +117,7 @@ public record DesignTokenRow(string LeftSide, IReadOnlyCollection<string> Types,
 
     internal IEnumerable<DesignTokenRow> All => Others.Prepend(this);
 
-    internal string ListName => Instance == null ? "VariableReferences" : Instance.Name + ".VariableReferences";
+    internal string ListName => OwnReferenceLines.GetListName(Instance);
 }
 
 /// <summary>One entry of the token picker menu. A separator has no header; a heading has no action.</summary>
@@ -623,7 +624,7 @@ public class DesignTokenPicker : IDesignTokenPicker
             list = new VariableListSave<string> { Name = row.ListName, Type = "string" };
             row.State.VariableLists.Add(list);
         }
-        before = new List<string>(list.Value);
+        before = OwnReferenceLines.Get(row.State, row.Instance);
         return list;
     }
 

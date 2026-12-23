@@ -89,6 +89,95 @@ public class VariableRowScenarioTests
         grid.ComboText("LooksState").ShouldBe("Small");
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PickingAStateOfAGrandparentsCategory_ListsItsStates_AndSavesThePick(bool onInstance)
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave toggle = grid.Project.AddComponent("Toggle");
+        StateSaveCategory looks = grid.Project.AddCategory(toggle, "Looks");
+        grid.Project.AddState(toggle, looks, "Big");
+        grid.Project.AddState(toggle, looks, "Small");
+        grid.Project.AddComponent("IconToggle", "Toggle");
+        ComponentSave leaf = grid.Project.AddComponent("LeafToggle", "IconToggle");
+        ScreenSave menu = grid.Project.AddScreen("Menu");
+        InstanceSave leafInstance = grid.Project.AddInstance(menu, "Leaf", "LeafToggle");
+        ElementSave owner = onInstance ? menu : leaf;
+        if (onInstance)
+        {
+            grid.Select(leafInstance);
+        }
+        else
+        {
+            grid.Select(leaf);
+        }
+
+        List<string?> listed = grid.Combo("LooksState").Items.Select(item => item?.ToString()).ToList();
+        listed.ShouldContain("Big");
+        listed.ShouldContain("Small");
+        grid.PickComboItem("LooksState", "Small");
+
+        string stored = onInstance ? "Leaf.LooksState" : "LooksState";
+        grid.ComboText("LooksState").ShouldBe("Small");
+        VariableGridHarness.StoredValue(owner, stored).ShouldBe("Small");
+        StateSave saved = onInstance ? grid.ReadSaved(menu).DefaultState! : grid.ReadSaved(leaf).DefaultState!;
+        saved.GetValue(stored).ShouldBe("Small");
+    }
+
+    // The Forms template's components store a State variable in their Default state.
+    [AvaloniaFact]
+    public void StoredRootState_HasNoRow_AndSelectingItWritesNothing()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave toggle = grid.Project.AddComponent("Toggle");
+        StateSaveCategory looks = grid.Project.AddCategory(toggle, "Looks");
+        grid.Project.AddState(toggle, looks, "Big");
+        toggle.DefaultState!.SetValue("State", "Default", "State");
+        int historyBefore = grid.UndoManager.History.Actions.Count;
+
+        grid.Select(toggle);
+
+        grid.ShownMemberNames().ShouldContain("LooksState");
+        grid.ShownMemberNames().ShouldNotContain("State");
+        VariableGridHarness.StoredValue(toggle, "State").ShouldBe("Default");
+        VariableGridHarness.StoredValue(toggle, "LooksState").ShouldBeNull();
+        grid.UndoManager.History.Actions.Count.ShouldBe(historyBefore);
+    }
+
+    [AvaloniaFact]
+    public void PickingAnInstancesCategoryState_InACategoryState_FillsTheSiblings_AndOneUndoRemovesBoth()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave icon = grid.Project.AddComponent("Icon");
+        StateSaveCategory color = grid.Project.AddCategory(icon, "Color");
+        grid.Project.AddState(icon, color, "Black");
+        grid.Project.AddState(icon, color, "White");
+        grid.Project.AddState(icon, color, "Gray");
+        icon.DefaultState!.SetValue("ColorState", "White", "Color");
+        ComponentSave button = grid.Project.AddComponent("Button");
+        InstanceSave iconInstance = grid.Project.AddInstance(button, "IconInstance", "Icon");
+        StateSaveCategory look = grid.Project.AddCategory(button, "Look");
+        grid.Project.AddState(button, look, "Enabled");
+        StateSave disabled = grid.Project.AddState(button, look, "Disabled");
+        grid.Select(button);
+        grid.Select(disabled);
+        grid.Select(iconInstance);
+
+        grid.PickComboItem("ColorState", "Gray");
+
+        StoredInLook().ShouldBe(new object?[] { "White", "Gray" });
+        VariableGridHarness.StoredValue(button, "IconInstance.ColorState").ShouldBeNull();
+
+        grid.Undo();
+
+        StoredInLook().ShouldBe(new object?[] { null, null });
+
+        // Undo replaces the element's states, so they are read from the selected element.
+        object?[] StoredInLook() => grid.SelectedState.SelectedElement!.Categories.Single().States
+            .Select(state => state.GetVariableSave("IconInstance.ColorState")?.Value).ToArray();
+    }
+
     [AvaloniaFact]
     public void StateCombo_ShowsAStateNameTheCategoryNoLongerHas_WithoutWritingIt_AndPickingAnotherCommitsIt()
     {

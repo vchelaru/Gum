@@ -1,5 +1,6 @@
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.ProjectServices.Tests.Editing;
 using Shouldly;
 
 namespace Gum.ProjectServices.Tests;
@@ -86,6 +87,38 @@ public class HeadlessMissingReferenceTests : BaseTestClass
         HeadlessErrorChecker sut = new HeadlessErrorChecker(new DefaultTypeResolver());
 
         sut.GetErrorsFor(screen, Project).ShouldNotContain(e => e.Code == "GUM0027");
+    }
+
+    // The Icon step is found through Middle's base. SliceId is a variable Sprite does not declare.
+    [Theory]
+    [InlineData("", null)]
+    [InlineData("Image", "but \"Entry.Item1.Icon\"'s type (\"IconType\") has no instance named \"Image\"")]
+    [InlineData("Icon", "but \"Entry.Item1\"'s type (\"Middle\") has no instance named \"Icon\"")]
+    public void GetErrorsFor_VariablesFourInstancesDeep_ShouldReportTheDeepestMissingStepOnce(string missingInstance, string? expectedInMessage)
+    {
+        ComponentSave iconType = EditingTestProject.AddComponent(Project, "IconType");
+        EditingTestProject.AddInstance(iconType, missingInstance == "Image" ? "Picture" : "Image", "Sprite");
+        ComponentSave middleBase = EditingTestProject.AddComponent(Project, "MiddleBase");
+        if (missingInstance != "Icon")
+        {
+            EditingTestProject.AddInstance(middleBase, "Icon", "IconType");
+        }
+        EditingTestProject.AddComponent(Project, "Middle", "MiddleBase");
+        EditingTestProject.AddInstance(EditingTestProject.AddComponent(Project, "Outer"), "Item1", "Middle");
+        ScreenSave screen = EditingTestProject.AddScreen(Project, "MyScreen");
+        EditingTestProject.AddInstance(screen, "Entry", "Outer");
+        screen.DefaultState!.SetValue("Entry.Item1.Icon.Image.SourceFile", "a.png", "string");
+        screen.DefaultState!.SetValue("Entry.Item1.Icon.Image.SliceId", 182, "int");
+        HeadlessErrorChecker sut = new HeadlessErrorChecker(new DefaultTypeResolver()) { ReportsLeftoverInstanceVariables = true };
+
+        IReadOnlyList<ErrorResult> errors = sut.GetErrorsFor(screen, Project);
+
+        errors.Select(error => error.Code).ShouldBe(expectedInMessage == null ? Array.Empty<string>() : new[] { "GUM0027" },
+            string.Join(" | ", errors.Select(error => error.Message)));
+        if (expectedInMessage != null)
+        {
+            errors[0].Message.ShouldContain(expectedInMessage);
+        }
     }
 
     // The type of an exposed variable is the type of what it exposes. After the category it exposes is renamed, the
