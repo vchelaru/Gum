@@ -32,14 +32,18 @@ public class DirectCodeFileWriter : ICodeFileWriter
     /// <inheritdoc/>
     public bool TryWrite(string filePath, string contents)
     {
+        string text = GeneratedCodeText.ToCrLf(contents);
         try
         {
-            string? directory = System.IO.Path.GetDirectoryName(filePath);
-            if (!string.IsNullOrEmpty(directory))
+            Attempt(filePath, () =>
             {
-                System.IO.Directory.CreateDirectory(directory);
-            }
-            System.IO.File.WriteAllText(filePath, GeneratedCodeText.ToCrLf(contents));
+                string? directory = System.IO.Path.GetDirectoryName(filePath);
+                if (!string.IsNullOrEmpty(directory))
+                {
+                    System.IO.Directory.CreateDirectory(directory);
+                }
+                System.IO.File.WriteAllText(filePath, text);
+            });
             return true;
         }
         catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException)
@@ -48,4 +52,7 @@ public class DirectCodeFileWriter : ICodeFileWriter
             return false;
         }
     }
+
+    /// <summary>Runs <paramref name="write"/>, which throws when the file cannot be written.</summary>
+    protected virtual void Attempt(string filePath, Action write) => write();
 }

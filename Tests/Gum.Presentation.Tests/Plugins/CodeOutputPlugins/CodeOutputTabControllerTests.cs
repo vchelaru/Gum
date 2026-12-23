@@ -53,8 +53,8 @@ public class CodeOutputTabControllerTests : BaseTestClass
     private readonly Mock<IDialogService> _headerDialog = new();
     private readonly CodeGenerationNameVerifier _codeGenNameVerifier;
     private readonly FixedProjectDirectoryProvider _directoryProvider;
-    // Every code file write goes through the retry service, so this counts generations.
-    private int _fileWrites;
+    // Each generated file that was written prints one line.
+    private int _generatedFileWrites;
 
     public CodeOutputTabControllerTests()
     {
@@ -82,14 +82,14 @@ public class CodeOutputTabControllerTests : BaseTestClass
         Mock<IRetryService> retryService = new();
         retryService
             .Setup(r => r.TryMultipleTimes(It.IsAny<Action>(), It.IsAny<int>()))
-            .Callback<Action, int>((action, _) =>
-            {
-                _fileWrites++;
-                action();
-            });
+            .Callback<Action, int>((action, _) => action());
+        Mock<IGuiCommands> guiCommands = new();
+        guiCommands
+            .Setup(g => g.PrintOutput(It.Is<string>(message => message.StartsWith("Generated code to"))))
+            .Callback(() => _generatedFileWrites++);
 
         _codeGenerationService = new CodeGenerationService(
-            Mock.Of<IGuiCommands>(),
+            guiCommands.Object,
             _codeGenerator,
             Mock.Of<IDialogService>(),
             customCodeGenerator,
@@ -983,13 +983,13 @@ public class CodeOutputTabControllerTests : BaseTestClass
         CodeOutputTabController controller = GenerateWidget(widget, settings, GenerationBehavior.GenerateAutomaticallyOnPropertyChange, savedNamespace: "");
         List<CustomCodeHeadersChangedMessage> sent = new();
         _messenger.Register<CustomCodeHeadersChangedMessage>(this, (_, message) => sent.Add(message));
-        int writesBefore = _fileWrites;
+        int writesBefore = _generatedFileWrites;
 
         settings.RootNamespace = "OtherGame";
         controller.HandleCodeOutputPropertyChanged(settings);
 
         sent.ShouldBeEmpty();
-        _fileWrites.ShouldBe(writesBefore);
+        _generatedFileWrites.ShouldBe(writesBefore);
     }
 
     // The update prompt regenerates the element whose custom file it rewrote, so the referencing pass skips it.
@@ -999,12 +999,12 @@ public class CodeOutputTabControllerTests : BaseTestClass
         (ComponentSave widget, _, _, CodeOutputProjectSettings settings) = SetUpDebugOnlyProject(hostAuto: true, widgetAuto: true);
         CodeOutputTabController controller = GenerateWidget(widget, settings, GenerationBehavior.GenerateAutomaticallyOnPropertyChange, savedNamespace: "");
         RouteHeaderUpdates(MessageDialogResult.Affirmative);
-        int writesBefore = _fileWrites;
+        int writesBefore = _generatedFileWrites;
 
         EditNamespace(controller, settings, "UI");
 
         // Widget (by the prompt) and Host (by the referencing pass).
-        (_fileWrites - writesBefore).ShouldBe(2);
+        (_generatedFileWrites - writesBefore).ShouldBe(2);
         File.ReadAllText(GeneratedFile("Components", "Widget")).ShouldContain("namespace UI");
         File.ReadAllText(GeneratedFile("Screens", "Host")).ShouldContain("using UI;");
     }
@@ -1016,11 +1016,11 @@ public class CodeOutputTabControllerTests : BaseTestClass
         (ComponentSave widget, _, _, CodeOutputProjectSettings settings) = SetUpDebugOnlyProject(hostAuto: true, widgetAuto: true);
         CodeOutputTabController controller = GenerateWidget(widget, settings, GenerationBehavior.GenerateAutomaticallyOnPropertyChange, savedNamespace: "");
         RouteHeaderUpdates(MessageDialogResult.Negative);
-        int writesBefore = _fileWrites;
+        int writesBefore = _generatedFileWrites;
 
         EditNamespace(controller, settings, "UI");
 
-        (_fileWrites - writesBefore).ShouldBe(2);
+        (_generatedFileWrites - writesBefore).ShouldBe(2);
         File.ReadAllText(GeneratedFile("Components", "Widget")).ShouldContain("namespace UI");
     }
 }

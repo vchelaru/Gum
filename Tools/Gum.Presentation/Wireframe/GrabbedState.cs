@@ -260,6 +260,9 @@ public class GrabbedState
     public bool RemoveVariablesAddedWithoutChange(StateSave selectedStateSave, StateSaveCategory? category) =>
         _startState?.RemoveVariablesAddedWithoutChange(selectedStateSave, category) == true;
 
+    /// <summary>Puts back what the states the gesture writes to held at the last push.</summary>
+    public void RestoreStates() => _startState?.Restore();
+
     private void RecordInitialPositions(StateSave selectedStateSave)
     {
         using IDisposable unsnapped = _wireframeObjectManager.LayoutWithoutSnapping();

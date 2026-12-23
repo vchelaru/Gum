@@ -42,4 +42,5 @@ public enum GumKey
     OemQuestion = 0xBF,
 
     Space = 0x20,
+    Escape = 0x1B,
 }

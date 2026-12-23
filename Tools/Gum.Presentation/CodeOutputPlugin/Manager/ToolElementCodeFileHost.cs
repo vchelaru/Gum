@@ -1,11 +1,8 @@
 using Gum.Commands;
 using Gum.DataTypes;
 using Gum.ProjectServices.CodeGeneration;
-using Gum.Services;
 using Gum.Services.Dialogs;
-using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using ToolsUtilities;
 
@@ -20,23 +17,23 @@ internal class ToolElementCodeFileHost : IElementCodeFileHost
     private readonly CodeGenerator _codeGenerator;
     private readonly IGuiCommands _guiCommands;
     private readonly IDialogService _dialogService;
-    private readonly IRetryService _retryService;
+    private readonly ICodeFileWriter _fileWriter;
     private readonly GeneratedFolderEditorConfig _editorConfig;
     private readonly bool _showPopups;
 
     public ToolElementCodeFileHost(CodeGenerator codeGenerator, IGuiCommands guiCommands, IDialogService dialogService,
-        IRetryService retryService, GeneratedFolderEditorConfig editorConfig, bool showPopups)
+        ICodeFileWriter fileWriter, GeneratedFolderEditorConfig editorConfig, bool showPopups)
     {
         _codeGenerator = codeGenerator;
         _guiCommands = guiCommands;
         _dialogService = dialogService;
-        _retryService = retryService;
+        _fileWriter = fileWriter;
         _editorConfig = editorConfig;
         _showPopups = showPopups;
     }
 
     public IElementCodeFileHost MissingElementHost => _showPopups
-        ? new ToolElementCodeFileHost(_codeGenerator, _guiCommands, _dialogService, _retryService, _editorConfig, showPopups: false)
+        ? new ToolElementCodeFileHost(_codeGenerator, _guiCommands, _dialogService, _fileWriter, _editorConfig, showPopups: false)
         : this;
 
     // Silent without popups.
@@ -79,39 +76,14 @@ internal class ToolElementCodeFileHost : IElementCodeFileHost
         return _dialogService.ShowYesNoMessage(message, "Generate missing files?");
     }
 
-    // Only a folder that cannot be created is reported here; a failed file write reaches the caller.
-    public bool TryWriteGeneratedFile(FilePath file, string contents)
-    {
-        FilePath? directory = file.GetDirectoryContainingThis();
-        if (directory != null && !Directory.Exists(directory.FullPath))
-        {
-            try
-            {
-                _retryService.TryMultipleTimes(() => Directory.CreateDirectory(directory.FullPath));
-            }
-            catch (Exception e)
-            {
-                _guiCommands.PrintOutput($"Error creating directory \"{directory}\":\n{e.Message}");
-                return false;
-            }
-        }
-
-        _retryService.TryMultipleTimes(() => File.WriteAllText(file.FullPath, contents));
-        return true;
-    }
+    public bool TryWriteGeneratedFile(FilePath file, string contents) => TryWrite(file, contents);
 
     // The tool reports after the custom file and the folder's .editorconfig are written, in OnCompleted.
     public void OnGeneratedFileReady(FilePath file, bool wasUnchanged)
     {
     }
 
-    // Not retried; a failure reaches the caller.
-    public bool TryWriteCustomFile(FilePath file, string contents)
-    {
-        Directory.CreateDirectory(FileManager.GetDirectory(file.FullPath));
-        File.WriteAllText(file.FullPath, GeneratedCodeText.ToCrLf(contents));
-        return true;
-    }
+    public bool TryWriteCustomFile(FilePath file, string contents) => TryWrite(file, contents);
 
     public void OnCompleted(FilePath generatedFile, bool wasUnchanged, CodeOutputProjectSettings projectSettings)
     {
@@ -122,6 +94,20 @@ internal class ToolElementCodeFileHost : IElementCodeFileHost
         {
             Report($"Generated code to \"{FileManager.RemovePath(generatedFile.FullPath)}\"");
         }
+    }
+
+    // The writer prints the reason to the Output tab; a click also gets an answer.
+    private bool TryWrite(FilePath file, string contents)
+    {
+        if (_fileWriter.TryWrite(file.FullPath, contents))
+        {
+            return true;
+        }
+        if (_showPopups)
+        {
+            _dialogService.ShowMessage($"Could not write \"{file.FullPath}\". The Output tab says why.");
+        }
+        return false;
     }
 
     private void Report(string message)

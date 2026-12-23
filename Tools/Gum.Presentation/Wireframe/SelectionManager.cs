@@ -1043,6 +1043,34 @@ public class SelectionManager : ISelectionManager
         editor.FinishActiveHandler();
     }
 
+    /// <summary>
+    /// Ends the drag or marquee in progress as if it had not started: what was dragged goes back to where it was and a
+    /// marquee selects nothing. The rest of the press does nothing. Returns false when neither is in progress.
+    /// </summary>
+    public bool TryCancelDrag()
+    {
+        if (WireframeEditor is { IsAnyHandlerActive: true } editor)
+        {
+            bool didChange = editor.HasDragChanges;
+            _undoManager.DropOpenGesture("canceled");
+            if (didChange)
+            {
+                editor.RestoreStatesAtPush();
+                _wireframeObjectManager.RefreshAll(forceLayout: true);
+                _guiCommands.RefreshStateTreeView();
+                _guiCommands.RefreshVariables(force: true);
+            }
+            return true;
+        }
+        if (_rectangleSelector?.IsActive == true)
+        {
+            _isPressUsedUp = true;
+            _rectangleSelector.Cancel();
+            return true;
+        }
+        return false;
+    }
+
     private void DropDrag(WireframeEditor editor)
     {
         editor.ForgetDragChanges();

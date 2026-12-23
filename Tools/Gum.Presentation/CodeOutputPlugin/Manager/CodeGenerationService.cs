@@ -31,12 +31,13 @@ public class CodeGenerationService
         // The batch loop, the fallback file and the per-element step are the ones gumcli uses; the tool only
         // supplies its popups, Output tab messages and retried writes.
         ICodeGenLogger logger = new GuiCommandsCodeGenLogger(guiCommands);
+        ICodeFileWriter fileWriter = new RetryingCodeFileWriter(retryService, logger);
         _headlessCodeGenerationService = new HeadlessCodeGenerationService(
             codeGenerator, customCodeGenerator, fileLocationsService, elementSettingsManager,
-            logger, new RetryingCodeFileWriter(retryService, logger));
+            logger, fileWriter);
         _elementFileGenerator = new ElementCodeFileGenerator(codeGenerator, customCodeGenerator, fileLocationsService, elementSettingsManager);
-        _popupHost = new ToolElementCodeFileHost(codeGenerator, guiCommands, dialogService, retryService, EditorConfig, showPopups: true);
-        _quietHost = new ToolElementCodeFileHost(codeGenerator, guiCommands, dialogService, retryService, EditorConfig, showPopups: false);
+        _popupHost = new ToolElementCodeFileHost(codeGenerator, guiCommands, dialogService, fileWriter, EditorConfig, showPopups: true);
+        _quietHost = new ToolElementCodeFileHost(codeGenerator, guiCommands, dialogService, fileWriter, EditorConfig, showPopups: false);
     }
 
     /// <summary>Writes and removes the generated folder's <c>.editorconfig</c>.</summary>

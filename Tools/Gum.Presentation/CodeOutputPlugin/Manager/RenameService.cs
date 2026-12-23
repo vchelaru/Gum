@@ -152,13 +152,9 @@ public class RenameService
         }
 
         // 3. Update the namespace and class name inside the custom code file
-        if (newCustomFileName?.Exists() == true)
+        if (newCustomFileName != null)
         {
-            string fileContents = FileManager.FromFileText(newCustomFileName.FullPath);
-
-            fileContents = UpdateHeadersInCustomCode(fileContents, element, elementSettings, codeOutputProjectSettings);
-
-            FileManager.SaveText(fileContents, newCustomFileName.FullPath);
+            UpdateCustomFileHeaders(newCustomFileName, element, elementSettings, codeOutputProjectSettings);
         }
 
         // 4. Regenerate everything referencing this
@@ -176,6 +172,69 @@ public class RenameService
         // Those set to generate manually are included: they would not compile with the old name.
         _codeGenerationService.GenerateCodeForElementAndDerived(element, thisElementOutputSettings, codeOutputProjectSettings,
             showPopups: false, checkForMissing: true, onlyAutomatic: false);
+    }
+
+    // A file that can't be updated is reported and left alone, so the elements' code still regenerates.
+    private void UpdateCustomFileHeaders(FilePath customFile, ElementSave element,
+        CodeOutputElementSettings? elementSettings, CodeOutputProjectSettings codeOutputProjectSettings)
+    {
+        if (!customFile.Exists())
+        {
+            return;
+        }
+
+        string edits = "";
+        try
+        {
+            string contents = FileManager.FromFileText(customFile.FullPath);
+            string updated = UpdateHeadersInCustomCode(contents, element, elementSettings, codeOutputProjectSettings);
+            if (updated != contents)
+            {
+                edits = DescribeHeaderEdits(contents, updated);
+                FileManager.SaveText(updated, customFile.FullPath);
+            }
+        }
+        catch (Exception e) when (FileOperationFailure.IsAccessFailure(e))
+        {
+            _dialogService.ShowMessage(
+                $"Could not update the namespace and class name in this custom code file:\n{customFile.FullPath}\n\n" +
+                "The file may be read-only, open in another program, or locked by source control. " +
+                $"Make it writable, then edit it by hand so it matches the generated code.{edits}\n\nDetails: {e.Message}",
+                $"Error updating code for \"{element}\"");
+        }
+    }
+
+    private static string DescribeHeaderEdits(string contents, string updated)
+    {
+        string edits = "";
+        string oldNamespace = NamespaceLine(contents);
+        string newNamespace = NamespaceLine(updated);
+        if (oldNamespace != newNamespace)
+        {
+            edits += oldNamespace.Length == 0 ? $"\nAdd \"{newNamespace}\"."
+                : newNamespace.Length == 0 ? $"\nRemove \"{oldNamespace}\"."
+                : $"\nChange \"{oldNamespace}\" to \"{newNamespace}\".";
+        }
+
+        string oldClass = ClassLine(contents);
+        string newClass = ClassLine(updated);
+        if (oldClass != newClass)
+        {
+            edits += $"\nChange \"{oldClass}\" to \"{newClass}\".";
+        }
+        return edits.Length == 0 ? "" : "\n" + edits;
+    }
+
+    private static string NamespaceLine(string contents)
+    {
+        string? name = CustomCodeNamespace.GetDeclaredNamespace(contents);
+        return string.IsNullOrEmpty(name) ? "" : "namespace " + name;
+    }
+
+    private static string ClassLine(string contents)
+    {
+        int start = CustomCodeNamespace.FindPartialClass(contents);
+        return start < 0 ? "" : contents.Substring(start).Split('\n')[0].TrimEnd();
     }
 
     /// <summary>
@@ -249,11 +308,7 @@ public class RenameService
                 }
                 else
                 {
-                    string fileContents = FileManager.FromFileText(newCustomFileName.FullPath);
-
-                    fileContents = UpdateHeadersInCustomCode(fileContents, element, elementSettings, codeOutputProjectSettings);
-
-                    FileManager.SaveText(fileContents, newCustomFileName.FullPath);
+                    UpdateCustomFileHeaders(newCustomFileName, element, elementSettings, codeOutputProjectSettings);
                 }
             }
             catch (FileOperationException e)

@@ -9,7 +9,9 @@ name: Project Sweep
 # it runs on every pull request that touches the code or data it exercises. The nightly run catches
 # what the path filter misses, such as a runner image that drops a font.
 on:
+  # Not for a stacked PR; see build-and-test.yaml.
   pull_request:
+    branches: [main, 'release/**']
     paths:
       - 'Tools/Gum.ProjectServices/**'
       - 'Tools/Gum.Cli/**'
