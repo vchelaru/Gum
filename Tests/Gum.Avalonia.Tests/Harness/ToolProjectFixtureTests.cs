@@ -1,6 +1,10 @@
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using Gum.Commands;
+using Gum.DataTypes;
+using Gum.DataTypes.Variables;
 using Gum.Managers;
+using Gum.Services.Dialogs;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 using ToolsUtilities;
@@ -9,6 +13,45 @@ namespace Gum.Avalonia.Tests.Harness;
 
 public class ToolProjectFixtureTests
 {
+    [AvaloniaFact]
+    public void DeleteChildrenChoice_IsRememberedInAFixture_AndForgottenByTheNext()
+    {
+        using (ToolProjectFixture first = new ToolProjectFixture("GumFixtureTests"))
+        {
+            DeleteAParent(first, pickDeleteChildren: true);
+            DeleteAParent(first, pickDeleteChildren: null).ShouldBeTrue();
+        }
+
+        using ToolProjectFixture second = new ToolProjectFixture("GumFixtureTests");
+        DeleteAParent(second, pickDeleteChildren: null).ShouldBeFalse();
+    }
+
+    // Returns whether the dialog opened with "Delete parent and children" picked; null accepts it as it opened.
+    private static bool DeleteAParent(ToolProjectFixture fixture, bool? pickDeleteChildren)
+    {
+        ComponentSave page = fixture.AddComponent("Page" + fixture.Project.Components.Count);
+        InstanceSave box = fixture.AddInstance(page, "Box", "Container");
+        fixture.AddInstance(page, "Label", "Text");
+        page.GetDefaultStateOrThrow().SetValue("Label.Parent", "Box", "string");
+        fixture.SelectedState.SelectedInstance = box;
+        bool? openedWithDeleteChildren = null;
+        fixture.Dialogs.AnswerNext<DeleteOptionsDialogViewModel>(dialog =>
+        {
+            DeleteOptionChoiceViewModel choice = dialog.Choices.ShouldHaveSingleItem();
+            openedWithDeleteChildren = choice.Options[1].IsChecked;
+            if (pickDeleteChildren != null)
+            {
+                choice.Options[0].IsChecked = !pickDeleteChildren.Value;
+                choice.Options[1].IsChecked = pickDeleteChildren.Value;
+            }
+            return true;
+        });
+
+        TestAppBuilder.Services.GetRequiredService<IEditCommands>().DeleteSelection();
+
+        return openedWithDeleteChildren.ShouldNotBeNull();
+    }
+
     [AvaloniaFact]
     public void Dispose_WhileAProjectLoadIsRunning_LeavesNoProjectFromThatLoadBehind()
     {
