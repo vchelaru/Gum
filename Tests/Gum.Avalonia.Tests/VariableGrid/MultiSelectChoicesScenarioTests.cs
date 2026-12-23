@@ -104,6 +104,69 @@ public class MultiSelectChoicesScenarioTests
         Shows(grid, "Amount").ShouldBeTrue();
     }
 
+    // A state set by a reference is stored with the type "string", not the category's.
+    [AvaloniaFact]
+    public void AStateSetByAReference_DoesNotHideTheRow()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave type = AddLook(grid, "First", "A", "B");
+        InstanceSave[] pair = AddPair(grid, type, type, twoElements: false);
+        ScreenSave screen = (ScreenSave)pair[0].ParentContainer!;
+        InstanceSave three = grid.Project.AddInstance(screen, "Three", type.Name);
+        grid.Select(pair[0]);
+        grid.PickComboItem("LookState", "B");
+        grid.Select(pair[1]);
+        grid.TypeLinesAndApply("VariableReferences", "LookState = One.LookState");
+        screen.DefaultState!.GetVariableSave("Two.LookState")!.Value.ShouldBe("B");
+
+        grid.Select(pair);
+        Shows(grid, "LookState").ShouldBeTrue();
+        grid.Select(pair[1], three);
+        Shows(grid, "LookState").ShouldBeTrue();
+
+        // The value outlives the reference, and so does its stored type.
+        grid.Select(pair[1]);
+        grid.TypeLinesAndApply("VariableReferences");
+        screen.DefaultState!.SetValue("Two.LookState", "B");
+        grid.Select(pair[1], three);
+        grid.PickComboItem("LookState", "A");
+        Stored(new[] { pair[1], three }, "LookState").ShouldBe(new object?[] { "A", "A" });
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Width", "MaxWidth", true)]
+    [InlineData("MaxWidth", "Width", true)]
+    [InlineData("Width", "FontSize", false)]
+    public void ANumberRow_IsShownWhenBothTakeTheSameNumbers_AndIsNotEmptiedWhenOneCannotBe(string first, string second, bool isShown)
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        InstanceSave[] pair = AddPair(grid, ExposingSize(grid, first), ExposingSize(grid, second), twoElements: false);
+
+        grid.Select(pair);
+
+        Shows(grid, "Size").ShouldBe(isShown);
+        if (isShown)
+        {
+            grid.TypeAndEnter("Size", "7");
+            Stored(pair, "Size").ShouldBe(new object?[] { 7f, 7f });
+            grid.TypeAndEnter("Size", "");
+            Stored(pair, "Size").ShouldBe(new object?[] { 0f, 0f });
+        }
+    }
+
+    private static ComponentSave ExposingSize(VariableGridHarness grid, string variable)
+    {
+        ComponentSave component = grid.Project.AddComponent("With" + variable);
+        grid.Project.AddInstance(component, "Inner", variable == "FontSize" ? "Text" : "Container");
+        component.GetDefaultStateOrThrow().Variables.Add(new VariableSave
+        {
+            Name = "Inner." + variable,
+            Type = variable switch { "FontSize" => "int", "MaxWidth" => "float?", _ => "float" },
+            ExposedAsName = "Size",
+        });
+        return component;
+    }
+
     private static ComponentSave AddWithProperty(VariableGridHarness grid, string name, string type)
     {
         BehaviorSave behavior = new BehaviorSave { Name = name + "Behavior" };

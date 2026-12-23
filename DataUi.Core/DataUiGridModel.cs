@@ -677,17 +677,18 @@ public class DataUiGridModel
         }
     }
 
-    // A value picked in the row is stored on every member, so all of them must take the same type and offer the same choices.
+    // A value picked or typed in the row is stored on every member, so it must be one that all of them can have.
     private bool GetIfShouldExclude(List<InstanceMember> membersToAdd)
     {
         InstanceMember first = membersToAdd[0];
-        Type? firstType = GetTypeIfKnown(first);
         // Read once per member: a converter builds its list on every read.
         IList<object>? firstOptions = first.CustomOptions;
 
         foreach (InstanceMember member in membersToAdd.Skip(1))
         {
-            if (GetTypeIfKnown(member) != firstType || Differ(firstOptions, member.CustomOptions))
+            IList<object>? options = member.CustomOptions;
+            // With choices the type says nothing more: a state row's type is only how its value happens to be stored.
+            if (Differ(firstOptions, options) || (options == null && GetAcceptedType(member) != GetAcceptedType(first)))
             {
                 return true;
             }
@@ -695,7 +696,12 @@ public class DataUiGridModel
         return false;
     }
 
-    private static Type? GetTypeIfKnown(InstanceMember member) => member.IsDefined ? member.PropertyType : null;
+    // Nullable counts as its plain type, which MultiSelectInstanceMember then edits. A member of unknown type takes text.
+    private static Type GetAcceptedType(InstanceMember member)
+    {
+        Type type = (member.IsDefined ? member.PropertyType : null) ?? typeof(string);
+        return Nullable.GetUnderlyingType(type) ?? type;
+    }
 
     private bool Differ(IList<object>? first, IList<object>? second)
     {
