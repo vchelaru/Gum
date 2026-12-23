@@ -902,7 +902,7 @@ public static class BehaviorToolOnlyReferencesApplier
             }
 
             if (skipsInherited && stateSave.Variables.All(v => v.Name != line.EffectiveLeft) &&
-                ElementSaveExtensions.ValueEquality(stateSave.GetValueRecursive(line.EffectiveLeft), line.Value))
+                InheritedReferenceRows.Inherits(stateSave, line.EffectiveLeft, line.Value))
             {
                 continue;
             }

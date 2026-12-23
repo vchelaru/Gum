@@ -293,4 +293,55 @@ public class EditReferenceCascadeTests : BaseTestClass
         Height().ShouldBe(expected);
         AssertConsistent(projectPath);
     }
+
+    // Big inherits Card's line Cap.Height = @Width, and Huge inherits it through Big (#9608).
+    private const string InheritedLineSetup = """
+        { "version": 1, "operations": [
+          { "op": "addComponent", "name": "Card" },
+          { "op": "addInstance", "element": "Card", "name": "Cap", "type": "Container" },
+          { "op": "setVariable", "element": "Card", "name": "Cap.Width", "value": 60 },
+          { "op": "setVariableReferences", "element": "Card", "instance": "Cap", "lines": [ "Height = @Width" ] },
+          { "op": "addComponent", "name": "Big", "baseType": "Card" },
+          { "op": "addComponent", "name": "Huge", "baseType": "Big" },
+          { "op": "setVariable", "element": "Big", "name": "Cap.Width", "value": 200 },
+          { "op": "setVariable", "element": "Huge", "name": "Cap.Width", "value": 300 }
+        ] }
+        """;
+
+    [Theory]
+    [InlineData("""{ "op": "setVariable", "element": "Card", "name": "Cap.X", "value": 1 }""", 60f, 200f, 300f)]
+    [InlineData("""{ "op": "clearVariable", "element": "Big", "name": "Cap.Width" }""", 60f, null, 300f)]
+    [InlineData("""{ "op": "setVariable", "element": "Big", "name": "Cap.Width", "value": 300 }""", 60f, 300f, null)]
+    [InlineData("""{ "op": "setVariable", "element": "Card", "name": "Cap.Width", "value": 200 }""", 200f, null, 300f)]
+    [InlineData("""{ "op": "setVariableReferences", "element": "Card", "instance": "Cap", "lines": [ "Height = @Width * 2" ] }""", 120f, 400f, 600f)]
+    [InlineData("""{ "op": "setVariableReferences", "element": "Card", "instance": "Cap", "lines": [ ] }""", 60f, null, null)]
+    [InlineData("""{ "op": "removeInstance", "element": "Card", "name": "Cap" }""", null, null, null)]
+    [InlineData("""{ "op": "setBaseType", "element": "Big", "baseType": "Container" }""", 60f, null, null)]
+    public void AnInheritedLine_StoresItsResultOnlyWhereItDiffers(string operation, float? card, float? big, float? huge)
+    {
+        string projectPath = CreateEmptyProject();
+        Edit(projectPath, InheritedLineSetup);
+
+        Edit(projectPath, """{ "version": 1, "operations": [ """ + operation + " ] }");
+
+        GumProjectSave project = Load(projectPath);
+        new[] { "Card", "Big", "Huge" }
+            .Select(name => (float?)project.Components.Single(item => item.Name == name).DefaultState!.GetValue("Cap.Height"))
+            .ShouldBe(new[] { card, big, huge });
+        AssertConsistent(projectPath);
+    }
+
+    [Fact]
+    public void Check_ReportsAnInheritedLineWhoseResultIsNotStored()
+    {
+        string projectPath = CreateEmptyProject();
+        Edit(projectPath, InheritedLineSetup);
+        GumProjectSave project = Load(projectPath);
+        project.Components.Single(item => item.Name == "Big").DefaultState!.Variables.RemoveAll(item => item.Name == "Cap.Height");
+        project.Save(projectPath, saveElements: true);
+
+        string output = CliTestHelper.Run("check", projectPath).StandardOutput;
+
+        output.ShouldContain("\"Cap.Height\" is inherited as 60");
+    }
 }

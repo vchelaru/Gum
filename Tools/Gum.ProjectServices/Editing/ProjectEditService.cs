@@ -896,6 +896,10 @@ public partial class ProjectEditService : IProjectEditService
     private void ReactToBaseType(ElementSave element, InstanceSave? instance)
     {
         string changedName = instance == null ? "BaseType" : instance.Name + ".BaseType";
+        if (element.DefaultState is { } defaultState)
+        {
+            _referenceCascade.ApplyRows(element, defaultState, liveRoot: null);
+        }
         _referenceCascade.ApplyOtherStatesReading(element, new StateSave(), new[] { changedName }, liveRoot: null, isFullCommit: true);
         _referenceCascade.ApplyToElementsReading(element, _ => null, isFullCommit: true);
     }
@@ -1127,13 +1131,6 @@ public partial class ProjectEditService : IProjectEditService
                 Value = lines,
             });
         }
-        if (lines.Count == 0)
-        {
-            VariableReferenceCascade.RemoveValuesOfRemovedNestedRows(element, state, instance, listName, oldRows);
-            VariableReferenceCascade.SyncPropagatedValues(element, instance, oldRows, Array.Empty<string>());
-            return;
-        }
-
         // The same reaction the tool runs after a typed edit, without the canvas: this state, its behaviors'
         // tool-only lines, the element's other states, the elements that read this one, and references inside
         // the instance's type.

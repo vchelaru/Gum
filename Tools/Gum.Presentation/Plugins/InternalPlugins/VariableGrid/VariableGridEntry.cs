@@ -15,7 +15,6 @@ using Gum.Services;
 using Gum.ToolStates;
 using Gum.Undo;
 using Gum.Wireframe;
-using GumRuntime;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -994,13 +993,10 @@ public class VariableGridEntry
                 if (variableList != null)
                 {
                     state!.VariableLists.Remove(variableList);
+                    // The reaction removes what the lines stored.
+                    LastOldFullCommitValue = variableList.ValueAsIList;
                     wasChangeMade = true;
                 }
-            }
-
-            if (selectedElement != null && state != null)
-            {
-                ElementSaveExtensions.ApplyVariableReferences(selectedElement, state);
             }
         }
 
