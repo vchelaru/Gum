@@ -1695,6 +1695,7 @@ public sealed class VariableReferenceGraph
                 }
 
                 _sourceLists.Add(list);
+                _sourceListNames.Add(list.Name);
                 string?[] strings = new string?[list.ValueAsIList.Count];
                 for (int i = 0; i < strings.Length; i++)
                 {
@@ -1707,6 +1708,9 @@ public sealed class VariableReferenceGraph
 
     // The instances whose rows were left out because the element did not have them, or null.
     private List<string>? _missingInstances;
+
+    // Renaming an instance renames its list in place.
+    private readonly List<string> _sourceListNames = new List<string>();
 
     // True when the rows this graph was built from are unchanged. Compares references and strings
     // only, so it is cheap enough to run before every use.
@@ -1744,7 +1748,7 @@ public sealed class VariableReferenceGraph
                 {
                     System.Collections.IList values = lists[i].ValueAsIList;
                     string?[] recorded = _sourceStrings[listIndex];
-                    if (values.Count != recorded.Length)
+                    if (values.Count != recorded.Length || lists[i].Name != _sourceListNames[listIndex])
                     {
                         return false;
                     }

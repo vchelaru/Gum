@@ -312,6 +312,23 @@ public class InheritedReferenceCascadeTests : BaseTestClass
     }
 
     [Fact]
+    public void ARenamedInstance_LeavesNoValueUnderItsOldName()
+    {
+        Edit(_big, "Cap.Width", 200f);
+
+        InstanceSave cap = _card.GetInstance("Cap")!;
+        cap.Name = "Lid";
+        new RenameReferenceApplier().RenameInstanceInContainer(_card, cap, "Cap");
+        // The tool reacts to the new name before the inheriting components get it.
+        Edit(_card, "Lid.X", 2f);
+        new InheritanceSync().RenameInstance(_card, cap, "Cap");
+        Edit(_card, "Lid.X", 1f);
+
+        _big.DefaultState!.Variables.Select(item => item.Name).ShouldBe(new[] { "Lid.Height", "Lid.Width" }, ignoreOrder: true);
+        _huge.DefaultState!.Variables.ShouldBeEmpty();
+    }
+
+    [Fact]
     public void AnUnrelatedEdit_ChangesNoInheritingComponent()
     {
         Edit(_big, "Cap.Width", 200f);

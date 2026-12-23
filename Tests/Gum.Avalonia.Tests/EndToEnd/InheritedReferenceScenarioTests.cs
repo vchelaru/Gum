@@ -171,6 +171,16 @@ public class InheritedReferenceScenarioTests
     }
 
     [AvaloniaFact]
+    public void RenamedInstanceInTheBase()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Build(tree);
+        SelectCap(tree, "Card");
+
+        EditUndoRedo(tree, () => tree.Grid.TypeAndEnter("Name", "Lid"), "Lid.Height", 60f, 200f, 300f, null);
+    }
+
+    [AvaloniaFact]
     public void AReloadedProject_WritesNothingWhenSaved()
     {
         using ProjectTreeHarness tree = new ProjectTreeHarness();
