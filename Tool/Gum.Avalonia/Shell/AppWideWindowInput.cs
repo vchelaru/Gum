@@ -47,6 +47,8 @@ internal static class AppWideWindowInput
         window.AddHandler(InputElement.PointerPressedEvent, resync, RoutingStrategies.Tunnel, handledEventsToo: true);
         window.AddHandler(InputElement.PointerMovedEvent, resync, RoutingStrategies.Tunnel, handledEventsToo: true);
         window.AddHandler(InputElement.PointerReleasedEvent, resync, RoutingStrategies.Tunnel, handledEventsToo: true);
+        // A key released while another window is active never reaches this one (Alt+Tab).
+        window.Deactivated += (_, _) => modifierKeyState.Current = KeyModifiers.None;
     }
 
     /// <summary>

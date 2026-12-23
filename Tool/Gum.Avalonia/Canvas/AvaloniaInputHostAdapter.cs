@@ -50,9 +50,9 @@ public sealed class AvaloniaInputHostAdapter : IInputHostControl
         control.AddHandler(InputElement.PointerMovedEvent, HandlePointer, routes, handledEventsToo: true);
         control.AddHandler(InputElement.PointerPressedEvent, HandlePointer, routes, handledEventsToo: true);
         control.AddHandler(InputElement.PointerReleasedEvent, HandlePointer, routes, handledEventsToo: true);
-        // Exited is routed directly to the control, not tunneled or bubbled.
+        // Exited and CaptureLost are routed directly to the control, not tunneled or bubbled.
         control.AddHandler(InputElement.PointerExitedEvent, HandlePointerExited, RoutingStrategies.Direct, handledEventsToo: true);
-        control.AddHandler(InputElement.PointerCaptureLostEvent, HandleCaptureLost, routes, handledEventsToo: true);
+        control.AddHandler(InputElement.PointerCaptureLostEvent, HandleCaptureLost, RoutingStrategies.Direct, handledEventsToo: true);
         control.AddHandler(InputElement.KeyDownEvent, HandleKeyDown, routes, handledEventsToo: true);
         control.AddHandler(InputElement.KeyUpEvent, HandleKeyUp, routes, handledEventsToo: true);
         // A key released after either of these lands elsewhere, so nothing is held any more.

@@ -434,6 +434,27 @@ public class CanvasHostTests
         window.Close();
     }
 
+    // The release of a button goes elsewhere once the canvas lost the pointer (Alt+Tab mid-drag).
+    [AvaloniaFact]
+    public void InputAdapter_ForgetsHeldButtons_WhenThePointerCaptureIsLost()
+    {
+        global::Avalonia.Controls.Border control = new global::Avalonia.Controls.Border { Width = 100, Height = 80, Background = global::Avalonia.Media.Brushes.Red };
+        global::Avalonia.Controls.Window window = new global::Avalonia.Controls.Window { Width = 100, Height = 80, Content = control };
+        window.Show();
+        window.UpdateLayout();
+        AvaloniaInputHostAdapter adapter = new AvaloniaInputHostAdapter(control);
+        IPointer? pointer = null;
+        control.PointerPressed += (_, e) => pointer = e.Pointer;
+
+        window.MouseDown(new global::Avalonia.Point(40, 25), MouseButton.Left);
+        adapter.GetPointerState().IsLeftDown.ShouldBeTrue();
+        pointer!.Captured.ShouldBe(control);
+        pointer.Capture(null);
+
+        adapter.GetPointerState().IsLeftDown.ShouldBeFalse();
+        window.Close();
+    }
+
     // A key released while the canvas lacks focus, or while another app is active, never reaches
     // it, so held keys (Space for panning, Cmd for the arrow keys) are forgotten then (#5540).
     [AvaloniaFact]
