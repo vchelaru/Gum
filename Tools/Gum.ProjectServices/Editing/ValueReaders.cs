@@ -134,15 +134,16 @@ internal sealed class ValueReaders
     /// <summary>
     /// Whether <paramref name="row"/> of <paramref name="owner"/> reads a variable whose value can come from a reached
     /// element, through the type of the instance it reads or through the element <paramref name="owner"/> inherits from.
+    /// <paramref name="changedInBase"/> is what changed in the elements it inherits from, or null when that is not known.
     /// </summary>
-    public bool ReadsThroughType(ElementSave owner, ReferenceRow row)
+    public bool ReadsThroughType(ElementSave owner, ReferenceRow row, IReadOnlyCollection<string>? changedInBase)
     {
         if (row.Reads.Count == 0 || owner == _changed)
         {
             return false;
         }
-        return IsReachedType(owner.BaseType) || row.Reads.Any(read =>
-            FindReadInstance(owner, read) is { } instance && IsReachedType(instance.BaseType));
+        return IsReachedType(owner.BaseType) && (changedInBase == null || ChangesAnything(changedInBase))
+            || ReadsChanged(owner, row, changedInBase ?? Array.Empty<string>());
     }
 
     /// <summary>
@@ -153,17 +154,19 @@ internal sealed class ValueReaders
     public bool CanChange(ElementSave owner, IReadOnlyList<ReferenceRow> rows, IReadOnlyCollection<string> changedInBase)
     {
         StateSave state = owner.DefaultState!;
-        // A changed row, base type or state can change anything.
-        if (changedInBase.Any(name => VariableSave.GetRootName(name) is "VariableReferences" or "BaseType" || name.EndsWith("State", StringComparison.Ordinal)))
-        {
-            return true;
-        }
-        return rows.Any(row => row.ElementReads.Count > 0 || row.RerunsAfterLayout ||
-            row.Reads.Any(read => (changedInBase.Contains(read) && state.GetValue(read) == null) ||
-                (FindReadInstance(owner, read) is { } instance && IsReachedType(instance.BaseType))) ||
+        return ChangesAnything(changedInBase) || rows.Any(row => row.ElementReads.Count > 0 || ReadsChanged(owner, row, changedInBase) ||
             (changedInBase.Contains(row.WrittenName) &&
                 (state.GetValue(row.WrittenName) is not { } stored || InheritedReferenceRows.Inherits(state, row.WrittenName, stored))));
     }
+
+    // A changed row, base type or state can change anything.
+    private static bool ChangesAnything(IReadOnlyCollection<string> changedNames) => changedNames.Any(name =>
+        VariableSave.GetRootName(name) is "VariableReferences" or "BaseType" || name.EndsWith("State", StringComparison.Ordinal));
+
+    private bool ReadsChanged(ElementSave owner, ReferenceRow row, IReadOnlyCollection<string> changedInBase) =>
+        row.RerunsAfterLayout || row.Reads.Any(read =>
+            (changedInBase.Contains(read) && owner.DefaultState?.GetValue(read) == null) ||
+            (FindReadInstance(owner, read) is { } instance && IsReachedType(instance.BaseType)));
 
     /// <summary>The element <paramref name="owner"/> inherits from, or null.</summary>
     public ElementSave? GetBase(ElementSave owner) => FindType(owner.BaseType);

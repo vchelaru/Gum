@@ -211,6 +211,45 @@ public class InheritedReferenceScenarioTests
         tree.SnapshotFiles().ShouldMatch(before, "one undo brings the instance back");
     }
 
+    // A project saved before #9608, or edited by hand, holds no result or an old one. An edit that has nothing to do with
+    // it writes only its own file, and undo and redo restore only that file.
+    [AvaloniaTheory]
+    [InlineData(null, false)]
+    [InlineData(999f, false)]
+    [InlineData(null, true)]
+    [InlineData(999f, true)]
+    public void StaleResultInTheInheritingComponent_IsNotTouchedByAnUnrelatedEditOrItsUndo(float? stale, bool ownLine)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Build(tree);
+        InstanceSave lid = tree.Project.AddInstance(Find(tree, "Card"), "Lid", "Container");
+        tree.TreeManager.RefreshUi();
+        ComponentSave big = Find(tree, "Big");
+        if (ownLine)
+        {
+            SelectCap(tree, "Big");
+            tree.Grid.TypeLinesAndApply("VariableReferences", "Height = @Width * 2");
+        }
+        big.DefaultState!.Variables.RemoveAll(item => item.Name == "Cap.Height");
+        if (stale != null)
+        {
+            big.DefaultState.SetValue("Cap.Height", stale.Value, "float");
+        }
+        tree.SaveAll();
+        tree.Click(tree.NodeFor(lid));
+        string BigFile() => string.Join(",", tree.Grid.ReadSaved(big).DefaultState!.Variables.Select(item => item.Name + "=" + item.Value));
+        string before = BigFile();
+        ProjectFileSnapshot files = tree.SnapshotFiles();
+
+        tree.Grid.TypeAndEnter("X", "5");
+        BigFile().ShouldBe(before, "the edit");
+        tree.Undo();
+        BigFile().ShouldBe(before, "undo");
+        tree.SnapshotFiles().ShouldMatch(files, "undo restores the files");
+        tree.Redo();
+        BigFile().ShouldBe(before, "redo");
+    }
+
     [AvaloniaFact]
     public void SeveralSelectedInstances_EachGetTheirResult_AsOneStep()
     {

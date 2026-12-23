@@ -542,11 +542,16 @@ public class ElementUndoStrategy
         // snapshot held for a variable a reference row feeds, the row's followers re-read their sources
         // (#6868). Before the baseline, so the next edit starts from the cascaded values, and with no undo
         // lock held, so no history entry is added.
-        List<ElementSave> changed = restoredElements
-            .Where(item => _variableReferenceLogic.Value.ReapplyReferences(item.Element, item.Before, item.OtherSide,
-                derivesBehaviorValues: !item.FollowsBase))
-            .Select(item => item.Element)
-            .ToList();
+        Dictionary<ElementSave, IReadOnlyCollection<string>> changed = new Dictionary<ElementSave, IReadOnlyCollection<string>>();
+        foreach (RestoredElement item in restoredElements)
+        {
+            IReadOnlyCollection<string> names = _variableReferenceLogic.Value.ReapplyReferences(item.Element, item.Before, item.OtherSide,
+                derivesBehaviorValues: !item.FollowsBase);
+            if (names.Count > 0)
+            {
+                changed[item.Element] = names;
+            }
+        }
         if (changed.Count > 0)
         {
             _variableReferenceLogic.Value.ApplyReferencesToElementsReadingRestored(changed,

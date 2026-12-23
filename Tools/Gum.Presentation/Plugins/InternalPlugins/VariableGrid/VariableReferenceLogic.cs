@@ -423,12 +423,12 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         new System.Text.RegularExpressions.Regex(@"\bTexture\.(Width|Height|Name)\b");
 
     /// <inheritdoc/>
-    public bool ReapplyReferences(ElementSave element, ElementSave before, ElementSave? otherSide, bool derivesBehaviorValues = true)
+    public IReadOnlyCollection<string> ReapplyReferences(ElementSave element, ElementSave before, ElementSave? otherSide, bool derivesBehaviorValues = true)
     {
         RestoredChanges restored = RestoredChanges.Find(element, before);
         if (restored.IsEmpty)
         {
-            return false;
+            return Array.Empty<string>();
         }
 
         GraphicalUiElement? liveRoot = _wireframeObjectManager.GetRepresentation(element);
@@ -483,15 +483,15 @@ public class VariableReferenceLogic : IVariableReferenceLogic
             }
         }
 
-        return true;
+        return RestoredChanges.FindNamesForReaders(element, before);
     }
 
     /// <inheritdoc/>
-    public void ApplyReferencesToElementsReadingRestored(IReadOnlyCollection<ElementSave> changed, IReadOnlyCollection<ElementSave> restored)
+    public void ApplyReferencesToElementsReadingRestored(IReadOnlyDictionary<ElementSave, IReadOnlyCollection<string>> changed, IReadOnlyCollection<ElementSave> restored)
     {
-        foreach (ElementSave element in changed)
+        foreach ((ElementSave element, IReadOnlyCollection<string> changedNames) in changed)
         {
-            ApplyReferencesToElement(element, trySave: true, isFullCommit: true, restored);
+            ApplyReferencesToElement(element, trySave: true, isFullCommit: true, restored, changedNames);
         }
     }
 
@@ -693,12 +693,12 @@ public class VariableReferenceLogic : IVariableReferenceLogic
 
     /// <inheritdoc/>
     public StoredValueChange[] ApplyReferencesToElement(ElementSave element, bool trySave, bool isFullCommit = true) =>
-        ApplyReferencesToElement(element, trySave, isFullCommit, restored: null);
+        ApplyReferencesToElement(element, trySave, isFullCommit, restored: null, changedNames: null);
 
     private StoredValueChange[] ApplyReferencesToElement(ElementSave element, bool trySave, bool isFullCommit,
-        IReadOnlyCollection<ElementSave>? restored)
+        IReadOnlyCollection<ElementSave>? restored, IReadOnlyCollection<string>? changedNames)
     {
-        ReferenceCascadeResult result = _cascade.ApplyToElementsReading(element, _wireframeObjectManager.GetRepresentation, isFullCommit, restored);
+        ReferenceCascadeResult result = _cascade.ApplyToElementsReading(element, _wireframeObjectManager.GetRepresentation, isFullCommit, restored, changedNames);
         ScanCount += result.ElementsScanned;
 
         if (trySave)

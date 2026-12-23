@@ -81,9 +81,11 @@ public interface IVariableReferenceCascade
     /// reads an element through the type of an instance (<c>Height = @Width</c>) or through inheritance.
     /// <paramref name="liveRootFor"/> returns an element's displayed tree, or null when nothing is displayed.
     /// Elements in <paramref name="restored"/>, which an undo or redo just restored, keep the values it gave them.
+    /// <paramref name="changedNames"/> is what changed in <paramref name="element"/>: an element that inherits from it
+    /// re-reads only the rows that depend on those. Null when the caller does not know, which re-reads all of them.
     /// </summary>
     ReferenceCascadeResult ApplyToElementsReading(ElementSave element, Func<ElementSave, GraphicalUiElement?> liveRootFor,
-        bool isFullCommit, IReadOnlyCollection<ElementSave>? restored = null);
+        bool isFullCommit, IReadOnlyCollection<ElementSave>? restored = null, IReadOnlyCollection<string>? changedNames = null);
 
     /// <summary>
     /// When setting <paramref name="unqualifiedVariableName"/> on <paramref name="instance"/> also sets a variable
@@ -142,6 +144,21 @@ public class VariableReferenceCascade : IVariableReferenceCascade
     public EditReaction ReactToEdit(ElementSave element, StateSave state, IReadOnlyDictionary<string, object?> valuesBefore,
         IReadOnlyList<EditedMember> edits, Func<ElementSave, GraphicalUiElement?> liveRootFor, bool isFullCommit = true,
         Action<IReadOnlyCollection<ElementSave>>? beforeInheritingChange = null)
+    {
+        ObjectFinder.Self.EnableCache();
+        try
+        {
+            return ReactToEditWithCache(element, state, valuesBefore, edits, liveRootFor, isFullCommit, beforeInheritingChange);
+        }
+        finally
+        {
+            ObjectFinder.Self.DisableCache();
+        }
+    }
+
+    private EditReaction ReactToEditWithCache(ElementSave element, StateSave state, IReadOnlyDictionary<string, object?> valuesBefore,
+        IReadOnlyList<EditedMember> edits, Func<ElementSave, GraphicalUiElement?> liveRootFor, bool isFullCommit,
+        Action<IReadOnlyCollection<ElementSave>>? beforeInheritingChange)
     {
         GraphicalUiElement? liveRoot = liveRootFor(element);
         HashSet<ElementSave> propagatedInto = new HashSet<ElementSave>();
@@ -437,11 +454,20 @@ public class VariableReferenceCascade : IVariableReferenceCascade
 
     /// <inheritdoc/>
     public ReferenceCascadeResult ApplyToElementsReading(ElementSave element, Func<ElementSave, GraphicalUiElement?> liveRootFor,
-        bool isFullCommit, IReadOnlyCollection<ElementSave>? restored = null)
+        bool isFullCommit, IReadOnlyCollection<ElementSave>? restored = null, IReadOnlyCollection<string>? changedNames = null)
     {
-        ValueReaders? readers = CreateReaders(element, out int elementCount);
-        return ApplyToElementsReading(element, readers, elementCount, liveRootFor, isFullCommit, restored, beforeInheritingChange: null,
-            changedNames: null);
+        // The reaction looks up elements by name for every reader, and each lookup would scan the project.
+        ObjectFinder.Self.EnableCache();
+        try
+        {
+            ValueReaders? readers = CreateReaders(element, out int elementCount);
+            return ApplyToElementsReading(element, readers, elementCount, liveRootFor, isFullCommit, restored, beforeInheritingChange: null,
+                changedNames == null ? null : WithExposedNames(element, changedNames));
+        }
+        finally
+        {
+            ObjectFinder.Self.DisableCache();
+        }
     }
 
     private ReferenceCascadeResult ApplyToElementsReading(ElementSave element, ValueReaders? readers, int elementCount,
@@ -524,7 +550,7 @@ public class VariableReferenceCascade : IVariableReferenceCascade
             {
                 VariableReferenceGraph graph = VariableReferenceGraph.GetForState(owner, state);
                 onlyRows = FindRowsToApply(graph, WithExposedNames(owner, changedNames),
-                    graph.OrderedRows.Where(row => readers.ReadsThroughType(owner, row)).ToList());
+                    graph.OrderedRows.Where(row => readers.ReadsThroughType(owner, row, changedInBase)).ToList());
                 onlyRows = new HashSet<ReferenceRow>(readers.WithoutLoops(owner, state, onlyRows));
             }
             if (onlyRows?.Count == 0 && !appliesInherited)

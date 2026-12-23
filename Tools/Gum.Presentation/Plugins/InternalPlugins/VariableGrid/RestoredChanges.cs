@@ -48,6 +48,31 @@ internal sealed class RestoredChanges
     }
 
     /// <summary>
+    /// What changed between <paramref name="before"/> and <paramref name="after"/>, as an edit names it to the elements that
+    /// read this one: variables, <c>VariableReferences</c> lists, and <c>BaseType</c> of the element or an instance.
+    /// </summary>
+    public static HashSet<string> FindNamesForReaders(ElementSave after, ElementSave before)
+    {
+        HashSet<string> names = Find(after, before).VariableNames;
+        foreach (StateSave state in after.AllStates)
+        {
+            HashSet<string> oldRows = FindState(before, state, after) is { } old ? RowKeys(old) : new HashSet<string>();
+            if (!oldRows.SetEquals(RowKeys(state)))
+            {
+                names.Add("VariableReferences");
+            }
+        }
+        if (after.BaseType != before.BaseType)
+        {
+            names.Add("BaseType");
+        }
+        names.UnionWith(after.Instances
+            .Where(instance => before.GetInstance(instance.Name) is { } old && old.BaseType != instance.BaseType)
+            .Select(instance => instance.Name + ".BaseType"));
+        return names;
+    }
+
+    /// <summary>
     /// The variables fed by rows <paramref name="old"/> had and <paramref name="now"/> no longer has. Their
     /// values stay what they were: a removed reference means the value cannot be set that way, not that it
     /// resets.
