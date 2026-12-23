@@ -1392,6 +1392,18 @@ public partial class InteractiveGue : GraphicalUiElement
     internal static bool IsNextPushActionQueued(Action action) =>
         nextPushActionHoldingList.Contains(action) || nextPushActions.Contains(action);
 
+    // Drops this exact action without running it. Returns whether a push this frame would have run it,
+    // which is not the case for an action still in the holding list (see DoNextClickAndPushActions).
+    internal static bool RemoveNextPushAction(Action action)
+    {
+        nextPushActionHoldingList.Remove(action);
+        return nextPushActions.Remove(action);
+    }
+
+    // Queues an action that a push this frame already runs, unlike AddNextPushAction. For putting back an
+    // action that RemoveNextPushAction took out earlier in the same frame.
+    internal static void RestoreNextPushAction(Action action) => nextPushActions.Add(action);
+
     public static void ClearNextPushActions()
     {
         nextPushActionHoldingList.Clear();

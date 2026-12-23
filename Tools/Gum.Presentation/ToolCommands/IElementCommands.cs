@@ -65,6 +65,15 @@ public interface IElementCommands
 
     float ModifyVariable(string baseVariableName, float modificationAmount, ElementSave elementSave);
 
+    /// <summary>
+    /// Adds <paramref name="amount"/> to the stored value as it is. <see cref="ModifyVariable(string, float, InstanceSave)"/>
+    /// takes a movement on the canvas instead, which it converts to the variable's units and direction.
+    /// </summary>
+    float AddToVariable(string baseVariableName, float amount, InstanceSave instanceSave);
+
+    /// <inheritdoc cref="AddToVariable(string, float, InstanceSave)"/>
+    float AddToVariable(string baseVariableName, float amount, ElementSave elementSave);
+
     object? GetCurrentValueForVariable(string baseVariableName, InstanceSave? instanceSave);
 
 

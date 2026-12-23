@@ -794,8 +794,22 @@ public abstract class TextBoxBase :
         InteractiveGue.CurrentInputReceiver = this;
     }
 
+    SingleNextPushAction? _pushOffAction;
+
+    private void QueuePushOff()
+    {
+        _pushOffAction ??= new SingleNextPushAction(this, HandlePushOff);
+        _pushOffAction.Queue();
+    }
+
     private void HandlePushOff()
     {
+        // Another action run by this same push can have taken the focus already.
+        if (!isFocused)
+        {
+            return;
+        }
+
         // A push on a descendant (a suggestion list placed inside the TextBox, even outside its
         // bounds with RaiseChildrenEventsOutsideOfBounds) keeps focus.
         if (!GetIfIsOnThisOrChildVisual(MainCursor) &&
@@ -806,7 +820,7 @@ public abstract class TextBoxBase :
         }
         else
         {
-            AddNextPushAction(HandlePushOff);
+            QueuePushOff();
         }
     }
 
@@ -1920,7 +1934,7 @@ public abstract class TextBoxBase :
 
         if (isFocused)
         {
-            AddNextPushAction(HandlePushOff);
+            QueuePushOff();
 
             if (InteractiveGue.CurrentInputReceiver != this)
             {
@@ -1936,8 +1950,10 @@ public abstract class TextBoxBase :
             FlatRedBall.Input.InputManager.Keyboard.ShowKeyboard();
 #endif
         }
-        else if (!isFocused)
+        else
         {
+            _pushOffAction?.Cancel();
+
             if (InteractiveGue.CurrentInputReceiver == this)
             {
                 InteractiveGue.CurrentInputReceiver = null;

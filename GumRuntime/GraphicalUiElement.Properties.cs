@@ -140,6 +140,7 @@ public partial class GraphicalUiElement
         get => mContainedObjectAsIVisible?.Visible ?? false;
         set
         {
+            RecordTypedWrite(TypedVariables.Visible, mContainedObjectAsIVisible != null && value != mContainedObjectAsIVisible.Visible);
             // If this is a Screen, then it doesn't have a contained IVisible:
             if (mContainedObjectAsIVisible != null && value != mContainedObjectAsIVisible.Visible)
             {
@@ -864,7 +865,7 @@ public partial class GraphicalUiElement
                     originOffset.Y = ((IPositionedSizedObject)this).Height;
                     if (mContainedObjectAsIpso is IText text)
                     {
-                        originOffset.Y -= text.DescenderHeight * text.FontScale;
+                        originOffset.Y -= GetScaledDescender(text);
                     }
                     break;
                 case VerticalAlignment.Center:
@@ -915,7 +916,7 @@ public partial class GraphicalUiElement
                     originOffset.Y = ((IPositionedSizedObject)this).Height;
                     if (mContainedObjectAsIpso is IText text)
                     {
-                        originOffset.Y -= text.DescenderHeight * text.FontScale;
+                        originOffset.Y -= GetScaledDescender(text);
                     }
                     break;
                 case VerticalAlignment.Center:

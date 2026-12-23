@@ -90,6 +90,32 @@ public class EditInheritanceSyncTests : BaseTestClass
     }
 
     [Fact]
+    public void ExposeVariable_OfAnInheritedInstance_IsSettableOnInstancesOfTheDerived()
+    {
+        string projectPath = CreateEmptyProject();
+
+        CliTestHelper result = Edit(projectPath, $$"""
+            { "version": 1, "operations": [
+              {{BaseWithTwoInstances}},
+              { "op": "addComponent", "name": "Derived", "baseType": "Base" },
+              { "op": "exposeVariable", "element": "Derived", "instance": "Background", "variable": "Visible", "name": "BackgroundVisible" },
+              { "op": "addScreen", "name": "Game" },
+              { "op": "addInstance", "element": "Game", "name": "D", "type": "Derived" },
+              { "op": "setVariable", "element": "Game", "name": "D.BackgroundVisible", "value": false }
+            ] }
+            """);
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        GumProjectSave project = new ProjectLoader().Load(projectPath).Project.ShouldNotBeNull();
+        project.GetComponentSave("Derived").ShouldNotBeNull().GetDefaultStateOrThrow()
+            .GetVariableSave("Background.Visible").ShouldNotBeNull().ExposedAsName.ShouldBe("BackgroundVisible");
+        project.GetComponentSave("Base").ShouldNotBeNull().GetDefaultStateOrThrow()
+            .Variables.ShouldNotContain(variable => variable.ExposedAsName == "BackgroundVisible");
+        project.Screens.Single().GetDefaultStateOrThrow().GetVariableSave("D.BackgroundVisible").ShouldNotBeNull().Value.ShouldBe(false);
+        CliTestHelper.Run("check", projectPath).ExitCode.ShouldBe(0);
+    }
+
+    [Fact]
     public void AddInstance_ToBase_AddsItToEveryDerivedComponentInOrder()
     {
         string projectPath = CreateEmptyProject();

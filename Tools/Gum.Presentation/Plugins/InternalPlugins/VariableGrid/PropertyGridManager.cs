@@ -1988,17 +1988,28 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
     internal void HandleVariableSet(ElementSave? element, InstanceSave? instance, string strippedName, object? oldValue,
         bool isFullCommit)
     {
-        if (strippedName == "VariableReferences")
+        if (NeedsRebuildAfter(element, instance, strippedName, isFullCommit))
         {
-            // force refresh:
             RefreshEntireGrid(force: true);
         }
-        else if (isFullCommit && HasReferenceLines(element, instance))
+    }
+
+    /// <summary>
+    /// Whether setting this variable changes more of the grid than its values: which rows there are, or what their
+    /// notes say.
+    /// </summary>
+    internal bool NeedsRebuildAfter(ElementSave? element, InstanceSave? instance, string strippedName, bool isFullCommit)
+    {
+        if (strippedName == "VariableReferences")
+        {
+            return true;
+        }
+        if (isFullCommit && HasReferenceLines(element, instance))
         {
             // A reference row's note depends on the values it reads, so a commit on an element
             // with references rebuilds the grid to recompute it (#7512). Only the full commit: a
             // rebuild on a drag tick destroys the row being dragged.
-            RefreshEntireGrid(force: true);
+            return true;
         }
         // Rebuilding the grid on an intermediate tick of a drag destroys the row being dragged,
         // breaking its mouse capture. The full commit that ends the drag does the rebuild.
@@ -2021,12 +2032,10 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
                     // result in the app breaking if we change how we display it
                     // so...this is good enough for now, should handle the most common cases:
                     existingSrim.DetailText?.Contains("Set by") == true;
-                if(!alreadyShowsSetBy)
-                {
-                    RefreshEntireGrid(true);
-                }
+                return !alreadyShowsSetBy;
             }
         }
+        return false;
     }
 
     //private void ReactIfChangedMemberIsAnimation(ElementSave parentElement, string changedMember, object oldValue, out bool saveProject)

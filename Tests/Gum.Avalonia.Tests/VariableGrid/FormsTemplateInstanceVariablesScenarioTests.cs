@@ -1,7 +1,10 @@
 using Avalonia.Headless.XUnit;
+using AvaloniaDataUi.Controls;
 using Gum.Avalonia.Tests.Harness;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Forms;
+using Gum.Forms.Controls;
 using Gum.Managers;
 using Gum.Startup;
 using Gum.ToolStates;
@@ -192,17 +195,96 @@ public class FormsTemplateInstanceVariablesScenarioTests
         grid.ShownMemberNames().ShouldNotContain("ControlInstance.IsRenderTarget");
     }
 
-    /// <summary>
-    /// The enum fix-up the tool wires at startup, which promotes a saved int back to the enum on
-    /// load. The test app does not run the startup sequence.
-    /// </summary>
-    private sealed class EnumFixups : IDisposable
+    // One screen for all of them, because loading the template is most of the time.
+    [AvaloniaFact]
+    public void FormsPropertyOnAnInstance_ShowsTheStoredValue_AndSettingItStoresTheNewOne()
     {
-        private readonly Func<VariableSave, bool>? _original = VariableSaveExtensionMethods.CustomFixEnumerations;
+        using VariableGridHarness grid = new VariableGridHarness();
+        LoadStandardTemplate(grid.Project);
+        ScreenSave screen = grid.Project.AddScreen("TemplateScreen");
+        (string Control, string Property, string Type, object Stored, object Set)[] cases =
+        {
+            ("ScrollViewer", "HorizontalScrollBarVisibility", "ScrollBarVisibility", ScrollBarVisibility.Hidden, ScrollBarVisibility.Auto),
+            ("CheckBox", "IsChecked", "bool", true, false),
+            ("Slider", "Value", "double", 2.0, 3.0),
+            ("Slider", "IsSnapToTickEnabled", "bool", true, false),
+            ("TextBox", "AcceptsReturn", "bool", true, false),
+            ("TextBox", "TextWrapping", "TextWrapping", TextWrapping.Wrap, TextWrapping.NoWrap),
+            ("TextBox", "Placeholder", "string", "Find", "Search"),
+        };
+        foreach (string control in cases.Select(item => item.Control).Distinct())
+        {
+            grid.Project.AddInstance(screen, control, "Controls/" + control);
+        }
+        foreach ((string control, string property, string type, object stored, _) in cases)
+        {
+            screen.DefaultState!.SetValue($"{control}.{property}", stored, type);
+        }
 
-        public EnumFixups() => GumStartupSequence.WireEnumFixups();
+        foreach ((string control, string property, _, object stored, object set) in cases)
+        {
+            string name = $"{control}.{property}";
+            grid.Select(screen.Instances.Single(item => item.Name == control));
+            Shown(name, stored).ShouldBe(stored.ToString(), name);
 
-        public void Dispose() => VariableSaveExtensionMethods.CustomFixEnumerations = _original;
+            Set(name, set);
+
+            Shown(name, set).ShouldBe(set.ToString(), name);
+            ShouldHold(VariableGridHarness.StoredValue(screen, name), set, name);
+            ShouldHold(VariableGridHarness.StoredValue(grid.ReadSaved(screen), name), set is Enum ? (int)set : set, name);
+        }
+
+        // The type too, because ShouldBe on an object takes 3f for 3.0.
+        static void ShouldHold(object? actual, object expected, string name)
+        {
+            actual.ShouldBe(expected, name);
+            actual!.GetType().ShouldBe(expected.GetType(), name);
+        }
+
+        string? Shown(string name, object value) => value switch
+        {
+            Enum => grid.ComboText(name),
+            bool => grid.Editor<CheckBoxDisplay>(name).CheckBox.IsChecked.ToString(),
+            _ => grid.FieldText(name),
+        };
+
+        void Set(string name, object value)
+        {
+            switch (value)
+            {
+                case Enum:
+                    grid.PickComboItem(name, value.ToString()!);
+                    break;
+                case bool:
+                    grid.Input.Click(grid.Editor<CheckBoxDisplay>(name).CheckBox);
+                    grid.Settle();
+                    break;
+                default:
+                    grid.TypeAndLeave(name, value.ToString()!);
+                    break;
+            }
+        }
+    }
+
+    // A project file can name the type "double" or "System.Double".
+    [AvaloniaFact]
+    public void SliderInstance_MaximumStoredAsDouble_Shows_AndTypingKeepsOneVariable()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        InstanceSave slider = AddStandardInstance(grid, "Slider", "Controls/Slider");
+        ElementSave screen = grid.SelectedState.SelectedElement!;
+        screen.DefaultState!.SetValue("Slider.Maximum", 1.0, "double");
+        grid.Select(slider);
+        grid.FieldText("Maximum").ShouldBe("1");
+
+        grid.TypeAndEnter("Maximum", "4");
+
+        screen.DefaultState.Variables.Where(item => item.Name == "Slider.Maximum").ShouldHaveSingleItem().Value.ShouldBeOfType<double>().ShouldBe(4.0);
+        grid.Project.SaveAndReload();
+        screen = grid.Project.Project.Screens.Single(item => item.Name == "TemplateScreen");
+        screen.DefaultState!.Variables.Where(item => item.Name == "Slider.Maximum").ShouldHaveSingleItem().Value.ShouldBeOfType<double>().ShouldBe(4.0);
+        grid.Select(screen.Instances.Single());
+        grid.FieldText("Maximum").ShouldBe("4");
     }
 
     /// <summary>Loads the Standard template into the harness's project and adds an instance of <paramref name="type"/> to a new screen.</summary>
@@ -225,17 +307,7 @@ public class FormsTemplateInstanceVariablesScenarioTests
         CopyDirectory(Path.Combine(templates, "FormsBehaviors"), Path.Combine(target, "FormsBehaviors"));
 
         string projectFile = Path.Combine(target, "FormsTemplate", "GumProject.gumx");
-        IProjectManager projectManager = TestAppBuilder.Services.GetRequiredService<IProjectManager>();
-        Task load = projectManager.LoadProjectAsync(new FilePath(projectFile));
-        // [AvaloniaFact] tests stay synchronous; the load posts work to the UI thread it waits on.
-        while (!load.IsCompleted)
-        {
-            Thread.Sleep(10);
-            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-        }
-        load.GetAwaiter().GetResult();
-        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-        fixture.FollowProjectFile(projectFile);
+        fixture.OpenProject(projectFile);
     }
 
     private static void CopyDirectory(string source, string target)

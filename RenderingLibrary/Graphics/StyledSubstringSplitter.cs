@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -47,7 +48,7 @@ public class InlineVariable
 
 /// <summary>
 /// A single run of text within a line that shares the same set of active <see cref="InlineVariable"/>s,
-/// as produced by <see cref="StyledSubstringSplitter.GetStyledSubstrings"/>.
+/// as produced by <see cref="StyledSubstringSplitter.GetStyledSubstrings(int, string, List{InlineVariable})"/>.
 /// </summary>
 public class StyledSubstring
 {
@@ -313,6 +314,38 @@ public class StyledSubstringSplitter
         }
     }
 
+    private readonly List<InlineVariable> _measuredRunVariables = new();
+
+    /// <summary>
+    /// Reads the runs <see cref="GetStyledSubstrings(int, string, List{InlineVariable})"/> would return, in place and
+    /// without allocating. For measuring; only one reader per splitter can be in use at a time.
+    /// </summary>
+    /// <param name="startOfLineIndex">The index of the line's first character within the stripped text.</param>
+    /// <param name="lineOfText">The letters to read.</param>
+    /// <param name="inlineVariables">The full set of inline variables for the text.</param>
+    /// <param name="isDrawnLine">Whether this is a line as drawn, whose "..." takes its style from
+    /// <see cref="SetLastLineEllipsis"/>.</param>
+    internal StyledRunReader ReadRuns(int startOfLineIndex, ReadOnlySpan<char> lineOfText, List<InlineVariable> inlineVariables, bool isDrawnLine) =>
+        new(startOfLineIndex, lineOfText, inlineVariables, _measuredRunVariables, isDrawnLine ? _ellipsisStartIndex : -1, _ellipsisStyleSourceIndex);
+
+    internal static void AddToRun(List<InlineVariable> runVariables, InlineVariable variable)
+    {
+        // Custom variables can stack (e.g. [Custom=A][Custom=B]), so several may share the name. Any other
+        // variable, like Color, replaces the previous value.
+        if (variable.VariableName != "Custom")
+        {
+            for (int i = 0; i < runVariables.Count; i++)
+            {
+                if (runVariables[i].VariableName == variable.VariableName)
+                {
+                    runVariables.RemoveAt(i);
+                    break;
+                }
+            }
+        }
+        runVariables.Add(variable);
+    }
+
     private StyledSubstring CreateSubstring(List<StyledSubstring> substrings, bool pooled)
     {
         if (!pooled || substrings.Count >= MaxPooledSubstrings)
@@ -384,21 +417,7 @@ public class StyledSubstringSplitter
                 var styledSubstring = CreateSubstring(substrings, pooled);
                 foreach (var item in inlinesForThisCharacter)
                 {
-                    // Custom variables can stack (e.g. [Custom=A][Custom=B]),
-                    // so allow multiple with the same VariableName. Other variables
-                    // like Color should replace the previous value.
-                    if (item.VariableName != "Custom")
-                    {
-                        for (int i = 0; i < styledSubstring.Variables.Count; i++)
-                        {
-                            if (styledSubstring.Variables[i].VariableName == item.VariableName)
-                            {
-                                styledSubstring.Variables.RemoveAt(i);
-                                break;
-                            }
-                        }
-                    }
-                    styledSubstring.Variables.Add(item);
+                    AddToRun(styledSubstring.Variables, item);
                 }
 
                 if (relativeLetterIndex == lineOfText.Length - 1)
@@ -418,5 +437,218 @@ public class StyledSubstringSplitter
         {
             endSubstring.Substring = lineOfText.Substring(currentSubstringStart, relativeLetterIndex - currentSubstringStart);
         }
+    }
+}
+
+/// <summary>
+/// The runs of a line as ranges of it, from <see cref="StyledSubstringSplitter.ReadRuns"/>. A run begins wherever an
+/// inline variable starts or ends.
+/// </summary>
+internal ref struct StyledRunReader
+{
+    private readonly ReadOnlySpan<char> _line;
+    private readonly int _startOfLineIndex;
+    private readonly List<InlineVariable> _inlineVariables;
+    private readonly int _ellipsisStartIndex;
+    private readonly int _ellipsisStyleSourceIndex;
+    private int _runEnd;
+
+    public StyledRunReader(int startOfLineIndex, ReadOnlySpan<char> line, List<InlineVariable> inlineVariables, List<InlineVariable> runVariables,
+        int ellipsisStartIndex, int ellipsisStyleSourceIndex)
+    {
+        _ellipsisStartIndex = ellipsisStartIndex;
+        _ellipsisStyleSourceIndex = ellipsisStyleSourceIndex;
+        _line = line;
+        _startOfLineIndex = startOfLineIndex;
+        _inlineVariables = inlineVariables;
+        _runEnd = 0;
+        Variables = runVariables;
+        Run = default;
+    }
+
+    /// <summary>The letters of the current run, never empty.</summary>
+    public ReadOnlySpan<char> Run { get; private set; }
+
+    /// <summary>The variables active over the current run. Reused by the next one.</summary>
+    public List<InlineVariable> Variables { get; }
+
+    public readonly bool IsLastRun => _runEnd == _line.Length;
+
+    public bool MoveNext()
+    {
+        Variables.Clear();
+        int runStart = _runEnd;
+        if (runStart >= _line.Length)
+        {
+            return false;
+        }
+
+        int absoluteStart = _startOfLineIndex + runStart;
+        int lineEnd = _startOfLineIndex + _line.Length;
+        int absoluteEnd = lineEnd;
+        bool startsInEllipsis = _ellipsisStartIndex >= 0 && absoluteStart >= _ellipsisStartIndex;
+        if (startsInEllipsis)
+        {
+            absoluteStart = _ellipsisStyleSourceIndex;
+        }
+        for (int i = 0; i < _inlineVariables.Count; i++)
+        {
+            InlineVariable variable = _inlineVariables[i];
+            int variableEnd = variable.StartIndex + variable.CharacterCount;
+            if (variable.CharacterCount <= 0 || variableEnd <= absoluteStart)
+            {
+                continue;
+            }
+            if (variable.StartIndex > absoluteStart)
+            {
+                absoluteEnd = System.Math.Min(absoluteEnd, variable.StartIndex);
+            }
+            else
+            {
+                absoluteEnd = System.Math.Min(absoluteEnd, variableEnd);
+                StyledSubstringSplitter.AddToRun(Variables, variable);
+            }
+        }
+
+        // The "..." is styled like one letter, the last kept one when there is any, so no run starts at or inside it.
+        if (startsInEllipsis || (_ellipsisStartIndex >= 0 && absoluteEnd >= _ellipsisStartIndex))
+        {
+            absoluteEnd = lineEnd;
+        }
+
+        _runEnd = absoluteEnd - _startOfLineIndex;
+        Run = _line.Slice(runStart, _runEnd - runStart);
+        return true;
+    }
+}
+
+/// <summary>A text that measures a line by its inline runs, for <see cref="StyledTextMeasurement.GetRequiredSize"/>.</summary>
+internal interface IStyledLineMeasurer
+{
+    /// <summary>
+    /// The width of <paramref name="line"/>, a line as drawn, in base units (the text's own font scale factored out).
+    /// <paramref name="lineHeightFactor"/> is the tallest size run's height over the base scale, 0 without one.
+    /// </summary>
+    float MeasureDrawnLine(string line, int startOfLineIndex, out float lineHeightFactor);
+
+    /// <summary>How far below the top of <paramref name="line"/>, a line as drawn, the next line is drawn.</summary>
+    float GetDrawnLineHeight(int lineIndex, int startOfLineIndex, string line);
+}
+
+/// <summary>What the runtimes that wrap with <see cref="IWrappedTextExtensions"/> share to measure styled text.</summary>
+internal static class StyledTextMeasurement
+{
+    /// <summary>Test hook: how many line heights <see cref="GetDrawnLineTop"/> has read on this thread.</summary>
+    [ThreadStatic]
+    internal static int LineHeightsRead;
+
+    /// <summary>
+    /// The drawn top of line <paramref name="lineIndex"/>, the sum of the heights of the lines above it. Lines past the
+    /// last one are <paramref name="plainLineHeight"/> tall. When given, <paramref name="tops"/> receives the top of
+    /// every line passed and of <paramref name="lineIndex"/> itself.
+    /// </summary>
+    public static float GetDrawnLineTop<TText>(TText text, List<string> lines, int lineIndex, float plainLineHeight,
+        float[]? tops = null) where TText : IStyledLineMeasurer
+    {
+        float top = 0;
+        int startOfLineIndex = 0;
+        for (int i = 0; i < lineIndex; i++)
+        {
+            if (tops != null)
+            {
+                tops[i] = top;
+            }
+
+            if (i < lines.Count)
+            {
+                LineHeightsRead++;
+                top += text.GetDrawnLineHeight(i, startOfLineIndex, lines[i]);
+                startOfLineIndex += lines[i].Length;
+            }
+            else
+            {
+                top += plainLineHeight;
+            }
+        }
+
+        if (tops != null)
+        {
+            tops[lineIndex] = top;
+        }
+        return top;
+    }
+
+    /// <summary>
+    /// Reads the drawn top of any line, or of <c>lines.Count</c>, from one pass over the lines. A text whose lines are
+    /// all <paramref name="uniformLineHeight"/> tall needs no pass.
+    /// </summary>
+    public static Func<int, float> GetDrawnLineTopReader<TText>(TText text, List<string> lines, float? uniformLineHeight)
+        where TText : IStyledLineMeasurer
+    {
+        if (uniformLineHeight is float lineHeight)
+        {
+            return lineIndex => lineIndex * lineHeight;
+        }
+
+        float[] tops = new float[lines.Count + 1];
+        GetDrawnLineTop(text, lines, lines.Count, plainLineHeight: 0, tops);
+        return lineIndex => tops[lineIndex];
+    }
+
+    /// <summary>
+    /// The size in base units of wrapped lines with inline runs. Each line is <see cref="TextLineHeight.Compute"/> tall,
+    /// as it is drawn, so the result already includes <paramref name="lineHeightMultiplier"/> (#3481, #6450, #6459).
+    /// </summary>
+    public static void GetRequiredSize<TText>(TText text, List<string> lines, float lineHeight, float lineHeightMultiplier,
+        out int requiredWidth, out int requiredHeight) where TText : IStyledLineMeasurer
+    {
+        float maxWidth = 0;
+        float totalHeight = 0;
+
+        int startOfLineIndex = 0;
+        for (int i = 0; i < lines.Count; i++)
+        {
+            string line = lines[i];
+            maxWidth = System.Math.Max(maxWidth, text.MeasureDrawnLine(line, startOfLineIndex, out float lineHeightFactor));
+            totalHeight += TextLineHeight.Compute(lineHeight, 1, lineHeightMultiplier, lineHeightFactor);
+            startOfLineIndex += line.Length;
+        }
+
+        // Width rounds up: a RelativeToChildren text wraps at this width, and rounding a fractional width (from a
+        // scaled run) down would wrap the very line it came from (#3645).
+        // No upper limit, so siblings and parents lay out after every drawn line (#8506).
+        requiredWidth = (int)System.Math.Ceiling(maxWidth);
+        requiredHeight = (int)(totalHeight + .5f);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="line"/> measures the same whole as run by run when no run changes its letters' size:
+    /// a break inside it, or a surrogate pair a run could split, makes the two differ.
+    /// </summary>
+    public static bool CanMeasureAsOneRun(ReadOnlySpan<char> line)
+    {
+        for (int i = 0; i < line.Length; i++)
+        {
+            if (char.IsSurrogate(line[i]) || (i < line.Length - 1 && MandatoryLineBreak.IsBreak(line[i])))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /// <summary>Whether a run starts or ends at <paramref name="absoluteIndex"/> in the stripped text.</summary>
+    public static bool IsRunBoundary(List<InlineVariable> inlineVariables, int absoluteIndex)
+    {
+        for (int i = 0; i < inlineVariables.Count; i++)
+        {
+            InlineVariable variable = inlineVariables[i];
+            if (variable.CharacterCount > 0 &&
+                (variable.StartIndex == absoluteIndex || variable.StartIndex + variable.CharacterCount == absoluteIndex))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 }

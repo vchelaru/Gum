@@ -67,6 +67,9 @@ public abstract class RangeBase :
 
     double value;
 
+    // Value as it was last set, before clamping. A value cut off by the old range can fit the new one.
+    double requestedValue;
+
     /// <summary>
     /// The current value of the RangeBase. This value is clamped to be between Minimum and Maximum.
     /// </summary>
@@ -81,6 +84,7 @@ public abstract class RangeBase :
                 throw new InvalidOperationException("Can't set the ScrollBar Value to NaN");
             }
 #endif
+            requestedValue = value;
             var oldValue = this.value;
             var newValue = value;
 
@@ -176,20 +180,42 @@ public abstract class RangeBase :
 
     protected virtual void OnValueChanged(double oldValue, double newValue) { }
 
+    // For a change made by the user, who cannot ask for a value outside the range.
+    private protected void SetValueInRange(double newValue)
+    {
+        Value = System.Math.Max(Minimum, System.Math.Min(Maximum, newValue));
+    }
+
+    // Skipped while Minimum is above Maximum, which happens between the two assignments that move a range.
+    // Either bound can be the one that makes the range valid again, so each checks Value against both.
+    private void ClampValueToRange(bool wasRangeValid)
+    {
+        // Written so that a NaN bound is skipped too.
+        if (!(Minimum <= Maximum))
+        {
+            return;
+        }
+
+        if (!wasRangeValid)
+        {
+            Value = requestedValue;
+        }
+        else if (Value < Minimum || Value > Maximum)
+        {
+            // The setter clamps.
+            Value = Value;
+        }
+        requestedValue = Value;
+    }
+
     protected virtual void OnMaximumChanged(double oldMaximum, double newMaximum)
     {
-        if (Value > Maximum && Maximum >= Minimum)
-        {
-            Value = Maximum;
-        }
+        ClampValueToRange(wasRangeValid: Minimum <= oldMaximum);
     }
 
     protected virtual void OnMinimumChanged(double oldMinimum, double newMinimum)
     {
-        if (Value < Minimum && Minimum <= Maximum)
-        {
-            Value = Minimum;
-        }
+        ClampValueToRange(wasRangeValid: oldMinimum <= Maximum);
     }
 
     #endregion

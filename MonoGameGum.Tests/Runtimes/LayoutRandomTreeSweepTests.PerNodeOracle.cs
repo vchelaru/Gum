@@ -1,4 +1,5 @@
 using Gum.DataTypes;
+using Gum.DataTypes.Variables;
 using Gum.GueDeriving;
 using Gum.Managers;
 using Gum.Wireframe;
@@ -41,13 +42,18 @@ public partial class LayoutRandomTreeSweepTests
         ToggleSnap,
         GlobalFontScale,
         Canvas,
-        ToggleReverses
+        ToggleReverses,
+        ApplyState
     }
 
-    // ToggleReverses is left out of the default edits so the existing seeds keep their edit streams.
+    // The later edits are left out of the default ones so the existing seeds keep their edit streams.
     private static readonly OracleEdit[] OracleEdits =
-        ((OracleEdit[])Enum.GetValues(typeof(OracleEdit))).Where(e => e != OracleEdit.ToggleReverses).ToArray();
-    private static readonly OracleEdit[] OracleEditsWithReverses = (OracleEdit[])Enum.GetValues(typeof(OracleEdit));
+        ((OracleEdit[])Enum.GetValues(typeof(OracleEdit))).Where(e => e < OracleEdit.ToggleReverses).ToArray();
+    private static readonly OracleEdit[] OracleEditsWithReverses = OracleEdits.Append(OracleEdit.ToggleReverses).ToArray();
+    // About half apply a state, so the others lay out a tree a state was just applied to. GlobalFontScale is left out:
+    // it is not a layout trigger, which is most of what the known divergent seeds below are about.
+    private static readonly OracleEdit[] OracleEditsWithStates = OracleEdits.Where(e => e != OracleEdit.GlobalFontScale)
+        .SelectMany(e => new[] { e, OracleEdit.ApplyState }).ToArray();
 
     private sealed record OracleStep(string Label, string All, string Visible, string Events, int LayoutResumed, string? Fresh);
 
@@ -179,8 +185,68 @@ public partial class LayoutRandomTreeSweepTests
                 target.Runtime.ReversesChildren = target.Reverses;
                 return $"toggle reverses #{target.Id}";
             }
+            case OracleEdit.ApplyState:
+                return ApplyRandomState(all, rng);
             default:
                 return "none";
+        }
+    }
+
+    // Applies a state to an element, setting one to three variables on it or on elements under it. Some set the
+    // value already there or only a color, which leaves every layout as it is.
+    private static string ApplyRandomState(List<Node> all, Rng rng)
+    {
+        Node owner = all[rng.Int(0, all.Count)];
+        List<Node> targets = Walk(owner).ToList();
+        StateSave state = new();
+        List<string> labels = new();
+        int count = rng.Int(1, 4);
+        for (int i = 0; i < count; i++)
+        {
+            Node target = targets[rng.Int(0, targets.Count)];
+            target.Runtime.Name = "Node" + target.Id.ToString(CultureInfo.InvariantCulture);
+            (string variable, object value) = PickStateVariable(target, rng);
+            string prefix = target == owner ? "" : target.Runtime.Name + ".";
+            state.Variables.RemoveAll(v => v.Name == prefix + variable);
+            state.Variables.Add(new VariableSave { Name = prefix + variable, Value = value, SetsValue = true });
+            labels.Add($"#{target.Id}.{variable}={value}");
+        }
+        owner.Runtime.ApplyState(state);
+        return $"state on #{owner.Id} ({string.Join(" ", labels)})";
+    }
+
+    private static (string Variable, object Value) PickStateVariable(Node target, Rng rng)
+    {
+        switch (rng.Int(0, 9))
+        {
+            case 0:
+                target.Width = rng.Int(1, 70);
+                return ("Width", target.Width);
+            case 1:
+                target.Height = rng.Int(1, 70);
+                return ("Height", target.Height);
+            case 2:
+                target.X = rng.Int(-20, 40);
+                return ("X", target.X);
+            case 3:
+                target.Y = rng.Int(-20, 40);
+                return ("Y", target.Y);
+            case 4:
+                target.Visible = !target.Visible;
+                return ("Visible", target.Visible);
+            case 5:
+                target.Rotation = rng.Pick(0f, 90f, 30f);
+                return ("Rotation", target.Rotation);
+            case 6 when target.IsText:
+                target.Text = rng.Pick("A", "Val 1000", "Two\nlines", "", "A longer label that may wrap");
+                return ("Text", target.Text);
+            case 6:
+                target.Spacing = rng.Int(0, 12);
+                return ("StackSpacing", target.Spacing);
+            case 7 when target.IsText:
+                return ("Red", rng.Int(0, 256));
+            default:
+                return ("Width", target.Width);
         }
     }
 
@@ -204,9 +270,10 @@ public partial class LayoutRandomTreeSweepTests
     /// Runs one seed's edits, one at a time (<paramref name="batched"/> false) or in suspended batches alternating
     /// between <see cref="GraphicalUiElement.SuspendLayout"/> and the deferred-layout scope, and records every step.
     /// With <paramref name="reverses"/>, about half the stacks and grids start reversed and edits can toggle that.
+    /// With <paramref name="states"/>, about half the edits apply a state.
     /// </summary>
     private static List<OracleStep> RunOracle(int seed, bool wellFormed, bool batched, bool skipRepeated, bool withFresh,
-        bool reverses = false)
+        bool reverses = false, bool states = false)
     {
         float fontScale = GraphicalUiElement.GlobalFontScale;
         float canvasWidth = GraphicalUiElement.CanvasWidth;
@@ -231,7 +298,7 @@ public partial class LayoutRandomTreeSweepTests
                     node.Reverses = reverseRng.Chance(50);
                 }
             }
-            OracleEdit[] edits = reverses ? OracleEditsWithReverses : OracleEdits;
+            OracleEdit[] edits = states ? OracleEditsWithStates : reverses ? OracleEditsWithReverses : OracleEdits;
             BuildSuspended(root);
             s_eventLog = log;
             Rng rng = new Rng(seed + 200000);
@@ -299,7 +366,7 @@ public partial class LayoutRandomTreeSweepTests
     }
 
     private List<string> CompareOracleRuns(bool wellFormed, bool batched, IReadOnlyCollection<int> knownFreshDivergentSeeds,
-        bool reverses = false)
+        bool reverses = false, bool states = false)
     {
         List<string> failures = new();
         List<string> divergences = new();
@@ -307,8 +374,8 @@ public partial class LayoutRandomTreeSweepTests
         int mutations = 0;
         for (int seed = OracleFirstSeed; seed < OracleFirstSeed + seeds; seed++)
         {
-            List<OracleStep> optimized = RunOracle(seed, wellFormed, batched, skipRepeated: true, withFresh: wellFormed, reverses);
-            List<OracleStep> unoptimized = RunOracle(seed, wellFormed, batched, skipRepeated: false, withFresh: wellFormed, reverses);
+            List<OracleStep> optimized = RunOracle(seed, wellFormed, batched, skipRepeated: true, withFresh: wellFormed, reverses, states);
+            List<OracleStep> unoptimized = RunOracle(seed, wellFormed, batched, skipRepeated: false, withFresh: wellFormed, reverses, states);
             mutations += OracleMutationsPerSeed;
 
             if (optimized.Count != unoptimized.Count)
@@ -416,6 +483,21 @@ public partial class LayoutRandomTreeSweepTests
     {
         List<string> failures = CompareOracleRuns(wellFormed: true, batched,
             batched ? KnownFreshDivergentSeedsReversedBatched : KnownFreshDivergentSeedsReversedOneAtATime, reverses: true);
+
+        failures.Count.ShouldBe(0, string.Join("\n", failures.Take(5)));
+    }
+
+    // Seeds where both engines diverge from a fresh build with states among the edits (full 200-seed run), each on a
+    // live move. None do in batches.
+    private static readonly HashSet<int> KnownFreshDivergentSeedsStatesOneAtATime = new() { 5124, 5150 };
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PerNodeOracle_WithStates_ShouldMatchAFreshBuildAndTheUnoptimizedEngine(bool batched)
+    {
+        List<string> failures = CompareOracleRuns(wellFormed: true, batched,
+            batched ? Array.Empty<int>() : KnownFreshDivergentSeedsStatesOneAtATime, states: true);
 
         failures.Count.ShouldBe(0, string.Join("\n", failures.Take(5)));
     }

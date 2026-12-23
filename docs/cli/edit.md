@@ -142,7 +142,7 @@ Instance order is draw order: the last instance draws in front. State order is t
 { "op": "moveState", "element": "Hud", "category": "Size", "name": "Big", "toCategory": "Mood" }
 ```
 
-Give exactly one position: `before` or `after` naming a sibling, or `toFront` / `toBack` for an instance and `toStart` / `toEnd` for a state. `moveInstance` also takes `index`, the instance's 0-based position among the siblings that share its parent once it has moved, such as `"index": 0` for the back. `moveInstance` orders against siblings that share a parent, and components that derive from `element` follow the new order. A derived component can order the instances it inherits differently, but moving an instance in the base can change that order. A variable reference that reads `Index` is not recalculated, so open the project in the tool after reordering.
+Give exactly one position: `before` or `after` naming a sibling, or `toFront` / `toBack` for an instance and `toStart` / `toEnd` for a state. `moveInstance` also takes `index`, the instance's 0-based position among the siblings that share its parent once it has moved, such as `"index": 0` for the back. `moveInstance` orders against siblings that share a parent, and components that derive from `element` follow the new order. A derived component can order the instances it inherits differently, but moving an instance in the base can change that order. An instance whose `Parent` the derived component sets is drawn in front of the ones its base put in that parent, and an instance whose `Parent` is a part of another instance, such as `Host.Other`, is drawn where that part is. A move that cannot give the order you ask for fails with the reason, and with what to change when one change makes it work. A variable reference that reads `Index` is not recalculated, so open the project in the tool after reordering.
 
 `moveState` takes `category` for the category the state is in (leave it out for an uncategorized state). With `toCategory` the state moves to that category's end, or to the `before` / `after` position, and the category's variables are added to it as in the tool. Uncategorized states can be reordered but not moved into a category, the default state stays first, and a state a behavior needs cannot change category.
 
@@ -192,7 +192,7 @@ Each component that derives from `element` changes the same way.
 { "op": "removeCategory", "element": "Hud", "name": "Mood" }
 ```
 
-`category` is optional on `removeState`. Variables that set the removed state, in this element or others, are removed so they fall back to their inherited value. When another component exposes the removed category's state variable again, `removeCategory` also removes the values set through that exposed name. The default state, and a state or category a behavior needs, cannot be removed.
+`category` is optional on `removeState`. Variables that set the removed state, in this element or others, are cleared so they fall back to their inherited value; an exposed variable stays exposed. When another component exposes the removed category's state variable again, `removeCategory` also removes the values set through that exposed name. The default state, and a state or category a behavior needs, cannot be removed.
 
 ### removeVariable
 

@@ -197,6 +197,36 @@ public class SliderTests : BaseTestClass
         slider.Value.ShouldBe(55);
     }
 
+    // A range that is invalid for a moment and then wider brings back the value last asked for, which must not
+    // be the 110 or -10 that the key press would have reached.
+    [Theory]
+    [InlineData(Gum.Forms.Input.Keys.Right, 100.0)]
+    [InlineData(Gum.Forms.Input.Keys.Left, 0.0)]
+    public void ArrowPressedAtTheEnd_RangeThenWidens_ValueStaysAtTheOldEnd(Gum.Forms.Input.Keys key, double end)
+    {
+        Slider slider = new() { Minimum = 0, Maximum = 100, SmallChange = 10, Value = end };
+        Mock<IInputReceiverKeyboardMonoGame> keyboard = new Mock<IInputReceiverKeyboardMonoGame>();
+        keyboard.As<IInputReceiverKeyboard>()
+            .Setup(k => k.KeyTyped(key)).Returns(true);
+        keyboard.As<IInputReceiverKeyboard>()
+            .Setup(k => k.KeysTyped).Returns(new List<Gum.Forms.Input.Keys>());
+        FrameworkElement.KeyboardsForUiControl.Add(keyboard.Object);
+
+        slider.OnFocusUpdate();
+        if (key == Gum.Forms.Input.Keys.Right)
+        {
+            slider.Maximum = -1;
+            slider.Maximum = 200;
+        }
+        else
+        {
+            slider.Minimum = 101;
+            slider.Minimum = -200;
+        }
+
+        slider.Value.ShouldBe(end);
+    }
+
     [Fact]
     public void Slider_RightArrowPressed_RaisesValueChangedByUi()
     {
@@ -307,5 +337,90 @@ public class SliderTests : BaseTestClass
         GraphicalUiElement thumb = ((SliderVisual)slider.Visual).ThumbInstance!;
         track.AbsoluteWidth.ShouldBeGreaterThan(0);
         thumb.AbsoluteX.ShouldBe(track.AbsoluteLeft + track.AbsoluteWidth, 0.01f);
+    }
+
+    [Fact]
+    public void Value_SetFromCode_DoesNotRaiseValueChangedByUi()
+    {
+        Slider slider = new Slider();
+        slider.Maximum = 1;
+        int changedCount = 0;
+        int byUiCount = 0;
+        slider.ValueChanged += (_, _) => changedCount++;
+        slider.ValueChangedByUi += (_, _) => byUiCount++;
+
+        slider.Value = 0.4;
+
+        changedCount.ShouldBe(1);
+        byUiCount.ShouldBe(0);
+    }
+
+    // Finds its part after base.ReactToVisualChanged, the way generated code does.
+    class RecordingSlider : Slider
+    {
+        public readonly List<(string Method, double Minimum, double Maximum, double Value, bool HasPart)> Calls = new();
+        GraphicalUiElement? _part;
+
+        protected override void ReactToVisualChanged()
+        {
+            base.ReactToVisualChanged();
+            _part = Visual.GetGraphicalUiElementByName("TrackInstance");
+        }
+
+        protected override void OnValueChanged(double oldValue, double newValue)
+        {
+            base.OnValueChanged(oldValue, newValue);
+            Record(nameof(OnValueChanged));
+        }
+
+        protected override void OnMinimumChanged(double oldMinimum, double newMinimum)
+        {
+            base.OnMinimumChanged(oldMinimum, newMinimum);
+            Record(nameof(OnMinimumChanged));
+        }
+
+        protected override void OnMaximumChanged(double oldMaximum, double newMaximum)
+        {
+            base.OnMaximumChanged(oldMaximum, newMaximum);
+            Record(nameof(OnMaximumChanged));
+        }
+
+        void Record(string method) => Calls.Add((method, Minimum, Maximum, Value, _part != null));
+    }
+
+    [Fact]
+    public void RangeOverrides_InASubclass_AreCalledBeforeItFindsItsParts()
+    {
+        RecordingSlider slider = new RecordingSlider();
+
+        slider.Calls.ShouldNotBeEmpty();
+        slider.Calls.ShouldAllBe(call => !call.HasPart);
+    }
+
+    [Fact]
+    public void RangeOverrides_InASubclass_SeeTheFinalRangeOnEveryLaterChange()
+    {
+        RecordingSlider slider = new RecordingSlider();
+        slider.Calls.Clear();
+
+        slider.Maximum = 1;
+        slider.Value = 0.4;
+        slider.Maximum = 0.25;
+        slider.Minimum = 0.1;
+        slider.Maximum = 1;
+        slider.Minimum = 0.3;
+
+        // base.OnMaximumChanged and base.OnMinimumChanged move Value into the range, so OnValueChanged comes first.
+        slider.Calls.ShouldBe(new[]
+        {
+            ("OnMaximumChanged", 0, 1, 0, true),
+            ("OnValueChanged", 0, 1, 0.4, true),
+            ("OnValueChanged", 0, 0.25, 0.25, true),
+            ("OnMaximumChanged", 0, 0.25, 0.25, true),
+            ("OnMinimumChanged", 0.1, 0.25, 0.25, true),
+            ("OnMaximumChanged", 0.1, 1, 0.25, true),
+            ("OnValueChanged", 0.3, 1, 0.3, true),
+            ("OnMinimumChanged", 0.3, 1, 0.3, true),
+        });
     }
 }
