@@ -39,6 +39,24 @@ public class FormsPropertyStoredTypeScenarioTests
     }
 
     [AvaloniaFact]
+    public void InstanceOfAComponentHoldingSystemDouble_TypingMaximumOverASetValue_StoresTheTypedValue()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        InstanceSave slider = FormsTemplateInstanceVariablesScenarioTests.AddStandardInstance(grid, "SliderInstance", "MySlider");
+        ElementSave owner = grid.SelectedState.SelectedElement!;
+        ComponentSave derived = grid.Project.AddComponent("MySlider");
+        derived.BaseType = "Controls/Slider";
+        derived.DefaultState!.Variables.Add(new VariableSave { Name = "Maximum", Type = "System.Double", Value = 50.0, SetsValue = true });
+        owner.DefaultState!.SetValue("SliderInstance.Maximum", 8.0, slider, "System.Double");
+        grid.Select(owner);
+        grid.Select(slider);
+
+        grid.TypeAndEnter("Maximum", "18");
+
+        VariableGridHarness.StoredValue(owner, "SliderInstance.Maximum").ShouldBe(18.0);
+    }
+
+    [AvaloniaFact]
     public void ScrollBarInstance_PickingOrientation_SavesTheDeclaredTypeName()
     {
         using VariableGridHarness grid = new VariableGridHarness();
