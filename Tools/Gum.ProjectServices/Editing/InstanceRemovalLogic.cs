@@ -23,13 +23,14 @@ public interface IInstanceRemovalLogic
     /// <paramref name="element"/>. The same goes for the elements that inherit it, except the copy in their instance
     /// lists, which <see cref="IInheritanceSync.RemoveInstance"/> takes out. Children still there move to the instance's
     /// own parent (<see cref="IInstanceChildDetacher"/>). Also removes the values other elements set on the variables
-    /// exposed from it and the values they store on it through their own instances, and returns those.
+    /// exposed from it and the values they store on it through their own instances, and returns those. When a base has
+    /// an instance of that name too, the element inherits it from then on.
     /// </summary>
     IReadOnlyList<RemovedVariable> RemoveInstance(InstanceSave instance, ElementSave element);
 
     /// <summary>
     /// As <see cref="RemoveInstance"/>, but what the inheriting elements store for the instance and put in it stays:
-    /// for an instance that Cut may paste back.
+    /// for an instance that Cut may paste back. Nothing stays when a base has an instance of that name.
     /// </summary>
     IReadOnlyList<RemovedVariable> RemoveInstanceKeepingInheritingValues(InstanceSave instance, ElementSave element);
 
@@ -81,12 +82,19 @@ public class InstanceRemovalLogic : IInstanceRemovalLogic
         IReadOnlyList<RemovedVariable> removed = RemoveWhatNames(new[] { instance.Name }, element,
             ObjectFinder.Self.GetBaseElement(element), includesInheriting: true);
         element.Instances.Remove(instance);
+        // Only in a project saved with an own instance under an inherited name: the base's is no longer hidden.
+        InheritanceSync.InheritFromBase(element, instance.Name);
         return removed;
     }
 
     /// <inheritdoc/>
     public IReadOnlyList<RemovedVariable> RemoveInstanceKeepingInheritingValues(InstanceSave instance, ElementSave element)
     {
+        // The base's instance takes the name, so a paste gets another one and the values would end up on the base's.
+        if (ObjectFinder.Self.GetBaseElement(element)?.GetInstance(instance.Name) != null)
+        {
+            return RemoveInstance(instance, element);
+        }
         IReadOnlyList<RemovedVariable> removed = RemoveWhatNames(new[] { instance.Name }, element,
             ObjectFinder.Self.GetBaseElement(element), includesInheriting: false);
         element.Instances.Remove(instance);

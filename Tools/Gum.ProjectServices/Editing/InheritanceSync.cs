@@ -24,13 +24,16 @@ public interface IInheritanceSync
     /// <summary>
     /// Removes the instance named like <paramref name="instance"/> from every element inheriting from
     /// <paramref name="container"/>. An element with its own instance of that name, and what derives from it, keeps
-    /// it. Returns the elements that had it.
+    /// it. When the container now inherits one of that name from its own base, those elements get that one instead.
+    /// Returns the elements that had it.
     /// </summary>
     IReadOnlyList<ElementSave> RemoveInstance(ElementSave container, InstanceSave instance, Func<ElementSave, bool>? follows = null);
 
     /// <summary>
     /// Renames the instance called <paramref name="oldName"/> in every element inheriting from
-    /// <paramref name="container"/> to <paramref name="instance"/>'s name.
+    /// <paramref name="container"/> to <paramref name="instance"/>'s name. An element with its own instance of that name,
+    /// and what derives from it, keeps it. When the container's own base has an instance called
+    /// <paramref name="oldName"/>, the container and those elements inherit it now, and the container is returned too.
     /// </summary>
     IReadOnlyList<ElementSave> RenameInstance(ElementSave container, InstanceSave instance, string oldName, Func<ElementSave, bool>? follows = null);
 
@@ -41,7 +44,8 @@ public interface IInheritanceSync
 
     /// <summary>
     /// Gives the instance named like <paramref name="instance"/> in every element inheriting from
-    /// <paramref name="container"/> the same base type.
+    /// <paramref name="container"/> the same base type. An element with its own instance of that name, and what derives
+    /// from it, keeps its type.
     /// </summary>
     IReadOnlyList<ElementSave> SetInstanceBaseType(ElementSave container, InstanceSave instance, Func<ElementSave, bool>? follows = null);
 
@@ -72,14 +76,8 @@ public class InheritanceSync : IInheritanceSync
                 continue;
             }
 
-            InstanceSave clone = instance.Clone();
-            clone.DefinedByBase = true;
-            clone.ParentContainer = inheritingElement;
-            inheritingElement.Instances.Add(clone);
-
             // An inheriting element's base type always exists.
-            ElementSave directBase = ObjectFinder.Self.GetElementSave(inheritingElement.BaseType)!;
-            AdjustInstance(directBase, inheritingElement, clone.Name);
+            AddInheritedCopy(ObjectFinder.Self.GetElementSave(inheritingElement.BaseType)!, inheritingElement, instance);
             changed.Add(inheritingElement);
         }
         return changed;
@@ -88,11 +86,16 @@ public class InheritanceSync : IInheritanceSync
     /// <inheritdoc/>
     public IReadOnlyList<ElementSave> RemoveInstance(ElementSave container, InstanceSave instance, Func<ElementSave, bool>? follows = null)
     {
-        return ObjectFinder.Self.GetElementsInheritingFrom(container)
+        List<ElementSave> changed = ObjectFinder.Self.GetElementsInheritingFrom(container)
             .Where(inheriting => follows?.Invoke(inheriting) != false
                 && inheriting.InheritsInstance(container, instance.Name)
                 && inheriting.Instances.RemoveAll(item => item.Name == instance.Name) > 0)
             .ToList();
+        if (container.GetInstance(instance.Name) is { DefinedByBase: true } inherited)
+        {
+            AddInstance(container, inherited, changed.Contains);
+        }
+        return changed;
     }
 
     /// <inheritdoc/>
@@ -101,7 +104,8 @@ public class InheritanceSync : IInheritanceSync
         List<ElementSave> changed = new List<ElementSave>();
         foreach (ElementSave inheritingElement in ObjectFinder.Self.GetElementsInheritingFrom(container))
         {
-            if (follows?.Invoke(inheritingElement) != false && inheritingElement.GetInstance(oldName) is { } toRename)
+            if (follows?.Invoke(inheritingElement) != false && inheritingElement.InheritsInstance(container, oldName)
+                && inheritingElement.GetInstance(oldName) is { } toRename)
             {
                 toRename.Name = instance.Name;
                 // What the inheriting element set on the inherited instance is keyed by its name.
@@ -109,7 +113,37 @@ public class InheritanceSync : IInheritanceSync
                 changed.Add(inheritingElement);
             }
         }
+        if (InheritFromBase(container, oldName) is { } inherited)
+        {
+            AddInstance(container, inherited, changed.Contains);
+            changed.Add(container);
+        }
         return changed;
+    }
+
+    /// <summary>
+    /// Gives <paramref name="element"/> its base's instance called <paramref name="instanceName"/>, as a load does.
+    /// Null when the base has none or the element already has an instance of that name.
+    /// </summary>
+    internal static InstanceSave? InheritFromBase(ElementSave element, string instanceName)
+    {
+        if (element.GetInstance(instanceName) != null
+            || ObjectFinder.Self.GetBaseElement(element) is not { } baseElement
+            || baseElement.GetInstance(instanceName) is not { } instance)
+        {
+            return null;
+        }
+        return AddInheritedCopy(baseElement, element, instance);
+    }
+
+    private static InstanceSave AddInheritedCopy(ElementSave directBase, ElementSave element, InstanceSave instance)
+    {
+        InstanceSave clone = instance.Clone();
+        clone.DefinedByBase = true;
+        clone.ParentContainer = element;
+        element.Instances.Add(clone);
+        AdjustInstance(directBase, element, clone.Name);
+        return clone;
     }
 
     /// <inheritdoc/>
@@ -135,7 +169,8 @@ public class InheritanceSync : IInheritanceSync
         List<ElementSave> changed = new List<ElementSave>();
         foreach (ElementSave inheritingElement in ObjectFinder.Self.GetElementsInheritingFrom(container))
         {
-            if (follows?.Invoke(inheritingElement) != false && inheritingElement.GetInstance(instance.Name) is { } toChange)
+            if (follows?.Invoke(inheritingElement) != false && inheritingElement.InheritsInstance(container, instance.Name)
+                && inheritingElement.GetInstance(instance.Name) is { } toChange)
             {
                 toChange.BaseType = instance.BaseType;
                 changed.Add(inheritingElement);

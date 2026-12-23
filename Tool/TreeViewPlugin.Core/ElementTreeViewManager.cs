@@ -184,6 +184,7 @@ public partial class ElementTreeViewManager : IRecipient<ThemeChangedMessage>, I
     private readonly IMessenger _messenger;
     private readonly IAddDestinationTracker _addDestinationTracker;
     private readonly IProjectRestrictions _projectRestrictions;
+    private readonly INameVerifier _nameVerifier;
     private readonly IDeleteLogic _deleteLogic;
     private readonly IUndoManager _undoManager;
     private readonly IWireframeObjectManager _wireframeObjectManager;
@@ -227,8 +228,10 @@ public partial class ElementTreeViewManager : IRecipient<ThemeChangedMessage>, I
         IElementTreeViewFactory viewFactory,
         IAddInstanceLogic addInstanceLogic,
         IAddDestinationTracker addDestinationTracker,
-        IProjectRestrictions projectRestrictions)
+        IProjectRestrictions projectRestrictions,
+        INameVerifier nameVerifier)
     {
+        _nameVerifier = nameVerifier;
         _projectRestrictions = projectRestrictions;
         _projectRestrictions.Changed += (_, _) => HandleRestrictionsChanged();
         _fileSystemRevealService = fileSystemRevealService;
