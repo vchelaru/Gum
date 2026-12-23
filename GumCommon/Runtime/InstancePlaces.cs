@@ -24,6 +24,16 @@ internal static class InstancePlaces
     internal static Dictionary<string, (string Parent, int Index)> Get(List<ElementSave> chainBaseFirst, StateSave? stateOnTop = null) =>
         Get(chainBaseFirst, stateOnTop, new HashSet<ElementSave>());
 
+    /// <summary>The place of each instance after <paramref name="moves"/>, instead of the default states' Parents.</summary>
+    /// <param name="chainBaseFirst">The element and what it inherits from (<see cref="GetChainBaseFirst"/>).</param>
+    /// <param name="moves">Each Parent set on an instance, in the order they are set.</param>
+    internal static Dictionary<string, (string Parent, int Index)> GetAfter(
+        List<ElementSave> chainBaseFirst, IEnumerable<(string Instance, string Parent)> moves)
+    {
+        IReadOnlyList<InstanceSave> instances = GetInstances(chainBaseFirst);
+        return Move(instances, GetListOrder(instances), moves, new HashSet<ElementSave>());
+    }
+
     /// <summary>The elements <paramref name="element"/> inherits from, most base first, then itself.</summary>
     /// <param name="element">The element the chain ends with.</param>
     /// <param name="shownAs">Gives the version of an element to read in its place, such as the one before an edit.</param>
@@ -67,6 +77,19 @@ internal static class InstancePlaces
             statesBaseFirst.Add(stateOnTop);
         }
 
+        Dictionary<string, int> order = GetListOrder(instances);
+
+        // An empty value moves the instance to the root; null moves nothing.
+        IEnumerable<(string, string)> moves = statesBaseFirst.SelectMany(state => state.Variables
+            .Where(variable => variable.SetsValue && variable.GetRootName() == "Parent" && variable.Value is string
+                && variable.SourceObject != null && order.ContainsKey(variable.SourceObject))
+            .OrderBy(variable => order[variable.SourceObject!])
+            .Select(variable => (variable.SourceObject!, (string)variable.Value!)));
+        return Move(instances, order, moves, building);
+    }
+
+    private static Dictionary<string, int> GetListOrder(IReadOnlyList<InstanceSave> instances)
+    {
         Dictionary<string, int> order = new Dictionary<string, int>();
         foreach (InstanceSave instance in instances)
         {
@@ -75,39 +98,34 @@ internal static class InstancePlaces
                 order.Add(instance.Name, order.Count);
             }
         }
+        return order;
+    }
 
+    private static Dictionary<string, (string Parent, int Index)> Move(IReadOnlyList<InstanceSave> instances,
+        Dictionary<string, int> order, IEnumerable<(string Instance, string Parent)> moves, HashSet<ElementSave> building)
+    {
         Dictionary<string, string> parents = order.Keys.ToDictionary(name => name, _ => "");
         Dictionary<string, List<string>> children = new Dictionary<string, List<string>> { [""] = order.Keys.ToList() };
         Dictionary<string, int> ownChildCounts = new Dictionary<string, int> { [""] = 0 };
-        foreach (StateSave state in statesBaseFirst)
+        foreach ((string name, string parent) in moves)
         {
-            // An empty value moves the instance to the root; null moves nothing.
-            IEnumerable<VariableSave> moves = state.Variables
-                .Where(variable => variable.SetsValue && variable.GetRootName() == "Parent" && variable.Value is string
-                    && variable.SourceObject != null && order.ContainsKey(variable.SourceObject))
-                .OrderBy(variable => order[variable.SourceObject!]);
-            foreach (VariableSave move in moves)
+            if (!parents.TryGetValue(name, out string? oldParent) || oldParent == parent || GetFirstSegment(parent) == name)
             {
-                string name = move.SourceObject!;
-                string parent = (string)move.Value!;
-                if (parents[name] == parent || GetFirstSegment(parent) == name)
+                continue;
+            }
+            if (!children.ContainsKey(parent))
+            {
+                int ownCount = CountOwnChildren(instances, parent, building);
+                if (ownCount < 0)
                 {
                     continue;
                 }
-                if (!children.ContainsKey(parent))
-                {
-                    int ownCount = CountOwnChildren(instances, parent, building);
-                    if (ownCount < 0)
-                    {
-                        continue;
-                    }
-                    ownChildCounts[parent] = ownCount;
-                    children[parent] = new List<string>();
-                }
-                children[parents[name]].Remove(name);
-                children[parent].Add(name);
-                parents[name] = parent;
+                ownChildCounts[parent] = ownCount;
+                children[parent] = new List<string>();
             }
+            children[oldParent].Remove(name);
+            children[parent].Add(name);
+            parents[name] = parent;
         }
 
         Dictionary<string, (string Parent, int Index)> places = new Dictionary<string, (string Parent, int Index)>();

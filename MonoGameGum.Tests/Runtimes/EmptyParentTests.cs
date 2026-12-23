@@ -108,6 +108,33 @@ public class EmptyParentTests : BaseTestClass
         PlaceOfIcon(card.ToGraphicalUiElement()).ShouldBe(expected);
     }
 
+    // An element does not decide where the one that holds it puts it.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OwnEmptyParent_InAnElementsState_LeavesItWhereItsUserPutsIt(bool interpolates)
+    {
+        ComponentSave badge = _project.Components.Single(item => item.Name == "Badge");
+        StateSave on = AddState(badge, "On", "Parent", "");
+        StateSave off = AddState(badge, "Off", "Parent", "");
+        ComponentSave card = AddComponent("Card", "Container", ("Front", "Badge"), ("Holder", "Container"));
+        SetParent(card.DefaultState!, "Front.Parent", "Holder");
+        AddState(card, "Use", "Front.PlaceState", "On");
+        GraphicalUiElement visual = card.ToGraphicalUiElement();
+        GraphicalUiElement front = visual.GetGraphicalUiElementByName("Front")!;
+
+        if (interpolates)
+        {
+            front.InterpolateBetween(on, off, 0.5f);
+        }
+        else
+        {
+            visual.ApplyState("Place", "Use");
+        }
+
+        front.Parent!.Name.ShouldBe("Holder");
+    }
+
     // The default slot is only where the tool puts an instance added to a component's instance. The component's own
     // instances with no Parent are next to it, so an empty Parent goes there too.
     [Fact]

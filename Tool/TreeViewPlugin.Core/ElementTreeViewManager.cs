@@ -1821,6 +1821,7 @@ public partial class ElementTreeViewManager : IRecipient<ThemeChangedMessage>, I
 
         // Built on first use: per sibling group, GetSiblingsIncludingThis read every instance's Parent again.
         InstanceSiblingGroups? siblingGroups = null;
+        List<(GumTreeNode Node, int Index)> desiredPlaces = new List<(GumTreeNode, int)>();
 
         foreach (InstanceSave instance in allInstances)
         {
@@ -1884,7 +1885,7 @@ public partial class ElementTreeViewManager : IRecipient<ThemeChangedMessage>, I
 
             if (desiredIndex >= 0)
             {
-                ((ITreeNodeMutable)nodeForInstance).MoveToIndex(desiredIndex);
+                desiredPlaces.Add((nodeForInstance, desiredIndex));
             }
             else
             {
@@ -1900,6 +1901,12 @@ public partial class ElementTreeViewManager : IRecipient<ThemeChangedMessage>, I
             {
                 nodeForInstance.ImageIndex = desiredImageIndex;
             }
+        }
+
+        // Lowest first, once every node is under its parent, so a later move does not shift one already placed.
+        foreach ((GumTreeNode placed, int index) in desiredPlaces.OrderBy(item => item.Index))
+        {
+            ((ITreeNodeMutable)placed).MoveToIndex(index);
         }
 
         foreach(var expandedInstance in expandedInstances)

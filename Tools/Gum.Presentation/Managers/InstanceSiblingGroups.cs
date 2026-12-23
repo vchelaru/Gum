@@ -1,14 +1,16 @@
 using System.Collections.Generic;
 using Gum.DataTypes;
+using System.Linq;
 using Gum.DataTypes.Variables;
+using GumRuntime;
 
 namespace Gum.Managers;
 
 /// <summary>
-/// The sibling lists of every instance in one element, each the same list
-/// <see cref="InstanceExtensionMethods.GetSiblingsIncludingThis"/> returns: the element's instances
-/// that share the instance's parent, in the element's order. Each instance's Parent is read once,
-/// where calling that method per sibling group reads every instance's Parent again for each group.
+/// The sibling lists of every instance in one element: the instances that share the instance's parent, in the order
+/// they are drawn. That is the element's order, as in <see cref="InstanceExtensionMethods.GetSiblingsIncludingThis"/>,
+/// except where the element gives an inherited instance another Parent, which moves it after the ones already there.
+/// Each instance's Parent is read once, where calling that method per sibling group reads them all again.
 /// </summary>
 public class InstanceSiblingGroups
 {
@@ -47,6 +49,34 @@ public class InstanceSiblingGroups
             }
             group.Add(instance);
             _groupOf[instance] = group;
+        }
+
+        List<ElementSave> chain = InstancePlaces.GetChainBaseFirst(element);
+        // Parents set by one element keep its order; only a second one moves instances again.
+        if (chain.Count(SetsAParent) > 1)
+        {
+            Dictionary<string, (string Parent, int Index)> places = InstancePlaces.Get(chain);
+            foreach (List<InstanceSave> group in groupsByParent.Values.Append(unparented))
+            {
+                SortAsDrawn(group, places);
+            }
+        }
+    }
+
+    private static bool SetsAParent(ElementSave element) =>
+        element.DefaultState?.Variables.Any(variable => variable.SetsValue && variable.Value is string && variable.GetRootName() == "Parent") == true;
+
+    // Children of Tabs and of Tabs.InnerPanelInstance share a group but not a drawn order, so each keeps its own slots.
+    private static void SortAsDrawn(List<InstanceSave> group, Dictionary<string, (string Parent, int Index)> places)
+    {
+        foreach (List<InstanceSave> together in group.GroupBy(instance => places[instance.Name].Parent).Select(item => item.ToList()).ToList())
+        {
+            List<int> slots = together.Select(instance => group.IndexOf(instance)).ToList();
+            List<InstanceSave> drawn = together.OrderBy(instance => places[instance.Name].Index).ToList();
+            for (int i = 0; i < slots.Count; i++)
+            {
+                group[slots[i]] = drawn[i];
+            }
         }
     }
 

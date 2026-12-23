@@ -138,4 +138,79 @@ public class HotReloadEmptyParentTests : BaseTestClass
         SaveShouldShow(Front(""), "Widgets/Badge", "");
         SaveShouldShow(Front(null), "Widgets/Badge", parentInBadge ?? "");
     }
+
+    // Every place that can set a Parent holds a random one, and each save changes one or two of them. The states the
+    // screen picks stay the same: leaving a state undoes none of its values, Parent or not.
+    [Fact]
+    public void RandomParentEdits_ShowTheParentsAndOrderOfARestart()
+    {
+        Random random = new Random(9574);
+        // Null here is no variable; "null" is one that sets no value.
+        string?[] choices = { null, "null", "", "Box", "Other" };
+        string?[] parents = new string?[11];
+        string[] picks = { "On", "Off" };
+        string Describe() => string.Join("|", Array.ConvertAll(parents, parent => parent ?? "-"));
+        Action<GumProjectSave> edit = project =>
+        {
+            void Parent(StateSave state, string name, int slot)
+            {
+                if (parents[slot] != null)
+                {
+                    state.Variables.Add(new VariableSave { Name = name, Type = "string", Value = parents[slot] == "null" ? null : parents[slot], SetsValue = true });
+                }
+            }
+            AddBadges(project, parentInBadge: null, parentInDerived: null);
+            ComponentSave badge = Component(project, "Widgets/Badge");
+            badge.DefaultState!.Variables.Clear();
+            Parent(badge.DefaultState, "Icon.Parent", 0);
+            VariableSave? exposed = badge.DefaultState.Variables.Find(item => item.Name == "Icon.Parent");
+            if (exposed == null)
+            {
+                exposed = new VariableSave { Name = "Icon.Parent", Type = "string" };
+                badge.DefaultState.Variables.Add(exposed);
+            }
+            exposed.ExposedAsName = "IconParent";
+            Parent(badge.DefaultState, "Last.Parent", 1);
+            StateSaveCategory place = new StateSaveCategory { Name = "Place" };
+            foreach ((string name, int slot) in new[] { ("On", 2), ("Off", 4) })
+            {
+                StateSave state = new StateSave { Name = name, ParentContainer = badge };
+                Parent(state, "Icon.Parent", slot);
+                Parent(state, "Last.Parent", slot + 1);
+                place.States.Add(state);
+            }
+            badge.Categories.Add(place);
+            ComponentSave derived = Component(project, "Widgets/BadgeDerived");
+            Parent(derived.DefaultState!, "Icon.Parent", 6);
+            Parent(derived.DefaultState!, "Last.Parent", 7);
+            ScreenSave screen = MainScreen(project);
+            foreach ((string name, string type, string exposedName, int slot) in new[]
+                { ("FrontB", "Widgets/Badge", "IconParent", 8), ("FrontD", "Widgets/BadgeDerived", "IconParent", 9), ("FrontO", "Widgets/Outer", "OuterParent", 10) })
+            {
+                AddInstance(screen, name, type);
+                Parent(screen.DefaultState!, name + "." + exposedName, slot);
+                if (name != "FrontO")
+                {
+                    Set(screen, name + ".PlaceState", "Place", picks[slot - 8]);
+                }
+            }
+        };
+        _world.Boot("MainScreen");
+        System.Collections.Generic.List<string> differences = new System.Collections.Generic.List<string>();
+        for (int i = 0; i < 200; i++)
+        {
+            string before = Describe();
+            for (int edits = random.Next(1, 3); edits > 0; edits--)
+            {
+                parents[random.Next(parents.Length)] = choices[random.Next(choices.Length)];
+            }
+            PreviewVerdict verdict = _world.Save(edit);
+            if (verdict.Differs || !verdict.Result.MatchesRestart)
+            {
+                differences.Add($"save {i}: {before} -> {Describe()}\n{verdict.Explain()}");
+            }
+        }
+
+        string.Join("\n", differences.GetRange(0, Math.Min(3, differences.Count))).ShouldBeEmpty($"{differences.Count} of 200 saves differ");
+    }
 }

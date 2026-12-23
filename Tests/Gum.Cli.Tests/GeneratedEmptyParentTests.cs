@@ -107,6 +107,32 @@ public class GeneratedEmptyParentTests : GeneratedFormsConstructionHarness
         });
     }
 
+    // Mover's state On stores an empty Parent of its own. Where Mover sits is up to the component that holds it.
+    [Theory]
+    [InlineData(OutputLibrary.GumForms, ObjectInstantiationType.FullyInCode)]
+    [InlineData(OutputLibrary.GumForms, ObjectInstantiationType.FindByName)]
+    [InlineData(OutputLibrary.MonoGame, ObjectInstantiationType.FullyInCode)]
+    public void GeneratedClass_AComponentsOwnEmptyParent_LeavesItWhereItsUserPutsIt(OutputLibrary outputLibrary, ObjectInstantiationType instantiationType)
+    {
+        Assembly generated = GenerateAndCompile(outputLibrary, instantiationType, editProject: project =>
+        {
+            ComponentSave mover = AddComponent(project, "Places/Mover", "Container", ("Child", "Container"));
+            AddCategory(mover, "Move", ("On", new (string, string, object)[] { ("Parent", "string", ""), ("X", "float", 3f) }));
+            ComponentSave card = AddComponent(project, "Places/MoverCard", "Container", ("Front", "Places/Mover"));
+            card.Instances.Add(new InstanceSave { Name = "Box", BaseType = "Container", ParentContainer = card });
+            SetValue(card, "Front.Parent", "string", "Box");
+            AddCategory(card, "Use", ("On", new (string, string, object)[] { ("Front.MoveState", "Move", "On") }));
+        });
+        LoadProjectForFindByName();
+        object card = ConstructWithDefaults(generated, "MoverCard" + (outputLibrary == OutputLibrary.GumForms ? "" : "Runtime"));
+
+        SetGeneratedState(card, "Use", "On").ShouldBeNull();
+
+        GraphicalUiElement front = Child(RootVisual(card), "Front");
+        front.X.ShouldBe(3f);
+        ((GraphicalUiElement)front.Parent!).Name.ShouldBe("Box");
+    }
+
     [Theory]
     [InlineData(OutputLibrary.GumForms)]
     [InlineData(OutputLibrary.MonoGame)]

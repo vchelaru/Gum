@@ -13,8 +13,8 @@ using Xunit;
 namespace Gum.Presentation.Tests;
 
 /// <summary>
-/// The tree's sibling order comes from <see cref="InstanceSiblingGroups"/>, which must give every
-/// instance the same list <see cref="InstanceExtensionMethods.GetSiblingsIncludingThis"/> does.
+/// The tree's sibling order comes from <see cref="InstanceSiblingGroups"/>: the drawn order, which is the list
+/// <see cref="InstanceExtensionMethods.GetSiblingsIncludingThis"/> gives unless a derived element moves an instance.
 /// </summary>
 public class InstanceSiblingGroupsTests : BaseTestClass
 {
@@ -105,6 +105,39 @@ public class InstanceSiblingGroupsTests : BaseTestClass
         manager.RefreshUi(node);
 
         Describe(node).ShouldBe("Mixed(A(B(F) C D) E G)");
+    }
+
+    // The derived component's Parent is applied after its base's, so the instance is drawn after the ones already there.
+    [Theory]
+    [InlineData("", "Derived(Box Tail Label)")]
+    [InlineData("Tail", "Derived(Box Tail(Inside Label))")]
+    public void RefreshUi_InstanceTheDerivedComponentMoves_IsWhereItIsDrawn(string parentInDerived, string expected)
+    {
+        ComponentSave baseComponent = NewComponent("Base");
+        ComponentSave derived = NewComponent("Derived", "Base");
+        string[] names = parentInDerived == "" ? new[] { "Label", "Box", "Tail" } : new[] { "Label", "Box", "Tail", "Inside" };
+        foreach (string name in names)
+        {
+            AddInstance(baseComponent, name);
+            AddInstance(derived, name).DefinedByBase = true;
+        }
+        baseComponent.States[0].SetValue("Label.Parent", "Box", "string");
+        if (parentInDerived != "")
+        {
+            baseComponent.States[0].SetValue("Inside.Parent", "Tail", "string");
+        }
+        derived.States[0].SetValue("Label.Parent", parentInDerived, "string");
+        ObjectFinder.Self.GumProjectSave = new GumProjectSave();
+        ObjectFinder.Self.GumProjectSave.Components.Add(baseComponent);
+        ObjectFinder.Self.GumProjectSave.Components.Add(derived);
+        ElementTreeViewManager manager = CreateManager(new AutoMocker());
+        GumTreeNode node = new GumTreeNode { Tag = derived, Text = "Derived" };
+
+        manager.RefreshUi(node);
+
+        Describe(node).ShouldBe(expected);
+        manager.RefreshUi(node);
+        Describe(node).ShouldBe(expected);
     }
 
     private static string Describe(GumTreeNode node) =>

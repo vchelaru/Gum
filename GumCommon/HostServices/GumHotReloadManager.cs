@@ -2018,6 +2018,12 @@ public class GumHotReloadManager : IGumHotReloadManager
                 (visual, category, state, variable) => StateVariableNeedsReapply(visual, category, state, variable, context));
         }
 
+        // After every state and container, so each Parent has already moved its instance to its final container.
+        foreach (GraphicalUiElement element in context.ToReorder)
+        {
+            ReorderDesignTimeChildren(element, element.ElementSave!);
+        }
+
         // A Forms property the reload edited or removed (Placeholder, AcceptsReturn) is a control property, not a
         // visual variable, so it is written to the control here; a stale code-assigned record would win otherwise.
         foreach (GraphicalUiElement root in rootList)
@@ -2161,9 +2167,7 @@ public class GumHotReloadManager : IGumHotReloadManager
                 ResetVariablesRemovedFromCategoryStates(element, newEs, context);
             }
 
-            // After variables, so Parent variables have already moved each instance to its
-            // final container.
-            ReorderDesignTimeChildren(element, newEs);
+            context.ToReorder.Add(element);
 
             if (newEs.Instances != null)
             {
@@ -2211,6 +2215,9 @@ public class GumHotReloadManager : IGumHotReloadManager
             new Dictionary<string, ElementSave>(StringComparer.OrdinalIgnoreCase);
 
         public HashSet<GraphicalUiElement> Recreated { get; } = new HashSet<GraphicalUiElement>();
+
+        // Visuals of a component or screen, whose instances are put in a restart's order when the walk is done.
+        public List<GraphicalUiElement> ToReorder { get; } = new List<GraphicalUiElement>();
 
         // What this walk found, for the reload's result. The same problem is added once per walk.
         private readonly List<HotReloadIssue> _issues;
@@ -2338,21 +2345,28 @@ public class GumHotReloadManager : IGumHotReloadManager
             {
                 // A diagnostic subscriber must never break a reload.
             }
-            if (!Applied.TryGetValue(element, out HashSet<string>? names))
-            {
-                names = new HashSet<string>(StringComparer.Ordinal);
-                Applied[element] = names;
-            }
-            names.Add(variable.Name);
+            HashSet<string> names = RecordPath(element, variable.Name);
             names.Add(variable.GetRootName());
             if (!string.IsNullOrEmpty(variable.ExposedAsName))
             {
                 names.Add(variable.ExposedAsName!);
             }
+        }
+
+        // Records the name, and the path of the variable behind it when it is an exposed one.
+        public HashSet<string> RecordPath(GraphicalUiElement element, string name)
+        {
+            if (!Applied.TryGetValue(element, out HashSet<string>? names))
+            {
+                names = new HashSet<string>(StringComparer.Ordinal);
+                Applied[element] = names;
+            }
+            names.Add(name);
             if (element.ElementSave is { } owner)
             {
-                names.Add(ElementSaveExtensionMethods.GetPathBehindExposed(owner, variable.Name));
+                names.Add(ElementSaveExtensionMethods.GetPathBehindExposed(owner, name));
             }
+            return names;
         }
     }
 
@@ -2981,12 +2995,17 @@ public class GumHotReloadManager : IGumHotReloadManager
             {
                 context.RecordApplied(owner, variable);
             }
+            if (owner != element)
+            {
+                // A state this picked is under the values of the layer that picks it, so its re-apply has to see the pick.
+                context.RecordPath(element, variable.Name);
+            }
         }
     }
 
     /// <summary>
     /// When <paramref name="variable"/> is the Parent of an instance, set directly or through an exposed name, puts that
-    /// instance where a restart has it before the variable applies: in the place its own component gives it, then on
+    /// instance where a restart has it before the variable applies: on the parent its own component gives it, then on
     /// <paramref name="parentBelow"/>, what the layers below the variable's give it. False for every other variable.
     /// </summary>
     private static bool TryMoveToParentBelow(
@@ -3008,13 +3027,9 @@ public class GumHotReloadManager : IGumHotReloadManager
         }
 
         instance.SetProperty("Parent", "");
-        if (holder != element && holder.ElementSave is { DefaultState: { } holderState } holderElement)
+        if (holder != element && holder.ElementSave?.DefaultState?.GetValueRecursive(instance.Name + parentSuffix) is { } ownParent)
         {
-            if (holderState.GetValueRecursive(instance.Name + parentSuffix) is { } ownParent)
-            {
-                instance.SetProperty("Parent", ownParent);
-            }
-            ReorderDesignTimeChildren(holder, holderElement);
+            instance.SetProperty("Parent", ownParent);
         }
         if (parentBelow != null)
         {
@@ -3045,8 +3060,9 @@ public class GumHotReloadManager : IGumHotReloadManager
         return targets;
     }
 
-    // Whether applying a state would set this variable.
-    private static bool AppliesAValue(VariableSave variable) => variable.SetsValue && variable.Value != null;
+    // Whether applying a state would set this variable, which an explicit null of a nullable type does.
+    private static bool AppliesAValue(VariableSave variable) =>
+        variable.SetsValue && (variable.Value != null || variable.IsAppliedNull());
 
     /// <summary>
     /// Brings <paramref name="parent"/>'s design-time children (those tagged with an
@@ -3227,8 +3243,9 @@ public class GumHotReloadManager : IGumHotReloadManager
 
     /// <summary>
     /// Reorders the design-time instances of <paramref name="element"/> so that, within each
-    /// container they sit in, they appear in the order a restart gives them (<see cref="InstancePlaces"/>). One that is
-    /// not where the default states put it was moved there later, so it comes after the others. A container is the element
+    /// container they sit in, they appear in the order a restart gives them, from the Parents of every layer
+    /// (<see cref="GraphicalUiElement.GetInstanceParentsInBuildOrder"/>). One that is not where those put it was moved by
+    /// code, so it comes after the others. A container is the element
     /// itself or, for an instance with a Parent variable, another instance at any depth. Only the slots held by this
     /// element's instances are reshuffled: runtime-added children and instances that belong
     /// to a nested component keep their slots.
@@ -3237,7 +3254,8 @@ public class GumHotReloadManager : IGumHotReloadManager
         GraphicalUiElement element,
         ElementSave newElement)
     {
-        Dictionary<string, (string Parent, int Index)> places = InstancePlaces.Get(InstancePlaces.GetChainBaseFirst(newElement));
+        Dictionary<string, (string Parent, int Index)> places = InstancePlaces.GetAfter(
+            InstancePlaces.GetChainBaseFirst(newElement), element.GetInstanceParentsInBuildOrder());
         List<InstanceSave> newInstances = newElement.Instances;
         Dictionary<InstanceSave, int> orderByInstance = new Dictionary<InstanceSave, int>();
         for (int i = 0; i < newInstances.Count; i++)

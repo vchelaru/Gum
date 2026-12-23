@@ -69,6 +69,9 @@ headless `TreeNodeImageLogic`) to a pack URI plus a theme color key; `TreeNodeIc
 `Tag` distinguishes node kinds: folder/container nodes have `Tag == null`; element nodes carry an
 `ElementSave`/`BehaviorSave`; instance nodes an `InstanceSave`.
 
+Siblings are in drawn order (`InstanceSiblingGroups`), which differs from `element.Instances` when a derived
+element gives an inherited instance another Parent: it is drawn after the ones already there.
+
 `MainTreeViewPlugin.HandleElementImported` requests a refresh through a `RefreshCoalescer` rather than
 calling `RefreshUi()` directly, so importing N elements in one batch (Forms theme, `.gumx` import)
 produces one refresh instead of N.
