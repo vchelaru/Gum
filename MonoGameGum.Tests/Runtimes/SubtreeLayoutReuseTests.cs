@@ -429,6 +429,79 @@ public class SubtreeLayoutReuseTests : BaseTestClass
         rows[61].Container.GetAbsoluteTop().ShouldBe(rows[60].Container.GetAbsoluteTop() + rows[60].Container.AbsoluteHeight + 2);
     }
 
+    // Applying a state suspends and resumes everything under the element, whatever the state sets.
+    [Theory]
+    [InlineData("Label.Red", 40)]
+    [InlineData("StackSpacing", 2f)]
+    public void StateThatChangesNoLayout_KeepsEveryRowReusable(string variable, object value)
+    {
+        List<Row> rows = new();
+        ContainerRuntime panel = Panel(Scenario.BoxResizedInOneRow, rows);
+        rows[3].Text.Name = "Label";
+        ContainerRuntime host = Box(800, 600);
+        host.AddChild(panel);
+        host.UpdateLayout();
+        host.UpdateLayout();
+        StateSave state = new();
+        state.Variables.Add(new VariableSave { Name = variable, Value = value, SetsValue = true });
+
+        panel.ApplyState(state);
+
+        host.IsSubtreeLayoutClean.ShouldBeTrue();
+        rows[3].Container.IsSubtreeLayoutClean.ShouldBeTrue();
+        WorkCounters work = WorkCounters.Measure(() => rows[50].A.Width = 33);
+        work.SubtreeReuses.ShouldBeGreaterThan(90);
+        work.UpdateLayoutCalls.ShouldBeLessThan(15);
+    }
+
+    private sealed class AspectRatioRenderable : InvisibleRenderable, IAspectRatio
+    {
+        public float AspectRatio { get; set; } = 1;
+    }
+
+    // Gum writes a property it does not know straight to the renderable, and cannot tell what layout reads of it.
+    [Fact]
+    public void StateThatSetsAPropertyOfACustomRenderable_IsSeenByTheNextLayoutOfItsParent()
+    {
+        List<Row> rows = new();
+        ContainerRuntime panel = Panel(Scenario.BoxResizedInOneRow, rows);
+        GraphicalUiElement custom = new(new AspectRatioRenderable());
+        custom.Name = "Custom";
+        custom.WidthUnits = DimensionUnitType.Absolute;
+        custom.Width = 60;
+        custom.HeightUnits = DimensionUnitType.MaintainFileAspectRatio;
+        custom.Height = 100;
+        rows[3].Container.AddChild(custom);
+        panel.UpdateLayout();
+        panel.UpdateLayout();
+        custom.AbsoluteHeight.ShouldBe(60);
+        StateSave state = new();
+        state.Variables.Add(new VariableSave { Name = "Custom.AspectRatio", Value = 2f, SetsValue = true });
+
+        panel.ApplyState(state);
+        rows[50].A.Width = 33;
+
+        custom.AbsoluteHeight.ShouldBe(30);
+    }
+
+    [Fact]
+    public void StateThatChangesOneRow_LaysOutThatRowAndKeepsTheOthersReusable()
+    {
+        List<Row> rows = new();
+        ContainerRuntime panel = Panel(Scenario.BoxResizedInOneRow, rows);
+        rows[3].A.Name = "Box";
+        panel.UpdateLayout();
+        panel.UpdateLayout();
+        StateSave state = new();
+        state.Variables.Add(new VariableSave { Name = "Box.Height", Value = 45f, SetsValue = true });
+
+        WorkCounters work = WorkCounters.Measure(() => panel.ApplyState(state));
+
+        rows[3].Container.AbsoluteHeight.ShouldBe(45);
+        rows[4].Container.AbsoluteTop.ShouldBe(rows[3].Container.AbsoluteTop + 45 + 2);
+        work.SubtreeReuses.ShouldBeGreaterThan(90);
+    }
+
     [Fact]
     public void GrowingARowInAReversedPanel_PlacesTheOtherRowsMirroredAcrossTheNewHeight()
     {
@@ -525,6 +598,7 @@ public class SubtreeLayoutReuseTests : BaseTestClass
                 case Change.ResumedRecursivelyWhileAllLayoutWasSuspended:
                     GraphicalUiElement.IsAllLayoutSuspended = false;
                     rows[3].Container.SuspendLayout(recursive: true);
+                    rows[3].Text.X += 1;
                     GraphicalUiElement.IsAllLayoutSuspended = true;
                     rows[3].Container.ResumeLayout(recursive: true);
                     break;
