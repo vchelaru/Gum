@@ -66,46 +66,46 @@ partial class ButtonTab : global::Gum.Forms.Controls.Button
             switch (value)
             {
                 case ButtonCategory.Enabled:
-                    this.Visual.RecordAppliedState("ButtonCategory", @"Enabled");
                     this.Background.SetProperty("ColorCategoryState", "Primary");
                     this.FocusedIndicator.Visible = false;
                     this.TabText.SetProperty("ColorCategoryState", "White");
+                    this.Visual.RecordAppliedState("ButtonCategory", @"Enabled");
                     break;
                 case ButtonCategory.Disabled:
-                    this.Visual.RecordAppliedState("ButtonCategory", @"Disabled");
                     this.Background.SetProperty("ColorCategoryState", "DarkGray");
                     this.FocusedIndicator.Visible = false;
                     this.TabText.SetProperty("ColorCategoryState", "Gray");
+                    this.Visual.RecordAppliedState("ButtonCategory", @"Disabled");
                     break;
                 case ButtonCategory.Highlighted:
-                    this.Visual.RecordAppliedState("ButtonCategory", @"Highlighted");
                     this.Background.SetProperty("ColorCategoryState", "PrimaryLight");
                     this.FocusedIndicator.Visible = false;
                     this.TabText.SetProperty("ColorCategoryState", "White");
+                    this.Visual.RecordAppliedState("ButtonCategory", @"Highlighted");
                     break;
                 case ButtonCategory.Pushed:
-                    this.Visual.RecordAppliedState("ButtonCategory", @"Pushed");
                     this.Background.SetProperty("ColorCategoryState", "PrimaryDark");
                     this.FocusedIndicator.Visible = false;
                     this.TabText.SetProperty("ColorCategoryState", "White");
+                    this.Visual.RecordAppliedState("ButtonCategory", @"Pushed");
                     break;
                 case ButtonCategory.HighlightedFocused:
-                    this.Visual.RecordAppliedState("ButtonCategory", @"HighlightedFocused");
                     this.Background.SetProperty("ColorCategoryState", "PrimaryLight");
                     this.FocusedIndicator.Visible = true;
                     this.TabText.SetProperty("ColorCategoryState", "White");
+                    this.Visual.RecordAppliedState("ButtonCategory", @"HighlightedFocused");
                     break;
                 case ButtonCategory.Focused:
-                    this.Visual.RecordAppliedState("ButtonCategory", @"Focused");
                     this.Background.SetProperty("ColorCategoryState", "Primary");
                     this.FocusedIndicator.Visible = true;
                     this.TabText.SetProperty("ColorCategoryState", "White");
+                    this.Visual.RecordAppliedState("ButtonCategory", @"Focused");
                     break;
                 case ButtonCategory.DisabledFocused:
-                    this.Visual.RecordAppliedState("ButtonCategory", @"DisabledFocused");
                     this.Background.SetProperty("ColorCategoryState", "DarkGray");
                     this.FocusedIndicator.Visible = true;
                     this.TabText.SetProperty("ColorCategoryState", "Gray");
+                    this.Visual.RecordAppliedState("ButtonCategory", @"DisabledFocused");
                     break;
             }
         }

@@ -79,19 +79,19 @@ partial class PlayerJoinViewItem : global::Gum.Forms.Controls.FrameworkElement
             switch (value)
             {
                 case PlayerJoinCategory.NotConnected:
-                    this.Visual.RecordAppliedState("PlayerJoinCategory", @"NotConnected");
                     this.Background.SetProperty("ColorCategoryState", "Gray");
                     this.ControllerDisplayNameTextInstance.Visible = false;
+                    this.Visual.RecordAppliedState("PlayerJoinCategory", @"NotConnected");
                     break;
                 case PlayerJoinCategory.Connected:
-                    this.Visual.RecordAppliedState("PlayerJoinCategory", @"Connected");
                     this.Background.SetProperty("ColorCategoryState", "Primary");
                     this.ControllerDisplayNameTextInstance.Visible = true;
+                    this.Visual.RecordAppliedState("PlayerJoinCategory", @"Connected");
                     break;
                 case PlayerJoinCategory.ConnectedAndJoined:
-                    this.Visual.RecordAppliedState("PlayerJoinCategory", @"ConnectedAndJoined");
                     this.Background.SetProperty("ColorCategoryState", "Success");
                     this.ControllerDisplayNameTextInstance.Visible = true;
+                    this.Visual.RecordAppliedState("PlayerJoinCategory", @"ConnectedAndJoined");
                     break;
             }
         }
@@ -154,54 +154,54 @@ partial class PlayerJoinViewItem : global::Gum.Forms.Controls.FrameworkElement
             switch (value)
             {
                 case GamepadLayoutCategory.Unknown:
-                    this.Visual.RecordAppliedState("GamepadLayoutCategory", @"Unknown");
                     this.InputDeviceIcon.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadXbox;
                     this.InputDeviceIcon.Visual.Visible = false;
+                    this.Visual.RecordAppliedState("GamepadLayoutCategory", @"Unknown");
                     break;
                 case GamepadLayoutCategory.Keyboard:
-                    this.Visual.RecordAppliedState("GamepadLayoutCategory", @"Keyboard");
                     this.InputDeviceIcon.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Keyboard;
                     this.InputDeviceIcon.Visual.Visible = true;
+                    this.Visual.RecordAppliedState("GamepadLayoutCategory", @"Keyboard");
                     break;
                 case GamepadLayoutCategory.NES:
-                    this.Visual.RecordAppliedState("GamepadLayoutCategory", @"NES");
                     this.InputDeviceIcon.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadNES;
                     this.InputDeviceIcon.Visual.Visible = true;
+                    this.Visual.RecordAppliedState("GamepadLayoutCategory", @"NES");
                     break;
                 case GamepadLayoutCategory.SuperNintendo:
-                    this.Visual.RecordAppliedState("GamepadLayoutCategory", @"SuperNintendo");
                     this.InputDeviceIcon.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadSNES;
                     this.InputDeviceIcon.Visual.Visible = true;
+                    this.Visual.RecordAppliedState("GamepadLayoutCategory", @"SuperNintendo");
                     break;
                 case GamepadLayoutCategory.Nintendo64:
-                    this.Visual.RecordAppliedState("GamepadLayoutCategory", @"Nintendo64");
                     this.InputDeviceIcon.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadNintendo64;
                     this.InputDeviceIcon.Visual.Visible = true;
+                    this.Visual.RecordAppliedState("GamepadLayoutCategory", @"Nintendo64");
                     break;
                 case GamepadLayoutCategory.GameCube:
-                    this.Visual.RecordAppliedState("GamepadLayoutCategory", @"GameCube");
                     this.InputDeviceIcon.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadGamecube;
                     this.InputDeviceIcon.Visual.Visible = true;
+                    this.Visual.RecordAppliedState("GamepadLayoutCategory", @"GameCube");
                     break;
                 case GamepadLayoutCategory.SwitchPro:
-                    this.Visual.RecordAppliedState("GamepadLayoutCategory", @"SwitchPro");
                     this.InputDeviceIcon.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadSwitchPro;
                     this.InputDeviceIcon.Visual.Visible = true;
+                    this.Visual.RecordAppliedState("GamepadLayoutCategory", @"SwitchPro");
                     break;
                 case GamepadLayoutCategory.Genesis:
-                    this.Visual.RecordAppliedState("GamepadLayoutCategory", @"Genesis");
                     this.InputDeviceIcon.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadSegaGenesis;
                     this.InputDeviceIcon.Visual.Visible = true;
+                    this.Visual.RecordAppliedState("GamepadLayoutCategory", @"Genesis");
                     break;
                 case GamepadLayoutCategory.Xbox360:
-                    this.Visual.RecordAppliedState("GamepadLayoutCategory", @"Xbox360");
                     this.InputDeviceIcon.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadXbox;
                     this.InputDeviceIcon.Visual.Visible = true;
+                    this.Visual.RecordAppliedState("GamepadLayoutCategory", @"Xbox360");
                     break;
                 case GamepadLayoutCategory.PlayStationDualShock:
-                    this.Visual.RecordAppliedState("GamepadLayoutCategory", @"PlayStationDualShock");
                     this.InputDeviceIcon.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadPlaystationDualShock;
                     this.InputDeviceIcon.Visual.Visible = true;
+                    this.Visual.RecordAppliedState("GamepadLayoutCategory", @"PlayStationDualShock");
                     break;
             }
         }

@@ -61,28 +61,28 @@ partial class PasswordBox : global::Gum.Forms.Controls.PasswordBox
             switch (value)
             {
                 case PasswordBoxCategory.Enabled:
-                    this.Visual.RecordAppliedState("PasswordBoxCategory", @"Enabled");
                     this.Background.SetProperty("ColorCategoryState", "DarkGray");
                     this.FocusedIndicator.Visible = false;
                     this.PlaceholderTextInstance.SetProperty("ColorCategoryState", "Gray");
+                    this.Visual.RecordAppliedState("PasswordBoxCategory", @"Enabled");
                     break;
                 case PasswordBoxCategory.Disabled:
-                    this.Visual.RecordAppliedState("PasswordBoxCategory", @"Disabled");
                     this.Background.SetProperty("ColorCategoryState", "DarkGray");
                     this.FocusedIndicator.Visible = false;
                     this.PlaceholderTextInstance.SetProperty("ColorCategoryState", "Gray");
+                    this.Visual.RecordAppliedState("PasswordBoxCategory", @"Disabled");
                     break;
                 case PasswordBoxCategory.Highlighted:
-                    this.Visual.RecordAppliedState("PasswordBoxCategory", @"Highlighted");
                     this.Background.SetProperty("ColorCategoryState", "Gray");
                     this.FocusedIndicator.Visible = false;
                     this.PlaceholderTextInstance.SetProperty("ColorCategoryState", "DarkGray");
+                    this.Visual.RecordAppliedState("PasswordBoxCategory", @"Highlighted");
                     break;
                 case PasswordBoxCategory.Selected:
-                    this.Visual.RecordAppliedState("PasswordBoxCategory", @"Selected");
                     this.Background.SetProperty("ColorCategoryState", "DarkGray");
                     this.FocusedIndicator.Visible = true;
                     this.PlaceholderTextInstance.SetProperty("ColorCategoryState", "Gray");
+                    this.Visual.RecordAppliedState("PasswordBoxCategory", @"Selected");
                     break;
             }
         }

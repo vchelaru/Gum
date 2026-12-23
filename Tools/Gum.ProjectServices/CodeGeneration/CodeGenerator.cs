@@ -5807,13 +5807,12 @@ public class CodeGenerator
             stringBuilder.AppendLine(ToTabs(context.TabCount) + $"case {categoryName}.{_codeGenerationNameVerifier.ToCSharpName(state.Name)}:");
             context.TabCount++;
 
+            FillWithVariablesInState(state, stringBuilder, context.TabCount, context);
             if (recordAppliedStateOn != null)
             {
-                // Before the values, as ApplyState does: a reference line this state overrides must not run for them.
                 stringBuilder.AppendLine(ToTabs(context.TabCount) +
                     $"{recordAppliedStateOn}.RecordAppliedState(\"{category.Name}\", {ToStringLiteral(state.Name)});");
             }
-            FillWithVariablesInState(state, stringBuilder, context.TabCount, context);
 
             stringBuilder.AppendLine(ToTabs(context.TabCount) + "break;");
             context.TabCount--;

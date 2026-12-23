@@ -71,68 +71,68 @@ partial class TreeViewToggle : global::Gum.Forms.Controls.ToggleButton
             switch (value)
             {
                 case ToggleCategory.EnabledOn:
-                    this.Visual.RecordAppliedState("ToggleCategory", @"EnabledOn");
                     this.IconInstance.Visual.SetProperty("IconColor", "White");
                     this.IconInstance.Visual.Rotation = -90f;
                     this.IconInstance.Visual.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Left;
                     this.IconInstance.Visual.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Bottom;
                     this.NineSliceInstance.SetProperty("ColorCategoryState", "Primary");
+                    this.Visual.RecordAppliedState("ToggleCategory", @"EnabledOn");
                     break;
                 case ToggleCategory.EnabledOff:
-                    this.Visual.RecordAppliedState("ToggleCategory", @"EnabledOff");
                     this.IconInstance.Visual.SetProperty("IconColor", "White");
                     this.IconInstance.Visual.Rotation = 0f;
                     this.IconInstance.Visual.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Left;
                     this.IconInstance.Visual.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Top;
                     this.NineSliceInstance.SetProperty("ColorCategoryState", "Primary");
+                    this.Visual.RecordAppliedState("ToggleCategory", @"EnabledOff");
                     break;
                 case ToggleCategory.DisabledOn:
-                    this.Visual.RecordAppliedState("ToggleCategory", @"DisabledOn");
                     this.IconInstance.Visual.SetProperty("IconColor", "Gray");
                     this.IconInstance.Visual.Rotation = -90f;
                     this.IconInstance.Visual.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Left;
                     this.IconInstance.Visual.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Bottom;
                     this.NineSliceInstance.SetProperty("ColorCategoryState", "DarkGray");
+                    this.Visual.RecordAppliedState("ToggleCategory", @"DisabledOn");
                     break;
                 case ToggleCategory.DisabledOff:
-                    this.Visual.RecordAppliedState("ToggleCategory", @"DisabledOff");
                     this.IconInstance.Visual.SetProperty("IconColor", "Gray");
                     this.IconInstance.Visual.Rotation = 0f;
                     this.IconInstance.Visual.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Left;
                     this.IconInstance.Visual.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Top;
                     this.NineSliceInstance.SetProperty("ColorCategoryState", "DarkGray");
+                    this.Visual.RecordAppliedState("ToggleCategory", @"DisabledOff");
                     break;
                 case ToggleCategory.HighlightedOn:
-                    this.Visual.RecordAppliedState("ToggleCategory", @"HighlightedOn");
                     this.IconInstance.Visual.SetProperty("IconColor", "White");
                     this.IconInstance.Visual.Rotation = -90f;
                     this.IconInstance.Visual.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Left;
                     this.IconInstance.Visual.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Bottom;
                     this.NineSliceInstance.SetProperty("ColorCategoryState", "PrimaryLight");
+                    this.Visual.RecordAppliedState("ToggleCategory", @"HighlightedOn");
                     break;
                 case ToggleCategory.HighlightedOff:
-                    this.Visual.RecordAppliedState("ToggleCategory", @"HighlightedOff");
                     this.IconInstance.Visual.SetProperty("IconColor", "White");
                     this.IconInstance.Visual.Rotation = 0f;
                     this.IconInstance.Visual.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Left;
                     this.IconInstance.Visual.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Top;
                     this.NineSliceInstance.SetProperty("ColorCategoryState", "PrimaryLight");
+                    this.Visual.RecordAppliedState("ToggleCategory", @"HighlightedOff");
                     break;
                 case ToggleCategory.PushedOn:
-                    this.Visual.RecordAppliedState("ToggleCategory", @"PushedOn");
                     this.IconInstance.Visual.SetProperty("IconColor", "White");
                     this.IconInstance.Visual.Rotation = -90f;
                     this.IconInstance.Visual.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Left;
                     this.IconInstance.Visual.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Bottom;
                     this.NineSliceInstance.SetProperty("ColorCategoryState", "PrimaryDark");
+                    this.Visual.RecordAppliedState("ToggleCategory", @"PushedOn");
                     break;
                 case ToggleCategory.PushedOff:
-                    this.Visual.RecordAppliedState("ToggleCategory", @"PushedOff");
                     this.IconInstance.Visual.SetProperty("IconColor", "White");
                     this.IconInstance.Visual.Rotation = 0f;
                     this.IconInstance.Visual.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Left;
                     this.IconInstance.Visual.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Top;
                     this.NineSliceInstance.SetProperty("ColorCategoryState", "PrimaryDark");
+                    this.Visual.RecordAppliedState("ToggleCategory", @"PushedOff");
                     break;
             }
         }

@@ -67,32 +67,32 @@ partial class TextBox : global::Gum.Forms.Controls.TextBox
             switch (value)
             {
                 case TextBoxCategory.Enabled:
-                    this.Visual.RecordAppliedState("TextBoxCategory", @"Enabled");
                     this.Background.SetProperty("ColorCategoryState", "DarkGray");
                     this.FocusedIndicator.Visible = false;
                     this.PlaceholderTextInstance.SetProperty("ColorCategoryState", "Gray");
                     this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    this.Visual.RecordAppliedState("TextBoxCategory", @"Enabled");
                     break;
                 case TextBoxCategory.Disabled:
-                    this.Visual.RecordAppliedState("TextBoxCategory", @"Disabled");
                     this.Background.SetProperty("ColorCategoryState", "DarkGray");
                     this.FocusedIndicator.Visible = false;
                     this.PlaceholderTextInstance.SetProperty("ColorCategoryState", "Gray");
                     this.TextInstance.SetProperty("ColorCategoryState", "Gray");
+                    this.Visual.RecordAppliedState("TextBoxCategory", @"Disabled");
                     break;
                 case TextBoxCategory.Highlighted:
-                    this.Visual.RecordAppliedState("TextBoxCategory", @"Highlighted");
                     this.Background.SetProperty("ColorCategoryState", "Gray");
                     this.FocusedIndicator.Visible = false;
                     this.PlaceholderTextInstance.SetProperty("ColorCategoryState", "DarkGray");
                     this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    this.Visual.RecordAppliedState("TextBoxCategory", @"Highlighted");
                     break;
                 case TextBoxCategory.Focused:
-                    this.Visual.RecordAppliedState("TextBoxCategory", @"Focused");
                     this.Background.SetProperty("ColorCategoryState", "DarkGray");
                     this.FocusedIndicator.Visible = true;
                     this.PlaceholderTextInstance.SetProperty("ColorCategoryState", "Gray");
                     this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    this.Visual.RecordAppliedState("TextBoxCategory", @"Focused");
                     break;
             }
         }
@@ -114,22 +114,22 @@ partial class TextBox : global::Gum.Forms.Controls.TextBox
             switch (value)
             {
                 case LineModeCategory.Single:
-                    this.Visual.RecordAppliedState("LineModeCategory", @"Single");
                     ((TextRuntime)this.PlaceholderTextInstance).VerticalAlignment = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
                     this.SelectionInstance.Height = -4f;
                     this.SelectionInstance.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
                     ((TextRuntime)this.TextInstance).VerticalAlignment = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
                     this.TextInstance.Width = 0f;
                     this.TextInstance.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+                    this.Visual.RecordAppliedState("LineModeCategory", @"Single");
                     break;
                 case LineModeCategory.Multi:
-                    this.Visual.RecordAppliedState("LineModeCategory", @"Multi");
                     ((TextRuntime)this.PlaceholderTextInstance).VerticalAlignment = global::RenderingLibrary.Graphics.VerticalAlignment.Top;
                     this.SelectionInstance.Height = 20f;
                     this.SelectionInstance.HeightUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
                     ((TextRuntime)this.TextInstance).VerticalAlignment = global::RenderingLibrary.Graphics.VerticalAlignment.Top;
                     this.TextInstance.Width = -8f;
                     this.TextInstance.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+                    this.Visual.RecordAppliedState("LineModeCategory", @"Multi");
                     break;
             }
         }
