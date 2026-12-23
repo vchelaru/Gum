@@ -652,6 +652,16 @@ public class VariableGridEntry
     }
 
     /// <summary>
+    /// <see cref="GetValue"/> as the row shows it: an empty Parent is the "&lt;NONE&gt;" choice, so it differs from one
+    /// that is not set.
+    /// </summary>
+    public object? GetDisplayedValue()
+    {
+        object? value = GetValue(Instance);
+        return value is "" && _converter is AvailableParentsTypeConverter ? "<NONE>" : value;
+    }
+
+    /// <summary>
     /// The value "Make Default" (#4893) would restore this variable to: what it would resolve to if
     /// the selected state stopped authoring it explicitly, even when (as with <see cref="IsDefault"/>
     /// already true) nothing is currently authored - in that case this walks past the currently-shown

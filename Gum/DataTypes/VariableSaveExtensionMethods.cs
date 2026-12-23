@@ -52,11 +52,19 @@ namespace Gum.DataTypes
         /// Whether applying <paramref name="state"/>, which contains this variable, sets its value at runtime: it sets
         /// a value and either holds one or is an explicit null of a nullable type in a state that is not a standard
         /// element's. Every other null is skipped, so it keeps what an earlier layer or code set. A standard element's
-        /// nulls are the baseline a constructed runtime already holds, never an override (#7662).
+        /// nulls are the baseline a constructed runtime already holds, never an override (#7662). An element's own empty
+        /// Parent is skipped too (see <see cref="IsOwnEmptyParent"/>).
         /// </summary>
         public static bool IsAppliedWhenStateApplies(this VariableSave variable, StateSave state) =>
-            variable.SetsValue && (variable.Value != null ||
+            variable.SetsValue && !IsOwnEmptyParent(variable.Name, variable.Value) && (variable.Value != null ||
                 (IsNullableTypeName(variable.Type) && state.ParentContainer is not StandardElementSave));
+
+        /// <summary>
+        /// Whether a state's variable is the element's own Parent, not an instance's, with no parent picked. Where the
+        /// element sits is up to whatever holds it, so applying the state leaves it there (#9574).
+        /// </summary>
+        internal static bool IsOwnEmptyParent(string name, object? value) =>
+            name == "Parent" && value is string { Length: 0 };
 
         /// <summary>
         /// Whether this variable is an explicit null of a nullable type ("float?") that sets a value. Applying it

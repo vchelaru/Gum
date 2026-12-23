@@ -2018,6 +2018,12 @@ public class GumHotReloadManager : IGumHotReloadManager
                 (visual, category, state, variable) => StateVariableNeedsReapply(visual, category, state, variable, context));
         }
 
+        // After every state and container, so each Parent has already moved its instance to its final container.
+        foreach (GraphicalUiElement element in context.ToReorder)
+        {
+            ReorderDesignTimeChildren(element, element.ElementSave!, context);
+        }
+
         // A Forms property the reload edited or removed (Placeholder, AcceptsReturn) is a control property, not a
         // visual variable, so it is written to the control here; a stale code-assigned record would win otherwise.
         foreach (GraphicalUiElement root in rootList)
@@ -2161,9 +2167,7 @@ public class GumHotReloadManager : IGumHotReloadManager
                 ResetVariablesRemovedFromCategoryStates(element, newEs, context);
             }
 
-            // After variables, so Parent variables have already moved each instance to its
-            // final container.
-            ReorderDesignTimeChildren(element, newEs.Instances ?? new List<InstanceSave>());
+            context.ToReorder.Add(element);
 
             if (newEs.Instances != null)
             {
@@ -2211,6 +2215,53 @@ public class GumHotReloadManager : IGumHotReloadManager
             new Dictionary<string, ElementSave>(StringComparer.OrdinalIgnoreCase);
 
         public HashSet<GraphicalUiElement> Recreated { get; } = new HashSet<GraphicalUiElement>();
+
+        // Visuals of a component or screen, whose instances are put in a restart's order when the walk is done.
+        public List<GraphicalUiElement> ToReorder { get; } = new List<GraphicalUiElement>();
+
+        // Many visuals share an element, so its default places are worked out once per walk.
+        private readonly Dictionary<ElementSave, Dictionary<string, (string Parent, int Index)>> _places =
+            new Dictionary<ElementSave, Dictionary<string, (string Parent, int Index)>>();
+
+        private readonly Dictionary<ElementSave, bool> _isMovedByLayers = new Dictionary<ElementSave, bool>();
+
+        // Whether something besides the element's default states can move its instances: one of its category states, or
+        // a container through an exposed Parent.
+        public bool IsMovedByLayers(ElementSave element)
+        {
+            if (!_isMovedByLayers.TryGetValue(element, out bool isMoved))
+            {
+                isMoved = InstancePlaces.GetChainBaseFirst(element).Any(item =>
+                    item.DefaultState?.Variables.Any(variable => variable.ExposedAsName != null && variable.GetRootName() == "Parent") == true
+                    || item.Categories.Any(category => category.States.Any(state =>
+                        state.Variables.Any(variable => variable.GetRootName() == "Parent"))));
+                _isMovedByLayers[element] = isMoved;
+            }
+            return isMoved;
+        }
+
+        private readonly Dictionary<(ElementSave, string), bool> _exposedParents = new Dictionary<(ElementSave, string), bool>();
+
+        // Whether the name, exposed at any depth, stands for the Parent of an instance.
+        public bool IsExposedParent(ElementSave element, string name)
+        {
+            if (!_exposedParents.TryGetValue((element, name), out bool isParent))
+            {
+                isParent = ElementSaveExtensionMethods.GetPathBehindExposed(element, name).EndsWith(".Parent", StringComparison.Ordinal);
+                _exposedParents[(element, name)] = isParent;
+            }
+            return isParent;
+        }
+
+        public Dictionary<string, (string Parent, int Index)> DefaultPlacesOf(ElementSave element)
+        {
+            if (!_places.TryGetValue(element, out Dictionary<string, (string Parent, int Index)>? places))
+            {
+                places = InstancePlaces.Get(InstancePlaces.GetChainBaseFirst(element));
+                _places[element] = places;
+            }
+            return places;
+        }
 
         // What this walk found, for the reload's result. The same problem is added once per walk.
         private readonly List<HotReloadIssue> _issues;
@@ -2659,9 +2710,15 @@ public class GumHotReloadManager : IGumHotReloadManager
             }
 
             // A reparent is cheap and keeps the tree right after instances were rebuilt or moved.
-            bool applies = !oldByName.TryGetValue(variable.Name, out VariableSave? oldVariable)
-                || !ValuesMatch(oldVariable.Value, variable.Value)
+            bool isChanged = !oldByName.TryGetValue(variable.Name, out VariableSave? oldVariable)
+                || !ValuesMatch(oldVariable.Value, variable.Value);
+            if (isChanged && variable.Value is string)
+            {
+                TryMoveToParentBelow(element, variable, state.GetValueRecursive(variable.Name, ignoreOwnValue: true), context);
+            }
+            bool applies = isChanged
                 || variable.GetRootName() == "Parent"
+                || (variable.Value is string && element.ElementSave is { } owner && context.IsExposedParent(owner, variable.Name))
                 || oldRowTargets.Contains(variable.Name);
 
             if (!applies)
@@ -2835,21 +2892,6 @@ public class GumHotReloadManager : IGumHotReloadManager
                 continue;
             }
 
-            if (variable.GetRootName() == "Parent")
-            {
-                // An empty Parent value is a no-op, so detaching has to be done directly: an
-                // instance with no Parent variable belongs to the element that contains it.
-                if (!string.IsNullOrEmpty(variable.SourceObject))
-                {
-                    GraphicalUiElement? instance = element.GetGraphicalUiElementByName(variable.SourceObject);
-                    if (instance != null)
-                    {
-                        instance.Parent = element;
-                    }
-                }
-                continue;
-            }
-
             if (StaysWhenDropped(variable, oldEs))
             {
                 continue;
@@ -2924,8 +2966,17 @@ public class GumHotReloadManager : IGumHotReloadManager
 
                     foreach (VariableSave variable in oldState.Variables)
                     {
-                        if (!AppliesAValue(variable) || stillSet.Contains(variable.Name) || StaysWhenDropped(variable, oldEs))
+                        if (!AppliesAValue(variable) || StaysWhenDropped(variable, oldEs))
                         {
+                            continue;
+                        }
+                        if (stillSet.Contains(variable.Name))
+                        {
+                            // A new Parent moves the instance from its default place, which decides its order.
+                            if (variable.Value is string && !ValuesMatch(variable.Value, newState!.GetValue(variable.Name)))
+                            {
+                                TryMoveToParentBelow(element, variable, newDefault.GetValueRecursive(variable.Name), context);
+                            }
                             continue;
                         }
                         ResetToDefault(element, newDefault, variable, context);
@@ -2978,6 +3029,11 @@ public class GumHotReloadManager : IGumHotReloadManager
         GraphicalUiElement element, StateSave newState, VariableSave variable, ReloadContext context)
     {
         object? defaultValue = newState.GetValueRecursive(variable.Name);
+        if (TryMoveToParentBelow(element, variable, defaultValue, context))
+        {
+            return;
+        }
+
         if (defaultValue != null)
         {
             element.SetProperty(variable.Name, defaultValue);
@@ -2991,6 +3047,43 @@ public class GumHotReloadManager : IGumHotReloadManager
                 context.RecordApplied(owner, variable);
             }
         }
+    }
+
+    /// <summary>
+    /// When <paramref name="variable"/> is the Parent of an instance, set directly or through an exposed name, puts that
+    /// instance where a restart has it before the variable applies: on the parent its own component gives it, then on
+    /// <paramref name="parentBelow"/>, what the layers below the variable's give it. False for every other variable.
+    /// </summary>
+    private static bool TryMoveToParentBelow(
+        GraphicalUiElement element, VariableSave variable, object? parentBelow, ReloadContext context)
+    {
+        const string parentSuffix = ".Parent";
+        string path = element.ElementSave is { } owner
+            ? ElementSaveExtensionMethods.GetPathBehindExposed(owner, variable.Name)
+            : variable.Name;
+        if (!path.EndsWith(parentSuffix, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        GraphicalUiElement? instance = element.GetGraphicalUiElementByName(path.Substring(0, path.Length - parentSuffix.Length));
+        if (instance?.ElementGueContainingThis is not { } holder)
+        {
+            return true;
+        }
+
+        instance.SetProperty("Parent", "");
+        if (holder != element && holder.ElementSave?.DefaultState?.GetValueRecursive(instance.Name + parentSuffix) is { } ownParent)
+        {
+            instance.SetProperty("Parent", ownParent);
+        }
+        if (parentBelow != null)
+        {
+            element.SetProperty(variable.Name, parentBelow);
+        }
+        // Layers above this one may still set the variable; they apply it again.
+        context.RecordApplied(element, variable);
+        return true;
     }
 
     /// <summary>
@@ -3013,16 +3106,8 @@ public class GumHotReloadManager : IGumHotReloadManager
         return targets;
     }
 
-    // Whether applying a state would set this variable. An empty Parent sets nothing either, since
-    // GraphicalUiElement ignores it.
-    private static bool AppliesAValue(VariableSave variable)
-    {
-        if (!variable.SetsValue || variable.Value == null)
-        {
-            return false;
-        }
-        return !(variable.GetRootName() == "Parent" && variable.Value is string { Length: 0 });
-    }
+    // Whether applying a state would set this variable.
+    private static bool AppliesAValue(VariableSave variable) => variable.SetsValue && variable.Value != null;
 
     /// <summary>
     /// Brings <paramref name="parent"/>'s design-time children (those tagged with an
@@ -3203,16 +3288,22 @@ public class GumHotReloadManager : IGumHotReloadManager
 
     /// <summary>
     /// Reorders the design-time instances of <paramref name="element"/> so that, within each
-    /// container they sit in, they appear in the same relative order as
-    /// <paramref name="newInstances"/>. A container is the element itself or, for an instance
-    /// with a Parent variable, another instance at any depth. Only the slots held by this
+    /// container they sit in, they appear in the order a restart gives them (<see cref="InstancePlaces"/>): from the
+    /// element's default states, or from every layer when a state or a container moved one. One that code moved
+    /// comes after the others. A container is the element itself or, for an instance with a Parent variable, another instance at any depth. Only the slots held by this
     /// element's instances are reshuffled: runtime-added children and instances that belong
     /// to a nested component keep their slots.
     /// </summary>
     private static void ReorderDesignTimeChildren(
         GraphicalUiElement element,
-        IList<InstanceSave> newInstances)
+        ElementSave newElement,
+        ReloadContext context)
     {
+        // Reading every layer costs more, so only an element that needs it does.
+        Dictionary<string, (string Parent, int Index)> places = context.IsMovedByLayers(newElement)
+            ? InstancePlaces.GetAfter(InstancePlaces.GetChainBaseFirst(newElement), element.GetInstanceParentsInBuildOrder())
+            : context.DefaultPlacesOf(newElement);
+        List<InstanceSave> newInstances = newElement.Instances;
         Dictionary<InstanceSave, int> orderByInstance = new Dictionary<InstanceSave, int>();
         for (int i = 0; i < newInstances.Count; i++)
         {
@@ -3223,10 +3314,13 @@ public class GumHotReloadManager : IGumHotReloadManager
         foreach (GraphicalUiElement child in ContainedAndChildren(element))
         {
             if (child.Tag is InstanceSave instance
-                && orderByInstance.ContainsKey(instance)
+                && orderByInstance.TryGetValue(instance, out int listIndex)
                 && child.Parent is GraphicalUiElement container)
             {
                 containers.Add(container);
+                bool isInItsPlace = places.TryGetValue(instance.Name, out (string Parent, int Index) place)
+                    && container == (place.Parent == "" ? element : element.GetGraphicalUiElementByName(place.Parent));
+                orderByInstance[instance] = isInItsPlace ? place.Index : MovedLater + listIndex;
             }
         }
 
@@ -3235,6 +3329,9 @@ public class GumHotReloadManager : IGumHotReloadManager
             ReorderWithinContainer(container.Children, orderByInstance);
         }
     }
+
+    // Added to the order of an instance moved out of its place, so it sorts after every one that is in it.
+    private const int MovedLater = 1 << 20;
 
     private static void ReorderWithinContainer(
         ObservableCollection<GraphicalUiElement> children,
