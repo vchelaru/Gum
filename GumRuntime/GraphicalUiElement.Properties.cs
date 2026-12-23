@@ -864,7 +864,7 @@ public partial class GraphicalUiElement
                     originOffset.Y = ((IPositionedSizedObject)this).Height;
                     if (mContainedObjectAsIpso is IText text)
                     {
-                        originOffset.Y -= text.DescenderHeight * text.FontScale;
+                        originOffset.Y -= GetScaledDescender(text);
                     }
                     break;
                 case VerticalAlignment.Center:
@@ -915,7 +915,7 @@ public partial class GraphicalUiElement
                     originOffset.Y = ((IPositionedSizedObject)this).Height;
                     if (mContainedObjectAsIpso is IText text)
                     {
-                        originOffset.Y -= text.DescenderHeight * text.FontScale;
+                        originOffset.Y -= GetScaledDescender(text);
                     }
                     break;
                 case VerticalAlignment.Center:

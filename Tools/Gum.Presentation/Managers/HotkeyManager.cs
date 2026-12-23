@@ -133,7 +133,7 @@ public class HotkeyManager : IHotkeyManager
         Delete = KeyCombination.Pressed(operatingSystemInfo.IsMacOS ? GumKey.Back : GumKey.Delete);
         DeleteAlt = operatingSystemInfo.IsMacOS ? KeyCombination.Pressed(GumKey.Delete) : null;
 
-        _nudgedStates = new Dictionary<ElementSave, (StateSave State, StateSave Before)>();
+        _nudgedStates = new Dictionary<ElementSave, (StateSave State, StateSaveCategory? Category, GestureStartState Start)>();
         _copyPasteLogic = copyPasteLogic;
         _guiCommands = guiCommands;
         _selectedState = selectedState;
@@ -430,11 +430,17 @@ public class HotkeyManager : IHotkeyManager
             // As at the end of a drag: the elements whose lines read the new position are saved in the same undo step.
             using (_undoManager.RequestLock())
             using (_fileCommands.BeginAutoSaveBatch())
+            using (_pluginManager.BeginVariableSetBatch())
             {
-                foreach ((ElementSave element, (StateSave state, StateSave before)) in _nudgedStates)
+                foreach ((ElementSave element, (StateSave state, StateSaveCategory? category, GestureStartState start)) in _nudgedStates)
                 {
+                    if (start.RemoveVariablesAddedWithoutChange(state, category))
+                    {
+                        _guiCommands.RefreshStateTreeView();
+                        _guiCommands.RefreshVariables(force: true);
+                    }
                     _fileCommands.TryAutoSaveElement(element);
-                    _setVariableLogic.ReactToChangedVariables(element, state, before, refresh: true);
+                    _setVariableLogic.ReactToChangedVariables(element, state, start.Before, refresh: true);
                 }
             }
             _undoManager.RecordUndo();
@@ -450,9 +456,9 @@ public class HotkeyManager : IHotkeyManager
 
     bool _isNudging;
 
-    // The elements the nudge under way changed, each with the state it writes and a copy from before; the selection can
+    // The elements the nudge under way changed, each with the state it writes and what that held before; the selection can
     // hold instances of several.
-    private readonly Dictionary<ElementSave, (StateSave State, StateSave Before)> _nudgedStates;
+    private readonly Dictionary<ElementSave, (StateSave State, StateSaveCategory? Category, GestureStartState Start)> _nudgedStates;
 
     public bool ProcessCmdKeyWireframe(GumKey? key, bool isShiftDown, bool isCtrlDown, bool isAltDown)
     {
@@ -524,23 +530,29 @@ public class HotkeyManager : IHotkeyManager
 
             foreach (ElementSave element in nudged.Select(item => item.Element).OfType<ElementSave>())
             {
-                StateSave? state = element == _selectedState.SelectedElement ? _selectedState.SelectedStateSave : element.DefaultState;
+                // The selected category belongs to the selected element; another element is nudged in its Default state.
+                bool isSelected = element == _selectedState.SelectedElement;
+                StateSave? state = isSelected ? _selectedState.SelectedStateSave : element.DefaultState;
+                StateSaveCategory? category = isSelected ? _selectedState.SelectedStateCategorySave : null;
                 if (state != null && !_nudgedStates.ContainsKey(element))
                 {
-                    _nudgedStates.Add(element, (state, state.Clone()));
+                    _nudgedStates.Add(element, (state, category, new GestureStartState(state, category)));
                 }
             }
-            _elementCommands.MoveSelectedObjectsBy(nudgeX, nudgeY);
             handled = true;
-            foreach ((ElementSave? element, InstanceSave? instance, float oldX, float oldY, bool movesX, bool movesY) in nudged)
+            using (_pluginManager.BeginVariableSetBatch())
             {
-                if (movesX)
+                _elementCommands.MoveSelectedObjectsBy(nudgeX, nudgeY);
+                foreach ((ElementSave? element, InstanceSave? instance, float oldX, float oldY, bool movesX, bool movesY) in nudged)
                 {
-                    _pluginManager.VariableSet(element, instance, "X", oldX);
-                }
-                if (movesY)
-                {
-                    _pluginManager.VariableSet(element, instance, "Y", oldY);
+                    if (movesX)
+                    {
+                        _pluginManager.VariableSet(element, instance, "X", oldX);
+                    }
+                    if (movesY)
+                    {
+                        _pluginManager.VariableSet(element, instance, "Y", oldY);
+                    }
                 }
             }
             _undoManager.HoldOpenGesture("nudge", FinishNudge, DropNudge);

@@ -202,6 +202,57 @@ public class TextClipLineCullRenderTests : BaseTestClass
         }
     }
 
+    // The font KernSmith makes for oversampling holds only the letters shown so far, so it grows (#9641).
+    [Theory]
+    [InlineData(1f, false)]
+    [InlineData(2f, false)]
+    [InlineData(1f, true)]
+    public void ClippedText_FontGrewTallerLetters_LeavesEveryPixelUnchanged(float zoom, bool hasShadow)
+    {
+        using MinimalGame game = new();
+        game.RunOneFrame();
+
+        SystemManagers managers = SystemManagers.Default;
+        IInMemoryFontCreator? savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
+        bool? savedUseFontOversampling = TextRuntime.UseFontOversamplingFromCode;
+        ContainerRuntime clip = new() { X = 10, Y = 40, Width = 140, Height = 60, ClipsChildren = true };
+        try
+        {
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = new KernSmithFontCreator(game.GraphicsDevice);
+            TextRuntime.UseFontOversampling = true;
+            managers.Renderer.Camera.Zoom = zoom;
+            TextRuntime text = new() { UseCustomFont = true, CustomFontFile = TestFontPath, FontSize = 32, Text = "acemno\nacemno" };
+            text.HasDropshadow = hasShadow;
+            text.DropshadowOffsetY = 9;
+            text.DropshadowColor = new XnaColor(0, 120, 255);
+            clip.AddChild(text);
+            clip.AddToManagers(managers, null);
+            Render(game.GraphicsDevice, managers);
+
+            text.Text = "Wgyj\nWgyj";
+
+            // Further up, the text's box is outside the clip and the renderer skips the whole text.
+            for (int y = -80; y <= -40; y += 2)
+            {
+                text.Y = y;
+                CameraScissorExtensions.CullOffscreenWhenClipped = false;
+                XnaColor[] withoutCull = Render(game.GraphicsDevice, managers).Pixels;
+                CameraScissorExtensions.CullOffscreenWhenClipped = true;
+                XnaColor[] withCull = Render(game.GraphicsDevice, managers).Pixels;
+
+                FirstDifference(withoutCull, withCull).ShouldBe(-1, $"at Y {y}");
+            }
+        }
+        finally
+        {
+            CameraScissorExtensions.CullOffscreenWhenClipped = true;
+            clip.RemoveFromManagers();
+            managers.Renderer.Camera.Zoom = 1;
+            TextRuntime.UseFontOversamplingFromCode = savedUseFontOversampling;
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = savedCreator;
+        }
+    }
+
     private static int FirstDifference(XnaColor[] expected, XnaColor[] actual)
     {
         for (int i = 0; i < expected.Length; i++)

@@ -361,8 +361,8 @@ public class ElementUndoStrategy
         ElementAnimationsSave? firstAnimations, ElementAnimationsSave? secondAnimations) => new ElementDifferences(
             // Whole lists, not just the selected state: adding, renaming or deleting a category changes the
             // default state's <Category>State variable while the category is selected.
-            States: !FileManager.AreSaveObjectsEqual(first.States, second.States),
-            Categories: !FileManager.AreSaveObjectsEqual(first.Categories, second.Categories),
+            States: !AreStatesEqual(first, second, element => element.States),
+            Categories: !AreStatesEqual(first, second, element => element.Categories),
             Instances: !FileManager.AreSaveObjectsEqual(first.Instances, second.Instances),
             BaseType: first.BaseType != second.BaseType,
             Name: first.Name != second.Name,
@@ -370,6 +370,23 @@ public class ElementUndoStrategy
             VariablesHiddenFromInstances: !FileManager.AreSaveObjectsEqual(first.VariablesHiddenFromInstances, second.VariablesHiddenFromInstances),
             Events: !FileManager.AreSaveObjectsEqual(first.Events, second.Events),
             Animations: !FileManager.AreSaveObjectsEqual(firstAnimations, secondAnimations));
+
+    // A save sorts each state's variables, which is no edit, so states that differ are compared again in saved order.
+    private static bool AreStatesEqual<T>(ElementSave first, ElementSave second, Func<ElementSave, T> getStates)
+    {
+        if (FileManager.AreSaveObjectsEqual(getStates(first), getStates(second)))
+        {
+            return true;
+        }
+        return FileManager.AreSaveObjectsEqual(getStates(CloneInSavedOrder(first)), getStates(CloneInSavedOrder(second)));
+    }
+
+    private static ElementSave CloneInSavedOrder(ElementSave element)
+    {
+        ElementSave clone = CloneWithFixedEnumerations(element);
+        new StateVariableSorter().SortStateVariables(clone);
+        return clone;
+    }
 
     /// <summary>Builds a snapshot of <paramref name="restoreTo"/> holding only what <paramref name="differences"/> names.</summary>
     private static UndoSnapshot BuildDifferenceSnapshot(ElementSave restoreTo, ElementDifferences differences,

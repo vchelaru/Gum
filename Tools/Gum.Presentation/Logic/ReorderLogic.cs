@@ -1,8 +1,10 @@
 ﻿using Gum.Commands;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
+using Gum.Diagnostics;
 using Gum.Managers;
 using Gum.Plugins;
+using Gum.Plugins.InternalPlugins.TreeView;
 using Gum.ProjectServices.Editing;
 using Gum.Services;
 using Gum.ToolStates;
@@ -22,6 +24,7 @@ public class ReorderLogic : IReorderLogic
     private readonly IFileCommands _fileCommands;
     private readonly IPluginManager _pluginManager;
     private readonly IInheritedOrderNotes _inheritedOrderNotes;
+    private readonly IInstanceMover _instanceMover;
     private readonly IOutputManager _outputManager;
 
     public ReorderLogic(ISelectedState selectedState,
@@ -30,6 +33,7 @@ public class ReorderLogic : IReorderLogic
         IFileCommands fileCommands,
         IPluginManager pluginManager,
         IInheritedOrderNotes inheritedOrderNotes,
+        IInstanceMover instanceMover,
         IOutputManager outputManager)
     {
         _selectedState = selectedState;
@@ -38,6 +42,7 @@ public class ReorderLogic : IReorderLogic
         _fileCommands = fileCommands;
         _pluginManager = pluginManager;
         _inheritedOrderNotes = inheritedOrderNotes;
+        _instanceMover = instanceMover;
         _outputManager = outputManager;
     }
     
@@ -105,7 +110,7 @@ public class ReorderLogic : IReorderLogic
     }
 
     /// <inheritdoc/>
-    public void MoveInstance(InstanceSave instance, ReorderPlacement placement, InstanceSave? anchor)
+    public bool MoveInstance(InstanceSave instance, ReorderPlacement placement, InstanceSave? anchor)
     {
         ElementSave? element = instance.ParentContainer;
         using IDisposable undoLock = element != null
@@ -118,7 +123,15 @@ public class ReorderLogic : IReorderLogic
         InstanceSave[] orderBefore = element?.Instances.ToArray() ?? Array.Empty<InstanceSave>();
         if (element != null)
         {
-            ListMover.Move(element.Instances, instance, placement, anchor);
+            if (_instanceMover.Move(instance, placement, anchor) is { } refusal)
+            {
+                _outputManager.AddOutput(refusal);
+                if (ToolLog.IsEnabled)
+                {
+                    ToolLog.Write("instance.reorder", detail: "refused: " + refusal);
+                }
+                return false;
+            }
             _guiCommands.RefreshElementTreeView(element);
             _fileCommands.TryAutoSaveElement(element);
         }
@@ -129,6 +142,22 @@ public class ReorderLogic : IReorderLogic
         }
 
         NotifyInstanceReordered(instance, orderBefore);
+        return true;
+    }
+
+    /// <inheritdoc/>
+    public void PlaceAddedInstance(InstanceSave instance, DropPosition? position)
+    {
+        if (position?.GetPlacement() is not { } target)
+        {
+            return;
+        }
+        List<InstanceSave> siblings = instance.GetSiblingsIncludingThis();
+        int distance = target.Placement == ReorderPlacement.Before ? 1 : -1;
+        if (siblings.IndexOf(instance) + distance != siblings.IndexOf(target.Anchor))
+        {
+            MoveInstance(instance, target.Placement, target.Anchor);
+        }
     }
 
     /// <inheritdoc/>

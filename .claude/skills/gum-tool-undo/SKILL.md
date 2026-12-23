@@ -65,7 +65,7 @@ The undo system records changes to:
 
 The system uses a two-phase record approach:
 1. **`RecordState()`** — Captures the baselines of the selected element and the selected behavior. Called by `UndoPlugin` on every selection change (element, instance, state, behavior). Do NOT call this manually from feature code.
-2. **`RecordUndo()`** — Diffs every baseline against its live object and records one step for whatever changed, then starts over with the selection's baselines. Called automatically when the last `UndoLock` is disposed. While an undo or redo is applying, recording is off. Undo and redo do nothing while a lock is held: a drop holds its lock while it shows a message, and the macOS menu bar's Edit > Undo stays clickable during it.
+2. **`RecordUndo()`** — Diffs every baseline against its live object and records one step for whatever changed, then starts over with the selection's baselines. Called automatically when the last `UndoLock` is disposed. While an undo or redo is applying, recording is off. Undo and redo do nothing while a lock is held: a drop holds its lock while it shows a message, and the macOS menu bar's Edit > Undo stays clickable during it. The order of a state's variables is not a change, because every save sorts them.
 
 ## Correct Pattern for Recording Undos
 

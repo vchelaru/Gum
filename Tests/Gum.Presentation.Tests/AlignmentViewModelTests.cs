@@ -1,3 +1,4 @@
+using Gum.Plugins;
 using Gum.Commands;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
@@ -22,7 +23,8 @@ public class AlignmentViewModelTests
             Mock.Of<IWireframeCommands>(),
             Mock.Of<IGuiCommands>(),
             Mock.Of<IFileCommands>(),
-            Mock.Of<ISetVariableLogic>());
+            Mock.Of<ISetVariableLogic>(),
+            Mock.Of<IPluginManager>());
 
         return new AlignmentViewModel(commonControlLogic, Mock.Of<ISelectedState>(), Mock.Of<IUndoManager>(),
             stateEditingIndicatorService ?? Mock.Of<IStateEditingIndicatorService>(), Mock.Of<IOutputManager>());
@@ -35,7 +37,8 @@ public class AlignmentViewModelTests
             Mock.Of<IWireframeCommands>(),
             guiCommands,
             Mock.Of<IFileCommands>(),
-            Mock.Of<ISetVariableLogic>());
+            Mock.Of<ISetVariableLogic>(),
+            Mock.Of<IPluginManager>());
 
         return new AlignmentViewModel(commonControlLogic, selectedState, Mock.Of<IUndoManager>(),
             Mock.Of<IStateEditingIndicatorService>(), outputManager);

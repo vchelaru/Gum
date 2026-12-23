@@ -36,6 +36,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)GumCommon\Localization\LocalizationRuntimeState.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)GumCommon\Runtime\DesignTokenReferences.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)GumCommon\Runtime\InstancePlaces.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)GumCommon\Runtime\InstanceSiblingGroups.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)GumCommon\Runtime\LiveReferenceNames.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)GumCommon\Runtime\ReferenceDependencies.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)GumCommon\Runtime\StateApplyOrder.cs" />

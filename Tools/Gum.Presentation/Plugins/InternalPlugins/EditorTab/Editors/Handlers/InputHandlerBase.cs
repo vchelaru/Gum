@@ -64,6 +64,8 @@ public abstract class InputHandlerBase : IInputHandler
         {
             Context.GrabbedState.BeginDragFrame();
             using IDisposable unsnapped = Context.WireframeObjectManager.LayoutWithoutSnapping();
+            // One frame can set variables on every selected instance and on whatever reads them.
+            using IDisposable variableSetBatch = Context.PluginManager.BeginVariableSetBatch();
             OnDrag();
         }
     }
@@ -75,6 +77,7 @@ public abstract class InputHandlerBase : IInputHandler
         if (!IsActive) return;
 
         using (Context.WireframeObjectManager.LayoutWithoutSnapping())
+        using (Context.PluginManager.BeginVariableSetBatch())
         {
             OnRelease();
         }

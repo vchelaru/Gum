@@ -4,7 +4,11 @@ using Gum.Commands;
 using Gum.DataTypes;
 using Gum.Managers;
 using Gum.ProjectServices;
+using Gum.Wireframe;
+using GumRuntime;
 using Microsoft.Extensions.DependencyInjection;
+using RenderingLibrary;
+using RenderingLibrary.Graphics;
 using Shouldly;
 
 namespace Gum.Avalonia.Tests.EndToEnd;
@@ -77,7 +81,7 @@ internal static class ProjectOracles
 
     /// <summary>
     /// The Project tree shows exactly the saved project's folders, screens and components, and under
-    /// each element its instances with their saved parents, in their saved order.
+    /// each element its instances with their saved parents, in the order the saved element draws them once built.
     /// </summary>
     public static void AssertTreeMatchesSavedProject(ElementTreeViewManager tree, string projectPath)
     {
@@ -86,21 +90,18 @@ internal static class ProjectOracles
             ?? throw new InvalidOperationException($"The saved project did not load: {loadResult.ErrorMessage}");
         string projectFolder = Path.GetDirectoryName(projectPath)!;
 
+        // Building looks types up in the global finder's project; the tool's must come back.
+        GumProjectSave? toolProject = ObjectFinder.Self.GumProjectSave;
         List<string> expected = new List<string>();
-        foreach ((string root, IEnumerable<ElementSave> elements) in new (string, IEnumerable<ElementSave>)[] { ("Screens", saved.Screens), ("Components", saved.Components) })
+        try
         {
-            string rootFolder = Path.Combine(projectFolder, root);
-            if (Directory.Exists(rootFolder))
-            {
-                expected.AddRange(Directory.GetDirectories(rootFolder, "*", SearchOption.AllDirectories)
-                    .Select(folder => $"{root}/{Path.GetRelativePath(rootFolder, folder).Replace('\\', '/')}/"));
-            }
-            foreach (ElementSave element in elements)
-            {
-                string elementPath = $"{root}/{element.Name}";
-                expected.Add(elementPath);
-                DescribeSavedInstances(saved, element, parentName: null, elementPath, expected);
-            }
+            ObjectFinder.Self.GumProjectSave = saved;
+            saved.Initialize();
+            DescribeSavedProject(saved, projectFolder, expected);
+        }
+        finally
+        {
+            ObjectFinder.Self.GumProjectSave = toolProject;
         }
 
         List<string> shown = new List<string>();
@@ -114,14 +115,67 @@ internal static class ProjectOracles
         shown.ShouldBe(expected, "the Project tree does not show what was saved");
     }
 
-    private static void DescribeSavedInstances(GumProjectSave saved, ElementSave element, string? parentName, string path, List<string> lines)
+    /// <summary>
+    /// The runtime the canvas and a game build <paramref name="element"/> with, over renderables that draw nothing.
+    /// </summary>
+    public static GraphicalUiElement BuildAsTheCanvasDoes(ElementSave element)
     {
-        List<InstanceSave> children = element.Instances.Where(instance => SavedParentName(saved, element, instance) == parentName).ToList();
+        Func<string, ISystemManagers, IRenderable?>? previous = ElementSaveExtensions.CustomCreateGraphicalComponentFunc;
+        ElementSaveExtensions.CustomCreateGraphicalComponentFunc = (_, _) => new InvisibleRenderable();
+        try
+        {
+            return element.ToGraphicalUiElement(systemManagers: null!, addToManagers: false);
+        }
+        finally
+        {
+            ElementSaveExtensions.CustomCreateGraphicalComponentFunc = previous;
+        }
+    }
+
+    private static void DescribeSavedProject(GumProjectSave saved, string projectFolder, List<string> expected)
+    {
+        foreach ((string root, IEnumerable<ElementSave> elements) in new (string, IEnumerable<ElementSave>)[] { ("Screens", saved.Screens), ("Components", saved.Components) })
+        {
+            string rootFolder = Path.Combine(projectFolder, root);
+            if (Directory.Exists(rootFolder))
+            {
+                expected.AddRange(Directory.GetDirectories(rootFolder, "*", SearchOption.AllDirectories)
+                    .Select(folder => $"{root}/{Path.GetRelativePath(rootFolder, folder).Replace('\\', '/')}/"));
+            }
+            foreach (ElementSave element in elements)
+            {
+                string elementPath = $"{root}/{element.Name}";
+                expected.Add(elementPath);
+                List<string> drawn = new List<string>();
+                AddInDrawnOrder(BuildAsTheCanvasDoes(element), element, drawn);
+                DescribeSavedInstances(saved, element, drawn, parentName: null, elementPath, expected);
+            }
+        }
+    }
+
+    // The element's own instances. What is inside one of them is tagged with an instance of its type.
+    private static void AddInDrawnOrder(GraphicalUiElement built, ElementSave element, List<string> drawn)
+    {
+        foreach (GraphicalUiElement child in built.Children)
+        {
+            if (child.Tag is InstanceSave instance && element.Instances.Contains(instance))
+            {
+                drawn.Add(instance.Name);
+            }
+            AddInDrawnOrder(child, element, drawn);
+        }
+    }
+
+    private static void DescribeSavedInstances(GumProjectSave saved, ElementSave element, List<string> drawn, string? parentName, string path, List<string> lines)
+    {
+        // Parents that form a loop are not drawn and come last.
+        List<InstanceSave> children = element.Instances.Where(instance => SavedParentName(saved, element, instance) == parentName)
+            .OrderBy(instance => drawn.Contains(instance.Name) ? drawn.IndexOf(instance.Name) : int.MaxValue).ToList();
         for (int i = 0; i < children.Count; i++)
         {
             string line = $"{path} > [{i}] {children[i].Name}";
             lines.Add(line);
-            DescribeSavedInstances(saved, element, children[i].Name, line, lines);
+            DescribeSavedInstances(saved, element, drawn, children[i].Name, line, lines);
         }
     }
 

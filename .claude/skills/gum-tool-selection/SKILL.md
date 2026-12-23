@@ -37,7 +37,7 @@ Mouse drag  → OnDrag()          → only meaningful when IsActive; applies tra
 Mouse up    → OnRelease()       → cleans up; resets IsActive to false
 ```
 
-A drag writes into the selected state on every frame, and category propagation copies each variable it writes into the category's other states. So a value that moves and then returns (an axis-lock flip, a drag back to where it started) still leaves an override behind. On release, `EditorContext.DoEndOfSettingValuesLogic` (and `PolygonPointInputHandler.OnRelease`) calls `GrabbedState.RemoveVariablesAddedWithoutChange`. That method removes each variable that was missing at the push and now holds null or the inherited value, along with its propagated copies. A new handler's release must go through it.
+A drag writes into the selected state on every frame, and category propagation copies each variable it writes into the category's other states. So a value that moves and then returns (an axis-lock flip, a drag back to where it started) still leaves an override behind. On release, `EditorContext.DoEndOfSettingValuesLogic` (and `PolygonPointInputHandler.OnRelease`) calls `GrabbedState.RemoveVariablesAddedWithoutChange` (shared with the arrow-key nudge through `GestureStartState`). That method removes each variable that was missing at the push and now holds null or the inherited value, along with its propagated copies. A new handler's release must go through it.
 
 A value to save is worked out inside `IWireframeObjectManager.LayoutWithoutSnapping()`, or the project's whole-pixel rounding ends up in the file. `InputHandlerBase` wraps `OnPush`, `OnDrag` and `OnRelease` in it; an override of `HandlePush`, or a command outside the handlers that reads `Absolute*` or a parent's size, opens it itself.
 
