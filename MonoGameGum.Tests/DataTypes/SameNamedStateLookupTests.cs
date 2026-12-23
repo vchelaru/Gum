@@ -198,7 +198,104 @@ public class SameNamedStateLookupTests : BaseTestClass
         HeightInGame(card, "One.Middle").ShouldBe(30f);
     }
 
+    [Fact]
+    public void Lookups_SelectorInTheBaseComponent_ReadTheSelectedState()
+    {
+        ComponentSave card = AddHolder("Card", "One", AddIcon(otherCategoryFirst: true));
+        Set(card.DefaultState!, "One.StyleState", "Big");
+        ComponentSave derived = AddDerivedHolder("DerivedCard", card);
+
+        derived.DefaultState!.GetValueRecursive("One.Height").ShouldBe(44f);
+        LinesOf(derived.DefaultState!.GetVariableListRecursive("One.VariableReferences")).ShouldBe(new[] { "Y = Style" });
+        HeightFromInstance(derived).ShouldBe(44f);
+        HeightInGame(derived, "One").ShouldBe(44f);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Lookups_CategoryStateWithTheSelectorInDefault_ReadTheSelectedState(bool selectorInBase)
+    {
+        ComponentSave card = AddHolder("Card", "One", AddIcon(otherCategoryFirst: true));
+        Set(card.DefaultState!, "One.StyleState", "Big");
+        ComponentSave shown = selectorInBase ? AddDerivedHolder("DerivedCard", card) : card;
+        StateSave hovered = AddState(shown, "Look", "Hovered");
+
+        hovered.GetValueRecursive("One.Height").ShouldBe(44f);
+        LinesOf(hovered.GetVariableListRecursive("One.VariableReferences")).ShouldBe(new[] { "Y = Style" });
+        HeightFromInstance(shown, hovered).ShouldBe(44f);
+        HeightInGame(shown, "One", hovered).ShouldBe(44f);
+    }
+
+    [Fact]
+    public void GetValueRecursive_CategoryStatesSelector_BeatsTheValueInDefault()
+    {
+        ComponentSave card = AddHolder("Card", "One", AddIcon(otherCategoryFirst: true));
+        Set(card.DefaultState!, "One.Height", 5f);
+        StateSave hovered = AddState(card, "Look", "Hovered");
+        Set(hovered, "One.StyleState", "Big");
+
+        hovered.GetValueRecursive("One.Height").ShouldBe(44f);
+        HeightInGame(card, "One", hovered).ShouldBe(44f);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void GetValueRecursive_OwnSelectorInDefault_IsReadByACategoryStateAndADerivedComponent(bool isDerived)
+    {
+        ComponentSave icon = AddIcon(otherCategoryFirst: true);
+        icon.DefaultState!.Variables.RemoveAll(variable => variable.Name == "Height");
+        Set(icon.DefaultState!, "StyleState", "Big");
+        ComponentSave shown = isDerived ? AddComponent("DerivedIcon", "Icon") : icon;
+        StateSave state = isDerived ? shown.DefaultState! : AddState(icon, "Look", "Hovered");
+        ComponentSave card = AddHolder("Card", "One", shown);
+        if (!isDerived)
+        {
+            Set(card.DefaultState!, "One.LookState", "Hovered");
+        }
+
+        state.GetValueRecursive("Height").ShouldBe(44f);
+        HeightInGame(card, "One").ShouldBe(44f);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void GetVariableFromThisOrBase_ReadsTheSelectedCategory(bool otherCategoryFirst)
+    {
+        ComponentSave card = AddHolder("Card", "One", AddIcon(otherCategoryFirst));
+        Set(card.DefaultState!, "One.StyleState", "Big");
+
+        HeightFromInstance(card).ShouldBe(44f);
+        HeightInGame(card, "One").ShouldBe(44f);
+    }
+
+    [Fact]
+    public void GetVariableFromThisOrBase_CategoryDefinedInTheBase_ReadsTheSelectedState()
+    {
+        AddIcon(otherCategoryFirst: true);
+        ComponentSave card = AddHolder("Card", "One", AddComponent("DerivedIcon", "Icon"));
+        Set(card.DefaultState!, "One.StyleState", "Big");
+
+        HeightFromInstance(card).ShouldBe(44f);
+        HeightInGame(card, "One").ShouldBe(44f);
+    }
+
     #region Unchanged results
+
+    [Fact]
+    public void Lookups_DerivedComponentsOwnValue_BeatsTheBaseComponentsSelector()
+    {
+        ComponentSave card = AddHolder("Card", "One", AddIcon(otherCategoryFirst: true));
+        Set(card.DefaultState!, "One.StyleState", "Big");
+        ComponentSave derived = AddDerivedHolder("DerivedCard", card);
+        Set(derived.DefaultState!, "One.Height", 7f);
+
+        derived.DefaultState!.GetValueRecursive("One.Height").ShouldBe(7f);
+        HeightFromInstance(derived).ShouldBe(7f);
+        HeightInGame(derived, "One").ShouldBe(7f);
+    }
 
     [Fact]
     public void GetValueRecursive_StateNameInOneCategory_ReadsIt()
@@ -234,16 +331,20 @@ public class SameNamedStateLookupTests : BaseTestClass
     }
 
     [Fact]
-    public void GetValueRecursive_StateWithoutCategory_ReadsTheUncategorizedState()
+    public void Lookups_StateWithoutCategory_SelectsNothing()
     {
         ComponentSave icon = AddIcon(otherCategoryFirst: true);
         StateSave uncategorizedBig = new StateSave { Name = "Big", ParentContainer = icon };
         Set(uncategorizedBig, "Height", 33f);
+        AddLine(uncategorizedBig, "Y = Uncategorized");
         icon.States.Add(uncategorizedBig);
         ComponentSave card = AddHolder("Card", "One", icon);
         Set(card.DefaultState!, "One.State", "Big");
 
-        card.DefaultState!.GetValueRecursive("One.Height").ShouldBe(33f);
+        card.DefaultState!.GetValueRecursive("One.Height").ShouldBe(DefaultHeight);
+        LinesOf(card.DefaultState!.GetVariableListRecursive("One.VariableReferences")).ShouldBeEmpty();
+        HeightFromInstance(card).ShouldBe(DefaultHeight);
+        HeightInGame(card, "One").ShouldBe(DefaultHeight);
     }
 
     [Theory]
@@ -346,6 +447,22 @@ public class SameNamedStateLookupTests : BaseTestClass
     }
 
     private static string[]? LinesOf(VariableListSave? list) => list?.ValueAsIList.Cast<string>().ToArray();
+
+    private ComponentSave AddDerivedHolder(string name, ComponentSave baseHolder)
+    {
+        ComponentSave derived = AddComponent(name, baseHolder.Name);
+        foreach (InstanceSave instance in baseHolder.Instances)
+        {
+            derived.Instances.Add(new InstanceSave
+            {
+                Name = instance.Name, BaseType = instance.BaseType, DefinedByBase = true, ParentContainer = derived
+            });
+        }
+        return derived;
+    }
+
+    private static object? HeightFromInstance(ComponentSave holder, StateSave? state = null) =>
+        holder.GetInstance("One")!.GetVariableFromThisOrBase(new ElementWithState(holder) { StateSave = state ?? holder.DefaultState! }, "Height")?.Value;
 
     private static float HeightInGame(ComponentSave component, string path, StateSave? state = null)
     {

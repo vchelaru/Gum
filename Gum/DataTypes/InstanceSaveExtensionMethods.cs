@@ -168,14 +168,16 @@ namespace Gum.DataTypes
             // for a given variable.  If not, we'll fall back to the default.
             if ((variableSave == null || (onlyIfSetsValue && variableSave.SetsValue == false)) && !statesToPullFrom.Contains(defaultState))
             {
-                variableSave = defaultState.GetVariableSave(instance.Name + "." + variable);
+                // A state selected by the state on top beats the default state's value.
+                variableSave = (instanceBase == null ? null : TryGetVariableFromSelectedStates(instance, variable, instanceBase, statesToPullFrom)) ??
+                    defaultState.GetVariableSave(instance.Name + "." + variable);
             }
 
             // Still haven't found a variable yet, so look in the instanceBase if one exists
             if ((variableSave == null || 
                 (onlyIfSetsValue && (variableSave.SetsValue == false || variableSave.Value == null))) && instanceBase != null)
             {
-                VariableSave? foundVariableSave = TryGetVariableFromStatesOnInstance(instance, variable, instanceBase, statesToPullFrom);
+                VariableSave? foundVariableSave = TryGetVariableFromStatesOnInstance(instance, variable, instanceBase, statesToPullFrom, elementStack.Last().Element);
 
                 if (foundVariableSave != null)
                 {
@@ -236,69 +238,35 @@ namespace Gum.DataTypes
             }
         }
 
-        private static VariableSave? TryGetVariableFromStatesOnInstance(InstanceSave instance, string variable, ElementSave instanceBase, IEnumerable<StateSave> statesToPullFrom)
+        // From the states the instance is put in, then from the default states below, then from the instance's type.
+        private static VariableSave? TryGetVariableFromStatesOnInstance(InstanceSave instance, string variable, ElementSave instanceBase,
+            List<StateSave> statesToPullFrom, ElementSave container)
         {
+            VariableSave? found = TryGetVariableFromSelectedStates(instance, variable, instanceBase, statesToPullFrom);
 
-            string stateVariableName;
-            StateSave? fallbackState;
-            List<StateSave> statesToLoopThrough;
-
-            VariableSave? foundVariableSave = null;
-
-            foreach (var stateCategory in instanceBase.Categories)
+            StateSave? below = container.DefaultState;
+            for (int depth = 0; found == null && below != null && depth < ElementSaveExtensionMethods.MaxBaseTypeDepth; depth++)
             {
-                stateVariableName = stateCategory.Name + "State";
-                fallbackState = null;
-                statesToLoopThrough = stateCategory.States;
-
-                foundVariableSave = TryGetVariableFromStateOnInstance(instance, variable, statesToPullFrom, 
-                    stateVariableName, fallbackState, statesToLoopThrough);
+                VariableSave? setHere = below.GetVariableSave(instance.Name + "." + variable);
+                found = setHere is { SetsValue: true, Value: not null }
+                    ? setHere
+                    : StateSaveExtensionMethods.GetSelectedStateSetting(below, instance.Name, instanceBase, variable)?.GetVariableSave(variable);
+                below = StateSaveExtensionMethods.GetStateBelow(below, ref container);
             }
 
-            if (foundVariableSave == null)
-            {
-                stateVariableName = "State";
-                fallbackState = instanceBase.DefaultState;
-                statesToLoopThrough = instanceBase.States;
-
-                foundVariableSave = TryGetVariableFromStateOnInstance(instance, variable, statesToPullFrom, 
-                    stateVariableName, fallbackState, statesToLoopThrough);
-            }
-
-            return foundVariableSave;
+            return found ?? instanceBase.DefaultState?.GetVariableRecursive(variable);
         }
 
-        private static VariableSave? TryGetVariableFromStateOnInstance(InstanceSave instance, string variable, IEnumerable<StateSave> statesToPullFrom, string stateVariableName, StateSave? fallbackState, List<StateSave> statesToLoopThrough)
+        // The last of the states wins, as it is applied last.
+        private static VariableSave? TryGetVariableFromSelectedStates(InstanceSave instance, string variable, ElementSave instanceBase, List<StateSave> states)
         {
-            VariableSave? foundVariableSave = null;
-
-            // Let's see if this is in a non-default state
-            string? thisState = null;
-            foreach (var stateToPullFrom in statesToPullFrom)
+            VariableSave? found = null;
+            for (int i = states.Count - 1; i >= 0 && found == null; i--)
             {
-                var foundStateVariable = stateToPullFrom.GetVariableSave(instance.Name + "." + stateVariableName);
-                if (foundStateVariable != null && foundStateVariable.SetsValue)
-                {
-                    thisState = foundStateVariable.Value as string;
-                }
+                found = StateSaveExtensionMethods.GetSelectedStateSetting(states[i], instance.Name, instanceBase, variable)?.GetVariableSave(variable);
             }
-            StateSave? instanceStateToPullFrom = fallbackState;
-
-            // if thisState is not null, then the state is being explicitly set, so let's try to get that state
-            if (!string.IsNullOrEmpty(thisState) && statesToLoopThrough.Any(item => item.Name == thisState))
-            {
-                instanceStateToPullFrom = statesToLoopThrough.First(item => item.Name == thisState);
-            }
-
-            if (instanceStateToPullFrom != null)
-            {
-                // Eventually use the instanceBase's current state value
-                foundVariableSave = instanceStateToPullFrom.GetVariableRecursive(variable);
-            }
-            return foundVariableSave;
+            return found;
         }
-
-
 
         public static VariableListSave? GetVariableListFromThisOrBase(this InstanceSave instance, ElementSave? parentContainer, string variable)
         {

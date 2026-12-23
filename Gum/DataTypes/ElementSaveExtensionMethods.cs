@@ -410,7 +410,7 @@ namespace Gum.DataTypes
             FindCategoryRecursively(stateContainer, condition, static (category, match) => match(category), out foundStateContainer);
 
         // Deeper than any real inheritance chain; a BaseType cycle (A : B, B : A) ends here instead of looping forever.
-        private const int MaxBaseTypeDepth = 256;
+        internal const int MaxBaseTypeDepth = 256;
 
         // The match takes its argument separately so the string overload, which IsState calls for every variable of a
         // state applied at run time, passes a static lambda and allocates nothing (#8218).
