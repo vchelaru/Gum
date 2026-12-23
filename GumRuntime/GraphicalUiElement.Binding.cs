@@ -83,11 +83,11 @@ public partial class GraphicalUiElement : IBindingTarget
             "BindingContext/SetBinding was actually called by the app.")]
     partial void OnParentChangedForBinding(GraphicalUiElement? oldParent, GraphicalUiElement? newParent)
     {
-        GetBindingRootKind(oldParent, out bool wasUnderLiveRoot, out bool wasUnderPausingRoot);
+        GetBindingRootKind(oldParent, out _, out bool wasUnderPausingRoot);
         GetBindingRootKind(newParent, out bool isUnderLiveRoot, out _);
-        // Entering a live root tree from outside it resumes everything below, including descendants that left
-        // the root on their own before being added to this subtree.
-        bool clearsLeftRoot = isUnderLiveRoot && !wasUnderLiveRoot;
+        // Under a live root everything below resumes, including descendants that left the root on their own before
+        // being added to this subtree. That includes a move within the root's tree: a handler can move an element
+        // whose old parent was just shown and has not resumed it yet.
         // Outside every live root, an element stays paused if it was paused for any reason (a paused ancestor
         // included) or just left the root tree; one that was never under a pausing root stays live.
         bool isLeftRoot = !isUnderLiveRoot && (AreBindingsPaused || wasUnderPausingRoot);
@@ -102,11 +102,25 @@ public partial class GraphicalUiElement : IBindingTarget
         }
 
         // Later changes of the parent's context are pushed by its HandleBindingContextChangedInternal.
-        InheritedBindingContext = newParent?.BindingContext;
+        object? newContext = newParent?.BindingContext;
+        if (InheritedBindingContext != newContext)
+        {
+            InheritedBindingContext = newContext;
+
+            // A handler of the new context can move this element, which already set its paused state for the parent
+            // it has now, or can show, remove or move the new parent.
+            if (Parent != newParent)
+            {
+                return;
+            }
+            GetBindingRootKind(newParent, out isUnderLiveRoot, out _);
+            isLeftRoot = !isUnderLiveRoot && (AreBindingsPaused || wasUnderPausingRoot);
+            isAncestorPaused = newParent?.AreBindingsPaused == true;
+        }
 
         if (!isPausing)
         {
-            SetBindingsPaused(isLeftRoot, isAncestorPaused, clearsLeftRoot);
+            SetBindingsPaused(isLeftRoot, isAncestorPaused, clearsLeftRoot: isUnderLiveRoot);
         }
     }
 
@@ -139,12 +153,15 @@ public partial class GraphicalUiElement : IBindingTarget
 
     bool IBindingTarget.AreBindingsPaused => AreBindingsPaused;
 
+    // A work counter for tests, like UpdateLayoutCallCount.
+    internal static int SetBindingsPausedCallCount;
+
     [UnconditionalSuppressMessage("Trimming", "IL2026",
         Justification = "Resuming re-resolves bindings the app already set up; their trim risk was surfaced at " +
             "SetBinding or BindingContext.")]
-    // Returns whether this element or anything below it paused or resumed.
-    private bool SetBindingsPaused(bool isLeftRoot, bool isAncestorPaused, bool clearsLeftRoot)
+    private void SetBindingsPaused(bool isLeftRoot, bool isAncestorPaused, bool clearsLeftRoot)
     {
+        SetBindingsPausedCallCount++;
         bool wasPaused = AreBindingsPaused;
         _isLeftRoot = isLeftRoot;
         _isAncestorBindingPaused = isAncestorPaused;
@@ -152,7 +169,7 @@ public partial class GraphicalUiElement : IBindingTarget
 
         if (wasPaused == isPaused && !clearsLeftRoot)
         {
-            return false;
+            return;
         }
 
         // Top down, so a descendant with a bound BindingContext resumes after its parent's context is current.
@@ -165,56 +182,49 @@ public partial class GraphicalUiElement : IBindingTarget
             }
         }
 
-        bool isAnyChildChanged = PushToChildren(pushesContext: false, clearsLeftRoot);
-        return wasPaused != isPaused || isAnyChildChanged;
+        PushToChildren(pushesContext: false, clearsLeftRoot);
     }
+
+    // Counts changes of Children, so PushToChildren can tell that a handler changed them.
+    int _childrenVersion;
+
+    partial void OnChildrenChangedForBinding() => _childrenVersion++;
 
     /// <summary>
     /// Gives every child this element's BindingContext, or its paused state when <paramref name="pushesContext"/>
-    /// is false. Returns whether any child changed.
+    /// is false.
     /// </summary>
     /// <remarks>
-    /// Indexed, so it allocates nothing, and repeated until no child changes: a child's handler can add, remove or
-    /// move its siblings, which shifts children not reached yet past the index. The state is read for each child,
-    /// since a handler can change this element's too.
+    /// Indexed, so it allocates nothing, and repeated when the children changed meanwhile: a child's handler can add,
+    /// remove or move its siblings, which shifts children not reached yet past the index. A child that already has
+    /// the state is not told again. The state is read for each child, since a handler can change this element's too.
     /// </remarks>
     [RequiresUnreferencedCode(
         "Each binding re-resolves its VM member by name on the context's own type. Those members may " +
         "be removed under PublishTrimmed if nothing else in the app references them.")]
-    private bool PushToChildren(bool pushesContext, bool clearsLeftRoot = false)
+    private void PushToChildren(bool pushesContext, bool clearsLeftRoot = false)
     {
-        bool isAnyChildChanged = false;
-        bool isChangedInPass;
+        int version;
         do
         {
-            isChangedInPass = false;
+            version = _childrenVersion;
             IList<GraphicalUiElement> children = GetAllBindableChildren();
             for (int i = 0; i < children.Count; i++)
             {
                 GraphicalUiElement child = children[i];
                 if (pushesContext)
                 {
-                    object? context = BindingContext;
-                    if (child.InheritedBindingContext != context)
-                    {
-                        child.InheritedBindingContext = context;
-                        isChangedInPass = true;
-                    }
+                    child.InheritedBindingContext = BindingContext;
                 }
                 else
                 {
                     bool isPaused = AreBindingsPaused;
                     bool clearsChild = clearsLeftRoot && !isPaused;
-                    if (child.SetBindingsPaused(!clearsChild && child._isLeftRoot, isPaused, clearsChild))
-                    {
-                        isChangedInPass = true;
-                    }
+                    child.SetBindingsPaused(!clearsChild && child._isLeftRoot, isPaused, clearsChild);
                 }
             }
-            isAnyChildChanged |= isChangedInPass;
         }
-        while (isChangedInPass);
-        return isAnyChildChanged;
+        while (version != _childrenVersion);
     }
 
     public event EventHandler<BindingContextChangedEventArgs>? InheritedBindingContextChanged;
