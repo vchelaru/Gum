@@ -59,8 +59,10 @@ public class ParentRule
     /// Why the Parent that <paramref name="variableName"/> stands for on <paramref name="instance"/> cannot be
     /// <paramref name="parentName"/> because of a Contained Type; null when it can, or when the variable is no Parent.
     /// </summary>
+    /// <param name="instance">The edited instance.</param>
     /// <param name="variableName">The variable's name without the instance.</param>
     /// <param name="state">The state of the instance's element that is edited.</param>
+    /// <param name="parentName">The Parent value to check.</param>
     public string? GetWhyCannotContain(InstanceSave instance, string variableName, StateSave state, string? parentName)
     {
         VariableBehindName behind = new VariableBehindName(variableName, instance);

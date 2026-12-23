@@ -16,11 +16,14 @@ public class ContainedTypeRule
     /// Why an instance of <paramref name="childBaseType"/> cannot have <paramref name="parentName"/> as its
     /// parent, or null when it can. A child fits when it is of the contained type or inherits from it.
     /// </summary>
+    /// <param name="container">The element whose state is edited.</param>
     /// <param name="state">The state of <paramref name="container"/> to read Contained Type in.</param>
     /// <param name="parentName">
     /// The child's Parent value; null for the element's root, which takes anything. In a path into a slot
     /// ("Host.Slot") each instance named restricts the child, by the Contained Type it ends up with there.
     /// </param>
+    /// <param name="childName">The child's name, for the message.</param>
+    /// <param name="childBaseType">The child's type.</param>
     /// <param name="instancePath">
     /// The instances from <paramref name="container"/> inward to the component that has the child and the parent; null when
     /// <paramref name="container"/> has them itself.
