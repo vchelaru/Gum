@@ -37,8 +37,7 @@ public class DeleteLogic : IDeleteLogic
     private readonly Lazy<IInstanceOverrideRemover> _instanceOverrideRemover;
     // Lazy: UndoManager depends on RenameLogic, which depends on this class.
     private readonly Lazy<IUndoManager> _undoManager;
-    // Lazy: it needs IFileCommands and IGuiCommands, whose plugins depend on this class.
-    private readonly Lazy<IVariableReferenceLogic> _variableReferenceLogic;
+    private readonly IVariableReferenceLogic _variableReferenceLogic;
 
     // Deleting from the project only happens while one is open.
     private GumProjectSave LoadedProject =>
@@ -59,7 +58,7 @@ public class DeleteLogic : IDeleteLogic
         IElementRemovalLogic elementRemovalLogic,
         Lazy<IInstanceOverrideRemover> instanceOverrideRemover,
         Lazy<IUndoManager> undoManager,
-        Lazy<IVariableReferenceLogic> variableReferenceLogic)
+        IVariableReferenceLogic variableReferenceLogic)
     {
         _selectedState = selectedState;
         _dialogService = dialogService;
@@ -907,11 +906,11 @@ public class DeleteLogic : IDeleteLogic
         _undoManager.Value.IncludeDependentElements(elementsWithLines.Concat(removed.Select(item => item.Container)).Distinct());
         // A line reads the shown objects, so they must already have lost the state.
         _wireframeObjectManager.RefreshAll(true);
-        using (_variableReferenceLogic.Value.BeginReferenceBatch())
+        using (_variableReferenceLogic.BeginReferenceBatch())
         {
             foreach (RemovedVariable item in removed)
             {
-                _variableReferenceLogic.Value.DoVariableReferenceReaction(item.Container, item.Container.GetInstance(item.Variable.SourceObject),
+                _variableReferenceLogic.DoVariableReferenceReaction(item.Container, item.Container.GetInstance(item.Variable.SourceObject),
                     item.Variable.GetRootName(), item.State, item.Variable.Name, trySave: true);
             }
         }
