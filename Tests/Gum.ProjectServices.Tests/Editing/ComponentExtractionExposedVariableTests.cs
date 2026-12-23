@@ -40,7 +40,7 @@ public class ComponentExtractionExposedVariableTests : BaseTestClass
 
     private ComponentSave Extract(bool replace)
     {
-        ComponentExtractionLogic logic = new ComponentExtractionLogic(new ElementCreationLogic());
+        ComponentExtractionLogic logic = new ComponentExtractionLogic(new ElementCreationLogic(), new InheritanceSync());
         ComponentExtraction extraction = logic.CreateComponent(_header, "HeaderComponent");
         Project.Components.Add(extraction.Component);
         if (replace)
@@ -50,7 +50,7 @@ public class ComponentExtractionExposedVariableTests : BaseTestClass
             drop.Drop(drop.Find(_card, _header, extraction.MovedInstances, animations: null));
             InstanceRemovalLogic removal = new InstanceRemovalLogic(referenceFinder, new VariableOverrideRemover());
             logic.ReplaceWithComponentInstance(extraction, moved => removal.RemoveInstance(moved, _card),
-                replaced => removal.RemoveInstanceKeepingInheritingValues(replaced, _card));
+                replaced => removal.RemoveReplacedInstance(replaced, _card));
         }
         return extraction.Component;
     }
@@ -209,14 +209,14 @@ public class ComponentExtractionExposedVariableTests : BaseTestClass
         EditingTestProject.AddInstance(screen, "Caption", "Text");
         screenDefault.SetValue("Caption.Parent", "Panel", "string");
         Expose(screenDefault, "Caption.Text", "string", "Hi", "CaptionText");
-        ComponentExtractionLogic logic = new ComponentExtractionLogic(new ElementCreationLogic());
+        ComponentExtractionLogic logic = new ComponentExtractionLogic(new ElementCreationLogic(), new InheritanceSync());
         ComponentExtraction extraction = logic.CreateComponent(panel, "PanelComponent");
         Project.Components.Add(extraction.Component);
         ReferenceFinder referenceFinder = EditingTestProject.CreateReferenceFinder();
 
         InstanceRemovalLogic removal = new InstanceRemovalLogic(referenceFinder, new VariableOverrideRemover());
         logic.ReplaceWithComponentInstance(extraction, moved => removal.RemoveInstance(moved, screen),
-            replaced => removal.RemoveInstanceKeepingInheritingValues(replaced, screen));
+            replaced => removal.RemoveReplacedInstance(replaced, screen));
 
         extraction.Component.GetDefaultStateOrThrow().GetVariableSave("Caption.Text").ShouldNotBeNull()
             .ExposedAsName.ShouldBe("CaptionText");
@@ -232,7 +232,7 @@ public class ComponentExtractionExposedVariableTests : BaseTestClass
         _header.BaseType = "Panel";
         Expose(_cardDefault, "Title.Text", "string", "Hi", "TitleText");
         ElementNameValidator validator = new ElementNameValidator(topLevelNameSource: null);
-        ComponentExtractionLogic logic = new ComponentExtractionLogic(new ElementCreationLogic());
+        ComponentExtractionLogic logic = new ComponentExtractionLogic(new ElementCreationLogic(), new InheritanceSync());
 
         string? whyNot = logic.GetWhyCannotCreateComponent(_header, (name, element) =>
             validator.IsVariableNameValid(name, element, variable: null, out string? why) ? null : why);
@@ -249,7 +249,7 @@ public class ComponentExtractionExposedVariableTests : BaseTestClass
         Expose(_cardDefault, "Header.Width", "float", 200f, "HeaderWidth");
         Expose(_cardDefault, "Footer.Text", "string", "Bye", "Width");
         ElementNameValidator validator = new ElementNameValidator(topLevelNameSource: null);
-        ComponentExtractionLogic logic = new ComponentExtractionLogic(new ElementCreationLogic());
+        ComponentExtractionLogic logic = new ComponentExtractionLogic(new ElementCreationLogic(), new InheritanceSync());
 
         string? whyNot = logic.GetWhyCannotCreateComponent(_header, (name, element) =>
             validator.IsVariableNameValid(name, element, variable: null, out string? why) ? null : why);

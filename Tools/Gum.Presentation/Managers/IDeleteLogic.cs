@@ -29,9 +29,15 @@ public interface IDeleteLogic
 
     /// <summary>
     /// As <see cref="RemoveInstance"/>, but what the inheriting elements store for the instance and put in it stays:
-    /// for an instance the caller replaces with another of the same name, or that Cut may paste back.
+    /// for an instance that Cut may paste back.
     /// </summary>
     void RemoveInstanceKeepingInheritingValues(InstanceSave instanceToRemove, ElementSave elementToRemoveFrom);
+
+    /// <summary>
+    /// As <see cref="RemoveInstanceKeepingInheritingValues"/>, but the values other elements store on the instance
+    /// through their own instances stay too: for an instance the caller replaces with another of the same name.
+    /// </summary>
+    void RemoveReplacedInstance(InstanceSave instanceToRemove, ElementSave elementToRemoveFrom);
     void RemoveReferencesToInstance(InstanceSave instanceToRemove, ElementSave elementToRemoveFrom);
     void RemoveInstances(List<InstanceSave> instances, ElementSave elementToRemoveFrom);
     void RemoveState(StateSave stateSave, IStateContainer elementToRemoveFrom);

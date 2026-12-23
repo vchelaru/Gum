@@ -1,5 +1,6 @@
 using System.Xml.Linq;
 using Gum.DataTypes;
+using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.ProjectServices;
 using Shouldly;
@@ -264,6 +265,41 @@ public class EditInheritanceSyncTests : BaseTestClass
         SavedParent(project, "DerivedPanel", "Leaf").ShouldBe("Box");
     }
 
+    // The tool's result for the same edit is in CreateComponentReplaceScenarioTests (Gum.Avalonia.Tests).
+    [Fact]
+    public void ExtractToComponent_Replace_KeepsValuesOtherElementsSetOnTheReplacedInstance()
+    {
+        string projectPath = CreateEmptyProject();
+
+        CliTestHelper result = Edit(projectPath, """
+            { "version": 1, "operations": [
+              { "op": "addComponent", "name": "Panel" },
+              { "op": "addInstance", "element": "Panel", "name": "Box", "type": "Container" },
+              { "op": "addInstance", "element": "Panel", "name": "Inside", "type": "Container", "parent": "Box" },
+              { "op": "addComponent", "name": "DerivedPanel", "baseType": "Panel" },
+              { "op": "addScreen", "name": "Game" },
+              { "op": "addInstance", "element": "Game", "name": "Used", "type": "DerivedPanel" }
+            ] }
+            """);
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        // edit has no operation that sets a value through an instance.
+        GumProjectSave project = new ProjectLoader().Load(projectPath).Project.ShouldNotBeNull();
+        project.Screens.Single().DefaultState.ShouldNotBeNull().SetValue("Used.Box.Y", 44f, "float");
+        project.Screens.Single().DefaultState.ShouldNotBeNull().SetValue("Used.Inside.Y", 45f, "float");
+        project.Save(projectPath, saveElements: true);
+
+        result = Edit(projectPath, """
+            { "version": 1, "operations": [
+              { "op": "extractToComponent", "element": "Panel", "instance": "Box", "name": "BoxPart", "replace": true }
+            ] }
+            """);
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        StateSave game = new ProjectLoader().Load(projectPath).Project.ShouldNotBeNull().Screens.Single().DefaultState.ShouldNotBeNull();
+        game.GetValue("Used.Box.Y").ShouldBe(44f);
+        game.GetVariableSave("Used.Inside.Y").ShouldBeNull("Inside moved into the new component");
+    }
+
     // The tool's result for the same edit is in RemoveFromBaseScenarioTests (Gum.Avalonia.Tests).
     [Fact]
     public void ExtractToComponent_Replace_LeavesInheritedInstancesInTheReplacement()
@@ -291,6 +327,98 @@ public class EditInheritanceSyncTests : BaseTestClass
         result.ExitCode.ShouldBe(1);
         (result.StandardOutput + result.StandardError).ShouldContain("defined in a base object");
     }
+
+    // The tool's result for the same edit is in CreateComponentReplaceScenarioTests (Gum.Avalonia.Tests).
+    [Theory]
+    [InlineData("true")]
+    [InlineData("false")]
+    public void ExtractToComponent_KeepsTheMovedInstancesInTheOrderOfTheSource(string replace)
+    {
+        string projectPath = CreateEmptyProject();
+        CliTestHelper result = Edit(projectPath, """
+            { "version": 1, "operations": [
+              { "op": "addComponent", "name": "Card" },
+              { "op": "addInstance", "element": "Card", "name": "Box", "type": "Container" },
+              { "op": "addInstance", "element": "Card", "name": "Panel", "type": "Container", "parent": "Box" },
+              { "op": "addInstance", "element": "Card", "name": "Icon", "type": "Rectangle", "parent": "Box" },
+              { "op": "addInstance", "element": "Card", "name": "Zed", "type": "Rectangle", "parent": "Panel" },
+              { "op": "addInstance", "element": "Card", "name": "Badge", "type": "Rectangle", "parent": "Panel" }
+            ] }
+            """);
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+
+        // A second edit, because a loaded element has its variables sorted by name, the Parent ones included.
+        result = Edit(projectPath, $$"""
+            { "version": 1, "operations": [
+              { "op": "extractToComponent", "element": "Card", "instance": "Box", "name": "BoxPart", "replace": {{replace}} }
+            ] }
+            """);
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        SavedInstances(projectPath, "BoxPart").Select(item => item.Name).ShouldBe(new[] { "Panel", "Icon", "Zed", "Badge" });
+    }
+
+    // The order is the draw order. The tool's result is in CreateComponentReplaceScenarioTests (Gum.Avalonia.Tests).
+    [Theory]
+    [InlineData("true")]
+    [InlineData("false")]
+    public void ExtractToComponent_PutsInheritedInstancesBeforeTheMovedOnes(string replace)
+    {
+        string projectPath = CreateEmptyProject();
+
+        CliTestHelper result = Edit(projectPath, $$"""
+            { "version": 1, "operations": [
+              { "op": "addComponent", "name": "Frame" },
+              { "op": "addInstance", "element": "Frame", "name": "Back", "type": "Rectangle" },
+              { "op": "addInstance", "element": "Frame", "name": "Slot", "type": "Container" },
+              { "op": "addComponent", "name": "Card" },
+              { "op": "addInstance", "element": "Card", "name": "Box", "type": "Frame" },
+              { "op": "addInstance", "element": "Card", "name": "Kid", "type": "Rectangle", "parent": "Box" },
+              { "op": "extractToComponent", "element": "Card", "instance": "Box", "name": "BoxPart", "replace": {{replace}} }
+            ] }
+            """);
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        SavedInstances(projectPath, "BoxPart").Select(item => item.Name).ShouldBe(new[] { "Back", "Slot", "Kid" });
+    }
+
+    // The tool's result for the same edit is in CreateComponentReplaceScenarioTests (Gum.Avalonia.Tests).
+    [Theory]
+    [InlineData("Slot", "Box", "true")]
+    [InlineData("Slot", "Box", "false")]
+    [InlineData("Slot", "Holder", "true")]
+    [InlineData("slot", "Box", "true")]
+    public void ExtractToComponent_RefusesAMovedInstanceNamedLikeAnInheritedOne_AndWritesNothing(string clashing, string parent, string replace)
+    {
+        string projectPath = CreateEmptyProject();
+        CliTestHelper result = Edit(projectPath, $$"""
+            { "version": 1, "operations": [
+              { "op": "addComponent", "name": "Frame" },
+              { "op": "addInstance", "element": "Frame", "name": "Slot", "type": "Container" },
+              { "op": "addComponent", "name": "Card" },
+              { "op": "addInstance", "element": "Card", "name": "Box", "type": "Frame" },
+              { "op": "addInstance", "element": "Card", "name": "Holder", "type": "Container", "parent": "Box" },
+              { "op": "addInstance", "element": "Card", "name": "{{clashing}}", "type": "Sprite", "parent": "{{parent}}" }
+            ] }
+            """);
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        Dictionary<string, string> before = ProjectFiles(projectPath);
+
+        result = Edit(projectPath, $$"""
+            { "version": 1, "operations": [
+              { "op": "extractToComponent", "element": "Card", "instance": "Box", "name": "BoxPart", "replace": {{replace}} }
+            ] }
+            """);
+
+        result.ExitCode.ShouldBe(1);
+        (result.StandardOutput + result.StandardError)
+            .ShouldContain($"\"{clashing}\" has the name of an instance the new component inherits from \"Frame\". Rename it first.");
+        ProjectFiles(projectPath).ShouldBe(before);
+    }
+
+    private static Dictionary<string, string> ProjectFiles(string projectPath) =>
+        Directory.GetFiles(Path.GetDirectoryName(projectPath)!, "*", SearchOption.AllDirectories)
+            .ToDictionary(file => file, File.ReadAllText);
 
     private static string InheritedKidInOwnBox(string promoted) => $$"""
         { "version": 1, "operations": [

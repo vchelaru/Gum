@@ -32,7 +32,7 @@ public class ComponentExtractionLogicTests : BaseTestClass
         _default.SetValue("UnrelatedSibling.Text", "Unrelated", "string");
     }
 
-    private static ComponentExtractionLogic CreateLogic() => new ComponentExtractionLogic(new ElementCreationLogic());
+    private static ComponentExtractionLogic CreateLogic() => new ComponentExtractionLogic(new ElementCreationLogic(), new InheritanceSync());
 
     private static VariableListSave<string> List(string name, params string[] items)
     {
@@ -102,7 +102,7 @@ public class ComponentExtractionLogicTests : BaseTestClass
             replaced =>
             {
                 removed.Add(replaced.Name);
-                removal.RemoveInstanceKeepingInheritingValues(replaced, _screen);
+                removal.RemoveReplacedInstance(replaced, _screen);
             });
 
         removed.ShouldBe(new[] { "ChildText", "GrandChild", "MyButton" });

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Managers;
 using GumRuntime;
 
 namespace Gum.ProjectServices.Editing;
@@ -47,7 +48,8 @@ public interface IComponentExtractionLogic
 {
     /// <summary>
     /// Makes a component from <paramref name="instance"/> without adding it to the project: the instance's type
-    /// becomes the base type, the instances attached under it become the component's instances, and the
+    /// becomes the base type, the instances attached under it become the component's instances, next to those it
+    /// inherits from the base type, and the
     /// instance's own default-state variables, other than its position, become the component's. Variable
     /// references are not copied; the values they last wrote are.
     /// </summary>
@@ -61,7 +63,8 @@ public interface IComponentExtractionLogic
     /// <summary>
     /// Why <paramref name="instance"/> cannot become a component, or null. The new component exposes what the
     /// source element exposes from the instances under <paramref name="instance"/>, so each exposed name must be
-    /// free in a component of the instance's type, by the check Expose Variable uses.
+    /// free in a component of the instance's type, by the check Expose Variable uses. An instance that moves cannot
+    /// have the name of one the component inherits.
     /// </summary>
     /// <param name="getWhyVariableNameInvalid">The Expose Variable name check: why a new variable name is invalid
     /// in an element, or null when it is valid.</param>
@@ -78,7 +81,7 @@ public interface IComponentExtractionLogic
     /// <param name="extraction">What <see cref="CreateComponent"/> returned.</param>
     /// <param name="removeMoved">Removes a moved instance from the source element, as the caller removes instances.</param>
     /// <param name="removeReplaced">Removes the promoted instance, whose name the replacement keeps
-    /// (<see cref="IInstanceRemovalLogic.RemoveInstanceKeepingInheritingValues"/>).</param>
+    /// (<see cref="IInstanceRemovalLogic.RemoveReplacedInstance"/>).</param>
     /// <returns>The replacement instance.</returns>
     InstanceSave ReplaceWithComponentInstance(ComponentExtraction extraction, Action<InstanceSave> removeMoved,
         Action<InstanceSave> removeReplaced);
@@ -98,11 +101,14 @@ public class ComponentExtractionLogic : IComponentExtractionLogic
     };
 
     private readonly IElementCreationLogic _elementCreation;
+    private readonly IInheritanceSync _inheritanceSync;
     private readonly InstanceRemovalRule _removalRule = new InstanceRemovalRule();
+    private readonly NameRules _nameRules = new NameRules();
 
-    public ComponentExtractionLogic(IElementCreationLogic elementCreation)
+    public ComponentExtractionLogic(IElementCreationLogic elementCreation, IInheritanceSync inheritanceSync)
     {
         _elementCreation = elementCreation;
+        _inheritanceSync = inheritanceSync;
     }
 
     /// <inheritdoc/>
@@ -118,8 +124,15 @@ public class ComponentExtractionLogic : IComponentExtractionLogic
         {
             return null;
         }
-        HashSet<string> movedNames = new HashSet<string>(GetMoved(instance, instance.ParentContainer!, willReplace)
-            .Select(item => item.Name), StringComparer.Ordinal);
+        List<InstanceSave> moved = GetMoved(instance, instance.ParentContainer!, willReplace);
+        HashSet<string?> inheritedNames = new HashSet<string?>(
+            (ObjectFinder.Self.GetElementSave(instance)?.Instances ?? new List<InstanceSave>()).Select(item => _nameRules.Standardize(item.Name)));
+        if (moved.FirstOrDefault(item => inheritedNames.Contains(_nameRules.Standardize(item.Name))) is { } clashing)
+        {
+            return $"\"{clashing.Name}\" has the name of an instance the new component inherits from \"{instance.BaseType}\". Rename it first.";
+        }
+
+        HashSet<string> movedNames = new HashSet<string>(moved.Select(item => item.Name), StringComparer.Ordinal);
         List<VariableSave> exposed = sourceDefault.Variables
             .Where(item => !string.IsNullOrEmpty(item.ExposedAsName) && item.SourceObject is { } owner && movedNames.Contains(owner))
             .ToList();
@@ -141,10 +154,12 @@ public class ComponentExtractionLogic : IComponentExtractionLogic
         return null;
     }
 
+    // In the source's order, which is the draw order. The walk follows the Parent variables, which are sorted by name.
     private List<InstanceSave> GetMoved(InstanceSave instance, ElementSave sourceElement, bool willReplace) =>
         sourceElement.GetInstancesAndChildrenOf(new[] { instance },
                 canTake: willReplace ? item => _removalRule.GetWhyCannotRemove(item) == null : null)
             .Where(item => item.Name != instance.Name)
+            .OrderBy(item => sourceElement.Instances.IndexOf(item))
             .ToList();
 
     /// <inheritdoc/>
@@ -157,6 +172,8 @@ public class ComponentExtractionLogic : IComponentExtractionLogic
 
         ComponentSave component = new ComponentSave();
         _elementCreation.PrepareNewComponent(component, componentName, instance.BaseType);
+        // Before the moved ones are added: the order is the draw order, and the base's instances are under the children.
+        _inheritanceSync.ReplaceInheritedInstances(component);
         StateSave componentDefault = component.GetDefaultStateOrThrow();
 
         // The promoted instance becomes the component root, not one of its instances.
