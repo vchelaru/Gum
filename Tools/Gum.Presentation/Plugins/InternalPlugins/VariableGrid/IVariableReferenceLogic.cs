@@ -43,7 +43,7 @@ public interface IVariableReferenceLogic
     /// brought back its behavior values, and the ones it does not store stay inherited.</param>
     /// <returns>What the restore changed, by variable name. When it is not empty, other elements can hold an old value until
     /// <see cref="ApplyReferencesToElementsReadingRestored"/> runs.</returns>
-    IReadOnlyCollection<string> ReapplyReferences(ElementSave element, ElementSave before, ElementSave? otherSide, bool derivesBehaviorValues = true);
+    string[] ReapplyReferences(ElementSave element, ElementSave before, ElementSave? otherSide, bool derivesBehaviorValues = true);
 
     /// <summary>
     /// Once an undo or redo has restored every element of its step, re-reads and saves the elements that read the ones in

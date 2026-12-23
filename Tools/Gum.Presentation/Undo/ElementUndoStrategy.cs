@@ -545,9 +545,9 @@ public class ElementUndoStrategy
         Dictionary<ElementSave, IReadOnlyCollection<string>> changed = new Dictionary<ElementSave, IReadOnlyCollection<string>>();
         foreach (RestoredElement item in restoredElements)
         {
-            IReadOnlyCollection<string> names = _variableReferenceLogic.Value.ReapplyReferences(item.Element, item.Before, item.OtherSide,
+            string[] names = _variableReferenceLogic.Value.ReapplyReferences(item.Element, item.Before, item.OtherSide,
                 derivesBehaviorValues: !item.FollowsBase);
-            if (names.Count > 0)
+            if (names.Length > 0)
             {
                 changed[item.Element] = names;
             }

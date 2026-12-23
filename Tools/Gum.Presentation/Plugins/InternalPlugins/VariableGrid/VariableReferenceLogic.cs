@@ -423,7 +423,7 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         new System.Text.RegularExpressions.Regex(@"\bTexture\.(Width|Height|Name)\b");
 
     /// <inheritdoc/>
-    public IReadOnlyCollection<string> ReapplyReferences(ElementSave element, ElementSave before, ElementSave? otherSide, bool derivesBehaviorValues = true)
+    public string[] ReapplyReferences(ElementSave element, ElementSave before, ElementSave? otherSide, bool derivesBehaviorValues = true)
     {
         RestoredChanges restored = RestoredChanges.Find(element, before);
         if (restored.IsEmpty)
@@ -483,7 +483,7 @@ public class VariableReferenceLogic : IVariableReferenceLogic
             }
         }
 
-        return RestoredChanges.FindNamesForReaders(element, before);
+        return RestoredChanges.FindNamesForReaders(element, before).ToArray();
     }
 
     /// <inheritdoc/>
