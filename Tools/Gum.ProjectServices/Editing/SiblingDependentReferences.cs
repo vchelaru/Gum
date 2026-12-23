@@ -100,10 +100,20 @@ public static class SiblingDependentReferences
         return changedElements;
     }
 
-    // Whether the edit of a tab control's component changes the place or the selection of the tabs of its instances.
-    private static bool ChangesInstancesOf(ElementSave element, Func<ElementSave, ElementSave?> beforeEdit) =>
-        beforeEdit(element) != null &&
-        !Equals(StoredTabIndex.GetComponentValues(element, beforeEdit), StoredTabIndex.GetComponentValues(element, _ => null));
+    // Whether the edit of a tab control's component changes the place or the selection of the tabs of its instances. One
+    // edit can take a tab away and bring one back (Create Component replaces it), so a component that is as it was before
+    // still counts when an earlier step of the edit reached its users: they hold what that step derived.
+    private static bool ChangesInstancesOf(ElementSave element, Func<ElementSave, ElementSave?> beforeEdit)
+    {
+        if (beforeEdit(element) == null)
+        {
+            return false;
+        }
+        (int StripCount, object? Index)? now = StoredTabIndex.GetComponentValues(element, _ => null);
+        return !Equals(StoredTabIndex.GetComponentValues(element, beforeEdit), now) ||
+            (now != null && GetElementsWithInstanceOf(GetInheritingElements(element).Prepend(element).ToHashSet())
+                .Any(user => beforeEdit(user) != null));
+    }
 
     /// <summary>Whether <see cref="ApplyWithInheritingElements"/> has anything to do for <paramref name="element"/>.</summary>
     public static bool AnyWithInheritingElements(ElementSave element, Func<ElementSave, ElementSave?> beforeEdit) =>

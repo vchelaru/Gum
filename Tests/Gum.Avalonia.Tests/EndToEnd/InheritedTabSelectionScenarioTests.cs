@@ -3,11 +3,13 @@ using Avalonia.Input;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
+using Gum.Dialogs;
 using Gum.Managers;
 using Gum.Plugins;
 using Gum.Plugins.BaseClasses;
 using Gum.ProjectServices.Editing;
 using Gum.Services.Dialogs;
+using Gum.Undo;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 
@@ -468,6 +470,70 @@ public class InheritedTabSelectionScenarioTests
         tree.SnapshotFiles().ShouldMatch(start, "undo should restore every file");
         tree.Redo();
         tree.SnapshotFiles().ShouldMatch(changed, "redo should bring back every file");
+    }
+
+    // Each step takes the component's tab In0 away and brings one back at the same place, so its tabs count the same before
+    // and after. The tabs are In1, In0, A, B, C: Card's index 1 is In0, BigCard's 2 is A and HugeCard's 0 is In1.
+    [AvaloniaTheory]
+    [InlineData("CreateComponent")]
+    [InlineData("ParentThereAndBack")]
+    [InlineData("BaseTypeThereAndBack")]
+    public void AStepThatRemovesATabOfTheTabControlComponentAndBringsItBack_KeepsTheTabInTheComponentsThatUseIt(string edit)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Cards cards = Build(tree, hasParts: true);
+        ComponentSave inner = AddDerived(tree, "InnerTabs", "TabControl");
+        ComponentSave second = AddDerived(tree, "SecondTabs", "TabControl");
+        second.DefaultState!.SetValue("SelectedIndex", 2, "int");
+        tree.Click(tree.NodeFor(cards.Card.GetInstance("Tabs")!));
+        tree.Grid.PickComboItem("BaseType", "InnerTabs");
+        foreach (string name in new[] { "In1", "In0" })
+        {
+            InstanceSave added = tree.Project.AddInstance(inner, name, "TabItem");
+            tree.TreeManager.RefreshUi();
+            tree.Click(tree.NodeFor(added));
+            tree.Grid.PickComboItem("Parent", "InnerPanelInstance");
+        }
+        bool changesBase = edit == "BaseTypeThereAndBack";
+        if (changesBase)
+        {
+            // With no tab at this index, the component's own index counts.
+            SelectTab(tree, cards.Card, "9");
+        }
+        string[] expected = new[] { "", "A", "", "" };
+        Shown(cards).ShouldBe(expected);
+        tree.Click(changesBase ? tree.NodeFor(inner) : tree.NodeFor(inner.GetInstance("In0")!));
+        tree.SaveAll();
+        ProjectFileSnapshot start = tree.SnapshotFiles();
+        int step = tree.UndoManager.History.UndoIndex;
+
+        if (edit == "CreateComponent")
+        {
+            tree.Dialogs.AnswerNext<CreateComponentDialogViewModel>(dialog => { dialog.IsCheckboxChecked = true; return true; });
+            tree.RightClick(tree.NodeFor(inner.GetInstance("In0")!));
+            tree.PickMenu("Create Component");
+        }
+        else
+        {
+            using UndoLock undoLock = tree.UndoManager.RequestLock();
+            tree.Grid.PickComboItem(changesBase ? "BaseType" : "Parent", changesBase ? "SecondTabs" : "<NONE>");
+            Shown(cards).ShouldNotBe(expected);
+            tree.Grid.PickComboItem(changesBase ? "BaseType" : "Parent", changesBase ? "TabControl" : "InnerPanelInstance");
+        }
+        tree.ThrowIfCrashed();
+
+        Shown(cards).ShouldBe(expected);
+        ProjectFileSnapshot changed = tree.SnapshotFiles();
+        tree.SaveAll();
+        tree.SnapshotFiles().ShouldMatch(changed, "every change was saved");
+        if (tree.UndoManager.History.UndoIndex > step)
+        {
+            tree.UndoManager.History.UndoIndex.ShouldBe(step + 1);
+            tree.Undo();
+            Shown(cards).ShouldBe(expected);
+            tree.Redo();
+            tree.SnapshotFiles().ShouldMatch(changed, "redo should bring back every file");
+        }
     }
 
     // Undoing Card's edit derives its tabs again, so it restores the file only when the component's edit had updated them.
