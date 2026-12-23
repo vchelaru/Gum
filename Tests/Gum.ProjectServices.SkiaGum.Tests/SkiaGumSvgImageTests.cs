@@ -295,7 +295,7 @@ public class SkiaGumSvgImageTests : IDisposable
         result.Success.ShouldBeTrue(result.ErrorMessage);
 
         using SKBitmap screenshot = SKBitmap.Decode(screenshotPath);
-        using SKBitmap expected = OnGray(canvas => canvas.DrawBitmap(screenshot, 0, 0));
+        using SKBitmap expected = OnGray(canvas => canvas.DrawBitmap(screenshot, 0, 0, SKSamplingOptions.Default));
         using SKSvg svg = new SKSvg();
         svg.Load(SvgPath).ShouldNotBeNull();
         using SKBitmap actual = OnGray(canvas => canvas.DrawPicture(svg.Picture));
