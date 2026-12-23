@@ -1042,8 +1042,8 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     }
 
     /// <inheritdoc/>
-    /// <remarks>Read from the BitmapFont.</remarks>
-    public float DescenderHeight => BitmapFont?.DescenderHeight ?? 0;
+    /// <remarks>Read from the font the text is measured with, so it matches <see cref="WrappedTextHeight"/>.</remarks>
+    public float DescenderHeight => EffectiveMeasurementFont?.DescenderHeight ?? 0;
 
     /// <summary>
     /// Line height in pixels as defined by the BitmapFont, ignoring FontScale
