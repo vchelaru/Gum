@@ -7,6 +7,10 @@ using Gum.GueDeriving;
 using RenderingLibrary.Graphics;
 using Shouldly;
 using Xunit;
+#if RAYLIB_LINKED_TESTS
+using Gum.Renderables;
+using RaylibGum.Renderables;
+#endif
 
 namespace MonoGameGum.Tests.Forms;
 
@@ -1140,6 +1144,47 @@ public class DialogBoxTests : BaseTestClass
             result.Add(text[i] + ": " + string.Join(", ", styles));
         }
         return result;
+    }
+
+    // The tags of the message shown before must not change how the next one is split.
+    [Theory]
+    [InlineData("[FontScale=0.7]small words shown first[/FontScale]")]
+    [InlineData("[FontScale=2]big words shown first[/FontScale]")]
+    public void Show_AfterTextWithSizeTags_SplitsLikeAFreshDialogBox(string previous)
+    {
+        const string message = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen";
+        var (freshDialogBox, freshVisual) = CreateDialogBox(paginating: true);
+        freshDialogBox.LettersPerSecond = 0;
+        freshDialogBox.Show(message);
+        List<string> expected = CollectShownPages(freshDialogBox, freshVisual);
+        var (dialogBox, visual) = CreateDialogBox(paginating: true);
+        dialogBox.LettersPerSecond = 0;
+        dialogBox.Show(previous);
+
+        dialogBox.Show(message);
+
+        List<string> shown = CollectShownPages(dialogBox, visual);
+        shown.ShouldBe(expected);
+    }
+
+    [Fact]
+    public void Show_PaginatedText_RaisesTextChangedOnceForMeasuringAndOnceForThePage()
+    {
+        var (dialogBox, visual) = CreateDialogBox(paginating: true);
+        dialogBox.LettersPerSecond = 0;
+        int textChangedCount = 0;
+        visual.TextInstance.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == "Text")
+            {
+                textChangedCount++;
+            }
+        };
+
+        dialogBox.Show("one two three four five six seven eight nine ten eleven twelve thirteen");
+
+        dialogBox.PagesRemaining.ShouldBeGreaterThan(0);
+        textChangedCount.ShouldBe(2);
     }
 
     [Fact]

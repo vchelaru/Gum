@@ -13,7 +13,7 @@ using System.Text;
 using System.Threading.Tasks;
 using ToolsUtilities;
 using Gum.Tests.Shared;
-using Keys = Gum.Forms.Input.Keys;
+using MonoGameGum.TestsCommon;
 
 namespace RaylibGum.Tests;
 
@@ -22,6 +22,8 @@ public class BaseTestClass : IDisposable
     // Captured before the constructor body runs, so it is the state the previous test left.
     private readonly FileManagerState _fileManagerState = FileManagerState.Capture();
     private readonly GraphicalUiElementState _graphicalUiElementState = GraphicalUiElementState.Capture();
+    // The renderable hooks, element-type registrations and content loader.
+    private readonly StaticRegistrationScope _registrations = new();
 
     // #3066: renderables present right after the assembly bootstrap (Root + Forms defaults).
     // Anything found on a layer beyond this set was added by a test — typically via AddToManagers
@@ -84,42 +86,10 @@ public class BaseTestClass : IDisposable
 
     public virtual void Dispose()
     {
-        FrameworkElement.KeyboardsForUiControl.Clear();
-        FrameworkElement.ClickCombos.Clear();
-        FrameworkElement.ClickCombos.Add(new KeyCombo
-        {
-            PushedKey = Keys.Enter,
-            HeldKey = null,
-            IsTriggeredOnRepeat = false
-        });
-
-        FrameworkElement.TabKeyCombos.Clear();
-        FrameworkElement.TabKeyCombos.Add(new KeyCombo
-        {
-            PushedKey = Keys.Tab,
-            HeldKey = null,
-            IsTriggeredOnRepeat = true
-        });
-
-        FrameworkElement.TabReverseKeyCombos.Clear();
-        FrameworkElement.TabReverseKeyCombos.Add(new KeyCombo
-        {
-            PushedKey = Keys.Tab,
-            HeldKey = Keys.LeftShift,
-            IsTriggeredOnRepeat = true
-        });
-        FrameworkElement.TabReverseKeyCombos.Add(new KeyCombo
-        {
-            PushedKey = Keys.Tab,
-            HeldKey = Keys.RightShift,
-            IsTriggeredOnRepeat = true
-        });
+        FormsInputState.Reset();
 
         // just to remove any mocks:
         FrameworkElement.MainCursor = new Cursor();
-
-        InteractiveGue.CurrentInputReceiver = null;
-        InteractiveGue.ClearNextClickActions();
 
         GumService.Default.Root.Children!.Clear();
         // A leaked popup keeps drawing with a texture the cache reset below frees, and a later
@@ -148,6 +118,7 @@ public class BaseTestClass : IDisposable
 
         _fileManagerState.Restore();
         _graphicalUiElementState.Restore();
+        _registrations.Dispose();
         ObjectFinderState.Reset();
 
         Text.Customizations.Clear();

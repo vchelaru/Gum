@@ -12,6 +12,8 @@
          Image's raw pixel data to verify glyph placement/pixel content. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 
+    <DefineConstants>$(DefineConstants);RAYLIB_LINKED_TESTS</DefineConstants>
+
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
     <DefineConstants>$(DefineConstants);RAYLIB_LINKED_TESTS</DefineConstants>
@@ -88,6 +90,11 @@
     <Compile Include="..\MonoGameGum.TestsCommon\AllocationMeasurer.cs" Link="Shared\AllocationMeasurer.cs" />
     <Compile Include="..\MonoGameGum.TestsCommon\BbCodeEffectParityCases.cs" Link="Shared\BbCodeEffectParityCases.cs" />
     <Compile Include="..\..\MonoGameGum.Tests\Forms\TextBoxBbCodeTests.cs" Link="Forms\Linked\TextBoxBbCodeTests.cs" />
+    <Compile Include="..\..\MonoGameGum.Tests\Forms\DialogBoxBbCodeTests.cs" Link="Forms\Linked\DialogBoxBbCodeTests.cs" />
+    <Compile Include="..\..\MonoGameGum.Tests\Forms\DialogBoxTests.cs" Link="Forms\Linked\DialogBoxTests.cs" />
+    <Compile Include="..\..\MonoGameGum.Tests\Forms\DialogBoxNavigationTests.cs" Link="Forms\Linked\DialogBoxNavigationTests.cs" />
+    <Compile Include="..\..\MonoGameGum.Tests\Forms\BeginnerDriverTestBase.cs" Link="Forms\Linked\BeginnerDriverTestBase.cs" />
+    <Compile Include="..\..\MonoGameGum.Tests\Runtimes\TextOverflowModeChangeTests.cs" Link="Runtimes\Linked\TextOverflowModeChangeTests.cs" />
     <Compile Include="..\..\MonoGameGum.Tests\Forms\V3TextStyleTests.cs" Link="Forms\Linked\V3TextStyleTests.cs" />
     <Compile Include="..\..\MonoGameGum.Tests\Forms\ScrollViewerAutoBarTests.cs" Link="Forms\Linked\ScrollViewerAutoBarTests.cs" />
     <Compile Include="..\..\MonoGameGum.Tests\Forms\DefaultVisualTextConstructionTests.cs" Link="Forms\Linked\DefaultVisualTextConstructionTests.cs" />
@@ -103,10 +110,13 @@
     <Compile Include="..\Shared\CrossRuntime\OversampledTextBaselineTestsBase.cs" Link="Shared\CrossRuntime\OversampledTextBaselineTestsBase.cs" />
     <Compile Include="..\Shared\FileManagerState.cs" Link="Shared\FileManagerState.cs" />
     <Compile Include="..\Shared\FileManagerStateAssert.cs" Link="Shared\FileManagerStateAssert.cs" />
+    <Compile Include="..\Shared\FormsInputState.cs" Link="Shared\FormsInputState.cs" />
     <Compile Include="..\Shared\ObjectFinderState.cs" Link="Shared\ObjectFinderState.cs" />
     <Compile Include="..\Shared\ObjectFinderStateAssert.cs" Link="Shared\ObjectFinderStateAssert.cs" />
     <Compile Include="..\Shared\GraphicalUiElementState.cs" Link="Shared\GraphicalUiElementState.cs" />
     <Compile Include="..\Shared\GraphicalUiElementStateAssert.cs" Link="Shared\GraphicalUiElementStateAssert.cs" />
+    <Compile Include="..\MonoGameGum.TestsCommon\StaticRegistrationScopeAssert.cs" Link="Shared\StaticRegistrationScopeAssert.cs" />
+    <Compile Include="..\MonoGameGum.TestsCommon\StaticRegistrationScope.cs" Link="Shared\StaticRegistrationScope.cs" />
     <Compile Include="..\Shared\StandardDefaultDeltaEquivalence.cs" Link="Shared\StandardDefaultDeltaEquivalence.cs" />
   </ItemGroup>
 

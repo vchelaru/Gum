@@ -8,12 +8,16 @@ using RenderingLibrary;
 using RenderingLibrary.Graphics;
 using Shouldly;
 using Xunit;
+#if RAYLIB_LINKED_TESTS
+using Gum.Renderables;
+using RaylibGum.Renderables;
+#endif
 
 namespace MonoGameGum.Tests.Forms;
 
 /// <summary>
 /// DialogBox with BBCode text: tags are not letters, so the typewriter reveal and the page split count only the
-/// displayed text. Linked into SkiaGum.Tests so both runtimes run the same cases.
+/// displayed text. Linked into SkiaGum.Tests and RaylibGum.Tests so every runtime runs the same cases.
 /// </summary>
 public class DialogBoxBbCodeTests : BaseTestClass
 {
@@ -376,10 +380,10 @@ public class DialogBoxBbCodeTests : BaseTestClass
         (visual.Core.RawText ?? string.Empty).TrimEnd('\n').ShouldBe(expectedMarkup, because);
 #else
         var reference = new TextRuntime { Text = expectedMarkup };
-        var expectedCore = (RenderingLibrary.Graphics.Text)reference.RenderableComponent!;
-        var actualCore = (RenderingLibrary.Graphics.Text)visual.TextInstance.RenderableComponent!;
+        var expectedCore = (Text)reference.RenderableComponent!;
+        var actualCore = (Text)visual.TextInstance.RenderableComponent!;
         (actualCore.RawText ?? string.Empty).TrimEnd('\n').ShouldBe(expectedCore.RawText, because);
-        string Describe(RenderingLibrary.Graphics.Text core) => string.Join(";", core.InlineVariables
+        string Describe(Text core) => string.Join(";", core.InlineVariables
             .Select(variable => $"{variable.VariableName}={variable.Value}@{variable.StartIndex}+{variable.CharacterCount}"));
         Describe(actualCore).ShouldBe(Describe(expectedCore), because);
 #endif
@@ -399,7 +403,7 @@ public class DialogBoxBbCodeTests : BaseTestClass
         int pages = 0;
         while (true)
         {
-            var core = (RenderingLibrary.Graphics.Text)visual.TextInstance.RenderableComponent!;
+            var core = (Text)visual.TextInstance.RenderableComponent!;
             var call = (ParameterizedLetterCustomizationCall)core.InlineVariables[0].Value!;
             call.BuiltInEffect!.Amplitude.ShouldBe(50f, $"page {pages}");
             call.BuiltInEffect!.Frequency.ShouldBe(2f, $"page {pages}");

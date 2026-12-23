@@ -383,6 +383,53 @@ public class TextRuntimeFontOversamplingTests : BaseTestClass
         }
     }
 
+    // The compensation scale changes the wrap, so it may only change when the zoom settles, never per frame.
+    [Fact]
+    public void UpdateAutomaticFontOversampling_WhileZoomingAndOnceSettled_DoesNotWrapPerFrame()
+    {
+        bool savedUseFontOversampling = TextRuntime.UseFontOversampling;
+        IRaylibFontCreator? savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
+        Func<DateTime> savedClock = TextRuntime.OversamplingClock;
+        try
+        {
+            DateTime now = DateTime.UtcNow;
+            TextRuntime.OversamplingClock = () => now;
+            TextRuntime.UseFontOversampling = true;
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = new KernSmithRaylibFontCreator();
+            TextRuntime textRuntime = new() { Font = "Arial", FontSize = 20, Width = 100, WidthUnits = DimensionUnitType.Absolute, Text = "one two three four five six" };
+            textRuntime.UpdateAutomaticFontOversampling(1f);
+            Text text = (Text)textRuntime.RenderableComponent;
+            int wrapCount = 0;
+            Action? growthCheck = text.OnGlyphGrowthCheck;
+            text.OnGlyphGrowthCheck = () => { wrapCount++; growthCheck?.Invoke(); };
+
+            for (int frame = 1; frame <= 30; frame++)
+            {
+                now += TimeSpan.FromMilliseconds(16);
+                textRuntime.UpdateAutomaticFontOversampling(1f + frame * .05f);
+            }
+            wrapCount.ShouldBe(0, "the zoom is still changing");
+
+            now += TimeSpan.FromSeconds(5);
+            textRuntime.UpdateAutomaticFontOversampling(2.5f).ShouldBeTrue();
+            int wrapCountWhenSettled = wrapCount;
+            wrapCountWhenSettled.ShouldBeGreaterThan(0);
+
+            for (int frame = 0; frame < 30; frame++)
+            {
+                now += TimeSpan.FromMilliseconds(16);
+                textRuntime.UpdateAutomaticFontOversampling(2.5f);
+            }
+            wrapCount.ShouldBe(wrapCountWhenSettled, "nothing changes once the zoom has settled");
+        }
+        finally
+        {
+            TextRuntime.OversamplingClock = savedClock;
+            TextRuntime.UseFontOversampling = savedUseFontOversampling;
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = savedCreator;
+        }
+    }
+
     [Fact]
     public void FontSize_WhenChangedAfterOversampling_ResetsCompensationSoDrawnWidthMatchesNewNativeSize()
     {
