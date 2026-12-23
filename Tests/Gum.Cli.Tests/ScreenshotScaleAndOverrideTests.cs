@@ -145,6 +145,81 @@ public class ScreenshotScaleAndOverrideTests : BaseTestClass
         }
     }
 
+    [Fact]
+    public void Screenshot_WithSetOnScreenCategory_RendersTheState()
+    {
+        string projectPath = CreatePanelProject(withReference: false);
+        AddKindsScreen(projectPath);
+
+        GumCliProcess result = RenderWithSets(projectPath, "KindsScreen", out SKBitmap bitmap, "PreviewTopState=ShowA");
+
+        using (bitmap)
+        {
+            result.ExitCode.ShouldBe(0, result.StandardError);
+            bitmap.GetPixel(30, 8).ShouldBe(SKColors.White, "A is shown");
+            bitmap.GetPixel(66, 8).ShouldBe(SKColors.Black, "B stays hidden");
+        }
+    }
+
+    [Theory]
+    [InlineData("Narrow", 8)]
+    [InlineData("Wide", 40)]
+    public void Screenshot_WithTwoScreenCategorySets_AppliesBoth(string innerState, int expectedWidth)
+    {
+        string projectPath = CreatePanelProject(withReference: false);
+        AddKindsScreen(projectPath);
+        string top = "PreviewTopState=ShowA";
+        string inner = "PreviewInnerState=" + innerState;
+
+        GumCliProcess result = RenderWithSets(projectPath, "KindsScreen", out SKBitmap bitmap, top, inner);
+        GumCliProcess swapped = RenderWithSets(projectPath, "KindsScreen", out SKBitmap swappedBitmap, inner, top);
+
+        using (bitmap)
+        using (swappedBitmap)
+        {
+            result.ExitCode.ShouldBe(0, result.StandardError);
+            swapped.ExitCode.ShouldBe(0, swapped.StandardError);
+            bitmap.GetPixel(30, 8).ShouldBe(SKColors.White, "A is shown");
+            bitmap.GetPixel(64 + expectedWidth - 2, 8).ShouldBe(SKColors.White, "B is shown");
+            bitmap.GetPixel(64 + expectedWidth + 2, 8).ShouldBe(SKColors.Black, "B ends at its state's width");
+            swappedBitmap.Bytes.ShouldBe(bitmap.Bytes);
+        }
+    }
+
+    // Screen KindsScreen holds two hidden Panels, A at X 0 and B at X 64, and two categories: PreviewTop shows A, and
+    // PreviewInner shows B with its Fill 8 (Narrow) or 40 (Wide) wide.
+    private static void AddKindsScreen(string projectPath)
+    {
+        GumProjectSave project = new ProjectLoader().Load(projectPath).Project!;
+        ScreenSave screen = new ScreenSave { Name = "KindsScreen" };
+        StateSave state = new StateSave { Name = "Default", ParentContainer = screen };
+        screen.States.Add(state);
+        screen.Instances.Add(new InstanceSave { Name = "A", BaseType = "Panel", ParentContainer = screen });
+        screen.Instances.Add(new InstanceSave { Name = "B", BaseType = "Panel", ParentContainer = screen });
+        state.SetValue("A.Visible", false, "bool");
+        state.SetValue("B.Visible", false, "bool");
+        state.SetValue("B.X", 64f, "float");
+        state.SetValue("B.Fill.WidthUnits", DimensionUnitType.Absolute, "DimensionUnitType");
+
+        StateSave showA = new StateSave { Name = "ShowA", ParentContainer = screen };
+        showA.SetValue("A.Visible", true, "bool");
+        screen.Categories.Add(new StateSaveCategory { Name = "PreviewTop", States = { showA } });
+
+        StateSaveCategory inner = new StateSaveCategory { Name = "PreviewInner" };
+        foreach ((string name, float width) in new[] { ("Narrow", 8f), ("Wide", 40f) })
+        {
+            StateSave innerState = new StateSave { Name = name, ParentContainer = screen };
+            innerState.SetValue("B.Visible", true, "bool");
+            innerState.SetValue("B.Fill.Width", width, "float");
+            inner.States.Add(innerState);
+        }
+        screen.Categories.Add(inner);
+
+        project.Screens.Add(screen);
+        project.ScreenReferences.Add(new ElementReference { Name = "KindsScreen", ElementType = ElementType.Screen });
+        project.Save(projectPath, saveElements: true);
+    }
+
     // Component Outer holds a Frame, and DeepScreen an Outer. Replaces the ones an earlier call added.
     private static void AddDeepScreen(string projectPath, string? defaultVariable, string? categoryVariable)
     {
@@ -249,6 +324,20 @@ public class ScreenshotScaleAndOverrideTests : BaseTestClass
         bitmap?.Dispose();
         result.ExitCode.ShouldBe(1);
         result.StandardError.ShouldContain($"--set {set}: {expectedError}");
+    }
+
+    [Fact]
+    public void Screenshot_WithSetOnScreenCategory_UnknownState_ReturnsExitCode1()
+    {
+        string projectPath = CreatePanelProject(withReference: false);
+        AddKindsScreen(projectPath);
+
+        GumCliProcess result = RenderWithSets(projectPath, "KindsScreen", out SKBitmap? bitmap, "PreviewTopState=Huge");
+
+        bitmap?.Dispose();
+        result.ExitCode.ShouldBe(1);
+        result.StandardError.ShouldContain(
+            "--set PreviewTopState=Huge: \"Huge\" is not a state of category \"PreviewTop\", so \"PreviewTopState\" cannot be set.");
     }
 
     [Fact]

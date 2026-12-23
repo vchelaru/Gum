@@ -1031,6 +1031,16 @@ public class EvaluatedSyntax
 
     #endregion
 
+    /// <summary>
+    /// <paramref name="value"/> as <paramref name="desiredType"/>, by the rules of <see cref="CastTo"/>, or null when it
+    /// can't be cast. Gum's editing code uses it for a value it copies instead of evaluating.
+    /// </summary>
+    public static object? CastValue(object value, string? desiredType)
+    {
+        EvaluatedSyntax syntax = new EvaluatedSyntax { Value = value, EvaluatedType = GetSimpleTypeNameForValue(value) };
+        return syntax.CastTo(desiredType) ? syntax.Value : null;
+    }
+
     public bool CastTo(string? desiredType)
     {
         // A nullable target (float?, int?) casts to its underlying type.

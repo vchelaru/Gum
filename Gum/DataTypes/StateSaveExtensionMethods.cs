@@ -821,6 +821,10 @@ public static class StateSaveExtensionMethods
             {
                 variableSave.Type = "float?";
             }
+            else if (value is double)
+            {
+                variableSave.Type = "double";
+            }
             else if (value is decimal)
             {
                 variableSave.Type = "decimal";
