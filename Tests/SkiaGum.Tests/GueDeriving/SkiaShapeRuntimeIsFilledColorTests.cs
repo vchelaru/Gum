@@ -25,9 +25,12 @@ public class SkiaShapeRuntimeIsFilledColorTests
     private static SkiaShapeRuntime Create(string shape) => shape switch
     {
         "Arc" => new ArcRuntime(),
+        "Circle" => new CircleRuntime(),
         "ColoredCircle" => new ColoredCircleRuntime(),
         "Line" => new LineRuntime(),
         "LineGrid" => new LineGridRuntime(),
+        "Polygon" => new PolygonRuntime(),
+        "Rectangle" => new RectangleRuntime(),
         _ => new RoundedRectangleRuntime(),
     };
 
@@ -110,6 +113,87 @@ public class SkiaShapeRuntimeIsFilledColorTests
         sut.IsFilled = true;
 
         DrawnColor(sut).ShouldBe(SKColors.Red);
+    }
+
+    public static IEnumerable<object[]> SingleColorShapes() =>
+        new[] { "Arc", "ColoredCircle", "Line", "LineGrid" }.Select(shape => new object[] { shape });
+
+    public static IEnumerable<object[]> TwoColorShapes() =>
+        new[] { "Circle", "Polygon", "Rectangle", "RoundedRectangle" }.Select(shape => new object[] { shape });
+
+    // The single color of these shapes colors the fill and the outline, so Alpha fades both.
+    [Theory]
+    [MemberData(nameof(SingleColorShapes))]
+    public void IsFilled_AfterAlphaOnSingleColorShape_KeepsFillAndStrokeColors(string shape)
+    {
+        SkiaShapeRuntime unfilledFirst = Create(shape);
+        unfilledFirst.IsFilled = false;
+        unfilledFirst.FillColor = SKColors.Red;
+        unfilledFirst.Alpha = 128;
+        unfilledFirst.IsFilled = true;
+        DrawnColor(unfilledFirst).ShouldBe(SKColors.Red.WithAlpha(128));
+
+        SkiaShapeRuntime both = Create(shape);
+        both.FillColor = SKColors.Red;
+        both.StrokeColor = SKColors.Blue;
+        both.Alpha = 128;
+        DrawnColor(both).ShouldBe(SKColors.Blue.WithAlpha(128));
+        both.IsFilled = true;
+        DrawnColor(both).ShouldBe(SKColors.Red.WithAlpha(128));
+        both.IsFilled = false;
+        DrawnColor(both).ShouldBe(SKColors.Blue.WithAlpha(128));
+        both.StrokeColor.ShouldBe(DrawnColor(both));
+    }
+
+    // These draw the stroke in a slot of its own, so the fill slot only shows or hides FillColor.
+    [Theory]
+    [MemberData(nameof(TwoColorShapes))]
+    public void IsFilled_OnTwoColorShape_ShowsFillColorAndKeepsStrokeColor(string shape)
+    {
+        SkiaShapeRuntime sut = Create(shape);
+        sut.IsFilled = false;
+        sut.FillColor = SKColors.Red;
+        sut.StrokeColor = SKColors.Blue;
+        DrawnColor(sut).ShouldBe(SKColor.Empty);
+
+        sut.IsFilled = true;
+
+        DrawnColor(sut).ShouldBe(SKColors.Red);
+        ((RenderableShapeBase)sut.RenderableComponent!).Children.OfType<RenderableShapeBase>().Single().Color.ShouldBe(SKColors.Blue);
+    }
+
+    [Theory]
+    [InlineData("Arc", "Red")]
+    [InlineData("Arc", "Red1")]
+    [InlineData("ColoredCircle", "Red")]
+    [InlineData("Line", "Red")]
+    [InlineData("LineGrid", "Red")]
+    [InlineData("RoundedRectangle", "Red")]
+    public void IsFilled_AfterSetPropertyOfRed_KeepsRed(string shape, string variable)
+    {
+        SkiaShapeRuntime sut = Create(shape);
+        sut.SetProperty(variable, 10);
+
+        sut.IsFilled = true;
+
+        DrawnColor(sut).Red.ShouldBe((byte)10);
+        sut.Red.ShouldBe(10);
+    }
+
+    [Theory]
+    [MemberData(nameof(SingleColorShapes))]
+    [InlineData("RoundedRectangle")]
+    public void Clone_OfUnfilledShape_KeepsFillColor(string shape)
+    {
+        SkiaShapeRuntime sut = Create(shape);
+        sut.StrokeColor = SKColors.Blue;
+        sut.IsFilled = false;
+        sut.FillColor = SKColors.Red;
+
+        SkiaShapeRuntime clone = (SkiaShapeRuntime)sut.Clone();
+        clone.IsFilled = true;
+
+        DrawnColor(clone).ShouldBe(SKColors.Red);
     }
 #pragma warning restore CS0618
 }

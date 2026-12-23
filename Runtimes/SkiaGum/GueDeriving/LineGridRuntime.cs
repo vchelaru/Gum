@@ -60,7 +60,6 @@ public class LineGridRuntime: SkiaShapeRuntime
         LineGrid lineGrid = new LineGrid();
         SetContainedObject(lineGrid);
         ContainedLineGrid = lineGrid;
-        AdoptContainedColor();
 
         StrokeWidthUnits = Gum.DataTypes.DimensionUnitType.ScreenPixel;
 
