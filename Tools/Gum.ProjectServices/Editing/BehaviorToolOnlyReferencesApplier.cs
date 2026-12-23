@@ -32,9 +32,12 @@ public static class BehaviorToolOnlyReferencesApplier
 {
     private static readonly BehaviorAncestorFinder AncestorFinder = new BehaviorAncestorFinder();
 
+    /// <param name="element">The element whose lines apply.</param>
+    /// <param name="stateSave">The state the lines read from and write into.</param>
+    /// <param name="skipsInherited">Whether a value the state does not store and already inherits is left unstored.</param>
     /// <returns>How many components' behavior lines were evaluated, so a caller can count its work.</returns>
-    public static int Apply(ElementSave element, StateSave stateSave) =>
-        ApplyTo(element, stateSave, includeElement: true, includeInstance: _ => true, written: null);
+    public static int Apply(ElementSave element, StateSave stateSave, bool skipsInherited = false) =>
+        ApplyTo(element, stateSave, includeElement: true, includeInstance: _ => true, written: null, skipsInherited: skipsInherited);
 
     private static int ApplyTo(ElementSave element, StateSave stateSave, bool includeElement, Func<InstanceSave, bool> includeInstance,
         ISet<string>? written, ICollection<string>? keptNames = null, bool skipsInherited = false)
@@ -478,7 +481,7 @@ public static class BehaviorToolOnlyReferencesApplier
                     }).ToList();
                 StateSave onTop = new StateSave { Name = "SetByOwner", ParentContainer = component, Variables = setByOwner };
                 TabPlaces tabsInside = new TabPlaces(InstancePlaces.GetChainBaseFirst(component), onTop,
-                    ShownTabs.IsTabControl(component) ? tabs.GetTabControl(instance.Name) : null);
+                    ShownTabs.IsTabControl(component) ? tabs.GetTabControl(instance.Name) : null, (tabs, instance.Name));
                 CollectFormsDefaultCategoryStates(component.Instances, BuildStateInEffect(component, setByOwner), tabsInside, instancePath + ".",
                     result, depth + 1, isDeep);
             }
