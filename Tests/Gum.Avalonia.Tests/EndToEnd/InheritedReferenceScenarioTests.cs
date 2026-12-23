@@ -1,8 +1,15 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.VisualTree;
+using Gum.Avalonia.Tests.VariableGrid;
 using Gum.DataTypes;
+using Gum.DataTypes.Variables;
 using Gum.Services.Dialogs;
 using Gum.ProjectServices.Editing;
+using Gum.Wireframe;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 
@@ -47,7 +54,7 @@ public class InheritedReferenceScenarioTests
         tree.Project.Project.Components.Single(component => component.Name == name);
 
     private static void SelectCap(ProjectTreeHarness tree, string component) =>
-        tree.Click(tree.NodeFor(Find(tree, component).Instances.Single()));
+        tree.Click(tree.NodeFor(Find(tree, component).GetInstance("Cap")!));
 
     private static object? Stored(ElementSave element, string name) =>
         element.DefaultState!.Variables.SingleOrDefault(item => item.Name == name)?.Value;
@@ -178,6 +185,155 @@ public class InheritedReferenceScenarioTests
         SelectCap(tree, "Card");
 
         EditUndoRedo(tree, () => tree.Grid.TypeAndEnter("Name", "Lid"), "Lid.Height", 60f, 200f, 300f, null);
+    }
+
+    // Lid reads Cap, so Big's Lid follows Big's Cap until the base loses it. Like the base, Big then keeps its last value.
+    [AvaloniaFact]
+    public void DeletedInstanceThatTheLineReads_KeepsTheLastValueInTheBaseAndTheInheritingComponent()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Build(tree);
+        InstanceSave lid = tree.Project.AddInstance(Find(tree, "Card"), "Lid", "Container");
+        tree.TreeManager.RefreshUi();
+        tree.Click(tree.NodeFor(lid));
+        tree.Grid.TypeLinesAndApply("VariableReferences", "X = Cap.Width");
+        Heights(tree, "Lid.X").ShouldBe(new object?[] { 60f, 200f, 300f, null });
+        SelectCap(tree, "Card");
+        ProjectFileSnapshot before = tree.SnapshotFiles();
+        int steps = tree.UndoManager.History.Actions.Count;
+
+        PressDelete(tree);
+
+        Heights(tree, "Lid.X").ShouldBe(new object?[] { 60f, 200f, 300f, null });
+        Heights(tree, "Cap.Width").ShouldBe(new object?[] { null, null, null, null });
+        tree.UndoManager.History.Actions.Count.ShouldBe(steps + 1);
+        tree.Undo();
+        tree.SnapshotFiles().ShouldMatch(before, "one undo brings the instance back");
+    }
+
+    [AvaloniaFact]
+    public void SeveralSelectedInstances_EachGetTheirResult_AsOneStep()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Build(tree);
+        InstanceSave lid = tree.Project.AddInstance(Find(tree, "Card"), "Lid", "Container");
+        tree.TreeManager.RefreshUi();
+        tree.Click(tree.NodeFor(lid));
+        tree.Grid.TypeLinesAndApply("VariableReferences", "Height = @Width * 2");
+        ComponentSave big = Find(tree, "Big");
+        tree.Click(tree.NodeFor(big.GetInstance("Cap")!));
+        tree.Click(tree.NodeFor(big.GetInstance("Lid")!), RawInputModifiers.Control);
+
+        EditUndoRedo(tree, () => tree.Grid.TypeAndEnter("Width", "250"), "Cap.Height", 60f, 250f, 300f, null);
+
+        Heights(tree, "Lid.Height")[1].ShouldBe(500f);
+    }
+
+    [AvaloniaFact]
+    public void ACategoryStateThatSetsTheWidth_WritesNoOtherValue()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Build(tree);
+        ComponentSave big = Find(tree, "Big");
+        StateSave wide = tree.Project.AddState(big, tree.Project.AddCategory(big, "Size"), "Wide");
+        tree.SaveAll();
+        ProjectFileSnapshot before = tree.SnapshotFiles();
+        string[] defaults = big.DefaultState!.Variables.Select(item => item.Name + "=" + item.Value).ToArray();
+
+        SelectCap(tree, "Big");
+        tree.SelectedState.SelectedStateSave = wide;
+        tree.Grid.Settle();
+        tree.SnapshotFiles().ShouldMatch(before, "selecting a state writes no file");
+        tree.Grid.TypeAndEnter("Width", "500");
+
+        wide.Variables.Select(item => item.Name + "=" + item.Value).ShouldBe(new[] { "Cap.Width=500" });
+        big.DefaultState!.Variables.Select(item => item.Name + "=" + item.Value).ShouldBe(defaults);
+        Heights(tree).ShouldBe(new object?[] { 60f, 200f, 300f, null });
+    }
+
+    [AvaloniaFact]
+    public void SliderDragInTheInheritingComponent_IsFollowedDuringTheDrag_AndIsOneStep()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave card = tree.Project.AddComponent("Card");
+        InstanceSave icon = tree.Project.AddInstance(card, "Icon", "Sprite");
+        tree.TreeManager.RefreshUi();
+        tree.Click(tree.NodeFor(icon));
+        tree.Grid.TypeAndEnter("Alpha", "255");
+        tree.Grid.TypeLinesAndApply("VariableReferences", "Width = @Alpha");
+        AddDerived(tree, "Big", "Card");
+        AddDerived(tree, "Huge", "Big");
+        tree.SaveAll();
+        ComponentSave big = Find(tree, "Big");
+        ProjectFileSnapshot before = tree.SnapshotFiles();
+        tree.Click(tree.NodeFor(big.Instances.Single()));
+        Control thumb = tree.Grid.Row("Alpha").GetVisualDescendants().OfType<Thumb>().Single();
+        Point center = tree.Grid.Input.CenterOf(thumb);
+        int steps = tree.UndoManager.History.Actions.Count;
+
+        tree.Grid.Input.PressLeftAt(center);
+        tree.Grid.Input.MoveWithLeftHeld(center - new Point(20, 0));
+        object? during = Stored(big, "Icon.Alpha");
+        during.ShouldNotBeNull();
+        Stored(big, "Icon.Width").ShouldBe(Convert.ToSingle(during));
+        tree.Grid.Input.MoveWithLeftHeld(center - new Point(40, 0));
+        tree.Grid.Input.LosePointerCapture();
+        tree.Grid.Settle();
+
+        float released = Convert.ToSingle(Stored(big, "Icon.Alpha"));
+        released.ShouldNotBe(Convert.ToSingle(during));
+        Stored(tree.Grid.ReadSaved(big), "Icon.Width").ShouldBe(released);
+        Stored(Find(tree, "Huge"), "Icon.Width").ShouldBeNull();
+        tree.UndoManager.History.Actions.Count.ShouldBe(steps + 1);
+        tree.Undo();
+        tree.SnapshotFiles().ShouldMatch(before, "one undo takes the drag back");
+    }
+
+    // Lid's Y follows Cap's X, which the drag changes. Card owns the line and Big inherits it; both behave the same.
+    [Theory]
+    [InlineData("Card")]
+    [InlineData("Big")]
+    public void CanvasDrag_IsFollowedDuringTheDrag_AndIsOneStep(string dragged)
+    {
+        Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);
+        CanvasHarness.OnUiThread(() =>
+        {
+            using CanvasHarness canvas = new CanvasHarness();
+            ProjectTreeHarness tree = canvas.Tree;
+            ComponentSave card = canvas.Project.AddComponent("Card");
+            card.DefaultState!.SetValue("Width", 400f, "float");
+            canvas.AddInstance(card, "Cap", "Container", x: 40, y: 40, width: 60, height: 40);
+            InstanceSave lid = canvas.AddInstance(card, "Lid", "Container", x: 200, y: 0, width: 20, height: 20);
+            tree.Click(tree.NodeFor(lid));
+            tree.Grid.TypeLinesAndApply("VariableReferences", "Y = Cap.X");
+            AddDerived(tree, "Big", "Card");
+            tree.SaveAll();
+            ComponentSave edited = Find(tree, dragged);
+            ProjectFileSnapshot before = tree.SnapshotFiles();
+            tree.Click(tree.NodeFor(edited.GetInstance("Cap")!));
+            // AddDerived adds the inherited instances past the canvas.
+            canvas.Wireframe.RefreshAll(forceLayout: true);
+            canvas.Frame();
+            int steps = tree.UndoManager.History.Actions.Count;
+
+            canvas.PressButton(canvas.WindowPointOf(70, 60));
+            canvas.DragTo(canvas.WindowPointOf(80, 60), steps: 3);
+            Shown("Cap").X.ShouldBe(50f);
+            Shown("Lid").Y.ShouldBe(50f);
+            canvas.DragTo(canvas.WindowPointOf(90, 60), steps: 3);
+            canvas.ReleaseButton();
+
+            Shown("Lid").Y.ShouldBe(60f);
+            canvas.SavedValue(edited, "Cap.X").ShouldBe(60f);
+            canvas.SavedValue(edited, "Lid.Y").ShouldBe(60f);
+            canvas.SavedValue(card, "Lid.Y").ShouldBe(dragged == "Card" ? 60f : 40f);
+            tree.UndoManager.History.Actions.Count.ShouldBe(steps + 1);
+            canvas.Undo();
+            tree.SnapshotFiles().ShouldMatch(before, "one undo takes the drag back");
+            canvas.AssertOracles();
+
+            GraphicalUiElement Shown(string name) => canvas.Wireframe.GetRepresentation(edited.GetInstance(name)!)!;
+        });
     }
 
     [AvaloniaFact]

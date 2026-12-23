@@ -195,6 +195,7 @@ public sealed class VariableReferenceGraph
     private readonly List<VariableListSave> _sourceLists = new List<VariableListSave>();
     private readonly List<string?[]> _sourceStrings = new List<string?[]>();
     private readonly int[] _sourceListCounts;
+    private readonly string?[] _sourceBaseTypes;
     private readonly string? _baseType;
 
     private VariableReferenceGraph(ReferenceRow[] ordered, ReferenceRow[] cyclic, StateSave[] sourceStates,
@@ -206,6 +207,7 @@ public sealed class VariableReferenceGraph
         _sourceStates = sourceStates;
         _baseType = baseType;
         _sourceListCounts = new int[sourceStates.Length];
+        _sourceBaseTypes = new string?[sourceStates.Length];
 
         _loadOrderRows = ordered;
 
@@ -1687,6 +1689,7 @@ public sealed class VariableReferenceGraph
         {
             StateSave state = _sourceStates[stateIndex];
             _sourceListCounts[stateIndex] = state.VariableLists.Count;
+            _sourceBaseTypes[stateIndex] = state.ParentContainer?.BaseType;
             foreach (VariableListSave list in state.VariableLists)
             {
                 if (list.GetRootName() != "VariableReferences")
@@ -1695,9 +1698,10 @@ public sealed class VariableReferenceGraph
                 }
 
                 _sourceLists.Add(list);
-                _sourceListNames.Add(list.Name);
-                string?[] strings = new string?[list.ValueAsIList.Count];
-                for (int i = 0; i < strings.Length; i++)
+                // The lines, then the list's name: renaming an instance renames its list in place.
+                string?[] strings = new string?[list.ValueAsIList.Count + 1];
+                strings[strings.Length - 1] = list.Name;
+                for (int i = 0; i < strings.Length - 1; i++)
                 {
                     strings[i] = list.ValueAsIList[i] as string;
                 }
@@ -1708,9 +1712,6 @@ public sealed class VariableReferenceGraph
 
     // The instances whose rows were left out because the element did not have them, or null.
     private List<string>? _missingInstances;
-
-    // Renaming an instance renames its list in place.
-    private readonly List<string> _sourceListNames = new List<string>();
 
     // True when the rows this graph was built from are unchanged. Compares references and strings
     // only, so it is cheap enough to run before every use.
@@ -1741,7 +1742,8 @@ public sealed class VariableReferenceGraph
         for (int stateIndex = 0; stateIndex < _sourceStates.Length; stateIndex++)
         {
             List<VariableListSave> lists = _sourceStates[stateIndex].VariableLists;
-            if (lists.Count != _sourceListCounts[stateIndex])
+            if (lists.Count != _sourceListCounts[stateIndex] ||
+                _sourceStates[stateIndex].ParentContainer?.BaseType != _sourceBaseTypes[stateIndex])
             {
                 return false;
             }
@@ -1752,11 +1754,11 @@ public sealed class VariableReferenceGraph
                 {
                     System.Collections.IList values = lists[i].ValueAsIList;
                     string?[] recorded = _sourceStrings[listIndex];
-                    if (values.Count != recorded.Length || lists[i].Name != _sourceListNames[listIndex])
+                    if (values.Count != recorded.Length - 1 || !ReferenceEquals(lists[i].Name, recorded[recorded.Length - 1]))
                     {
                         return false;
                     }
-                    for (int j = 0; j < recorded.Length; j++)
+                    for (int j = 0; j < recorded.Length - 1; j++)
                     {
                         if (!string.Equals(values[j] as string, recorded[j], StringComparison.Ordinal))
                         {

@@ -298,6 +298,28 @@ public class InheritedReferenceCascadeTests : BaseTestClass
         Stored(_big, "Cap.Height").ShouldBe(10f);
     }
 
+    [Fact]
+    public void AComponentThatInheritedTheResult_StoresItWhenTheBaseMovesAway()
+    {
+        Edit(_big, "Cap.Width", 60f);
+        Stored(_big, "Cap.Height").ShouldBeNull();
+
+        Edit(_card, "Cap.Width", 70f).ShouldBe(new[] { "Big" });
+
+        Stored(_big, "Cap.Height").ShouldBe(60f);
+    }
+
+    [Fact]
+    public void ANewBaseTypeInTheMiddle_IsNoticedInTheComponentBelow()
+    {
+        ComponentSave plain = EditingTestProject.AddComponent(Project, "Plain");
+        EditingTestProject.AddInstance(plain, "Cap", "Container");
+        Edit(_huge, "Cap.Width", 300f);
+        _big.BaseType = "Plain";
+
+        VariableReferenceGraph.GetFor(_huge).OrderedRows.ShouldBeEmpty();
+    }
+
     // The tool changes a base type first and adds the inherited instances after.
     [Fact]
     public void InstancesAddedAfterTheBaseTypeWasSet_GetTheInheritedLine()
@@ -346,7 +368,7 @@ public class InheritedReferenceCascadeTests : BaseTestClass
         before.ShouldBeEmpty();
 
         Store(_huge, "Cap.Height", 9f);
-        Edit(_card, "Cap.X", 6f, beforeInheritingChange: Record);
+        Edit(_card, "Cap.Width", 6f, beforeInheritingChange: Record);
         before.ShouldBe(new[] { ("Huge", (object?)9f) });
 
         void Record(IReadOnlyCollection<ElementSave> elements) =>

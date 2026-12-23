@@ -27,22 +27,26 @@ internal sealed class InheritedReferenceRows
     /// </summary>
     public IReadOnlyList<ReferenceRow> GetRowsInEffect(ElementSave element)
     {
-        if (element.DefaultState is not { } state || GetBaseRowLists(element).All(list => list.ValueAsIList.Count == 0))
+        if (element.DefaultState is not { } state)
+        {
+            return Array.Empty<ReferenceRow>();
+        }
+        // Loops through other elements are left out here too.
+        VariableReferenceGraph graph = VariableReferenceGraph.GetForApply(element, state);
+        if (!graph.HasInheritedRows)
         {
             return Array.Empty<ReferenceRow>();
         }
 
-        List<ElementSave> closestFirst = ObjectFinder.Self.GetBaseElements(element);
-        closestFirst.Insert(0, element);
-        // Loops through other elements are left out here too.
-        List<ReferenceRow> rows = VariableReferenceGraph.GetForApply(element, state).LoadOrderRows
-            // A standard element's rows are styling, which only an explicit call re-applies. A row that sets Name or
-            // BaseType would change the element itself.
+        // A standard element's rows are styling, which only an explicit call re-applies. A row that sets Name or BaseType
+        // would change the element itself.
+        List<ReferenceRow> rows = graph.LoadOrderRows
             .Where(row => row.IsLiveEvaluable && row.DeclaredIn is not StandardElementSave)
             .ToList();
-        Dictionary<string, int> closestWriter = rows.GroupBy(row => row.WrittenName)
-            .ToDictionary(group => group.Key, group => group.Min(row => closestFirst.IndexOf(row.DeclaredIn!)));
-        rows.RemoveAll(row => closestFirst.IndexOf(row.DeclaredIn!) != closestWriter[row.WrittenName]);
+        // The graph numbers the rows of a closer element higher.
+        Dictionary<string, ElementSave?> closestWriter = rows.GroupBy(row => row.WrittenName)
+            .ToDictionary(group => group.Key, group => group.OrderByDescending(row => row.AuthoredIndex).First().DeclaredIn);
+        rows.RemoveAll(row => row.DeclaredIn != closestWriter[row.WrittenName]);
 
         List<ReferenceRow> inherited = rows.Where(row => IsInherited(element, row)).ToList();
         return inherited.Count == 0 || !StoresAnythingFor(state, inherited) ? Array.Empty<ReferenceRow>() : rows;

@@ -146,6 +146,29 @@ internal sealed class ValueReaders
     }
 
     /// <summary>
+    /// Whether one of <paramref name="rows"/>, which <paramref name="owner"/> has or inherits, can give another result, or
+    /// another choice between storing and inheriting it, now that <paramref name="changedInBase"/> changed in the elements
+    /// it inherits from. A value the owner stores itself hides the base's.
+    /// </summary>
+    public bool CanChange(ElementSave owner, IReadOnlyList<ReferenceRow> rows, IReadOnlyCollection<string> changedInBase)
+    {
+        StateSave state = owner.DefaultState!;
+        // A changed row, base type or state can change anything.
+        if (changedInBase.Any(name => VariableSave.GetRootName(name) is "VariableReferences" or "BaseType" || name.EndsWith("State", StringComparison.Ordinal)))
+        {
+            return true;
+        }
+        return rows.Any(row => row.ElementReads.Count > 0 || row.RerunsAfterLayout ||
+            row.Reads.Any(read => (changedInBase.Contains(read) && state.GetValue(read) == null) ||
+                (FindReadInstance(owner, read) is { } instance && IsReachedType(instance.BaseType))) ||
+            (changedInBase.Contains(row.WrittenName) &&
+                (state.GetValue(row.WrittenName) is not { } stored || InheritedReferenceRows.Inherits(state, row.WrittenName, stored))));
+    }
+
+    /// <summary>The element <paramref name="owner"/> inherits from, or null.</summary>
+    public ElementSave? GetBase(ElementSave owner) => FindType(owner.BaseType);
+
+    /// <summary>
     /// The rows of <paramref name="state"/> to apply, out of <paramref name="rows"/>: all but those whose value comes back
     /// to themselves through other elements or instance types. Such a row would write another value on every edit, so it
     /// is never applied, like a loop between elements that name each other.

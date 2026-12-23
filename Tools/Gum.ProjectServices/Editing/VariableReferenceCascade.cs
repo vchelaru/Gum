@@ -162,7 +162,7 @@ public class VariableReferenceCascade : IVariableReferenceCascade
             }
         }
         ValueReaders? readers = CreateReaders(element, out int elementCount);
-        IReadOnlyCollection<string> changedByInheritedRows = ApplyRows(element, state, readers,
+        IReadOnlyCollection<string> changedByInheritedRows = ApplyRows(element, state, GetInheritedRowsInEffect(element, state), readers,
             readers == null ? null : FindRowsOutsideLoops(readers, element, state), liveRoot, isFullCommit, beforeInheritingChange: null);
         HashSet<string> changedNames = GetChangedNames(state, valuesBefore,
             edits.Select(item => item.QualifiedName).Concat(changedByInheritedRows));
@@ -173,7 +173,7 @@ public class VariableReferenceCascade : IVariableReferenceCascade
 
         ApplyOtherStatesReading(element, state, changedNames, liveRoot, isFullCommit);
         ReferenceCascadeResult cascade = ApplyToElementsReading(element, readers, elementCount, liveRootFor, isFullCommit, restored: null,
-            beforeInheritingChange);
+            beforeInheritingChange, WithExposedNames(element, changedNames));
         if (propagatedInto.Count > 0)
         {
             cascade = cascade with { ChangedElements = cascade.ChangedElements.Concat(propagatedInto).Distinct().ToArray() };
@@ -323,16 +323,16 @@ public class VariableReferenceCascade : IVariableReferenceCascade
 
     /// <inheritdoc/>
     public IReadOnlyCollection<string> ApplyRows(ElementSave element, StateSave state, GraphicalUiElement? liveRoot, bool isFullCommit = true) =>
-        ApplyRows(element, state, readers: null, onlyOwnRows: null, liveRoot, isFullCommit, beforeInheritingChange: null);
+        ApplyRows(element, state, GetInheritedRowsInEffect(element, state), readers: null, onlyOwnRows: null, liveRoot, isFullCommit, beforeInheritingChange: null);
 
-    // onlyOwnRows limits the rows of the state itself; null applies them all.
-    private IReadOnlyCollection<string> ApplyRows(ElementSave element, StateSave state, ValueReaders? readers,
+    private IReadOnlyList<ReferenceRow> GetInheritedRowsInEffect(ElementSave element, StateSave state) =>
+        state == element.DefaultState ? _inheritedRows.GetRowsInEffect(element) : Array.Empty<ReferenceRow>();
+
+    // rows is empty when the state only has its own. onlyOwnRows limits those; null applies them all.
+    private IReadOnlyCollection<string> ApplyRows(ElementSave element, StateSave state, IReadOnlyList<ReferenceRow> rows, ValueReaders? readers,
         ICollection<ReferenceRow>? onlyOwnRows, GraphicalUiElement? liveRoot, bool isFullCommit,
         Action<IReadOnlyCollection<ElementSave>>? beforeInheritingChange)
     {
-        IReadOnlyList<ReferenceRow> rows = state == element.DefaultState
-            ? _inheritedRows.GetRowsInEffect(element)
-            : Array.Empty<ReferenceRow>();
         if (rows.Count > 0 && readers != null)
         {
             rows = readers.WithoutLoops(element, state, rows);
@@ -440,12 +440,13 @@ public class VariableReferenceCascade : IVariableReferenceCascade
         bool isFullCommit, IReadOnlyCollection<ElementSave>? restored = null)
     {
         ValueReaders? readers = CreateReaders(element, out int elementCount);
-        return ApplyToElementsReading(element, readers, elementCount, liveRootFor, isFullCommit, restored, beforeInheritingChange: null);
+        return ApplyToElementsReading(element, readers, elementCount, liveRootFor, isFullCommit, restored, beforeInheritingChange: null,
+            changedNames: null);
     }
 
     private ReferenceCascadeResult ApplyToElementsReading(ElementSave element, ValueReaders? readers, int elementCount,
         Func<ElementSave, GraphicalUiElement?> liveRootFor, bool isFullCommit, IReadOnlyCollection<ElementSave>? restored,
-        Action<IReadOnlyCollection<ElementSave>>? beforeInheritingChange)
+        Action<IReadOnlyCollection<ElementSave>>? beforeInheritingChange, HashSet<string>? changedNames)
     {
         if (readers == null)
         {
@@ -458,12 +459,17 @@ public class VariableReferenceCascade : IVariableReferenceCascade
         HashSet<ElementSave> changedElements = new HashSet<ElementSave>();
         List<StoredValueChange> changes = new List<StoredValueChange>();
 
+        // What changed in each element so far, with what changed in its bases. Null when the caller does not know.
+        Dictionary<ElementSave, HashSet<string>>? changedIn = changedNames == null
+            ? null
+            : new Dictionary<ElementSave, HashSet<string>> { [element] = changedNames };
+
         // The edited element can read itself through its qualified name.
         List<ElementSave> inOrder = readers.InOrder.Where(reader => restored?.Contains(reader) != true).ToList();
         foreach (ElementSave reader in inOrder.Prepend(element))
         {
             ApplyStatesReading(reader, readers, changedElements, changes, liveRootFor, isFullCommit, isFirstPass: true,
-                inherits: reader != element, beforeInheritingChange);
+                inherits: reader != element, beforeInheritingChange, changedIn);
         }
 
         // Elements that read each other settle in more passes, at most one per element: no row in a loop is applied.
@@ -480,7 +486,7 @@ public class VariableReferenceCascade : IVariableReferenceCascade
                 foreach (ElementSave reader in inOrder)
                 {
                     ApplyStatesReading(reader, readers, changedElements, changes, liveRootFor, isFullCommit, isFirstPass: false,
-                        inherits: reader != element, beforeInheritingChange);
+                        inherits: reader != element, beforeInheritingChange, changedIn: null);
                 }
             }
         }
@@ -491,13 +497,18 @@ public class VariableReferenceCascade : IVariableReferenceCascade
     // inherits is false for the edited element, whose inherited rows its own edit applied.
     private void ApplyStatesReading(ElementSave owner, ValueReaders readers, HashSet<ElementSave> changedElements,
         List<StoredValueChange> changes, Func<ElementSave, GraphicalUiElement?> liveRootFor, bool isFullCommit,
-        bool isFirstPass, bool inherits, Action<IReadOnlyCollection<ElementSave>>? beforeInheritingChange)
+        bool isFirstPass, bool inherits, Action<IReadOnlyCollection<ElementSave>>? beforeInheritingChange,
+        Dictionary<ElementSave, HashSet<string>>? changedIn)
     {
+        HashSet<string>? changedInBase = readers.GetBase(owner) is { } baseElement ? changedIn?.GetValueOrDefault(baseElement) : null;
         // What changed in the owner so far. Its Default state comes first, and its other states can read that.
         HashSet<string> changedNames = new HashSet<string>();
         foreach (StateSave state in owner.AllStates)
         {
-            bool appliesInherited = inherits && state == owner.DefaultState && _inheritedRows.GetRowsInEffect(owner).Count > 0;
+            IReadOnlyList<ReferenceRow> rows = inherits && state == owner.DefaultState
+                ? _inheritedRows.GetRowsInEffect(owner)
+                : Array.Empty<ReferenceRow>();
+            bool appliesInherited = rows.Count > 0 && (changedInBase == null || readers.CanChange(owner, rows, changedInBase));
             if (!appliesInherited && !state.VariableLists.Any(list => list.GetRootName() == "VariableReferences"))
             {
                 continue;
@@ -525,7 +536,7 @@ public class VariableReferenceCascade : IVariableReferenceCascade
             string? categoryName = owner.Categories.FirstOrDefault(item => item.States.Contains(state))?.Name;
             if (appliesInherited)
             {
-                IReadOnlyCollection<string> changed = ApplyRows(owner, state, readers, onlyRows, liveRootFor(owner), isFullCommit, beforeInheritingChange);
+                IReadOnlyCollection<string> changed = ApplyRows(owner, state, rows, readers, onlyRows, liveRootFor(owner), isFullCommit, beforeInheritingChange);
                 foreach (string removed in changed.Where(name => state.Variables.All(variable => variable.Name != name)))
                 {
                     changes.Add(new StoredValueChange(owner, categoryName, state.Name, removed, null, null));
@@ -547,6 +558,11 @@ public class VariableReferenceCascade : IVariableReferenceCascade
                     changedNames.Add(variable.Name);
                 }
             }
+        }
+
+        if (changedIn != null && inherits && (changedInBase != null || changedNames.Count > 0))
+        {
+            changedIn[owner] = changedNames.Count == 0 ? changedInBase! : new HashSet<string>(WithExposedNames(owner, changedNames).Concat(changedInBase ?? Enumerable.Empty<string>()));
         }
     }
 
