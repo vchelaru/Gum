@@ -54,7 +54,7 @@ After that it runs on its own. Each frame, every text you can see checks the zoo
 Gum frees the fonts of a zoom level once no text uses them, so zooming back to that level builds them again. A text that you hide or remove stops using its fonts after about a second. When you show it again, it is sharp the first time it draws.
 
 {% hint style="info" %}
-**As of January 2027:** Gum frees these fonts. Before this, their glyphs stayed in memory until the game exited on MonoGame, KNI, and FNA. Available in January 2027, or now if building Gum from source.
+Freeing the fonts of hidden and removed texts, and of texts back at their normal font, is available in January 2027, or now if building Gum from source.
 {% endhint %}
 
 Two kinds of text keep their normal font: text with a custom `.fnt` file, which exists at one size only, and text with no `Font`.
