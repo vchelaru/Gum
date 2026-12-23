@@ -723,7 +723,6 @@ public class DeleteLogic : IDeleteLogic
         _fileCommands.TryAutoSaveCurrentElement();
 
         _guiCommands.RefreshStateTreeView();
-        _guiCommands.RefreshVariables();
         _wireframeObjectManager.RefreshAll(true);
 
         _deletePluginNotifier.CategoryDelete(category);
@@ -743,7 +742,6 @@ public class DeleteLogic : IDeleteLogic
             ?? throw new InvalidOperationException("No element or behavior is selected"));
         _deletePluginNotifier.StateDelete(stateSave);
 
-        _guiCommands.RefreshVariables();
         _wireframeObjectManager.RefreshAll(true);
 
         if (shouldSelectAfterRemoval)
