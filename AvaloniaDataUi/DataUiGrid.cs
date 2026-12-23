@@ -248,7 +248,7 @@ public class DataUiGrid : UserControl, IDataUiGrid
     public void SetCategories(IList<MemberCategory> newCategories) => _model.SetCategories(newCategories);
 
     /// <inheritdoc/>
-    public void SetMultipleCategoryLists(List<List<MemberCategory>> listOfCategoryLists) =>
+    public IReadOnlyList<string> SetMultipleCategoryLists(List<List<MemberCategory>> listOfCategoryLists) =>
         _model.SetMultipleCategoryLists(listOfCategoryLists);
 
     /// <inheritdoc/>

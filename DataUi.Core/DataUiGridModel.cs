@@ -601,11 +601,13 @@ public class DataUiGridModel
     /// lists become one <see cref="MultiSelectInstanceMember"/> that edits them all. Only a category's
     /// <see cref="MemberCategory.Name"/> and <see cref="MemberCategory.HeaderColor"/> carry over.
     /// </summary>
-    public void SetMultipleCategoryLists(List<List<MemberCategory>> listOfCategoryLists)
+    /// <returns>The display names left out because the objects take different types or offer different choices.</returns>
+    public IReadOnlyList<string> SetMultipleCategoryLists(List<List<MemberCategory>> listOfCategoryLists)
     {
         Dictionary<string, InstanceMember> alreadyAddedMembers = new();
 
         List<MemberCategory> effectiveCategory = new();
+        List<string> leftOut = new();
 
         foreach (var instance in listOfCategoryLists)
         {
@@ -632,12 +634,17 @@ public class DataUiGridModel
                         {
                             currentCategory.Members.Add(multiSelectInstanceMember);
                         }
+                        else
+                        {
+                            leftOut.Add(member.DisplayName);
+                        }
                     }
                 }
             }
         }
 
         SetCategories(effectiveCategory);
+        return leftOut;
     }
 
     private MultiSelectInstanceMember? TryCreateMultiGroup(List<List<MemberCategory>> source, InstanceMember templateMember)
@@ -670,39 +677,30 @@ public class DataUiGridModel
         }
     }
 
+    // A value picked or typed in the row is stored on every member, so it must be one that all of them can have.
     private bool GetIfShouldExclude(List<InstanceMember> membersToAdd)
     {
-        var shouldExcludeFromCustomOptions = false;
-        // They're all null
-        if (membersToAdd.All(item => item.CustomOptions == null))
+        InstanceMember first = membersToAdd[0];
+        // Read once per member: a converter builds its list on every read.
+        IList<object>? firstOptions = first.CustomOptions;
+
+        foreach (InstanceMember member in membersToAdd.Skip(1))
         {
-            shouldExcludeFromCustomOptions = false;
-        }
-        // They all have none
-        else if (membersToAdd.All(item => item.CustomOptions?.Count == 0))
-        {
-            shouldExcludeFromCustomOptions = false;
-        }
-        else if (membersToAdd.Any(item => item.CustomOptions == null || item.CustomOptions.Count == 0))
-        {
-            shouldExcludeFromCustomOptions = true;
-        }
-        else
-        {
-            // none are null or have 0 items,
-            var firstCustomOptions = membersToAdd.First().CustomOptions;
-            foreach (var item in membersToAdd.Skip(1))
+            IList<object>? options = member.CustomOptions;
+            // With choices the type says nothing more: a state row's type is only how its value happens to be stored.
+            if (Differ(firstOptions, options) || (options == null && GetAcceptedType(member) != GetAcceptedType(first)))
             {
-                if (Differ(firstCustomOptions, item.CustomOptions))
-                {
-                    shouldExcludeFromCustomOptions = true;
-                    break;
-                }
+                return true;
             }
         }
+        return false;
+    }
 
-        return shouldExcludeFromCustomOptions;
-
+    // Nullable counts as its plain type, which MultiSelectInstanceMember then edits. A member of unknown type takes text.
+    private static Type GetAcceptedType(InstanceMember member)
+    {
+        Type type = (member.IsDefined ? member.PropertyType : null) ?? typeof(string);
+        return Nullable.GetUnderlyingType(type) ?? type;
     }
 
     private bool Differ(IList<object>? first, IList<object>? second)

@@ -25,6 +25,8 @@ All tool diagnostics go through `Gum.Diagnostics.ToolLog` (`Tools/Gum.Presentati
 
 `tree.drop` names each tree drop and, when it changed nothing, `refused:` with the reason. `edit.paste` gives each instance a paste left out, with the reason. `edit.drag`, `edit.nudge`, `edit.align` and `edit.resize` list the element and state each selected instance was written in, and the instances left out with the reason (`SelectionEditLog`). `edit.parent` gives each Parent picked in the Variables tab, exposed ones included, with the state and, when refused, the reason.
 
+`variables.multiSelect` names the Variables rows hidden because the selected instances offer different choices.
+
 ## An edit was not saved
 
 `SaveElement <name>` and `SaveBehavior <name>` mark each save attempt. `SaveBehavior.skipped` (Auto Save off, read-only, missing source file) and `SaveBehavior.failed` (the write threw) give the reason a behavior was not written. `ReactToPropertyValueChanged` with no save after it means the edit never reached the save.

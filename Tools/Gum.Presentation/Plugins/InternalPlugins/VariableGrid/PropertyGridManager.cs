@@ -541,7 +541,12 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
                     }
                     else
                     {
-                        mVariablesDataGrid.SetMultipleCategoryLists(listOfCategories);
+                        IReadOnlyList<string> leftOut = mVariablesDataGrid.SetMultipleCategoryLists(listOfCategories);
+                        if (ToolLog.IsEnabled && leftOut.Count > 0)
+                        {
+                            ToolLog.Write("variables.multiSelect", count: newInstances.Count,
+                                detail: "hidden, the instances offer different choices: " + string.Join(", ", leftOut));
+                        }
 
                         foreach (var gridCategory in mVariablesDataGrid.Categories)
                         {
