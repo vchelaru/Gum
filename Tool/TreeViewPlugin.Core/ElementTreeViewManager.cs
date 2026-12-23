@@ -1873,10 +1873,15 @@ public partial class ElementTreeViewManager : IRecipient<ThemeChangedMessage>, I
                 ?? (GumTreeNode)AddTreeNodeForInstance(instance, node, tolerateMissingTypes: false);
         }
 
-        // Built on first use: per sibling group, GetSiblingsIncludingThis read every instance's Parent again.
-        InstanceSiblingGroups? siblingGroups = null;
+        if (allInstances.Count == 0)
+        {
+            return;
+        }
+        // One for the whole element: per instance, GetSiblingsIncludingThis reads every instance's Parent again.
+        InstanceSiblingGroups siblingGroups = new InstanceSiblingGroups(elementSave);
 
-        foreach (InstanceSave instance in allInstances)
+        // Siblings in order, so placing one does not shift those already placed.
+        foreach (InstanceSave instance in siblingGroups.InOrder)
         {
             GumTreeNode nodeForInstance = nodesByInstance[instance];
 
@@ -1899,7 +1904,6 @@ public partial class ElementTreeViewManager : IRecipient<ThemeChangedMessage>, I
                 instance.ParentContainer = elementSave;
             }
 
-            siblingGroups ??= new InstanceSiblingGroups(elementSave);
             var desiredIndex = siblingGroups.SiblingsIncludingThis(instance)?.IndexOf(instance) ?? -1;
 
             // Every instance here comes from elementSave.Instances, so elementSave is its container.

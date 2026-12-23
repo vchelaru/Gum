@@ -25,6 +25,16 @@ public class TypeManagerTests
         }
     }
 
+    // Older tools stored a double as System.Double (#9470).
+    [Fact]
+    public void GetTypeFromString_SystemDouble_IsDouble()
+    {
+        TypeManager typeManager = new TypeManager();
+        typeManager.Initialize();
+
+        typeManager.GetTypeFromString("System.Double").ShouldBe(typeof(double));
+    }
+
     [Fact]
     public void GetTypeFromString_TypeAddedAfterAMiss_IsFound()
     {

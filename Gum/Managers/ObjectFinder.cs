@@ -1917,56 +1917,17 @@ public static class InstanceExtensionMethods
 
     }
 
+    /// <summary>
+    /// The instances sharing <paramref name="thisInstance"/>'s parent, itself included, in the order they are drawn.
+    /// </summary>
     public static List<InstanceSave> GetSiblingsIncludingThis(this InstanceSave thisInstance)
     {
         var container = thisInstance.ParentContainer;
         BehaviorSave? containerBehavior = null;
 
-        StateSave? defaultState = null;
         if(container != null)
         {
-            defaultState = container.DefaultState!;
-
-
-            List<InstanceSave> toReturn = new List<InstanceSave>();
-
-            var rfv = new RecursiveVariableFinder(defaultState);
-
-            var thisParentValueIgnoringInnerParents = rfv.GetValue($"{thisInstance.Name}.Parent") as string;
-
-            if (thisParentValueIgnoringInnerParents?.Contains(".") == true)
-            {
-                thisParentValueIgnoringInnerParents =
-                    thisParentValueIgnoringInnerParents.Substring(0, thisParentValueIgnoringInnerParents.IndexOf("."));
-            }
-
-            // Need to only consider the parent if it actually exists (also done below)
-            if (container.GetInstance(thisParentValueIgnoringInnerParents) == null)
-            {
-                thisParentValueIgnoringInnerParents = null;
-            }
-
-            foreach (var instance in container.Instances)
-            {
-                var parentVariableName = $"{instance.Name}.Parent";
-                //var instanceParentVariable = defaultState.GetValueOrDefault<string>(parentVariableName);
-                var instanceParentVariable = rfv.GetValue(parentVariableName) as string;
-                if (instanceParentVariable?.Contains(".") == true)
-                {
-                    instanceParentVariable = instanceParentVariable.Substring(0, instanceParentVariable.IndexOf("."));
-                }
-                if (container.GetInstance(instanceParentVariable) == null)
-                {
-                    instanceParentVariable = null;
-                }
-
-                if (thisParentValueIgnoringInnerParents == instanceParentVariable)
-                {
-                    toReturn.Add(instance);
-                }
-            }
-
-            return toReturn;
+            return new InstanceSiblingGroups(container).GetGroupOf(thisInstance.Name).ToList();
         }
         else
         {

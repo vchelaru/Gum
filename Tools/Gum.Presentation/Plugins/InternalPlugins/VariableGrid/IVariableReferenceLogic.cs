@@ -68,6 +68,17 @@ public interface IVariableReferenceLogic
     IDisposable BeginSiblingBatch();
 
     /// <summary>
+    /// After a paste, does what typing the pasted rows in their new place would have done, so the stored values are the
+    /// ones the rows give there. A row whose source does not exist there stays as it is and keeps the pasted value. Call it
+    /// under the paste's undo lock, once the wireframe shows the paste. Does nothing when no row depends on the paste.
+    /// </summary>
+    /// <param name="element">The element pasted into, or the pasted element itself.</param>
+    /// <param name="states">The states that can hold pasted rows.</param>
+    /// <param name="pastedInstances">The pasted instances, whose rows and the rows reading them are applied; null when the
+    /// whole states were pasted.</param>
+    void ApplyPastedReferences(ElementSave element, IEnumerable<StateSave> states, IReadOnlyCollection<InstanceSave>? pastedInstances = null);
+
+    /// <summary>
     /// Re-applies the rows of <paramref name="element"/> that read a Sprite's or NineSlice's texture
     /// (<c>@Texture.Width</c>) once the wireframe shows a new <c>SourceFile</c>. Does nothing, and does
     /// not touch the wireframe, when no row reads a texture.

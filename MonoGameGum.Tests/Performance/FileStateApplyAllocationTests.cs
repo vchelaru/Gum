@@ -13,9 +13,15 @@ namespace MonoGameGum.Tests.Performance;
 public class FileStateApplyAllocationTests : FileThemeInputTestBase
 {
     [Fact]
-    public void ButtonIsEnabledToggle_FileLoadedButton_AllocatesNothing()
+    public void ButtonIsEnabledToggle_FileLoadedButton_AllocatesNothing() =>
+        AssertToggleAllocatesNothing(PlaceAlone<Button>("", "/ButtonStandard"));
+
+    [Fact]
+    public void ButtonIsEnabledToggle_CodeOnlyButton_AllocatesNothing() =>
+        AssertToggleAllocatesNothing(new Button());
+
+    private static void AssertToggleAllocatesNothing(Button button)
     {
-        Button button = PlaceAlone<Button>("", "/ButtonStandard");
         bool enabled = true;
 
         AllocationResult result = AllocationMeasurer.Measure(

@@ -1,5 +1,6 @@
 using Gum;
 using Gum.DataTypes;
+using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.Wireframe;
 using GumRuntime;
@@ -110,5 +111,37 @@ public class FreshLoadReferenceChainTests : BaseTestClass
 
         ComponentSave button = edited.Components.Single(c => c.Name == "Controls/ButtonStandard");
         button.DefaultState!.Variables.Single(v => v.Name == "Background.Red").Value.ShouldBe(HotReloadReferenceChainTests.Old);
+    }
+
+    [Theory]
+    [InlineData(false, 375)]
+    [InlineData(true, 40)]
+    public void ReferenceLineRemovedBeforeFirstBuild_IsNotApplied(bool removeLine, int expected)
+    {
+        HotReloadReferenceChainTests.UseExpressions(true);
+        GumProjectSave project = new GumProjectSave();
+        StandardElementsManager.Self.PopulateProjectWithDefaultStandards(project);
+        ComponentSave component = new ComponentSave { Name = "MyComponent", BaseType = "Container" };
+        StateSave state = new StateSave { Name = "Default", ParentContainer = component };
+        component.States.Add(state);
+        component.Instances.Add(new InstanceSave { Name = "Spr", BaseType = "Sprite", ParentContainer = component });
+        VariableSave textureLeft = new VariableSave { Name = "Spr.TextureLeft", Type = "int", Value = 10, SetsValue = true };
+        state.Variables.Add(textureLeft);
+        VariableListSave<string> references = new VariableListSave<string> { Name = "Spr.VariableReferences", Type = "string" };
+        references.Value.Add("TextureLeft = 375");
+        state.VariableLists.Add(references);
+        project.Components.Add(component);
+        ObjectFinder.Self.GumProjectSave = project;
+        project.ApplyAllVariableReferencesBeforeFirstBuild();
+
+        textureLeft.Value = 40;
+        if (removeLine)
+        {
+            references.Value.Clear();
+            state.VariableLists.Remove(references);
+        }
+        GraphicalUiElement visual = component.ToGraphicalUiElement();
+
+        visual.GetGraphicalUiElementByName("Spr")!.TextureLeft.ShouldBe(expected);
     }
 }

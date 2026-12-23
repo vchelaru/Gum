@@ -407,8 +407,14 @@ public class DragDropManager : IDragDropManager
 
                     _reorderLogic.RefreshInResponseToReorder(firstInstance);
                 }
+                if (firstInstance != null)
+                {
+                    _reorderLogic.PlaceAddedInstance(firstInstance, dropTarget?.Position);
+                }
 
                 _selectedState.SelectedInstances = newInstances;
+                // Only now is the target displayed, which a line reading a laid-out value (Src.AbsoluteWidth) needs.
+                _variableReferenceLogic.ApplyPastedReferences(targetElementSave, targetElementSave.AllStates, newInstances);
             }
         }
         else if(targetObject is BehaviorSave asBehaviorSave)
@@ -450,7 +456,7 @@ public class DragDropManager : IDragDropManager
             // The base, or what locks Parent, decides the parent, so only the order can change here.
             if (IsChildOf(dropTarget.ParentElement, dragDroppedInstance, dropTarget.ParentInstance))
             {
-                ReorderInheritedInstance(dragDroppedInstance, dropTarget.Position);
+                ReorderBesideSibling(dragDroppedInstance, dropTarget.Position);
                 return;
             }
 
@@ -498,6 +504,14 @@ public class DragDropManager : IDragDropManager
             return;
         }
 
+        // The flat list does not decide every order, so the reorder commands' move finds the place or refuses it.
+        bool isPlacedByMove = dropTarget.Position is DropPosition.BeforeSibling or DropPosition.AfterSibling;
+        bool keepsParent = ParentVariableAlreadyMatches(targetElementSave, dragDroppedInstance, parentName);
+        if (isPlacedByMove && keepsParent && !ReorderBesideSibling(dragDroppedInstance, dropTarget.Position))
+        {
+            return;
+        }
+
         // Since the Parent property can only be set in the default state, we will
         // set the Parent variable on that instead of the _selectedState.SelectedStateSave
         StateSave stateToAssignOn = targetElementSave.GetDefaultStateOrThrow();
@@ -518,6 +532,18 @@ public class DragDropManager : IDragDropManager
             LogRefusal($"\"{dragDroppedInstance.Name}\" was not accepted by \"{parentName}\": {response?.Message ?? "a plugin put the old parent back"}");
             _guiCommands.RefreshElementTreeView(targetElementSave);
             _guiCommands.RefreshVariables(force: true);
+            return;
+        }
+
+        if (isPlacedByMove)
+        {
+            if (!keepsParent)
+            {
+                // Refused, it stays in the new parent, where the canvas draws it.
+                ReorderBesideSibling(dragDroppedInstance, dropTarget.Position);
+            }
+            _guiCommands.RefreshElementTreeView(targetElementSave);
+            targetTreeNode?.Expand();
             return;
         }
 
@@ -589,20 +615,10 @@ public class DragDropManager : IDragDropManager
         }
     }
 
-    // Dropping an instance beside itself, or into the parent it already has, changes nothing.
-    private void ReorderInheritedInstance(InstanceSave instance, DropPosition position)
-    {
-        (ReorderPlacement Placement, InstanceSave Anchor)? move = position switch
-        {
-            DropPosition.BeforeSibling before => (ReorderPlacement.Before, before.Sibling),
-            DropPosition.AfterSibling after => (ReorderPlacement.After, after.Sibling),
-            _ => null,
-        };
-        if (move is { } target && target.Anchor != instance)
-        {
-            _reorderLogic.MoveInstance(instance, target.Placement, target.Anchor);
-        }
-    }
+    // Dropping an instance beside itself, or into the parent it already has, changes nothing. False when refused.
+    private bool ReorderBesideSibling(InstanceSave instance, DropPosition position) =>
+        position.GetPlacement() is not { } target || target.Anchor == instance
+            || _reorderLogic.MoveInstance(instance, target.Placement, target.Anchor);
 
     /// <summary>
     /// Whether <paramref name="instance"/> sits under <paramref name="parent"/>, in any of its slots, or at the
@@ -644,16 +660,6 @@ public class DragDropManager : IDragDropManager
                     : element.Instances.IndexOf(dropTarget.ParentInstance) + 1;
             case DropPosition.InsertAt insertAt:
                 return Math.Clamp(insertAt.Index, 0, element.Instances.Count);
-            case DropPosition.BeforeSibling before:
-            {
-                int idx = element.Instances.IndexOf(before.Sibling);
-                return idx < 0 ? element.Instances.Count : idx;
-            }
-            case DropPosition.AfterSibling after:
-            {
-                int idx = element.Instances.IndexOf(after.Sibling);
-                return idx < 0 ? element.Instances.Count : idx + 1;
-            }
             default:
                 return element.Instances.Count;
         }
@@ -950,9 +956,10 @@ public class DragDropManager : IDragDropManager
         _ => null,
     };
 
+    // The order the tree shows, so instances dragged together keep it.
     private static int InstanceSourceIndex(ITreeNode node) =>
-        node.Tag is InstanceSave instance
-            ? instance.ParentContainer?.Instances.IndexOf(instance) ?? int.MinValue
+        node.Tag is InstanceSave { ParentContainer: { } container } instance
+            ? new InstanceSiblingGroups(container).InOrder.ToList().IndexOf(instance)
             : int.MinValue;
 
     private void HandleDroppedFolder(ITreeNode draggedFolderNode, ITreeNode targetNode)

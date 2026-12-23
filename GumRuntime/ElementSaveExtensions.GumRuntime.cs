@@ -930,6 +930,7 @@ namespace GumRuntime
             // This applies the element's references itself, in the order they are written, so the
             // variables it sets on the element do not also trigger live re-evaluation. Variables it
             // sets on its children do (see BeginReferenceLoad).
+            graphicalElement.ForgetPickedReferenceStates();
             graphicalElement.BeginReferenceLoad();
             try
             {
@@ -1286,7 +1287,8 @@ namespace GumRuntime
                         {
                             foreach (string expandedReferenceString in ExpandCompositeReferenceLine(referenceString, channelOwner, variableList.ValueAsIList))
                             {
-                                if (cyclicRows?.Contains(CyclicRowKey(null, expandedReferenceString)) == true)
+                                if (cyclicRows?.Contains(CyclicRowKey(null, expandedReferenceString)) == true
+                                    || IsReplacedByPickedStateLine(graphicalElement, null, expandedReferenceString, stateSave))
                                 {
                                     continue;
                                 }
@@ -1318,7 +1320,8 @@ namespace GumRuntime
                             {
                                 foreach (string expandedReferenceString in ExpandCompositeReferenceLine(referenceString, channelOwner, variableList.ValueAsIList))
                                 {
-                                    if (cyclicRows?.Contains(CyclicRowKey(variableList.SourceObject, expandedReferenceString)) == true)
+                                    if (cyclicRows?.Contains(CyclicRowKey(variableList.SourceObject, expandedReferenceString)) == true
+                                        || IsReplacedByPickedStateLine(graphicalElement, variableList.SourceObject, expandedReferenceString, stateSave))
                                     {
                                         continue;
                                     }
@@ -1329,6 +1332,18 @@ namespace GumRuntime
                     }
                 }
             }
+        }
+
+        // Whether an applied category state has its own line for the variable this default-state line writes (a hot reload
+        // applies the default state's lines again while the state stays applied).
+        private static bool IsReplacedByPickedStateLine(GraphicalUiElement graphicalElement, string? instanceName, string line, StateSave stateSave)
+        {
+            if (!graphicalElement.HasPickedReferenceStates || stateSave != stateSave.ParentContainer?.DefaultState)
+            {
+                return false;
+            }
+            int equalsIndex = line.IndexOf('=');
+            return equalsIndex > 0 && graphicalElement.IsWrittenByPickedState(instanceName, line.Substring(0, equalsIndex).Trim());
         }
 
         // Rows that read each other keep their stored values (#6871); null when the state has no loop.
@@ -2183,7 +2198,7 @@ namespace GumRuntime
         // The type of the variable a reference row writes: what the state says, else the element's root definition.
         private static string? GetLeftSideType(VariableSave? leftVariableOnState, string leftVariableName, InstanceSave? instanceLeft, StateSave stateSave)
         {
-            return leftVariableOnState?.Type ?? GetRootVariableType(leftVariableName, instanceLeft, stateSave);
+            return VariableSave.GetSimpleTypeName(leftVariableOnState?.Type ?? GetRootVariableType(leftVariableName, instanceLeft, stateSave));
         }
 
         private static string? GetCastType(string? leftSideType, string leftVariableName, InstanceSave? instanceLeft, StateSave stateSave) =>
@@ -2304,7 +2319,7 @@ namespace GumRuntime
             {
                 return false;
             }
-            string? sourceType = GetRootVariableType(name, null, stateSave) ?? variable.Type;
+            string? sourceType = VariableSave.GetSimpleTypeName(GetRootVariableType(name, null, stateSave) ?? variable.Type);
             if (sourceType == null)
             {
                 return false;
@@ -3043,7 +3058,20 @@ namespace GumRuntime
         {
             int firstLength = first.Length > 0 && first[first.Length - 1] == '?' ? first.Length - 1 : first.Length;
             int secondLength = second.Length > 0 && second[second.Length - 1] == '?' ? second.Length - 1 : second.Length;
-            return firstLength == secondLength && string.CompareOrdinal(first, 0, second, 0, firstLength) == 0;
+            if (firstLength == secondLength)
+            {
+                return string.CompareOrdinal(first, 0, second, 0, firstLength) == 0;
+            }
+            // An enum can be stored with or without its namespace (Gum.Forms.Controls.Orientation).
+            return firstLength > secondLength
+                ? IsQualifiedForm(first, firstLength, second, secondLength)
+                : IsQualifiedForm(second, secondLength, first, firstLength);
+        }
+
+        private static bool IsQualifiedForm(string qualified, int qualifiedLength, string name, int nameLength)
+        {
+            int start = qualifiedLength - nameLength;
+            return nameLength > 0 && qualified[start - 1] == '.' && string.CompareOrdinal(qualified, start, name, 0, nameLength) == 0;
         }
 
         private static string StripNullable(string type) => type.TrimEnd('?');
@@ -3244,7 +3272,7 @@ namespace GumRuntime
             if (element == null)
             {
                 string? authoredType = new RecursiveVariableFinder(owner).GetVariable(variableName)?.Type;
-                return string.IsNullOrEmpty(authoredType) ? null : authoredType;
+                return string.IsNullOrEmpty(authoredType) ? null : VariableSave.GetSimpleTypeName(authoredType);
             }
 
             Dictionary<string, string?> cache = SourceTypesByElement.GetOrCreateValue(element);
@@ -3261,10 +3289,7 @@ namespace GumRuntime
             {
                 type = new RecursiveVariableFinder(owner).GetVariable(variableName)?.Type;
             }
-            if (string.IsNullOrEmpty(type))
-            {
-                type = null;
-            }
+            type = string.IsNullOrEmpty(type) ? null : VariableSave.GetSimpleTypeName(type);
             lock (cache)
             {
                 cache[variableName] = type;

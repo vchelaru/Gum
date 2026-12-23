@@ -166,7 +166,7 @@ public partial class GraphicalUiElement
         {
             if (mContainedObjectAsIpso is IText text)
             {
-                smallEdge = positionValue - ((IPositionedSizedObject)this).Height + text.DescenderHeight * text.FontScale;
+                smallEdge = positionValue - ((IPositionedSizedObject)this).Height + GetScaledDescender(text);
             }
             else
             {

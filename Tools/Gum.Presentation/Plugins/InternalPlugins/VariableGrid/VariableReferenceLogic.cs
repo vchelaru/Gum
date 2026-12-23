@@ -384,6 +384,46 @@ public class VariableReferenceLogic : IVariableReferenceLogic
     }
 
     /// <inheritdoc/>
+    public void ApplyPastedReferences(ElementSave element, IEnumerable<StateSave> states, IReadOnlyCollection<InstanceSave>? pastedInstances = null)
+    {
+        bool didApply = false;
+        foreach (StateSave state in states.ToList())
+        {
+            VariableReferenceGraph graph = VariableReferenceGraph.GetForState(element, state);
+            List<ReferenceRow> rows = graph.OrderedRows.Concat(graph.CyclicRows)
+                .Where(row => pastedInstances == null || pastedInstances.Any(pasted => row.SourceObject == pasted.Name ||
+                    row.Reads.Any(read => read.StartsWith(pasted.Name + ".", StringComparison.Ordinal))))
+                .ToList();
+            if (rows.Count == 0)
+            {
+                continue;
+            }
+
+            if (!didApply)
+            {
+                // A pasted row can also write into the elements with an instance of this one.
+                _undoManager?.Value.IncludeDependentElements(ObjectFinder.Self.GetElementsReferencing(element));
+                didApply = true;
+            }
+
+            List<EditedMember> edits = rows.Select(row => row.SourceObject).Distinct()
+                .Select(owner => new EditedMember(
+                    string.IsNullOrEmpty(owner) ? null : element.GetInstance(owner),
+                    "VariableReferences",
+                    string.IsNullOrEmpty(owner) ? "VariableReferences" : owner + ".VariableReferences",
+                    // A pasted instance had no rows here before.
+                    OldReferenceRows: pastedInstances?.Any(pasted => pasted.Name == owner) == true ? Array.Empty<string>() : null))
+                .ToList();
+            RunStateWideReaction(element, state, VariableReferenceCascade.SnapshotValues(state), edits, trySave: true, isFullCommit: true);
+        }
+
+        if (didApply)
+        {
+            _wireframeObjectManager.RefreshAll(forceLayout: true);
+        }
+    }
+
+    /// <inheritdoc/>
     public void ReapplyTextureDependentReferences(ElementSave element)
     {
         List<StateSave> states = SiblingDependentReferences.FindStatesWithRow(element, TextureDependentName).ToList();
@@ -477,9 +517,10 @@ public class VariableReferenceLogic : IVariableReferenceLogic
 
             // As a typed edit does, derive again what the behaviors' tool-only references write from the
             // restored Forms values. The snapshot may hold what a reload from disk has since replaced (#6907).
+            // A value the snapshot does not store and the element inherits stays unstored, as it was in the file.
             if (derivesBehaviorValues)
             {
-                BehaviorToolOnlyReferencesApplier.Apply(element, state);
+                BehaviorToolOnlyReferencesApplier.Apply(element, state, skipsInherited: true);
             }
         }
 
@@ -638,7 +679,7 @@ public class VariableReferenceLogic : IVariableReferenceLogic
 
             Dictionary<string, object?> before = VariableReferenceCascade.SnapshotValues(state);
             RemoveStaleValues(element, state, staleNames);
-            BehaviorToolOnlyReferencesApplier.Apply(element, state);
+            BehaviorToolOnlyReferencesApplier.Apply(element, state, skipsInherited: true);
 
             int countBefore = changes.Count;
             foreach (VariableSave variable in state.Variables)

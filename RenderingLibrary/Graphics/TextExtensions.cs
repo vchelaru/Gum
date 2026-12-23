@@ -64,9 +64,9 @@ public static class TextExtensions
             textInstance.MeasureDrawnString(lineText, startOfLine, HorizontalMeasurementStyle.TrimRight));
 
         return mode == TextHitMode.NearestCaretPosition
-            ? TextHitTesting.GetIndexInWrappedLines(textInstance.WrappedText, xOffset, yOffset, formsText.GetDrawnLineTop, getLineXOffset,
+            ? TextHitTesting.GetIndexInWrappedLines(textInstance.WrappedText, xOffset, yOffset, formsText.GetDrawnLineTopReader(), getLineXOffset,
                 (cursorOffset, startOfLine, lineText) => TextHitTesting.GetIndexInLine(lineText, cursorOffset, GetAdvances(textInstance, startOfLine)))
-            : TextHitTesting.GetCharacterInWrappedLines(textInstance.WrappedText, xOffset, yOffset, formsText.GetDrawnLineTop, getLineXOffset,
+            : TextHitTesting.GetCharacterInWrappedLines(textInstance.WrappedText, xOffset, yOffset, formsText.GetDrawnLineTopReader(), getLineXOffset,
                 (cursorOffset, startOfLine, lineText) => TextHitTesting.GetCharacterInLine(lineText, cursorOffset, GetAdvances(textInstance, startOfLine)),
                 textInstance.MaxLettersToShow, textInstance.LastLineEllipsisStart);
     }

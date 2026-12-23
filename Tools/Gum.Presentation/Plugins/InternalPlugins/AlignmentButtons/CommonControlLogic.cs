@@ -19,11 +19,13 @@ public class CommonControlLogic
     private readonly IGuiCommands _guiCommands;
     private readonly IFileCommands _fileCommands;
     private readonly ISetVariableLogic _setVariableLogic;
+    private readonly IPluginManager _pluginManager;
     private readonly Dictionary<string, List<string>> _logged;
 
     public CommonControlLogic(ISelectedState selectedState, IWireframeCommands wireframeCommands,
-        IGuiCommands guiCommands, IFileCommands fileCommands, ISetVariableLogic setVariableLogic)
+        IGuiCommands guiCommands, IFileCommands fileCommands, ISetVariableLogic setVariableLogic, IPluginManager pluginManager)
     {
+        _pluginManager = pluginManager;
         _selectedState = selectedState;
         _wireframeCommands = wireframeCommands;
         _guiCommands = guiCommands;
@@ -162,7 +164,10 @@ public class CommonControlLogic
         // Each write asks for its own element's save.
         using IDisposable saveBatch = _fileCommands.BeginAutoSaveBatch();
         _logged.Clear();
-        setValues();
+        using (_pluginManager.BeginVariableSetBatch())
+        {
+            setValues();
+        }
         foreach ((string target, List<string> written) in _logged)
         {
             ToolLog.Write("edit.align", detail: written.Count == 0 ? target : $"{target}: {string.Join(", ", written)}");

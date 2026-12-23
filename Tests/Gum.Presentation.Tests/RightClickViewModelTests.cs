@@ -306,55 +306,40 @@ public class RightClickViewModelTests : BaseTestClass
         _addInstanceLogic.Verify(x => x.AddInstanceAtDestination(text, null), Times.Once);
     }
 
-    [Fact]
-    public void GetEffectiveParentNameFor_ShouldReturnNull_WhenNoParentVariable()
+    // Label is in Box only by the base's Parent, and Slotted is in a part of Box.
+    [Theory]
+    [InlineData("Label", "Slotted Own")]
+    [InlineData("Tail", "Box")]
+    public void GetMenuItems_InADerivedComponent_ListsTheSiblingsTheTreeShows_InItsOrder(string selected, string expected)
     {
-        var element = CreateElementWithInstances("InstanceA");
-        var instance = element.Instances[0];
+        ComponentSave holder = CreateElementWithInstances("Part");
+        holder.Name = "Holder";
+        ComponentSave baseComponent = CreateElementWithInstances("Box", "Label", "Slotted", "Tail");
+        baseComponent.Name = "Page";
+        baseComponent.GetInstance("Box")!.BaseType = "Holder";
+        baseComponent.States[0].SetValue("Label.Parent", "Box", "string");
+        baseComponent.States[0].SetValue("Slotted.Parent", "Box.Part", "string");
+        ComponentSave derived = CreateElementWithInstances("Own", "Box", "Label", "Slotted", "Tail");
+        derived.Name = "PageDerived";
+        derived.BaseType = "Page";
+        derived.GetInstance("Box")!.BaseType = "Holder";
+        derived.States[0].SetValue("Own.Parent", "Box", "string");
+        ObjectFinder.Self.GumProjectSave = new GumProjectSave();
+        ObjectFinder.Self.GumProjectSave.Components.Add(holder);
+        ObjectFinder.Self.GumProjectSave.Components.Add(baseComponent);
+        ObjectFinder.Self.GumProjectSave.Components.Add(derived);
+        _selectedState.Setup(x => x.SelectedInstance).Returns(derived.GetInstance(selected));
+        _selectedState.Setup(x => x.SelectedElement).Returns(derived);
 
-        var result = RightClickViewModel.GetEffectiveParentNameFor(instance, element);
+        List<ContextMenuItemViewModel> siblings = _sut.GetMenuItems().Single(item => item.Text == "Move In Front Of").Children;
 
-        result.ShouldBeNull();
-    }
-
-    [Fact]
-    public void GetEffectiveParentNameFor_ShouldReturnNull_WhenParentInstanceDoesNotExist()
-    {
-        var element = CreateElementWithInstances("InstanceA");
-        element.States[0].Variables.Add(new VariableSave
-        {
-            Name = "InstanceA.Parent",
-            Value = "NonExistentParent"
-        });
-
-        var instance = element.Instances[0];
-
-        var result = RightClickViewModel.GetEffectiveParentNameFor(instance, element);
-
-        result.ShouldBeNull();
-    }
-
-    [Fact]
-    public void GetEffectiveParentNameFor_ShouldReturnParentName_WhenParentInstanceExists()
-    {
-        var element = CreateElementWithInstances("InstanceA", "ParentInstance");
-        element.States[0].Variables.Add(new VariableSave
-        {
-            Name = "InstanceA.Parent",
-            Value = "ParentInstance"
-        });
-
-        var instance = element.Instances[0];
-
-        var result = RightClickViewModel.GetEffectiveParentNameFor(instance, element);
-
-        result.ShouldBe("ParentInstance");
+        string.Join(" ", siblings.Select(item => item.Text)).ShouldBe(expected);
     }
 
     private static ComponentSave CreateElementWithInstances(params string[] instanceNames)
     {
         var element = new ComponentSave();
-        element.States.Add(new StateSave());
+        element.States.Add(new StateSave { ParentContainer = element });
 
         foreach (var name in instanceNames)
         {

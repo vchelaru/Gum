@@ -20,6 +20,7 @@ internal sealed class ReorderEditOperations
     private readonly ICategoryVariablePropagator _propagator;
     private readonly IElementNameValidator _nameValidator;
     private readonly IInheritedOrderNotes _inheritedOrderNotes;
+    private readonly IInstanceMover _instanceMover;
     private readonly List<string> _notes;
 
     public ReorderEditOperations(
@@ -33,6 +34,7 @@ internal sealed class ReorderEditOperations
         _propagator = propagator;
         _nameValidator = nameValidator;
         _inheritedOrderNotes = new InheritedOrderNotes();
+        _instanceMover = new InstanceMover();
         _notes = new List<string>();
     }
 
@@ -77,7 +79,10 @@ internal sealed class ReorderEditOperations
         }
 
         InstanceSave[] orderBefore = element.Instances.ToArray();
-        ListMover.Move(element.Instances, instance, placement, anchor);
+        if (_instanceMover.Move(instance, placement, anchor) is { } refusal)
+        {
+            throw new EditException(refusal);
+        }
         _notes.AddRange(_inheritedOrderNotes.SyncAndDescribe(
             instance, orderBefore, () => _inheritanceSync.ReorderInstance(instance)));
     }

@@ -114,9 +114,12 @@ public class MainErrorsPlugin : CorePriorityPlugin
         this.InstanceDelete += HandleInstanceDelete;
         this.VariableSet += HandleVariableSet;
         this.VariableSetThroughReference += HandleVariableSetThroughReference;
-        this.VariableSetBatchCompleted += UpdateErrorsForElement;
+        this.VariableSetBatchCompleted += CheckChangedElement;
         this.VariableRemovedFromCategory += HandleVariableRemovedFromCategory;
         this.BehaviorReferencesChanged += HandleBehaviorReferencesChanged;
+        // A line can name the deleted state or category.
+        this.StateDelete += _ => UpdateErrorsForElement(_selectedState.SelectedElement);
+        this.CategoryDelete += _ => UpdateErrorsForElement(_selectedState.SelectedElement);
         // An undo restores variables without a VariableSet for the selected element, so the rows
         // an edit added (a missing file) would stay until some other refresh.
         this.AfterUndo += HandleAfterUndo;
@@ -248,12 +251,21 @@ public class MainErrorsPlugin : CorePriorityPlugin
 
         if (element == null || element == _selectedState.SelectedElement)
         {
-            // The batch's element was recorded by its VariableSet calls, so the check runs once when it completes.
-            if (IsVariableSetBatchOpen && element != null)
+            // The check runs once when the batch completes.
+            if (IsVariableSetBatchOpen)
             {
                 return;
             }
+        }
 
+        CheckChangedElement(element);
+    }
+
+    // The tab lists the selected element's errors; another element is checked once, later.
+    private void CheckChangedElement(ElementSave? element)
+    {
+        if (element == null || element == _selectedState.SelectedElement)
+        {
             UpdateErrorsForElement(element);
             return;
         }

@@ -1,3 +1,4 @@
+using System;
 using RenderingLibrary.Graphics;
 using Shouldly;
 using System.Collections.Generic;
@@ -185,5 +186,58 @@ public class StyledSubstringSplitterTests
 
         second.ShouldBeSameAs(first);
         second[1].Variables[0].Value.ShouldBe("Blue");
+    }
+
+    // Measuring reads the runs in place and drawing cuts them into strings; both must see the same runs (#9640).
+    [Fact]
+    public void ReadRuns_ReturnsTheRunsOfGetStyledSubstrings()
+    {
+        string[] names = { "Color", "Color", "Red", "FontScale", "Custom" };
+        int cases = SweepScale.Cases(5000);
+        for (int seed = 0; seed < cases; seed++)
+        {
+            Random random = new Random(seed);
+            const string text = "abcdefghijklmnopqrstuvwxyz";
+            List<InlineVariable> variables = new List<InlineVariable>();
+            int variableCount = random.Next(0, 7);
+            for (int i = 0; i < variableCount; i++)
+            {
+                int start = random.Next(0, text.Length);
+                variables.Add(new InlineVariable
+                {
+                    VariableName = names[random.Next(names.Length)],
+                    Value = i,
+                    StartIndex = start,
+                    CharacterCount = random.Next(0, text.Length - start + 1)
+                });
+            }
+            int lineStart = random.Next(0, text.Length);
+            string line = text.Substring(lineStart, random.Next(0, text.Length - lineStart + 1));
+            StyledSubstringSplitter sut = new StyledSubstringSplitter();
+            if (line.Length > 3 && random.Next(2) == 0)
+            {
+                int kept = random.Next(0, line.Length - 3);
+                sut.SetLastLineEllipsis(lineStart + kept, lineStart + System.Math.Max(0, kept - 1));
+            }
+
+            AssertSameRuns(sut.GetStyledSubstrings(lineStart, line, variables),
+                sut.ReadRuns(lineStart, line.AsSpan(), variables, isDrawnLine: false), seed);
+            AssertSameRuns(sut.GetStyledSubstrings(0, lineStart, line, variables),
+                sut.ReadRuns(lineStart, line.AsSpan(), variables, isDrawnLine: true), seed);
+        }
+    }
+
+    private static void AssertSameRuns(List<StyledSubstring> expected, StyledRunReader reader, int seed)
+    {
+        int index = 0;
+        while (reader.MoveNext())
+        {
+            index.ShouldBeLessThan(expected.Count, $"seed {seed}");
+            reader.Run.ToString().ShouldBe(expected[index].Substring, $"seed {seed}");
+            reader.Variables.ShouldBe(expected[index].Variables, $"seed {seed}");
+            reader.IsLastRun.ShouldBe(index == expected.Count - 1, $"seed {seed}");
+            index++;
+        }
+        index.ShouldBe(expected.Count, $"seed {seed}");
     }
 }

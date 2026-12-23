@@ -29,8 +29,8 @@ public class LineGridRuntime: SkiaShapeRuntime
     /// </summary>
     public new SKColor Color
     {
-        get => ContainedLineGrid.Color;
-        set => ContainedLineGrid.Color = value;
+        get => SolidColor;
+        set => SolidColor = value;
     }
 
     public void LineGridCell(double pX, double pY, out int colX, out int colY)

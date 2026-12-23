@@ -748,19 +748,20 @@ public partial class CustomSetPropertyOnRenderable
                 // the solid ones and win — the accepted lossy case (UseGradient = false with an
                 // explicitly-different Color1) is pinned by ArcRuntimeTests. PreRender then mirrors
                 // the primary into the renderable's gradient-start channels for the gradient pass.
-                case nameof(RenderableShapeBase.Red1):
+                // An ArcRuntime maps them itself, in TrySetPropertyOnRuntime below.
+                case nameof(RenderableShapeBase.Red1) when graphicalUiElement is not ArcRuntime:
                     asArc.Red = (int)value;
                     handled = true;
                     break;
-                case nameof(RenderableShapeBase.Green1):
+                case nameof(RenderableShapeBase.Green1) when graphicalUiElement is not ArcRuntime:
                     asArc.Green = (int)value;
                     handled = true;
                     break;
-                case nameof(RenderableShapeBase.Blue1):
+                case nameof(RenderableShapeBase.Blue1) when graphicalUiElement is not ArcRuntime:
                     asArc.Blue = (int)value;
                     handled = true;
                     break;
-                case nameof(RenderableShapeBase.Alpha1):
+                case nameof(RenderableShapeBase.Alpha1) when graphicalUiElement is not ArcRuntime:
                     asArc.Alpha = (int)value;
                     handled = true;
                     break;
@@ -1455,12 +1456,19 @@ public partial class CustomSetPropertyOnRenderable
                 handled = TrySetPropertyOnPolygon(asPolygon, graphicalUiElement, propertyName, value);
             }
         }
+#if SKIA
+        else if (containedObjectAsIpso is LineGrid)
+        {
+            // Through the runtime, as for the other shapes: it holds the colors and stroke.
+            handled = TrySetPropertyOnRuntime(graphicalUiElement, propertyName, value);
+        }
+#endif
         if (!handled)
         {
             handled = TrySetRenderableOnlyProperty(containedObjectAsIpso, graphicalUiElement, propertyName, value);
         }
         // RenderableShapeBase derivatives with no dedicated branch above (SolidRectangle,
-        // LineRectangle, LineGrid, etc.) fall through to the reflection helper below. Core
+        // LineRectangle, etc.) fall through to the reflection helper below. Core
         // SetPropertyThroughReflection now converts enum -> Nullable<enum> (issue #2924), so the
         // #2923 catch-all that routed them through TrySetPropertiesOnRenderableBase purely to
         // handle Blend? is no longer needed.
@@ -1878,15 +1886,14 @@ public partial class CustomSetPropertyOnRenderable
                     }
                     image = SourceFileLoading.Load<SKBitmap>(asString, graphicalUiElement, nameof(Sprite));
                 }
-                // Through the runtime when there is one, so its Texture setter re-runs
-                // PercentageOfSourceFile layout.
+                // Through the runtime when there is one. Either way a size read from the texture is laid out again.
                 if (spriteRuntime != null)
                 {
                     spriteRuntime.Texture = image;
                 }
                 else
                 {
-                    asSprite.Texture = image;
+                    graphicalUiElement.ChangeRenderableAndUpdateLayout((asSprite, image), static state => state.asSprite.Texture = state.image);
                 }
                 return true;
             // Through the runtime when there is one, so its PropertyChanged fires; else (a Forms-behavior root, which
@@ -2253,12 +2260,22 @@ public partial class CustomSetPropertyOnRenderable
             // Issue #3706/ADR 0010: had no dispatch arm at all. Worked by accident via the
             // reflection fallback (SkiaGum.Renderables.Text.LineHeightMultiplier is `float`, an
             // exact type match), so this is a consistency/perf fix, not a behavior change.
-            if (gueAsTextRuntime != null) { gueAsTextRuntime.LineHeightMultiplier = (float)value; } else { text.LineHeightMultiplier = (float)value; }
+            if (gueAsTextRuntime != null) { gueAsTextRuntime.LineHeightMultiplier = (float)value; }
+            else if (text.LineHeightMultiplier != (float)value)
+            {
+                text.LineHeightMultiplier = (float)value;
+                gue.UpdateLayout();
+            }
             handled = true;
         }
         else if (propertyName == nameof(gueAsTextRuntime.LetterSpacing))
         {
-            if (gueAsTextRuntime != null) { gueAsTextRuntime.LetterSpacing = (float)value; } else { text.LetterSpacing = (float)value; }
+            if (gueAsTextRuntime != null) { gueAsTextRuntime.LetterSpacing = (float)value; }
+            else if (text.LetterSpacing != (float)value)
+            {
+                text.LetterSpacing = (float)value;
+                gue.UpdateLayout();
+            }
             handled = true;
         }
         else if (propertyName == nameof(gueAsTextRuntime.MaxNumberOfLines))
@@ -2266,7 +2283,12 @@ public partial class CustomSetPropertyOnRenderable
             // Issue #3706/ADR 0010: same as LineHeightMultiplier above -- worked by accident via
             // the reflection fallback (SkiaGum.Renderables.Text.MaxNumberOfLines is `int?`, an
             // exact type match).
-            if (gueAsTextRuntime != null) { gueAsTextRuntime.MaxNumberOfLines = (int?)value; } else { text.MaxNumberOfLines = (int?)value; }
+            if (gueAsTextRuntime != null) { gueAsTextRuntime.MaxNumberOfLines = (int?)value; }
+            else if (text.MaxNumberOfLines != (int?)value)
+            {
+                text.MaxNumberOfLines = (int?)value;
+                gue.UpdateLayout();
+            }
             handled = true;
         }
 

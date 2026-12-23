@@ -15,8 +15,10 @@ public class AnimationRuntime
     public string? Name { get; set; }
     public bool Loops { get; set; }
 
-    Dictionary<string, List<KeyframeRuntime>> _tracks = new();
+    private KeyframeTracks? _tracks;
 
+    // How many keyframes the tracks hold, for tests: it must not grow while the animation plays (#9638).
+    internal int TrackedKeyframeCount => _tracks?.ByCategory.Values.Sum(track => track.Count) ?? 0;
 
     public float Length
     {
@@ -48,118 +50,80 @@ public class AnimationRuntime
 
     public void RefreshCumulativeStates(ElementSave element, bool useDefaultAsStarting = true)
     {
-        RefreshCumulativeStatesForStateKeyframes(GetCategoriesInChain(element), useDefaultAsStarting);
-
-        foreach (var subAnimation in this.Keyframes)
-        {
-            string? name = subAnimation.AnimationName;
-            if (string.IsNullOrEmpty(name))
-            {
-                continue;
-            }
-
-            InstanceSave? instance = null;
-
-            if (name.Contains('.'))
-            {
-                int indexOfDot = name.IndexOf('.');
-
-                string instanceName = name.Substring(0, indexOfDot);
-
-                instance = element.Instances.FirstOrDefault(item => item.Name == instanceName);
-            }
-            if (instance == null)
-            {
-                // Null check in case the referenced instance was removed
-                subAnimation.SubAnimation?.RefreshCumulativeStates(element, false);
-            }
-            else
-            {
-                var instanceElement = Gum.Managers.ObjectFinder.Self.GetElementSave(instance);
-                if (instanceElement != null)
-                {
-                    // Null when the instance's animation was removed after this reference was made.
-                    subAnimation.SubAnimation?.RefreshCumulativeStates(instanceElement, false);
-                }
-            }
-        }
+        RebuildTracks();
     }
 
     public void RefreshCumulativeStates(GraphicalUiElement element, bool useDefaultAsStarting = true)
     {
-        RefreshCumulativeStatesForStateKeyframes(element.Categories.Values, useDefaultAsStarting);
+        RebuildTracks();
+    }
 
-        foreach (var subAnimation in this.Keyframes)
+    private void RebuildTracks()
+    {
+        _tracks = new KeyframeTracks(Keyframes);
+
+        foreach (KeyframeRuntime keyframe in Keyframes)
         {
-            string? name = subAnimation.AnimationName;
-            if (string.IsNullOrEmpty(name))
-            {
-                continue;
-            }
-
-            GraphicalUiElement? instance = null;
-
-            if (name.Contains('.'))
-            {
-                int indexOfDot = name.IndexOf('.');
-
-                string instanceName = name.Substring(0, indexOfDot);
-
-                instance = element.FindByName(instanceName);
-            }
-            if (instance == null)
-            {
-                // Null check in case the referenced instance was removed
-                subAnimation.SubAnimation?.RefreshCumulativeStates(element, false);
-            }
-            else
-            {
-                subAnimation.SubAnimation?.RefreshCumulativeStates(instance, false);
-            }
+            keyframe.SubAnimation?.RebuildTracks();
         }
     }
 
-
-    private void RefreshCumulativeStatesForStateKeyframes(IEnumerable<StateSaveCategory> categories, bool useDefaultAsStarting)
+    // The tracks of the keyframes as they are now, rebuilt when they changed since the last tick.
+    private KeyframeTracks GetCurrentTracks()
     {
-        // This allocates a bit for simplicity and debugging. If it's a problem, can do some work to reuse (ThreadLocal<T>?)
-        Dictionary<string, HashSet<string>> categoryVariableAssignments = new ();
-
-        HashSet<string> allVariables = new();
-
-        foreach (var keframeRuntime in this.Keyframes)
+        KeyframeTracks? tracks = _tracks;
+        if (tracks == null || !tracks.AreFor(Keyframes))
         {
-            string? keyframeStateName = keframeRuntime.StateName;
-            // This is going to be the case almost all the time:
-            if(keyframeStateName?.Contains("/") == true)
+            tracks = new KeyframeTracks(Keyframes);
+            _tracks = tracks;
+        }
+        return tracks;
+    }
+
+    // The state keyframes grouped by category. Which track a keyframe is in depends only on its StateName, so the
+    // same tracks serve every element the animation plays on; the states are looked up by name on each tick.
+    private sealed class KeyframeTracks
+    {
+        private readonly List<(KeyframeRuntime Keyframe, string? StateName)> _source;
+
+        public Dictionary<string, List<KeyframeRuntime>> ByCategory { get; }
+
+        public KeyframeTracks(List<KeyframeRuntime> keyframes)
+        {
+            _source = new List<(KeyframeRuntime Keyframe, string? StateName)>(keyframes.Count);
+            ByCategory = new Dictionary<string, List<KeyframeRuntime>>();
+
+            foreach (KeyframeRuntime keyframe in keyframes)
             {
-                var names = keyframeStateName.Split('/');
+                _source.Add((keyframe, keyframe.StateName));
 
-                string categoryName = names[0];
-                string stateName = names[1];
-
-                if (!categoryVariableAssignments.ContainsKey(categoryName))
+                if (keyframe.StateName != null && TrySplitCategorizedName(keyframe.StateName, out string category, out _))
                 {
-                    categoryVariableAssignments[categoryName] = new HashSet<string>();
-                }
-                var state = categories
-                    .FirstOrDefault(item => item.Name == categoryName)
-                    ?.States.FirstOrDefault(item => item.Name == stateName);
-                if(state != null)
-                {
-                    foreach(var variable in state.Variables)
+                    if (!ByCategory.TryGetValue(category, out List<KeyframeRuntime>? track))
                     {
-                        categoryVariableAssignments[categoryName].Add(variable.Name);
-                        allVariables.Add(variable.Name);
+                        track = new List<KeyframeRuntime>();
+                        ByCategory[category] = track;
                     }
+                    track.Add(keyframe);
                 }
-
-                if (!_tracks.ContainsKey(categoryName))
-                {
-                    _tracks[categoryName] = new List<KeyframeRuntime>();
-                }
-                _tracks[categoryName].Add(keframeRuntime);
             }
+        }
+
+        // False once a keyframe was added, removed, reordered or given another state since the tracks were built.
+        public bool AreFor(List<KeyframeRuntime> keyframes)
+        {
+            if (keyframes.Count != _source.Count)
+            {
+                return false;
+            }
+            for (int i = 0; i < _source.Count; i++)
+            {
+                if (_source[i].Keyframe != keyframes[i] || _source[i].StateName != keyframes[i].StateName)
+                {
+                    return false;
+                }
+            }
+            return true;
         }
     }
 
@@ -197,19 +161,6 @@ public class AnimationRuntime
             return null;
         }
     }
-
-    // The categories of the element and then each base, so the first with a name is the nearest element's.
-    static IEnumerable<StateSaveCategory> GetCategoriesInChain(ElementSave element)
-    {
-        for (ElementSave? current = element; current != null; current = Gum.Managers.ObjectFinder.Self.GetBaseElement(current))
-        {
-            foreach (StateSaveCategory category in current.Categories)
-            {
-                yield return category;
-            }
-        }
-    }
-
 
     static StateSave? GetStateFromCategorizedName(string? categorizedName, GraphicalUiElement graphicalUiElement)
     {
@@ -334,19 +285,7 @@ public class AnimationRuntime
             ?? (defaultIfNull ? element?.DefaultState?.Clone() : null)
             ?? new StateSave();
 
-        if(_tracks.Count == 0)
-        {
-            if (element != null)
-            {
-                RefreshCumulativeStates(element);
-            }
-            else if(graphicalUiElement != null)
-            {
-                RefreshCumulativeStates(graphicalUiElement);
-            }
-        }
-
-        foreach (var track in _tracks)
+        foreach (KeyValuePair<string, List<KeyframeRuntime>> track in GetCurrentTracks().ByCategory)
         {
             StateSave? stateForTrack = null;
             // Plain loops rather than LINQ LastOrDefault/FirstOrDefault: this runs every frame for
@@ -448,101 +387,69 @@ public class AnimationRuntime
         // Iterate the keyframe list directly and guard inline rather than using a LINQ Where: this
         // runs every frame per playing animation, and the capturing lambda would allocate a closure,
         // delegate, and iterator even when no keyframe carries a sub-animation (issue #1934).
-        if(element != null)
+        foreach (KeyframeRuntime keyframe in this.Keyframes)
         {
-            foreach (var keyframe in this.Keyframes)
+            AnimationRuntime? subAnimation = keyframe.SubAnimation;
+            if (subAnimation == null || keyframe.Time > animationTime)
             {
-                if (keyframe.SubAnimation == null || keyframe.Time > animationTime)
+                continue;
+            }
+
+            ElementSave? subAnimationElement = element;
+            GraphicalUiElement? subAnimationGue = graphicalUiElement;
+            string? instanceName = null;
+
+            int indexOfDot = keyframe.AnimationName?.IndexOf('.') ?? -1;
+            if (indexOfDot >= 0)
+            {
+                instanceName = keyframe.AnimationName!.Substring(0, indexOfDot);
+
+                if (element != null)
                 {
-                    continue;
-                }
-
-                ElementSave? subAnimationElement = element;
-
-                string? instanceName = null;
-                string? animationName = keyframe.AnimationName;
-
-                if (animationName?.Contains('.') == true)
-                {
-                    instanceName = animationName.Substring(0, animationName.IndexOf('.'));
-
-                    InstanceSave? instance = element.Instances.FirstOrDefault(item => item.Name == instanceName);
-
+                    InstanceSave? instance = element.GetInstance(instanceName);
                     if (instance != null)
                     {
                         subAnimationElement = Gum.Managers.ObjectFinder.Self.GetElementSave(instance);
                     }
                 }
-
-                if (subAnimationElement == null)
+                else
                 {
-                    // The instance's type is missing, so its animation's states can't be found.
-                    continue;
-                }
-
-                var relativeTime = animationTime - keyframe.Time;
-
-                var stateFromAnimation = keyframe.SubAnimation.GetStateToSet(relativeTime, subAnimationElement, false);
-
-                if (stateFromAnimation != null)
-                {
-                    if (subAnimationElement != element)
-                    {
-                        foreach (var variable in stateFromAnimation.Variables)
-                        {
-                            variable.Name = instanceName + "." + variable.Name;
-                        }
-                    }
-
-                    MergeInto(stateToSet, stateFromAnimation, 1, scratch?.Result);
+                    subAnimationGue = graphicalUiElement?.FindByName(instanceName) ?? graphicalUiElement;
                 }
             }
-        }
-        else if(graphicalUiElement != null)
-        {
-            foreach (var keyframe in this.Keyframes)
+
+            if (subAnimationElement == null && subAnimationGue == null)
             {
-                if (keyframe.SubAnimation == null || keyframe.Time > animationTime)
+                // The instance's type is missing, so its animation's states can't be found.
+                continue;
+            }
+
+            // The sub-animation's state is merged into this one before anything else can tick it, so it is
+            // built in the states the sub-animation kept from its last tick.
+            TickScratch? subScratch = scratch == null ? null : subAnimation.TakeScratch();
+            try
+            {
+                StateSave stateFromAnimation = subAnimation.BuildStateToSet(
+                    animationTime - keyframe.Time, subAnimationElement, subAnimationGue, null, false, subScratch);
+
+                if (subAnimationElement != element || subAnimationGue != graphicalUiElement)
                 {
-                    continue;
-                }
-
-                var subAnimationGue = graphicalUiElement;
-
-                string? instanceName = null;
-                string? animationName = keyframe.AnimationName;
-
-                if (animationName?.Contains('.') == true)
-                {
-                    instanceName = animationName.Substring(0, animationName.IndexOf('.'));
-
-                    var instance = graphicalUiElement.FindByName(instanceName);
-
-                    if (instance != null)
+                    foreach (VariableSave variable in stateFromAnimation.Variables)
                     {
-                        subAnimationGue = instance;
+                        variable.Name = instanceName + "." + variable.Name;
                     }
                 }
 
-                var relativeTime = animationTime - keyframe.Time;
-
-                var stateFromAnimation = keyframe.SubAnimation.GetStateToSet(relativeTime, subAnimationGue, false);
-
-                if (stateFromAnimation != null)
+                MergeInto(stateToSet, stateFromAnimation, 1, scratch?.Result);
+            }
+            finally
+            {
+                if (subScratch != null)
                 {
-                    if (subAnimationGue != graphicalUiElement)
-                    {
-                        foreach (var variable in stateFromAnimation.Variables)
-                        {
-                            variable.Name = instanceName + "." + variable.Name;
-                        }
-                    }
-
-                    MergeInto(stateToSet, stateFromAnimation, 1, scratch?.Result);
+                    subAnimation._scratch = subScratch;
                 }
             }
         }
-
     }
 
     // LastOrDefault(item => item.Time <= animationTime) without the closure allocation.
@@ -610,12 +517,13 @@ public class AnimationRuntime
         // (#7873). The scratch is taken out of the field while in use: a tick of this animation that starts
         // while ApplyState runs (another element, or the same one from a handler) finds the field empty and
         // builds its own, so neither can overwrite the state the other is applying.
-        TickScratch scratch = Interlocked.Exchange(ref _scratch, null) ?? new TickScratch();
+        TickScratch scratch = TakeScratch();
         try
         {
             StateSave state = graphicalUiElement.ElementSave != null
                 ? BuildStateToSet(secondsFromBeginning, graphicalUiElement.ElementSave, null, graphicalUiElement, shouldFirstKeyframeBeDefaultState, scratch)
                 : BuildStateToSet(secondsFromBeginning, null, graphicalUiElement, null, shouldFirstKeyframeBeDefaultState, scratch);
+            EndAppliedStateLines(secondsFromBeginning, graphicalUiElement, state, graphicalUiElement);
             graphicalUiElement.ApplyState(state);
         }
         finally
@@ -624,7 +532,51 @@ public class AnimationRuntime
         }
     }
 
+    // The animation replaces the state applied in each category it has keyframes for, so that state's reference lines end.
+    private void EndAppliedStateLines(double animationTime, GraphicalUiElement visual, StateSave values, GraphicalUiElement valuesOwner)
+    {
+        if (visual.HasPickedReferenceStates)
+        {
+            foreach (KeyValuePair<string, List<KeyframeRuntime>> track in GetCurrentTracks().ByCategory)
+            {
+                visual.EndPickedReferenceState(track.Key, values, valuesOwner);
+            }
+        }
+        foreach (KeyframeRuntime keyframe in Keyframes)
+        {
+            if (keyframe.SubAnimation == null || keyframe.Time > animationTime)
+            {
+                continue;
+            }
+            // The name is Animation for one of this element's own, or Instance.Animation.
+            string animationName = keyframe.AnimationName ?? string.Empty;
+            int dot = animationName.IndexOf('.');
+            GraphicalUiElement? animated = dot < 0 ? visual : FindContained(visual, animationName, dot);
+            if (animated != null)
+            {
+                keyframe.SubAnimation.EndAppliedStateLines(animationTime - keyframe.Time, animated, values, valuesOwner);
+            }
+        }
+    }
+
+    // The contained element named by the first nameLength characters of text, without building that string every tick.
+    private static GraphicalUiElement? FindContained(GraphicalUiElement visual, string text, int nameLength)
+    {
+        IList<GraphicalUiElement> contained = visual.ContainedElements;
+        for (int i = 0; i < contained.Count; i++)
+        {
+            string? name = contained[i].Name;
+            if (name?.Length == nameLength && string.CompareOrdinal(name, 0, text, 0, nameLength) == 0)
+            {
+                return contained[i];
+            }
+        }
+        return null;
+    }
+
     private TickScratch? _scratch;
+
+    private TickScratch TakeScratch() => Interlocked.Exchange(ref _scratch, null) ?? new TickScratch();
 
     // A state that is rewritten in place, with the variable objects it hands out kept between rewrites. Only
     // what a tick reads or applies is copied onto a variable (name, exposed name, type, SetsValue, Value), not

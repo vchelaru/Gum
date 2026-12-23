@@ -1752,6 +1752,87 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
 #endif
     }
 
+    /// <summary>
+    /// An action a control runs on the next cursor push, such as closing itself when the push is elsewhere.
+    /// However often it is queued, it is pending at most once (#9637). Like <see cref="AddNextPushAction"/>,
+    /// it does not run if the control's Visual has left the tree by then, except in FRB1.
+    /// </summary>
+    internal sealed class SingleNextPushAction
+    {
+        readonly FrameworkElement _owner;
+        readonly Action _action;
+        // The queue is searched for this exact instance.
+        readonly Action _run;
+#if FRB
+        // FRB1's queue can't be searched, and it only ever empties by running its actions.
+        bool _isQueued;
+#else
+        // When a push that same frame would have run the action it canceled; null otherwise.
+        double? _readyCanceledTime;
+#endif
+
+        public SingleNextPushAction(FrameworkElement owner, Action action)
+        {
+            _owner = owner;
+            _action = action;
+            _run = Run;
+        }
+
+        public void Queue()
+        {
+#if FRB
+            if (!_isQueued)
+            {
+                _isQueued = true;
+                InteractiveGue.AddNextPushAction(_run);
+            }
+#else
+            // Read from the engine each time, so nothing here goes stale when queued actions are
+            // dropped without running.
+            if (InteractiveGue.IsNextPushActionQueued(_run))
+            {
+                return;
+            }
+
+            // Canceled and queued again within a frame (focus that moves away and back) is as if it was
+            // never canceled, or a control that does so every frame would never see a push.
+            if (_readyCanceledTime == InteractiveGue.CurrentGameTime)
+            {
+                InteractiveGue.RestoreNextPushAction(_run);
+            }
+            else
+            {
+                InteractiveGue.AddNextPushAction(_run);
+            }
+            _readyCanceledTime = null;
+#endif
+        }
+
+        /// <summary>Drops the action if it is pending. FRB1 can't, so there the action must check whether it still applies.</summary>
+        public void Cancel()
+        {
+#if !FRB
+            if (InteractiveGue.RemoveNextPushAction(_run))
+            {
+                _readyCanceledTime = InteractiveGue.CurrentGameTime;
+            }
+#endif
+        }
+
+        void Run()
+        {
+#if FRB
+            _isQueued = false;
+#else
+            if (_owner.Visual?.EffectiveManagers == null)
+            {
+                return;
+            }
+#endif
+            _action();
+        }
+    }
+
     protected void PushValueToViewModel([CallerMemberName] string? uiPropertyName = null)
     {
         OnPropertyChanged(uiPropertyName ?? string.Empty);
