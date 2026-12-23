@@ -9,6 +9,9 @@ namespace Gum.PropertyGridHelpers.Converters;
 /// </summary>
 public interface IPerRowTypeConverter
 {
-    /// <summary>A converter for the row of <paramref name="instance"/> in <paramref name="element"/>, or of the element itself.</summary>
+    /// <summary>
+    /// A converter for the row of a variable of <paramref name="instance"/> in <paramref name="element"/>, or of the element
+    /// itself. For an exposed variable these are the instance that has it, and the component that instance is in.
+    /// </summary>
     TypeConverter ForRow(ElementSave element, InstanceSave? instance);
 }

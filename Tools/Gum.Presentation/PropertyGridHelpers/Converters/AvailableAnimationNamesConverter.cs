@@ -16,6 +16,9 @@ namespace Gum.PropertyGridHelpers.Converters
         /// <summary>The instance the row edits; null for an element's own row.</summary>
         public InstanceSave? InstanceSave { get; set; }
 
+        /// <summary>The name the instance, or the element for its own row, has for the Source File next to the edited chain name.</summary>
+        public string SourceFileName { get; set; } = "SourceFile";
+
         /// <summary>The state the row reads, which belongs to the element that owns the row.</summary>
         public StateSave? StateSave { get; set; }
 
@@ -40,16 +43,17 @@ namespace Gum.PropertyGridHelpers.Converters
             {
                 return new StandardValuesCollection(new List<string>());
             }
-            List<string> values = GetAvailableValues(container, InstanceSave, StateSave);
+            List<string> values = GetAvailableValues(container, InstanceSave, StateSave, SourceFileName);
 
             return new StandardValuesCollection(values);
         }
 
-        public static List<string> GetAvailableValues(ElementSave container, InstanceSave? instance, StateSave stateSave)
+        public static List<string> GetAvailableValues(ElementSave container, InstanceSave? instance, StateSave stateSave,
+            string sourceFileName = "SourceFile")
         {
             List<string> toReturn = new List<string>();
 
-            var sourceFileVariableName = "SourceFile";
+            string sourceFileVariableName = sourceFileName;
 
             if(instance != null)
             {

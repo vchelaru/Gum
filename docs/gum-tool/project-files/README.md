@@ -220,7 +220,7 @@ The project file lists each Screen, Component, Standard Element, and Behavior on
 
 ## Parents That Form a Loop (GUM0024)
 
-Following the `Parent` of one instance to the next must end at an instance with no parent. When instance A has B as its parent and B has A (or an instance is its own parent), none of them can be placed. `gumcli check` reports **GUM0024** as an error naming the loop, for example `A -> B -> A`. To resolve it, clear or change the `Parent` of one instance in the loop.
+Following the `Parent` of one instance to the next must end at an instance with no parent. When instance A has B as its parent and B has A (or an instance is its own parent), none of them can be placed. `gumcli check` reports **GUM0024** as an error naming the loop, for example `A -> B -> A`. The parents can also come from variables a component exposes, set on an instance of it. To resolve it, clear or change the `Parent` of one instance in the loop.
 
 ## Screen Used as a Type (GUM0025)
 
@@ -252,7 +252,7 @@ A behavior can require a variable with a given name and type, such as a `bool` n
 
 ## Parent That Does Not Exist (GUM0034)
 
-An instance's `Parent` names another instance in the same element. When no instance has that name, for example after the parent was renamed or deleted, the instance is not attached where the file says. A parent such as `Bar.FillArea` names the child `FillArea` inside the instance `Bar`, so it is also missing when the type of `Bar` has no instance `FillArea`. `gumcli check` reports **GUM0034** as an error naming the instance, the missing parent, and the state. To resolve it, set `Parent` to an existing instance or clear it.
+An instance's `Parent` names another instance in the same element. When no instance has that name, for example after the parent was renamed or deleted, the instance is not attached where the file says. A parent such as `Bar.FillArea` names the child `FillArea` inside the instance `Bar`, so it is also missing when the type of `Bar` has no instance `FillArea`. A `Parent` that a component exposes names an instance inside that component. `gumcli check` reports **GUM0034** as an error naming the instance, the missing parent, and the state. To resolve it, set `Parent` to an existing instance or clear it.
 
 ## Stale Parent Variable (GUM0048)
 

@@ -842,7 +842,7 @@ public class VariableGridEntry
         }
     }
 
-    // Null for every row but an instance's Parent and an element's exposed one.
+    // Null for every row but an instance's Parent and an exposed one, on an instance or on the element.
     private ParentBeforeEdit? GetParentBeforeEdit(ElementSave? element, InstanceSave? instance)
     {
         if (element == null || GetStateToEdit(element) is not { } state)
@@ -851,8 +851,15 @@ public class VariableGridEntry
         }
         string? name = instance != null
             ? Name
-            : element.DefaultState?.Variables.FirstOrDefault(variable => variable.ExposedAsName == RootVariableName)?.Name;
-        return name?.EndsWith(".Parent") == true ? new ParentBeforeEdit(element, state, name) : null;
+            : ExposedVariableLookup.GetExposures(element).FirstOrDefault(variable => variable.ExposedAsName == RootVariableName)?.Name;
+        if (name == null)
+        {
+            return null;
+        }
+        InstanceSave? owner = instance ?? VariableBehindName.FindInstance(element, VariableSave.GetSourceObject(name));
+        return new VariableBehindName(VariableSave.GetRootName(name), owner).RootName == "Parent"
+            ? new ParentBeforeEdit(element, state, name)
+            : null;
     }
 
     private ParentBeforeEdit? _parentBeforeEdit;
@@ -1039,14 +1046,14 @@ public class VariableGridEntry
 
         GeneralResponse response = ReactToWrittenValue(gumElementOrInstanceSaveAsObject, commitType, trySave);
 
-        if (!response.Succeeded || parentBeforeEdit.CurrentValue != written)
+        bool isRefused = !response.Succeeded || parentBeforeEdit.CurrentValue != written;
+        if (ToolLog.IsEnabled)
+        {
+            ToolLog.Write("edit.parent", detail: parentBeforeEdit.Describe(written, isRefused, response));
+        }
+        if (isRefused)
         {
             parentBeforeEdit.Restore();
-            if (ToolLog.IsEnabled)
-            {
-                ToolLog.Write("edit.parent", detail: $"{parentBeforeEdit.Element.Name}: {parentBeforeEdit.VariableName} refused \"{written}\" " +
-                    (response.Succeeded ? "(a plugin put the old parent back)" : response.Message));
-            }
             // The tree and the canvas were refreshed while the refused parent was in.
             _guiCommands.RefreshElementTreeView(parentBeforeEdit.Element);
             _wireframeObjectManager.RefreshAll(true);

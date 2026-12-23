@@ -1,5 +1,6 @@
 using Gum.Commands;
 using Gum.DataTypes;
+using Gum.ProjectServices.Editing;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.PropertyGridHelpers;
@@ -50,7 +51,7 @@ public class ExclusionsLogic
     /// </summary>
     public bool GetIfVariableIsExcluded(VariableSave variable, RecursiveVariableFinder finder)
     {
-        VariableBehindName behind = GetVariableBehindRow(variable, finder);
+        VariableBehindName behind = VariableBehindName.ForRow(variable, finder.InstanceSave, finder.ElementStack.LastOrDefault()?.Element);
         string rootName = behind.RootName;
 
         // Reads another variable of the object that has the row's variable, under the name the shown object knows it by.
@@ -121,20 +122,6 @@ public class ExclusionsLogic
 
     private static string GetPrefix(VariableSave variable) =>
         string.IsNullOrEmpty(variable.SourceObject) ? "" : variable.SourceObject + '.';
-
-    // An instance's row for an exposed variable is given the variable in its component, "Content.TextureWidth", which
-    // the instance only knows by its exposed name.
-    private static VariableBehindName GetVariableBehindRow(VariableSave variable, RecursiveVariableFinder finder)
-    {
-        if (finder.InstanceSave != null)
-        {
-            return new VariableBehindName(string.IsNullOrEmpty(variable.ExposedAsName) ? variable.Name : variable.ExposedAsName, finder.InstanceSave);
-        }
-        InstanceSave? instance = string.IsNullOrEmpty(variable.SourceObject)
-            ? null
-            : VariableBehindName.FindInstance(finder.ElementStack.Last().Element, variable.SourceObject);
-        return new VariableBehindName(variable.GetRootName(), instance);
-    }
 
     // The type of the object that has the row's variable, which is not always the selected one: every instance of a
     // multi-selection gets its own rows, and those can belong to different elements.
