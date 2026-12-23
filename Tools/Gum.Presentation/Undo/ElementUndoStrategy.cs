@@ -198,10 +198,12 @@ public class ElementUndoStrategy
 
     /// <summary>
     /// Adds a step for each baseline element that changed, the selected element's first and those that only follow
-    /// their base last, then starts over with the selected element's baseline. Called with no lock held.
+    /// their base last, then starts over with the selected element's baseline. Returns the inheriting elements that did
+    /// not change. Called with no lock held.
     /// </summary>
-    public void CollectSteps(List<HistoryAction> steps)
+    public IReadOnlyList<ElementSave> CollectSteps(List<HistoryAction> steps)
     {
+        List<ElementSave> unchangedInheriting = new List<ElementSave>();
         foreach (KeyValuePair<ElementSave, UndoSnapshot> pair in _baselines.OrderBy(pair => OnlyFollowsBase(pair.Key)))
         {
             if (IsLeftOverSelectionBaseline(pair.Key))
@@ -214,8 +216,13 @@ public class ElementUndoStrategy
                 step.FollowsBase = OnlyFollowsBase(pair.Key);
                 steps.Add(step);
             }
+            else if (_inheritingElements.Contains(pair.Key))
+            {
+                unchangedInheriting.Add(pair.Key);
+            }
         }
         CaptureSelectionBaseline();
+        return unchangedInheriting;
     }
 
     private HistoryAction? TryCreateStep(ElementSave element, UndoSnapshot baseline)
@@ -1179,10 +1186,11 @@ public class ElementUndoStrategy
         return FileManager.AreSaveObjectsEqual(FileManager.CloneSaveObject(expected), FileManager.CloneSaveObject(current));
     }
 
+    /// <summary>Whether two elements hold the same contents.</summary>
     // Compares round-tripped copies: an element edited in memory and the same element read back from
     // its file serialize differently (a variable's empty Type, say) until both have been through the
     // serializer once.
-    private static bool AreEqual(ElementSave first, ElementSave second) => (first, second) switch
+    public static bool AreEqual(ElementSave first, ElementSave second) => (first, second) switch
     {
         (ScreenSave a, ScreenSave b) => FileManager.AreSaveObjectsEqual(FileManager.CloneSaveObject(a), FileManager.CloneSaveObject(b)),
         (ComponentSave a, ComponentSave b) => FileManager.AreSaveObjectsEqual(FileManager.CloneSaveObject(a), FileManager.CloneSaveObject(b)),

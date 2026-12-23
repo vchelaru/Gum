@@ -60,6 +60,12 @@ public class HistoryAction
         : Description + string.Concat(Parts.Select(part => $"\n    {part.TargetName}: {part.Description}"));
 
     /// <summary>
+    /// The inheriting elements the edit reached without changing them, such as one with its own instance of an added name.
+    /// Undo and redo leave them alone.
+    /// </summary>
+    public IReadOnlyList<ElementSave> UnchangedInheritingElements { get; set; } = System.Array.Empty<ElementSave>();
+
+    /// <summary>
     /// Variable changes on OTHER elements made by this action (e.g. deleting a state removes the
     /// variables that set it elsewhere). Null when this action has none. Undo reverses each entry;
     /// redo re-applies it. See ADR 0016.
