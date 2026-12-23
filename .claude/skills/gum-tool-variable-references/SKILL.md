@@ -55,7 +55,7 @@ SetVariableLogic (variable change entry point)
   │    ├─ ElementSaveExtensions.ApplyVariableReferences() — writes hard values to StateSave
   │    ├─ Finds all elements that reference this element (via ObjectFinder.GetElementReferencesToThis)
   │    ├─ Applies references on those elements too (cascade)
-  │    └─ DoVariableReferenceReactionOnInstanceVariableSet() — deep propagation for tunneled vars
+  │    └─ InstanceInternalValues.Refresh() — values inside component instances (deep propagation)
   └─ calls VariableReferenceLogic.ReactIfChangedMemberIsVariableReference()
        └─ ModifyLines() — auto-expansion and qualification of newly entered references
 ```
@@ -122,7 +122,7 @@ When designing fixes in this area, the question is almost always "did the lines 
 
 ### Values on an Instance Inside a Component Instance
 
-A state may store a value like `InnerInst.Box.X` or `Slider1.ThumbInstance.X` (store, don't assign): a reference materializes it so a runtime without reference support still applies it. Nothing lets a person write one (`gumcli edit` refuses it in `VariableValueConverter`, the tool has no row for it), a stored one loads and applies without an error, and `check` must not flag it. Because nobody can remove it by hand, each writer removes what it wrote: a deleted row whose target is nested (`VariableReferenceCascade.RemoveValuesOfRemovedNestedRows`, fed by `EditedMember.OldReferenceRows`); deep propagation (`ApplyToInstanceInternals` removes on a cleared source, `SyncPropagatedValues` follows a component's row changes into its containers, also on undo/redo); behavior lines (`RemoveStaleValues` in `VariableReferenceLogic`). An ordinary target keeps its value. A new typed row naming another instance on its left is refused (see "Left side" above), so nested-target rows come only from files.
+A state may store a value like `InnerInst.Box.X` or `Slider1.ThumbInstance.X` (store, don't assign): a reference materializes it so a runtime without reference support still applies it. Nothing lets a person write one (`gumcli edit` refuses it in `VariableValueConverter`, the tool has no row for it), a stored one loads and applies without an error, and `check` must not flag it. Because nobody can remove it by hand, each writer removes what it wrote: a deleted row whose target is nested (`VariableReferenceCascade.RemoveValuesOfRemovedNestedRows`, fed by `EditedMember.OldReferenceRows`); `InstanceInternalValues` (see Deep Propagation); behavior lines (`RemoveStaleValues` in `VariableReferenceLogic`). An ordinary target keeps its value. A new typed row naming another instance on its left is refused (see "Left side" above), so nested-target rows come only from files.
 
 ### Live Values Re-Apply; Save Data Is Refreshed Explicitly
 
@@ -142,7 +142,7 @@ A typed edit also re-reads the rows of the element's other states (Highlighted, 
 
 ### Deep Propagation
 
-`DoVariableReferenceReactionOnInstanceVariableSet` handles a subtler case: when an instance's base element has variable references internally, and the changed variable tunnels through. It walks the reference graph to find which inner-instance variables need updating and writes the values directly into the container's state.
+When a screen sets `In.Size` and a row inside `In`'s type reads it (`Box.Height = Size * 2`), the screen also stores `In.Box.Height`. `InstanceInternalValues` (`Gum.ProjectServices/Editing`) does this as the last step of `ApplyToElementsReading`, for the edited element and everything that reads it, at any depth. It evaluates the type's `VariableReferenceGraph` rows with the instance's values, so never match a row's text to find what it reads. A state stores the value only when that state sets something the row reads; otherwise the stored value is removed. A game computes the value itself, whichever is stored.
 
 ## Circular References
 
