@@ -244,6 +244,35 @@ public class EditSiblingPlaceTests : BaseTestClass, IClassFixture<PreparedProjec
         GetShown(projectPath, "BigPage").ShouldBe(new[] { "I2", "J1" });
     }
 
+    // BigPage's default state selects Look.On, which selects the state of Mode that sets the index.
+    [Theory]
+    [InlineData("""{ "op": "setVariable", "element": "Page", "category": "Look", "state": "On", "name": "ModeState", "value": "Last" }""")]
+    [InlineData("""{ "op": "setVariable", "element": "Page", "category": "Mode", "state": "First", "name": "TA.SelectedIndex", "value": 2 }""")]
+    public void Edit_StateThatASelectedStateSelects_SelectsItsTab(string operation)
+    {
+        string projectPath = CreateTabs(hasCategory: true);
+        EditSucceeds(projectPath, """
+            { "op": "clearVariable", "element": "Page", "name": "TA.SelectedIndex" },
+            { "op": "addState", "element": "Page", "category": "Mode", "name": "First" },
+            { "op": "addState", "element": "Page", "category": "Mode", "name": "Last" },
+            { "op": "setVariable", "element": "Page", "category": "Mode", "state": "First", "name": "TA.SelectedIndex", "value": 0 },
+            { "op": "setVariable", "element": "Page", "category": "Mode", "state": "Last", "name": "TA.SelectedIndex", "value": 2 },
+            { "op": "addCategory", "element": "Page", "name": "Look" },
+            { "op": "addState", "element": "Page", "category": "Look", "name": "On" },
+            { "op": "setVariable", "element": "Page", "category": "Look", "state": "On", "name": "ModeState", "value": "First" },
+            { "op": "addComponent", "name": "BigPage", "baseType": "Page" },
+            { "op": "setVariable", "element": "BigPage", "name": "LookState", "value": "On" },
+            { "op": "addComponent", "name": "HugePage", "baseType": "BigPage" }
+            """);
+        GetShown(projectPath, "HugePage").ShouldBe(new[] { "I0", "J1" });
+
+        EditSucceeds(projectPath, operation);
+
+        GetShown(projectPath, "Page").ShouldBe(new[] { "I0", "J1" });
+        GetShown(projectPath, "BigPage").ShouldBe(new[] { "I2", "J1" });
+        GetShown(projectPath, "HugePage").ShouldBe(new[] { "I2", "J1" });
+    }
+
     [Fact]
     public void Edit_AddInstanceAtAnIndexThatHadNoTab_SelectsOnlyTheNewTab()
     {

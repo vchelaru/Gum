@@ -14,8 +14,9 @@ namespace Gum.ProjectServices.Editing;
 /// <summary>
 /// The tabs and pages of one tab control and which tab is selected, computed from saved data as a game builds it. Only
 /// tab items in the strip are tabs, those of the tab control's own component first. <c>SelectedIndex</c> is written by
-/// the component, then by each default state, most base first, then by the state on top; a category state is applied
-/// where a state selects it. The Forms TabControl ignores an index that has no tab when it is written.
+/// the component, then by each default state, most base first, then by the state on top, and by the components further out
+/// that hold the element; a category state is applied where a state selects it (<see cref="AppliedStateValues"/>). The
+/// Forms TabControl ignores an index that has no tab when it is written.
 /// </summary>
 internal sealed class ShownTabs
 {
@@ -57,8 +58,9 @@ internal sealed class ShownTabs
     /// <param name="tabControlName">The tab control's instance name in the element.</param>
     /// <param name="stateOnTop">A state applied after the default states, or null.</param>
     /// <param name="places">The <see cref="InstancePlaces"/> of both, when the caller has them.</param>
+    /// <param name="indexesOnTop">The indexes written after the default states, in order, in place of the ones <paramref name="stateOnTop"/> writes.</param>
     internal static ShownTabs? Find(List<ElementSave> chainBaseFirst, string tabControlName, StateSave? stateOnTop = null,
-        Dictionary<string, (string Parent, int Index)>? places = null)
+        Dictionary<string, (string Parent, int Index)>? places = null, IEnumerable<int>? indexesOnTop = null)
     {
         if (FindInstance(chainBaseFirst, tabControlName) is not { } tabControl || GetTabControl(tabControl) is not { } component)
         {
@@ -73,14 +75,13 @@ internal sealed class ShownTabs
 
         places ??= InstancePlaces.Get(chainBaseFirst, stateOnTop);
         Items tabs = tabsInComponent.With(chainBaseFirst, places, tabControlName);
-        Dictionary<string, string> exposed = GetExposedNames(chainBaseFirst, tabControlName);
         ElementSave owner = chainBaseFirst[chainBaseFirst.Count - 1];
         bool hasStateOnTop = stateOnTop != null && chainBaseFirst.All(element => element.DefaultState != stateOnTop);
         int? countInDefault = hasStateOnTop ? null : tabs.Count;
 
         for (int i = 0; i < chainBaseFirst.Count; i++)
         {
-            List<int> writes = GetWrites(chainBaseFirst[i].DefaultState, owner, tabControlName, component, exposed);
+            List<int> writes = GetWrites(owner, chainBaseFirst[i].DefaultState, tabControlName);
             if (writes.Count > 0)
             {
                 // A base is built before an element that inherits from it adds its own tabs.
@@ -95,9 +96,9 @@ internal sealed class ShownTabs
         {
             selection.Write(stored, CountInDefault());
         }
-        if (hasStateOnTop)
+        foreach (int index in indexesOnTop ?? (hasStateOnTop ? GetWrites(owner, stateOnTop, tabControlName) : Enumerable.Empty<int>()))
         {
-            GetWrites(stateOnTop, owner, tabControlName, component, exposed).ForEach(index => selection.Write(index, tabs.Count));
+            selection.Write(index, tabs.Count);
         }
         selection.SelectWaiting(tabs.Count);
         return new ShownTabs(tabs, pagesInComponent.With(chainBaseFirst, places, tabControlName), selection);
@@ -120,7 +121,7 @@ internal sealed class ShownTabs
         Selection selection = GetSelectionOfComponent(chain, tabs.Count);
         if (stateOnTop != null && stateOnTop != component.DefaultState)
         {
-            GetWrites(stateOnTop, component, "", component, new Dictionary<string, string>()).ForEach(index => selection.Write(index, tabs.Count));
+            GetWrites(component, stateOnTop, "").ForEach(index => selection.Write(index, tabs.Count));
         }
         return new ShownTabs(tabs, Items.InComponent(chain, places, PagePanelName), selection);
     }
@@ -146,7 +147,7 @@ internal sealed class ShownTabs
 
     /// <summary>
     /// The names of the <c>SelectedIndex</c> values that setting <paramref name="variableName"/> on <paramref name="element"/>
-    /// can change: those the states of a category it selects from write.
+    /// can change: those the states of a category it selects from write, themselves or through a state they select.
     /// </summary>
     internal static IEnumerable<string> GetIndexesSetByCategory(ElementSave element, string variableName)
     {
@@ -155,9 +156,9 @@ internal sealed class ShownTabs
             ? element
             : FormsBehaviorChain.FindInstanceInElementOrBase(element, instanceName!) is { } instance ? GetTabControl(instance) : null;
         IEnumerable<string> written = (owner == null ? null : FindCategory(owner, VariableSave.GetRootName(variableName)))?.States
-            .SelectMany(state => state.Variables)
-            .Where(variable => variable.SetsValue && variable.GetRootName() == VariableName)
-            .Select(variable => variable.Name).Distinct() ?? Enumerable.Empty<string>();
+            .SelectMany(state => AppliedStateValues.Get(owner!, state))
+            .Where(applied => VariableSave.GetRootName(applied.Path) == VariableName)
+            .Select(applied => applied.Path).Distinct() ?? Enumerable.Empty<string>();
         return string.IsNullOrEmpty(instanceName)
             ? written
             : written.Where(name => name == VariableName).Select(name => $"{instanceName}.{name}");
@@ -191,8 +192,7 @@ internal sealed class ShownTabs
     private static Selection GetSelectionOfComponent(List<ElementSave> chainBaseFirst, int tabCount)
     {
         ElementSave component = chainBaseFirst[chainBaseFirst.Count - 1];
-        Dictionary<string, string> noneExposed = new Dictionary<string, string>();
-        List<int> writes = chainBaseFirst.SelectMany(element => GetWrites(element.DefaultState, component, "", component, noneExposed)).ToList();
+        List<int> writes = chainBaseFirst.SelectMany(element => GetWrites(component, element.DefaultState, "")).ToList();
         Selection selection = new Selection(NoSelection);
         if (writes.Count > 0)
         {
@@ -227,73 +227,22 @@ internal sealed class ShownTabs
         return null;
     }
 
-    // The names the element exposes variables of the tab control as, with the variable's own name.
-    private static Dictionary<string, string> GetExposedNames(List<ElementSave> chainBaseFirst, string tabControlName)
+    /// <summary>
+    /// The indexes that applying <paramref name="state"/> to <paramref name="owner"/> writes to a tab control, in order.
+    /// </summary>
+    /// <param name="owner">The element the state is applied to.</param>
+    /// <param name="state">The state, or null for none.</param>
+    /// <param name="tabControlPath">The instances from the owner down to the tab control, "" for the owner itself.</param>
+    internal static List<int> GetWrites(ElementSave owner, StateSave? state, string tabControlPath)
     {
-        Dictionary<string, string> names = new Dictionary<string, string>();
-        foreach (VariableSave variable in chainBaseFirst.SelectMany(element => element.DefaultState?.Variables ?? new List<VariableSave>()))
+        if (state == null)
         {
-            if (!string.IsNullOrEmpty(variable.ExposedAsName) && variable.SourceObject == tabControlName)
-            {
-                names[variable.ExposedAsName!] = variable.Name;
-            }
+            return new List<int>();
         }
-        return names;
-    }
-
-    // The indexes that applying state writes to the tab control (tabControlName in owner, "" for owner itself), in order.
-    private static List<int> GetWrites(StateSave? state, ElementSave owner, string tabControlName, ElementSave component,
-        Dictionary<string, string> exposed)
-    {
-        List<int> writes = new List<int>();
-        if (state != null)
-        {
-            AddWrites(state, owner, tabControlName, component, exposed, writes, new HashSet<StateSave>());
-        }
-        return writes;
-    }
-
-    // As StateApplyOrder does, category states come before the plain variables.
-    private static void AddWrites(StateSave state, ElementSave owner, string tabControlName, ElementSave component,
-        Dictionary<string, string> exposed, List<int> writes, HashSet<StateSave> applying)
-    {
-        if (!applying.Add(state))
-        {
-            return;
-        }
-        List<int> plain = new List<int>();
-        foreach (VariableSave variable in state.Variables)
-        {
-            if (!variable.SetsValue || variable.Value == null)
-            {
-                continue;
-            }
-            string name = exposed.TryGetValue(variable.Name, out string? inner) ? inner : variable.Name;
-            string source = VariableSave.GetSourceObject(name) ?? "";
-            if (source != "" && source != tabControlName)
-            {
-                continue;
-            }
-            string rootName = VariableSave.GetRootName(name);
-            if (source == tabControlName && rootName == VariableName)
-            {
-                if (variable.Value is int index)
-                {
-                    plain.Add(index);
-                }
-            }
-            else if (variable.Value is string stateName)
-            {
-                bool isOnTabControl = source == tabControlName;
-                ElementSave categoryOwner = isOnTabControl ? component : owner;
-                if (FindCategory(categoryOwner, rootName)?.States.FirstOrDefault(item => item.Name == stateName) is { } selected)
-                {
-                    AddWrites(selected, categoryOwner, isOnTabControl ? "" : tabControlName, component, exposed, writes, applying);
-                }
-            }
-        }
-        writes.AddRange(plain);
-        applying.Remove(state);
+        bool isOwner = tabControlPath == "";
+        string path = isOwner ? VariableName : $"{tabControlPath}.{VariableName}";
+        return AppliedStateValues.Get(owner, state, isOwner ? null : InstancePlaces.GetFirstSegment(tabControlPath))
+            .Where(applied => applied.Path == path).Select(applied => applied.Value).OfType<int>().ToList();
     }
 
     private static StateSaveCategory? FindCategory(ElementSave element, string variableName) =>
@@ -373,13 +322,7 @@ internal sealed class ShownTabs
 
         public Items With(List<ElementSave> chainBaseFirst, Dictionary<string, (string Parent, int Index)> places, string tabControlName)
         {
-            List<string> inOwner = GetOrdered(chainBaseFirst, places, _slot, IsInSlot);
-            if (inOwner.Count == 0 && _inComponent.Count == 0)
-            {
-                // Tabs that are all in containers inside the strip count as the strip's.
-                inOwner = places.Keys.Where(name => IsItem(chainBaseFirst, name, _slot) && GetParents(places, name).Any(IsInSlot)).ToList();
-            }
-            return new Items(_slot, _hasSlot, _hasInstances, _inComponent, inOwner);
+            return new Items(_slot, _hasSlot, _hasInstances, _inComponent, GetOrdered(chainBaseFirst, places, _slot, IsInSlot));
 
             // A component without the part takes what is in any part of it, or on it when it has none.
             bool IsInSlot(string parent) => _hasSlot
@@ -404,14 +347,19 @@ internal sealed class TabPlaces
     private readonly List<ElementSave> _chainBaseFirst;
     private readonly StateSave? _stateOnTop;
     private readonly ShownTabs? _own;
+    private readonly (TabPlaces Places, string InstanceName)? _holder;
     private readonly Dictionary<string, ShownTabs?> _tabControls;
     private Dictionary<string, (string Parent, int Index)>? _places;
 
     /// <param name="chainBaseFirst">The element and what it inherits from (<see cref="InstancePlaces.GetChainBaseFirst"/>).</param>
     /// <param name="stateOnTop">A state applied after the default states, or null.</param>
     /// <param name="own">The tabs of the element itself, when it is a tab control whose own tabs count.</param>
-    public TabPlaces(List<ElementSave> chainBaseFirst, StateSave? stateOnTop = null, ShownTabs? own = null)
+    /// <param name="holder">The places of the element that holds this one and the instance it is there, whose states set
+    /// the indexes after the default states here. Null for an element shown on its own.</param>
+    public TabPlaces(List<ElementSave> chainBaseFirst, StateSave? stateOnTop = null, ShownTabs? own = null,
+        (TabPlaces Places, string InstanceName)? holder = null)
     {
+        _holder = holder;
         _chainBaseFirst = chainBaseFirst;
         _stateOnTop = stateOnTop;
         _own = own;
@@ -425,11 +373,23 @@ internal sealed class TabPlaces
     {
         if (!_tabControls.TryGetValue(name, out ShownTabs? shown))
         {
-            shown = ShownTabs.Find(_chainBaseFirst, name, _stateOnTop, Places);
+            shown = ShownTabs.Find(_chainBaseFirst, name, _stateOnTop, Places, _holder == null ? null : GetIndexesOnTop(name));
             _tabControls.Add(name, shown);
         }
         return shown;
     }
+
+    // Each state is applied on its own: an index with no tab leaves the one an earlier state set.
+    private IEnumerable<int> GetIndexesOnTop(string tabControlPath) => _holder is { } holder
+        ? holder.Places.GetIndexesSet($"{holder.InstanceName}.{tabControlPath}")
+        : ShownTabs.GetWrites(Element, _stateOnTop, tabControlPath);
+
+    // What the states of this element write, then those of the elements further out.
+    private IEnumerable<int> GetIndexesSet(string tabControlPath) => _chainBaseFirst
+        .SelectMany(element => ShownTabs.GetWrites(Element, element.DefaultState, tabControlPath))
+        .Concat(GetIndexesOnTop(tabControlPath));
+
+    private ElementSave Element => _chainBaseFirst[_chainBaseFirst.Count - 1];
 
     /// <summary>
     /// The selected index of the tab control nearest around <paramref name="instanceName"/>, and the instance's own index

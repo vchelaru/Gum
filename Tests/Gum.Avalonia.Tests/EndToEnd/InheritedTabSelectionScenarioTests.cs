@@ -4,6 +4,7 @@ using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Dialogs;
+using Gum.Logic.FileWatch;
 using Gum.Managers;
 using Gum.Plugins;
 using Gum.Plugins.BaseClasses;
@@ -13,6 +14,7 @@ using Gum.ToolStates;
 using Gum.Undo;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
+using ToolsUtilities;
 
 namespace Gum.Avalonia.Tests.EndToEnd;
 
@@ -314,9 +316,11 @@ public class InheritedTabSelectionScenarioTests
     }
 
     /// <summary>The tabs each component shows as selected, inherited states included.</summary>
-    private static string[] Shown(Cards cards) => cards.All.Select(component => string.Join("+", component.Instances
+    private static string[] Shown(Cards cards) => cards.All.Select(ShownIn).ToArray();
+
+    private static string ShownIn(ComponentSave component) => string.Join("+", component.Instances
         .Where(item => component.DefaultState!.GetValueRecursive(item.Name + ".TabItemCategoryState") as string == "Selected")
-        .Select(item => item.Name))).ToArray();
+        .Select(item => item.Name));
 
     // Card selects its last tab, C, and PlainCard inherits it. BigCard and HugeCard set their own index.
     [AvaloniaTheory]
@@ -525,6 +529,102 @@ public class InheritedTabSelectionScenarioTests
         tree.ThrowIfCrashed();
 
         Shown(cards)[3].ShouldBe("C");
+        tree.UndoManager.History.UndoIndex.ShouldBe(step + 1);
+        ProjectFileSnapshot changed = tree.SnapshotFiles();
+        tree.SaveAll();
+        tree.SnapshotFiles().ShouldMatch(changed, "every change was saved");
+        tree.Undo();
+        tree.SnapshotFiles().ShouldMatch(start, "undo should restore every file");
+        tree.Redo();
+        tree.SnapshotFiles().ShouldMatch(changed, "redo should bring back every file");
+    }
+
+    // PlainCard stores nothing before the edit. LowCard inherits from it, so it shows PlainCard's tab.
+    [AvaloniaTheory]
+    [InlineData("2", "C")]
+    [InlineData("-1", "")]
+    [InlineData("9", "B")]
+    public void TheFirstIndexEditInAComponentThatFollowsItsBase_UndoesToTheSameFile(string index, string expected)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Cards cards = Build(tree, hasParts: true);
+        ComponentSave low = AddDerived(tree, "LowCard", "PlainCard");
+        tree.SaveAll();
+        ShowCard(tree, cards.Plain);
+        tree.Click(tree.NodeFor(cards.Plain.GetInstance("Tabs")!));
+        ProjectFileSnapshot start = tree.SnapshotFiles();
+        int step = tree.UndoManager.History.UndoIndex;
+
+        tree.Grid.TypeAndEnter("SelectedIndex", index);
+
+        Shown(cards)[3].ShouldBe(expected);
+        ShownIn(low).ShouldBe(expected);
+        tree.UndoManager.History.UndoIndex.ShouldBe(step + 1);
+        ProjectFileSnapshot changed = tree.SnapshotFiles();
+        for (int i = 0; i < 2; i++)
+        {
+            tree.Undo();
+            Shown(cards)[3].ShouldBe("B");
+            tree.SnapshotFiles().ShouldMatch(start, "undo should restore every file");
+            tree.Redo();
+            Shown(cards)[3].ShouldBe(expected);
+            tree.SnapshotFiles().ShouldMatch(changed, "redo should bring back every file");
+        }
+        tree.SaveAll();
+        tree.SnapshotFiles().ShouldMatch(changed, "every change was saved");
+
+        // A reload that changes nothing keeps the steps.
+        foreach (string name in new[] { "PlainCard", "LowCard" })
+        {
+            Services.GetRequiredService<FileChangeReactionLogic>().ReactToFileChanged(
+                new FilePath(Path.Combine(tree.Project.ProjectFolder, "Components", name + ".gucx")));
+        }
+        tree.Project.Project.Components.ShouldNotContain(cards.Plain);
+        tree.SnapshotFiles().ShouldMatch(changed, "a reload is not an edit");
+        tree.Undo();
+        tree.SnapshotFiles().ShouldMatch(start, "undo after a reload should restore every file");
+        tree.Redo();
+        tree.SnapshotFiles().ShouldMatch(changed, "redo after a reload should bring back every file");
+    }
+
+    // PlainCard's default state selects Look.On, which selects a state of Mode, which sets the index. LowCard inherits it.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EditingAStateThatAnotherSelectedStateSelects_UpdatesTheComponentWhoseDefaultStateReachesIt_AsOneStep(bool editsIndex)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Cards cards = Build(tree, hasParts: true);
+        InstanceSave tabs = cards.Card.GetInstance("Tabs")!;
+        StateSaveCategory mode = tree.Project.AddCategory(cards.Card, "Mode");
+        StateSave first = tree.Project.AddState(cards.Card, mode, "First");
+        first.SetValue("Tabs.SelectedIndex", 0, tabs, "int");
+        StateSave last = tree.Project.AddState(cards.Card, mode, "Last");
+        last.SetValue("Tabs.SelectedIndex", 2, tabs, "int");
+        StateSave look = tree.Project.AddState(cards.Card, tree.Project.AddCategory(cards.Card, "Look"), "On");
+        look.SetValue("ModeState", "First", "Mode");
+        SelectTab(tree, cards.Card, "0");
+        cards.Card.DefaultState!.Variables.RemoveAll(item => item.Name == "Tabs.SelectedIndex");
+        cards.Plain.DefaultState!.SetValue("LookState", "On", "Look");
+        ComponentSave low = AddDerived(tree, "LowCard", "PlainCard");
+        tree.SaveAll();
+        tree.Click(editsIndex ? tree.NodeFor(tabs) : tree.NodeFor(cards.Card));
+        Services.GetRequiredService<ISelectedState>().SelectedStateSave = editsIndex ? first : look;
+        ProjectFileSnapshot start = tree.SnapshotFiles();
+        int step = tree.UndoManager.History.UndoIndex;
+
+        if (editsIndex)
+        {
+            tree.Grid.TypeAndEnter("SelectedIndex", "2");
+        }
+        else
+        {
+            tree.Grid.PickComboItem("ModeState", "Last");
+        }
+        tree.ThrowIfCrashed();
+
+        Shown(cards).ShouldBe(new[] { "A", "C", "A", "C" });
+        ShownIn(low).ShouldBe("C");
         tree.UndoManager.History.UndoIndex.ShouldBe(step + 1);
         ProjectFileSnapshot changed = tree.SnapshotFiles();
         tree.SaveAll();

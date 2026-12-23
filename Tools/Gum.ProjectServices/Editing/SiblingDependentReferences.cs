@@ -237,9 +237,9 @@ public static class SiblingDependentReferences
         {
             return changedElements;
         }
-        HashSet<string> namesInLines = isDefault
-            ? changedNames.Where(IsInBehaviorLine).Concat(changedNames.SelectMany(name => ShownTabs.GetIndexesSetByCategory(element, name))).ToHashSet()
-            : changedNames.Where(name => VariableSave.GetRootName(name) == ShownTabs.VariableName).ToHashSet();
+        HashSet<string> namesInLines = changedNames
+            .Where(name => isDefault ? IsInBehaviorLine(name) : VariableSave.GetRootName(name) == ShownTabs.VariableName)
+            .Concat(changedNames.SelectMany(name => ShownTabs.GetIndexesSetByCategory(element, name))).ToHashSet();
         List<ElementSave> inheriting = namesInLines.Count == 0 ? new List<ElementSave>() : GetInheritingElements(element).ToList();
         List<string> namesReadFromInside = namesInLines.Where(IsReadFromInside).ToList();
         List<ElementSave> users = namesReadFromInside.Count == 0
@@ -311,8 +311,11 @@ public static class SiblingDependentReferences
         }
     }
 
-    private static bool SelectsState(ElementSave element, string variableName, StateSave state) =>
-        element.DefaultState?.GetValueRecursive(variableName) as string == state.Name;
+    // Whether building element applies state through the selector, which a state that is selected can set too.
+    private static bool SelectsState(ElementSave element, string selectorPath, StateSave state) =>
+        InstancePlaces.GetChainBaseFirst(element).Any(item => item.DefaultState is { } defaultState &&
+            AppliedStateValues.Get(element, defaultState).Any(applied =>
+                applied.IsSelector && applied.Path == selectorPath && applied.Value as string == state.Name));
 
     // Whether the instance gets the variable from its component: nothing in the chain stores it, or each SelectedIndex
     // stored there has no tab.

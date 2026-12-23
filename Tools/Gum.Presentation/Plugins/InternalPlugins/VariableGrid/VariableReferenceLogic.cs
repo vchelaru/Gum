@@ -476,9 +476,10 @@ public class VariableReferenceLogic : IVariableReferenceLogic
 
             // As a typed edit does, derive again what the behaviors' tool-only references write from the
             // restored Forms values. The snapshot may hold what a reload from disk has since replaced (#6907).
+            // A value the snapshot does not store and the element inherits stays unstored, as it was in the file.
             if (derivesBehaviorValues)
             {
-                BehaviorToolOnlyReferencesApplier.Apply(element, state);
+                BehaviorToolOnlyReferencesApplier.Apply(element, state, skipsInherited: true);
             }
         }
 
@@ -637,7 +638,7 @@ public class VariableReferenceLogic : IVariableReferenceLogic
 
             Dictionary<string, object?> before = VariableReferenceCascade.SnapshotValues(state);
             RemoveStaleValues(element, state, staleNames);
-            BehaviorToolOnlyReferencesApplier.Apply(element, state);
+            BehaviorToolOnlyReferencesApplier.Apply(element, state, skipsInherited: true);
 
             int countBefore = changes.Count;
             foreach (VariableSave variable in state.Variables)
