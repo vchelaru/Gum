@@ -4,7 +4,6 @@ using Gum.Avalonia.Tests.EndToEnd;
 using Gum.Avalonia.Tests.Harness;
 using Gum.SettingsWindow;
 using Microsoft.Extensions.DependencyInjection;
-using ToolsUtilities;
 
 namespace Gum.Avalonia.Tests.Screenshots;
 
@@ -20,28 +19,19 @@ public class SettingsFieldSizingScreenshotTests
     [Fact]
     public void GeneralPage_SettingsFolderSelected() => PrScreenshot.Run(() =>
     {
-        // A made-up folder, so the image names no real user.
-        string? originalFolder = FileManager.UserApplicationDataFolderOverride;
-        FileManager.UserApplicationDataFolderOverride = @"C:\Users\someone\AppData\Roaming\Gum";
-        try
-        {
-            SettingsDialogViewModel viewModel = TestAppBuilder.Services.GetRequiredService<SettingsDialogViewModel>();
-            using ScreenshotWindow window = PrScreenshot.ShowDialog(viewModel, ThemeVariant.Dark);
-            viewModel.SelectPage(SettingsPageIds.General);
-            window.Window.SizeToContent = SizeToContent.Manual;
-            window.Window.MaxHeight = double.PositiveInfinity;
-            window.Window.Height = 700;
-            window.Window.UpdateLayout();
-            // Main shows the value in a plain TextBlock, so nothing is found and nothing is selected.
-            SelectableTextBlock? value = window.FindAll<SelectableTextBlock>().FirstOrDefault(text => text.Text?.Contains("someone") == true);
-            value?.SelectAll();
-            window.Window.UpdateLayout();
-            window.Save("settings-general-folder-selected");
-        }
-        finally
-        {
-            FileManager.UserApplicationDataFolderOverride = originalFolder;
-        }
+        using MadeUpUserDataFolder userData = new MadeUpUserDataFolder();
+        SettingsDialogViewModel viewModel = TestAppBuilder.Services.GetRequiredService<SettingsDialogViewModel>();
+        using ScreenshotWindow window = PrScreenshot.ShowDialog(viewModel, ThemeVariant.Dark);
+        viewModel.SelectPage(SettingsPageIds.General);
+        window.Window.SizeToContent = SizeToContent.Manual;
+        window.Window.MaxHeight = double.PositiveInfinity;
+        window.Window.Height = 700;
+        window.Window.UpdateLayout();
+        // Main shows the value in a plain TextBlock, so nothing is found and nothing is selected.
+        SelectableTextBlock? value = window.FindAll<SelectableTextBlock>().FirstOrDefault(text => text.Text?.Contains("someone") == true);
+        value?.SelectAll();
+        window.Window.UpdateLayout();
+        window.Save("settings-general-folder-selected");
     });
 
     [Theory]

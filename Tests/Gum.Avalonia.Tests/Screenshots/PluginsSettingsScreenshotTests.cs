@@ -27,7 +27,7 @@ public class PluginsSettingsScreenshotTests
     [InlineData(false)]
     public void RealPlugins(bool dark) => PrScreenshot.Run(() =>
     {
-        SettingsDialogViewModel viewModel = TestAppBuilder.Services.GetRequiredService<SettingsDialogViewModel>();
+        SettingsDialogViewModel viewModel = SettingsWithMadeUpPluginFolder.Create();
         Save(viewModel, dark, $"settings-plugins-real-{(dark ? "dark" : "light")}");
     });
 
@@ -66,7 +66,7 @@ public class PluginsSettingsScreenshotTests
     [InlineData(false)]
     public void WithSearch(bool dark) => PrScreenshot.Run(() =>
     {
-        SettingsDialogViewModel viewModel = TestAppBuilder.Services.GetRequiredService<SettingsDialogViewModel>();
+        SettingsDialogViewModel viewModel = SettingsWithMadeUpPluginFolder.Create();
         Save(viewModel, dark, $"settings-plugins-search-{(dark ? "dark" : "light")}", search: "output");
     });
 

@@ -289,6 +289,13 @@ public class VariableReferenceValidator : IVariableReferenceValidator
                 zeroDivisor is LiteralExpressionSyntax ? "divides by zero" : $"{divisor} is 0, so the reference can't divide by it");
         }
 
+        if (EvaluatedSyntax.IsOutOfRange(right, ElementSaveExtensions.WithFormsPropertyInputs(state, right.ToString(), liveRoot), liveRoot))
+        {
+            return new RightSideFailure(
+                "The right side gives a number that is out of range. Check for very large numbers, including in the variables it reads",
+                "it gives a number that is out of range");
+        }
+
         return new RightSideFailure(
             "The right side cannot be evaluated, are you referencing a variable that doesn't exist or mixing variable types?",
             "it cannot be evaluated (a variable it reads is missing, or the types do not mix)");

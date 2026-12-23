@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Gum.Avalonia.Tests.Harness;
 using Gum.Managers;
 using Shouldly;
 
@@ -284,7 +285,7 @@ public class HeadProcessTests
     {
         string configuration = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar)).Parent!.Name;
         // The apphost, not "dotnet Gum.dll": no console window per run, and it is what agents launch.
-        string head = Path.Combine(FindRepositoryRoot(), "Tool", "Gum.Avalonia", "bin", configuration, "net10.0",
+        string head = Path.Combine(RepositoryRoot.Find(), "Tool", "Gum.Avalonia", "bin", configuration, "net10.0",
             OperatingSystem.IsWindows() ? "Gum.exe" : "Gum");
         File.Exists(head).ShouldBeTrue(head);
 
@@ -353,18 +354,6 @@ public class HeadProcessTests
         return result;
     }
 
-    private static string FindRepositoryRoot()
-    {
-        for (DirectoryInfo? directory = new DirectoryInfo(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "GumFull.sln")))
-            {
-                return directory.FullName;
-            }
-        }
-        throw new InvalidOperationException("The test is not running inside the Gum repository.");
-    }
-
     /// <summary>A copy of the fixture project in its own temp folder, deleted on dispose.</summary>
     private sealed class ScratchProject : IDisposable
     {
@@ -393,7 +382,7 @@ public class HeadProcessTests
             // for a shallow copy is the machine's temp folder's parent, and the orphan code scan on
             // load walks all of it (#5140).
             string projectDirectory = Path.Combine(workingDirectory, "Content", "GumProject");
-            string source = Path.Combine(FindRepositoryRoot(), "Tests", "CodeGen_Skia_ByReference", "Content", "GumProject");
+            string source = Path.Combine(RepositoryRoot.Find(), "Tests", "CodeGen_Skia_ByReference", "Content", "GumProject");
             foreach (string file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
             {
                 string target = Path.Combine(projectDirectory, Path.GetRelativePath(source, file));

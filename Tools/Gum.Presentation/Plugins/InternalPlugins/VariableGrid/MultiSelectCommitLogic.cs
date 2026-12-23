@@ -52,8 +52,7 @@ public class MultiSelectCommitLogic : IMultiSelectCommitLogic
             row.IsCallingRefresh = false;
         }
 
-        IDisposable? batch = null;
-        IDisposable? fileCopyBatch = null;
+        CombinedScope? commit = null;
 
         ToolLog.Scope commitLog = default;
         member.BeforeMultiSet += (args) =>
@@ -62,20 +61,25 @@ public class MultiSelectCommitLogic : IMultiSelectCommitLogic
             // Only lock for Full commits to avoid locking during intermediate changes (like dragging sliders)
             if (args.CommitType == SetPropertyCommitType.Full)
             {
-                batch = BeginBatch(_undoManager, _pluginManager, _fileCommands, _variableReferenceLogic);
-                fileCopyBatch = _setVariableLogic.BeginFileCopyBatch();
+                commit = new CombinedScope();
+                commit.Add(BeginBatch(_undoManager, _pluginManager, _fileCommands, _variableReferenceLogic));
+                commit.Add(_setVariableLogic.BeginFileCopyBatch());
             }
         };
 
         member.AfterMultiSet += (args) =>
         {
-            fileCopyBatch?.Dispose();
-            fileCopyBatch = null;
-            // Disposing records the batch's one undo step.
-            batch?.Dispose();
-            batch = null;
-            commitLog.Dispose();
-            commitLog = default;
+            try
+            {
+                // Disposing records the batch's one undo step.
+                commit?.Dispose();
+            }
+            finally
+            {
+                commit = null;
+                commitLog.Dispose();
+                commitLog = default;
+            }
 
             if (args.CommitType != SetPropertyCommitType.Full)
             {
@@ -100,40 +104,27 @@ public class MultiSelectCommitLogic : IMultiSelectCommitLogic
     /// <summary>
     /// Opens the batch one edit of several selected instances runs in: an undo lock, and the element-wide work (the
     /// error check, code generation, the file save, re-applying the state's references) deferred to run once.
-    /// Disposing it runs that work and records the one undo step.
+    /// Disposing it runs that work and records the one undo step. When part of that work throws, the rest still runs,
+    /// the undo step is still recorded, and the exception reaches the caller.
     /// </summary>
     public static IDisposable BeginBatch(IUndoManager undoManager, IPluginManager pluginManager, IFileCommands fileCommands,
         IVariableReferenceLogic variableReferenceLogic)
     {
-        IDisposable? undoLock = undoManager.RequestLock();
-        IDisposable? pluginBatch = pluginManager.BeginVariableSetBatch();
-        IDisposable? saveBatch = fileCommands.BeginAutoSaveBatch();
-        IDisposable? referenceBatch = variableReferenceLogic.BeginReferenceBatch();
-        return new Batch(() =>
+        // Released newest first.
+        CombinedScope batch = new CombinedScope();
+        batch.Add(() =>
         {
-            // The reference reaction runs first, still inside the plugin and save batches, so what it changes
-            // is announced and saved once.
-            referenceBatch?.Dispose();
-            pluginBatch?.Dispose();
-            saveBatch?.Dispose();
-            undoLock?.Dispose();
             using (ToolLog.Begin("RecordUndo"))
             {
                 undoManager.RecordUndo();
             }
         });
-    }
-
-    private sealed class Batch : IDisposable
-    {
-        private Action? _end;
-
-        public Batch(Action end) => _end = end;
-
-        public void Dispose()
-        {
-            _end?.Invoke();
-            _end = null;
-        }
+        batch.Add(undoManager.RequestLock());
+        batch.Add(fileCommands.BeginAutoSaveBatch());
+        batch.Add(pluginManager.BeginVariableSetBatch());
+        // The reference reaction runs first, still inside the plugin and save batches, so what it changes
+        // is announced and saved once.
+        batch.Add(variableReferenceLogic.BeginReferenceBatch());
+        return batch;
     }
 }

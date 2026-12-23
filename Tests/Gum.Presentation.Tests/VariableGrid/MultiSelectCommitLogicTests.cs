@@ -114,6 +114,67 @@ public class MultiSelectCommitLogicTests : BaseTestClass
         return multiSelect;
     }
 
+    [Theory]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, true)]
+    public void BeginBatch_ShouldReleaseEveryPartAndRethrow_WhenOneThrows(bool referencesThrow, bool pluginsThrow, bool savesThrow)
+    {
+        List<string> released = new List<string>();
+        SetUpBatchParts(released, referencesThrow, pluginsThrow, savesThrow);
+
+        IDisposable batch = MultiSelectCommitLogic.BeginBatch(_mocker.Get<IUndoManager>(), _mocker.Get<IPluginManager>(),
+            _mocker.Get<IFileCommands>(), _mocker.Get<IVariableReferenceLogic>());
+
+        Should.Throw<InvalidOperationException>(() => batch.Dispose()).Message.ShouldBe("boom");
+        released.ShouldBe(new[] { "references", "plugins", "saves" });
+        _undoLockDisposals.ShouldBe(1);
+        _mocker.GetMock<IUndoManager>().Verify(x => x.RecordUndo(), Times.Once);
+    }
+
+    [Fact]
+    public void BeginBatch_ShouldReportEveryException_WhenSeveralPartsThrow()
+    {
+        SetUpBatchParts(new List<string>(), referencesThrow: true, pluginsThrow: true, savesThrow: false);
+
+        IDisposable batch = MultiSelectCommitLogic.BeginBatch(_mocker.Get<IUndoManager>(), _mocker.Get<IPluginManager>(),
+            _mocker.Get<IFileCommands>(), _mocker.Get<IVariableReferenceLogic>());
+
+        Should.Throw<AggregateException>(() => batch.Dispose()).InnerExceptions.Count.ShouldBe(2);
+        _undoLockDisposals.ShouldBe(1);
+    }
+
+    [Fact]
+    public void Attach_ShouldReleaseTheBatch_WhenTheFileCopyBatchThrows()
+    {
+        ScreenSave screen = CreateScreenWithTextInstances(instanceCount: 2);
+        List<string> released = new List<string>();
+        SetUpBatchParts(released, referencesThrow: false, pluginsThrow: false, savesThrow: false);
+        _mocker.GetMock<ISetVariableLogic>().Setup(x => x.BeginFileCopyBatch())
+            .Returns(new UndoLock(() => throw new InvalidOperationException("boom")));
+        MultiSelectInstanceMember multiSelect = CreateAttachedMultiSelect(screen, "X");
+
+        Should.Throw<InvalidOperationException>(() => multiSelect.SetValue(12f, SetPropertyCommitType.Full));
+
+        released.ShouldBe(new[] { "references", "plugins", "saves" });
+        _undoLockDisposals.ShouldBe(1);
+    }
+
+    private void SetUpBatchParts(List<string> released, bool referencesThrow, bool pluginsThrow, bool savesThrow)
+    {
+        IDisposable Part(string name, bool throws) => new UndoLock(() =>
+        {
+            released.Add(name);
+            if (throws)
+            {
+                throw new InvalidOperationException("boom");
+            }
+        });
+        _mocker.GetMock<IVariableReferenceLogic>().Setup(x => x.BeginReferenceBatch()).Returns(Part("references", referencesThrow));
+        _mocker.GetMock<IPluginManager>().Setup(x => x.BeginVariableSetBatch()).Returns(Part("plugins", pluginsThrow));
+        _mocker.GetMock<IFileCommands>().Setup(x => x.BeginAutoSaveBatch()).Returns(Part("saves", savesThrow));
+    }
+
     [Fact]
     public void Attach_ShouldNotLockRefreshOrRecordUndo_WhenCommitIsIntermediate()
     {

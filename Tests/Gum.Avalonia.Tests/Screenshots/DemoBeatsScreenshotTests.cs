@@ -21,6 +21,8 @@ public class DemoBeatsScreenshotTests
     {
         ToolStartup.EnsureInitialized();
         NewProjectDialogViewModel viewModel = Services.GetRequiredService<NewProjectDialogViewModel>();
+        // The default is the user's own Documents folder.
+        viewModel.Location = @"C:\Users\You\Projects";
         using ScreenshotWindow window = PrScreenshot.ShowDialog(viewModel);
         window.Save("demo-new-project");
     });

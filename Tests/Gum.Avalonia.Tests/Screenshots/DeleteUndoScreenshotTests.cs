@@ -49,8 +49,8 @@ public class DeleteUndoScreenshotTests
         ScreenshotWindow.Pump(treeWindow);
         ScreenshotWindow.Pump(historyWindow);
         Dispatcher.UIThread.RunJobs();
-        using WriteableBitmap treeFrame = treeWindow.CaptureRenderedFrame() ?? throw new InvalidOperationException("No tree frame.");
-        using WriteableBitmap historyFrame = historyWindow.CaptureRenderedFrame() ?? throw new InvalidOperationException("No History frame.");
+        using WriteableBitmap treeFrame = ScreenshotWindow.CaptureFrame(treeWindow);
+        using WriteableBitmap historyFrame = ScreenshotWindow.CaptureFrame(historyWindow);
         const int bannerHeight = 36;
         int width = treeFrame.PixelSize.Width + historyFrame.PixelSize.Width;
         int height = bannerHeight + Math.Max(treeFrame.PixelSize.Height, historyFrame.PixelSize.Height);

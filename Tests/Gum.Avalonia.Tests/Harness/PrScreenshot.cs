@@ -90,7 +90,7 @@ internal static class PrScreenshot
                 scale.BaseFontSize = size;
                 ScreenshotWindow.Pump(window);
                 prepare?.Invoke(size);
-                frames.Add((size, window.CaptureRenderedFrame() ?? throw new InvalidOperationException("No frame.")));
+                frames.Add((size, ScreenshotWindow.CaptureFrame(window)));
                 cleanup?.Invoke();
             }
         }

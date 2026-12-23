@@ -73,7 +73,7 @@ public class CategoryAllStatesScreenshotTests
         // The trash can on a row only the later states set.
         tree.Project.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
         window.GetVisualDescendants().OfType<VariableRemoveButton>()
-            .First(button => button.InstanceMember?.Name == "TrackBackground.Blue").Remove();
+            .First(button => button.InstanceMember?.Name == "TrackBackground.Color").Remove();
         ScreenshotWindow.Pump(window);
         foreach (ThemeVariant theme in new[] { ThemeVariant.Dark, ThemeVariant.Light })
         {

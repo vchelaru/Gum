@@ -143,12 +143,41 @@ public class EvaluatedSyntaxOperatorCharacterizationTests : BaseTestClass
         EvaluatedSyntax.Failure = null;
     }
 
+    // The kinds of overflow a typed line can reach: the one int division with no int result, a negative number with a
+    // literal beyond int, and a decimal with a number too large for it.
+    [Theory]
+    [InlineData("I.Min / -1")]
+    [InlineData("I.Min / I.MinusOne")]
+    [InlineData("I.MinusOne + 3000000000")]
+    [InlineData("I.MinusOne < 9223372036854775808")]
+    [InlineData("I.Huge * 1m")]
+    [InlineData("79228162514264337593543950335m + 1")]
+    public void Operators_ResultOutOfRange_AreReportedNotThrown(string expression)
+    {
+        Actual(expression, BuildOverflowState()).ShouldBe(new Outcome(null, "gives a number that is out of range", null));
+    }
+
+    // Values with no common type that holds both are different numbers.
+    [Theory]
+    [InlineData("I.MinusOne == 3000000000", false)]
+    [InlineData("I.MinusOne != 3000000000", true)]
+    [InlineData("9223372036854775808 == I.MinusOne", false)]
+    [InlineData("I.Huge == 1m", false)]
+    public void Equality_OperandOutOfRangeOfTheOtherType_IsNotEqual(string expression, bool expected)
+    {
+        Actual(expression, BuildOverflowState()).ShouldBe(new Outcome(expected, null, null));
+    }
+
+    private static StateSave BuildOverflowState() =>
+        BuildState(("I.Min", int.MinValue, "int"), ("I.MinusOne", -1, "int"), ("I.Huge", 1e30f, "float"));
+
     #region Oracle
 
     // The evaluator before the rewrite: two numbers are converted to the wider of their types, a number or a string
     // with a number or a string is used as is. One deliberate change: any other pair (a bool, char or enum operand)
     // used to reach the binder as two nulls, which answered `-` with a silent null and `<` with false. C# has no
-    // operator for those operands, so they are now reported as not evaluable, like `"a" - "b"`.
+    // operator for those operands, so they are now reported as not evaluable, like `"a" - "b"`. An overflow, which used
+    // to throw out of the evaluator, is reported too.
     private static Outcome ExpectedBinary(object left, object right, string op)
     {
         try
@@ -205,6 +234,10 @@ public class EvaluatedSyntaxOperatorCharacterizationTests : BaseTestClass
             {
                 return new Outcome(null, "divides by zero", null);
             }
+        }
+        catch (OverflowException)
+        {
+            return new Outcome(null, "gives a number that is out of range", null);
         }
         catch (Exception exception)
         {
