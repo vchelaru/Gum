@@ -207,6 +207,31 @@ public class CreateComponentReplaceScenarioTests
         tree.AssertOracles();
     }
 
+    // The gumcli result is in EditInheritanceSyncTests.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheNewComponent_HasTheMovedInstancesInTheOrderOfTheSource(bool replace)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave card = tree.Project.AddComponent("Card");
+        AddIn(tree, card, "Box", "Container", null);
+        AddIn(tree, card, "Panel", "Container", "Box");
+        AddIn(tree, card, "Icon", "Rectangle", "Box");
+        AddIn(tree, card, "Zed", "Rectangle", "Panel");
+        AddIn(tree, card, "Badge", "Rectangle", "Panel");
+        tree.SaveAll();
+        // A loaded element has its variables sorted by name, the Parent ones included.
+        tree.Project.SaveAndReload();
+        tree.TreeManager.RefreshUi();
+        card = tree.Project.Project.Components.Single(item => item.Name == "Card");
+
+        CreateComponent(tree, card.GetInstance("Box")!, replace);
+
+        Saved(tree, "BoxPart").Instances.Select(item => item.Name).ShouldBe(new[] { "Panel", "Icon", "Zed", "Badge" });
+        TreeShouldShowTheFiles(tree);
+    }
+
     [AvaloniaFact]
     public void Replace_DropsAKeyframeThatPlaysAnAnimationOfTheContainer_AndUndoRestoresIt()
     {

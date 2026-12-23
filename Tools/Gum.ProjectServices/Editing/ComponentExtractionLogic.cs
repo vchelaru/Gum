@@ -154,10 +154,12 @@ public class ComponentExtractionLogic : IComponentExtractionLogic
         return null;
     }
 
+    // In the source's order, which is the draw order. The walk follows the Parent variables, which are sorted by name.
     private List<InstanceSave> GetMoved(InstanceSave instance, ElementSave sourceElement, bool willReplace) =>
         sourceElement.GetInstancesAndChildrenOf(new[] { instance },
                 canTake: willReplace ? item => _removalRule.GetWhyCannotRemove(item) == null : null)
             .Where(item => item.Name != instance.Name)
+            .OrderBy(item => sourceElement.Instances.IndexOf(item))
             .ToList();
 
     /// <inheritdoc/>

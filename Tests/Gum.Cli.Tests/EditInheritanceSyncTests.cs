@@ -328,6 +328,36 @@ public class EditInheritanceSyncTests : BaseTestClass
         (result.StandardOutput + result.StandardError).ShouldContain("defined in a base object");
     }
 
+    // The tool's result for the same edit is in CreateComponentReplaceScenarioTests (Gum.Avalonia.Tests).
+    [Theory]
+    [InlineData("true")]
+    [InlineData("false")]
+    public void ExtractToComponent_KeepsTheMovedInstancesInTheOrderOfTheSource(string replace)
+    {
+        string projectPath = CreateEmptyProject();
+        CliTestHelper result = Edit(projectPath, """
+            { "version": 1, "operations": [
+              { "op": "addComponent", "name": "Card" },
+              { "op": "addInstance", "element": "Card", "name": "Box", "type": "Container" },
+              { "op": "addInstance", "element": "Card", "name": "Panel", "type": "Container", "parent": "Box" },
+              { "op": "addInstance", "element": "Card", "name": "Icon", "type": "Rectangle", "parent": "Box" },
+              { "op": "addInstance", "element": "Card", "name": "Zed", "type": "Rectangle", "parent": "Panel" },
+              { "op": "addInstance", "element": "Card", "name": "Badge", "type": "Rectangle", "parent": "Panel" }
+            ] }
+            """);
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+
+        // A second edit, because a loaded element has its variables sorted by name, the Parent ones included.
+        result = Edit(projectPath, $$"""
+            { "version": 1, "operations": [
+              { "op": "extractToComponent", "element": "Card", "instance": "Box", "name": "BoxPart", "replace": {{replace}} }
+            ] }
+            """);
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        SavedInstances(projectPath, "BoxPart").Select(item => item.Name).ShouldBe(new[] { "Panel", "Icon", "Zed", "Badge" });
+    }
+
     // The order is the draw order. The tool's result is in CreateComponentReplaceScenarioTests (Gum.Avalonia.Tests).
     [Theory]
     [InlineData("true")]
