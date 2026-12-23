@@ -1,5 +1,7 @@
+using Gum.DataTypes;
 using Gum.GueDeriving;
 using Gum.Wireframe;
+using RenderingLibrary.Graphics;
 using RenderingLibrary.Content;
 using Shouldly;
 using SkiaSharp;
@@ -68,6 +70,20 @@ public class SourceFileTextureCacheTests : BaseTestClass
 
         TextureOf(first).ShouldNotBeNull();
         TextureOf(second).ShouldBeSameAs(TextureOf(first));
+    }
+
+    // A Sprite root with a Forms behavior builds as an element that is not a SpriteRuntime (#8720).
+    [Fact]
+    public void SourceFile_OnAPlainElementSizedByItsTexture_LaysItOut()
+    {
+        string path = WritePng("sheet.png", SKColors.Red);
+        GraphicalUiElement plain = new((IRenderable)new SpriteRuntime().RenderableComponent!);
+        plain.WidthUnits = DimensionUnitType.PercentageOfSourceFile;
+        plain.Width = 200;
+
+        plain.SetProperty("SourceFile", path);
+
+        plain.AbsoluteWidth.ShouldBe(8);
     }
 
     [Fact]

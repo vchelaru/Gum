@@ -1878,15 +1878,14 @@ public partial class CustomSetPropertyOnRenderable
                     }
                     image = SourceFileLoading.Load<SKBitmap>(asString, graphicalUiElement, nameof(Sprite));
                 }
-                // Through the runtime when there is one, so its Texture setter re-runs
-                // PercentageOfSourceFile layout.
+                // Through the runtime when there is one. Either way a size read from the texture is laid out again.
                 if (spriteRuntime != null)
                 {
                     spriteRuntime.Texture = image;
                 }
                 else
                 {
-                    asSprite.Texture = image;
+                    graphicalUiElement.ChangeRenderableAndUpdateLayout((asSprite, image), static state => state.asSprite.Texture = state.image);
                 }
                 return true;
             // Through the runtime when there is one, so its PropertyChanged fires; else (a Forms-behavior root, which
@@ -2253,12 +2252,22 @@ public partial class CustomSetPropertyOnRenderable
             // Issue #3706/ADR 0010: had no dispatch arm at all. Worked by accident via the
             // reflection fallback (SkiaGum.Renderables.Text.LineHeightMultiplier is `float`, an
             // exact type match), so this is a consistency/perf fix, not a behavior change.
-            if (gueAsTextRuntime != null) { gueAsTextRuntime.LineHeightMultiplier = (float)value; } else { text.LineHeightMultiplier = (float)value; }
+            if (gueAsTextRuntime != null) { gueAsTextRuntime.LineHeightMultiplier = (float)value; }
+            else if (text.LineHeightMultiplier != (float)value)
+            {
+                text.LineHeightMultiplier = (float)value;
+                gue.UpdateLayout();
+            }
             handled = true;
         }
         else if (propertyName == nameof(gueAsTextRuntime.LetterSpacing))
         {
-            if (gueAsTextRuntime != null) { gueAsTextRuntime.LetterSpacing = (float)value; } else { text.LetterSpacing = (float)value; }
+            if (gueAsTextRuntime != null) { gueAsTextRuntime.LetterSpacing = (float)value; }
+            else if (text.LetterSpacing != (float)value)
+            {
+                text.LetterSpacing = (float)value;
+                gue.UpdateLayout();
+            }
             handled = true;
         }
         else if (propertyName == nameof(gueAsTextRuntime.MaxNumberOfLines))
@@ -2266,7 +2275,12 @@ public partial class CustomSetPropertyOnRenderable
             // Issue #3706/ADR 0010: same as LineHeightMultiplier above -- worked by accident via
             // the reflection fallback (SkiaGum.Renderables.Text.MaxNumberOfLines is `int?`, an
             // exact type match).
-            if (gueAsTextRuntime != null) { gueAsTextRuntime.MaxNumberOfLines = (int?)value; } else { text.MaxNumberOfLines = (int?)value; }
+            if (gueAsTextRuntime != null) { gueAsTextRuntime.MaxNumberOfLines = (int?)value; }
+            else if (text.MaxNumberOfLines != (int?)value)
+            {
+                text.MaxNumberOfLines = (int?)value;
+                gue.UpdateLayout();
+            }
             handled = true;
         }
 
