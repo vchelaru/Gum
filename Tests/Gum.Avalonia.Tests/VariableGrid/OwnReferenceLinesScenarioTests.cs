@@ -260,6 +260,40 @@ public class OwnReferenceLinesScenarioTests
         OwnLines(card.GetDefaultStateOrThrow()).ShouldBe(new[] { "Width = Height", "X = Y", "Rotation = Box.Rotation" });
     }
 
+    // The picked state's Width beats the line in a running game. When it also sets the Height the line reads, the line runs again.
+    [AvaloniaTheory]
+    [InlineData(true, false, false)]
+    [InlineData(false, false, false)]
+    [InlineData(true, true, true)]
+    [InlineData(false, true, true)]
+    public void CategoryStatePicksAStateThatStoresAValue_TheRowIsLockedOnlyWhenTheLineRunsAgain(bool lineInDefault, bool pickedSetsHeight, bool isLocked)
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave card = AddCardWithIcon(grid, out InstanceSave one, out _);
+        StateSave hovered = grid.Project.AddState(card, grid.Project.AddCategory(card, "Look"), "Hovered");
+        ComponentSave icon = grid.Project.Project.Components.Single(item => item.Name == "Icon");
+        // Its own category, so that it is not filled with what Unique sets.
+        StateSave small = grid.Project.AddState(icon, grid.Project.AddCategory(icon, "Size"), "Small");
+        small.SetValue("Width", 24f, "float");
+        if (pickedSetsHeight)
+        {
+            small.SetValue("Height", 30f, "float");
+        }
+        if (lineInDefault)
+        {
+            SetLines(card.GetDefaultStateOrThrow(), "One", "Width = One.Height");
+        }
+        else
+        {
+            SetLines(icon.GetDefaultStateOrThrow(), null, "Width = Height");
+        }
+        hovered.SetValue("One.SizeState", "Small", "Size");
+
+        Select(grid, card, one, hovered);
+
+        grid.Member("Width").IsReadOnly.ShouldBe(isLocked);
+    }
+
     // The line runs again on the canvas and in a game, because the state changes what it reads.
     [AvaloniaTheory]
     [InlineData(null)]

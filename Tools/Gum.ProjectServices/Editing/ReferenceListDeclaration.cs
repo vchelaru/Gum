@@ -115,28 +115,27 @@ public record ReferenceListDeclaration(ElementSave Element, StateSave State, Var
             }
         }
 
-        // A value the category state stores beats a line below it, unless the state also changes what the line reads: the
-        // canvas and a running game then evaluate the line again.
+        // A value the category state stores, or gets from a state it picks on an instance, beats a line below it, unless
+        // the state also changes what the line reads: a running game then evaluates the line again.
         void FindNamesKeptByCategoryState(StateSave categoryState, StateSave defaultState)
         {
             HashSet<string> set = SelectedStateReferenceMerger.GetVariablesSetBy(categoryState, defaultState);
-            HashSet<string> changed = new HashSet<string>(set);
             foreach (VariableSave variable in categoryState.Variables)
             {
                 if (variable.SetsValue && variable.Value is string stateName && variable.SourceObject is { Length: > 0 } sourceObject &&
                     owner.GetInstance(sourceObject) is { } instance && objectFinder.GetElementSave(instance) is { } type &&
                     type.GetStateSelectedBy(variable.GetRootName(), stateName) is { } selected)
                 {
-                    changed.UnionWith(SelectedStateReferenceMerger.GetVariablesSetBy(selected).Select(name => sourceObject + "." + name));
+                    set.UnionWith(SelectedStateReferenceMerger.GetVariablesSetBy(selected).Select(name => sourceObject + "." + name));
                 }
             }
 
             List<ReferenceRow> evaluatedAgain = new List<ReferenceRow>();
-            VariableReferenceGraph.GetFor(owner).FindAffectedRows(changed, evaluatedAgain);
+            VariableReferenceGraph.GetFor(owner).FindAffectedRows(set, evaluatedAgain);
             keptFromElement = GetNamesInInstance(set.Except(evaluatedAgain.Select(row => row.WrittenName)));
             if (instanceName != null && instanceType != null)
             {
-                VariableReferenceGraph.GetFor(instanceType).FindAffectedRows(GetNamesInInstance(changed), evaluatedAgain);
+                VariableReferenceGraph.GetFor(instanceType).FindAffectedRows(GetNamesInInstance(set), evaluatedAgain);
                 keptFromType = GetNamesInInstance(set);
                 keptFromType.ExceptWith(evaluatedAgain.Select(row => row.WrittenName));
             }
