@@ -74,6 +74,13 @@ public class EditSiblingPlaceTests : BaseTestClass
     public void Edit_ClearParent_SelectsTheTabNowAtTheIndex(bool hasCategory) =>
         EditSelects(hasCategory, """{ "op": "clearVariable", "element": "Page", "name": "I0.Parent" }""", "I2", "J1");
 
+    // I1 is the selected tab. Outside a tab control nothing derives its state, so it keeps none.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Edit_ClearParentOfTheSelectedTab_LeavesItUnselected(bool hasCategory) =>
+        EditSelects(hasCategory, """{ "op": "clearVariable", "element": "Page", "name": "I1.Parent" }""", "I2", "J1");
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
