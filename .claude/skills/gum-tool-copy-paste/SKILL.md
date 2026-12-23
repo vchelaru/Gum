@@ -23,7 +23,7 @@ Paste offers two modes: `Recursive` (instances + all descendants) vs `Top` (only
 
 ## Cutting Instances vs. Elements
 
-Cutting instances calls `StoreCopiedObject()` (same as copy) and then deletes the source instances right away via `IDeleteLogic.RemoveInstance()`, so cutting and never pasting still removes them.
+Cutting instances calls `StoreCopiedObject()` (same as copy) and then deletes the source instances right away via `IDeleteLogic.RemoveInstance()`, so cutting and never pasting still removes them. Inherited instances stay, by the rule Delete uses (`InstanceRemovalRule`); a cut of only inherited ones leaves the clipboard as it was.
 
 Cutting a screen or component leaves it in place. The next paste on a folder moves it there (`MoveCutElement`), and a paste anywhere else leaves the cut pending.
 
@@ -37,7 +37,11 @@ Where a repeat paste lands is owned by `IAddDestinationTracker` (`Tools/Gum.Pres
 
 A canvas press on what is already selected names it as the destination only when released inside the drag dead zone (`GrabbedState.HasMovedEnough`); `SelectionManager` holds the `SelectionPickedMessage` until the release, so a press that becomes a move, a handle drag, an arrow-key nudge or a Variables-tab edit keeps the destination.
 
-`OnCopy`/`OnCut` call `MarkSelectionUnchanged()` (the destination is kept); `ForceSelectionChanged()` (drag-drop's cross-element move) calls `MarkSelectionChanged()`. Every other way of adding an instance goes through `IAddInstanceLogic` (`Tools/Gum.Presentation/Logic/AddInstanceLogic.cs`), which anchors the same tracker, so chip clicks, drags, the right-click menus, the Add Instance dialog and pastes keep adding siblings into one container until the user selects something else.
+`OnCopy`/`OnCut` call `MarkSelectionUnchanged()` (the destination is kept). A paste given a `forcedSelectedState` (drag-drop's cross-element move) goes there, whatever the tracker holds. Every other way of adding an instance goes through `IAddInstanceLogic` (`Tools/Gum.Presentation/Logic/AddInstanceLogic.cs`), which anchors the same tracker, so chip clicks, drags, the right-click menus, the Add Instance dialog and pastes keep adding siblings into one container until the user selects something else.
+
+## A Contained Type Refuses Per Instance
+
+`PasteInstanceSaves` leaves out each instance the Contained Type of its new parent refuses (`RemoveRefusedByContainedType`), with the children copied with it, and pastes the rest. Every other refusal there (circular reference, blocked type) stops the whole paste. A cross-element drag has no check of its own; it relies on this one.
 
 ## Paste Creates New Instances, Does Not Clone
 
