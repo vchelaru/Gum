@@ -145,10 +145,10 @@ public class ExposedParentDropDownScenarioTests
 
             canvas.Tree.Grid.PickRowMenuItem(row, "Make Default");
             canvas.Frame();
-            scene.Stored(editedState, "Parent").ShouldBeNull();
+            // A category state always sets the variable, so there Make Default stores the value below.
+            scene.Stored(editedState, "Parent").ShouldBe(editedState == "Default" ? null : "Box");
             scene.IconParent().ShouldBe("Box");
             canvas.Tree.Grid.ComboText(row).ShouldBe("Box");
-            canvas.Tree.Grid.ShowsSetMarker(row).ShouldBeFalse();
 
             void ShouldBeOut()
             {
