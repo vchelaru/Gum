@@ -748,19 +748,20 @@ public partial class CustomSetPropertyOnRenderable
                 // the solid ones and win — the accepted lossy case (UseGradient = false with an
                 // explicitly-different Color1) is pinned by ArcRuntimeTests. PreRender then mirrors
                 // the primary into the renderable's gradient-start channels for the gradient pass.
-                case nameof(RenderableShapeBase.Red1):
+                // An ArcRuntime maps them itself, in TrySetPropertyOnRuntime below.
+                case nameof(RenderableShapeBase.Red1) when graphicalUiElement is not ArcRuntime:
                     asArc.Red = (int)value;
                     handled = true;
                     break;
-                case nameof(RenderableShapeBase.Green1):
+                case nameof(RenderableShapeBase.Green1) when graphicalUiElement is not ArcRuntime:
                     asArc.Green = (int)value;
                     handled = true;
                     break;
-                case nameof(RenderableShapeBase.Blue1):
+                case nameof(RenderableShapeBase.Blue1) when graphicalUiElement is not ArcRuntime:
                     asArc.Blue = (int)value;
                     handled = true;
                     break;
-                case nameof(RenderableShapeBase.Alpha1):
+                case nameof(RenderableShapeBase.Alpha1) when graphicalUiElement is not ArcRuntime:
                     asArc.Alpha = (int)value;
                     handled = true;
                     break;
@@ -1455,12 +1456,19 @@ public partial class CustomSetPropertyOnRenderable
                 handled = TrySetPropertyOnPolygon(asPolygon, graphicalUiElement, propertyName, value);
             }
         }
+#if SKIA
+        else if (containedObjectAsIpso is LineGrid)
+        {
+            // Through the runtime, as for the other shapes: it holds the colors and stroke.
+            handled = TrySetPropertyOnRuntime(graphicalUiElement, propertyName, value);
+        }
+#endif
         if (!handled)
         {
             handled = TrySetRenderableOnlyProperty(containedObjectAsIpso, graphicalUiElement, propertyName, value);
         }
         // RenderableShapeBase derivatives with no dedicated branch above (SolidRectangle,
-        // LineRectangle, LineGrid, etc.) fall through to the reflection helper below. Core
+        // LineRectangle, etc.) fall through to the reflection helper below. Core
         // SetPropertyThroughReflection now converts enum -> Nullable<enum> (issue #2924), so the
         // #2923 catch-all that routed them through TrySetPropertiesOnRenderableBase purely to
         // handle Blend? is no longer needed.

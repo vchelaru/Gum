@@ -1,4 +1,5 @@
-﻿using Gum.Forms.Controls;
+﻿using Gum.Automation;
+using Gum.Forms.Controls;
 using Gum.Forms.DefaultVisuals.V3;
 using Gum.Wireframe;
 using Microsoft.Xna.Framework;
@@ -1223,4 +1224,36 @@ public class FrameworkElementTests : BaseTestClass
         registered.ShouldContain((RenderingLibrary.Graphics.IRenderableIpso)button.Visual.RenderableComponent);
     }
 #pragma warning restore CS0618
+
+    [Fact]
+    public void WrappedFullSizeContainer_InFrontOfAButton_TakesTheCursorAndTheButtonGetsNoInput()
+    {
+        GumDriver driver = GumDriver.ForGumService(Gum.GumService.Default);
+        Gum.Forms.FormsUtilities.SetCursor(driver.Cursor);
+        Button button = new Button { X = 20, Y = 20, Width = 40, Height = 20 };
+        button.AddToRoot();
+        List<string> buttonInput = new List<string>();
+        button.Visual.RollOn += (_, _) => buttonInput.Add("RollOn");
+        button.Push += (_, _) => buttonInput.Add("Push");
+        button.Click += (_, _) => buttonInput.Add("Click");
+        ContainerRuntime container = new ContainerRuntime { HasEvents = true };
+        container.Dock(Dock.Fill);
+        FrameworkElement blocker = new FrameworkElement(container);
+        blocker.AddToRoot();
+        int blockerClicks = 0;
+        container.Click += (_, _) => blockerClicks++;
+
+        driver.Click(30, 30);
+
+        driver.Cursor.VisualOver.ShouldBeSameAs(container);
+        driver.Cursor.FrameworkElementOver.ShouldBeSameAs(blocker);
+        blockerClicks.ShouldBe(1);
+        buttonInput.ShouldBeEmpty();
+
+        container.Parent = null;
+        driver.Click(30, 30);
+
+        blockerClicks.ShouldBe(1);
+        buttonInput.ShouldBe(new[] { "RollOn", "Push", "Click" });
+    }
 }

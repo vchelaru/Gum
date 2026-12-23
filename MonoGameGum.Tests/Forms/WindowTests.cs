@@ -168,7 +168,7 @@ public class WindowTests : BaseTestClass
 
         FrameworkElement GetFrameworkElement(string name)
         {
-            InteractiveGue visual = (InteractiveGue)Visual.GetGraphicalUiElementByName("BorderTopLeftInstance")!;
+            InteractiveGue visual = (InteractiveGue)Visual.GetGraphicalUiElementByName(name)!;
             return (FrameworkElement)visual.FormsControlAsObject;
         }
     }

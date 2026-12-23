@@ -12,8 +12,9 @@ namespace Gum.Tests.Shared;
 /// </summary>
 /// <param name="Selected">The selected tab ("In0" is one the tab control's component holds), "" for none.</param>
 /// <param name="Setup">Changes the parts once they are in the project.</param>
-/// <param name="State">The state of <c>Derived</c>'s category Mode to show; null for the default state.</param>
-/// <param name="Shows">Which component to show: Derived, User (which has an instance Card of Derived), or Control.</param>
+/// <param name="State">The state of the shown component's category Mode to show; null for the default state.</param>
+/// <param name="Shows">Which component to show: Derived, User (which has an instance Card of Derived), Top (which has an
+/// instance Holder of User), or Control.</param>
 /// <param name="Page">The page shown, for a case where the pages do not follow the order of the names.</param>
 /// <param name="Note">What the case covers.</param>
 public sealed record TabIndexCase(string Selected, int? Base = null, int? Derived = null, int? Component = null,
@@ -92,6 +93,23 @@ public sealed record TabIndexCase(string Selected, int? Base = null, int? Derive
         new("In1", Component: 1, TabsInComponent: 2, Tabs: 0, Shows: TabIndexShown.Control, Page: "", Note: "the tab control's component itself"),
         new("In1", TabsInComponent: 2, Setup: parts => { parts.AddMode(1); parts.Set(parts.User, "Card.ModeState", "On"); },
             Shows: TabIndexShown.User, Note: "a tab in the component, two levels down"),
+
+        new("", Base: 1, Page: "", Setup: parts => parts.PutInBox("T0", "T1"), Note: "every tab in a container in the strip"),
+        new("", Component: 1, Page: "", Setup: parts => parts.PutInBox("T0", "T1"), Note: "every tab in a container, the index from the component"),
+        new("T1", Base: 1, Page: "", Setup: parts => parts.PutInBox("P0", "P1"), Note: "every page in a container"),
+
+        new("T2", Tabs: 3, Setup: parts => { parts.ExposePage(2); parts.AddUserMode(9); },
+            State: "On", Shows: TabIndexShown.User, Note: "an exposed index, and one with no tab in the user's state"),
+        new("T1", Tabs: 3, Setup: parts => { parts.ExposePage(2); parts.AddUserMode(1); },
+            State: "On", Shows: TabIndexShown.User, Note: "an exposed index, and another in the user's state"),
+        new("T2", Tabs: 3, Setup: parts => { parts.ExposePage(2); parts.AddUserMode(9); parts.Set(parts.User, "ModeState", "On"); },
+            Shows: TabIndexShown.User, Note: "an exposed index beside a category state with no tab in the user's default state"),
+        new("T0", Tabs: 3, Setup: parts => { parts.ExposePage(2); parts.AddMode(0); parts.AddUserMode("Card.ModeState", "On"); },
+            State: "On", Shows: TabIndexShown.User, Note: "an exposed index, and a category state of the instance in the user's state"),
+        new("T2", Tabs: 3, Setup: parts => { parts.ExposePage(2); parts.Expose(parts.User, "Card.Page", "Outer"); parts.Set(parts.Top, "Holder.Outer", 9); },
+            Shows: TabIndexShown.Top, Note: "an index with no tab from two components above"),
+        new("T1", Tabs: 3, Setup: parts => { parts.ExposePage(2); parts.Expose(parts.User, "Card.Page", "Outer"); parts.Set(parts.Top, "Holder.Outer", 1); },
+            Shows: TabIndexShown.Top, Note: "an index from two components above"),
     };
 
     public static IEnumerable<object[]> Indexes() => Enumerable.Range(0, All.Length).Select(index => new object[] { index });
@@ -135,7 +153,9 @@ public sealed record TabIndexCase(string Selected, int? Base = null, int? Derive
         AddComponent(project, "TabIndexCaseFancyTab", project.Components.Single(item => item.Name == "Controls/TabItem"));
         ComponentSave user = AddComponent(project, "TabIndexCaseUser", null);
         AddInstance(user, "Card", derived.Name);
-        TabIndexParts parts = new TabIndexParts(control, baseComponent, derived, user);
+        ComponentSave top = AddComponent(project, "TabIndexCaseTop", null);
+        AddInstance(top, "Holder", user.Name);
+        TabIndexParts parts = new TabIndexParts(control, baseComponent, derived, user, top);
         Setup?.Invoke(parts);
         return parts;
     }
@@ -144,8 +164,13 @@ public sealed record TabIndexCase(string Selected, int? Base = null, int? Derive
     public IEnumerable<string> AllTabNames => Enumerable.Range(0, TabsInComponent).Select(i => "In" + i).Concat(TabNames).Append("Fancy");
 
     /// <summary>The component to show.</summary>
-    public ComponentSave GetShown(TabIndexParts parts) =>
-        Shows == TabIndexShown.User ? parts.User : Shows == TabIndexShown.Control ? parts.Control : parts.Derived;
+    public ComponentSave GetShown(TabIndexParts parts) => Shows switch
+    {
+        TabIndexShown.User => parts.User,
+        TabIndexShown.Top => parts.Top,
+        TabIndexShown.Control => parts.Control,
+        _ => parts.Derived,
+    };
 
     private static VariableSave Text(string name, string value) =>
         new VariableSave { Type = "string", Name = name, Value = value, SetsValue = true };
@@ -188,14 +213,15 @@ public sealed record TabIndexCase(string Selected, int? Base = null, int? Derive
 }
 
 /// <summary>The component a <see cref="TabIndexCase"/> shows.</summary>
-public enum TabIndexShown { Derived, User, Control }
+public enum TabIndexShown { Derived, User, Top, Control }
 
 /// <summary>The components of a <see cref="TabIndexCase"/>.</summary>
 /// <param name="Control">The tab control's component.</param>
 /// <param name="Base">Holds an instance <c>Tabs</c> of it, the tabs and the pages.</param>
 /// <param name="Derived">Inherits from Base.</param>
 /// <param name="User">Holds an instance <c>Card</c> of Derived.</param>
-public sealed record TabIndexParts(ComponentSave Control, ComponentSave Base, ComponentSave Derived, ComponentSave User)
+/// <param name="Top">Holds an instance <c>Holder</c> of User.</param>
+public sealed record TabIndexParts(ComponentSave Control, ComponentSave Base, ComponentSave Derived, ComponentSave User, ComponentSave Top)
 {
     /// <summary>Adds a category with a state On that sets the index, to Derived unless <paramref name="owner"/> is given.</summary>
     public void AddMode(int index, string category = "Mode", ComponentSave? owner = null)
@@ -207,7 +233,38 @@ public sealed record TabIndexParts(ComponentSave Control, ComponentSave Base, Co
         owner.Categories.Add(new StateSaveCategory { Name = category, States = { state } });
     }
 
-    public StateSave Mode(string state) => Derived.Categories.Single(item => item.Name == "Mode").States.Single(item => item.Name == state);
+    /// <summary>Adds a category Mode with a state On to User that sets the exposed index of its Card.</summary>
+    public void AddUserMode(int index) => AddUserMode("Card.Page", index);
+
+    /// <summary>Adds a category Mode with a state On to User that sets <paramref name="name"/>.</summary>
+    public void AddUserMode(string name, object value)
+    {
+        StateSave state = new StateSave { Name = "On", ParentContainer = User };
+        state.Variables.Add(new VariableSave { Type = value is int ? "int" : "string", Name = name, Value = value, SetsValue = true });
+        User.Categories.Add(new StateSaveCategory { Name = "Mode", States = { state } });
+    }
+
+    /// <summary>Exposes the index as Page on Derived, and sets it on User's Card.</summary>
+    public void ExposePage(int index)
+    {
+        Expose(Derived, "Tabs.SelectedIndex", "Page");
+        Set(User, "Card.Page", index);
+    }
+
+    /// <summary>Puts the instances of Base in a container that takes the place of the first one.</summary>
+    public void PutInBox(params string[] names)
+    {
+        Insert("Box", "Container", names[0]);
+        foreach (string name in names)
+        {
+            Base.DefaultState!.Variables.Single(item => item.Name == name + ".Parent").Value = "Box";
+        }
+    }
+
+    public static StateSave Mode(ComponentSave component, string state) =>
+        component.Categories.Single(item => item.Name == "Mode").States.Single(item => item.Name == state);
+
+    public StateSave Mode(string state) => Mode(Derived, state);
 
     public void Set(ComponentSave component, string name, object value) =>
         component.DefaultState!.Variables.Add(new VariableSave
