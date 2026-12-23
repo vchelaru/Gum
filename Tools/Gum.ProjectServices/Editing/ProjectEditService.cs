@@ -1059,10 +1059,10 @@ public partial class ProjectEditService : IProjectEditService
                 ?? throw new EditException($"\"{element.Name}\" has no instance named \"{instanceName}\".");
         }
         (StateSave state, StateSaveCategory? category) = GetState(element, operation);
-        string listName = instance == null ? "VariableReferences" : instance.Name + ".VariableReferences";
+        string listName = OwnReferenceLines.GetListName(instance);
 
         List<string> lines = operation.GetProperty("lines").EnumerateArray().Select(item => item.GetString()!).ToList();
-        List<string> oldRows = state.GetVariableListSave(listName)?.ValueAsIList?.OfType<string>().ToList() ?? new List<string>();
+        List<string> oldRows = OwnReferenceLines.Get(state, instance);
         _referenceValidator.NormalizeLines(lines, element, instance, oldRows);
         if (instance != null && !GetOptionalBool(operation, AllowHidden.Name))
         {

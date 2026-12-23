@@ -207,10 +207,6 @@ public class ElementSaveDisplayer
         }
 
         Dictionary<string, string> variablesSetThroughReference = GetVariablesSetThroughReferences(effectiveElementSave, currentState, variableListName);
-        if (instanceSave != null)
-        {
-            AddInstanceTypeReferences(variablesSetThroughReference, effectiveElementSave, currentState, variableListName);
-        }
 
         HashSet<string> addedNames = new HashSet<string>(propertyList.Select(p => p.OriginalName));
 
@@ -411,48 +407,17 @@ public class ElementSaveDisplayer
         return DesignTokenReferences.IsSingleToken(written) ? written : expanded.Substring(expandedEquals + 1).Trim();
     }
 
-    // The instance type's own list applies inside the instance even when the shown element has a list for the instance,
-    // which hides it from the recursive walk; its lines fill in the variables that list does not set (#9073).
-    private static void AddInstanceTypeReferences(Dictionary<string, string> variablesSetThroughReference, ElementSave instanceType,
-        StateSave? currentState, string variableListName)
-    {
-        VariableListSave? typeList = ReferenceListDeclaration.GetInstanceTypeList(instanceType);
-        if (typeList == null || currentState?.GetVariableListRecursive(variableListName) == typeList)
-        {
-            return;
-        }
-        foreach (KeyValuePair<string, string> pair in GetVariablesSetThroughReferences(instanceType, instanceType.DefaultState, "VariableReferences"))
-        {
-            if (!pair.Key.Contains('.'))
-            {
-                variablesSetThroughReference.TryAdd(pair.Key, pair.Value);
-            }
-        }
-    }
-
     public static Dictionary<string, string> GetVariablesSetThroughReferences(ElementSave elementSave, StateSave? currentState, string variableListName)
     {
         Dictionary<string, string> variablesSetThroughReference = new Dictionary<string, string>();
 
-        var value = currentState?.GetValueRecursive(variableListName) as IList;
-        if (value != null)
+        if (currentState != null)
         {
-            foreach (var item in value)
+            string? instanceName = VariableSave.GetSourceObject(variableListName);
+            foreach ((string variableName, ReferenceSetter setter) in ReferenceListDeclaration.FindSetters(currentState,
+                string.IsNullOrEmpty(instanceName) ? null : instanceName, elementSave, ObjectFinder.Self))
             {
-                var assignment = item as string;
-                if (assignment?.Contains("=") == true)
-                {
-                    foreach (var expanded in ElementSaveExtensions.ExpandCompositeReferenceLine(assignment, elementSave, value))
-                    {
-                        var indexOfEquals = expanded.IndexOf("=");
-                        if (indexOfEquals == -1)
-                        {
-                            continue;
-                        }
-                        var variableName = expanded.Substring(0, indexOfEquals).Trim();
-                        variablesSetThroughReference[variableName] = CaptionRightSide(assignment, expanded, indexOfEquals);
-                    }
-                }
+                variablesSetThroughReference[variableName] = CaptionRightSide(setter.Line, setter.Expanded, setter.Expanded.IndexOf('='));
             }
         }
 
@@ -979,7 +944,8 @@ public class ElementSaveDisplayer
             {
                 // A line the instance's type declares names that type's instances (#9073).
                 ElementSave linkScope = stateSave == null ? instanceOwner
-                    : ReferenceListDeclaration.FindInInstanceType(instance, instanceOwner, stateSave, propertyData.OriginalName, ObjectFinder.Self)?.Element ?? instanceOwner;
+                    : ReferenceListDeclaration.FindSetter(instance, instanceOwner, stateSave, propertyData.OriginalName, ObjectFinder.Self)?.Declaration is { IsInstanceType: true } inType
+                        ? inType.Element : instanceOwner;
                 entry.DetailLink = _referenceLinkLogic.GetLink(propertyData.ReferenceSource, linkScope);
             }
             if (stateSave != null)

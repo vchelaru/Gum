@@ -4,7 +4,6 @@ using Gum.Expressions;
 using Gum.Managers;
 using Gum.ProjectServices.Editing;
 using GumRuntime;
-using System.Collections;
 using System.Linq;
 
 namespace Gum.Plugins.InternalPlugins.VariableGrid;
@@ -34,64 +33,46 @@ public class VariableReferenceStatusLogic : IVariableReferenceStatusLogic
     /// <inheritdoc/>
     public string? GetNote(string variableName, InstanceSave? instance, ElementSave owner, StateSave state)
     {
+        ReferenceSetter? setter = ReferenceListDeclaration.FindSetter(instance, owner, state, variableName, ObjectFinder.Self);
+        if (setter == null)
+        {
+            return null;
+        }
         // A list the instance's type declares is evaluated where it is written, in that type's scope (#9073).
-        ReferenceListDeclaration? declaration = ReferenceListDeclaration.FindInInstanceType(instance, owner, state, variableName, ObjectFinder.Self);
-        if (declaration != null)
+        if (setter.Declaration.IsInstanceType)
         {
             instance = null;
-            owner = declaration.Element;
-            state = declaration.State;
+            owner = setter.Declaration.Element;
+            state = setter.Declaration.State;
         }
 
-        string listName = instance == null ? "VariableReferences" : instance.Name + ".VariableReferences";
-        if (state.GetValueRecursive(listName) is not IList lines)
+        string expanded = setter.Expanded;
+        int equalsIndex = expanded.IndexOf('=');
+        // Tokens resolve to literals first, as the apply does; a token with no value is GUM0051, not a note.
+        string tokenResolved = expanded.Substring(equalsIndex + 1);
+        if (!ElementSaveExtensions.TryResolveDesignTokens(ref tokenResolved))
+        {
+            return null;
+        }
+        string resolved = ElementSaveExtensions.ResolveOwnerPrefix(expanded.Substring(0, equalsIndex + 1) + tokenResolved, instance?.Name,
+            ElementSaveExtensions.GetReferencableInstanceNames(owner));
+        var assignment = VariableReferenceValidator.ParseAssignment(resolved);
+        if (assignment == null || EvaluatedSyntax.GetFunctionCallProblem(assignment.Right) != null)
         {
             return null;
         }
 
-        ElementSave? lineOwner = instance == null ? owner : ObjectFinder.Self.GetElementSave(instance);
-        foreach (string? line in lines.OfType<string>())
+        // A value computed from the live layout (Index, Absolute*) cannot be known without the canvas.
+        if (assignment.Right.DescendantNodesAndSelf().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.IdentifierNameSyntax>()
+            .Any(identifier => EvaluatedSyntax.IsLiveLayoutName(identifier.Identifier.Text)))
         {
-            if (line.TrimStart().StartsWith("//"))
-            {
-                continue;
-            }
+            return null;
+        }
 
-            foreach (string expanded in ElementSaveExtensions.ExpandCompositeReferenceLine(line, lineOwner, lines))
-            {
-                int equalsIndex = expanded.IndexOf('=');
-                if (equalsIndex <= 0 || expanded.Substring(0, equalsIndex).Trim() != variableName)
-                {
-                    continue;
-                }
-
-                // Tokens resolve to literals first, as the apply does; a token with no value is GUM0051, not a note.
-                string tokenResolved = expanded.Substring(equalsIndex + 1);
-                if (!ElementSaveExtensions.TryResolveDesignTokens(ref tokenResolved))
-                {
-                    continue;
-                }
-                string resolved = ElementSaveExtensions.ResolveOwnerPrefix(expanded.Substring(0, equalsIndex + 1) + tokenResolved, instance?.Name,
-                    ElementSaveExtensions.GetReferencableInstanceNames(owner));
-                var assignment = VariableReferenceValidator.ParseAssignment(resolved);
-                if (assignment == null || EvaluatedSyntax.GetFunctionCallProblem(assignment.Right) != null)
-                {
-                    continue;
-                }
-
-                // A value computed from the live layout (Index, Absolute*) cannot be known without the canvas.
-                if (assignment.Right.DescendantNodesAndSelf().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.IdentifierNameSyntax>()
-                    .Any(identifier => EvaluatedSyntax.IsLiveLayoutName(identifier.Identifier.Text)))
-                {
-                    continue;
-                }
-
-                EvaluatedSyntax? evaluated = EvaluatedSyntax.FromSyntaxNode(assignment.Right, ElementSaveExtensions.WithFormsPropertyInputs(state, assignment.Right.ToString(), null));
-                if (evaluated != null && evaluated.EvaluatedType == null)
-                {
-                    return Prefix + VariableReferenceValidator.DescribeRightSideFailure(assignment.Right, state, null, owner, instance?.Name, expanded).NoteReason + ".";
-                }
-            }
+        EvaluatedSyntax? evaluated = EvaluatedSyntax.FromSyntaxNode(assignment.Right, ElementSaveExtensions.WithFormsPropertyInputs(state, assignment.Right.ToString(), null));
+        if (evaluated != null && evaluated.EvaluatedType == null)
+        {
+            return Prefix + VariableReferenceValidator.DescribeRightSideFailure(assignment.Right, state, null, owner, instance?.Name, expanded).NoteReason + ".";
         }
 
         return null;
