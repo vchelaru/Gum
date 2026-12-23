@@ -39,7 +39,9 @@ public sealed class StaticRegistrationScope : IDisposable
     private readonly Action<GraphicalUiElement>? _throwExceptionsForMissingFiles = GraphicalUiElement.ThrowExceptionsForMissingFiles;
     private readonly Action<IRenderableIpso, ISystemManagers, Layer?>? _addRenderableToManagers = GraphicalUiElement.AddRenderableToManagers;
     private readonly Action<IRenderableIpso, ISystemManagers>? _removeRenderableFromManagers = GraphicalUiElement.RemoveRenderableFromManagers;
+#if !RAYLIB_LINKED_TESTS // raylib has no BitmapFont
     private readonly BitmapFont? _defaultBitmapFont = Text.DefaultBitmapFont;
+#endif
     private readonly IContentLoader _contentLoader = LoaderManager.Self.ContentLoader;
 
     public void Dispose()
@@ -59,7 +61,9 @@ public sealed class StaticRegistrationScope : IDisposable
         GraphicalUiElement.ThrowExceptionsForMissingFiles = _throwExceptionsForMissingFiles;
         GraphicalUiElement.AddRenderableToManagers = _addRenderableToManagers;
         GraphicalUiElement.RemoveRenderableFromManagers = _removeRenderableFromManagers;
+#if !RAYLIB_LINKED_TESTS
         Text.DefaultBitmapFont = _defaultBitmapFont;
+#endif
         LoaderManager.Self.ContentLoader = _contentLoader;
     }
 }

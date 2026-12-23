@@ -93,6 +93,14 @@ public class BaseTestClassTests
         GraphicalUiElementStateAssert.DisposeRestores(() => new BaseTestClass(), checkCanvas: false);
     }
 
+    // A linked test records layer registrations by replacing AddRenderableToManagers. Left in place, every
+    // later AddToManagers adds nothing to a layer.
+    [Fact]
+    public void Dispose_RestoresRuntimeHooksAndRegistrations_WhenATestChangedThem()
+    {
+        StaticRegistrationScopeAssert.DisposeRestores(() => new BaseTestClass());
+    }
+
     // A project or fallback Standard Element one test leaves on ObjectFinder.Self would otherwise change
     // how later tests resolve elements and font paths (#6502).
     [Fact]

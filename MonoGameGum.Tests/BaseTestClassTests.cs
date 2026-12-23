@@ -5,9 +5,6 @@ using Microsoft.Xna.Framework.Graphics;
 using RenderingLibrary;
 using RenderingLibrary.Graphics;
 using Gum.Tests.Shared;
-using GumRuntime;
-using Moq;
-using RenderingLibrary.Content;
 using Shouldly;
 using Xunit;
 
@@ -166,38 +163,15 @@ public class BaseTestClassTests
     [Fact]
     public void Dispose_RestoresRuntimeHooksAndRegistrations_WhenATestChangedThem()
     {
-        var setProperty = GraphicalUiElement.SetPropertyOnRenderable;
-        var updateFont = GraphicalUiElement.UpdateFontFromProperties;
-        var throwForMissingFiles = GraphicalUiElement.ThrowExceptionsForMissingFiles;
-        var addRenderable = GraphicalUiElement.AddRenderableToManagers;
-        var removeRenderable = GraphicalUiElement.RemoveRenderableFromManagers;
-        var createComponent = ElementSaveExtensions.CustomCreateGraphicalComponentFunc;
         BitmapFont? defaultBitmapFont = Text.DefaultBitmapFont;
-        IContentLoader contentLoader = LoaderManager.Self.ContentLoader;
-        const string elementName = "LeakedElement6565";
 
-        BaseTestClass test = new BaseTestClass();
-        GraphicalUiElement.SetPropertyOnRenderable = (_, _, _, _) => false;
-        GraphicalUiElement.UpdateFontFromProperties = null;
-        GraphicalUiElement.ThrowExceptionsForMissingFiles = _ => { };
-        GraphicalUiElement.AddRenderableToManagers = (_, _, _) => { };
-        GraphicalUiElement.RemoveRenderableFromManagers = (_, _) => { };
-        ElementSaveExtensions.CustomCreateGraphicalComponentFunc = (_, _) => null;
-        Text.DefaultBitmapFont = null;
-        LoaderManager.Self.ContentLoader = new Mock<IContentLoader>().Object;
-        ElementSaveExtensions.RegisterGueInstantiation(elementName, () => new ContainerRuntime());
+        StaticRegistrationScopeAssert.DisposeRestores(() =>
+        {
+            BaseTestClass test = new BaseTestClass();
+            Text.DefaultBitmapFont = null;
+            return test;
+        });
 
-        test.Dispose();
-
-        GraphicalUiElement.SetPropertyOnRenderable.ShouldBe(setProperty);
-        GraphicalUiElement.UpdateFontFromProperties.ShouldBe(updateFont);
-        GraphicalUiElement.ThrowExceptionsForMissingFiles.ShouldBe(throwForMissingFiles);
-        GraphicalUiElement.AddRenderableToManagers.ShouldBe(addRenderable);
-        GraphicalUiElement.RemoveRenderableFromManagers.ShouldBe(removeRenderable);
-        ElementSaveExtensions.CustomCreateGraphicalComponentFunc.ShouldBe(createComponent);
         Text.DefaultBitmapFont.ShouldBe(defaultBitmapFont);
-        LoaderManager.Self.ContentLoader.ShouldBe(contentLoader);
-        Gum.ElementTypeRegistry.Base.ContainsName(elementName).ShouldBeFalse();
-        (Gum.GumContext.Current?.ElementTypes.ContainsName(elementName) ?? false).ShouldBeFalse();
     }
 }

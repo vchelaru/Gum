@@ -13,6 +13,7 @@ using System.Text;
 using System.Threading.Tasks;
 using ToolsUtilities;
 using Gum.Tests.Shared;
+using MonoGameGum.TestsCommon;
 
 namespace RaylibGum.Tests;
 
@@ -21,6 +22,8 @@ public class BaseTestClass : IDisposable
     // Captured before the constructor body runs, so it is the state the previous test left.
     private readonly FileManagerState _fileManagerState = FileManagerState.Capture();
     private readonly GraphicalUiElementState _graphicalUiElementState = GraphicalUiElementState.Capture();
+    // The renderable hooks, element-type registrations and content loader.
+    private readonly StaticRegistrationScope _registrations = new();
 
     // #3066: renderables present right after the assembly bootstrap (Root + Forms defaults).
     // Anything found on a layer beyond this set was added by a test — typically via AddToManagers
@@ -115,6 +118,7 @@ public class BaseTestClass : IDisposable
 
         _fileManagerState.Restore();
         _graphicalUiElementState.Restore();
+        _registrations.Dispose();
         ObjectFinderState.Reset();
 
         Text.Customizations.Clear();
