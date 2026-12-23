@@ -91,18 +91,18 @@ The Gum CI build workflow file is located at .github/workflows/ci.yaml
 Required checks are `Build-and-Test (windows-latest)` and `Build-and-Test (macos-15)`. Both always report.
 
 ### Scopes
-- **full** (default): no label, `workflow_dispatch`, push to main. Every job runs on real runners (on a PR, all but the macOS leg), including the Mesa test streams, Avalonia on three OSes (dispatch), Native-AOT and Build-Generated-Code.
+- **full** (default): no label, `workflow_dispatch`. Every job runs on real runners (on a PR, all but the macOS leg), including the Mesa test streams, Avalonia on three OSes (dispatch), Native-AOT and Build-Generated-Code.
 - **fast**: the PR has the `fast-ci` label. Windows still compiles every test project but runs only the headless test projects (3 concurrent streams). Avalonia, Native-AOT and Build-Generated-Code run only if the PR touches their paths (the lists are in the `Changes` job). Adding or removing the label re-runs the PR's run (`fast-ci-label.yaml`); the scope is read from the label when the `Changes` job runs.
-- Docs-only PRs and the Windows leg of a push to main or the nightly run are no-ops on `ubuntu-latest` (about 10 s).
+- Docs-only PRs, every leg of a push to main, and the Windows leg of a push to `release/**` or the nightly run are no-ops on `ubuntu-latest` (about 10 s).
 
 ### macOS leg
-No pull request runs the macOS leg, whatever it touches: the leg is always a green no-op on `ubuntu-latest`, because hosted macOS runners took 15-30 minutes to acquire (#8164). The nightly run (`schedule`), push to main and `workflow_dispatch` run it. A failed nightly macOS leg opens an issue labeled `macos-nightly`, or comments on the open one (the `Report-macOS-Nightly` job); close it by hand once the leg is green again.
+No pull request runs the macOS leg, whatever it touches: the leg is always a green no-op on `ubuntu-latest`, because hosted macOS runners took 15-30 minutes to acquire (#8164). A push to main is the same no-op. The nightly run (`schedule`), `workflow_dispatch` and a push to `release/**` run it; the first two, on main, also save the macOS caches (workloads, submodules). A failed nightly macOS leg opens an issue labeled `macos-nightly`, or comments on the open one (the `Report-macOS-Nightly` job); close it by hand once the leg is green again.
 
 ### What fast mode does not run
 Mesa projects (IntegrationTests, Shapes, Cli, RaylibGum, ProjectServices.Raylib/MonoGame) and Avalonia/AOT/GenCode when their paths are untouched. A break only one of those would catch is found by the full run, so every fast session ends with one.
 
 ### Full run on demand
-`gh workflow run build-and-test.yaml --ref main` runs everything (about 8 minutes wall, all jobs, Windows and macOS on real runners). A push to main does not: it only seeds caches.
+`gh workflow run build-and-test.yaml --ref main` runs everything (about 8 minutes wall, all jobs, Windows and macOS on real runners). A push to main does not: it only seeds the Windows NuGet cache.
 
 ### Session-end checklist (after a fast session)
 1. Make sure every PR of the session is merged, then dispatch the full run on main: `gh workflow run build-and-test.yaml --ref main`, and `gh workflow run project-sweep.yaml --ref main`. Note the head sha of main when you dispatch; both runs must be on that sha.

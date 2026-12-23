@@ -82,6 +82,27 @@ public class VariableSaveLogicTests : BaseTestClass
         result.ShouldBeTrue();
     }
 
+    // A category's selector is listed wherever along the instance type's base chain the category is; a leftover
+    // name that only looks like a selector stays hidden.
+    [Theory]
+    [InlineData("LooksState", true)]
+    [InlineData("GoneState", false)]
+    public void GetIfVariableIsActive_InstanceInAComponent_IncludesAnInheritedCategoryOnly(string name, bool expected)
+    {
+        ComponentSave container = BuildContainerWithDefaultState();
+        ComponentSave toggle = new ComponentSave { Name = "Toggle" };
+        toggle.States.Add(new StateSave { Name = "Default", ParentContainer = toggle });
+        toggle.Categories.Add(new StateSaveCategory { Name = "Looks" });
+        ComponentSave iconToggle = new ComponentSave { Name = "IconToggle", BaseType = "Toggle" };
+        iconToggle.States.Add(new StateSave { Name = "Default", ParentContainer = iconToggle });
+        ObjectFinder.Self.GumProjectSave!.Components.AddRange(new[] { toggle, iconToggle });
+        InstanceSave instance = new InstanceSave { Name = "Item", BaseType = "IconToggle", ParentContainer = container };
+
+        bool result = _logic.GetIfVariableIsActive(new VariableSave { Name = name }, container, instance);
+
+        result.ShouldBe(expected);
+    }
+
     // The selected state belongs to the selected element, so a state of the same name in another element is not used.
     [Fact]
     public void GetIfVariableIsActive_InstanceOfAnotherElement_ReadsThatElementsDefaultState()
