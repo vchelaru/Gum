@@ -217,8 +217,8 @@ internal sealed class InstanceInternalValues
         return changes;
     }
 
-    // A quick no for an instance that sets nothing the affected rows read or write, so that an edit of a component many
-    // elements use stays fast. It answers false when it can't tell. For a change in the type only.
+    // A quick no for an instance that sets nothing the affected rows read or write, or that sets everything that changed
+    // itself, so that an edit of a component many elements use stays fast. It answers false when it can't tell. For a change in the type only.
     private bool IsUnaffected(ElementSave type, string instanceName, ILookup<string, VariableSave> own, List<ILookup<string, VariableSave>> defaults)
     {
         TypeInfo info = GetType(type);
@@ -230,8 +230,10 @@ internal sealed class InstanceInternalValues
             return false;
         }
         info.AffectedPaths ??= FindAffectedPaths(type, info, changed);
-        return !own[instanceName].Any(variable =>
-            info.AffectedPaths.Contains(GetPath(type, variable.Name.Substring(instanceName.Length + 1))));
+        HashSet<string> ownPaths = own[instanceName].Where(variable => variable.SetsValue && variable.Value != null)
+            .Select(variable => GetPath(type, variable.Name.Substring(instanceName.Length + 1))).ToHashSet();
+        return !ownPaths.Overlaps(info.AffectedPaths) || (!info.Rows.Any(ReadsChangedElement) &&
+            changed.Paths.All(path => ownPaths.Contains(path) || !info.AffectedPaths.Contains(path)));
     }
 
     private HashSet<string> FindAffectedPaths(ElementSave type, TypeInfo info, Changed changed)
