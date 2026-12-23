@@ -90,12 +90,25 @@ public class HotReloadLayerOrderTests : BaseTestClass
     }
 
     [Fact]
-    public void StatePickedInCode_AfterAnEditUnderIt_Stays()
+    public void StatePickedInCode_AfterAnEditUnderIt_StaysOverTheFilesValue()
     {
-        string[] project = { "Card One.Height=5", "Card/On One.Height=7", "Icon/Tall Height=22" };
+        string[] project = { "Card One.Height=5", "Card/On One.Height=7" };
 
-        LayerOrderProject.Reload(project, project.Append("Icon OtherState=Tall").ToArray(), card => card.SetProperty("ModeState", "On"))
+        LayerOrderProject.Reload(project, project.Append("Icon Height=31").ToArray(), card => card.SetProperty("ModeState", "On"))
             .Reloaded["One.Height"].ShouldBe("7");
+    }
+
+    [Fact]
+    public void StatePickedInCode_WhenTheEditPicksAStateUnderIt_Stays()
+    {
+        string[] project =
+        {
+            "Icon/Small Width=97", "Icon/Tall Width=3", "HolderDerived Inner.Width=169", "Card Holder1.InnerStyle=Big",
+        };
+
+        LayerOrderProject.Reload(project, project.Append("Icon StyleState=Small").ToArray(),
+                card => card.GetGraphicalUiElementByName("Holder1.Inner")!.SetProperty("OtherState", "Tall"))
+            .Reloaded["Inner.Width"].ShouldBe("3");
     }
 
     [Fact]
