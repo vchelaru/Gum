@@ -23,7 +23,7 @@ Paste offers two modes: `Recursive` (instances + all descendants) vs `Top` (only
 
 ## Cutting Instances vs. Elements
 
-Cutting instances calls `StoreCopiedObject()` (same as copy) and then deletes the source instances right away via `IDeleteLogic.RemoveInstance()`, so cutting and never pasting still removes them.
+Cutting instances calls `StoreCopiedObject()` (same as copy) and then deletes the source instances right away via `IDeleteLogic.RemoveInstance()`, so cutting and never pasting still removes them. Inherited instances stay, by the rule Delete uses (`InstanceRemovalRule`); a cut of only inherited ones leaves the clipboard as it was.
 
 Cutting a screen or component leaves it in place. The next paste on a folder moves it there (`MoveCutElement`), and a paste anywhere else leaves the cut pending.
 

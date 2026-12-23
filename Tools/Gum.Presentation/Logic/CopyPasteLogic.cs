@@ -116,6 +116,7 @@ public class CopyPasteLogic : ICopyPasteLogic
     private readonly IExposedNameSync _exposedNameSync;
     private readonly DefaultSlotRule _defaultSlotRule;
     private readonly ContainedTypeRule _containedTypeRule;
+    private readonly InstanceRemovalRule _instanceRemovalRule;
 
     // The screen or component the last cut took, which the next paste on a folder moves. Null when
     // the last copy or cut was anything else, or the cut element was already moved.
@@ -155,6 +156,7 @@ public class CopyPasteLogic : ICopyPasteLogic
         _exposedNameSync = exposedNameSync;
         _defaultSlotRule = new DefaultSlotRule();
         _containedTypeRule = new ContainedTypeRule();
+        _instanceRemovalRule = new InstanceRemovalRule();
         _projectRestrictions = projectRestrictions;
         _elementDuplicateRestrictions = elementDuplicateRestrictions;
         _movedInstanceReferenceDropper = movedInstanceReferenceDropper;
@@ -183,13 +185,16 @@ public class CopyPasteLogic : ICopyPasteLogic
     #region Copy
     public void OnCopy(CopyType copyType)
     {
-        StoreCopiedObject(copyType, _selectedState);
+        StoreCopiedObject(copyType, _selectedState, _selectedState.SelectedInstances.ToList());
 
         _addDestinationTracker.MarkSelectionUnchanged();
     }
 
 
-    private void StoreCopiedObject(CopyType copyType, ISelectedState selectedState)
+    /// <param name="instances">The selected instances to take.</param>
+    /// <param name="canTakeChild">Which of their children come along; null for all.</param>
+    private void StoreCopiedObject(CopyType copyType, ISelectedState selectedState, List<InstanceSave> instances,
+        Func<InstanceSave, bool>? canTakeChild = null)
     {
         _copyType = copyType;
         _cutElement = null;
@@ -202,9 +207,9 @@ public class CopyPasteLogic : ICopyPasteLogic
 
         if (copyType == CopyType.InstanceOrElement)
         {
-            if (selectedState.SelectedInstances.Count() != 0)
+            if (instances.Count != 0)
             {
-                StoreCopiedInstances(selectedState);
+                StoreCopiedInstances(selectedState, instances, canTakeChild);
             }
             else if (selectedState.SelectedElement != null)
             {
@@ -238,9 +243,9 @@ public class CopyPasteLogic : ICopyPasteLogic
         }
     }
 
-    private void StoreCopiedInstances(ISelectedState selectedState)
+    private void StoreCopiedInstances(ISelectedState selectedState, List<InstanceSave> instances, Func<InstanceSave, bool>? canTakeChild)
     {
-        if (selectedState.SelectedInstances.Any())
+        if (instances.Any())
         {
             var element = selectedState.SelectedElement;
 
@@ -273,7 +278,7 @@ public class CopyPasteLogic : ICopyPasteLogic
 
                 // Collect all LHSes owned by VariableReferences reachable from the source
                 // instance(s) in this state — used to filter the base captures during paste.
-                foreach (var sourceInstance in selectedState.SelectedInstances)
+                foreach (var sourceInstance in instances)
                 {
                     CopiedData.CopiedNamesOwnedByReachableStates.UnionWith(
                         state.GetItemNamesOwnedByReachableCategorizedStates(sourceInstance));
@@ -289,15 +294,15 @@ public class CopyPasteLogic : ICopyPasteLogic
             List<InstanceSave> selected = new List<InstanceSave>();
             // When copying we want to grab all instances in the order that they are in their container.
             // That way when they're pasted they are pasted in the right order
-            selected.AddRange(selectedState.SelectedInstances);
+            selected.AddRange(instances);
 
             CopiedData.CopiedInstancesSelected.Clear();
-            CopiedData.CopiedInstancesSelected.AddRange(selectedState.SelectedInstances);
+            CopiedData.CopiedInstancesSelected.AddRange(instances);
 
             var parentContainer = selected.FirstOrDefault()?.ParentContainer;
             if (parentContainer != null)
             {
-                var recursiveInstances = parentContainer.GetInstancesAndChildrenOf(selected, includeInheritedParents: true)
+                var recursiveInstances = parentContainer.GetInstancesAndChildrenOf(selected, includeInheritedParents: true, canTakeChild)
                             // Sort by index in parent at the end so the children are sorted properly:
                             .OrderBy(item =>
                             {
@@ -383,11 +388,23 @@ public class CopyPasteLogic : ICopyPasteLogic
 
     public void OnCut(CopyType copyType)
     {
+        List<InstanceSave> selected = _selectedState.SelectedInstances.ToList();
+        if (copyType == CopyType.InstanceOrElement && _instanceRemovalRule.GetWhyCannotRemoveAny(selected) is { } whyNot)
+        {
+            // Nothing is cut, so what was copied before stays.
+            _dialogService.ShowMessage(whyNot, selected.Count == 1 ? "Cut Instance" : "Cut Instances");
+            return;
+        }
+
         // The removal below is what Ctrl+Z must bring back, so the whole cut records as one action
         // the way Delete and Paste do (#4691).
         using var undoLock = _undoManager.RequestLock();
 
-        StoreCopiedObject(copyType, _selectedState);
+        StoreCopiedObject(copyType, _selectedState, selected.Where(CanRemove).ToList(), CanRemove);
+        foreach (InstanceSave inherited in selected.Where(item => !CanRemove(item)))
+        {
+            _guiCommands.PrintOutput(_instanceRemovalRule.GetWhyCannotRemove(inherited)!);
+        }
 
         _addDestinationTracker.MarkSelectionUnchanged();
 
@@ -422,6 +439,8 @@ public class CopyPasteLogic : ICopyPasteLogic
             _cutElement = sourceElement;
         }
     }
+
+    private bool CanRemove(InstanceSave instance) => _instanceRemovalRule.GetWhyCannotRemove(instance) == null;
 
     #region Paste
 

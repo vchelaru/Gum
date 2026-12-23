@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Gum.DataTypes.Variables;
@@ -14,8 +15,9 @@ public static class ElementSaveInstanceHierarchyExtensions
     /// listed once, in the order found. Used by copy and by Create Component.
     /// </summary>
     /// <param name="includeInheritedParents">Whether an instance whose Parent is only set in a base element counts too.</param>
+    /// <param name="canTake">Children it returns false for are left out, with everything under them; null takes every child.</param>
     public static List<InstanceSave> GetInstancesAndChildrenOf(this ElementSave container, IEnumerable<InstanceSave> instances,
-        bool includeInheritedParents = false)
+        bool includeInheritedParents = false, Func<InstanceSave, bool>? canTake = null)
     {
         StateSave state = container.GetDefaultStateOrThrow();
         List<(string? Child, string? Parent)> parents = includeInheritedParents
@@ -27,14 +29,14 @@ public static class ElementSaveInstanceHierarchyExtensions
             if (!found.Any(item => item.Name == instance.Name))
             {
                 found.Add(instance);
-                AddChildrenOf(instance, container, parents, found);
+                AddChildrenOf(instance, container, parents, canTake, found);
             }
         }
         return found;
     }
 
     private static void AddChildrenOf(InstanceSave instance, ElementSave container, List<(string? Child, string? Parent)> parents,
-        List<InstanceSave> found)
+        Func<InstanceSave, bool>? canTake, List<InstanceSave> found)
     {
         foreach ((string? childName, string? parent) in parents)
         {
@@ -43,10 +45,10 @@ public static class ElementSaveInstanceHierarchyExtensions
                 continue;
             }
             InstanceSave? child = container.GetInstance(childName);
-            if (child != null && !found.Any(item => item.Name == child.Name))
+            if (child != null && canTake?.Invoke(child) != false && !found.Any(item => item.Name == child.Name))
             {
                 found.Add(child);
-                AddChildrenOf(child, container, parents, found);
+                AddChildrenOf(child, container, parents, canTake, found);
             }
         }
     }

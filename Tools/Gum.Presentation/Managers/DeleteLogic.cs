@@ -29,6 +29,7 @@ public class DeleteLogic : IDeleteLogic
     private readonly IDeleteProjectProvider _deleteProjectProvider;
     private readonly IReferenceFinder _referenceFinder;
     private readonly IInstanceRemovalLogic _instanceRemovalLogic;
+    private readonly InstanceRemovalRule _instanceRemovalRule;
     private readonly IStateRemovalLogic _stateRemovalLogic;
     private readonly IElementRemovalLogic _elementRemovalLogic;
     // Lazy: the remover needs IPluginManager, which depends on this class.
@@ -70,6 +71,7 @@ public class DeleteLogic : IDeleteLogic
         _elementRemovalLogic = elementRemovalLogic;
         _instanceOverrideRemover = instanceOverrideRemover;
         _undoManager = undoManager;
+        _instanceRemovalRule = new InstanceRemovalRule();
     }
 
 
@@ -129,9 +131,9 @@ public class DeleteLogic : IDeleteLogic
         {
             var array = new InstanceSave[] { selectedInstance };
 
-            if (selectedInstance.DefinedByBase)
+            if (_instanceRemovalRule.GetWhyCannotRemoveAny(array) is { } whyNot)
             {
-                _dialogService.ShowMessage($"The instance \"{selectedInstance.Name}\" cannot be deleted because it is defined in a base object.", "Delete Instance");
+                _dialogService.ShowMessage(whyNot, "Delete Instance");
             }
             else
             {
@@ -283,8 +285,7 @@ public class DeleteLogic : IDeleteLogic
         behaviors ??= new List<BehaviorSave>();
         instances ??= new List<InstanceSave>();
 
-        // Filter out DefinedByBase instances
-        var deletableInstances = instances.Where(i => !i.DefinedByBase).ToList();
+        var deletableInstances = instances.Where(i => _instanceRemovalRule.GetWhyCannotRemove(i) == null).ToList();
         var instancesFromBase = instances.Except(deletableInstances).ToList();
 
         var combinedList = new List<object>();
@@ -294,11 +295,9 @@ public class DeleteLogic : IDeleteLogic
 
         if (combinedList.Count == 0)
         {
-            if (instances.Count > 0)
+            if (_instanceRemovalRule.GetWhyCannotRemoveAny(instances) is { } whyNot)
             {
-                _dialogService.ShowMessage(
-                    "All selected instances are defined in a base object, so cannot be deleted",
-                    "Delete Instances");
+                _dialogService.ShowMessage(whyNot, "Delete Instances");
             }
             return;
         }
