@@ -667,6 +667,8 @@ public partial class GraphicalUiElement
 
     partial void OnParentChangedForBinding(GraphicalUiElement? oldParent, GraphicalUiElement? newParent);
 
+    partial void OnChildrenChangedForBinding();
+
     IRenderableIpso? IRenderableIpso.Parent { get => Parent; set => this.Parent = value as GraphicalUiElement; }
 
     // A removed child only moves its old parent's layout when the parent stacks, places children

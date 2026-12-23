@@ -472,7 +472,6 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         }
 
         GraphicalUiElement? liveRoot = _wireframeObjectManager.GetRepresentation(element);
-        SyncPropagatedValuesAfterRestore(element, before);
         foreach (StateSave state in element.AllStates)
         {
             foreach (string removed in RestoredChanges.RemovedWrittenNames(state, RestoredChanges.FindState(before, state, element)))
@@ -533,28 +532,6 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         foreach ((ElementSave element, IReadOnlyCollection<string> changedNames) in changed)
         {
             ApplyReferencesToElement(element, trySave: true, isFullCommit: true, restored, changedNames);
-        }
-    }
-
-    // An undo or redo that changes an instance's rows changes what those rows carried into the containers of the
-    // element, which are not in this element's history.
-    private void SyncPropagatedValuesAfterRestore(ElementSave element, ElementSave before)
-    {
-        foreach (StateSave state in element.AllStates)
-        {
-            StateSave? old = RestoredChanges.FindState(before, state, element);
-            IEnumerable<VariableListSave> lists = state.VariableLists.Concat(old?.VariableLists ?? Enumerable.Empty<VariableListSave>());
-            foreach (string listName in lists.Where(list => list.GetRootName() == "VariableReferences" && list.SourceObject != null)
-                .Select(list => list.Name).Distinct().ToList())
-            {
-                List<string> oldRows = old?.GetVariableListSave(listName)?.ValueAsIList?.OfType<string>().ToList() ?? new List<string>();
-                List<string> nowRows = state.GetVariableListSave(listName)?.ValueAsIList?.OfType<string>().ToList() ?? new List<string>();
-                InstanceSave? owner = element.GetInstance(VariableSave.GetSourceObject(listName) ?? "");
-                foreach (ElementSave container in VariableReferenceCascade.SyncPropagatedValues(element, owner, oldRows, nowRows))
-                {
-                    _fileCommands.TryAutoSaveElement(container);
-                }
-            }
         }
     }
 
