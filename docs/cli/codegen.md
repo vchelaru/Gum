@@ -44,7 +44,7 @@ Generated code for 11 element(s).
 - Requires `ProjectCodeSettings.codsj` with `CodeProjectRoot` configured. If the file is missing, `codegen` attempts auto-detection first and writes it before continuing. Exit code 2 only if auto-detection also fails — in that case, run [`codegen-init`](codegen-init.md) first.
 - Only Screens and Components are generated. StandardElements are excluded.
 - Elements marked `NeverGenerate` in their per-element settings are silently skipped.
-- When `--element` is specified, `codegen` also auto-generates code for any referenced elements whose code files do not yet exist.
+- When `--element` is specified, `codegen` also auto-generates code for any referenced elements whose code files do not yet exist, except those marked `NeverGenerate`. It checks them for errors too: one with an error is skipped, its error is printed, and the exit code is 1.
 - `codegen` leaves a generated file alone when its content would not change, and prints that it is already up to date.
 - Errors go to stderr; the summary line goes to stdout.
 
