@@ -163,7 +163,7 @@ public class MainFontsPlugin : PluginBase, IPriorityPlugin
         }
     }
 
-    private void HandleFileChanged(FilePath file)
+    private async void HandleFileChanged(FilePath file)
     {
         if (_fontCharacterFileAbsolute == null || file != _fontCharacterFileAbsolute)
         {
@@ -176,6 +176,13 @@ public class MainFontsPlugin : PluginBase, IPriorityPlugin
 
             // The changed ranges save and rebuild the fonts, as when they are typed.
             _dispatcher.Invoke(() => _viewModel.DefaultEntry.Ranges = ranges);
+
+            // That rebuild waits until every row is valid, which must not hold back the file's characters.
+            if (_viewModel.Entries.Any(entry => !BmfcSave.GetIfIsValidRange(entry.Ranges))
+                && _projectState.GumProjectSave is { } project)
+            {
+                await _fontManager.RemakeAllFonts(project);
+            }
         }
     }
 }

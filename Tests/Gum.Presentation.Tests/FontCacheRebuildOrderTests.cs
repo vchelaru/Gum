@@ -31,12 +31,16 @@ public class FontCacheRebuildOrderTests
     private readonly Mock<IHeadlessFontGenerationService> _generation = new Mock<IHeadlessFontGenerationService>();
     private readonly Mock<IGuiCommands> _guiCommands = new Mock<IGuiCommands>();
     private readonly GumProjectSave _project = new GumProjectSave { FontGenerator = FontGeneratorType.BmFont };
+    private readonly List<string> _clearedFolders = new List<string>();
+    private GumProjectSave _openProject;
+    private string _openDirectory = "/test/project/";
     private readonly FontsViewModel _viewModel = new FontsViewModel();
     private readonly FontManager _fontManager;
     private readonly FontsChangeLogic _logic;
 
     public FontCacheRebuildOrderTests()
     {
+        _openProject = _project;
         for (int i = 0; i < 3; i++)
         {
             _runs.Add(new TaskCompletionSource<int>());
@@ -53,9 +57,15 @@ public class FontCacheRebuildOrderTests
                 return _runs[index].Task;
             });
         Mock<IFileCommands> fileCommands = new Mock<IFileCommands>();
-        fileCommands.Setup(files => files.ProjectDirectory).Returns(new FilePath("/test/project/"));
-        fileCommands.Setup(files => files.ClearDirectoryContents(It.IsAny<FilePath>())).Callback(() => _events.Add("clear"));
-        IProjectState projectState = Mock.Of<IProjectState>(state => state.GumProjectSave == _project);
+        fileCommands.Setup(files => files.ProjectDirectory).Returns(() => new FilePath(_openDirectory));
+        fileCommands.Setup(files => files.ClearDirectoryContents(It.IsAny<FilePath>())).Callback<FilePath>(folder =>
+        {
+            _events.Add("clear");
+            _clearedFolders.Add(folder.FullPath);
+        });
+        Mock<IProjectState> projectStateMock = new Mock<IProjectState>();
+        projectStateMock.Setup(state => state.GumProjectSave).Returns(() => _openProject);
+        IProjectState projectState = projectStateMock.Object;
         _fontManager = new FontManager(fileCommands.Object, projectState, _generation.Object);
         _logic = new FontsChangeLogic(_fontManager, Mock.Of<IDialogService>(), projectState, fileCommands.Object,
             Mock.Of<IWireframeCommands>(), _guiCommands.Object, Mock.Of<IPluginManager>());
@@ -114,6 +124,25 @@ public class FontCacheRebuildOrderTests
 
         _events.ShouldBe(new[] { "clear", "make BmFont 32-64", "clear", "make KernSmith 32-90" });
         _guiCommands.Verify(gui => gui.RefreshVariables(true), Times.Once);
+    }
+
+    [Fact]
+    public async Task WaitingRebuild_AfterAnotherProjectIsOpened_ClearsItsOwnCacheAndMakesNothing()
+    {
+        // Loading a project cannot tell that its fonts came from another generator, so they are cleared.
+        Task running = PickGenerator(FontGeneratorType.KernSmith);
+        Task waiting = PickGenerator(FontGeneratorType.BmFont);
+        _openProject = new GumProjectSave();
+        _openDirectory = "/test/other/";
+
+        // Set up front, so a rebuild that should not start fails the test instead of hanging it.
+        _runs[1].SetResult(1);
+        _runs[0].SetResult(1);
+        await Task.WhenAll(running, waiting).WaitAsync(HangLimit);
+
+        _events.ShouldBe(new[] { "clear", $"make KernSmith {_project.FontRanges}", "clear" });
+        string ownCache = new FilePath("/test/project/FontCache/").FullPath;
+        _clearedFolders.ShouldBe(new[] { ownCache, ownCache });
     }
 
     [Fact]

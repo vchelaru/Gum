@@ -92,13 +92,17 @@ public class MainFontsPluginTests
         ((FontsViewModel)page.Content).FontSpacingHorizontal.ShouldBe(7);
     }
 
-    [Fact]
-    public void ChangedCharacterFile_RebuildsTheFontsOnce()
+    [Theory]
+    [InlineData("32-126")]
+    // An edit on the page waits until every range is valid; a changed character file does not.
+    [InlineData("50-40")]
+    public void ChangedCharacterFile_RebuildsTheFontsOnce(string rangesOfAnotherFont)
     {
         string folder = Directory.CreateTempSubdirectory("GumFontsPlugin").FullName + Path.DirectorySeparatorChar;
         try
         {
             GumProjectSave project = new GumProjectSave { UseFontCharacterFile = true };
+            project.FontRangeEntries.Add(new FontRangeEntry { FontFamily = "Roboto", Ranges = rangesOfAnotherFont });
             _projectState.SetupGet(x => x.GumProjectSave).Returns(project);
             _projectState.SetupGet(x => x.ProjectDirectory).Returns(folder);
             _fileCommands.SetupGet(x => x.ProjectDirectory).Returns(new FilePath(folder));

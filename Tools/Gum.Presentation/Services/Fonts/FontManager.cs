@@ -75,7 +75,7 @@ public class FontManager : IFontManager
         {
             if (!ReferenceEquals(_newestRemakes[folder], request))
             {
-                return new FontRemakeResult(WasReplaced: true, ClearError: null);
+                return new FontRemakeResult(WasSkipped: true, ClearError: null);
             }
 
             try
@@ -84,14 +84,20 @@ public class FontManager : IFontManager
             }
             catch (IOException exception)
             {
-                return new FontRemakeResult(WasReplaced: false, ClearError: exception);
+                return new FontRemakeResult(WasSkipped: false, ClearError: exception);
+            }
+
+            // Fonts are collected through the open project's elements, so a closed project's cannot be made.
+            if (project != null && !ReferenceEquals(project, _projectState.GumProjectSave))
+            {
+                return new FontRemakeResult(WasSkipped: true, ClearError: null);
             }
 
             if (project != null)
             {
                 await _fontGenerationService.CreateAllMissingFontFiles(project, projectDirectory);
             }
-            return new FontRemakeResult(WasReplaced: false, ClearError: null);
+            return new FontRemakeResult(WasSkipped: false, ClearError: null);
         });
     }
 

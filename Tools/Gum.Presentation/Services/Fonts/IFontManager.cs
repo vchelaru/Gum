@@ -31,7 +31,8 @@ public interface IFontManager : IRuntimeFontService
 
     /// <summary>
     /// Clears the font cache and makes every font of <paramref name="project"/> again (only clears when it is null).
-    /// Waits for font work already running, and does nothing when a newer call replaced this one by then.
+    /// Waits for font work already running. By then a newer call may have replaced this one, and it does nothing, or
+    /// another project may be open, and it only clears: opening the project again makes its missing fonts.
     /// </summary>
     Task<FontRemakeResult> RemakeAllFonts(GumProjectSave? project);
 
