@@ -37,6 +37,24 @@ public class EditLockedVariableTests : BaseTestClass
         (result.StandardOutput + result.StandardError).ShouldContain("\"Width = Height\" on \"Icon\"");
     }
 
+    // The Default state's line locks the value in a category state too, until that state has a line of its own.
+    [Fact]
+    public void SetVariable_InACategoryState_OfAValueDefaultsLineSets_Fails_AndALineThereWorks()
+    {
+        string project = CreateProject();
+        Edit(project, """
+            { "op": "addCategory", "element": "Menu", "name": "Looks" },
+            { "op": "addState", "element": "Menu", "category": "Looks", "name": "Big" }
+            """).ExitCode.ShouldBe(0);
+
+        CliTestHelper value = Edit(project, """{ "op": "setVariable", "element": "Menu", "category": "Looks", "state": "Big", "name": "Quit.Width", "value": 5 }""");
+        CliTestHelper line = Edit(project, """{ "op": "setVariableReferences", "element": "Menu", "instance": "Quit", "category": "Looks", "state": "Big", "lines": [ "Width = Play.Height" ] }""");
+
+        value.ExitCode.ShouldNotBe(0);
+        (value.StandardOutput + value.StandardError).ShouldContain("\"Quit.Width\" can't be set: the variable reference \"Width = Play.Width\"");
+        line.ExitCode.ShouldBe(0, line.StandardOutput + line.StandardError);
+    }
+
     [Fact]
     public void SetVariable_AfterRemovingItsLineInTheSameEdit_Works()
     {

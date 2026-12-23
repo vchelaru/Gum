@@ -103,6 +103,34 @@ public class VariableLocksParityTests
         locks.IsLocked("Locked").ShouldBeFalse();
     }
 
+    // A value the category state stores beats Default's line, unless the state also changes what the line reads.
+    [AvaloniaTheory]
+    [InlineData(false, false, "Width")]
+    [InlineData(true, false, "")]
+    [InlineData(true, true, "Width")]
+    public void AValueStoredInACategoryState_MatchesTheLocks(bool storesWidth, bool storesSource, string locked)
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave card = grid.Project.AddComponent("Card");
+        InstanceSave one = grid.Project.AddInstance(card, "One", "Container");
+        grid.Project.AddInstance(card, "Two", "Container");
+        StateSave hovered = grid.Project.AddState(card, grid.Project.AddCategory(card, "Look"), "Hovered");
+        SetLines(card.GetDefaultStateOrThrow(), "One", "Width = Two.Width");
+        if (storesWidth)
+        {
+            hovered.SetValue("One.Width", 70f, "float");
+        }
+        if (storesSource)
+        {
+            hovered.SetValue("Two.Width", 50f, "float");
+        }
+        grid.Select(card);
+        grid.Select(hovered);
+        grid.Select(one);
+
+        ShouldMatch(grid, new VariableLocks(card, one, hovered), locked);
+    }
+
     // Red, Green and Blue share the Color row, which one line on Red makes read-only.
     [AvaloniaFact]
     public void ALineOnRed_LocksTheWholeColorRow()
