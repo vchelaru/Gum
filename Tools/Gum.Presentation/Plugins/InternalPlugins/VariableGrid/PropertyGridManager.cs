@@ -1353,6 +1353,10 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
             Name = row.Name,
             DetailText = row.DetailText
         };
+        if (row.IsReadOnly)
+        {
+            instanceMember.IsReadOnly = true;
+        }
         instanceMember.CustomGetTypeEvent += (_) => row.ValueType;
         instanceMember.CustomGetEvent += (_) => row.Get();
         if (row.Set != null)

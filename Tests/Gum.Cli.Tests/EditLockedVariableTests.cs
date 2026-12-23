@@ -121,6 +121,31 @@ public class EditLockedVariableTests : BaseTestClass
         unlocked.ExitCode.ShouldBe(0, unlocked.StandardOutput + unlocked.StandardError);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("\"category\": \"Looks\", \"state\": \"Big\", ")]
+    [InlineData("\"category\": \"Looks\", ")]
+    public void ClearVariable_OnALockedInstance_FailsUntilTheSameEditUnlocksIt(string place)
+    {
+        string project = CreateProject();
+        Edit(project, """
+            { "op": "setVariable", "element": "Menu", "name": "Play.X", "value": 5 },
+            { "op": "addCategory", "element": "Menu", "name": "Looks" },
+            { "op": "addState", "element": "Menu", "category": "Looks", "name": "Big" },
+            { "op": "setVariable", "element": "Menu", "category": "Looks", "state": "Big", "name": "Play.X", "value": 9 },
+            { "op": "setInstanceProperty", "element": "Menu", "instance": "Play", "property": "Locked", "value": true }
+            """).ExitCode.ShouldBe(0);
+        string clear = $$"""{ "op": "clearVariable", "element": "Menu", {{place}}"name": "Play.X" }""";
+
+        CliTestHelper refused = Edit(project, clear);
+        CliTestHelper unlocked = Edit(project,
+            """{ "op": "setInstanceProperty", "element": "Menu", "instance": "Play", "property": "Locked", "value": false },""" + clear);
+
+        refused.ExitCode.ShouldNotBe(0);
+        (refused.StandardOutput + refused.StandardError).ShouldContain("\"Play.X\" can't be cleared: the instance \"Play\" is locked.");
+        unlocked.ExitCode.ShouldBe(0, unlocked.StandardOutput + unlocked.StandardError);
+    }
+
     // The behavior's line always picks a ButtonCategory state, and each of them sets Background.Red.
     [Fact]
     public void SetVariable_OfAValueAForcedCategorySets_FailsInDefault_AndWorksInTheCategory()

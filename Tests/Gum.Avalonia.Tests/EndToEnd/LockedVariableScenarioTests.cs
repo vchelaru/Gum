@@ -60,7 +60,7 @@ public class LockedVariableScenarioTests
     {
         OnCanvas((canvas, card, front, back) =>
         {
-            SetLines(card.GetDefaultStateOrThrow(), "Front", "X = Source.X");
+            SetLines(TypeOf(front), null, "X = Y");
             Select(canvas, isLockedFirst ? new[] { front, back } : new[] { back, front });
 
             canvas.Drag(canvas.WindowPointOf(230, 60), canvas.WindowPointOf(250, 70), steps: 5);
@@ -77,7 +77,7 @@ public class LockedVariableScenarioTests
     {
         OnCanvas((canvas, card, front, back) =>
         {
-            SetLines(card.GetDefaultStateOrThrow(), "Front", "Width = Source.Width");
+            SetLines(TypeOf(front), null, "Width = Height");
             Select(canvas, isLockedFirst ? new[] { front, back } : new[] { back, front });
 
             // The bottom-right handle sits just outside the corner of what is selected, (260, 80).
@@ -85,6 +85,29 @@ public class LockedVariableScenarioTests
 
             canvas.SavedValue(card, "Front.Width").ShouldBe(60f, canvas.Describe());
             ((float)canvas.SavedValue(card, "Back.Width")!).ShouldBeGreaterThan(60f, canvas.Describe());
+        });
+    }
+
+    // Front is (40, 40) to (100, 80). Its handles are 12 across, and its rotation handle is 24 right of it.
+    [Theory]
+    [InlineData("Height = Width", 70, 34)]
+    [InlineData("Height = Width", 34, 34)]
+    [InlineData("Width = Height", 106, 60)]
+    [InlineData("Rotation = X", 124, 40)]
+    public void DraggingALockedHandle_DoesNothing_AndKeepsTheSelection(string line, float x, float y)
+    {
+        OnCanvas((canvas, card, front, _) =>
+        {
+            SetLines(TypeOf(front), null, line);
+            Select(canvas, front);
+            ProjectFileSnapshot start = canvas.Tree.SnapshotFiles();
+            int steps = Steps(canvas);
+
+            canvas.Drag(canvas.WindowPointOf(x, y), canvas.WindowPointOf(x - 20, y - 12), steps: 5);
+
+            canvas.Tree.SelectedState.SelectedInstance.ShouldBe(front, canvas.Describe());
+            canvas.Tree.SnapshotFiles().ShouldMatch(start, "the handle is locked");
+            Steps(canvas).ShouldBe(steps);
         });
     }
 
@@ -212,6 +235,7 @@ public class LockedVariableScenarioTests
 
             canvas.Drag(canvas.WindowPointOf(230, 60), canvas.WindowPointOf(250, 70), steps: 5);
 
+            canvas.SavedValue(front.ParentContainer!, "Front.X").ShouldBe(40f);
             Steps(canvas).ShouldBe(steps + 1);
             ProjectFileSnapshot after = canvas.Tree.SnapshotFiles();
             canvas.Undo();

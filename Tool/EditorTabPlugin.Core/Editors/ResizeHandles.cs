@@ -237,6 +237,21 @@ namespace Gum.Wireframe
             return ResizeHandleLayout.IsSideAvailable((ResizeSide)handleIndex, _widthEnabled, _heightEnabled);
         }
 
+        /// <summary>
+        /// Whether a handle that is not available, but would be with these axes, is under the coordinates.
+        /// </summary>
+        public bool IsOverHiddenHandle(float x, float y, bool widthEnabled, bool heightEnabled)
+        {
+            for (int i = 0; i < mHandles.Length; i++)
+            {
+                if (!IsAvailable(i) && ResizeHandleLayout.IsSideAvailable((ResizeSide)i, widthEnabled, heightEnabled) && mHandles[i].HasCursorOver(x, y))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         public ResizeSide GetSideOver(float x, float y)
         {
             for (int i = 0; i < this.mHandles.Length; i++)

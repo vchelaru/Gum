@@ -311,16 +311,18 @@ public class ElementCommands : IElementCommands
                 continue;
             }
 
+            // Read once for both axes: this runs on every step of a drag.
+            VariableLocks? locks = _selectedState.GetVariableLocks(instance);
             // This could prevent a double-layout by locking layout until all values have been set
-            if (xToMoveBy != 0 && !_selectedState.IsVariableLocked(instance, "X"))
+            if (xToMoveBy != 0 && locks?.IsLocked("X") != true)
             {
                 hasChangeOccurred = true;
-                ModifyVariable("X", xToMoveBy, instance, offCanvas);
+                ModifyVariable("X", xToMoveBy, instance, offCanvas, locks);
             }
-            if (yToMoveBy != 0 && !_selectedState.IsVariableLocked(instance, "Y"))
+            if (yToMoveBy != 0 && locks?.IsLocked("Y") != true)
             {
                 hasChangeOccurred = true;
-                ModifyVariable("Y", yToMoveBy, instance, offCanvas);
+                ModifyVariable("Y", yToMoveBy, instance, offCanvas, locks);
             }
         }
 
@@ -379,11 +381,12 @@ public class ElementCommands : IElementCommands
     public float ModifyVariable(string baseVariableName, float modificationAmount, InstanceSave instanceSave)
     {
         using OffCanvasElements offCanvas = new OffCanvasElements(_pluginManager);
-        return ModifyVariable(baseVariableName, modificationAmount, instanceSave, offCanvas);
+        return ModifyVariable(baseVariableName, modificationAmount, instanceSave, offCanvas, _selectedState.GetVariableLocks(instanceSave));
     }
 
     // The value goes in the instance's own element, which need not be the selected one.
-    private float ModifyVariable(string baseVariableName, float modificationAmount, InstanceSave instanceSave, OffCanvasElements offCanvas)
+    private float ModifyVariable(string baseVariableName, float modificationAmount, InstanceSave instanceSave, OffCanvasElements offCanvas,
+        VariableLocks? locks)
     {
         using IDisposable unsnapped = _wireframeObjectManager.LayoutWithoutSnapping();
         GetCurrentValueForVariable(baseVariableName, instanceSave, out string nameWithInstance, out object? currentValueAsObject);
@@ -394,7 +397,7 @@ public class ElementCommands : IElementCommands
             _selectedState.GetOwnerOf(instanceSave) is { } element &&
             _selectedState.GetStateFor(element) is { } stateSave)
         {
-            if (_selectedState.IsVariableLocked(instanceSave, baseVariableName))
+            if (locks?.IsLocked(baseVariableName) == true)
             {
                 return (float)currentValueAsObject;
             }

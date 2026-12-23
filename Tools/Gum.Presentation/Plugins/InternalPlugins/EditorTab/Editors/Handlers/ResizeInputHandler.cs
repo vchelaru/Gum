@@ -49,8 +49,12 @@ public class ResizeInputHandler : InputHandlerBase
             return false;
         }
 
-        return _resizeHandlesVisual.GetSideOver(worldX, worldY) != ResizeSide.None;
+        return _resizeHandlesVisual.GetSideOver(worldX, worldY) != ResizeSide.None || IsOverLockedHandle(worldX, worldY);
     }
+
+    /// <inheritdoc/>
+    protected override bool IsOverLockedHandle(float worldX, float worldY) => _resizeHandlesVisual.Visible &&
+        _resizeHandlesVisual.GetSideOver(worldX, worldY) == ResizeSide.None && _resizeHandlesVisual.IsOverLockedHandle(worldX, worldY);
 
     public override GumCursorKind? GetCursorToShow(float worldX, float worldY)
     {

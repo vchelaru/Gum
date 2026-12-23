@@ -30,7 +30,9 @@ public class RotationHandleVisual : EditorVisualBase, IRotationHandleVisual
     // IRotationHandleVisual — the narrow, headless-safe surface RotationInputHandler (now in
     // Gum.Presentation) needs. LineCircle itself can't be exposed there: it's XNALIKE-only.
     bool IRotationHandleVisual.HandleVisible => _rotationHandle.Visible;
-    bool IRotationHandleVisual.HandleHasCursorOver(float worldX, float worldY) => _rotationHandle.HasCursorOver(worldX, worldY);
+    // Not LineCircle.HasCursorOver, which uses the place it was last drawn: a locked handle is not drawn.
+    bool IRotationHandleVisual.HandleHasCursorOver(float worldX, float worldY) =>
+        Vector2.Distance(new Vector2(worldX, worldY), new Vector2(_rotationHandle.X, _rotationHandle.Y)) <= _rotationHandle.Radius;
 
     public RotationHandleVisual(EditorContext context, Color color) : base(context)
     {
@@ -47,7 +49,8 @@ public class RotationHandleVisual : EditorVisualBase, IRotationHandleVisual
 
     public override void Update()
     {
-        if (!Visible || Context.SelectedObjects.Count != 1) return;
+        // Kept in place while a lock hides it, where a push does nothing.
+        if ((!Visible && !Context.IsRotationLocked) || Context.SelectedObjects.Count != 1) return;
 
         UpdateRotationHandlePosition();
     }
@@ -63,6 +66,10 @@ public class RotationHandleVisual : EditorVisualBase, IRotationHandleVisual
         if (Context.IsSelectionLocked() || !Context.IsRotationEnabled)
         {
             Visible = false;
+            if (Context.IsRotationLocked)
+            {
+                UpdateRotationHandlePosition();
+            }
             return;
         }
 

@@ -573,13 +573,7 @@ public partial class ProjectEditService : IProjectEditService
         {
             RefuseHiddenVariable(instance, VariableSave.GetRootName(variableName));
         }
-        // An exposed name is the element's own row, which a locked instance leaves editable.
-        InstanceSave? editedInstance = VariableSave.GetSourceObject(requestedName) == null ? null : instance;
-        string editedName = editedInstance == null ? requestedName : VariableSave.GetRootName(variableName);
-        if (new VariableLocks(element, editedInstance, state).Find(editedName) is { } locked)
-        {
-            throw new EditException($"\"{requestedName}\" can't be set: {locked.Describe()}");
-        }
+        RefuseLockedVariable(element, instance, state, requestedName, variableName, "set");
         if (category != null && OwnCategorySelector.IsOwnSelector(element, state, variableName))
         {
             throw new EditException($"\"{requestedName}\" picks a state of \"{category.Name}\", so a state of \"{category.Name}\" cannot set it (GUM0003).");
@@ -633,7 +627,18 @@ public partial class ProjectEditService : IProjectEditService
         }
     }
 
-    // The tool's Default Slot row lists the component's instances, and is read-only outside the default state.
+    private static void RefuseLockedVariable(ElementSave element, InstanceSave? instance, StateSave state, string requestedName,
+        string variableName, string whatFails)
+    {
+        // An exposed name is the element's own row, which a locked instance leaves editable.
+        InstanceSave? editedInstance = VariableSave.GetSourceObject(requestedName) == null ? null : instance;
+        string editedName = editedInstance == null ? requestedName : VariableSave.GetRootName(variableName);
+        if (new VariableLocks(element, editedInstance, state).Find(editedName) is { } locked)
+        {
+            throw new EditException($"\"{requestedName}\" can't be {whatFails}: {locked.Describe()}");
+        }
+    }
+
     // The Variables tab shows every row but Locked read-only on such an instance.
     private static void RefuseLockedInstance(InstanceSave instance, string whatFails)
     {
@@ -643,6 +648,7 @@ public partial class ProjectEditService : IProjectEditService
         }
     }
 
+    // The tool's Default Slot row lists the component's instances, and is read-only outside the default state.
     private static void RefuseDefaultSlot(ElementSave element, StateSaveCategory? category, string? slotName)
     {
         if (category != null)
@@ -981,7 +987,11 @@ public partial class ProjectEditService : IProjectEditService
             // The X on a category's variable in the tool: every state of the category sets the same variables, so
             // the variable leaves all of them at once.
             StateSaveCategory wholeCategory = GetCategory(element, categoryName);
-            (string categoryVariableName, _) = _values.ResolveVariable(element, requestedName, "cleared");
+            (string categoryVariableName, InstanceSave? categoryInstance) = _values.ResolveVariable(element, requestedName, "cleared");
+            if (categoryInstance != null && VariableSave.GetSourceObject(requestedName) != null)
+            {
+                RefuseLockedInstance(categoryInstance, $"\"{requestedName}\" can't be cleared");
+            }
             if (_propagator.RemoveVariableFromCategory(categoryVariableName, wholeCategory).Count == 0)
             {
                 throw new EditException($"\"{element.Name}\"'s category \"{categoryName}\" does not set \"{requestedName}\".");
@@ -994,6 +1004,7 @@ public partial class ProjectEditService : IProjectEditService
 
         VariableSave variable = state.GetVariableSave(variableName)
             ?? throw new EditException($"\"{element.Name}\"'s state \"{state.Name}\" does not set \"{requestedName}\".");
+        RefuseLockedVariable(element, instance, state, requestedName, variableName, "cleared");
         IReadOnlyDictionary<ElementSave, ElementSave>? before = CopyIfParent(element, variableName);
         Dictionary<string, object?> valuesBefore = VariableReferenceCascade.SnapshotValues(state);
         _variableClear.ClearVariable(element, state, variable, isPartOfCategory: category != null);

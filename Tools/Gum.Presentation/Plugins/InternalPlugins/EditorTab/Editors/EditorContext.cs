@@ -89,6 +89,18 @@ public class EditorContext
     public bool IsWidthChangeEnabled { get; set; } = true;
     public bool IsHeightChangeEnabled { get; set; } = true;
     public bool IsRotationEnabled { get; set; } = true;
+
+    /// <summary>
+    /// Whether a lock on every selected object is what turned off <see cref="IsWidthChangeEnabled"/>. The hidden handles
+    /// then still take a push, which does nothing, so it does not reach the object behind them.
+    /// </summary>
+    public bool IsWidthLocked { get; set; }
+
+    /// <inheritdoc cref="IsWidthLocked"/>
+    public bool IsHeightLocked { get; set; }
+
+    /// <inheritdoc cref="IsWidthLocked"/>
+    public bool IsRotationLocked { get; set; }
     public bool RestrictToUnitValues { get; set; }
 
     /// <summary>
