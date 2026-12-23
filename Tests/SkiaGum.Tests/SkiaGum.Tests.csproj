@@ -42,11 +42,11 @@
 		<Compile Include="..\MonoGameGum.TestsCommon\AllocationMeasurer.cs" Link="Shared\AllocationMeasurer.cs" />
 		<Compile Include="..\MonoGameGum.TestsCommon\BbCodeEffectParityCases.cs" Link="Shared\BbCodeEffectParityCases.cs" />
 		<Compile Include="..\..\MonoGameGum.Tests\Runtimes\PlainTextElementLayoutTests.cs" Link="Runtimes\Linked\PlainTextElementLayoutTests.cs" />
-		<Compile Include="..\..\MonoGameGum.Tests\Runtimes\ReappliedAnimationChainFileTests.cs" Link="Runtimes\Linked\ReappliedAnimationChainFileTests.cs" />
 		<Compile Include="..\MonoGameGum.TestsCommon\RuntimeEventRecorder.cs" Link="Shared\RuntimeEventRecorder.cs" />
 		<Compile Include="..\..\MonoGameGum.Tests\SweepScale.cs" Link="SweepScale.cs" />
 		<Compile Include="..\Shared\FontContainerTestWriter.cs" Link="Shared\FontContainerTestWriter.cs" />
 		<Compile Include="..\Shared\ShimRetention.cs" Link="Shared\ShimRetention.cs" />
+		<Compile Include="..\..\MonoGameGum.Tests\Runtimes\ReappliedAnimationChainFileTests.cs" Link="Runtimes\Linked\ReappliedAnimationChainFileTests.cs" />
 		<Compile Include="..\Shared\TypedSetterSweep.cs" Link="Shared\TypedSetterSweep.cs" />
 		<Compile Include="..\Shared\StandardDefaultDeltaEquivalence.cs" Link="Shared\StandardDefaultDeltaEquivalence.cs" />
 		<Compile Include="..\Shared\FileManagerState.cs" Link="Shared\FileManagerState.cs" />
