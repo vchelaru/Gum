@@ -147,6 +147,45 @@ public class MoveParentAndChildScenarioTests
         });
     }
 
+    // Panel stays, so the drag is turned into its rotated space whichever is selected first.
+    [Theory]
+    [InlineData("Panel,Kid", false)]
+    [InlineData("Kid,Panel", false)]
+    [InlineData("Panel,Kid", true)]
+    public void Drag_WithARotatedParentThatCannotMove_MovesTheChildWithTheCursor(string selection, bool isLockedByReferences)
+    {
+        OnCanvas((canvas, card) =>
+        {
+            if (isLockedByReferences)
+            {
+                ComponentSave frame = AddFrame(canvas, card);
+                canvas.AddInstance(frame, "Mark", "Container", 40, 240, 5, 5);
+                frame.GetDefaultStateOrThrow().VariableLists.Add(new VariableListSave<string>
+                {
+                    Name = "VariableReferences", Type = "string", Value = new List<string> { "X = Mark.X", "Y = Mark.Y" }
+                });
+            }
+            Parent(canvas, card);
+            card.GetInstance("Panel")!.Locked = !isLockedByReferences;
+            card.GetDefaultStateOrThrow().SetValue("Panel.Y", 240f, "float");
+            card.GetDefaultStateOrThrow().SetValue("Panel.Rotation", 90f, "float");
+            canvas.Tree.SaveAll();
+            canvas.Wireframe.RefreshAll(forceLayout: true);
+            Select(canvas, card, selection.Split(','));
+            GraphicalUiElement kid = canvas.Wireframe.GetRepresentation(card.GetInstance("Kid")!)!;
+            (float x, float y) = (kid.AbsoluteX, kid.AbsoluteY);
+
+            // Kid spans 60..120 by 100..160 on the canvas.
+            canvas.Drag(canvas.WindowPointOf(105, 115), canvas.WindowPointOf(145, 139), steps: 4);
+
+            kid = canvas.Wireframe.GetRepresentation(card.GetInstance("Kid")!)!;
+            kid.AbsoluteX.ShouldBe(x + 40, tolerance: 1);
+            kid.AbsoluteY.ShouldBe(y + 24, tolerance: 1);
+            Saved(canvas, card, "Panel.X").ShouldBe(40);
+            Saved(canvas, card, "Panel.Y").ShouldBe(240);
+        });
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

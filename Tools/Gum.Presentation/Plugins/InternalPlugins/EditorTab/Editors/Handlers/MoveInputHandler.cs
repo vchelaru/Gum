@@ -251,15 +251,18 @@ public class MoveInputHandler : InputHandlerBase
         }
     }
 
-    // A selected child that its selected parent carries does not move itself, so its parent's rotation does not count.
+    // One that is locked, or that its selected parent carries, does not move itself, so its parent's rotation does not count.
     private GraphicalUiElement? GetFirstMovedRepresentation()
     {
         InstanceSave? firstMoved = Context.SelectedState.SelectedInstances.FirstOrDefault(instance =>
-            !Context.ElementCommands.ShouldSkipDraggingMovementOn(instance, "X") ||
-            !Context.ElementCommands.ShouldSkipDraggingMovementOn(instance, "Y"));
+            !instance.Locked && (Moves(instance, "X") || Moves(instance, "Y")));
         return firstMoved == null || firstMoved == Context.SelectedState.SelectedInstance
             ? Context.WireframeObjectManager.GetSelectedRepresentation()
             : Context.WireframeObjectManager.GetRepresentation(firstMoved);
+
+        bool Moves(InstanceSave instance, string variableName) =>
+            !Context.SelectedState.IsVariableLocked(instance, variableName) &&
+            !Context.ElementCommands.ShouldSkipDraggingMovementOn(instance, variableName);
     }
 
     private void AccumulateTrueOffsetForGridSnap(float deltaX, float deltaY)
