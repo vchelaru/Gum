@@ -12,6 +12,8 @@ using Gum.ToolCommands;
 using Gum.ToolStates;
 using Gum.Wireframe;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Gum.SelectionHistory;
 using Gum.Undo;
 using Gum.Plugins.InternalPlugins.EditorTab.Services;
@@ -130,6 +132,7 @@ public class HotkeyManager : IHotkeyManager
         Delete = KeyCombination.Pressed(operatingSystemInfo.IsMacOS ? GumKey.Back : GumKey.Delete);
         DeleteAlt = operatingSystemInfo.IsMacOS ? KeyCombination.Pressed(GumKey.Delete) : null;
 
+        _nudgedElements = new HashSet<ElementSave>();
         _copyPasteLogic = copyPasteLogic;
         _guiCommands = guiCommands;
         _selectedState = selectedState;
@@ -406,11 +409,18 @@ public class HotkeyManager : IHotkeyManager
         {
             _isNudging = false;
             _undoManager.RecordUndo();
-            _fileCommands.TryAutoSaveCurrentElement();
+            foreach (ElementSave element in _nudgedElements)
+            {
+                _fileCommands.TryAutoSaveElement(element);
+            }
+            _nudgedElements.Clear();
         }
     }
 
     bool _isNudging;
+
+    // The elements the nudge under way changed; the selection can hold instances of several.
+    private readonly HashSet<ElementSave> _nudgedElements;
 
     public bool ProcessCmdKeyWireframe(GumKey? key, bool isShiftDown, bool isCtrlDown, bool isAltDown)
     {
@@ -451,32 +461,15 @@ public class HotkeyManager : IHotkeyManager
 
         if (nudgeX != 0 || nudgeY != 0)
         {
-            var instance = _selectedState.SelectedInstance;
-            var element = _selectedState.SelectedElement;
-
-            if (instance?.Locked == true)
+            List<NudgedObject> nudged = GetObjectsToNudge();
+            // The first press only: a held key repeats.
+            if (!_isNudging)
+            {
+                SelectionEditLog.WriteMove("edit.nudge", _selectedState, _elementCommands);
+            }
+            if (nudged.Count == 0)
             {
                 return false;
-            }
-
-            // A behavior's instances have no element and no position to nudge.
-            if (instance != null && element == null)
-            {
-                return false;
-            }
-
-            float oldX = 0;
-            float oldY = 0;
-            if(instance != null && element != null)
-            {
-                // An instance whose type is missing has no X or Y, so there is nothing to nudge.
-                if (instance.GetValueFromThisOrBase(element, "X") is not float instanceX ||
-                    instance.GetValueFromThisOrBase(element, "Y") is not float instanceY)
-                {
-                    return false;
-                }
-                oldX = instanceX;
-                oldY = instanceY;
             }
 
             if(!_isNudging)
@@ -487,16 +480,57 @@ public class HotkeyManager : IHotkeyManager
             
             _elementCommands.MoveSelectedObjectsBy(nudgeX, nudgeY);
             handled = true;
-            if(nudgeX != 0)
+            foreach ((ElementSave? element, InstanceSave? instance, float oldX, float oldY) in nudged)
             {
-                _pluginManager.VariableSet(element, instance, "X", oldX);
-            }
-            if(nudgeY != 0)
-            {
-                _pluginManager.VariableSet(element, instance, "Y", oldY);
+                if (element != null)
+                {
+                    _nudgedElements.Add(element);
+                }
+                if (nudgeX != 0)
+                {
+                    _pluginManager.VariableSet(element, instance, "X", oldX);
+                }
+                if (nudgeY != 0)
+                {
+                    _pluginManager.VariableSet(element, instance, "Y", oldY);
+                }
             }
         }
         return handled;
+    }
+
+    private record struct NudgedObject(ElementSave? Element, InstanceSave? Instance, float OldX, float OldY);
+
+    /// <summary>
+    /// What an arrow key moves: the selected instances that can move, each with its own element, or the
+    /// selected element when no instance is selected.
+    /// </summary>
+    private List<NudgedObject> GetObjectsToNudge()
+    {
+        List<InstanceSave> instances = _selectedState.SelectedInstances.ToList();
+        if (instances.Count == 0 && _selectedState.SelectedInstance is { } onlyInstance)
+        {
+            instances.Add(onlyInstance);
+        }
+        if (instances.Count == 0)
+        {
+            return new List<NudgedObject> { new NudgedObject(_selectedState.SelectedElement, null, 0, 0) };
+        }
+
+        List<NudgedObject> toReturn = new List<NudgedObject>();
+        foreach (InstanceSave instance in instances)
+        {
+            // A behavior's instance has no element and no position, and one whose type is missing has no X or Y.
+            if (!instance.Locked &&
+                instance.ParentContainer is { } element &&
+                !_elementCommands.ShouldSkipDraggingMovementOn(instance) &&
+                instance.GetValueFromThisOrBase(element, "X") is float x &&
+                instance.GetValueFromThisOrBase(element, "Y") is float y)
+            {
+                toReturn.Add(new NudgedObject(element, instance, x, y));
+            }
+        }
+        return toReturn;
     }
 
 

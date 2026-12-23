@@ -1,6 +1,7 @@
 ﻿using Gum.ProjectServices.CodeGeneration;
 using Gum;
 using Gum.DataTypes;
+using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.ToolStates;
 using System;
@@ -67,7 +68,12 @@ public class ParentSetLogic
 
         if (!response.Succeeded)
         {
-            currentState.SetValue($"{instance.Name}.Parent", oldValue, "string");
+            // Parent is often written in the default state while another state is selected.
+            string parentVariable = $"{instance.Name}.Parent";
+            StateSave stateWithParent = currentState.GetVariableSave(parentVariable) != null
+                ? currentState
+                : element.GetDefaultStateOrThrow();
+            stateWithParent.SetValue(parentVariable, oldValue, "string");
 
             _dialogService.ShowMessage(response.Message);
         }

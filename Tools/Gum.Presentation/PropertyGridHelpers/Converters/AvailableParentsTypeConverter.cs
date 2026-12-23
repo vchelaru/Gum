@@ -12,9 +12,10 @@ using static System.ComponentModel.TypeConverter;
 
 namespace Gum.PropertyGridHelpers.Converters;
 
-public class AvailableParentsTypeConverter : TypeConverter
+public class AvailableParentsTypeConverter : TypeConverter, IPerRowTypeConverter
 {
     private readonly ISelectedState _selectedState;
+    private readonly ElementSave? _rowElement;
 
     public bool ExcludeCurrentInstance
     {
@@ -39,13 +40,22 @@ public class AvailableParentsTypeConverter : TypeConverter
         _selectedState = selectedState ?? throw new ArgumentNullException(nameof(selectedState));
     }
 
+    private AvailableParentsTypeConverter(ISelectedState selectedState, ElementSave rowElement) : this(selectedState)
+    {
+        _rowElement = rowElement;
+    }
+
+    /// <inheritdoc/>
+    public TypeConverter ForRow(ElementSave element, InstanceSave? instance) =>
+        new AvailableParentsTypeConverter(_selectedState, element) { ExcludeCurrentInstance = ExcludeCurrentInstance };
+
 
 
     public override TypeConverter.StandardValuesCollection GetStandardValues(ITypeDescriptorContext? context)
     {
         List<string> values = new();
 
-        var element = _selectedState.SelectedElement;
+        ElementSave? element = _rowElement ?? _selectedState.SelectedElement;
 
         values.Add("<NONE>");
 
@@ -53,9 +63,10 @@ public class AvailableParentsTypeConverter : TypeConverter
         {
             foreach(var instance in element.Instances)
             {
-                if(instance == _selectedState.SelectedInstance)
+                if(instance == _selectedState.SelectedInstance || _selectedState.SelectedInstances.Contains(instance))
                 {
-                    // This is the current instance, skip it
+                    // An edited instance cannot be its own parent. Each row leaves out all of them, so rows
+                    // of one element offer the same choices and stay on screen.
                     continue;
                 }
 
