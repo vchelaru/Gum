@@ -251,7 +251,7 @@ public static class EditCommand
             new StateCreationLogic(),
             new CategoryVariablePropagator(),
             new CustomVariableLogic(new StateVariableSorter()),
-            new ExposeVariableLogic(exposedNameSync),
+            new ExposeVariableLogic(exposedNameSync, referenceFinder),
             new StateVariableWriter(),
             variableDefinedByType,
             nameValidator,

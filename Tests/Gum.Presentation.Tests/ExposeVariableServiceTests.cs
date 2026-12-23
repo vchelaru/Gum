@@ -27,7 +27,7 @@ public class ExposeVariableServiceTests : BaseTestClass
     private readonly Mock<IUndoManager> _undoManager;
     private readonly Mock<IGuiCommands> _guiCommands;
     private readonly Mock<IFileCommands> _fileCommands;
-    private readonly Mock<IRenameLogic> _renameLogic;
+    private readonly Mock<IReferenceFinder> _referenceFinder;
     private readonly Mock<ISelectedState> _selectedState;
     private readonly Mock<INameVerifier> _nameVerifier;
     private readonly Mock<IDialogService> _dialogService;
@@ -41,7 +41,10 @@ public class ExposeVariableServiceTests : BaseTestClass
         _undoManager.Setup(x => x.RequestLock()).Returns(new UndoLock(() => { }));
         _guiCommands = new Mock<IGuiCommands>();
         _fileCommands = new Mock<IFileCommands>();
-        _renameLogic = new Mock<IRenameLogic>();
+        _referenceFinder = new Mock<IReferenceFinder>();
+        _referenceFinder
+            .Setup(x => x.GetReferencesToVariable(It.IsAny<IStateContainer>(), It.IsAny<string>(), It.IsAny<string>()))
+            .Returns(() => new VariableChangeResponse());
         _selectedState = new Mock<ISelectedState>();
         _nameVerifier = new Mock<INameVerifier>();
         _dialogService = new Mock<IDialogService>();
@@ -52,14 +55,13 @@ public class ExposeVariableServiceTests : BaseTestClass
             _undoManager.Object,
             _guiCommands.Object,
             _fileCommands.Object,
-            _renameLogic.Object,
             _selectedState.Object,
             _nameVerifier.Object,
             _dialogService.Object,
             _variableSaveLogic.Object,
             _pluginManager.Object,
             new InstanceOverrideRemover(_undoManager.Object, _fileCommands.Object, _pluginManager.Object, new Gum.ProjectServices.Editing.VariableOverrideRemover()),
-            new Gum.ProjectServices.Editing.ExposeVariableLogic(new Gum.ProjectServices.Editing.ExposedNameSync()));
+            new Gum.ProjectServices.Editing.ExposeVariableLogic(new Gum.ProjectServices.Editing.ExposedNameSync(), _referenceFinder.Object));
     }
 
     private delegate void ShowChoiceCallback(Action<ChoiceDialogViewModel>? initializer, out ChoiceDialogViewModel viewModel);
@@ -105,11 +107,12 @@ public class ExposeVariableServiceTests : BaseTestClass
         title.Instances.Add(new InstanceSave { Name = "OkButton", BaseType = "Button", ParentContainer = title });
         VariableSave instanceValue = new VariableSave { Name = "OkButton.LabelText", Type = "string", Value = "OK" };
         title.GetDefaultStateOrThrow().Variables.Add(instanceValue);
+        ObjectFinder.Self.GumProjectSave = new GumProjectSave { Components = { button }, Screens = { title } };
 
         VariableChangeResponse changes = new VariableChangeResponse();
         changes.VariableChanges.Add(new VariableChange { Container = title, State = title.GetDefaultStateOrThrow(), Variable = instanceValue });
-        _renameLogic
-            .Setup(x => x.GetChangesForRenamedVariable(button, "Label.Text", "LabelText"))
+        _referenceFinder
+            .Setup(x => x.GetReferencesToVariable(button, "Label.Text", "LabelText"))
             .Returns(changes);
 
         return (button, exposed, title, instanceValue);
@@ -164,8 +167,8 @@ public class ExposeVariableServiceTests : BaseTestClass
         var component = new ComponentSave { Name = "MyComponent" };
         var variable = new VariableSave { Name = "MyInstance.Visible", ExposedAsName = "MyExposedVisible" };
 
-        _renameLogic
-            .Setup(x => x.GetChangesForRenamedVariable(component, variable.Name, "MyExposedVisible"))
+        _referenceFinder
+            .Setup(x => x.GetReferencesToVariable(component, variable.Name, "MyExposedVisible"))
             .Returns(new VariableChangeResponse());
 
         _service.HandleUnexposeVariableClick(variable, component);
@@ -191,8 +194,8 @@ public class ExposeVariableServiceTests : BaseTestClass
         fancyDefault.Variables.Add(derivedExposed);
         VariableChangeResponse changes = new VariableChangeResponse();
         changes.VariableChanges.Add(new VariableChange { Container = fancyButton, State = fancyDefault, Variable = derivedExposed });
-        _renameLogic
-            .Setup(x => x.GetChangesForRenamedVariable(button, "Label.Text", "LabelText"))
+        _referenceFinder
+            .Setup(x => x.GetReferencesToVariable(button, "Label.Text", "LabelText"))
             .Returns(changes);
 
         _service.HandleUnexposeVariableClick(exposed, button);
@@ -210,12 +213,14 @@ public class ExposeVariableServiceTests : BaseTestClass
         ComponentSave fancyButton = new ComponentSave { Name = "FancyButton", BaseType = "Button" };
         StateSave fancyDefault = new StateSave { Name = "Default", ParentContainer = fancyButton };
         fancyButton.States.Add(fancyDefault);
+        button.Instances.Add(new InstanceSave { Name = "Label", BaseType = "Text", ParentContainer = button });
+        ObjectFinder.Self.GumProjectSave = new GumProjectSave { Components = { button, fancyButton } };
         VariableSave derivedValue = new VariableSave { Name = "Label.Text", Type = "string", Value = "Fancy", ExposedAsName = "LabelText" };
         fancyDefault.Variables.Add(derivedValue);
         VariableChangeResponse changes = new VariableChangeResponse();
         changes.VariableChanges.Add(new VariableChange { Container = fancyButton, State = fancyDefault, Variable = derivedValue, IsInheritingElementValue = true });
-        _renameLogic
-            .Setup(x => x.GetChangesForRenamedVariable(button, "Label.Text", "LabelText"))
+        _referenceFinder
+            .Setup(x => x.GetReferencesToVariable(button, "Label.Text", "LabelText"))
             .Returns(changes);
         List<ChoiceDialogViewModel> shown = new List<ChoiceDialogViewModel>();
         AnswerChoiceDialog("Un-expose and clear values", shown);
@@ -243,8 +248,8 @@ public class ExposeVariableServiceTests : BaseTestClass
             VariableReferenceList = new VariableListSave<string> { Name = "SomeVariableReferences", Value = new List<string> { "SomeInstance.Visible = true" } }
         });
 
-        _renameLogic
-            .Setup(x => x.GetChangesForRenamedVariable(component, variable.Name, "MyExposedVisible"))
+        _referenceFinder
+            .Setup(x => x.GetReferencesToVariable(component, variable.Name, "MyExposedVisible"))
             .Returns(changes);
 
         _service.HandleUnexposeVariableClick(variable, component);
@@ -266,8 +271,8 @@ public class ExposeVariableServiceTests : BaseTestClass
             LineIndex = 0,
             VariableReferenceList = new VariableListSave<string> { Name = "SomeVariableReferences", Value = new List<string> { "SomeInstance.Visible = true" } }
         });
-        _renameLogic
-            .Setup(x => x.GetChangesForRenamedVariable(component, variable.Name, "MyExposedVisible"))
+        _referenceFinder
+            .Setup(x => x.GetReferencesToVariable(component, variable.Name, "MyExposedVisible"))
             .Returns(changes);
 
         _service.HandleUnexposeVariableClick(variable, component);

@@ -329,16 +329,16 @@ public class PropertyGridManagerShaderParameterVariableRowsTests : BaseTestClass
             .Returns(answer);
         Mock<IFileCommands> fileCommands = new();
         Mock<IPluginManager> pluginManager = new();
-        Mock<IRenameLogic> renameLogic = new();
-        renameLogic
-            .Setup(x => x.GetChangesForRenamedVariable(It.IsAny<ElementSave>(), It.IsAny<string>(), It.IsAny<string>()))
+        Mock<IReferenceFinder> referenceFinder = new();
+        referenceFinder
+            .Setup(x => x.GetReferencesToVariable(It.IsAny<ElementSave>(), It.IsAny<string>(), It.IsAny<string>()))
             .Returns(new VariableChangeResponse());
         ExposeVariableService service = new ExposeVariableService(
-            undoManager, _mocker.Get<IGuiCommands>(), fileCommands.Object, renameLogic.Object,
+            undoManager, _mocker.Get<IGuiCommands>(), fileCommands.Object,
             _mocker.Get<ISelectedState>(), new Mock<INameVerifier>().Object, dialogService.Object,
             new Mock<IVariableSaveLogic>().Object, pluginManager.Object,
             new InstanceOverrideRemover(undoManager, fileCommands.Object, pluginManager.Object, new Gum.ProjectServices.Editing.VariableOverrideRemover()),
-            new Gum.ProjectServices.Editing.ExposeVariableLogic(new Gum.ProjectServices.Editing.ExposedNameSync()));
+            new Gum.ProjectServices.Editing.ExposeVariableLogic(new Gum.ProjectServices.Editing.ExposedNameSync(), referenceFinder.Object));
         _mocker.Use<IExposeVariableService>(service);
     }
 

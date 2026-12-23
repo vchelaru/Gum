@@ -14,8 +14,9 @@ public class VariableDefinedByTypeLogic : IVariableDefinedByTypeLogic
         GetCandidates(typeElement).Any(candidate => candidate.Name == variableName);
 
     /// <inheritdoc/>
-    public bool GetIfVariableIsDefinedByType(string variableName, string? storedType, ElementSave typeElement) =>
-        GetCandidates(typeElement).Any(candidate => candidate.Name == variableName
+    public bool GetIfVariableIsDefinedByType(string variableName, string? storedType, ElementSave typeElement,
+        IReadOnlyCollection<VariableSave>? leaving = null) =>
+        GetCandidates(typeElement, leaving).Any(candidate => candidate.Name == variableName
             && (candidate.Category != null || candidate.Type == "State" || IsSameType(candidate.Type, storedType)));
 
     private static bool IsSameType(string? first, string? second) =>
@@ -46,7 +47,7 @@ public class VariableDefinedByTypeLogic : IVariableDefinedByTypeLogic
     /// Every variable the type defines, in lookup order; a name can repeat (a standard variable is in both the
     /// project's file and the built-in defaults).
     /// </summary>
-    private static IEnumerable<DefinedVariable> GetCandidates(ElementSave typeElement)
+    private static IEnumerable<DefinedVariable> GetCandidates(ElementSave typeElement, IReadOnlyCollection<VariableSave>? leaving = null)
     {
         yield return new DefinedVariable("State", "State", null);
 
@@ -67,6 +68,10 @@ public class VariableDefinedByTypeLogic : IVariableDefinedByTypeLogic
             // on the element that exposes it, and a derived element or an instance of it uses that name.
             foreach (VariableSave variable in inChain.DefaultState?.Variables ?? Enumerable.Empty<VariableSave>())
             {
+                if (leaving?.Contains(variable) == true)
+                {
+                    continue;
+                }
                 if (string.IsNullOrEmpty(variable.SourceObject))
                 {
                     if (variable.IsCustomVariable)

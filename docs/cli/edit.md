@@ -190,7 +190,7 @@ Each component that derives from `element` changes the same way.
 { "op": "removeCategory", "element": "Hud", "name": "Mood" }
 ```
 
-`category` is optional on `removeState`. Variables that set the removed state, in this element or others, are removed so they fall back to their inherited value. The default state, and a state or category a behavior needs, cannot be removed.
+`category` is optional on `removeState`. Variables that set the removed state, in this element or others, are removed so they fall back to their inherited value. When another component exposes the removed category's state variable again, `removeCategory` also removes the values set through that exposed name. The default state, and a state or category a behavior needs, cannot be removed.
 
 ### removeVariable
 
@@ -206,7 +206,7 @@ Removes a variable added with `addVariable`, and the values instances set for it
 { "op": "unexposeVariable", "element": "Hud", "name": "Counter1Text" }
 ```
 
-Un-exposes the variable `Hud` exposes as `Counter1Text`, like the tool's **Un-expose Variable** with **Un-expose and clear values**. Gum removes the values other elements set for `Counter1Text`, and `Counter1.Text` keeps its own value. The op fails if a variable reference uses `Counter1Text`.
+Un-exposes the variable `Hud` exposes as `Counter1Text`, like the tool's **Un-expose Variable** with **Un-expose and clear values**. Gum removes the values other elements set for `Counter1Text`, and `Counter1.Text` keeps its own value. If another component exposes `Counter1Text` again under its own name, that exposed variable and the values set for it are removed too. The op fails if a variable reference uses any of these names.
 
 ### clearVariable
 
