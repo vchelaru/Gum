@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Gum.Converters;
@@ -8,7 +7,6 @@ using Gum.DataTypes.Variables;
 using Gum.Input;
 using Gum.Services;
 using Gum.ToolStates;
-using Gum.Wireframe.Editors;
 using Vector2 = System.Numerics.Vector2;
 
 namespace Gum.Wireframe;
