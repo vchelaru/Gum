@@ -235,7 +235,7 @@ public class FileCommands : IFileCommands
         {
             if (_deferredAutoSaves != null)
             {
-                _deferredAutoSaves.Add(elementSave);
+                DeferAutoSave(_deferredAutoSaves, elementSave);
                 return;
             }
             SaveElement(elementSave);
@@ -244,6 +244,8 @@ public class FileCommands : IFileCommands
 
     // Elements and behaviors.
     private HashSet<IInstanceContainer>? _deferredAutoSaves;
+    // Those of _deferredAutoSaves that were in the project when an edit asked for the save.
+    private readonly HashSet<IInstanceContainer> _deferredInProject = new HashSet<IInstanceContainer>();
 
     public IDisposable BeginAutoSaveBatch()
     {
@@ -258,12 +260,33 @@ public class FileCommands : IFileCommands
         {
             HashSet<IInstanceContainer> pending = _deferredAutoSaves;
             _deferredAutoSaves = null;
+            HashSet<IInstanceContainer> wereInProject = _deferredInProject.ToHashSet();
+            _deferredInProject.Clear();
             foreach (IInstanceContainer container in pending)
             {
-                TryAutoSaveObject(container);
+                // Deleted during the batch: writing it would bring its file back.
+                if (!wereInProject.Contains(container) || IsInProject(container))
+                {
+                    TryAutoSaveObject(container);
+                }
             }
         });
     }
+
+    private void DeferAutoSave(HashSet<IInstanceContainer> deferred, IInstanceContainer container)
+    {
+        if (deferred.Add(container) && IsInProject(container))
+        {
+            _deferredInProject.Add(container);
+        }
+    }
+
+    private bool IsInProject(IInstanceContainer container) => _projectState.GumProjectSave is { } project && container switch
+    {
+        ElementSave element => project.AllElements.Contains(element),
+        BehaviorSave behavior => project.Behaviors.Contains(behavior),
+        _ => false,
+    };
 
     private sealed class BatchScope : IDisposable
     {
@@ -291,7 +314,7 @@ public class FileCommands : IFileCommands
         {
             if (_deferredAutoSaves != null)
             {
-                _deferredAutoSaves.Add(behavior);
+                DeferAutoSave(_deferredAutoSaves, behavior);
                 return;
             }
             _undoManager.Value.RecordUndo();

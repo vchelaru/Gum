@@ -276,7 +276,7 @@ public partial class ProjectEditService : IProjectEditService
             ["renameCategory"] = new(Strings("element", "name", "newName"), None, RenameCategory),
             ["renameVariable"] = new(Strings("element", "name", "newName"), None, RenameVariable),
             ["renameBehavior"] = new(Strings("name", "newName"), None, RenameBehavior),
-            ["setBaseType"] = new(Strings("element", "baseType"), Strings("instance"), SetBaseType),
+            ["setBaseType"] = new(Strings("element", "baseType"), Strings("instance"), DerivingMovedInstances(SetBaseType)),
             ["setInstanceProperty"] = new(Fields(Str("element"), Str("instance"), Str("property"), new EditField("value", EditFieldType.Bool)), None, SetInstanceProperty),
             ["setProjectProperty"] = new(Fields(Str("name"), new EditField("value", EditFieldType.Any)), None, SetProjectProperty),
             ["addAnimation"] = new(Strings("element", "name"), Fields(new EditField("loops", EditFieldType.Bool)), animationOperations.AddAnimation),
@@ -602,7 +602,7 @@ public partial class ProjectEditService : IProjectEditService
             throw new EditException(whyNot);
         }
 
-        Dictionary<InstanceSave, (string Parent, int Index)>? places = GetPlacesIfParent(element, variableName);
+        IReadOnlyDictionary<ElementSave, ElementSave>? before = CopyIfParent(element, variableName);
         Dictionary<string, object?> valuesBefore = VariableReferenceCascade.SnapshotValues(state);
         _variableWriter.SetVariable(element, state, variableName, value, instance, fallbackType: type);
         if (category != null)
@@ -610,7 +610,7 @@ public partial class ProjectEditService : IProjectEditService
             _propagator.PropagateVariablesInCategory(variableName, element, category.States);
         }
         ReactToEdit(element, state, valuesBefore, instance, variableName, keepsValue: allowHidden);
-        DeriveMovedInstances(element, places);
+        DeriveMovedInstances(element, before);
 
         // The behavior's line ran over the value just set.
         if (!allowHidden && value != null && state == element.DefaultState
@@ -653,50 +653,39 @@ public partial class ProjectEditService : IProjectEditService
     // The reaction the tool runs after a typed edit, without the canvas, so no row that reads the edit is left
     // holding a stale value.
     private void ReactToEdit(ElementSave element, StateSave state, Dictionary<string, object?> valuesBefore,
-        InstanceSave? instance, string qualifiedName, bool keepsValue = false)
-    {
+        InstanceSave? instance, string qualifiedName, bool keepsValue = false) =>
         // ResolveVariable returns an instance variable already qualified ("Instance.Width").
-        EditedMember edit = new EditedMember(instance, VariableSave.GetRootName(qualifiedName), qualifiedName, KeepsValue: keepsValue);
-        _referenceCascade.ReactToEdit(element, state, valuesBefore, new[] { edit }, _ => null);
+        ReactToEdit(element, state, valuesBefore,
+            new EditedMember(instance, VariableSave.GetRootName(qualifiedName), qualifiedName, KeepsValue: keepsValue));
+
+    private void ReactToEdit(ElementSave element, StateSave state, Dictionary<string, object?> valuesBefore, EditedMember edit)
+    {
+        EditReaction reaction = _referenceCascade.ReactToEdit(element, state, valuesBefore, new[] { edit }, _ => null);
+        SiblingDependentReferences.ApplyEditToInheritingElements(element, state, new[] { edit }, reaction.ChangedNames,
+            _referenceCascade, _ => null);
     }
 
     private Action<GumProjectSave, JsonElement> DerivingMovedInstances(Action<GumProjectSave, JsonElement> apply) =>
         (project, operation) =>
         {
             ElementSave element = GetElement(project, operation);
-            Dictionary<InstanceSave, (string Parent, int Index)> places = SiblingDependentReferences.GetPlaces(element);
+            IReadOnlyDictionary<ElementSave, ElementSave> before = SiblingDependentReferences.CopyBeforeEdit(element);
             apply(project, operation);
-            DeriveMovedInstances(element, places);
+            DeriveMovedInstances(element, before);
         };
 
-    private static Dictionary<InstanceSave, (string Parent, int Index)>? GetPlacesIfParent(ElementSave element, string variableName) =>
-        VariableSave.GetRootName(variableName) == "Parent" ? SiblingDependentReferences.GetPlaces(element) : null;
+    private static IReadOnlyDictionary<ElementSave, ElementSave>? CopyIfParent(ElementSave element, string variableName) =>
+        VariableSave.GetRootName(variableName) == "Parent" ? SiblingDependentReferences.CopyBeforeEdit(element) : null;
 
-    // Re-applies what reads the Index of an instance that has another parent or position than in placesBefore, then
-    // what reads the values that wrote. Null when the edit cannot move an instance.
-    private void DeriveMovedInstances(ElementSave element, Dictionary<InstanceSave, (string Parent, int Index)>? placesBefore)
+    // Re-applies what reads the place of an instance that moved, here and in the elements that inherit from this one, then
+    // what reads the values that wrote. before is null when the edit cannot move an instance.
+    private void DeriveMovedInstances(ElementSave element, IReadOnlyDictionary<ElementSave, ElementSave>? before)
     {
-        if (placesBefore == null || element.DefaultState is not { } state)
+        if (before != null)
         {
-            return;
+            SiblingDependentReferences.ApplyWithInheritingElements(element, item => before.GetValueOrDefault(item),
+                _referenceCascade, _ => null, onlyMovedInstances: true);
         }
-        HashSet<InstanceSave> moved = SiblingDependentReferences.GetPlaces(element)
-            .Where(place => !placesBefore.TryGetValue(place.Key, out (string Parent, int Index) before) || before != place.Value)
-            .Select(place => place.Key).ToHashSet();
-        if (moved.Count == 0)
-        {
-            return;
-        }
-
-        Dictionary<string, object?> valuesBefore = VariableReferenceCascade.SnapshotValues(state);
-        SiblingDependentReferences.Apply(element, liveRoot: null, moved.Contains);
-
-        Dictionary<string, object?> valuesAfter = VariableReferenceCascade.SnapshotValues(state);
-        List<EditedMember> edits = valuesBefore.Keys.Union(valuesAfter.Keys)
-            .Where(name => valuesBefore.ContainsKey(name) != valuesAfter.ContainsKey(name) || !Equals(valuesBefore.GetValueOrDefault(name), valuesAfter.GetValueOrDefault(name)))
-            .Select(name => new EditedMember(element.GetInstance(VariableSave.GetSourceObject(name)), VariableSave.GetRootName(name), name, KeepsValue: true))
-            .ToList();
-        _referenceCascade.ReactToEdit(element, state, valuesBefore, edits, _ => null);
     }
 
     private void AddCategory(GumProjectSave project, JsonElement operation)
@@ -967,11 +956,11 @@ public partial class ProjectEditService : IProjectEditService
 
         VariableSave variable = state.GetVariableSave(variableName)
             ?? throw new EditException($"\"{element.Name}\"'s state \"{state.Name}\" does not set \"{requestedName}\".");
-        Dictionary<InstanceSave, (string Parent, int Index)>? places = GetPlacesIfParent(element, variableName);
+        IReadOnlyDictionary<ElementSave, ElementSave>? before = CopyIfParent(element, variableName);
         Dictionary<string, object?> valuesBefore = VariableReferenceCascade.SnapshotValues(state);
         _variableClear.ClearVariable(element, state, variable, isPartOfCategory: category != null);
         ReactToEdit(element, state, valuesBefore, instance, variableName);
-        DeriveMovedInstances(element, places);
+        DeriveMovedInstances(element, before);
     }
 
     private void AddBehavior(GumProjectSave project, JsonElement operation)
@@ -1094,7 +1083,7 @@ public partial class ProjectEditService : IProjectEditService
         // tool-only lines, the element's other states, the elements that read this one, and references inside
         // the instance's type.
         EditedMember edit = new EditedMember(instance, "VariableReferences", listName, oldRows);
-        _referenceCascade.ReactToEdit(element, state, VariableReferenceCascade.SnapshotValues(state), new[] { edit }, _ => null);
+        ReactToEdit(element, state, VariableReferenceCascade.SnapshotValues(state), edit);
     }
 
     // A line the list already has stays allowed, so an edit can remove another one.

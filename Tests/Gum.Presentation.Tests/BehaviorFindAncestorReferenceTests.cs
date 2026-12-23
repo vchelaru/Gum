@@ -298,7 +298,54 @@ public class BehaviorFindAncestorReferenceTests : BaseTestClass
         }, selectedIndex: 0, customizeTabControl: tabControl =>
             tabControl.DefaultState.Variables.Add(new VariableSave { Type = "int", Name = "SelectedIndex", Value = 2, SetsValue = true }));
         BehaviorToolOnlyReferencesApplier.Apply(screen, screen.DefaultState);
-        States(screen.DefaultState).ShouldBe(new string?[] { "Selected", "Unselected", "Unselected" });
+        // A game puts these tabs next to the strip, where the control does not count them as its tabs.
+        States(screen.DefaultState).ShouldBe(new string?[] { "Unselected", "Unselected", "Unselected" });
+    }
+
+    // 1 to 3 are the tabs' places among the control's children, after its strip.
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void Apply_ParentIsBareControlName_SelectsNoTabAtAnySelectedIndex(int selectedIndex)
+    {
+        ScreenSave screen = Build((s, state) =>
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                state.Variables.First(v => v.Name == $"Tab{i}.Parent").Value = "TabControl1";
+            }
+        }, selectedIndex);
+        BehaviorToolOnlyReferencesApplier.Apply(screen, screen.DefaultState!);
+        States(screen.DefaultState!).ShouldBe(new string?[] { "Unselected", "Unselected", "Unselected" });
+    }
+
+    // A Forms tab control takes its tabs from InnerPanelInstance and its pages from ContentPanelInstance.
+    [Theory]
+    [InlineData("TabItemBehavior", "TabControl1.ContentPanelInstance", "Unselected")]
+    [InlineData("TabItemBehavior", "TabControl1.InnerPanelInstance", "Selected")]
+    [InlineData("TabPageBehavior", "TabControl1.ContentPanelInstance", "Selected")]
+    public void Apply_InASlotOfTheTabControl_SelectsATabOnlyInTheStrip(string behavior, string parent, string expected)
+    {
+        foreach (bool isInContainer in new[] { false, true })
+        {
+            ScreenSave screen = Build((s, state) =>
+            {
+                s.Instances.Add(new InstanceSave { Name = "Holder", BaseType = "Container", ParentContainer = s });
+                state.Variables.Add(new VariableSave { Type = "string", Name = "Holder.Parent", Value = parent, SetsValue = true });
+                state.Variables.First(v => v.Name == "Tab0.Parent").Value = isInContainer ? "Holder" : parent;
+            }, selectedIndex: 0, customizeTabControl: tabControl =>
+            {
+                tabControl.Instances.Add(new InstanceSave { Name = "InnerPanelInstance", BaseType = "Container", ParentContainer = tabControl });
+                tabControl.Instances.Add(new InstanceSave { Name = "ContentPanelInstance", BaseType = "Container", ParentContainer = tabControl });
+            }, customizeTabItem: tabItem => tabItem.Behaviors[0].BehaviorName = behavior);
+            _project!.Behaviors.Single(item => item.Name == "TabItemBehavior").Name = behavior;
+
+            BehaviorToolOnlyReferencesApplier.Apply(screen, screen.DefaultState!);
+
+            States(screen.DefaultState!)[0].ShouldBe(expected);
+        }
     }
 
     [Fact]

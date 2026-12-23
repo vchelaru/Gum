@@ -37,6 +37,7 @@ public class VariableReferenceLogic : IVariableReferenceLogic
     private readonly IVariableReferenceCascade _cascade;
     private readonly IDispatcher _dispatcher;
     private readonly IWireframeObjectManager _wireframeObjectManager;
+    private readonly Lazy<IUndoManager>? _undoManager;
 
     #endregion
 
@@ -47,8 +48,10 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         IVariableReferenceValidator validator,
         IVariableReferenceCascade cascade,
         IDispatcher dispatcher,
-        IWireframeObjectManager wireframeObjectManager)
+        IWireframeObjectManager wireframeObjectManager,
+        Lazy<IUndoManager>? undoManager = null)
     {
+        _undoManager = undoManager;
         _guiCommands = guiCommands;
         _wireframeCommands = wireframeCommands;
         _dialogService =  dialogService;
@@ -141,20 +144,20 @@ public class VariableReferenceLogic : IVariableReferenceLogic
     {
         _batchDepth++;
         _pendingReactions ??= new List<PendingReaction>();
-        return new BatchScope(this);
+        return new BatchScope(EndBatch);
     }
 
     private sealed class BatchScope : IDisposable
     {
-        private VariableReferenceLogic? _owner;
+        private Action? _onEnd;
 
-        public BatchScope(VariableReferenceLogic owner) => _owner = owner;
+        public BatchScope(Action onEnd) => _onEnd = onEnd;
 
         public void Dispose()
         {
-            VariableReferenceLogic? owner = _owner;
-            _owner = null;
-            owner?.EndBatch();
+            Action? onEnd = _onEnd;
+            _onEnd = null;
+            onEnd?.Invoke();
         }
     }
 
@@ -287,11 +290,15 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         // wireframe reflects FormsProperty values), the other states, the elements that read this one, and
         // references inside the edited instances' types.
         EditReaction reaction;
+        IReadOnlyCollection<ElementSave> changedInheriting;
         using (ToolLog.Begin("ReactToEdit", count: parentElement.Instances.Count))
         using (_wireframeObjectManager.LayoutWithoutSnapping())
         {
             reaction = _cascade.ReactToEdit(parentElement, stateSave, valuesBefore, edits,
                 _wireframeObjectManager.GetRepresentation, isFullCommit);
+            changedInheriting = SiblingDependentReferences.ApplyEditToInheritingElements(parentElement, stateSave, edits,
+                reaction.ChangedNames, _cascade, _wireframeObjectManager.GetRepresentation,
+                () => _undoManager?.Value.IncludeInheritingElements(parentElement));
         }
         ScanCount += reaction.BehaviorLinesScanned + reaction.Cascade.ElementsScanned;
         bool didSetDeepReference = reaction.DidSetDeepReference;
@@ -306,7 +313,7 @@ public class VariableReferenceLogic : IVariableReferenceLogic
 
         if (trySave)
         {
-            foreach (ElementSave elementToSave in reaction.Cascade.ChangedElements)
+            foreach (ElementSave elementToSave in reaction.Cascade.ChangedElements.Union(changedInheriting))
             {
                 _fileCommands.TryAutoSaveElement(elementToSave);
             }
@@ -329,12 +336,48 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         }
     }
 
+    // The elements to re-apply when the outermost batch ends; null outside a batch.
+    private HashSet<ElementSave>? _siblingBatch;
+
+    /// <inheritdoc/>
+    public IDisposable BeginSiblingBatch()
+    {
+        if (_siblingBatch != null)
+        {
+            return new BatchScope(() => { });
+        }
+        _siblingBatch = new HashSet<ElementSave>();
+        return new BatchScope(() =>
+        {
+            HashSet<ElementSave> elements = _siblingBatch;
+            _siblingBatch = null;
+            foreach (ElementSave element in elements)
+            {
+                ReapplySiblingDependentReferences(element);
+            }
+            if (elements.Count > 0)
+            {
+                // The grid read the values when the variable was set, before this wrote them.
+                _guiCommands.RefreshVariableValues();
+            }
+        });
+    }
+
     /// <inheritdoc/>
     public void ReapplySiblingDependentReferences(ElementSave element)
     {
-        if (SiblingDependentReferences.Any(element))
+        // A Parent change reaches the inheriting elements only here.
+        _undoManager?.Value.IncludeInheritingElements(element);
+        if (_siblingBatch != null)
         {
-            ReapplyAgainstRefreshedWireframe(element, liveRoot => SiblingDependentReferences.Apply(element, liveRoot));
+            _siblingBatch.Add(element);
+            return;
+        }
+        Func<ElementSave, ElementSave?> beforeEdit = item => _undoManager?.Value.GetElementBeforeEdit(item);
+        if (SiblingDependentReferences.AnyWithInheritingElements(element, beforeEdit))
+        {
+            ReapplyAgainstRefreshedWireframe(element, () => SiblingDependentReferences.ApplyWithInheritingElements(
+                element, beforeEdit, _cascade, _wireframeObjectManager.GetRepresentation));
         }
     }
 
@@ -344,35 +387,41 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         List<StateSave> states = SiblingDependentReferences.FindStatesWithRow(element, TextureDependentName).ToList();
         if (states.Count > 0)
         {
-            ReapplyAgainstRefreshedWireframe(element, liveRoot =>
+            ReapplyAgainstRefreshedWireframe(element, () =>
             {
                 foreach (StateSave state in states)
                 {
-                    ElementSaveExtensions.ApplyVariableReferences(element, state, liveRoot);
+                    ElementSaveExtensions.ApplyVariableReferences(element, state, _wireframeObjectManager.GetRepresentation(element));
                 }
+                return Array.Empty<ElementSave>();
             });
         }
     }
 
-    private void ReapplyAgainstRefreshedWireframe(ElementSave element, Action<GraphicalUiElement?> apply)
+    // apply returns the other elements it changed.
+    private void ReapplyAgainstRefreshedWireframe(ElementSave element, Func<IReadOnlyCollection<ElementSave>> apply)
     {
         // Index and Texture read the live tree, so the wireframe must already reflect the change.
         _wireframeObjectManager.RefreshAll(forceLayout: true);
+        IReadOnlyCollection<ElementSave> changedElements;
         using (_wireframeObjectManager.LayoutWithoutSnapping())
         {
-            apply(_wireframeObjectManager.GetRepresentation(element));
+            changedElements = apply();
         }
 
         // The values written above are what the wireframe should now show.
         _wireframeObjectManager.RefreshAll(forceLayout: true);
-        _fileCommands.TryAutoSaveElement(element);
+        foreach (ElementSave changed in changedElements.Prepend(element).Distinct())
+        {
+            _fileCommands.TryAutoSaveElement(changed);
+        }
     }
 
     private static readonly System.Text.RegularExpressions.Regex TextureDependentName =
         new System.Text.RegularExpressions.Regex(@"\bTexture\.(Width|Height|Name)\b");
 
     /// <inheritdoc/>
-    public StoredValueChange[] ReapplyReferences(ElementSave element, ElementSave before, ElementSave? otherSide)
+    public StoredValueChange[] ReapplyReferences(ElementSave element, ElementSave before, ElementSave? otherSide, bool derivesBehaviorValues = true)
     {
         RestoredChanges restored = RestoredChanges.Find(element, before);
         if (restored.IsEmpty)
@@ -426,7 +475,10 @@ public class VariableReferenceLogic : IVariableReferenceLogic
 
             // As a typed edit does, derive again what the behaviors' tool-only references write from the
             // restored Forms values. The snapshot may hold what a reload from disk has since replaced (#6907).
-            BehaviorToolOnlyReferencesApplier.Apply(element, state);
+            if (derivesBehaviorValues)
+            {
+                BehaviorToolOnlyReferencesApplier.Apply(element, state);
+            }
         }
 
         return ApplyReferencesToElement(element, trySave: true);

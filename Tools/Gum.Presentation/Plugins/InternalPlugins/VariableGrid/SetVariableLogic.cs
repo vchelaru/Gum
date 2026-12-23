@@ -288,6 +288,12 @@ public class SetVariableLogic : ISetVariableLogic
                             qualifiedName = $"{instance.Name}.{unqualifiedMember}";
                         }
 
+                        // Before the reaction, which can change the elements that inherit from this one.
+                        if (recordUndo)
+                        {
+                            undoLock = _undoManager.RequestLock();
+                        }
+
                         using (ToolLog.Begin("DoVariableReferenceReaction", detail: qualifiedName))
                         {
                             _variableReferenceLogic.DoVariableReferenceReaction(parentElement, instance, unqualifiedMember, currentState, qualifiedName, trySave,
@@ -297,11 +303,6 @@ public class SetVariableLogic : ISetVariableLogic
                         using (ToolLog.Begin("PropagateVariablesInCategory", detail: qualifiedName))
                         {
                             PropagateInCategory(qualifiedName, parentElement, currentState);
-                        }
-
-                        if (recordUndo)
-                        {
-                            undoLock = _undoManager.RequestLock();
                         }
 
                         // Structural grid changes (rebuilding the tree view / category list, which adds

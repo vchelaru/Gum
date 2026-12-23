@@ -111,6 +111,8 @@ public class ReorderLogic : IReorderLogic
         using IDisposable undoLock = element != null
             ? _undoManager.RequestLock(element)
             : _undoManager.RequestLock();
+        // The order saves, and so does what the plugins change in response: one write once both are done.
+        using IDisposable saveBatch = _fileCommands.BeginAutoSaveBatch();
 
         BehaviorSave? behavior = _selectedState.SelectedBehavior;
         InstanceSave[] orderBefore = element?.Instances.ToArray() ?? Array.Empty<InstanceSave>();

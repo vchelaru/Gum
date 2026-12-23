@@ -92,13 +92,14 @@ public class InheritanceLogic
     /// <summary>
     /// Reacts to the element's base type having changed: removes the variables the new type cannot have (see
     /// <see cref="IBaseTypeVariablePruner"/>; undo restores them) and replaces the instances inherited from the old
-    /// base. The caller holds the undo lock of the edit.
+    /// base, in the elements inheriting from it too. The caller holds the undo lock of the edit.
     /// </summary>
     public void HandleElementBaseType(ElementSave asElementSave)
     {
+        _undoManager.IncludeInheritingElements(asElementSave);
         _baseTypeVariablePruner.PruneElement(asElementSave);
 
-        _inheritanceSync.ReplaceInheritedInstances(asElementSave);
+        SaveAndRefresh(_inheritanceSync.ReplaceInheritedInstancesWithInheritingElements(asElementSave));
         _standardElementsManagerGumTool.FixCustomTypeConverters(asElementSave);
 
         const bool fullRefresh = true;

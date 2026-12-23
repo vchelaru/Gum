@@ -20,7 +20,8 @@ public interface IBaseTypeChangeLogic
 
     /// <summary>
     /// Sets the base type of <paramref name="element"/> (empty clears it) and reacts as the tool does: removes the
-    /// variables the new base lacks and replaces the instances inherited from the old base.
+    /// variables the new base lacks and replaces the instances inherited from the old base, in the elements inheriting
+    /// from it too.
     /// </summary>
     void SetElementBaseType(ElementSave element, string newBaseType);
 
@@ -119,7 +120,7 @@ public class BaseTypeChangeLogic : IBaseTypeChangeLogic
         element.BaseType = string.IsNullOrEmpty(newBaseType) ? null : newBaseType;
 
         _variableRemover.PruneElement(element);
-        _inheritanceSync.ReplaceInheritedInstances(element);
+        _inheritanceSync.ReplaceInheritedInstancesWithInheritingElements(element);
     }
 
     /// <inheritdoc/>

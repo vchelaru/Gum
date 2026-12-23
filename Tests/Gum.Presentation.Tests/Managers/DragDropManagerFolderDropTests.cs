@@ -122,5 +122,6 @@ public class DragDropManagerFolderDropTests
             projectManager,
             projectState,
             new PathCaseSensitivity(),
-            Mock.Of<IProjectRestrictions>());
+            Mock.Of<IProjectRestrictions>(),
+            Mock.Of<IVariableReferenceLogic>());
 }

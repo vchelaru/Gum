@@ -39,15 +39,25 @@ public interface IVariableReferenceLogic
     /// undo, the undo snapshot of a redo). A fed variable the action itself did not change keeps the value it
     /// held before the restore, because a removed or null source never resets a value; one the action did
     /// change takes the restored value. Null counts as no change.</param>
+    /// <param name="derivesBehaviorValues">False for an element that only followed its base in the step: the restore already
+    /// brought back its behavior values, and the ones it does not store stay inherited.</param>
     /// <returns>The values that changed in other elements.</returns>
-    StoredValueChange[] ReapplyReferences(ElementSave element, ElementSave before, ElementSave? otherSide);
+    StoredValueChange[] ReapplyReferences(ElementSave element, ElementSave before, ElementSave? otherSide, bool derivesBehaviorValues = true);
 
     /// <summary>
-    /// Re-applies the rows of <paramref name="element"/> that read a sibling-dependent name
-    /// (<c>Index</c>), after paste, delete, reorder or a Parent change moved instances around. Does
-    /// nothing, and does not touch the wireframe, when no row uses such a name.
+    /// Re-applies what depends on the place of an instance (its <c>Index</c> or parent) in <paramref name="element"/> and in
+    /// the elements that inherit from it, after paste, delete, reorder, or a Parent or base type change moved instances
+    /// around. Call it once the inheriting elements have the element's instances. Does nothing, and does not touch the
+    /// wireframe, when nothing depends on a place.
     /// </summary>
     void ReapplySiblingDependentReferences(ElementSave element);
+
+    /// <summary>
+    /// Holds back <see cref="ReapplySiblingDependentReferences"/> until the returned scope ends, then runs it once per
+    /// element, for a gesture that moves instances in steps (a drop sets the parent, then the order). End it inside the
+    /// gesture's undo lock.
+    /// </summary>
+    IDisposable BeginSiblingBatch();
 
     /// <summary>
     /// Re-applies the rows of <paramref name="element"/> that read a Sprite's or NineSlice's texture

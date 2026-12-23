@@ -32,7 +32,9 @@ public record EditedMember(InstanceSave? Instance, string UnqualifiedMember, str
 /// <param name="Cascade">The elements that read the edited element, which the caller saves.</param>
 /// <param name="BehaviorLinesScanned">How many behavior tool-only lines were looked at.</param>
 /// <param name="DidSetDeepReference">Whether a reference inside an instance's type had a deeper value written.</param>
-public record EditReaction(ReferenceCascadeResult Cascade, int BehaviorLinesScanned, bool DidSetDeepReference);
+/// <param name="ChangedNames">Every name in the edited state whose value the edit or the reaction changed.</param>
+public record EditReaction(ReferenceCascadeResult Cascade, int BehaviorLinesScanned, bool DidSetDeepReference,
+    IReadOnlyCollection<string> ChangedNames);
 
 /// <summary>
 /// Re-applies the variable references that read values an edit changed: the element's other states, the
@@ -149,7 +151,7 @@ public class VariableReferenceCascade : IVariableReferenceCascade
                 isStored ? state.GetValueRecursive(edit.QualifiedName) : null);
         }
 
-        return new EditReaction(cascade, behaviorLinesScanned, didSetDeepReference);
+        return new EditReaction(cascade, behaviorLinesScanned, didSetDeepReference, changedNames);
     }
 
     /// <summary>
@@ -396,14 +398,11 @@ public class VariableReferenceCascade : IVariableReferenceCascade
             // variable, forceDefault: true) expansion, without depending on that Locator-touching, Gum-only file.
             var variableOnInstance = instanceElement.GetDefaultStateOrThrow().GetVariableRecursive(unqualifiedVariableName);
 
-            List<TypedElementReference> references = ObjectFinder.Self.GetElementReferencesToThis(instanceElement);
-            var filteredReferences = references
-                .Where(item => item.ReferenceType == ReferenceType.VariableReference)
-                .ToArray();
+            List<TypedElementReference> references = ObjectFinder.Self.GetVariableReferencesToThis(instanceElement);
 
             if (variableOnInstance != null)
             {
-                foreach (var reference in filteredReferences)
+                foreach (var reference in references)
                 {
                     if (reference.ReferencingObject is VariableListSave variableListSave &&
                         variableListSave.ValueAsIList is List<string> stringList)

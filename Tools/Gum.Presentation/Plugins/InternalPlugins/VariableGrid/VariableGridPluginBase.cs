@@ -68,9 +68,6 @@ public abstract class VariableGridPluginBase : PluginBase, IPriorityPlugin
         this.VariableSetBatchCompleted += _ => FlushDeferredRefresh();
         this.FocusVariableFilter += HandleFocusVariableFilter;
         this.BehaviorReferencesChanged += HandleBehaviorReferencesChanged;
-        this.InstanceAdd += (element, _) => _variableReferenceLogic.ReapplySiblingDependentReferences(element);
-        this.InstanceDelete += (element, _) => ReapplySiblingDependentReferencesOn(element);
-        this.InstanceReordered += _ => ReapplySiblingDependentReferencesOn(null);
         this.WireframeRefreshed += HandleWireframeRefreshed;
     }
 
@@ -81,16 +78,6 @@ public abstract class VariableGridPluginBase : PluginBase, IPriorityPlugin
         if (_propertyGridManager.HaveShaderParametersChanged())
         {
             _propertyGridManager.RefreshEntireGrid(force: true);
-        }
-    }
-
-    // Index (position among siblings) goes stale when a structural change moves instances around.
-    private void ReapplySiblingDependentReferencesOn(ElementSave? element)
-    {
-        ElementSave? target = element ?? _selectedState.SelectedElement;
-        if (target != null)
-        {
-            _variableReferenceLogic.ReapplySiblingDependentReferences(target);
         }
     }
 
@@ -129,6 +116,7 @@ public abstract class VariableGridPluginBase : PluginBase, IPriorityPlugin
             _variableReferenceLogic.ReapplyTextureDependentReferences(element);
         }
 
+        // Before the grid reads the values. MainInheritancePlugin covers the changes to the instances themselves.
         if (strippedName == "Parent" && isFullCommit && element != null)
         {
             _variableReferenceLogic.ReapplySiblingDependentReferences(element);

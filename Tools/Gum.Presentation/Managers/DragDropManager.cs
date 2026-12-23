@@ -62,6 +62,8 @@ public class DragDropManager : IDragDropManager
 
     #endregion
 
+    private readonly IVariableReferenceLogic _variableReferenceLogic;
+
     #region Constructor
 
     public DragDropManager(IAddInstanceLogic addInstanceLogic,
@@ -82,8 +84,10 @@ public class DragDropManager : IDragDropManager
         IProjectManager projectManager,
         IProjectState projectState,
         IPathCaseSensitivity pathCaseSensitivity,
-        IProjectRestrictions projectRestrictions)
+        IProjectRestrictions projectRestrictions,
+        IVariableReferenceLogic variableReferenceLogic)
     {
+        _variableReferenceLogic = variableReferenceLogic;
         _containedTypeRule = new ContainedTypeRule();
         _defaultSlotRule = new DefaultSlotRule();
         _projectRestrictions = projectRestrictions;
@@ -444,8 +448,9 @@ public class DragDropManager : IDragDropManager
         // Taken before the reorder below and for the element being changed, which need not be the
         // selected one (#4692); a lock for the selected element is the plain lock.
         using var undoLock = _undoManager.RequestLock(dropTarget.ParentElement);
-        // Setting Parent saves, and so does the reorder after it: one write once both are done.
+        // Setting Parent saves, and so does the reorder after it: one write once both are done. Both also move instances.
         using IDisposable saveBatch = _fileCommands.BeginAutoSaveBatch();
+        using IDisposable siblingBatch = _variableReferenceLogic.BeginSiblingBatch();
 
         if (dragDroppedInstance.DefinedByBase)
         {
@@ -911,6 +916,9 @@ public class DragDropManager : IDragDropManager
         using var undoLock = changedElement != null
             ? _undoManager.RequestLock(changedElement)
             : _undoManager.RequestLock();
+        // Each dragged node saves what it changes: one write per file once all have landed.
+        using IDisposable saveBatch = _fileCommands.BeginAutoSaveBatch();
+        using IDisposable siblingBatch = _variableReferenceLogic.BeginSiblingBatch();
 
         foreach (var node in sortedNodes)
         {

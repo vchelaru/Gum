@@ -144,6 +144,10 @@ public class ElementUndoStrategy
         CaptureBaselineIfMissing(element);
     }
 
+    /// <summary>The element's baseline, or null when it has none.</summary>
+    public ElementSave? GetBaseline(ElementSave element) =>
+        _baselines.TryGetValue(element, out UndoSnapshot? snapshot) ? snapshot.Element : null;
+
     private bool OnlyFollowsBase(ElementSave element) => _inheritingElements.Contains(element) && !_namedElements.Contains(element);
 
     // The selection moved while a lock was held: that baseline is not one the caller asked for.
@@ -515,7 +519,7 @@ public class ElementUndoStrategy
         // (#6868). Before the baseline, so the next edit starts from the cascaded values, and with no undo
         // lock held, so no history entry is added.
         _variableReferenceLogic.Value.ReapplyReferences(toApplyTo, beforeRestore,
-            (isUndo ? step.RedoState : step.UndoState)?.Element);
+            (isUndo ? step.RedoState : step.UndoState)?.Element, derivesBehaviorValues: !step.FollowsBase);
 
         // The base's own events cover an element that only follows it.
         return new RestoredElement(toApplyTo, step.FollowsBase ? null : addedAndRemovedInstances, shouldRefreshStateTreeView, shouldRefreshBehaviorView);

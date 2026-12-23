@@ -280,6 +280,9 @@ public class UndoManager : IUndoManager
         }
     }
 
+    /// <inheritdoc/>
+    public ElementSave? GetElementBeforeEdit(ElementSave element) => _isApplying ? null : _elementStrategy.GetBaseline(element);
+
     public bool CanUndo() => _history.UndoIndex > -1;
 
     public bool CanRedo() => _history.UndoIndex + 1 < _history.Actions.Count;

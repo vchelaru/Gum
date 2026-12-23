@@ -37,7 +37,7 @@ public static class BehaviorToolOnlyReferencesApplier
         ApplyTo(element, stateSave, includeElement: true, includeInstance: _ => true, written: null);
 
     private static int ApplyTo(ElementSave element, StateSave stateSave, bool includeElement, Func<InstanceSave, bool> includeInstance,
-        ISet<string>? written, ICollection<string>? keptNames = null)
+        ISet<string>? written, ICollection<string>? keptNames = null, bool skipsInherited = false)
     {
         // Tool-only references exist solely to drive the element's resting design-time
         // wireframe preview from FormsProperty values, and that resting preview is the
@@ -56,7 +56,7 @@ public static class BehaviorToolOnlyReferencesApplier
         int passes = 0;
         if (includeElement && element is ComponentSave component)
         {
-            ApplyBehaviorsOf(component, instance: null, stateSave, written, keptNames);
+            ApplyBehaviorsOf(component, instance: null, stateSave, written, keptNames, skipsInherited);
             passes++;
         }
 
@@ -64,7 +64,7 @@ public static class BehaviorToolOnlyReferencesApplier
         {
             if (includeInstance(instance) && ObjectFinder.Self.GetElementSave(instance) is ComponentSave instanceComponent)
             {
-                ApplyBehaviorsOf(instanceComponent, instance, stateSave, written, keptNames);
+                ApplyBehaviorsOf(instanceComponent, instance, stateSave, written, keptNames, skipsInherited);
                 passes++;
             }
         }
@@ -78,10 +78,12 @@ public static class BehaviorToolOnlyReferencesApplier
     /// A change to the element's own variable can reach any instance, so it applies the whole element. Every name
     /// the lines write or remove is added to <paramref name="changedNames"/>. A name in <paramref name="keptNames"/>
     /// keeps its stored value whatever its line derives.
+    /// <para>With <paramref name="skipsInherited"/>, for an element that inherits what changed, a value it already inherits
+    /// is not stored, and a change to its own variable reaches only its own lines.</para>
     /// </summary>
     /// <returns>How many components' behavior lines were evaluated, so a caller can count its work.</returns>
     public static int ApplyAffectedBy(ElementSave element, StateSave stateSave, ISet<string> changedNames,
-        ICollection<string>? keptNames = null)
+        ICollection<string>? keptNames = null, bool skipsInherited = false)
     {
         HashSet<string> touched = new HashSet<string>();
         bool elementChanged = false;
@@ -91,7 +93,7 @@ public static class BehaviorToolOnlyReferencesApplier
             if (string.IsNullOrEmpty(instanceName))
             {
                 elementChanged = true;
-                break;
+                continue;
             }
             // A variable inside an instance (Row1.Button.IsEnabled) belongs to the instance it starts with.
             touched.Add(instanceName.Split('.')[0]);
@@ -103,8 +105,8 @@ public static class BehaviorToolOnlyReferencesApplier
         }
 
         return ApplyTo(element, stateSave, includeElement: elementChanged,
-            includeInstance: instance => elementChanged || IsOrIsInside(instance.Name, touched, stateSave),
-            written: changedNames, keptNames);
+            includeInstance: instance => (elementChanged && !skipsInherited) || IsOrIsInside(instance.Name, touched, stateSave),
+            written: changedNames, keptNames, skipsInherited);
     }
 
     /// <summary>
@@ -710,11 +712,62 @@ public static class BehaviorToolOnlyReferencesApplier
     /// <see cref="Apply"/> for the instances with a behavior line whose right side matches <paramref name="pattern"/>
     /// and that <paramref name="includeInstance"/> accepts (null for all).
     /// </summary>
+    /// <param name="element">The element whose instances' lines apply.</param>
+    /// <param name="stateSave">The state the lines read from and write into.</param>
+    /// <param name="pattern">What a right side has to contain.</param>
+    /// <param name="includeInstance">Limits the instances; null for all.</param>
+    /// <param name="skipsInherited">Whether a value <paramref name="element"/> does not store and already inherits is left unstored.</param>
     public static void ApplyToInstancesWithLineMatching(ElementSave element, StateSave stateSave,
-        System.Text.RegularExpressions.Regex pattern, Func<InstanceSave, bool>? includeInstance) =>
+        System.Text.RegularExpressions.Regex pattern, Func<InstanceSave, bool>? includeInstance, bool skipsInherited = false) =>
         ApplyTo(element, stateSave, includeElement: false,
             includeInstance: instance => includeInstance?.Invoke(instance) != false && HasLineMatching(instance, pattern),
-            written: null);
+            written: null, skipsInherited: skipsInherited);
+
+    /// <summary>
+    /// Removes what the <c>FindAncestor</c> lines of <paramref name="instance"/> wrote when it has no such ancestor
+    /// any more. Such a line derives nothing, so the value of the old place (a tab's <c>Selected</c>, a page's
+    /// hidden <c>Unselected</c>) would stay with no way to change it.
+    /// </summary>
+    public static void RemoveValuesWithoutAncestor(InstanceSave instance, StateSave stateSave)
+    {
+        if (ObjectFinder.Self.GetElementSave(instance) is ComponentSave component)
+        {
+            foreach ((string left, string right) in GetReferenceLines(component))
+            {
+                if (AncestorFinder.Resolve(right, instance, stateSave) == null)
+                {
+                    RemoveValue(stateSave, $"{instance.Name}.{left}");
+                }
+            }
+        }
+    }
+
+    /// <summary>The (unqualified) variables that the lines of <paramref name="instance"/> matching <paramref name="pattern"/> write.</summary>
+    public static ISet<string> GetVariableNamesWrittenByLinesMatching(InstanceSave instance, System.Text.RegularExpressions.Regex pattern) =>
+        ObjectFinder.Self.GetElementSave(instance) is ComponentSave component
+            ? new HashSet<string>(GetReferenceLines(component).Where(line => pattern.IsMatch(line.Right)).Select(line => line.Left))
+            : new HashSet<string>();
+
+    /// <summary>Removes the value of <paramref name="name"/> from <paramref name="stateSave"/>; an exposed variable's entry stays, without a value.</summary>
+    /// <returns>Whether there was a value.</returns>
+    public static bool RemoveValue(StateSave stateSave, string name)
+    {
+        VariableSave? stored = stateSave.Variables.FirstOrDefault(variable => variable.Name == name);
+        if (stored == null)
+        {
+            return false;
+        }
+        if (string.IsNullOrEmpty(stored.ExposedAsName))
+        {
+            stateSave.Variables.Remove(stored);
+            return true;
+        }
+        // The entry also holds the exposure, so only its value goes.
+        bool hadValue = stored.SetsValue || stored.Value != null;
+        stored.Value = null;
+        stored.SetsValue = false;
+        return hadValue;
+    }
 
     private static bool HasLineMatching(InstanceSave instance, System.Text.RegularExpressions.Regex pattern) =>
         ObjectFinder.Self.GetElementSave(instance) is ComponentSave component &&
@@ -751,8 +804,9 @@ public static class BehaviorToolOnlyReferencesApplier
     /// <param name="stateSave">The state the lines read from and write into.</param>
     /// <param name="written">Gets each name whose stored value this pass changed or removed; null when no caller asks.</param>
     /// <param name="keptNames">Names (qualified) whose stored value the lines leave alone.</param>
+    /// <param name="skipsInherited">Whether a value the state does not store and already inherits is left unstored.</param>
     private static void ApplyBehaviorsOf(ComponentSave component, InstanceSave? instance, StateSave stateSave, ISet<string>? written,
-        ICollection<string>? keptNames = null)
+        ICollection<string>? keptNames = null, bool skipsInherited = false)
     {
         Func<string, object?> fallback = FormsBehaviorChain.BuildFormsPropertyDefaultsFallback(component, instance);
 
@@ -793,16 +847,8 @@ public static class BehaviorToolOnlyReferencesApplier
                 VariableSave? stale = stateSave.Variables.FirstOrDefault(v => v.Name == line.EffectiveLeft);
                 if (instance != null)
                 {
-                    if (stale != null && string.IsNullOrEmpty(stale.ExposedAsName))
+                    if (RemoveValue(stateSave, line.EffectiveLeft))
                     {
-                        stateSave.Variables.Remove(stale);
-                        written?.Add(line.EffectiveLeft);
-                    }
-                    else if (stale != null && (stale.SetsValue || stale.Value != null))
-                    {
-                        // The entry also holds the exposure, so only its value goes.
-                        stale.Value = null;
-                        stale.SetsValue = false;
                         written?.Add(line.EffectiveLeft);
                     }
                 }
@@ -814,6 +860,12 @@ public static class BehaviorToolOnlyReferencesApplier
                     stale.Value = line.Value;
                     written?.Add(line.EffectiveLeft);
                 }
+                continue;
+            }
+
+            if (skipsInherited && stateSave.Variables.All(v => v.Name != line.EffectiveLeft) &&
+                ElementSaveExtensions.ValueEquality(stateSave.GetValueRecursive(line.EffectiveLeft), line.Value))
+            {
                 continue;
             }
 
@@ -842,8 +894,14 @@ public static class BehaviorToolOnlyReferencesApplier
     /// </summary>
     private static EvaluatedLine? EvaluateLine(string left, string right, InstanceSave? instance, StateSave stateSave, Func<string, object?> fallback)
     {
+        bool isOutsideSlots = false;
         if (instance != null)
         {
+            if (AncestorFinder.ReplaceIndexOutsideSlots(right, instance, stateSave) is { } withoutIndex)
+            {
+                right = withoutIndex;
+                isOutsideSlots = true;
+            }
             // FindAncestor runs first so an ancestor name that is not an identifier (tab-control) is still
             // encoded by ResolveOwnerPrefix, which also turns @Index into Owner.Index.
             string? withAncestors = AncestorFinder.Resolve(right, instance, stateSave);
@@ -867,7 +925,8 @@ public static class BehaviorToolOnlyReferencesApplier
         string effectiveLeft = instance == null ? left : $"{instance.Name}.{left}";
 
         EvaluatedSyntax? resting = EvaluatedSyntax.FromSyntaxNodeUsingDefaultsOnly(rightSyntax, fallback);
-        bool isResting = resting != null && Equals(resting.Value, evaluated.Value);
+        // A line that reads Index has no resting value, so neither has one whose Index was replaced.
+        bool isResting = !isOutsideSlots && resting != null && Equals(resting.Value, evaluated.Value);
 
         // Coerce the evaluated value to the left-hand variable's declared type - the same step the
         // state-level VariableReferences apply path performs via EvaluatedSyntax.CastTo (see
