@@ -306,7 +306,7 @@ public class ElementCommands : IElementCommands
         foreach (InstanceSave instance in instances)
         {
             // A behavior's instance has no element to move it in.
-            if (instance.Locked || _selectedState.GetOwnerOf(instance) == null || ShouldSkipDraggingMovementOn(instance))
+            if (instance.Locked || _selectedState.GetOwnerOf(instance) == null)
             {
                 continue;
             }
@@ -314,12 +314,12 @@ public class ElementCommands : IElementCommands
             // Read once for both axes: this runs on every step of a drag.
             VariableLocks? locks = _selectedState.GetVariableLocks(instance);
             // This could prevent a double-layout by locking layout until all values have been set
-            if (xToMoveBy != 0 && locks?.IsLocked("X") != true)
+            if (xToMoveBy != 0 && locks?.IsLocked("X") != true && !ShouldSkipDraggingMovementOn(instance, "X"))
             {
                 hasChangeOccurred = true;
                 ModifyVariable("X", xToMoveBy, instance, offCanvas, locks);
             }
-            if (yToMoveBy != 0 && locks?.IsLocked("Y") != true)
+            if (yToMoveBy != 0 && locks?.IsLocked("Y") != true && !ShouldSkipDraggingMovementOn(instance, "Y"))
             {
                 hasChangeOccurred = true;
                 ModifyVariable("Y", yToMoveBy, instance, offCanvas, locks);
@@ -334,49 +334,43 @@ public class ElementCommands : IElementCommands
         return hasChangeOccurred;
     }
 
-    public bool ShouldSkipDraggingMovementOn(InstanceSave instanceSave)
+    /// <inheritdoc/>
+    public bool ShouldSkipDraggingMovementOn(InstanceSave instanceSave, string variableName) =>
+        GetAncestors(instanceSave).Any(ancestor => !ancestor.Locked &&
+            _selectedState.SelectedInstances.Contains(ancestor) &&
+            !_selectedState.IsVariableLocked(ancestor, variableName));
+
+    private IEnumerable<InstanceSave> GetAncestors(InstanceSave instance)
     {
-        // The canvas shows no representation of another element's instance, so its Parent variable tells.
-        if (instanceSave.ParentContainer is { } owner && owner != _selectedState.SelectedElement)
+        if (instance.ParentContainer is { } owner && owner != _selectedState.SelectedElement)
         {
-            string? parentPath = owner.DefaultState?.GetValueRecursive(instanceSave.Name + ".Parent") as string;
-            return owner.GetInstance(parentPath?.Split('.')[0]) is { } parent && _selectedState.SelectedInstances.Contains(parent);
-        }
-
-        // A behavior's instances have no element and no representation to be attached to.
-        if (_selectedState.SelectedElement is not { } selectedElement)
-        {
-            return false;
-        }
-
-        ElementWithState element = new ElementWithState(selectedElement);
-
-        List<ElementWithState> stack = new List<ElementWithState>() { element };
-
-        var selectedInstances = _selectedState.SelectedInstances;
-
-        bool shouldSkip = false;
-        // Make sure this isn't attached to another instance
-        var representation = _wireframeObjectManager.GetRepresentation(instanceSave, stack);
-
-        if (representation != null && representation.Parent != null)
-        {
-            var parentRepresentation = representation.Parent;
-
-            if (parentRepresentation != null)
+            // The canvas shows no representation of another element's instance, so its Parent variable tells.
+            // Seen instances are remembered because a file can hold a parent loop.
+            HashSet<InstanceSave> seen = new HashSet<InstanceSave> { instance };
+            InstanceSave? parent = GetParent(owner, instance);
+            while (parent != null && seen.Add(parent))
             {
-                var parentInstance = _wireframeObjectManager.GetInstance(parentRepresentation, InstanceFetchType.InstanceInCurrentElement, stack);
+                yield return parent;
+                parent = GetParent(owner, parent);
+            }
+            yield break;
+        }
 
-                if (selectedInstances.Contains(parentInstance))
-                {
-                    shouldSkip = true;
-                }
+        for (GraphicalUiElement? parent = _wireframeObjectManager.GetRepresentation(instance)?.Parent as GraphicalUiElement;
+            parent != null; parent = parent.Parent as GraphicalUiElement)
+        {
+            if (parent.Tag is InstanceSave parentInstance)
+            {
+                yield return parentInstance;
             }
         }
-
-        return shouldSkip;
     }
 
+    private static InstanceSave? GetParent(ElementSave owner, InstanceSave instance)
+    {
+        string? parentPath = owner.DefaultState?.GetValueRecursive(instance.Name + ".Parent") as string;
+        return owner.GetInstance(parentPath?.Split('.')[0]);
+    }
 
     public float ModifyVariable(string baseVariableName, float modificationAmount, InstanceSave instanceSave)
     {

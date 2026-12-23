@@ -112,8 +112,15 @@ public class MultiElementMoveCanvasScenarioTests
         {
             InstanceSave kid = canvas.AddInstance(back.ParentContainer!, "Kid", "Container", x: 5, y: 6, width: 10, height: 10);
             back.ParentContainer!.GetDefaultStateOrThrow().SetValue("Kid.Parent", "Back", "string");
+            InstanceSave grandkid = canvas.AddInstance(back.ParentContainer!, "Grandkid", "Container", x: 2, y: 3, width: 5, height: 5);
+            back.ParentContainer!.GetDefaultStateOrThrow().SetValue("Grandkid.Parent", "Kid", "string");
             canvas.Tree.SaveAll();
             canvas.Tree.TreeManager.RefreshUi();
+            Select(canvas, front, back, grandkid);
+            canvas.Press(Key.Right, PhysicalKey.ArrowRight);
+            ShouldBeAt(canvas, back, 21, 30);
+            ShouldBeAt(canvas, grandkid, 2, 3);
+            canvas.Undo();
             Select(canvas, front, back, kid);
 
             canvas.Press(Key.Right, PhysicalKey.ArrowRight);
