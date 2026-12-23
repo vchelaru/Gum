@@ -35,6 +35,8 @@ public class ResizeParentAndChildScenarioTests
     [InlineData("size relative to parent")]
     [InlineData("parents sized by their children")]
     [InlineData("parents sized by their children, past zero and back")]
+    [InlineData("parents sized by their children, center origin")]
+    [InlineData("parents sized by their children, bottom right origin")]
     [InlineData("parents sized by their children, whole numbers")]
     [InlineData("height is a percent of the width")]
     [InlineData("height is a percent of the width, past zero and back")]
@@ -266,6 +268,17 @@ public class ResizeParentAndChildScenarioTests
         {
             SetSize("Panel", 20, 20, DimensionUnitType.RelativeToChildren);
             SetSize("Kid", 10, 10, DimensionUnitType.RelativeToChildren);
+            // Panel is 140 by 80 and Kid 40 by 40; they stay where they are.
+            if (kind.EndsWith("center origin"))
+            {
+                SetOrigin("Panel", 110, 80, HorizontalAlignment.Center, VerticalAlignment.Center);
+                SetOrigin("Kid", 100, 40, HorizontalAlignment.Center, VerticalAlignment.Center);
+            }
+            else if (kind.EndsWith("bottom right origin"))
+            {
+                SetOrigin("Panel", 180, 120, HorizontalAlignment.Right, VerticalAlignment.Bottom);
+                SetOrigin("Kid", 120, 60, HorizontalAlignment.Right, VerticalAlignment.Bottom);
+            }
         }
         else if (kind.StartsWith("height is a percent of the width"))
         {
@@ -312,6 +325,14 @@ public class ResizeParentAndChildScenarioTests
             state.SetValue(name + ".Height", height, "float");
             state.SetValue(name + ".WidthUnits", units, nameof(DimensionUnitType));
             state.SetValue(name + ".HeightUnits", units, nameof(DimensionUnitType));
+        }
+
+        void SetOrigin(string name, float x, float y, HorizontalAlignment xOrigin, VerticalAlignment yOrigin)
+        {
+            state.SetValue(name + ".X", x, "float");
+            state.SetValue(name + ".Y", y, "float");
+            state.SetValue(name + ".XOrigin", xOrigin, nameof(HorizontalAlignment));
+            state.SetValue(name + ".YOrigin", yOrigin, nameof(VerticalAlignment));
         }
 
         void SetPosition(string name, float x, float y, PositionUnitType xUnits, PositionUnitType yUnits)

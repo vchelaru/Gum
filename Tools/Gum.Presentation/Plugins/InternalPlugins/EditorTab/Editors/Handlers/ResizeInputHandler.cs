@@ -608,8 +608,7 @@ public class ResizeInputHandler : InputHandlerBase
     }
 
     /// <summary>
-    /// Resizes the carried instances, then gives back to each object sized by its children the size its own share of the
-    /// drag gave it, which its children's shares changed again.
+    /// Resizes the carried instances, parents before their children.
     /// </summary>
     private bool ApplyCarriedResizes(List<CarriedResize> carried)
     {
@@ -625,15 +624,24 @@ public class ResizeInputHandler : InputHandlerBase
         }
         foreach (CarriedResize resize in carried)
         {
-            hasChange |= ApplyCarriedResize(resize);
+            hasChange |= ApplyCarriedResize(resize, sized);
             sized.Add((resize.Instance, resize.Visual, new Vector2(resize.Visual.AbsoluteWidth, resize.Visual.AbsoluteHeight)));
         }
+        return hasChange;
+    }
 
-        // Innermost first: each one's size depends on what is inside it.
-        sized.Reverse();
+    /// <summary>
+    /// Gives back to each object sized by its children the size its own share of the drag gave it, which a change inside
+    /// it changed again.
+    /// </summary>
+    private bool RestoreSizesFromChildren(List<(InstanceSave Instance, GraphicalUiElement Visual, Vector2 Size)> sized)
+    {
+        bool hasChange = false;
         List<ElementWithState> elementStack = Context.SelectedState.GetTopLevelElementStack();
-        foreach ((InstanceSave instance, GraphicalUiElement visual, Vector2 size) in sized)
+        // Innermost first: each one's size depends on what is inside it.
+        for (int i = sized.Count - 1; i >= 0; i--)
         {
+            (InstanceSave instance, GraphicalUiElement visual, Vector2 size) = sized[i];
             GetEditableMultipliers(_sideGrabbed, instance, elementStack, out _, out _, out float widthMultiplier, out float heightMultiplier);
             if (widthMultiplier != 0 && IsSizedByChildren(visual.WidthUnits))
             {
@@ -665,7 +673,7 @@ public class ResizeInputHandler : InputHandlerBase
     /// Gives a carried instance its share of the drag, then puts its edge opposite the handle back where it was on the
     /// canvas at the push, as if it had no selected parent. Its parents already have this frame's size and position.
     /// </summary>
-    private bool ApplyCarriedResize(CarriedResize resize)
+    private bool ApplyCarriedResize(CarriedResize resize, List<(InstanceSave Instance, GraphicalUiElement Visual, Vector2 Size)> parents)
     {
         (InstanceSave instance, GraphicalUiElement visual) = (resize.Instance, resize.Visual);
         CanvasBox atPush = _carriedAtPush[instance];
@@ -681,6 +689,8 @@ public class ResizeInputHandler : InputHandlerBase
             visual.Height, visual.HeightUnits, visual.YUnits.GetIsPixelBased(), atPush.Radians == 0, resize.FollowsHeight);
 
         hasChange |= ModifyCarried(instance, "Height", heightChange);
+        // Before the position is read: a parent with a center or far origin moves with its size.
+        hasChange |= RestoreSizesFromChildren(parents);
         // In a rotated parent, a change of one axis alone leaves the object in the wrong place until a full layout.
         visual.UpdateLayout();
 
@@ -696,6 +706,7 @@ public class ResizeInputHandler : InputHandlerBase
         bool isYFree = layout == ChildrenLayout.Regular || (layout == ChildrenLayout.LeftToRightStack && !isWrapped);
         hasChange |= isXFree && ModifyCarried(instance, "X", toAnchor.X);
         hasChange |= isYFree && ModifyCarried(instance, "Y", toAnchor.Y);
+        hasChange |= RestoreSizesFromChildren(parents);
         visual.UpdateLayout();
         return hasChange;
     }
