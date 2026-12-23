@@ -56,7 +56,8 @@ internal class MethodBindingExpression : BindingExpressionBase
             "is already surfaced wherever SetBinding was actually called to create this binding.")]
     private void OnTargetBindingContextChanged(object? sender, BindingContextChangedEventArgs e)
     {
-        if (!_target.AreBindingsPaused)
+        // A context an earlier handler replaced is skipped, since that change already reached this binding.
+        if (!_target.AreBindingsPaused && e.NewBindingContext == _target.BindingContext)
         {
             AttachToSource(e.NewBindingContext);
         }

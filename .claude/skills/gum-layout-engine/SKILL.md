@@ -213,6 +213,7 @@ An axis-only layout from a property setter (`Height` lays out `XOrY.Y`) also pla
 axis when that axis's size changed, since a width that is a percent of the height moves a
 center or right origin. A parent laying out a child one axis at a time places it in full later,
 so only the originating call does this.
+When the element or its parent is rotated, `UpdatePosition` always places both axes: the rotation mixes them.
 
 ## Dirty State and Suspension
 
@@ -308,9 +309,12 @@ for why the parent, not the toggled element, is the source of truth.
 | `childrenUpdateDepth` | Unbounded recursion | `UpdateChildren` decrements per level |
 | `alreadyUpdated` set | Re-updating children measured in pre-pass | `UpdateChildren` |
 | `LayOutChild` repeat-visit skip | 2^depth layouts for nested content-sized stacks | `UpdateChildren` (`ChildUpdates.cs`) |
+| `_settledPlacementVersion`, `_settledAppendWalk` | Placing and walking every earlier row on each append, O(rows²) for a list filled one item at a time | `VisitChildren`, `ResumeChildrenIfDirty`, `UpdateFontRecursive` |
 | Cached "has a Ratio child" | Walking every sibling on each size set in a Regular parent | `GetIfAnyChildIsRatioSized` (`Stacking.cs`) |
 
 The Ratio-child answer is cached on the `GraphicalUiElementCollection` and is valid only while its items are unchanged and `s_ratioUnitsVersion` is too. Every write to that collection's items must call `InvalidateRatioItemCache`, and every write to `mWidthUnit`/`mHeightUnit` must go through `NoteUnitsChange`; `RatioChildCacheTests` fails when one of them is missing.
+
+The two append records are cleared by `InvalidateLayoutPath(markInput: true)`, so a new input to an element's placement must go through it, or, when the input belongs to the stack itself, be compared in `GetPlacementInputsVersion`. `SkipUnchangedChildrenOnAppend = false` is the test hook that turns the skip off, and `ListBoxRefillTests` compares the two.
 
 ### Diagnostic Counters
 

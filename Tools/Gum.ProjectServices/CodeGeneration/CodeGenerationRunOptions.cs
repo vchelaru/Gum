@@ -27,7 +27,8 @@ public class CodeGenerationRunOptions
     public IReadOnlyList<ElementSave>? Elements { get; init; }
 
     /// <summary>
-    /// Runs before each element that isn't set to never generate. Return false to skip the element
+    /// Runs once for each element that isn't set to never generate, including a referenced one generated because it
+    /// had no code yet (unless <see cref="ElementGenerator"/> replaces that step). Return false to skip the element
     /// (the gate reports why); skipped elements count toward <see cref="CodeGenerationRunResult.BlockedCount"/>.
     /// </summary>
     public Func<ElementSave, bool>? Gate { get; init; }

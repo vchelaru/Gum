@@ -474,6 +474,27 @@ public class FileChangeReloadBehaviorTests : BaseTestClass
         VerifySaved(ScreenName, Times.Once());
     }
 
+    /// <summary>A file saved before its behavior had the line stores no derived value.</summary>
+    [Fact]
+    public void ReactToFileChanged_UnchangedFileWithoutItsDerivedValue_ShouldSaveNothing_UntilAFileChanges()
+    {
+        ComponentSave button = BuildButton(ButtonName, implementsBehavior: true);
+        button.DefaultState!.Variables.RemoveAll(item => item.Name == "ButtonCategoryState");
+        Arrange(button);
+
+        _reaction.ReactToFileChanged(new FilePath(ElementFile(ButtonName)));
+        ReloadBehavior();
+
+        GetValue(ButtonName, "ButtonCategoryState").ShouldBeNull();
+        VerifySaved(ButtonName, Times.Never());
+
+        EditBehaviorOnDisk();
+        ReloadBehavior();
+
+        GetValue(ButtonName, "ButtonCategoryState").ShouldBe("Greyed");
+        VerifySaved(ButtonName, Times.AtLeastOnce());
+    }
+
     // The undo tests use the real UndoManager, selecting the element they edit.
     private void ArrangeWithRealUndo(params ElementSave[] elements)
     {

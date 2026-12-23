@@ -113,11 +113,36 @@ public class HistoryAction
 /// <param name="Redo">Makes the change again.</param>
 /// <param name="Description">The History tab's text for the change, such as <c>Delete component: Card</c>; null for none.</param>
 /// <param name="WhyCannotApply">
-/// Given true for undo and false for redo, why the project no longer allows the change, or null when it does. Null for a
-/// change that always applies.
+/// Given true for undo and false for redo, and the elements the same step restores, why the project no longer allows the
+/// change, or null when it does. Null for a change that always applies.
 /// </param>
+/// <param name="Targets">The elements and behaviors the callbacks act on, kept current across reloads; null for none.</param>
 public record ProjectUndoChange(System.Action Undo, System.Action Redo, string? Description = null,
-    System.Func<bool, string?>? WhyCannotApply = null);
+    System.Func<bool, IReadOnlyCollection<ElementSave>, string?>? WhyCannotApply = null, ProjectChangeTargets? Targets = null);
+
+/// <summary>
+/// The elements and behaviors a <see cref="ProjectUndoChange"/> acts on. Its callbacks read them from here, because a
+/// reload that leaves one's contents as they were puts the reloaded object in its place.
+/// </summary>
+public class ProjectChangeTargets
+{
+    public ProjectChangeTargets(IEnumerable<ElementSave> elements, IEnumerable<BehaviorSave> behaviors)
+    {
+        Elements = elements.ToList();
+        Behaviors = behaviors.ToList();
+    }
+
+    public IReadOnlyList<ElementSave> Elements { get; private set; }
+
+    public IReadOnlyList<BehaviorSave> Behaviors { get; private set; }
+
+    /// <summary>Replaces each target with its match; one without a match stays.</summary>
+    public void Move(System.Func<ElementSave, ElementSave?> elementMatch, System.Func<BehaviorSave, BehaviorSave?> behaviorMatch)
+    {
+        Elements = Elements.Select(element => elementMatch(element) ?? element).ToList();
+        Behaviors = Behaviors.Select(behavior => behaviorMatch(behavior) ?? behavior).ToList();
+    }
+}
 
 /// <summary>The project's one undo history: every step in the order it was recorded.</summary>
 public class UndoHistory

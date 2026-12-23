@@ -31,7 +31,7 @@ public record EditedMember(InstanceSave? Instance, string UnqualifiedMember, str
 /// <summary>What <see cref="IVariableReferenceCascade.ReactToEdit"/> did.</summary>
 /// <param name="Cascade">The elements that read the edited element, which the caller saves.</param>
 /// <param name="BehaviorLinesScanned">How many behavior tool-only lines were looked at.</param>
-/// <param name="DidSetDeepReference">Whether a reference inside an instance's type had a deeper value written.</param>
+/// <param name="DidSetDeepReference">Whether a value inside one of the edited element's instances changed.</param>
 /// <param name="ChangedNames">Every name in the edited state whose value the edit or the reaction changed.</param>
 public record EditReaction(ReferenceCascadeResult Cascade, int BehaviorLinesScanned, bool DidSetDeepReference,
     IReadOnlyCollection<string> ChangedNames);
@@ -83,17 +83,11 @@ public interface IVariableReferenceCascade
     /// Elements in <paramref name="restored"/>, which an undo or redo just restored, keep the values it gave them.
     /// <paramref name="changedNames"/> is what changed in <paramref name="element"/>: an element that inherits from it
     /// re-reads only the rows that depend on those. Null when the caller does not know, which re-reads all of them.
+    /// It also brings up to date what these elements store inside their component instances (<c>In.Box.Height</c>), and
+    /// adds such a value only for an edit whose <paramref name="changedNames"/> are known, never for a reload or an undo.
     /// </summary>
     ReferenceCascadeResult ApplyToElementsReading(ElementSave element, Func<ElementSave, GraphicalUiElement?> liveRootFor,
         bool isFullCommit, IReadOnlyCollection<ElementSave>? restored = null, IReadOnlyCollection<string>? changedNames = null);
-
-    /// <summary>
-    /// When setting <paramref name="unqualifiedVariableName"/> on <paramref name="instance"/> also sets a variable
-    /// inside the instance's type through a reference there, writes that deeper value into
-    /// <paramref name="stateSave"/>. Returns whether anything was written.
-    /// </summary>
-    bool ApplyToInstanceInternals(ElementSave container, InstanceSave? instance, StateSave stateSave,
-        string unqualifiedVariableName, object? newValue);
 }
 
 /// <inheritdoc/>
@@ -161,7 +155,8 @@ public class VariableReferenceCascade : IVariableReferenceCascade
         Action<IReadOnlyCollection<ElementSave>>? beforeInheritingChange)
     {
         GraphicalUiElement? liveRoot = liveRootFor(element);
-        HashSet<ElementSave> propagatedInto = new HashSet<ElementSave>();
+        HashSet<ElementSave> inheritingChanged = new HashSet<ElementSave>();
+        HashSet<string> removedNames = new HashSet<string>();
         foreach (EditedMember edit in edits)
         {
             if (edit.OldReferenceRows != null)
@@ -169,12 +164,12 @@ public class VariableReferenceCascade : IVariableReferenceCascade
                 RemoveValuesOfRemovedNestedRows(element, state, edit.Instance, edit.QualifiedName, edit.OldReferenceRows);
                 IEnumerable<string> currentRows = state.GetVariableListSave(edit.QualifiedName)?.ValueAsIList?.OfType<string>()
                     ?? Enumerable.Empty<string>();
-                propagatedInto.UnionWith(SyncPropagatedValues(element, edit.Instance, edit.OldReferenceRows, currentRows));
+                HashSet<string> removed = GetWrittenNames(element, edit.Instance, edit.OldReferenceRows);
+                removed.ExceptWith(GetWrittenNames(element, edit.Instance, currentRows));
+                removedNames.UnionWith(removed);
                 if (state == element.DefaultState)
                 {
-                    HashSet<string> removed = GetWrittenNames(element, edit.Instance, edit.OldReferenceRows);
-                    removed.ExceptWith(GetWrittenNames(element, edit.Instance, currentRows));
-                    propagatedInto.UnionWith(_inheritedRows.RemoveResults(element, removed, isFullCommit, beforeInheritingChange));
+                    inheritingChanged.UnionWith(_inheritedRows.RemoveResults(element, removed, isFullCommit, beforeInheritingChange));
                 }
             }
         }
@@ -189,27 +184,24 @@ public class VariableReferenceCascade : IVariableReferenceCascade
         int behaviorLinesScanned = BehaviorToolOnlyReferencesApplier.ApplyAffectedBy(element, state, changedNames, keptNames);
 
         ApplyOtherStatesReading(element, state, changedNames, liveRoot, isFullCommit);
+        if (readers != null && beforeInheritingChange != null && edits.Any(edit => edit.OldReferenceRows != null))
+        {
+            // Undoing a line has to take back the values it added inside instances, which no other line derives again.
+            beforeInheritingChange(readers.GetHolders());
+        }
         ReferenceCascadeResult cascade = ApplyToElementsReading(element, readers, elementCount, liveRootFor, isFullCommit, restored: null,
-            beforeInheritingChange, WithExposedNames(element, changedNames));
-        if (propagatedInto.Count > 0)
+            beforeInheritingChange, WithExposedNames(element, changedNames), removedNames);
+        if (inheritingChanged.Count > 0)
         {
-            cascade = cascade with { ChangedElements = cascade.ChangedElements.Concat(propagatedInto).Distinct().ToArray() };
+            cascade = cascade with { ChangedElements = cascade.ChangedElements.Concat(inheritingChanged).Distinct().ToArray() };
         }
 
-        // A tunneled variable may need its value carried one level deeper, into the instance's type. A cleared
-        // variable removes the deeper value, which the type's own reference then sets again.
-        bool didSetDeepReference = false;
-        // Each lookup scans the project, and one edit can write the same variable on many instances of a type.
-        Dictionary<ElementSave, List<TypedElementReference>> referencesByType = new Dictionary<ElementSave, List<TypedElementReference>>();
-        foreach (EditedMember edit in edits)
-        {
-            bool isStored = state.Variables.Any(variable => variable.Name == edit.QualifiedName && variable.Value != null);
-            didSetDeepReference |= ApplyToInstanceInternals(element, edit.Instance, state, edit.UnqualifiedMember,
-                isStored ? state.GetValueRecursive(edit.QualifiedName) : null, referencesByType);
-        }
-
+        bool didSetDeepReference = cascade.Changes.Any(change => change.Element == element && IsInsideInstance(change.VariableName));
         return new EditReaction(cascade, behaviorLinesScanned, didSetDeepReference, changedNames);
     }
+
+    // Instance.Variable is a value on one of the element's own instances; a second dot reaches inside it.
+    private static bool IsInsideInstance(string name) => name.IndexOf('.') != name.LastIndexOf('.');
 
     /// <summary>
     /// Removes from <paramref name="state"/> the value each row of <paramref name="oldRows"/> wrote when the row is no
@@ -220,9 +212,8 @@ public class VariableReferenceCascade : IVariableReferenceCascade
     public static void RemoveValuesOfRemovedNestedRows(ElementSave element, StateSave state, InstanceSave? owner,
         string listName, IEnumerable<string> oldRows)
     {
-        // Instance.Variable is a value on one of the element's own instances; a second dot reaches inside it.
         HashSet<string> removed = GetWrittenNames(element, owner, oldRows);
-        removed.RemoveWhere(name => name.Count(character => character == '.') < 2);
+        removed.RemoveWhere(name => !IsInsideInstance(name));
         if (removed.Count == 0)
         {
             return;
@@ -232,89 +223,6 @@ public class VariableReferenceCascade : IVariableReferenceCascade
             ?? Enumerable.Empty<string>();
         removed.ExceptWith(GetWrittenNames(element, owner, currentRows));
         state.Variables.RemoveAll(variable => removed.Contains(variable.Name));
-    }
-
-    /// <summary>
-    /// Keeps the values <see cref="ApplyToInstanceInternals"/> carried into containers in step with the rows of
-    /// <paramref name="rowOwner"/> in <paramref name="element"/>. A row like <c>Width = Components/Inner.Width</c> on
-    /// <c>Box</c> makes a container that stores <c>InnerInst.Width</c> also store <c>InnerInst.Box.Width</c>. For a
-    /// removed row that value is removed from every state of every container; for an added row it is written where the
-    /// container stores the variable the row reads. Returns the containers that changed.
-    /// </summary>
-    public static List<ElementSave> SyncPropagatedValues(ElementSave element, InstanceSave? rowOwner,
-        IEnumerable<string> oldRows, IEnumerable<string> currentRows)
-    {
-        List<ElementSave> changed = new List<ElementSave>();
-        GumProjectSave? project = ObjectFinder.Self.GumProjectSave;
-        if (rowOwner == null || project == null)
-        {
-            return changed;
-        }
-
-        HashSet<(string Left, string Read)> before = GetPropagatingRows(element, oldRows);
-        HashSet<(string Left, string Read)> after = GetPropagatingRows(element, currentRows);
-        List<(string Left, string Read)> removed = before.Except(after).ToList();
-        List<(string Left, string Read)> added = after.Except(before).ToList();
-        if (removed.Count == 0 && added.Count == 0)
-        {
-            return changed;
-        }
-
-        foreach (ElementSave container in project.Components.Cast<ElementSave>().Concat(project.Screens))
-        {
-            bool didChange = false;
-            foreach (InstanceSave instance in container.Instances.Where(item => ObjectFinder.Self.GetElementSave(item) == element))
-            {
-                string prefix = instance.Name + "." + rowOwner.Name + ".";
-                foreach (StateSave state in container.AllStates)
-                {
-                    foreach ((string left, _) in removed)
-                    {
-                        didChange |= state.Variables.RemoveAll(item => item.Name == prefix + left) > 0;
-                    }
-                    foreach ((string left, string read) in added)
-                    {
-                        object? value = state.Variables.FirstOrDefault(item => item.Name == instance.Name + "." + read)?.Value;
-                        if (value != null)
-                        {
-                            state.SetValue(prefix + left, value);
-                            didChange = true;
-                        }
-                    }
-                }
-            }
-            if (didChange)
-            {
-                changed.Add(container);
-            }
-        }
-        return changed;
-    }
-
-    // Rows whose right side is one of the element's own variables, which ApplyToInstanceInternals carries deeper.
-    private static HashSet<(string Left, string Read)> GetPropagatingRows(ElementSave element, IEnumerable<string> rows)
-    {
-        HashSet<(string, string)> result = new HashSet<(string, string)>();
-        string qualifiedPrefix = ObjectFinder.Self.GetQualifiedElementName(element) + ".";
-        foreach (string row in rows)
-        {
-            int equalsIndex = row.IndexOf('=');
-            if (row.TrimStart().StartsWith("//") || equalsIndex < 0)
-            {
-                continue;
-            }
-            string left = row.Substring(0, equalsIndex).Trim();
-            string right = row.Substring(equalsIndex + 1).Trim();
-            if (right.StartsWith(qualifiedPrefix))
-            {
-                right = right.Substring(qualifiedPrefix.Length);
-            }
-            if (left.Length > 0 && System.Text.RegularExpressions.Regex.IsMatch(right, @"^[A-Za-z_][A-Za-z0-9_]*$"))
-            {
-                result.Add((left, right));
-            }
-        }
-        return result;
     }
 
     // The variables the rows of owner write, relative to element.
@@ -477,7 +385,8 @@ public class VariableReferenceCascade : IVariableReferenceCascade
 
     private ReferenceCascadeResult ApplyToElementsReading(ElementSave element, ValueReaders? readers, int elementCount,
         Func<ElementSave, GraphicalUiElement?> liveRootFor, bool isFullCommit, IReadOnlyCollection<ElementSave>? restored,
-        Action<IReadOnlyCollection<ElementSave>>? beforeInheritingChange, HashSet<string>? changedNames)
+        Action<IReadOnlyCollection<ElementSave>>? beforeInheritingChange, HashSet<string>? changedNames,
+        IReadOnlyCollection<string>? removedNames = null)
     {
         if (readers == null)
         {
@@ -528,6 +437,20 @@ public class VariableReferenceCascade : IVariableReferenceCascade
                     ApplyStatesReading(reader, readers, changedElements, changes, liveRootFor, isFullCommit, isFirstPass: false,
                         inherits: reader != element, beforeInheritingChange, changedIn: null);
                 }
+            }
+        }
+
+        InstanceInternalValues internals = new InstanceInternalValues(element, changedNames, changes, removedNames ?? Array.Empty<string>(),
+            addsMissing: restored == null && changedNames != null);
+        foreach (ElementSave container in readers.InOrder.Prepend(element).Where(item => restored?.Contains(item) != true))
+        {
+            // An undo derives again what the rows above changed, so its baseline must not be taken after them.
+            List<StoredValueChange> written = internals.Refresh(container,
+                changedElements.Contains(container) || container == element ? null : () => beforeInheritingChange?.Invoke(new[] { container }));
+            if (written.Count > 0)
+            {
+                changes.AddRange(written);
+                changedElements.Add(container);
             }
         }
 
@@ -604,95 +527,5 @@ public class VariableReferenceCascade : IVariableReferenceCascade
         {
             changedIn[owner] = changedNames.Count == 0 ? changedInBase! : new HashSet<string>(WithExposedNames(owner, changedNames).Concat(changedInBase ?? Enumerable.Empty<string>()));
         }
-    }
-
-    /// <inheritdoc/>
-    public bool ApplyToInstanceInternals(ElementSave container, InstanceSave? instance, StateSave stateSave,
-        string unqualifiedVariableName, object? newValue) =>
-        ApplyToInstanceInternals(container, instance, stateSave, unqualifiedVariableName, newValue,
-            new Dictionary<ElementSave, List<TypedElementReference>>());
-
-    private bool ApplyToInstanceInternals(ElementSave container, InstanceSave? instance, StateSave stateSave,
-        string unqualifiedVariableName, object? newValue, Dictionary<ElementSave, List<TypedElementReference>> referencesByType)
-    {
-        var didAssignDeepReference = false;
-        ElementSave? instanceElement = null;
-        if (instance != null)
-        {
-            instanceElement = ObjectFinder.Self.GetElementSave(instance);
-        }
-        if (instance != null && instanceElement != null)
-        {
-            // Equivalent to the tool-only ElementSaveExtensionMethodsGumTool.GetVariableFromThisOrBase(element,
-            // variable, forceDefault: true) expansion, without depending on that Locator-touching, Gum-only file.
-            var variableOnInstance = instanceElement.GetDefaultStateOrThrow().GetVariableRecursive(unqualifiedVariableName);
-
-            if (!referencesByType.TryGetValue(instanceElement, out List<TypedElementReference>? references))
-            {
-                references = ObjectFinder.Self.GetVariableReferencesToThis(instanceElement);
-                referencesByType.Add(instanceElement, references);
-            }
-
-            if (variableOnInstance != null)
-            {
-                foreach (var reference in references)
-                {
-                    if (reference.ReferencingObject is VariableListSave variableListSave &&
-                        variableListSave.ValueAsIList is List<string> stringList)
-                    {
-                        foreach (var assignment in stringList)
-                        {
-                            if (assignment.Contains("="))
-                            {
-                                var leftSide = assignment.Substring(0, assignment.IndexOf("=")).Trim();
-                                var rightSide = assignment.Substring(assignment.IndexOf("=") + 1).Trim();
-
-                                var simplifiedRightSide = rightSide;
-
-                                var instanceElementQualified = ObjectFinder.Self.GetQualifiedElementName(instanceElement);
-
-                                if (rightSide.StartsWith(instanceElementQualified + "."))
-                                {
-                                    simplifiedRightSide = rightSide.Substring(instanceElementQualified.Length
-                                        // +1 to take off the period before the variable name
-                                        + 1);
-                                }
-
-                                var didAssignReferencedVariable = simplifiedRightSide == variableOnInstance.Name ||
-                                    simplifiedRightSide == variableOnInstance.ExposedAsName;
-
-                                if (didAssignReferencedVariable)
-                                {
-                                    var ownerOfVariableReferenceName = variableListSave.SourceObject;
-
-                                    var ownerOfVariableReferenceInstanceSave = instanceElement.GetInstance(ownerOfVariableReferenceName);
-
-                                    if (ownerOfVariableReferenceInstanceSave != null)
-                                    {
-                                        // Setting this variable results in ownerOfVariableReferenceInstanceSave.leftSide also being assigned
-                                        // but ownerOfVariableReferenceInstanceSave is inside of instanceElement, so we need to find all instances
-                                        // of instanceElement in container, and assign those.
-                                        var qualifiedNameInInstanceElement = ownerOfVariableReferenceInstanceSave.Name + "." + leftSide;
-
-                                        var deepQualifiedName = instance.Name + "." + qualifiedNameInInstanceElement;
-
-                                        if (newValue == null)
-                                        {
-                                            didAssignDeepReference |= stateSave.Variables.RemoveAll(item => item.Name == deepQualifiedName) > 0;
-                                        }
-                                        else
-                                        {
-                                            stateSave.SetValue(deepQualifiedName, newValue);
-                                            didAssignDeepReference = true;
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        return didAssignDeepReference;
     }
 }

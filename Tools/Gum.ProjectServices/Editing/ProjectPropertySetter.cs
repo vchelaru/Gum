@@ -42,7 +42,7 @@ internal static class ProjectPropertySetter
             (project, value) => project.SnapLayoutToWholePixels = GetBool(value)),
         [nameof(GumProjectSave.UseFontOversampling)] = new("bool", None, "redraw zoomed text at its size on screen, in the tool and in the game (KernSmith only)",
             (project, value) => project.UseFontOversampling = GetBool(value)),
-        [nameof(GumProjectSave.RestrictToUnitValues)] = new("bool", None, "limit unit values to the ones the runtime supports",
+        [nameof(GumProjectSave.RestrictToUnitValues)] = new("bool", None, "round X, Y, Width and Height to whole numbers after a move or resize on the tool's canvas",
             (project, value) => project.RestrictToUnitValues = GetBool(value)),
         [nameof(GumProjectSave.RestrictFileNamesForAndroid)] = new("bool", None, "require file names Android accepts",
             (project, value) => project.RestrictFileNamesForAndroid = GetBool(value)),

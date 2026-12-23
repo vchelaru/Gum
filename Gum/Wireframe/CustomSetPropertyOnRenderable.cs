@@ -767,6 +767,21 @@ public partial class CustomSetPropertyOnRenderable
 
             handled = true;
         }
+#if !FRB
+        // The next layout applies the texture values, so the shown frame's region has to reach them. A Forms-behavior
+        // root is not a NineSliceRuntime, whose setter does that.
+        else if (propertyName == "CurrentChainName")
+        {
+            if (nineSliceRuntime != null) { nineSliceRuntime.CurrentChainName = (string)value; }
+            else
+            {
+                nineSlice.AnimationLogic.CurrentChainName = (string)value;
+                graphicalUiElement.UpdateTextureValuesAfterChainChange(nineSlice, nineSlice.AnimationLogic.UpdateToCurrentAnimationFrame());
+                graphicalUiElement.UpdateLayout();
+            }
+            handled = true;
+        }
+#endif
         else if (propertyName == nameof(NineSlice.CustomFrameTextureCoordinateWidth))
         {
             var asFloat = value as float?;
@@ -899,9 +914,7 @@ public partial class CustomSetPropertyOnRenderable
 
             nineSlice.RefreshCurrentChainToDesiredName();
 
-            nineSlice.UpdateToCurrentAnimationFrame();
-
-            graphicalUiElement.UpdateTextureValuesFrom(nineSlice);
+            graphicalUiElement.UpdateTextureValuesAfterChainChange(nineSlice, nineSlice.UpdateToCurrentAnimationFrame());
 
         }
         else
@@ -1098,7 +1111,7 @@ public partial class CustomSetPropertyOnRenderable
                     if (spriteRuntime != null) { spriteRuntime.CurrentChainName = (string)value; } else
 #endif
                     { sprite.CurrentChainName = (string)value; }
-                    graphicalUiElement.UpdateTextureValuesFrom(sprite);
+                    graphicalUiElement.UpdateTextureValuesAfterChainChange(sprite, sprite.UpdateToCurrentAnimationFrame());
                     graphicalUiElement.UpdateLayout();
                     handled = true;
                     break;
@@ -1806,8 +1819,13 @@ public partial class CustomSetPropertyOnRenderable
 
         else if (propertyName == nameof(TextOverflowHorizontalMode))
         {
-            if (textRuntime != null) { textRuntime.TextOverflowHorizontalMode = (TextOverflowHorizontalMode)value; } else
-            { textRenderable.IsTruncatingWithEllipsisOnLastLine = (TextOverflowHorizontalMode)value == TextOverflowHorizontalMode.EllipsisLetter; }
+            bool isEllipsis = (TextOverflowHorizontalMode)value == TextOverflowHorizontalMode.EllipsisLetter;
+            if (textRuntime != null) { textRuntime.TextOverflowHorizontalMode = (TextOverflowHorizontalMode)value; }
+            else if (textRenderable.IsTruncatingWithEllipsisOnLastLine != isEllipsis)
+            {
+                textRenderable.IsTruncatingWithEllipsisOnLastLine = isEllipsis;
+                graphicalUiElement.UpdateLayout();
+            }
             handled = true;
         }
         else if (propertyName == nameof(TextOverflowVerticalMode))
@@ -3609,9 +3627,7 @@ public partial class CustomSetPropertyOnRenderable
 
             sprite.RefreshCurrentChainToDesiredName();
 
-            sprite.UpdateToCurrentAnimationFrame();
-
-            graphicalUiElement.UpdateTextureValuesFrom(sprite);
+            graphicalUiElement.UpdateTextureValuesAfterChainChange(sprite, sprite.UpdateToCurrentAnimationFrame());
             handled = true;
         }
         else

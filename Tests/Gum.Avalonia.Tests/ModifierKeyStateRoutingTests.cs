@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Threading;
 using Gum.Avalonia.Services;
 using Gum.Avalonia.Shell;
 using Gum.Managers;
@@ -46,6 +47,25 @@ public class ModifierKeyStateRoutingTests
         window.MouseDown(new Point(10, 10), MouseButton.Left, RawInputModifiers.Shift);
         state.IsShiftDown.ShouldBeTrue();
 
+        window.Close();
+    }
+
+    /// <summary>Alt+Tab: the release of Alt goes to the other window.</summary>
+    [AvaloniaFact]
+    public void WindowDeactivated_ForgetsTheHeldModifiers()
+    {
+        AvaloniaModifierKeyState state = new AvaloniaModifierKeyState(KeyModifiers.Control);
+        Window window = CreateRoutedWindow(state);
+        window.Activate();
+        Dispatcher.UIThread.RunJobs();
+        window.KeyPress(Key.LeftAlt, RawInputModifiers.Alt, PhysicalKey.AltLeft, null);
+        state.IsAltDown.ShouldBeTrue();
+
+        // A headless window raises Deactivated when hidden.
+        window.Hide();
+        Dispatcher.UIThread.RunJobs();
+
+        state.IsAltDown.ShouldBeFalse();
         window.Close();
     }
 

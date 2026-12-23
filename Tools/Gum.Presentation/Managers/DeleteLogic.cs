@@ -1086,12 +1086,12 @@ public class DeleteLogic : IDeleteLogic
 
     /// <inheritdoc/>
     public void RecordUndoableAdd(ElementSave element, string historyVerb) =>
-        RecordUndoableAdd(new AddedItems(new[] { element }, Array.Empty<BehaviorSave>()),
+        RecordUndoableAdd(new AddedItems(new ProjectChangeTargets(new[] { element }, Array.Empty<BehaviorSave>())),
             $"{historyVerb} {GetKindName(element)}: {element.Name}");
 
     /// <inheritdoc/>
     public void RecordUndoableAdd(BehaviorSave behavior) =>
-        RecordUndoableAdd(new AddedItems(Array.Empty<ElementSave>(), new[] { behavior }), $"Add behavior: {behavior.Name}");
+        RecordUndoableAdd(new AddedItems(new ProjectChangeTargets(Array.Empty<ElementSave>(), new[] { behavior })), $"Add behavior: {behavior.Name}");
 
     /// <summary>
     /// What one add put in the project. Undoing it is a confirmed delete of those items; redoing it is that delete's
@@ -1099,14 +1099,14 @@ public class DeleteLogic : IDeleteLogic
     /// </summary>
     private sealed class AddedItems
     {
-        public AddedItems(IReadOnlyList<ElementSave> elements, IReadOnlyList<BehaviorSave> behaviors)
+        public AddedItems(ProjectChangeTargets targets)
         {
-            Elements = elements;
-            Behaviors = behaviors;
+            Targets = targets;
         }
 
-        public IReadOnlyList<ElementSave> Elements { get; }
-        public IReadOnlyList<BehaviorSave> Behaviors { get; }
+        public ProjectChangeTargets Targets { get; }
+        public IReadOnlyList<ElementSave> Elements => Targets.Elements;
+        public IReadOnlyList<BehaviorSave> Behaviors => Targets.Behaviors;
         public DeletedItems Removed { get; } = new DeletedItems();
         public List<ProjectUndoChange> RecycledFiles { get; } = new List<ProjectUndoChange>();
 
@@ -1124,9 +1124,29 @@ public class DeleteLogic : IDeleteLogic
             () => RemoveAdded(added, elementsSelectedBefore, behaviorsSelectedBefore),
             () => AddAgain(added),
             description,
-            isUndo => isUndo
+            (isUndo, elementsOfTheStep) => isUndo
                 ? WhyCannotRemoveAgain(added.Elements, added.Behaviors, "undo the add", "Delete it instead.")
-                : WhyCannotRestore(added.Removed, "redo the add", "redo"));
+                    ?? WhyStillInUse(added, elementsOfTheStep)
+                : WhyCannotRestore(added.Removed, "redo the add", "redo"),
+            added.Targets);
+    }
+
+    // The edits that used the item are undone before its add. A use that is left has no step to undo: a reload dropped it
+    // with a changed file, or it came from outside the tool. Finds the uses the delete dialog warns about.
+    // An element of the same step does not count: Create Component replaces an instance with the component it adds, and
+    // undoing the step takes that use back.
+    private string? WhyStillInUse(AddedItems added, IReadOnlyCollection<ElementSave> elementsOfTheStep)
+    {
+        HashSet<string> namesInTheStep = elementsOfTheStep.Select(element => element.Name).ToHashSet();
+        IEnumerable<(string Item, string User)> elementUses = added.Elements.SelectMany(element =>
+            _referenceFinder.GetReferencesToElement(element, element.Name).GetUserNames()
+                .Where(user => user != element.Name && !namesInTheStep.Contains(user)).Select(user => (element.Name, user)));
+        IEnumerable<(string Item, string User)> behaviorUses = added.Behaviors.SelectMany(behavior =>
+            _referenceFinder.GetReferencesToBehavior(behavior, behavior.Name).ElementsWithBehaviorReference
+                .Select(use => (behavior.Name, use.Container.Name)));
+        return elementUses.Concat(behaviorUses)
+            .Select(use => $"Can't undo the add: {use.User} uses {use.Item}. Delete {use.Item} instead.")
+            .FirstOrDefault();
     }
 
     // Undoing an add recycles only files the add wrote, never one the add adopted (an animations file or custom code
@@ -1175,8 +1195,13 @@ public class DeleteLogic : IDeleteLogic
         _deletePluginNotifier.ConfirmDeleteOptions(options, objects);
 
         GumProjectSave project = LoadedProject;
-        List<ElementSave> elementsToSelect = elementsSelectedBefore.Where(project.AllElements.Contains).ToList();
-        List<BehaviorSave> behaviorsToSelect = behaviorsSelectedBefore.Where(project.Behaviors.Contains).ToList();
+        // By name: a reload since the add may have replaced them.
+        List<ElementSave> elementsToSelect = elementsSelectedBefore
+            .Select(before => project.AllElements.FirstOrDefault(element => element.Name == before.Name && element.GetType() == before.GetType()))
+            .OfType<ElementSave>().ToList();
+        List<BehaviorSave> behaviorsToSelect = behaviorsSelectedBefore
+            .Select(before => project.Behaviors.FirstOrDefault(behavior => behavior.Name == before.Name))
+            .OfType<BehaviorSave>().ToList();
         if (elementsToSelect.Count > 0)
         {
             if (!_selectedState.SelectedElements.SequenceEqual(elementsToSelect))

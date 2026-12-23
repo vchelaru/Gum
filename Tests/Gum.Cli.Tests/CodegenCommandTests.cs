@@ -628,6 +628,57 @@ public class CodegenCommandTests : BaseTestClass
     }
 
     [Fact]
+    public void Codegen_WhenAMissingReferenceHasAnError_SkipsItWithTheErrorAndExitsNonZero()
+    {
+        string gumxPath = Path.Combine(TempDirectory, "MyProject.gumx");
+        new ProjectCreator().Create(gumxPath);
+        AddComponent(gumxPath, "FromSprite",
+            """
+            <?xml version="1.0" encoding="utf-8"?>
+            <ComponentSave xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+              <Name>FromSprite</Name>
+              <BaseType>Sprite</BaseType>
+              <State>
+                <Name>Default</Name>
+              </State>
+            </ComponentSave>
+            """);
+        AddComponent(gumxPath, "Main",
+            """
+            <?xml version="1.0" encoding="utf-8"?>
+            <ComponentSave xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+              <Name>Main</Name>
+              <BaseType>Container</BaseType>
+              <State>
+                <Name>Default</Name>
+              </State>
+              <Instance>
+                <Name>Picture</Name>
+                <BaseType>FromSprite</BaseType>
+              </Instance>
+            </ComponentSave>
+            """);
+        File.WriteAllText(Path.Combine(TempDirectory, "ProjectCodeSettings.codsj"),
+            """
+            {
+              "CodeProjectRoot": "./",
+              "RootNamespace": "TestNamespace",
+              "OutputLibrary": 5,
+              "ObjectInstantiationType": 0,
+              "SyntaxVersion": "*"
+            }
+            """);
+
+        CliTestHelper result = CliTestHelper.Run("codegen", gumxPath, "--element", "Main");
+
+        result.ExitCode.ShouldBe(1, customMessage: result.StandardOutput);
+        result.StandardError.ShouldContain("error: FromSprite:");
+        result.StandardError.ShouldContain("1 element(s) skipped due to errors.");
+        File.Exists(Path.Combine(TempDirectory, "Components", "FromSprite.Generated.cs")).ShouldBeFalse();
+        File.Exists(Path.Combine(TempDirectory, "Components", "Main.Generated.cs")).ShouldBeTrue();
+    }
+
+    [Fact]
     public void Codegen_WhenRaylibOutputLibrary_GeneratesFindByNameWiring()
     {
         string gumxPath = Path.Combine(TempDirectory, "MyProject.gumx");

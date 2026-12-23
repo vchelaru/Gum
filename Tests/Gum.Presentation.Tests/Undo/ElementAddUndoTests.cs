@@ -4,6 +4,7 @@ using System.Linq;
 using Gum.Commands;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
+using Gum.Logic;
 using Gum.Managers;
 using Gum.ProjectServices.Editing;
 using Gum.Services.Dialogs;
@@ -329,5 +330,85 @@ public class ElementAddUndoTests : DeleteUndoTestBase
 
         Project.Behaviors.ShouldBe(new[] { clickable });
         card.Behaviors.Single().BehaviorName.ShouldBe("Clickable");
+    }
+
+    [Fact]
+    public void Undo_RemovesTheReloadedObjects_AfterTheSameProjectIsReloaded_AndRedoPutsThemBack()
+    {
+        Project.FullFileName = "/game/Project.gumx";
+        UndoManager.HandleProjectLoaded(Project);
+        ComponentSave card = AddComponentThroughCommand("Card");
+        SetX(card, 1);
+        _nameTyped = "Clickable";
+        _editCommands.AddBehavior();
+
+        GumProjectSave reloaded = ReloadProject();
+        UndoManager.PerformUndo();
+        reloaded.Behaviors.ShouldBeEmpty();
+        SelectedElement.ShouldBe(reloaded.Components.Single());
+        UndoManager.PerformUndo();
+        ValueOf(reloaded.Components.Single(), "X").ShouldBeNull();
+        UndoManager.PerformUndo();
+        reloaded.Components.ShouldBeEmpty();
+        UndoManager.PerformRedo();
+        UndoManager.PerformRedo();
+        UndoManager.PerformRedo();
+
+        ValueOf(reloaded.Components.ShouldHaveSingleItem(), "X").ShouldBe(1f);
+        reloaded.Behaviors.ShouldHaveSingleItem().Name.ShouldBe("Clickable");
+    }
+
+    [Fact]
+    public void Undo_ChangesNothing_AndSaysWhy_WhenTheReloadedComponentHasOtherContents()
+    {
+        Project.FullFileName = "/game/Project.gumx";
+        UndoManager.HandleProjectLoaded(Project);
+        ComponentSave card = AddComponentThroughCommand("Card");
+        // What another program wrote to the file before the reload.
+        GumProjectSave reloaded = ReloadProject(copy => copy.Components.Single().BaseType = "Sprite");
+
+        UndoManager.PerformUndo();
+
+        reloaded.Components.ShouldHaveSingleItem().BaseType.ShouldBe("Sprite");
+        Mocker.GetMock<IGuiCommands>().Verify(x => x.PrintOutput(
+            "Can't undo the add: Card is no longer the one in the project. Delete it instead."), Times.Once);
+    }
+
+    [Fact]
+    public void UndoOfAnAddedBehavior_ChangesNothing_AndSaysWhy_WhenAReloadDroppedTheStepThatUsedIt()
+    {
+        Project.FullFileName = "/game/Project.gumx";
+        UndoManager.HandleProjectLoaded(Project);
+        ComponentSave card = AddComponent("Card");
+        _nameTyped = "Clickable";
+        _editCommands.AddBehavior();
+        using (UndoManager.RequestLock(card))
+        {
+            card.Behaviors.Add(new ElementBehaviorReference { BehaviorName = "Clickable" });
+        }
+        GumProjectSave reloaded = ReloadProject(copy => copy.Components.Single().DefaultState.SetValue("X", 5f, "float"));
+
+        UndoManager.PerformUndo();
+
+        reloaded.Behaviors.ShouldHaveSingleItem();
+        reloaded.Components.Single().Behaviors.ShouldHaveSingleItem();
+        Mocker.GetMock<IGuiCommands>().Verify(x => x.PrintOutput(
+            "Can't undo the add: Card uses Clickable. Delete Clickable instead."), Times.Once);
+    }
+
+    // Loads a copy of the project from the same file, as the tool does when the .gumx changes on disk.
+    private GumProjectSave ReloadProject(Action<GumProjectSave>? changeOnDisk = null)
+    {
+        GumProjectSave reloaded = new GumProjectSave { FullFileName = Project.FullFileName };
+        reloaded.Components.AddRange(Project.Components.Select(ToolsUtilities.FileManager.CloneSaveObject));
+        reloaded.ComponentReferences.AddRange(Project.ComponentReferences);
+        reloaded.Behaviors.AddRange(Project.Behaviors.Select(ToolsUtilities.FileManager.CloneSaveObject));
+        reloaded.BehaviorReferences.AddRange(Project.BehaviorReferences);
+        changeOnDisk?.Invoke(reloaded);
+        Mocker.GetMock<IDeleteProjectProvider>().Setup(x => x.GumProjectSave).Returns(reloaded);
+        Mocker.GetMock<IReferenceFinderProjectProvider>().Setup(x => x.GumProjectSave).Returns(reloaded);
+        ObjectFinder.Self.GumProjectSave = reloaded;
+        UndoManager.HandleProjectLoaded(reloaded);
+        return reloaded;
     }
 }

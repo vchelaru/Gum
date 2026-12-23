@@ -39,8 +39,8 @@ internal sealed class HandlerDrag : IDisposable
     private readonly IUndoManager _undoManager;
     private readonly SystemManagers? _previousManagers = SystemManagers.Default;
 
-    /// <summary>Takes the currently selected instances.</summary>
-    public HandlerDrag()
+    /// <summary>Takes the currently selected instances, drawn inside a horizontally flipped parent when asked.</summary>
+    public HandlerDrag(bool restrictToUnitValues = false, bool isParentFlipped = false)
     {
         // A polygon's outline needs managers to be created and to change its points.
         SystemManagers.Default = new SystemManagers { Renderer = new Renderer(), ShapeManager = new ShapeManager() };
@@ -52,7 +52,7 @@ internal sealed class HandlerDrag : IDisposable
         Mock<IWireframeObjectManager> wireframe = new Mock<IWireframeObjectManager>();
         wireframe.Setup(manager => manager.LayoutWithoutSnapping()).Returns(Mock.Of<IDisposable>());
         _undoManager = services.GetRequiredService<IUndoManager>();
-        GraphicalUiElement root = new GraphicalUiElement(new InvisibleRenderable()) { Width = 800, Height = 600 };
+        GraphicalUiElement root = new GraphicalUiElement(new InvisibleRenderable { FlipHorizontal = isParentFlipped }) { Width = 800, Height = 600 };
         wireframe.SetupGet(manager => manager.RootGue).Returns(root);
         List<GraphicalUiElement> selected = new List<GraphicalUiElement>();
         foreach (InstanceSave instance in selectedState.SelectedInstances)
@@ -81,7 +81,10 @@ internal sealed class HandlerDrag : IDisposable
             services.GetRequiredService<ISetVariableLogic>(), _undoManager,
             services.GetRequiredService<IVariableInCategoryPropagationLogic>(), services.GetRequiredService<IHotkeyManager>(),
             wireframe.Object, services.GetRequiredService<IUiSettingsService>(), new Layer(), Color.White, Color.White, new Camera(),
-            _cursor.Object, services.GetRequiredService<IPluginManager>(), new CanvasDisplayScale());
+            _cursor.Object, services.GetRequiredService<IPluginManager>(), new CanvasDisplayScale())
+        {
+            RestrictToUnitValues = restrictToUnitValues,
+        };
         _context.SelectedObjects.AddRange(selected);
     }
 
@@ -122,7 +125,7 @@ internal sealed class HandlerDrag : IDisposable
             renderable = polygon;
         }
         GraphicalUiElement visual = new GraphicalUiElement(renderable) { Tag = instance, Name = instance.Name };
-        foreach (string name in new[] { "X", "Y", "Width", "Height", "Rotation" })
+        foreach (string name in new[] { "X", "Y", "Width", "Height", "Rotation", "XUnits", "YUnits", "WidthUnits", "HeightUnits" })
         {
             // A polygon has no size.
             if (state.GetValueRecursive($"{instance.Name}.{name}") is { } value)

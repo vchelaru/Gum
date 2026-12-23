@@ -507,6 +507,10 @@ public class FileChangeReferencedFileCostTests : BaseTestClass
         Mock<IOutputManager> output = new();
         FileChangeReactionLogic reaction = NewReactionOnProjectAt(
             folder, new ThrowingReferencedFiles(), variableReferences.Object, output.Object);
+        // Edits a copy: a reload that matches the loaded element updates nothing.
+        ComponentSave edited = FileManager.CloneSaveObject(ObjectFinder.Self.GumProjectSave!.Components[0]);
+        edited.DefaultState!.SetValue("Width", 123f, "float");
+        edited.Save(Path.Combine(folder, "Components", "Card0.gucj"));
 
         Should.NotThrow(() =>
         {

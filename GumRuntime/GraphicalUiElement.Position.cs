@@ -277,6 +277,12 @@ public partial class GraphicalUiElement
 
     private void UpdatePosition(float parentWidth, float parentHeight, XOrY? xOrY, float parentAbsoluteRotation, bool isParentFlippedHorizontally)
     {
+        // A rotation turns an offset on one axis into a move on both, so neither axis can be placed alone.
+        if (parentAbsoluteRotation != 0 || mRotation != 0)
+        {
+            xOrY = null;
+        }
+
         // First get the position of the object without considering if this object should be wrapped.
         // This call may result in the object being placed outside of its parent's bounds. In which case
         // it will be wrapped....later

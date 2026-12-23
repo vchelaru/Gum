@@ -233,15 +233,27 @@ namespace Gum.Managers
         /// The tool-only references of the behaviors involved are re-applied first, to the reloaded elements, the
         /// components implementing a reloaded behavior, and the elements holding instances of them, so the
         /// values the references materialize follow the outside edit.
+        /// Files that were rewritten with the contents they had (a git checkout and back) update nothing.
         /// </summary>
         /// <returns>True when some stored value changed.</returns>
         private bool UpdateDependentsOf(IReadOnlyDictionary<string, ElementSave> reloaded, IReadOnlyDictionary<string, BehaviorSave> reloadedBehaviors)
         {
+            BehaviorSave? FindBehavior(string name) => _projectState.GumProjectSave?.Behaviors.FirstOrDefault(item =>
+                string.Equals(item?.Name, name, StringComparison.OrdinalIgnoreCase));
+
+            // One changed file can reach the elements of the unchanged ones, so the batch is judged as a whole.
+            bool isUnchanged =
+                reloadedBehaviors.All(pair => FindBehavior(pair.Key) is { } behavior && BehaviorUndoStrategy.AreEqual(pair.Value, behavior)) &&
+                reloaded.All(pair => ObjectFinder.Self.GetElementSave(pair.Key) is { } element && ElementUndoStrategy.AreEqual(pair.Value, element));
+            if (isUnchanged)
+            {
+                return false;
+            }
+
             List<StoredValueChange> changes = new List<StoredValueChange>();
             foreach (KeyValuePair<string, BehaviorSave> pair in reloadedBehaviors)
             {
-                BehaviorSave? behavior = _projectState.GumProjectSave?.Behaviors.FirstOrDefault(item =>
-                    string.Equals(item?.Name, pair.Key, StringComparison.OrdinalIgnoreCase));
+                BehaviorSave? behavior = FindBehavior(pair.Key);
                 if (behavior != null)
                 {
                     changes.AddRange(_variableReferenceLogic.ReapplyToolOnlyReferences(behavior, pair.Value, trySave: true));

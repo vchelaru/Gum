@@ -193,10 +193,16 @@ internal sealed class ToolProjectFixture : IDisposable
     /// </summary>
     public void SaveAndReload()
     {
+        Services.GetRequiredService<IFileCommands>().ForceSaveProject(forceSaveContainedElements: true);
+        OpenProject(ProjectFilePath);
+    }
+
+    /// <summary>Opens the project file already on disk at <paramref name="projectFilePath"/> through the tool's own load path, saving nothing first.</summary>
+    public void OpenProject(string projectFilePath)
+    {
         IProjectManager projectManager = Services.GetRequiredService<IProjectManager>();
         GumProjectSave before = Project;
-        Services.GetRequiredService<IFileCommands>().ForceSaveProject(forceSaveContainedElements: true);
-        Task load = projectManager.LoadProjectAsync(new FilePath(ProjectFilePath));
+        Task load = projectManager.LoadProjectAsync(new FilePath(projectFilePath));
         // [AvaloniaFact] tests stay synchronous; the load posts work to the UI thread it waits on.
         Stopwatch waited = Stopwatch.StartNew();
         while (!load.IsCompleted)
@@ -204,19 +210,20 @@ internal sealed class ToolProjectFixture : IDisposable
             if (waited.Elapsed > TimeSpan.FromSeconds(30))
             {
                 // A load that never finishes fails here, not at the test run's timeout.
-                throw new TimeoutException("The reload did not finish within 30 seconds.");
+                throw new TimeoutException("The load did not finish within 30 seconds.");
             }
             Thread.Sleep(10);
             Dispatcher.UIThread.RunJobs();
         }
         load.GetAwaiter().GetResult();
         Dispatcher.UIThread.RunJobs();
-        Project = projectManager.GumProjectSave ?? throw new InvalidOperationException("The reload left no project loaded.");
+        ProjectFilePath = projectFilePath;
+        Project = projectManager.GumProjectSave ?? throw new InvalidOperationException("The load left no project loaded.");
         if (ReferenceEquals(Project, before))
         {
             // The tool ignores a load while another is in progress; every later load would be ignored too.
             throw new InvalidOperationException(
-                $"The reload was ignored because another project load is still in progress ({(projectManager as ProjectManager)?.InFlightLoadProjectTask?.Status}).");
+                $"The load was ignored because another project load is still in progress ({(projectManager as ProjectManager)?.InFlightLoadProjectTask?.Status}).");
         }
     }
 
