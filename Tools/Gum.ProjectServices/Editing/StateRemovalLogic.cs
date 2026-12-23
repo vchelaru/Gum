@@ -37,8 +37,8 @@ public interface IStateRemovalLogic
     string? GetWhyCannotRemoveCategory(StateSaveCategory category, IStateContainer container);
 
     /// <summary>
-    /// Removes <paramref name="state"/> from <paramref name="container"/>, and the variables elsewhere that set it
-    /// so they fall back to their inherited value. Returns those variables.
+    /// Removes <paramref name="state"/> from <paramref name="container"/>, and clears the values that set it so they fall
+    /// back to their inherited value. An exposed variable stays exposed. Returns those variables.
     /// </summary>
     IReadOnlyList<RemovedVariable> RemoveState(StateSave state, IStateContainer container);
 
@@ -62,6 +62,7 @@ public class StateRemovalLogic : IStateRemovalLogic
     private readonly IReferenceFinder _referenceFinder;
     private readonly IReferenceFinderProjectProvider _projectProvider;
     private readonly LostVariableRemover _lostVariables;
+    private readonly VariableClearLogic _variableClear = new VariableClearLogic();
 
     public StateRemovalLogic(IReferenceFinder referenceFinder, IReferenceFinderProjectProvider projectProvider)
     {
@@ -177,8 +178,8 @@ public class StateRemovalLogic : IStateRemovalLogic
     }
 
     /// <summary>
-    /// Removes variables in other elements that set the state, so they fall back to their inherited value instead of
-    /// naming a state that no longer exists.
+    /// Clears the values that set the state, so they fall back to their inherited value instead of naming a state that no
+    /// longer exists.
     /// </summary>
     private IReadOnlyList<RemovedVariable> RemoveReferencesToState(StateSave state, IStateContainer container)
     {
@@ -190,9 +191,13 @@ public class StateRemovalLogic : IStateRemovalLogic
         {
             foreach (StateSave referencingState in referencingElement.AllStates)
             {
-                if (referencingState.Variables.Remove(variable))
+                if (referencingState.Variables.Contains(variable))
                 {
-                    removed.Add(new RemovedVariable(referencingElement, referencingState, variable));
+                    VariableSave before = variable.Clone();
+                    _variableClear.ClearVariable(referencingElement, referencingState, variable, isPartOfCategory: false);
+                    removed.Add(referencingState.Variables.Contains(variable)
+                        ? new RemovedVariable(referencingElement, referencingState, before, variable)
+                        : new RemovedVariable(referencingElement, referencingState, variable));
                 }
             }
         }

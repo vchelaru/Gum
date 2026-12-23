@@ -71,6 +71,50 @@ public class ParentChangedBindingTests : BaseTestClass
     }
 
     [Fact]
+    public void BindingContext_ReplacedByAChildsHandlerWhilePushed_ShouldGiveSiblingsOnlyTheFinalContext()
+    {
+        object replacedContext = new object();
+        object finalContext = new object();
+        ContainerRuntime parent = new ContainerRuntime();
+        ContainerRuntime first = new ContainerRuntime();
+        ContainerRuntime second = new ContainerRuntime();
+        parent.AddChild(first);
+        parent.AddChild(second);
+        first.BindingContextChanged += (_, _) =>
+        {
+            if (parent.BindingContext == replacedContext)
+            {
+                parent.BindingContext = finalContext;
+            }
+        };
+        List<object?> contextsOfSecond = new List<object?>();
+        second.BindingContextChanged += (_, _) => contextsOfSecond.Add(second.BindingContext);
+
+        parent.BindingContext = replacedContext;
+
+        first.BindingContext.ShouldBeSameAs(finalContext);
+        second.BindingContext.ShouldBeSameAs(finalContext);
+        contextsOfSecond.ShouldBe(new List<object?> { finalContext });
+    }
+
+    // An instance of a loaded component has it as both Parent and ElementGueContainingThis, and only leaves
+    // the first.
+    [Fact]
+    public void Children_ClearedByTheParentsContextHandler_ShouldNotTakeTheNewContext()
+    {
+        ContainerRuntime parent = new ContainerRuntime { BindingContext = new object() };
+        parent.BindingContextChanged += (_, _) => parent.Children.Clear();
+        ContainerRuntime child = new ContainerRuntime();
+        parent.AddChild(child);
+        child.ElementGueContainingThis = parent;
+
+        parent.BindingContext = new object();
+
+        child.Parent.ShouldBeNull();
+        child.BindingContext.ShouldBeNull();
+    }
+
+    [Fact]
     public void Clone_Parented_ShouldTakeItsNewParentsContext()
     {
         var context = new object();

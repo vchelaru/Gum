@@ -1033,7 +1033,7 @@ public class DisplayPropertiesScenarioTests
     /// as the window hosts it and stacked in a window of their own, driven through their property
     /// grids' editors.
     /// </summary>
-    private sealed class ProjectPropertiesTab : IDisposable
+    internal sealed class ProjectPropertiesTab : IDisposable
     {
         private readonly ProjectTreeHarness _tree;
         private readonly List<ProjectPropertiesPageView> _views;
