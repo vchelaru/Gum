@@ -80,6 +80,8 @@ When reverting a variable after failed validation, you must restore the exact pr
 
 **`[XmlIgnore]` vs serialized:** Runtime-only data (parent references, UI hints, event callbacks) is tagged `[XmlIgnore]` and never written to disk. Only the structural/data properties are serialized.
 
+**Which state a selector means.** Two categories of an element can each have a state of the same name, so never find a selected state by name alone (`AllStates`, `GetStateSaveRecursively(name)`). `ElementSaveExtensionMethods.GetStateSelectedBy(selectorName, stateName)` follows the runtime: the state comes from the category the selector is named after, and an exposed selector selects nothing on the component that exposes it. When several selectors on an instance set one variable, the last in the state's list wins.
+
 **States and categories:** An element has both a flat `States` list (uncategorized) and a `Categories` list of `StateSaveCategory`, each of which has its own `States` list. `AllStates` (on `ElementSave`) enumerates both. The first uncategorized state is conventionally named `"Default"`.
 
 `GumProjectSave.Load` leaves category states' `ParentContainer` null; only the tool's own `ElementSaveExtensionMethods.Initialize` fills it in. Headless callers (`gumcli`, the dependency walker) therefore get an `ArgumentNullException` from `StateSave.GetValueRecursive` on an element-level (undotted) name, since it reaches `VariableSave.IsState`, which requires the container.

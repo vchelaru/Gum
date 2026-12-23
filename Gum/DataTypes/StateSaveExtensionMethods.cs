@@ -154,7 +154,7 @@ public static class StateSaveExtensionMethods
                         // Therefore, we shouldn't do a recrusive call here, at least not initially. We should do non-recursive. If we 
                         // don't find something in the non-recursive, then we should do a recursive call.
 
-                        value = GetSelectedStateSetting(stateSave, sourceObjectName, instanceType, nameInBase, isList: false)?.GetValue(nameInBase);
+                        value = GetValueFromSelectedState(stateSave, sourceObjectName, instanceType, nameInBase);
                         wasFound = value != null;
 
                         // The non-recursive pass already handled "categorized state sets
@@ -171,7 +171,7 @@ public static class StateSaveExtensionMethods
                 // A state with no ParentContainer has no categories to look through.
                 else if (elementContainingState != null)
                 {
-                    value = GetSelectedStateSetting(stateSave, null, elementContainingState, nameInBase, isList: false)?.GetValue(nameInBase);
+                    value = GetValueFromSelectedState(stateSave, null, elementContainingState, nameInBase);
                     wasFound = value != null;
                 }
             }
@@ -277,25 +277,25 @@ public static class StateSaveExtensionMethods
         return null;
     }
 
-    // Of the states that stateSave selects on the instance, or on its own element when instanceName is null, the one
-    // whose value for the variable (or variable list) is shown: selectors apply in list order, so the last that sets it.
-    // A "State" selector names no category and the runtime does not apply it, so it counts only when no other sets it.
-    private static StateSave? GetSelectedStateSetting(StateSave stateSave, string? instanceName, ElementSave type, string nameInType, bool isList)
+    // The variable's value in the states that stateSave selects on the instance, or on its own element when instanceName
+    // is null. Selectors apply in list order, so the last one that sets the variable wins. A "State" selector names no
+    // category and the runtime does not apply it, so it counts only when no other sets the variable.
+    private static object? GetValueFromSelectedState(StateSave stateSave, string? instanceName, ElementSave type, string nameInType)
     {
-        StateSave? withoutCategory = null;
+        object? withoutCategory = null;
         for (int i = stateSave.Variables.Count - 1; i >= 0; i--)
         {
             VariableSave variable = stateSave.Variables[i];
-            StateSave? selected = GetSelectedState(variable, instanceName, type);
-            if (selected == null || (isList ? selected.GetVariableListSave(nameInType) == null : selected.GetValue(nameInType) == null))
+            object? value = GetSelectedState(variable, instanceName, type)?.GetValue(nameInType);
+            if (value == null)
             {
                 continue;
             }
             if (variable.GetRootName() != "State")
             {
-                return selected;
+                return value;
             }
-            withoutCategory = selected;
+            withoutCategory = value;
         }
         return withoutCategory;
     }
@@ -443,9 +443,7 @@ public static class StateSaveExtensionMethods
                     if (instanceType != null)
                     {
                         var nameInBase = VariableSave.GetRootName(variableName);
-                        variableListSave = GetSelectedStateSetting(stateSave, sourceObjectName, instanceType, nameInBase, isList: true)?
-                            .GetVariableListSave(nameInBase);
-                        // Otherwise a selected state leads to the list its element has by default.
+                        // The runtime applies the lines of every selected state; this returns the first one's list.
                         for (int i = 0; i < stateSave.Variables.Count && variableListSave == null; i++)
                         {
                             variableListSave = GetSelectedState(stateSave.Variables[i], sourceObjectName, instanceType)?

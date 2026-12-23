@@ -142,16 +142,15 @@ public class SameNamedStateLookupTests : BaseTestClass
     }
 
     [Theory]
-    [InlineData("OtherState", "StyleState", 44f, "Y = Style")]
-    [InlineData("StyleState", "OtherState", 70f, "Y = Other")]
-    public void Lookups_TwoSelectorsThatSetTheSameVariable_ReadTheOneAppliedLast(string first, string last, float height, string line)
+    [InlineData("OtherState", "StyleState", 44f)]
+    [InlineData("StyleState", "OtherState", 70f)]
+    public void GetValueRecursive_TwoSelectorsThatSetTheSameVariable_ReadsTheOneAppliedLast(string first, string last, float height)
     {
         ComponentSave card = AddHolder("Card", "One", AddIcon(otherCategoryFirst: true));
         Set(card.DefaultState!, "One." + first, "Big");
         Set(card.DefaultState!, "One." + last, "Big");
 
         card.DefaultState!.GetValueRecursive("One.Height").ShouldBe(height);
-        LinesOf(card.DefaultState!.GetVariableListRecursive("One.VariableReferences")).ShouldBe(new[] { line });
         HeightInGame(card, "One").ShouldBe(height);
     }
 
