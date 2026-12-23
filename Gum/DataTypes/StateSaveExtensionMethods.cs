@@ -111,9 +111,10 @@ public static class StateSaveExtensionMethods
 
             // The variable could be "LabelVisible", but the rest of this method expects
             // the name to include '.' and not have the exposed alias:
-            if (variableName.Contains(".") == false && foundVariable?.ExposedAsName != null)
+            bool isExposedName = variableName.Contains(".") == false && foundVariable?.ExposedAsName != null;
+            if (isExposedName)
             {
-                variableName = foundVariable.Name;
+                variableName = foundVariable!.Name;
             }
 
             string nameInBase = variableName;
@@ -138,8 +139,10 @@ public static class StateSaveExtensionMethods
                 VariableSave? applied = null;
                 for (int depth = 0; state != null && applied == null && depth < ElementSaveExtensionMethods.MaxBaseTypeDepth; depth++)
                 {
-                    // A value of stateSave was returned above, so what it can still set is a null, on the entry found first.
-                    bool canSetHere = state != stateSave || (!ignoreOwnValue && foundVariable?.IsAppliedNull() == true);
+                    // A value of stateSave was returned above, so what it can still set is a null, on the entry found first
+                    // or, for an exposed name, on one that does not repeat that name.
+                    bool canSetHere = state != stateSave ||
+                        (!ignoreOwnValue && (isExposedName || foundVariable?.IsAppliedNull() == true));
                     if (canSetHere && state.GetVariableSave(variableName) is { } setHere && setHere.IsAppliedWhenStateApplies(state))
                     {
                         applied = setHere;
@@ -263,18 +266,24 @@ public static class StateSaveExtensionMethods
     {
         string? instanceName = null;
         ElementSave? instanceType = null;
+        string? nameInInstance = null;
         List<VariableSave> variables = state.Variables;
         for (int i = variables.Count - 1; i >= 0; i--)
         {
             VariableSave variable = variables[i];
-            if (!variable.SetsValue || variable.Value is not string stateName || !VariableSaveExtensionMethods.EndsWithState(variable.Name))
+            if (!variable.SetsValue || variable.Value is not string stateName)
             {
                 continue;
             }
 
-            ElementSave type = element;
-            string nameInType = variableName;
-            if (!string.IsNullOrEmpty(variable.SourceObject))
+            T? found;
+            if (string.IsNullOrEmpty(variable.SourceObject))
+            {
+                found = VariableSaveExtensionMethods.EndsWithState(variable.Name)
+                    ? GetFromSelector(element, variable.Name, stateName, GetNameBehindExposed(element, variableName), applying, getOwn)
+                    : null;
+            }
+            else
             {
                 instanceName ??= VariableSave.GetSourceObject(variableName) ?? string.Empty;
                 if (variable.SourceObject != instanceName)
@@ -286,23 +295,44 @@ public static class StateSaveExtensionMethods
                 {
                     continue;
                 }
-                type = instanceType;
-                nameInType = VariableSave.GetRootName(variableName);
+                nameInInstance ??= GetNameBehindExposed(instanceType, VariableSave.GetRootName(variableName));
+                found = GetFromSelector(instanceType, variable.GetRootName(), stateName, nameInInstance, applying, getOwn);
             }
-
-            if (type.GetStateSelectedBy(variable.GetRootName(), stateName) is not { } selected || applying.Contains(selected))
-            {
-                continue;
-            }
-            nameInType = GetNameBehindExposed(type, nameInType);
-            T? found = getOwn(selected, nameInType) ??
-                GetFromSelectors(selected, type, nameInType, applying.With(selected), getOwn);
             if (found != null)
             {
                 return found;
             }
         }
         return null;
+    }
+
+    // What one selector, set on an element of this type, gives the variable. An exposed selector selects a state of the
+    // inner instance it belongs to, which can expose it from an instance of its own.
+    private static T? GetFromSelector<T>(ElementSave type, string selectorName, string stateName, string variableName,
+        in ApplyingStates applying, Func<StateSave, string, T?> getOwn) where T : class
+    {
+        // An exposed selector sets variables of an inner instance only, so other lookups skip the search for one.
+        if (StringFunctions.ContainsNoAlloc(variableName, '.'))
+        {
+            string selectorBehind = GetNameBehindExposed(type, selectorName);
+            if (StringFunctions.ContainsNoAlloc(selectorBehind, '.'))
+            {
+                string? innerName = VariableSave.GetSourceObject(selectorBehind);
+                if (innerName != VariableSave.GetSourceObject(variableName) || GetInstanceType(type, innerName) is not { } innerType)
+                {
+                    return null;
+                }
+                return GetFromSelector(innerType, VariableSave.GetRootName(selectorBehind), stateName,
+                    GetNameBehindExposed(innerType, VariableSave.GetRootName(variableName)), applying, getOwn);
+            }
+        }
+
+        if (type.GetStateSelectedBy(selectorName, stateName) is not { } selected || applying.Contains(selected))
+        {
+            return null;
+        }
+        return getOwn(selected, variableName) ??
+            GetFromSelectors(selected, type, variableName, applying.With(selected), getOwn);
     }
 
     // A state can set an exposed variable without repeating the exposed name.
