@@ -63,7 +63,7 @@ public class PropertyGridManagerTests : BaseTestClass
         }
 
         public void SetCategories(IList<MemberCategory> newCategories) => _model.SetCategories(newCategories);
-        public void SetMultipleCategoryLists(List<List<MemberCategory>> lists) => _model.SetMultipleCategoryLists(lists);
+        public IReadOnlyList<string> SetMultipleCategoryLists(List<List<MemberCategory>> lists) => _model.SetMultipleCategoryLists(lists);
         public void ApplyMemberFilter(Func<InstanceMember, bool>? isMatch) => _model.ApplyMemberFilter(isMatch);
         public InstanceMember? GetInstanceMember(string memberName) => _model.GetInstanceMember(memberName);
         public void InsertSpacesInCamelCaseMemberNames() => _model.InsertSpacesInCamelCaseMemberNames();

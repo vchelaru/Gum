@@ -7,64 +7,35 @@ using Gum.ToolStates;
 
 namespace Gum.PropertyGridHelpers.Converters
 {
-    public class AvailableStatesConverter : TypeConverter
+    /// <summary>Lists the states of a category, or the uncategorized states when it has no category name.</summary>
+    public class AvailableStatesConverter : TypeConverter, IPerRowTypeConverter
     {
         private readonly ISelectedState _selectedState;
-        
-        InstanceSave? mOverridingInstanceSave;
-        ElementSave? mOverridingElementSave;
+        private readonly ElementSave? _rowElement;
+        private readonly InstanceSave? _rowInstance;
 
-        bool mUsesOverrides;
+        /// <summary>The category whose states are listed; null for the uncategorized states.</summary>
+        public string? CategoryName { get; }
 
-        public string? CategoryName { get; private set; }
-
-        public InstanceSave? InstanceSave 
-        { 
-            get
-            {
-                if (mUsesOverrides)
-                {
-                    return mOverridingInstanceSave;
-
-                }
-                else
-                {
-                    return _selectedState.SelectedInstance;
-                }
-            }
-            set
-            {
-                mOverridingInstanceSave = value;
-                mUsesOverrides = true;
-            }
-        }
-        public ElementSave? ElementSave 
-        { 
-            get
-            {
-                if (mUsesOverrides)
-                {
-                    return mOverridingElementSave;
-                }
-                else
-                {
-                    return _selectedState.SelectedElement;
-
-                }
-            }
-            set
-            {
-                mOverridingElementSave = value;
-                mUsesOverrides = true;
-            }
-        }
-
+        /// <summary>Creates a converter that every row of a variable shares; it lists the states of what is selected.</summary>
         public AvailableStatesConverter(string? category, ISelectedState selectedState)
         {
             CategoryName = category;
             _selectedState = selectedState;
         }
 
+        /// <summary>Creates a converter that lists the states of <paramref name="rowInstance"/>'s type, or of <paramref name="rowElement"/> itself.</summary>
+        public AvailableStatesConverter(string? category, ISelectedState selectedState, ElementSave? rowElement, InstanceSave? rowInstance = null)
+            : this(category, selectedState)
+        {
+            _rowElement = rowElement;
+            _rowInstance = rowInstance;
+        }
+
+        /// <inheritdoc/>
+        // One made for the element that declares the category already lists the right states.
+        public TypeConverter ForRow(ElementSave element, InstanceSave? instance) =>
+            _rowElement != null ? this : new AvailableStatesConverter(CategoryName, _selectedState, element, instance);
 
         public override bool GetStandardValuesSupported(ITypeDescriptorContext? context)
         {
@@ -78,15 +49,10 @@ namespace Gum.PropertyGridHelpers.Converters
 
         public override TypeConverter.StandardValuesCollection GetStandardValues(ITypeDescriptorContext? context)
         {
-            List<string> availableStates = new List<string>();
-            if (InstanceSave != null)
-            {
-                availableStates = GetAvailableStates(InstanceSave, CategoryName);
-            }
-            else
-            {
-                availableStates = GetAvailableStates(ElementSave, CategoryName);
-            }
+            InstanceSave? instance = _rowElement == null ? _selectedState.SelectedInstance : _rowInstance;
+            List<string> availableStates = instance != null
+                ? GetAvailableStates(instance, CategoryName)
+                : GetAvailableStates(_rowElement ?? _selectedState.SelectedElement, CategoryName);
 
             return new StandardValuesCollection(availableStates);
         }
