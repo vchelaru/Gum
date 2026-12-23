@@ -168,6 +168,27 @@ internal sealed class ValueReaders
             (changedInBase.Contains(read) && owner.DefaultState?.GetValue(read) == null) ||
             (FindReadInstance(owner, read) is { } instance && IsReachedType(instance.BaseType)));
 
+    /// <summary>The elements of <see cref="InOrder"/> that hold an instance of the changed element at any depth.</summary>
+    public IReadOnlyCollection<ElementSave> GetHolders()
+    {
+        // The changed element and what inherits from it, whose instances make an element a holder.
+        HashSet<ElementSave> types = new HashSet<ElementSave> { _changed };
+        List<ElementSave> holders = new List<ElementSave>();
+        foreach (ElementSave element in InOrder)
+        {
+            bool isHolder = element.Instances.Any(instance => FindType(instance.BaseType) is { } type && types.Contains(type));
+            if (isHolder)
+            {
+                holders.Add(element);
+            }
+            if (isHolder || (GetBase(element) is { } baseElement && types.Contains(baseElement)))
+            {
+                types.Add(element);
+            }
+        }
+        return holders;
+    }
+
     /// <summary>The element <paramref name="owner"/> inherits from, or null.</summary>
     public ElementSave? GetBase(ElementSave owner) => FindType(owner.BaseType);
 

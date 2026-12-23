@@ -53,7 +53,7 @@ A value to save is worked out inside `IWireframeObjectManager.LayoutWithoutSnapp
 
 The base class `HandlePush` automatically checks `Context.IsSelectionLocked()` and returns `false` if locked. Handlers that **override** `HandlePush` must replicate or explicitly call this check.
 
-A selected instance inside a selected parent moves with that parent, so a move must not write its X or Y. `ElementCommands.ShouldSkipDraggingMovementOn` answers this per axis, at any depth; a locked parent carries nothing. Every step of a move that writes a position (nudge, grid snap, rounding on release) asks it. A resize does not.
+A selected instance inside a selected parent moves with that parent, so a move must not write its X or Y. `ElementCommands.ShouldSkipDraggingMovementOn` answers this per axis, at any depth; a locked parent carries nothing. Every step of a move that writes a position (nudge, grid snap, rounding on release) asks it. A resize does not: `ResizeInputHandler.ApplyCarriedResize` gives such an instance its own share of the drag after its parents have changed, then puts its edge opposite the handle back where it was on the canvas at the push.
 
 ## Rectangle Selector (Marquee Selection)
 

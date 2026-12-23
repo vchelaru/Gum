@@ -47,6 +47,7 @@
 		<Compile Include="..\..\MonoGameGum.Tests\SweepScale.cs" Link="SweepScale.cs" />
 		<Compile Include="..\Shared\FontContainerTestWriter.cs" Link="Shared\FontContainerTestWriter.cs" />
 		<Compile Include="..\Shared\ShimRetention.cs" Link="Shared\ShimRetention.cs" />
+		<Compile Include="..\..\MonoGameGum.Tests\Runtimes\ReappliedAnimationChainFileTests.cs" Link="Runtimes\Linked\ReappliedAnimationChainFileTests.cs" />
 		<Compile Include="..\Shared\TypedSetterSweep.cs" Link="Shared\TypedSetterSweep.cs" />
 		<Compile Include="..\Shared\StandardDefaultDeltaEquivalence.cs" Link="Shared\StandardDefaultDeltaEquivalence.cs" />
 		<Compile Include="..\Shared\FileManagerState.cs" Link="Shared\FileManagerState.cs" />
