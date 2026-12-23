@@ -192,19 +192,6 @@ public class FormsTemplateInstanceVariablesScenarioTests
         grid.ShownMemberNames().ShouldNotContain("ControlInstance.IsRenderTarget");
     }
 
-    /// <summary>
-    /// The enum fix-up the tool wires at startup, which promotes a saved int back to the enum on
-    /// load. The test app does not run the startup sequence.
-    /// </summary>
-    private sealed class EnumFixups : IDisposable
-    {
-        private readonly Func<VariableSave, bool>? _original = VariableSaveExtensionMethods.CustomFixEnumerations;
-
-        public EnumFixups() => GumStartupSequence.WireEnumFixups();
-
-        public void Dispose() => VariableSaveExtensionMethods.CustomFixEnumerations = _original;
-    }
-
     /// <summary>Loads the Standard template into the harness's project and adds an instance of <paramref name="type"/> to a new screen.</summary>
     internal static InstanceSave AddStandardInstance(VariableGridHarness grid, string instanceName, string type)
     {
@@ -225,17 +212,7 @@ public class FormsTemplateInstanceVariablesScenarioTests
         CopyDirectory(Path.Combine(templates, "FormsBehaviors"), Path.Combine(target, "FormsBehaviors"));
 
         string projectFile = Path.Combine(target, "FormsTemplate", "GumProject.gumx");
-        IProjectManager projectManager = TestAppBuilder.Services.GetRequiredService<IProjectManager>();
-        Task load = projectManager.LoadProjectAsync(new FilePath(projectFile));
-        // [AvaloniaFact] tests stay synchronous; the load posts work to the UI thread it waits on.
-        while (!load.IsCompleted)
-        {
-            Thread.Sleep(10);
-            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-        }
-        load.GetAwaiter().GetResult();
-        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-        fixture.FollowProjectFile(projectFile);
+        fixture.OpenProject(projectFile);
     }
 
     private static void CopyDirectory(string source, string target)
