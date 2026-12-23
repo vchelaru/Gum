@@ -123,6 +123,92 @@ public class EditSiblingPlaceTests : BaseTestClass, IClassFixture<PreparedProjec
         GetShown(projectPath, "BigPage").ShouldBe(bigBefore);
     }
 
+    // The component's index selects I3 in Page. BigPage and HugePage inherit that but keep the index 0.
+    [Fact]
+    public void Edit_IndexOfTheTabControlComponent_KeepsTheTabOfAnInheritingElementWithItsOwnIndex()
+    {
+        string projectPath = CreateTabs(hasCategory: false);
+        EditSucceeds(projectPath, """
+            { "op": "addComponent", "name": "Tabs", "baseType": "Controls/TabControl" },
+            { "op": "setBaseType", "element": "Page", "instance": "TA", "baseType": "Tabs" },
+            { "op": "clearVariable", "element": "Page", "name": "TA.SelectedIndex" },
+            { "op": "addComponent", "name": "BigPage", "baseType": "Page" },
+            { "op": "setVariable", "element": "BigPage", "name": "TA.SelectedIndex", "value": 0 },
+            { "op": "addComponent", "name": "HugePage", "baseType": "BigPage" }
+            """);
+        EditSucceeds(projectPath, """{ "op": "addInstance", "element": "Page", "name": "I3", "type": "Controls/TabItem", "parent": "TA" }""");
+        GetShown(projectPath, "Page").ShouldBe(new[] { "I0", "J1" });
+
+        EditSucceeds(projectPath, """{ "op": "setVariable", "element": "Tabs", "name": "SelectedIndex", "value": 3 }""");
+
+        GetShown(projectPath, "Page").ShouldBe(new[] { "I3", "J1" });
+        GetShown(projectPath, "BigPage").ShouldBe(new[] { "I0", "J1" });
+        GetShown(projectPath, "HugePage").ShouldBe(new[] { "I0", "J1" });
+    }
+
+    // Card's index 1 has no tab until N1 is added, so BigCard inherits N0 as selected and stores nothing for it.
+    [Fact]
+    public void Edit_AddInstanceThatGivesTheBaseIndexATab_KeepsTheTabOfAnInheritingElementWithItsOwnIndex()
+    {
+        string projectPath = CreateTabs(hasCategory: false);
+        EditSucceeds(projectPath, """
+            { "op": "addComponent", "name": "Card" },
+            { "op": "addInstance", "element": "Card", "name": "TA", "type": "Controls/TabControl" },
+            { "op": "setVariable", "element": "Card", "name": "TA.SelectedIndex", "value": 1 },
+            { "op": "addComponent", "name": "BigCard", "baseType": "Card" },
+            { "op": "setVariable", "element": "BigCard", "name": "TA.SelectedIndex", "value": 0 },
+            { "op": "addComponent", "name": "HugeCard", "baseType": "BigCard" }
+            """);
+        EditSucceeds(projectPath, """{ "op": "addInstance", "element": "Card", "name": "N0", "type": "Controls/TabItem", "parent": "TA" }""");
+        GetShown(projectPath, "Card").ShouldBe(new[] { "N0" });
+
+        EditSucceeds(projectPath, """{ "op": "addInstance", "element": "Card", "name": "N1", "type": "Controls/TabItem", "parent": "TA" }""");
+
+        GetShown(projectPath, "Card").ShouldBe(new[] { "N1" });
+        GetShown(projectPath, "BigCard").ShouldBe(new[] { "N0" });
+        GetShown(projectPath, "HugeCard").ShouldBe(new[] { "N0" });
+    }
+
+    // Page's TA selects index 1. A tab in the component comes before Page's own, so I0 is then the second one.
+    [Fact]
+    public void Edit_TabInTheTabControlComponent_SelectsTheTabNowAtTheIndexInTheElementsThatUseIt()
+    {
+        string projectPath = CreateTabs(hasCategory: false);
+        EditSucceeds(projectPath, """
+            { "op": "addComponent", "name": "Tabs", "baseType": "Controls/TabControl" },
+            { "op": "setBaseType", "element": "Page", "instance": "TA", "baseType": "Tabs" },
+            """ + CreateInheritingPages);
+
+        EditSucceeds(projectPath, """{ "op": "addInstance", "element": "Tabs", "name": "In0", "type": "Controls/TabItem", "parent": "InnerPanelInstance" }""");
+        GetShown(projectPath, "Page").ShouldBe(new[] { "I0", "J1" });
+        GetShown(projectPath, "BigPage").ShouldBe(new[] { "I1", "J1" });
+        // In0 itself is the selected one.
+        GetShown(projectPath, "HugePage").ShouldBe(new[] { "J1" });
+
+        EditSucceeds(projectPath, """{ "op": "removeInstance", "element": "Tabs", "name": "In0" }""");
+        GetShown(projectPath, "Page").ShouldBe(new[] { "I1", "J1" });
+        GetShown(projectPath, "BigPage").ShouldBe(new[] { "I2", "J1" });
+        GetShown(projectPath, "HugePage").ShouldBe(new[] { "I0", "J1" });
+    }
+
+    [Fact]
+    public void Edit_BaseTypeOfTheTabControlComponent_SelectsTheTabOfTheNewBaseInTheElementsThatUseIt()
+    {
+        string projectPath = CreateTabs(hasCategory: false);
+        EditSucceeds(projectPath, """
+            { "op": "addComponent", "name": "SecondTabs", "baseType": "Controls/TabControl" },
+            { "op": "setVariable", "element": "SecondTabs", "name": "SelectedIndex", "value": 2 },
+            { "op": "addComponent", "name": "Tabs", "baseType": "Controls/TabControl" },
+            { "op": "setBaseType", "element": "Page", "instance": "TA", "baseType": "Tabs" },
+            { "op": "clearVariable", "element": "Page", "name": "TA.SelectedIndex" }
+            """);
+        GetShown(projectPath, "Page").ShouldBe(new[] { "I0", "J1" });
+
+        EditSucceeds(projectPath, """{ "op": "setBaseType", "element": "Tabs", "baseType": "SecondTabs" }""");
+
+        GetShown(projectPath, "Page").ShouldBe(new[] { "I2", "J1" });
+    }
+
     [Fact]
     public void Edit_AddInstanceAtAnIndexThatHadNoTab_SelectsOnlyTheNewTab()
     {

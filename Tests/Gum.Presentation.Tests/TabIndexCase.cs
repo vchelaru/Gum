@@ -38,6 +38,9 @@ public sealed record TabIndexCase(string Selected, int? Base = null, int? Derive
         new("In0", Base: 3, TabsInComponent: 1),
         new("T2", Base: 2, TabsInDerived: 1),
         new("T1", Base: 1, Derived: 3, TabsInDerived: 1),
+        // Base's 2 had no tab when Base was built, though Derived adds one.
+        new("T0", Base: 2, Derived: 9, TabsInDerived: 1),
+        new("T1", Base: 2, Derived: 9, Component: 1, TabsInDerived: 1),
     };
 
     public static IEnumerable<object[]> Indexes() => Enumerable.Range(0, All.Length).Select(index => new object[] { index });

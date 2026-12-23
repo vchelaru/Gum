@@ -419,6 +419,57 @@ public class InheritedTabSelectionScenarioTests
         tree.SnapshotFiles().ShouldMatch(changed, "redo should bring back every file");
     }
 
+    // A tab in the component is counted before Card's own, and a new base brings its own index.
+    [AvaloniaTheory]
+    [InlineData(false, new[] { "A", "B", "", "A" })]
+    [InlineData(true, new[] { "C", "C", "A", "C" })]
+    public void ChangingTheTabsOrTheBaseOfTheTabControlComponent_UpdatesTheComponentsThatUseIt_AsOneStep(bool changesBase, string[] expected)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Cards cards = Build(tree, hasParts: true);
+        ComponentSave tabControl = tree.Project.Project.Components.Single(item => item.Name == "TabControl");
+        ComponentSave inner = AddDerived(tree, "InnerTabs", "TabControl");
+        ComponentSave second = AddDerived(tree, "SecondTabs", "TabControl");
+        second.DefaultState!.SetValue("SelectedIndex", 2, "int");
+        InstanceSave? added = null;
+        tree.Click(tree.NodeFor(cards.Card.GetInstance("Tabs")!));
+        tree.Grid.PickComboItem("BaseType", "InnerTabs");
+        if (changesBase)
+        {
+            SelectTab(tree, cards.Card, "9");
+            tree.Click(tree.NodeFor(inner));
+        }
+        else
+        {
+            added = tree.Project.AddInstance(inner, "In0", "TabItem");
+            tree.TreeManager.RefreshUi();
+            tree.Click(tree.NodeFor(added));
+        }
+        tree.SaveAll();
+        ProjectFileSnapshot start = tree.SnapshotFiles();
+        int step = tree.UndoManager.History.UndoIndex;
+
+        if (changesBase)
+        {
+            tree.Grid.PickComboItem("BaseType", "SecondTabs");
+        }
+        else
+        {
+            tree.Grid.PickComboItem("Parent", "InnerPanelInstance");
+        }
+        tree.ThrowIfCrashed();
+
+        Shown(cards).ShouldBe(expected);
+        tree.UndoManager.History.UndoIndex.ShouldBe(step + 1);
+        ProjectFileSnapshot changed = tree.SnapshotFiles();
+        tree.SaveAll();
+        tree.SnapshotFiles().ShouldMatch(changed, "every change was saved");
+        tree.Undo();
+        tree.SnapshotFiles().ShouldMatch(start, "undo should restore every file");
+        tree.Redo();
+        tree.SnapshotFiles().ShouldMatch(changed, "redo should bring back every file");
+    }
+
     // Undoing Card's edit derives its tabs again, so it restores the file only when the component's edit had updated them.
     [AvaloniaFact]
     public void UndoOfAnIndexEditAfterTheTabControlComponentChanged_RestoresTheFile()

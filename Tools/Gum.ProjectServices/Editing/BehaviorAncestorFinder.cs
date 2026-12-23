@@ -38,13 +38,27 @@ internal sealed class BehaviorAncestorFinder
     /// <paramref name="right"/> with the tab control's <c>SelectedIndex</c> replaced by the index a game shows when the
     /// stored one has no tab (<see cref="StoredTabIndex"/>).
     /// </summary>
+    /// <param name="right">The right side of the line.</param>
+    /// <param name="instance">The instance the line is on.</param>
+    /// <param name="stateSave">The state the line reads.</param>
+    /// <param name="found">Keeps the result per tab control for the other lines of one pass; null to keep none.</param>
     /// <returns>Null when the line reads no such index.</returns>
-    public string? ReplaceTabIndexWithoutTab(string right, InstanceSave instance, StateSave stateSave)
+    public string? ReplaceTabIndexWithoutTab(string right, InstanceSave instance, StateSave stateSave, Dictionary<string, int?>? found = null)
     {
         if (!TabControlIndex.Matches(right).Cast<Match>().Any(match => !match.Groups[1].Success) ||
             (instance.ParentContainer ?? stateSave.ParentContainer) is not { } container ||
-            FindAncestorWithBehavior(instance, stateSave, StandardFormsBehaviorNames.TabControlBehaviorName) is not { } tabControl ||
-            StoredTabIndex.FindReplacement(InstancePlaces.GetChainBaseFirst(container), tabControl.Instance.Name, stateSave) is not { } index)
+            FindAncestorWithBehavior(instance, stateSave, StandardFormsBehaviorNames.TabControlBehaviorName) is not { } tabControl)
+        {
+            return null;
+        }
+        string name = tabControl.Instance.Name;
+        int? shown = null;
+        if (found?.TryGetValue(name, out shown) != true)
+        {
+            shown = StoredTabIndex.FindReplacement(InstancePlaces.GetChainBaseFirst(container), name, stateSave);
+            found?.Add(name, shown);
+        }
+        if (shown is not { } index)
         {
             return null;
         }

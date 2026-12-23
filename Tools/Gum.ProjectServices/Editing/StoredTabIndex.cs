@@ -4,6 +4,7 @@ using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.ProjectServices;
 using GumRuntime;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -37,25 +38,26 @@ internal static class StoredTabIndex
             return null;
         }
 
-        int tabCount = -1;
-        bool isStored = true;
-        foreach (object? value in GetValuesNearestFirst(chainBaseFirst, tabControlName, component, stateOnTop))
+        (int Step, object? Value) used = FindUsed(chainBaseFirst, tabControlName, component, stateOnTop);
+        // Step 0 is the stored value itself.
+        return used.Step == 0 || used.Value is not int index ? null : index;
+    }
+
+    // The first value a game does not ignore and how many it ignored before that, -1 when it ignores all.
+    private static (int Step, object? Value) FindUsed(List<ElementSave> chainBaseFirst, string tabControlName, ElementSave component,
+        StateSave? stateOnTop)
+    {
+        int step = 0;
+        foreach ((object? value, List<ElementSave> builtWith) in GetValuesNearestFirst(chainBaseFirst, tabControlName, component, stateOnTop))
         {
-            if (value is not int index)
+            if (value is not int index || index == NoSelection ||
+                (index >= 0 && index < CountTabs(builtWith, tabControlName, component, stateOnTop)))
             {
-                return null;
+                return (step, value);
             }
-            if (index != NoSelection && tabCount < 0)
-            {
-                tabCount = CountTabs(chainBaseFirst, tabControlName, component, stateOnTop);
-            }
-            if (IsUsed(index, tabCount))
-            {
-                return isStored ? null : index;
-            }
-            isStored = false;
+            step++;
         }
-        return isStored ? null : NoSelection;
+        return (step, NoSelection);
     }
 
     /// <summary>
@@ -64,20 +66,26 @@ internal static class StoredTabIndex
     /// </summary>
     internal static bool IsFromComponent(List<ElementSave> chainBaseFirst, string instanceName, string variable)
     {
-        List<object> stored = chainBaseFirst.Select(element => element.DefaultState?.GetValue($"{instanceName}.{variable}")).OfType<object>().ToList();
-        if (stored.Count == 0)
-        {
-            return true;
-        }
-        if (variable != VariableName || FindInstance(chainBaseFirst, instanceName) is not { } instance || GetElementWithBehavior(instance) is not { } component)
-        {
-            return false;
-        }
-        int tabCount = CountTabs(chainBaseFirst, instanceName, component, stateOnTop: null);
-        return stored.All(value => value is int index && !IsUsed(index, tabCount));
+        int storedCount = chainBaseFirst.Count(element => element.DefaultState?.GetValue($"{instanceName}.{variable}") != null);
+        return storedCount == 0 ||
+            (variable == VariableName && FindInstance(chainBaseFirst, instanceName) is { } instance && GetElementWithBehavior(instance) is { } component &&
+                FindUsed(chainBaseFirst, instanceName, component, stateOnTop: null).Step >= storedCount);
     }
 
-    private static bool IsUsed(int index, int tabCount) => index == NoSelection || (index >= 0 && index < tabCount);
+    /// <summary>
+    /// What a tab control's component gives every instance of it: how many children its strip starts with, which shifts
+    /// the tabs parented to the instance, and the <c>SelectedIndex</c> it stores. Null for another component.
+    /// </summary>
+    internal static (int StripCount, object? Index)? GetComponentValues(ElementSave component, Func<ElementSave, ElementSave?> shownAs)
+    {
+        if (!HasBehavior(component, StandardFormsBehaviorNames.TabControlBehaviorName))
+        {
+            return null;
+        }
+        List<ElementSave> chain = InstancePlaces.GetChainBaseFirst(component, shownAs);
+        return (InstancePlaces.Get(chain).Values.Count(place => place.Parent == TabStripName),
+            chain.AsEnumerable().Reverse().Select(element => element.DefaultState?.GetValue(VariableName)).FirstOrDefault(value => value != null));
+    }
 
     /// <summary>The nearest tab control around <paramref name="instanceName"/>, or null.</summary>
     /// <param name="chainBaseFirst">The element and what it inherits from.</param>
@@ -88,24 +96,31 @@ internal static class StoredTabIndex
         GetAncestors(places, instanceName).Select(ancestor => ancestor.Name).FirstOrDefault(name =>
             FindInstance(chainBaseFirst, name) is { } instance && GetElementWithBehavior(instance) != null);
 
-    // The index each step of a build applies, the last one first. A component and its bases give one value, not one each.
-    private static IEnumerable<object?> GetValuesNearestFirst(List<ElementSave> chainBaseFirst, string tabControlName,
-        ElementSave component, StateSave? stateOnTop)
+    // The index each step of a build applies, the last one first, with the elements whose tabs exist by then: a base is
+    // built before an element that inherits from it adds its own. A component and its bases give one value, not one each.
+    private static IEnumerable<(object? Value, List<ElementSave> BuiltWith)> GetValuesNearestFirst(List<ElementSave> chainBaseFirst,
+        string tabControlName, ElementSave component, StateSave? stateOnTop)
     {
         string name = $"{tabControlName}.{VariableName}";
-        IEnumerable<StateSave?> states = chainBaseFirst.AsEnumerable().Reverse().Select(element => element.DefaultState).Prepend(stateOnTop);
-        foreach (StateSave? state in states)
+        bool isNearest = true;
+        if (stateOnTop?.GetValue(name) is { } valueOnTop)
         {
-            if (state?.GetValue(name) is { } value)
+            isNearest = false;
+            yield return (valueOnTop, chainBaseFirst);
+        }
+        for (int i = chainBaseFirst.Count - 1; i >= 0; i--)
+        {
+            if (chainBaseFirst[i].DefaultState is { } state && state != stateOnTop && state.GetValue(name) is { } value)
             {
-                yield return value;
+                yield return (value, isNearest ? chainBaseFirst : chainBaseFirst.Take(i + 1).ToList());
+                isNearest = false;
             }
         }
 
-        yield return ObjectFinder.Self.GetBaseElements(component).Prepend(component)
+        yield return (ObjectFinder.Self.GetBaseElements(component).Prepend(component)
             .Select(element => element.DefaultState?.GetValue(VariableName))
             .FirstOrDefault(value => value != null)
-            ?? FormsBehaviorChain.FindFormsPropertyDeclaration(component, VariableName)?.Value;
+            ?? FormsBehaviorChain.FindFormsPropertyDeclaration(component, VariableName)?.Value, chainBaseFirst);
     }
 
     private static int CountTabs(List<ElementSave> chainBaseFirst, string tabControlName, ElementSave component, StateSave? stateOnTop)
@@ -155,8 +170,8 @@ internal static class StoredTabIndex
 
     private static ElementSave? GetElementWithBehavior(InstanceSave instance,
         string behaviorName = StandardFormsBehaviorNames.TabControlBehaviorName) =>
-        ObjectFinder.Self.GetElementSave(instance.BaseType) is { } element &&
-        FormsBehaviorChain.GetBehaviors(element).Any(behavior => behavior.Name == behaviorName)
-            ? element
-            : null;
+        ObjectFinder.Self.GetElementSave(instance.BaseType) is { } element && HasBehavior(element, behaviorName) ? element : null;
+
+    private static bool HasBehavior(ElementSave element, string behaviorName) =>
+        FormsBehaviorChain.GetBehaviors(element).Any(behavior => behavior.Name == behaviorName);
 }

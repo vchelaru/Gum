@@ -74,11 +74,14 @@ public static class SiblingDependentReferences
     /// <param name="beforeEdit">An element as it was before the edit, or null when it was not changed by it.</param>
     /// <param name="cascade">Re-applies what reads the changed values.</param>
     /// <param name="liveRootFor">An element's displayed tree, or null when nothing is displayed.</param>
+    /// <param name="beforeUsersChange">Gets the elements with an instance of <paramref name="element"/> before their tabs
+    /// change with its strip, for a caller that records undo.</param>
     /// <param name="onlyMovedInstances">Whether <paramref name="element"/> too derives only the instances whose place changed,
     /// so a value written past its line on another instance is kept. It needs a <paramref name="beforeEdit"/> of the element.</param>
     /// <returns>The elements whose values changed, which the caller saves.</returns>
     public static IReadOnlyCollection<ElementSave> ApplyWithInheritingElements(ElementSave element, Func<ElementSave, ElementSave?> beforeEdit,
-        IVariableReferenceCascade cascade, Func<ElementSave, GraphicalUiElement?> liveRootFor, bool onlyMovedInstances = false)
+        IVariableReferenceCascade cascade, Func<ElementSave, GraphicalUiElement?> liveRootFor, Action<IReadOnlyCollection<ElementSave>>? beforeUsersChange = null,
+        bool onlyMovedInstances = false)
     {
         HashSet<ElementSave> changedElements = new HashSet<ElementSave>();
         HashSet<string> changedNames = new HashSet<string>();
@@ -86,12 +89,26 @@ public static class SiblingDependentReferences
         {
             ApplyToMoved(target, target != element, onlyMovedInstances || target != element, beforeEdit, cascade, liveRootFor, changedNames, changedElements);
         }
+
+        if (ChangesInstancesOf(element, beforeEdit))
+        {
+            HashSet<ElementSave> components = GetInheritingElements(element).Prepend(element).ToHashSet();
+            List<ElementSave> users = GetElementsWithInstanceOf(components);
+            beforeUsersChange?.Invoke(users);
+            ApplyToInstancesInside(users, (_, _, component) => components.Contains(component), cascade, liveRootFor, changedElements);
+        }
         return changedElements;
     }
 
+    // Whether the edit of a tab control's component changes the place or the selection of the tabs of its instances.
+    private static bool ChangesInstancesOf(ElementSave element, Func<ElementSave, ElementSave?> beforeEdit) =>
+        beforeEdit(element) != null &&
+        !Equals(StoredTabIndex.GetComponentValues(element, beforeEdit), StoredTabIndex.GetComponentValues(element, _ => null));
+
     /// <summary>Whether <see cref="ApplyWithInheritingElements"/> has anything to do for <paramref name="element"/>.</summary>
     public static bool AnyWithInheritingElements(ElementSave element, Func<ElementSave, ElementSave?> beforeEdit) =>
-        GetInheritingElements(element).Prepend(element).Any(target => Any(target) || (beforeEdit(target) is { } before && Any(before)));
+        GetInheritingElements(element).Prepend(element).Any(target => Any(target) || (beforeEdit(target) is { } before && Any(before))) ||
+        ChangesInstancesOf(element, beforeEdit);
 
     private static IEnumerable<ElementSave> GetInheritingElements(ElementSave element) =>
         ObjectFinder.Self.GumProjectSave == null
@@ -121,6 +138,11 @@ public static class SiblingDependentReferences
             .Where(place => !placesBefore.TryGetValue(place.Key, out (string Parent, int Index, int? ShownTab) old) || old != place.Value
                 || (before?.GetInstance(place.Key) is { } instanceBefore && instanceBefore.BaseType != target.GetInstance(place.Key)?.BaseType))
             .Select(place => place.Key).ToHashSet();
+        if (isInheriting)
+        {
+            // One that stayed in place but inherits a value a base just derived for its own index.
+            moved.UnionWith(GetInstanceNames(changedNames.Where(name => !IsStored(defaultState, name))).Where(placesNow.ContainsKey));
+        }
         List<InstanceSave> removed = before?.Instances.Where(instance => target.GetInstance(instance.Name) == null).ToList()
             ?? new List<InstanceSave>();
 
@@ -228,7 +250,7 @@ public static class SiblingDependentReferences
 
             // A SelectedIndex stored here that has no tab leaves the base's in effect.
             HashSet<string> reached = changedInBase
-                .Where(name => defaultState.Variables.All(variable => variable.Name != name || variable.Value == null)
+                .Where(name => !IsStored(defaultState, name)
                     || (VariableSave.GetRootName(name) == StoredTabIndex.VariableName && VariableSave.GetSourceObject(name) is { } tabControl
                         && StoredTabIndex.FindReplacement(InstancePlaces.GetChainBaseFirst(target), tabControl) != null))
                 .ToHashSet();
@@ -246,42 +268,63 @@ public static class SiblingDependentReferences
             }
         }
 
-        foreach (ElementSave user in users)
-        {
-            ApplyToInstancesInside(user, changedIn, namesReadFromInside, cascade, liveRootFor, changedElements);
-        }
+        ApplyToInstancesInside(users, (chain, instance, component) => changedIn.TryGetValue(component, out HashSet<string>? changed) &&
+            namesReadFromInside.Any(name => changed.Contains(name) && StoredTabIndex.IsFromComponent(chain, instance.Name, name)),
+            cascade, liveRootFor, changedElements);
         return changedElements;
     }
 
-    // Derives what is inside each instance in user that takes one of names from a component it changed in.
-    private static void ApplyToInstancesInside(ElementSave user, Dictionary<ElementSave, HashSet<string>> changedIn, List<string> names,
+    // Derives what is inside each instance in users that isReached accepts (it gets the user's chain, the instance and its
+    // component). Users come bases first: where a base wrote a value that a user inherits, the user derives it again,
+    // since an index the user sets itself can give another one.
+    private static void ApplyToInstancesInside(List<ElementSave> users, Func<List<ElementSave>, InstanceSave, ElementSave, bool> isReached,
         IVariableReferenceCascade cascade, Func<ElementSave, GraphicalUiElement?> liveRootFor, HashSet<ElementSave> changedElements)
     {
-        if (user.DefaultState is not { } defaultState || FollowsBase(user))
+        Dictionary<ElementSave, HashSet<string>> writtenIn = new Dictionary<ElementSave, HashSet<string>>();
+        foreach (ElementSave user in users)
         {
-            return;
-        }
+            if (user.DefaultState is not { } defaultState)
+            {
+                continue;
+            }
 
-        List<ElementSave> chain = InstancePlaces.GetChainBaseFirst(user);
-        HashSet<string> reached = user.Instances
-            .Where(instance => ObjectFinder.Self.GetElementSave(instance.BaseType) is { } component &&
-                changedIn.TryGetValue(component, out HashSet<string>? changed) &&
-                names.Any(name => changed.Contains(name) && StoredTabIndex.IsFromComponent(chain, instance.Name, name)))
-            .Select(instance => instance.Name).ToHashSet();
-        if (reached.Count == 0)
-        {
-            return;
-        }
+            HashSet<string> written = ObjectFinder.Self.GetElementSave(user.BaseType) is { } directBase && writtenIn.TryGetValue(directBase, out HashSet<string>? inBase)
+                ? inBase.Where(name => !IsStored(defaultState, name)).ToHashSet()
+                : new HashSet<string>();
+            writtenIn[user] = written;
+            if (FollowsBase(user))
+            {
+                continue;
+            }
 
-        Dictionary<string, object?> valuesBefore = VariableReferenceCascade.SnapshotValues(defaultState);
-        bool isInheriting = chain.Any(element => element != user && reached.Any(name => element.GetInstance(name) != null));
-        BehaviorToolOnlyReferencesApplier.ApplyToInstancesWithLineMatching(user, defaultState, PlaceInBehaviorLine,
-            instance => BehaviorToolOnlyReferencesApplier.IsOrIsInside(instance.Name, reached, defaultState), skipsInherited: isInheriting);
-        if (ReactToWrittenValues(user, defaultState, valuesBefore, cascade, liveRootFor, changedElements).Count > 0)
-        {
-            changedElements.Add(user);
+            List<ElementSave> chain = InstancePlaces.GetChainBaseFirst(user);
+            HashSet<string> reached = user.Instances
+                .Where(instance => ObjectFinder.Self.GetElementSave(instance.BaseType) is { } component && isReached(chain, instance, component))
+                .Select(instance => instance.Name).ToHashSet();
+            HashSet<string> inherited = GetInstanceNames(written);
+            if (reached.Count == 0 && inherited.Count == 0)
+            {
+                continue;
+            }
+
+            Dictionary<string, object?> valuesBefore = VariableReferenceCascade.SnapshotValues(defaultState);
+            bool isInheriting = inherited.Count > 0 || chain.Any(element => element != user && reached.Any(name => element.GetInstance(name) != null));
+            BehaviorToolOnlyReferencesApplier.ApplyToInstancesWithLineMatching(user, defaultState, PlaceInBehaviorLine,
+                instance => inherited.Contains(instance.Name) || BehaviorToolOnlyReferencesApplier.IsOrIsInside(instance.Name, reached, defaultState),
+                skipsInherited: isInheriting);
+            HashSet<string> changedHere = ReactToWrittenValues(user, defaultState, valuesBefore, cascade, liveRootFor, changedElements);
+            written.UnionWith(changedHere);
+            if (changedHere.Count > 0)
+            {
+                changedElements.Add(user);
+            }
         }
     }
+
+    private static bool IsStored(StateSave state, string name) => state.Variables.Any(variable => variable.Name == name && variable.Value != null);
+
+    private static HashSet<string> GetInstanceNames(IEnumerable<string> variableNames) =>
+        variableNames.Select(VariableSave.GetSourceObject).Where(name => !string.IsNullOrEmpty(name)).Select(name => name!).ToHashSet();
 
     // Bases first.
     private static List<ElementSave> GetElementsWithInstanceOf(HashSet<ElementSave> components) =>

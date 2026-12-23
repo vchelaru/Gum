@@ -377,7 +377,8 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         if (SiblingDependentReferences.AnyWithInheritingElements(element, beforeEdit))
         {
             ReapplyAgainstRefreshedWireframe(element, () => SiblingDependentReferences.ApplyWithInheritingElements(
-                element, beforeEdit, _cascade, _wireframeObjectManager.GetRepresentation));
+                element, beforeEdit, _cascade, _wireframeObjectManager.GetRepresentation,
+                users => _undoManager?.Value.IncludeDependentElements(users)));
         }
     }
 

@@ -53,6 +53,8 @@ public static class BehaviorToolOnlyReferencesApplier
             return 0;
         }
 
+        // The lines write category states and visuals, never a tab's place or a SelectedIndex, so these hold for the pass.
+        Dictionary<string, int?> shownTabs = new Dictionary<string, int?>();
         int passes = 0;
         if (includeElement && element is ComponentSave component)
         {
@@ -64,7 +66,7 @@ public static class BehaviorToolOnlyReferencesApplier
         {
             if (includeInstance(instance) && ObjectFinder.Self.GetElementSave(instance) is ComponentSave instanceComponent)
             {
-                ApplyBehaviorsOf(instanceComponent, instance, stateSave, written, keptNames, skipsInherited);
+                ApplyBehaviorsOf(instanceComponent, instance, stateSave, written, keptNames, skipsInherited, shownTabs);
                 passes++;
             }
         }
@@ -810,8 +812,9 @@ public static class BehaviorToolOnlyReferencesApplier
     /// <param name="written">Gets each name whose stored value this pass changed or removed; null when no caller asks.</param>
     /// <param name="keptNames">Names (qualified) whose stored value the lines leave alone.</param>
     /// <param name="skipsInherited">Whether a value the state does not store and already inherits is left unstored.</param>
+    /// <param name="shownTabs">See <see cref="BehaviorAncestorFinder.ReplaceTabIndexWithoutTab"/>.</param>
     private static void ApplyBehaviorsOf(ComponentSave component, InstanceSave? instance, StateSave stateSave, ISet<string>? written,
-        ICollection<string>? keptNames = null, bool skipsInherited = false)
+        ICollection<string>? keptNames = null, bool skipsInherited = false, Dictionary<string, int?>? shownTabs = null)
     {
         Func<string, object?> fallback = FormsBehaviorChain.BuildFormsPropertyDefaultsFallback(component, instance);
 
@@ -821,8 +824,12 @@ public static class BehaviorToolOnlyReferencesApplier
 
         foreach ((string left, string right) in GetReferenceLines(component))
         {
-            EvaluatedLine? line = EvaluateLine(left, right, instance, stateSave, fallback);
-            if (line == null || keptNames?.Contains(line.EffectiveLeft) == true)
+            if (keptNames?.Contains(instance == null ? left : $"{instance.Name}.{left}") == true)
+            {
+                continue;
+            }
+            EvaluatedLine? line = EvaluateLine(left, right, instance, stateSave, fallback, shownTabs);
+            if (line == null)
             {
                 continue;
             }
@@ -897,7 +904,8 @@ public static class BehaviorToolOnlyReferencesApplier
     /// identifier resolves to its FormsProperty default; the throwaway-element ceremony required to evaluate
     /// "with nothing authored" lives in FromSyntaxNodeUsingDefaultsOnly (issue #3082).
     /// </summary>
-    private static EvaluatedLine? EvaluateLine(string left, string right, InstanceSave? instance, StateSave stateSave, Func<string, object?> fallback)
+    private static EvaluatedLine? EvaluateLine(string left, string right, InstanceSave? instance, StateSave stateSave, Func<string, object?> fallback,
+        Dictionary<string, int?>? shownTabs = null)
     {
         bool isReplaced = false;
         if (instance != null)
@@ -907,7 +915,7 @@ public static class BehaviorToolOnlyReferencesApplier
                 right = withoutIndex;
                 isReplaced = true;
             }
-            if (AncestorFinder.ReplaceTabIndexWithoutTab(right, instance, stateSave) is { } withShownTab)
+            if (AncestorFinder.ReplaceTabIndexWithoutTab(right, instance, stateSave, shownTabs) is { } withShownTab)
             {
                 right = withShownTab;
                 isReplaced = true;
