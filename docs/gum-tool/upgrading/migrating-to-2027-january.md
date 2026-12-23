@@ -285,6 +285,12 @@ text.FontScale = 1;
 
 Animating `FontScale` no longer rebuilds the font every frame. See [FontSize and FontScale](../../code/files-and-fonts/font-oversampling.md#fontsize-and-fontscale).
 
+### Oversampled Outlines Grow With the Font
+
+With `TextRuntime.UseFontOversampling` on, `OutlineThickness` now grows with the oversampled font. Before, a zoomed outline was drawn too thin.
+
+If your `FontCache` holds oversampled sizes of an outlined font, build them again with the larger outline. An outline of 1 at 3x needs `--outline 3`. See [gumcli fonts](../../cli/fonts.md).
+
 ## States
 
 ### Empty Nullable Variables Set Null

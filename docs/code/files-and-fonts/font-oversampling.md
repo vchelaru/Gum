@@ -26,7 +26,7 @@ You need two things:
 TextRuntime.UseFontOversampling = true;
 ```
 
-**Build them ahead of time (MonoGame/KNI/FNA).** With no creator set, or when the creator cannot build the font, Gum looks for the larger size in your project's `FontCache` folder, using the same file name any font of that size has. A text with `FontSize` 12 that is drawn at 2x needs `Font24...fnt`, and at 3x it needs `Font36...fnt`. No code is needed beyond the flag.
+**Build them ahead of time (MonoGame/KNI/FNA).** With no creator set, or when the creator cannot build the font, Gum looks for the larger size in your project's `FontCache` folder, using the same file name any font of that size has. A text with `FontSize` 12 that is drawn at 2x needs `Font24...fnt`, and at 3x it needs `Font36...fnt`. `OutlineThickness` grows with the font, so an outline of 1 at 3x needs `Font36..._o3.fnt`. A `[FontSize=20]` run at 2x needs size 40. No code is needed beyond the flag.
 
 ```csharp
 // Initialize
@@ -49,6 +49,12 @@ After that it runs on its own. Each frame, every text you can see checks the zoo
 
 {% hint style="info" %}
 **As of January 2027:** oversampling waits for the zoom to stop changing before it builds a font. Before this, it built a new font on every frame of a zoom. Available in January 2027, or now if building Gum from source.
+{% endhint %}
+
+Two kinds of text keep their normal font: text with a custom `.fnt` file, which exists at one size only, and text with no `Font`.
+
+{% hint style="info" %}
+**As of January 2027:** outlines, shadows and BBCode runs in another font or size grow with the zoom, and custom `.fnt` text keeps its font. Before this, they were drawn too small, and custom `.fnt` text switched to its `Font`. Available in January 2027, or now if building Gum from source.
 {% endhint %}
 
 The layer matters here. A layer with `LayerCameraSettings.IsInScreenSpace = true`, which is how most HUDs are set up, keeps its own `Zoom` (1 by default) no matter where the camera goes. Text on that layer never builds a new font, which is right, because it never looks zoomed. Only text on a layer that follows the camera zoom is oversampled. See [Layer, LayerCameraSettings](../gum-code-reference/layer.md#layercamerasettings).
