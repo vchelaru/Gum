@@ -141,6 +141,35 @@ public class SameNamedStateLookupTests : BaseTestClass
         owned.ShouldNotContain("One.Width");
     }
 
+    [Theory]
+    [InlineData("OtherState", "StyleState", 44f, "Y = Style")]
+    [InlineData("StyleState", "OtherState", 70f, "Y = Other")]
+    public void Lookups_TwoSelectorsThatSetTheSameVariable_ReadTheOneAppliedLast(string first, string last, float height, string line)
+    {
+        ComponentSave card = AddHolder("Card", "One", AddIcon(otherCategoryFirst: true));
+        Set(card.DefaultState!, "One." + first, "Big");
+        Set(card.DefaultState!, "One." + last, "Big");
+
+        card.DefaultState!.GetValueRecursive("One.Height").ShouldBe(height);
+        LinesOf(card.DefaultState!.GetVariableListRecursive("One.VariableReferences")).ShouldBe(new[] { line });
+        HeightInGame(card, "One").ShouldBe(height);
+    }
+
+    [Theory]
+    [InlineData("OtherState", "StyleState", 44f)]
+    [InlineData("StyleState", "OtherState", 70f)]
+    public void GetValueRecursive_TwoOwnSelectorsThatSetTheSameVariable_ReadsTheOneAppliedLast(string first, string last, float height)
+    {
+        ComponentSave icon = AddIcon(otherCategoryFirst: true);
+        icon.DefaultState!.Variables.RemoveAll(variable => variable.Name == "Height");
+        Set(icon.DefaultState!, first, "Big");
+        Set(icon.DefaultState!, last, "Big");
+        ComponentSave card = AddHolder("Card", "One", icon);
+
+        icon.DefaultState!.GetValueRecursive("Height").ShouldBe(height);
+        HeightInGame(card, "One").ShouldBe(height);
+    }
+
     [Fact]
     public void RecursiveVariableFinder_ForAState_KeepsThatStateOnItsStack()
     {
@@ -192,6 +221,17 @@ public class SameNamedStateLookupTests : BaseTestClass
 
         card.DefaultState!.GetValueRecursive("One.Height").ShouldBe(DefaultHeight);
         HeightInGame(card, "One").ShouldBe(DefaultHeight);
+    }
+
+    [Fact]
+    public void GetValueRecursive_StateWithoutCategoryAfterASelector_ReadsTheSelector()
+    {
+        ComponentSave card = AddHolder("Card", "One", AddIcon(otherCategoryFirst: false));
+        Set(card.DefaultState!, "One.StyleState", "Big");
+        Set(card.DefaultState!, "One.State", "Default");
+
+        card.DefaultState!.GetValueRecursive("One.Height").ShouldBe(44f);
+        HeightInGame(card, "One").ShouldBe(44f);
     }
 
     [Fact]

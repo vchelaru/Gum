@@ -154,19 +154,8 @@ public static class StateSaveExtensionMethods
                         // Therefore, we shouldn't do a recrusive call here, at least not initially. We should do non-recursive. If we 
                         // don't find something in the non-recursive, then we should do a recursive call.
 
-                        for (int i = 0; i < stateSave.Variables.Count; i++)
-                        {
-                            StateSave? matchingState = GetStateSelectedOnInstance(stateSave.Variables[i], sourceObjectName, instanceType);
-                            if (matchingState != null)
-                            {
-                                value = matchingState.GetValue(nameInBase);
-                                wasFound = value != null;
-                                if (wasFound)
-                                {
-                                    break;
-                                }
-                            }
-                        }
+                        value = GetSelectedStateSetting(stateSave, sourceObjectName, instanceType, nameInBase, isList: false)?.GetValue(nameInBase);
+                        wasFound = value != null;
 
                         // The non-recursive pass already handled "categorized state sets
                         // the variable directly." If none did, the right fallback is the
@@ -179,24 +168,11 @@ public static class StateSaveExtensionMethods
                         // intentionally leave wasFound=false here and let that path run.
                     }
                 }
-                else
+                // A state with no ParentContainer has no categories to look through.
+                else if (elementContainingState != null)
                 {
-                    for (int i = 0; i < stateSave.Variables.Count; i++)
-                    {
-                        var stateVariable = stateSave.Variables[i];
-                        // A state with no ParentContainer has no categories to look through.
-                        if (elementContainingState != null &&
-                            string.IsNullOrEmpty(stateVariable.SourceObject) && stateVariable.SetsValue &&
-                            stateVariable.Value is string stateName)
-                        {
-                            value = elementContainingState.GetStateSelectedBy(stateVariable.Name, stateName)?.GetValue(nameInBase);
-                            wasFound = value != null;
-                            if (wasFound)
-                            {
-                                break;
-                            }
-                        }
-                    }
+                    value = GetSelectedStateSetting(stateSave, null, elementContainingState, nameInBase, isList: false)?.GetValue(nameInBase);
+                    wasFound = value != null;
                 }
             }
 
@@ -301,18 +277,41 @@ public static class StateSaveExtensionMethods
         return null;
     }
 
-    // The state of the instance's type that the variable selects on the instance, or null if it selects none.
-    private static StateSave? GetStateSelectedOnInstance(VariableSave variable, string? instanceName, ElementSave instanceType)
+    // Of the states that stateSave selects on the instance, or on its own element when instanceName is null, the one
+    // whose value for the variable (or variable list) is shown: selectors apply in list order, so the last that sets it.
+    // A "State" selector names no category and the runtime does not apply it, so it counts only when no other sets it.
+    private static StateSave? GetSelectedStateSetting(StateSave stateSave, string? instanceName, ElementSave type, string nameInType, bool isList)
     {
-        if (variable.SourceObject != instanceName || !variable.SetsValue || variable.Value is not string stateName)
+        StateSave? withoutCategory = null;
+        for (int i = stateSave.Variables.Count - 1; i >= 0; i--)
+        {
+            VariableSave variable = stateSave.Variables[i];
+            StateSave? selected = GetSelectedState(variable, instanceName, type);
+            if (selected == null || (isList ? selected.GetVariableListSave(nameInType) == null : selected.GetValue(nameInType) == null))
+            {
+                continue;
+            }
+            if (variable.GetRootName() != "State")
+            {
+                return selected;
+            }
+            withoutCategory = selected;
+        }
+        return withoutCategory;
+    }
+
+    // The state of the type that the variable selects on the instance (null for the element itself), or null if it selects none.
+    private static StateSave? GetSelectedState(VariableSave variable, string? instanceName, ElementSave type)
+    {
+        if (!variable.SetsValue || variable.Value is not string stateName ||
+            (string.IsNullOrEmpty(instanceName) ? !string.IsNullOrEmpty(variable.SourceObject) : variable.SourceObject != instanceName))
         {
             return null;
         }
         string selectorName = variable.GetRootName();
-        // "State" names no category.
-        return selectorName == "State"
-            ? instanceType.GetStateSaveRecursively(stateName)
-            : instanceType.GetStateSelectedBy(selectorName, stateName);
+        return selectorName == "State" && !string.IsNullOrEmpty(instanceName)
+            ? type.GetStateSaveRecursively(stateName)
+            : type.GetStateSelectedBy(selectorName, stateName);
     }
 
     /// <summary>
@@ -444,17 +443,13 @@ public static class StateSaveExtensionMethods
                     if (instanceType != null)
                     {
                         var nameInBase = VariableSave.GetRootName(variableName);
-                        for (int i = 0; i < stateSave.Variables.Count; i++)
+                        variableListSave = GetSelectedStateSetting(stateSave, sourceObjectName, instanceType, nameInBase, isList: true)?
+                            .GetVariableListSave(nameInBase);
+                        // Otherwise a selected state leads to the list its element has by default.
+                        for (int i = 0; i < stateSave.Variables.Count && variableListSave == null; i++)
                         {
-                            StateSave? matchingState = GetStateSelectedOnInstance(stateSave.Variables[i], sourceObjectName, instanceType);
-                            if (matchingState != null)
-                            {
-                                variableListSave = matchingState.GetVariableListRecursive(nameInBase);
-                                if (variableListSave != null)
-                                {
-                                    break;
-                                }
-                            }
+                            variableListSave = GetSelectedState(stateSave.Variables[i], sourceObjectName, instanceType)?
+                                .GetVariableListRecursive(nameInBase);
                         }
                     }
                 }
