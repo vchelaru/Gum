@@ -1996,27 +1996,45 @@ public class GumHotReloadManager : IGumHotReloadManager
             root.SaveFormsRuntimePropertiesRecursive();
         }
 
-        // An instance the walk skips because it would contain itself is part of this reload's result,
-        // printed with the issues instead of on its own.
-        using (ElementSaveExtensions.ReportCircularInstancesTo((instance, message) => context.ReportOnce(
-            $"loop:{instance.ParentContainer?.Name}.{instance.Name}",
-            new HotReloadIssue(HotReloadIssueKind.InstanceLoop, message, instance.ParentContainer?.Name, instance.Name))))
+        // Both passes set values one layer at a time, so a state can end up over a value of a higher layer or under one of
+        // a lower layer, and what a state the edit no longer picks set stays. What a build of each project writes tells
+        // which values those are (#9609).
+        HotReloadBuildValues valuesBefore = HotReloadBuildValues.Read(rootList, oldProject, before: null);
+        HotReloadBuildValues valuesAfter;
+        Dictionary<GraphicalUiElement, Dictionary<string, object?>> writes = new Dictionary<GraphicalUiElement, Dictionary<string, object?>>();
+        GraphicalUiElement.WritesOfReload = writes;
+        try
         {
+            // An instance the walk skips because it would contain itself is part of this reload's result,
+            // printed with the issues instead of on its own.
+            using (ElementSaveExtensions.ReportCircularInstancesTo((instance, message) => context.ReportOnce(
+                $"loop:{instance.ParentContainer?.Name}.{instance.Name}",
+                new HotReloadIssue(HotReloadIssueKind.InstanceLoop, message, instance.ParentContainer?.Name, instance.Name))))
+            {
+                foreach (GraphicalUiElement root in rootList)
+                {
+                    ApplyDiffRecursive(root, byName, systemManagers, context);
+                }
+            }
+
+            valuesAfter = HotReloadBuildValues.Read(rootList, newProject, valuesBefore);
+            valuesAfter.RecordPicks(valuesBefore);
+
+            // Re-applying a default state overwrites what a categorical state set, so each visual goes
+            // back into the state it was in: first the ones code drove by name, then the Forms controls,
+            // which work out their own state (disabled, hovered, checked) and restore what code assigned.
+            // Only what this reload could have changed is applied again; a value set in code stays (#9308).
             foreach (GraphicalUiElement root in rootList)
             {
-                ApplyDiffRecursive(root, byName, systemManagers, context);
+                root.ReapplyAppliedCategoryStatesRecursive(skipCodeCreated: true,
+                    (visual, category, state, variable) => StateVariableNeedsReapply(visual, category, state, variable, context));
             }
         }
-
-        // Re-applying a default state overwrites what a categorical state set, so each visual goes
-        // back into the state it was in: first the ones code drove by name, then the Forms controls,
-        // which work out their own state (disabled, hovered, checked) and restore what code assigned.
-        // Only what this reload could have changed is applied again; a value set in code stays (#9308).
-        foreach (GraphicalUiElement root in rootList)
+        finally
         {
-            root.ReapplyAppliedCategoryStatesRecursive(skipCodeCreated: true,
-                (visual, category, state, variable) => StateVariableNeedsReapply(visual, category, state, variable, context));
+            GraphicalUiElement.WritesOfReload = null;
         }
+        valuesAfter.CorrectAfterReload(valuesBefore, writes);
 
         // After every state and container, so each Parent has already moved its instance to its final container.
         foreach (GraphicalUiElement element in context.ToReorder)
@@ -2368,6 +2386,32 @@ public class GumHotReloadManager : IGumHotReloadManager
             }
         }
 
+        /// <summary>What the new category states of each element no longer set, or moved, compared with the old ones.</summary>
+        public Dictionary<ElementSave, List<(VariableSave Variable, bool IsRemoved)>> CategoryStateChanges { get; } =
+            new Dictionary<ElementSave, List<(VariableSave, bool)>>();
+
+        // Many visuals share an element, so what its old state set is worked out once per walk.
+        private readonly Dictionary<StateSave, (Dictionary<string, VariableSave> ByName, HashSet<string> RowTargets)> _oldValues =
+            new Dictionary<StateSave, (Dictionary<string, VariableSave>, HashSet<string>)>();
+
+        /// <summary>The variables the old state gave a value, by name, and the ones its reference rows wrote.</summary>
+        public (Dictionary<string, VariableSave> ByName, HashSet<string> RowTargets) GetOldValues(StateSave oldState)
+        {
+            if (!_oldValues.TryGetValue(oldState, out (Dictionary<string, VariableSave> ByName, HashSet<string> RowTargets) values))
+            {
+                values = (new Dictionary<string, VariableSave>(StringComparer.Ordinal), GetRowTargets(oldState));
+                foreach (VariableSave variable in oldState.Variables)
+                {
+                    if (AppliesAValue(variable))
+                    {
+                        values.ByName[variable.Name] = variable;
+                    }
+                }
+                _oldValues[oldState] = values;
+            }
+            return values;
+        }
+
         public void Report(HotReloadIssue issue) => _issues.Add(issue);
 
         // Adds the issue unless this walk already added one with the same key.
@@ -2688,18 +2732,9 @@ public class GumHotReloadManager : IGumHotReloadManager
     private static StateSave CreateChangedState(
         GraphicalUiElement element, StateSave state, StateSave oldState, ReloadContext context)
     {
-        Dictionary<string, VariableSave> oldByName = new Dictionary<string, VariableSave>(StringComparer.Ordinal);
-        foreach (VariableSave oldVariable in oldState.Variables)
-        {
-            if (AppliesAValue(oldVariable))
-            {
-                oldByName[oldVariable.Name] = oldVariable;
-            }
-        }
-
         // The live value of a variable an old row wrote came from that row, not from the file, so the
         // file's value (what a restart shows) is applied again whatever the old file held.
-        HashSet<string> oldRowTargets = GetRowTargets(oldState);
+        (Dictionary<string, VariableSave> oldByName, HashSet<string> oldRowTargets) = context.GetOldValues(oldState);
 
         StateSave changed = new StateSave { Name = state.Name, ParentContainer = state.ParentContainer };
         foreach (VariableSave variable in state.Variables)
@@ -2840,7 +2875,7 @@ public class GumHotReloadManager : IGumHotReloadManager
         }
     }
 
-    private static bool ValuesMatch(object? oldValue, object? newValue)
+    internal static bool ValuesMatch(object? oldValue, object? newValue)
     {
         if (Equals(oldValue, newValue))
         {
@@ -2902,7 +2937,7 @@ public class GumHotReloadManager : IGumHotReloadManager
 
         // A variable an old row wrote and the old file never stored has no old value to compare, and
         // the live value is the row's.
-        foreach (string target in GetRowTargets(oldState))
+        foreach (string target in context.GetOldValues(oldState).RowTargets)
         {
             if (stillSet.Contains(target) || oldState.Variables.Any(v => AppliesAValue(v) && v.Name == target))
             {
@@ -2933,6 +2968,32 @@ public class GumHotReloadManager : IGumHotReloadManager
         {
             return;
         }
+
+        if (!context.CategoryStateChanges.TryGetValue(newEs, out List<(VariableSave Variable, bool IsRemoved)>? changes))
+        {
+            changes = FindCategoryStateChanges(newEs, context);
+            context.CategoryStateChanges[newEs] = changes;
+        }
+
+        foreach ((VariableSave variable, bool isRemoved) in changes)
+        {
+            if (isRemoved)
+            {
+                ResetToDefault(element, newDefault, variable, context);
+            }
+            else
+            {
+                // A new Parent moves the instance from its default place, which decides its order.
+                TryMoveToParentBelow(element, variable, newDefault.GetValueRecursive(variable.Name), context);
+            }
+        }
+    }
+
+    // The variables the category states of the element's previous version set and the new ones do not, and the text ones
+    // (a Parent) they set to another value.
+    private static List<(VariableSave Variable, bool IsRemoved)> FindCategoryStateChanges(ElementSave newEs, ReloadContext context)
+    {
+        List<(VariableSave, bool)> changes = new List<(VariableSave, bool)>();
 
         ElementSave? ResolveOld(string name) =>
             context.OldByName.TryGetValue(name, out ElementSave? old) ? old : ObjectFinder.Self.GetElementSave(name);
@@ -2972,19 +3033,19 @@ public class GumHotReloadManager : IGumHotReloadManager
                         }
                         if (stillSet.Contains(variable.Name))
                         {
-                            // A new Parent moves the instance from its default place, which decides its order.
                             if (variable.Value is string && !ValuesMatch(variable.Value, newState!.GetValue(variable.Name)))
                             {
-                                TryMoveToParentBelow(element, variable, newDefault.GetValueRecursive(variable.Name), context);
+                                changes.Add((variable, false));
                             }
                             continue;
                         }
-                        ResetToDefault(element, newDefault, variable, context);
+                        changes.Add((variable, true));
                     }
                 }
             }
             current = string.IsNullOrEmpty(current.BaseType) ? null : ResolveOld(current.BaseType!);
         }
+        return changes;
     }
 
     // The state named stateName in the category named categoryName, on the element or the nearest base
@@ -3006,24 +3067,9 @@ public class GumHotReloadManager : IGumHotReloadManager
         return null;
     }
 
-    // Whether a dropped variable is a state assignment, which stays: un-applying a state would mean undoing everything it set.
-    // One made through an exposed name that the instance's component inherits, at any level, is reset like a value instead, so
-    // the state a lower layer picks comes back. #9609 is to give both the same rule.
-    private static bool StaysWhenDropped(VariableSave variable, ElementSave owner) =>
-        variable.IsState(owner) && !UsesInheritedExposedName(variable, owner);
-
-    // Ends because IsState, checked first, found the state behind the same names.
-    private static bool UsesInheritedExposedName(VariableSave variable, ElementSave owner)
-    {
-        if (string.IsNullOrEmpty(variable.SourceObject)
-            || owner.GetInstance(variable.SourceObject) is not { } instance
-            || ObjectFinder.Self.GetElementSave(instance) is not { } type
-            || ElementSaveExtensionMethods.FindExposedVariable(type, variable.GetRootName(), out ElementSave? exposer) is not { } exposed)
-        {
-            return false;
-        }
-        return exposer != type || UsesInheritedExposedName(exposed, type);
-    }
+    // Whether a dropped variable is a state assignment. Resetting it would only pick the state a lower layer picks; what the
+    // dropped state set is put back at the end of the reload, with every other value a build would leave different (#9609).
+    private static bool StaysWhenDropped(VariableSave variable, ElementSave owner) => variable.IsState(owner);
 
     private static void ResetToDefault(
         GraphicalUiElement element, StateSave newState, VariableSave variable, ReloadContext context)
@@ -3090,7 +3136,7 @@ public class GumHotReloadManager : IGumHotReloadManager
     /// The variables the rows of <paramref name="state"/> wrote when it was applied: every row outside a
     /// loop, since a row in a loop is never evaluated and leaves the stored value (#6871).
     /// </summary>
-    private static HashSet<string> GetRowTargets(StateSave state)
+    internal static HashSet<string> GetRowTargets(StateSave state)
     {
         HashSet<string> targets = new HashSet<string>(StringComparer.Ordinal);
         ElementSave? owner = state.ParentContainer;
