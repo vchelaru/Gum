@@ -24,11 +24,11 @@ partial class HollowKnightHudScreen : global::Gum.Forms.Controls.FrameworkElemen
             var visual = new global::Gum.GueDeriving.ContainerRuntime();
             var element = ObjectFinder.Self.GetElementSave("HollowKnightHudScreen") ?? throw new System.InvalidOperationException("Could not find an element named HollowKnightHudScreen - did you forget to load a Gum project?");
             element.SetGraphicalUiElement(visual, RenderingLibrary.SystemManagers.Default);
-            if(createForms) visual.FormsControlAsObject = new HollowKnightHudScreen(visual);
             visual.Width = 0;
             visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
             visual.Height = 0;
             visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            if(createForms) visual.FormsControlAsObject = new HollowKnightHudScreen(visual);
             return visual;
         });
         global::Gum.Forms.Controls.FrameworkElement.DefaultFormsTemplates[typeof(HollowKnightHudScreen)] = template;

@@ -27,11 +27,11 @@ partial class MainMenuFullGeneration
             visual.HasEvents = false;
             var element = ObjectFinder.Self.GetRequiredElementSave("MainMenuFullGeneration");
             element.SetGraphicalUiElement(visual, global::RenderingLibrary.SystemManagers.Default);
-            if(createForms) visual.FormsControlAsObject = new MainMenuFullGeneration(visual);
             visual.Width = 0;
             visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
             visual.Height = 0;
             visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            if(createForms) visual.FormsControlAsObject = new MainMenuFullGeneration(visual);
             return visual;
         });
         global::Gum.Forms.Controls.FrameworkElement.DefaultFormsTemplates[typeof(MainMenuFullGeneration)] = template;
