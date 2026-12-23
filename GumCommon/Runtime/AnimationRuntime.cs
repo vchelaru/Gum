@@ -68,6 +68,18 @@ public class AnimationRuntime
         }
     }
 
+    // The tracks of the keyframes as they are now, rebuilt when they changed since the last tick.
+    private KeyframeTracks GetCurrentTracks()
+    {
+        KeyframeTracks? tracks = _tracks;
+        if (tracks == null || !tracks.AreFor(Keyframes))
+        {
+            tracks = new KeyframeTracks(Keyframes);
+            _tracks = tracks;
+        }
+        return tracks;
+    }
+
     // The state keyframes grouped by category. Which track a keyframe is in depends only on its StateName, so the
     // same tracks serve every element the animation plays on; the states are looked up by name on each tick.
     private sealed class KeyframeTracks
@@ -273,14 +285,7 @@ public class AnimationRuntime
             ?? (defaultIfNull ? element?.DefaultState?.Clone() : null)
             ?? new StateSave();
 
-        KeyframeTracks? tracks = _tracks;
-        if (tracks == null || !tracks.AreFor(Keyframes))
-        {
-            tracks = new KeyframeTracks(Keyframes);
-            _tracks = tracks;
-        }
-
-        foreach (KeyValuePair<string, List<KeyframeRuntime>> track in tracks.ByCategory)
+        foreach (KeyValuePair<string, List<KeyframeRuntime>> track in GetCurrentTracks().ByCategory)
         {
             StateSave? stateForTrack = null;
             // Plain loops rather than LINQ LastOrDefault/FirstOrDefault: this runs every frame for
@@ -532,7 +537,7 @@ public class AnimationRuntime
     {
         if (visual.HasPickedReferenceStates)
         {
-            foreach (KeyValuePair<string, List<KeyframeRuntime>> track in _tracks)
+            foreach (KeyValuePair<string, List<KeyframeRuntime>> track in GetCurrentTracks().ByCategory)
             {
                 visual.EndPickedReferenceState(track.Key, values, valuesOwner);
             }
