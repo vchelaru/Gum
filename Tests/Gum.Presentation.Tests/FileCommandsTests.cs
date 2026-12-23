@@ -140,6 +140,18 @@ public class FileCommandsTests : BaseTestClass
         log.Lines("project.save").ShouldBe(new[] { $"project.save {expected}: {_gumProject.FullFileName}" });
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TryAutoSaveProject_ReturnsWhetherTheProjectWasSaved(bool succeeds)
+    {
+        _gumProject.FullFileName = "Game.gumx";
+        _projectManager.Setup(p => p.AutoSave).Returns(true);
+        _projectManager.Setup(p => p.SaveProject(It.IsAny<bool>())).Returns(succeeds);
+
+        _fileCommands.TryAutoSaveProject().ShouldBe(succeeds);
+    }
+
     [Fact]
     public void MoveToRecycleBin_ShouldDelegateToInjectedRecycleBinService()
     {

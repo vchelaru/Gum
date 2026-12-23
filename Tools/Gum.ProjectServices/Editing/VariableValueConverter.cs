@@ -73,6 +73,10 @@ internal class VariableValueConverter
             InstanceSave instance = GetInstance(element, instanceName);
             ElementSave typeElement = GetInstanceType(element, instanceName);
             string rootName = VariableSave.GetRootName(requestedName);
+            if (rootName == DefaultSlotRule.VariableName)
+            {
+                throw new EditException($"The Default Slot belongs to the component, so \"{fullName}\" cannot be {verb}. Use \"{rootName}\" on \"{typeElement.Name}\".");
+            }
             if (!_variableDefinedByType.GetIfVariableIsDefinedByType(rootName, typeElement))
             {
                 throw new EditException($"\"{typeElement.Name}\" has no variable named \"{rootName}\", so \"{fullName}\" cannot be {verb}.");
@@ -114,6 +118,11 @@ internal class VariableValueConverter
         if (!string.IsNullOrEmpty(type))
         {
             return type;
+        }
+
+        if (variableName == DefaultSlotRule.VariableName)
+        {
+            return "string";
         }
 
         string? instanceName = VariableSave.GetSourceObject(variableName);

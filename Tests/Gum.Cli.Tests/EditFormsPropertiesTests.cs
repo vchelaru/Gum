@@ -10,13 +10,23 @@ namespace Gum.Cli.Tests;
 /// The Forms properties of a control's behaviors (a Slider's Minimum, a CheckBox's IsChecked), which the tool shows
 /// in the Variables tab's Behavior category, are variables <c>describe</c> lists and <c>edit setVariable</c> sets.
 /// </summary>
-public class EditFormsPropertiesTests : BaseTestClass
+public class EditFormsPropertiesTests : BaseTestClass, IClassFixture<PreparedProjectFixture>
 {
-    private string CreateFormsProject()
+    private readonly PreparedProjectFixture _projects;
+
+    public EditFormsPropertiesTests(PreparedProjectFixture projects)
     {
-        string projectPath = Path.Combine(TempDirectory, "MyProject", "MyProject.gumx");
+        _projects = projects;
+    }
+
+    private string CreateFormsProject() =>
+        _projects.Copy("Settings", TempDirectory, "MyProject.gumx", PrepareFormsProject);
+
+    private void PrepareFormsProject(string projectPath)
+    {
         CliTestHelper.Run("new", projectPath, "--template", "empty").ExitCode.ShouldBe(0);
         CliTestHelper.Run("add-forms", projectPath).ExitCode.ShouldBe(0);
+        PreparedProjectFixture.KeepOnly(projectPath, "Controls/Slider", "Controls/CheckBox", "Controls/TextBox", "Controls/StackPanel");
         CliTestHelper setup = Edit(projectPath, """
             { "version": 1, "operations": [
               { "op": "addScreen", "name": "Settings" },
@@ -28,7 +38,6 @@ public class EditFormsPropertiesTests : BaseTestClass
             ] }
             """);
         setup.ExitCode.ShouldBe(0, setup.StandardOutput + setup.StandardError);
-        return projectPath;
     }
 
     private CliTestHelper Edit(string projectPath, string operationsJson)

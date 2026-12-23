@@ -50,6 +50,11 @@ public class CopiedData
     public List<InstanceSave> CopiedInstancesRecursive = new List<InstanceSave>();
     public List<StateSave> CopiedStates = new List<StateSave>();
     /// <summary>
+    /// The category of the first of <see cref="CopiedStates"/> when instances were copied with one of its states
+    /// selected, otherwise null. Another category can have a state of the same name.
+    /// </summary>
+    public string? CopiedStateCategoryName = null;
+    /// <summary>
     /// Cloned default states of the source element's BaseType chain — kept separate
     /// from <see cref="CopiedStates"/> (which holds the source's OWN selected state)
     /// so paste can filter base-level variables that are owned by reachable
@@ -108,6 +113,7 @@ public class CopyPasteLogic : ICopyPasteLogic
     private readonly IProjectRestrictions _projectRestrictions;
     private readonly IElementDuplicateRestrictions _elementDuplicateRestrictions;
     private readonly IExposedNameSync _exposedNameSync;
+    private readonly DefaultSlotRule _defaultSlotRule;
 
     // The screen or component the last cut took, which the next paste on a folder moves. Null when
     // the last copy or cut was anything else, or the cut element was already moved.
@@ -145,6 +151,7 @@ public class CopyPasteLogic : ICopyPasteLogic
         )
     {
         _exposedNameSync = exposedNameSync;
+        _defaultSlotRule = new DefaultSlotRule();
         _projectRestrictions = projectRestrictions;
         _elementDuplicateRestrictions = elementDuplicateRestrictions;
         _movedInstanceReferenceDropper = movedInstanceReferenceDropper;
@@ -264,8 +271,10 @@ public class CopyPasteLogic : ICopyPasteLogic
                 CopiedData.CopiedBaseElementDefaultStates.Add(baseElementsDerivedFirst[i].GetDefaultStateOrThrow().Clone());
             }
 
+            CopiedData.CopiedStateCategoryName = null;
             if (state != null)
             {
+                CopiedData.CopiedStateCategoryName = element?.Categories.FirstOrDefault(item => item.States.Contains(state))?.Name;
                 CopiedData.CopiedStates.Add(state.Clone());
 
                 // Collect all LHSes owned by VariableReferences reachable from the source
@@ -950,7 +959,10 @@ public class CopyPasteLogic : ICopyPasteLogic
                     else
                     {
                         // When pasting into the source element, it is the selected element.
-                        targetState = targetElement.AllStates.FirstOrDefault(item => item.Name == stateSave.Name) ??
+                        string? categoryName = stateSave == CopiedData.CopiedStates.FirstOrDefault() ? CopiedData.CopiedStateCategoryName : null;
+                        targetState = targetElement.Categories.FirstOrDefault(item => categoryName != null && item.Name == categoryName)?
+                                .States.FirstOrDefault(item => item.Name == stateSave.Name) ??
+                            targetElement.AllStates.FirstOrDefault(item => item.Name == stateSave.Name) ??
                             targetElement.GetDefaultStateOrThrow();
 
                     }
@@ -1000,25 +1012,18 @@ public class CopyPasteLogic : ICopyPasteLogic
 
                     if(desiredParent is InstanceSave desiredParentInstance)
                     {
-                        newParentName = desiredParentInstance.Name;
-
                         // If the source instance's original parent was a dotted path rooted at
                         // this same instance (e.g. "ComboBoxInstance.InnerPanelInstance"), preserve
-                        // that suffix. Otherwise fall back to GetDefaultChildName so that pasting
+                        // that suffix. Otherwise use the Default Slot so that pasting
                         // into a new parent still picks up its default sub-container.
                         if (copiedParentMap.TryGetValue(sourceInstance.Name, out var originalParentPath) &&
                             originalParentPath.StartsWith(desiredParentInstance.Name + "."))
                         {
-                            newParentName += originalParentPath.Substring(desiredParentInstance.Name.Length);
+                            newParentName = originalParentPath;
                         }
                         else
                         {
-                            var childName = ObjectFinder.Self.GetDefaultChildName(desiredParentInstance);
-
-                            if (!string.IsNullOrEmpty(childName))
-                            {
-                                newParentName += "." + childName;
-                            }
+                            newParentName = _defaultSlotRule.GetParentName(desiredParentInstance);
                         }
                     }
 

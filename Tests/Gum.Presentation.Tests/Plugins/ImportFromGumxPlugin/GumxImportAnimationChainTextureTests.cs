@@ -23,7 +23,7 @@ namespace Gum.Presentation.Tests.Plugins.ImportFromGumxPlugin;
 
 /// <summary>
 /// Files an imported element reaches only through another file: the textures listed inside an
-/// .achx/.achj animation chain (relative to the chain) and shader files (#7363).
+/// .achx/.achj animation chain (relative to the chain) or a .fnt's pages, and shader files (#7363).
 /// </summary>
 public class GumxImportAnimationChainTextureTests : IDisposable
 {
@@ -150,6 +150,46 @@ public class GumxImportAnimationChainTextureTests : IDisposable
     }
 
     [Fact]
+    public async Task ImportAsync_Font_CopiesEveryPageAndNamesAMissingOne()
+    {
+        WriteSource("fonts/x.fnt", Fnt("x_0.png", "pages/x_1.png", "x_2.png"));
+        WriteSource("fonts/x_0.png", "first");
+        WriteSource("fonts/pages/x_1.png", "second");
+
+        ImportResult result = await Import(new[] { "fonts/x.fnt" }, "CustomFontFile");
+
+        File.Exists(Path.Combine(_projectDir, "fonts", "x.fnt")).ShouldBeTrue();
+        File.ReadAllText(Path.Combine(_projectDir, "fonts", "x_0.png")).ShouldBe("first");
+        File.ReadAllText(Path.Combine(_projectDir, "fonts", "pages", "x_1.png")).ShouldBe("second");
+        result.DescribeSkipped().ShouldBe(new[] { "fonts/x_2.png: texture used by \"x.fnt\" not found" });
+    }
+
+    [Fact]
+    public async Task ImportAsync_FontOutsideTheProject_KeepsItsPagesBesideIt()
+    {
+        WriteSource("../shared/x.fnt", Fnt("pages/x_0.png"));
+        WriteSource("../shared/pages/x_0.png", "page");
+
+        ImportResult result = await Import(new[] { "../shared/x.fnt" }, "CustomFontFile");
+
+        File.Exists(Path.Combine(_projectDir, "external", "x.fnt")).ShouldBeTrue();
+        File.ReadAllText(Path.Combine(_projectDir, "external", "pages", "x_0.png")).ShouldBe("page");
+        result.SkippedElements.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ImportAsync_FontThatCannotBeParsed_IsCopiedAndReported()
+    {
+        WriteSource("fonts/x.fnt", "BMF binary");
+
+        ImportResult result = await Import(new[] { "fonts/x.fnt" }, "CustomFontFile");
+
+        File.Exists(Path.Combine(_projectDir, "fonts", "x.fnt")).ShouldBeTrue();
+        result.DescribeSkipped().ShouldHaveSingleItem()
+            .ShouldStartWith("fonts/x.fnt: font could not be read, so its textures were not copied (");
+    }
+
+    [Fact]
     public async Task ImportAsync_ShaderFile_IsCopied()
     {
         WriteSource("shaders/blur.fx", "fx");
@@ -209,6 +249,10 @@ public class GumxImportAnimationChainTextureTests : IDisposable
         + string.Concat(textures.Select(t => $"<Frame><TextureName>{t}</TextureName><FrameLength>0.1</FrameLength></Frame>"))
         + "</AnimationChain></AnimationChainArraySave>";
 
+    private static string Fnt(params string[] pages) =>
+        "info face=\"Arial\" size=18\ncommon lineHeight=18 base=14 pages=" + pages.Length + "\n"
+        + string.Concat(pages.Select((page, id) => $"page id={id} file=\"{page}\"\n"));
+
     private static string Achj(params string[] textures) =>
         "{\"fileRelativeTextures\":true,\"timeMeasurementUnit\":\"Second\",\"animationChains\":[{\"name\":\"a\",\"frames\":["
         + string.Join(",", textures.Select(t => $"{{\"textureName\":\"{t}\",\"frameLength\":0.1}}"))
@@ -257,6 +301,7 @@ public class GumxImportAnimationChainTextureTests : IDisposable
 #pragma warning restore CS0067
         public FilePath? ProjectDirectory => null;
         public bool TryAutoSaveProject(bool forceSaveContainedElements = false) => false;
+        public Task ReloadSavedProjectAsync() => Task.CompletedTask;
         public Task LoadProjectAsync(string fileName) => Task.CompletedTask;
         public void DeleteDirectory(FilePath filePath) { }
         public void ClearDirectoryContents(FilePath filePath) { }

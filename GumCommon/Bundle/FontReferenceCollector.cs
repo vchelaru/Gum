@@ -799,7 +799,7 @@ public class FontReferenceCollector
             {
                 List<ElementWithState> elementStack = new List<ElementWithState>
                 {
-                    new ElementWithState(outerElement) { StateName = outerState.Name, InstanceName = componentInstance.Name },
+                    new ElementWithState(outerElement) { StateSave = outerState, InstanceName = componentInstance.Name },
                     new ElementWithState(componentElement) { InstanceName = innerInstance.Name },
                     new ElementWithState(innerElement)
                 };
@@ -834,7 +834,7 @@ public class FontReferenceCollector
         {
             List<ElementWithState> elementStack = new List<ElementWithState>
             {
-                new ElementWithState(outerElement) { StateName = outerState.Name, InstanceName = outerInstance.Name },
+                new ElementWithState(outerElement) { StateSave = outerState, InstanceName = outerInstance.Name },
                 new ElementWithState(parentComponent) { InstanceName = innerInstance.Name },
                 new ElementWithState(innerElement)
             };

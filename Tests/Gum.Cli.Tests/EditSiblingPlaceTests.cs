@@ -10,13 +10,23 @@ namespace Gum.Cli.Tests;
 /// <c>edit</c> that moves one instance also derives the tabs whose position it changed, with or without a category
 /// on the element.
 /// </summary>
-public class EditSiblingPlaceTests : BaseTestClass
+public class EditSiblingPlaceTests : BaseTestClass, IClassFixture<PreparedProjectFixture>
 {
-    // SelectedIndex is 1 in both: I1 of I0, I1, I2 and J1 of J0, J1, J2.
-    private string CreateTabs(bool hasCategory)
+    private readonly PreparedProjectFixture _projects;
+
+    public EditSiblingPlaceTests(PreparedProjectFixture projects)
     {
-        string projectPath = Path.Combine(TempDirectory, "MyProject", "MyProject.gumj");
+        _projects = projects;
+    }
+
+    // SelectedIndex is 1 in both: I1 of I0, I1, I2 and J1 of J0, J1, J2.
+    private string CreateTabs(bool hasCategory) =>
+        _projects.Copy($"Tabs{hasCategory}", TempDirectory, "MyProject.gumj", projectPath => PrepareTabs(projectPath, hasCategory));
+
+    private void PrepareTabs(string projectPath, bool hasCategory)
+    {
         CliTestHelper.Run("new", projectPath).ExitCode.ShouldBe(0);
+        PreparedProjectFixture.KeepOnly(projectPath, "Controls/TabControl", "Controls/TabItem");
         EditSucceeds(projectPath, """
             { "op": "addComponent", "name": "Page" },
             { "op": "addInstance", "element": "Page", "name": "TA", "type": "Controls/TabControl" },
@@ -31,7 +41,6 @@ public class EditSiblingPlaceTests : BaseTestClass
             { "op": "addInstance", "element": "Page", "name": "J2", "type": "Controls/TabItem", "parent": "TB" }
             """ + (hasCategory ? """, { "op": "addCategory", "element": "Page", "name": "Mode" }""" : ""));
         GetSelected(projectPath).ShouldBe(new[] { "I1", "J1" });
-        return projectPath;
     }
 
     private void EditSucceeds(string projectPath, string operations)
@@ -66,7 +75,7 @@ public class EditSiblingPlaceTests : BaseTestClass
     [InlineData(false)]
     [InlineData(true)]
     public void Edit_SetParent_SelectsTheTabNowAtTheIndexInBothParents(bool hasCategory) =>
-        EditSelects(hasCategory, """{ "op": "setVariable", "element": "Page", "name": "I0.Parent", "value": "TB" }""", "I2", "J0");
+        EditSelects(hasCategory, """{ "op": "setVariable", "element": "Page", "name": "I0.Parent", "value": "TB.InnerPanelInstance" }""", "I2", "J0");
 
     [Theory]
     [InlineData(false)]

@@ -106,6 +106,7 @@ public partial class WireframeObjectManager
                     if (newParent != null)
                     {
                         recursiveHashSet.Clear();
+                        recursiveHashSet.Add(newParent);
                         GetAllParents(newParent, recursiveHashSet);
                         if(recursiveHashSet.Contains(contained))
                         {

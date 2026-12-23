@@ -9,15 +9,25 @@ namespace Gum.Cli.Tests;
 /// <c>gumcli edit</c> does not set a variable on an instance whose component hides it, as the tool's Variables tab
 /// does not list it there, unless the operation has <c>allowHidden</c>.
 /// </summary>
-public class EditHiddenVariableTests : BaseTestClass
+public class EditHiddenVariableTests : BaseTestClass, IClassFixture<PreparedProjectFixture>
 {
+    private readonly PreparedProjectFixture _projects;
+
+    public EditHiddenVariableTests(PreparedProjectFixture projects)
+    {
+        _projects = projects;
+    }
+
     private const string RadioRefusal =
         "\"RadioButtonCategoryState\" is hidden from instances of \"Controls/RadioButton\". Set \"IsChecked\" or \"IsEnabled\" instead.";
 
-    private string CreateProject()
+    private string CreateProject() =>
+        _projects.Copy("Menu", TempDirectory, "MyProject.gumx", PrepareProject);
+
+    private void PrepareProject(string projectPath)
     {
-        string projectPath = Path.Combine(TempDirectory, "MyProject", "MyProject.gumx");
         CliTestHelper.Run("new", projectPath).ExitCode.ShouldBe(0);
+        PreparedProjectFixture.KeepOnly(projectPath, "Controls/RadioButton", "Controls/ButtonStandard", "Controls/Slider");
         EditSucceeds(projectPath, """
             { "op": "addComponent", "name": "FancyRadio", "baseType": "Controls/RadioButton" },
             { "op": "addComponent", "name": "Tile" },
@@ -29,7 +39,6 @@ public class EditHiddenVariableTests : BaseTestClass
             { "op": "addInstance", "element": "Menu", "name": "Fancy", "type": "FancyRadio" },
             { "op": "addInstance", "element": "Menu", "name": "Play", "type": "Controls/ButtonStandard" }
             """);
-        return projectPath;
     }
 
     private CliTestHelper Edit(string projectPath, string operations)

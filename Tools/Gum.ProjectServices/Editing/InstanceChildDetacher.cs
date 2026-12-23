@@ -39,7 +39,8 @@ public class InstanceChildDetacher : IInstanceChildDetacher
 
                 if (valueAsString == instance.Name)
                 {
-                    if (grandparentValue == null)
+                    // In a loop of Parents the instance's own parent can be the child itself.
+                    if (grandparentValue == null || grandparentValue.Split('.')[0] == variable.SourceObject)
                     {
                         state.Variables.RemoveAt(i);
                     }

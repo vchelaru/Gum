@@ -575,6 +575,18 @@ public partial class GraphicalUiElement
         }
     }
 
+    private bool IsThisOrInside(GraphicalUiElement container)
+    {
+        for (GraphicalUiElement? current = this; current != null; current = current._parent)
+        {
+            if (current == container)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     partial void OnParentChangedForBinding(GraphicalUiElement? oldParent, GraphicalUiElement? newParent);
 
     IRenderableIpso? IRenderableIpso.Parent { get => Parent; set => this.Parent = value as GraphicalUiElement; }
