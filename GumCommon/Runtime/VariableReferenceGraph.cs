@@ -1728,9 +1728,13 @@ public sealed class VariableReferenceGraph
             return false;
         }
 
-        if (_missingInstances != null && _missingInstances.Exists(name => element.GetInstance(name) != null))
+        // A loop, not a lambda: capturing element would allocate on every call.
+        for (int i = 0; _missingInstances != null && i < _missingInstances.Count; i++)
         {
-            return false;
+            if (element.GetInstance(_missingInstances[i]) != null)
+            {
+                return false;
+            }
         }
 
         int listIndex = 0;
