@@ -133,4 +133,14 @@ public class StateVariableWriterTests : BaseTestClass
 
         hud.DefaultState!.GetVariableSave("Speed")!.SetsValue.ShouldBeFalse();
     }
+
+    // A base type change removes the values whose variable the new type does not define.
+    [Fact]
+    public void GetIfVariableIsDefinedByType_ADoubleStoredAsSystemDouble_IsDefined()
+    {
+        ComponentSave control = EditingTestProject.AddComponent(Project, "Control");
+        control.DefaultState!.Variables.Add(new VariableSave { Name = "Speed", Type = "double", Value = 2.0, SetsValue = true, IsCustomVariable = true });
+
+        new VariableDefinedByTypeLogic().GetIfVariableIsDefinedByType("Speed", "System.Double", control).ShouldBeTrue();
+    }
 }
