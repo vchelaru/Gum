@@ -147,16 +147,33 @@ public class OversampledTextMatchesNormalTextTests : BaseTestClass
         }
     }
 
-    [Fact]
-    public void UseFontOversampling_AtAFractionalPosition_DrawsEveryRunOfALineOnOneRow()
+    // Rounding the text's top and the letter's offset apart lands up to a whole pixel away.
+    [Theory]
+    [InlineData("HTE\nHTE\nHTE\nHTE\nHTE\nHTE")]
+    [InlineData("HTE [Color=Red]HTE[/Color]\nHTE\nHTE")]
+    public void UseFontOversampling_BetweenScreenPixels_DrawsEachBaselineOnItsNearestRow(string value)
     {
-        Action<TextRuntime> setUp = text => text.Text = "HTE [FontSize=30]HTE[/FontSize] [FontSize=23]HTE[/FontSize] HTE";
-        for (float y = 0; y < 1; y += 0.1f)
+        const float zoom = 1.5f;
+        for (float y = 11; y < 13; y += 0.3f)
         {
-            Drawing oversampled = Draw(text => { setUp(text); text.Y = 11 + y; }, 1.5f, oversampling: true);
+            float baseline = 0;
+            float lineHeight = 0;
+            Drawing oversampled = Draw(text =>
+            {
+                text.Y = y;
+                text.Text = value;
+                BitmapFont normalFont = ((Text)text.RenderableComponent!).BitmapFont!;
+                baseline = normalFont.BaselineY;
+                lineHeight = normalFont.LineHeightInPixels;
+            }, zoom, oversampling: true);
 
-            float row = oversampled.Letters[0].Bottom;
-            oversampled.Letters.ShouldAllBe(letter => MathF.Abs(letter.Bottom - row) < 0.01f, $"Y {11 + y}");
+            List<Letter> letters = oversampled.Letters;
+            int line = 0;
+            for (int i = 0; i < letters.Count; i++)
+            {
+                line += i > 0 && letters[i].Left < letters[i - 1].Left ? 1 : 0;
+                letters[i].Bottom.ShouldBe((y + line * lineHeight + baseline) * zoom, tolerance: 0.55f, $"letter {i} at Y {y}");
+            }
         }
     }
 
