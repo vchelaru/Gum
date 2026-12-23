@@ -37,6 +37,7 @@ public abstract class GetUserStringDialogBaseViewModel : DialogViewModel
             switch (e.PropertyName)
             {
                 case nameof(Value):
+                case nameof(IsCheckboxChecked):
                     Validate();
                     break;
                 case nameof(Error):

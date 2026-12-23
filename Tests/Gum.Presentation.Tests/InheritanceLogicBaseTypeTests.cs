@@ -34,9 +34,11 @@ public class InheritanceLogicBaseTypeTests : BaseTestClass
             converters.Object,
             new Mock<IBaseTypeVariablePruner>().Object,
             new InheritanceSync(),
-            new Mock<Gum.Undo.IUndoManager>().Object);
+            new Mock<Gum.Undo.IUndoManager>().Object,
+            Mock.Of<Gum.ProjectServices.Editing.IInstanceRemovalLogic>(),
+            Mock.Of<Gum.Services.IInstanceOverrideRemover>());
 
-        Should.NotThrow(() => sut.HandleElementBaseType(component));
+        Should.NotThrow(() => sut.HandleElementBaseType(component, null));
 
         converters.Verify(x => x.FixCustomTypeConverters(component), Times.Once);
         component.Instances.Select(item => item.Name).ShouldBe(new[] { "Own" });

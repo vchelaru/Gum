@@ -60,6 +60,8 @@ public class BaseTypeChangePrunesVariablesTests : BaseTestClass
         mocker.Use<IBaseTypeVariablePruner>(mocker.CreateInstance<BaseTypeVariablePruner>());
         mocker.Use<Gum.ProjectServices.Editing.IInheritanceSync>(new Gum.ProjectServices.Editing.InheritanceSync());
 
+        mocker.Use<Gum.ProjectServices.Editing.IInstanceRemovalLogic>(mocker.CreateInstance<Gum.ProjectServices.Editing.InstanceRemovalLogic>());
+
         _inheritanceLogic = mocker.CreateInstance<InheritanceLogic>();
     }
 
@@ -80,8 +82,9 @@ public class BaseTypeChangePrunesVariablesTests : BaseTestClass
         Select(component);
         using (_undoManager.RequestLock())
         {
+            string? oldBaseType = component.BaseType;
             component.BaseType = newBaseType;
-            _inheritanceLogic.HandleElementBaseType(component);
+            _inheritanceLogic.HandleElementBaseType(component, oldBaseType);
         }
     }
 

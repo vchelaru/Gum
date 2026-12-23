@@ -74,7 +74,7 @@ public class CreateComponentDialogViewModel : GetUserStringDialogBaseViewModel
         }
 
         if (Instance != null && _componentExtraction.GetWhyCannotCreateComponent(Instance, (name, element) =>
-                _nameVerifier.IsVariableNameValid(name, element, null, out string? why) ? null : why) is { } whyCannotCreate)
+                _nameVerifier.IsVariableNameValid(name, element, null, out string? why) ? null : why, willReplace: IsCheckboxChecked) is { } whyCannotCreate)
         {
             return whyCannotCreate;
         }
