@@ -39,6 +39,10 @@ A canvas press on what is already selected names it as the destination only when
 
 `OnCopy`/`OnCut` call `MarkSelectionUnchanged()` (the destination is kept); `ForceSelectionChanged()` (drag-drop's cross-element move) calls `MarkSelectionChanged()`. Every other way of adding an instance goes through `IAddInstanceLogic` (`Tools/Gum.Presentation/Logic/AddInstanceLogic.cs`), which anchors the same tracker, so chip clicks, drags, the right-click menus, the Add Instance dialog and pastes keep adding siblings into one container until the user selects something else.
 
+## A Contained Type Refuses Per Instance
+
+`PasteInstanceSaves` leaves out each instance the Contained Type of its new parent refuses (`RemoveRefusedByContainedType`), with the children copied with it, and pastes the rest. Every other refusal there (circular reference, blocked type) stops the whole paste. A cross-element drag has no check of its own; it relies on this one.
+
 ## Paste Creates New Instances, Does Not Clone
 
 `PasteInstanceSaves()` creates fresh `InstanceSave` objects and assigns properties from the copied states. It does **not** simply clone the stored instances. Name uniqueness is enforced via `StringFunctions.MakeStringUnique()`, and an `oldNewNameDictionary` is built to remap parent references throughout the copied hierarchy.
