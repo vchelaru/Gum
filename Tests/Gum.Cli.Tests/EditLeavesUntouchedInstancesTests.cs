@@ -167,7 +167,7 @@ public class EditLeavesUntouchedInstancesTests : BaseTestClass
 
         CliTestHelper result = Edit(projectPath, """
             { "version": 1, "operations": [
-              { "op": "setVariable", "element": "MyScreen", "name": "SecondTab.Parent", "value": "Tabs" }
+              { "op": "setVariable", "element": "MyScreen", "name": "SecondTab.Parent", "value": "Tabs.InnerPanelInstance" }
             ] }
             """);
 

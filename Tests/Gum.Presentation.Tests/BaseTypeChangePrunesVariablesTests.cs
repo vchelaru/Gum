@@ -354,4 +354,17 @@ public class BaseTypeChangePrunesVariablesTests : BaseTestClass
 
         checker.GetErrorsFor(fancy, _project).Select(e => e.Code + e.Message).ToList().ShouldBe(before);
     }
+
+    // The tool shows the Default Slot row for every component, whatever its base type.
+    [Fact]
+    public void ChangingElementBaseType_KeepsTheDefaultSlot()
+    {
+        ComponentSave label = Component("Label");
+        label.Instances.Add(new InstanceSave { Name = "Slot", BaseType = "Container", ParentContainer = label });
+        label.GetDefaultStateOrThrow().SetValue("DefaultChildContainer", "Slot", "string");
+
+        ChangeElementBaseType(label, "Rectangle");
+
+        Variable(label, "Default", "DefaultChildContainer")!.Value.ShouldBe("Slot");
+    }
 }

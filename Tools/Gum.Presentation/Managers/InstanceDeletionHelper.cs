@@ -129,7 +129,16 @@ public class InstanceDeletionHelper
     /// </summary>
     public void RecursivelyDeleteChildrenOf(InstanceSave? instance)
     {
-        if (instance?.ParentContainer == null)
+        if (instance != null)
+        {
+            RecursivelyDeleteChildrenOf(instance, new HashSet<InstanceSave> { instance });
+        }
+    }
+
+    // A saved project can hold Parents that form a loop, so an instance already visited is not deleted again.
+    private void RecursivelyDeleteChildrenOf(InstanceSave instance, HashSet<InstanceSave> visited)
+    {
+        if (instance.ParentContainer == null)
             return;
 
         var childrenOfInstance = GetChildrenOf(instance);
@@ -137,8 +146,13 @@ public class InstanceDeletionHelper
 
         foreach (var child in childrenOfInstance)
         {
+            if (!visited.Add(child))
+            {
+                continue;
+            }
+
             // we want to do this bottom up, so go recursively first.
-            RecursivelyDeleteChildrenOf(child);
+            RecursivelyDeleteChildrenOf(child, visited);
 
             // This child may have been removed by the main Delete command. If so, then no need
             // to do a full removal, just remove references to it:

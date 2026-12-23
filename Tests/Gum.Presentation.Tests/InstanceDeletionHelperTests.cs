@@ -131,4 +131,31 @@ public class InstanceDeletionHelperTests : BaseTestClass
 
         defaultState.Variables.Any(v => v.Name == "Child1.Parent").ShouldBeFalse();
     }
+
+    [Theory]
+    [InlineData("Host", "Box")]
+    [InlineData("Host.Extra", "Box")]
+    [InlineData("Box", "")]
+    public void RecursivelyDeleteChildrenOf_ParentsThatFormALoop_DeletesEachChildOnceAndKeepsTheInstance(string boxParent, string hostParent)
+    {
+        ScreenSave screen = new ScreenSave { Name = "TestScreen" };
+        StateSave defaultState = new StateSave { Name = "Default", ParentContainer = screen };
+        screen.States.Add(defaultState);
+        InstanceSave box = new InstanceSave { Name = "Box", BaseType = "Container", ParentContainer = screen };
+        InstanceSave host = new InstanceSave { Name = "Host", BaseType = "Container", ParentContainer = screen };
+        InstanceSave leaf = new InstanceSave { Name = "Leaf", BaseType = "Container", ParentContainer = screen };
+        screen.Instances.AddRange(new[] { box, host, leaf });
+        defaultState.SetValue("Box.Parent", boxParent, "string");
+        defaultState.SetValue("Host.Parent", hostParent, "string");
+        defaultState.SetValue("Leaf.Parent", "Box", "string");
+        Mock<IDeleteLogic> deleteLogic = new Mock<IDeleteLogic>();
+        InstanceDeletionHelper helper = new InstanceDeletionHelper(deleteLogic.Object, Mock.Of<IGuiCommands>(),
+            Mock.Of<IWireframeCommands>(), _fileCommands.Object);
+
+        helper.RecursivelyDeleteChildrenOf(box);
+
+        deleteLogic.Verify(x => x.RemoveInstance(box, screen), Times.Never);
+        deleteLogic.Verify(x => x.RemoveInstance(leaf, screen), Times.Once);
+        deleteLogic.Verify(x => x.RemoveInstance(host, screen), hostParent == "Box" ? Times.Once() : Times.Never());
+    }
 }

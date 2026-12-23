@@ -575,6 +575,95 @@ public partial class GraphicalUiElement
         }
     }
 
+    private struct WaitingParent
+    {
+        public GraphicalUiElement Child;
+        public GraphicalUiElement NewParent;
+    }
+
+    // Greater than zero while the variables of a state are being applied.
+    [ThreadStatic]
+    private static int _parentBatchDepth;
+
+    // Parents that would have closed a loop when their variable was applied. See SetParentFromVariable.
+    [ThreadStatic]
+    private static List<WaitingParent>? _waitingParents;
+
+    // Sets a Parent that came from a variable. A state that swaps a parent and its child goes through a loop in one of
+    // the two variable orders, so a Parent that would close one waits until the state's other Parents are applied. One that
+    // still closes a loop then, or outside a state, is ignored: a saved project can hold Parents that form a loop.
+    private void SetParentFromVariable(GraphicalUiElement newParent)
+    {
+        if (_waitingParents is { Count: > 0 } waiting)
+        {
+            // The last value set wins.
+            for (int i = waiting.Count - 1; i >= 0; i--)
+            {
+                if (waiting[i].Child == this)
+                {
+                    waiting.RemoveAt(i);
+                }
+            }
+        }
+
+        if (!newParent.IsThisOrInside(this))
+        {
+            Parent = newParent;
+        }
+        else if (_parentBatchDepth > 0)
+        {
+            (_waitingParents ??= new List<WaitingParent>()).Add(new WaitingParent { Child = this, NewParent = newParent });
+        }
+    }
+
+    private bool IsThisOrInside(GraphicalUiElement container)
+    {
+        for (GraphicalUiElement? current = this; current != null; current = current._parent)
+        {
+            if (current == container)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Called at the end of a state's variables, while layout is still suspended. Only the outermost state applies them,
+    // since a state can set another state whose Parents need the outer state's.
+    private static void ApplyWaitingParents()
+    {
+        if (_parentBatchDepth != 1 || _waitingParents is not { Count: > 0 } waiting)
+        {
+            return;
+        }
+
+        bool appliedAny = true;
+        while (appliedAny)
+        {
+            appliedAny = false;
+            for (int i = 0; i < waiting.Count; i++)
+            {
+                WaitingParent next = waiting[i];
+                if (!next.NewParent.IsThisOrInside(next.Child))
+                {
+                    waiting.RemoveAt(i);
+                    i--;
+                    next.Child.Parent = next.NewParent;
+                    appliedAny = true;
+                }
+            }
+        }
+    }
+
+    private static void EndParentBatch()
+    {
+        _parentBatchDepth--;
+        if (_parentBatchDepth == 0)
+        {
+            _waitingParents?.Clear();
+        }
+    }
+
     partial void OnParentChangedForBinding(GraphicalUiElement? oldParent, GraphicalUiElement? newParent);
 
     IRenderableIpso? IRenderableIpso.Parent { get => Parent; set => this.Parent = value as GraphicalUiElement; }

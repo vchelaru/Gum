@@ -58,6 +58,7 @@ public class DragDropManager : IDragDropManager
     private readonly IProjectRestrictions _projectRestrictions;
     private readonly FolderMover _folderMover;
     private readonly ContainedTypeRule _containedTypeRule;
+    private readonly DefaultSlotRule _defaultSlotRule;
 
     #endregion
 
@@ -84,6 +85,7 @@ public class DragDropManager : IDragDropManager
         IProjectRestrictions projectRestrictions)
     {
         _containedTypeRule = new ContainedTypeRule();
+        _defaultSlotRule = new DefaultSlotRule();
         _projectRestrictions = projectRestrictions;
         _pathCaseSensitivity = pathCaseSensitivity;
         _addInstanceLogic = addInstanceLogic;
@@ -348,7 +350,7 @@ public class DragDropManager : IDragDropManager
             }
             else
             {
-                string? parentName = targetInstanceSave == null ? null : GetParentName(targetInstanceSave, targetElementSave.DefaultState);
+                string? parentName = targetInstanceSave == null ? null : _defaultSlotRule.GetParentName(targetInstanceSave, targetElementSave.DefaultState);
                 if (IsRefusedByContainedType(targetElementSave, parentName, draggedAsInstanceSave))
                 {
                     return;
@@ -464,7 +466,7 @@ public class DragDropManager : IDragDropManager
         string variableName = dragDroppedInstance.Name + ".Parent";
 
         // Dropping on the element itself detaches.
-        string? parentName = parentInstance == null ? null : GetParentName(parentInstance, _selectedState.GetStateFor(targetElementSave));
+        string? parentName = parentInstance == null ? null : _defaultSlotRule.GetParentName(parentInstance, _selectedState.GetStateFor(targetElementSave));
 
         if (parentInstance != null &&
             _projectRestrictions.IsVariableHidden(dragDroppedInstance, "Parent") &&
@@ -543,13 +545,6 @@ public class DragDropManager : IDragDropManager
         }
 
         targetTreeNode?.Expand();
-    }
-
-    // The value of a child's Parent variable: the parent, plus its default child slot when it has one.
-    private static string GetParentName(InstanceSave parent, StateSave? state)
-    {
-        string? defaultChild = ObjectFinder.Self.GetDefaultChildName(parent, state);
-        return string.IsNullOrEmpty(defaultChild) ? parent.Name : $"{parent.Name}.{defaultChild}";
     }
 
     private bool IsRefusedByContainedType(ElementSave element, string? parentName, InstanceSave dropped)

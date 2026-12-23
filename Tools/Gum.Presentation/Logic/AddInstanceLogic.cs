@@ -30,6 +30,7 @@ public class AddInstanceLogic : IAddInstanceLogic
     private readonly IProjectRestrictions _projectRestrictions;
     private readonly IFileCommands _fileCommands;
     private readonly ContainedTypeRule _containedTypeRule;
+    private readonly DefaultSlotRule _defaultSlotRule;
 
     public AddInstanceLogic(ISelectedState selectedState,
         IElementCommands elementCommands,
@@ -44,6 +45,7 @@ public class AddInstanceLogic : IAddInstanceLogic
     {
         _fileCommands = fileCommands;
         _containedTypeRule = new ContainedTypeRule();
+        _defaultSlotRule = new DefaultSlotRule();
         _projectRestrictions = projectRestrictions;
         _wireframeObjectManager = wireframeObjectManager;
         _selectedState = selectedState;
@@ -141,7 +143,7 @@ public class AddInstanceLogic : IAddInstanceLogic
             return whyNot;
         }
         return container is InstanceSave containerInstance
-            ? _containedTypeRule.GetWhyCannotContain(target, target.GetDefaultStateOrThrow(), GetParentName(containerInstance),
+            ? _containedTypeRule.GetWhyCannotContain(target, target.GetDefaultStateOrThrow(), _defaultSlotRule.GetParentName(containerInstance),
                 elementToAdd.Name, elementToAdd.Name)
             : null;
     }
@@ -161,7 +163,8 @@ public class AddInstanceLogic : IAddInstanceLogic
         // (a drag can start from another element's node).
         _selectedState.SelectedElement = target;
 
-        string? parentName = parent == null ? null : GetParentName(parent);
+        // Parent lives in the default state, so its slot is read there too, whatever state is selected.
+        string? parentName = parent == null ? null : _defaultSlotRule.GetParentName(parent);
         int? desiredIndex = position?.ResolveFlatIndex(target);
 
         InstanceSave? newInstance = _elementCommands.AddInstance(target, name, elementToAdd.Name, parentName, desiredIndex);
@@ -187,16 +190,5 @@ public class AddInstanceLogic : IAddInstanceLogic
         _selectedState.SelectedBehavior = behavior;
 
         return _elementCommands.AddInstance(behavior, name, elementToAdd.Name);
-    }
-
-    /// <summary>
-    /// The value of a child's Parent variable for <paramref name="parent"/>: the parent's name, plus
-    /// its default child slot (e.g. a ScrollViewer's clip panel) when it has one.
-    /// </summary>
-    private static string GetParentName(InstanceSave parent)
-    {
-        // Parent lives in the default state, so its slot is read there too, whatever state is selected.
-        string? defaultChild = ObjectFinder.Self.GetDefaultChildName(parent);
-        return string.IsNullOrEmpty(defaultChild) ? parent.Name : $"{parent.Name}.{defaultChild}";
     }
 }
