@@ -262,7 +262,7 @@ public static class EditCommand
             overrideRemover,
             referenceFinder,
             new VariableClearLogic(),
-            new ComponentExtractionLogic(elementCreation),
+            new ComponentExtractionLogic(elementCreation, inheritanceSync),
             new MovedInstanceReferenceDropLogic(referenceFinder),
             new ElementRemovalLogic(),
             new VariableReferenceValidator(),

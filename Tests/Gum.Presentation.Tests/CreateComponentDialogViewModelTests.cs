@@ -38,7 +38,7 @@ public class CreateComponentDialogViewModelTests : BaseTestClass
             .Returns(true);
 
         _sut = new CreateComponentDialogViewModel(_nameVerifier.Object, _copyPasteLogic.Object, _guiCommands.Object,
-            new ComponentExtractionLogic(new ElementCreationLogic()));
+            new ComponentExtractionLogic(new ElementCreationLogic(), new InheritanceSync()));
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public class CreateComponentDialogViewModelTests : BaseTestClass
         project.Components.Add(panel);
         project.Components.Add(card);
         CreateComponentDialogViewModel sut = new CreateComponentDialogViewModel(new NameVerifier(new Mock<IPluginManager>().Object),
-            _copyPasteLogic.Object, _guiCommands.Object, new ComponentExtractionLogic(new ElementCreationLogic()));
+            _copyPasteLogic.Object, _guiCommands.Object, new ComponentExtractionLogic(new ElementCreationLogic(), new InheritanceSync()));
 
         sut.Instance = header;
         sut.OnAffirmative();

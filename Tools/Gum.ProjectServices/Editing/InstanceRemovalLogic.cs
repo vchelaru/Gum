@@ -29,9 +29,15 @@ public interface IInstanceRemovalLogic
 
     /// <summary>
     /// As <see cref="RemoveInstance"/>, but what the inheriting elements store for the instance and put in it stays:
-    /// for an instance the caller replaces with another of the same name, or that Cut may paste back.
+    /// for an instance that Cut may paste back.
     /// </summary>
     IReadOnlyList<RemovedVariable> RemoveInstanceKeepingInheritingValues(InstanceSave instance, ElementSave element);
+
+    /// <summary>
+    /// As <see cref="RemoveInstanceKeepingInheritingValues"/>, but the values other elements store on the instance
+    /// through their own instances stay too: for an instance the caller replaces with another of the same name.
+    /// </summary>
+    IReadOnlyList<RemovedVariable> RemoveReplacedInstance(InstanceSave instance, ElementSave element);
 
     /// <summary>
     /// After <paramref name="element"/>'s base type changed and its inherited instances were replaced
@@ -88,6 +94,15 @@ public class InstanceRemovalLogic : IInstanceRemovalLogic
     }
 
     /// <inheritdoc/>
+    public IReadOnlyList<RemovedVariable> RemoveReplacedInstance(InstanceSave instance, ElementSave element)
+    {
+        IReadOnlyList<RemovedVariable> removed = RemoveWhatNames(new[] { instance.Name }, element,
+            ObjectFinder.Self.GetBaseElement(element), includesInheriting: false, keepsValuesSetThroughOtherInstances: true);
+        element.Instances.Remove(instance);
+        return removed;
+    }
+
+    /// <inheritdoc/>
     public IReadOnlyList<RemovedVariable> CleanUpAfterBaseTypeChange(ElementSave element, IReadOnlyList<InstanceSave> instancesBefore, string? oldBaseType)
     {
         List<string> lost = instancesBefore.Select(item => item.Name).Where(name => element.GetInstance(name) == null).ToList();
@@ -99,8 +114,9 @@ public class InstanceRemovalLogic : IInstanceRemovalLogic
     /// <param name="element">The element that loses them.</param>
     /// <param name="baseElement">The base <paramref name="element"/> had while it held the instances.</param>
     /// <param name="includesInheriting">Whether the elements that inherit them lose them too.</param>
+    /// <param name="keepsValuesSetThroughOtherInstances">Whether values such as Outer1.Inner.Pic.X stay.</param>
     private IReadOnlyList<RemovedVariable> RemoveWhatNames(IReadOnlyCollection<string> names, ElementSave element,
-        ElementSave? baseElement, bool includesInheriting)
+        ElementSave? baseElement, bool includesInheriting, bool keepsValuesSetThroughOtherInstances = false)
     {
         List<ElementSave> inheriting = ObjectFinder.Self.GetElementsInheritingFrom(element).ToList();
         List<(string Name, ElementSave Owner, string? NewParent)> removals = new List<(string, ElementSave, string?)>();
@@ -115,7 +131,10 @@ public class InstanceRemovalLogic : IInstanceRemovalLogic
                 // Must run before the instance's exposed variables are removed below.
                 removed.AddRange(RemoveValuesSetOnExposedVariablesOf(name, owner, owners));
             }
-            removed.AddRange(RemoveValuesSetThroughOtherInstances(name, element, owners));
+            if (!keepsValuesSetThroughOtherInstances)
+            {
+                removed.AddRange(RemoveValuesSetThroughOtherInstances(name, element, owners));
+            }
         }
 
         foreach ((string name, ElementSave owner, string? newParent) in removals)

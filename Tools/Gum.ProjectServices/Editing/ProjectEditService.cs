@@ -1023,7 +1023,6 @@ public partial class ProjectEditService : IProjectEditService
 
         ComponentExtraction extraction = _componentExtraction.CreateComponent(instance, name, replace);
         _elementCreation.AddComponent(project, extraction.Component);
-        _inheritanceSync.ReplaceInheritedInstances(extraction.Component);
         if (replace)
         {
             // Runs while the moved instances are still in the element, so their references still resolve.
@@ -1036,7 +1035,7 @@ public partial class ProjectEditService : IProjectEditService
                 },
                 replaced =>
                 {
-                    _instanceRemoval.RemoveInstanceKeepingInheritingValues(replaced, element);
+                    _instanceRemoval.RemoveReplacedInstance(replaced, element);
                     _inheritanceSync.RemoveInstance(element, replaced);
                 });
             _inheritanceSync.AddInstance(element, replacement);

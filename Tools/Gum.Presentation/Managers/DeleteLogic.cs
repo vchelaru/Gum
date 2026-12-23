@@ -787,20 +787,25 @@ public class DeleteLogic : IDeleteLogic
     /// <param name="instanceToRemove">The instance to remove.</param>
     /// <param name="elementToRemoveFrom">The element to remove from.</param>
     public void RemoveInstance(InstanceSave instanceToRemove, ElementSave elementToRemoveFrom) =>
-        RemoveInstance(instanceToRemove, elementToRemoveFrom, keepsInheritingValues: false);
+        RemoveInstance(instanceToRemove, elementToRemoveFrom, _instanceRemovalLogic.RemoveInstance);
 
     /// <inheritdoc/>
     public void RemoveInstanceKeepingInheritingValues(InstanceSave instanceToRemove, ElementSave elementToRemoveFrom) =>
-        RemoveInstance(instanceToRemove, elementToRemoveFrom, keepsInheritingValues: true);
+        RemoveInstance(instanceToRemove, elementToRemoveFrom, _instanceRemovalLogic.RemoveInstanceKeepingInheritingValues);
 
-    private void RemoveInstance(InstanceSave instanceToRemove, ElementSave elementToRemoveFrom, bool keepsInheritingValues)
+    /// <inheritdoc/>
+    public void RemoveReplacedInstance(InstanceSave instanceToRemove, ElementSave elementToRemoveFrom) =>
+        RemoveInstance(instanceToRemove, elementToRemoveFrom, _instanceRemovalLogic.RemoveReplacedInstance);
+
+    private void RemoveInstance(InstanceSave instanceToRemove, ElementSave elementToRemoveFrom,
+        Func<InstanceSave, ElementSave, IReadOnlyList<RemovedVariable>> removeData)
     {
         if (!elementToRemoveFrom.Instances.Contains(instanceToRemove))
         {
             throw new Exception("Could not find the instance " + instanceToRemove.Name + " in " + elementToRemoveFrom.Name);
         }
 
-        RemoveInstanceFromElement(instanceToRemove, elementToRemoveFrom, keepsInheritingValues);
+        RemoveInstanceFromElement(instanceToRemove, elementToRemoveFrom, removeData);
 
         // Plugins handling InstanceDelete (e.g. CodeOutputPlugin) read
         // _selectedState.SelectedElement to decide what to regenerate. Earlier steps
@@ -817,13 +822,12 @@ public class DeleteLogic : IDeleteLogic
         }
     }
 
-    private void RemoveInstanceFromElement(InstanceSave instance, ElementSave element, bool keepsInheritingValues = false)
+    private void RemoveInstanceFromElement(InstanceSave instance, ElementSave element,
+        Func<InstanceSave, ElementSave, IReadOnlyList<RemovedVariable>>? removeData = null)
     {
         // Before the removal, which also clears values the inheriting elements set.
         _undoManager.Value.IncludeInheritingElements(element);
-        _instanceOverrideRemover.Value.RecordRemoved(keepsInheritingValues
-            ? _instanceRemovalLogic.RemoveInstanceKeepingInheritingValues(instance, element)
-            : _instanceRemovalLogic.RemoveInstance(instance, element));
+        _instanceOverrideRemover.Value.RecordRemoved((removeData ?? _instanceRemovalLogic.RemoveInstance)(instance, element));
     }
 
     public void RemoveReferencesToInstance(InstanceSave instanceToRemove, ElementSave elementToRemoveFrom) =>
