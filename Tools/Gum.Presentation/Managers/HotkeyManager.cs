@@ -409,13 +409,9 @@ public class HotkeyManager : IHotkeyManager
         {
             _isNudging = false;
             _undoManager.RecordUndo();
-            _fileCommands.TryAutoSaveCurrentElement();
             foreach (ElementSave element in _nudgedElements)
             {
-                if (element != _selectedState.SelectedElement)
-                {
-                    _fileCommands.TryAutoSaveElement(element);
-                }
+                _fileCommands.TryAutoSaveElement(element);
             }
             _nudgedElements.Clear();
         }

@@ -161,16 +161,22 @@ public class MoveInputHandler : InputHandlerBase
         foreach ((ElementSave element, StateSave before) in statesBefore)
         {
             StateSave state = element.GetDefaultStateOrThrow();
+            bool hasChanged = false;
             foreach (VariableSave variable in state.Variables.ToList())
             {
-                object? oldValue = before.GetValue(variable.Name);
+                // The stored value: GetValue gives null for one that is stored but not set.
+                object? oldValue = before.GetVariableSave(variable.Name)?.Value;
                 if (StateValueComparer.DoValuesDiffer(oldValue, variable.Value))
                 {
+                    hasChanged = true;
                     Context.SetVariableLogic.PropertyValueChanged(variable.GetRootName(), oldValue,
                         element.GetInstance(variable.SourceObject), state, refresh: false, recordUndo: false, trySave: false);
                 }
             }
-            Context.FileCommands.TryAutoSaveElement(element);
+            if (hasChanged)
+            {
+                Context.FileCommands.TryAutoSaveElement(element);
+            }
         }
     }
 

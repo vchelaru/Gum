@@ -27,7 +27,7 @@ All tool diagnostics go through `Gum.Diagnostics.ToolLog` (`Tools/Gum.Presentati
 
 ## A drop did nothing, or only some of the selected instances changed
 
-`tree.drop` names each tree drop and, when it changed nothing, `refused:` with the reason. `edit.drag`, `edit.nudge`, `edit.align` and `edit.resize` list the element and state each selected instance was written in, and the instances left out with the reason (`SelectionEditLog`).
+`tree.drop` names each tree drop and, when it changed nothing, `refused:` with the reason. `edit.drag`, `edit.nudge`, `edit.align` and `edit.resize` list the element and state each selected instance was written in, and the instances left out with the reason (`SelectionEditLog`). `edit.parent` gives a Parent picked in the Variables tab that was refused.
 
 ## Crash reporting (Sentry)
 

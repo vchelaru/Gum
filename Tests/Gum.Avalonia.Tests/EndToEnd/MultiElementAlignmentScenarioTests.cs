@@ -9,6 +9,7 @@ using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.Plugins;
+using Gum.Presentation.Tests;
 using Gum.Plugins.InternalPlugins.AlignmentButtons.ViewModels;
 using Gum.Avalonia.Shell;
 using Microsoft.Extensions.DependencyInjection;
@@ -59,6 +60,31 @@ public class MultiElementAlignmentScenarioTests
             tree.SnapshotFiles().ShouldMatch(after, tip + " redone");
             tree.Undo();
         }
+        tree.AssertOracles();
+    }
+
+    [AvaloniaFact]
+    public void AButton_LogsOneLinePerInstance_AndSavesOnlyWhatItChanged()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        (InstanceSave front, InstanceSave back) = AddPair(tree, "Text");
+        front.Locked = true;
+        Refresh(tree);
+        tree.Grid.Select(front, back);
+        using HeadlessWindowDriver alignment = HostAlignmentTab();
+        int output = tree.OutputWritten.Length;
+        using CapturedToolLog log = new CapturedToolLog();
+
+        alignment.Click(ButtonWithTip(alignment, "Fill"));
+        tree.ThrowIfCrashed();
+
+        string[] lines = log.Lines("edit.align");
+        lines.Length.ShouldBe(2, string.Join("|", lines));
+        lines.ShouldContain(line => line.Contains("skipped Card.Front: locked"));
+        lines.ShouldContain(line => line.Contains("Panel/Default: Back: ") && line.Contains("WidthUnits = ") && line.Contains("HeightUnits = "));
+        string written = tree.OutputWritten.Substring(output);
+        Saves(written, "Card").ShouldBe(0);
+        Saves(written, "Panel").ShouldBe(1);
         tree.AssertOracles();
     }
 

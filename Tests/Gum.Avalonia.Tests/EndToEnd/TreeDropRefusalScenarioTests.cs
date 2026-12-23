@@ -199,6 +199,169 @@ public class TreeDropRefusalScenarioTests
         Names(bigCard).ShouldBe(order);
     }
 
+    // The Variables tab sets Parent through the same rule. Stored first: the row's own value before the edit.
+    [AvaloniaTheory]
+    [InlineData("nothing", false)]
+    [InlineData("null", false)]
+    [InlineData("Middle", false)]
+    [InlineData("nothing", true)]
+    public void PickingAParentThatContainedTypeRefuses_ChangesNothing(string stored, bool selectCategoryState)
+    {
+        using ProjectTreeHarness tree = CreateProject();
+        ComponentSave card = Card(tree);
+        StateSaveCategory looks = tree.Project.AddCategory(card, "Looks");
+        StateSave on = tree.Project.AddState(card, looks, "On");
+        StateSave off = tree.Project.AddState(card, looks, "Off");
+        if (stored != "nothing")
+        {
+            card.GetDefaultStateOrThrow().SetValue("Front.Parent", stored == "null" ? null : stored, "string");
+        }
+        Refresh(tree);
+        PickRefusedParent(tree, selectCategoryState ? on : null, "Back");
+
+        on.Variables.ShouldBeEmpty();
+        off.Variables.ShouldBeEmpty();
+        tree.OutputWritten.ShouldContain("type restriction of Sprite");
+    }
+
+    [AvaloniaFact]
+    public void PickingACircularParent_ChangesNothing()
+    {
+        using ProjectTreeHarness tree = CreateProject();
+        Card(tree).GetDefaultStateOrThrow().SetValue("Middle.Parent", "Front", "string");
+        Refresh(tree);
+        tree.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+
+        PickRefusedParent(tree, null, "Middle");
+    }
+
+    [AvaloniaFact]
+    public void PickingAParentThatAPluginRefuses_ChangesNothing()
+    {
+        using ProjectTreeHarness tree = CreateProject();
+        Card(tree).GetDefaultStateOrThrow().SetValue("Front.IsXamarinFormsControl", true, "bool");
+        Refresh(tree);
+        tree.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+
+        PickRefusedParent(tree, null, "Middle");
+    }
+
+    [AvaloniaFact]
+    public void PickingAParentThatContainedTypeRefuses_ForOneOfTwoInstances_ChangesOnlyTheOther()
+    {
+        using ProjectTreeHarness tree = CreateProject();
+        ComponentSave card = Card(tree);
+        tree.Grid.Select(card.GetInstance("Front")!, card.GetInstance("Hero")!);
+        int steps = tree.UndoManager.History.Actions.Count;
+
+        tree.Grid.PickComboItem("Parent", "Back");
+
+        card.GetDefaultStateOrThrow().GetVariableSave("Front.Parent").ShouldBeNull();
+        card.GetDefaultStateOrThrow().GetValue("Hero.Parent").ShouldBe("Back");
+        tree.NodeFor(card.GetInstance("Front")!).Parent.ShouldBe(tree.NodeFor(card));
+        tree.UndoManager.History.Actions.Count.ShouldBe(steps + 1);
+        tree.AssertOracles();
+    }
+
+    private static void PickRefusedParent(ProjectTreeHarness tree, StateSave? state, string parent)
+    {
+        tree.Grid.Select(Card(tree).GetInstance("Front")!);
+        if (state != null)
+        {
+            tree.Grid.Select(state);
+        }
+        tree.UndoManager.RecordState();
+        Before before = Take(tree);
+        using CapturedToolLog log = new CapturedToolLog();
+
+        tree.Grid.PickComboItem("Parent", parent);
+
+        before.ShouldStillHold(tree);
+        log.Lines("edit.parent").ShouldHaveSingleItem().ShouldContain("Front.Parent refused");
+    }
+
+    // Dropping before an instance of another component adds the copy at that place, not at the end.
+    [AvaloniaFact]
+    public void DroppingBeforeAnInstanceOfAnotherElement_SavesAndShowsTheOrder()
+    {
+        using ProjectTreeHarness tree = CreateProject();
+        ComponentSave panel = tree.Project.AddComponent("Panel");
+        InstanceSave holder = tree.Project.AddInstance(panel, "Holder", "Container");
+        InstanceSave inner = tree.Project.AddInstance(panel, "InnerKid", "Sprite");
+        panel.GetDefaultStateOrThrow().SetValue("InnerKid.Parent", "Holder", "string");
+        Refresh(tree);
+        tree.Click(tree.NodeFor(Card(tree).GetInstance("Front")!));
+        tree.UndoManager.RecordState();
+        ProjectFileSnapshot start = tree.SnapshotFiles();
+
+        tree.Drag(tree.NodeFor(Card(tree).GetInstance("Front")!), tree.NodeFor(inner), 0.1);
+
+        Names(panel).ShouldBe(new[] { "Holder", "Front", "InnerKid" });
+        tree.ChildTexts(tree.NodeFor(holder)).ShouldBe(new[] { "Front", "InnerKid" });
+        ProjectFileSnapshot after = tree.SnapshotFiles();
+        tree.SaveAll();
+        tree.SnapshotFiles().ShouldMatch(after, "the drop saved the new order");
+        tree.Undo();
+        tree.SnapshotFiles().ShouldMatch(start, "undone");
+        tree.Redo();
+        tree.SnapshotFiles().ShouldMatch(after, "redone");
+        tree.AssertOracles();
+    }
+
+    // Host's children go into its Default Slot; Contained Type counts on Host and on the slot instance itself.
+    [AvaloniaTheory]
+    [InlineData("Host", false)]
+    [InlineData("Host", true)]
+    [InlineData("Slot", false)]
+    [InlineData("Slot", true)]
+    public void DropIntoADefaultSlot_RefusedByContainedType_ChangesNothing(string restricted, bool isChip)
+    {
+        using ProjectTreeHarness tree = CreateProjectWithSlot(restricted);
+        InstanceSave host = Card(tree).GetInstance("Host")!;
+
+        if (isChip)
+        {
+            tree.Click(tree.NodeFor(Card(tree).GetInstance("Front")!));
+            Before before = Take(tree);
+            tree.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+
+            tree.DropChipOn(ProjectTreeHarness.StandardChipData("Text"), tree.NodeFor(host), fraction: 0.5);
+
+            before.ShouldStillHold(tree);
+            tree.Dialogs.Messages.ShouldContain(message => message.Contains("type restriction of Sprite"));
+        }
+        else
+        {
+            DropShouldChangeNothing(tree, Card(tree).GetInstance("Front")!, host, 0.5);
+        }
+    }
+
+    [AvaloniaFact]
+    public void DropIntoADefaultSlot_OfTheContainedType_IsAllowed()
+    {
+        using ProjectTreeHarness tree = CreateProjectWithSlot("Host");
+
+        tree.Drag(tree.NodeFor(Card(tree).GetInstance("Hero")!), tree.NodeFor(Card(tree).GetInstance("Host")!));
+
+        Card(tree).GetDefaultStateOrThrow().GetValue("Hero.Parent").ShouldBe("Host.Slot");
+        tree.AssertOracles();
+    }
+
+    private static ProjectTreeHarness CreateProjectWithSlot(string restricted)
+    {
+        ProjectTreeHarness tree = CreateProject();
+        ComponentSave box = tree.Project.AddComponent("Box");
+        tree.Project.AddInstance(box, "Slot", "Container");
+        box.GetDefaultStateOrThrow().SetValue("DefaultChildContainer", "Slot", "string");
+        tree.Project.AddInstance(Card(tree), "Host", "Box");
+        ElementSave owner = restricted == "Host" ? Card(tree) : box;
+        owner.GetDefaultStateOrThrow().SetValue(restricted + ".ContainedType", "Sprite", "string");
+        Refresh(tree);
+        tree.SelectedState.SelectedElement = Card(tree);
+        tree.UndoManager.RecordState();
+        return tree;
+    }
+
     private sealed record Before(ProjectFileSnapshot Files, string[] Order, List<string> Rows, List<string> Selected, string? Element, int Steps)
     {
         public void ShouldStillHold(ProjectTreeHarness tree)

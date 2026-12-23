@@ -87,6 +87,7 @@ public class MultiElementMoveCanvasScenarioTests
             front.Locked = true;
             canvas.Tree.SaveAll();
             Select(canvas, front, back);
+            int output = canvas.Tree.OutputWritten.Length;
             using CapturedToolLog log = new CapturedToolLog();
 
             canvas.Press(Key.Right, PhysicalKey.ArrowRight);
@@ -96,6 +97,9 @@ public class MultiElementMoveCanvasScenarioTests
             line.ShouldContain("Panel/Default: Back");
             ShouldBeAt(canvas, front, 40, 40);
             ShouldBeAt(canvas, back, 21, 30);
+            string written = canvas.Tree.OutputWritten.Substring(output);
+            Saves(written, "Card").ShouldBe(0);
+            Saves(written, "Panel").ShouldBe(1);
             canvas.AssertOracles();
         });
     }
@@ -142,6 +146,26 @@ public class MultiElementMoveCanvasScenarioTests
             Saves(written, "Panel").ShouldBe(1);
             canvas.Tree.SelectedState.SelectedInstances.ShouldBe(new[] { front, back }, ignoreOrder: true);
             ShouldUndoAndRedo(canvas, start, steps);
+        });
+    }
+
+    [Fact]
+    public void DraggingOnTheCanvas_WithTheOtherElementsInstanceLocked_DoesNotSaveThatElement()
+    {
+        OnCanvas((canvas, front, back) =>
+        {
+            back.Locked = true;
+            canvas.Tree.SaveAll();
+            Select(canvas, front, back);
+            int output = canvas.Tree.OutputWritten.Length;
+
+            canvas.Drag(canvas.WindowPointOf(70, 60), canvas.WindowPointOf(90, 70), steps: 5);
+
+            ShouldBeAt(canvas, front, 60, 50);
+            string written = canvas.Tree.OutputWritten.Substring(output);
+            Saves(written, "Card").ShouldBe(1);
+            Saves(written, "Panel").ShouldBe(0);
+            canvas.AssertOracles();
         });
     }
 

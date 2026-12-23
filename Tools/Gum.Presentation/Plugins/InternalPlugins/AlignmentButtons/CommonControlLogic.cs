@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Diagnostics;
@@ -16,6 +17,7 @@ public class CommonControlLogic
     private readonly IGuiCommands _guiCommands;
     private readonly IFileCommands _fileCommands;
     private readonly ISetVariableLogic _setVariableLogic;
+    private readonly Dictionary<string, List<string>> _logged;
 
     public CommonControlLogic(ISelectedState selectedState, IWireframeCommands wireframeCommands,
         IGuiCommands guiCommands, IFileCommands fileCommands, ISetVariableLogic setVariableLogic)
@@ -25,6 +27,7 @@ public class CommonControlLogic
         _guiCommands = guiCommands;
         _fileCommands = fileCommands;
         _setVariableLogic = setVariableLogic;
+        _logged = new Dictionary<string, List<string>>();
     }
 
     static bool InheritsFromText(InstanceSave instance) =>
@@ -78,7 +81,12 @@ public class CommonControlLogic
             handledByInstance = true;
             // A locked instance keeps its position and size. It still counts as handled so the
             // write does not fall through to the element.
-            if (instance.Locked || instanceFilter?.Invoke(instance) == false)
+            if (instance.Locked)
+            {
+                Log($"skipped {instance.ParentContainer?.Name}.{instance.Name}: locked", written: null);
+                continue;
+            }
+            if (instanceFilter?.Invoke(instance) == false)
             {
                 continue;
             }
@@ -87,9 +95,9 @@ public class CommonControlLogic
             {
                 Write(owner, instance, ownerState, unqualified, value, typeName);
             }
-            else if (ToolLog.IsEnabled)
+            else
             {
-                ToolLog.Write("edit.align", detail: $"skipped {instance.Name}: a behavior's instance has no {unqualified}");
+                Log($"skipped {instance.Name}: a behavior's instance has no position", written: null);
             }
         }
 
@@ -109,10 +117,7 @@ public class CommonControlLogic
         string variableName = instance == null ? unqualified : $"{instance.Name}.{unqualified}";
         object? oldValue = state.GetValue(variableName);
         state.SetValue(variableName, value, typeName);
-        if (ToolLog.IsEnabled)
-        {
-            ToolLog.Write("edit.align", detail: $"{element.Name}/{state.Name}: {variableName} = {value}");
-        }
+        Log($"{element.Name}/{state.Name}: {instance?.Name ?? "the element itself"}", $"{unqualified} = {value}");
 
         // do this so the SetVariableLogic doesn't attempt to hold the object in-place which causes all kinds of weirdness
         RecordSetVariablePersistPositions();
@@ -121,20 +126,37 @@ public class CommonControlLogic
     }
 
     /// <summary>
-    /// Runs one button's writes and saves every element they changed once.
+    /// Runs one button's writes, saves each element they changed once and refreshes the Variables tab and the canvas.
     /// </summary>
     public void ApplyAndSave(Action setValues)
     {
+        // Each write asks for its own element's save.
         using IDisposable saveBatch = _fileCommands.BeginAutoSaveBatch();
+        _logged.Clear();
         setValues();
-        RefreshAndSave();
-    }
-
-    public void RefreshAndSave()
-    {
+        foreach ((string target, List<string> written) in _logged)
+        {
+            ToolLog.Write("edit.align", detail: written.Count == 0 ? target : $"{target}: {string.Join(", ", written)}");
+        }
         _guiCommands.RefreshVariables(force: true);
         _wireframeCommands.Refresh();
-        _fileCommands.TryAutoSaveCurrentElement();
+    }
+
+    // One click writes several variables on each instance; they are logged as one line per instance.
+    private void Log(string target, string? written)
+    {
+        if (!ToolLog.IsEnabled)
+        {
+            return;
+        }
+        if (!_logged.TryGetValue(target, out List<string>? values))
+        {
+            _logged[target] = values = new List<string>();
+        }
+        if (written != null)
+        {
+            values.Add(written);
+        }
     }
 
     bool StoredAttemptToPersistPositionsOnUnitChanges;
