@@ -117,7 +117,8 @@ public class RenameLogicTests
             Container = panel,
             VariableReferenceList = references,
             LineIndex = 0,
-            ChangedSide = side
+            ChangedSide = side,
+            Names = { (line.IndexOf("LabelWidth"), "LabelWidth") }
         });
         HashSet<ElementSave> elementsNeedingSave = new HashSet<ElementSave>();
 
@@ -140,7 +141,8 @@ public class RenameLogicTests
             Container = panel,
             VariableReferenceList = references,
             LineIndex = 0,
-            ChangedSide = SideOfEquals.Right
+            ChangedSide = SideOfEquals.Right,
+            Names = { ("Height=Components/".Length, "Button") }
         });
 
         _renameLogic.ApplyElementReferences(changes, button, "Button");
@@ -161,7 +163,8 @@ public class RenameLogicTests
             Container = text,
             VariableReferenceList = references,
             LineIndex = 0,
-            ChangedSide = SideOfEquals.Right
+            ChangedSide = SideOfEquals.Right,
+            Names = { ("IsBold = Components/".Length, "Styles") }
         });
 
         _renameLogic.ApplyElementReferences(changes, styles, "Styles");

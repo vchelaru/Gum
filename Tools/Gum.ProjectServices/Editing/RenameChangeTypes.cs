@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 
@@ -57,10 +58,38 @@ public class VariableReferenceChange
     public int LineIndex;
     public SideOfEquals ChangedSide;
     /// <summary>
-    /// For a right side that reaches the instance through other instances (Outer1.Inner.Pic.X), the position of the
-    /// instance's name among the dotted segments of the right side; null for other matches.
+    /// Where the line names the renamed thing: the position of each name and the name as written, in order.
     /// </summary>
-    public int? RightSegmentIndex;
+    public List<(int Start, string Text)> Names = new List<(int Start, string Text)>();
+
+    /// <summary>A change to the line at <paramref name="lineIndex"/>, on the sides of its '=' that hold the names.</summary>
+    public static VariableReferenceChange Create(ElementSave container, VariableListSave list, int lineIndex, IEnumerable<(int Start, string Text)> names)
+    {
+        List<(int Start, string Text)> ordered = names.OrderBy(item => item.Start).ToList();
+        int equals = ((string)list.ValueAsIList[lineIndex]!).IndexOf('=');
+        return new VariableReferenceChange
+        {
+            Container = container,
+            VariableReferenceList = list,
+            LineIndex = lineIndex,
+            Names = ordered,
+            ChangedSide = ordered[0].Start > equals ? SideOfEquals.Right
+                : ordered[ordered.Count - 1].Start < equals ? SideOfEquals.Left
+                : SideOfEquals.Both
+        };
+    }
+
+    /// <summary>Adds a paragraph listing the changed lines to <paramref name="details"/>, or nothing when there are none.</summary>
+    internal static string AppendLines(string details, IReadOnlyCollection<VariableReferenceChange> changes, string heading)
+    {
+        if (changes.Count == 0)
+        {
+            return details;
+        }
+        return (details.Length == 0 ? details : details + "\n\n") + heading + string.Concat(changes
+            .Where(change => change.LineIndex < change.VariableReferenceList.ValueAsIList.Count)
+            .Select(change => $"\n• {change.VariableReferenceList.ValueAsIList[change.LineIndex]} in {change.Container.Name}"));
+    }
 }
 
 public class VariableChangeResponse
@@ -85,22 +114,7 @@ public class VariableChangeResponse
             }
         }
 
-        if (VariableReferenceChanges.Count > 0)
-        {
-            if (!string.IsNullOrEmpty(details)) details += "\n\n";
-            details += "This will also modify the following variable references:";
-            foreach (var change in VariableReferenceChanges)
-            {
-                try
-                {
-                    var line = change.VariableReferenceList.ValueAsIList[change.LineIndex];
-                    details += $"\n• {line} in {change.Container.Name}";
-                }
-                catch { }
-            }
-        }
-
-        return details;
+        return VariableReferenceChange.AppendLines(details, VariableReferenceChanges, "This will also modify the following variable references:");
     }
 }
 

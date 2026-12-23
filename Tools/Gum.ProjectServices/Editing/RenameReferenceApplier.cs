@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using Gum.DataTypes;
@@ -6,7 +5,6 @@ using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Logic;
 using Gum.Managers;
-using GumRuntime;
 
 namespace Gum.ProjectServices.Editing;
 
@@ -80,9 +78,6 @@ public interface IRenameReferenceApplier
     /// <summary>Renames the variable, or its exposed name, wherever the finder found it.</summary>
     void ApplyVariableRenameChanges(VariableChangeResponse changes, string oldName, string newName, HashSet<ElementSave> changedElements);
 
-    /// <summary>Rewrites the name in each <c>VariableReferences</c> line, leaving the rest of the line as typed.</summary>
-    void ApplyVariableReferenceRenames(IEnumerable<VariableReferenceChange> referenceChanges, string oldName, string newName, HashSet<ElementSave> changedElements);
-
     /// <summary>
     /// Renames a custom variable or an exposed name in one element's states. Returns whether anything changed. With
     /// <paramref name="type"/> different from the variable's, the variable takes the type and loses its value, unless both
@@ -105,7 +100,7 @@ public class RenameReferenceApplier : IRenameReferenceApplier
     /// <inheritdoc/>
     public void ApplyStateReferences(StateReferences changes, StateSave state, HashSet<ElementSave> changedElements, IRenameChangeObserver? observer = null)
     {
-        foreach ((ElementSave container, VariableSave variable) in changes.VariablesToUpdate)
+        foreach ((ElementSave container, VariableSave variable) in changes.VariablesToUpdate.Concat(changes.VariablesSetByLines))
         {
             StateSave? owningState = container.AllStates.FirstOrDefault(item => item.Variables.Contains(variable));
             object? token = owningState == null ? null : observer?.BeforeChange(container, owningState, variable);
@@ -118,6 +113,8 @@ public class RenameReferenceApplier : IRenameReferenceApplier
                 observer?.AfterChange(token, variable);
             }
         }
+
+        RewriteLines(changes.VariableReferenceChanges, state.Name, changedElements, observer);
     }
 
     /// <inheritdoc/>
@@ -168,6 +165,8 @@ public class RenameReferenceApplier : IRenameReferenceApplier
         {
             observer?.AfterChange(token, variable);
         }
+
+        RewriteLines(changes.VariableReferenceChanges, newName + "State", changedElements, observer);
         return selfVariables;
     }
 
@@ -226,69 +225,7 @@ public class RenameReferenceApplier : IRenameReferenceApplier
             }
         }
 
-        // One undo change per list, captured before its first line is rewritten.
-        Dictionary<VariableListSave, object?> listTokens = new Dictionary<VariableListSave, object?>();
-
-        foreach (VariableReferenceChange referenceChange in changes.VariableReferenceChanges)
-        {
-            if (referenceChange.Container != null)
-            {
-                changedElements.Add(referenceChange.Container);
-            }
-
-            VariableListSave variableList = referenceChange.VariableReferenceList;
-            if (referenceChange.Container != null && !listTokens.ContainsKey(variableList))
-            {
-                StateSave? owningState = referenceChange.Container.AllStates.FirstOrDefault(item => item.VariableLists.Contains(variableList));
-                if (owningState != null)
-                {
-                    listTokens[variableList] = observer?.BeforeChange(referenceChange.Container, owningState, variableList);
-                }
-            }
-
-            if (variableList.ValueAsIList[referenceChange.LineIndex] is not string oldLine) continue;
-
-            variableList.ValueAsIList[referenceChange.LineIndex] = RewriteReferenceLine(oldLine, referenceChange.ChangedSide,
-                leftSide => leftSide.StartsWith(oldName + ".") ? newName + leftSide.Substring(oldName.Length) : leftSide,
-                rightSide =>
-                {
-                    // Preserve optional state prefix (e.g. "Highlighted:OldName.X")
-                    string rightCore = DesignTokenReferences.RemoveStatePrefix(rightSide, out string statePrefix);
-
-                    if (referenceChange.RightSegmentIndex is int segmentIndex)
-                    {
-                        // Reaches the instance through other instances: Outer1.Inner.Pic.X.
-                        string[] segments = rightCore.Split('.');
-                        if (segmentIndex < segments.Length && segments[segmentIndex] == oldName)
-                        {
-                            segments[segmentIndex] = newName;
-                            rightCore = string.Join(".", segments);
-                        }
-                    }
-                    else if (rightCore.StartsWith(oldName + "."))
-                    {
-                        rightCore = newName + rightCore.Substring(oldName.Length);
-                    }
-                    else
-                    {
-                        // Handle qualified cross-component reference: "Components/ComponentA/Sprite.Width"
-                        string qualifiedOldPattern = "." + oldName + ".";
-                        int patternIndex = rightCore.LastIndexOf(qualifiedOldPattern);
-                        if (patternIndex >= 0)
-                        {
-                            rightCore = rightCore.Substring(0, patternIndex + 1) + newName +
-                                        rightCore.Substring(patternIndex + 1 + oldName.Length);
-                        }
-                    }
-
-                    return statePrefix + rightCore;
-                });
-        }
-
-        foreach ((VariableListSave variableList, object? token) in listTokens)
-        {
-            observer?.AfterChange(token, variableList);
-        }
+        RewriteLines(changes.VariableReferenceChanges, newName, changedElements, observer);
     }
 
     /// <inheritdoc/>
@@ -399,21 +336,7 @@ public class RenameReferenceApplier : IRenameReferenceApplier
             }
         }
 
-        string qualifiedOldName = ElementReference.GetQualifiedName(element, oldName);
-        string qualifiedNewName = ElementReference.GetQualifiedName(element, element.Name);
-
-        foreach (VariableReferenceChange referenceChange in changes.VariableReferenceChanges)
-        {
-            VariableListSave variableList = referenceChange.VariableReferenceList;
-            if (variableList.ValueAsIList[referenceChange.LineIndex] is not string oldLine || !oldLine.Contains('=')) continue;
-
-            variableList.ValueAsIList[referenceChange.LineIndex] = RewriteReferenceLine(oldLine, SideOfEquals.Right,
-                left => left,
-                right => right.StartsWith(qualifiedOldName + ".")
-                    ? qualifiedNewName + right.Substring(qualifiedOldName.Length)
-                    : right);
-            changedElements.Add(referenceChange.Container);
-        }
+        RewriteLines(changes.VariableReferenceChanges, element.Name, changedElements);
     }
 
     /// <inheritdoc/>
@@ -439,27 +362,7 @@ public class RenameReferenceApplier : IRenameReferenceApplier
             }
         }
 
-        ApplyVariableReferenceRenames(changes.VariableReferenceChanges, oldName, newName, changedElements);
-    }
-
-    /// <inheritdoc/>
-    public void ApplyVariableReferenceRenames(IEnumerable<VariableReferenceChange> referenceChanges, string oldName, string newName, HashSet<ElementSave> changedElements)
-    {
-        foreach (VariableReferenceChange referenceChange in referenceChanges)
-        {
-            changedElements.Add(referenceChange.Container);
-
-            System.Collections.IList lines = referenceChange.VariableReferenceList.ValueAsIList;
-            if (lines[referenceChange.LineIndex] is not string oldLine) continue;
-
-            lines[referenceChange.LineIndex] = RewriteReferenceLine(oldLine, referenceChange.ChangedSide,
-                left => left == oldName ? newName : left,
-                right =>
-                    right == oldName ? newName
-                    : right.EndsWith("." + oldName)
-                        ? right.Substring(0, right.Length - oldName.Length) + newName
-                    : right);
-        }
+        RewriteLines(changes.VariableReferenceChanges, newName, changedElements);
     }
 
     /// <inheritdoc/>
@@ -505,7 +408,7 @@ public class RenameReferenceApplier : IRenameReferenceApplier
             RenameVariableInInstances(derived, oldName, newName, type, changedElements);
         }
 
-        ApplyVariableReferenceRenames(references.VariableReferenceChanges, oldName, newName, changedElements);
+        RewriteLines(references.VariableReferenceChanges, newName, changedElements);
     }
 
     private void RenameVariableInInstances(ElementSave element, string oldName, string newName, string type, HashSet<ElementSave> changedElements)
@@ -529,37 +432,48 @@ public class RenameReferenceApplier : IRenameReferenceApplier
     }
 
     /// <summary>
-    /// Rewrites the sides of a VariableReferences line named by <paramref name="changedSide"/>. Each
-    /// rewrite sees the side trimmed, and the whitespace around it is put back, so the line keeps the
-    /// spacing it was typed with and an undo that reverses the rename restores it exactly. The
-    /// assignment is the first '='; the right side may itself contain '=' (==, &lt;=, ...).
+    /// Puts <paramref name="newName"/> where the finder found the old name in each line, leaving the rest of the line as
+    /// typed. The observer sees each list once, before its first line changes and after its last.
     /// </summary>
-    public static string RewriteReferenceLine(string line, SideOfEquals changedSide,
-        Func<string, string> rewriteLeft, Func<string, string> rewriteRight)
+    private static void RewriteLines(List<VariableReferenceChange> changes, string newName, HashSet<ElementSave> changedElements,
+        IRenameChangeObserver? observer = null)
     {
-        int equalsIndex = line.IndexOf('=');
-        if (equalsIndex < 0) return line;
-
-        string left = line.Substring(0, equalsIndex);
-        string right = line.Substring(equalsIndex + 1);
-
-        if (changedSide is SideOfEquals.Left or SideOfEquals.Both)
+        foreach (IGrouping<VariableListSave, VariableReferenceChange> group in changes.GroupBy(item => item.VariableReferenceList))
         {
-            left = RewriteTrimmed(left, rewriteLeft);
-        }
+            VariableListSave list = group.Key;
+            ElementSave container = group.First().Container;
+            StateSave? state = container.AllStates.FirstOrDefault(item => item.VariableLists.Contains(list));
+            object? token = state == null ? null : observer?.BeforeChange(container, state, list);
 
-        if (changedSide is SideOfEquals.Right or SideOfEquals.Both)
-        {
-            right = RewriteTrimmed(right, rewriteRight);
-        }
+            foreach (VariableReferenceChange change in group)
+            {
+                if (list.ValueAsIList[change.LineIndex] is string line)
+                {
+                    list.ValueAsIList[change.LineIndex] = ReplaceNames(line, change.Names, newName);
+                }
+            }
 
-        return left + "=" + right;
+            changedElements.Add(container);
+            if (state != null)
+            {
+                observer?.AfterChange(token, list);
+            }
+        }
     }
 
-    private static string RewriteTrimmed(string side, Func<string, string> rewrite)
+    private static string ReplaceNames(string line, IEnumerable<(int Start, string Text)> names, string newName)
     {
-        string trimmed = side.Trim();
-        int start = side.Length - side.TrimStart().Length;
-        return side.Substring(0, start) + rewrite(trimmed) + side.Substring(start + trimmed.Length);
+        // From the end, so the positions before it stay right.
+        foreach ((int start, string text) in names.OrderByDescending(item => item.Start))
+        {
+            if (string.CompareOrdinal(line, start, text, 0, text.Length) != 0)
+            {
+                continue;
+            }
+            // An element in a folder, written as global::Components.Folder<placeholder>Card, keeps that form.
+            string written = start > 0 && line[start - 1] == '.' ? newName.Replace('/', ReferenceLineParser.GlobalPathSlash) : newName;
+            line = line.Substring(0, start) + written + line.Substring(start + text.Length);
+        }
+        return line;
     }
 }

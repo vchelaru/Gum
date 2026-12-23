@@ -1,21 +1,63 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
-using GumRuntime;
+using Gum.ProjectServices.Editing;
 
 namespace Gum.Logic;
 
 public class ReferenceFinder : IReferenceFinder
 {
     private readonly IReferenceFinderProjectProvider _projectProvider;
+    private readonly IReferenceLineParser _lineParser;
 
     public ReferenceFinder(IReferenceFinderProjectProvider projectProvider)
     {
         _projectProvider = projectProvider;
+        _lineParser = new ReferenceLineParser();
     }
+
+    // Every line of the elements that the find function picks names out of. Lines without the text are not parsed.
+    private List<VariableReferenceChange> FindLines(IEnumerable<ElementSave> elements, string text, IReferenceNameScope scope,
+        Func<ParsedReferenceLine, IEnumerable<ReferenceLineName>> find, Action<ElementSave, StateSave, VariableListSave, ParsedReferenceLine>? onFound = null)
+    {
+        List<VariableReferenceChange> changes = new List<VariableReferenceChange>();
+        foreach (ElementSave element in elements)
+        {
+            foreach (StateSave state in element.AllStates)
+            {
+                foreach (VariableListSave list in state.VariableLists)
+                {
+                    if (list.GetRootName() != "VariableReferences")
+                    {
+                        continue;
+                    }
+                    for (int i = 0; i < list.ValueAsIList.Count; i++)
+                    {
+                        if (list.ValueAsIList[i] is not string line || !line.Contains(text)
+                            || _lineParser.Parse(element, state, list, line, scope) is not { } parsed)
+                        {
+                            continue;
+                        }
+                        List<ReferenceLineName> names = find(parsed).ToList();
+                        if (names.Count > 0)
+                        {
+                            changes.Add(VariableReferenceChange.Create(element, list, i, names.Select(item => (item.Start, item.Text))));
+                            onFound?.Invoke(element, state, list, parsed);
+                        }
+                    }
+                }
+            }
+        }
+        return changes;
+    }
+
+    private static IEnumerable<ReferenceLineName> FindVariable(ParsedReferenceLine line, ICollection<ElementSave> owners, string name) =>
+        line.Paths.Select(path => path.Variable).OfType<ReferenceLineName>()
+            .Where(item => item.Text == name && item.Owner != null && owners.Contains(item.Owner));
 
     public ElementReferences GetReferencesToElement(ElementSave element, string elementName)
     {
@@ -26,14 +68,17 @@ public class ReferenceFinder : IReferenceFinder
             return changes;
         }
 
-        string qualifiedOldName = ElementReference.GetQualifiedName(element, elementName);
-
         // Standards hold no instances or base types, but they can hold a ContainedType variable
         // and variable reference lines, so they are scanned like any other element.
         foreach (var projectElement in project.AllElements)
         {
-            CollectChangesInElement(projectElement, elementName, qualifiedOldName, changes);
+            CollectChangesInElement(projectElement, elementName, changes);
         }
+
+        // Only the last folder or name, because the global:: form writes the slashes differently.
+        changes.VariableReferenceChanges.AddRange(FindLines(project.AllElements, elementName.Substring(elementName.LastIndexOf('/') + 1),
+            new ReferenceNameScope(element, elementName),
+            line => line.Right.Select(path => path.ElementName).OfType<ReferenceLineName>().Where(item => item.Owner == element)));
 
         // A default implementation names a component, never a screen that happens to share the name.
         if (element is ComponentSave)
@@ -51,7 +96,7 @@ public class ReferenceFinder : IReferenceFinder
         return changes;
     }
 
-    private static void CollectChangesInElement(ElementSave element, string oldName, string qualifiedOldName, ElementReferences changes)
+    private static void CollectChangesInElement(ElementSave element, string oldName, ElementReferences changes)
     {
         if (element.BaseType == oldName)
         {
@@ -82,36 +127,6 @@ public class ReferenceFinder : IReferenceFinder
                 if (variable.Value as string == oldName && Gum.ProjectServices.ComponentVariableType.IsComponentVariable(element, variable))
                 {
                     changes.ComponentVariableReferences.Add((element, variable));
-                }
-            }
-        }
-
-        foreach (var state in element.AllStates)
-        {
-            foreach (var variableList in state.VariableLists)
-            {
-                if (variableList.GetRootName() != "VariableReferences") continue;
-
-                for (int i = 0; i < variableList.ValueAsIList.Count; i++)
-                {
-                    var line = variableList.ValueAsIList[i];
-                    if (line is not string asString || asString.StartsWith("//") || !asString.Contains("="))
-                    {
-                        continue;
-                    }
-
-                    var right = asString.Substring(asString.IndexOf("=") + 1).Trim();
-
-                    if (right.StartsWith(qualifiedOldName + "."))
-                    {
-                        changes.VariableReferenceChanges.Add(new VariableReferenceChange
-                        {
-                            Container = element,
-                            VariableReferenceList = variableList,
-                            LineIndex = i,
-                            ChangedSide = SideOfEquals.Right
-                        });
-                    }
                 }
             }
         }
@@ -152,113 +167,14 @@ public class ReferenceFinder : IReferenceFinder
             }
         }
 
-        // VariableReferences entries in the container element and inheriting elements that
-        // reference the instance name on the left or right side of the assignment
-        var relevantElements = new List<ElementSave> { containerElement };
-        relevantElements.AddRange(ObjectFinder.Self.GetElementsInheritingFrom(containerElement));
+        HashSet<ElementSave> elementsWithInstance = new HashSet<ElementSave>(ObjectFinder.Self.GetElementsInheritingFrom(containerElement)) { containerElement };
 
-        CollectPathReferences(new HashSet<ElementSave>(relevantElements), oldName, changes);
+        CollectPathReferences(elementsWithInstance, oldName, changes);
 
-        foreach (var element in relevantElements)
-        {
-            foreach (var state in element.AllStates)
-            {
-                foreach (var variableList in state.VariableLists)
-                {
-                    if (variableList.GetRootName() != "VariableReferences") continue;
-
-                    for (int i = 0; i < variableList.ValueAsIList.Count; i++)
-                    {
-                        var line = variableList.ValueAsIList[i];
-                        if (line is not string asString || asString.StartsWith("//") ||
-                            !asString.Contains("=") || !asString.Contains(oldName))
-                        {
-                            continue;
-                        }
-
-                        var equalIndex = asString.IndexOf("=");
-                        var leftSide = asString.Substring(0, equalIndex).Trim();
-                        var rightSide = asString.Substring(equalIndex + 1).Trim();
-
-                        // Strip optional state prefix from right side (e.g. "Highlighted:OldName.X")
-                        var rightForCheck = DesignTokenReferences.RemoveStatePrefix(rightSide, out _);
-
-                        // Left side matches when the VariableReferences list is not owned by this
-                        // instance itself (SourceObject != oldName), and the left side starts with
-                        // "oldName." (i.e. it's an absolute reference within the element)
-                        bool matchesLeft = variableList.SourceObject != oldName &&
-                            leftSide.StartsWith(oldName + ".");
-
-                        bool matchesRight = rightForCheck.StartsWith(oldName + ".");
-
-                        if (matchesLeft || matchesRight)
-                        {
-                            changes.VariableReferenceChanges.Add(new VariableReferenceChange
-                            {
-                                Container = element,
-                                VariableReferenceList = variableList,
-                                LineIndex = i,
-                                ChangedSide = (matchesLeft && matchesRight) ? SideOfEquals.Both
-                                    : matchesLeft ? SideOfEquals.Left
-                                    : SideOfEquals.Right
-                            });
-                        }
-                    }
-                }
-            }
-        }
-
-        // Search all other elements for cross-component qualified references
-        // e.g. "Width = Components/ComponentA.Sprite.Width" in ComponentB
-        var project = _projectProvider.GumProjectSave;
-        // Standard elements have no instances, so there is nothing to qualify for them.
-        string? qualifiedElementPrefix = containerElement is StandardElementSave
-            ? null
-            : ElementReference.GetQualifiedName(containerElement, containerElement.Name);
-
-        if (qualifiedElementPrefix != null && project != null)
-        {
-            var qualifiedInstancePrefix = $"{qualifiedElementPrefix}.{oldName}.";
-
-            foreach (var element in project.AllElements)
-            {
-                if (relevantElements.Contains(element)) continue;
-
-                foreach (var state in element.AllStates)
-                {
-                    foreach (var variableList in state.VariableLists)
-                    {
-                        if (variableList.GetRootName() != "VariableReferences") continue;
-
-                        for (int i = 0; i < variableList.ValueAsIList.Count; i++)
-                        {
-                            var line = variableList.ValueAsIList[i];
-                            if (line is not string asString || asString.StartsWith("//") || !asString.Contains("="))
-                            {
-                                continue;
-                            }
-
-                            var equalIndex = asString.IndexOf("=");
-                            var rightSide = asString.Substring(equalIndex + 1).Trim();
-
-                            // Strip optional state prefix (e.g. "Highlighted:Components/...")
-                            var rightForCheck = DesignTokenReferences.RemoveStatePrefix(rightSide, out _);
-
-                            if (rightForCheck.StartsWith(qualifiedInstancePrefix))
-                            {
-                                changes.VariableReferenceChanges.Add(new VariableReferenceChange
-                                {
-                                    Container = element,
-                                    VariableReferenceList = variableList,
-                                    LineIndex = i,
-                                    ChangedSide = SideOfEquals.Right
-                                });
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        IEnumerable<ElementSave> elements = (_projectProvider.GumProjectSave?.AllElements ?? Enumerable.Empty<ElementSave>()).Union(elementsWithInstance);
+        changes.VariableReferenceChanges.AddRange(FindLines(elements, oldName, new ReferenceNameScope(instance, elementsWithInstance, oldName),
+            line => line.Paths.SelectMany(path => path.Names)
+                .Where(item => item.IsInstance && item.Text == oldName && item.Owner != null && elementsWithInstance.Contains(item.Owner))));
 
         return changes;
     }
@@ -299,41 +215,6 @@ public class ReferenceFinder : IReferenceFinder
                         {
                             changes.PathReferences.Add(new InstancePathReference(element, state, variable, valueIndex, IsInValue: true));
                             changes.ParentVariablesInOtherElements.Add((element, variable));
-                        }
-                    }
-                }
-
-                foreach (VariableListSave variableList in state.VariableLists)
-                {
-                    if (variableList.GetRootName() != "VariableReferences") continue;
-
-                    for (int i = 0; i < variableList.ValueAsIList.Count; i++)
-                    {
-                        if (variableList.ValueAsIList[i] is not string line || line.StartsWith("//") || !line.Contains("="))
-                        {
-                            continue;
-                        }
-
-                        string rightSide = DesignTokenReferences.RemoveStatePrefix(line.Substring(line.IndexOf("=") + 1).Trim(), out _);
-                        // The path is the leading identifier chain; an expression may follow it.
-                        int pathLength = 0;
-                        while (pathLength < rightSide.Length &&
-                            (char.IsLetterOrDigit(rightSide[pathLength]) || rightSide[pathLength] == '_' || rightSide[pathLength] == '.'))
-                        {
-                            pathLength++;
-                        }
-                        string[] segments = rightSide.Substring(0, pathLength).Split('.');
-                        int segmentIndex = FindSegmentNamingInstance(element, segments, segments.Length - 1, elementsWithInstance, oldName);
-                        if (segmentIndex >= 0)
-                        {
-                            changes.VariableReferenceChanges.Add(new VariableReferenceChange
-                            {
-                                Container = element,
-                                VariableReferenceList = variableList,
-                                LineIndex = i,
-                                ChangedSide = SideOfEquals.Right,
-                                RightSegmentIndex = segmentIndex
-                            });
                         }
                     }
                 }
@@ -426,9 +307,47 @@ public class ReferenceFinder : IReferenceFinder
                     changes.VariablesToUpdate.Add((derivedElement, variable));
                 }
             }
+
+            CollectLinesNamingState(elementSave, variableName, oldName, changes);
         }
 
         return changes;
+    }
+
+    // A line names a state as the text in quotes given to, or compared with, a variable of the state's category.
+    private void CollectLinesNamingState(ElementSave owner, string variableName, string oldName, StateReferences changes)
+    {
+        if (_projectProvider.GumProjectSave is not { } project)
+        {
+            return;
+        }
+
+        HashSet<ElementSave> owners = new HashSet<ElementSave>(ObjectFinder.Self.GetElementsInheritingFrom(owner)) { owner };
+        ReferenceNameScope scope = new ReferenceNameScope();
+        HashSet<VariableSave> updated = new HashSet<VariableSave>(changes.VariablesToUpdate.Select(item => item.Variable));
+
+        changes.VariableReferenceChanges.AddRange(FindLines(project.AllElements, oldName, scope,
+            line => line.Strings.Where(item => item.Text.Text == oldName && IsStateVariable(item.Variable)).Select(item => item.Text),
+            (element, state, list, line) =>
+            {
+                // The line also stored the state's name as the value of the variable it sets.
+                string left = string.Join(".", line.Left.Names.Select(item => item.Text));
+                VariableSave? stored = state.GetVariableSave(string.IsNullOrEmpty(list.SourceObject) ? left : list.SourceObject + "." + left);
+                if (stored?.Value as string == oldName && IsStateVariable(line.Left) && updated.Add(stored!))
+                {
+                    changes.VariablesSetByLines.Add((element, stored!));
+                }
+            }));
+
+        bool IsStateVariable(ReferenceLinePath path)
+        {
+            if (path.Variable is not { Owner: { } element } variable)
+            {
+                return false;
+            }
+            (ElementSave found, string name) = scope.FindExposedVariable(element, variable.Text);
+            return name == variableName && owners.Contains(found);
+        }
     }
 
     public CategoryReferences GetReferencesToStateCategory(IStateContainer owner, StateSaveCategory category, string oldName)
@@ -454,6 +373,9 @@ public class ReferenceFinder : IReferenceFinder
         {
             CollectCategoryReferencesInElement(category, oldName, inheritingElements, projectElement, changes);
         }
+
+        changes.VariableReferenceChanges.AddRange(FindLines(project.AllElements, oldName + "State", new ReferenceNameScope(),
+            line => FindVariable(line, inheritingElements, oldName + "State")));
 
         return changes;
     }
@@ -582,82 +504,14 @@ public class ReferenceFinder : IReferenceFinder
                         }
                     }
                 }
-
-                foreach (var variableList in state.VariableLists)
-                {
-                    if (variableList.GetRootName() == "VariableReferences")
-                    {
-                        ElementSave? rootLeftSideElement = null;
-                        if (string.IsNullOrEmpty(variableList.SourceObject))
-                        {
-                            rootLeftSideElement = element;
-                        }
-                        else
-                        {
-                            InstanceSave? leftSideInstance = element.GetInstance(variableList.SourceObject);
-                            if (leftSideInstance != null)
-                            {
-                                rootLeftSideElement = ObjectFinder.Self.GetElementSave(leftSideInstance);
-                            }
-                        }
-
-                        // loop through the items and see if any are using this:
-                        for (int i = 0; i < variableList.ValueAsIList.Count; i++)
-                        {
-                            var line = variableList.ValueAsIList[i];
-
-                            if (line is not string asString || asString.StartsWith("//") || asString.Contains("=") == false || asString.Contains(oldStrippedOrExposedName) == false)
-                            {
-                                continue;
-                            }
-
-                            var right = asString.Substring(asString.IndexOf("=") + 1).Trim();
-                            var leftSide = asString.Substring(0, asString.IndexOf("=")).Trim();
-
-                            var matchesLeft = false;
-                            if (leftSide == oldStrippedOrExposedName)
-                            {
-                                string? oldSourceObject = null;
-                                if (oldFullName.Contains("."))
-                                {
-                                    oldSourceObject = oldFullName.Substring(0, oldFullName.IndexOf("."));
-                                }
-                                // See if the element that contains the left side variable is a match...
-                                matchesLeft = changedVariableOwnerElement == rootLeftSideElement ||
-                                    (rootLeftSideElement != null && inheritingElements.Contains(rootLeftSideElement)) ||
-                                    // or if we are in the same instance as the one that owns the variable reference...
-                                    (element == changedVariableOwnerElement && variableList.SourceObject == oldSourceObject);
-                            }
-
-                            var stateContainingRightSideVariable = state;
-                            ElementSaveExtensions.GetRightSideAndState(ref right, ref stateContainingRightSideVariable);
-                            var matchesRight = false;
-                            if (right == oldStrippedOrExposedName || right.EndsWith("." + oldStrippedOrExposedName))
-                            {
-                                // see if the owner of the right side is this element or an inheriting element:
-                                var rightSideOwner = stateContainingRightSideVariable.ParentContainer;
-
-                                matchesRight = changedVariableOwnerElement == rightSideOwner ||
-                                    (rightSideOwner != null && inheritingElements.Contains(rightSideOwner));
-                            }
-
-                            if (matchesLeft || matchesRight)
-                            {
-                                var referenceChange = new VariableReferenceChange
-                                {
-                                    Container = element,
-                                    VariableReferenceList = variableList,
-                                    LineIndex = i,
-                                    ChangedSide = (matchesLeft && matchesRight) ? SideOfEquals.Both
-                                        : matchesLeft ? SideOfEquals.Left
-                                        : SideOfEquals.Right
-                                };
-                                variableReferenceChanges.Add(referenceChange);
-                            }
-                        }
-                    }
-                }
             }
+        }
+
+        if (changedVariableOwnerElement != null)
+        {
+            HashSet<ElementSave> owners = new HashSet<ElementSave>(inheritingElements) { changedVariableOwnerElement };
+            variableReferenceChanges = FindLines(project.AllElements, oldStrippedOrExposedName, new ReferenceNameScope(),
+                line => FindVariable(line, owners, oldStrippedOrExposedName));
         }
 
         return new VariableChangeResponse

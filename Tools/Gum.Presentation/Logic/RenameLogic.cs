@@ -571,10 +571,5 @@ public class RenameLogic : IRenameLogic, IUndoRenameLogic
         HashSet<ElementSave> elementsNeedingSave) =>
         _applier.ApplyVariableRenameChanges(changes, oldStrippedOrExposedName, newStrippedOrExposedName, elementsNeedingSave);
 
-    public void ApplyVariableReferenceRenames(IEnumerable<VariableReferenceChange> referenceChanges,
-        string oldStrippedOrExposedName, string newStrippedOrExposedName,
-        HashSet<ElementSave> elementsNeedingSave) =>
-        _applier.ApplyVariableReferenceRenames(referenceChanges, oldStrippedOrExposedName, newStrippedOrExposedName, elementsNeedingSave);
-
     #endregion
 }

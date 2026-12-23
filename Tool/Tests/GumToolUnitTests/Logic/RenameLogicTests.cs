@@ -146,7 +146,8 @@ public class RenameLogicTests : BaseTestClass
             Container = screen,
             VariableReferenceList = varRefList,
             LineIndex = 0,
-            ChangedSide = SideOfEquals.Right
+            ChangedSide = SideOfEquals.Right,
+            Names = { ("SomeVar = Components/".Length, "Button") }
         });
 
         _renameLogic.ApplyElementReferences(changes, button, oldName: "Button");
@@ -396,7 +397,8 @@ public class RenameLogicTests : BaseTestClass
             Container = componentA,
             VariableReferenceList = varRefList,
             LineIndex = 0,
-            ChangedSide = SideOfEquals.Right
+            ChangedSide = SideOfEquals.Right,
+            Names = { ("Width = ".Length, "ChildA") }
         });
 
         _renameLogic.ApplyInstanceReferences(changes, "NewName", "ChildA", new HashSet<ElementSave>());
@@ -443,7 +445,8 @@ public class RenameLogicTests : BaseTestClass
             Container = componentA,
             VariableReferenceList = varRefList,
             LineIndex = 0,
-            ChangedSide = SideOfEquals.Right
+            ChangedSide = SideOfEquals.Right,
+            Names = { ("Width = ".Length, "ChildA") }
         });
 
         var elementsToSave = new HashSet<ElementSave>();
