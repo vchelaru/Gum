@@ -148,13 +148,13 @@ public class FontsChangeLogic
                 }
                 break;
             case nameof(FontsViewModel.FontGenerator):
+                // Some rows are available only with KernSmith. They are read again before the slow remake.
+                viewModel.NotifyReloaded();
                 if (await RemakeFonts(project, "re-create it with the new font generator"))
                 {
                     shouldReloadContent = true;
                     _guiCommands.RefreshVariables(force: true);
                 }
-                // The shared atlas row is available only with KernSmith, so the rows are read again.
-                viewModel.NotifyReloaded();
                 break;
         }
 

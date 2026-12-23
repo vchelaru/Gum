@@ -14,7 +14,14 @@ using Gum.Avalonia.Tests.Harness;
 using Gum.SettingsWindow;
 using Gum.DataTypes;
 using WpfDataUi.DataTypes;
+using Gum.Dialogs;
 using Gum.Managers;
+using Gum.Plugins;
+using Gum.Services;
+using Gum.Services.Dialogs;
+using Gum.ToolStates;
+using Moq;
+using ToolsUtilities;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Gum.Avalonia.Tests.Screenshots;
@@ -34,7 +41,7 @@ public class SettingsWindowScreenshotTests
         (SettingsPageIds.Appearance, "appearance"),
         (SettingsPageIds.KeyboardShortcuts, "keyboard-shortcuts"),
         (SettingsPageIds.Plugins, "plugins"),
-        (SettingsPageIds.ProjectGeneral, "project-general"),
+        (SettingsPageIds.ProjectRendering, "project-rendering"),
         (SettingsPageIds.Canvas, "project-canvas"),
         (SettingsPageIds.Fonts, "project-fonts"),
         (SettingsPageIds.Localization, "project-localization"),
@@ -45,15 +52,42 @@ public class SettingsWindowScreenshotTests
     public void EveryPage_Dark() => PrScreenshot.Run(() =>
     {
         using ProjectTreeHarness tree = new ProjectTreeHarness();
-        SettingsDialogViewModel viewModel = TestAppBuilder.Services.GetRequiredService<SettingsDialogViewModel>();
+        SettingsDialogViewModel viewModel = SettingsWithMadeUpPluginFolder();
         using ScreenshotWindow window = PrScreenshot.ShowDialog(viewModel, ThemeVariant.Dark);
 
-        foreach ((string pageId, string name) in Pages)
+        // A made-up folder, because the General page shows the settings folder and an image may name no real user.
+        string? originalFolder = FileManager.UserApplicationDataFolderOverride;
+        FileManager.UserApplicationDataFolderOverride = @"C:\Users\someone\AppData\Roaming\Gum";
+        try
         {
-            viewModel.SelectPage(pageId);
-            PrScreenshot.SaveWindowAtZoomLevels(window.Window, $"settings-{name}");
+            foreach ((string pageId, string name) in Pages)
+            {
+                viewModel.SelectPage(pageId);
+                PrScreenshot.SaveWindowAtZoomLevels(window.Window, $"settings-{name}");
+            }
+        }
+        finally
+        {
+            FileManager.UserApplicationDataFolderOverride = originalFolder;
         }
     });
+
+    // The real plugins, found in a made-up folder, because the Plugins page shows where they were looked for.
+    private static SettingsDialogViewModel SettingsWithMadeUpPluginFolder()
+    {
+        IServiceProvider services = TestAppBuilder.Services;
+        IPluginManager realPlugins = services.GetRequiredService<IPluginManager>();
+        Mock<IPluginManager> plugins = new Mock<IPluginManager>();
+        plugins.Setup(x => x.GetAllPluginSummaries()).Returns(realPlugins.GetAllPluginSummaries());
+        plugins.Setup(x => x.GetPluginScanReport())
+            .Returns(realPlugins.GetPluginScanReport()! with { FolderPath = @"C:\Gum\Plugins", ExecutablePath = @"C:\Gum\Gum.exe" });
+        return new SettingsDialogViewModel(
+            services.GetRequiredService<ISettingsPageRegistry>(),
+            services.GetRequiredService<IProjectState>(),
+            services.GetRequiredService<GeneralSettingsViewModel>(),
+            services.GetRequiredService<ThemingDialogViewModel>(),
+            new PluginsDialogViewModel(Mock.Of<IDialogService>(), plugins.Object, Mock.Of<IClipboardService>()));
+    }
 
     [Fact]
     public void FirstPage_Light() => PrScreenshot.Run(() =>
@@ -168,18 +202,18 @@ public class SettingsWindowScreenshotTests
     });
 
     [Fact]
-    public void ProjectGeneral_Light() => PrScreenshot.Run(() =>
+    public void ProjectRendering_Light() => PrScreenshot.Run(() =>
     {
         using ProjectTreeHarness tree = new ProjectTreeHarness();
         SettingsDialogViewModel viewModel = TestAppBuilder.Services.GetRequiredService<SettingsDialogViewModel>();
         using ScreenshotWindow window = PrScreenshot.ShowDialog(viewModel, ThemeVariant.Light);
 
-        viewModel.SelectPage(SettingsPageIds.ProjectGeneral);
-        PrScreenshot.SaveWindowAtZoomLevels(window.Window, "settings-project-general-light");
+        viewModel.SelectPage(SettingsPageIds.ProjectRendering);
+        PrScreenshot.SaveWindowAtZoomLevels(window.Window, "settings-project-rendering-light");
     });
 
     [Fact]
-    public void ProjectGeneral_WithCustomBounds_Dark() => PrScreenshot.Run(() =>
+    public void ProjectRendering_WithCustomBounds_Dark() => PrScreenshot.Run(() =>
     {
         using ProjectTreeHarness tree = new ProjectTreeHarness();
         GumProjectSave project = ObjectFinder.Self.GumProjectSave!;
@@ -191,8 +225,8 @@ public class SettingsWindowScreenshotTests
         SettingsDialogViewModel viewModel = TestAppBuilder.Services.GetRequiredService<SettingsDialogViewModel>();
         using ScreenshotWindow window = PrScreenshot.ShowDialog(viewModel, ThemeVariant.Dark);
 
-        viewModel.SelectPage(SettingsPageIds.ProjectGeneral);
-        PrScreenshot.SaveWindowAtZoomLevels(window.Window, "settings-project-general-custom-bounds");
+        viewModel.SelectPage(SettingsPageIds.ProjectRendering);
+        PrScreenshot.SaveWindowAtZoomLevels(window.Window, "settings-project-rendering-custom-bounds");
 
         // The toggle and its four fields, which sit below the first screenful: collapse the sections above
         // them (which also shows a collapsed section bar) and scroll to the end.
@@ -208,7 +242,7 @@ public class SettingsWindowScreenshotTests
             window.Window.UpdateLayout();
             scroller.ScrollToEnd();
         }
-        PrScreenshot.SaveWindowAtZoomLevels(window.Window, "settings-project-general-custom-bounds-scrolled");
+        PrScreenshot.SaveWindowAtZoomLevels(window.Window, "settings-project-rendering-custom-bounds-scrolled");
     });
 
     private static void EditSettings(CodeGenerationSettingsPageView page, Action<CodeOutputProjectSettings> edit)

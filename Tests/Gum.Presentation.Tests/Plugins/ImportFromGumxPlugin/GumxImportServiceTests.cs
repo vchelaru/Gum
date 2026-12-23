@@ -1232,6 +1232,8 @@ public class GumxImportServiceTests : IDisposable
         StateSaveCategory implementerCategory = new StateSaveCategory { Name = "ToggleCategory" };
         implementerCategory.States.Add(new StateSave { Name = "On", ParentContainer = implementer });
         implementer.Categories.Add(implementerCategory);
+        implementer.DefaultState!.SetValue("Width", 10f, "float");
+        implementerCategory.States[0].SetValue("Width", 200f, "float");
         _gumProject.Components.Add(implementer);
 
         BehaviorSave newBehavior = BehaviorWithStates("ToggleBehavior", "ToggleCategory", "On", "Off");
@@ -1251,6 +1253,7 @@ public class GumxImportServiceTests : IDisposable
             conflictResolution: ConflictResolution.Overwrite);
 
         implementerCategory.States.Select(s => s.Name).ShouldBe(new[] { "On", "Off" });
+        implementerCategory.States[1].GetValue("Width").ShouldBe(10f);
         _fileCommands.SavedElements.ShouldContain(implementer);
     }
 

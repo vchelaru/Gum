@@ -101,7 +101,7 @@ public class ZoomFixedSizesScreenshotTests
             {
                 (SettingsPageIds.General, "general"), (SettingsPageIds.Appearance, "appearance"),
                 (SettingsPageIds.KeyboardShortcuts, "keys"), (SettingsPageIds.Plugins, "plugins"),
-                (SettingsPageIds.ProjectGeneral, "project-general"), (SettingsPageIds.Canvas, "canvas"),
+                (SettingsPageIds.ProjectRendering, "project-rendering"), (SettingsPageIds.Canvas, "canvas"),
                 (SettingsPageIds.Fonts, "fonts"), (SettingsPageIds.CodeGeneration, "codegen"),
             })
             {

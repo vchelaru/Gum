@@ -4,6 +4,7 @@ using Gum.Commands;
 using Gum.DataTypes;
 using Gum.Plugins;
 using Gum.Plugins.FontsPlugin;
+using Gum.Plugins.PropertiesWindowPlugin;
 using Gum.Services.Fonts;
 using Gum.ToolStates;
 using Moq;
@@ -196,6 +197,62 @@ public class FontsChangeLogicTests
         await _logic.HandlePropertyChanged(viewModel, nameof(FontsViewModel.FontGenerator));
 
         reloads.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task FontGeneratorChanged_ReloadsTheRows_BeforeTheFontsAreMade()
+    {
+        TaskCompletionSource<int> making = new TaskCompletionSource<int>();
+        _fontManager.Setup(fonts => fonts.CreateAllMissingFontFiles(_project, It.IsAny<bool>())).Returns(making.Task);
+        _project.FontGenerator = FontGeneratorType.BmFont;
+        FontsViewModel viewModel = MakeViewModel();
+        int reloads = 0;
+        viewModel.Reloaded += () => reloads++;
+        viewModel.FontGenerator = FontGeneratorType.KernSmith;
+
+        Task change = _logic.HandlePropertyChanged(viewModel, nameof(FontsViewModel.FontGenerator));
+
+        change.IsCompleted.ShouldBeFalse();
+        reloads.ShouldBe(1);
+        making.SetResult(0);
+        await change;
+    }
+
+    [Fact]
+    public async Task UseFontOversamplingChanged_LogsAndSavesIt_WithoutRemakingTheFonts()
+    {
+        using CapturedToolLog log = new CapturedToolLog();
+        FontsViewModel viewModel = MakeViewModel();
+        viewModel.UseFontOversampling = true;
+
+        await _logic.HandlePropertyChanged(viewModel, nameof(FontsViewModel.UseFontOversampling));
+
+        _project.UseFontOversampling.ShouldBeTrue();
+        log.Lines("project.setting").ShouldBe(new[] { "project.setting UseFontOversampling: False -> True in (a project never saved)" });
+        _fileCommands.Verify(files => files.TryAutoSaveProject(It.IsAny<bool>()), Times.Once);
+        _wireframeCommands.Verify(wireframe => wireframe.Refresh(true, false), Times.Once);
+        _fontManager.Verify(fonts => fonts.DeleteFontCacheFolder(), Times.Never);
+        _fontManager.Verify(fonts => fonts.CreateAllMissingFontFiles(It.IsAny<GumProjectSave>(), It.IsAny<bool>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ThePages_NeverWriteBackEachOthersOldValues()
+    {
+        FontsViewModel fonts = MakeViewModel();
+        ProjectPropertiesViewModel properties = new ProjectPropertiesViewModel();
+        properties.SetFrom(_project);
+
+        fonts.UseFontOversampling = true;
+        await _logic.HandlePropertyChanged(fonts, nameof(FontsViewModel.UseFontOversampling));
+        properties.RestrictToUnitValues = !_project.RestrictToUnitValues;
+        properties.SnapLayoutToWholePixels = true;
+        properties.ApplyToModelObjects();
+        bool restrict = _project.RestrictToUnitValues;
+        fonts.FontSpacingVertical = 5;
+        await _logic.HandlePropertyChanged(fonts, nameof(FontsViewModel.FontSpacingVertical));
+
+        (_project.UseFontOversampling, _project.SnapLayoutToWholePixels, _project.FontSpacingVertical).ShouldBe((true, true, 5));
+        _project.RestrictToUnitValues.ShouldBe(restrict);
     }
 
     private FontsViewModel MakeViewModel()

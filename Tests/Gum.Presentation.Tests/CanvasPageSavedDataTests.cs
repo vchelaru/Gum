@@ -54,6 +54,19 @@ public class CanvasPageSavedDataTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public void RestrictToUnitValues_WhenSet_IsSaved(bool value)
+    {
+        _project.RestrictToUnitValues = !value;
+        _viewModel.SetFrom(_project);
+
+        Row("RestrictToUnitValues").Value = value;
+
+        Saved().RestrictToUnitValues.ShouldBe(value);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public void ShowOutlines_WhenSet_IsSaved(bool value)
     {
         _project.ShowOutlines = !value;

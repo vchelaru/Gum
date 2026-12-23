@@ -91,7 +91,7 @@ public class VariableCategoryCopyPasteUndoTests : BaseTestClass
             new Mock<IUndoPluginNotifier>().Object,
             new NoAnimationUndoProvider(),
             new Mock<IReferenceFinderProjectProvider>().Object,
-            new Lazy<IVariableReferenceLogic>(() => new Mock<IVariableReferenceLogic>().Object));
+            new Lazy<IVariableReferenceLogic>(() => new Mock<IVariableReferenceLogic>().Object), new Gum.ProjectServices.Editing.CategoryVariablePropagator());
     }
 
     /// <summary>

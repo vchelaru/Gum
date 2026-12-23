@@ -5,7 +5,9 @@ using System.Numerics;
 using Gum.Converters;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Diagnostics;
 using Gum.Input;
+using Gum.ToolStates;
 using Gum.Wireframe.Editors.Visuals;
 using RenderingLibrary;
 using RenderingLibrary.Graphics;
@@ -178,6 +180,11 @@ public class ResizeInputHandler : InputHandlerBase
     {
         if (Context.HasChangedAnythingSinceLastPush)
         {
+            if (ToolLog.IsEnabled && Context.SelectedState.GetSelectedInstancesOffCanvas() is { Count: > 0 } offCanvas)
+            {
+                ToolLog.Write("edit.resize", detail: "skipped, not on the canvas: " +
+                    string.Join(", ", offCanvas.Select(instance => $"{instance.ParentContainer?.Name}.{instance.Name}")));
+            }
             Context.DoEndOfSettingValuesLogic();
         }
 

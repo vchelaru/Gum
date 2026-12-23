@@ -72,6 +72,7 @@ public abstract class DeleteUndoTestBase : BaseTestClass
         DeleteDialog.Setup(x => x.ShowDeleteDialog(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Array>()))
             .Returns(() => Mock.Of<IDeleteDialogResult>(result => result.Result == ConfirmDelete));
 
+        Mocker.Use<Gum.ProjectServices.Editing.ICategoryVariablePropagator>(new Gum.ProjectServices.Editing.CategoryVariablePropagator());
         UndoManager = Mocker.CreateInstance<UndoManager>();
         Mocker.Use<IUndoManager>(UndoManager);
         Mocker.Use(new Lazy<IUndoManager>(() => UndoManager));

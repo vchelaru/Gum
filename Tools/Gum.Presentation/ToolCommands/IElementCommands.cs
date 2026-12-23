@@ -44,7 +44,20 @@ public interface IElementCommands
 
     void SortVariables(IStateContainer container);
 
+    /// <summary>
+    /// Moves the selected instances, each in its own element, or the selected element when no instance is
+    /// selected. Returns whether anything moved.
+    /// </summary>
     bool MoveSelectedObjectsBy(float xToMoveBy, float yToMoveBy);
+
+    /// <summary><see cref="MoveSelectedObjectsBy"/> for what the canvas shows only, for every frame of a drag.</summary>
+    bool MoveSelectedObjectsOnCanvasBy(float xToMoveBy, float yToMoveBy);
+
+    /// <summary>
+    /// <see cref="MoveSelectedObjectsBy"/> for the selected instances of other elements than the one on the
+    /// canvas. It builds those elements to measure them, so a drag calls it once, when it ends.
+    /// </summary>
+    bool MoveSelectedInstancesOffCanvasBy(float xToMoveBy, float yToMoveBy);
 
     bool ShouldSkipDraggingMovementOn(InstanceSave instanceSave);
 

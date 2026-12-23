@@ -172,6 +172,39 @@ public class TextureAddressStateScenarioTests
         });
     }
 
+    [Fact]
+    public void PickingCustom_StartsFromTheAreaThatWasShown_ForAnInstanceTheCanvasDoesNotShow()
+    {
+        Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);
+        CanvasHarness.OnUiThread(() =>
+        {
+            using CanvasHarness canvas = new CanvasHarness();
+            ProjectTreeHarness tree = canvas.Tree;
+            ComponentSave card = BuildCard(tree, new[] { "Front." }, defaultHasCrop: true);
+            ComponentSave other = tree.Project.AddComponent("Other");
+            tree.Project.AddInstance(other, "Side", "Sprite");
+            foreach ((ComponentSave owner, string prefix, float width) in new[] { (card, "Front.", 60f), (other, "Side.", 80f) })
+            {
+                using IDisposable undoLock = tree.UndoManager.RequestLock(owner);
+                StateSave state = owner.GetDefaultStateOrThrow();
+                state.SetValue(prefix + "SourceFile", "Hero.png", "string");
+                state.SetValue(prefix + "TextureAddress", TextureAddress.DimensionsBased, "TextureAddress");
+                state.SetValue(prefix + "Width", width, "float");
+                state.SetValue(prefix + "WidthUnits", DimensionUnitType.Absolute, "DimensionUnitType");
+            }
+            tree.SaveAll();
+            tree.Click(tree.NodeFor(card));
+            tree.Click(tree.NodeFor(card.GetInstance("Front")!));
+            tree.Click(tree.NodeFor(other.GetInstance("Side")!), RawInputModifiers.Control);
+            canvas.Frame();
+
+            tree.Grid.PickComboItem("TextureAddress", nameof(TextureAddress.Custom));
+
+            VariableGridHarness.StoredValue(card, "Front.TextureWidth").ShouldBe(60);
+            VariableGridHarness.StoredValue(other, "Side.TextureWidth").ShouldBe(80);
+        });
+    }
+
     [Theory]
     [InlineData("Big", "Front")]
     [InlineData("Big", "Front,Back")]

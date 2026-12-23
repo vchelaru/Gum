@@ -1,6 +1,7 @@
 using Gum.Commands;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
+using Gum.Diagnostics;
 using Gum.Managers;
 using Gum.Plugins.InternalPlugins.TreeView;
 using Gum.Plugins.InternalPlugins.VariableGrid;
@@ -28,6 +29,7 @@ public class AddInstanceLogic : IAddInstanceLogic
     private readonly IWireframeObjectManager _wireframeObjectManager;
     private readonly IProjectRestrictions _projectRestrictions;
     private readonly IFileCommands _fileCommands;
+    private readonly ContainedTypeRule _containedTypeRule;
 
     public AddInstanceLogic(ISelectedState selectedState,
         IElementCommands elementCommands,
@@ -41,6 +43,7 @@ public class AddInstanceLogic : IAddInstanceLogic
         IFileCommands fileCommands)
     {
         _fileCommands = fileCommands;
+        _containedTypeRule = new ContainedTypeRule();
         _projectRestrictions = projectRestrictions;
         _wireframeObjectManager = wireframeObjectManager;
         _selectedState = selectedState;
@@ -76,6 +79,7 @@ public class AddInstanceLogic : IAddInstanceLogic
     {
         if (GetErrorMessage(elementToAdd, container) is { } errorMessage)
         {
+            ToolLog.Write("tree.drop", detail: $"add of \"{elementToAdd.Name}\" refused: {errorMessage}");
             _dialogService.ShowMessage(errorMessage);
             return null;
         }
@@ -132,7 +136,14 @@ public class AddInstanceLogic : IAddInstanceLogic
         {
             return "No Screen or Component selected";
         }
-        return _instanceAddRules.GetWhyCannotAdd(elementToAdd, target);
+        if (_instanceAddRules.GetWhyCannotAdd(elementToAdd, target) is { } whyNot)
+        {
+            return whyNot;
+        }
+        return container is InstanceSave containerInstance
+            ? _containedTypeRule.GetWhyCannotContain(target, target.GetDefaultStateOrThrow(), GetParentName(containerInstance),
+                elementToAdd.Name, elementToAdd.Name)
+            : null;
     }
 
     private InstanceSave? AddToElement(ElementSave elementToAdd, ElementSave target, InstanceSave? parent, string? name, DropPosition? position)

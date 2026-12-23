@@ -44,6 +44,9 @@ public class AlignmentViewModelTests
     private static Mock<ISelectedState> SelectInstances(StateSave state, params InstanceSave[] instances)
     {
         Mock<ISelectedState> selectedState = new();
+        ComponentSave element = new() { Name = "Card" };
+        element.Instances.AddRange(instances);
+        selectedState.Setup(s => s.SelectedElement).Returns(element);
         selectedState.Setup(s => s.SelectedStateSave).Returns(state);
         selectedState.Setup(s => s.SelectedInstances).Returns(instances);
         selectedState.Setup(s => s.SelectedInstance).Returns(instances.FirstOrDefault());

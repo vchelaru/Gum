@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Gum.DataTypes;
 using Gum.Plugins.FontsPlugin;
@@ -39,6 +40,7 @@ public class FontsRowsTests
         sections[1].Members.Select(member => member.Name).ShouldBe(new[]
         {
             nameof(FontsViewModel.FontGenerator),
+            nameof(FontsViewModel.UseFontOversampling),
             nameof(FontsViewModel.FontSpacingHorizontal),
             nameof(FontsViewModel.FontSpacingVertical),
             nameof(FontsViewModel.AutoSizeFontOutputs),
@@ -46,7 +48,7 @@ public class FontsRowsTests
         });
         sections[1].Members.Select(member => member.DisplayName).ShouldBe(new[]
         {
-            "Font Generator", "Font Spacing Horizontal", "Font Spacing Vertical", "Auto-Size Font Outputs", "Shared font atlas",
+            "Font Generator", "Zoomed text", "Font Spacing Horizontal", "Font Spacing Vertical", "Auto-Size Font Outputs", "Shared font atlas",
         });
         Row(rows, nameof(FontsViewModel.FontGenerator)).CustomOptions
             .ShouldBe(new object[] { FontGeneratorType.BmFont, FontGeneratorType.KernSmith });
@@ -118,6 +120,50 @@ public class FontsRowsTests
             ? "Only KernSmith packs fonts into a shared atlas. Set Font Generator to KernSmith to use it."
             : "Packs every generated font into shared 4096x4096 PNG pages, adding a page when one fills, so text using several fonts draws from one texture.");
         viewModel.PackFontsIntoSharedAtlas.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void UseFontOversampling_IsReadOnlyWithANote_WhileTheProjectUsesBmFont_AndKeepsItsValue()
+    {
+        const string description = "Redraws zoomed text at its size on screen so it stays sharp, on the canvas and in the game.";
+        GumProjectSave project = new GumProjectSave { FontGenerator = FontGeneratorType.KernSmith };
+        FontsViewModel viewModel = new FontsViewModel();
+        viewModel.SetFrom(project);
+        FontsRows rows = new FontsRows(viewModel, Os(true, "Windows"));
+        Row(rows, nameof(FontsViewModel.UseFontOversampling)).Value = true;
+
+        viewModel.FontGenerator = FontGeneratorType.BmFont;
+        InstanceMember row = Row(rows, nameof(FontsViewModel.UseFontOversampling));
+        row.IsReadOnly.ShouldBeTrue();
+        row.DetailText.ShouldBe(description + " Needs Font Generator set to KernSmith.");
+        viewModel.ApplyToModelObjects();
+        project.UseFontOversampling.ShouldBeTrue();
+        project.AppliesFontOversampling.ShouldBeFalse();
+
+        viewModel.FontGenerator = FontGeneratorType.KernSmith;
+        row = Row(rows, nameof(FontsViewModel.UseFontOversampling));
+        row.IsReadOnly.ShouldBeFalse();
+        row.DetailText.ShouldBe(description);
+        row.Value.ShouldBe(true);
+        viewModel.ApplyToModelObjects();
+        project.AppliesFontOversampling.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("zoomed text")]
+    [InlineData("text")]
+    [InlineData("font")]
+    [InlineData("sharp")]
+    [InlineData("oversampling")]
+    public void SettingsSearch_FindsTheUseFontOversamplingRow(string search)
+    {
+        List<MemberCategory> sections = new FontsRows(CreateViewModel(), Os(true, "Windows")).BuildCategories();
+
+        SettingsRows.MarkMatches(sections, search);
+
+        sections.SelectMany(section => section.Members)
+            .Single(row => row.Name == nameof(FontsViewModel.UseFontOversampling))
+            .IsSearchMatch.ShouldBeTrue();
     }
 
     [Fact]

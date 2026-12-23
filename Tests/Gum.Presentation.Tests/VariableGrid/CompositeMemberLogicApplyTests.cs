@@ -44,7 +44,7 @@ public class CompositeMemberLogicApplyTests : BaseTestClass
         _nameVerifier = new Mock<INameVerifier>();
         _clipboardService = new Mock<IClipboardService>();
 
-        _realUndoManager = new UndoManager(new Mock<ISelectedState>().Object, null!, null!, null!, null!, null!, null!, null!, null!);
+        _realUndoManager = new UndoManager(new Mock<ISelectedState>().Object, null!, null!, null!, null!, null!, null!, null!, null!, new Gum.ProjectServices.Editing.CategoryVariablePropagator());
         _undoManager = new Mock<IUndoManager>();
         _undoManager.Setup(x => x.RequestLock()).Returns(() => _realUndoManager.RequestLock());
 

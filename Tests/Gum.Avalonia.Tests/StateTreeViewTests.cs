@@ -15,7 +15,6 @@ using Gum.Logic;
 using Gum.Plugins;
 using Gum.Managers;
 using Gum.Plugins.InternalPlugins.StatePlugin.ViewModels;
-using Gum.PropertyGridHelpers;
 using Gum.Services.Dialogs;
 using Gum.ToolCommands;
 using Gum.ToolStates;
@@ -125,7 +124,7 @@ public class StateTreeViewTests
 
         StateTreeController controller = new StateTreeController(
             rightClickService.Object, selectedState.Object, ObjectFinder.Self,
-            Mock.Of<IVariableInCategoryPropagationLogic>(), Mock.Of<IDialogService>());
+            Mock.Of<IDialogService>());
         controller.HandleRefreshStateTreeView();
         controller.ViewModel.SetSelectedState(stateSave);
 
@@ -231,7 +230,7 @@ public class StateTreeViewTests
             rightClickService, hotkeyManager.Object, selectedState.Object, copyPasteLogic.Object);
         controller = new StateTreeController(
             rightClickService, selectedState.Object, ObjectFinder.Self,
-            Mock.Of<IVariableInCategoryPropagationLogic>(), Mock.Of<IDialogService>());
+            Mock.Of<IDialogService>());
 
         controller.HandleRefreshStateTreeView();
         controller.ViewModel.SetSelectedState(selectedData);

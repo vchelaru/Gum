@@ -78,7 +78,7 @@ public sealed class DragWorld : BaseTestClass
             new Lazy<IUndoManager>(() => _undo));
         _undo = new UndoManager(_selectedState.Object, rename, new Mock<IGuiCommands>().Object,
             _fileCommands.Object, new Mock<IMessenger>().Object, new Mock<IUndoPluginNotifier>().Object,
-            new Mock<IAnimationUndoProvider>().Object, projectProvider.Object, new Lazy<IVariableReferenceLogic>(() => _logic));
+            new Mock<IAnimationUndoProvider>().Object, projectProvider.Object, new Lazy<IVariableReferenceLogic>(() => _logic), new Gum.ProjectServices.Editing.CategoryVariablePropagator());
 
         AutoMocker mocker = new AutoMocker();
         mocker.Use<ISelectedState>(_selectedState.Object);

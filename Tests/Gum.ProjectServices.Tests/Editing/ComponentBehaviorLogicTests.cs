@@ -8,7 +8,7 @@ namespace Gum.ProjectServices.Tests.Editing;
 
 public class ComponentBehaviorLogicTests : BaseTestClass
 {
-    private readonly ComponentBehaviorLogic _logic = new ComponentBehaviorLogic(new StateCreationLogic());
+    private readonly ComponentBehaviorLogic _logic = new ComponentBehaviorLogic(new StateCreationLogic(), new CategoryVariablePropagator());
 
     private BehaviorSave AddBehavior(string name, string category, params string[] states)
     {
@@ -51,6 +51,21 @@ public class ComponentBehaviorLogicTests : BaseTestClass
         created.ShouldBeEmpty();
         component.Categories.ShouldHaveSingleItem().ShouldBeSameAs(existing);
         existing.States.Select(item => item.Name).ShouldBe(new[] { "Enabled", "Disabled" });
+    }
+
+    [Fact]
+    public void AddBehavior_StateAddedToACategoryThatSetsVariables_GetsThem()
+    {
+        BehaviorSave behavior = AddBehavior("ButtonBehavior", "ButtonCategory", "Enabled", "Disabled");
+        ComponentSave component = EditingTestProject.AddComponent(Project, "MyButton");
+        component.GetDefaultStateOrThrow().SetValue("Width", 10f, "float");
+        StateSaveCategory existing = EditingTestProject.AddCategory(component, "ButtonCategory", "Enabled");
+        existing.States[0].SetValue("Width", 50f, "float");
+
+        _logic.AddBehavior(component, behavior);
+
+        existing.States[0].GetValue("Width").ShouldBe(50f);
+        existing.States[1].GetValue("Width").ShouldBe(10f);
     }
 
     [Fact]

@@ -63,7 +63,7 @@ Each internal plugin has a `Main[FeatureName]Plugin.cs` entry point in `[Feature
 | Undo/History | `Undos/` | shared |
 | Delete dialog | `Delete/` | shared |
 | Errors, File Watch, Load Recent | per feature | shared |
-| Settings window pages: Project Properties (General, Canvas, Localization), Keyboard shortcuts (Hotkeys) | `ProjectPropertiesWindowPlugin/`, `Hotkey/` | shared |
+| Settings window pages: Project Properties (Rendering, Canvas, Localization), Keyboard shortcuts (Hotkeys) | `ProjectPropertiesWindowPlugin/`, `Hotkey/` | shared |
 | Settings window page: Fonts | `FontsPlugin/` (view model, logic); plugin in `Tool/Gum.Avalonia/Plugins/Fonts/` | Avalonia head only |
 
 ## Common Events

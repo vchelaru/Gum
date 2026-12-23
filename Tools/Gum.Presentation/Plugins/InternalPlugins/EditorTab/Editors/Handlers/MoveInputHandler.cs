@@ -1,9 +1,13 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Gum.Converters;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Input;
+using Gum.ToolCommands;
+using Gum.ToolStates;
 using RenderingLibrary;
 using RenderingLibrary.Math;
 using MathHelper = ToolsUtilitiesStandard.Helpers.MathHelper;
@@ -95,10 +99,85 @@ public class MoveInputHandler : InputHandlerBase
                 SnapSelectedToUnitValues();
             }
 
+            // The canvas edit and the move in the other elements are one undo step.
+            using IDisposable undoLock = Context.UndoManager.RequestLock();
+            MoveInstancesOffCanvas();
+            SelectionEditLog.WriteMove("edit.drag", Context.SelectedState, Context.ElementCommands);
             Context.DoEndOfSettingValuesLogic();
         }
 
         _hasGrabbed = false;
+    }
+
+    /// <summary>
+    /// Moves the selected instances of elements the canvas does not show by the drag's whole movement, each
+    /// in its own element. During the drag only what is on the canvas moves.
+    /// </summary>
+    private void MoveInstancesOffCanvas()
+    {
+        List<InstanceSave> instances = Context.SelectedState.GetSelectedInstancesOffCanvas();
+        if (instances.Count == 0)
+        {
+            return;
+        }
+
+        Dictionary<ElementSave, StateSave> statesBefore = instances
+            .Select(instance => instance.ParentContainer!)
+            .Distinct()
+            .Where(element => element.DefaultState != null)
+            .ToDictionary(element => element, element => element.GetDefaultStateOrThrow().Clone());
+
+        if (Context.SnapToGrid)
+        {
+            using OffCanvasElements unmoved = new OffCanvasElements(Context.PluginManager);
+            foreach (GraphicalUiElement gue in instances.Select(unmoved.GetRepresentation).OfType<GraphicalUiElement>())
+            {
+                Context.GrabbedState.InstancePositions[(InstanceSave)gue.Tag!] =
+                    new StateAndAbsoluteVector2 { AbsoluteX = gue.X, AbsoluteY = gue.Y };
+            }
+        }
+
+        XOrY? heldAxis = GetAxisHeldAtGrab();
+        Context.ElementCommands.MoveSelectedInstancesOffCanvasBy(
+            heldAxis == XOrY.X ? 0 : _unlockedMovement.X,
+            heldAxis == XOrY.Y ? 0 : _unlockedMovement.Y);
+
+        if (Context.SnapToGrid || Context.RestrictToUnitValues)
+        {
+            using IDisposable unsnapped = Context.WireframeObjectManager.LayoutWithoutSnapping();
+            using OffCanvasElements offCanvas = new OffCanvasElements(Context.PluginManager);
+            List<GraphicalUiElement> gues = instances.Select(offCanvas.GetRepresentation).OfType<GraphicalUiElement>().ToList();
+            if (Context.SnapToGrid)
+            {
+                SnapInstancesToGrid(gues, heldAxis);
+            }
+            if (Context.RestrictToUnitValues)
+            {
+                SnapInstancesToUnitValues(gues);
+            }
+        }
+
+        using IDisposable saveBatch = Context.FileCommands.BeginAutoSaveBatch();
+        foreach ((ElementSave element, StateSave before) in statesBefore)
+        {
+            StateSave state = element.GetDefaultStateOrThrow();
+            bool hasChanged = false;
+            foreach (VariableSave variable in state.Variables.ToList())
+            {
+                // The stored value: GetValue gives null for one that is stored but not set.
+                object? oldValue = before.GetVariableSave(variable.Name)?.Value;
+                if (StateValueComparer.DoValuesDiffer(oldValue, variable.Value))
+                {
+                    hasChanged = true;
+                    Context.SetVariableLogic.PropertyValueChanged(variable.GetRootName(), oldValue,
+                        element.GetInstance(variable.SourceObject), state, refresh: false, recordUndo: false, trySave: false);
+                }
+            }
+            if (hasChanged)
+            {
+                Context.FileCommands.TryAutoSaveElement(element);
+            }
+        }
     }
 
     private void ApplyCursorMovement()
@@ -169,7 +248,7 @@ public class MoveInputHandler : InputHandlerBase
         effectiveYToMoveBy = GetMovementAfterAxisLock(effectiveYToMoveBy, axisHeldAtGrab == XOrY.Y,
             ref _unlockedMovement.Y, ref _appliedMovement.Y);
 
-        var didMove = Context.ElementCommands.MoveSelectedObjectsBy(effectiveXToMoveBy, effectiveYToMoveBy);
+        var didMove = Context.ElementCommands.MoveSelectedObjectsOnCanvasBy(effectiveXToMoveBy, effectiveYToMoveBy);
 
         // Only changes anything after the dominant axis switches mid-drag.
         if (axisHeldAtGrab is { } heldAxis && ReturnAxisToGrabPosition(heldAxis))
@@ -352,44 +431,51 @@ public class MoveInputHandler : InputHandlerBase
         }
         else if (Context.SelectedState.SelectedInstances.Count() != 0)
         {
-            var gues = Context.SelectionManager.SelectedGues.ToArray();
-            foreach (var gue in gues)
-            {
-                var instanceSave = gue.Tag as InstanceSave;
-
-                if (instanceSave != null && !instanceSave.Locked && !Context.ElementCommands.ShouldSkipDraggingMovementOn(instanceSave))
-                {
-                    GetDifferenceToUnit(gue, out float differenceToUnitX, out float differenceToUnitY,
-                        out float differenceToUnitWidth, out float differenceToUnitHeight);
-
-                    if (differenceToUnitX != 0)
-                    {
-                        gue.X = Context.ElementCommands.ModifyVariable("X", differenceToUnitX, instanceSave);
-                        wasAnythingModified = true;
-                    }
-                    if (differenceToUnitY != 0)
-                    {
-                        gue.Y = Context.ElementCommands.ModifyVariable("Y", differenceToUnitY, instanceSave);
-                        wasAnythingModified = true;
-                    }
-                    if (differenceToUnitWidth != 0)
-                    {
-                        gue.Width = Context.ElementCommands.ModifyVariable("Width", differenceToUnitWidth, instanceSave);
-                        wasAnythingModified = true;
-                    }
-                    if (differenceToUnitHeight != 0)
-                    {
-                        gue.Height = Context.ElementCommands.ModifyVariable("Height", differenceToUnitHeight, instanceSave);
-                        wasAnythingModified = true;
-                    }
-                }
-            }
+            wasAnythingModified = SnapInstancesToUnitValues(Context.SelectionManager.SelectedGues.ToArray());
         }
 
         if (wasAnythingModified)
         {
             Context.GuiCommands.RefreshVariables(true);
         }
+    }
+
+    private bool SnapInstancesToUnitValues(IReadOnlyCollection<GraphicalUiElement> gues)
+    {
+        bool wasAnythingModified = false;
+        foreach (GraphicalUiElement gue in gues)
+        {
+            InstanceSave? instanceSave = gue.Tag as InstanceSave;
+
+            if (instanceSave != null && !instanceSave.Locked && !Context.ElementCommands.ShouldSkipDraggingMovementOn(instanceSave))
+            {
+                GetDifferenceToUnit(gue, out float differenceToUnitX, out float differenceToUnitY,
+                    out float differenceToUnitWidth, out float differenceToUnitHeight);
+
+                if (differenceToUnitX != 0)
+                {
+                    gue.X = Context.ElementCommands.ModifyVariable("X", differenceToUnitX, instanceSave);
+                    wasAnythingModified = true;
+                }
+                if (differenceToUnitY != 0)
+                {
+                    gue.Y = Context.ElementCommands.ModifyVariable("Y", differenceToUnitY, instanceSave);
+                    wasAnythingModified = true;
+                }
+                if (differenceToUnitWidth != 0)
+                {
+                    gue.Width = Context.ElementCommands.ModifyVariable("Width", differenceToUnitWidth, instanceSave);
+                    wasAnythingModified = true;
+                }
+                if (differenceToUnitHeight != 0)
+                {
+                    gue.Height = Context.ElementCommands.ModifyVariable("Height", differenceToUnitHeight, instanceSave);
+                    wasAnythingModified = true;
+                }
+            }
+        }
+
+        return wasAnythingModified;
     }
 
     private void SnapSelectedToGrid(XOrY? axisHeldAtGrab)
@@ -422,34 +508,7 @@ public class MoveInputHandler : InputHandlerBase
         }
         else if (Context.SelectedState.SelectedInstances.Count() != 0)
         {
-            var gues = Context.SelectionManager.SelectedGues.ToArray();
-            foreach (var gue in gues)
-            {
-                var instanceSave = gue.Tag as InstanceSave;
-
-                if (instanceSave != null && !instanceSave.Locked && !Context.ElementCommands.ShouldSkipDraggingMovementOn(instanceSave))
-                {
-                    Vector2 grabStartLocal = Context.GrabbedState.InstancePositions.TryGetValue(instanceSave, out var grabbedPosition)
-                        ? new Vector2(grabbedPosition.AbsoluteX, grabbedPosition.AbsoluteY) // despite the field name, these are local X/Y at grab
-                        : new Vector2(gue.X, gue.Y);
-                    Vector2 trueOffset = Context.GrabbedState.GetTruePositionOffset(instanceSave);
-
-                    GetDifferenceToGrid(gue, gridSize, grabStartLocal, trueOffset,
-                        out float differenceToGridX, out float differenceToGridY);
-                    ClearHeldAxis(axisHeldAtGrab, ref differenceToGridX, ref differenceToGridY);
-
-                    if (differenceToGridX != 0)
-                    {
-                        gue.X = Context.ElementCommands.ModifyVariable("X", differenceToGridX, instanceSave);
-                        wasAnythingModified = true;
-                    }
-                    if (differenceToGridY != 0)
-                    {
-                        gue.Y = Context.ElementCommands.ModifyVariable("Y", differenceToGridY, instanceSave);
-                        wasAnythingModified = true;
-                    }
-                }
-            }
+            wasAnythingModified = SnapInstancesToGrid(Context.SelectionManager.SelectedGues.ToArray(), axisHeldAtGrab);
         }
 
         if (wasAnythingModified)
@@ -458,6 +517,41 @@ public class MoveInputHandler : InputHandlerBase
             // full grid rebuild here would be needlessly expensive.
             Context.GuiCommands.RefreshVariables();
         }
+    }
+
+    private bool SnapInstancesToGrid(IReadOnlyCollection<GraphicalUiElement> gues, XOrY? axisHeldAtGrab)
+    {
+        bool wasAnythingModified = false;
+        float gridSize = Context.GridSize;
+        foreach (GraphicalUiElement gue in gues)
+        {
+            InstanceSave? instanceSave = gue.Tag as InstanceSave;
+
+            if (instanceSave != null && !instanceSave.Locked && !Context.ElementCommands.ShouldSkipDraggingMovementOn(instanceSave))
+            {
+                Vector2 grabStartLocal = Context.GrabbedState.InstancePositions.TryGetValue(instanceSave, out var grabbedPosition)
+                    ? new Vector2(grabbedPosition.AbsoluteX, grabbedPosition.AbsoluteY) // despite the field name, these are local X/Y at grab
+                    : new Vector2(gue.X, gue.Y);
+                Vector2 trueOffset = Context.GrabbedState.GetTruePositionOffset(instanceSave);
+
+                GetDifferenceToGrid(gue, gridSize, grabStartLocal, trueOffset,
+                    out float differenceToGridX, out float differenceToGridY);
+                ClearHeldAxis(axisHeldAtGrab, ref differenceToGridX, ref differenceToGridY);
+
+                if (differenceToGridX != 0)
+                {
+                    gue.X = Context.ElementCommands.ModifyVariable("X", differenceToGridX, instanceSave);
+                    wasAnythingModified = true;
+                }
+                if (differenceToGridY != 0)
+                {
+                    gue.Y = Context.ElementCommands.ModifyVariable("Y", differenceToGridY, instanceSave);
+                    wasAnythingModified = true;
+                }
+            }
+        }
+
+        return wasAnythingModified;
     }
 
     // An axis-locked drag leaves the held axis where it was grabbed, even off the grid.

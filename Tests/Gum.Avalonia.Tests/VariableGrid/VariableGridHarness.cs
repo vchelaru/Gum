@@ -365,13 +365,18 @@ internal sealed class VariableGridHarness : IDisposable
         ThrowIfPluginFailed();
     }
 
-    /// <summary>Types <paramref name="lines"/> into a string-list row (VariableReferences) without applying them.</summary>
+    /// <summary>Types <paramref name="lines"/> into a string-list row (VariableReferences) without applying them; no lines empties it.</summary>
     public void TypeLines(string memberName, params string[] lines)
     {
         TextBox box = Editor<StringListTextBoxDisplay>(memberName).EditorTextBox;
         _driver.Click(box);
         box.Focus();
         box.SelectAll();
+        if (lines.Length == 0)
+        {
+            _driver.Press(Key.Delete, PhysicalKey.Delete);
+            return;
+        }
         // The box takes new lines as typed text; Enter alone would add a line, not apply.
         _driver.Window.KeyTextInput(string.Join("\n", lines));
     }

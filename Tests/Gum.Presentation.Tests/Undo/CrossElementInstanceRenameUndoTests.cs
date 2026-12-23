@@ -49,6 +49,7 @@ public class CrossElementInstanceRenameUndoTests : BaseTestClass
             .Setup(x => x.IsInstanceNameValid(It.IsAny<string>(), It.IsAny<InstanceSave?>(), It.IsAny<IInstanceContainer?>(), out whyNotValid))
             .Returns(true);
 
+        mocker.Use<Gum.ProjectServices.Editing.ICategoryVariablePropagator>(new Gum.ProjectServices.Editing.CategoryVariablePropagator());
         _undoManager = mocker.CreateInstance<UndoManager>();
         mocker.Use<IUndoManager>(_undoManager);
         mocker.Use(new Lazy<IUndoManager>(() => _undoManager));

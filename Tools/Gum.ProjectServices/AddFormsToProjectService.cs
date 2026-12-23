@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
+using Gum.Managers;
 using Gum.ProjectServices.Editing;
 
 namespace Gum.ProjectServices;
@@ -90,11 +91,16 @@ public class AddFormsToProjectService : IAddFormsToProjectService
 
             // A replaced behavior may have gained categories or states; its implementers get them the way
             // they would on adding the behavior. Existing states keep their values.
-            IComponentBehaviorLogic componentBehaviors = new ComponentBehaviorLogic(new StateCreationLogic());
-            List<ElementSave> elementsGainingStates = replacedBehaviors
-                .SelectMany(behavior => componentBehaviors.AddCategoriesToImplementers(target, behavior))
-                .Distinct()
-                .ToList();
+            IComponentBehaviorLogic componentBehaviors = new ComponentBehaviorLogic(new StateCreationLogic(), new CategoryVariablePropagator());
+            List<ElementSave> elementsGainingStates;
+            // The added states take default values, which are looked up through ObjectFinder.
+            using (ObjectFinder.UseOnThisThread(new ObjectFinder { GumProjectSave = target }))
+            {
+                elementsGainingStates = replacedBehaviors
+                    .SelectMany(behavior => componentBehaviors.AddCategoriesToImplementers(target, behavior))
+                    .Distinct()
+                    .ToList();
+            }
 
             List<BehaviorSave> addedBehaviors = AddMissingBehaviors(template, target);
 

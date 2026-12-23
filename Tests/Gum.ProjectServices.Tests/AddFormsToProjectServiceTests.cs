@@ -229,6 +229,7 @@ public class AddFormsToProjectServiceTests : IDisposable
         categoryAfter.States.Select(s => s.Name).ShouldContain("FocusedOn");
         categoryAfter.States.Select(s => s.Name).ShouldContain("DisabledFocusedOff");
         categoryAfter.States.First(s => s.Name == "EnabledOn").Variables.Count.ShouldBe(enabledOnVariableCount);
+        categoryAfter.States.First(s => s.Name == "FocusedOn").Variables.Count.ShouldBe(enabledOnVariableCount);
         File.ReadAllBytes(buttonPath).ShouldBe(buttonBefore);
     }
 

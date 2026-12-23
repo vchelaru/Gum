@@ -3,7 +3,6 @@ using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Plugins.InternalPlugins.StatePlugin.ViewModels;
-using Gum.PropertyGridHelpers;
 using Gum.Services.Dialogs;
 using Gum.ToolStates;
 
@@ -28,7 +27,6 @@ public class StateTreeController
     private readonly IStateTreeViewRightClickService _rightClickService;
     private readonly ISelectedState _selectedState;
     private readonly ObjectFinder _objectFinder;
-    private readonly IVariableInCategoryPropagationLogic _variableInCategoryPropagationLogic;
 
     /// <summary>
     /// The states tree's view model. Constructed here (rather than by the plugin) since its only
@@ -48,13 +46,11 @@ public class StateTreeController
         IStateTreeViewRightClickService rightClickService,
         ISelectedState selectedState,
         ObjectFinder objectFinder,
-        IVariableInCategoryPropagationLogic variableInCategoryPropagationLogic,
         IDialogService dialogService)
     {
         _rightClickService = rightClickService;
         _selectedState = selectedState;
         _objectFinder = objectFinder;
-        _variableInCategoryPropagationLogic = variableInCategoryPropagationLogic;
 
         ViewModel = new StateTreeViewModel(rightClickService, selectedState, dialogService);
     }
@@ -116,34 +112,6 @@ public class StateTreeController
     {
         _rightClickService.PopulateContextMenu();
         ViewModel.SetSelectedState(state);
-        var currentCategory = _selectedState.SelectedStateCategorySave;
-        var currentState = _selectedState.SelectedStateSave;
-        var currentElement = _selectedState.SelectedElement;
-
-        // Behaviors have categories but no element to propagate into; a category
-        // can also outlive the element during a deselect/reselect.
-        if (currentCategory == null || currentElement == null)
-        {
-            return;
-        }
-
-        if (currentState != null)
-        {
-            // An animation preview's combined state (the default with keyframes merged in) is shown as the
-            // selected state while a category stays selected. It is not one of the category's states, and
-            // propagating it would copy every default variable into the category.
-            if (currentCategory.States.Contains(currentState))
-            {
-                PropagateVariableForCategorizedState(currentState, currentElement, currentCategory);
-            }
-        }
-        else
-        {
-            foreach (var item in currentCategory.States)
-            {
-                PropagateVariableForCategorizedState(item, currentElement, currentCategory);
-            }
-        }
     }
 
     public void HandleStateSaveCategorySelected(StateSaveCategory? stateSaveCategory)
@@ -194,14 +162,6 @@ public class StateTreeController
 
         // Do this to refresh the yellow highlights - We may not need to do more than this:
         ViewModel.RefreshTo(elementSave, _selectedState, _objectFinder);
-    }
-
-    private void PropagateVariableForCategorizedState(StateSave currentState, ElementSave element, StateSaveCategory category)
-    {
-        foreach (var variable in currentState.Variables)
-        {
-            _variableInCategoryPropagationLogic.PropagateVariablesInCategory(variable.Name, element, category);
-        }
     }
 
     private void RefreshUI(IStateContainer? stateContainer)

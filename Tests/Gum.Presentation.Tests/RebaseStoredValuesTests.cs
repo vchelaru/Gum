@@ -37,7 +37,7 @@ public class RebaseStoredValuesTests : BaseTestClass
         _undoManager = new UndoManager(selectedState.Object, new Mock<IUndoRenameLogic>().Object,
             new Mock<IGuiCommands>().Object, new Mock<IFileCommands>().Object, new Mock<IMessenger>().Object,
             new Mock<IUndoPluginNotifier>().Object, new Mock<IAnimationUndoProvider>().Object, projectProvider.Object,
-            new Lazy<IVariableReferenceLogic>(() => new Mock<IVariableReferenceLogic>().Object));
+            new Lazy<IVariableReferenceLogic>(() => new Mock<IVariableReferenceLogic>().Object), new Gum.ProjectServices.Editing.CategoryVariablePropagator());
     }
 
     private static void AddRow(ComponentSave element)

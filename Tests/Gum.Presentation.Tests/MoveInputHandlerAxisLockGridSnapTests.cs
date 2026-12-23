@@ -150,7 +150,7 @@ public class MoveInputHandlerAxisLockGridSnapTests : BaseTestClass
             Mock.Of<IProjectState>(),
             new Gum.ProjectServices.Editing.InstanceCreationLogic(),
             new Gum.ProjectServices.Editing.StateCreationLogic(),
-            new Gum.ProjectServices.Editing.ExposedNameSync());
+            new Gum.ProjectServices.Editing.ExposedNameSync(), new Gum.ProjectServices.Editing.CategoryVariablePropagator());
 
         KeyCombination shift = KeyCombination.Shift();
         Mock<IHotkeyManager> hotkeyManager = new();

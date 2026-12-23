@@ -16,6 +16,7 @@ using Gum.Wireframe.Editors;
 using Moq;
 using RenderingLibrary;
 using RenderingLibrary.Graphics;
+using Shouldly;
 using System.Collections.Generic;
 using System.Numerics;
 
@@ -51,25 +52,7 @@ public class EditorContextTests
 
         Mock<IPluginManager> mockPluginManager = new Mock<IPluginManager>();
 
-        EditorContext context = new EditorContext(
-            mockSelectedState.Object,
-            Mock.Of<ISelectionManager>(),
-            Mock.Of<IElementCommands>(),
-            Mock.Of<IGuiCommands>(),
-            Mock.Of<IFileCommands>(),
-            Mock.Of<ISetVariableLogic>(),
-            Mock.Of<IUndoManager>(),
-            Mock.Of<IVariableInCategoryPropagationLogic>(),
-            Mock.Of<IHotkeyManager>(),
-            mockWireframeObjectManager.Object,
-            Mock.Of<IUiSettingsService>(),
-            new Layer(),
-            System.Drawing.Color.White,
-            System.Drawing.Color.White,
-            new Camera(),
-            Mock.Of<IGumCursorState>(),
-            mockPluginManager.Object,
-            new CanvasDisplayScale());
+        EditorContext context = CreateContext(mockSelectedState, mockWireframeObjectManager, mockPluginManager, new Mock<IFileCommands>());
 
         // Snapshot the "before drag" state so DoEndOfSettingValuesLogic has something to diff against.
         context.GrabbedState.HandlePush();
@@ -85,5 +68,55 @@ public class EditorContextTests
         mockPluginManager.Verify(
             x => x.VariableSet(selectedElement, null, "Points", It.IsAny<object>(), true),
             movePoint ? Times.Once() : Times.Never());
+    }
+
+    [Fact]
+    public void DoEndOfSettingValuesLogic_ListTheSaveAddedToCompleteTheCategory_IsNotAnnouncedAsChanged()
+    {
+        ScreenSave selectedElement = new ScreenSave();
+        StateSave stateSave = new StateSave();
+        Mock<ISelectedState> selectedState = new Mock<ISelectedState>();
+        selectedState.Setup(x => x.SelectedElement).Returns(selectedElement);
+        selectedState.Setup(x => x.SelectedStateSave).Returns(stateSave);
+        selectedState.Setup(x => x.SelectedInstances).Returns(new List<InstanceSave>());
+        Mock<IWireframeObjectManager> wireframeObjectManager = new Mock<IWireframeObjectManager>();
+        wireframeObjectManager.Setup(x => x.GetRepresentation(selectedElement)).Returns(new GraphicalUiElement());
+        Mock<IPluginManager> pluginManager = new Mock<IPluginManager>();
+        VariableListSave<Vector2> filled = new VariableListSave<Vector2> { Name = "Points" };
+        filled.Value.Add(new Vector2(3, 3));
+        Mock<IFileCommands> fileCommands = new Mock<IFileCommands>();
+        fileCommands.Setup(x => x.TryAutoSaveElement(selectedElement)).Callback(() => stateSave.VariableLists.Add(filled));
+        EditorContext context = CreateContext(selectedState, wireframeObjectManager, pluginManager, fileCommands);
+        context.GrabbedState.HandlePush();
+
+        context.DoEndOfSettingValuesLogic();
+
+        stateSave.VariableLists.ShouldBe(new VariableListSave[] { filled });
+        pluginManager.Verify(
+            x => x.VariableSet(selectedElement, null, "Points", It.IsAny<object>(), true), Times.Never());
+    }
+
+    private static EditorContext CreateContext(Mock<ISelectedState> selectedState, Mock<IWireframeObjectManager> wireframeObjectManager,
+        Mock<IPluginManager> pluginManager, Mock<IFileCommands> fileCommands)
+    {
+        return new EditorContext(
+            selectedState.Object,
+            Mock.Of<ISelectionManager>(),
+            Mock.Of<IElementCommands>(),
+            Mock.Of<IGuiCommands>(),
+            fileCommands.Object,
+            Mock.Of<ISetVariableLogic>(),
+            Mock.Of<IUndoManager>(),
+            Mock.Of<IVariableInCategoryPropagationLogic>(),
+            Mock.Of<IHotkeyManager>(),
+            wireframeObjectManager.Object,
+            Mock.Of<IUiSettingsService>(),
+            new Layer(),
+            System.Drawing.Color.White,
+            System.Drawing.Color.White,
+            new Camera(),
+            Mock.Of<IGumCursorState>(),
+            pluginManager.Object,
+            new CanvasDisplayScale());
     }
 }

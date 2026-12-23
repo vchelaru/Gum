@@ -6,8 +6,6 @@ The **Fonts** page of the [Settings window](settings-window.md) controls how Gum
 
 To open the page, select **Edit** -> **Settings...** and pick **Fonts** under **Project**.
 
-<figure><img src="../.gitbook/assets/25_08 00 07.png" alt=""><figcaption><p>Project > Fonts page with the Character Ranges and Generation sections</p></figcaption></figure>
-
 ## Character Ranges
 
 The Character Ranges table controls which characters Gum includes when it bakes a font. Each row has a **Font** and the **Ranges** that font includes. The first row, **All other fonts**, is the default: it applies to every font that has no row of its own. The Ranges value is ignored when using custom font (.fnt) files.
@@ -110,6 +108,16 @@ Switching the Font Generator wipes and re-creates every font in the FontCache. T
 * They have a specific BMFont tooling or workflow they rely on.
 
 For background on the runtime side of font generation, see [Fonts](../code/files-and-fonts/fonts.md).
+
+## Use font oversampling
+
+**Use font oversampling** keeps zoomed text sharp, both in the tool and in a game that loads the project. Leave it off for pixel art that should stay blocky.
+
+The canvas can look sharper than a game that runs at a lower zoom or doesn't use KernSmith. For what a game needs, see [Font Oversampling](../code/files-and-fonts/font-oversampling.md).
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source.
+{% endhint %}
 
 ## Font Spacing Horizontal and Font Spacing Vertical
 

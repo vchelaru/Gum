@@ -28,8 +28,8 @@ public static class SettingsPageIds
     /// <summary>Application > Plugins.</summary>
     public const string Plugins = "plugins";
 
-    /// <summary>Project > General.</summary>
-    public const string ProjectGeneral = "project-general";
+    /// <summary>Project > Rendering.</summary>
+    public const string ProjectRendering = "project-rendering";
 
     /// <summary>Project > Canvas.</summary>
     public const string Canvas = "canvas";

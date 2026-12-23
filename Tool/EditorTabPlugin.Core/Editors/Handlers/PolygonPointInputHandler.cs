@@ -312,6 +312,9 @@ public class PolygonPointInputHandler : InputHandlerBase
         var stateSave = Context.SelectedState.SelectedStateSave;
         if (stateSave == null) return;
 
+        // Copied before the save, which sets the category's missing lists: the edit did not change those.
+        List<VariableListSave> editedVariableLists = new List<VariableListSave>(stateSave.VariableLists);
+
         Context.FileCommands.TryAutoSaveElement(selectedElement);
 
         using var undoLock = Context.UndoManager.RequestLock();
@@ -319,7 +322,7 @@ public class PolygonPointInputHandler : InputHandlerBase
         Context.GuiCommands.RefreshVariables();
 
         // Notify plugins of variable changes
-        foreach (var possiblyChangedVariableList in stateSave.VariableLists)
+        foreach (var possiblyChangedVariableList in editedVariableLists)
         {
             var oldValue = Context.GrabbedState.StateSave?.GetVariableListSave(possiblyChangedVariableList.Name);
             if (StateValueComparer.DoValuesDiffer(oldValue?.ValueAsIList, possiblyChangedVariableList.ValueAsIList))
