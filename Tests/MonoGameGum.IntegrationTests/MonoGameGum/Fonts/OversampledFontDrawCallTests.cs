@@ -115,6 +115,23 @@ public class OversampledFontDrawCallTests : BaseTestClass
         zoomTexture.IsDisposed.ShouldBeTrue();
     }
 
+    // The text after the closing tag draws with the text's zoom font even though the run has none.
+    [Fact]
+    public void BackAtZoomOne_WithARunThatGotNoZoomFont_NoRunKeepsAFreedFont()
+    {
+        CustomSetPropertyOnRenderable.InMemoryFontCreator = new CachingCreator(_creator, missingSize: 60);
+        TextRuntime text = CreateText(20, 0);
+        text.Text = "Ab [FontSize=30]cd[/FontSize] ef";
+        _page.AddChild(text);
+        SettleAt(2);
+        Text renderable = (Text)text.RenderableComponent!;
+        renderable.InlineVariables.ShouldContain(variable => variable.OversampledFont == renderable.BitmapFont);
+
+        SettleAt(1);
+
+        renderable.InlineVariables.ShouldAllBe(variable => variable.OversampledFont == null);
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
@@ -250,10 +267,20 @@ public class OversampledFontDrawCallTests : BaseTestClass
         private readonly KernSmithFontCreator _inner;
         private readonly Dictionary<string, BitmapFont?> _fonts = new();
 
-        public CachingCreator(KernSmithFontCreator inner) => _inner = inner;
+        private readonly float? _missingSize;
+
+        public CachingCreator(KernSmithFontCreator inner, float? missingSize = null)
+        {
+            _inner = inner;
+            _missingSize = missingSize;
+        }
 
         public BitmapFont? TryCreateFont(BmfcSave bmfcSave)
         {
+            if (bmfcSave.FontSize == _missingSize)
+            {
+                return null;
+            }
             if (!_fonts.TryGetValue(bmfcSave.FontCacheFileName, out BitmapFont? font))
             {
                 font = _inner.TryCreateFont(bmfcSave);

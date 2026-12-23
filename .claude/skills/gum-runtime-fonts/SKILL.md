@@ -23,6 +23,8 @@ What `TextRuntime` remembers matches what the creator said (`_oversampleFailures
 
 Each text's `OversampledFontHold` counts as one user of its shared zoom fonts; the last release disposes them. No element is told that an ancestor was removed or hidden, so `TextRuntime.ReleaseOversampledFontsOfUnshownTexts` checks every hold a few times a second and puts a text that is out of the shown tree and undrawn for a second back on its normal font. "Not drawn lately" alone must never release: draw on demand and cached render targets leave shown text undrawn for minutes, and the release would change the picture and ask for a redraw, forever.
 
+All texts at a settled zoom use fonts of one level, because each level has its own texture and mixed levels cost a draw call per switch. `TextRuntime.GetSettledLevel` decides it once per zoom, so never let one text choose its own size: one that moves less than the threshold has to follow a larger one that moves. At zoom 1 every text uses its normal font. The shared-font key includes the zoom for the same reason.
+
 ## Oversampled text positions
 
 While oversampled, a Text draws from the bigger display font but lays out with the pinned native font, and the two fonts' whole-pixel advances add up to different widths. Layout (wrapping, sizing) uses `MeasureString`; a position within a line (caret, selection, click, alignment offset) uses `IFormsText.MeasureDrawnString` or `GetDrawnCharacterAdvance`. Never fit the drawn glyphs to the measured width: the exact inverse raster ratio keeps each atlas pixel on one screen pixel.
