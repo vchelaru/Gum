@@ -854,6 +854,7 @@ public partial class ProjectEditService : IProjectEditService
                 throw new EditException(whyNotInstance);
             }
             _baseTypeChange.SetInstanceBaseType(element, instance, baseType);
+            ReactToBaseType(element, instance);
         }
         else
         {
@@ -862,6 +863,25 @@ public partial class ProjectEditService : IProjectEditService
                 throw new EditException(whyNot);
             }
             _baseTypeChange.SetElementBaseType(element, baseType);
+            ReactToBaseType(element, null);
+        }
+    }
+
+    // A line that reads the instance or an inherited variable now gets the new type's value.
+    private void ReactToBaseType(ElementSave element, InstanceSave? instance)
+    {
+        StateSave state = element.GetDefaultStateOrThrow();
+        ReactToEdit(element, state, VariableReferenceCascade.SnapshotValues(state), instance,
+            instance == null ? "BaseType" : instance.Name + ".BaseType");
+    }
+
+    // Each instance that had the removed state picked falls back to another value.
+    private void ReactToRemoved(IReadOnlyList<RemovedVariable> removed)
+    {
+        foreach (RemovedVariable item in removed)
+        {
+            ReactToEdit(item.Container, item.State, VariableReferenceCascade.SnapshotValues(item.State),
+                item.Container.GetInstance(item.Variable.SourceObject), item.Variable.Name);
         }
     }
 
@@ -899,7 +919,7 @@ public partial class ProjectEditService : IProjectEditService
             throw new EditException(whyNot);
         }
 
-        _stateRemoval.RemoveState(state, element);
+        ReactToRemoved(_stateRemoval.RemoveState(state, element));
     }
 
     private void RemoveCategory(GumProjectSave project, JsonElement operation)
@@ -911,7 +931,7 @@ public partial class ProjectEditService : IProjectEditService
             throw new EditException(whyNot);
         }
 
-        _stateRemoval.RemoveCategory(category, element);
+        ReactToRemoved(_stateRemoval.RemoveCategory(category, element));
     }
 
     private void RemoveVariable(GumProjectSave project, JsonElement operation)

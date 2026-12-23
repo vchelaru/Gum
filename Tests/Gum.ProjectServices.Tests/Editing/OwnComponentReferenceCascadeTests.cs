@@ -268,13 +268,68 @@ public class OwnComponentReferenceCascadeTests : BaseTestClass
     }
 
     [Fact]
-    public void ComponentThatReadsBackTheElementWithTheInstance_IsAppliedOnce()
+    public void ComponentThatReadsBackTheElementWithTheInstance_GetsTheNewValueInTheSameEdit()
     {
         AddLines(_label, _label.DefaultState!, null, "X = Screens/Hud.Caption.Height");
 
-        Edit(_label, _label.DefaultState!, "Width", 55f).ShouldBe(new[] { "Hud" });
+        Edit(_label, _label.DefaultState!, "Width", 55f).ShouldBe(new[] { "Hud", "Label" }, ignoreOrder: true);
 
         Stored(_hud.DefaultState!, "Caption.Height").ShouldBe(55f);
+        Stored(_label.DefaultState!, "X").ShouldBe(55f);
+    }
+
+    // Label's Width reads the height that Hud's line takes from Label's Width: every apply would add 1.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void LoopThroughTheType_DoesNotCountUp_OnUnrelatedEdits(bool editsLabel)
+    {
+        AddLines(_label, _label.DefaultState!, null, "Width = Screens/Hud.Caption.Height + 1");
+        (ElementSave element, string name) = editsLabel ? ((ElementSave)_label, "Y") : (_hud, "Caption.Y");
+        Edit(element, element.DefaultState!, name, 1f);
+        object? width = Stored(_label.DefaultState!, "Width");
+        object? height = Stored(_hud.DefaultState!, "Caption.Height");
+
+        Edit(element, element.DefaultState!, name, 2f).ShouldBeEmpty();
+        Edit(element, element.DefaultState!, name, 3f).ShouldBeEmpty();
+
+        Stored(_label.DefaultState!, "Width").ShouldBe(width);
+        Stored(_hud.DefaultState!, "Caption.Height").ShouldBe(height);
+    }
+
+    [Theory]
+    [InlineData("PicWidth", "Pic.Width")]
+    [InlineData("Pic.Width", "Pic.Width")]
+    public void StateLineReadingAnExposedVariableOrItsSource_FollowsAnEditOfIt(string read, string edited)
+    {
+        ComponentSave card = EditingTestProject.AddComponent(Project, "Card");
+        EditingTestProject.AddInstance(card, "Pic", "Container");
+        Store(card.DefaultState!, "Pic.Width", 20f);
+        card.DefaultState!.Variables.Single(item => item.Name == "Pic.Width").ExposedAsName = "PicWidth";
+        StateSave big = EditingTestProject.AddCategory(card, "Size", "Big").States[0];
+        AddLines(card, big, null, "Height = " + read + " + 1");
+        Stored(big, "Height").ShouldBe(21f);
+
+        Dictionary<string, object?> before = VariableReferenceCascade.SnapshotValues(card.DefaultState!);
+        card.DefaultState!.Variables.Single(item => item.Name == edited).Value = 30f;
+        new VariableReferenceCascade().ReactToEdit(card, card.DefaultState!, before,
+            new[] { new EditedMember(card.GetInstance("Pic"), "Width", edited) }, _ => null);
+
+        Stored(big, "Height").ShouldBe(31f);
+    }
+
+    [Fact]
+    public void RestoredElement_KeepsItsValue_WhileTheOthersFollow()
+    {
+        ScreenSave other = EditingTestProject.AddScreen(Project, "Other");
+        EditingTestProject.AddInstance(other, "Caption", "Label");
+        AddLines(other, other.DefaultState!, "Caption", "Height = @Width");
+        _label.DefaultState!.Variables.Single(item => item.Name == "Width").Value = 55f;
+
+        new VariableReferenceCascade().ApplyToElementsReading(_label, _ => null, isFullCommit: true, restored: new ElementSave[] { _label, _hud });
+
+        Stored(_hud.DefaultState!, "Caption.Height").ShouldBe(77f);
+        Stored(other.DefaultState!, "Caption.Height").ShouldBe(55f);
     }
 
     [Fact]

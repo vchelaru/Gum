@@ -72,8 +72,9 @@ public interface IVariableReferenceCascade
     /// reads an element through the type of an instance (<c>Height = @Width</c>) or through inheritance.
     /// <paramref name="liveRootFor"/> returns an element's displayed tree, or null when nothing is displayed.
     /// </summary>
+    /// <param name="restored">Elements an undo or redo just restored. They keep the values it gave them.</param>
     ReferenceCascadeResult ApplyToElementsReading(ElementSave element, Func<ElementSave, GraphicalUiElement?> liveRootFor,
-        bool isFullCommit);
+        bool isFullCommit, IReadOnlyCollection<ElementSave>? restored = null);
 
     /// <summary>
     /// When setting <paramref name="unqualifiedVariableName"/> on <paramref name="instance"/> also sets a variable
@@ -95,13 +96,19 @@ public class VariableReferenceCascade : IVariableReferenceCascade
         List<ReferenceRow> seedRows)
     {
         HashSet<string> names = new HashSet<string>(changedNames);
-        // Another state picked on an instance (Caption.SizeState) changes any variable read from that instance.
-        List<string> pickedOn = names.Where(name => name.IndexOf('.') > 0 && name.EndsWith("State", StringComparison.Ordinal))
+        // Another state picked on an instance (Caption.SizeState), or another type, changes any variable read from it.
+        List<string> pickedOn = names.Where(name => name.IndexOf('.') > 0 &&
+                (name.EndsWith("State", StringComparison.Ordinal) || name.EndsWith(".BaseType", StringComparison.Ordinal)))
             .Select(name => name.Substring(0, name.IndexOf('.') + 1)).Distinct().ToList();
         if (pickedOn.Count > 0)
         {
             seedRows = seedRows.Concat(graph.OrderedRows.Where(row =>
                 row.Reads.Any(read => pickedOn.Any(prefix => read.StartsWith(prefix, StringComparison.Ordinal))))).ToList();
+        }
+        // The element's own new base type can change every inherited value.
+        if (names.Contains("BaseType"))
+        {
+            seedRows = graph.OrderedRows.ToList();
         }
         names.UnionWith(seedRows.Select(row => row.WrittenName));
         List<ReferenceRow> affected = new List<ReferenceRow>();
@@ -136,7 +143,9 @@ public class VariableReferenceCascade : IVariableReferenceCascade
                 propagatedInto.UnionWith(SyncPropagatedValues(element, edit.Instance, edit.OldReferenceRows, currentRows));
             }
         }
-        ElementSaveExtensions.ApplyVariableReferences(element, state, liveRoot, isFullCommit);
+        ValueReaders? readers = CreateReaders(element, out _);
+        ElementSaveExtensions.ApplyVariableReferences(element, state, liveRoot, isFullCommit,
+            onlyRows: readers == null ? null : FindRowsOutsideLoops(readers, element, state));
         HashSet<string> changedNames = GetChangedNames(state, valuesBefore, edits.Select(item => item.QualifiedName));
         // Only the instances the edit reached derive again; the others keep what they saved (#8753). What the
         // behavior lines write is added to changedNames, so the other states that read it follow.
@@ -327,7 +336,7 @@ public class VariableReferenceCascade : IVariableReferenceCascade
                 continue;
             }
 
-            HashSet<ReferenceRow> toApply = FindRowsToApply(graph, changedNames, new List<ReferenceRow>());
+            HashSet<ReferenceRow> toApply = FindRowsToApply(graph, WithExposedNames(element, changedNames), new List<ReferenceRow>());
             if (toApply.Count > 0)
             {
                 ElementSaveExtensions.ApplyVariableReferences(element, state, liveRoot, isFullCommit, onlyRows: toApply);
@@ -335,12 +344,52 @@ public class VariableReferenceCascade : IVariableReferenceCascade
         }
     }
 
+    // A row reads PicWidth or the Pic.Width it exposes; both are the same value.
+    private static HashSet<string> WithExposedNames(ElementSave element, IEnumerable<string> changedNames)
+    {
+        HashSet<string> names = new HashSet<string>(changedNames);
+        foreach (VariableSave variable in element.DefaultState?.Variables ?? Enumerable.Empty<VariableSave>())
+        {
+            if (!string.IsNullOrEmpty(variable.ExposedAsName) && (names.Contains(variable.Name) || names.Contains(variable.ExposedAsName)))
+            {
+                names.Add(variable.Name);
+                names.Add(variable.ExposedAsName);
+            }
+        }
+        return names;
+    }
+
+    // Null when no row is in a loop, which applies every row.
+    private static HashSet<ReferenceRow>? FindRowsOutsideLoops(ValueReaders readers, ElementSave element, StateSave state)
+    {
+        if (!readers.HasElementLoop)
+        {
+            return null;
+        }
+        IReadOnlyList<ReferenceRow> rows = VariableReferenceGraph.GetForState(element, state).OrderedRows;
+        List<ReferenceRow> outside = readers.WithoutLoops(element, state, rows);
+        return outside.Count == rows.Count ? null : new HashSet<ReferenceRow>(outside);
+    }
+
+    private static ValueReaders? CreateReaders(ElementSave element, out int elementCount)
+    {
+        List<ElementSave> allElements = new List<ElementSave>();
+        if (ObjectFinder.Self.GumProjectSave is { } project)
+        {
+            allElements.AddRange(project.StandardElements);
+            allElements.AddRange(project.Components);
+            allElements.AddRange(project.Screens);
+        }
+        elementCount = allElements.Count;
+        return elementCount == 0 ? null : new ValueReaders(allElements, element);
+    }
+
     /// <inheritdoc/>
     public ReferenceCascadeResult ApplyToElementsReading(ElementSave element, Func<ElementSave, GraphicalUiElement?> liveRootFor,
-        bool isFullCommit)
+        bool isFullCommit, IReadOnlyCollection<ElementSave>? restored = null)
     {
-        GumProjectSave? project = ObjectFinder.Self.GumProjectSave;
-        if (project == null)
+        ValueReaders? readers = CreateReaders(element, out int elementCount);
+        if (readers == null)
         {
             return new ReferenceCascadeResult(Array.Empty<StoredValueChange>(), Array.Empty<ElementSave>(), 0);
         }
@@ -348,26 +397,40 @@ public class VariableReferenceCascade : IVariableReferenceCascade
         // Every state that reads this element or an element downstream of it, whichever of its values
         // changed; simpler than tracking which references read the changed variable. Elements are
         // applied in dependency order, so a reader of two changed elements sees both new values.
-        List<ElementSave> allElements = new List<ElementSave>();
-        allElements.AddRange(project.StandardElements);
-        allElements.AddRange(project.Components);
-        allElements.AddRange(project.Screens);
-
         HashSet<ElementSave> changedElements = new HashSet<ElementSave>();
         List<StoredValueChange> changes = new List<StoredValueChange>();
-        ValueReaders readers = new ValueReaders(allElements, element);
 
         // The edited element can read itself through its qualified name.
-        foreach (ElementSave reader in readers.InOrder.Prepend(element))
+        List<ElementSave> inOrder = readers.InOrder.Where(reader => restored?.Contains(reader) != true).ToList();
+        foreach (ElementSave reader in inOrder.Prepend(element))
         {
-            ApplyStatesReading(reader, readers, changedElements, changes, liveRootFor, isFullCommit);
+            ApplyStatesReading(reader, readers, changedElements, changes, liveRootFor, isFullCommit, isFirstPass: true);
         }
 
-        return new ReferenceCascadeResult(changes.ToArray(), changedElements, allElements.Count);
+        // Elements that read each other settle in more passes, at most one per element: no row in a loop is applied.
+        if (readers.HasElementLoop)
+        {
+            if (restored?.Contains(element) != true)
+            {
+                inOrder.Insert(0, element);
+            }
+            int changesBefore = 0;
+            for (int pass = 0; pass < inOrder.Count && changes.Count > changesBefore; pass++)
+            {
+                changesBefore = changes.Count;
+                foreach (ElementSave reader in inOrder)
+                {
+                    ApplyStatesReading(reader, readers, changedElements, changes, liveRootFor, isFullCommit, isFirstPass: false);
+                }
+            }
+        }
+
+        return new ReferenceCascadeResult(changes.ToArray(), changedElements, elementCount);
     }
 
     private static void ApplyStatesReading(ElementSave owner, ValueReaders readers, HashSet<ElementSave> changedElements,
-        List<StoredValueChange> changes, Func<ElementSave, GraphicalUiElement?> liveRootFor, bool isFullCommit)
+        List<StoredValueChange> changes, Func<ElementSave, GraphicalUiElement?> liveRootFor, bool isFullCommit,
+        bool isFirstPass)
     {
         // What changed in the owner so far. Its Default state comes first, and its other states can read that.
         HashSet<string> changedNames = new HashSet<string>();
@@ -379,16 +442,21 @@ public class VariableReferenceCascade : IVariableReferenceCascade
             }
 
             // Null applies every row.
-            HashSet<ReferenceRow>? onlyRows = null;
-            if (!readers.NamesReachedElement(owner, state))
+            HashSet<ReferenceRow>? onlyRows;
+            if (readers.NamesReachedElement(owner, state, isFirstPass))
+            {
+                onlyRows = FindRowsOutsideLoops(readers, owner, state);
+            }
+            else
             {
                 VariableReferenceGraph graph = VariableReferenceGraph.GetForState(owner, state);
-                onlyRows = FindRowsToApply(graph, changedNames,
+                onlyRows = FindRowsToApply(graph, WithExposedNames(owner, changedNames),
                     graph.OrderedRows.Where(row => readers.ReadsThroughType(owner, row)).ToList());
-                if (onlyRows.Count == 0)
-                {
-                    continue;
-                }
+                onlyRows = new HashSet<ReferenceRow>(readers.WithoutLoops(owner, state, onlyRows));
+            }
+            if (onlyRows?.Count == 0)
+            {
+                continue;
             }
 
             Dictionary<string, object?> before = SnapshotValues(state);

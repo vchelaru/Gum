@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Gum.DataTypes;
@@ -19,6 +20,9 @@ internal sealed class ValueReaders
     private readonly HashSet<ElementSave> _reached = new HashSet<ElementSave>();
     private readonly HashSet<string> _reachedNames = new HashSet<string>();
     private readonly ElementSave _changed;
+    private HashSet<string>? _pickedStates;
+    private readonly Dictionary<ElementSave, List<(StateSave State, ReferenceRow Row)>> _rows =
+        new Dictionary<ElementSave, List<(StateSave State, ReferenceRow Row)>>();
     private readonly Dictionary<ElementSave, HashSet<ElementSave>> _sources = new Dictionary<ElementSave, HashSet<ElementSave>>();
 
     /// <summary>
@@ -26,6 +30,12 @@ internal sealed class ValueReaders
     /// element is not included. Elements that take values from each other are each listed once.
     /// </summary>
     public IReadOnlyList<ElementSave> InOrder { get; }
+
+    /// <summary>
+    /// Whether some of these elements take values from each other (Label reads Hud, which has an instance of Label), so
+    /// one pass in order can leave an element reading an old value.
+    /// </summary>
+    public bool HasElementLoop { get; }
 
     public ValueReaders(IReadOnlyList<ElementSave> allElements, ElementSave changed)
     {
@@ -90,6 +100,14 @@ internal sealed class ValueReaders
             AddAfterSources(element, visited, ordered);
         }
         InOrder = ordered;
+
+        HashSet<ElementSave> earlier = new HashSet<ElementSave>();
+        foreach (ElementSave element in ordered.Prepend(changed))
+        {
+            HasElementLoop |= _sources.TryGetValue(element, out HashSet<ElementSave>? sources) &&
+                sources.Any(source => source != element && _reached.Contains(source) && !earlier.Contains(source));
+            earlier.Add(element);
+        }
     }
 
     private void AddAfterSources(ElementSave element, HashSet<ElementSave> visited, List<ElementSave> ordered)
@@ -106,11 +124,11 @@ internal sealed class ValueReaders
     }
 
     /// <summary>
-    /// Whether a row of <paramref name="state"/> names an element that has or can see a changed value. The changed
-    /// element is applied first, before its readers have new values, so for it only its own name counts.
+    /// Whether a row of <paramref name="state"/> names an element that has or can see a changed value. On the first pass
+    /// the changed element is applied before its readers have new values, so for it only its own name counts.
     /// </summary>
-    public bool NamesReachedElement(ElementSave owner, StateSave state) => ReferenceDependencies.StateReadsAny(state,
-        owner == _changed ? new[] { ObjectFinder.Self.GetQualifiedElementName(owner) } : _reachedNames);
+    public bool NamesReachedElement(ElementSave owner, StateSave state, bool isFirstPass) => ReferenceDependencies.StateReadsAny(state,
+        owner == _changed && isFirstPass ? new[] { ObjectFinder.Self.GetQualifiedElementName(owner) } : _reachedNames);
 
     /// <summary>
     /// Whether <paramref name="row"/> of <paramref name="owner"/> reads a variable whose value can come from a reached
@@ -124,6 +142,108 @@ internal sealed class ValueReaders
         }
         return IsReachedType(owner.BaseType) || row.Reads.Any(read =>
             FindReadInstance(owner, read) is { } instance && IsReachedType(instance.BaseType));
+    }
+
+    /// <summary>
+    /// The rows of <paramref name="state"/> to apply, out of <paramref name="rows"/>: all but those whose value comes back
+    /// to themselves through other elements or instance types. Such a row would write another value on every edit, so it
+    /// is never applied, like a loop between elements that name each other.
+    /// </summary>
+    public List<ReferenceRow> WithoutLoops(ElementSave owner, StateSave state, IEnumerable<ReferenceRow> rows) =>
+        rows.Where(row => !HasElementLoop || !IsInLoop(owner, state, row)).ToList();
+
+    private bool IsInLoop(ElementSave owner, StateSave state, ReferenceRow start)
+    {
+        HashSet<(ElementSave, string)> visited = new HashSet<(ElementSave, string)>();
+        Stack<(ElementSave Element, string Name)> toVisit = new Stack<(ElementSave Element, string Name)>(GetReads(owner, start));
+        while (toVisit.Count > 0)
+        {
+            (ElementSave element, string name) = toVisit.Pop();
+            if (!visited.Add((element, name)))
+            {
+                continue;
+            }
+
+            bool isWrittenByRow = false;
+            foreach ((StateSave rowState, ReferenceRow row) in GetRows(element).Where(item => item.Row.WrittenName == name))
+            {
+                if (element == owner && rowState == state && name == start.WrittenName)
+                {
+                    return true;
+                }
+                isWrittenByRow |= rowState == element.DefaultState;
+                foreach ((ElementSave, string) read in GetReads(element, row))
+                {
+                    toVisit.Push(read);
+                }
+            }
+
+            // A value set here hides the one from the type or the base.
+            VariableSave? stored = element.DefaultState?.Variables.FirstOrDefault(variable => variable.Name == name);
+            if (isWrittenByRow || stored is { SetsValue: true, Value: not null })
+            {
+                continue;
+            }
+            if (element.DefaultState?.Variables.FirstOrDefault(variable => variable.ExposedAsName == name) is { } exposed)
+            {
+                toVisit.Push((element, exposed.Name));
+            }
+            int dot = name.IndexOf('.');
+            if (dot > 0 && FindType(element.GetInstance(name.Substring(0, dot))?.BaseType) is { } type)
+            {
+                toVisit.Push((type, name.Substring(dot + 1)));
+            }
+            if (FindType(element.BaseType) is { } baseElement)
+            {
+                toVisit.Push((baseElement, name));
+            }
+        }
+        return false;
+    }
+
+    // The names of the states some element or instance picks. No other element sees a value of a state nothing picks.
+    private HashSet<string> PickedStates => _pickedStates ??= _sources.Keys
+        .SelectMany(element => element.AllStates)
+        .SelectMany(state => state.Variables)
+        .Where(variable => variable.Name.EndsWith("State", StringComparison.Ordinal))
+        .Select(variable => variable.Value).OfType<string>().ToHashSet();
+
+    private List<(StateSave State, ReferenceRow Row)> GetRows(ElementSave element)
+    {
+        if (!_rows.TryGetValue(element, out List<(StateSave State, ReferenceRow Row)>? rows))
+        {
+            rows = element.AllStates
+                .Where(state => state.VariableLists.Any(list => list.GetRootName() == "VariableReferences"))
+                .Where(state => state == element.DefaultState || PickedStates.Contains(state.Name))
+                .SelectMany(state => VariableReferenceGraph.GetForState(element, state).OrderedRows.Select(row => (state, row)))
+                .ToList();
+            _rows.Add(element, rows);
+        }
+        return rows;
+    }
+
+    // Each variable a row reads, with the element it names or its own.
+    private static IEnumerable<(ElementSave Element, string Name)> GetReads(ElementSave owner, ReferenceRow row)
+    {
+        foreach (string read in row.Reads)
+        {
+            yield return (owner, read);
+        }
+        foreach (string qualifiedName in row.ElementReads)
+        {
+            if (ObjectFinder.Self.GetElementSave(qualifiedName.Substring(qualifiedName.IndexOf('/') + 1)) is not { } element)
+            {
+                continue;
+            }
+            string prefix = qualifiedName + ".";
+            for (int start = row.Line.IndexOf(prefix, StringComparison.Ordinal); start >= 0;
+                start = row.Line.IndexOf(prefix, start + 1, StringComparison.Ordinal))
+            {
+                string name = new string(row.Line.Skip(start + prefix.Length)
+                    .TakeWhile(character => char.IsLetterOrDigit(character) || character is '_' or '.').ToArray());
+                yield return (element, name);
+            }
+        }
     }
 
     // Caption for Caption.Width, and for the owner's own variable CaptionWidth that exposes Caption.Width.

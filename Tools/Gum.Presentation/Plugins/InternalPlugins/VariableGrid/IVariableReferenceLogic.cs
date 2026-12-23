@@ -41,8 +41,16 @@ public interface IVariableReferenceLogic
     /// change takes the restored value. Null counts as no change.</param>
     /// <param name="derivesBehaviorValues">False for an element that only followed its base in the step: the restore already
     /// brought back its behavior values, and the ones it does not store stay inherited.</param>
-    /// <returns>The values that changed in other elements.</returns>
-    StoredValueChange[] ReapplyReferences(ElementSave element, ElementSave before, ElementSave? otherSide, bool derivesBehaviorValues = true);
+    /// <returns>Whether the restore changed a value, so other elements can hold an old one until
+    /// <see cref="ApplyReferencesToElementsReadingRestored"/> runs.</returns>
+    bool ReapplyReferences(ElementSave element, ElementSave before, ElementSave? otherSide, bool derivesBehaviorValues = true);
+
+    /// <summary>
+    /// Once an undo or redo has restored every element of its step, re-reads and saves the elements that read the ones in
+    /// <paramref name="changed"/>. The ones in <paramref name="restored"/> keep the values the step gave them. Running this
+    /// between two restores would read a half-restored project.
+    /// </summary>
+    void ApplyReferencesToElementsReadingRestored(IReadOnlyCollection<ElementSave> changed, IReadOnlyCollection<ElementSave> restored);
 
     /// <summary>
     /// Re-applies what depends on the place of an instance (its <c>Index</c> or parent) in <paramref name="element"/> and in
