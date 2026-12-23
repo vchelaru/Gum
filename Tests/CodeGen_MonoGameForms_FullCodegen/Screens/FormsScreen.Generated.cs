@@ -26,11 +26,11 @@ partial class FormsScreen : global::Gum.Forms.Controls.FrameworkElement
             visual.HasEvents = false;
             var element = ObjectFinder.Self.GetRequiredElementSave("FormsScreen");
             element.SetGraphicalUiElement(visual, global::RenderingLibrary.SystemManagers.Default);
-            if(createForms) visual.FormsControlAsObject = new FormsScreen(visual);
             visual.Width = 0;
             visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
             visual.Height = 0;
             visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            if(createForms) visual.FormsControlAsObject = new FormsScreen(visual);
             return visual;
         });
         global::Gum.Forms.Controls.FrameworkElement.DefaultFormsTemplates[typeof(FormsScreen)] = template;

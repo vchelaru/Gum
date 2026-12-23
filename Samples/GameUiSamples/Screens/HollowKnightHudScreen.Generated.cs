@@ -26,11 +26,11 @@ partial class HollowKnightHudScreen : global::Gum.Forms.Controls.FrameworkElemen
             visual.HasEvents = false;
             var element = ObjectFinder.Self.GetRequiredElementSave("HollowKnightHudScreen");
             element.SetGraphicalUiElement(visual, global::RenderingLibrary.SystemManagers.Default);
-            if(createForms) visual.FormsControlAsObject = new HollowKnightHudScreen(visual);
             visual.Width = 0;
             visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
             visual.Height = 0;
             visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            if(createForms) visual.FormsControlAsObject = new HollowKnightHudScreen(visual);
             return visual;
         });
         global::Gum.Forms.Controls.FrameworkElement.DefaultFormsTemplates[typeof(HollowKnightHudScreen)] = template;

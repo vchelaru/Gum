@@ -2685,18 +2685,18 @@ public class CodeGenerator
             builder.AppendLine(context.Tabs +
                 $"element.SetGraphicalUiElement(visual, global::RenderingLibrary.SystemManagers.Default);");
 
-            builder.AppendLine(context.Tabs +
-                $"if(createForms) visual.FormsControlAsObject = new {className}(visual);");
-
-
-
             if (context.Element is ScreenSave)
             {
+                // Set after the file's variables, so a screen fills its parent whatever size its file has, and
+                // before the Forms constructor (CustomInitialize), so a size set there wins (#9472).
                 builder.AppendLine(context.Tabs + "visual.Width = 0;");
                 builder.AppendLine(context.Tabs + "visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;");
                 builder.AppendLine(context.Tabs + "visual.Height = 0;");
                 builder.AppendLine(context.Tabs + "visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;");
             }
+
+            builder.AppendLine(context.Tabs +
+                $"if(createForms) visual.FormsControlAsObject = new {className}(visual);");
 
             builder.AppendLine(context.Tabs + "return visual;");
 
