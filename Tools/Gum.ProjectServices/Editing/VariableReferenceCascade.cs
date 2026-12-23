@@ -71,8 +71,8 @@ public interface IVariableReferenceCascade
     /// order, including <paramref name="element"/>'s own states that read it through its qualified name. A state also
     /// reads an element through the type of an instance (<c>Height = @Width</c>) or through inheritance.
     /// <paramref name="liveRootFor"/> returns an element's displayed tree, or null when nothing is displayed.
+    /// Elements in <paramref name="restored"/>, which an undo or redo just restored, keep the values it gave them.
     /// </summary>
-    /// <param name="restored">Elements an undo or redo just restored. They keep the values it gave them.</param>
     ReferenceCascadeResult ApplyToElementsReading(ElementSave element, Func<ElementSave, GraphicalUiElement?> liveRootFor,
         bool isFullCommit, IReadOnlyCollection<ElementSave>? restored = null);
 
@@ -143,7 +143,7 @@ public class VariableReferenceCascade : IVariableReferenceCascade
                 propagatedInto.UnionWith(SyncPropagatedValues(element, edit.Instance, edit.OldReferenceRows, currentRows));
             }
         }
-        ValueReaders? readers = CreateReaders(element, out _);
+        ValueReaders? readers = CreateReaders(element, out int elementCount);
         ElementSaveExtensions.ApplyVariableReferences(element, state, liveRoot, isFullCommit,
             onlyRows: readers == null ? null : FindRowsOutsideLoops(readers, element, state));
         HashSet<string> changedNames = GetChangedNames(state, valuesBefore, edits.Select(item => item.QualifiedName));
@@ -153,7 +153,7 @@ public class VariableReferenceCascade : IVariableReferenceCascade
         int behaviorLinesScanned = BehaviorToolOnlyReferencesApplier.ApplyAffectedBy(element, state, changedNames, keptNames);
 
         ApplyOtherStatesReading(element, state, changedNames, liveRoot, isFullCommit);
-        ReferenceCascadeResult cascade = ApplyToElementsReading(element, liveRootFor, isFullCommit);
+        ReferenceCascadeResult cascade = ApplyToElementsReading(element, readers, elementCount, liveRootFor, isFullCommit, restored: null);
         if (propagatedInto.Count > 0)
         {
             cascade = cascade with { ChangedElements = cascade.ChangedElements.Concat(propagatedInto).Distinct().ToArray() };
@@ -389,6 +389,12 @@ public class VariableReferenceCascade : IVariableReferenceCascade
         bool isFullCommit, IReadOnlyCollection<ElementSave>? restored = null)
     {
         ValueReaders? readers = CreateReaders(element, out int elementCount);
+        return ApplyToElementsReading(element, readers, elementCount, liveRootFor, isFullCommit, restored);
+    }
+
+    private static ReferenceCascadeResult ApplyToElementsReading(ElementSave element, ValueReaders? readers, int elementCount,
+        Func<ElementSave, GraphicalUiElement?> liveRootFor, bool isFullCommit, IReadOnlyCollection<ElementSave>? restored)
+    {
         if (readers == null)
         {
             return new ReferenceCascadeResult(Array.Empty<StoredValueChange>(), Array.Empty<ElementSave>(), 0);

@@ -867,12 +867,13 @@ public partial class ProjectEditService : IProjectEditService
         }
     }
 
-    // A line that reads the instance or an inherited variable now gets the new type's value.
+    // A line that reads the instance or an inherited variable now gets the new type's value. What the behaviors' lines
+    // write follows the moved instances (DerivingMovedInstances). No state is the edited one.
     private void ReactToBaseType(ElementSave element, InstanceSave? instance)
     {
-        StateSave state = element.GetDefaultStateOrThrow();
-        ReactToEdit(element, state, VariableReferenceCascade.SnapshotValues(state), instance,
-            instance == null ? "BaseType" : instance.Name + ".BaseType");
+        string changedName = instance == null ? "BaseType" : instance.Name + ".BaseType";
+        _referenceCascade.ApplyOtherStatesReading(element, new StateSave(), new[] { changedName }, liveRoot: null, isFullCommit: true);
+        _referenceCascade.ApplyToElementsReading(element, _ => null, isFullCommit: true);
     }
 
     // Each instance that had the removed state picked falls back to another value.

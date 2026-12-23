@@ -1,4 +1,8 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using Gum.Avalonia.Tests.VariableGrid;
 using Gum.DataTypes;
 using Shouldly;
@@ -49,6 +53,38 @@ public class OwnComponentReferenceScenarioTests
         // The Variables tab shows what the file holds.
         tree.Click(tree.NodeFor(Find(tree, "Hud").GetInstance("Caption")!));
         tree.Grid.FieldText("Height").ShouldBe("55");
+        tree.AssertOracles();
+    }
+
+    [AvaloniaFact]
+    public void SliderDrag_SavesTheInstancesNewValue_WhenTheThumbIsReleased()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave label = tree.Project.AddComponent("Label");
+        InstanceSave icon = tree.Project.AddInstance(label, "Icon", "Sprite");
+        label.DefaultState!.SetValue("Icon.Alpha", 255, "int");
+        label.DefaultState!.GetVariableSave("Icon.Alpha")!.ExposedAsName = "IconAlpha";
+        ComponentSave hud = tree.Project.AddComponent("Hud");
+        InstanceSave caption = tree.Project.AddInstance(hud, "Caption", "Label");
+        tree.TreeManager.RefreshUi();
+        tree.Click(tree.NodeFor(caption));
+        tree.Grid.TypeLinesAndApply("VariableReferences", "Width = @IconAlpha");
+        tree.SaveAll();
+        tree.Click(tree.NodeFor(icon));
+        Control thumb = tree.Grid.Row("Alpha").GetVisualDescendants().OfType<Thumb>().Single();
+        Point center = tree.Grid.Input.CenterOf(thumb);
+        int steps = tree.UndoManager.History.Actions.Count;
+
+        tree.Grid.Input.PressLeftAt(center);
+        tree.Grid.Input.MoveWithLeftHeld(center - new Point(20, 0));
+        tree.Grid.Input.MoveWithLeftHeld(center - new Point(40, 0));
+        tree.Grid.Input.LosePointerCapture();
+        tree.Grid.Settle();
+
+        object? alpha = VariableGridHarness.StoredValue(Find(tree, "Label"), "Icon.Alpha");
+        alpha.ShouldNotBe(255);
+        VariableGridHarness.StoredValue(tree.Grid.ReadSaved(Find(tree, "Hud")), "Caption.Width").ShouldBe(Convert.ToSingle(alpha));
+        tree.UndoManager.History.Actions.Count.ShouldBe(steps + 1);
         tree.AssertOracles();
     }
 

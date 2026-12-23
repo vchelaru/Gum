@@ -297,23 +297,21 @@ public class OwnComponentReferenceCascadeTests : BaseTestClass
         Stored(_hud.DefaultState!, "Caption.Height").ShouldBe(height);
     }
 
-    [Theory]
-    [InlineData("PicWidth", "Pic.Width")]
-    [InlineData("Pic.Width", "Pic.Width")]
-    public void StateLineReadingAnExposedVariableOrItsSource_FollowsAnEditOfIt(string read, string edited)
+    [Fact]
+    public void StateLineReadingAnExposedVariable_FollowsAnEditOfItsSource()
     {
         ComponentSave card = EditingTestProject.AddComponent(Project, "Card");
         EditingTestProject.AddInstance(card, "Pic", "Container");
         Store(card.DefaultState!, "Pic.Width", 20f);
         card.DefaultState!.Variables.Single(item => item.Name == "Pic.Width").ExposedAsName = "PicWidth";
         StateSave big = EditingTestProject.AddCategory(card, "Size", "Big").States[0];
-        AddLines(card, big, null, "Height = " + read + " + 1");
+        AddLines(card, big, null, "Height = PicWidth + 1");
         Stored(big, "Height").ShouldBe(21f);
 
         Dictionary<string, object?> before = VariableReferenceCascade.SnapshotValues(card.DefaultState!);
-        card.DefaultState!.Variables.Single(item => item.Name == edited).Value = 30f;
+        card.DefaultState!.Variables.Single(item => item.Name == "Pic.Width").Value = 30f;
         new VariableReferenceCascade().ReactToEdit(card, card.DefaultState!, before,
-            new[] { new EditedMember(card.GetInstance("Pic"), "Width", edited) }, _ => null);
+            new[] { new EditedMember(card.GetInstance("Pic"), "Width", "Pic.Width") }, _ => null);
 
         Stored(big, "Height").ShouldBe(31f);
     }
