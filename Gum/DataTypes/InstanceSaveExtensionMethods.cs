@@ -46,11 +46,12 @@ namespace Gum.DataTypes
                 // todo - eventually we may want to look at plugins here, but for now we'll do the built-in standards
                 if (baseDefault != null)
                 {
+                    string variablePrefix = instanceSave.Name + ".";
                     foreach(var state in parent.AllStates)
                     {
                         foreach(var variable in state.Variables)
                         {
-                            if(!variable.Name.StartsWith(instanceSave.Name + "."))
+                            if(!variable.Name.StartsWith(variablePrefix, StringComparison.Ordinal))
                             {
                                 // This is a variable that is set by the instance, so we don't want to overwrite it
                                 continue;

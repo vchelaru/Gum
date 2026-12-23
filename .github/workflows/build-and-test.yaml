@@ -322,6 +322,14 @@ jobs:
         if: runner.os != 'Windows'
         timeout-minutes: 15
         run: dotnet test Tests/Gum.ProjectServices.Tests/Gum.ProjectServices.Tests.csproj --configuration Release --logger "trx" --results-directory "TestResults"
+      # Packing and loading a .gumpkg look files up by name, and only Linux has case-sensitive file names. Windows and
+      # macOS run both suites in Build-and-Test. File IO only, and the job has already built most of what they need.
+      - name: Bundle and gumcli pack tests (Linux)
+        if: runner.os == 'Linux'
+        timeout-minutes: 5
+        run: |
+          dotnet test Tests/Gum.Bundle.Tests/Gum.Bundle.Tests.csproj --configuration Release --logger "trx" --results-directory "TestResults"
+          dotnet test Tests/Gum.Cli.Tests/Gum.Cli.Tests.csproj --configuration Release --logger "trx" --results-directory "TestResults" --filter "FullyQualifiedName~Gum.Cli.Tests.PackCommandTests."
       # Slowest classes and tests in the job summary, so this job's minutes can be explained from the
       # run page alone (#6092).
       - name: Slowest tests

@@ -37,6 +37,27 @@ public class PlainTextElementLayoutTests : BaseTestClass
         SizeOf(plainParent).ShouldBe(SizeOf(parent));
     }
 
+    // The ellipsis widens the one line of the two that is kept.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TextOverflowHorizontalMode_OnATruncatedText_LaysOutAsOnATextRuntime(bool setByState)
+    {
+        (GraphicalUiElement text, ContainerRuntime parent) = Build(new TextRuntime());
+        (GraphicalUiElement plain, ContainerRuntime plainParent) =
+            Build(new GraphicalUiElement((IRenderable)new TextRuntime().RenderableComponent!));
+        text.SetProperty("MaxNumberOfLines", 1);
+        plain.SetProperty("MaxNumberOfLines", 1);
+        (float Width, float Height) sizeBefore = SizeOf(plain);
+
+        Set(text, parent, "TextOverflowHorizontalMode", TextOverflowHorizontalMode.EllipsisLetter, setByState);
+        Set(plain, plainParent, "TextOverflowHorizontalMode", TextOverflowHorizontalMode.EllipsisLetter, setByState);
+
+        SizeOf(plain).ShouldNotBe(sizeBefore);
+        SizeOf(plain).ShouldBe(SizeOf(text));
+        SizeOf(plainParent).ShouldBe(SizeOf(parent));
+    }
+
     private static (float Width, float Height) SizeOf(GraphicalUiElement element) =>
         (element.AbsoluteWidth, element.AbsoluteHeight);
 

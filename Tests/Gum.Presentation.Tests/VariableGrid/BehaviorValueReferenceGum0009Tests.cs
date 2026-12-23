@@ -119,7 +119,7 @@ public class BehaviorValueReferenceGum0009Tests : BaseTestClass
 
         VariableSave stored = _defaultState.Variables.Single(item => item.Name == "Slider.Minimum");
         File.WriteAllText(Path.Combine(_directory, "shape.txt"), $"{stored.Name}|{stored.Type}|{stored.SetsValue}|{stored.Value}|{stored.Value?.GetType()}");
-        stored.Type.ShouldBe("System.Double");
+        stored.Type.ShouldBe("double");
         stored.SetsValue.ShouldBeTrue();
         stored.Value.ShouldBe(1.0);
     }

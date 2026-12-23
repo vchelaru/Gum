@@ -108,9 +108,8 @@ internal class VariableValueConverter
     }
 
     /// <summary>
-    /// The type of <paramref name="variableName"/> as <paramref name="writer"/> resolves it, else the type its
-    /// behavior declares when it is a Forms property (a Slider's Maximum), which no element stores. Only the CLI
-    /// asks; the tool's own writes keep the writer's answer, so the shape it saves does not change.
+    /// The type of <paramref name="variableName"/> as <paramref name="writer"/> resolves it, plus the Default
+    /// Slot, which nothing declares.
     /// </summary>
     public string? ResolveType(IStateVariableWriter writer, ElementSave element, StateSave state, string variableName)
     {
@@ -120,19 +119,7 @@ internal class VariableValueConverter
             return type;
         }
 
-        if (variableName == DefaultSlotRule.VariableName)
-        {
-            return "string";
-        }
-
-        string? instanceName = VariableSave.GetSourceObject(variableName);
-        ElementSave? typeElement = string.IsNullOrEmpty(instanceName)
-            ? element
-            : ObjectFinder.Self.GetElementSave(element.GetInstance(instanceName)?.BaseType);
-        string? declaredType = typeElement == null
-            ? null
-            : FormsBehaviorChain.FindFormsPropertyDeclaration(typeElement, VariableSave.GetRootName(variableName))?.Type;
-        return string.IsNullOrEmpty(declaredType) ? null : declaredType;
+        return variableName == DefaultSlotRule.VariableName ? "string" : null;
     }
 
     /// <summary>
@@ -182,7 +169,7 @@ internal class VariableValueConverter
         }
 
         // A null value is handled above, so a nullable type ("float?", "Orientation?") converts as its underlying type.
-        string valueType = type.EndsWith('?') ? type.Substring(0, type.Length - 1) : type;
+        string valueType = VariableSave.GetSimpleTypeName(type.EndsWith('?') ? type.Substring(0, type.Length - 1) : type)!;
         object? converted = valueType switch
         {
             "float" => value.ValueKind == JsonValueKind.Number && value.TryGetSingle(out float single) ? single : null,

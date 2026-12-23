@@ -40,7 +40,13 @@ public class Sprite : SpriteBatchRenderableBase, ILayoutInputRenderable,
         set {  mInvalidTexture = value; }
     }
 
-    public AnimationChainLogic AnimationLogic { get; private set; } = new AnimationChainLogic();
+    // Created on first use, since the nine sections of a NineSlice never animate.
+    AnimationChainLogic? _animationLogic;
+    public AnimationChainLogic AnimationLogic => _animationLogic ??= new AnimationChainLogic
+    {
+        ApplyFrame = ApplyAnimationFrame,
+        ApplyKeyframeColor = ApplyKeyframeColor,
+    };
 
 #if NET8_0_OR_GREATER
     /// <summary>
@@ -328,10 +334,11 @@ public class Sprite : SpriteBatchRenderableBase, ILayoutInputRenderable,
         remove => AnimationLogic.AnimationChainFinished -= value;
     }
 
-    ObservableCollectionNoReset<IRenderableIpso> mChildren;
+    // Created on first use, since the nine sections of a NineSlice never have children.
+    ObservableCollectionNoReset<IRenderableIpso>? mChildren;
     public ObservableCollection<IRenderableIpso> Children
     {
-        get { return mChildren; }
+        get { return mChildren ??= new (); }
     }
 
     public object? Tag { get; set; }
@@ -427,11 +434,8 @@ public class Sprite : SpriteBatchRenderableBase, ILayoutInputRenderable,
         // the sprite will render using the default blendop, which may differ
         // depending on whether the game uses premult or standard
         //BlendState = BlendState.NonPremultiplied;
-        mChildren = new ();
 
         Texture = texture;
-        AnimationLogic.ApplyFrame = ApplyAnimationFrame;
-        AnimationLogic.ApplyKeyframeColor = ApplyKeyframeColor;
     }
 
     void ApplyAnimationFrame(AnimationFrame frame)
@@ -1182,9 +1186,9 @@ public class Sprite : SpriteBatchRenderableBase, ILayoutInputRenderable,
     {
         var newInstance = (Sprite)this.MemberwiseClone();
         newInstance.mParent = null;
-        newInstance.mChildren = new ();
+        newInstance.mChildren = null;
         newInstance.LayoutInputChanged = null;
-        newInstance.AnimationLogic = AnimationLogic.Clone(newInstance.ApplyAnimationFrame, newInstance.ApplyKeyframeColor);
+        newInstance._animationLogic = _animationLogic?.Clone(newInstance.ApplyAnimationFrame, newInstance.ApplyKeyframeColor);
         // IAnimation has no clone contract: copy an implementation that opts in through
         // ICloneable, and share any other one, since it may hold state that cannot be copied safely.
         if (Animation is ICloneable cloneableAnimation)

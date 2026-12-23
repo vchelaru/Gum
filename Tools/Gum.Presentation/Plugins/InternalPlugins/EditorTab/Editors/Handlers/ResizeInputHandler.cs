@@ -181,6 +181,7 @@ public class ResizeInputHandler : InputHandlerBase
                 ToolLog.Write("edit.resize", detail: "skipped, not on the canvas: " +
                     string.Join(", ", offCanvas.Select(instance => $"{instance.ParentContainer?.Name}.{instance.Name}")));
             }
+            RoundSelectionToUnitValues(isMove: false);
             Context.DoEndOfSettingValuesLogic();
         }
 

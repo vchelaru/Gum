@@ -483,6 +483,10 @@ public partial class GraphicalUiElement
             for (int i = 0; i < count; i++)
             {
                 var asGraphicalUiElement = Children[i];
+                if (_appendWalk != AppendWalk.None && asGraphicalUiElement._settledAppendWalk == _appendWalk)
+                {
+                    continue;
+                }
                 if (skipSuspendedChildren && asGraphicalUiElement.mIsLayoutSuspended)
                 {
                     // Left pending as the user suspended it, but its descendants are not the user's: whoever
@@ -490,7 +494,12 @@ public partial class GraphicalUiElement
                     asGraphicalUiElement.resumeDescendantsOnResume = true;
                     continue;
                 }
+                int invalidationsBefore = s_layoutInvalidationCount;
                 asGraphicalUiElement.ResumeLayoutUpdateIfDirtyRecursiveCore(skipSuspendedChildren);
+                if (_appendWalk != AppendWalk.None && s_layoutInvalidationCount == invalidationsBefore)
+                {
+                    asGraphicalUiElement._settledAppendWalk = _appendWalk;
+                }
             }
         }
         else

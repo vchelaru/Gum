@@ -43,8 +43,8 @@ public class TextRelativeToChildrenSetTextTests : BaseTestClass
 
     // "abc" and "bac" measure the same in the test font, so neither edit changes the element's size.
     [Theory]
-    [InlineData("bac", 2)]
-    [InlineData("abc", 1)]
+    [InlineData("bac", 1)]
+    [InlineData("abc", 0)]
     public void Text_ShouldNotWrapAgainToRestoreItsWidth_WhenTheSizeIsUnchanged(string second, int expectedWraps)
     {
         TextRuntime text = new();
@@ -63,6 +63,25 @@ public class TextRelativeToChildrenSetTextTests : BaseTestClass
         renderable.Width.ShouldBe(renderableWidth);
         renderable.WrappedText.ShouldBe(new[] { second });
         text.AbsoluteWidth.ShouldBe(absoluteWidth);
+    }
+
+    // The layout that follows measures the new text unwrapped for each axis, then sets the measured width.
+    [Fact]
+    public void Text_ShouldWrapOnce_WhenANewOneLineTextChangesTheSize()
+    {
+        TextRuntime text = new();
+        ((Text)text.RenderableComponent!).BitmapFont = TextWrapCharacterizationTests.CreateFont();
+        text.WidthUnits = DimensionUnitType.RelativeToChildren;
+        text.HeightUnits = DimensionUnitType.RelativeToChildren;
+        text.Width = 0;
+        text.Height = 0;
+        text.Text = "abc";
+        float widthBefore = text.AbsoluteWidth;
+
+        WorkCounters work = WorkCounters.Measure(() => text.Text = "abc abc");
+
+        work.WrapPasses.ShouldBe(1);
+        text.AbsoluteWidth.ShouldBeGreaterThan(widthBefore);
     }
 
     [Fact]
