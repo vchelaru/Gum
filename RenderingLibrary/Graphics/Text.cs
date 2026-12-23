@@ -354,10 +354,11 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
         // The text's LetterSpacing in units of DrawnFont.
         public float DrawnLetterSpacing;
 
-        // How far below the top of the normal font's row DrawnFont starts, so both have the same baseline.
+        // How far below the top of the normal font's row DrawnFont starts, so both have the same baseline. The small
+        // bias keeps float error from rounding a row exactly between two pixels differently in plain and styled text.
         public readonly float DrawnTop => ReferenceEquals(Font, DrawnFont) || Font == null || DrawnFont == null
             ? 0
-            : Scale * Font.BaselineY - DrawnScale * DrawnFont.BaselineY;
+            : Scale * Font.BaselineY - DrawnScale * DrawnFont.BaselineY + 1 / 1024f;
     }
 
     float IText.FontScale => EffectiveFontScale;
