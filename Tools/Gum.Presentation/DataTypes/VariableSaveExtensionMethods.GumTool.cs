@@ -139,9 +139,7 @@ namespace Gum.DataTypes
                     categoryName = category.Name;
                 }
 
-                AvailableStatesConverter converter = new AvailableStatesConverter(categoryName, Locator.GetRequiredService<ISelectedState>());
-                converter.ElementSave = categoryContainer;
-                return converter;
+                return new AvailableStatesConverter(categoryName, Locator.GetRequiredService<ISelectedState>(), categoryContainer);
             }
             else if (variableSave.GetRootName() == "CurrentChainName")
             {
