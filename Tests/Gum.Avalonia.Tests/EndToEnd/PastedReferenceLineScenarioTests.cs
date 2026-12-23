@@ -251,6 +251,82 @@ public class PastedReferenceLineScenarioTests
         });
     }
 
+    // The value comes from the layout of the element the line lands in, so this needs the real canvas.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void LineReadingALaidOutValue_StoresTheNewValue(bool drag)
+    {
+        Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);
+        CanvasHarness.OnUiThread(() =>
+        {
+            using CanvasHarness canvas = new CanvasHarness();
+            ProjectTreeHarness tree = canvas.Tree;
+            foreach ((string component, string width) in new[] { ("Card", "100"), ("Other", "30") })
+            {
+                tree.Project.AddComponent(component);
+                AddInstance(tree, component, "Src", "Container");
+                Type(tree, component, "Src", "Width", width);
+            }
+            AddLines(tree, "Card", "F", "Width = Src.AbsoluteWidth");
+            tree.SaveAll();
+            Stored(tree, "Card", "F.Width").ShouldBe(100f);
+
+            void Check() => Stored(tree, "Other", "F.Width").ShouldBe(30f);
+            if (drag)
+            {
+                UndoRedo(tree, () => tree.Drag(tree.NodeFor(Component(tree, "Card").GetInstance("F")!), tree.NodeFor(Component(tree, "Other"))), Check);
+            }
+            else
+            {
+                Copy(tree, "Card", "F");
+                PasteUndoRedo(tree, "Other", Check);
+            }
+        });
+    }
+
+    // Count is an int and Height a float, and a float variable that holds an int can't be built.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void LineReadingAnIntOfTheTarget_StoresAFloatInItsInstances(bool paste)
+    {
+        using ProjectTreeHarness tree = Build();
+        foreach ((string component, int count) in new[] { ("Card", 3), ("Other", 4) })
+        {
+            Component(tree, component).DefaultState!.Variables.Add(
+                new VariableSave { Name = "Count", Type = "int", Value = count, SetsValue = true, IsCustomVariable = true });
+        }
+        ScreenSave main = tree.Project.AddScreen("Main");
+        InstanceSave inside = tree.Project.AddInstance(main, "In", "Other");
+        main.DefaultState!.SetValue("In.Count", 9, inside, "int");
+        AddInstance(tree, "Other", "Box", "Container");
+        tree.SaveAll();
+        ScreenSave Main() => tree.Project.Project.Screens.Single(item => item.Name == "Main");
+        void Check(float expected)
+        {
+            Main().DefaultState!.GetValue("In.Box1.Height").ShouldBe(paste ? expected : null);
+            Main().DefaultState!.GetValue("In.Box.Height").ShouldBe(paste ? null : expected);
+            ProjectOracles.BuildAsTheCanvasDoes(Main()).GetGraphicalUiElementByName("In")!
+                .GetGraphicalUiElementByName(paste ? "Box1" : "Box")!.Height.ShouldBe(expected);
+        }
+        if (paste)
+        {
+            AddLines(tree, "Card", "Box", "Height = Count");
+            Copy(tree, "Card", "Box");
+            PasteUndoRedo(tree, "Other", () => Check(9f));
+        }
+        else
+        {
+            Select(tree, "Other", "Box");
+            UndoRedo(tree, () => tree.Grid.TypeLinesAndApply("VariableReferences", "Height = Components/Other.Count"), () => Check(9f));
+
+            // Typing the int on the instance carries it the same way.
+            tree.Click(tree.NodeFor(Main().Instances.Single()));
+            UndoRedo(tree, () => tree.Grid.TypeAndEnter("Count", "11"), () => Check(11f));
+        }
+    }
+
     // Huge changes between the copy and the paste.
     [AvaloniaFact]
     public void PastedComponent_StoresWhatItsLinesGiveNow()
