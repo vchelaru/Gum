@@ -168,6 +168,100 @@ public class LockedVariableScenarioTests
         });
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DraggingSeveral_WithOneInstanceLocked_MovesTheOthers_WhicheverIsSelectedFirst(bool isLockedFirst)
+    {
+        OnCanvas((canvas, card, front, back) =>
+        {
+            front.Locked = true;
+            Select(canvas, isLockedFirst ? new[] { front, back } : new[] { back, front });
+
+            canvas.Drag(canvas.WindowPointOf(230, 60), canvas.WindowPointOf(250, 70), steps: 5);
+
+            ShouldBeAt(canvas, card, "Front", 40, 40);
+            ShouldBeAt(canvas, card, "Back", 220, 50);
+        });
+    }
+
+    [Fact]
+    public void ResizingSeveral_WithTheFirstInstanceLocked_ResizesTheOthers()
+    {
+        OnCanvas((canvas, card, front, back) =>
+        {
+            front.Locked = true;
+            Select(canvas, front, back);
+
+            canvas.Drag(canvas.WindowPointOf(266, 86), canvas.WindowPointOf(286, 96), steps: 5);
+
+            canvas.SavedValue(card, "Front.Width").ShouldBe(60f, canvas.Describe());
+            ((float)canvas.SavedValue(card, "Back.Width")!).ShouldBeGreaterThan(60f, canvas.Describe());
+        });
+    }
+
+    [Fact]
+    public void UndoAndRedo_OfADragThatALockPartlyStopped_RestoreTheFiles()
+    {
+        OnCanvas((canvas, _, front, back) =>
+        {
+            SetLines(TypeOf(front), null, "X = Y");
+            Select(canvas, front, back);
+            ProjectFileSnapshot start = canvas.Tree.SnapshotFiles();
+            int steps = Steps(canvas);
+
+            canvas.Drag(canvas.WindowPointOf(230, 60), canvas.WindowPointOf(250, 70), steps: 5);
+
+            Steps(canvas).ShouldBe(steps + 1);
+            ProjectFileSnapshot after = canvas.Tree.SnapshotFiles();
+            canvas.Undo();
+            canvas.Tree.SnapshotFiles().ShouldMatch(start, "undo");
+            canvas.Redo();
+            canvas.Tree.SnapshotFiles().ShouldMatch(after, "redo");
+        });
+    }
+
+    [Fact]
+    public void ALock_StillHoldsAfterTheProjectIsReloaded()
+    {
+        OnCanvas((canvas, _, front, _) =>
+        {
+            SetLines(TypeOf(front), null, "X = Y");
+            canvas.Tree.SaveAll();
+            canvas.Project.SaveAndReload();
+            ComponentSave card = canvas.Project.Project.Components.Single(item => item.Name == "Card");
+            Select(canvas, card.GetInstance("Front")!);
+
+            canvas.Press(Key.Right, PhysicalKey.ArrowRight);
+            canvas.Press(Key.Down, PhysicalKey.ArrowDown);
+
+            ShouldBeAt(canvas, card, "Front", 40, 41);
+        });
+    }
+
+    // The square polygon is 32 wide, its box (100, 100) to (132, 132). Its left handle moves X, its right one doesn't.
+    [Fact]
+    public void ScalingAPolygon_LeavesAnAxisThatWouldMoveALockedX()
+    {
+        OnCanvas((canvas, card, _, _) =>
+        {
+            ComponentSave shapeType = canvas.Project.AddComponent("Shape", "Polygon");
+            SetLines(shapeType.GetDefaultStateOrThrow(), null, "X = Y");
+            InstanceSave shape = canvas.AddInstance(card, "Star", "Shape", x: 100, y: 100);
+            Select(canvas, shape);
+
+            canvas.Drag(canvas.WindowPointOf(90, 116), canvas.WindowPointOf(74, 116));
+
+            ShouldBeAt(canvas, card, "Star", 100, 100);
+            card.GetDefaultStateOrThrow().GetVariableListSave("Star.Points").ShouldBeNull();
+
+            canvas.Drag(canvas.WindowPointOf(142, 116), canvas.WindowPointOf(174, 116));
+
+            ShouldBeAt(canvas, card, "Star", 100, 100);
+            card.GetDefaultStateOrThrow().GetVariableListSave("Star.Points").ShouldNotBeNull(canvas.Describe());
+        });
+    }
+
     private static int Steps(CanvasHarness canvas) => canvas.Tree.UndoManager.History.Actions.Count;
 
     private static void ShouldBeAt(CanvasHarness canvas, ElementSave element, string name, float x, float y)

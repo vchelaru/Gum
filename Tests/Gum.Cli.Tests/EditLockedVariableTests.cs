@@ -61,6 +61,47 @@ public class EditLockedVariableTests : BaseTestClass
         Value(project, "Quit.Height").ShouldBe(5f);
     }
 
+    [Fact]
+    public void SetVariable_OnALockedInstance_FailsUntilItIsUnlockedOrSetThroughItsExposedName()
+    {
+        string project = CreateProject();
+        Edit(project, """
+            { "op": "exposeVariable", "element": "Menu", "instance": "Play", "variable": "Height", "name": "PlayHeight" },
+            { "op": "setInstanceProperty", "element": "Menu", "instance": "Play", "property": "Locked", "value": true }
+            """).ExitCode.ShouldBe(0);
+
+        CliTestHelper result = Edit(project, """{ "op": "setVariable", "element": "Menu", "name": "Play.X", "value": 5 }""");
+
+        result.ExitCode.ShouldNotBe(0);
+        (result.StandardOutput + result.StandardError).ShouldContain("the instance \"Play\" is locked");
+        Edit(project, """{ "op": "setVariable", "element": "Menu", "name": "PlayHeight", "value": 7 }""").ExitCode.ShouldBe(0);
+        Value(project, "Play.Height").ShouldBe(7f);
+        Edit(project, """
+            { "op": "setInstanceProperty", "element": "Menu", "instance": "Play", "property": "Locked", "value": false },
+            { "op": "setVariable", "element": "Menu", "name": "Play.X", "value": 5 }
+            """).ExitCode.ShouldBe(0);
+        Value(project, "Play.X").ShouldBe(5f);
+    }
+
+    // The behavior's line always picks a ButtonCategory state, and each of them sets Background.Red.
+    [Fact]
+    public void SetVariable_OfAValueAForcedCategorySets_FailsInDefault_AndWorksInTheCategory()
+    {
+        string project = Path.Combine(TempDirectory, "MyProject", "MyProject.gumx");
+        CliTestHelper.Run("new", project, "--template", "empty").ExitCode.ShouldBe(0);
+        CliTestHelper.Run("add-forms", project).ExitCode.ShouldBe(0);
+
+        CliTestHelper result = Edit(project,
+            """{ "op": "setVariable", "element": "Controls/ButtonStandard", "name": "Background.Red", "value": 5 }""");
+
+        result.ExitCode.ShouldNotBe(0);
+        (result.StandardOutput + result.StandardError).ShouldContain("\"ButtonCategory\" state is always applied");
+        CliTestHelper inCategory = Edit(project, """
+            { "op": "setVariable", "element": "Controls/ButtonStandard", "category": "ButtonCategory", "state": "Enabled", "name": "Background.Alpha", "value": 5 }
+            """);
+        inCategory.ExitCode.ShouldBe(0, inCategory.StandardOutput + inCategory.StandardError);
+    }
+
     private string CreateProject()
     {
         string project = Path.Combine(TempDirectory, "MyProject", "MyProject.gumx");

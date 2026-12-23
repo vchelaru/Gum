@@ -1,0 +1,89 @@
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Gum.DataTypes;
+using Gum.DataTypes.Variables;
+using Shouldly;
+
+namespace Gum.Avalonia.Tests.EndToEnd;
+
+/// <summary>An instance whose Parent is read-only in the Variables tab keeps its parent in the tree too (#9534).</summary>
+[Trait("Category", "EndToEnd")]
+public class LockedParentScenarioTests
+{
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DroppingOnAnotherInstance_IsRefused_ButReorderingWorks(bool isInstanceLocked)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave card = AddCard(tree, isInstanceLocked);
+        ProjectFileSnapshot start = tree.SnapshotFiles();
+
+        tree.Drag(tree.NodeFor(card.GetInstance("A")!), tree.NodeFor(card.GetInstance("Panel")!)).ShouldBe(DragDropEffects.None);
+
+        ParentOf(card, "A").ShouldBeNull();
+        tree.SnapshotFiles().ShouldMatch(start, "a refused drop changes nothing");
+
+        tree.Drag(tree.NodeFor(card.GetInstance("A")!), tree.NodeFor(card.GetInstance("B")!), fraction: 0.9).ShouldBe(DragDropEffects.Move);
+
+        card.Instances.Select(instance => instance.Name).ShouldBe(new[] { "B", "A", "Panel" });
+        ParentOf(card, "A").ShouldBeNull();
+        tree.AssertOracles();
+    }
+
+    [AvaloniaFact]
+    public void DroppingSeveral_MovesOnlyTheFreeOnes()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave card = AddCard(tree, isInstanceLocked: true);
+        tree.Click(tree.NodeFor(card.GetInstance("A")!));
+        tree.Click(tree.NodeFor(card.GetInstance("B")!), RawInputModifiers.Control);
+
+        tree.BeginDrag(tree.NodeFor(card.GetInstance("B")!));
+        tree.DropOn(tree.NodeFor(card.GetInstance("Panel")!));
+
+        ParentOf(card, "A").ShouldBeNull();
+        ParentOf(card, "B").ShouldBe("Panel");
+        tree.AssertOracles();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("A", false)]
+    [InlineData("B", true)]
+    public void TheMenu_OffersAParentObject_OnlyWhenParentIsFree(string selected, bool isOffered)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave card = AddCard(tree, isInstanceLocked: true);
+        tree.Click(tree.NodeFor(card.GetInstance(selected)!));
+
+        tree.RightClick(tree.NodeFor(card.GetInstance(selected)!));
+
+        tree.MenuHeaders().Any(header => header.StartsWith("Add parent object")).ShouldBe(isOffered);
+    }
+
+    // A is locked, by Locked or by a line in its component; B and Panel are free.
+    private static ComponentSave AddCard(ProjectTreeHarness tree, bool isInstanceLocked)
+    {
+        ComponentSave icon = tree.Project.AddComponent("Icon");
+        ComponentSave card = tree.Project.AddComponent("Card");
+        InstanceSave locked = tree.Project.AddInstance(card, "A", "Icon");
+        tree.Project.AddInstance(card, "B", "Container");
+        tree.Project.AddInstance(card, "Panel", "Container");
+        locked.Locked = isInstanceLocked;
+        if (!isInstanceLocked)
+        {
+            tree.Project.AddInstance(icon, "Label", "Text");
+            icon.GetDefaultStateOrThrow().SetValue("Label.Text", "", "string");
+            icon.GetDefaultStateOrThrow().VariableLists.Add(new VariableListSave<string>
+            {
+                Name = "VariableReferences", Type = "string", Value = new List<string> { "Parent = Label.Text" }
+            });
+        }
+        tree.SaveAll();
+        tree.TreeManager.RefreshUi();
+        tree.Click(tree.NodeFor(card));
+        return card;
+    }
+
+    private static object? ParentOf(ComponentSave card, string name) => card.GetDefaultStateOrThrow().GetValue(name + ".Parent");
+}

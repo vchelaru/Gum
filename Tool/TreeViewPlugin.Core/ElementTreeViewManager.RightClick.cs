@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Gum.ToolCommands;
 using Gum.DataTypes;
+using Gum.ProjectServices.Editing;
 using Gum.ToolStates;
 using System.Diagnostics;
 using System.IO;
@@ -296,8 +297,12 @@ public partial class ElementTreeViewManager
                     {
                         AddCreateInstanceMenuItems($"Add child object to \"{_selectedState.SelectedInstance.Name}\"", containerElement);
 
-                        AddMenuItem($"Add parent object to \"{_selectedState.SelectedInstance.Name}\"",
-                            () => _dialogService.Show<AddInstanceDialogViewModel>(x => x.IsAddingAsParentToSelectedInstance = true), iconKey: ContextMenuIconKeys.AddParent);
+                        // Parent is only set in the default state, so its lock is read there too.
+                        if (!new VariableLocks(containerElement, _selectedState.SelectedInstance, containerElement.GetDefaultStateOrThrow()).IsLocked("Parent"))
+                        {
+                            AddMenuItem($"Add parent object to \"{_selectedState.SelectedInstance.Name}\"",
+                                () => _dialogService.Show<AddInstanceDialogViewModel>(x => x.IsAddingAsParentToSelectedInstance = true), iconKey: ContextMenuIconKeys.AddParent);
+                        }
                     }
 
                     if (!string.IsNullOrEmpty(containerElement?.BaseType))

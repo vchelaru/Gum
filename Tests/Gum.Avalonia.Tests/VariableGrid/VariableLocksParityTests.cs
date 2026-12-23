@@ -103,6 +103,23 @@ public class VariableLocksParityTests
         locks.IsLocked("Locked").ShouldBeFalse();
     }
 
+    // The exposed row belongs to Card, so the inner instance's lock does not reach it.
+    [AvaloniaFact]
+    public void TheExposedRowOfALockedInstance_StaysEditable()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave card = grid.Project.AddComponent("Card");
+        InstanceSave one = grid.Project.AddInstance(card, "One", "Container");
+        StateSave state = card.GetDefaultStateOrThrow();
+        state.SetValue("One.Height", 20f, "float");
+        state.GetVariableSave("One.Height")!.ExposedAsName = "OneHeight";
+        one.Locked = true;
+        grid.Select(card);
+
+        grid.Member("OneHeight").IsReadOnly.ShouldBeFalse();
+        new VariableLocks(card, null, state).IsLocked("OneHeight").ShouldBeFalse();
+    }
+
     private static void ShouldMatch(VariableGridHarness grid, VariableLocks locks, string expected)
     {
         foreach (string name in new[] { "X", "Y", "Width", "Height" }.Concat(expected.Split(',', StringSplitOptions.RemoveEmptyEntries)).Distinct())

@@ -22,6 +22,13 @@ public static class SelectedStateNavigationExtensions
         (selectedState.SelectedElement is { } selected && selected.Instances.Contains(instance) ? selected : null);
 
     /// <summary>
+    /// Whether every selected instance has <see cref="InstanceSave.Locked"/> on, so a canvas gesture has nothing to
+    /// change. With some of them free, each gesture skips the locked ones.
+    /// </summary>
+    public static bool IsWholeSelectionLocked(this ISelectedState selectedState) =>
+        selectedState.SelectedInstance?.Locked == true && selectedState.SelectedInstances.All(instance => instance.Locked);
+
+    /// <summary>
     /// Whether <paramref name="variableName"/> is read-only in the Variables tab, so no other edit may write it either.
     /// False when there is no state to edit.
     /// </summary>

@@ -170,10 +170,14 @@ public class EditorContext
     public float ToWorldOverlaySize(float overlaySize) => DisplayScale.ToWorld(overlaySize, Camera.Zoom);
 
     /// <summary>
-    /// Returns true if the currently selected instance is locked and should not be
-    /// editable in the editor (no handles, no drag/resize/rotate/nudge).
+    /// Whether every selected instance is locked, so the editor shows no handles and starts no drag.
     /// </summary>
-    public bool IsSelectionLocked() => SelectedState.SelectedInstance?.Locked == true;
+    public bool IsSelectionLocked() => SelectedState.IsWholeSelectionLocked();
+
+    /// <summary>
+    /// Whether the first selected instance is locked. Polygon points and rotation belong to that one only.
+    /// </summary>
+    public bool IsFirstSelectedLocked() => SelectedState.SelectedInstance?.Locked == true;
 
     /// <summary>
     /// Updates the aspect ratio based on the currently selected object.
