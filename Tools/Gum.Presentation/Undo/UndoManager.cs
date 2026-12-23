@@ -241,14 +241,22 @@ public class UndoManager : IUndoManager
     }
 
     /// <inheritdoc/>
-    public void RecordProjectChange(Action undo, Action redo) => RecordProjectChange(undo, redo, null, null);
+    public void RecordProjectChange(Action undo, Action redo) => AddPendingProjectChange(new ProjectUndoChange(undo, redo));
 
     /// <inheritdoc/>
-    public void RecordProjectChange(Action undo, Action redo, string? description, Func<bool, string?>? whyCannotApply)
+    public void RecordProjectChange(Action undo, Action redo, string description, Func<bool, string?> whyCannotApply) =>
+        AddPendingProjectChange(new ProjectUndoChange(undo, redo, description, whyCannotApply));
+
+    /// <inheritdoc/>
+    public void RecordProjectChange(Action undo, Action redo, string description, Func<bool, string?> whyCannotApply,
+        ProjectChangeTargets targets) =>
+        AddPendingProjectChange(new ProjectUndoChange(undo, redo, description, whyCannotApply, targets));
+
+    private void AddPendingProjectChange(ProjectUndoChange change)
     {
         if (UndoLocks.Count > 0)
         {
-            _pendingProjectChanges.Add(new ProjectUndoChange(undo, redo, description, whyCannotApply));
+            _pendingProjectChanges.Add(change);
         }
     }
 
@@ -523,7 +531,8 @@ public class UndoManager : IUndoManager
     // Moves every step onto the reloaded elements and behaviors. A target's steps carry over only when the
     // reload left the target (file, and an element's animations) and every element their cross-element
     // changes touch unchanged; otherwise all of that target's steps are dropped. A project-only step carries
-    // over when the elements its changes touch are unchanged.
+    // over when the elements its cross-element changes touch are unchanged; a project change whose own target changed
+    // stays and refuses itself (WhyCannotApply).
     private void CarryOverTo(GumProjectSave previous, GumProjectSave reloaded)
     {
         Dictionary<ElementSave, ElementSave?> elementMatches = new Dictionary<ElementSave, ElementSave?>();
@@ -588,6 +597,10 @@ public class UndoManager : IUndoManager
                 // Instance and state are found again by name on replay.
                 change.Container = elementMatch(change.Container)!;
             }
+            foreach (ProjectUndoChange change in step.ProjectChanges ?? Enumerable.Empty<ProjectUndoChange>())
+            {
+                change.Targets?.Move(elementMatch, behaviorMatch);
+            }
         }
     }
 
@@ -609,6 +622,7 @@ public class UndoManager : IUndoManager
     private static IEnumerable<ElementSave> ElementsHeldBy(HistoryAction part) =>
         (part.CrossElementVariableChanges ?? Enumerable.Empty<CrossElementVariableChange>()).Select(change => change.Container)
         .Concat(part.UnchangedInheritingElements)
+        .Concat((part.ProjectChanges ?? Enumerable.Empty<ProjectUndoChange>()).SelectMany(change => change.Targets?.Elements ?? Array.Empty<ElementSave>()))
         .Concat(part.Element == null ? Enumerable.Empty<ElementSave>() : new[] { part.Element });
 
     // Whether the project holds another object in place of element, as after a reload of its file.

@@ -179,6 +179,72 @@ public class AddUndoScenarioTests
         tree.AssertOracles();
     }
 
+    [AvaloniaTheory]
+    [InlineData("paste", "project")]
+    [InlineData("paste", "element file")]
+    [InlineData("duplicate", "project")]
+    [InlineData("add", "project")]
+    [InlineData("add", "element file")]
+    public void UndoAndRedo_StillWork_AfterAReloadThatLeftTheAddedComponentAsItWas(string gesture, string reload)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        tree.Project.AddInstance(tree.Project.AddComponent("Card"), "Title", "Text");
+        // Every file has been through one save and load, so a later reload alone changes none of them.
+        tree.Project.SaveAndReload();
+        tree.TreeManager.RefreshUi();
+        tree.Input.Layout();
+        ProjectFileSnapshot start = tree.SnapshotFiles();
+        ComponentSave card = tree.Project.Project.Components.Single();
+        tree.Click(tree.NodeFor(card));
+        ComponentSave added = AddThroughTheTool(tree, card, gesture);
+        ProjectFileSnapshot finished = tree.SnapshotFiles();
+
+        if (reload == "project")
+        {
+            tree.Project.SaveAndReload();
+        }
+        else
+        {
+            string addedFile = Path.Combine(tree.Project.ProjectFolder, "Components", added.Name + ".gucx");
+            TestAppBuilder.Services.GetRequiredService<FileChangeReactionLogic>().ReactToFileChanged(new ToolsUtilities.FilePath(addedFile));
+        }
+        tree.Input.Layout();
+        tree.Project.Project.Components.ShouldNotContain(added, "the reload should have replaced it");
+
+        tree.Undo();
+        tree.Input.Layout();
+        tree.Project.Project.Components.Select(item => item.Name).ShouldBe(new[] { "Card" }, tree.OutputWritten);
+        tree.ChildTexts(tree.RootNode("Components")).ShouldBe(new[] { "Card" });
+        tree.SelectedState.SelectedElement?.Name.ShouldBe("Card");
+        tree.SnapshotFiles().ShouldMatch(start, $"undoing the {gesture} should restore the files");
+
+        tree.Redo();
+        tree.Input.Layout();
+        tree.Project.Project.Components.Select(item => item.Name).ShouldBe(new[] { "Card", added.Name });
+        tree.SelectedState.SelectedElement?.Name.ShouldBe(added.Name);
+        tree.SnapshotFiles().ShouldMatch(finished, $"redoing the {gesture} should restore the files");
+        tree.AssertOracles();
+    }
+
+    private static ComponentSave AddThroughTheTool(ProjectTreeHarness tree, ComponentSave card, string gesture)
+    {
+        switch (gesture)
+        {
+            case "paste":
+                tree.Press(Key.C, PhysicalKey.C, RawInputModifiers.Control);
+                tree.Press(Key.V, PhysicalKey.V, RawInputModifiers.Control);
+                break;
+            case "duplicate":
+                tree.Dialogs.AnswerNextUserString("CardCopy");
+                tree.RightClick(tree.NodeFor(card));
+                tree.PickMenu("Duplicate \"Card\"");
+                break;
+            default:
+                return AddComponentThroughTheTree(tree, "Panel");
+        }
+        return tree.Project.Project.Components.Single(item => item != card);
+    }
+
     [AvaloniaFact]
     public void AddingAComponent_WhoseAnimationsFileIsAlreadyOnDisk_SavesItWithItsAnimationFiles()
     {

@@ -1086,12 +1086,12 @@ public class DeleteLogic : IDeleteLogic
 
     /// <inheritdoc/>
     public void RecordUndoableAdd(ElementSave element, string historyVerb) =>
-        RecordUndoableAdd(new AddedItems(new[] { element }, Array.Empty<BehaviorSave>()),
+        RecordUndoableAdd(new AddedItems(new ProjectChangeTargets(new[] { element }, Array.Empty<BehaviorSave>())),
             $"{historyVerb} {GetKindName(element)}: {element.Name}");
 
     /// <inheritdoc/>
     public void RecordUndoableAdd(BehaviorSave behavior) =>
-        RecordUndoableAdd(new AddedItems(Array.Empty<ElementSave>(), new[] { behavior }), $"Add behavior: {behavior.Name}");
+        RecordUndoableAdd(new AddedItems(new ProjectChangeTargets(Array.Empty<ElementSave>(), new[] { behavior })), $"Add behavior: {behavior.Name}");
 
     /// <summary>
     /// What one add put in the project. Undoing it is a confirmed delete of those items; redoing it is that delete's
@@ -1099,14 +1099,14 @@ public class DeleteLogic : IDeleteLogic
     /// </summary>
     private sealed class AddedItems
     {
-        public AddedItems(IReadOnlyList<ElementSave> elements, IReadOnlyList<BehaviorSave> behaviors)
+        public AddedItems(ProjectChangeTargets targets)
         {
-            Elements = elements;
-            Behaviors = behaviors;
+            Targets = targets;
         }
 
-        public IReadOnlyList<ElementSave> Elements { get; }
-        public IReadOnlyList<BehaviorSave> Behaviors { get; }
+        public ProjectChangeTargets Targets { get; }
+        public IReadOnlyList<ElementSave> Elements => Targets.Elements;
+        public IReadOnlyList<BehaviorSave> Behaviors => Targets.Behaviors;
         public DeletedItems Removed { get; } = new DeletedItems();
         public List<ProjectUndoChange> RecycledFiles { get; } = new List<ProjectUndoChange>();
 
@@ -1126,7 +1126,8 @@ public class DeleteLogic : IDeleteLogic
             description,
             isUndo => isUndo
                 ? WhyCannotRemoveAgain(added.Elements, added.Behaviors, "undo the add", "Delete it instead.")
-                : WhyCannotRestore(added.Removed, "redo the add", "redo"));
+                : WhyCannotRestore(added.Removed, "redo the add", "redo"),
+            added.Targets);
     }
 
     // Undoing an add recycles only files the add wrote, never one the add adopted (an animations file or custom code
@@ -1175,8 +1176,13 @@ public class DeleteLogic : IDeleteLogic
         _deletePluginNotifier.ConfirmDeleteOptions(options, objects);
 
         GumProjectSave project = LoadedProject;
-        List<ElementSave> elementsToSelect = elementsSelectedBefore.Where(project.AllElements.Contains).ToList();
-        List<BehaviorSave> behaviorsToSelect = behaviorsSelectedBefore.Where(project.Behaviors.Contains).ToList();
+        // By name: a reload since the add may have replaced them.
+        List<ElementSave> elementsToSelect = elementsSelectedBefore
+            .Select(before => project.AllElements.FirstOrDefault(element => element.Name == before.Name && element.GetType() == before.GetType()))
+            .OfType<ElementSave>().ToList();
+        List<BehaviorSave> behaviorsToSelect = behaviorsSelectedBefore
+            .Select(before => project.Behaviors.FirstOrDefault(behavior => behavior.Name == before.Name))
+            .OfType<BehaviorSave>().ToList();
         if (elementsToSelect.Count > 0)
         {
             if (!_selectedState.SelectedElements.SequenceEqual(elementsToSelect))
