@@ -142,4 +142,71 @@ public class FileThemeRangePointerTests : FileThemeInputTestBase
 
         bar.Value.ShouldBeGreaterThan(0, $"{theme} page click did not scroll; hit {Describe(Driver.Cursor.VisualOver)}");
     }
+
+    private Slider PlaceMoveToPointSlider(string theme, out GraphicalUiElement track)
+    {
+        Slider slider = Place<Slider>(LoadTheme(theme), "Slider");
+        slider.Minimum = 0;
+        slider.Maximum = 20;
+        slider.Value = 0;
+        slider.IsMoveToPointEnabled = true;
+        Driver.Step(2);
+        track = slider.Visual.GetGraphicalUiElementByName("TrackInstance")!;
+        return slider;
+    }
+
+    private static int XAt(GraphicalUiElement track, float ratio) =>
+        (int)System.MathF.Round(track.AbsoluteLeft + track.AbsoluteWidth * ratio);
+
+    [Theory]
+    [MemberData(nameof(RepresentativeThemes))]
+    public void ClickTrackMiddle_MoveToPointSlider_SetsThePointedValueAndRaisesValueChangedByUiOnce(string theme)
+    {
+        Slider slider = PlaceMoveToPointSlider(theme, out GraphicalUiElement track);
+        int byUiCount = 0;
+        slider.ValueChangedByUi += (_, _) => byUiCount++;
+
+        Driver.Click(XAt(track, 0.3f), CenterY(track));
+
+        double valuePerPixel = 20 / track.AbsoluteWidth;
+        slider.Value.ShouldBe(6, valuePerPixel, theme);
+        byUiCount.ShouldBe(1, theme);
+
+        Driver.Click(XAt(track, 0.3f), CenterY(track));
+
+        byUiCount.ShouldBe(1, theme + " clicking the value it already has");
+    }
+
+    [Theory]
+    [MemberData(nameof(RepresentativeThemes))]
+    public void ClickTrack_MoveToPointSliderSnappingToTicks_LandsOnATick(string theme)
+    {
+        Slider slider = PlaceMoveToPointSlider(theme, out GraphicalUiElement track);
+        slider.IsSnapToTickEnabled = true;
+
+        foreach ((float ratio, double expected) in new[] { (0.33f, 7.0), (0.5f, 10.0), (0.71f, 14.0) })
+        {
+            // Back to the start, so the thumb does not cover the clicked point.
+            slider.Value = 0;
+            Driver.Step();
+
+            Driver.Click(XAt(track, ratio), CenterY(track));
+
+            slider.Value.ShouldBe(expected, $"{theme} click at {ratio}");
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(RepresentativeThemes))]
+    public void DragAlongTrack_MoveToPointSlider_FollowsTheCursorAndRaisesValueChangedByUi(string theme)
+    {
+        Slider slider = PlaceMoveToPointSlider(theme, out GraphicalUiElement track);
+        int byUiCount = 0;
+        slider.ValueChangedByUi += (_, _) => byUiCount++;
+
+        DragFrom(XAt(track, 0.2f), CenterY(track), XAt(track, 0.8f), CenterY(track));
+
+        slider.Value.ShouldBe(16, 1.0, theme);
+        byUiCount.ShouldBeGreaterThanOrEqualTo(2, theme);
+    }
 }

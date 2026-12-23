@@ -1442,4 +1442,30 @@ public class TextBoxTests : BaseTestClass
         authoredVisual.CaretInstance.Visible.ShouldBeFalse(
             "because the unfocused text box does not show a caret");
     }
+
+    [Fact]
+    public void Paste_ShouldInsertNothing_WhenPreviewTextInputHandled()
+    {
+        Gum.Clipboard.ClipboardImplementation.PushStringToClipboard("x\u4E2Dy");
+        TextBox textBox = new TextBox();
+        textBox.IsFocused = true;
+        textBox.Text = "ab";
+        textBox.CaretIndex = 1;
+        List<string> previewed = new List<string>();
+        textBox.PreviewTextInput += (_, args) =>
+        {
+            previewed.Add(args.Text);
+            args.Handled = args.Text.Contains('\u4E2D');
+        };
+        int textChangedCount = 0;
+        textBox.TextChanged += (_, _) => textChangedCount++;
+
+        textBox.HandleKeyDown(Gum.Forms.Input.Keys.V, false, false, isCtrlDown: true);
+
+        // The whole paste is one preview.
+        previewed.ShouldBe(new[] { "x\u4E2Dy" });
+        textBox.Text.ShouldBe("ab");
+        textBox.CaretIndex.ShouldBe(1);
+        textChangedCount.ShouldBe(0);
+    }
 }
