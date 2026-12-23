@@ -226,7 +226,10 @@ public class CompositeMemberLogic
         // Folding the composite into that batching is a possible future optimization; today the extra
         // refreshes are an accepted, harmless cost.
 
-        composite.AddContextMenuItem("Make Default", (_, _) => HandleMakeDefault(triple.ChannelMembers), ContextMenuIconKeys.ResetToDefault);
+        if (!composite.IsReadOnly)
+        {
+            composite.AddContextMenuItem("Make Default", (_, _) => HandleMakeDefault(triple.ChannelMembers), ContextMenuIconKeys.ResetToDefault);
+        }
 
         // "Copy Qualified Variable Name" copies the swatch's qualified name (e.g.
         // Components/MyComp.MyInstance.Color, or ...StrokeColor for an affixed color) so it can be pasted as the

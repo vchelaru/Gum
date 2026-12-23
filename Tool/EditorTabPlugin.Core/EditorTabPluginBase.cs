@@ -1569,7 +1569,8 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
             bool isTextureTarget = component.BaseType == "Sprite" || component.BaseType == "NineSlice" || component.BaseType == "Svg";
             bool isFontTarget = component.BaseType == "Text";
 
-            if ((isFontFile && isFontTarget) || (!isFontFile && isTextureTarget))
+            bool canReceive = isFontFile ? isFontTarget : isTextureTarget;
+            if (canReceive && !_selectedState.IsVariableLocked(null, isFontFile ? "Font" : "SourceFile"))
             {
                 string fileName = FileManager.ToStoredFilePath(files[0], _fileLocations.ProjectFolder);
 
@@ -1648,8 +1649,8 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
         bool isFontFile = IsFontFile(files[0]);
 
         InstanceSave? instance = isFontFile
-            ? FindDropTargetInstance(worldX, worldY, _fileDropTargetFilter.CanReceiveFont)
-            : FindDropTargetInstance(worldX, worldY, _fileDropTargetFilter.CanReceiveSourceFile);
+            ? FindDropTargetInstance(worldX, worldY, item => _fileDropTargetFilter.CanReceiveFont(item) && !_selectedState.IsVariableLocked(item, "Font"))
+            : FindDropTargetInstance(worldX, worldY, item => _fileDropTargetFilter.CanReceiveSourceFile(item) && !_selectedState.IsVariableLocked(item, "SourceFile"));
 
         if (instance != null)
         {
@@ -1730,27 +1731,26 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
         }
         string Qualify(string memberName) => instance != null ? instance.Name + "." + memberName : memberName;
 
-        var oldAnimate = stateSave.GetValueOrDefault<bool>(Qualify("Animate"));
-        if (instance != null)
-        {
-            stateSave.SetValue(Qualify("Animate"), true, instance);
-        }
-        else
-        {
-            stateSave.SetValue("Animate", true, "bool");
-        }
-        notifyPropertyChanged("Animate", oldAnimate);
+        SetUnlessLocked("Animate", true, "bool");
+        SetUnlessLocked("CurrentChainName", chainName, "string");
 
-        var oldChainName = stateSave.GetValueOrDefault<string>(Qualify("CurrentChainName"));
-        if (instance != null)
+        void SetUnlessLocked(string memberName, object value, string type)
         {
-            stateSave.SetValue(Qualify("CurrentChainName"), chainName, instance);
+            if (_selectedState.IsVariableLocked(instance, memberName))
+            {
+                return;
+            }
+            object? oldValue = stateSave.GetValue(Qualify(memberName));
+            if (instance != null)
+            {
+                stateSave.SetValue(Qualify(memberName), value, instance);
+            }
+            else
+            {
+                stateSave.SetValue(memberName, value, type);
+            }
+            notifyPropertyChanged(memberName, oldValue);
         }
-        else
-        {
-            stateSave.SetValue("CurrentChainName", chainName, "string");
-        }
-        notifyPropertyChanged("CurrentChainName", oldChainName);
     }
 
 

@@ -189,8 +189,8 @@ public class EditBaseTypeTests : BaseTestClass
             { "version": 1, "operations": [
               { "op": "addComponent", "name": "Panel" },
               { "op": "addInstance", "element": "Panel", "name": "Body", "type": "Container" },
-              { "op": "setInstanceProperty", "element": "Panel", "instance": "Body", "property": "Locked", "value": true },
-              { "op": "setInstanceProperty", "element": "Panel", "instance": "Body", "property": "IsSlot", "value": true }
+              { "op": "setInstanceProperty", "element": "Panel", "instance": "Body", "property": "IsSlot", "value": true },
+              { "op": "setInstanceProperty", "element": "Panel", "instance": "Body", "property": "Locked", "value": true }
             ] }
             """);
 

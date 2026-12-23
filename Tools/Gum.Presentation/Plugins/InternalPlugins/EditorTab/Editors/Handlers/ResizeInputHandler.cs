@@ -7,6 +7,7 @@ using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Diagnostics;
 using Gum.Input;
+using Gum.ProjectServices.Editing;
 using Gum.ToolStates;
 using Gum.Wireframe.Editors.Visuals;
 using RenderingLibrary;
@@ -48,8 +49,12 @@ public class ResizeInputHandler : InputHandlerBase
             return false;
         }
 
-        return _resizeHandlesVisual.GetSideOver(worldX, worldY) != ResizeSide.None;
+        return _resizeHandlesVisual.GetSideOver(worldX, worldY) != ResizeSide.None || IsOverLockedHandle(worldX, worldY);
     }
+
+    /// <inheritdoc/>
+    protected override bool IsOverLockedHandle(float worldX, float worldY) => _resizeHandlesVisual.Visible &&
+        _resizeHandlesVisual.GetSideOver(worldX, worldY) == ResizeSide.None && _resizeHandlesVisual.IsOverLockedHandle(worldX, worldY);
 
     public override GumCursorKind? GetCursorToShow(float worldX, float worldY)
     {
@@ -76,24 +81,15 @@ public class ResizeInputHandler : InputHandlerBase
         if (side == ResizeSide.None) return false;
 
         var elementStack = Context.SelectedState.GetTopLevelElementStack();
-        var instanceSave = Context.SelectedState.SelectedInstance;
+        IEnumerable<InstanceSave?> instances = Context.SelectedState.SelectedInstances.DefaultIfEmpty(Context.SelectedState.SelectedInstance);
 
-        CalculateMultipliers(side, instanceSave, elementStack,
-            out float changeXMultiplier, out float changeYMultiplier,
-            out float widthMultiplier, out float heightMultiplier);
-
-        var shouldDisableX = (Context.IsXMovementEnabled == false && changeXMultiplier != 0) ||
-            (Context.IsWidthChangeEnabled == false && widthMultiplier != 0);
-        var shouldDisableY = (Context.IsYMovementEnabled == false && changeYMultiplier != 0) ||
-            (Context.IsHeightChangeEnabled == false && heightMultiplier != 0);
-
-        // A side is disabled if all of its affected axes would be zeroed out.
-        // For sides that only affect one axis (Left/Right or Top/Bottom) the other
-        // axis multipliers are 0, so we must treat "not affected" as "not a problem".
-        bool xFullyDisabled = shouldDisableX || (changeXMultiplier == 0 && widthMultiplier == 0);
-        bool yFullyDisabled = shouldDisableY || (changeYMultiplier == 0 && heightMultiplier == 0);
-
-        return xFullyDisabled && yFullyDisabled;
+        return instances.All(instance =>
+        {
+            GetEditableMultipliers(side, instance, elementStack,
+                out float changeXMultiplier, out float changeYMultiplier,
+                out float widthMultiplier, out float heightMultiplier);
+            return changeXMultiplier == 0 && changeYMultiplier == 0 && widthMultiplier == 0 && heightMultiplier == 0;
+        });
     }
 
     public override void UpdateHover(float worldX, float worldY)
@@ -248,7 +244,7 @@ public class ResizeInputHandler : InputHandlerBase
             return;
         }
 
-        CalculateMultipliers(_sideGrabbed, instanceSave, elementStack,
+        GetEditableMultipliers(_sideGrabbed, instanceSave, elementStack,
             out _, out _, out float widthMultiplier, out float heightMultiplier);
 
         float xOriginRatio = GetRatioXOverInSelection(gue, GetCurrentXOrigin(instanceSave));
@@ -508,26 +504,9 @@ public class ResizeInputHandler : InputHandlerBase
         InstanceSave? instanceSave,
         List<ElementWithState> elementStack)
     {
-        CalculateMultipliers(instanceSave, elementStack,
+        GetEditableMultipliers(_sideGrabbed, instanceSave, elementStack,
             out float changeXMultiplier, out float changeYMultiplier,
             out float widthMultiplier, out float heightMultiplier);
-
-        // Apply disabled axes
-        var shouldDisableX = (Context.IsXMovementEnabled == false && changeXMultiplier != 0) ||
-            (Context.IsWidthChangeEnabled == false && widthMultiplier != 0);
-        var shouldDisableY = (Context.IsYMovementEnabled == false && changeYMultiplier != 0) ||
-            (Context.IsHeightChangeEnabled == false && heightMultiplier != 0);
-
-        if (shouldDisableX)
-        {
-            changeXMultiplier = 0;
-            widthMultiplier = 0;
-        }
-        if (shouldDisableY)
-        {
-            changeYMultiplier = 0;
-            heightMultiplier = 0;
-        }
 
         AdjustCursorChangeValuesForAxisLockedDrag(
             ref cursorXChange, ref cursorYChange, instanceSave, elementStack);
@@ -683,15 +662,36 @@ public class ResizeInputHandler : InputHandlerBase
         return hasChange;
     }
 
-    private void CalculateMultipliers(
+    /// <summary>
+    /// <see cref="CalculateMultipliers"/> with 0 for an axis the drag may not change: resizing moves the position and
+    /// the size together, so a lock on either leaves that axis alone.
+    /// </summary>
+    private void GetEditableMultipliers(
+        ResizeSide side,
         InstanceSave? instanceSave,
         List<ElementWithState> elementStack,
         out float changeXMultiplier,
         out float changeYMultiplier,
         out float widthMultiplier,
-        out float heightMultiplier) =>
-        CalculateMultipliers(_sideGrabbed, instanceSave, elementStack,
+        out float heightMultiplier)
+    {
+        CalculateMultipliers(side, instanceSave, elementStack,
             out changeXMultiplier, out changeYMultiplier, out widthMultiplier, out heightMultiplier);
+
+        VariableLocks? locks = Context.SelectedState.GetVariableLocks(instanceSave);
+        if ((changeXMultiplier != 0 && (!Context.IsXMovementEnabled || locks?.IsLocked("X") == true)) ||
+            (widthMultiplier != 0 && (!Context.IsWidthChangeEnabled || locks?.IsLocked("Width") == true)))
+        {
+            changeXMultiplier = 0;
+            widthMultiplier = 0;
+        }
+        if ((changeYMultiplier != 0 && (!Context.IsYMovementEnabled || locks?.IsLocked("Y") == true)) ||
+            (heightMultiplier != 0 && (!Context.IsHeightChangeEnabled || locks?.IsLocked("Height") == true)))
+        {
+            changeYMultiplier = 0;
+            heightMultiplier = 0;
+        }
+    }
 
     private void CalculateMultipliers(
         ResizeSide side,

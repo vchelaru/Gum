@@ -326,7 +326,11 @@ public static class BehaviorToolOnlyReferencesApplier
     /// control's own component are covered too.
     /// For the in-memory canvas only; the project data is not touched.
     /// </summary>
-    public static StateSave GetFormsDefaultCategoryStates(ElementSave element, StateSave? selectedState)
+    public static StateSave GetFormsDefaultCategoryStates(ElementSave element, StateSave? selectedState) =>
+        GetFormsDefaultCategoryStates(element, selectedState, element.Instances, isDeep: true);
+
+    private static StateSave GetFormsDefaultCategoryStates(ElementSave element, StateSave? selectedState,
+        IEnumerable<InstanceSave> instances, bool isDeep)
     {
         StateSave result = new StateSave { Name = "FormsDefaultCategories", ParentContainer = element };
         if (element.DefaultState == null)
@@ -337,8 +341,8 @@ public static class BehaviorToolOnlyReferencesApplier
         IEnumerable<VariableSave> onTop = selectedState != null && selectedState != element.DefaultState
             ? selectedState.Variables
             : Enumerable.Empty<VariableSave>();
-        CollectFormsDefaultCategoryStates(element, BuildStateInEffect(element, onTop), GetTabPlaces(element, selectedState),
-            outputPrefix: "", result, depth: 0);
+        CollectFormsDefaultCategoryStates(instances, BuildStateInEffect(element, onTop), GetTabPlaces(element, selectedState),
+            outputPrefix: "", result, depth: 0, isDeep);
         return result;
     }
 
@@ -406,21 +410,22 @@ public static class BehaviorToolOnlyReferencesApplier
         return effective;
     }
 
-    /// <param name="owner">The element whose instances are visited.</param>
+    /// <param name="instances">The instances to visit, all of one owner.</param>
     /// <param name="ownerState">Every value in effect inside the owner (<see cref="BuildStateInEffect"/>).</param>
     /// <param name="tabs">Where the owner's tabs are.</param>
     /// <param name="outputPrefix">The owner's instance path from the top element, ending in a dot; empty for the top element.</param>
     /// <param name="result">Gets one value per instance category-state line.</param>
     /// <param name="depth">How deep the owner is nested; the walk stops past 16 so a component containing itself ends.</param>
-    private static void CollectFormsDefaultCategoryStates(ElementSave owner, StateSave ownerState, TabPlaces tabs,
-        string outputPrefix, StateSave result, int depth)
+    /// <param name="isDeep">Whether to visit the instances inside those too.</param>
+    private static void CollectFormsDefaultCategoryStates(IEnumerable<InstanceSave> instances, StateSave ownerState, TabPlaces tabs,
+        string outputPrefix, StateSave result, int depth, bool isDeep)
     {
         if (depth > 16)
         {
             return;
         }
 
-        foreach (InstanceSave instance in owner.Instances)
+        foreach (InstanceSave instance in instances)
         {
             if (ObjectFinder.Self.GetElementSave(instance.BaseType) is not ComponentSave component)
             {
@@ -456,6 +461,11 @@ public static class BehaviorToolOnlyReferencesApplier
                     }
                 }
 
+                if (!isDeep)
+                {
+                    continue;
+                }
+
                 // What the owner sets for this instance (Row1.RowModeState, Row1.Play.IsEnabled) applies inside it.
                 string ownerPrefix = instance.Name + ".";
                 List<VariableSave> setByOwner = ownerState.Variables
@@ -469,8 +479,8 @@ public static class BehaviorToolOnlyReferencesApplier
                 StateSave onTop = new StateSave { Name = "SetByOwner", ParentContainer = component, Variables = setByOwner };
                 TabPlaces tabsInside = new TabPlaces(InstancePlaces.GetChainBaseFirst(component), onTop,
                     ShownTabs.IsTabControl(component) ? tabs.GetTabControl(instance.Name) : null);
-                CollectFormsDefaultCategoryStates(component, BuildStateInEffect(component, setByOwner), tabsInside, instancePath + ".",
-                    result, depth + 1);
+                CollectFormsDefaultCategoryStates(component.Instances, BuildStateInEffect(component, setByOwner), tabsInside, instancePath + ".",
+                    result, depth + 1, isDeep);
             }
         }
     }
@@ -506,7 +516,12 @@ public static class BehaviorToolOnlyReferencesApplier
     /// <see cref="GetFormsDefaultCategoryStates"/> picks for each Forms control instance. A value set in
     /// <paramref name="selectedState"/> for one of these names never shows.
     /// </summary>
-    public static IReadOnlyDictionary<string, StateSaveCategory> GetVariablesSetByForcedCategories(ElementSave element, StateSave? selectedState)
+    /// <param name="element">The edited element.</param>
+    /// <param name="selectedState">The edited state; null for Default.</param>
+    /// <param name="instance">The only instance to look up, or null for the element's own variables. A state forced on
+    /// <paramref name="element"/> counts for both.</param>
+    public static IReadOnlyDictionary<string, StateSaveCategory> GetVariablesSetByForcedCategories(ElementSave element, StateSave? selectedState,
+        InstanceSave? instance)
     {
         Dictionary<string, StateSaveCategory> result = new Dictionary<string, StateSaveCategory>();
         if (element.DefaultState == null)
@@ -525,20 +540,16 @@ public static class BehaviorToolOnlyReferencesApplier
             }
         }
 
-        foreach (VariableSave picked in GetFormsDefaultCategoryStates(element, selectedState).Variables)
+        if (instance == null || ObjectFinder.Self.GetElementSave(instance) is not ComponentSave component ||
+            component.DefaultState == null || !GetReferenceLines(component).Any())
         {
-            int dot = picked.Name.IndexOf('.');
-            // A nested instance's state (Row1.Play.ButtonCategoryState) sets nothing the grid shows for this element.
-            if (dot < 0 || picked.Name.IndexOf('.', dot + 1) >= 0 || picked.Value is not string stateName)
-            {
-                continue;
-            }
+            return result;
+        }
 
-            string instanceName = picked.Name.Substring(0, dot);
-            if (element.GetInstance(instanceName) is not { } instance ||
-                ObjectFinder.Self.GetElementSave(instance.BaseType) is not ComponentSave component ||
-                component.DefaultState == null ||
-                GetCategoryWrittenBy(component, picked.Name.Substring(dot + 1), component.DefaultState) is not { } category ||
+        foreach (VariableSave picked in GetFormsDefaultCategoryStates(element, selectedState, new[] { instance }, isDeep: false).Variables)
+        {
+            if (picked.Value is not string stateName ||
+                GetCategoryWrittenBy(component, VariableSave.GetRootName(picked.Name), component.DefaultState) is not { } category ||
                 category.States.FirstOrDefault(item => item.Name == stateName) is not { } state)
             {
                 continue;
@@ -552,7 +563,7 @@ public static class BehaviorToolOnlyReferencesApplier
                     : variable.Name;
                 if (shownName != null)
                 {
-                    result.TryAdd($"{instanceName}.{shownName}", category);
+                    result.TryAdd($"{instance.Name}.{shownName}", category);
                 }
             }
         }

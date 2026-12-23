@@ -89,6 +89,18 @@ public class EditorContext
     public bool IsWidthChangeEnabled { get; set; } = true;
     public bool IsHeightChangeEnabled { get; set; } = true;
     public bool IsRotationEnabled { get; set; } = true;
+
+    /// <summary>
+    /// Whether a lock on every selected object is what turned off <see cref="IsWidthChangeEnabled"/>. The hidden handles
+    /// then still take a push, which does nothing, so it does not reach the object behind them.
+    /// </summary>
+    public bool IsWidthLocked { get; set; }
+
+    /// <inheritdoc cref="IsWidthLocked"/>
+    public bool IsHeightLocked { get; set; }
+
+    /// <inheritdoc cref="IsWidthLocked"/>
+    public bool IsRotationLocked { get; set; }
     public bool RestrictToUnitValues { get; set; }
 
     /// <summary>
@@ -170,10 +182,14 @@ public class EditorContext
     public float ToWorldOverlaySize(float overlaySize) => DisplayScale.ToWorld(overlaySize, Camera.Zoom);
 
     /// <summary>
-    /// Returns true if the currently selected instance is locked and should not be
-    /// editable in the editor (no handles, no drag/resize/rotate/nudge).
+    /// Whether every selected instance is locked, so the editor shows no handles and starts no drag.
     /// </summary>
-    public bool IsSelectionLocked() => SelectedState.SelectedInstance?.Locked == true;
+    public bool IsSelectionLocked() => SelectedState.IsWholeSelectionLocked();
+
+    /// <summary>
+    /// Whether the first selected instance is locked. Polygon points and rotation belong to that one only.
+    /// </summary>
+    public bool IsFirstSelectedLocked() => SelectedState.SelectedInstance?.Locked == true;
 
     /// <summary>
     /// Updates the aspect ratio based on the currently selected object.

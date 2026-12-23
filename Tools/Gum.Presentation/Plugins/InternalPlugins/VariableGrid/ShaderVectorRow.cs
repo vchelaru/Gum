@@ -68,8 +68,8 @@ public class ShaderVectorRow
             SupportsMakeDefault = false,
         };
 
-        // Like an ordinary row a reference sets, a row with any reference-set component has no Make Default.
-        if (!components.OfType<StateReferencingInstanceMember>().Any(component => component.IsAssignedByReference))
+        // Like an ordinary read-only row, a row with any read-only component has no Make Default.
+        if (!components.Any(component => component.IsReadOnly))
         {
             row.AddContextMenuItem("Make Default", (_, _) => MakeDefault(components), ContextMenuIconKeys.ResetToDefault);
         }

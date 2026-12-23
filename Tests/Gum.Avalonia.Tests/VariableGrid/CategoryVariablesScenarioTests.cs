@@ -53,6 +53,26 @@ public class CategoryVariablesScenarioTests
         grid.ShownMemberNames().Count.ShouldBe(4);
     }
 
+    // Thumb.Red is Slider's own row through its exposed name, which the lock does not reach (#9534).
+    [AvaloniaFact]
+    public void TheX_IsOff_ForALockedInstance_ExceptOnAnExposedVariable()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        (ComponentSave slider, StateSaveCategory category) = BuildSlider(grid);
+        slider.GetInstance("Thumb")!.Locked = true;
+        StateSave state = slider.GetDefaultStateOrThrow();
+        state.SetValue("Thumb.Red", 1, "int");
+        state.GetVariableSave("Thumb.Red")!.ExposedAsName = "ThumbRed";
+
+        SelectCategory(grid, slider, category);
+
+        grid.Member("Thumb.Green").IsReadOnly.ShouldBeTrue();
+        grid.Member("Thumb.VariableReferences").IsReadOnly.ShouldBeTrue();
+        grid.Member("Thumb.Red").IsReadOnly.ShouldBeFalse();
+        ClickTrash(grid, "Thumb.Green");
+        category.States.Count(item => item.GetVariableSave("Thumb.Green") != null).ShouldBe(2);
+    }
+
     [AvaloniaFact]
     public void SelectingACategory_ListsVariablesAlphabetically()
     {

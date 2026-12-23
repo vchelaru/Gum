@@ -22,6 +22,8 @@ public class PolygonScaleHandlesVisual : EditorVisualBase, IResizeHandlesVisual
 
     float IResizeHandlesVisual.HandlesWidth => _handles.Width;
     float IResizeHandlesVisual.HandlesHeight => _handles.Height;
+    bool IResizeHandlesVisual.IsOverLockedHandle(float worldX, float worldY) => false;
+
     ResizeSide IResizeHandlesVisual.GetSideOver(float worldX, float worldY) => _handles.GetSideOver(worldX, worldY);
 
     public PolygonScaleHandlesVisual(EditorContext context, Color lineColor) : base(context)

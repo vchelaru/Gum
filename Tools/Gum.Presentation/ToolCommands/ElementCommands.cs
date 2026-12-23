@@ -272,12 +272,12 @@ public class ElementCommands : IElementCommands
         // A selected component or standard element is the selected element.
         if (isMovingElement && _selectedState.SelectedElement is { } element)
         {
-            if (xToMoveBy != 0)
+            if (xToMoveBy != 0 && !_selectedState.IsVariableLocked(null, "X"))
             {
                 hasChangeOccurred = true;
                 ModifyVariable("X", xToMoveBy, element);
             }
-            if (yToMoveBy != 0)
+            if (yToMoveBy != 0 && !_selectedState.IsVariableLocked(null, "Y"))
             {
                 hasChangeOccurred = true;
                 ModifyVariable("Y", yToMoveBy, element);
@@ -311,16 +311,18 @@ public class ElementCommands : IElementCommands
                 continue;
             }
 
+            // Read once for both axes: this runs on every step of a drag.
+            VariableLocks? locks = _selectedState.GetVariableLocks(instance);
             // This could prevent a double-layout by locking layout until all values have been set
-            if (xToMoveBy != 0)
+            if (xToMoveBy != 0 && locks?.IsLocked("X") != true)
             {
                 hasChangeOccurred = true;
-                ModifyVariable("X", xToMoveBy, instance, offCanvas);
+                ModifyVariable("X", xToMoveBy, instance, offCanvas, locks);
             }
-            if (yToMoveBy != 0)
+            if (yToMoveBy != 0 && locks?.IsLocked("Y") != true)
             {
                 hasChangeOccurred = true;
-                ModifyVariable("Y", yToMoveBy, instance, offCanvas);
+                ModifyVariable("Y", yToMoveBy, instance, offCanvas, locks);
             }
         }
 
@@ -379,11 +381,12 @@ public class ElementCommands : IElementCommands
     public float ModifyVariable(string baseVariableName, float modificationAmount, InstanceSave instanceSave)
     {
         using OffCanvasElements offCanvas = new OffCanvasElements(_pluginManager);
-        return ModifyVariable(baseVariableName, modificationAmount, instanceSave, offCanvas);
+        return ModifyVariable(baseVariableName, modificationAmount, instanceSave, offCanvas, _selectedState.GetVariableLocks(instanceSave));
     }
 
     // The value goes in the instance's own element, which need not be the selected one.
-    private float ModifyVariable(string baseVariableName, float modificationAmount, InstanceSave instanceSave, OffCanvasElements offCanvas)
+    private float ModifyVariable(string baseVariableName, float modificationAmount, InstanceSave instanceSave, OffCanvasElements offCanvas,
+        VariableLocks? locks)
     {
         using IDisposable unsnapped = _wireframeObjectManager.LayoutWithoutSnapping();
         GetCurrentValueForVariable(baseVariableName, instanceSave, out string nameWithInstance, out object? currentValueAsObject);
@@ -394,6 +397,11 @@ public class ElementCommands : IElementCommands
             _selectedState.GetOwnerOf(instanceSave) is { } element &&
             _selectedState.GetStateFor(element) is { } stateSave)
         {
+            if (locks?.IsLocked(baseVariableName) == true)
+            {
+                return (float)currentValueAsObject;
+            }
+
             bool isOnCanvas = element == _selectedState.SelectedElement;
             GraphicalUiElement? graphicalUiElement = isOnCanvas
                 ? _wireframeObjectManager.GetRepresentation(instanceSave, null)
@@ -484,6 +492,10 @@ public class ElementCommands : IElementCommands
         for (int i = 0; i < ratioSiblings.Count; i++)
         {
             InstanceSave siblingInstance = (InstanceSave)ratioSiblings[i].Tag!;
+            if (_selectedState.IsVariableLocked(siblingInstance, baseVariableName))
+            {
+                continue;
+            }
             string siblingNameWithInstance = siblingInstance.Name + "." + baseVariableName;
 
             stateSave.SetValue(siblingNameWithInstance, siblingNewRatios[i], siblingInstance, "float");
@@ -528,6 +540,11 @@ public class ElementCommands : IElementCommands
         }
 
         float currentValue = (float)currentValueAsObject;
+        if (_selectedState.IsVariableLocked(null, baseVariableName))
+        {
+            return currentValue;
+        }
+
         string unitsVariableName = baseVariableName + "Units";
         GetCurrentValueForVariable(unitsVariableName, null, out _, out object? unitsVariableAsObject);
 

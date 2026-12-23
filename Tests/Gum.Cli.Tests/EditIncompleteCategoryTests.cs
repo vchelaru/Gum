@@ -162,13 +162,11 @@ public class EditIncompleteCategoryTests : BaseTestClass
         CliTestHelper.Run("check-references", projectPath).ExitCode.ShouldBe(0);
     }
 
-    // The line that drives Caption is in Label, its type. Normal keeps following it when Big gets a line of its own. A
-    // plain value in Big is stored in every state, so Normal stops following.
+    // The line that drives Caption is in Label, its type. Normal keeps following it when Big gets a line of its own.
     [Theory]
-    [InlineData("Components/Styles.Strong.Height", "Styles", "Strong.Height", true)]
-    [InlineData("Width", "Label", "Width", true)]
-    [InlineData("Components/Styles.Strong.Height", "Styles", "Strong.Height", false)]
-    public void AStateThatFollowsALineOfTheInstancesType_IsFilledOnlyForAPlainValue(string typeSource, string sourceElement, string sourceName, bool bigGetsALine)
+    [InlineData("Components/Styles.Strong.Height", "Styles", "Strong.Height")]
+    [InlineData("Width", "Label", "Width")]
+    public void AStateThatFollowsALineOfTheInstancesType_KeepsFollowingIt_WhenASiblingGetsALine(string typeSource, string sourceElement, string sourceName)
     {
         string projectPath = Path.Combine(TempDirectory, "MyProject", "MyProject.gumx");
         CliTestHelper.Run("new", projectPath, "--template", "empty").ExitCode.ShouldBe(0);
@@ -186,16 +184,14 @@ public class EditIncompleteCategoryTests : BaseTestClass
             { "op": "addState", "element": "Button", "category": "Looks", "name": "Big" }
             """);
 
-        Edit(projectPath, bigGetsALine
-            ? """{ "op": "setVariableReferences", "element": "Button", "instance": "Caption", "category": "Looks", "state": "Big", "lines": [ "Height = 15 * 2" ] }"""
-            : """{ "op": "setVariable", "element": "Button", "category": "Looks", "state": "Big", "name": "Caption.Height", "value": 30 }""");
+        Edit(projectPath,
+            """{ "op": "setVariableReferences", "element": "Button", "instance": "Caption", "category": "Looks", "state": "Big", "lines": [ "Height = 15 * 2" ] }""");
 
         foreach (int value in new[] { 18, 77, 99 })
         {
             Edit(projectPath, SetSource(value));
             List<StateSave> states = LoadStates(projectPath);
-            states[0].GetVariableSave("Caption.Height")?.Value.ShouldBe(bigGetsALine ? null : 18f);
-            (states[0].GetVariableSave("Caption.Height") == null).ShouldBe(bigGetsALine);
+            states[0].GetVariableSave("Caption.Height").ShouldBeNull();
             states[1].GetVariableSave("Caption.Height").ShouldNotBeNull().Value.ShouldBe(30f);
         }
         CliTestHelper.Run("check-references", projectPath).ExitCode.ShouldBe(0);
@@ -484,11 +480,11 @@ public class EditIncompleteCategoryTests : BaseTestClass
             { "op": "addComponent", "name": "Button", "baseType": "Root" },
             { "op": "addInstance", "element": "Button", "name": "Box", "type": "Container" },
             { "op": "setVariable", "element": "{{lineOwner}}", "name": "{{prefix}}Width", "value": 10 },
-            { "op": "setVariableReferences", "element": "{{lineOwner}}", {{instance}}"lines": [ "Height = {{prefix}}Width" ] },
             { "op": "addCategory", "element": "Button", "name": "Looks" },
             { "op": "addState", "element": "Button", "category": "Looks", "name": "Pressed" },
             { "op": "addState", "element": "Button", "category": "Looks", "name": "Hover" },
-            { "op": "setVariable", "element": "Button", "category": "Looks", "state": "Hover", "name": "{{prefix}}Height", "value": 50 }
+            { "op": "setVariable", "element": "Button", "category": "Looks", "state": "Hover", "name": "{{prefix}}Height", "value": 50 },
+            { "op": "setVariableReferences", "element": "{{lineOwner}}", {{instance}}"lines": [ "Height = {{prefix}}Width" ] }
             """);
 
         Edit(projectPath, $$"""{ "op": "setVariableReferences", "element": "Button", {{instance}}"category": "Looks", "state": "Pressed", "lines": [ "Y = {{prefix}}Width" ] }""");

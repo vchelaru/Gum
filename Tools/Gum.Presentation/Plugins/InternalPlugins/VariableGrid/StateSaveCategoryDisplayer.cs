@@ -2,6 +2,7 @@ using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
+using Gum.Logic;
 using Gum.PropertyGridHelpers;
 using System.Collections.Generic;
 using System.Linq;
@@ -88,12 +89,16 @@ public class StateSaveCategoryDisplayer
 
         foreach ((string name, IReadOnlyList<string> removedNames) in rows)
         {
+            // An exposed variable is the element's own, which a locked instance leaves editable.
+            bool isLocked = VariableSave.GetSourceObject(name) is { } instanceName && element.GetInstance(instanceName)?.Locked == true
+                && !removedNames.All(removed => ExposedVariableLookup.GetExposures(element).Any(exposed => exposed.Name == removed));
             descriptor.Members.Add(new SyntheticVariableRow
             {
                 Name = name,
                 ValueType = typeof(string),
                 Get = () => name,
-                Set = (_) => AskRemove(name, removedNames, stateCategory),
+                Set = isLocked ? null : _ => AskRemove(name, removedNames, stateCategory),
+                IsReadOnly = isLocked,
                 PreferredDisplayerKindOverride = VariableDisplayerKind.RemoveButton
             });
         }

@@ -1368,9 +1368,16 @@ public class SetVariableLogic : ISetVariableLogic
         _wireframeCommands.Refresh();
     }
 
-    /// <summary>Stores a value that follows from an edit in the state the edit was made in, and in the other states of its category.</summary>
+    /// <summary>
+    /// Stores a value that follows from an edit in the state the edit was made in, and in the other states of its category.
+    /// A locked variable keeps its value.
+    /// </summary>
     private void SetAndPropagate(ElementSave element, InstanceSave? instance, StateSave state, string variableName, object value, string type)
     {
+        if (new VariableLocks(element, instance, state).IsLocked(variableName))
+        {
+            return;
+        }
         string qualifiedName = GetQualifiedName(variableName, instance);
         state.SetValue(qualifiedName, value, instance, type);
         PropagateInCategory(qualifiedName, element, state);

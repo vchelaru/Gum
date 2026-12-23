@@ -91,7 +91,7 @@ public class PolygonPointInputHandler : InputHandlerBase
     {
         var existingPointIndexOver = _pointNodesVisual.GetIndexOver(worldX, worldY);
 
-        if (Context.IsSelectionLocked())
+        if (Context.IsFirstSelectedLocked())
         {
             // Consume the push if the cursor is over a vert so the rectangle selector
             // doesn't activate, but leave _grabbedIndex null so nothing actually moves.
@@ -172,7 +172,7 @@ public class PolygonPointInputHandler : InputHandlerBase
         // Disable add point sprite while any drag is in progress, including one owned by another
         // handler (moving the whole polygon).
         _addPointSpriteVisual.IsEnabled = _grabbedIndex == null && !IsActive &&
-            !Context.Cursor.PrimaryDownIgnoringIsInWindow && !Context.IsSelectionLocked();
+            !Context.Cursor.PrimaryDownIgnoringIsInWindow && !Context.IsFirstSelectedLocked();
 
         // Hide add point sprite when over existing point
         if (indexOver != null && _addPointSpriteVisual.IsEnabled)
@@ -202,7 +202,7 @@ public class PolygonPointInputHandler : InputHandlerBase
 
     public override bool TryHandleDelete()
     {
-        if (Context.IsSelectionLocked()) return false;
+        if (Context.IsFirstSelectedLocked()) return false;
 
         if (_selectedIndex == null) return false;
 

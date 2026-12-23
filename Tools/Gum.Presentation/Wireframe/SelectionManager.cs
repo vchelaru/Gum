@@ -503,7 +503,7 @@ public class SelectionManager : ISelectionManager
                 else if (IsOverBody && _cursor.PrimaryDown)
                 {
                     representationOver = _wireframeObjectManager.GetSelectedRepresentation();
-                    var selectedIsLocked = _selectedState.SelectedInstance?.Locked == true;
+                    var selectedIsLocked = _selectedState.IsWholeSelectionLocked();
                     if (!selectedIsLocked && WireframeEditor != null)
                         cursorToSet = ApplyHandlerCursor(cursorToSet, worldXAt, worldYAt);
                 }
@@ -923,7 +923,7 @@ public class SelectionManager : ISelectionManager
             // spurious deselection when the cursor is released outside it.
             if (cursor.PrimaryPush)
             {
-                _lastPushWasOnLockedBody = _selectedState.SelectedInstance?.Locked == true && IsOverBody;
+                _lastPushWasOnLockedBody = _selectedState.IsWholeSelectionLocked() && IsOverBody;
             }
 
             // PHASE 1: QUERY - What's under the cursor?

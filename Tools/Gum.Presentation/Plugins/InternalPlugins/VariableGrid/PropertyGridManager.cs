@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using Gum.ProjectServices.Editing;
 using Gum.ToolStates;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
@@ -1352,6 +1353,10 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
             Name = row.Name,
             DetailText = row.DetailText
         };
+        if (row.IsReadOnly)
+        {
+            instanceMember.IsReadOnly = true;
+        }
         instanceMember.CustomGetTypeEvent += (_) => row.ValueType;
         instanceMember.CustomGetEvent += (_) => row.Get();
         if (row.Set != null)

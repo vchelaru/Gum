@@ -12,6 +12,7 @@ using Gum.Plugins.InternalPlugins.EditorTab.Services;
 using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.PropertyGridHelpers;
 using Gum.Services;
+using Gum.ProjectServices.Editing;
 using Gum.ToolStates;
 using Gum.Undo;
 using Gum.Wireframe;
@@ -334,34 +335,13 @@ public class TextureCoordinateDisplayController : ITextureCoordinateDisplayContr
             .FirstOrDefault(c => c.Name == _currentExposedSource.SourceObjectName) as GraphicalUiElement;
     }
 
-    // The variables of the selection that a variable reference sets (#7577). Such a coordinate is
-    // locked the way an unexposed one is: the reference owns the value, so the selector must not write it.
-    private HashSet<string> _referenceSetNames = new HashSet<string>();
-
-    private void RefreshReferenceSetNames()
-    {
-        _referenceSetNames = new HashSet<string>();
-
-        var element = _selectedState.SelectedElement;
-        var state = _selectedState.SelectedStateSave;
-        if (element == null || state == null) return;
-
-        var instance = _selectedState.SelectedInstance;
-        var owner = element;
-        var listName = "VariableReferences";
-        if (instance != null)
-        {
-            owner = ObjectFinder.Self.GetElementSave(instance) ?? element;
-            listName = instance.Name + "." + listName;
-        }
-
-        _referenceSetNames = new HashSet<string>(
-            ElementSaveDisplayer.GetVariablesSetThroughReferences(owner, state, listName).Keys);
-    }
+    // The locks of the selection (#7577), looked up once per refresh. The selector must not write a coordinate that is
+    // read-only in the Variables tab.
+    private VariableLocks? _locks;
 
     /// <summary>Whether the selector may change the coordinate stored in <paramref name="variableName"/> (null when it is not exposed).</summary>
     private bool IsEditable(string? variableName) =>
-        variableName != null && !_referenceSetNames.Contains(variableName);
+        variableName != null && _locks?.IsLocked(variableName) != true;
 
     public void Refresh()
     {
@@ -374,7 +354,7 @@ public class TextureCoordinateDisplayController : ITextureCoordinateDisplayContr
 
         _view.Canvas.CurrentTexture = textureToAssign;
 
-        RefreshReferenceSetNames();
+        _locks = _selectedState.GetVariableLocks(_selectedState.SelectedInstance);
 
         if (_currentExposedSource != null)
         {
@@ -603,7 +583,12 @@ public class TextureCoordinateDisplayController : ITextureCoordinateDisplayContr
     {
         if (_currentExposedSource != null) return;
 
-        RefreshReferenceSetNames();
+        _locks = _selectedState.GetVariableLocks(_selectedState.SelectedInstance);
+        if (!IsEditable("TextureAddress"))
+        {
+            // A region shows only with a Custom address.
+            return;
+        }
 
         var doubleClickInstance = _selectedState.SelectedInstance;
         if (doubleClickInstance != null)

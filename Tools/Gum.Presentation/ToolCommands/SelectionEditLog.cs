@@ -1,7 +1,9 @@
 using Gum.DataTypes;
 using Gum.Diagnostics;
+using Gum.ProjectServices.Editing;
 using Gum.ToolStates;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Gum.ToolCommands;
 
@@ -26,14 +28,20 @@ internal static class SelectionEditLog
                 : instance.Locked ? "locked"
                 : elementCommands.ShouldSkipDraggingMovementOn(instance) ? "moves with its selected parent"
                 : null;
-            parts.Add(whyNot == null
-                ? $"{instance.ParentContainer!.Name}/{selectedState.GetStateFor(instance.ParentContainer)?.Name}: {instance.Name}"
-                : $"skipped {instance.Name} ({whyNot})");
+            whyNot = whyNot == null ? null : $"skipped {instance.Name} ({whyNot})";
+            parts.Add(whyNot ??
+                $"{instance.ParentContainer!.Name}/{selectedState.GetStateFor(instance.ParentContainer)?.Name}: {instance.Name}{DescribeLocks(instance)}");
         }
         if (parts.Count == 0)
         {
-            parts.Add($"{selectedState.SelectedElement?.Name}/{selectedState.SelectedStateSave?.Name}: the element itself");
+            parts.Add($"{selectedState.SelectedElement?.Name}/{selectedState.SelectedStateSave?.Name}: the element itself{DescribeLocks(null)}");
         }
         ToolLog.Write(stage, detail: string.Join("; ", parts));
+
+        string DescribeLocks(InstanceSave? instance)
+        {
+            VariableLocks? locks = selectedState.GetVariableLocks(instance);
+            return string.Concat(new[] { "X", "Y" }.Select(name => locks?.Find(name) is { } found ? $" ({name} stays: {found.Describe()})" : ""));
+        }
     }
 }

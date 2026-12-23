@@ -24,6 +24,10 @@ public class ResizeHandlesVisual : EditorVisualBase, IResizeHandlesVisual
     // LineRectangles, which are XNALIKE-only.
     float IResizeHandlesVisual.HandlesWidth => _resizeHandles.Width;
     float IResizeHandlesVisual.HandlesHeight => _resizeHandles.Height;
+    bool IResizeHandlesVisual.IsOverLockedHandle(float worldX, float worldY) =>
+        _resizeHandles.IsOverHiddenHandle(worldX, worldY,
+            Context.IsWidthChangeEnabled || Context.IsWidthLocked, Context.IsHeightChangeEnabled || Context.IsHeightLocked);
+
     ResizeSide IResizeHandlesVisual.GetSideOver(float worldX, float worldY) => _resizeHandles.GetSideOver(worldX, worldY);
 
     public bool ShowOrigin
@@ -81,7 +85,7 @@ public class ResizeHandlesVisual : EditorVisualBase, IResizeHandlesVisual
 
         // With no resizable axis the handles hide themselves; the visual stays up only for the origin marker and offset lines.
         bool hasNothingToShow = !Context.IsWidthChangeEnabled && !Context.IsHeightChangeEnabled
-            && !ShowOrigin && !ShowXOffsetLine && !ShowYOffsetLine;
+            && !Context.IsWidthLocked && !Context.IsHeightLocked && !ShowOrigin && !ShowXOffsetLine && !ShowYOffsetLine;
         if (Context.IsSelectionLocked() || hasNothingToShow)
         {
             Visible = false;
