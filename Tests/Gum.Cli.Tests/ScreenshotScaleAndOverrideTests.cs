@@ -119,6 +119,65 @@ public class ScreenshotScaleAndOverrideTests : BaseTestClass
         ReadProjectFiles().ShouldBe(filesBefore);
     }
 
+    // DeepScreen stores the value in its Default state, or in the state Narrow of its category Preview.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Screenshot_WithStoredValueThreeInstancesDeep_DrawsItLikeSet(bool inCategoryState)
+    {
+        const string name = "Outer.Frame.Inner.Fill.Width";
+        string projectPath = CreatePanelProject(withReference: false);
+        AddDeepScreen(projectPath, inCategoryState ? null : name, inCategoryState ? name : null);
+        GumCliProcess stored = RenderWithSets(projectPath, "DeepScreen", out SKBitmap storedBitmap,
+            inCategoryState ? new[] { "PreviewState=Narrow" } : Array.Empty<string>());
+        AddDeepScreen(projectPath, defaultVariable: null, categoryVariable: null);
+        GumCliProcess set = RenderWithSets(projectPath, "DeepScreen", out SKBitmap setBitmap, name + "=8");
+
+        using (storedBitmap)
+        using (setBitmap)
+        {
+            stored.ExitCode.ShouldBe(0, stored.StandardError);
+            set.ExitCode.ShouldBe(0, set.StandardError);
+            // Fill is as wide as the 32-wide panel plus its Width.
+            storedBitmap.GetPixel(38, 8).ShouldBe(SKColors.White);
+            storedBitmap.GetPixel(42, 8).ShouldBe(SKColors.Black);
+            storedBitmap.Bytes.ShouldBe(setBitmap.Bytes);
+        }
+    }
+
+    // Component Outer holds a Frame, and DeepScreen an Outer. Replaces the ones an earlier call added.
+    private static void AddDeepScreen(string projectPath, string? defaultVariable, string? categoryVariable)
+    {
+        GumProjectSave project = new ProjectLoader().Load(projectPath).Project!;
+        project.Screens.RemoveAll(item => item.Name == "DeepScreen");
+        project.ScreenReferences.RemoveAll(item => item.Name == "DeepScreen");
+        if (project.Components.All(item => item.Name != "Outer"))
+        {
+            ComponentSave outer = new ComponentSave { Name = "Outer", BaseType = "Container" };
+            outer.States.Add(new StateSave { Name = "Default", ParentContainer = outer });
+            outer.Instances.Add(new InstanceSave { Name = "Frame", BaseType = "Frame", ParentContainer = outer });
+            project.Components.Add(outer);
+            project.ComponentReferences.Add(new ElementReference { Name = "Outer", ElementType = ElementType.Component });
+        }
+        ScreenSave screen = new ScreenSave { Name = "DeepScreen" };
+        StateSave state = new StateSave { Name = "Default", ParentContainer = screen };
+        screen.States.Add(state);
+        screen.Instances.Add(new InstanceSave { Name = "Outer", BaseType = "Outer", ParentContainer = screen });
+        StateSave narrow = new StateSave { Name = "Narrow", ParentContainer = screen };
+        screen.Categories.Add(new StateSaveCategory { Name = "Preview", States = { narrow } });
+        if (defaultVariable != null)
+        {
+            state.SetValue(defaultVariable, 8f, "float");
+        }
+        if (categoryVariable != null)
+        {
+            narrow.SetValue(categoryVariable, 8f, "float");
+        }
+        project.Screens.Add(screen);
+        project.ScreenReferences.Add(new ElementReference { Name = "DeepScreen", ElementType = ElementType.Screen });
+        project.Save(projectPath, saveElements: true);
+    }
+
     [Theory]
     [InlineData("Frame.Missing.Fill.Visible=false", "\"Frame\" has no instance named \"Missing\".")]
     [InlineData("Frame.Inner.Missing.Visible=false", "\"Panel\" has no instance named \"Missing\".")]

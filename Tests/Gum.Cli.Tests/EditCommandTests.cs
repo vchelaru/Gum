@@ -278,6 +278,117 @@ public class EditCommandTests : BaseTestClass, IClassFixture<PreparedProjectFixt
         game.GetDefaultStateOrThrow().GetValue("HudInstance.ChildText").ShouldBe("Yo");
     }
 
+    // Row1.Icon.Item.* are values two instances down, Pic.Slice* values a tool plugin stores that no type declares.
+    private string CreateProjectWithNestedAndUndeclaredValues(string extension = ".gumx")
+    {
+        string projectPath = Path.Combine(TempDirectory, "MyProject", "MyProject" + extension);
+        CliTestHelper.Run("new", projectPath, "--template", "empty").ExitCode.ShouldBe(0);
+        CliTestHelper.Run("edit", projectPath, WriteOperations("""
+            { "version": 1, "operations": [
+              { "op": "addComponent", "name": "Icon" },
+              { "op": "addInstance", "element": "Icon", "name": "Item", "type": "Sprite" },
+              { "op": "addComponent", "name": "Row" },
+              { "op": "addInstance", "element": "Row", "name": "Icon", "type": "Icon" },
+              { "op": "addScreen", "name": "Game" },
+              { "op": "addInstance", "element": "Game", "name": "Row1", "type": "Row" },
+              { "op": "addInstance", "element": "Game", "name": "Pic", "type": "Sprite" }
+            ] }
+            """)).ExitCode.ShouldBe(0);
+        File.WriteAllText(Path.Combine(Path.GetDirectoryName(projectPath)!, "a.png"), "");
+        GumProjectSave project = new ProjectLoader().Load(projectPath).Project!;
+        StateSave state = project.Screens.Single().DefaultState!;
+        state.SetValue("Row1.Icon.Item.Visible", false, "bool");
+        state.Variables.Add(new VariableSave { Name = "Row1.Icon.Item.SourceFile", Type = "string", Value = "a.png", IsFile = true, SetsValue = true });
+        state.SetValue("Pic.SliceId", 182, "int");
+        state.SetValue("Pic.SliceName", "Slice", "string");
+        project.Save(projectPath, saveElements: true);
+        return projectPath;
+    }
+
+    // The game screen's variables of the two instances, as "name type value".
+    private static string[] DescribeGameVariables(string projectPath) =>
+        new ProjectLoader().Load(projectPath).Project!.Screens.Single().DefaultState!.Variables
+            .Where(item => item.Name.Contains('.')).Select(item => $"{item.Name} {item.Type} {item.Value}").Order().ToArray();
+
+    [Theory]
+    [InlineData(".gumx", ".gusx")]
+    [InlineData(".gumj", ".gusj")]
+    public void Edit_OfAnotherVariable_KeepsStoredNestedAndUndeclaredValues(string extension, string screenExtension)
+    {
+        string projectPath = CreateProjectWithNestedAndUndeclaredValues(extension);
+        string screenFile = Path.Combine(Path.GetDirectoryName(projectPath)!, "Screens", "Game" + screenExtension);
+        // Puts the variables in the order every save gives them.
+        CliTestHelper.Run("resave", projectPath).ExitCode.ShouldBe(0);
+        string[] before = File.ReadAllLines(screenFile);
+
+        CliTestHelper result = CliTestHelper.Run("edit", projectPath, WriteOperations("""
+            { "version": 1, "operations": [
+              { "op": "setVariable", "element": "Game", "name": "Row1.X", "value": 5 },
+              { "op": "setVariable", "element": "Game", "name": "Pic.Width", "value": 3 }
+            ] }
+            """));
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        DescribeGameVariables(projectPath).ShouldBe(new[]
+        {
+            "Pic.SliceId int 182",
+            "Pic.SliceName string Slice",
+            "Pic.Width float 3",
+            "Row1.Icon.Item.SourceFile string a.png",
+            "Row1.Icon.Item.Visible bool False",
+            "Row1.X float 5",
+        }, ignoreOrder: true);
+        // The old lines all remain, in order, among the new ones. A JSON line may gain a comma.
+        Queue<string> remaining = new Queue<string>(before);
+        foreach (string line in File.ReadAllLines(screenFile))
+        {
+            if (remaining.TryPeek(out string? next) && next.TrimEnd(',') == line.TrimEnd(','))
+            {
+                remaining.Dequeue();
+            }
+        }
+        remaining.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Edit_RenameInstance_RenamesStoredNestedAndUndeclaredValues()
+    {
+        string projectPath = CreateProjectWithNestedAndUndeclaredValues();
+
+        CliTestHelper result = CliTestHelper.Run("edit", projectPath, WriteOperations("""
+            { "version": 1, "operations": [
+              { "op": "renameInstance", "element": "Game", "name": "Row1", "newName": "RowA" },
+              { "op": "renameInstance", "element": "Game", "name": "Pic", "newName": "Picture" }
+            ] }
+            """));
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        DescribeGameVariables(projectPath).ShouldBe(new[]
+        {
+            "Picture.SliceId int 182",
+            "Picture.SliceName string Slice",
+            "RowA.Icon.Item.SourceFile string a.png",
+            "RowA.Icon.Item.Visible bool False",
+        }, ignoreOrder: true);
+    }
+
+    [Fact]
+    public void Edit_RemoveInstance_RemovesStoredNestedAndUndeclaredValues()
+    {
+        string projectPath = CreateProjectWithNestedAndUndeclaredValues();
+
+        CliTestHelper result = CliTestHelper.Run("edit", projectPath, WriteOperations("""
+            { "version": 1, "operations": [
+              { "op": "removeInstance", "element": "Game", "name": "Row1" },
+              { "op": "removeInstance", "element": "Game", "name": "Pic" }
+            ] }
+            """));
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        DescribeGameVariables(projectPath).ShouldBeEmpty();
+        CliTestHelper.Run("check", projectPath).ExitCode.ShouldBe(0);
+    }
+
     [Fact]
     public void Edit_RemoveScreenAndComponent_RemovesThemAndDeletesTheirFiles()
     {
