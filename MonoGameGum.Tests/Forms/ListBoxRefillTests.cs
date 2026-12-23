@@ -374,7 +374,6 @@ public class ListBoxRefillTests : BaseTestClass
         GraphicalUiElement.GlobalFontScale = 1;
         Random random = new Random(seed);
         StringBuilder log = new StringBuilder();
-        // Rotating or wrapping a scroll viewer's panel can make its scroll bars show and hide without end, so only a plain stack gets those edits.
         bool isPlainStack = random.Next(4) == 0;
         ItemsControl control = CreateInRoot((Kind)random.Next(3));
         GraphicalUiElement panel = isPlainStack ? CreateStack(control.Visual) : control.InnerPanel;
@@ -461,9 +460,9 @@ public class ListBoxRefillTests : BaseTestClass
                 case 11: if (row != null) { row.YUnits = Pick(GeneralUnitType.PixelsFromSmall, GeneralUnitType.PixelsFromMiddle); } break;
                 case 12: if (count > 2) { if (isPlainStack) { panel.Children.RemoveAt(random.Next(count)); } else { control.Items.RemoveAt(random.Next(count)); } } break;
                 case 13: if (row != null) { row.SuspendLayout(); row.Height = random.Next(5, 40); AddRow(); row.ResumeLayout(); } break;
-                case 14: if (isPlainStack) { outer.Rotation = random.Next(2) * 30; } break;
+                case 14: (isPlainStack ? outer : panel).Rotation = random.Next(2) * 30; break;
                 case 15: if (row != null) { row.HeightUnits = Pick(DimensionUnitType.Absolute, DimensionUnitType.PercentageOfParent, DimensionUnitType.Ratio); } break;
-                case 16: if (isPlainStack) { panel.WrapsChildren = !panel.WrapsChildren; } break;
+                case 16: panel.WrapsChildren = !panel.WrapsChildren; break;
                 case 17: GraphicalUiElement.GlobalFontScale = Pick(1f, 1.5f); break;
                 case 18: outer.FlipHorizontal = !outer.FlipHorizontal; break;
                 case 19: if (isPlainStack) { panel.Children.Clear(); } else { control.Items.Clear(); } break;
