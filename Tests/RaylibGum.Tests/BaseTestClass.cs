@@ -13,7 +13,6 @@ using System.Text;
 using System.Threading.Tasks;
 using ToolsUtilities;
 using Gum.Tests.Shared;
-using Keys = Gum.Forms.Input.Keys;
 
 namespace RaylibGum.Tests;
 
@@ -84,42 +83,10 @@ public class BaseTestClass : IDisposable
 
     public virtual void Dispose()
     {
-        FrameworkElement.KeyboardsForUiControl.Clear();
-        FrameworkElement.ClickCombos.Clear();
-        FrameworkElement.ClickCombos.Add(new KeyCombo
-        {
-            PushedKey = Keys.Enter,
-            HeldKey = null,
-            IsTriggeredOnRepeat = false
-        });
-
-        FrameworkElement.TabKeyCombos.Clear();
-        FrameworkElement.TabKeyCombos.Add(new KeyCombo
-        {
-            PushedKey = Keys.Tab,
-            HeldKey = null,
-            IsTriggeredOnRepeat = true
-        });
-
-        FrameworkElement.TabReverseKeyCombos.Clear();
-        FrameworkElement.TabReverseKeyCombos.Add(new KeyCombo
-        {
-            PushedKey = Keys.Tab,
-            HeldKey = Keys.LeftShift,
-            IsTriggeredOnRepeat = true
-        });
-        FrameworkElement.TabReverseKeyCombos.Add(new KeyCombo
-        {
-            PushedKey = Keys.Tab,
-            HeldKey = Keys.RightShift,
-            IsTriggeredOnRepeat = true
-        });
+        FormsInputState.Reset();
 
         // just to remove any mocks:
         FrameworkElement.MainCursor = new Cursor();
-
-        InteractiveGue.CurrentInputReceiver = null;
-        InteractiveGue.ClearNextClickActions();
 
         GumService.Default.Root.Children!.Clear();
         // A leaked popup keeps drawing with a texture the cache reset below frees, and a later

@@ -113,54 +113,10 @@ public class BaseTestClass : IDisposable
         Renderer.TextureFilter = TextureFilter.Point;
         Text.IsMidWordLineBreakEnabled = true;
 
-        FrameworkElement.KeyboardsForUiControl.Clear();
-        FrameworkElement.GamePadsForUiControl.Clear();
-        FrameworkElement.ClickCombos.Clear();
-        FrameworkElement.ClickCombos.Add(new KeyCombo
-        {
-            PushedKey = Gum.Forms.Input.Keys.Enter,
-            HeldKey = null,
-            IsTriggeredOnRepeat = false
-        });
-
-        FrameworkElement.TabKeyCombos.Clear();
-        FrameworkElement.TabKeyCombos.Add(new KeyCombo
-        {
-            PushedKey = Gum.Forms.Input.Keys.Tab,
-            HeldKey = null,
-            IsTriggeredOnRepeat = true
-        });
-
-        FrameworkElement.TabReverseKeyCombos.Clear();
-        FrameworkElement.TabReverseKeyCombos.Add(new KeyCombo
-        {
-            PushedKey = Gum.Forms.Input.Keys.Tab,
-            HeldKey = Gum.Forms.Input.Keys.LeftShift,
-            IsTriggeredOnRepeat = true
-        });
-        FrameworkElement.TabReverseKeyCombos.Add(new KeyCombo
-        {
-            PushedKey = Gum.Forms.Input.Keys.Tab,
-            HeldKey = Gum.Forms.Input.Keys.RightShift,
-            IsTriggeredOnRepeat = true
-        });
-
-        // Empty is the true default (opt-in, unlike Tab/Click above) -- just clear, don't re-seed.
-        FrameworkElement.UpKeyCombos.Clear();
-        FrameworkElement.DownKeyCombos.Clear();
-        FrameworkElement.LeftKeyCombos.Clear();
-        FrameworkElement.RightKeyCombos.Clear();
+        FormsInputState.Reset();
 
         // just to remove any mocks:
         FrameworkElement.MainCursor = new Cursor(null);
-
-        InteractiveGue.CurrentInputReceiver = null;
-        InteractiveGue.ClearNextClickActions();
-        // A Menu popup left open at the end of a test (e.g. via MenuItem.IsSelected = true) queues
-        // a pending push action (Menu.HandleNextPush) that isn't cleared by ClearNextClickActions.
-        // Left uncleared, it fires against the next test's cursor state instead, closing over a
-        // torn-down Menu whose Visual no longer resolves EffectiveManagers correctly.
-        InteractiveGue.ClearNextPushActions();
 
         Gum.GumService.Default.Root.Children!.Clear();
         Gum.GumService.Default.ModalRoot.Children!.Clear();

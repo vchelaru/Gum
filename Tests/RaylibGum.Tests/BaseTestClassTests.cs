@@ -1,3 +1,4 @@
+using Gum.Forms.Controls;
 using Gum.GueDeriving;
 using Gum.Wireframe;
 using RenderingLibrary;
@@ -98,5 +99,35 @@ public class BaseTestClassTests
     public void Dispose_ResetsObjectFinder_WhenATestLeftAProjectAndFallbacks()
     {
         ObjectFinderStateAssert.DisposeResets(() => new BaseTestClass());
+    }
+
+    // A gamepad left registered with B pressed dismisses the next test's focused DialogBox.
+    [Fact]
+    public void Dispose_ResetsFormsInput_WhenATestLeftDevicesCombosAndPushActions()
+    {
+        BaseTestClass test = new BaseTestClass();
+        KeyCombo combo = new KeyCombo { PushedKey = Gum.Forms.Input.Keys.W };
+        try
+        {
+            FrameworkElement.GamePadsForUiControl.Add(new Gum.Input.GamePad());
+            FrameworkElement.UpKeyCombos.Add(combo);
+            FrameworkElement.DownKeyCombos.Add(combo);
+            FrameworkElement.LeftKeyCombos.Add(combo);
+            FrameworkElement.RightKeyCombos.Add(combo);
+            InteractiveGue.AddNextPushAction(() => { });
+
+            test.Dispose();
+
+            FrameworkElement.GamePadsForUiControl.ShouldBeEmpty();
+            FrameworkElement.UpKeyCombos.ShouldBeEmpty();
+            FrameworkElement.DownKeyCombos.ShouldBeEmpty();
+            FrameworkElement.LeftKeyCombos.ShouldBeEmpty();
+            FrameworkElement.RightKeyCombos.ShouldBeEmpty();
+            InteractiveGue.PendingNextPushActionCount.ShouldBe(0);
+        }
+        finally
+        {
+            FormsInputState.Reset();
+        }
     }
 }
