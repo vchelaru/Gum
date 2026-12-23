@@ -40,7 +40,7 @@ internal sealed class ValueReaders
         foreach (ElementSave element in allElements)
         {
             HashSet<ElementSave> sources = new HashSet<ElementSave>();
-            foreach (string typeName in element.Instances.Select(instance => instance.BaseType).Append(element.BaseType))
+            foreach (string? typeName in element.Instances.Select(instance => instance.BaseType).Append(element.BaseType))
             {
                 if (FindType(typeName) is { } type)
                 {

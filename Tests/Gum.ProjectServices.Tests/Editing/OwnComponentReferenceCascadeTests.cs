@@ -22,10 +22,10 @@ public class OwnComponentReferenceCascadeTests : BaseTestClass
     {
         GumExpressionService.Initialize();
         _label = EditingTestProject.AddComponent(Project, "Label");
-        Store(_label.DefaultState, "Width", 77f);
+        Store(_label.DefaultState!, "Width", 77f);
         _hud = EditingTestProject.AddScreen(Project, "Hud");
         EditingTestProject.AddInstance(_hud, "Caption", "Label");
-        AddLines(_hud, _hud.DefaultState, "Caption", "Height = @Width");
+        AddLines(_hud, _hud.DefaultState!, "Caption", "Height = @Width");
     }
 
     public override void Dispose()
@@ -69,85 +69,85 @@ public class OwnComponentReferenceCascadeTests : BaseTestClass
     [Fact]
     public void EditOfTheComponent_SavesTheNewValueInTheElementWithTheInstance()
     {
-        Stored(_hud.DefaultState, "Caption.Height").ShouldBe(77f);
+        Stored(_hud.DefaultState!, "Caption.Height").ShouldBe(77f);
 
-        Edit(_label, _label.DefaultState, "Width", 55f).ShouldBe(new[] { "Hud" });
+        Edit(_label, _label.DefaultState!, "Width", 55f).ShouldBe(new[] { "Hud" });
 
-        Stored(_hud.DefaultState, "Caption.Height").ShouldBe(55f);
+        Stored(_hud.DefaultState!, "Caption.Height").ShouldBe(55f);
     }
 
     [Fact]
     public void EditOfTheComponent_UpdatesALineThatReadsAnotherInstanceOfIt()
     {
         EditingTestProject.AddInstance(_hud, "Box", "Container");
-        AddLines(_hud, _hud.DefaultState, "Box", "Width = Caption.Width * 2");
+        AddLines(_hud, _hud.DefaultState!, "Box", "Width = Caption.Width * 2");
 
-        Edit(_label, _label.DefaultState, "Width", 55f);
+        Edit(_label, _label.DefaultState!, "Width", 55f);
 
-        Stored(_hud.DefaultState, "Box.Width").ShouldBe(110f);
+        Stored(_hud.DefaultState!, "Box.Width").ShouldBe(110f);
     }
 
     [Fact]
     public void EditOfTheComponent_ThatNoLineReads_SavesNoOtherElement() =>
-        Edit(_label, _label.DefaultState, "X", 5f).ShouldBeEmpty();
+        Edit(_label, _label.DefaultState!, "X", 5f).ShouldBeEmpty();
 
     [Fact]
     public void EditOfTheComponent_KeepsAValueTheInstanceSetsItself()
     {
-        Store(_hud.DefaultState, "Caption.Width", 100f);
-        _hud.ApplyVariableReferences(_hud.DefaultState);
+        Store(_hud.DefaultState!, "Caption.Width", 100f);
+        _hud.ApplyVariableReferences(_hud.DefaultState!);
 
-        Edit(_label, _label.DefaultState, "Width", 55f).ShouldBeEmpty();
+        Edit(_label, _label.DefaultState!, "Width", 55f).ShouldBeEmpty();
 
-        Stored(_hud.DefaultState, "Caption.Height").ShouldBe(100f);
+        Stored(_hud.DefaultState!, "Caption.Height").ShouldBe(100f);
     }
 
     [Fact]
     public void EditOfAnElementTheComponentReads_ReachesTheInstance()
     {
         ComponentSave styles = EditingTestProject.AddComponent(Project, "Styles");
-        Store(styles.DefaultState, "Width", 77f);
-        AddLines(_label, _label.DefaultState, null, "Width = Components/Styles.Width");
+        Store(styles.DefaultState!, "Width", 77f);
+        AddLines(_label, _label.DefaultState!, null, "Width = Components/Styles.Width");
 
-        Edit(styles, styles.DefaultState, "Width", 55f).ShouldBe(new[] { "Label", "Hud" }, ignoreOrder: true);
+        Edit(styles, styles.DefaultState!, "Width", 55f).ShouldBe(new[] { "Label", "Hud" }, ignoreOrder: true);
 
-        Stored(_hud.DefaultState, "Caption.Height").ShouldBe(55f);
+        Stored(_hud.DefaultState!, "Caption.Height").ShouldBe(55f);
     }
 
     [Fact]
     public void EditOfTheComponentsOwnLineSource_ReachesTheInstance()
     {
-        AddLines(_label, _label.DefaultState, null, "Width = X");
+        AddLines(_label, _label.DefaultState!, null, "Width = X");
 
-        Edit(_label, _label.DefaultState, "X", 55f);
+        Edit(_label, _label.DefaultState!, "X", 55f);
 
-        Stored(_hud.DefaultState, "Caption.Height").ShouldBe(55f);
+        Stored(_hud.DefaultState!, "Caption.Height").ShouldBe(55f);
     }
 
     [Fact]
     public void EditOfABaseOfTheComponent_ReachesTheInstance()
     {
         ComponentSave baseLabel = EditingTestProject.AddComponent(Project, "BaseLabel");
-        Store(baseLabel.DefaultState, "Width", 77f);
+        Store(baseLabel.DefaultState!, "Width", 77f);
         _label.BaseType = "BaseLabel";
-        _label.DefaultState.Variables.Clear();
+        _label.DefaultState!.Variables.Clear();
 
-        Edit(baseLabel, baseLabel.DefaultState, "Width", 55f).ShouldBe(new[] { "Hud" });
+        Edit(baseLabel, baseLabel.DefaultState!, "Width", 55f).ShouldBe(new[] { "Hud" });
 
-        Stored(_hud.DefaultState, "Caption.Height").ShouldBe(55f);
+        Stored(_hud.DefaultState!, "Caption.Height").ShouldBe(55f);
     }
 
     [Fact]
     public void EditOfAStandardElement_ReachesTheInstance()
     {
         StandardElementSave text = Project.StandardElements.Single(item => item.Name == "Text");
-        Store(text.DefaultState, "Width", 77f);
+        Store(text.DefaultState!, "Width", 77f);
         EditingTestProject.AddInstance(_hud, "Title", "Text");
-        AddLines(_hud, _hud.DefaultState, "Title", "Height = @Width");
+        AddLines(_hud, _hud.DefaultState!, "Title", "Height = @Width");
 
-        Edit(text, text.DefaultState, "Width", 55f);
+        Edit(text, text.DefaultState!, "Width", 55f);
 
-        Stored(_hud.DefaultState, "Title.Height").ShouldBe(55f);
+        Stored(_hud.DefaultState!, "Title.Height").ShouldBe(55f);
     }
 
     [Fact]
@@ -155,13 +155,13 @@ public class OwnComponentReferenceCascadeTests : BaseTestClass
     {
         StateSave big = EditingTestProject.AddCategory(_label, "Size", "Big").States[0];
         Store(big, "Width", 200f);
-        Store(_hud.DefaultState, "Caption.SizeState", "Big", "string");
-        _hud.ApplyVariableReferences(_hud.DefaultState);
-        Stored(_hud.DefaultState, "Caption.Height").ShouldBe(200f);
+        Store(_hud.DefaultState!, "Caption.SizeState", "Big", "string");
+        _hud.ApplyVariableReferences(_hud.DefaultState!);
+        Stored(_hud.DefaultState!, "Caption.Height").ShouldBe(200f);
 
         Edit(_label, big, "Width", 300f).ShouldBe(new[] { "Hud" });
 
-        Stored(_hud.DefaultState, "Caption.Height").ShouldBe(300f);
+        Stored(_hud.DefaultState!, "Caption.Height").ShouldBe(300f);
     }
 
     [Fact]
@@ -173,7 +173,7 @@ public class OwnComponentReferenceCascadeTests : BaseTestClass
         AddLines(_hud, wide, "Caption", "Height = @Width + 1");
         Stored(wide, "Caption.Height").ShouldBe(78f);
 
-        Edit(_hud, _hud.DefaultState, "Caption.SizeState", "Big", "string");
+        Edit(_hud, _hud.DefaultState!, "Caption.SizeState", "Big", "string");
 
         Stored(wide, "Caption.Height").ShouldBe(201f);
     }
@@ -183,15 +183,15 @@ public class OwnComponentReferenceCascadeTests : BaseTestClass
     {
         // Hud.Caption reads Label.IconWidth, which exposes Icon.Width, a value of the component Icon.
         ComponentSave icon = EditingTestProject.AddComponent(Project, "Icon");
-        Store(icon.DefaultState, "Width", 16f);
+        Store(icon.DefaultState!, "Width", 16f);
         EditingTestProject.AddInstance(_label, "Icon", "Icon");
-        _label.DefaultState.Variables.Add(new VariableSave { Name = "Icon.Width", Type = "float", ExposedAsName = "IconWidth" });
-        AddLines(_hud, _hud.DefaultState, "Caption", "X = @IconWidth");
-        Stored(_hud.DefaultState, "Caption.X").ShouldBe(16f);
+        _label.DefaultState!.Variables.Add(new VariableSave { Name = "Icon.Width", Type = "float", ExposedAsName = "IconWidth" });
+        AddLines(_hud, _hud.DefaultState!, "Caption", "X = @IconWidth");
+        Stored(_hud.DefaultState!, "Caption.X").ShouldBe(16f);
 
-        Edit(icon, icon.DefaultState, "Width", 32f).ShouldBe(new[] { "Hud" });
+        Edit(icon, icon.DefaultState!, "Width", 32f).ShouldBe(new[] { "Hud" });
 
-        Stored(_hud.DefaultState, "Caption.X").ShouldBe(32f);
+        Stored(_hud.DefaultState!, "Caption.X").ShouldBe(32f);
     }
 
     [Fact]
@@ -200,7 +200,7 @@ public class OwnComponentReferenceCascadeTests : BaseTestClass
         StateSave wide = EditingTestProject.AddCategory(_hud, "Mode", "Wide").States[0];
         AddLines(_hud, wide, "Caption", "Height = @Width + 1");
 
-        Edit(_label, _label.DefaultState, "Width", 55f);
+        Edit(_label, _label.DefaultState!, "Width", 55f);
 
         Stored(wide, "Caption.Height").ShouldBe(56f);
     }
@@ -210,13 +210,13 @@ public class OwnComponentReferenceCascadeTests : BaseTestClass
     {
         ComponentSave card = EditingTestProject.AddComponent(Project, "Card");
         EditingTestProject.AddInstance(card, "Inner", "Label");
-        AddLines(card, card.DefaultState, "Inner", "Height = @Width");
+        AddLines(card, card.DefaultState!, "Inner", "Height = @Width");
         ComponentSave bigCard = EditingTestProject.AddComponent(Project, "BigCard", "Card");
         EditingTestProject.AddInstance(bigCard, "Inner", "Label").DefinedByBase = true;
 
-        Edit(_label, _label.DefaultState, "Width", 55f).ShouldBe(new[] { "Hud", "Card" }, ignoreOrder: true);
+        Edit(_label, _label.DefaultState!, "Width", 55f).ShouldBe(new[] { "Hud", "Card" }, ignoreOrder: true);
 
-        bigCard.DefaultState.GetValueRecursive("Inner.Height").ShouldBe(55f);
+        bigCard.DefaultState!.GetValueRecursive("Inner.Height").ShouldBe(55f);
     }
 
     [Fact]
@@ -224,29 +224,29 @@ public class OwnComponentReferenceCascadeTests : BaseTestClass
     {
         ComponentSave derived = EditingTestProject.AddComponent(Project, "WideLabel", "Label");
         EditingTestProject.AddInstance(derived, "Box", "Container");
-        AddLines(derived, derived.DefaultState, "Box", "Width = Width");
+        AddLines(derived, derived.DefaultState!, "Box", "Width = Width");
 
-        Edit(_label, _label.DefaultState, "Width", 55f);
+        Edit(_label, _label.DefaultState!, "Width", 55f);
 
-        Stored(derived.DefaultState, "Box.Width").ShouldBe(55f);
+        Stored(derived.DefaultState!, "Box.Width").ShouldBe(55f);
     }
 
     [Fact]
     public void EditOfTheComponent_FollowsAChainThroughInstancesStatesAndElements()
     {
         EditingTestProject.AddInstance(_hud, "Box", "Container");
-        AddLines(_hud, _hud.DefaultState, "Box", "Width = Caption.Height + 1");
+        AddLines(_hud, _hud.DefaultState!, "Box", "Width = Caption.Height + 1");
         StateSave wide = EditingTestProject.AddCategory(_hud, "Mode", "Wide").States[0];
         AddLines(_hud, wide, "Box", "X = Caption.Height + 2");
         // Listed before Hud in the project, so project order alone would read the old value.
         ComponentSave reader = EditingTestProject.AddComponent(Project, "Reader");
-        AddLines(reader, reader.DefaultState, null, "Width = Screens/Hud.Box.Width + 1");
+        AddLines(reader, reader.DefaultState!, null, "Width = Screens/Hud.Box.Width + 1");
 
-        Edit(_label, _label.DefaultState, "Width", 55f);
+        Edit(_label, _label.DefaultState!, "Width", 55f);
 
-        Stored(_hud.DefaultState, "Box.Width").ShouldBe(56f);
+        Stored(_hud.DefaultState!, "Box.Width").ShouldBe(56f);
         Stored(wide, "Box.X").ShouldBe(57f);
-        Stored(reader.DefaultState, "Width").ShouldBe(57f);
+        Stored(reader.DefaultState!, "Width").ShouldBe(57f);
     }
 
     [Fact]
@@ -256,25 +256,25 @@ public class OwnComponentReferenceCascadeTests : BaseTestClass
         ComponentSave panel = EditingTestProject.AddComponent(Project, "Panel");
         ComponentSave row = EditingTestProject.AddComponent(Project, "Row");
         EditingTestProject.AddInstance(row, "Caption", "Label");
-        AddLines(row, row.DefaultState, "Caption", "Height = @Width");
-        row.DefaultState.Variables.Single(item => item.Name == "Caption.Height").ExposedAsName = "CaptionHeight";
+        AddLines(row, row.DefaultState!, "Caption", "Height = @Width");
+        row.DefaultState!.Variables.Single(item => item.Name == "Caption.Height").ExposedAsName = "CaptionHeight";
         EditingTestProject.AddInstance(panel, "First", "Row");
-        AddLines(panel, panel.DefaultState, "First", "X = @CaptionHeight");
-        Stored(panel.DefaultState, "First.X").ShouldBe(77f);
+        AddLines(panel, panel.DefaultState!, "First", "X = @CaptionHeight");
+        Stored(panel.DefaultState!, "First.X").ShouldBe(77f);
 
-        Edit(_label, _label.DefaultState, "Width", 55f);
+        Edit(_label, _label.DefaultState!, "Width", 55f);
 
-        Stored(panel.DefaultState, "First.X").ShouldBe(55f);
+        Stored(panel.DefaultState!, "First.X").ShouldBe(55f);
     }
 
     [Fact]
     public void ComponentThatReadsBackTheElementWithTheInstance_IsAppliedOnce()
     {
-        AddLines(_label, _label.DefaultState, null, "X = Screens/Hud.Caption.Height");
+        AddLines(_label, _label.DefaultState!, null, "X = Screens/Hud.Caption.Height");
 
-        Edit(_label, _label.DefaultState, "Width", 55f).ShouldBe(new[] { "Hud" });
+        Edit(_label, _label.DefaultState!, "Width", 55f).ShouldBe(new[] { "Hud" });
 
-        Stored(_hud.DefaultState, "Caption.Height").ShouldBe(55f);
+        Stored(_hud.DefaultState!, "Caption.Height").ShouldBe(55f);
     }
 
     [Fact]
@@ -282,7 +282,7 @@ public class OwnComponentReferenceCascadeTests : BaseTestClass
     {
         HeadlessErrorChecker checker = new HeadlessErrorChecker(new Moq.Mock<ITypeResolver>().Object);
         checker.GetErrorsFor(_hud, Project).ShouldNotContain(error => error.Code == "GUM0002");
-        _label.DefaultState.Variables.Single(item => item.Name == "Width").Value = 55f;
+        _label.DefaultState!.Variables.Single(item => item.Name == "Width").Value = 55f;
 
         VariableReferenceConflict conflict = checker.GetErrorsFor(_hud, Project)
             .Single(error => error.Code == "GUM0002").ReferenceConflict.ShouldNotBeNull();
