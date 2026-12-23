@@ -103,6 +103,45 @@ public class VariableLocksParityTests
         locks.IsLocked("Locked").ShouldBeFalse();
     }
 
+    // Red, Green and Blue share the Color row, which one line on Red makes read-only.
+    [AvaloniaFact]
+    public void ALineOnRed_LocksTheWholeColorRow()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave card = grid.Project.AddComponent("Card");
+        InstanceSave one = grid.Project.AddInstance(card, "One", "Text");
+        SetLines(card.GetDefaultStateOrThrow(), "One", "Red = Blue");
+        grid.Select(card);
+        grid.Select(one);
+        VariableLocks locks = new VariableLocks(card, one, card.GetDefaultStateOrThrow());
+
+        grid.Member("Color").IsReadOnly.ShouldBeTrue();
+        grid.RowMenu("Color").ShouldNotContain("Make Default");
+        locks.IsLocked("Green").ShouldBeTrue();
+        locks.IsLocked("Alpha").ShouldBe(grid.Member("Alpha").IsReadOnly);
+        locks.IsLocked("Alpha").ShouldBeFalse();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void MakeDefault_IsOffered_OnlyWhenTheInstanceIsUnlocked(bool isLocked)
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave card = grid.Project.AddComponent("Card");
+        InstanceSave one = grid.Project.AddInstance(card, "One", "Container");
+        StateSave state = card.GetDefaultStateOrThrow();
+        state.SetValue("One.X", 12f, "float");
+        one.Locked = isLocked;
+        grid.Select(card);
+        grid.Select(one);
+
+        grid.RowMenu("X").Any(header => header.StartsWith("Make Default")).ShouldBe(!isLocked);
+        grid.Member("X").IsDefault = true;
+
+        state.GetValue("One.X").ShouldBe(isLocked ? 12f : null);
+    }
+
     // The exposed row belongs to Card, so the inner instance's lock does not reach it.
     [AvaloniaFact]
     public void TheExposedRowOfALockedInstance_StaysEditable()

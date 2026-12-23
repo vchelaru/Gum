@@ -65,11 +65,11 @@ The rectangle selector activates on drag when no handler is active and the curso
 
 ## Locking (`InstanceSave.Locked`)
 
-`InstanceSave.Locked` is defined in `GumDataTypes/InstanceSave.cs`. The helper `EditorContext.IsSelectionLocked()` (in `Tools/Gum.Presentation/Plugins/InternalPlugins/EditorTab/Editors/EditorContext.cs`) returns `true` when the selected instance is locked.
+`InstanceSave.Locked` is defined in `GumDataTypes/InstanceSave.cs`. The helper `EditorContext.IsSelectionLocked()` (in `Tools/Gum.Presentation/Plugins/InternalPlugins/EditorTab/Editors/EditorContext.cs`) returns `true` when every selected instance is locked; with some free, each handler skips the locked ones. `IsFirstSelectedLocked()` is for handlers that edit only one instance.
 
 ### Locked variables (`VariableLocks`)
 
-A variable that is read-only in the Variables tab is read-only for every edit. `VariableLocks` (`Tools/Gum.ProjectServices/Editing/`) answers it for one object and state (reference line, forced category state, `Locked`); tool code asks through `ISelectedState.IsVariableLocked` / `GetVariableLocks`, and `gumcli edit` directly. A new route that writes a variable asks it too, and never checks reference lines itself. The `EditorContext.Is...Enabled` flags are on when any selected object can change, so a handler also asks for each object.
+A variable that is read-only in the Variables tab is read-only for every edit. `VariableLocks` (`Tools/Gum.ProjectServices/Editing/`) answers it for one object and state (reference line, forced category state, `Locked`); tool code asks through `ISelectedState.IsVariableLocked` / `GetVariableLocks`, and `gumcli edit` directly. Variables that share a grid row (Red, Green, Blue) lock together. F2, tree drops (`Parent`) and Make Default respect it too. A new route that writes a variable asks it too, and never checks reference lines itself. The `EditorContext.Is...Enabled` flags are on when any selected object can change, so a handler also asks for each object.
 
 Landmine: a test that locks through the instance's own line can pass with no check, because the edit's reaction applies that line again. Lock through a line in the instance's component.
 

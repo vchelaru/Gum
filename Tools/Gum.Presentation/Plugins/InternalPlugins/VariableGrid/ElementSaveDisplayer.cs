@@ -898,6 +898,10 @@ public class ElementSaveDisplayer
                 ReferenceDeclaration? declaration = !isToken && entry.DetailAction == null
                     ? _referenceLinkLogic.GetDeclaration(propertyData.OriginalName, instance, instanceOwner, stateSave)
                     : null;
+                if (instance?.Locked == true)
+                {
+                    entry.DetailAction = null;
+                }
                 if (declaration != null)
                 {
                     (entry.DetailText, DetailTextLink link) = declaration.AppendTo(entry.DetailText);

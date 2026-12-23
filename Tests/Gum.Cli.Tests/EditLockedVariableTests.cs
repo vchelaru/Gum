@@ -83,6 +83,26 @@ public class EditLockedVariableTests : BaseTestClass
         Value(project, "Play.X").ShouldBe(5f);
     }
 
+    [Theory]
+    [InlineData("""{ "op": "renameInstance", "element": "Box", "name": "Play", "newName": "Start" }""")]
+    [InlineData("""{ "op": "setBaseType", "element": "Box", "instance": "Play", "baseType": "Sprite" }""")]
+    [InlineData("""{ "op": "setInstanceProperty", "element": "Box", "instance": "Play", "property": "IsSlot", "value": true }""")]
+    [InlineData("""{ "op": "setVariableReferences", "element": "Box", "instance": "Play", "lines": [ "X = Y" ] }""")]
+    public void AnOperationOnALockedInstance_FailsUntilTheSameEditUnlocksIt(string operation)
+    {
+        string project = CreateProject();
+        Edit(project, """{ "op": "addComponent", "name": "Box" }, { "op": "addInstance", "element": "Box", "name": "Play", "type": "Container" }, { "op": "setInstanceProperty", "element": "Box", "instance": "Play", "property": "Locked", "value": true }""")
+            .ExitCode.ShouldBe(0);
+
+        CliTestHelper refused = Edit(project, operation);
+        CliTestHelper unlocked = Edit(project,
+            """{ "op": "setInstanceProperty", "element": "Box", "instance": "Play", "property": "Locked", "value": false },""" + operation);
+
+        refused.ExitCode.ShouldNotBe(0);
+        (refused.StandardOutput + refused.StandardError).ShouldContain("the instance \"Play\" is locked. Set its Locked to false first.");
+        unlocked.ExitCode.ShouldBe(0, unlocked.StandardOutput + unlocked.StandardError);
+    }
+
     // The behavior's line always picks a ButtonCategory state, and each of them sets Background.Red.
     [Fact]
     public void SetVariable_OfAValueAForcedCategorySets_FailsInDefault_AndWorksInTheCategory()

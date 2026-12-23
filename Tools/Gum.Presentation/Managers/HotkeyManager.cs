@@ -246,7 +246,11 @@ public class HotkeyManager : IHotkeyManager
     {
         if(Rename.IsPressed(e))
         {
-            if(_selectedState.SelectedInstance is { } selectedInstance)
+            if (_selectedState.SelectedInstance is { } locked && _selectedState.IsVariableLocked(locked, "Name"))
+            {
+                e.Handled = true;
+            }
+            else if(_selectedState.SelectedInstance is { } selectedInstance)
             {
                 string oldName = selectedInstance.Name;
                 GetUserStringOptions options = new()

@@ -61,6 +61,50 @@ public class LockedParentScenarioTests
         tree.MenuHeaders().Any(header => header.StartsWith("Add parent object")).ShouldBe(isOffered);
     }
 
+    // B's name is free, whatever state is selected.
+    [AvaloniaTheory]
+    [InlineData("A", false, "A")]
+    [InlineData("B", false, "Renamed")]
+    [InlineData("B", true, "Renamed")]
+    public void F2_RenamesOnlyAnUnlockedInstance(string selected, bool isCategoryStateSelected, string expected)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave card = AddCard(tree, isInstanceLocked: true);
+        InstanceSave instance = card.GetInstance(selected)!;
+        StateSave hover = new StateSave { Name = "Hover", ParentContainer = card };
+        card.Categories.Add(new StateSaveCategory { Name = "Look", States = { hover } });
+        tree.Click(tree.NodeFor(instance));
+        if (isCategoryStateSelected)
+        {
+            tree.Grid.Select(hover);
+            tree.Grid.Select(instance);
+        }
+        if (expected != selected)
+        {
+            tree.Dialogs.AnswerNextUserString("Renamed");
+        }
+
+        tree.Press(Key.F2, PhysicalKey.F2);
+
+        instance.Name.ShouldBe(expected);
+    }
+
+    // The name comes from the base.
+    [AvaloniaFact]
+    public void F2_LeavesAnInheritedInstanceAlone()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        AddCard(tree, isInstanceLocked: true);
+        ComponentSave bigCard = tree.Project.AddComponent("BigCard", "Card");
+        InstanceSave inherited = bigCard.GetInstance("B")!;
+        tree.Click(tree.NodeFor(bigCard));
+        tree.Grid.Select(inherited);
+
+        tree.Press(Key.F2, PhysicalKey.F2);
+
+        inherited.Name.ShouldBe("B");
+    }
+
     // A is locked, by Locked or by a line in its component; B and Panel are free.
     private static ComponentSave AddCard(ProjectTreeHarness tree, bool isInstanceLocked)
     {

@@ -634,6 +634,15 @@ public partial class ProjectEditService : IProjectEditService
     }
 
     // The tool's Default Slot row lists the component's instances, and is read-only outside the default state.
+    // The Variables tab shows every row but Locked read-only on such an instance.
+    private static void RefuseLockedInstance(InstanceSave instance, string whatFails)
+    {
+        if (instance.Locked)
+        {
+            throw new EditException($"{whatFails}: {new VariableLock(LockedInstance: instance).Describe()}");
+        }
+    }
+
     private static void RefuseDefaultSlot(ElementSave element, StateSaveCategory? category, string? slotName)
     {
         if (category != null)
@@ -856,6 +865,7 @@ public partial class ProjectEditService : IProjectEditService
         {
             InstanceSave instance = element.GetInstance(instanceName)
                 ?? throw new EditException($"\"{element.Name}\" has no instance named \"{instanceName}\".");
+            RefuseLockedInstance(instance, $"The type of \"{instanceName}\" can't be changed");
             if (_baseTypeChange.GetWhyCannotSetInstanceBaseType(element, instance, baseType) is { } whyNotInstance)
             {
                 throw new EditException(whyNotInstance);
@@ -903,6 +913,10 @@ public partial class ProjectEditService : IProjectEditService
         if (_instanceProperties.GetWhyCannotSet(element, instance, property) is { } whyNot)
         {
             throw new EditException(whyNot);
+        }
+        if (property != nameof(InstanceSave.Locked))
+        {
+            RefuseLockedInstance(instance, $"{property} of \"{instanceName}\" can't be set");
         }
         _instanceProperties.Set(instance, property, operation.GetProperty("value").GetBoolean());
     }
@@ -1064,6 +1078,10 @@ public partial class ProjectEditService : IProjectEditService
         {
             instance = element.GetInstance(instanceName)
                 ?? throw new EditException($"\"{element.Name}\" has no instance named \"{instanceName}\".");
+        }
+        if (instance != null)
+        {
+            RefuseLockedInstance(instance, $"The variable references of \"{instanceName}\" can't be set");
         }
         (StateSave state, StateSaveCategory? category) = GetState(element, operation);
         string listName = OwnReferenceLines.GetListName(instance);

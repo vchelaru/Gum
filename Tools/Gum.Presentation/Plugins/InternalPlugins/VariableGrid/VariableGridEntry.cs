@@ -397,7 +397,7 @@ public class VariableGridEntry
         _isBaseTypeThatMustKeepAValue = RootVariableName == "BaseType"
             && (instanceSave != null || stateListCategoryContainer is ComponentSave);
 
-        SupportsMakeDefault = variableName != "Name" && !IsAssignedByReference && !_isBaseTypeThatMustKeepAValue;
+        SupportsMakeDefault = variableName != "Name" && !IsAssignedByReference && !_isBaseTypeThatMustKeepAValue && !IsReadOnly;
 
         var alreadyHasSpaces = RootVariableName.Contains(' ');
         DisplayName = alreadyHasSpaces
@@ -926,7 +926,7 @@ public class VariableGridEntry
         // Clearing saves, and so does the reaction to it: one write per file once both are done.
         using IDisposable saveBatch = _fileCommands.BeginAutoSaveBatch();
 
-        if (_isBaseTypeThatMustKeepAValue)
+        if (_isBaseTypeThatMustKeepAValue || IsReadOnly)
         {
             // Reached by a multi-select, where the wrapper does not read SupportsMakeDefault.
             return;

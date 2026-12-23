@@ -2,6 +2,8 @@ using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Logic;
 using Gum.Managers;
+using GumRuntime;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -11,14 +13,20 @@ namespace Gum.ProjectServices.Editing;
 /// <param name="Setter">The reference line that sets the variable.</param>
 /// <param name="ForcedCategory">The category with a state that is always applied on top of the edited state.</param>
 /// <param name="LockedInstance">The instance whose <see cref="InstanceSave.Locked"/> is on.</param>
-public sealed record VariableLock(ReferenceSetter? Setter = null, StateSaveCategory? ForcedCategory = null, InstanceSave? LockedInstance = null)
+/// <param name="InheritedInstance">The instance whose name and type come from the base element.</param>
+public sealed record VariableLock(ReferenceSetter? Setter = null, StateSaveCategory? ForcedCategory = null, InstanceSave? LockedInstance = null,
+    InstanceSave? InheritedInstance = null)
 {
     /// <summary>What locks the variable, as the end of a sentence that says it can't be set.</summary>
     public string Describe()
     {
         if (LockedInstance != null)
         {
-            return $"the instance \"{LockedInstance.Name}\" is locked.";
+            return $"the instance \"{LockedInstance.Name}\" is locked. Set its Locked to false first.";
+        }
+        if (InheritedInstance != null)
+        {
+            return $"\"{InheritedInstance.Name}\" is inherited from the base element.";
         }
         if (ForcedCategory != null)
         {
@@ -38,6 +46,10 @@ public sealed record VariableLock(ReferenceSetter? Setter = null, StateSaveCateg
 /// </summary>
 public class VariableLocks
 {
+    // The values the Variables tab shows in one row, which is read-only when any of them is.
+    private static readonly string[][] SharedRows = new[] { "Color", "CornerRadius", "BorderScale", "CustomFrameTextureCoordinateWidth" }
+        .Select(token => ElementSaveExtensions.GetCompositeChannelRootNames(token)!).ToArray();
+
     private readonly ElementSave _element;
     private readonly InstanceSave? _instance;
     private readonly StateSave _state;
@@ -59,11 +71,18 @@ public class VariableLocks
     /// <summary>What locks <paramref name="variableName"/>, or null when it can be edited.</summary>
     /// <param name="variableName">The name on the instance or element, without the instance's name. An exposed variable goes
     /// by its exposed name.</param>
-    public VariableLock? Find(string variableName)
+    public VariableLock? Find(string variableName) =>
+        FindOwn(variableName) ?? GetOthersInRow(variableName).Select(FindOwn).FirstOrDefault(item => item != null);
+
+    private VariableLock? FindOwn(string variableName)
     {
         if (_instance?.Locked == true && variableName != nameof(InstanceSave.Locked))
         {
             return new VariableLock(LockedInstance: _instance);
+        }
+        if (_instance?.DefinedByBase == true && (variableName is "Name" or "BaseType"))
+        {
+            return new VariableLock(InheritedInstance: _instance);
         }
 
         _setters ??= _shownElement == null
@@ -126,6 +145,33 @@ public class VariableLocks
             }
         }
         return setters;
+    }
+
+    // Red and Blue for Green, StrokeRed and StrokeBlue for StrokeGreen; none when the element lacks one of them.
+    private IEnumerable<string> GetOthersInRow(string variableName)
+    {
+        if (_shownElement == null)
+        {
+            yield break;
+        }
+        foreach (string[] row in SharedRows)
+        {
+            string? channel = row.FirstOrDefault(item => variableName.Contains(item, StringComparison.Ordinal));
+            if (channel == null)
+            {
+                continue;
+            }
+            int index = variableName.IndexOf(channel, StringComparison.Ordinal);
+            List<string> names = row
+                .Select(item => variableName.Substring(0, index) + item + variableName.Substring(index + channel.Length)).ToList();
+            if (names.All(name => ObjectFinder.Self.GetRootVariable(name, _shownElement) != null))
+            {
+                foreach (string name in names.Where(name => name != variableName))
+                {
+                    yield return name;
+                }
+            }
+        }
     }
 
     private string GetStoredName(string variableName) =>
