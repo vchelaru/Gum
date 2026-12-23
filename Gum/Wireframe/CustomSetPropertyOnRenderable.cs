@@ -3546,6 +3546,10 @@ public partial class CustomSetPropertyOnRenderable
         return AssignSourceFileOnSpriteInContext(sprite, graphicalUiElement, value);
     }
 
+    // Lays out only when a unit the element uses reads a texture value that changed.
+    private static void SetSpriteTextureAndUpdateLayout(Sprite sprite, GraphicalUiElement graphicalUiElement, Texture2D? texture) =>
+        graphicalUiElement.ChangeRenderableAndUpdateLayout((sprite, texture), static state => state.sprite.Texture = state.texture);
+
     private static bool AssignSourceFileOnSpriteInContext(Sprite sprite, GraphicalUiElement graphicalUiElement, string? value)
     {
         bool handled;
@@ -3555,9 +3559,7 @@ public partial class CustomSetPropertyOnRenderable
 
         if (string.IsNullOrEmpty(value))
         {
-            sprite.Texture = null;
-
-            graphicalUiElement.UpdateLayout();
+            SetSpriteTextureAndUpdateLayout(sprite, graphicalUiElement, null);
         }
         else if (AnimationChainListFileLoader.IsAnimationChainFile(value))
         {
@@ -3649,15 +3651,14 @@ public partial class CustomSetPropertyOnRenderable
 
                     throw new System.IO.FileNotFoundException(message, loadException);
                 }
-                sprite.Texture = null;
+                SetSpriteTextureAndUpdateLayout(sprite, graphicalUiElement, null);
 
                 RaisePropertyAssignmentError(loadException != null ? message + "\n" + loadException.ToString() : message);
             }
             else
             {
-                sprite.Texture = texture;
+                SetSpriteTextureAndUpdateLayout(sprite, graphicalUiElement, texture);
             }
-            graphicalUiElement.UpdateLayout();
         }
         handled = true;
         return handled;
