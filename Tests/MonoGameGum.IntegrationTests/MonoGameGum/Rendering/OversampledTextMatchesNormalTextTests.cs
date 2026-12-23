@@ -62,6 +62,9 @@ public class OversampledTextMatchesNormalTextTests : BaseTestClass
         ["Outline centered"] = text => { Wrap(text); text.OutlineThickness = 2; text.HorizontalAlignment = HorizontalAlignment.Center; text.Text = "The quick brown fox jumps over the lazy dog"; },
         ["FontScale 2"] = text => { text.FontScale = 2; text.Text = "HxfT EnmHi\nxnHT"; },
         ["FontScale 2 runs"] = text => { text.FontScale = 2; text.Text = "HxfT [FontSize=30]Enm[/FontSize]Hi\nHx"; },
+        ["FontScale 0.8 outline"] = text => { Shadow(text); text.FontScale = 0.8f; text.OutlineThickness = 2; text.Text = "HxfT EnmHi\nxnHT"; },
+        ["FontScale 0.8 runs"] = text => { Wrap(text); text.FontScale = 0.8f; text.HorizontalAlignment = HorizontalAlignment.Center; text.LineHeightMultiplier = 1.3f; text.Text = "The [FontSize=28]quick brown[/FontSize] fox [FontScale=0.6]jumps[/FontScale] over the lazy dog, then naps."; },
+        ["FontScale 0.8 ellipsis"] = text => { Scenarios!["EllipsisTagged"](text); text.FontScale = 0.8f; },
         ["Rotated 90"] = text => { Shadow(text); text.Rotation = 90; text.X = 60; text.Y = 160; text.Text = "HxfT [FontSize=30]Enm[/FontSize]Hi\nHx"; },
         ["Rotated 30"] = text => { Shadow(text); text.Rotation = 30; text.Y = 90; text.Text = "HxfT [FontSize=30]Enm[/FontSize]Hi\nHx"; },
         ["Glyph"] = text => text.Text = "Hx [FontSize=30][Glyph=0x42][/FontSize][Glyph=0x2022]xH",
@@ -119,6 +122,44 @@ public class OversampledTextMatchesNormalTextTests : BaseTestClass
             .ShouldBe(normal.Letters.Select(letter => (letter.Left, letter.Top, letter.Right, letter.Bottom)));
     }
 
+    // Setting off, only the scale changes across a FontScale of 1, so matching it means nothing else moved either.
+    [Theory]
+    [InlineData("FontSize run")]
+    [InlineData("Shadow")]
+    [InlineData("Outline")]
+    [InlineData("MultiLine")]
+    [InlineData("Custom .fnt")]
+    [InlineData("No Font")]
+    public void UseFontOversampling_FontScaleCrossingOne_MovesLettersOnlyByTheScale(string scenario)
+    {
+        Action<TextRuntime> setUp = scenario switch
+        {
+            "Custom .fnt" => text => { text.Font = "Times New Roman"; text.UseCustomFont = true; text.CustomFontFile = CustomFontPath; text.Text = "HxfT\nxnHT"; },
+            "No Font" => text => { text.Font = null; text.FontSize = 30; text.Text = "HxfT\nxnHT"; },
+            _ => Scenarios[scenario],
+        };
+        foreach ((float from, float to) in new[] { (1.1f, 0.9f), (0.9f, 1.1f), (1f, 0.99f), (0.99f, 1f) })
+        {
+            Drawing normal = Draw(setUp, 3f, oversampling: false, fontScales: (from, to));
+            Drawing oversampled = Draw(setUp, 3f, oversampling: true, fontScales: (from, to));
+
+            ShouldMatch(oversampled, normal, $"{scenario} from FontScale {from} to {to}");
+        }
+    }
+
+    [Fact]
+    public void UseFontOversampling_AtAFractionalPosition_DrawsEveryRunOfALineOnOneRow()
+    {
+        Action<TextRuntime> setUp = text => text.Text = "HTE [FontSize=30]HTE[/FontSize] [FontSize=23]HTE[/FontSize] HTE";
+        for (float y = 0; y < 1; y += 0.1f)
+        {
+            Drawing oversampled = Draw(text => { setUp(text); text.Y = 11 + y; }, 1.5f, oversampling: true);
+
+            float row = oversampled.Letters[0].Bottom;
+            oversampled.Letters.ShouldAllBe(letter => MathF.Abs(letter.Bottom - row) < 0.01f, $"Y {11 + y}");
+        }
+    }
+
     [Theory]
     [InlineData("clipped")]
     [InlineData("render target")]
@@ -147,7 +188,7 @@ public class OversampledTextMatchesNormalTextTests : BaseTestClass
     }
 
     // Each letter within what hinting at another size moves it: its sides a few screen pixels, since every letter's
-    // advance is rounded, and its bottom one, with one more for a rounded outline.
+    // advance is rounded, and its bottom one, with one more for a rounded outline or a scale that puts glyphs between pixels.
     private static void ShouldMatch(Drawing oversampled, Drawing normal, string because)
     {
         oversampled.Size.ShouldBe(normal.Size, because);
@@ -155,7 +196,7 @@ public class OversampledTextMatchesNormalTextTests : BaseTestClass
         oversampled.Letters.Count.ShouldBe(normal.Letters.Count, because);
         oversampled.Shadows.Count.ShouldBe(normal.Shadows.Count, because);
         float sideTolerance = because.Contains("FontScale 2") ? 8.1f : 5.1f;
-        float bottomTolerance = because.Contains("Outline") ? 2.1f : because.Contains("Rotated") ? 4.1f : 1.7f;
+        float bottomTolerance = because.Contains("Outline") || because.Contains("FontScale 0.8") ? 2.1f : because.Contains("Rotated") ? 4.1f : 1.7f;
         foreach ((Letter actual, Letter expected) in oversampled.Letters.Zip(normal.Letters).Concat(oversampled.Shadows.Zip(normal.Shadows)))
         {
             actual.Left.ShouldBe(expected.Left, sideTolerance, because);
@@ -195,7 +236,7 @@ public class OversampledTextMatchesNormalTextTests : BaseTestClass
 
     private sealed record Drawing(List<Letter> Letters, List<Letter> Shadows, string[] Lines, (float Width, float Height) Size, List<SpriteDrawCommand> Commands);
 
-    private static Drawing Draw(Action<TextRuntime> setUp, float zoom, bool oversampling, ContainerRuntime? container = null, float? firstZoom = null)
+    private static Drawing Draw(Action<TextRuntime> setUp, float zoom, bool oversampling, ContainerRuntime? container = null, float? firstZoom = null, (float From, float To)? fontScales = null)
     {
         using MinimalGame game = new();
         game.RunOneFrame();
@@ -216,11 +257,20 @@ public class OversampledTextMatchesNormalTextTests : BaseTestClass
             text.X = 11;
             text.Y = 11;
             setUp(text);
+            text.FontScale = fontScales?.From ?? text.FontScale;
             GraphicalUiElement root = (GraphicalUiElement?)container ?? text;
             container?.AddChild(text);
             root.AddToManagers(managers, null);
             // The first draw makes the fonts.
             managers.Renderer.Draw(managers);
+            if (fontScales != null)
+            {
+                text.FontScale = fontScales.Value.To;
+                managers.Renderer.Draw(managers);
+                DateTime later = DateTime.UtcNow.AddMinutes(1);
+                TextRuntime.OversamplingClock = () => later;
+                managers.Renderer.Draw(managers);
+            }
             if (firstZoom != null)
             {
                 // The font follows a zoom once that has held still.

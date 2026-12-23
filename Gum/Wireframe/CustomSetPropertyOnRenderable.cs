@@ -1339,6 +1339,10 @@ public partial class CustomSetPropertyOnRenderable
     {
         bool clearedRuns = textRenderable.InlineVariables.Count > 0;
         textRenderable.InlineVariables.Clear();
+#if XNALIKE
+        // Releases the zoomed fonts of the runs just cleared.
+        textRenderable.HasNewFontRuns |= clearedRuns;
+#endif
 #if !FRB
         textRenderable.ParsedBbCodeTags = null;
 #endif

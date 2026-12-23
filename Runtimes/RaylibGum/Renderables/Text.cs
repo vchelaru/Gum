@@ -651,17 +651,15 @@ public class Text : IVisible, IRenderableIpso,
     }
 
     /// <summary>
-    /// Whether the oversampled <see cref="Font"/> is drawn where the normal one would be. A FontScale below 1 keeps
-    /// the oversampled font's own metrics (#9431).
+    /// Whether the oversampled <see cref="Font"/> is drawn, placed where the normal one would be.
     /// </summary>
-    private bool IsPlacedAsNormalFont => _measurementFont != null && FontScale >= 1;
+    private bool IsPlacedAsNormalFont => _measurementFont != null;
 
     // The metrics and scale the base font is placed with: the normal font's, whatever font its letters come from.
     private int PlacedLineHeight => IsPlacedAsNormalFont ? _measurementLineHeight : LineHeightInPixels;
     private int PlacedBaseline => IsPlacedAsNormalFont
         ? _measurementLineHeight - _measurementDescenderHeight
         : LineHeightInPixels - _descenderHeight;
-    private float PlacedFontScale => IsPlacedAsNormalFont ? NominalFontScale : EffectiveFontScale;
 
     /// <summary>
     /// How far below a base-font run's top <see cref="Font"/> is drawn at <paramref name="placedScale"/>, so that its
@@ -1604,12 +1602,12 @@ public class Text : IVisible, IRenderableIpso,
 
         linePosition = SnapToPixelIfNeeded(linePosition);
         origin = SnapToPixelIfNeeded(origin);
-        float drawnTop = GetDrawnTop(PlacedFontScale);
+        float drawnTop = GetDrawnTop(MeasurementFontScale);
 
         if (HasDropshadow && RaylibFontShadowRegistry.TryGet(fontValue.Texture.Id, out Font shadowFont))
         {
             var shadowPosition = SnapToPixelIfNeeded(
-                linePosition + new Vector2(DropshadowOffsetX, DropshadowOffsetY) * PlacedFontScale);
+                linePosition + new Vector2(DropshadowOffsetX, DropshadowOffsetY) * MeasurementFontScale);
             shadowPosition.Y += drawnTop;
             DrawBlankedText(shadowFont, line, shadowPosition, origin, 0, fontValue.BaseSize * EffectiveFontScale, DrawnLetterSpacing, DropshadowColor);
         }
@@ -1776,7 +1774,7 @@ public class Text : IVisible, IRenderableIpso,
         StyledRunDraw[] runs = _styledRunScratch;
         float totalWidth = 0;
         // The same metrics and scale as ResolveRunFont's LayoutScale, or oversampling would skew the baselines (#4365).
-        float maxBaseline = PlacedBaseline * PlacedFontScale;
+        float maxBaseline = PlacedBaseline * MeasurementFontScale;
 
         // Only the runs holding the first lettersToDraw letters of the line are drawn (the MaxLettersToShow
         // reveal), the last of them cut short.

@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework.Graphics;
 using RenderingLibrary.Graphics;
 using RenderingLibrary.Graphics.Fonts;
 using Shouldly;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Xunit;
@@ -71,6 +72,58 @@ public class TextRuntimeOversampledRunFontTests : BaseTestClass
         CreateText("[FontSize=30]A[/FontSize]").RegenerateOversampledFont(2f);
 
         _creator.CountRequestsAt(60f).ShouldBe(2);
+    }
+
+    [Fact]
+    public void Text_ChangedToPlain_ReleasesTheRunFontsOnTheNextFrame()
+    {
+        TextRuntime first = CreateText("A[FontSize=30]B[/FontSize]");
+        first.UpdateAutomaticFontOversampling(2f).ShouldBeTrue();
+
+        first.Text = "AB";
+        first.UpdateAutomaticFontOversampling(2f);
+        CreateText("[FontSize=30]A[/FontSize]").RegenerateOversampledFont(2f);
+
+        _creator.CountRequestsAt(60f).ShouldBe(2);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FontScale_PulsingAroundOne_AsksForNoFont(bool isCustomFont)
+    {
+        Func<DateTime> savedClock = TextRuntime.OversamplingClock;
+        DateTime now = new(2026, 1, 1);
+        try
+        {
+            TextRuntime.OversamplingClock = () => now;
+            TextRuntime sut = CreateText("A[FontSize=30]B[/FontSize]");
+            sut.OutlineThickness = 2;
+            sut.HasDropshadow = true;
+            sut.DropshadowBlur = 3;
+            sut.UseCustomFont = isCustomFont;
+            sut.CustomFontFile = isCustomFont ? "Missing.fnt" : null;
+            sut.UpdateAutomaticFontOversampling(3f);
+            _creator.Requests.Clear();
+
+            for (int pulse = 0; pulse < 10; pulse++)
+            {
+                foreach (float fontScale in new[] { 0.9f, 1.1f })
+                {
+                    sut.FontScale = fontScale;
+                    sut.UpdateAutomaticFontOversampling(3f);
+                    // Holding still at each end gives a rebuild its chance.
+                    now = now.AddSeconds(1);
+                    sut.UpdateAutomaticFontOversampling(3f);
+                }
+            }
+
+            _creator.Requests.ShouldBeEmpty();
+        }
+        finally
+        {
+            TextRuntime.OversamplingClock = savedClock;
+        }
     }
 
     [Fact]

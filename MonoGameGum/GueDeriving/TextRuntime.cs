@@ -764,11 +764,6 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     BmfcSave ToInMemorySize(BmfcSave normalFont, float fontSize)
     {
         BmfcSave bmfcSave = normalFont.AtSize(fontSize);
-        if (!_scalesOversampledFontEffects)
-        {
-            bmfcSave.OutlineThickness = normalFont.OutlineThickness;
-            bmfcSave.DropshadowBlur = normalFont.DropshadowBlur;
-        }
         bmfcSave.OutputWidth = MaxInMemoryFontAtlasSize;
         bmfcSave.OutputHeight = MaxInMemoryFontAtlasSize;
         return bmfcSave;
@@ -870,7 +865,6 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             return false;
         }
 
-        _scalesOversampledFontEffects = WantsScaledFontEffects;
         // ReplayGrownCharacters below also reuses this as the growth ceiling for this same font.
         BmfcSave bmfcSave = CreateInMemoryBmfcSave(rasterFontSize);
         int creatorVersion = CustomSetPropertyOnRenderableType.InMemoryFontCreatorVersion;
@@ -1075,16 +1069,6 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     }
 #endif
 
-    // Whether the live oversampled font was made with its outline and shadow blur scaled to its size. Growing
-    // the font has to match it.
-    bool _scalesOversampledFontEffects = true;
-
-    // FontScale below 1 draws the outline and blur of the normal font, unscaled (#9431).
-    bool WantsScaledFontEffects => ContainedText.FontScale >= 1;
-
-    float? _lastFontScale;
-    DateTime _fontScaleChangedAt;
-
     /// <summary>
     /// Whether this text shows a font oversampling can make larger: one made from its <see cref="Font"/> or from a
     /// .ttf or .otf. A custom .fnt, or the default font of a text without a <see cref="Font"/>, exists at one size
@@ -1098,8 +1082,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     /// required (issue #7157); Raylib still needs its creator.
     /// </summary>
     bool CanOversample =>
-        // A FontScale below 1 is left as it was (#9431).
-        UseFontOversampling && (HasFontToOversample || ContainedText.FontScale < 1)
+        UseFontOversampling && HasFontToOversample
 #if XNALIKE
         ;
 #else
@@ -1281,16 +1264,6 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         }
         _isFontChangeRebuildPending = false;
 
-        // Crossing a FontScale of 1 changes the outline and blur. An animated FontScale never rebuilds the font
-        // (issue #9195), so this waits until it holds still.
-        if (_lastFontScale != ContainedText.FontScale)
-        {
-            _lastFontScale = ContainedText.FontScale;
-            _fontScaleChangedAt = now;
-        }
-        bool haveEffectsChanged = _oversampledRasterFontSize != null && WantsScaledFontEffects != _scalesOversampledFontEffects
-            && now - _fontScaleChangedAt >= OversamplingSettleDelay;
-
         float rasterFontSize = GetOversampleRasterFontSize(effectiveZoom);
         if (_failedOversample == (rasterFontSize, CustomSetPropertyOnRenderableType.InMemoryFontCreatorVersion))
         {
@@ -1299,7 +1272,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         float currentRasterFontSize = _oversampledRasterFontSize ?? FontSize;
 
         var rasterDelta = System.MathF.Abs(rasterFontSize - currentRasterFontSize);
-        return (rasterDelta >= OversamplingRegenerateThresholdPixels || haveEffectsChanged) && RegenerateOversampledFontAtRasterSize(rasterFontSize);
+        return rasterDelta >= OversamplingRegenerateThresholdPixels && RegenerateOversampledFontAtRasterSize(rasterFontSize);
     }
 
     /// <summary>

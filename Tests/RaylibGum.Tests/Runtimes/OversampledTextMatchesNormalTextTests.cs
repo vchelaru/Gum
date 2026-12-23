@@ -51,6 +51,44 @@ public class OversampledTextMatchesNormalTextTests : BaseTestClass
         ((float)oversampled.Bottom).ShouldBe(normal.Bottom, tolerance: 1);
     }
 
+    [Theory]
+    [InlineData("HTE\nHTE", 0, false)]
+    [InlineData("HTE [FontSize=30]HTE[/FontSize]\nHTE", 0, false)]
+    [InlineData("HTE [FontScale=2]HTE[/FontScale]\nHTE", 0, false)]
+    [InlineData("HTE", 2, false)]
+    [InlineData("HTE", 0, true)]
+    public void OversampledFont_FontScaleBelowOrAboveOne_CoversTheSamePixelsAsTheNormalFont(string text, int outline, bool hasShadow)
+    {
+        foreach (float fontScale in new[] { 0.5f, 0.9f, 0.99f, 1.1f })
+        {
+            (int Left, int Top, int Right, int Bottom) normal = GetInkBounds(text, outline, hasShadow, isOversampled: false, fontScale);
+            (int Left, int Top, int Right, int Bottom) oversampled = GetInkBounds(text, outline, hasShadow, isOversampled: true, fontScale);
+
+            ((float)oversampled.Bottom).ShouldBe(normal.Bottom, tolerance: outline == 0 ? 1 : 2, $"FontScale {fontScale}");
+            ((float)oversampled.Right).ShouldBe(normal.Right, tolerance: 9, $"FontScale {fontScale}");
+        }
+    }
+
+    // The larger font is FontSize times the zoom at any FontScale.
+    [Fact]
+    public void UpdateAutomaticFontOversampling_FontScaleBelowOne_AsksForTheSameFontSizeAsOne()
+    {
+        WithCreator(() =>
+        {
+            foreach (int zoom in new[] { 1, 2, 3 })
+            {
+                foreach (float fontScale in new[] { 0.25f, 0.4f, 0.5f, 0.75f, 0.9f, 0.99f })
+                {
+                    TextRuntime text = new() { Font = "Arial", FontSize = 20, FontScale = fontScale, Text = "AB" };
+
+                    text.UpdateAutomaticFontOversampling(zoom).ShouldBe(zoom > 1);
+
+                    ((Text)text.RenderableComponent!).Font.BaseSize.ShouldBe(20 * zoom, $"FontScale {fontScale} at zoom {zoom}");
+                }
+            }
+        });
+    }
+
     [Fact]
     public void GetLineTopOffsets_FontScaleRunWhileOversampled_StepsLikeTheNormalFont()
     {
@@ -66,12 +104,12 @@ public class OversampledTextMatchesNormalTextTests : BaseTestClass
         });
     }
 
-    private static (int Left, int Top, int Right, int Bottom) GetInkBounds(string value, int outline, bool hasShadow, bool isOversampled)
+    private static (int Left, int Top, int Right, int Bottom) GetInkBounds(string value, int outline, bool hasShadow, bool isOversampled, float fontScale = 1)
     {
         (int Left, int Top, int Right, int Bottom) bounds = (int.MaxValue, int.MaxValue, -1, -1);
         WithCreator(() =>
         {
-            TextRuntime text = new() { Font = "Arial", FontSize = 18, X = 5, Y = 5, OutlineThickness = outline };
+            TextRuntime text = new() { Font = "Arial", FontSize = 18, X = 5, Y = 5, OutlineThickness = outline, FontScale = fontScale };
             text.HasDropshadow = hasShadow;
             text.DropshadowColor = Color.Red;
             text.DropshadowOffsetX = 4;

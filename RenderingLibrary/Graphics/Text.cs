@@ -337,12 +337,8 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
         ? NominalFontScale
         : EffectiveFontScale;
 
-    // Whether the larger oversampled font is placed where the normal font would be (#9525). A FontScale below 1
-    // keeps the larger font's own placement (#9431).
-    private bool IsPlacedAsNormalFont => mMeasurementFont != null && mBitmapFont != null && mFontScale >= 1;
-
-    // The scale for lengths given in pixels of the normal font, such as the drop shadow's offset.
-    private float NormalFontDrawScale => IsPlacedAsNormalFont ? NominalFontScale : EffectiveFontScale;
+    // Whether the larger oversampled font is drawn, placed where the normal font would be (#9525).
+    private bool IsPlacedAsNormalFont => mMeasurementFont != null && mBitmapFont != null;
 
     /// <summary>
     /// How a run draws. <see cref="Font"/> at <see cref="Scale"/> is its normal font, which decides every size and
@@ -1570,8 +1566,8 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
 
         if (HasDropshadow)
         {
-            float shadowX = DropshadowOffsetX * NormalFontDrawScale;
-            float shadowY = DropshadowOffsetY * NormalFontDrawScale;
+            float shadowX = DropshadowOffsetX * MeasurementFontScale;
+            float shadowY = DropshadowOffsetY * MeasurementFontScale;
             left += System.Math.Min(0, shadowX);
             right += System.Math.Max(0, shadowX);
             top += System.Math.Min(0, shadowY);
@@ -1589,7 +1585,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
         float padding = 2;
         if (HasDropshadow)
         {
-            padding += System.Math.Max(System.Math.Abs(DropshadowOffsetX), System.Math.Abs(DropshadowOffsetY)) * NormalFontDrawScale;
+            padding += System.Math.Max(System.Math.Abs(DropshadowOffsetX), System.Math.Abs(DropshadowOffsetY)) * MeasurementFontScale;
         }
 
         float rotationDegrees = this.GetAbsoluteRotation();
@@ -2140,11 +2136,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
             if (ResolveRunFont(substring.Variables, fontToUse, out RunFont run))
             {
                 BitmapFont font = run.Font!;
-                // Only a FontScale below 1 while oversampling measures here with the larger font, whose line height
-                // is not the one layout uses.
-                float runHeight = font.EffectiveLineHeight(run.Scale, 1)
-                    * (!IsPlacedAsNormalFont && ReferenceEquals(font, fontToUse) ? OversampledLineHeightRatio : 1);
-                tallestSizeRunHeight = System.Math.Max(tallestSizeRunHeight, runHeight);
+                tallestSizeRunHeight = System.Math.Max(tallestSizeRunHeight, font.EffectiveLineHeight(run.Scale, 1));
                 maxBaseline = System.Math.Max(maxBaseline, run.Scale * font.BaselineY);
             }
         }
