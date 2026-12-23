@@ -17,9 +17,9 @@ public class EditCommandTests : BaseTestClass, IClassFixture<PreparedProjectFixt
         _projects = projects;
     }
 
-    private string CreateEmptyProject()
+    private string CreateEmptyProject(string extension = ".gumx")
     {
-        string projectPath = Path.Combine(TempDirectory, "MyProject", "MyProject.gumx");
+        string projectPath = Path.Combine(TempDirectory, "MyProject", "MyProject" + extension);
         CliTestHelper.Run("new", projectPath, "--template", "empty").ExitCode.ShouldBe(0);
         return projectPath;
     }
@@ -106,10 +106,12 @@ public class EditCommandTests : BaseTestClass, IClassFixture<PreparedProjectFixt
 
     // One op on one element must not rewrite the rest of the project; an open tool reloads every file
     // that changes on disk (#8445).
-    [Fact]
-    public void Edit_OneOperationOnOneElement_LeavesEveryOtherFileUntouched()
+    [Theory]
+    [InlineData(".gumx", "Edited.gucx")]
+    [InlineData(".gumj", "Edited.gucj")]
+    public void Edit_OneOperationOnOneElement_LeavesEveryOtherFileUntouched(string extension, string editedFileName)
     {
-        string projectPath = CreateEmptyProject();
+        string projectPath = CreateEmptyProject(extension);
         CliTestHelper.Run("edit", projectPath, WriteOperations("""
             { "version": 1, "operations": [
               { "op": "addComponent", "name": "Edited" },
@@ -123,7 +125,10 @@ public class EditCommandTests : BaseTestClass, IClassFixture<PreparedProjectFixt
         {
             File.SetLastWriteTimeUtc(file, oldTime);
         }
-        string editedFile = Path.Combine(Path.GetDirectoryName(projectPath)!, "Components", "Edited.gucx");
+        string directory = Path.GetDirectoryName(projectPath)!;
+        Dictionary<string, byte[]> before = ProjectFiles.Read(directory);
+        string[] variablesBefore = DescribeEditedVariables(projectPath);
+        string editedFile = Path.Combine(directory, "Components", editedFileName);
 
         CliTestHelper result = CliTestHelper.Run("edit", projectPath, WriteOperations("""
             { "version": 1, "operations": [
@@ -135,7 +140,16 @@ public class EditCommandTests : BaseTestClass, IClassFixture<PreparedProjectFixt
         File.GetLastWriteTimeUtc(editedFile).ShouldNotBe(oldTime);
         files.Where(file => file != editedFile && File.GetLastWriteTimeUtc(file) != oldTime)
             .ShouldBeEmpty();
+        ProjectFiles.ChangedSince(directory, before).ShouldBe(new[] { "Components/" + editedFileName });
+        string[] variablesAfter = DescribeEditedVariables(projectPath);
+        variablesAfter.Except(variablesBefore).ShouldBe(new[] { "Width float 123 True" });
+        variablesBefore.Except(variablesAfter).ShouldAllBe(item => item.StartsWith("Width "));
     }
+
+    // Read without the load's back-fill, so these are the variables the file itself holds.
+    private static string[] DescribeEditedVariables(string projectPath) =>
+        GumProjectSave.Load(projectPath, out _)!.Components.Single(item => item.Name == "Edited").DefaultState.Variables
+            .Select(item => $"{item.Name} {item.Type} {item.Value} {item.SetsValue}").ToArray();
 
     [Fact]
     public void Edit_SetVariable_Blend_IsSavedAsTheBlendVariableType()
@@ -281,8 +295,7 @@ public class EditCommandTests : BaseTestClass, IClassFixture<PreparedProjectFixt
     // Row1.Icon.Item.* are values two instances down, Pic.Slice* values a tool plugin stores that no type declares.
     private string CreateProjectWithNestedAndUndeclaredValues(string extension = ".gumx")
     {
-        string projectPath = Path.Combine(TempDirectory, "MyProject", "MyProject" + extension);
-        CliTestHelper.Run("new", projectPath, "--template", "empty").ExitCode.ShouldBe(0);
+        string projectPath = CreateEmptyProject(extension);
         CliTestHelper.Run("edit", projectPath, WriteOperations("""
             { "version": 1, "operations": [
               { "op": "addComponent", "name": "Icon" },
@@ -1029,10 +1042,12 @@ public class EditCommandTests : BaseTestClass, IClassFixture<PreparedProjectFixt
         variable.Element("Value")!.Value.ShouldBe("Big");
     }
 
-    [Fact]
-    public void Edit_VariableTheTypeDoesNotDefine_FailsAndWritesNothing()
+    [Theory]
+    [InlineData(".gumx")]
+    [InlineData(".gumj")]
+    public void Edit_VariableTheTypeDoesNotDefine_FailsAndWritesNothing(string extension)
     {
-        string projectPath = CreateEmptyProject();
+        string projectPath = CreateEmptyProject(extension);
         Dictionary<string, string> before = ReadProjectFiles(projectPath);
         string operations = WriteOperations("""
             { "version": 1, "operations": [
@@ -1171,9 +1186,12 @@ public class EditCommandTests : BaseTestClass, IClassFixture<PreparedProjectFixt
     [InlineData("""{ "op": "setProjectProperty", "name": "DefaultCanvasWidth", "value": "wide" }""", "wide")]
     [InlineData("""{ "op": "setProjectProperty", "name": "DefaultCanvasWidth", "value": 12.5 }""", "12.5")]
     [InlineData("""{ "op": "setProjectProperty", "name": "TextureFilter", "value": "Blurry" }""", "Blurry")]
-    public void Edit_OperationThatCannotApply_ExitsWith1AndNamesTheProblem(string operation, string expectedInMessage)
+    // The rules do not depend on the file format, so the JSON project repeats one element and one project operation.
+    [InlineData("""{ "op": "setVariable", "element": "Hud", "name": "Width", "value": "wide" }""", "wide", ".gumj")]
+    [InlineData("""{ "op": "setProjectProperty", "name": "TextureFilter", "value": "Blurry" }""", "Blurry", ".gumj")]
+    public void Edit_OperationThatCannotApply_ExitsWith1AndNamesTheProblem(string operation, string expectedInMessage, string extension = ".gumx")
     {
-        string projectPath = CreateEmptyProject();
+        string projectPath = CreateEmptyProject(extension);
         string setup = WriteOperations("""
             { "version": 1, "operations": [
               { "op": "addComponent", "name": "Hud" },
