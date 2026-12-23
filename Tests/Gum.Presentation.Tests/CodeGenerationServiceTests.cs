@@ -111,9 +111,7 @@ public class CodeGenerationServiceTests : BaseTestClass
     public void GenerateCodeForElement_WritesGeneratedAndCustomFilesWithOneLineEnding()
     {
         string root = Path.Combine(Path.GetTempPath(), "GumCodeGenerationServiceTests_" + Guid.NewGuid().ToString("N")) + Path.DirectorySeparatorChar;
-        _retryService
-            .Setup(x => x.TryMultipleTimes(It.IsAny<Action>(), It.IsAny<int>()))
-            .Callback<Action, int>((action, _) => action());
+        RunRetriedActions();
         ComponentSave component = CreateComponent();
         CodeOutputProjectSettings settings = new() { CodeProjectRoot = root, OutputLibrary = OutputLibrary.MonoGame };
         try
@@ -136,6 +134,119 @@ public class CodeGenerationServiceTests : BaseTestClass
                 Directory.Delete(root, recursive: true);
             }
         }
+    }
+
+    [Fact]
+    public void GenerateCodeForElement_WithCustomCodeFolder_WritesTheStubThereOnce_AndKeepsTheUsersText()
+    {
+        using GeneratedCodeFolders folders = CreateGeneratedCodeFolders();
+        ComponentSave card = AddComponent("Controls/Card");
+
+        _codeGenerationService.GenerateCodeForElement(card, new CodeOutputElementSettings(), folders.Settings, showPopups: false).ShouldBeTrue();
+
+        folders.Files().ShouldBe(new[] { "Gum/Custom/Components/Controls/Card.cs", "Gum/Gen/Components/Controls/Card.Generated.cs" });
+        folders.Read("Gum/Custom/Components/Controls/Card.cs").ShouldContain("partial void CustomInitialize()");
+
+        folders.Write("Gum/Custom/Components/Controls/Card.cs", "// mine");
+        card.Instances.Add(new InstanceSave { Name = "AddedLater", BaseType = "Container", ParentContainer = card });
+        _codeGenerationService.GenerateCodeForElement(card, new CodeOutputElementSettings(), folders.Settings, showPopups: false).ShouldBeTrue();
+
+        folders.Read("Gum/Gen/Components/Controls/Card.Generated.cs").ShouldContain("AddedLater");
+        folders.Read("Gum/Custom/Components/Controls/Card.cs").ShouldBe("// mine");
+        folders.Files().Length.ShouldBe(2);
+    }
+
+    [Fact]
+    public void GenerateCodeForElement_NoPopups_GeneratesReferencedElementsWithoutCode_AndNothingElse()
+    {
+        using GeneratedCodeFolders folders = CreateGeneratedCodeFolders();
+        AddComponent("Controls/Card");
+        AddComponent("Unused");
+        ScreenSave title = new() { Name = "Title" };
+        title.States.Add(new StateSave { Name = "Default", ParentContainer = title });
+        title.Instances.Add(new InstanceSave { Name = "Card1", BaseType = "Controls/Card", ParentContainer = title });
+        ObjectFinder.Self.GumProjectSave!.Screens.Add(title);
+        string[] expected =
+        {
+            "Gum/Custom/Components/Controls/Card.cs", "Gum/Custom/Screens/Title.cs",
+            "Gum/Gen/Components/Controls/Card.Generated.cs", "Gum/Gen/Screens/Title.Generated.cs",
+        };
+
+        _codeGenerationService.GenerateCodeForElement(title, new CodeOutputElementSettings(), folders.Settings, showPopups: false).ShouldBeTrue();
+
+        folders.Files().ShouldBe(expected);
+
+        // A referenced element that has its generated file is left alone.
+        folders.Write("Gum/Gen/Components/Controls/Card.Generated.cs", "// already there");
+        folders.Write("Gum/Custom/Components/Controls/Card.cs", "// mine");
+        _codeGenerationService.GenerateCodeForElement(title, new CodeOutputElementSettings(), folders.Settings, showPopups: false);
+
+        folders.Read("Gum/Gen/Components/Controls/Card.Generated.cs").ShouldBe("// already there");
+
+        // One that lost it gets it back, without touching its custom file.
+        folders.Delete("Gum/Gen/Components/Controls/Card.Generated.cs");
+        _codeGenerationService.GenerateCodeForElement(title, new CodeOutputElementSettings(), folders.Settings, showPopups: false);
+
+        folders.Files().ShouldBe(expected);
+        folders.Read("Gum/Gen/Components/Controls/Card.Generated.cs").ShouldContain("partial class Card");
+        folders.Read("Gum/Custom/Components/Controls/Card.cs").ShouldBe("// mine");
+    }
+
+    private static ComponentSave AddComponent(string name)
+    {
+        ComponentSave component = new() { Name = name, BaseType = "Container" };
+        component.States.Add(new StateSave { Name = "Default", ParentContainer = component });
+        ObjectFinder.Self.GumProjectSave!.Components.Add(component);
+        return component;
+    }
+
+    private GeneratedCodeFolders CreateGeneratedCodeFolders()
+    {
+        RunRetriedActions();
+        StandardElementSave container = new() { Name = "Container" };
+        container.States.Add(new StateSave { Name = "Default", ParentContainer = container });
+        GumProjectSave project = new();
+        project.StandardElements.Add(container);
+        ObjectFinder.Self.GumProjectSave = project;
+        return new GeneratedCodeFolders();
+    }
+
+    private void RunRetriedActions() => _retryService
+        .Setup(x => x.TryMultipleTimes(It.IsAny<Action>(), It.IsAny<int>()))
+        .Callback<Action, int>((action, _) => action());
+
+    // A temp Code Project Root with separate generated and custom folders, stored with the backslashes Windows saves.
+    private sealed class GeneratedCodeFolders : IDisposable
+    {
+        private readonly string _root = Path.Combine(Path.GetTempPath(), "GumCodeGenerationServiceTests_" + Guid.NewGuid().ToString("N"));
+
+        public GeneratedCodeFolders()
+        {
+            Directory.CreateDirectory(_root);
+            Settings = new CodeOutputProjectSettings
+            {
+                CodeProjectRoot = _root + Path.DirectorySeparatorChar,
+                GeneratedCodeFolder = @"Gum\Gen\",
+                CustomCodeFolder = @"Gum\Custom\",
+                OutputLibrary = OutputLibrary.GumForms,
+                ObjectInstantiationType = ObjectInstantiationType.FindByName,
+            };
+            // What loading the settings from their .codsj does.
+            Settings.NormalizePathSeparators();
+        }
+
+        public CodeOutputProjectSettings Settings { get; }
+
+        public string[] Files() => Directory.GetFiles(_root, "*", SearchOption.AllDirectories)
+            .Select(path => Path.GetRelativePath(_root, path).Replace('\\', '/')).OrderBy(path => path, StringComparer.Ordinal).ToArray();
+
+        public string Read(string relativePath) => File.ReadAllText(Path.Combine(_root, relativePath));
+
+        public void Write(string relativePath, string text) => File.WriteAllText(Path.Combine(_root, relativePath), text);
+
+        public void Delete(string relativePath) => File.Delete(Path.Combine(_root, relativePath));
+
+        public void Dispose() => Directory.Delete(_root, recursive: true);
     }
 
     [Fact]

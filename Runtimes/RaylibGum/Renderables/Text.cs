@@ -1462,14 +1462,10 @@ public class Text : IVisible, IRenderableIpso,
     public IReadOnlyList<float> GetLineTopOffsets()
     {
         var offsets = new float[WrappedText.Count];
-        float runningY = 0;
-        int startOfLineIndex = 0;
-        for (int i = 0; i < WrappedText.Count; i++)
+        Func<int, float> getLineTop = ((IFormsText)this).GetDrawnLineTopReader();
+        for (int i = 0; i < offsets.Length; i++)
         {
-            offsets[i] = runningY;
-            var line = WrappedText[i];
-            runningY += GetLineAdvance(i, startOfLineIndex, line);
-            startOfLineIndex += line.Length;
+            offsets[i] = getLineTop(i);
         }
         return offsets;
     }
@@ -1487,7 +1483,22 @@ public class Text : IVisible, IRenderableIpso,
     float IWrappedText.PlainLineAdvance => GetLineAdvance(0);
 
     /// <inheritdoc cref="IFormsText.GetDrawnLineTop"/>
-    public float GetDrawnLineTop(int lineIndex) => lineIndex * GetLineAdvance(0);
+    /// <remarks>
+    /// With size runs each line steps by its own <see cref="GetLineAdvance(int, int, string)"/>, as <see cref="Render"/>
+    /// does; without them every line steps by the plain line height.
+    /// </remarks>
+    public float GetDrawnLineTop(int lineIndex) => UniformDrawnLineHeight is float lineHeight
+        ? lineIndex * lineHeight
+        : StyledTextMeasurement.GetDrawnLineTop(this, WrappedText, lineIndex, GetLineAdvance(0));
+
+    // The height of every drawn line, or null when a size run can make a line taller.
+    private float? UniformDrawnLineHeight => IsSizeRun(InlineVariables) ? null : GetLineAdvance(0);
+
+    Func<int, float> IFormsText.GetDrawnLineTopReader() =>
+        StyledTextMeasurement.GetDrawnLineTopReader(this, WrappedText, UniformDrawnLineHeight);
+
+    float IStyledLineMeasurer.GetDrawnLineHeight(int lineIndex, int startOfLineIndex, string line) =>
+        GetLineAdvance(lineIndex, startOfLineIndex, line);
 
     /// <inheritdoc cref="IFormsText.DrawnGlyphRowHeight"/>
     public float DrawnGlyphRowHeight => PlacedLineHeight * MeasurementFontScale;

@@ -1,3 +1,6 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.ProjectServices;
@@ -29,6 +32,103 @@ public class ResaveCommandTests : BaseTestClass
         }
     }
 
+    // A Forms project whose screen holds what the template lacks, converted to JSON.
+    private string CreateJsonFormsProject()
+    {
+        string gumxPath = Path.Combine(TempDirectory, "MyProject", "MyProject.gumx");
+        CliTestHelper.Run("new", gumxPath).ExitCode.ShouldBe(0);
+        string projectPath = ProjectFiles.ConvertToJsonOnly(gumxPath);
+        string operations = Path.Combine(TempDirectory, "ops.json");
+        File.WriteAllText(operations, """
+            { "version": 1, "operations": [
+              { "op": "addComponent", "name": "Leaf" },
+              { "op": "addInstance", "element": "Leaf", "name": "Label", "type": "Text" },
+              { "op": "setVariable", "element": "Leaf", "name": "Label.Text", "value": "Say \"hi\" & <go>" },
+              { "op": "setVariable", "element": "Leaf", "name": "Label.X", "value": 4 },
+              { "op": "addComponent", "name": "Panel" },
+              { "op": "addInstance", "element": "Panel", "name": "Inner", "type": "Leaf" },
+              { "op": "addScreen", "name": "Main" },
+              { "op": "addCategory", "element": "Main", "name": "Mode" },
+              { "op": "addInstance", "element": "Main", "name": "Slider1", "type": "Controls/Slider" },
+              { "op": "addInstance", "element": "Main", "name": "Panel1", "type": "Panel" },
+              { "op": "addInstance", "element": "Main", "name": "Icon", "type": "Sprite" }
+            ] }
+            """);
+        CliTestHelper edit = CliTestHelper.Run("edit", projectPath, operations);
+        edit.ExitCode.ShouldBe(0, edit.StandardOutput + edit.StandardError);
+        File.Delete(operations);
+
+        GumProjectSave project = new ProjectLoader().Load(projectPath).Project!;
+        ScreenSave main = project.Screens.Single(item => item.Name == "Main");
+        main.GetInstance("Panel1")!.IsSlot = true;
+        main.GetInstance("Icon")!.Locked = true;
+        main.DefaultState!.SetValue("Slider1.ThumbInstance.X", 5f, "float");
+        main.DefaultState!.SetValue("Panel1.Inner.Label.Text", "Hi", "string");
+        main.DefaultState!.SetValue("Icon.MyPluginId", 7, "int");
+        main.DefaultState!.SetValue("Icon.SourceFile", "../Content/a.png", "string");
+        project.Save(projectPath, saveElements: true);
+        return projectPath;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Resave_JsonFormsProject_SecondSaveShouldMatchTheFirst(bool raw)
+    {
+        string projectPath = CreateJsonFormsProject();
+        string[] arguments = raw ? new[] { "resave", projectPath, "--raw" } : new[] { "resave", projectPath };
+        CliTestHelper.Run(arguments).ExitCode.ShouldBe(0);
+        Dictionary<string, byte[]> afterFirstSave = ReadAllFiles();
+
+        CliTestHelper result = CliTestHelper.Run(arguments);
+
+        result.ExitCode.ShouldBe(0, result.StandardError);
+        ProjectFiles.ChangedSince(TempDirectory, afterFirstSave).ShouldBeEmpty();
+        ScreenSave main = GumProjectSave.Load(projectPath, out _)!.Screens.Single(item => item.Name == "Main");
+        main.Categories.Single().Name.ShouldBe("Mode");
+        main.Categories.Single().States.ShouldBeEmpty();
+        main.Instances.Where(item => item.IsSlot).Select(item => item.Name).ShouldBe(new[] { "Panel1" });
+        main.Instances.Where(item => item.Locked).Select(item => item.Name).ShouldBe(new[] { "Icon" });
+        main.DefaultState!.Variables.Where(item => item.Name.Contains('.')).Select(item => $"{item.Name} {item.Type} {item.Value}")
+            .ShouldBe(new[]
+            {
+                "Icon.MyPluginId int 7",
+                "Icon.SourceFile string ../Content/a.png",
+                "Panel1.Inner.Label.Text string Hi",
+                "Slider1.ThumbInstance.X float 5",
+            }, ignoreOrder: true);
+    }
+
+    [Fact]
+    public void Resave_JsonElementFileWrittenByAnotherTool_ShouldComeBackInGumsForm()
+    {
+        string projectPath = CreateJsonFormsProject();
+        CliTestHelper.Run("resave", projectPath).ExitCode.ShouldBe(0);
+        Dictionary<string, byte[]> afterFirstSave = ReadAllFiles();
+        string componentFile = Path.Combine(TempDirectory, "MyProject", "Components", "Leaf.gucj");
+        JsonNode component = JsonNode.Parse(File.ReadAllText(componentFile))!;
+        JsonArray variables = component["States"]![0]!["Variables"]!.AsArray();
+        variables.Count.ShouldBeGreaterThan(1);
+        JsonNode first = variables[0]!;
+        variables.RemoveAt(0);
+        variables.Add(first);
+        // Quotes and angle brackets unescaped where Gum escapes them, a wider indent and LF line ends.
+        string foreign = component.ToJsonString(new JsonSerializerOptions
+        {
+            WriteIndented = true,
+            IndentSize = 4,
+            NewLine = "\n",
+            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        });
+        foreign.ShouldContain("& <go>");
+        File.WriteAllText(componentFile, foreign);
+
+        CliTestHelper result = CliTestHelper.Run("resave", projectPath);
+
+        result.ExitCode.ShouldBe(0, result.StandardError);
+        ProjectFiles.ChangedSince(TempDirectory, afterFirstSave).ShouldBeEmpty();
+    }
+
     [Fact]
     public void Resave_ShouldRewriteElementFiles()
     {
@@ -44,15 +144,17 @@ public class ResaveCommandTests : BaseTestClass
         File.ReadAllText(standardFile).ShouldBe(savedContent);
     }
 
-    [Fact]
-    public void Resave_ShouldRewriteBehaviorFiles()
+    [Theory]
+    [InlineData(".gumx", "<!-- not part of the saved format -->")]
+    [InlineData(".gumj", " \n\n")]
+    public void Resave_ShouldRewriteBehaviorFiles(string extension, string addition)
     {
-        string filePath = Path.Combine(TempDirectory, "MyProject", "MyProject.gumx");
+        string filePath = Path.Combine(TempDirectory, "MyProject", "MyProject" + extension);
         CliTestHelper.Run("new", filePath);
-        string behaviorFile = Directory.GetFiles(Path.Combine(TempDirectory, "MyProject", "Behaviors"), "*.behx").First();
+        string behaviorFile = Directory.GetFiles(Path.Combine(TempDirectory, "MyProject", "Behaviors"), "*.beh?").First();
         CliTestHelper.Run("resave", filePath).ExitCode.ShouldBe(0);
         string savedContent = File.ReadAllText(behaviorFile);
-        File.WriteAllText(behaviorFile, savedContent + "<!-- not part of the saved format -->");
+        File.WriteAllText(behaviorFile, savedContent + addition);
 
         CliTestHelper result = CliTestHelper.Run("resave", filePath);
 
@@ -160,9 +262,5 @@ public class ResaveCommandTests : BaseTestClass
         state.Variables.Where(item => item.Name.StartsWith("Item2."))
             .Select(item => $"{item.Name} {item.Type} {item.Value} {item.SetsValue}").ToArray();
 
-    private Dictionary<string, byte[]> ReadAllFiles()
-    {
-        return Directory.GetFiles(TempDirectory, "*", SearchOption.AllDirectories)
-            .ToDictionary(path => path, File.ReadAllBytes);
-    }
+    private Dictionary<string, byte[]> ReadAllFiles() => ProjectFiles.Read(TempDirectory);
 }
