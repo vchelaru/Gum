@@ -39,6 +39,8 @@ public interface IVariableReferenceLogic
     /// undo, the undo snapshot of a redo). A fed variable the action itself did not change keeps the value it
     /// held before the restore, because a removed or null source never resets a value; one the action did
     /// change takes the restored value. Null counts as no change.</param>
+    /// <param name="derivesBehaviorValues">False for an element that only followed its base in the step: the restore already
+    /// brought back its behavior values, and the ones it does not store stay inherited.</param>
     /// <returns>The values that changed in other elements.</returns>
     StoredValueChange[] ReapplyReferences(ElementSave element, ElementSave before, ElementSave? otherSide, bool derivesBehaviorValues = true);
 
