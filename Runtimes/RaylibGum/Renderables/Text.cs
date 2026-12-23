@@ -765,7 +765,9 @@ public class Text : IVisible, IRenderableIpso,
     public bool IsTruncatingWithEllipsisOnLastLine
     {
         get => _isTruncatingWithEllipsisOnLastLine;
-        set => SetWrapInput(ref _isTruncatingWithEllipsisOnLastLine, value);
+        // An ellipsis replaces lines that a cap cuts, so without a cap the wrap never reads this.
+        set => SetWrapInput(ref _isTruncatingWithEllipsisOnLastLine, value,
+            affectsLines: IsTruncatingLines || MaxNumberOfLines != null, affectsSize: false);
     }
 
     bool _isHeightDependentOnLines;
@@ -773,7 +775,8 @@ public class Text : IVisible, IRenderableIpso,
     public bool IsHeightDependentOnLines
     {
         get => _isHeightDependentOnLines;
-        set => SetWrapInput(ref _isHeightDependentOnLines, value);
+        // Layout sets this on every new text, so it must not cost a wrap that would not read it.
+        set => SetWrapInput(ref _isHeightDependentOnLines, value, affectsLines: IsTruncatingLines, affectsSize: false);
     }
 
     float? _wrapWidthOverride;
@@ -1131,7 +1134,7 @@ public class Text : IVisible, IRenderableIpso,
     public float LineHeightMultiplier
     {
         get => _lineHeightMultiplier;
-        set => SetWrapInput(ref _lineHeightMultiplier, value);
+        set => SetWrapInput(ref _lineHeightMultiplier, value, affectsLines: IsTruncatingLines);
     }
 
     float _letterSpacing;
@@ -1203,6 +1206,9 @@ public class Text : IVisible, IRenderableIpso,
         Visible = true;
     }
 
+    // Calls to UpdateWrappedText. Tests read it to count wrap passes, as on MonoGame's Text.
+    internal static int UpdateWrappedTextCount;
+
     /// <summary>
     /// Re-runs the shared wrap loop (<see cref="IWrappedTextExtensions.RebuildLines"/>) to rebuild
     /// <see cref="WrappedText"/>. Public so the BBCode dispatch (CustomSetPropertyOnRenderable) can wrap
@@ -1212,6 +1218,7 @@ public class Text : IVisible, IRenderableIpso,
     {
         OnGlyphGrowthCheck?.Invoke();
 
+        UpdateWrappedTextCount++;
         this.RebuildLines(mWrappedText, mPreviousWrappedText);
     }
 
@@ -1223,14 +1230,26 @@ public class Text : IVisible, IRenderableIpso,
 
     // The setter of every property the wrap or the measured size reads. A plain auto-property there leaves the lines
     // and size of the old value in place.
-    private void SetWrapInput<T>(ref T field, T value)
+    private void SetWrapInput<T>(ref T field, T value, bool affectsLines = true, bool affectsSize = true)
     {
-        if (!EqualityComparer<T>.Default.Equals(field, value))
+        if (EqualityComparer<T>.Default.Equals(field, value))
         {
-            field = value;
+            return;
+        }
+
+        field = value;
+        if (affectsLines)
+        {
             WrapAndMeasure();
         }
+        else if (affectsSize)
+        {
+            UpdatePreRenderDimensions();
+        }
     }
+
+    // The wrap reads the height, and what decides how many lines fit in it, only in this mode.
+    private bool IsTruncatingLines => TextOverflowVerticalMode == TextOverflowVerticalMode.TruncateLine;
 
     /// <summary>
     /// Returns the size of the string, ignoring font scale, but considering the bitmap font.

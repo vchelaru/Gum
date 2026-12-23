@@ -619,11 +619,11 @@ public class DialogBox : FrameworkElement, IInputReceiver
 
                 allLines = new List<string>();
                 this.TextComponent.TextOverflowVerticalMode = TextOverflowVerticalMode.SpillOver;
-                CoreTextObject.RawText = withRemovedTags;
+                // Through the component, which also clears the runs of the text shown before: they would change the wrap.
+                this.TextComponent.SetProperty("TextNoTranslate", withRemovedTags);
                 CoreTextObject.UpdateLines(allLines);
                 this.TextComponent.TextOverflowVerticalMode = oldVerticalMode;
 
-                this.TextComponent.SetProperty("TextNoTranslate", withRemovedTags);
                 plainLinesPerPage = CoreTextObject.WrappedText.Count;
             }
             else

@@ -1,3 +1,4 @@
+using Gum.GueDeriving;
 using Gum.Renderables;
 using RenderingLibrary.Graphics;
 using Shouldly;
@@ -34,11 +35,52 @@ public class TextWrapInputSetterTests : BaseTestClass
 
         Describe(text).ShouldBe(Describe(expected));
         Describe(text).ShouldNotBe(before, "the case must change the lines or the size");
-        wrapCount.ShouldBe(1);
+        int wrapCountAfterChange = wrapCount;
+        wrapCountAfterChange.ShouldBeLessThanOrEqualTo(1);
 
         Change(text, property);
 
-        wrapCount.ShouldBe(1, "the value did not change");
+        wrapCount.ShouldBe(wrapCountAfterChange, "the value did not change");
+    }
+
+    [Theory]
+    [InlineData(nameof(Text.IsHeightDependentOnLines))]
+    [InlineData(nameof(Text.IsTruncatingWithEllipsisOnLastLine))]
+    [InlineData(nameof(Text.LineHeightMultiplier))]
+    public void Setter_SpillOverDoesNotReadTheValue_DoesNotWrap(string property)
+    {
+        Text text = Make(TextOverflowVerticalMode.SpillOver);
+        text.RawText = "one two three four five six seven eight nine ten eleven twelve";
+        int wrapCount = Text.UpdateWrappedTextCount;
+
+        Change(text, property);
+
+        Text.UpdateWrappedTextCount.ShouldBe(wrapCount);
+    }
+
+    // With no height cap, a line cap alone also cuts lines, so the ellipsis has to show.
+    [Fact]
+    public void IsTruncatingWithEllipsisOnLastLine_SpillOverWithMaxNumberOfLines_ShowsTheEllipsis()
+    {
+        Text text = Make(TextOverflowVerticalMode.SpillOver);
+        text.MaxNumberOfLines = 2;
+        text.RawText = "a\nb\nc";
+
+        text.IsTruncatingWithEllipsisOnLastLine = true;
+
+        text.WrappedText.ShouldBe(new[] { "a\n", "b..." });
+    }
+
+    [Fact]
+    public void NewTextRuntime_WrapsNoMoreThanItsConstructionNeeds()
+    {
+        // The first text also resolves the default font.
+        _ = new TextRuntime();
+        int wrapCount = Text.UpdateWrappedTextCount;
+
+        _ = new TextRuntime();
+
+        (Text.UpdateWrappedTextCount - wrapCount).ShouldBeLessThanOrEqualTo(7);
     }
 
     // Four lines tall, and narrow enough that the text wraps to more than that.
