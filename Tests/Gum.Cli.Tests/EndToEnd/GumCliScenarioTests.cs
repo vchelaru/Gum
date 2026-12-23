@@ -200,6 +200,8 @@ public class GumCliScenarioTests : IDisposable
     {
         string project = NewProject("Game", "empty");
         string fontCache = Path.Combine(_folder, "Game", "FontCache");
+        // The template ships this font already baked.
+        Directory.Delete(fontCache, recursive: true);
 
         GumCliProcess result = Cli("fonts", project);
         GumCliProcess again = Cli("fonts", project);
@@ -210,6 +212,58 @@ public class GumCliScenarioTests : IDisposable
         Directory.GetFiles(fontCache, "*.png").ShouldNotBeEmpty();
         again.ExitCode.ShouldBe(0, again.Transcript);
         Directory.GetFiles(fontCache, "*.fnt").ShouldHaveSingleItem("a second run finds nothing missing");
+    }
+
+    // KernSmith writes size=12 and bmfont size=-12, so the sign shows which one baked the font.
+    [SkippableFact]
+    public void Fonts_BmFontProject_BakesTheTtfTheTextsNameAndTheExtraSizes()
+    {
+        Skip.IfNot(OperatingSystem.IsWindows(), "bmfont.exe only runs on Windows");
+        string project = NewProject("Game", "empty");
+        string gameFolder = Path.Combine(_folder, "Game");
+        string fontCache = Path.Combine(gameFolder, "FontCache");
+        const string font = "Fonts/LiberationSans-Regular.ttf";
+        File.Exists(Path.Combine(gameFolder, font)).ShouldBeTrue("the template ships the font its Text standard names");
+        // The template ships its font already baked.
+        Directory.Delete(fontCache, recursive: true);
+        string operations = Path.Combine(_folder, "ops.json");
+        File.WriteAllText(operations,
+            """{ "version": 1, "operations": [ { "op": "setProjectProperty", "name": "FontGenerator", "value": "BmFont" } ] }""");
+        GumCliProcess edited = Cli("edit", project, operations);
+        edited.ExitCode.ShouldBe(0, edited.Transcript);
+        string text = Path.Combine(gameFolder, "Standards", "Text.gutx");
+        string standard = File.ReadAllText(text);
+        standard.ShouldContain(font);
+        File.WriteAllText(text, Regex.Replace(standard,
+            """(Name="FontSize"[^>]*>\s*<Value xsi:type="xsd:int">)18(</Value>)""", "${1}12${2}"));
+
+        GumCliProcess result = Cli("fonts", project);
+        result.ExitCode.ShouldBe(0, result.Transcript);
+        BakedSizes().ShouldBe(new[] { 12 }, result.Transcript);
+
+        GumCliProcess extra = Cli("fonts", project, "--font", font, "--size", "24", "30");
+        extra.ExitCode.ShouldBe(0, extra.Transcript);
+        BakedSizes().ShouldBe(new[] { 12, 24, 30 }, extra.Transcript);
+
+        Dictionary<string, byte[]> asBaked = Snapshot(fontCache);
+        GumCliProcess again = Cli("fonts", project);
+        again.ExitCode.ShouldBe(0, again.Transcript);
+        ShouldMatch(Snapshot(fontCache), asBaked, "a third run finds nothing missing");
+
+        // Reads the size inside each .fnt and checks its file name and page against it.
+        int[] BakedSizes()
+        {
+            List<int> sizes = new();
+            foreach (string fnt in Directory.GetFiles(fontCache, "*.fnt"))
+            {
+                int size = int.Parse(Regex.Match(File.ReadAllText(fnt), @"\bsize=-(\d+)").Groups[1].Value);
+                Path.GetFileName(fnt).ShouldStartWith($"Font{size}LiberationSans-Regular_ttf_");
+                File.Exists(Path.ChangeExtension(fnt, null) + "_0.png").ShouldBeTrue(fnt);
+                sizes.Add(size);
+            }
+            sizes.Sort();
+            return sizes.ToArray();
+        }
     }
 
     [Fact]

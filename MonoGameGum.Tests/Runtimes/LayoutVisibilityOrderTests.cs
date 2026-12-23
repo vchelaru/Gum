@@ -1276,6 +1276,83 @@ public partial class LayoutVisibilityOrderTests : BaseTestClass
     }
 
     [Fact]
+    public void HiddenScreenBuiltSuspended_DirtyStateDroppedAndLaidOutOnceWithUpdatesWhenInvisible_ShouldMatchALiveBuild()
+    {
+        const int hiddenRowIndex = 2;
+        ContainerRuntime Build(bool suspendedAndHidden)
+        {
+            ContainerRuntime root = new();
+            SetAbsolute(root, 500, 400);
+            GraphicalUiElement.IsAllLayoutSuspended = suspendedAndHidden;
+            ContainerRuntime screen = new();
+            screen.Dock(Dock.Fill);
+            ContainerRuntime window = new();
+            window.ChildrenLayout = ChildrenLayout.TopToBottomStack;
+            window.StackSpacing = 2;
+            window.Dock(Dock.SizeToChildren);
+            screen.AddChild(window);
+            for (int i = 0; i < 4; i++)
+            {
+                ContainerRuntime row = new();
+                row.ChildrenLayout = ChildrenLayout.LeftToRightStack;
+                row.StackSpacing = 3;
+                row.Dock(Dock.SizeToChildren);
+                row.Visible = i != hiddenRowIndex;
+                window.AddChild(row);
+                row.AddChild(CreateRow(20, 10 + i));
+                row.AddChild(CreateRow(21, 10));
+                row.AddChild(CreateRow(22, 10));
+            }
+            if (!suspendedAndHidden)
+            {
+                root.AddChild(screen);
+                return root;
+            }
+
+            screen.Visible = false;
+            root.AddChild(screen);
+            GraphicalUiElement.IsAllLayoutSuspended = false;
+            GraphicalUiElement.AreUpdatesAppliedWhenInvisible = true;
+            try
+            {
+                screen.UpdateFontRecursive();
+                screen.ClearDirtyLayoutState();
+                foreach (GraphicalUiElement descendant in screen.Descendants().OfType<GraphicalUiElement>())
+                {
+                    descendant.ClearDirtyLayoutState();
+                }
+                screen.UpdateLayout();
+            }
+            finally
+            {
+                GraphicalUiElement.AreUpdatesAppliedWhenInvisible = false;
+            }
+            return root;
+        }
+
+        static GraphicalUiElement HiddenRow(ContainerRuntime root) => root.Children[0].Children[0].Children[hiddenRowIndex];
+        static List<(float, float, float, float)> VisibleRectangles(ContainerRuntime root) =>
+            root.Descendants().OfType<GraphicalUiElement>().Where(element => element.AbsoluteVisible)
+                .Select(element => (element.AbsoluteLeft, element.AbsoluteTop, element.AbsoluteWidth, element.AbsoluteHeight)).ToList();
+
+        ContainerRuntime live = Build(suspendedAndHidden: false);
+        ContainerRuntime prepared = Build(suspendedAndHidden: true);
+
+        HiddenRow(prepared).Children.Select(cell => cell.AbsoluteLeft).ShouldBe(new float[] { 0, 23, 47 });
+        prepared.Children[0].Visible = true;
+        VisibleRectangles(prepared).Count.ShouldBe(14);
+        VisibleRectangles(prepared).ShouldBe(VisibleRectangles(live));
+
+        foreach (ContainerRuntime root in new[] { live, prepared })
+        {
+            HiddenRow(root).Visible = true;
+            HiddenRow(root).Children[0].Width = 40;
+        }
+        VisibleRectangles(prepared).Count.ShouldBe(18);
+        VisibleRectangles(prepared).ShouldBe(VisibleRectangles(live));
+    }
+
+    [Fact]
     public void ChildAddedToAHiddenElement_ShouldMoveTheSiblingsOfItsParentWhenShown()
     {
         // The row is hidden, which leaves the parent narrower; a child added while it is hidden leaves a pending

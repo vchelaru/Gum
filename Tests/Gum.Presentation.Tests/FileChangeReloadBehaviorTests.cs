@@ -446,6 +446,34 @@ public class FileChangeReloadBehaviorTests : BaseTestClass
         GetValue(ButtonName, "ButtonCategoryState").ShouldBe("Greyed");
     }
 
+    [Fact]
+    public void ReactToFileChanged_ScreenFileWithAWrongDerivedValue_ShouldReplaceItAndSaveOnce()
+    {
+        Arrange(BuildButton(ButtonName, implementsBehavior: true, isEnabled: true), BuildScreen(ButtonName));
+        ScreenSave edited = BuildScreen(ButtonName);
+        edited.DefaultState!.SetValue("PlayButtonStandard.ButtonCategoryState", "Pushed", "string");
+        edited.Save(ElementFile(ScreenName));
+
+        _reaction.ReactToFileChanged(new FilePath(ElementFile(ScreenName)));
+
+        GetValue(ScreenName, "PlayButtonStandard.ButtonCategoryState").ShouldBe("Disabled");
+        VerifySaved(ScreenName, Times.Once());
+    }
+
+    [Fact]
+    public void ReactToFileChanged_ScreenFileWithADerivedValueButNoFormsProperty_ShouldRemoveItAndSaveOnce()
+    {
+        Arrange(BuildButton(ButtonName, implementsBehavior: true, isEnabled: true), BuildScreen(ButtonName));
+        ScreenSave edited = BuildScreen(ButtonName);
+        edited.DefaultState!.Variables.RemoveAll(item => item.Name == "PlayButtonStandard.IsEnabled");
+        edited.Save(ElementFile(ScreenName));
+
+        _reaction.ReactToFileChanged(new FilePath(ElementFile(ScreenName)));
+
+        GetValue(ScreenName, "PlayButtonStandard.ButtonCategoryState").ShouldBeNull();
+        VerifySaved(ScreenName, Times.Once());
+    }
+
     // The undo tests use the real UndoManager, selecting the element they edit.
     private void ArrangeWithRealUndo(params ElementSave[] elements)
     {

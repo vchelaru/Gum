@@ -2289,6 +2289,30 @@ public class LayoutUnitTests : BaseTestClass
         parent.AbsoluteHeight.ShouldBe(150);
     }
 
+    [Theory]
+    [InlineData(-3f, false, 55f, new float[] { 7, 20, 33, 46 })]
+    [InlineData(-2f, true, 58f, new float[] { 7, 21, 35, 49 })]
+    [InlineData(2.5f, false, 71.5f, new float[] { 7, 25.5f, 44, 62.5f })]
+    [InlineData(2.5f, true, 72f, new float[] { 7, 26, 44, 63 })]
+    public void WidthRelativeToChildren_LeftToRightStack_ShouldCountNegativeAndFractionalSpacing(
+        float spacing, bool snap, float expectedWidth, float[] expectedLefts)
+    {
+        ContainerRuntime root = new() { Width = 200, Height = 100 };
+        root.SnapLayoutToWholePixels = snap;
+        ContainerRuntime stack = new() { X = 7, Width = 0 };
+        stack.WidthUnits = DimensionUnitType.RelativeToChildren;
+        stack.ChildrenLayout = Gum.Managers.ChildrenLayout.LeftToRightStack;
+        stack.StackSpacing = spacing;
+        root.AddChild(stack);
+        for (int i = 0; i < 4; i++)
+        {
+            stack.AddChild(new ContainerRuntime { Width = 16, Height = 16 });
+        }
+
+        stack.AbsoluteWidth.ShouldBe(expectedWidth);
+        stack.Children.Select(child => child.AbsoluteLeft).ShouldBe(expectedLefts);
+    }
+
     [Fact]
     public void WidthRelativeToChildren_LeftToRightStack_ShouldIncludeStackSpacing()
     {
