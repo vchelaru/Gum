@@ -526,25 +526,27 @@ public class ElementUndoStrategy
             ReselectRestoredState(toApplyTo, snapshot);
         }
 
-        // An undo or redo has the same effect on the rest of the app as typing the value: whatever the
-        // snapshot held for a variable a reference row feeds, the row's followers re-read their sources
-        // (#6868). Before the baseline, so the next edit starts from the cascaded values, and with no undo
-        // lock held, so no history entry is added. The other elements follow once the whole step is restored.
-        bool hasChangedValues = _variableReferenceLogic.Value.ReapplyReferences(toApplyTo, beforeRestore,
-            (isUndo ? step.RedoState : step.UndoState)?.Element, derivesBehaviorValues: !step.FollowsBase);
-
         // The base's own events cover an element that only follows it.
         return new RestoredElement(toApplyTo, step.FollowsBase ? null : addedAndRemovedInstances, shouldRefreshStateTreeView,
-            shouldRefreshBehaviorView, hasChangedValues);
+            shouldRefreshBehaviorView, beforeRestore, (isUndo ? step.RedoState : step.UndoState)?.Element, step.FollowsBase);
     }
 
     /// <summary>
-    /// Updates the elements that read a value of <paramref name="restoredElements"/>, all of one step. Called once every
-    /// part of the step is restored.
+    /// Re-reads the reference rows of <paramref name="restoredElements"/>, all of one step, then those of the elements that
+    /// read them. Called once every part of the step is restored: a row can read an instance another part renames, and
+    /// would find nothing under its name before that.
     /// </summary>
-    public void ApplyToReaders(IReadOnlyCollection<RestoredElement> restoredElements)
+    public void ReapplyReferences(IReadOnlyCollection<RestoredElement> restoredElements)
     {
-        List<ElementSave> changed = restoredElements.Where(item => item.HasChangedValues).Select(item => item.Element).ToList();
+        // An undo or redo has the same effect on the rest of the app as typing the value: whatever the
+        // snapshot held for a variable a reference row feeds, the row's followers re-read their sources
+        // (#6868). Before the baseline, so the next edit starts from the cascaded values, and with no undo
+        // lock held, so no history entry is added.
+        List<ElementSave> changed = restoredElements
+            .Where(item => _variableReferenceLogic.Value.ReapplyReferences(item.Element, item.Before, item.OtherSide,
+                derivesBehaviorValues: !item.FollowsBase))
+            .Select(item => item.Element)
+            .ToList();
         if (changed.Count > 0)
         {
             _variableReferenceLogic.Value.ApplyReferencesToElementsReadingRestored(changed,
@@ -560,33 +562,10 @@ public class ElementUndoStrategy
     /// </summary>
     private void ReselectRestoredState(ElementSave element, UndoSnapshot snapshot)
     {
-        if (!TrySelectState(element, snapshot.CategoryName, snapshot.StateName))
+        if (!UndoStateHelper.TrySelectState(_selectedState, element, snapshot.CategoryName, snapshot.StateName))
         {
-            TrySelectState(element, snapshot.CategoryNameAfterEdit, snapshot.StateNameAfterEdit);
+            UndoStateHelper.TrySelectState(_selectedState, element, snapshot.CategoryNameAfterEdit, snapshot.StateNameAfterEdit);
         }
-    }
-
-    private bool TrySelectState(ElementSave element, string? categoryName, string? stateName)
-    {
-        StateSaveCategory? category = string.IsNullOrEmpty(categoryName)
-            ? null
-            : element.Categories.FirstOrDefault(item => item.Name == categoryName);
-        if (category == null && !string.IsNullOrEmpty(categoryName))
-        {
-            return false;
-        }
-
-        if ((category?.States ?? element.States).FirstOrDefault(item => item.Name == stateName) is { } state)
-        {
-            _selectedState.SelectedStateSave = state;
-            return true;
-        }
-        if (category != null && string.IsNullOrEmpty(stateName))
-        {
-            _selectedState.SelectedStateCategorySave = category;
-            return true;
-        }
-        return false;
     }
 
     /// <summary>Refreshes the element's tree nodes and tells plugins which instances the restore added and removed.</summary>
@@ -1027,9 +1006,14 @@ public class ElementUndoStrategy
     /// <summary>The instances a restore added to and removed from an element.</summary>
     public record struct AddedAndRemovedInstances(InstanceSave[] Added, InstanceSave[] Removed);
 
-    /// <summary>An element a step restored, and what the rest of the tool has to refresh for it.</summary>
+    /// <summary>
+    /// An element a step restored, and what the rest of the tool has to refresh for it. <paramref name="Before"/> is a copy
+    /// from before the restore, <paramref name="OtherSide"/> the step's snapshot for the opposite direction, and
+    /// <paramref name="FollowsBase"/> is <see cref="HistoryAction.FollowsBase"/>.
+    /// </summary>
     public record RestoredElement(ElementSave Element, AddedAndRemovedInstances? Instances,
-        bool ShouldRefreshStateTreeView, bool ShouldRefreshBehaviorView, bool HasChangedValues);
+        bool ShouldRefreshStateTreeView, bool ShouldRefreshBehaviorView, ElementSave Before, ElementSave? OtherSide,
+        bool FollowsBase);
 
     AddedAndRemovedInstances AddAndRemoveInstances(List<InstanceSave>? undoList, List<InstanceSave>? listToApplyTo, ElementSave parent)
     {

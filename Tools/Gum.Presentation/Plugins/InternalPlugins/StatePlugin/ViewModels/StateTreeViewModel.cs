@@ -151,6 +151,7 @@ public class StateTreeViewModel : ViewModel
             ReserveColorDotSlot = Categories.Any(category => category.ColorName != null);
 
             RestoreExpandedCategories();
+            SelectRowOf(selectedState);
 
             IsPushingChangesToGum = true;
 
@@ -189,6 +190,39 @@ public class StateTreeViewModel : ViewModel
                 category.IsExpanded = isExpanded;
             }
         }
+    }
+
+    // The tree control drops its selection when a selected row moves, and clears IsSelected with it, so this runs once
+    // every row is in its place.
+    private void SelectRowOf(ISelectedState selectedState)
+    {
+        // An animation preview hides the selected state without changing what is selected.
+        if (selectedState.CustomCurrentStateSave != null)
+        {
+            return;
+        }
+        SelectOnly(selectedState.SelectedStateSave is { } state
+            ? AllRows.OfType<StateViewModel>().FirstOrDefault(item => item.Data == state)
+            : Categories.FirstOrDefault(item => item.Data == selectedState.SelectedStateCategorySave));
+    }
+
+    private IEnumerable<StateTreeViewItem> AllRows =>
+        States.Concat(Categories.SelectMany(category => category.States.Prepend<StateTreeViewItem>(category)));
+
+    // The one place that changes which row is highlighted. It shows a selection already made, so it pushes nothing back.
+    private void SelectOnly(StateTreeViewItem? selected)
+    {
+        bool wasPushing = IsPushingChangesToGum;
+        IsPushingChangesToGum = false;
+        foreach (StateTreeViewItem row in AllRows.Where(row => row != selected && row.IsSelected).ToList())
+        {
+            row.IsSelected = false;
+        }
+        if (selected != null)
+        {
+            selected.IsSelected = true;
+        }
+        IsPushingChangesToGum = wasPushing;
     }
 
     public void RemoveUnnecessaryNodes(IStateContainer stateContainer)
@@ -362,79 +396,31 @@ public class StateTreeViewModel : ViewModel
 
     #region Methods
 
+    /// <summary>
+    /// Highlights only the row of <paramref name="stateSave"/>, expanding its category. With null, the selected
+    /// category's row is highlighted instead.
+    /// </summary>
     public void SetSelectedState(StateSave? stateSave)
     {
-        var foundState = States.FirstOrDefault(item => item.Data == stateSave);
-        if (foundState == null)
+        if (stateSave == null)
         {
-            foreach (var category in Categories)
-            {
-                foundState = category.States.FirstOrDefault(item => item.Data == stateSave);
-                if (foundState != null)
-                {
-                    category.IsExpanded = true;
-                    break;
-                }
-            }
+            // A category row being clicked is highlighted already, before it is the selected category.
+            SelectOnly(Categories.FirstOrDefault(item => item.IsSelected && item.Data != _selectedState.SelectedStateCategorySave)
+                ?? Categories.FirstOrDefault(item => item.Data == _selectedState.SelectedStateCategorySave));
+            return;
         }
 
-
-        foreach(var category in Categories)
+        CategoryViewModel? category = Categories.FirstOrDefault(item => item.States.Any(state => state.Data == stateSave));
+        if (category != null)
         {
-            foreach (var state in category.States)
-            {
-                if (state.IsSelected && state != foundState)
-                {
-                    state.IsSelected = false;
-                }
-            }
+            category.IsExpanded = true;
         }
-        foreach(var state in States)
-        {
-            if (state.IsSelected && state != foundState)
-            {
-                state.IsSelected = false;
-            }
-        }
-
-        if (foundState != null)
-        {
-            foundState.IsSelected = true;
-        }
+        SelectOnly(AllRows.OfType<StateViewModel>().FirstOrDefault(item => item.Data == stateSave));
     }
 
-    public void SetSelectedStateSaveCategory(StateSaveCategory? category)
-    {
-        var foundCategory = Categories.FirstOrDefault(item => item.Data == category);
-
-        foreach(var state in States)
-        {
-            if (state.IsSelected)
-            {
-                state.IsSelected = false;
-            }
-        }
-
-        foreach (var categoryVm in Categories)
-        {
-            if (categoryVm.IsSelected && categoryVm != foundCategory)
-            {
-                categoryVm.IsSelected = false;
-            }
-            foreach(var state in categoryVm.States)
-            {
-                if (state.IsSelected)
-                {
-                    state.IsSelected = false;
-                }
-            }
-        }
-        if (foundCategory != null)
-        {
-            foundCategory.IsSelected = true;
-        }
-    }
-
+    /// <summary>Highlights only the row of <paramref name="category"/>.</summary>
+    public void SetSelectedStateSaveCategory(StateSaveCategory? category) =>
+        SelectOnly(Categories.FirstOrDefault(item => item.Data == category));
 
     #endregion
 

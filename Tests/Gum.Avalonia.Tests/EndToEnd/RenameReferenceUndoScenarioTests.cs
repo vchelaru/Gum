@@ -1,0 +1,117 @@
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Gum.DataTypes;
+using Gum.DataTypes.Variables;
+using Gum.Managers;
+using Gum.ProjectServices.Editing;
+using Gum.Services.Dialogs;
+using GumRuntime;
+using Microsoft.Extensions.DependencyInjection;
+using Shouldly;
+
+namespace Gum.Avalonia.Tests.EndToEnd;
+
+/// <summary>
+/// Undo and redo of a rename leave every file as it was at that point, in derived components and unrelated elements
+/// whose lines read the renamed object (#9612). Card has Front; Big derives from Card and its Own reads Front; Huge
+/// derives from Big; Reader and Far read them by name.
+/// </summary>
+[Trait("Category", "EndToEnd")]
+public class RenameReferenceUndoScenarioTests
+{
+    [AvaloniaFact]
+    public void InstanceOfTheBase() => ShouldRestoreEveryFile((tree, card, _) => RenameInstance(tree, card.GetInstance("Front")!, "Face"));
+
+    [AvaloniaFact]
+    public void InstanceOfTheDerivedComponent() => ShouldRestoreEveryFile((tree, _, big) => RenameInstance(tree, big.GetInstance("Own")!, "Mine"));
+
+    [AvaloniaFact]
+    public void Element() => ShouldRestoreEveryFile((tree, card, _) =>
+    {
+        tree.Click(tree.NodeFor(card));
+        tree.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+        tree.Dialogs.AnswerNext<Gum.Dialogs.RenameElementDialogViewModel>(dialog => { dialog.Value = "Panel"; return true; });
+        tree.Press(Key.F2, PhysicalKey.F2);
+        card.Name.ShouldBe("Panel");
+    });
+
+    [AvaloniaFact]
+    public void State() => ShouldRestoreEveryFile((tree, card, _) =>
+    {
+        tree.Click(tree.NodeFor(card));
+        tree.Dialogs.AnswerNextUserString("Lit");
+        tree.States.RightClick(tree.States.ItemFor("Mode", "On"));
+        tree.States.PickMenu("Rename \"On\"");
+        card.Categories[0].States[0].Name.ShouldBe("Lit");
+    });
+
+    [AvaloniaFact]
+    public void Category() => ShouldRestoreEveryFile((tree, card, _) =>
+    {
+        tree.Click(tree.NodeFor(card));
+        tree.Dialogs.AnswerNextUserString("Look");
+        tree.States.Click(tree.States.ItemFor("Mode"));
+        tree.States.RightClick(tree.States.ItemFor("Mode"));
+        tree.States.PickMenu("Rename Category");
+        card.Categories[0].Name.ShouldBe("Look");
+    });
+
+    private static void RenameInstance(ProjectTreeHarness tree, InstanceSave instance, string newName)
+    {
+        tree.Click(tree.NodeFor(instance));
+        tree.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+        tree.Grid.TypeAndEnter("Name", newName);
+        instance.Name.ShouldBe(newName);
+    }
+
+    private static void ShouldRestoreEveryFile(Action<ProjectTreeHarness, ComponentSave, ComponentSave> rename)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        IInheritanceSync inheritance = TestAppBuilder.Services.GetRequiredService<IInheritanceSync>();
+        ComponentSave card = tree.Project.AddComponent("Card");
+        tree.Project.AddInstance(card, "Front", "Rectangle");
+        card.GetDefaultStateOrThrow().SetValue("Front.X", 7f, "float");
+        StateSave on = tree.Project.AddState(card, tree.Project.AddCategory(card, "Mode"), "On");
+        on.SetValue("Front.X", 9f, "float");
+        ComponentSave big = tree.Project.AddComponent("Big", "Card");
+        inheritance.ReplaceInheritedInstances(big);
+        tree.Project.AddInstance(big, "Own", "Rectangle");
+        AddLines(big, "Own", "X = Front.X");
+        ComponentSave huge = tree.Project.AddComponent("Huge", "Big");
+        inheritance.ReplaceInheritedInstances(huge);
+        AddLines(huge, null, "Width = Own.X", "Height = Front.X");
+        ComponentSave reader = tree.Project.AddComponent("Reader");
+        tree.Project.AddInstance(reader, "Shown", "Card");
+        reader.GetDefaultStateOrThrow().SetValue("Shown.ModeState", "On", "Mode");
+        AddLines(reader, null, "Width = Components/Card.Front.X", "Height = Components/Big.Own.X", "Y = Shown.Front.X");
+        ComponentSave far = tree.Project.AddComponent("Far");
+        AddLines(far, null, "X = Components/Reader.Width + Components/Huge.Width + Components/Huge.Height");
+        tree.SaveAll();
+        tree.TreeManager.RefreshUi();
+        big.GetDefaultStateOrThrow().GetValue("Own.X").ShouldBe(7f);
+
+        ProjectFileSnapshot before = tree.SnapshotFiles();
+        int steps = tree.UndoManager.History.Actions.Count;
+        rename(tree, card, big);
+        tree.UndoManager.History.Actions.Count.ShouldBe(steps + 1);
+        ProjectFileSnapshot after = tree.SnapshotFiles();
+        big.GetDefaultStateOrThrow().Variables.Single(variable => variable.Name is "Own.X" or "Mine.X").Value.ShouldBe(7f);
+
+        for (int round = 1; round <= 3; round++)
+        {
+            tree.Undo();
+            tree.SnapshotFiles().ShouldMatch(before, "undo " + round);
+            tree.Redo();
+            tree.SnapshotFiles().ShouldMatch(after, "redo " + round);
+        }
+        tree.AssertOracles();
+    }
+
+    private static void AddLines(ElementSave element, string? instance, params string[] lines)
+    {
+        StateSave state = element.GetDefaultStateOrThrow();
+        string name = instance == null ? "VariableReferences" : instance + ".VariableReferences";
+        state.VariableLists.Add(new VariableListSave<string> { Name = name, Type = "string", Value = lines.ToList() });
+        element.ApplyVariableReferences(state);
+    }
+}

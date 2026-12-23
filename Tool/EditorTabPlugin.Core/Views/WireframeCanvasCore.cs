@@ -185,9 +185,13 @@ public sealed class WireframeCanvasCore
 
     /// <summary>
     /// The host calls this when the canvas loses keyboard focus or its window deactivates, so a key
-    /// released elsewhere (Space for panning) is not still held here.
+    /// released elsewhere (Space for panning, an arrow key nudging) is not still held here.
     /// </summary>
-    public void HandleFocusLost() => _cameraController?.HandleFocusLost();
+    public void HandleFocusLost()
+    {
+        _hotkeyManager?.HandleKeyUpWireframe();
+        _cameraController?.HandleFocusLost();
+    }
 
     public void HandleMouseDown(GumMouseEventArgs e) => _cameraController?.HandleMouseDown(e);
 

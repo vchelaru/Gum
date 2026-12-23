@@ -895,6 +895,15 @@ public class SelectionManager : ISelectionManager
     private void ProcessInputForSelection()
     {
         var cursor = _cursor;
+        if (_isPressUsedUp)
+        {
+            _isPressUsedUp = cursor.PrimaryDownIgnoringIsInWindow;
+            if (!cursor.PrimaryPush)
+            {
+                return;
+            }
+            _isPressUsedUp = false;
+        }
         _camera.ScreenToWorld(cursor.X, cursor.Y, out float worldX, out float worldY);
 
         // ═══════════════════════════════════════════════════════════════
@@ -908,6 +917,7 @@ public class SelectionManager : ISelectionManager
             // This ensures that clicking object B when A is selected will
             // select B first, then handlers operate on B (not A)
             // ───────────────────────────────────────────────────────────
+            _undoManager.FinishOpenGesture("mouse press");
 
             // Track if this push was on a locked body so we can prevent
             // spurious deselection when the cursor is released outside it.
@@ -926,7 +936,7 @@ public class SelectionManager : ISelectionManager
             ExecuteInputDecision(decision, inputContext, cursor, worldX, worldY);
 
             // PHASE 4: HANDLERS - Now let handlers process with correct selection
-            WireframeEditor?.ProcessHandleInput(cursor, worldX, worldY);
+            ProcessHandleInput(cursor, worldX, worldY);
         }
         else if (cursor.PrimaryDown || cursor.PrimaryClick)
         {
@@ -952,7 +962,7 @@ public class SelectionManager : ISelectionManager
             }
 
             // PHASE 1: HANDLERS - Let active handlers continue/release
-            WireframeEditor?.ProcessHandleInput(cursor, worldX, worldY);
+            ProcessHandleInput(cursor, worldX, worldY);
 
             if (!handlerProcessedRelease)
             {
@@ -981,7 +991,7 @@ public class SelectionManager : ISelectionManager
         {
             // Idle frame. The only handler work left is ending a drag whose release this manager
             // never ran for (camera pan, off-canvas release) - see WireframeEditor.ProcessHandleInput.
-            WireframeEditor?.ProcessHandleInput(cursor, worldX, worldY);
+            ProcessHandleInput(cursor, worldX, worldY);
         }
 
         ResolvePendingPick(cursor);
@@ -1001,6 +1011,41 @@ public class SelectionManager : ISelectionManager
                 _rectangleSelector.HandleRelease();
             }
         }
+    }
+
+    // The rest of a press whose drag something else finished: it moves, selects and marquees nothing until released.
+    private bool _isPressUsedUp;
+
+    // Runs the editor's handlers, and holds an active one as the open gesture while it waits for the next frame.
+    private void ProcessHandleInput(IGumCursorState cursor, float worldX, float worldY)
+    {
+        if (WireframeEditor is not { } editor)
+        {
+            return;
+        }
+        if (editor.IsAnyHandlerActive)
+        {
+            _undoManager.ReleaseOpenGesture();
+        }
+        editor.ProcessHandleInput(cursor, worldX, worldY);
+        if (editor.IsAnyHandlerActive)
+        {
+            _undoManager.HoldOpenGesture("drag", () => FinishDrag(editor), () => DropDrag(editor));
+        }
+    }
+
+    private void FinishDrag(WireframeEditor editor)
+    {
+        _isPressUsedUp = true;
+        _isPickPendingOnRelease = false;
+        _rectangleSelector?.HandleRelease();
+        editor.FinishActiveHandler();
+    }
+
+    private void DropDrag(WireframeEditor editor)
+    {
+        editor.ForgetDragChanges();
+        FinishDrag(editor);
     }
 
     /// <summary>

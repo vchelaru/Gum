@@ -30,6 +30,18 @@ public class HistoryAction
     public BehaviorSave? BehaviorRedoState { get; set; }
 
     /// <summary>
+    /// The category and state selected before the edit of <see cref="Behavior"/>, which undo and redo select again; both
+    /// null when neither was or this is no behavior step.
+    /// </summary>
+    public (string? CategoryName, string? StateName) BehaviorStateBeforeEdit { get; set; }
+
+    /// <summary>
+    /// The category and state selected once the edit of <see cref="Behavior"/> was done, selected when the restored
+    /// behavior does not have <see cref="BehaviorStateBeforeEdit"/>.
+    /// </summary>
+    public (string? CategoryName, string? StateName) BehaviorStateAfterEdit { get; set; }
+
+    /// <summary>
     /// The other elements and behaviors the same edit changed, each with its own target and snapshots, undone and redone
     /// with this step. Null when the edit changed only <see cref="Element"/> or <see cref="Behavior"/>.
     /// </summary>
