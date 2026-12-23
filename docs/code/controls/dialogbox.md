@@ -156,6 +156,9 @@ If `TextInstance` uses `TextOverflowVerticalMode = SpillOver` (the default),
 text will not paginate — it will spill past the visible area. Set it to
 `TruncateLine` so `ConvertToPages` can detect the line cap.
 
+To limit the lines on each page, set `MaxNumberOfLines` on `TextInstance`. The rest
+of the text goes on the following pages, with any `TextOverflowVerticalMode`.
+
 ## See Also
 
 * [async Programming](../async-programming.md) — required reading before using

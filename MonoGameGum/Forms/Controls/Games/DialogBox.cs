@@ -588,11 +588,13 @@ public class DialogBox : FrameworkElement, IInputReceiver
         // breaks only, so a '\r' would be a letter the tag indexes count and no line holds.
         text = BbCodeParser.ReplaceGlyphTags(text).Replace("\r\n", "\n");
 
-        var limitsLines =
-            this.CoreTextObject.MaxNumberOfLines != null || 
+        var maxNumberOfLines = this.CoreTextObject.MaxNumberOfLines;
+        var oldVerticalMode = this.TextComponent.TextOverflowVerticalMode;
+        var heightLimitsLines = oldVerticalMode == TextOverflowVerticalMode.TruncateLine &&
             this.TextComponent.HeightUnits != global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
 
-        if(!limitsLines)
+        // With a maximum of 0 lines no page can show anything, so there is nothing to split.
+        if((maxNumberOfLines == null && !heightLimitsLines) || maxNumberOfLines == 0)
         {
             // it can show any number of lines, it's up to the user to handle spillover
             // by limiting the page length or by expanding the dialog box.
@@ -603,15 +605,16 @@ public class DialogBox : FrameworkElement, IInputReceiver
             // Tags are written back into each page by stripped index, which counts no newlines.
             var foundTagsWithoutNewlines = BbCodeParser.Parse(text.Replace("\n", ""), BbCodeParser.KnownTags);
 
-            // The text is already translated, so it is set with TextNoTranslate: it must not be looked up again.
-            var oldVerticalMode = this.TextComponent.TextOverflowVerticalMode;
+            // Lifted while measuring, so the lines past it are found and go on the following pages.
+            this.CoreTextObject.MaxNumberOfLines = null;
 
+            // The text is already translated, so it is set with TextNoTranslate: it must not be looked up again.
             List<string> allLines;
             int plainLinesPerPage;
             // The top of every line, and one past the last, as the Text draws the whole text. Null when no tag changes
             // a line's size, so every page takes the box's plain line count.
             float[]? lineTops = null;
-            float pageHeight = 0;
+            float pageHeight = float.PositiveInfinity;
 
             if (!HasSizeChangingTag(foundTagsWithoutNewlines))
             {
@@ -641,16 +644,23 @@ public class DialogBox : FrameworkElement, IInputReceiver
                 }
                 this.TextComponent.TextOverflowVerticalMode = oldVerticalMode;
 
-                // The box's capacity in plain lines, measured on as many one-letter lines as the text has (the text
-                // itself can be shorter than the box), and the height those lines take: a page takes no more lines
-                // and no more height.
-                this.TextComponent.SetProperty("TextNoTranslate", string.Join("\n", Enumerable.Repeat("x", allLines.Count)));
-                plainLinesPerPage = CoreTextObject.WrappedText.Count;
-                pageHeight = CoreTextObject.GetDrawnLineTop(plainLinesPerPage);
+                plainLinesPerPage = allLines.Count;
+                if (heightLimitsLines)
+                {
+                    // The box's capacity in plain lines, measured on as many one-letter lines as the text has (the text
+                    // itself can be shorter than the box), and the height those lines take: a page takes no more lines
+                    // and no more height.
+                    this.TextComponent.SetProperty("TextNoTranslate", string.Join("\n", Enumerable.Repeat("x", allLines.Count)));
+                    plainLinesPerPage = CoreTextObject.WrappedText.Count;
+                    pageHeight = CoreTextObject.GetDrawnLineTop(plainLinesPerPage);
 
-                // The Text holds the text again, not the measuring lines.
-                this.TextComponent.SetProperty("TextNoTranslate", text);
+                    // The Text holds the text again, not the measuring lines.
+                    this.TextComponent.SetProperty("TextNoTranslate", text);
+                }
             }
+
+            this.CoreTextObject.MaxNumberOfLines = maxNumberOfLines;
+            plainLinesPerPage = Math.Min(plainLinesPerPage, maxNumberOfLines ?? int.MaxValue);
 
             if (allLines.Count <= plainLinesPerPage
                 && (lineTops == null || lineTops[allLines.Count] <= pageHeight + .5f))
