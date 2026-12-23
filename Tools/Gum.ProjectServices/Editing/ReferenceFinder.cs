@@ -167,7 +167,10 @@ public class ReferenceFinder : IReferenceFinder
             }
         }
 
-        HashSet<ElementSave> elementsWithInstance = new HashSet<ElementSave>(ObjectFinder.Self.GetElementsInheritingFrom(containerElement)) { containerElement };
+        HashSet<ElementSave> elementsWithInstance = new HashSet<ElementSave> { containerElement };
+        // One with its own instance of that name means its own.
+        elementsWithInstance.UnionWith(ObjectFinder.Self.GetElementsInheritingFrom(containerElement)
+            .Where(item => item.InheritsInstance(containerElement, oldName)));
 
         CollectPathReferences(elementsWithInstance, oldName, changes);
 

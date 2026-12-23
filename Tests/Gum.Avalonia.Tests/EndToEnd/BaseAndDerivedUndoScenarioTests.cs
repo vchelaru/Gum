@@ -62,7 +62,7 @@ public class BaseAndDerivedUndoScenarioTests
         hugeCard.Instances.Reverse();
 
         ComponentSave other = tree.Project.AddComponent("Other");
-        tree.Project.AddInstance(other, "Own", "Rectangle");
+        tree.Project.AddInstance(other, "FromOther", "Rectangle");
         tree.SaveAll();
         tree.TreeManager.RefreshUi();
         tree.Click(tree.NodeFor(other));
@@ -143,7 +143,6 @@ public class BaseAndDerivedUndoScenarioTests
                 break;
             case "rename in the base": SetInGrid(tree, card, "Middle", "Name", "Renamed"); break;
             case "rename in the middle": SetInGrid(tree, bigCard, "Own", "Name", "Renamed"); break;
-            case "rename in the base to a derived name": SetInGrid(tree, card, "Middle", "Name", "Own"); break;
             case "rename shared": SetInGrid(tree, card, "Shared", "Name", "Renamed"); break;
             case "delete in the base": Delete(tree, card, "Middle"); break;
             case "delete in the middle": Delete(tree, bigCard, "Own"); break;
@@ -187,7 +186,6 @@ public class BaseAndDerivedUndoScenarioTests
     [InlineData("add own to base", 2)]
     [InlineData("rename in the base")]
     [InlineData("rename in the middle")]
-    [InlineData("rename in the base to a derived name")]
     [InlineData("rename shared")]
     [InlineData("delete in the base")]
     [InlineData("delete in the middle")]

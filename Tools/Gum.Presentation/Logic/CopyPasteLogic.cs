@@ -780,7 +780,7 @@ public class CopyPasteLogic : ICopyPasteLogic
             {
 
                 var oldName = newInstance.Name;
-                newInstance.Name = StringFunctions.MakeStringUnique(newInstance.Name, targetElement.Instances.Select(item => item.Name));
+                newInstance.Name = targetElement.GetUniqueInstanceName(newInstance.Name);
                 var newName = newInstance.Name;
 
                 oldNewNameDictionary[oldName] = newName;

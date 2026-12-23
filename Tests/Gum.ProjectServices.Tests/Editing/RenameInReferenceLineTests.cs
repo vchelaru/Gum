@@ -214,6 +214,17 @@ public class RenameInReferenceLineTests : BaseTestClass
     }
 
     [Fact]
+    public void RenameInstance_AnInheritingElementsOwnInstanceOfThatName_IsLeftAlone()
+    {
+        ComponentSave huge = (ComponentSave)Get("Huge");
+        huge.Instances.RemoveAll(item => item.Name == "Front");
+        huge.Instances.Add(new InstanceSave { Name = "Front", BaseType = "Text", ParentContainer = huge });
+
+        ShouldBecome(_reader, null, "Width = Components/Huge.Front.X + Components/Big.Front.X", "Width = Components/Huge.Front.X + Components/Big.Face.X",
+            () => _renamer.RenameInstance(_card, _card.GetInstance("Front")!, "Face"));
+    }
+
+    [Fact]
     public void References_ALineNamingTheThingTwice_IsListedOnce()
     {
         VariableListSave<string> list = new VariableListSave<string> { Type = "string", Name = "VariableReferences" };

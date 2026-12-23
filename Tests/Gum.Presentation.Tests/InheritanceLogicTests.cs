@@ -84,7 +84,7 @@ public class InheritanceLogicTests : BaseTestClass
 
         var derivedComponent = new ComponentSave { Name = "Derived", BaseType = "Base" };
         derivedComponent.InitializeDefaultAndComponentVariables();
-        var derivedInstance = new InstanceSave { Name = "OldName", BaseType = "Sprite" };
+        var derivedInstance = new InstanceSave { Name = "OldName", BaseType = "Sprite", DefinedByBase = true };
         derivedComponent.Instances.Add(derivedInstance);
         project.Components.Add(derivedComponent);
 

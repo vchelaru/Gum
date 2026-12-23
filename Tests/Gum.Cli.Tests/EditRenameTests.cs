@@ -37,6 +37,28 @@ public class EditRenameTests : BaseTestClass
         return result;
     }
 
+    [Fact]
+    public void RenameInstance_NamedSecondInAReferenceLine_UpdatesTheLine()
+    {
+        string projectPath = CreateEmptyProject();
+        EditOk(projectPath, """
+            { "op": "addComponent", "name": "Card" },
+            { "op": "addInstance", "element": "Card", "name": "Own", "type": "Text" },
+            { "op": "addInstance", "element": "Card", "name": "Front", "type": "Text" },
+            { "op": "addInstance", "element": "Card", "name": "Target", "type": "Text" },
+            { "op": "setVariable", "element": "Card", "variable": "Own.X", "value": 3 },
+            { "op": "setVariable", "element": "Card", "variable": "Front.X", "value": 4 },
+            { "op": "setVariableReferences", "element": "Card", "instance": "Target", "lines": [ "Width = Own.X + Front.X" ] }
+            """);
+
+        EditOk(projectPath, """{ "op": "renameInstance", "element": "Card", "name": "Front", "newName": "Face" }""");
+
+        string saved = File.ReadAllText(Path.Combine(Folder(projectPath), "Components", "Card.gucx"));
+        saved.ShouldContain("Width = Own.X + Face.X");
+        saved.ShouldNotContain("Front");
+        CliTestHelper.Run("check", projectPath).ExitCode.ShouldBe(0);
+    }
+
     private static string Folder(string projectPath) => Path.GetDirectoryName(projectPath)!;
 
     private static GumProjectSave Load(string projectPath)

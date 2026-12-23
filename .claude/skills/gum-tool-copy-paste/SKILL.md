@@ -45,7 +45,7 @@ A canvas press on what is already selected names it as the destination only when
 
 ## Paste Creates New Instances, Does Not Clone
 
-`PasteInstanceSaves()` creates fresh `InstanceSave` objects and assigns properties from the copied states. It does **not** simply clone the stored instances. Name uniqueness is enforced via `StringFunctions.MakeStringUnique()`, and an `oldNewNameDictionary` is built to remap parent references throughout the copied hierarchy.
+`PasteInstanceSaves()` creates fresh `InstanceSave` objects and assigns properties from the copied states. It does **not** simply clone the stored instances. Every name Gum picks for a new instance goes through `InheritedInstanceExtensions.GetUniqueInstanceName` (names used by own instances of inheriting elements count as taken; a typed name is refused by `ElementNameValidator` for the same reason), and an `oldNewNameDictionary` is built to remap parent references throughout the copied hierarchy.
 
 ## Expansion State Follows the Source Node
 
