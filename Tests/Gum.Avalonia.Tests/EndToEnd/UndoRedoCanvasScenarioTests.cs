@@ -8,6 +8,7 @@ using Gum.Localization;
 using Gum.Managers;
 using Gum.Plugins.Errors;
 using Gum.Plugins.PropertiesWindowPlugin;
+using Gum.ProjectServices.Editing;
 using Gum.ToolStates;
 using Gum.Wireframe;
 using Microsoft.Extensions.DependencyInjection;
@@ -48,6 +49,33 @@ public class UndoRedoCanvasScenarioTests
         {
             Select(canvas, button, instanceName);
             EditUndoRedo(canvas, () => canvas.Tree.Grid.TypeAndEnter(member, value));
+        });
+    }
+
+    [Fact]
+    public void UndoAndRedo_OfADragFromADerivedComponentIntoItsBase_ShowBothAsTheyWere()
+    {
+        OnCanvas((canvas, button) =>
+        {
+            ComponentSave bigButton = canvas.Project.AddComponent("BigButton", "Button");
+            Services.GetRequiredService<IInheritanceSync>().ReplaceInheritedInstances(bigButton);
+            canvas.AddInstance(bigButton, "Own", "Text", x: 5, y: 120, width: 50, height: 20);
+            string ShowBoth() => string.Join("\n", new[] { button, bigButton }.Select(element =>
+            {
+                canvas.Tree.Click(canvas.Tree.NodeFor(element));
+                canvas.Frame();
+                return Fingerprint(canvas);
+            }));
+            string before = ShowBoth();
+
+            canvas.Tree.Drag(canvas.Tree.NodeFor(bigButton.GetInstance("Own")!), canvas.Tree.NodeFor(button.GetInstance("Icon")!));
+            string after = ShowBoth();
+            after.ShouldNotBe(before);
+
+            canvas.Tree.Undo();
+            ShowBoth().ShouldBe(before, "after undo");
+            canvas.Tree.Redo();
+            ShowBoth().ShouldBe(after, "after redo");
         });
     }
 

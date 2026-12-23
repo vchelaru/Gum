@@ -198,10 +198,12 @@ public class ElementUndoStrategy
 
     /// <summary>
     /// Adds a step for each baseline element that changed, the selected element's first and those that only follow
-    /// their base last, then starts over with the selected element's baseline. Called with no lock held.
+    /// their base last, then starts over with the selected element's baseline. Returns the inheriting elements that did
+    /// not change. Called with no lock held.
     /// </summary>
-    public void CollectSteps(List<HistoryAction> steps)
+    public IReadOnlyList<ElementSave> CollectSteps(List<HistoryAction> steps)
     {
+        List<ElementSave> unchangedInheriting = new List<ElementSave>();
         foreach (KeyValuePair<ElementSave, UndoSnapshot> pair in _baselines.OrderBy(pair => OnlyFollowsBase(pair.Key)))
         {
             if (IsLeftOverSelectionBaseline(pair.Key))
@@ -214,8 +216,13 @@ public class ElementUndoStrategy
                 step.FollowsBase = OnlyFollowsBase(pair.Key);
                 steps.Add(step);
             }
+            else if (_inheritingElements.Contains(pair.Key))
+            {
+                unchangedInheriting.Add(pair.Key);
+            }
         }
         CaptureSelectionBaseline();
+        return unchangedInheriting;
     }
 
     private HistoryAction? TryCreateStep(ElementSave element, UndoSnapshot baseline)
@@ -231,6 +238,11 @@ public class ElementUndoStrategy
             baseline.CategoryName, baseline.StateName, baseline.Animations);
         UndoSnapshot redoSnapshot = BuildDifferenceSnapshot(element, differences,
             baseline.CategoryName, baseline.StateName, currentAnimations);
+        if (element == _selectedState.SelectedElement)
+        {
+            redoSnapshot.StateNameAfterEdit = _selectedState.SelectedStateSave?.Name;
+            redoSnapshot.CategoryNameAfterEdit = _selectedState.SelectedStateCategorySave?.Name;
+        }
 
         HistoryAction step = new HistoryAction { Element = element, UndoState = undoSnapshot, RedoState = redoSnapshot };
         step.Description = DescribeAction(step, CloneWithFixedEnumerations(element));
@@ -528,30 +540,38 @@ public class ElementUndoStrategy
     /// <summary>
     /// Restoring a snapshot replaces the element's states and categories with clones, so the selected
     /// state or category is a stale object. Select the live one with the snapshot's names; a category
-    /// selected without a state is reselected as the category.
+    /// selected without a state is reselected as the category. A redone rename, move or delete leaves
+    /// nothing with the names from before the edit, so it selects what the edit left selected.
     /// </summary>
     private void ReselectRestoredState(ElementSave element, UndoSnapshot snapshot)
     {
-        StateSave? state;
-        StateSaveCategory? category = null;
-        if (!string.IsNullOrEmpty(snapshot.CategoryName))
+        if (!TrySelectState(element, snapshot.CategoryName, snapshot.StateName))
         {
-            category = element.Categories.FirstOrDefault(item => item.Name == snapshot.CategoryName);
-            state = category?.States.FirstOrDefault(item => item.Name == snapshot.StateName);
+            TrySelectState(element, snapshot.CategoryNameAfterEdit, snapshot.StateNameAfterEdit);
         }
-        else
+    }
+
+    private bool TrySelectState(ElementSave element, string? categoryName, string? stateName)
+    {
+        StateSaveCategory? category = string.IsNullOrEmpty(categoryName)
+            ? null
+            : element.Categories.FirstOrDefault(item => item.Name == categoryName);
+        if (category == null && !string.IsNullOrEmpty(categoryName))
         {
-            state = element.States.FirstOrDefault(item => item.Name == snapshot.StateName);
+            return false;
         }
 
-        if (state != null)
+        if ((category?.States ?? element.States).FirstOrDefault(item => item.Name == stateName) is { } state)
         {
             _selectedState.SelectedStateSave = state;
+            return true;
         }
-        else if (category != null && string.IsNullOrEmpty(snapshot.StateName))
+        if (category != null && string.IsNullOrEmpty(stateName))
         {
             _selectedState.SelectedStateCategorySave = category;
+            return true;
         }
+        return false;
     }
 
     /// <summary>Refreshes the element's tree nodes and tells plugins which instances the restore added and removed.</summary>
@@ -1166,10 +1186,11 @@ public class ElementUndoStrategy
         return FileManager.AreSaveObjectsEqual(FileManager.CloneSaveObject(expected), FileManager.CloneSaveObject(current));
     }
 
+    /// <summary>Whether two elements hold the same contents.</summary>
     // Compares round-tripped copies: an element edited in memory and the same element read back from
     // its file serialize differently (a variable's empty Type, say) until both have been through the
     // serializer once.
-    private static bool AreEqual(ElementSave first, ElementSave second) => (first, second) switch
+    public static bool AreEqual(ElementSave first, ElementSave second) => (first, second) switch
     {
         (ScreenSave a, ScreenSave b) => FileManager.AreSaveObjectsEqual(FileManager.CloneSaveObject(a), FileManager.CloneSaveObject(b)),
         (ComponentSave a, ComponentSave b) => FileManager.AreSaveObjectsEqual(FileManager.CloneSaveObject(a), FileManager.CloneSaveObject(b)),

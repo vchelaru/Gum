@@ -53,6 +53,13 @@ public interface IUndoManager
     void IncludeDependentElements(IEnumerable<ElementSave> elements);
 
     /// <summary>
+    /// The elements the undo or redo in progress restores, with those its edit reached without changing them; null when
+    /// none is applying. A reaction that changes other
+    /// elements must leave these alone: they get back exactly what they had.
+    /// </summary>
+    IReadOnlyCollection<ElementSave>? ElementsBeingRestored { get; }
+
+    /// <summary>
     /// A copy of <paramref name="element"/> as it was before the edit in progress, or null when the next step does not
     /// cover it or an undo or redo is applying. Never change it.
     /// </summary>
@@ -66,6 +73,12 @@ public interface IUndoManager
     /// left unchanged, moved onto the reloaded objects; anything else clears all history.
     /// </summary>
     void HandleProjectLoaded(GumProjectSave project);
+
+    /// <summary>
+    /// Reacts to an element's file having been read again. When its contents are what the history left them as, the
+    /// element's steps move onto the reloaded object; otherwise undo and redo skip them.
+    /// </summary>
+    void HandleElementReloaded(ElementSave reloaded);
 
     /// <summary>Records the selected element's and behavior's baselines, which the next record compares against.</summary>
     void RecordState();

@@ -199,6 +199,8 @@ Selection changed
              → DataUiGrid.Refresh()              ← only updates member values
 ```
 
+A change to categories or states (add, rename, delete, move, reorder) reaches the tab through its plugin event, which `VariableGridPluginBase.HandleStatesChanged` turns into one forced refresh. Raise the event once the data is final (references renamed, converters fixed), and don't add a `RefreshVariables` call beside it.
+
 ### Double-Refresh Guard (Instance Selection)
 
 When an instance is selected, two events fire in sequence: the default state is force-selected first (via `PerformAfterSelectInstanceLogic`), then the instance-selected event fires. Without a guard, the grid rebuilds twice.

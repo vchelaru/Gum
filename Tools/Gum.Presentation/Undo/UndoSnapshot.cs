@@ -162,6 +162,15 @@ public class UndoSnapshot
     public string? StateName;
 
     /// <summary>
+    /// On a redo snapshot, the state selected once the edit was done; null when the element was not selected.
+    /// Used when nothing has <see cref="CategoryName"/> and <see cref="StateName"/> any more.
+    /// </summary>
+    public string? StateNameAfterEdit;
+
+    /// <summary>The category of <see cref="StateNameAfterEdit"/>, or the category selected without a state.</summary>
+    public string? CategoryNameAfterEdit;
+
+    /// <summary>
     /// The element's animations captured alongside its element data, so an animation edit undoes
     /// atomically with the element edit it was made next to (#3406). Null means "no animation change
     /// in this snapshot" (the same null-when-unchanged convention used for <see cref="ElementSave.States"/>
