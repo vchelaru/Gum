@@ -281,6 +281,8 @@ public class Text : IVisible, IRenderableIpso,
         /// <summary>The run's line height and baseline (from the line top) in pixels, from the run's own font.</summary>
         public float LineHeight;
         public float BaselineFromTop;
+        /// <summary>How far below the run's top its font is drawn, so its baseline lands on <see cref="BaselineFromTop"/>.</summary>
+        public float DrawnTop;
         public float Width;
         /// <summary>LetterSpacing at the run's scale: raylib's spacing argument, between the run's letters.</summary>
         public float Spacing;
@@ -417,6 +419,8 @@ public class Text : IVisible, IRenderableIpso,
     }
 
     Font? _measurementFont;
+    int _measurementLineHeight;
+    int _measurementDescenderHeight;
 
     /// <summary>
     /// Optional font used for layout measurement (<see cref="WrappedTextWidth"/>/<see cref="WrappedTextHeight"/>/
@@ -433,6 +437,10 @@ public class Text : IVisible, IRenderableIpso,
         set
         {
             _measurementFont = value;
+            if (value != null)
+            {
+                GetLineHeightAndDescender(value.Value, out _measurementLineHeight, out _measurementDescenderHeight);
+            }
             UpdateWrappedText();
             UpdatePreRenderDimensions();
         }
@@ -633,10 +641,35 @@ public class Text : IVisible, IRenderableIpso,
     {
         get
         {
-            GetLineHeightAndDescender(EffectiveMeasurementFont, out int lineHeightInPixels, out _);
+            if (_measurementFont != null)
+            {
+                return _measurementLineHeight;
+            }
+            GetLineHeightAndDescender(Font, out int lineHeightInPixels, out _);
             return lineHeightInPixels;
         }
     }
+
+    /// <summary>
+    /// Whether the oversampled <see cref="Font"/> is drawn where the normal one would be. A FontScale below 1 keeps
+    /// the oversampled font's own metrics (#9431).
+    /// </summary>
+    private bool IsPlacedAsNormalFont => _measurementFont != null && FontScale >= 1;
+
+    // The metrics and scale the base font is placed with: the normal font's, whatever font its letters come from.
+    private int PlacedLineHeight => IsPlacedAsNormalFont ? _measurementLineHeight : LineHeightInPixels;
+    private int PlacedBaseline => IsPlacedAsNormalFont
+        ? _measurementLineHeight - _measurementDescenderHeight
+        : LineHeightInPixels - _descenderHeight;
+    private float PlacedFontScale => IsPlacedAsNormalFont ? NominalFontScale : EffectiveFontScale;
+
+    /// <summary>
+    /// How far below a base-font run's top <see cref="Font"/> is drawn at <paramref name="placedScale"/>, so that its
+    /// baseline lands on the normal font's. Added after pixel snapping, which rounds it away.
+    /// </summary>
+    private float GetDrawnTop(float placedScale) => IsPlacedAsNormalFont
+        ? (PlacedBaseline - (LineHeightInPixels - _descenderHeight) * _oversampleCompensationScale) * placedScale
+        : 0;
 
     public ObservableCollection<IRenderableIpso> Children
     {
@@ -1571,14 +1604,17 @@ public class Text : IVisible, IRenderableIpso,
 
         linePosition = SnapToPixelIfNeeded(linePosition);
         origin = SnapToPixelIfNeeded(origin);
+        float drawnTop = GetDrawnTop(PlacedFontScale);
 
         if (HasDropshadow && RaylibFontShadowRegistry.TryGet(fontValue.Texture.Id, out Font shadowFont))
         {
             var shadowPosition = SnapToPixelIfNeeded(
-                linePosition + new Vector2(DropshadowOffsetX, DropshadowOffsetY) * EffectiveFontScale);
+                linePosition + new Vector2(DropshadowOffsetX, DropshadowOffsetY) * PlacedFontScale);
+            shadowPosition.Y += drawnTop;
             DrawBlankedText(shadowFont, line, shadowPosition, origin, 0, fontValue.BaseSize * EffectiveFontScale, DrawnLetterSpacing, DropshadowColor);
         }
 
+        linePosition.Y += drawnTop;
         DrawOutline(fontValue, line, linePosition, origin, fontValue.BaseSize * EffectiveFontScale, DrawnLetterSpacing, EffectiveFontScale, Color);
 
         // Texture filtering is applied once when the font's atlas texture is loaded/built (see
@@ -1698,7 +1734,10 @@ public class Text : IVisible, IRenderableIpso,
             outlineScale = scale;
         }
 
-        float layoutScale = baseSize > 0 ? drawSize / baseSize : scale;
+        float layoutScale = !hasSwapFont && !absolutePixelSize.HasValue && IsPlacedAsNormalFont ? sizeFontScale
+            : IsPlacedAsNormalFont ? drawSize / _measurementFont!.Value.BaseSize
+            : baseSize > 0 ? drawSize / baseSize
+            : scale;
         return new ResolvedRunFont(drawFont, drawSize, layoutScale, outlineScale, sizeFontScale);
     }
 
@@ -1736,10 +1775,8 @@ public class Text : IVisible, IRenderableIpso,
         }
         StyledRunDraw[] runs = _styledRunScratch;
         float totalWidth = 0;
-        // Issue #4365: EffectiveFontScale, not FontScale -- must match ResolveRunFont's now-compensated
-        // LayoutScale (see GetTallestSizeRunScale) so the baseline math below isn't skewed under an active
-        // oversample ratio.
-        float maxBaseline = (LineHeightInPixels - _descenderHeight) * EffectiveFontScale;
+        // The same metrics and scale as ResolveRunFont's LayoutScale, or oversampling would skew the baselines (#4365).
+        float maxBaseline = PlacedBaseline * PlacedFontScale;
 
         // Only the runs holding the first lettersToDraw letters of the line are drawn (the MaxLettersToShow
         // reveal), the last of them cut short.
@@ -1925,6 +1962,7 @@ public class Text : IVisible, IRenderableIpso,
 
             runPosition = SnapToPixelIfNeeded(runPosition);
             runOrigin = SnapToPixelIfNeeded(runOrigin);
+            float drawnTop = drawRun.DrawnTop;
 
             // Issue #4057: each run looks up its OWN font's shadow companion (a run may draw with a
             // swapped [FontSize]/[IsBold]/etc. font), so a run whose font has no shadow companion
@@ -1933,9 +1971,11 @@ public class Text : IVisible, IRenderableIpso,
             {
                 var shadowRunPosition = SnapToPixelIfNeeded(
                     runPosition + new Vector2(DropshadowOffsetX, DropshadowOffsetY) * drawRun.Scale);
+                shadowRunPosition.Y += drawnTop;
                 DrawBlankedText(runShadowFont, drawRun.Text, shadowRunPosition, runOrigin, 0, drawRun.DrawSize, drawRun.Spacing, DropshadowColor);
             }
 
+            runPosition.Y += drawnTop;
             DrawOutline(drawRun.Font, drawRun.Text, runPosition, runOrigin, drawRun.DrawSize, drawRun.Spacing, drawRun.OutlineScale, drawRun.Color);
             DrawBlankedText(drawRun.Font, drawRun.Text, runPosition, runOrigin, 0, drawRun.DrawSize, drawRun.Spacing, drawRun.Color);
 
@@ -1952,8 +1992,9 @@ public class Text : IVisible, IRenderableIpso,
     {
         if (drawRun.Font.Texture.Id == _font.Texture.Id || drawRun.Font.BaseSize <= 0)
         {
-            drawRun.LineHeight = LineHeightInPixels * drawRun.Scale;
-            drawRun.BaselineFromTop = (LineHeightInPixels - _descenderHeight) * drawRun.Scale;
+            drawRun.LineHeight = PlacedLineHeight * drawRun.Scale;
+            drawRun.BaselineFromTop = PlacedBaseline * drawRun.Scale;
+            drawRun.DrawnTop = GetDrawnTop(drawRun.Scale);
         }
         else
         {
@@ -1961,6 +2002,7 @@ public class Text : IVisible, IRenderableIpso,
             float runFontScale = drawRun.DrawSize / drawRun.Font.BaseSize;
             drawRun.LineHeight = runLineHeight * runFontScale;
             drawRun.BaselineFromTop = (runLineHeight - runDescender) * runFontScale;
+            drawRun.DrawnTop = 0;
         }
     }
 
@@ -2022,7 +2064,7 @@ public class Text : IVisible, IRenderableIpso,
         // Gum rotation is counterclockwise; rlgl's is clockwise on a y-down screen.
         Raylib_cs.Rlgl.Rotatef(-drawRun.Rotation, 0, 0, 1);
         Raylib_cs.Rlgl.Scalef(drawRun.ScaleX, drawRun.ScaleY, 1);
-        DrawBlankedText(font, drawRun.Text, Vector2.Zero, Vector2.Zero, 0, drawRun.DrawSize, drawRun.Spacing, color);
+        DrawBlankedText(font, drawRun.Text, new Vector2(0, drawRun.DrawnTop), Vector2.Zero, 0, drawRun.DrawSize, drawRun.Spacing, color);
         Raylib_cs.Rlgl.PopMatrix();
     }
 

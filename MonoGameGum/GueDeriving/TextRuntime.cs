@@ -757,8 +757,18 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     BmfcSave CreateInMemoryBmfcSave(float fontSize)
     {
         string? fontFilePath = BmfcSave.ResolveTtfSourcePath(UseCustomFont, CustomFontFile, Font);
-        BmfcSave bmfcSave = CustomSetPropertyOnRenderableType.BuildFontSyncBmfcSave(this, fontFilePath);
-        bmfcSave.FontSize = fontSize;
+        return ToInMemorySize(CustomSetPropertyOnRenderableType.BuildFontSyncBmfcSave(this, fontFilePath), fontSize);
+    }
+
+    // normalFont at fontSize, looking like normalFont once drawn back at its size.
+    BmfcSave ToInMemorySize(BmfcSave normalFont, float fontSize)
+    {
+        BmfcSave bmfcSave = normalFont.AtSize(fontSize);
+        if (!_scalesOversampledFontEffects)
+        {
+            bmfcSave.OutlineThickness = normalFont.OutlineThickness;
+            bmfcSave.DropshadowBlur = normalFont.DropshadowBlur;
+        }
         bmfcSave.OutputWidth = MaxInMemoryFontAtlasSize;
         bmfcSave.OutputHeight = MaxInMemoryFontAtlasSize;
         return bmfcSave;
@@ -838,7 +848,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     }
 
     // creatorVersion is the version that was asked, since an error handler can assign a new creator.
-    void HandleOversampleFontNotFound(BmfcSave bmfcSave, int creatorVersion, bool isFamilyFailed)
+    static void HandleOversampleFontNotFound(BmfcSave bmfcSave, int creatorVersion, bool isFamilyFailed)
     {
         if (CustomSetPropertyOnRenderableType.InMemoryFontCreator == null)
         {
@@ -846,7 +856,6 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             return;
         }
         RememberOversampleFailure(GetOversampleFontKey(bmfcSave), creatorVersion);
-        _failedOversample = (bmfcSave.FontSize, creatorVersion);
         if (!isFamilyFailed)
         {
             CustomSetPropertyOnRenderableType.RaisePropertyAssignmentError(
@@ -861,45 +870,18 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             return false;
         }
 
+        _scalesOversampledFontEffects = WantsScaledFontEffects;
         // ReplayGrownCharacters below also reuses this as the growth ceiling for this same font.
         BmfcSave bmfcSave = CreateInMemoryBmfcSave(rasterFontSize);
         int creatorVersion = CustomSetPropertyOnRenderableType.InMemoryFontCreatorVersion;
-        bool isFamilyFailed = IsOversampleFailureRemembered(GetOversampleFamilyKey(bmfcSave));
 
 #if XNALIKE
-        BitmapFont? font = FindSharedOversampledFont(bmfcSave.FontCacheFileName);
-        if (font == null && IsOversampleFailureRemembered(GetOversampleFontKey(bmfcSave)))
-        {
-            return false;
-        }
-        try
-        {
-            if (font == null && !isFamilyFailed)
-            {
-                // A native font baked on demand makes a display font baked on demand from the same ranges.
-                HashSet<int>? onDemandRanges = NativeOnDemandRanges;
-                IInMemoryFontCreator? creator = CustomSetPropertyOnRenderableType.InMemoryFontCreator;
-                font = onDemandRanges != null && creator != null
-                    ? TryCreateOnDemandFont(creator, bmfcSave, onDemandRanges)
-                    : creator?.TryCreateFont(bmfcSave);
-            }
-        }
-        catch (Exception ex)
-        {
-            // This runs from Text.OnPreRender, which the GumBatch entry path (Renderer.Draw(IRenderableIpso),
-            // used by FRB2's GumRenderBatch) invokes between Begin() and End() -- an uncaught exception here
-            // would escape past End(), leaving the SpriteBatch open and every subsequent frame's Begin()
-            // throwing "Begin has already been called" (found via a BlazorGL/WASM repro where the default
-            // FreeType rasterizer backend can't run and TryCreateFont throws instead of returning null).
-            HandleOversampleCreatorException(bmfcSave, creatorVersion, ex);
-            isFamilyFailed = true;
-        }
-
-        // Issue #7157: a size the project built ahead of time (gumcli fonts) needs no runtime creator.
-        font ??= TryLoadPrebuiltOversampledFont(bmfcSave.FontCacheFileName);
+        // A native font baked on demand makes a display font baked on demand from the same ranges.
+        BitmapFont? font = FindSharedOversampledFont(bmfcSave.FontCacheFileName)
+            ?? CreateOversampledFont(bmfcSave, NativeOnDemandRanges);
         if (font == null)
         {
-            HandleOversampleFontNotFound(bmfcSave, creatorVersion, isFamilyFailed);
+            _failedOversample = CustomSetPropertyOnRenderableType.InMemoryFontCreator == null ? null : (rasterFontSize, creatorVersion);
             return false;
         }
 
@@ -918,7 +900,9 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         // hinting rounds advances differently at each raster size. The drawn text can then differ from
         // the box by that rounding; Text aligns on the drawn width so it stays centered or right-aligned.
         ContainedText.OversampleCompensationScale = FontSize / rasterFontSize;
+        UseOversampledRunFonts(rasterFontSize / FontSize);
 #else
+        bool isFamilyFailed = IsOversampleFailureRemembered(GetOversampleFamilyKey(bmfcSave));
         // Raylib parity for #4317 (issue #4330): same shape as the XNALIKE branch above, but against
         // Raylib_cs.Font (a live GPU-resident font, not a BitmapFont) -- see IRaylibFontCreator and
         // Text.SetOversampledDisplayFont/MeasureLinesWidth (Runtimes/RaylibGum/Renderables/Text.cs).
@@ -942,6 +926,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         }
         if (font == null || font.Value.BaseSize == 0)
         {
+            _failedOversample = (rasterFontSize, creatorVersion);
             HandleOversampleFontNotFound(bmfcSave, creatorVersion, isFamilyFailed);
             return false;
         }
@@ -973,13 +958,147 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         return true;
     }
 
+#if XNALIKE
+    /// <summary>
+    /// Makes the larger font <paramref name="bmfcSave"/> describes, or loads it when the project built that size
+    /// ahead of time. Null when neither works, which is reported and remembered. With
+    /// <paramref name="onDemandRanges"/>, only the characters this text shows are made now.
+    /// </summary>
+    BitmapFont? CreateOversampledFont(BmfcSave bmfcSave, HashSet<int>? onDemandRanges)
+    {
+        if (IsOversampleFailureRemembered(GetOversampleFontKey(bmfcSave)))
+        {
+            return null;
+        }
+
+        int creatorVersion = CustomSetPropertyOnRenderableType.InMemoryFontCreatorVersion;
+        bool isFamilyFailed = IsOversampleFailureRemembered(GetOversampleFamilyKey(bmfcSave));
+        BitmapFont? font = null;
+        try
+        {
+            if (!isFamilyFailed)
+            {
+                IInMemoryFontCreator? creator = CustomSetPropertyOnRenderableType.InMemoryFontCreator;
+                font = onDemandRanges != null && creator != null
+                    ? TryCreateOnDemandFont(creator, bmfcSave, onDemandRanges)
+                    : creator?.TryCreateFont(bmfcSave);
+            }
+        }
+        catch (Exception ex)
+        {
+            // This runs from Text.OnPreRender, which the GumBatch entry path (Renderer.Draw(IRenderableIpso),
+            // used by FRB2's GumRenderBatch) invokes between Begin() and End() -- an uncaught exception here
+            // would escape past End(), leaving the SpriteBatch open and every subsequent frame's Begin()
+            // throwing "Begin has already been called" (found via a BlazorGL/WASM repro where the default
+            // FreeType rasterizer backend can't run and TryCreateFont throws instead of returning null).
+            HandleOversampleCreatorException(bmfcSave, creatorVersion, ex);
+            isFamilyFailed = true;
+        }
+
+        // Issue #7157: a size the project built ahead of time (gumcli fonts) needs no runtime creator.
+        font ??= TryLoadPrebuiltOversampledFont(bmfcSave.FontCacheFileName, bmfcSave.HasDropshadow);
+        if (font == null)
+        {
+            HandleOversampleFontNotFound(bmfcSave, creatorVersion, isFamilyFailed);
+        }
+        return font;
+    }
+
+    // The larger fonts this text's font runs draw with, held like _sharedOversampledFont.
+    List<SharedOversampledFont>? _sharedRunFonts;
+
+    /// <summary>
+    /// Gives each BBCode font run its own font <paramref name="ratio"/> times larger to draw from, as the base text
+    /// has. A run keeps its normal font, which draws at the right size, when no larger one can be made.
+    /// </summary>
+    void UseOversampledRunFonts(float ratio)
+    {
+        Text text = ContainedText;
+        text.HasNewFontRuns = false;
+        List<SharedOversampledFont>? previous = _sharedRunFonts;
+        _sharedRunFonts = null;
+        for (int i = 0; i < text.InlineVariables.Count; i++)
+        {
+            InlineVariable run = text.InlineVariables[i];
+            if (run.VariableName != nameof(text.BitmapFont) || run.Value is not BitmapFont normalFont)
+            {
+                continue;
+            }
+            run.OversampledFont = null;
+            if (normalFont == text.MeasurementFont)
+            {
+                // Text after a closing tag is back in the base font.
+                run.OversampledFont = text.BitmapFont;
+                run.OversampledFontScale = text.OversampleCompensationScale;
+                continue;
+            }
+            if (CustomSetPropertyOnRenderableType.ResolvedFontSources?.TryGetValue(normalFont, out BmfcSave? source) != true)
+            {
+                continue;
+            }
+
+            float rasterFontSize = System.MathF.Max(1f, source!.FontSize * ratio);
+            BmfcSave bmfcSave = ToInMemorySize(source, rasterFontSize);
+            string key = bmfcSave.FontCacheFileName;
+            BitmapFont? font = FindSharedOversampledFont(key);
+            if (font == null)
+            {
+                font = CreateOversampledFont(bmfcSave,
+                    BakesNativeFontOnDemand ? new HashSet<int>(BmfcSave.ParseCharRanges(source.Ranges)) : null);
+            }
+            else if (CustomSetPropertyOnRenderableType.InMemoryFontCreator is IGrowableFontCreator growCreator)
+            {
+                // Another text made it, with only the characters that one shows.
+                GrowOnDemandFont(growCreator, font, bmfcSave, text.RawText ?? string.Empty);
+            }
+            if (font == null)
+            {
+                continue;
+            }
+
+            SharedOversampledFont shared = GetSharedOversampledFont(key, font);
+            shared.UserCount++;
+            (_sharedRunFonts ??= new List<SharedOversampledFont>()).Add(shared);
+            run.OversampledFont = font;
+            run.OversampledFontScale = source.FontSize / rasterFontSize;
+        }
+        ReleaseSharedRunFonts(previous);
+    }
+
+    // Only once no run draws with them.
+    static void ReleaseSharedRunFonts(List<SharedOversampledFont>? fonts)
+    {
+        for (int i = 0; i < (fonts?.Count ?? 0); i++)
+        {
+            ReleaseSharedOversampledFont(fonts![i], disposeWhenUnused: true);
+        }
+    }
+#endif
+
+    // Whether the live oversampled font was made with its outline and shadow blur scaled to its size. Growing
+    // the font has to match it.
+    bool _scalesOversampledFontEffects = true;
+
+    // FontScale below 1 draws the outline and blur of the normal font, unscaled (#9431).
+    bool WantsScaledFontEffects => ContainedText.FontScale >= 1;
+
+    float? _lastFontScale;
+    DateTime _fontScaleChangedAt;
+
+    /// <summary>
+    /// Whether this text shows a font oversampling can make larger: one made from its <see cref="Font"/> or from a
+    /// .ttf or .otf. A custom .fnt, or the default font of a text without a <see cref="Font"/>, exists at one size
+    /// only, and making a larger font from the other properties would show a different font.
+    /// </summary>
+    bool HasFontToOversample => UseCustomFont ? BmfcSave.IsFontFilePath(CustomFontFile) : !string.IsNullOrEmpty(Font);
+
     /// <summary>
     /// Whether oversampling can currently produce a font. On MonoGame, KNI and FNA a size the project
     /// built ahead of time into its FontCache is enough, so no <see cref="IInMemoryFontCreator"/> is
     /// required (issue #7157); Raylib still needs its creator.
     /// </summary>
-    static bool CanOversample =>
-        UseFontOversampling
+    bool CanOversample =>
+        UseFontOversampling && HasFontToOversample
 #if XNALIKE
         ;
 #else
@@ -1006,7 +1125,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     /// oversampled-font map disposes its font once no text uses it. Never throws: this runs from
     /// Text.OnPreRender, where an escaping exception leaves the SpriteBatch open.
     /// </summary>
-    BitmapFont? TryLoadPrebuiltOversampledFont(string fontCacheFileName)
+    static BitmapFont? TryLoadPrebuiltOversampledFont(string fontCacheFileName, bool hasDropshadow)
     {
         string fullFileName = ToolsUtilities.FileManager.Standardize(fontCacheFileName, preserveCase: true, makeAbsolute: true);
         DateTime now = OversamplingClock();
@@ -1025,7 +1144,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         // Browser builds have no File.Exists, so try the load and treat a failure as "not built".
         try
         {
-            font = new BitmapFont(fullFileName, checkForShadowSibling: HasDropshadow);
+            font = new BitmapFont(fullFileName, checkForShadowSibling: hasDropshadow);
         }
         catch (Exception ex) when (ex is not (System.IO.FileNotFoundException or System.IO.DirectoryNotFoundException))
         {
@@ -1041,7 +1160,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         {
             try
             {
-                font = new BitmapFont(fullFileName, checkForShadowSibling: HasDropshadow);
+                font = new BitmapFont(fullFileName, checkForShadowSibling: hasDropshadow);
             }
             catch (Exception ex)
             {
@@ -1136,6 +1255,14 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             return false;
         }
 
+#if XNALIKE
+        if (ContainedText.HasNewFontRuns && _oversampledRasterFontSize != null)
+        {
+            // New markup while oversampled. The base font stays, so this does not wait for the zoom to settle.
+            UseOversampledRunFonts(_oversampledRasterFontSize.Value / FontSize);
+        }
+#endif
+
         // A font is never rebuilt while the zoom is changing: one rebuild stalls frames. Until the zoom
         // holds still for OversamplingSettleDelay the text keeps its current font, so a
         // gradual zoom in either direction makes no intermediate fonts. The first frame has no previous
@@ -1153,6 +1280,16 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         }
         _isFontChangeRebuildPending = false;
 
+        // Crossing a FontScale of 1 changes the outline and blur. An animated FontScale never rebuilds the font
+        // (issue #9195), so this waits until it holds still.
+        if (_lastFontScale != ContainedText.FontScale)
+        {
+            _lastFontScale = ContainedText.FontScale;
+            _fontScaleChangedAt = now;
+        }
+        bool haveEffectsChanged = _oversampledRasterFontSize != null && WantsScaledFontEffects != _scalesOversampledFontEffects
+            && now - _fontScaleChangedAt >= OversamplingSettleDelay;
+
         float rasterFontSize = GetOversampleRasterFontSize(effectiveZoom);
         if (_failedOversample == (rasterFontSize, CustomSetPropertyOnRenderableType.InMemoryFontCreatorVersion))
         {
@@ -1161,7 +1298,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         float currentRasterFontSize = _oversampledRasterFontSize ?? FontSize;
 
         var rasterDelta = System.MathF.Abs(rasterFontSize - currentRasterFontSize);
-        return rasterDelta >= OversamplingRegenerateThresholdPixels && RegenerateOversampledFontAtRasterSize(rasterFontSize);
+        return (rasterDelta >= OversamplingRegenerateThresholdPixels || haveEffectsChanged) && RegenerateOversampledFontAtRasterSize(rasterFontSize);
     }
 
     /// <summary>
@@ -1202,7 +1339,18 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         _isFontChangeRebuildPending = true;
         // The caller is about to put this text back on its native font. The font is not disposed here,
         // since this runs before the native font replaces it on the renderable.
-        ReleaseSharedOversampledFont(disposeWhenUnused: false);
+        SharedOversampledFont? shared = _sharedOversampledFont;
+        _sharedOversampledFont = null;
+        ReleaseSharedOversampledFont(shared, disposeWhenUnused: false);
+#if XNALIKE
+        List<SharedOversampledFont>? runFonts = _sharedRunFonts;
+        _sharedRunFonts = null;
+        for (int i = 0; runFonts != null && i < ContainedText.InlineVariables.Count; i++)
+        {
+            ContainedText.InlineVariables[i].OversampledFont = null;
+        }
+        ReleaseSharedRunFonts(runFonts);
+#endif
     }
 
     sealed class SharedOversampledFont
@@ -1243,9 +1391,9 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     }
 
 #if XNALIKE
-    void UseSharedOversampledFont(string key, BitmapFont font)
+    static SharedOversampledFont GetSharedOversampledFont(string key, BitmapFont font)
 #else
-    void UseSharedOversampledFont(string key, Raylib_cs.Font font)
+    static SharedOversampledFont GetSharedOversampledFont(string key, Raylib_cs.Font font)
 #endif
     {
         object? creator = CustomSetPropertyOnRenderableType.InMemoryFontCreator;
@@ -1256,24 +1404,32 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         }
         // On Raylib, growth hands back an updated copy of the font, so keep the latest one.
         shared.Font = font;
+        return shared;
+    }
 
+#if XNALIKE
+    void UseSharedOversampledFont(string key, BitmapFont font)
+#else
+    void UseSharedOversampledFont(string key, Raylib_cs.Font font)
+#endif
+    {
+        SharedOversampledFont shared = GetSharedOversampledFont(key, font);
         if (_sharedOversampledFont == shared)
         {
             return;
         }
-        ReleaseSharedOversampledFont(disposeWhenUnused: true);
+        SharedOversampledFont? previous = _sharedOversampledFont;
         shared.UserCount++;
         _sharedOversampledFont = shared;
+        ReleaseSharedOversampledFont(previous, disposeWhenUnused: true);
     }
 
-    void ReleaseSharedOversampledFont(bool disposeWhenUnused)
+    static void ReleaseSharedOversampledFont(SharedOversampledFont? shared, bool disposeWhenUnused)
     {
-        SharedOversampledFont? shared = _sharedOversampledFont;
         if (shared == null)
         {
             return;
         }
-        _sharedOversampledFont = null;
         shared.UserCount--;
         if (shared.UserCount > 0)
         {
@@ -1530,8 +1686,8 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
 
     /// <summary>
     /// Creates a font baked on demand: <paramref name="bmfcSave"/> with only this Text's characters that are
-    /// in <paramref name="fullRanges"/>, plus space (a font without it reads as failed to load) and '?' (what
-    /// a missing character measures and draws as). Characters are grown from <paramref name="fullRanges"/> as
+    /// in <paramref name="fullRanges"/>, plus space (a font without it reads as failed to load), '?' (what
+    /// a missing character measures and draws as) and '.' (an ellipsis is not part of the text). Characters are grown from <paramref name="fullRanges"/> as
     /// texts need them.
     /// </summary>
     internal BitmapFont? TryCreateOnDemandFont(IInMemoryFontCreator creator, BmfcSave bmfcSave, HashSet<int> fullRanges)
@@ -1540,6 +1696,10 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         if (fullRanges.Contains('?'))
         {
             toBake.Add('?');
+        }
+        if (fullRanges.Contains('.'))
+        {
+            toBake.Add('.');
         }
         foreach (int codepoint in TextCodepoints.Enumerate(ContainedText.RawText ?? string.Empty))
         {
@@ -1600,14 +1760,15 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
 
         BitmapFont? measurementFont = ContainedText.MeasurementFont;
         BitmapFont? displayFont = ContainedText.BitmapFont;
-        GrowOnDemandFont(growCreator, measurementFont ?? displayFont, FontSize, text);
+        GrowOnDemandFont(growCreator, measurementFont ?? displayFont, null, text);
         if (measurementFont != null && displayFont != null && displayFont != measurementFont)
         {
-            GrowOnDemandFont(growCreator, displayFont, _oversampledRasterFontSize ?? FontSize, text);
+            GrowOnDemandFont(growCreator, displayFont, null, text);
         }
     }
 
-    void GrowOnDemandFont(IGrowableFontCreator growCreator, BitmapFont? font, float fontSize, string text)
+    // bmfcSave is what font was made from, or null for one of this text's own fonts.
+    void GrowOnDemandFont(IGrowableFontCreator growCreator, BitmapFont? font, BmfcSave? bmfcSave, string text)
     {
         if (font == null || !_onDemandFontRanges.TryGetValue(font, out HashSet<int>? ranges))
         {
@@ -1623,7 +1784,8 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
 
         try
         {
-            growCreator.TryAddGlyphs(font, CreateInMemoryBmfcSave(fontSize), missing);
+            growCreator.TryAddGlyphs(font, bmfcSave ?? CreateInMemoryBmfcSave(
+                font == ContainedText.MeasurementFont ? FontSize : _oversampledRasterFontSize ?? FontSize), missing);
         }
         catch (Exception ex)
         {

@@ -303,6 +303,7 @@ public partial class Renderer
             {
                 // Color, byte and float hash by value; a font by reference.
                 hash = Mix(hash, value == null ? 0 : value.GetHashCode());
+                hash = MixIdentity(hash, variable.OversampledFont);
             }
         }
         if (hasEffect)

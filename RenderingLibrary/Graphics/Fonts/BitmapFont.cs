@@ -1065,7 +1065,8 @@ public class BitmapFont : IDisposable
     /// <see cref="DrawTextLines"/> for only the lines from <paramref name="firstLine"/> up to
     /// <paramref name="endLineExclusive"/> (#8503). Each drawn line lands exactly where the full draw puts it,
     /// and the lines before <paramref name="firstLine"/> still count against
-    /// <paramref name="numberOfLettersToRender"/>.
+    /// <paramref name="numberOfLettersToRender"/>. With <paramref name="snapsBaseline"/>, letters drawn at one
+    /// screen pixel per font pixel put each line's baseline on the row <see cref="GetBaselineRow"/> gives.
     /// </summary>
     internal FloatRectangle DrawTextLineRange(int firstLine, int endLineExclusive, List<string> lines, HorizontalAlignment horizontalAlignment,
         object objectRequestingChange, int requiredWidth, List<int> widths,
@@ -1078,7 +1079,8 @@ public class BitmapFont : IDisposable
         float lineHeightMultiplier,
         bool shiftForOutline,
         OverlapDirection overlapDirection,
-        float letterSpacing = 0)
+        float letterSpacing = 0,
+        bool snapsBaseline = false)
     {
         ///////////Early Out////////////////
         if (numberOfLettersToRender == 0)
@@ -1318,7 +1320,16 @@ public class BitmapFont : IDisposable
                         float glyphBottom = destRect.Y + destRect.Height;
 
                         destRect.X = (xOffsetAsScreenPixels + MathFunctions.RoundToInt(glyphX * zoom)) / zoom;
-                        destRect.Y = (yOffsetAsScreenPixels + MathFunctions.RoundToInt(glyphBottom * zoom)) / zoom - destRect.Height;
+                        if (snapsBaseline && glyphsAtOneScreenPixelPerSourcePixel)
+                        {
+                            float baseline = lineNumber * EffectiveLineHeight(scaleY, lineHeightMultiplier) + BaselineY * scaleY;
+                            destRect.Y = (GetBaselineRow(drawnYOffset + baseline, zoom)
+                                + MathFunctions.RoundToInt((glyphBottom - baseline) * zoom)) / zoom - destRect.Height;
+                        }
+                        else
+                        {
+                            destRect.Y = (yOffsetAsScreenPixels + MathFunctions.RoundToInt(glyphBottom * zoom)) / zoom - destRect.Height;
+                        }
 
                         finalPosition = new Vector2(destRect.X, destRect.Y);
                     }
@@ -1383,6 +1394,12 @@ public class BitmapFont : IDisposable
         }
         return toReturn;
     }
+
+    /// <summary>
+    /// The screen pixel row a zoomed baseline is drawn on. It is snapped once for the whole line, so all its letters
+    /// and runs share a row. The small bias keeps float error from splitting a baseline exactly between two rows.
+    /// </summary>
+    private static int GetBaselineRow(float baseline, float zoom) => MathFunctions.RoundToInt(baseline * zoom + 1 / 64f);
 
     // Places the letters of a font from an IGlyphFontSource where the text's own font puts the text: on its
     // baseline, with every word starting and ending where it does in the text's own font. Only the spacing
@@ -1451,9 +1468,7 @@ public class BitmapFont : IDisposable
                 return new Vector2(originX, originY) + x * xAxis + (baseline + aboveBaseline) * yAxis;
             }
 
-            // The baseline is snapped once for the whole line, so all its letters and runs share a pixel row. The
-            // small bias keeps float error from splitting a baseline that lands exactly between two rows.
-            int baselinePixel = MathFunctions.RoundToInt((originY + baseline) * _zoom + 1 / 64f);
+            int baselinePixel = GetBaselineRow(originY + baseline, _zoom);
             return new Vector2(
                 (MathFunctions.RoundToInt(originX * _zoom) + MathFunctions.RoundToInt(x * _zoom)) / _zoom,
                 (baselinePixel + MathFunctions.RoundToInt(aboveBaseline * _zoom)) / _zoom);

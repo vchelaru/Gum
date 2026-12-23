@@ -2211,6 +2211,9 @@ public partial class CustomSetPropertyOnRenderable
                 };
 
                 asText.InlineVariables.Add(inlineVariable);
+#if XNALIKE
+                asText.HasNewFontRuns = true;
+#endif
 
                 lastFontInlineVariable = inlineVariable;
             }
@@ -2608,11 +2611,11 @@ public partial class CustomSetPropertyOnRenderable
 #if !RAYLIB
 
     /// <summary>
-    /// What each font this class resolves was made from, so a host can make the same font at another size. Null,
-    /// which records nothing, unless a host sets it; the tool's canvas does. Custom .fnt files and the default
+    /// What each font this class resolves was made from, so font oversampling and the tool's canvas, which sets its
+    /// own table, can make the same font at another size. Null records nothing. Custom .fnt files and the default
     /// font a missing font falls back to have no entry.
     /// </summary>
-    internal static System.Runtime.CompilerServices.ConditionalWeakTable<BitmapFont, BmfcSave>? ResolvedFontSources;
+    internal static System.Runtime.CompilerServices.ConditionalWeakTable<BitmapFont, BmfcSave>? ResolvedFontSources = new();
 
     /// <summary>
     /// Resolves (loading/generating as needed) a <see cref="BitmapFont"/> for <paramref name="fontFilePath"/>
