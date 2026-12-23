@@ -195,22 +195,26 @@ public class CircleRuntime : GraphicalUiElement, IShapeGradientProperties
     {
 #if XNALIKE
         get => _stroke.Radius;
-        set
-        {
-            mWidth = value * 2;
-            mHeight = value * 2;
-            _stroke.Radius = value;
-            if (_fill != null) _fill.Radius = value;
-        }
 #else
         get => ContainedLineCircle.Radius;
+#endif
         set
         {
-            mWidth = value * 2;
-            mHeight = value * 2;
+            float diameter = value * 2;
+            bool isSizeChanging = mWidth != diameter || mHeight != diameter;
+            mWidth = diameter;
+            mHeight = diameter;
+#if XNALIKE
+            _stroke.Radius = value;
+            if (_fill != null) _fill.Radius = value;
+#else
             ContainedLineCircle.Radius = value;
-        }
 #endif
+            if (isSizeChanging)
+            {
+                UpdateLayout();
+            }
+        }
     }
 
 #if !SKIA

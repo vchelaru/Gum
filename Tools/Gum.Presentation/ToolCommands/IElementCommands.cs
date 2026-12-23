@@ -59,7 +59,11 @@ public interface IElementCommands
     /// </summary>
     bool MoveSelectedInstancesOffCanvasBy(float xToMoveBy, float yToMoveBy);
 
-    bool ShouldSkipDraggingMovementOn(InstanceSave instanceSave);
+    /// <summary>
+    /// Whether a move leaves the instance's <paramref name="variableName"/> (X or Y) alone because a selected
+    /// parent, at any depth, already carries it along that axis. A locked parent carries nothing.
+    /// </summary>
+    bool ShouldSkipDraggingMovementOn(InstanceSave instanceSave, string variableName);
 
     float ModifyVariable(string baseVariableName, float modificationAmount, InstanceSave instanceSave);
 
