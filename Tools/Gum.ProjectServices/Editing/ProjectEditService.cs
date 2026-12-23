@@ -651,11 +651,16 @@ public partial class ProjectEditService : IProjectEditService
     // The reaction the tool runs after a typed edit, without the canvas, so no row that reads the edit is left
     // holding a stale value.
     private void ReactToEdit(ElementSave element, StateSave state, Dictionary<string, object?> valuesBefore,
-        InstanceSave? instance, string qualifiedName, bool keepsValue = false)
-    {
+        InstanceSave? instance, string qualifiedName, bool keepsValue = false) =>
         // ResolveVariable returns an instance variable already qualified ("Instance.Width").
-        EditedMember edit = new EditedMember(instance, VariableSave.GetRootName(qualifiedName), qualifiedName, KeepsValue: keepsValue);
-        _referenceCascade.ReactToEdit(element, state, valuesBefore, new[] { edit }, _ => null);
+        ReactToEdit(element, state, valuesBefore,
+            new EditedMember(instance, VariableSave.GetRootName(qualifiedName), qualifiedName, KeepsValue: keepsValue));
+
+    private void ReactToEdit(ElementSave element, StateSave state, Dictionary<string, object?> valuesBefore, EditedMember edit)
+    {
+        EditReaction reaction = _referenceCascade.ReactToEdit(element, state, valuesBefore, new[] { edit }, _ => null);
+        SiblingDependentReferences.ApplyEditToInheritingElements(element, state, new[] { edit }, reaction.ChangedNames,
+            _referenceCascade, _ => null);
     }
 
     private Action<GumProjectSave, JsonElement> DerivingMovedInstances(Action<GumProjectSave, JsonElement> apply) =>
@@ -1076,7 +1081,7 @@ public partial class ProjectEditService : IProjectEditService
         // tool-only lines, the element's other states, the elements that read this one, and references inside
         // the instance's type.
         EditedMember edit = new EditedMember(instance, "VariableReferences", listName, oldRows);
-        _referenceCascade.ReactToEdit(element, state, VariableReferenceCascade.SnapshotValues(state), new[] { edit }, _ => null);
+        ReactToEdit(element, state, VariableReferenceCascade.SnapshotValues(state), edit);
     }
 
     // A line the list already has stays allowed, so an edit can remove another one.

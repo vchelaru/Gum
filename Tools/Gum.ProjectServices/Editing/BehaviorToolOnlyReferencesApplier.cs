@@ -56,7 +56,7 @@ public static class BehaviorToolOnlyReferencesApplier
         int passes = 0;
         if (includeElement && element is ComponentSave component)
         {
-            ApplyBehaviorsOf(component, instance: null, stateSave, written, keptNames);
+            ApplyBehaviorsOf(component, instance: null, stateSave, written, keptNames, skipsInherited);
             passes++;
         }
 
@@ -79,9 +79,11 @@ public static class BehaviorToolOnlyReferencesApplier
     /// the lines write or remove is added to <paramref name="changedNames"/>. A name in <paramref name="keptNames"/>
     /// keeps its stored value whatever its line derives.
     /// </summary>
+    /// <param name="skipsInherited">For an element that inherits what changed: a value it already inherits is not stored, and a
+    /// change to its own variable reaches only its own lines.</param>
     /// <returns>How many components' behavior lines were evaluated, so a caller can count its work.</returns>
     public static int ApplyAffectedBy(ElementSave element, StateSave stateSave, ISet<string> changedNames,
-        ICollection<string>? keptNames = null)
+        ICollection<string>? keptNames = null, bool skipsInherited = false)
     {
         HashSet<string> touched = new HashSet<string>();
         bool elementChanged = false;
@@ -91,7 +93,7 @@ public static class BehaviorToolOnlyReferencesApplier
             if (string.IsNullOrEmpty(instanceName))
             {
                 elementChanged = true;
-                break;
+                continue;
             }
             // A variable inside an instance (Row1.Button.IsEnabled) belongs to the instance it starts with.
             touched.Add(instanceName.Split('.')[0]);
@@ -103,8 +105,8 @@ public static class BehaviorToolOnlyReferencesApplier
         }
 
         return ApplyTo(element, stateSave, includeElement: elementChanged,
-            includeInstance: instance => elementChanged || IsOrIsInside(instance.Name, touched, stateSave),
-            written: changedNames, keptNames);
+            includeInstance: instance => (elementChanged && !skipsInherited) || IsOrIsInside(instance.Name, touched, stateSave),
+            written: changedNames, keptNames, skipsInherited);
     }
 
     /// <summary>

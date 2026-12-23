@@ -1,5 +1,6 @@
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Managers;
 using Gum.ProjectServices;
 using Shouldly;
 
@@ -147,12 +148,7 @@ public class EditSiblingPlaceTests : BaseTestClass, IClassFixture<PreparedProjec
     public void Edit_MovingATabInABase_SelectsTheTabNowAtTheIndexInInheritingComponents(string operation, string big, string huge)
     {
         string projectPath = CreateTabs(hasCategory: false);
-        EditSucceeds(projectPath, """
-            { "op": "addComponent", "name": "BigPage", "baseType": "Page" },
-            { "op": "setVariable", "element": "BigPage", "name": "TA.SelectedIndex", "value": 2 },
-            { "op": "addComponent", "name": "HugePage", "baseType": "BigPage" },
-            { "op": "setVariable", "element": "HugePage", "name": "TA.SelectedIndex", "value": 0 }
-            """);
+        EditSucceeds(projectPath, CreateInheritingPages);
         GetSelected(projectPath, "BigPage").ShouldBe(new[] { "I2" });
         GetSelected(projectPath, "HugePage").ShouldBe(new[] { "I0" });
 
@@ -160,6 +156,97 @@ public class EditSiblingPlaceTests : BaseTestClass, IClassFixture<PreparedProjec
 
         string.Join(",", GetSelected(projectPath, "BigPage").Where(name => name[0] == 'I')).ShouldBe(big);
         string.Join(",", GetSelected(projectPath, "HugePage").Where(name => name[0] == 'I')).ShouldBe(huge);
+    }
+
+    // Small has two tabs in TA, before Extra.
+    [Fact]
+    public void Edit_SetBaseType_GivesTheComponentsBelowTheNewInstancesAndTheirSelectedTab()
+    {
+        string projectPath = CreateTabs(hasCategory: false);
+        EditSucceeds(projectPath, CreateInheritingPages + """
+            , { "op": "addComponent", "name": "Small" },
+            { "op": "addInstance", "element": "Small", "name": "TA", "type": "Controls/TabControl" },
+            { "op": "setVariable", "element": "Small", "name": "TA.SelectedIndex", "value": 1 },
+            { "op": "addInstance", "element": "Small", "name": "I0", "type": "Controls/TabItem", "parent": "TA" },
+            { "op": "addInstance", "element": "Small", "name": "I1", "type": "Controls/TabItem", "parent": "TA" }
+            """);
+
+        EditSucceeds(projectPath, """
+            { "op": "addInstance", "element": "Small", "name": "Extra", "type": "Controls/TabItem", "parent": "TA" },
+            { "op": "setBaseType", "element": "BigPage", "baseType": "Small" }
+            """);
+
+        LoadPage(projectPath, "HugePage").ParentContainer!.Instances.Select(item => item.Name).ShouldBe(new[] { "TA", "I0", "I1", "Extra" });
+        GetSelected(projectPath, "BigPage").ShouldBe(new[] { "Extra" });
+        GetSelected(projectPath, "HugePage").ShouldBe(new[] { "I0" });
+    }
+
+    [Theory]
+    [InlineData("""{ "op": "setVariable", "element": "Page", "name": "TA.SelectedIndex", "value": 0 }""", "I0", "I1")]
+    [InlineData("""{ "op": "setVariable", "element": "Page", "name": "TA.SelectedIndex", "value": 2 }""", "I2", "I0")]
+    [InlineData("""{ "op": "clearVariable", "element": "Page", "name": "TA.SelectedIndex" }""", "I0", "I1")]
+    public void Edit_SelectedIndexInABase_KeepsOneSelectedTabInInheritingComponents(string operation, string page, string reordered)
+    {
+        string projectPath = CreateTabs(hasCategory: false);
+        // Reordered has the tabs I1, I2, I0 and inherits the index.
+        EditSucceeds(projectPath, CreateInheritingPages + """
+            , { "op": "addComponent", "name": "Reordered", "baseType": "Page" },
+            { "op": "moveInstance", "element": "Reordered", "name": "I0", "after": "I2" }
+            """);
+
+        EditSucceeds(projectPath, operation);
+
+        GetShown(projectPath, "Page").ShouldBe(new[] { page, "J1" });
+        GetShown(projectPath, "BigPage").ShouldBe(new[] { "I2", "J1" });
+        GetShown(projectPath, "HugePage").ShouldBe(new[] { "I0", "J1" });
+        GetShown(projectPath, "Reordered").ShouldBe(new[] { reordered, "J1" });
+    }
+
+    [Fact]
+    public void Edit_HiddenTabStateInABase_IsInheritedAsSet()
+    {
+        string projectPath = CreateTabs(hasCategory: false);
+        EditSucceeds(projectPath, CreateInheritingPages);
+
+        EditSucceeds(projectPath, """
+            { "op": "setVariable", "element": "Page", "name": "J2.TabItemCategoryState", "value": "Selected", "allowHidden": true }
+            """);
+
+        GetShown(projectPath, "BigPage").ShouldBe(new[] { "I2", "J1", "J2" });
+    }
+
+    // Only the strip's children are tabs in a game. I1 is the first of them once I0 is with the pages.
+    [Fact]
+    public void Edit_SetParentToTheOtherSlot_SelectsOnlyATabInTheStrip()
+    {
+        string projectPath = CreateTabs(hasCategory: false);
+        EditSucceeds(projectPath, """
+            { "op": "setVariable", "element": "Page", "name": "TA.SelectedIndex", "value": 0 },
+            { "op": "setVariable", "element": "Page", "name": "I0.Parent", "value": "TA.ContentPanelInstance" }
+            """);
+
+        GetSelected(projectPath).ShouldBe(new[] { "I1", "J1" });
+    }
+
+    // BigPage selects TA's third tab, and HugePage, from BigPage, the first.
+    private const string CreateInheritingPages = """
+        { "op": "addComponent", "name": "BigPage", "baseType": "Page" },
+        { "op": "setVariable", "element": "BigPage", "name": "TA.SelectedIndex", "value": 2 },
+        { "op": "addComponent", "name": "HugePage", "baseType": "BigPage" },
+        { "op": "setVariable", "element": "HugePage", "name": "TA.SelectedIndex", "value": 0 }
+        """;
+
+    // The tabs shown as selected, inherited states included.
+    private static string[] GetShown(string projectPath, string name)
+    {
+        GumProjectSave project = new ProjectLoader().Load(projectPath).Project!;
+        ObjectFinder.Self.GumProjectSave = project;
+        ComponentSave component = project.Components.Single(item => item.Name == name);
+        return component.Instances
+            .Where(item => component.GetDefaultStateOrThrow().GetValueRecursive(item.Name + ".TabItemCategoryState") as string == "Selected")
+            .Select(item => item.Name)
+            .OrderBy(item => item, StringComparer.Ordinal)
+            .ToArray();
     }
 
     [Fact]

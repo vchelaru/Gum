@@ -47,6 +47,12 @@ public interface IInheritanceSync
     /// has, marked <c>DefinedByBase</c>. Does nothing for a standard base type.
     /// </summary>
     void ReplaceInheritedInstances(ElementSave element);
+
+    /// <summary>
+    /// <see cref="ReplaceInheritedInstances"/> on <paramref name="element"/>, whose base type just changed, then the same
+    /// instances removed from and added to every element inheriting from it. Returns the inheriting elements that changed.
+    /// </summary>
+    IReadOnlyList<ElementSave> ReplaceInheritedInstancesWithInheritingElements(ElementSave element);
 }
 
 /// <inheritdoc/>
@@ -163,6 +169,24 @@ public class InheritanceSync : IInheritanceSync
             }
         }
         element.Initialize(new StateSave());
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ElementSave> ReplaceInheritedInstancesWithInheritingElements(ElementSave element)
+    {
+        List<InstanceSave> instancesBefore = element.Instances.ToList();
+        ReplaceInheritedInstances(element);
+
+        HashSet<ElementSave> changed = new HashSet<ElementSave>();
+        foreach (InstanceSave removed in instancesBefore.Where(item => element.GetInstance(item.Name) == null))
+        {
+            changed.UnionWith(RemoveInstance(element, removed));
+        }
+        foreach (InstanceSave added in element.Instances.Where(item => instancesBefore.All(old => old.Name != item.Name)).ToList())
+        {
+            changed.UnionWith(AddInstance(element, added));
+        }
+        return changed.ToList();
     }
 
     private static bool AdjustInstance(ElementSave baseElement, ElementSave derivedElement, string instanceName)

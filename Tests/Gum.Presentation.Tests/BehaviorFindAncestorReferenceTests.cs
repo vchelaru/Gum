@@ -321,6 +321,33 @@ public class BehaviorFindAncestorReferenceTests : BaseTestClass
         States(screen.DefaultState).ShouldBe(new string?[] { "Unselected", "Unselected", "Unselected" });
     }
 
+    // A Forms tab control takes its tabs from InnerPanelInstance and its pages from ContentPanelInstance.
+    [Theory]
+    [InlineData("TabItemBehavior", "TabControl1.ContentPanelInstance", "Unselected")]
+    [InlineData("TabItemBehavior", "TabControl1.InnerPanelInstance", "Selected")]
+    [InlineData("TabPageBehavior", "TabControl1.ContentPanelInstance", "Selected")]
+    public void Apply_InASlotOfTheTabControl_SelectsATabOnlyInTheStrip(string behavior, string parent, string expected)
+    {
+        foreach (bool isInContainer in new[] { false, true })
+        {
+            ScreenSave screen = Build((s, state) =>
+            {
+                s.Instances.Add(new InstanceSave { Name = "Holder", BaseType = "Container", ParentContainer = s });
+                state.Variables.Add(new VariableSave { Type = "string", Name = "Holder.Parent", Value = parent, SetsValue = true });
+                state.Variables.First(v => v.Name == "Tab0.Parent").Value = isInContainer ? "Holder" : parent;
+            }, selectedIndex: 0, customizeTabControl: tabControl =>
+            {
+                tabControl.Instances.Add(new InstanceSave { Name = "InnerPanelInstance", BaseType = "Container", ParentContainer = tabControl });
+                tabControl.Instances.Add(new InstanceSave { Name = "ContentPanelInstance", BaseType = "Container", ParentContainer = tabControl });
+            }, customizeTabItem: tabItem => tabItem.Behaviors[0].BehaviorName = behavior);
+            _project!.Behaviors.Single(item => item.Name == "TabItemBehavior").Name = behavior;
+
+            BehaviorToolOnlyReferencesApplier.Apply(screen, screen.DefaultState!);
+
+            States(screen.DefaultState!)[0].ShouldBe(expected);
+        }
+    }
+
     [Fact]
     public void Apply_ControlDeclaredInBaseScreen_DerivedScreenTabFindsIt()
     {

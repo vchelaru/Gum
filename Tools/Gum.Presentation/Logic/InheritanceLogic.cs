@@ -4,7 +4,6 @@ using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.ProjectServices.Editing;
 using Gum.Undo;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace Gum.Logic;
 
@@ -100,16 +99,7 @@ public class InheritanceLogic
         _undoManager.IncludeInheritingElements(asElementSave);
         _baseTypeVariablePruner.PruneElement(asElementSave);
 
-        List<InstanceSave> instancesBefore = asElementSave.Instances.ToList();
-        _inheritanceSync.ReplaceInheritedInstances(asElementSave);
-        foreach (InstanceSave removed in instancesBefore.Where(item => asElementSave.GetInstance(item.Name) == null))
-        {
-            SaveAndRefresh(_inheritanceSync.RemoveInstance(asElementSave, removed));
-        }
-        foreach (InstanceSave added in asElementSave.Instances.Where(item => instancesBefore.All(old => old.Name != item.Name)).ToList())
-        {
-            SaveAndRefresh(_inheritanceSync.AddInstance(asElementSave, added));
-        }
+        SaveAndRefresh(_inheritanceSync.ReplaceInheritedInstancesWithInheritingElements(asElementSave));
         _standardElementsManagerGumTool.FixCustomTypeConverters(asElementSave);
 
         const bool fullRefresh = true;

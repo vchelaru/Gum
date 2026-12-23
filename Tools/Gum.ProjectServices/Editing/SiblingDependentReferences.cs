@@ -148,16 +148,7 @@ public static class SiblingDependentReferences
             Apply(target, liveRootFor(target), instance => moved.Contains(instance.Name), instance => moved.Contains(instance.Name), skipsInherited: isInheriting);
         }
 
-        HashSet<string> changedHere = cascade.GetChangedNames(defaultState, valuesBefore[defaultState], Enumerable.Empty<string>());
-        changedHere.UnionWith(valuesBefore[defaultState].Keys.Where(name => defaultState.Variables.All(variable => variable.Name != name)));
-        if (changedHere.Count > 0)
-        {
-            List<EditedMember> edits = changedHere
-                .Select(name => new EditedMember(target.GetInstance(VariableSave.GetSourceObject(name) ?? ""), VariableSave.GetRootName(name), name, KeepsValue: true))
-                .ToList();
-            EditReaction reaction = cascade.ReactToEdit(target, defaultState, valuesBefore[defaultState], edits, liveRootFor);
-            changedElements.UnionWith(reaction.Cascade.Changes.Select(change => change.Element));
-        }
+        HashSet<string> changedHere = ReactToWrittenValues(target, defaultState, valuesBefore[defaultState], cascade, liveRootFor, changedElements);
         if (isInheriting && changedNames.Count > 0)
         {
             // The rows stored here that read a value inherited from the element that changed. No state is the edited one.
@@ -169,6 +160,88 @@ public static class SiblingDependentReferences
         {
             changedElements.Add(target);
         }
+    }
+
+    // Re-applies what reads the values the lines wrote or removed in state, and returns the names of those values.
+    private static HashSet<string> ReactToWrittenValues(ElementSave target, StateSave state, Dictionary<string, object?> valuesBefore,
+        IVariableReferenceCascade cascade, Func<ElementSave, GraphicalUiElement?> liveRootFor, HashSet<ElementSave> changedElements)
+    {
+        HashSet<string> changedHere = cascade.GetChangedNames(state, valuesBefore, Enumerable.Empty<string>());
+        changedHere.UnionWith(valuesBefore.Keys.Where(name => state.Variables.All(variable => variable.Name != name)));
+        if (changedHere.Count > 0)
+        {
+            List<EditedMember> edits = changedHere
+                .Select(name => new EditedMember(target.GetInstance(VariableSave.GetSourceObject(name) ?? ""), VariableSave.GetRootName(name), name, KeepsValue: true))
+                .ToList();
+            EditReaction reaction = cascade.ReactToEdit(target, state, valuesBefore, edits, liveRootFor);
+            changedElements.UnionWith(reaction.Cascade.Changes.Select(change => change.Element));
+        }
+        return changedHere;
+    }
+
+    /// <summary>
+    /// The behavior lines of the elements that inherit from <paramref name="element"/>, after an edit of a value they inherit
+    /// (<c>Tabs.SelectedIndex</c>). An inheriting element derives only the instances the change reaches, and stores nothing
+    /// it already inherits. A <c>Parent</c> edit is <see cref="ApplyWithInheritingElements"/>'s.
+    /// </summary>
+    /// <param name="element">The edited element.</param>
+    /// <param name="state">The edited state. Behavior lines write only a Default state, so another one reaches nothing.</param>
+    /// <param name="edits">What the edit set.</param>
+    /// <param name="changedNames">What the edit changed in <paramref name="state"/>, from <see cref="EditReaction"/>.</param>
+    /// <param name="cascade">Re-applies what reads the changed values.</param>
+    /// <param name="liveRootFor">An element's displayed tree, or null when nothing is displayed.</param>
+    /// <param name="beforeChange">Runs before the first inheriting element is looked at, for a caller that records undo.</param>
+    /// <returns>The elements whose values changed, which the caller saves.</returns>
+    public static IReadOnlyCollection<ElementSave> ApplyEditToInheritingElements(ElementSave element, StateSave state,
+        IReadOnlyList<EditedMember> edits, IReadOnlyCollection<string> changedNames, IVariableReferenceCascade cascade,
+        Func<ElementSave, GraphicalUiElement?> liveRootFor, Action? beforeChange = null)
+    {
+        HashSet<ElementSave> changedElements = new HashSet<ElementSave>();
+        if (state != element.DefaultState || edits.Any(edit => edit.UnqualifiedMember == "Parent"))
+        {
+            return changedElements;
+        }
+        HashSet<string> namesInLines = changedNames.Where(IsInBehaviorLine).ToHashSet();
+        List<ElementSave> inheriting = namesInLines.Count == 0 ? new List<ElementSave>() : GetInheritingElements(element).ToList();
+        if (inheriting.Count == 0)
+        {
+            return changedElements;
+        }
+
+        beforeChange?.Invoke();
+        List<string> keptNames = edits.Where(edit => edit.KeepsValue).Select(edit => edit.QualifiedName).ToList();
+        // What changed in each element, for the ones that inherit from it directly.
+        Dictionary<ElementSave, HashSet<string>> changedIn = new Dictionary<ElementSave, HashSet<string>> { [element] = namesInLines };
+        foreach (ElementSave target in inheriting)
+        {
+            if (target.DefaultState is not { } defaultState || ObjectFinder.Self.GetElementSave(target.BaseType) is not { } directBase ||
+                !changedIn.TryGetValue(directBase, out HashSet<string>? changedInBase))
+            {
+                continue;
+            }
+
+            HashSet<string> reached = changedInBase
+                .Where(name => defaultState.Variables.All(variable => variable.Name != name || variable.Value == null)).ToHashSet();
+            changedIn[target] = reached;
+            if (reached.Count == 0 || (FollowsBase(target) && reached.All(name => !string.IsNullOrEmpty(VariableSave.GetSourceObject(name)))))
+            {
+                continue;
+            }
+
+            Dictionary<string, object?> valuesBefore = VariableReferenceCascade.SnapshotValues(defaultState);
+            BehaviorToolOnlyReferencesApplier.ApplyAffectedBy(target, defaultState, reached, keptNames, skipsInherited: true);
+            if (ReactToWrittenValues(target, defaultState, valuesBefore, cascade, liveRootFor, changedElements).Count > 0)
+            {
+                changedElements.Add(target);
+            }
+        }
+        return changedElements;
+    }
+
+    private static bool IsInBehaviorLine(string variableName)
+    {
+        Regex member = new Regex($@"\b{Regex.Escape(VariableSave.GetRootName(variableName))}\b");
+        return ObjectFinder.Self.GumProjectSave?.Behaviors.Any(behavior => behavior.ToolOnlyVariableReferences.Any(member.IsMatch)) == true;
     }
 
     /// <summary>

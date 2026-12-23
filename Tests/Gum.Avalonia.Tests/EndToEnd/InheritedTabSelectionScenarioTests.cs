@@ -259,6 +259,56 @@ public class InheritedTabSelectionScenarioTests
         Selected(cards).ShouldBe(new[] { "C", "", "A", "-" });
     }
 
+    // A tab next to the pages is not one of the strip's tabs either.
+    [AvaloniaFact]
+    public void PickingTheSlotOfThePagesAsTheParent_DoesNotCountTheTabInTheStrip()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Cards cards = Build(tree, hasParts: true);
+        foreach (string slot in new[] { "InnerPanelInstance", "ContentPanelInstance" })
+        {
+            tree.Project.Project.Components.Single(item => item.Name == "TabControl").GetInstance(slot)!.IsSlot = true;
+        }
+        SelectTab(tree, cards.Card, "0");
+
+        tree.Click(tree.NodeFor(cards.Card.GetInstance("B")!));
+        tree.Grid.PickComboItem("Parent", "Tabs.ContentPanelInstance");
+
+        Selected(cards).ShouldBe(new[] { "A", "", "A", "-" });
+    }
+
+    // BigCard and HugeCard set their own index, and PlainCard, whose first tab is C, inherits it.
+    [AvaloniaFact]
+    public void ChangingTheSelectedIndexOfTheBase_KeepsOneSelectedTabInEveryComponent_AsOneStepAndOneSaveEach()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Cards cards = Build(tree);
+        ShowCard(tree, cards.Plain);
+        tree.Drag(tree.NodeFor(cards.Plain.GetInstance("C")!), tree.NodeFor(cards.Plain.GetInstance("A")!), 0.1);
+        Shown(cards).ShouldBe(new[] { "B", "C", "A", "A" });
+        ShowCard(tree, cards.Card);
+        ProjectFileSnapshot start = tree.SnapshotFiles();
+        int step = tree.UndoManager.History.UndoIndex;
+
+        List<string> saved = SavedDuring(tree, () => SelectTab(tree, cards.Card, "0"));
+
+        Shown(cards).ShouldBe(new[] { "A", "C", "A", "C" });
+        saved.Distinct().Count().ShouldBe(saved.Count);
+        tree.UndoManager.History.UndoIndex.ShouldBe(step + 1);
+        ProjectFileSnapshot changed = tree.SnapshotFiles();
+        tree.SaveAll();
+        tree.SnapshotFiles().ShouldMatch(changed, "every change was saved");
+        tree.Undo();
+        tree.SnapshotFiles().ShouldMatch(start, "undo should restore every file");
+        tree.Redo();
+        tree.SnapshotFiles().ShouldMatch(changed, "redo should bring back every file");
+    }
+
+    /// <summary>The tabs each component shows as selected, inherited states included.</summary>
+    private static string[] Shown(Cards cards) => cards.All.Select(component => string.Join("+", component.Instances
+        .Where(item => component.DefaultState!.GetValueRecursive(item.Name + ".TabItemCategoryState") as string == "Selected")
+        .Select(item => item.Name))).ToArray();
+
     [AvaloniaTheory]
     [InlineData("3", "Own", "")]
     [InlineData("4", "", "")]
