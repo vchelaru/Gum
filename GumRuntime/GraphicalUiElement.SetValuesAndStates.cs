@@ -1437,12 +1437,23 @@ public partial class GraphicalUiElement
     // The variables whose last write changed their value, so RecordAppliedState can tell what a generated setter changed.
     private TypedVariables _changedByLastWrite;
 
+    // The variables whose last change was made by a line rather than by a setter call from code.
+    private TypedVariables _changedByLine;
+
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     private void RecordTypedWrite(TypedVariables variable, bool changed)
     {
         if (changed)
         {
             _changedByLastWrite |= variable;
+            if (VariableReferenceGraph.IsSuppressed)
+            {
+                _changedByLine |= variable;
+            }
+            else
+            {
+                _changedByLine &= ~variable;
+            }
         }
         else
         {
@@ -1946,7 +1957,12 @@ public partial class GraphicalUiElement
             return;
         }
         (GraphicalUiElement? written, string variableName) = ResolveVariable(stored.Name);
-        written?.SetProperty(variableName, stored.Value);
+        // An event handler can have set the variable after the state did, and its value stays.
+        TypedVariables typedVariable = GetTypedVariable(variableName);
+        if (written != null && (typedVariable == TypedVariables.None || (written._changedByLine & typedVariable) != 0))
+        {
+            written.SetProperty(variableName, stored.Value);
+        }
     }
 
     /// <summary>

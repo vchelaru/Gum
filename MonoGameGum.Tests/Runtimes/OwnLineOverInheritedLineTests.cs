@@ -498,6 +498,37 @@ public class OwnLineOverInheritedLineTests : BaseTestClass
     }
 
     [Theory]
+    [InlineData("Z")]
+    [InlineData("Root")]
+    public void RecordAppliedState_EventHandlerSetsTheVariable_KeepsItsValue(string raisedBy)
+    {
+        GumProjectSave project = CreateProject();
+        ComponentSave icon = AddSources(AddComponent(project, "Icon", "Container"), ("Source", 50), ("A", 100), ("Z", 10));
+        AddLine(icon, "VariableReferences", "Width = Source.Width");
+        AddCategory(icon, "Style", ("LinedA", "VariableReferences", "Width = A.Width"));
+        StateSave linedA = icon.Categories[0].States[0];
+        linedA.Variables.Clear();
+        linedA.Variables.Add(new VariableSave { Name = "Width", Type = "float", Value = 100f, SetsValue = true });
+        linedA.Variables.Add(new VariableSave { Name = "Z.Width", Type = "float", Value = 20f, SetsValue = true });
+        GraphicalUiElement visual = Build(project, icon);
+        GraphicalUiElement raiser = raisedBy == "Z" ? Child(visual, "Z") : visual;
+        bool hasRun = false;
+        raiser.SizeChanged += (_, _) =>
+        {
+            if (!hasRun)
+            {
+                hasRun = true;
+                visual.Width = 999;
+            }
+        };
+
+        SetLikeGeneratedCode(visual, "Style", linedA);
+
+        hasRun.ShouldBeTrue();
+        visual.Width.ShouldBe(999);
+    }
+
+    [Theory]
     [InlineData("SourceChanges")]
     [InlineData("EndsByName")]
     [InlineData("EndsInCode")]

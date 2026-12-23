@@ -146,6 +146,44 @@ public class FullyInCodeOverriddenReferenceLineTests : GeneratedFormsConstructio
         });
     }
 
+    [Theory]
+    [InlineData(OutputLibrary.GumForms, "SB.LeafW")]
+    [InlineData(OutputLibrary.GumForms, "XSB")]
+    [InlineData(OutputLibrary.MonoGame, "SB.LeafW")]
+    [InlineData(OutputLibrary.MonoGame, "XSB")]
+    public void FullyInCode_PlainStateStoresAnUnchangedNestedSource_KeepsItsStoredValue(OutputLibrary outputLibrary, string source)
+    {
+        string suffix = outputLibrary == OutputLibrary.GumForms ? "" : "Runtime";
+        WithGumExpressions(() =>
+        {
+            Assembly generated = GenerateAndCompile(outputLibrary, editProject: project =>
+            {
+                ComponentSave leaf = AddComponent(project, "Lines/NestedLeaf", "Container", ("Src", "Container"));
+                SetValue(leaf, "Src.Width", "float", 50f);
+                leaf.DefaultState!.GetVariableSave("Src.Width")!.ExposedAsName = "LeafW";
+                ComponentSave icon = AddComponent(project, "Lines/NestedIcon", "Container", ("SB", leaf.Name));
+                icon.Instances.Add(new InstanceSave { Name = "T", BaseType = "Container", ParentContainer = icon });
+                icon.Instances.Add(new InstanceSave { Name = "Inner", BaseType = "Container", ParentContainer = icon });
+                SetValue(icon, "SB.LeafW", "float", 33f);
+                icon.DefaultState!.GetVariableSave("SB.LeafW")!.ExposedAsName = "XSB";
+                SetValue(icon, "T.Width", "float", 300f);
+                SetValue(icon, "Inner.Width", "float", 33f);
+                AddLine(icon.DefaultState!, "Inner.VariableReferences", "Width = " + source);
+                AddCategory(icon, "Tone", ("T1", new (string, string, object)[] { ("Inner.Width", "float", 300f) }));
+                AddLine(icon.Categories[0].States[0], "Inner.VariableReferences", "Width = T.Width");
+                AddCategory(icon, "Style", ("P", new (string, string, object)[] { ("Inner.Width", "float", 44f), ("SB.LeafW", "float", 33f) }));
+            });
+            LoadProjectForFindByName();
+
+            object generatedIcon = ConstructWithDefaults(generated, "NestedIcon" + suffix);
+            GraphicalUiElement icon = RootVisual(generatedIcon);
+            SetGeneratedState(generatedIcon, "Tone", "T1").ShouldBeNull();
+            icon.ApplyState("Style", "P");
+
+            Child(icon, "Inner").Width.ShouldBe(44);
+        });
+    }
+
     // Default: Inner.Width = Source.Width. Lined: Inner.Width = Other.Width. The card: One.InnerWidth = Outside.Width.
     private static void AddExposedElements(GumProjectSave project)
     {
