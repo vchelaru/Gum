@@ -1624,5 +1624,47 @@ public class LayoutHierarchyTriggerTests : BaseTestClass
         element.AbsoluteHeight.ShouldBe(150);
     }
 
+    public enum SameValueSet
+    {
+        Parent,
+        Visible,
+        VisibleOnHiddenChild
+    }
+
+    [Theory]
+    [InlineData(SameValueSet.Parent)]
+    [InlineData(SameValueSet.Visible)]
+    [InlineData(SameValueSet.VisibleOnHiddenChild)]
+    public void SettingParentOrVisibleToTheCurrentValue_ShouldNotLayOut(SameValueSet set)
+    {
+        ContainerRuntime stack = CreateContainer(100, 0);
+        stack.ChildrenLayout = ChildrenLayout.TopToBottomStack;
+        stack.HeightUnits = DimensionUnitType.RelativeToChildren;
+        stack.StackSpacing = 2;
+        ContainerRuntime hiddenChild = CreateContainer(50, 10);
+        hiddenChild.Visible = false;
+        ContainerRuntime child = CreateContainer(50, 10);
+        stack.AddChild(hiddenChild);
+        stack.AddChild(child);
+        stack.AddChild(CreateContainer(50, 10));
+        int events = 0;
+        foreach (GraphicalUiElement element in stack.Children)
+        {
+            element.ParentChanged += (_, _) => events++;
+            element.VisibleChanged += (_, _) => events++;
+        }
+        int countBefore = GraphicalUiElement.UpdateLayoutCallCount;
+
+        switch (set)
+        {
+            case SameValueSet.Parent: child.Parent = stack; break;
+            case SameValueSet.Visible: child.Visible = true; break;
+            case SameValueSet.VisibleOnHiddenChild: hiddenChild.Visible = false; break;
+        }
+
+        GraphicalUiElement.UpdateLayoutCallCount.ShouldBe(countBefore);
+        events.ShouldBe(0);
+    }
+
     #endregion
 }
