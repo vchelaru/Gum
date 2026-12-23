@@ -866,7 +866,7 @@ public class GumServiceRedrawTests : BaseTestClass
             }
 
             game.A.IsRedrawNeeded.ShouldBeFalse();
-            return (((Text)text.RenderableComponent).OversampleCompensationScale, draws);
+            return (((Text)text.RenderableComponent!).OversampleCompensationScale, draws);
         }
         finally
         {
