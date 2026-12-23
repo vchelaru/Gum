@@ -52,9 +52,12 @@ public class MovedInstanceReferenceDropLogicTests : BaseTestClass
     [InlineData("X = Caption.X + Label.X", true)]
     [InlineData("X = Max(Label.X, Caption.X)", true)]
     [InlineData("X = Label.X + Width", true)]
-    [InlineData("X = Label.X + Panel.X", false)]
-    [InlineData("X = (Label.X)", false)]
-    public void Find_ReportsAMovedInstancesLine_ThatReadsFromOutsideAnywhereInIt(string line, bool isReported)
+    [InlineData("X = Label.X", true)]
+    [InlineData("X = Label.X + Panel.X", true)]
+    [InlineData("X = Highlighted:{Brand:size.md}", true)]
+    [InlineData("X = {Brand:size.md}", false)]
+    [InlineData("// X = Label.X", false)]
+    public void Find_ReportsEveryLineOfAMovedInstance_ThatTheNewComponentDoesNotGet(string line, bool isReported)
     {
         ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
         InstanceSave panel = EditingTestProject.AddInstance(hud, "Panel", "Container");

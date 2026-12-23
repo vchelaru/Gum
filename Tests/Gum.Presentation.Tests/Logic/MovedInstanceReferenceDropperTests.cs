@@ -51,8 +51,10 @@ public class MovedInstanceReferenceDropperTests : BaseTestClass
         _button.DefaultState.SetValue("Label.Parent", "Box", "string");
     }
 
+    // The new component gets no lines (#195), so these are lost like the ones that read outside, and are named the same
+    // way. Before #9621 they went without a word.
     [Fact]
-    public void Drop_IgnoresWhatTheMoveCarries()
+    public void Drop_ReportsLinesReadingOnlyWhatMoves_AndLeavesTheirListsToTheMove()
     {
         _button.DefaultState.SetValue("Label.Text", "Hi", "string");
         _button.DefaultState.VariableLists.Add(References("Label.VariableReferences", "Y = Label.X"));
@@ -60,7 +62,11 @@ public class MovedInstanceReferenceDropperTests : BaseTestClass
 
         MovedInstanceReference[] result = DropInsideUndoLock();
 
-        result.ShouldBeEmpty();
+        result.ShouldBe(new[]
+        {
+            new MovedInstanceReference("Label", "Button (Default): Label.VariableReferences line \"Y = Label.X\""),
+            new MovedInstanceReference("Box", "Button (Default): Box.VariableReferences line \"Width = Label.Width\""),
+        }, ignoreOrder: true);
         _button.DefaultState.VariableLists.Count.ShouldBe(2);
     }
 
@@ -259,6 +265,7 @@ public class MovedInstanceReferenceDropperTests : BaseTestClass
         result.ShouldBe(new[]
         {
             new MovedInstanceReference("Label", "Button (Default): Label.VariableReferences line \"X = Caption.X\"", "Label.X = 3"),
+            new MovedInstanceReference("Label", "Button (Default): Label.VariableReferences line \"Y = Label.X\""),
             new MovedInstanceReference("Box", "Button (Default): Box.VariableReferences line \"Width = Caption.Width\"", "Box.Width = 40"),
         }, ignoreOrder: true);
     }

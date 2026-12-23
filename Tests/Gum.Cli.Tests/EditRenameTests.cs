@@ -23,16 +23,16 @@ public class EditRenameTests : BaseTestClass
         return projectPath;
     }
 
-    private CliTestHelper Edit(string projectPath, string operations)
+    private CliTestHelper Edit(string projectPath, string operations, params string[] options)
     {
         string path = Path.Combine(TempDirectory, "ops-" + Guid.NewGuid().ToString("N") + ".json");
         File.WriteAllText(path, "{ \"version\": 1, \"operations\": [" + operations + "] }");
-        return CliTestHelper.Run("edit", projectPath, path);
+        return CliTestHelper.Run(["edit", projectPath, path, .. options]);
     }
 
-    private CliTestHelper EditOk(string projectPath, string operations)
+    private CliTestHelper EditOk(string projectPath, string operations, params string[] options)
     {
-        CliTestHelper result = Edit(projectPath, operations);
+        CliTestHelper result = Edit(projectPath, operations, options);
         result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
         return result;
     }
@@ -81,9 +81,11 @@ public class EditRenameTests : BaseTestClass
     }
 
     [Theory]
-    [InlineData("Width = Front.X + Own.X")]
-    [InlineData("Width = Own.X + Front.X")]
-    public void ExtractToComponent_NamesTheLinesItDropped(string line)
+    [InlineData("Width = Front.X + Own.X", 10, false)]
+    [InlineData("Width = Own.X + Front.X", 10, false)]
+    [InlineData("Width = Front.X", 7, false)]
+    [InlineData("Width = Front.X", 7, true)]
+    public void ExtractToComponent_NamesTheLinesItDropped(string line, int kept, bool json)
     {
         string projectPath = CreateEmptyProject();
         EditOk(projectPath, """
@@ -100,10 +102,16 @@ public class EditRenameTests : BaseTestClass
             { "op": "setVariableReferences", "element": "Card", "instance": "Own", "lines": [ "Height = Own.X + Front.X" ] }
             """.Replace("LINE", line));
 
-        CliTestHelper result = EditOk(projectPath, """{ "op": "extractToComponent", "element": "Card", "instance": "Box", "name": "Part", "replace": true }""");
+        CliTestHelper result = EditOk(projectPath, """{ "op": "extractToComponent", "element": "Card", "instance": "Box", "name": "Part", "replace": true }""",
+            json ? ["--json"] : []);
 
-        result.StandardOutput.ShouldContain($"Card (Default): Target.VariableReferences line \"{line}\", kept Target.Width = 10");
-        result.StandardOutput.ShouldContain("Card (Default): Own.VariableReferences line \"Height = Own.X + Front.X\", kept Own.Height = 10");
+        string notes = json ? result.StandardError : result.StandardOutput;
+        if (json)
+        {
+            result.StandardOutput.ShouldBe("[]");
+        }
+        notes.ShouldContain($"Card (Default): Target.VariableReferences line \"{line}\", kept Target.Width = {kept}");
+        notes.ShouldContain("Card (Default): Own.VariableReferences line \"Height = Own.X + Front.X\", kept Own.Height = 10");
     }
 
     private static string Folder(string projectPath) => Path.GetDirectoryName(projectPath)!;

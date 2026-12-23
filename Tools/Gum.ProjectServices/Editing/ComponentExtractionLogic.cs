@@ -368,15 +368,17 @@ public class ComponentExtractionLogic : IComponentExtractionLogic
     }
 
     /// <summary>
-    /// The name an exposed variable or event of the subtree has on the replacement instance, or null when the subtree
-    /// does not expose it. Variables and events share it so both follow one rule.
+    /// Whether the new component gets a copy of a <c>VariableReferences</c> line: only one that reads nothing but
+    /// design tokens. Every other line stays behind and its stored value is copied.
     /// </summary>
+    internal static bool IsLineCopied(string line) => !line.StartsWith("//") && line.IndexOf('=') is int equals and > 0
+        && DesignTokenReferences.ReadsOnlyTokens(line.Substring(equals + 1));
+
     // A copy of a VariableReferences list holding only its rows that read nothing but design tokens, or null when none do.
     private static VariableListSave? WithTokenOnlyRows(VariableListSave list)
     {
         List<string> rows = list.ValueAsIList.OfType<string>()
-            .Where(row => !row.StartsWith("//") && row.IndexOf('=') is int equals and > 0
-                && DesignTokenReferences.ReadsOnlyTokens(row.Substring(equals + 1)))
+            .Where(IsLineCopied)
             .ToList();
         if (rows.Count == 0)
         {
@@ -387,6 +389,10 @@ public class ComponentExtractionLogic : IComponentExtractionLogic
         return clone;
     }
 
+    /// <summary>
+    /// The name an exposed variable or event of the subtree has on the replacement instance, or null when the subtree
+    /// does not expose it. Variables and events share it so both follow one rule.
+    /// </summary>
     private static string? GetNameOnReplacement(string name, string? owner, string? exposedAs, string promotedName,
         HashSet<string> moved)
     {

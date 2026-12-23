@@ -124,8 +124,8 @@ public interface IMovedInstanceReferenceDropLogic
     /// Finds each reference that stops applying once <paramref name="movedInstances"/> leave
     /// <paramref name="sourceElement"/>, with one report per reference, grouped by the moved instance it names. The
     /// reports also list, without dropping them, the <c>VariableReferences</c> lines the moved instances and
-    /// <paramref name="promotedInstance"/> own in the default state that read from outside the subtree: the move
-    /// leaves those behind and carries their values. Changes nothing.
+    /// <paramref name="promotedInstance"/> own in the default state: the move leaves those behind and carries their
+    /// values, except for lines that read only design tokens, which it copies. Changes nothing.
     /// </summary>
     /// <param name="animations">The source element's animations, or null to leave animations out.</param>
     MovedInstanceReferenceDrops Find(ElementSave sourceElement, InstanceSave promotedInstance,
@@ -147,12 +147,10 @@ public class MovedInstanceReferenceDropLogic : IMovedInstanceReferenceDropLogic
     };
 
     private readonly IReferenceFinder _referenceFinder;
-    private readonly IReferenceLineParser _lineParser;
 
     public MovedInstanceReferenceDropLogic(IReferenceFinder referenceFinder)
     {
         _referenceFinder = referenceFinder;
-        _lineParser = new ReferenceLineParser();
     }
 
     /// <inheritdoc/>
@@ -180,7 +178,7 @@ public class MovedInstanceReferenceDropLogic : IMovedInstanceReferenceDropLogic
         // The new component has no animations, so the replacement has none to play.
         FindSubAnimationsOf(promotedInstance.Name, sourceElement, animations, drops);
 
-        drops.Reports.AddRange(GetLinesReadingOutside(sourceElement, defaultState, insideNames));
+        drops.Reports.AddRange(GetLinesLeftBehind(sourceElement, defaultState, insideNames));
         return drops;
     }
 
@@ -340,31 +338,21 @@ public class MovedInstanceReferenceDropLogic : IMovedInstanceReferenceDropLogic
     }
 
     /// <summary>
-    /// The default-state lines owned by an instance inside the subtree whose right side reads from
-    /// outside it. The move drops the whole list and carries each line's stored value.
+    /// The default-state lines owned by an instance inside the subtree that the new component does not get. The move
+    /// carries each line's stored value.
     /// </summary>
-    private IEnumerable<MovedInstanceReference> GetLinesReadingOutside(ElementSave sourceElement, StateSave defaultState,
+    private static IEnumerable<MovedInstanceReference> GetLinesLeftBehind(ElementSave sourceElement, StateSave defaultState,
         HashSet<string> insideNames)
     {
-        ReferenceNameScope scope = new ReferenceNameScope();
         foreach (VariableListSave list in defaultState.VariableLists)
         {
             if (list.GetRootName() != "VariableReferences" || list.SourceObject is not { } owner || !insideNames.Contains(owner))
             {
                 continue;
             }
-            foreach (object item in list.ValueAsIList)
+            foreach (string line in list.ValueAsIList.OfType<string>())
             {
-                if (item is not string line || _lineParser.Parse(sourceElement, defaultState, list, line, scope) is not { } parsed)
-                {
-                    continue;
-                }
-                string rightSide = line.Substring(line.IndexOf('=') + 1).Trim();
-                string read = DesignTokenReferences.RemoveStatePrefix(rightSide, out _);
-                // A row reading only tokens moves with its instance (ComponentExtractionLogic), so nothing is lost.
-                bool readsOnlyInside = parsed.Right.Count > 0 && parsed.Right.All(path => path.ElementName == null
-                    && path.Names.FirstOrDefault() is { IsInstance: true } first && first.Owner == sourceElement && insideNames.Contains(first.Text));
-                if (!DesignTokenReferences.ReadsOnlyTokens(read) && !readsOnlyInside)
+                if (!line.StartsWith("//") && line.Contains('=') && !ComponentExtractionLogic.IsLineCopied(line))
                 {
                     yield return new MovedInstanceReference(owner,
                         $"{sourceElement.Name} ({defaultState.Name}): {list.Name} line \"{line}\"", GetKeptValue(defaultState, list, line));

@@ -151,12 +151,14 @@ public static class EditCommand
             return 1;
         }
 
+        // On stderr with --json, so stdout stays a JSON document.
+        TextWriter notesWriter = json ? Console.Error : Console.Out;
+        foreach (string note in editResult.Notes)
+        {
+            notesWriter.WriteLine(note);
+        }
         if (!json)
         {
-            foreach (string note in editResult.Notes)
-            {
-                Console.WriteLine(note);
-            }
             Console.WriteLine($"Saved {fullPath}");
         }
         WriteUpgradeReport(editResult.UpgradeReport);
