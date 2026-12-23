@@ -213,6 +213,7 @@ An axis-only layout from a property setter (`Height` lays out `XOrY.Y`) also pla
 axis when that axis's size changed, since a width that is a percent of the height moves a
 center or right origin. A parent laying out a child one axis at a time places it in full later,
 so only the originating call does this.
+When the element or its parent is rotated, `UpdatePosition` always places both axes: the rotation mixes them.
 
 ## Dirty State and Suspension
 
