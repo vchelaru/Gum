@@ -1401,14 +1401,15 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             return;
         }
         _oversampledFontHold = null;
-        // Before the release, which can dispose the fonts this text draws with.
-        ContainedText.RestoreNormalFont(hold.Font.Font);
+        // Before the release, which can dispose the fonts this text draws with. Runs first, because going back to the
+        // normal font measures the text again. Every run, since text after a closing tag draws with hold.Font.
 #if XNALIKE
-        for (int i = 0; hold.RunFonts != null && i < ContainedText.InlineVariables.Count; i++)
+        for (int i = 0; i < ContainedText.InlineVariables.Count; i++)
         {
             ContainedText.InlineVariables[i].OversampledFont = null;
         }
 #endif
+        ContainedText.RestoreNormalFont(hold.Font.Font);
         ReleaseOversampledFontHold(hold);
     }
 
