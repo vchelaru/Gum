@@ -634,9 +634,10 @@ public class DialogBox : FrameworkElement, IInputReceiver
                 this.TextComponent.SetProperty("TextNoTranslate", text);
                 allLines = new List<string>(CoreTextObject.WrappedText);
                 lineTops = new float[allLines.Count + 1];
+                Func<int, float> getLineTop = CoreTextObject.GetDrawnLineTopReader();
                 for (int i = 0; i < lineTops.Length; i++)
                 {
-                    lineTops[i] = CoreTextObject.GetDrawnLineTop(i);
+                    lineTops[i] = getLineTop(i);
                 }
                 this.TextComponent.TextOverflowVerticalMode = oldVerticalMode;
 

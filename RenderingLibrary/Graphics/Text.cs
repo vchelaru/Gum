@@ -284,37 +284,31 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     private float PlainDrawnLineStep =>
         (EffectiveMeasurementFont?.LineHeightInPixels ?? LineHeightInPixels) * MeasurementFontScale * LineHeightMultiplier;
 
+    // The height of every drawn line, or null when a size run can make a line taller.
+    private float? UniformDrawnLineHeight =>
+        InlineVariables.Count == 0 || DrawnFont == null ? PlainDrawnLineStep
+        : ((IWrappedText)this).HasSizeRun ? null
+        : GetPlainDrawnLineHeight(DrawnFont);
+
     /// <inheritdoc cref="IFormsText.GetDrawnLineTop"/>
     /// <remarks>
-    /// With inline variables each line steps as <see cref="DrawWithInlineVariables"/> advances (a size run makes
-    /// its line taller); without them every line steps by the plain line height.
+    /// With size runs each line steps as <see cref="DrawWithInlineVariables"/> advances; without them every line steps
+    /// by the plain line height.
     /// </remarks>
-    public float GetDrawnLineTop(int lineIndex)
+    public float GetDrawnLineTop(int lineIndex) => UniformDrawnLineHeight is float lineHeight
+        ? lineIndex * lineHeight
+        : StyledTextMeasurement.GetDrawnLineTop(this, WrappedText, lineIndex, GetPlainDrawnLineHeight(DrawnFont!));
+
+    Func<int, float> IFormsText.GetDrawnLineTopReader() =>
+        StyledTextMeasurement.GetDrawnLineTopReader(this, WrappedText, UniformDrawnLineHeight);
+
+    float IStyledLineMeasurer.GetDrawnLineHeight(int lineIndex, int startOfLineIndex, string line)
     {
-        if (InlineVariables.Count == 0 || DrawnFont == null)
-        {
-            return lineIndex * PlainDrawnLineStep;
-        }
-
-        var font = DrawnFont;
-        float top = 0;
-        int startOfLineIndex = 0;
-        for (int i = 0; i < lineIndex; i++)
-        {
-            if (i >= WrappedText.Count)
-            {
-                top += GetPlainDrawnLineHeight(font);
-                continue;
-            }
-
-            var line = WrappedText[i];
-            var substrings = GetCachedStyledSubstrings(i, startOfLineIndex, line);
-            top += substrings.Count == 0
-                ? GetPlainDrawnLineHeight(font)
-                : ComputeStyledLineHeight(font, substrings, out _);
-            startOfLineIndex += line.Length;
-        }
-        return top;
+        BitmapFont font = DrawnFont!;
+        List<StyledSubstring> substrings = GetCachedStyledSubstrings(lineIndex, startOfLineIndex, line);
+        return substrings.Count == 0
+            ? GetPlainDrawnLineHeight(font)
+            : ComputeStyledLineHeight(font, substrings, out _);
     }
 
     /// <inheritdoc cref="IFormsText.DrawnGlyphRowHeight"/>
