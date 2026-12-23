@@ -78,6 +78,26 @@ public class AnimatedRenderableCloneTests
         originalCycles.ShouldBe(0);
         clone.Texture.ShouldBeSameAs(secondTexture);
     }
+
+    [Fact]
+    public void Sprite_ClonedBeforeItsAnimationIsUsed_ShouldAnimateIndependently()
+    {
+        // The animation state is created on first use, so here the source has none to copy.
+        Texture2D firstTexture = CreateTexture();
+        Sprite original = new((Texture2D?)null);
+
+        Sprite clone = original.Clone();
+        clone.AnimationChains = CreateChains(firstTexture, CreateTexture());
+        clone.CurrentChainName = "First";
+        clone.Animate = true;
+
+        clone.Texture.ShouldBeSameAs(firstTexture);
+        original.Texture.ShouldBeNull();
+        original.AnimationChains.ShouldBeNull();
+        original.Animate.ShouldBeFalse();
+        clone.Children.ShouldNotBeSameAs(original.Children);
+    }
+
     /// <summary>
     /// A user-supplied legacy <see cref="IAnimation"/> that opts into cloning. It advances by the
     /// time passed per call, so sharing one instance would move both renderables twice as fast.
