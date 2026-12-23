@@ -347,9 +347,94 @@ public class BaseAndDerivedUndoScenarioTests
 
         tree.Undo();
         tree.SnapshotFiles().ShouldMatch(files, "after undo");
-        tree.OutputWritten.ShouldContain("Card was reloaded from disk");
+        tree.OutputWritten.ShouldContain("Card changed on disk");
         tree.Redo();
         tree.SnapshotFiles().ShouldMatch(files, "after redo");
+        tree.AssertOracles();
+    }
+
+    private static void WriteFromOutside(ProjectTreeHarness tree, string element, string text)
+    {
+        File.WriteAllText(FileOf(tree, element), text);
+        TestAppBuilder.Services.GetRequiredService<FileChangeReactionLogic>().ReactToFileChanged(new FilePath(FileOf(tree, element)));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("rename in the base", "Card", "3", false)]
+    [InlineData("rename in the base", "BigCard", "5", false)]
+    [InlineData("rename in the base", "HugeCard", "9", false)]
+    [InlineData("rename in the base", "Card", "3", true)]
+    [InlineData("rename in the base", "BigCard", "5", true)]
+    [InlineData("add to the base", "BigCard", "5", false)]
+    [InlineData("add to the base", "BigCard", "5", true)]
+    [InlineData("drag deepest into base", "HugeCard", "9", true)]
+    public void UndoAndRedo_StillWork_AfterAFileIsWrittenWithTheSameContents(string gesture, string rewritten, string value, bool changesInBetween)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Cards cards = Build(tree);
+        ProjectFileSnapshot filesBefore = tree.SnapshotFiles();
+        Do(tree, cards, gesture);
+        ProjectFileSnapshot filesAfter = tree.SnapshotFiles();
+        ComponentSave replaced = Live(tree, rewritten);
+
+        string text = File.ReadAllText(FileOf(tree, rewritten));
+        if (changesInBetween)
+        {
+            ChangeOwnXOnDisk(tree, rewritten, value, value + "1");
+        }
+        WriteFromOutside(tree, rewritten, text);
+        Live(tree, rewritten).ShouldNotBeSameAs(replaced);
+
+        for (int round = 1; round <= 2; round++)
+        {
+            tree.Undo();
+            tree.SnapshotFiles().ShouldMatch(filesBefore, $"after undo {round}");
+            ShouldShowWhatWasSaved(tree);
+            tree.Redo();
+            tree.SnapshotFiles().ShouldMatch(filesAfter, $"after redo {round}");
+            ShouldShowWhatWasSaved(tree);
+        }
+        tree.AssertOracles();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("add to the base")]
+    [InlineData("delete in the base")]
+    public void UndoAndRedo_PastASkippedStepOfTheBase_KeepTheInstancesTheBaseHas(string gesture)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Cards cards = Build(tree);
+        Delete(tree, cards.BigCard, AddedName);
+        Do(tree, cards, "delete in the middle");
+        Do(tree, cards, gesture);
+        cards.Card.GetDefaultStateOrThrow().SetValue("Front.X", 3f, "float");
+        tree.SaveAll();
+        ChangeOwnXOnDisk(tree, "Card", "3", "33");
+
+        void ShouldHaveTheBasesInstances(string when)
+        {
+            foreach (string name in new[] { "BigCard", "HugeCard" })
+            {
+                ComponentSave derived = Live(tree, name);
+                IEnumerable<string> names = derived.Instances.Select(item => item.Name);
+                IEnumerable<string> namesInBase = Live(tree, derived.BaseType!).Instances.Select(item => item.Name);
+                namesInBase.Except(names).ShouldBeEmpty($"{name} {when}");
+                derived.Instances.Where(item => item.DefinedByBase).Select(item => item.Name).Except(namesInBase).ShouldBeEmpty($"{name} {when}");
+                Instances(tree.Grid.ReadSaved(derived)).ShouldBe(Instances(derived), $"{name}'s file {when}");
+            }
+            ShouldShowWhatWasSaved(tree);
+        }
+
+        tree.Undo();
+        ShouldHaveTheBasesInstances("after the skipped step");
+        tree.Undo();
+        Live(tree, "BigCard").GetInstance("Own").ShouldNotBeNull();
+        ShouldHaveTheBasesInstances("after undo");
+        tree.Redo();
+        Live(tree, "BigCard").GetInstance("Own").ShouldBeNull();
+        ShouldHaveTheBasesInstances("after redo");
+        tree.Redo();
+        ShouldHaveTheBasesInstances("after the skipped redo");
         tree.AssertOracles();
     }
 }

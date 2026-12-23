@@ -68,6 +68,12 @@ public interface IUndoManager
     /// </summary>
     void HandleProjectLoaded(GumProjectSave project);
 
+    /// <summary>
+    /// Reacts to an element's file having been read again. When its contents are what the history left them as, the
+    /// element's steps move onto the reloaded object; otherwise undo and redo skip them.
+    /// </summary>
+    void HandleElementReloaded(ElementSave reloaded);
+
     /// <summary>Records the selected element's and behavior's baselines, which the next record compares against.</summary>
     void RecordState();
     /// <summary>

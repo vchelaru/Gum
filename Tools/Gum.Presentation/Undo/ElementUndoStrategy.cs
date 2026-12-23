@@ -4,6 +4,7 @@ using Gum.ProjectServices.Editing;
 using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Logic;
+using Gum.Managers;
 using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.PropertyGridHelpers.Converters;
 using Gum.StateAnimation.SaveClasses;
@@ -491,10 +492,35 @@ public class ElementUndoStrategy
         return true;
     }
 
-    /// <summary>Whether the project holds another object in place of <paramref name="element"/>, as after a reload of its file.</summary>
-    public bool IsReplaced(ElementSave? element) =>
-        element != null && _projectProvider.GumProjectSave is { } project && !project.AllElements.Contains(element) &&
-        project.AllElements.Any(other => other.Name == element.Name && other.GetType() == element.GetType());
+    /// <summary>
+    /// Undoes what restoring did to the instances <paramref name="restoredElements"/> inherit when their base no longer
+    /// has the ones it had then: a step of the base was skipped, so an older instance list predates the base's.
+    /// Returns the elements with the instance changes that are left. Called once every part is restored.
+    /// </summary>
+    public static List<RestoredElement> FollowBases(List<RestoredElement> restoredElements)
+    {
+        List<RestoredElement> result = restoredElements.ToList();
+        // Bases first: what derives from an element follows the instances it ends up with.
+        foreach (RestoredElement restored in restoredElements.OrderBy(item => ObjectFinder.Self.GetBaseElements(item.Element).Count))
+        {
+            if (restored.Instances is not { } instances || ObjectFinder.Self.GetElementSave(restored.Element.BaseType) is not { } baseElement)
+            {
+                continue;
+            }
+            InstanceSave[] keptByBase = instances.Removed.Where(item => baseElement.GetInstance(item.Name) != null).ToArray();
+            InstanceSave[] goneFromBase = instances.Added.Where(item => item.DefinedByBase && baseElement.GetInstance(item.Name) == null).ToArray();
+            foreach (InstanceSave instance in keptByBase)
+            {
+                new InheritanceSync().AddInstance(baseElement, baseElement.GetInstance(instance.Name)!, element => element == restored.Element);
+            }
+            restored.Element.Instances.RemoveAll(goneFromBase.Contains);
+            result[result.IndexOf(restored)] = restored with
+            {
+                Instances = new AddedAndRemovedInstances(instances.Added.Except(goneFromBase).ToArray(), instances.Removed.Except(keptByBase).ToArray())
+            };
+        }
+        return result;
+    }
 
     /// <summary>
     /// Restores what an element or project-only <paramref name="step"/> changed: undo restores its undo snapshot and
@@ -533,8 +559,7 @@ public class ElementUndoStrategy
         _variableReferenceLogic.Value.ReapplyReferences(toApplyTo, beforeRestore,
             (isUndo ? step.RedoState : step.UndoState)?.Element, derivesBehaviorValues: !step.FollowsBase);
 
-        // The base's own events cover an element that only follows it.
-        return new RestoredElement(toApplyTo, step.FollowsBase ? null : addedAndRemovedInstances, shouldRefreshStateTreeView, shouldRefreshBehaviorView);
+        return new RestoredElement(toApplyTo, addedAndRemovedInstances, step.FollowsBase, shouldRefreshStateTreeView, shouldRefreshBehaviorView);
     }
 
     /// <summary>
@@ -571,7 +596,8 @@ public class ElementUndoStrategy
     {
         _guiCommands.RefreshElementTreeView(restored.Element);
 
-        if (restored.Instances is { } instances)
+        // The base's own events cover an element that only follows it.
+        if (!restored.FollowsBase && restored.Instances is { } instances)
         {
             foreach (InstanceSave addedInstance in instances.Added)
             {
@@ -1005,7 +1031,7 @@ public class ElementUndoStrategy
     public record struct AddedAndRemovedInstances(InstanceSave[] Added, InstanceSave[] Removed);
 
     /// <summary>An element a step restored, and what the rest of the tool has to refresh for it.</summary>
-    public record RestoredElement(ElementSave Element, AddedAndRemovedInstances? Instances,
+    public record RestoredElement(ElementSave Element, AddedAndRemovedInstances? Instances, bool FollowsBase,
         bool ShouldRefreshStateTreeView, bool ShouldRefreshBehaviorView);
 
     AddedAndRemovedInstances AddAndRemoveInstances(List<InstanceSave>? undoList, List<InstanceSave>? listToApplyTo, ElementSave parent)
@@ -1178,10 +1204,11 @@ public class ElementUndoStrategy
         return FileManager.AreSaveObjectsEqual(FileManager.CloneSaveObject(expected), FileManager.CloneSaveObject(current));
     }
 
+    /// <summary>Whether two elements hold the same contents.</summary>
     // Compares round-tripped copies: an element edited in memory and the same element read back from
     // its file serialize differently (a variable's empty Type, say) until both have been through the
     // serializer once.
-    private static bool AreEqual(ElementSave first, ElementSave second) => (first, second) switch
+    public static bool AreEqual(ElementSave first, ElementSave second) => (first, second) switch
     {
         (ScreenSave a, ScreenSave b) => FileManager.AreSaveObjectsEqual(FileManager.CloneSaveObject(a), FileManager.CloneSaveObject(b)),
         (ComponentSave a, ComponentSave b) => FileManager.AreSaveObjectsEqual(FileManager.CloneSaveObject(a), FileManager.CloneSaveObject(b)),

@@ -1644,16 +1644,23 @@ public partial class ElementTreeViewManager : IRecipient<ThemeChangedMessage>, I
             // An inheriting element's instances take the Parent their base sets, so its nodes move with the base's.
             if (instanceContainer is ElementSave element && !parentsBefore.SetEquals(InstanceParents(foundNode)))
             {
-                foreach (ElementSave inheriting in ObjectFinder.Self.GetElementsInheritingFrom(element))
+                HashSet<ElementSave> inheriting = ObjectFinder.Self.GetElementsInheritingFrom(element).ToHashSet();
+                foreach (GumTreeNode inheritingNode in ElementNodes().Where(node => inheriting.Contains((ElementSave)node.Tag!)).ToList())
                 {
-                    if (GetTreeNodeFor(inheriting) is { } inheritingNode)
-                    {
-                        RefreshUi(inheritingNode);
-                    }
+                    RefreshInstanceNodes(inheritingNode, (ElementSave)inheritingNode.Tag!);
                 }
             }
             SelectRecordedSelection();
         }
+    }
+
+    // Every component and screen node, in one walk: searching for each node would walk the tree once per element.
+    private IEnumerable<GumTreeNode> ElementNodes()
+    {
+        IEnumerable<GumTreeNode> Walk(GumTreeNode? node) => node == null ? Enumerable.Empty<GumTreeNode>()
+            : node.Tag is ElementSave ? new[] { node }
+            : node.Nodes.SelectMany(Walk);
+        return Walk((GumTreeNode?)mComponentsTreeNode).Concat(Walk((GumTreeNode?)mScreensTreeNode));
     }
 
     // Each instance shown under another instance, with that instance.
@@ -1782,9 +1789,6 @@ public partial class ElementTreeViewManager : IRecipient<ThemeChangedMessage>, I
         {
             throw new ArgumentException("ElementSave cannot have a null name");
         }
-        List<InstanceSave> expandedInstances = new List<InstanceSave>();
-        List<InstanceSave> allInstances = elementSave.Instances;
-
         if(elementSave is ScreenSave || elementSave is ComponentSave)
         {
 
@@ -1812,17 +1816,6 @@ public partial class ElementTreeViewManager : IRecipient<ThemeChangedMessage>, I
             }
         }
 
-        foreach (InstanceSave instance in allInstances)
-        {
-            // use name because an undo can change references. Same with reloads if were called there
-            var treeNode = GetInstanceTreeNodeByName(instance.Name, node);
-
-            if (treeNode?.Nodes.Count > 0 && treeNode?.IsExpanded == true)
-            {
-                expandedInstances.Add(instance);
-            }
-        }
-
         var nodeText = FileManager.RemovePath(elementSave.Name);
         if(nodeText != node.Text)
         {
@@ -1832,6 +1825,25 @@ public partial class ElementTreeViewManager : IRecipient<ThemeChangedMessage>, I
             if(hadTextBefore && node.Parent != null)
             {
                 ((ITreeNodeMutable)node.Parent).SortByName();
+            }
+        }
+
+        RefreshInstanceNodes(node, elementSave);
+    }
+
+    private void RefreshInstanceNodes(GumTreeNode node, ElementSave elementSave)
+    {
+        List<InstanceSave> expandedInstances = new List<InstanceSave>();
+        List<InstanceSave> allInstances = elementSave.Instances;
+
+        foreach (InstanceSave instance in allInstances)
+        {
+            // use name because an undo can change references. Same with reloads if were called there
+            var treeNode = GetInstanceTreeNodeByName(instance.Name, node);
+
+            if (treeNode?.Nodes.Count > 0 && treeNode?.IsExpanded == true)
+            {
+                expandedInstances.Add(instance);
             }
         }
 
