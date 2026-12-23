@@ -350,19 +350,11 @@ public class DragDropManager : IDragDropManager
             }
             else
             {
-                string? parentName = targetInstanceSave == null ? null : _defaultSlotRule.GetParentName(targetInstanceSave, targetElementSave.DefaultState);
-                if (IsRefusedByContainedType(targetElementSave, parentName, draggedAsInstanceSave))
-                {
-                    return;
-                }
-
                 List<InstanceSave> instances = new List<InstanceSave>() { draggedAsInstanceSave };
                 List<StateSave> stateWithVariablesForOriginalInstance = new List<StateSave>
                 {
                     draggedAsInstanceSave.ParentContainer?.GetDefaultStateOrThrow().Clone() ?? new StateSave()
                 };
-
-                _copyPasteLogic.ForceSelectionChanged();
 
                 // by creating a forced selected state,
                 // we can precisely control the target for

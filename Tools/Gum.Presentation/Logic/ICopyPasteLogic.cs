@@ -8,7 +8,6 @@ namespace Gum.Logic;
 public interface ICopyPasteLogic
 {
     CopiedData CopiedData { get; }
-    void ForceSelectionChanged();
     void OnCopy(CopyType copyType);
     void OnCut(CopyType copyType);
     void OnPaste(CopyType copyType, TopOrRecursive topOrRecursive = TopOrRecursive.Recursive);

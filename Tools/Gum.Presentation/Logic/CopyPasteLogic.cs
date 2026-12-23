@@ -2,6 +2,7 @@
 using Gum.Commands;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Diagnostics;
 using GumRuntime;
 using Gum.Managers;
 using Gum.Messages;
@@ -114,6 +115,7 @@ public class CopyPasteLogic : ICopyPasteLogic
     private readonly IElementDuplicateRestrictions _elementDuplicateRestrictions;
     private readonly IExposedNameSync _exposedNameSync;
     private readonly DefaultSlotRule _defaultSlotRule;
+    private readonly ContainedTypeRule _containedTypeRule;
 
     // The screen or component the last cut took, which the next paste on a folder moves. Null when
     // the last copy or cut was anything else, or the cut element was already moved.
@@ -152,6 +154,7 @@ public class CopyPasteLogic : ICopyPasteLogic
     {
         _exposedNameSync = exposedNameSync;
         _defaultSlotRule = new DefaultSlotRule();
+        _containedTypeRule = new ContainedTypeRule();
         _projectRestrictions = projectRestrictions;
         _elementDuplicateRestrictions = elementDuplicateRestrictions;
         _movedInstanceReferenceDropper = movedInstanceReferenceDropper;
@@ -176,15 +179,6 @@ public class CopyPasteLogic : ICopyPasteLogic
     }
 
     #endregion
-
-    /// <summary>
-    /// Forces the CopyPasteLogic to treat the selection as having changed since the last copy, so that
-    /// pastes will respect the current selection.
-    /// </summary>
-    public void ForceSelectionChanged()
-    {
-        _addDestinationTracker.MarkSelectionChanged();
-    }
 
     #region Copy
     public void OnCopy(CopyType copyType)
@@ -527,6 +521,7 @@ public class CopyPasteLogic : ICopyPasteLogic
     private void PasteCopiedInstanceSaves(TopOrRecursive topOrRecursive)
     {
         var selectedElement = _selectedState.SelectedElement;
+        List<InstanceSave> pasted = new List<InstanceSave>();
 
         if (selectedElement == null)
         {
@@ -534,7 +529,7 @@ public class CopyPasteLogic : ICopyPasteLogic
         }
         else if (topOrRecursive == TopOrRecursive.Recursive)
         {
-            PasteInstanceSaves(CopiedData.CopiedInstancesRecursive, CopiedData.CopiedStates, selectedElement, _selectedState.SelectedInstance,
+            pasted = PasteInstanceSaves(CopiedData.CopiedInstancesRecursive, CopiedData.CopiedStates, selectedElement, _selectedState.SelectedInstance,
                 baseElementDefaultStates: CopiedData.CopiedBaseElementDefaultStates,
                 itemsOwnedByReachableStates: CopiedData.CopiedNamesOwnedByReachableStates,
                 instancesToSelectAfterPaste: CopiedData.CopiedInstancesSelected,
@@ -542,13 +537,14 @@ public class CopyPasteLogic : ICopyPasteLogic
         }
         else
         {
-            PasteInstanceSaves(CopiedData.CopiedInstancesSelected, CopiedData.CopiedStates, selectedElement, _selectedState.SelectedInstance,
+            pasted = PasteInstanceSaves(CopiedData.CopiedInstancesSelected, CopiedData.CopiedStates, selectedElement, _selectedState.SelectedInstance,
                 baseElementDefaultStates: CopiedData.CopiedBaseElementDefaultStates,
                 itemsOwnedByReachableStates: CopiedData.CopiedNamesOwnedByReachableStates,
                 expandedInstanceNames: CopiedData.CopiedExpandedInstanceNames);
         }
 
-        if (selectedElement != null)
+        // A refused paste changes nothing.
+        if (selectedElement != null && pasted.Count > 0)
         {
             _elementCommands.SortVariables(selectedElement);
             _fileCommands.TryAutoSaveElement(selectedElement);
@@ -652,12 +648,14 @@ public class CopyPasteLogic : ICopyPasteLogic
     }
 
     /// <summary>
-    /// Pastes copies of the argument instancesToCopy into the targetElement.
+    /// Pastes copies of the argument instancesToCopy into the targetElement. An instance that the Contained Type
+    /// of its new parent refuses is left out with its children, and Output says why.
     /// </summary>
     /// <param name="instancesToCopy"></param>
     /// <param name="copiedStates"></param>
     /// <param name="targetElement"></param>
     /// <param name="selectedInstance"></param>
+    /// <param name="forcedSelectedState">The selection to paste on instead of the tool's, whatever was pasted before.</param>
     /// <param name="instancesToSelectAfterPaste">The source instances whose new copies should end up
     /// selected after the paste. Pass the explicitly-selected (non-recursive) set so that pasting a parent
     /// does not also leave its recursively-dragged children selected. When null, every new instance is
@@ -707,9 +705,9 @@ public class CopyPasteLogic : ICopyPasteLogic
 
         List<InstanceSave> newInstances = new List<InstanceSave>();
         Dictionary<object, int> nextIndexByParent = new();
-        Dictionary<InstanceSave, object> newInstanceToParentDictionary = new();
+        Dictionary<InstanceSave, PasteParent> newInstanceToParentDictionary = new();
 
-        bool hasSelectionChanged = _addDestinationTracker.HasSelectionChangedSinceAnchor;
+        bool hasSelectionChanged = forcedSelectedState != null || _addDestinationTracker.HasSelectionChangedSinceAnchor;
         // The container the user picked, kept across pastes/adds that only moved the selection to what
         // they created, so a repeat paste lands beside the last one instead of under it (#4846).
         object? destination = hasSelectionChanged
@@ -730,6 +728,12 @@ public class CopyPasteLogic : ICopyPasteLogic
                     copiedParentMap[sourceObject] = parentValue;
                 }
             }
+        }
+
+        instancesToCopy = RemoveRefusedByContainedType(instancesToCopy, targetElement, destination, copiedParentMap);
+        if (instancesToCopy.Count == 0)
+        {
+            return newInstances;
         }
 
         #region Create the new instance and add it to the target element
@@ -763,37 +767,9 @@ public class CopyPasteLogic : ICopyPasteLogic
                 newInstance.ParentContainer = targetElement;
                 int newIndex = -1;
 
-                object parent;
-
-                // The logic for selecting the parent is:
-
-                var originalParent = GetParentElementOrInstanceFor(sourceInstance, copiedParentMap, instancesToCopy);
-                // is this attached to any of the copied instances? If so, we need to
-                // keep the pasted instance attached to the copied instance:
-                var shouldAttachToPastedInstance =
-                    originalParent is InstanceSave originalParentInstance && instancesToCopy.Any(item => item.Name == originalParentInstance.Name);
-                if (destination == null || shouldAttachToPastedInstance)
-                {
-                    parent = originalParent ?? targetElement;
-                }
-                else
-                {
-                    parent = destination;
-                }
-                // A parent must be the target element or live in it (moving an instance into its
-                // base element keeps the derived element's selection, for example).
-                bool isParentOutsideTarget = parent switch
-                {
-                    InstanceSave parentInstance => parentInstance.ParentContainer != targetElement,
-                    ElementSave parentElement => parentElement != targetElement,
-                    _ => false,
-                };
-                if (!shouldAttachToPastedInstance && isParentOutsideTarget)
-                {
-                    parent = targetElement;
-                }
-
-                newInstanceToParentDictionary[newInstance] = parent;
+                PasteParent pasteParent = ChooseParent(sourceInstance, targetElement, destination, copiedParentMap, instancesToCopy);
+                object parent = pasteParent.Parent;
+                newInstanceToParentDictionary[newInstance] = pasteParent;
 
                 if (nextIndexByParent.ContainsKey(parent))
                 {
@@ -1005,25 +981,14 @@ public class CopyPasteLogic : ICopyPasteLogic
                         }
                     }
 
-                    var desiredParent = newInstanceToParentDictionary[newInstance];
+                    PasteParent desiredPasteParent = newInstanceToParentDictionary[newInstance];
+                    object desiredParent = desiredPasteParent.Parent;
 
                     string? newParentName = null;
 
                     if(desiredParent is InstanceSave desiredParentInstance)
                     {
-                        // If the source instance's original parent was a dotted path rooted at
-                        // this same instance (e.g. "ComboBoxInstance.InnerPanelInstance"), preserve
-                        // that suffix. Otherwise use the Default Slot so that pasting
-                        // into a new parent still picks up its default sub-container.
-                        if (copiedParentMap.TryGetValue(sourceInstance.Name, out var originalParentPath) &&
-                            originalParentPath.StartsWith(desiredParentInstance.Name + "."))
-                        {
-                            newParentName = originalParentPath;
-                        }
-                        else
-                        {
-                            newParentName = _defaultSlotRule.GetParentName(desiredParentInstance);
-                        }
+                        newParentName = GetParentName(sourceInstance, desiredParentInstance, desiredPasteParent.IsOriginal, copiedParentMap);
                     }
 
                     var desiredParentName = newParentName;
@@ -1098,6 +1063,84 @@ public class CopyPasteLogic : ICopyPasteLogic
         _addDestinationTracker.Anchor(destination);
 
         return newInstances;
+    }
+
+    /// <param name="Parent">The element or instance the copy goes in.</param>
+    /// <param name="IsCopied">Whether the parent is copied too, so the copy goes in the parent's copy.</param>
+    /// <param name="IsOriginal">Whether it is the parent the source has, not one the user picked.</param>
+    private readonly record struct PasteParent(object Parent, bool IsCopied, bool IsOriginal);
+
+    private PasteParent ChooseParent(InstanceSave sourceInstance, ElementSave targetElement, object? destination,
+        Dictionary<string, string> copiedParentMap, List<InstanceSave> instancesToCopy)
+    {
+        object? originalParent = GetParentElementOrInstanceFor(sourceInstance, copiedParentMap, instancesToCopy);
+        // A child copied with its parent stays with it.
+        if (originalParent is InstanceSave originalInstance && instancesToCopy.Any(item => item.Name == originalInstance.Name))
+        {
+            return new PasteParent(originalInstance, IsCopied: true, IsOriginal: true);
+        }
+
+        object parent = destination ?? originalParent ?? targetElement;
+        // A parent must be the target element or live in it (moving an instance into its
+        // base element keeps the derived element's selection, for example).
+        bool isOutsideTarget = parent switch
+        {
+            InstanceSave parentInstance => parentInstance.ParentContainer != targetElement,
+            ElementSave parentElement => parentElement != targetElement,
+            _ => false,
+        };
+        return new PasteParent(isOutsideTarget ? targetElement : parent, IsCopied: false, IsOriginal: destination == null);
+    }
+
+    // The copy keeps the slot its source is in ("ComboBoxInstance.InnerPanelInstance"). In a parent the user picked, a
+    // source that is in no slot goes in the Default Slot.
+    private string GetParentName(InstanceSave sourceInstance, InstanceSave parent, bool isOriginalParent,
+        Dictionary<string, string> copiedParentMap)
+    {
+        return copiedParentMap.TryGetValue(sourceInstance.Name, out string? originalPath) &&
+            (originalPath.StartsWith(parent.Name + ".") || (isOriginalParent && originalPath == parent.Name))
+                ? originalPath
+                : _defaultSlotRule.GetParentName(parent);
+    }
+
+    /// <summary>
+    /// The instances without those the Contained Type of their new parent refuses and without the children of those.
+    /// Output gets the reason, as it does when a drag is refused.
+    /// </summary>
+    private List<InstanceSave> RemoveRefusedByContainedType(List<InstanceSave> instancesToCopy, ElementSave targetElement,
+        object? destination, Dictionary<string, string> copiedParentMap)
+    {
+        List<InstanceSave> kept = new List<InstanceSave>();
+        Dictionary<string, string> copiedParents = new Dictionary<string, string>();
+        foreach (InstanceSave instance in instancesToCopy)
+        {
+            PasteParent parent = ChooseParent(instance, targetElement, destination, copiedParentMap, instancesToCopy);
+            // A child that stays with its copied parent is where it already was, which a drag does not check either.
+            if (parent.IsCopied)
+            {
+                copiedParents[instance.Name] = ((InstanceSave)parent.Parent).Name;
+            }
+            else if (parent.Parent is InstanceSave parentInstance && !_projectRestrictions.IsVariableHidden(instance, "Parent") &&
+                // Parent is written in the default state, so the restriction is read there too.
+                _containedTypeRule.GetWhyCannotContain(targetElement, targetElement.GetDefaultStateOrThrow(),
+                    GetParentName(instance, parentInstance, parent.IsOriginal, copiedParentMap), instance.Name, instance.BaseType) is { } whyNot)
+            {
+                ToolLog.Write("edit.paste", detail: "refused: " + whyNot);
+                _guiCommands.PrintOutput(whyNot);
+                continue;
+            }
+            kept.Add(instance);
+        }
+
+        // A child can come before its parent, so this repeats until every level is out.
+        int countBefore;
+        do
+        {
+            countBefore = kept.Count;
+            HashSet<string> keptNames = kept.Select(item => item.Name).ToHashSet();
+            kept.RemoveAll(item => copiedParents.TryGetValue(item.Name, out string? parentName) && !keptNames.Contains(parentName));
+        } while (kept.Count != countBefore);
+        return kept;
     }
 
     // A pasted reference to a sibling that was pasted with it points at that sibling's copy, which
