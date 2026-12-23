@@ -505,7 +505,7 @@ public class ExposedUnitsAndTextureAddressScenarioTests
             }
             if (isPickedByAnOuterState)
             {
-                StateSave broad = _canvas.Project.AddState(Outer, _canvas.Project.AddCategory(Outer, "Breadth"), "Broad");
+                StateSave broad = _canvas.Project.AddState(Outer!, _canvas.Project.AddCategory(Outer!, "Breadth"), "Broad");
                 using IDisposable outerLock = _canvas.Tree.UndoManager.RequestLock(Outer);
                 broad.SetValue("Mid.LooksState", "Wide", "Looks");
                 broad.GetVariableSave("Mid.LooksState")!.ExposedAsName = "MidLooks";
