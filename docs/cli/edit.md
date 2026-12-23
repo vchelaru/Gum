@@ -67,7 +67,7 @@ Copies a Component like the tool's **Duplicate**: the copy has the same instance
 { "op": "addInstance", "element": "Hud", "name": "Counter1", "type": "Controls/Counter", "parent": "Stack" }
 ```
 
-`parent` is optional and names another instance in the same element. When that instance's component has a **Default Slot**, the new instance goes in it. To use another slot, name it, such as `"parent": "Tabs.ContentPanelInstance"`.
+`parent` is optional and names another instance in the same element.
 
 Components that derive from `element` get a copy of the new instance.
 
