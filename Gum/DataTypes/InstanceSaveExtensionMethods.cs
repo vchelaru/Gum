@@ -169,7 +169,7 @@ namespace Gum.DataTypes
             if ((variableSave == null || (onlyIfSetsValue && variableSave.SetsValue == false)) && !statesToPullFrom.Contains(defaultState))
             {
                 // A state selected by the state on top beats the default state's value.
-                variableSave = (instanceBase == null ? null : TryGetVariableFromSelectedStates(instance, variable, instanceBase, statesToPullFrom)) ??
+                variableSave = TryGetVariableFromSelectedStates(instance, variable, elementStack.Last().Element, statesToPullFrom) ??
                     defaultState.GetVariableSave(instance.Name + "." + variable);
             }
 
@@ -242,28 +242,30 @@ namespace Gum.DataTypes
         private static VariableSave? TryGetVariableFromStatesOnInstance(InstanceSave instance, string variable, ElementSave instanceBase,
             List<StateSave> statesToPullFrom, ElementSave container)
         {
-            VariableSave? found = TryGetVariableFromSelectedStates(instance, variable, instanceBase, statesToPullFrom);
+            VariableSave? found = TryGetVariableFromSelectedStates(instance, variable, container, statesToPullFrom);
 
+            string qualifiedName = instance.Name + "." + variable;
+            ElementSave owner = container;
             StateSave? below = container.DefaultState;
             for (int depth = 0; found == null && below != null && depth < ElementSaveExtensionMethods.MaxBaseTypeDepth; depth++)
             {
-                VariableSave? setHere = below.GetVariableSave(instance.Name + "." + variable);
+                VariableSave? setHere = below.GetVariableSave(qualifiedName);
                 found = setHere is { SetsValue: true, Value: not null }
                     ? setHere
-                    : StateSaveExtensionMethods.GetSelectedStateSetting(below, instance.Name, instanceBase, variable)?.GetVariableSave(variable);
-                below = StateSaveExtensionMethods.GetStateBelow(below, ref container);
+                    : StateSaveExtensionMethods.GetVariableFromSelectors(below, container, qualifiedName, applying: default);
+                below = StateSaveExtensionMethods.GetStateBelow(below, ref owner);
             }
 
             return found ?? instanceBase.DefaultState?.GetVariableRecursive(variable);
         }
 
         // The last of the states wins, as it is applied last.
-        private static VariableSave? TryGetVariableFromSelectedStates(InstanceSave instance, string variable, ElementSave instanceBase, List<StateSave> states)
+        private static VariableSave? TryGetVariableFromSelectedStates(InstanceSave instance, string variable, ElementSave container, List<StateSave> states)
         {
             VariableSave? found = null;
             for (int i = states.Count - 1; i >= 0 && found == null; i--)
             {
-                found = StateSaveExtensionMethods.GetSelectedStateSetting(states[i], instance.Name, instanceBase, variable)?.GetVariableSave(variable);
+                found = StateSaveExtensionMethods.GetVariableFromSelectors(states[i], container, instance.Name + "." + variable, applying: default);
             }
             return found;
         }

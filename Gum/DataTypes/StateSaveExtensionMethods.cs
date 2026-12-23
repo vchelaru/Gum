@@ -59,7 +59,14 @@ public static class StateSaveExtensionMethods
     /// to if this state stopped authoring it explicitly, even when it currently does.
     /// </param>
     /// <returns>The value found recursively, where the most-derived value has priority.</returns>
-    public static object? GetValueRecursive(this StateSave stateSave, string variableName, bool ignoreOwnValue = false)
+    public static object? GetValueRecursive(this StateSave stateSave, string variableName, bool ignoreOwnValue = false) =>
+        GetValueRecursive(stateSave, variableName, ignoreOwnValue, unreadState: null);
+
+    /// <summary>
+    /// The value <paramref name="stateSave"/> gives the variable if <paramref name="unreadState"/>, a state it can
+    /// select, did not exist.
+    /// </summary>
+    internal static object? GetValueRecursive(StateSave stateSave, string variableName, bool ignoreOwnValue, StateSave? unreadState)
     {
         // First we check if this state sets the value directly...
         object? value = ignoreOwnValue ? null : stateSave.GetValue(variableName);
@@ -110,7 +117,6 @@ public static class StateSaveExtensionMethods
             }
 
             string nameInBase = variableName;
-            string? instanceName = null;
 
             if (StringFunctions.ContainsNoAlloc(variableName, '.'))
             {
@@ -118,44 +124,41 @@ public static class StateSaveExtensionMethods
                 // base type, so we want to get the raw variable and not the variable
                 // as tied to an instance.
                 nameInBase = variableName.Substring(nameInBase.IndexOf('.') + 1);
-                instanceName = VariableSave.GetSourceObject(variableName);
             }
 
             // A state with no ParentContainer has no categories or bases to look through.
             if (!wasFound && elementContainingState != null)
             {
-                ElementSave? selectorType = GetSelectorType(elementContainingState, instanceName);
+                // The default state can select stateSave, which is already read (or ignored) here.
+                ApplyingStates applying = new ApplyingStates(stateSave, unreadState);
 
                 // A state is applied on top of the element's default state, and that on top of the base's.
                 ElementSave owner = elementContainingState;
                 StateSave? state = stateSave;
-                for (int depth = 0; state != null && value == null && depth < ElementSaveExtensionMethods.MaxBaseTypeDepth; depth++)
+                VariableSave? applied = null;
+                for (int depth = 0; state != null && applied == null && depth < ElementSaveExtensionMethods.MaxBaseTypeDepth; depth++)
                 {
-                    if (state != stateSave && state.GetVariableSave(variableName) is { SetsValue: true } setHere)
+                    if ((state != stateSave || !ignoreOwnValue) && state.GetVariableSave(variableName) is { } setHere && setHere.IsAppliedWhenStateApplies(state))
                     {
-                        value = setHere.Value;
+                        applied = setHere;
                     }
-                    if (value == null && selectorType != null)
-                    {
-                        // Lists were looked up above.
-                        value = GetSelectedStateSetting(state, instanceName, selectorType, nameInBase)?.GetVariableSave(nameInBase)?.Value;
-                    }
+                    // Lists were looked up above.
+                    applied ??= GetVariableFromSelectors(state, elementContainingState, variableName, applying);
                     state = GetStateBelow(state, ref owner);
                 }
 
-                // Not through the selected state's own bases: they would hide what the instance's type overrides.
-                if (value == null)
+                if (applied != null)
                 {
-                    ElementSave? baseElement = GetBaseElementFromVariable(variableName, elementContainingState);
-
-                    if (baseElement != null)
-                    {
-
-
-                        value = baseElement.DefaultState!.GetValueRecursive(nameInBase);
-                    }
+                    // Null for a nullable variable that is cleared, such as MaxHeight.
+                    return applied.Value;
                 }
 
+                // Not through the selected state's own bases: they would hide what the instance's type overrides.
+                ElementSave? baseElement = GetBaseElementFromVariable(variableName, elementContainingState);
+                if (baseElement != null)
+                {
+                    value = baseElement.DefaultState!.GetValueRecursive(nameInBase);
+                }
 
                 if (value == null && elementContainingState is ComponentSave)
                 {
@@ -219,14 +222,9 @@ public static class StateSaveExtensionMethods
         return null;
     }
 
-    // The element whose categories hold the states selected on the instance, or on the element itself when instanceName is null.
-    private static ElementSave? GetSelectorType(ElementSave element, string? instanceName)
+    private static ElementSave? GetInstanceType(ElementSave element, string? instanceName)
     {
-        if (string.IsNullOrEmpty(instanceName))
-        {
-            return element;
-        }
-        InstanceSave? instance = FirstInstanceNamed(element, instanceName);
+        InstanceSave? instance = string.IsNullOrEmpty(instanceName) ? null : FirstInstanceNamed(element, instanceName);
         return instance == null ? null : ObjectFinder.Self.GetElementSave(instance);
     }
 
@@ -245,30 +243,145 @@ public static class StateSaveExtensionMethods
         return baseElement.DefaultState;
     }
 
-    // The state whose value for the variable is shown, of those that stateSave selects on the instance, or on its own
-    // element when instanceName is null. Selectors apply in list order, so the last one that sets the variable wins.
-    internal static StateSave? GetSelectedStateSetting(StateSave stateSave, string? instanceName, ElementSave type, string nameInType)
+    /// <summary>
+    /// The value that the selectors of <paramref name="state"/> give the variable, or null when they give none. As in
+    /// StateApplyOrder, the selectors of the element and those of its instances apply in list order, so the last one that
+    /// sets the variable wins, and a state's own value beats all of its selectors.
+    /// </summary>
+    /// <param name="state">The state whose selectors are read. Its own values are not.</param>
+    /// <param name="element">The element shown. The state belongs to it or to one of its bases.</param>
+    /// <param name="variableName">The variable's name in the element, not an exposed name.</param>
+    /// <param name="applying">The states being applied, which the runtime does not apply again inside themselves.</param>
+    internal static VariableSave? GetVariableFromSelectors(StateSave state, ElementSave element, string variableName, in ApplyingStates applying) =>
+        GetFromSelectors(state, element, variableName, applying, static (selected, name) =>
+            selected.GetVariableSave(name) is { } variable && variable.IsAppliedWhenStateApplies(selected) ? variable : null);
+
+    private static T? GetFromSelectors<T>(StateSave state, ElementSave element, string variableName, in ApplyingStates applying,
+        Func<StateSave, string, T?> getOwn) where T : class
     {
-        for (int i = stateSave.Variables.Count - 1; i >= 0; i--)
+        string? instanceName = null;
+        ElementSave? instanceType = null;
+        List<VariableSave> variables = state.Variables;
+        for (int i = variables.Count - 1; i >= 0; i--)
         {
-            StateSave? selected = GetSelectedState(stateSave.Variables[i], instanceName, type);
-            if (selected?.GetValue(nameInType) != null)
+            VariableSave variable = variables[i];
+            if (!variable.SetsValue || variable.Value is not string stateName || !VariableSaveExtensionMethods.EndsWithState(variable.Name))
             {
-                return selected;
+                continue;
+            }
+
+            ElementSave type = element;
+            string nameInType = variableName;
+            if (!string.IsNullOrEmpty(variable.SourceObject))
+            {
+                instanceName ??= VariableSave.GetSourceObject(variableName) ?? string.Empty;
+                if (variable.SourceObject != instanceName)
+                {
+                    continue;
+                }
+                instanceType ??= GetInstanceType(element, instanceName);
+                if (instanceType == null)
+                {
+                    continue;
+                }
+                type = instanceType;
+                nameInType = VariableSave.GetRootName(variableName);
+            }
+
+            if (type.GetStateSelectedBy(variable.GetRootName(), stateName) is not { } selected || applying.Contains(selected))
+            {
+                continue;
+            }
+            nameInType = GetNameBehindExposed(type, nameInType);
+            T? found = getOwn(selected, nameInType) ??
+                GetFromSelectors(selected, type, nameInType, applying.With(selected), getOwn);
+            if (found != null)
+            {
+                return found;
             }
         }
         return null;
     }
 
-    // The state of the type that the variable selects on the instance (null for the element itself), or null if it selects none.
-    private static StateSave? GetSelectedState(VariableSave variable, string? instanceName, ElementSave type)
+    // A state can set an exposed variable without repeating the exposed name.
+    private static string GetNameBehindExposed(ElementSave type, string name)
     {
-        if (!variable.SetsValue || variable.Value is not string stateName ||
-            (string.IsNullOrEmpty(instanceName) ? !string.IsNullOrEmpty(variable.SourceObject) : variable.SourceObject != instanceName))
+        if (StringFunctions.ContainsNoAlloc(name, '.'))
         {
-            return null;
+            return name;
         }
-        return type.GetStateSelectedBy(variable.GetRootName(), stateName);
+        ElementSave owner = type;
+        StateSave? state = type.DefaultState;
+        for (int depth = 0; state != null && depth < ElementSaveExtensionMethods.MaxBaseTypeDepth; depth++)
+        {
+            for (int i = 0; i < state.Variables.Count; i++)
+            {
+                if (state.Variables[i].ExposedAsName == name)
+                {
+                    return state.Variables[i].Name;
+                }
+            }
+            state = GetStateBelow(state, ref owner);
+        }
+        return name;
+    }
+
+    // The state of the type that the variable selects on the instance, or null if it selects none.
+    private static StateSave? GetSelectedState(VariableSave variable, string? instanceName, ElementSave type) =>
+        variable.SetsValue && variable.Value is string stateName && variable.SourceObject == instanceName
+            ? type.GetStateSelectedBy(variable.GetRootName(), stateName)
+            : null;
+
+    /// <summary>
+    /// States that a lookup does not read (again) through a selector. A struct, so a lookup that follows no selector
+    /// allocates nothing for it.
+    /// </summary>
+    internal readonly struct ApplyingStates
+    {
+        private sealed class Selected
+        {
+            public Selected(StateSave state, Selected? outer)
+            {
+                State = state;
+                Outer = outer;
+            }
+
+            public StateSave State { get; }
+            public Selected? Outer { get; }
+        }
+
+        private readonly StateSave? _start;
+        private readonly StateSave? _unread;
+        private readonly Selected? _selected;
+
+        public ApplyingStates(StateSave? start, StateSave? unread = null) : this(start, unread, null)
+        {
+        }
+
+        private ApplyingStates(StateSave? start, StateSave? unread, Selected? selected)
+        {
+            _start = start;
+            _unread = unread;
+            _selected = selected;
+        }
+
+        public ApplyingStates With(StateSave selected) => new ApplyingStates(_start, _unread, new Selected(selected, _selected));
+
+        public bool Contains(StateSave state)
+        {
+            if (state == _start || state == _unread)
+            {
+                return true;
+            }
+            for (Selected? current = _selected; current != null; current = current.Outer)
+            {
+                if (current.State == state)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
     }
 
     /// <summary>
@@ -384,19 +497,27 @@ public static class StateSaveExtensionMethods
         }
 
         string? instanceName = VariableSave.GetSourceObject(variableName);
-        ElementSave? instanceType = string.IsNullOrEmpty(instanceName) ? null : GetSelectorType(element, instanceName);
+        ElementSave? instanceType = GetInstanceType(element, instanceName);
         string nameInType = VariableSave.GetRootName(variableName);
         // Not for a category state: the type's list would hide that of another state selected on the same instance.
+        // A visual ignores the reference lines of the states it selects, unlike the values of any other list (Points).
+        bool isReferenceList = nameInType == "VariableReferences";
+        ApplyingStates applying = new ApplyingStates(stateSave);
         bool readsTypeList = stateSave == element.DefaultState || FirstInstanceNamed(element, instanceName)?.DefinedByBase == true;
 
         StateSave? state = stateSave;
         for (int depth = 0; state != null && depth < ElementSaveExtensionMethods.MaxBaseTypeDepth; depth++)
         {
             list = state.GetVariableListSave(variableName);
-            // The runtime applies the lines of every selected state; this returns the first one's list.
+            if (list == null && !isReferenceList)
+            {
+                list = GetFromSelectors(state, stateSave.ParentContainer, variableName, applying,
+                    static (selected, name) => selected.GetVariableListSave(name));
+            }
+            // The lines of every state selected on the instance count; this returns the first one's list.
             // A category state does not get the lines of a state that Default selects: the Variables tab would store them
             // in the category state on an edit, and lock the variables they set, which the category state can override.
-            bool readsSelectors = state == stateSave || state != stateSave.ParentContainer.DefaultState;
+            bool readsSelectors = isReferenceList && (state == stateSave || state != stateSave.ParentContainer.DefaultState);
             for (int i = 0; list == null && readsSelectors && instanceType != null && i < state.Variables.Count; i++)
             {
                 list = GetSelectedState(state.Variables[i], instanceName, instanceType)?.GetVariableListRecursive(nameInType);
