@@ -71,6 +71,113 @@ public class VariableRowScenarioTests
         grid.ComboText("Parent").ShouldBe("Holder");
     }
 
+    // Toggle has the category; IconToggle and LeafToggle inherit it one and two levels down.
+    [AvaloniaTheory]
+    [InlineData("Toggle")]
+    [InlineData("IconToggle")]
+    [InlineData("LeafToggle")]
+    public void InstanceInAComponent_ShowsTheRowsItShowsInAScreen_AndPickingAnInheritedStateIsOneUndoStep(string type)
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        AddToggles(grid);
+        ScreenSave screen = grid.Project.AddScreen("Main");
+        InstanceSave inScreen = grid.Project.AddInstance(screen, "Item", type);
+        ComponentSave menu = grid.Project.AddComponent("Menu");
+        InstanceSave inMenu = grid.Project.AddInstance(menu, "Item", type);
+        grid.Select(inScreen);
+        List<string> screenRows = grid.ShownMemberNames();
+
+        grid.Select(inMenu);
+
+        // Is Slot is offered only inside a component.
+        grid.ShownMemberNames().Where(name => name != "IsSlot" && name != "Item.IsSlot").ShouldBe(screenRows);
+        screenRows.ShouldContain("Item.LooksState");
+
+        int historyBefore = grid.UndoManager.History.Actions.Count;
+        grid.PickComboItem("LooksState", "Small");
+
+        grid.ComboText("LooksState").ShouldBe("Small");
+        VariableGridHarness.StoredValue(menu, "Item.LooksState").ShouldBe("Small");
+        grid.ReadSaved(menu).DefaultState!.GetValue("Item.LooksState").ShouldBe("Small");
+        grid.UndoManager.History.Actions.Count.ShouldBe(historyBefore + 1);
+
+        grid.Undo();
+        VariableGridHarness.StoredValue(grid.SelectedState.SelectedElement!, "Item.LooksState").ShouldBeNull();
+
+        grid.Redo();
+        VariableGridHarness.StoredValue(grid.SelectedState.SelectedElement!, "Item.LooksState").ShouldBe("Small");
+    }
+
+    [AvaloniaFact]
+    public void InheritedInstance_InADerivedComponent_ShowsItsTypesInheritedCategory_AndStoresThePickThere()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        AddToggles(grid);
+        ComponentSave menu = grid.Project.AddComponent("Menu");
+        ComponentSave wideMenu = grid.Project.AddComponent("WideMenu", "Menu");
+        grid.Project.AddInstance(menu, "Item", "LeafToggle");
+        InstanceSave inherited = wideMenu.Instances.Single();
+        inherited.DefinedByBase.ShouldBeTrue();
+        grid.Select(inherited);
+
+        grid.PickComboItem("LooksState", "Small");
+
+        VariableGridHarness.StoredValue(wideMenu, "Item.LooksState").ShouldBe("Small");
+        VariableGridHarness.StoredValue(menu, "Item.LooksState").ShouldBeNull();
+    }
+
+    [AvaloniaFact]
+    public void InheritedCategory_HiddenFromInstancesByTheBase_HasNoRowInAComponent()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave toggle = AddToggles(grid);
+        toggle.VariablesHiddenFromInstances.Add("LooksState");
+        ComponentSave menu = grid.Project.AddComponent("Menu");
+        InstanceSave item = grid.Project.AddInstance(menu, "Item", "LeafToggle");
+
+        grid.Select(item);
+
+        grid.ShownMemberNames().ShouldContain("Item.X");
+        grid.ShownMemberNames().ShouldNotContain("Item.LooksState");
+    }
+
+    [AvaloniaFact]
+    public void InheritedCategory_OnSeveralInstancesInACategoryState_SetsEach_AndOneUndoClearsThem()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        AddToggles(grid);
+        ComponentSave menu = grid.Project.AddComponent("Menu");
+        InstanceSave first = grid.Project.AddInstance(menu, "First", "IconToggle");
+        InstanceSave second = grid.Project.AddInstance(menu, "Second", "LeafToggle");
+        StateSaveCategory sizes = grid.Project.AddCategory(menu, "Sizes");
+        StateSave compact = grid.Project.AddState(menu, sizes, "Compact");
+        grid.Select(menu);
+        grid.Select(compact);
+        grid.Select(first, second);
+
+        grid.PickComboItem("LooksState", "Small");
+
+        VariableGridHarness.StoredValue(menu, "First.LooksState", compact).ShouldBe("Small");
+        VariableGridHarness.StoredValue(menu, "Second.LooksState", compact).ShouldBe("Small");
+
+        grid.Undo();
+
+        StateSave undone = grid.SelectedState.SelectedElement!.Categories.Single().States.Single();
+        undone.GetVariableSave("First.LooksState").ShouldBeNull();
+        undone.GetVariableSave("Second.LooksState").ShouldBeNull();
+    }
+
+    private static ComponentSave AddToggles(VariableGridHarness grid)
+    {
+        ComponentSave toggle = grid.Project.AddComponent("Toggle");
+        StateSaveCategory looks = grid.Project.AddCategory(toggle, "Looks");
+        grid.Project.AddState(toggle, looks, "Big");
+        grid.Project.AddState(toggle, looks, "Small");
+        grid.Project.AddComponent("IconToggle", "Toggle");
+        grid.Project.AddComponent("LeafToggle", "IconToggle");
+        return toggle;
+    }
+
     [AvaloniaFact]
     public void PickingACategoryState_OnAnInstance_SetsIt()
     {
