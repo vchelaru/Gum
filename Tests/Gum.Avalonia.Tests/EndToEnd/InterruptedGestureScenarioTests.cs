@@ -1,4 +1,5 @@
 using Avalonia.Input;
+using Avalonia.Threading;
 using Gum.Commands;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
@@ -172,6 +173,47 @@ public class InterruptedGestureScenarioTests
         world.ShouldHaveSteps(1);
     });
 
+    [Fact]
+    public void Nudge_ElementFileChangedOutside() => ShouldKeepTheOutsideChange(
+        world => world.HoldArrow(), world => world.ReleaseArrow(), world => world.ReloadCard());
+
+    [Fact]
+    public void Drag_ElementFileChangedOutside() => ShouldKeepTheOutsideChange(
+        world => world.HoldDrag(), world => world.FinishMouse(), world => world.ReloadCard());
+
+    [Fact]
+    public void Nudge_ProjectFileChangedOutside() => ShouldKeepTheOutsideChange(
+        world => world.HoldArrow(), world => world.ReleaseArrow(), world => world.ReloadProject());
+
+    [Fact]
+    public void Drag_ProjectFileChangedOutside() => ShouldKeepTheOutsideChange(
+        world => world.HoldDrag(), world => world.FinishMouse(), world => world.ReloadProject());
+
+    // The gesture is dropped: the tool and the file both hold the outside Width and the X from before the gesture, and
+    // the next gesture is a normal step.
+    private static void ShouldKeepTheOutsideChange(Action<World> hold, Action<World> release, Action<World> reload) => OnCard(world =>
+    {
+        hold(world);
+        world.ChangeCardOutside();
+        int steps = world.Canvas.Tree.UndoManager.History.Actions.Count;
+        reload(world);
+        world.Canvas.Tree.UndoManager.History.Actions.Count.ShouldBeLessThanOrEqualTo(steps);
+        // A project reload also drops the steps of an element whose file changed.
+        steps = world.Canvas.Tree.UndoManager.History.Actions.Count;
+        world.ShouldHoldTheOutsideChange("after the reload");
+        release(world);
+        world.ShouldHoldTheOutsideChange("after the release");
+        world.Canvas.Tree.UndoManager.History.Actions.Count.ShouldBe(steps);
+
+        world.Canvas.Tree.Click(world.Canvas.Tree.NodeFor(world.LoadedCard.GetInstance("Front")!));
+        world.Canvas.Frame();
+        world.Canvas.Press(Key.Right, PhysicalKey.ArrowRight);
+        world.Canvas.SavedValue(world.LoadedCard, "Front.X").ShouldBe(101f);
+        world.Canvas.Tree.UndoManager.History.Actions.Count.ShouldBe(steps + 1);
+        world.Canvas.Undo();
+        world.ShouldHoldTheOutsideChange("after undoing the next nudge");
+    });
+
     // The nudge is a saved step before other's own; undoing it gives back the files from before it.
     private static void ShouldKeepTheNudge(Action<World> other, int stepsLeft = 1) => OnCard(world =>
     {
@@ -232,6 +274,52 @@ public class InterruptedGestureScenarioTests
         public ProjectFileSnapshot Before { get; }
 
         public object? SavedX => Canvas.SavedValue(Card, "Front.X");
+
+        /// <summary>The Card the project holds now, which a reload replaces.</summary>
+        public ComponentSave LoadedCard => ObjectFinder.Self.GumProjectSave!.Components.Single(component => component.Name == "Card");
+
+        public void ChangeCardOutside()
+        {
+            string text = File.ReadAllText(CardFile);
+            text.ShouldContain(">500<");
+            File.WriteAllText(CardFile, text.Replace(">500<", ">650<"));
+        }
+
+        public void ReloadCard()
+        {
+            ReactToFileChanged(CardFile);
+            LoadedCard.ShouldNotBeSameAs(Card);
+        }
+
+        public void ReloadProject()
+        {
+            ReactToFileChanged(Canvas.Project.ProjectFilePath);
+            System.Diagnostics.Stopwatch waited = System.Diagnostics.Stopwatch.StartNew();
+            while (LoadedCard == Card && waited.Elapsed < TimeSpan.FromSeconds(20))
+            {
+                Thread.Sleep(5);
+                Dispatcher.UIThread.RunJobs();
+            }
+            Canvas.Frame();
+            LoadedCard.ShouldNotBeSameAs(Card);
+        }
+
+        public void ShouldHoldTheOutsideChange(string when)
+        {
+            LoadedCard.GetDefaultStateOrThrow().GetValue("Width").ShouldBe(650f, when);
+            LoadedCard.GetDefaultStateOrThrow().GetValue("Front.X").ShouldBe(100f, when);
+            Canvas.SavedValue(LoadedCard, "Width").ShouldBe(650f, when);
+            Canvas.SavedValue(LoadedCard, "Front.X").ShouldBe(100f, when);
+        }
+
+        private string CardFile => Directory.GetFiles(Canvas.Project.ProjectFolder, "Card.gucx", SearchOption.AllDirectories).Single();
+
+        private void ReactToFileChanged(string file)
+        {
+            TestAppBuilder.Services.GetRequiredService<FileChangeReactionLogic>().ReactToFileChanged(new ToolsUtilities.FilePath(file));
+            Dispatcher.UIThread.RunJobs();
+            Canvas.Frame();
+        }
 
         public void HoldArrow() => Canvas.HoldKey(Key.Right, PhysicalKey.ArrowRight, RawInputModifiers.None);
 

@@ -79,7 +79,7 @@ using var undoLock = _undoManager.RequestLock();
 
 **Why not `RecordState()` manually?** `RecordState()` is a no-op when any locks are held, and calling it outside of that flow risks overwriting the correct baseline snapshot.
 
-**A gesture that spans several input events** (an arrow key held, a mouse drag) registers with `IUndoManager.HoldOpenGesture(name, finish)`. Undo, redo, `RequestLock`, a selection change, a shortcut, a save and a project close call `FinishOpenGesture`, which records the gesture as its own step first. The gesture must call `ReleaseOpenGesture` before each write and hold again after it, or a lock its own edit takes finishes it. A new way to interrupt one that takes no lock calls `FinishOpenGesture` itself.
+**A gesture that spans several input events** (an arrow key held, a mouse drag) registers with `IUndoManager.HoldOpenGesture(name, finish, drop)`. Undo, redo, `RequestLock`, a selection change, a shortcut, a save and a project close call `FinishOpenGesture`, which records the gesture as its own step first. The gesture must call `ReleaseOpenGesture` before each write and hold again after it, or a lock its own edit takes finishes it. A new way to interrupt one that takes no lock calls `FinishOpenGesture` itself. A reload from disk that replaces what the gesture edits calls `DropOpenGesture` first, because finishing would save the old object over the file.
 
 When one edit holds a lock and batches past a single method (so `using` cannot release them), put them in one `CombinedScope`: it releases every one even when another throws. A lock left open stops undo for the rest of the session.
 

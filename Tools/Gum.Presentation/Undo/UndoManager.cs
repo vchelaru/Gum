@@ -47,7 +47,7 @@ public class UndoManager : IUndoManager
     // not a new step.
     private bool _isApplying;
 
-    private (string Name, Action Finish)? _openGesture;
+    private (string Name, Action Finish, Action Drop)? _openGesture;
 
     // The project of the last load. Its file name is read at the next load, not stored now: a new
     // project gets its file only when first saved.
@@ -253,7 +253,7 @@ public class UndoManager : IUndoManager
     }
 
     /// <inheritdoc/>
-    public void HoldOpenGesture(string name, Action finish) => _openGesture = (name, finish);
+    public void HoldOpenGesture(string name, Action finish, Action drop) => _openGesture = (name, finish, drop);
 
     /// <inheritdoc/>
     public void ReleaseOpenGesture() => _openGesture = null;
@@ -268,6 +268,18 @@ public class UndoManager : IUndoManager
         _openGesture = null;
         ToolLog.Write("gesture.finishedEarly", detail: $"{gesture.Name}: {reason}");
         gesture.Finish();
+    }
+
+    /// <inheritdoc/>
+    public void DropOpenGesture(string reason)
+    {
+        if (_openGesture is not { } gesture)
+        {
+            return;
+        }
+        _openGesture = null;
+        ToolLog.Write("gesture.dropped", detail: $"{gesture.Name}: {reason}");
+        gesture.Drop();
     }
 
     public UndoLock RequestLock()
@@ -493,7 +505,7 @@ public class UndoManager : IUndoManager
     public void HandleProjectLoaded(GumProjectSave project)
     {
         // One still held edited the project this load replaced.
-        ReleaseOpenGesture();
+        DropOpenGesture("project load");
         if (_loadedProject != null && IsSameFile(_loadedProject.FullFileName, project.FullFileName))
         {
             CarryOverTo(_loadedProject, project);

@@ -193,6 +193,9 @@ public abstract class WireframeEditor
     /// <summary>Ends the drag in progress, if any, as releasing the button does.</summary>
     public void FinishActiveHandler() => _inputHandlers.FirstOrDefault(handler => handler.IsActive)?.HandleRelease();
 
+    /// <summary>Makes the drag in progress end without saving, as if it had moved nothing.</summary>
+    public void ForgetDragChanges() => _context.HasChangedAnythingSinceLastPush = false;
+
     /// <summary>
     /// Updates visual state only. Called separately from input processing.
     /// This is the new preferred way to update visuals.

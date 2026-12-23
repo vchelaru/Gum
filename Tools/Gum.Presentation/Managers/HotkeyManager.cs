@@ -438,6 +438,12 @@ public class HotkeyManager : IHotkeyManager
         }
     }
 
+    private void DropNudge()
+    {
+        _isNudging = false;
+        _nudgedStates.Clear();
+    }
+
     bool _isNudging;
 
     // The elements the nudge under way changed, each with the state it writes and a copy from before; the selection can
@@ -530,7 +536,7 @@ public class HotkeyManager : IHotkeyManager
                     _pluginManager.VariableSet(element, instance, "Y", oldY);
                 }
             }
-            _undoManager.HoldOpenGesture("nudge", FinishNudge);
+            _undoManager.HoldOpenGesture("nudge", FinishNudge, DropNudge);
         }
         return handled;
     }
