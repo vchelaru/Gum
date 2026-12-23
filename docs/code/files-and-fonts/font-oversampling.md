@@ -51,6 +51,12 @@ After that it runs on its own. Each frame, every text you can see checks the zoo
 **As of January 2027:** oversampling waits for the zoom to stop changing before it builds a font. Before this, it built a new font on every frame of a zoom. Available in January 2027, or now if building Gum from source.
 {% endhint %}
 
+Gum frees the fonts of a zoom level once no text uses them, so zooming back to that level builds them again. A text that you hide or remove stops using its fonts after about a second. When you show it again, it is sharp the first time it draws.
+
+{% hint style="info" %}
+**As of January 2027:** Gum frees these fonts. Before this, their glyphs stayed in memory until the game exited on MonoGame, KNI, and FNA. Available in January 2027, or now if building Gum from source.
+{% endhint %}
+
 Two kinds of text keep their normal font: text with a custom `.fnt` file, which exists at one size only, and text with no `Font`.
 
 The layer matters here. A layer with `LayerCameraSettings.IsInScreenSpace = true`, which is how most HUDs are set up, keeps its own `Zoom` (1 by default) no matter where the camera goes. Text on that layer never builds a new font, which is right, because it never looks zoomed. Only text on a layer that follows the camera zoom is oversampled. See [Layer, LayerCameraSettings](../gum-code-reference/layer.md#layercamerasettings).
@@ -69,7 +75,7 @@ Gum builds the oversampled font from `FontSize`, `GlobalFontScale` and the zoom.
 
 When you know where a zoom-in will end, such as an animated zoom to a fixed level, call `RegenerateOversampledFont` with the end zoom before the zoom starts. The text then draws from the end-size font for the whole zoom, and has nothing left to build when it settles.
 
-Once the zoom settles, the automatic path builds a font only if the size moved at least `TextRuntime.OversamplingRegenerateThresholdPixels` (1 pixel by default) from the font it has.
+Once the zoom settles, the automatic path builds fonts only if the size of at least one text moved by `TextRuntime.OversamplingRegenerateThresholdPixels` (1 pixel by default) or more from the font it has. Then every text at that zoom gets a new font.
 
 With a creator that can add glyphs to a font, such as KernSmith's, oversampled text bakes only the characters it shows, at `FontSize` (used to measure) and at the zoomed size (used to draw). Other characters in the font's ranges are added the first time a text shows them. This keeps startup from rasterizing every character in the ranges twice. Characters outside the ranges are still missing.
 
@@ -84,7 +90,9 @@ How your creator fails tells Gum how much is missing:
 * Return `null` when you do not have that size or style. Gum still asks for the others.
 * Throw when you cannot find the font at all. Gum does not ask for that font again at any size.
 
-After either one, Gum looks in `FontCache` for the exact size (MonoGame/KNI/FNA). Gum reports a throw once, and a `null` once for each size it cannot find in `FontCache` either, through `CustomSetPropertyOnRenderable.PropertyAssignmentError`. To make Gum ask again, assign `CustomSetPropertyOnRenderable.InMemoryFontCreator` again.
+Return a new font from every call, even for a size you returned before, because Gum disposes a zoomed font when no text uses it any more.
+
+After a `null` or a throw, Gum looks in `FontCache` for the exact size (MonoGame/KNI/FNA). Gum reports a throw once, and a `null` once for each size it cannot find in `FontCache` either, through `CustomSetPropertyOnRenderable.PropertyAssignmentError`. To make Gum ask again, assign `CustomSetPropertyOnRenderable.InMemoryFontCreator` again.
 
 {% hint style="info" %}
 **As of January 2027:** a `null` skips only that size and is reported. Before this, one `null` turned oversampling off for every size of the font, and Gum reported nothing. Available in January 2027, or now if building Gum from source.
