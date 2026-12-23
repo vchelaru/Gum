@@ -9,15 +9,19 @@
 #
 # Keep the streams roughly balanced when adding a project; the slowest stream sets the wall time.
 
-headless MonoGameGum.Tests
-headless Tests/Gum.Bundle.Tests
+# MonoGameGum.Tests is the longest project and passed the 10-minute limit on a slow runner, so it is split in two by
+# namespace. The second filter is the exact negation of the first.
+headless MonoGameGum.Tests 10 --blame-hang --blame-hang-timeout 8m --blame-hang-dump-type none --filter "FullyQualifiedName~MonoGameGum.Tests.Forms.|FullyQualifiedName~MonoGameGum.Tests.Runtimes."
+headless MonoGameGum.Tests 10 --blame-hang --blame-hang-timeout 8m --blame-hang-dump-type none --filter "FullyQualifiedName!~MonoGameGum.Tests.Forms.&FullyQualifiedName!~MonoGameGum.Tests.Runtimes."
+# The headless projects are dealt in turn into three streams (SPLIT), so the long ones come first to keep them even.
 headless Tests/Gum.ProjectServices.Tests
-headless Tests/Gum.ImageDiff.Tests
+headless Tests/SkiaGum.Tests
 headless Tests/Gum.Presentation.Tests
+headless Tests/Gum.Bundle.Tests
+headless Tests/Gum.ImageDiff.Tests
 headless Tests/Gum.AssemblyNameGuard.Tests
 headless Tests/Gum.RepoHygiene.Tests
 headless Tests/Gum.Analyzers.Tests
-headless Tests/SkiaGum.Tests
 headless Tests/Gum.NetStandard.Tests
 headless Tests/SilkNetGum.Tests
 headless Tests/KniSkiaGum.Tests

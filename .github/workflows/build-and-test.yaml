@@ -22,7 +22,10 @@ on:
   push:
     branches: [main, 'release/**']
     paths-ignore: ['docs/**', '**/*.md', '.gitbook/**']
+  # Only a PR into main: one stacked on another PR's branch needs a new run anyway once that merges. Pointing it at main
+  # starts nothing by itself; the push that merges main in does.
   pull_request:
+    branches: [main, 'release/**']
   # The nightly run covers what pull requests skip to save runner time: the Avalonia head on
   # macOS (see Build-Avalonia-Head) and the macOS Build-and-Test leg, which never runs on a PR
   # (#8164). A failed nightly macOS leg files an issue (Report-macOS-Nightly). The other jobs skip

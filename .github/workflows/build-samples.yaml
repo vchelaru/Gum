@@ -10,7 +10,9 @@ on:
     # 03:17 UTC is 9pm in Denver (8pm in winter). Scheduled runs have started up to ~6 hours late,
     # and this keeps a late run out of the morning. Off the hour because the top of the hour is busiest.
     - cron: '17 3 * * *'
+  # Not for a stacked PR; see build-and-test.yaml.
   pull_request:
+    branches: [main, 'release/**']
     paths:
       - 'Samples/**'
       - '.github/scripts/build-all.ps1'

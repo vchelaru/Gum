@@ -3,7 +3,9 @@ name: Verify Script Tests
 # Tests which projects Tools/verify.ps1 builds for a changed file, and which projects and filters
 # Tools/fast-test.ps1 picks for a request. No build, about 15 seconds.
 on:
+  # Not for a stacked PR; see build-and-test.yaml.
   pull_request:
+    branches: [main, 'release/**']
     paths:
       - 'Tools/verify*.ps1'
       - 'Tools/fast-test*.ps1'
