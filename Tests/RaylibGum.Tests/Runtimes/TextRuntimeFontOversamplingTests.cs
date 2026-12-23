@@ -602,7 +602,7 @@ public class TextRuntimeFontOversamplingTests : BaseTestClass
     }
 
     // Issue #4365 (manual-test finding): word-wrap for a line carrying inline BBCode runs
-    // (MeasureString(string,int) -> MeasureStyledLineInBaseUnits -> ResolveRunFont) measured against
+    // (MeasureString(string,int) -> MeasureStyledLine -> ResolveRunFont) measured against
     // the LIVE Font, so a word straddling the wrap width could land on a different line once
     // RegenerateOversampledFont swapped in the oversampled (differently, non-linearly hinted) raster --
     // wrapping visibly changed depending on whether oversampling was on. Plain lines don't have this

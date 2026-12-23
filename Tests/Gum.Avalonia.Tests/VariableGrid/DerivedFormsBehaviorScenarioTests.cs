@@ -11,8 +11,10 @@ namespace Gum.Avalonia.Tests.VariableGrid;
 /// <summary>Unchecking IsEnabled in the Variables tab on an instance of a component derived from a Forms control (#7651).</summary>
 public class DerivedFormsBehaviorScenarioTests
 {
-    [AvaloniaFact]
-    public void UncheckingIsEnabled_OnAnInstanceOfADerivedComponent_WritesTheDisabledCategoryState()
+    [AvaloniaTheory]
+    [InlineData("FancyButton")]
+    [InlineData("FancierButton")]
+    public void UncheckingIsEnabled_OnAnInstanceOfADerivedComponent_WritesTheDisabledCategoryState(string type)
     {
         GumExpressionService.Initialize();
         using VariableGridHarness grid = new VariableGridHarness();
@@ -23,8 +25,9 @@ public class DerivedFormsBehaviorScenarioTests
         ComponentSave button = grid.Project.AddComponent("Button");
         button.Behaviors.Add(new ElementBehaviorReference { BehaviorName = "ButtonBehavior" });
         grid.Project.AddComponent("FancyButton", "Button");
+        grid.Project.AddComponent("FancierButton", "FancyButton");
         ScreenSave screen = grid.Project.AddScreen("MenuScreen");
-        InstanceSave instance = grid.Project.AddInstance(screen, "FancyInstance", "FancyButton");
+        InstanceSave instance = grid.Project.AddInstance(screen, "FancyInstance", type);
         grid.Select(screen);
         grid.Select(instance);
 

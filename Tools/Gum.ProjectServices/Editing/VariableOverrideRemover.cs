@@ -6,12 +6,15 @@ using Gum.Logic;
 namespace Gum.ProjectServices.Editing;
 
 /// <summary>
-/// A variable a removal took out of a state, so the tool can record it for undo, save its element and notify plugins.
+/// A variable a removal took out of a state or cleared, so the tool can record it for undo, save its element and notify
+/// plugins.
 /// </summary>
 /// <param name="Container">The element whose state held the variable.</param>
 /// <param name="State">The state the variable was removed from.</param>
-/// <param name="Variable">The removed variable.</param>
-public sealed record RemovedVariable(ElementSave Container, StateSave State, VariableSave Variable);
+/// <param name="Variable">The removed variable, or a copy of what a cleared one was.</param>
+/// <param name="Cleared">The entry that stays in the state without its value, such as an exposure; null when the variable
+/// was removed.</param>
+public sealed record RemovedVariable(ElementSave Container, StateSave State, VariableSave Variable, VariableSave? Cleared = null);
 
 /// <summary>
 /// Removes values that other elements set for a variable that is going away (a deleted custom variable, an

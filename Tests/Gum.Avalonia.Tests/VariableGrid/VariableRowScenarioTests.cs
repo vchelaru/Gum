@@ -71,6 +71,24 @@ public class VariableRowScenarioTests
         grid.ComboText("Parent").ShouldBe("Holder");
     }
 
+    [AvaloniaFact]
+    public void IsSlotAndDefaultSlot_SetFromTheGrid_AreSaved()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave iconButton = grid.Project.AddComponent("IconButton");
+        InstanceSave content = grid.Project.AddInstance(iconButton, "Content", "Container");
+        grid.Select(content);
+
+        grid.Editor<CheckBoxDisplay>("IsSlot").CheckBox.IsChecked = true;
+        grid.Settle();
+        grid.Select(iconButton);
+        grid.PickComboItem("DefaultChildContainer", "Content");
+
+        ComponentSave saved = grid.ReadSaved(iconButton);
+        saved.Instances.Single().IsSlot.ShouldBeTrue();
+        saved.GetDefaultStateOrThrow().GetValue("DefaultChildContainer").ShouldBe("Content");
+    }
+
     // Toggle has the category; IconToggle and LeafToggle inherit it one and two levels down.
     [AvaloniaTheory]
     [InlineData("Toggle")]

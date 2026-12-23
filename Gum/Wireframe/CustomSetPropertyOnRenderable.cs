@@ -1609,14 +1609,22 @@ public partial class CustomSetPropertyOnRenderable
         }
         else if (propertyName == "LineHeightMultiplier")
         {
-            if (textRuntime != null) { textRuntime.LineHeightMultiplier = (float)value; } else
-            { textRenderable.LineHeightMultiplier = (float)value; }
+            if (textRuntime != null) { textRuntime.LineHeightMultiplier = (float)value; }
+            else if (textRenderable.LineHeightMultiplier != (float)value)
+            {
+                textRenderable.LineHeightMultiplier = (float)value;
+                graphicalUiElement.UpdateLayout();
+            }
             handled = true;
         }
         else if (propertyName == "LetterSpacing")
         {
-            if (textRuntime != null) { textRuntime.LetterSpacing = (float)value; } else
-            { textRenderable.LetterSpacing = (float)value; }
+            if (textRuntime != null) { textRuntime.LetterSpacing = (float)value; }
+            else if (textRenderable.LetterSpacing != (float)value)
+            {
+                textRenderable.LetterSpacing = (float)value;
+                graphicalUiElement.UpdateLayout();
+            }
             handled = true;
         }
         else if (propertyName == nameof(fontTarget.UseFontSmoothing))
@@ -1787,8 +1795,12 @@ public partial class CustomSetPropertyOnRenderable
         }
         else if (propertyName == "MaxNumberOfLines")
         {
-            if (textRuntime != null) { textRuntime.MaxNumberOfLines = (int?)value; } else
-            { textRenderable.MaxNumberOfLines = (int?)value; }
+            if (textRuntime != null) { textRuntime.MaxNumberOfLines = (int?)value; }
+            else if (textRenderable.MaxNumberOfLines != (int?)value)
+            {
+                textRenderable.MaxNumberOfLines = (int?)value;
+                graphicalUiElement.UpdateLayout();
+            }
             handled = true;
         }
 
@@ -1956,12 +1968,29 @@ public partial class CustomSetPropertyOnRenderable
         var results = BbCodeParser.Parse(normalized, Tags);
         var strippedText = BbCodeParser.RemoveTags(normalized, results);
 
-        asText.RawText = strippedText;
+        asText.SetRawTextBeforeRuns(strippedText);
 #if !FRB
         // Kept as parsed (before ExpandTags) so TextRuntime.GetTagAtIndex can find a tag by its range.
         asText.ParsedBbCodeTags = results;
 #endif
 
+        try
+        {
+            AddInlineVariables(asText, graphicalUiElement, results, strippedText);
+        }
+        finally
+        {
+            // Wrapped and measured once, after the runs exist, so line breaks (#3520, #3532) and the reported size
+            // (#3481) account for a run's real size. Also when a run's font throws, so the lines show the new text.
+            asText.UpdateWrappedText();
+            asText.UpdatePreRenderDimensions();
+        }
+
+        RememberBbCodeParse(asText, graphicalUiElement, bbcode);
+    }
+
+    private static void AddInlineVariables(Text asText, GraphicalUiElement graphicalUiElement, List<FoundTag> results, string strippedText)
+    {
         // Must happen after RemoveTags (see ExpandStateTags) - expanded entries are for value
         // application only, not text stripping.
         var expandedResults = ExpandTags(results, graphicalUiElement);
@@ -2141,17 +2170,6 @@ public partial class CustomSetPropertyOnRenderable
 
             ApplyFontVariables(asText, expandedResults);
         }
-
-        // #3481: RawText was assigned above (which wrapped + measured the text) before any InlineVariables
-        // existed, so that first pass was blind to inline [FontScale=N]/[FontSize=N] runs. Re-wrap first so
-        // line breaks account for an enlarged run's real size (#3520 MonoGame / #3532 Raylib), then re-measure
-        // so the reported size accounts for per-line scale (#3481) — otherwise a tall run overflows its slot
-        // and overlaps the next stacked sibling, or a wide run spills past a fixed wrap width. Runs
-        // unconditionally (the text must wrap whether or not per-run fonts were resolved).
-        asText.UpdateWrappedText();
-        asText.UpdatePreRenderDimensions();
-
-        RememberBbCodeParse(asText, graphicalUiElement, bbcode);
     }
 
     /// <summary>
@@ -3540,6 +3558,10 @@ public partial class CustomSetPropertyOnRenderable
         return AssignSourceFileOnSpriteInContext(sprite, graphicalUiElement, value);
     }
 
+    // Lays out only when a unit the element uses reads a texture value that changed.
+    private static void SetSpriteTextureAndUpdateLayout(Sprite sprite, GraphicalUiElement graphicalUiElement, Texture2D? texture) =>
+        graphicalUiElement.ChangeRenderableAndUpdateLayout((sprite, texture), static state => state.sprite.Texture = state.texture);
+
     private static bool AssignSourceFileOnSpriteInContext(Sprite sprite, GraphicalUiElement graphicalUiElement, string? value)
     {
         bool handled;
@@ -3549,9 +3571,7 @@ public partial class CustomSetPropertyOnRenderable
 
         if (string.IsNullOrEmpty(value))
         {
-            sprite.Texture = null;
-
-            graphicalUiElement.UpdateLayout();
+            SetSpriteTextureAndUpdateLayout(sprite, graphicalUiElement, null);
         }
         else if (AnimationChainListFileLoader.IsAnimationChainFile(value))
         {
@@ -3643,15 +3663,14 @@ public partial class CustomSetPropertyOnRenderable
 
                     throw new System.IO.FileNotFoundException(message, loadException);
                 }
-                sprite.Texture = null;
+                SetSpriteTextureAndUpdateLayout(sprite, graphicalUiElement, null);
 
                 RaisePropertyAssignmentError(loadException != null ? message + "\n" + loadException.ToString() : message);
             }
             else
             {
-                sprite.Texture = texture;
+                SetSpriteTextureAndUpdateLayout(sprite, graphicalUiElement, texture);
             }
-            graphicalUiElement.UpdateLayout();
         }
         handled = true;
         return handled;
