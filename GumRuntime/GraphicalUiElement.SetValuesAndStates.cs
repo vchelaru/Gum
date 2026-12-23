@@ -125,7 +125,13 @@ public partial class GraphicalUiElement
     public static bool SetPropertyThroughReflection(IRenderableIpso mContainedObjectAsIpso, GraphicalUiElement graphicalUiElement, string propertyName, object? value)
     {
         ReflectionFallbackObserver?.Invoke(graphicalUiElement, propertyName);
-        return TrySetPropertyThroughReflection(mContainedObjectAsIpso.GetType(), mContainedObjectAsIpso, propertyName, value);
+        bool wasSet = TrySetPropertyThroughReflection(mContainedObjectAsIpso.GetType(), mContainedObjectAsIpso, propertyName, value);
+        if (wasSet)
+        {
+            // Gum does not know the property, so layout may read it.
+            graphicalUiElement.MarkLayoutInputChanged();
+        }
+        return wasSet;
     }
 
     // Shared by SetPropertyThroughReflection (targets the contained renderable) and

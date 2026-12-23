@@ -1,3 +1,4 @@
+using Gum.ProjectServices;
 using Gum.ProjectServices.Editing;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
@@ -82,6 +83,38 @@ public class BehaviorToolOnlyReferencesApplierInheritanceTests : BaseTestClass
         BehaviorToolOnlyReferencesApplier.Apply(_screen, _screenDefault);
 
         _screenDefault.GetValue("FancyInstance.ButtonCategoryState").ShouldBe("Disabled");
+    }
+
+    [Fact]
+    public void Apply_InstanceOfAComponentTwoLevelsFromAControl_WritesTheCategoryState()
+    {
+        ComponentSave grandchild = new ComponentSave { Name = "Controls/FancierButton", BaseType = _derived.Name };
+        grandchild.States.Add(new StateSave { Name = "Default", ParentContainer = grandchild });
+        ObjectFinder.Self.GumProjectSave!.Components.Add(grandchild);
+        _screen.Instances.Add(new InstanceSave { Name = "FancierInstance", BaseType = grandchild.Name, ParentContainer = _screen });
+
+        BehaviorToolOnlyReferencesApplier.Apply(_screen, _screenDefault);
+        _screenDefault.Variables.ShouldBeEmpty("nothing is authored");
+
+        _screenDefault.Variables.Add(new VariableSave { Type = "bool", Name = "FancierInstance.IsEnabled", Value = false, SetsValue = true });
+        BehaviorToolOnlyReferencesApplier.Apply(_screen, _screenDefault);
+
+        _screenDefault.GetValue("FancierInstance.ButtonCategoryState").ShouldBe("Disabled");
+    }
+
+    [Fact]
+    public void Apply_ComponentRelistingItsBasesBehavior_WritesTheCategoryStateOnce()
+    {
+        _derived.Behaviors.Add(new ElementBehaviorReference { BehaviorName = "ButtonBehavior" });
+        StateSave derivedDefault = _derived.DefaultState!;
+        derivedDefault.Variables.Add(new VariableSave { Type = "bool", Name = "IsEnabled", Value = false, SetsValue = true });
+
+        BehaviorToolOnlyReferencesApplier.Apply(_derived, derivedDefault);
+
+        // A second write leaves the same variable, so the chain is what shows the behavior applies once.
+        FormsBehaviorChain.GetBehaviors(_derived).ShouldHaveSingleItem().Name.ShouldBe("ButtonBehavior");
+        derivedDefault.Variables.Select(variable => variable.Name).ShouldBe(new[] { "IsEnabled", "ButtonCategoryState" }, ignoreOrder: true);
+        derivedDefault.GetValue("ButtonCategoryState").ShouldBe("Disabled");
     }
 
     [Fact]

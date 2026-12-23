@@ -394,8 +394,12 @@ public partial class GraphicalUiElement
         if (mIsLayoutSuspended)
         {
             mIsLayoutSuspended = false;
-            // Layouts it skipped while suspended may be left to a flush that never reaches it.
-            MarkLayoutInputChanged();
+            // A layout or font load skipped while suspended may be left to a flush that never reaches this element.
+            // One that skipped nothing is still as its last layout left it.
+            if (currentDirtyState != null || isFontDirty || resumeDescendantsOnResume)
+            {
+                MarkLayoutInputChanged();
+            }
         }
 
         if (this.Children?.Count > 0)

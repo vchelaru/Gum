@@ -93,6 +93,38 @@ public class StyledTextAllocationTests : BaseTestClass
         (bytes / measuredFrames).ShouldBeLessThanOrEqualTo(96, "bytes per frame; one substring of a short line is the most a new count may cost");
     }
 
+    // #9640: raylib measures strings, so plain text makes some too; colors must not add any.
+    [Fact]
+    public void Wrapping_ColoredText_AllocatesNoMoreThanPlainText()
+    {
+        long plain = MeasureWrap(ColoredWrapped.Replace("[Color=Red]", "").Replace("[Color=Blue]", "")
+            .Replace("[Color=Green]", "").Replace("[/Color]", ""), out Text plainText);
+        long colored = MeasureWrap(ColoredWrapped, out Text coloredText);
+
+        coloredText.InlineVariables.Count.ShouldBe(3);
+        coloredText.WrappedText.Count.ShouldBeGreaterThan(2);
+        coloredText.WrappedText.ShouldBe(plainText.WrappedText);
+        colored.ShouldBeLessThanOrEqualTo(plain, "bytes over the measured wraps");
+    }
+
+    private static long MeasureWrap(string markup, out Text renderable)
+    {
+        TextRuntime text = new TextRuntime();
+        text.WidthUnits = DimensionUnitType.Absolute;
+        text.Width = 150;
+        text.Text = markup;
+        Text measured = (Text)text.RenderableComponent!;
+        renderable = measured;
+        return AllocationMeasurer.Measure(
+            () =>
+            {
+                measured.UpdateWrappedText();
+                measured.UpdatePreRenderDimensions();
+            },
+            warmupIterations: 30,
+            measuredIterations: 20).TotalBytes;
+    }
+
     private static long MeasureDraw(string markup, float wrapWidth, out TextRuntime text, Func<int, int>? maxLettersForFrame = null)
     {
         text = new TextRuntime();
