@@ -84,6 +84,68 @@ public class ReappliedAnimationChainFileTests : BaseTestClass
             .ShouldBe(new System.Drawing.Rectangle(16, 8, 40, 20));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FrameWithUnchangedValues_CausesNoLayout_WhenDimensionsBased(bool isNineSlice)
+    {
+        CacheChain(NewFrame(NewTexture(64, 32), 0.25f), NewFrame(NewTexture(64, 32), 0.25f));
+        (GraphicalUiElement element, ContainerRuntime parent) = Build(isNineSlice, TextureAddress.DimensionsBased, animate: true);
+        parent.WidthUnits = DimensionUnitType.RelativeToChildren;
+        parent.HeightUnits = DimensionUnitType.RelativeToChildren;
+        SetSourceFile(element, parent, setByState: false);
+        int layoutsBefore = GraphicalUiElement.UpdateLayoutCallCount;
+
+        parent.AnimateSelf(0.15);
+
+        FrameIndexOf(element).ShouldBe(1);
+        GraphicalUiElement.UpdateLayoutCallCount.ShouldBe(layoutsBefore);
+    }
+
+    // With a missing chain no frame is applied, so the values of the last frame stay.
+    [Theory]
+    [InlineData("Walk", false)]
+    [InlineData("Walk", true)]
+    [InlineData("Missing", false)]
+    [InlineData("Missing", true)]
+    public void CurrentChainName_KeepsTheFrameSize_WhenSwitchedFromDimensionsBasedToCustom(string chainName, bool setByState)
+    {
+        CacheChain(NewFrame(NewTexture(64, 32), 0.25f), NewFrame(NewTexture(64, 32), 0.5f));
+        (GraphicalUiElement element, ContainerRuntime parent) = Build(isNineSlice: false, TextureAddress.DimensionsBased, animate: false);
+        SetSourceFile(element, parent, setByState);
+
+        SetVariable(element, parent, "CurrentChainName", chainName, setByState);
+        SetVariable(element, parent, "CurrentChainName", chainName, setByState);
+        element.TextureAddress = TextureAddress.Custom;
+
+        ((ITextureCoordinate)element.RenderableComponent!).SourceRectangle
+            .ShouldBe(new System.Drawing.Rectangle(16, 8, 16, 8));
+    }
+
+    // Applying the file reaches a different method on a NineSlice, with no name variable involved.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SourceFile_KeepsTheFrameSize_WhenTheNamedChainIsMissing(bool isNineSlice)
+    {
+        CacheChain(NewFrame(NewTexture(64, 32), 0.25f));
+        (GraphicalUiElement element, ContainerRuntime parent) = Build(isNineSlice, TextureAddress.DimensionsBased, animate: false);
+        SetSourceFile(element, parent, setByState: false);
+        if (element is SpriteRuntime sprite)
+        {
+            sprite.CurrentChainName = "Missing";
+        }
+        else
+        {
+            ((NineSliceRuntime)element).CurrentChainName = "Missing";
+        }
+
+        SetSourceFile(element, parent, setByState: false);
+
+        element.TextureWidth.ShouldBe(16);
+        element.TextureHeight.ShouldBe(8);
+    }
+
     private static (GraphicalUiElement element, ContainerRuntime parent) Build(bool isNineSlice, TextureAddress address, bool animate)
     {
         ContainerRuntime parent = new();
@@ -101,17 +163,20 @@ public class ReappliedAnimationChainFileTests : BaseTestClass
         return (element, parent);
     }
 
-    private static void SetSourceFile(GraphicalUiElement element, ContainerRuntime parent, bool setByState)
+    private static void SetSourceFile(GraphicalUiElement element, ContainerRuntime parent, bool setByState) =>
+        SetVariable(element, parent, "SourceFile", ChainFile, setByState);
+
+    private static void SetVariable(GraphicalUiElement element, ContainerRuntime parent, string variable, object value, bool setByState)
     {
         if (setByState)
         {
             StateSave state = new();
-            state.Variables.Add(new VariableSave { Name = "Picture.SourceFile", Value = ChainFile, SetsValue = true });
+            state.Variables.Add(new VariableSave { Name = "Picture." + variable, Value = value, SetsValue = true });
             parent.ApplyState(state);
         }
         else
         {
-            element.SetProperty("SourceFile", ChainFile);
+            element.SetProperty(variable, value);
         }
     }
 

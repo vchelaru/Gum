@@ -285,9 +285,9 @@ public partial class GraphicalUiElement
 
                 if (this.TextureAddress == TextureAddress.DimensionsBased)
                 {
-                    // The frame wrote its own region to the renderable. Only layout puts the DimensionsBased one
-                    // back, and the setters above do not ask for it when the values are the ones already set.
-                    UpdateLayout(updateParent: false, updateChildren: false);
+                    // The frame wrote its own region to the renderable, and the setters above ask for no layout
+                    // when the values are the ones already set, so the DimensionsBased region is put back here.
+                    UpdateTextureCoordinatesDimensionBased();
                 }
             }
 
@@ -312,6 +312,19 @@ public partial class GraphicalUiElement
         if (isSuspended == false)
         {
             this.ResumeLayout();
+        }
+    }
+
+    /// <summary>
+    /// <see cref="UpdateTextureValuesFrom"/> after a chain or its file was assigned, which may have applied no frame
+    /// (a missing chain name). A DimensionsBased renderable then holds the region computed from this element's
+    /// size, which must not become its TextureWidth and TextureHeight.
+    /// </summary>
+    internal void UpdateTextureValuesAfterChainChange(ITextureCoordinate renderable, bool didApplyFrame)
+    {
+        if (didApplyFrame || TextureAddress != TextureAddress.DimensionsBased)
+        {
+            UpdateTextureValuesFrom(renderable);
         }
     }
 

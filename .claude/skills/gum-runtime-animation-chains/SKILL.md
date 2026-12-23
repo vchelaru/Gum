@@ -40,7 +40,7 @@ Sprite handles each frame in **two phases**:
 1. **On frame change** (`Sprite.ApplyAnimationFrame`, wired into `AnimationLogic.ApplyFrame`): copies `Texture`, computes pixel `SourceRectangle` from UV coords × texture size, and copies `FlipHorizontal`/`FlipVertical`. Persistent state.
 2. **At every render** (`Sprite.Render`, when `CurrentFrameIndex < CurrentChain.Count`): reads `AnimationLogic.GetRenderOffset(absoluteRotation)` (the frame's live `RelativeX/RelativeY`, or the keyframe-evaluated offset, rotated with the sprite and Y-negated for the Y-down screen), mutates `this.X/Y`, calls the static draw, then restores the originals.
 
-The frame's region is not always the one drawn: under `TextureAddress.DimensionsBased` only layout computes the region, so every path that applies a frame must go through `GraphicalUiElement.UpdateTextureValuesFrom`, which requests that layout even when the frame's values are the ones already set.
+The frame's region is not always the one drawn: under `TextureAddress.DimensionsBased` the region comes from the element's size, so every path that applies a frame must go through `GraphicalUiElement.UpdateTextureValuesFrom`, which puts that region back. Call it only right after a frame was applied (`UpdateTextureValuesAfterChainChange` when one may not have been), or the computed size is stored in `TextureWidth`/`TextureHeight`.
 
 This split matters: changing `RelativeX/Y` on a live frame takes effect on the next render without needing `UpdateToCurrentAnimationFrame`. The offset is applied at the render call site, not in `ApplyFrame`.
 

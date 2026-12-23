@@ -1864,8 +1864,7 @@ public partial class CustomSetPropertyOnRenderable
             RaisePropertyAssignmentError(message + "\n" + ex);
         }
         animationLogic.RefreshCurrentChainToDesiredName();
-        animationLogic.UpdateToCurrentAnimationFrame();
-        graphicalUiElement.UpdateTextureValuesFrom(renderable);
+        graphicalUiElement.UpdateTextureValuesAfterChainChange(renderable, animationLogic.UpdateToCurrentAnimationFrame());
     }
 
     private static bool TrySetPropertyOnSprite(Sprite asSprite, GraphicalUiElement graphicalUiElement, string propertyName, object value)
@@ -1945,7 +1944,7 @@ public partial class CustomSetPropertyOnRenderable
             case "Animate": if (spriteRuntime != null) { spriteRuntime.Animate = (bool)value; } else { asSprite.AnimationLogic.Animate = (bool)value; } return true;
             case "CurrentChainName":
                 if (spriteRuntime != null) { spriteRuntime.CurrentChainName = (string)value; } else { asSprite.AnimationLogic.CurrentChainName = (string)value; }
-                graphicalUiElement.UpdateTextureValuesFrom(asSprite);
+                graphicalUiElement.UpdateTextureValuesAfterChainChange(asSprite, asSprite.AnimationLogic.UpdateToCurrentAnimationFrame());
                 graphicalUiElement.UpdateLayout();
                 return true;
             case nameof(SpriteRuntime.RenderTargetTextureSource):

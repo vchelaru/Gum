@@ -899,9 +899,7 @@ public partial class CustomSetPropertyOnRenderable
 
             nineSlice.RefreshCurrentChainToDesiredName();
 
-            nineSlice.UpdateToCurrentAnimationFrame();
-
-            graphicalUiElement.UpdateTextureValuesFrom(nineSlice);
+            graphicalUiElement.UpdateTextureValuesAfterChainChange(nineSlice, nineSlice.UpdateToCurrentAnimationFrame());
 
         }
         else
@@ -1098,7 +1096,7 @@ public partial class CustomSetPropertyOnRenderable
                     if (spriteRuntime != null) { spriteRuntime.CurrentChainName = (string)value; } else
 #endif
                     { sprite.CurrentChainName = (string)value; }
-                    graphicalUiElement.UpdateTextureValuesFrom(sprite);
+                    graphicalUiElement.UpdateTextureValuesAfterChainChange(sprite, sprite.UpdateToCurrentAnimationFrame());
                     graphicalUiElement.UpdateLayout();
                     handled = true;
                     break;
@@ -3609,9 +3607,7 @@ public partial class CustomSetPropertyOnRenderable
 
             sprite.RefreshCurrentChainToDesiredName();
 
-            sprite.UpdateToCurrentAnimationFrame();
-
-            graphicalUiElement.UpdateTextureValuesFrom(sprite);
+            graphicalUiElement.UpdateTextureValuesAfterChainChange(sprite, sprite.UpdateToCurrentAnimationFrame());
             handled = true;
         }
         else
