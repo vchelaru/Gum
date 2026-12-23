@@ -9,6 +9,7 @@ using Gum.Plugins;
 using Gum.Plugins.BaseClasses;
 using Gum.ProjectServices.Editing;
 using Gum.Services.Dialogs;
+using Gum.ToolStates;
 using Gum.Undo;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
@@ -472,6 +473,68 @@ public class InheritedTabSelectionScenarioTests
         tree.SnapshotFiles().ShouldMatch(changed, "redo should bring back every file");
     }
 
+    // OneTab holds a tab of its own, which is counted before Card's.
+    [AvaloniaFact]
+    public void ChangingTheTypeOfTheTabControl_UpdatesTheComponentsThatInherit_AsOneStepAndOneSaveEach()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Cards cards = Build(tree, hasParts: true);
+        ComponentSave oneTab = AddDerived(tree, "OneTab", "TabControl");
+        tree.Project.AddInstance(oneTab, "In0", "TabItem");
+        oneTab.DefaultState!.SetValue("In0.Parent", "InnerPanelInstance", "string");
+        tree.TreeManager.RefreshUi();
+        tree.SaveAll();
+        tree.Click(tree.NodeFor(cards.Card.GetInstance("Tabs")!));
+        ProjectFileSnapshot start = tree.SnapshotFiles();
+        int step = tree.UndoManager.History.UndoIndex;
+
+        List<string> saved = SavedDuring(tree, () => tree.Grid.PickComboItem("BaseType", "OneTab"));
+
+        Shown(cards).ShouldBe(new[] { "A", "B", "", "A" });
+        saved.ShouldBe(new[] { "BigCard", "Card", "HugeCard", "PlainCard" });
+        tree.UndoManager.History.UndoIndex.ShouldBe(step + 1);
+        ProjectFileSnapshot changed = tree.SnapshotFiles();
+        tree.SaveAll();
+        tree.SnapshotFiles().ShouldMatch(changed, "every change was saved");
+        tree.Undo();
+        Shown(cards).ShouldBe(new[] { "B", "C", "A", "B" });
+        tree.SnapshotFiles().ShouldMatch(start, "undo should restore every file");
+        tree.Redo();
+        tree.SnapshotFiles().ShouldMatch(changed, "redo should bring back every file");
+    }
+
+    // PlainCard's default state selects the category state of Card, and Card's own does not.
+    [AvaloniaFact]
+    public void EditingTheIndexOfACategoryState_UpdatesTheComponentWhoseDefaultStateSelectsIt_AsOneStep()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Cards cards = Build(tree, hasParts: true);
+        StateSaveCategory category = tree.Project.AddCategory(cards.Card, "Mode");
+        StateSave on = tree.Project.AddState(cards.Card, category, "On");
+        on.SetValue("Tabs.SelectedIndex", 0, cards.Card.GetInstance("Tabs"), "int");
+        SelectTab(tree, cards.Card, "0");
+        cards.Card.DefaultState!.Variables.RemoveAll(item => item.Name == "Tabs.SelectedIndex");
+        cards.Plain.DefaultState!.SetValue("ModeState", "On", "Mode");
+        tree.SaveAll();
+        tree.Click(tree.NodeFor(cards.Card.GetInstance("Tabs")!));
+        Services.GetRequiredService<ISelectedState>().SelectedStateSave = on;
+        ProjectFileSnapshot start = tree.SnapshotFiles();
+        int step = tree.UndoManager.History.UndoIndex;
+
+        tree.Grid.TypeAndEnter("SelectedIndex", "2");
+        tree.ThrowIfCrashed();
+
+        Shown(cards)[3].ShouldBe("C");
+        tree.UndoManager.History.UndoIndex.ShouldBe(step + 1);
+        ProjectFileSnapshot changed = tree.SnapshotFiles();
+        tree.SaveAll();
+        tree.SnapshotFiles().ShouldMatch(changed, "every change was saved");
+        tree.Undo();
+        tree.SnapshotFiles().ShouldMatch(start, "undo should restore every file");
+        tree.Redo();
+        tree.SnapshotFiles().ShouldMatch(changed, "redo should bring back every file");
+    }
+
     // Each step takes the component's tab In0 away and brings one back at the same place, so its tabs count the same before
     // and after. The tabs are In1, In0, A, B, C: Card's index 1 is In0, BigCard's 2 is A and HugeCard's 0 is In1.
     [AvaloniaTheory]
@@ -665,8 +728,9 @@ public class InheritedTabSelectionScenarioTests
         tree.Click(tree.NodeFor(cards.Card.GetInstance("Box")!));
         tree.Grid.PickComboItem("Parent", "Tabs");
         Perform(tree, cards.Card, Gesture.PickParent);
-        // B is the first child of Box, which is in Tabs: only HugeCard selects index 0.
-        Selected(cards).ShouldBe(new[] { "C", "C", "A+B", "-" });
+        // B follows Tabs again, but a game takes only its direct children as tabs, so B is never the selected one.
+        Selected(cards).ShouldBe(new[] { "C", "C", "A", "-" });
+        Stored(cards.Card, "B.TabItemCategoryState").ShouldBe("Unselected");
 
         tree.Click(tree.NodeFor(cards.Card.GetInstance("Box")!));
         tree.Grid.PickComboItem("Parent", "<NONE>");

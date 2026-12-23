@@ -32,51 +32,41 @@ internal sealed class BehaviorAncestorFinder
 
     // Group 1: a string literal, left untouched. Otherwise a read of the tab control's index.
     private static readonly Regex TabControlIndex = new Regex(@"(""(?:[^""\\]|\\.)*"")|@?FindAncestor\s*<\s*"
-        + StandardFormsBehaviorNames.TabControlBehaviorName + @"\s*>\s*\(\s*\)\s*\.\s*" + StoredTabIndex.VariableName + @"\b");
+        + StandardFormsBehaviorNames.TabControlBehaviorName + @"\s*>\s*\(\s*\)\s*\.\s*" + ShownTabs.VariableName + @"\b");
 
     /// <summary>
-    /// <paramref name="right"/> with the tab control's <c>SelectedIndex</c> replaced by the index a game shows when the
-    /// stored one has no tab (<see cref="StoredTabIndex"/>).
+    /// <paramref name="right"/> with the tab control's <c>SelectedIndex</c> and, on a tab or page, its own <c>Index</c>
+    /// replaced by what a game has (<see cref="ShownTabs"/>): the selected tab and the position among the tabs or pages.
     /// </summary>
-    /// <param name="right">The right side of the line.</param>
-    /// <param name="instance">The instance the line is on.</param>
-    /// <param name="stateSave">The state the line reads.</param>
-    /// <param name="found">Keeps the result per tab control for the other lines of one pass; null to keep none.</param>
-    /// <returns>Null when the line reads no such index.</returns>
-    public string? ReplaceTabIndexWithoutTab(string right, InstanceSave instance, StateSave stateSave, Dictionary<string, int?>? found = null)
+    /// <returns>Null when the line reads no such index, or <paramref name="instance"/> is in no tab control.</returns>
+    public string? ReplaceTabIndexes(string right, InstanceSave instance, TabPlaces tabs)
     {
-        if (!TabControlIndex.Matches(right).Cast<Match>().Any(match => !match.Groups[1].Success) ||
-            (instance.ParentContainer ?? stateSave.ParentContainer) is not { } container ||
-            FindAncestorWithBehavior(instance, stateSave, StandardFormsBehaviorNames.TabControlBehaviorName) is not { } tabControl)
+        if (!TabControlIndex.Matches(right).Cast<Match>().Any(match => !match.Groups[1].Success) || tabs.Find(instance.Name) is not { } place)
         {
             return null;
         }
-        string name = tabControl.Instance.Name;
-        int? shown = null;
-        if (found?.TryGetValue(name, out shown) != true)
-        {
-            shown = StoredTabIndex.FindReplacement(InstancePlaces.GetChainBaseFirst(container), name, stateSave);
-            found?.Add(name, shown);
-        }
-        if (shown is not { } index)
-        {
-            return null;
-        }
-        return TabControlIndex.Replace(right, match => match.Groups[1].Success ? match.Value : $"({index})");
+        string result = TabControlIndex.Replace(right, match => match.Groups[1].Success ? match.Value : $"({place.Selected})");
+        return place.Index == null && !IsTabOrPage(instance)
+            ? result
+            : OwnIndex.Replace(result, match => match.Groups[1].Success ? match.Value : place.Index is { } index ? $"({index})" : NoItemIndex);
     }
+
+    private static bool IsTabOrPage(InstanceSave instance) =>
+        ObjectFinder.Self.GetElementSave(instance.BaseType) is { } element && FormsBehaviorChain.GetBehaviors(element).Any(behavior =>
+            behavior.Name is StandardFormsBehaviorNames.TabItemBehaviorName or StandardFormsBehaviorNames.TabPageBehaviorName);
 
     /// <summary>
     /// <paramref name="right"/>, which <see cref="Resolve"/> gives a value, with <c>Index</c> replaced by one no item has
     /// when <paramref name="instance"/> is on the ancestor (<c>Parent = Tabs</c>) and not in one of its slots
-    /// (<c>Tabs.InnerPanelInstance</c>), or is a tab in a slot other than the tab strip. A game then does not count it as an
-    /// item, although it has siblings. An ancestor with no instances of its own has no slots, so what is on it are its items.
+    /// (<c>Tabs.InnerPanelInstance</c>). A game then does not count it as an item, although it has siblings. An ancestor
+    /// with no instances of its own has no slots, so what is on it are its items.
     /// </summary>
     /// <returns>Null when that is not the case.</returns>
     public string? ReplaceIndexOutsideSlots(string right, InstanceSave instance, StateSave stateSave)
     {
         bool isOutside = FindAncestorCall.Matches(right).Cast<Match>().Any(match =>
             !match.Groups[1].Success && FindAncestorWithBehavior(instance, stateSave, match.Groups[2].Value) is { } ancestor &&
-            IsOutsideItemSlot(instance, ancestor.Instance, ancestor.Slot));
+            ancestor.Slot == null && HasInstances(ancestor.Instance));
         return isOutside && OwnIndex.Matches(right).Cast<Match>().Any(match => !match.Groups[1].Success)
             ? OwnIndex.Replace(right, match => match.Groups[1].Success ? match.Value : NoItemIndex)
             : null;
@@ -112,22 +102,9 @@ internal sealed class BehaviorAncestorFinder
         return allFound ? result : null;
     }
 
-    private static bool IsOutsideItemSlot(InstanceSave instance, InstanceSave ancestor, string? slot)
-    {
-        if (ObjectFinder.Self.GetElementSave(ancestor.BaseType) is not { } ancestorElement)
-        {
-            return false;
-        }
-        if (slot == null)
-        {
-            return ObjectFinder.Self.GetBaseElements(ancestorElement).Prepend(ancestorElement).Any(item => item.Instances.Count > 0);
-        }
-        // A page has the same line as a tab, and its place is the other slot.
-        return slot != StoredTabIndex.TabStripName &&
-            FormsBehaviorChain.FindInstanceInElementOrBase(ancestorElement, StoredTabIndex.TabStripName) != null &&
-            ObjectFinder.Self.GetElementSave(instance.BaseType) is { } element &&
-            FormsBehaviorChain.GetBehaviors(element).Any(behavior => behavior.Name == StandardFormsBehaviorNames.TabItemBehaviorName);
-    }
+    private static bool HasInstances(InstanceSave ancestor) =>
+        ObjectFinder.Self.GetElementSave(ancestor.BaseType) is { } element &&
+        ObjectFinder.Self.GetBaseElements(element).Prepend(element).Any(item => item.Instances.Count > 0);
 
     /// <summary>The instance named <paramref name="name"/> in <paramref name="container"/> or one of its base elements.</summary>
     public InstanceSave? FindInstanceInElementOrBase(ElementSave container, string name) =>
