@@ -74,6 +74,44 @@ public class RaiseProjectVersionTests : BaseTestClass
     }
 
     [Fact]
+    public void Edit_SetProjectPropertyVersion_OnJsonProjectFrom6ToNative_BackFillsEveryStandardAndLeavesOtherFilesAlone()
+    {
+        string projectPath = Path.Combine(TempDirectory, "MyProject", "MyProject.gumj");
+        CliTestHelper.Run("new", projectPath, "--template", "forms").ExitCode.ShouldBe(0);
+        ProjectFiles.LowerToVersion6(projectPath);
+        GumProjectSave lowered = GumProjectSave.Load(projectPath, out _)!;
+        lowered.StandardElements.Single(element => element.Name == "Text").DefaultState
+            .SetValue("LineHeightMultiplier", 0.9f, "float");
+        lowered.Save(projectPath, saveElements: true);
+        string directory = Path.GetDirectoryName(projectPath)!;
+        Dictionary<string, byte[]> before = ProjectFiles.Read(directory);
+
+        CliTestHelper result = Edit(projectPath, SetVersion(GumProjectSave.NativeVersion.ToString()));
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        // Read without the load's back-fill, so a variable only counts when the file holds it.
+        GumProjectSave saved = GumProjectSave.Load(projectPath, out _)!;
+        saved.Version.ShouldBe(GumProjectSave.NativeVersion);
+        string[] missing = saved.StandardElements.SelectMany(standard => ProjectFiles.BuiltInVariables(standard)
+            .Where(item => item.MinimumGumxVersion <= GumProjectSave.NativeVersion)
+            .Where(item => standard.DefaultState.Variables.All(own => own.Name != item.Name))
+            .Select(item => standard.Name + "." + item.Name)).ToArray();
+        missing.ShouldBeEmpty();
+        saved.StandardElements.ShouldContain(standard => standard.DefaultState.Variables.Any(item => item.Name == "ClipMode"));
+        saved.StandardElements.ShouldContain(standard => standard.DefaultState.Variables.Any(item => item.Name == "ReversesChildren"));
+        saved.StandardElements.Single(element => element.Name == "Text").DefaultState.GetValue("LineHeightMultiplier").ShouldBe(0.9f);
+        string[] changed = ProjectFiles.ChangedSince(directory, before);
+        changed.ShouldContain("MyProject.gumj");
+        changed.Where(path => path != "MyProject.gumj" && !path.StartsWith("Standards/")).ShouldBeEmpty();
+        changed.ShouldNotContain("Standards/Component.gutj");
+        // The back-filled values are this release's too: the kept one is the only difference.
+        using JsonDocument drift = JsonDocument.Parse(CliTestHelper.Run("diff-standards", projectPath, "--json").StandardOutput);
+        drift.RootElement.GetProperty("differences").EnumerateArray()
+            .Select(item => item.GetProperty("standard").GetString() + "." + item.GetProperty("variable").GetString())
+            .ShouldBe(new[] { "Text.LineHeightMultiplier" });
+    }
+
+    [Fact]
     public void Edit_SetProjectPropertyVersion_ThenSetVariable_SetsAVariableTheNewVersionAdds()
     {
         string projectPath = CreateVersion6Project();
