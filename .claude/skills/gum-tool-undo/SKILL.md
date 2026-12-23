@@ -105,7 +105,7 @@ Consequence: after an undo, `_selectedState.SelectedInstance` may point to a sta
 
 ## Undo And Redo Re-Run The Reference Cascade
 
-After restoring a snapshot, `ElementUndoStrategy.Restore` calls `IVariableReferenceLogic.ReapplyReferences` (before the baseline is retaken, with recording off, so no history entry) so reference followers re-read the restored sources like a typed edit. A snapshot's follower values are therefore never trusted; do not put a second cascade in an `AfterUndo` plugin handler. `ReapplyReferences` also re-runs `BehaviorToolOnlyReferencesApplier.Apply` on every restore, so a snapshot's derived tool-only values (`ButtonCategoryState`) are never trusted either; `RebaseStoredValues` covers only reference-row values.
+After restoring a snapshot, `ElementUndoStrategy.Restore` calls `IVariableReferenceLogic.ReapplyReferences` (before the baseline is retaken, with recording off, so no history entry) so reference followers re-read the restored sources like a typed edit. A snapshot's follower values are therefore never trusted; do not put a second cascade in an `AfterUndo` plugin handler. `ReapplyReferences` covers the restored element's own rows; the elements that read it follow once, after every part of the step is restored (`ElementUndoStrategy.ApplyToReaders`), because a half-restored project gives wrong values. Restored elements keep their recorded values in that pass. `ReapplyReferences` also re-runs `BehaviorToolOnlyReferencesApplier.Apply` on every restore, so a snapshot's derived tool-only values (`ButtonCategoryState`) are never trusted either; `RebaseStoredValues` covers only reference-row values.
 
 ## Implementation Files
 

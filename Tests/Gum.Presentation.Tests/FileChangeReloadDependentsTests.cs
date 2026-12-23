@@ -416,9 +416,9 @@ public class FileChangeReloadDependentsTests : BaseTestClass
         // The reloaded value stands. The rows of a loop are skipped (#6871), so the reader keeps its stored value.
         GetValue("Styles", "Primary.FillRed").ShouldBe(200);
         GetValue("Theme", "Primary.FillRed").ShouldBe(21);
-        // Nothing is left to change, and nothing was saved more than once.
+        // Nothing is left to change, and no file was written, since no stored value changed.
         _referenceLogic.ApplyReferencesToElement(ObjectFinder.Self.GetElementSave("Styles")!, trySave: false).ShouldBeEmpty();
-        VerifySaved("Theme", Times.Once());
+        VerifySaved("Theme", Times.Never());
         VerifySaved("Styles", Times.Never());
     }
 

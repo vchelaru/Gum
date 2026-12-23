@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.Messaging;
 using Gum.Commands;
 using Gum.DataTypes;
+using Gum.DataTypes.Variables;
 using Gum.Dialogs;
 using Gum.Input;
 using Gum.Logic;
@@ -132,7 +133,7 @@ public class HotkeyManager : IHotkeyManager
         Delete = KeyCombination.Pressed(operatingSystemInfo.IsMacOS ? GumKey.Back : GumKey.Delete);
         DeleteAlt = operatingSystemInfo.IsMacOS ? KeyCombination.Pressed(GumKey.Delete) : null;
 
-        _nudgedElements = new HashSet<ElementSave>();
+        _nudgedStates = new Dictionary<ElementSave, (StateSave State, StateSave Before)>();
         _copyPasteLogic = copyPasteLogic;
         _guiCommands = guiCommands;
         _selectedState = selectedState;
@@ -408,19 +409,26 @@ public class HotkeyManager : IHotkeyManager
         if (_isNudging)
         {
             _isNudging = false;
-            _undoManager.RecordUndo();
-            foreach (ElementSave element in _nudgedElements)
+            // As at the end of a drag: the elements whose lines read the new position are saved in the same undo step.
+            using (_undoManager.RequestLock())
+            using (_fileCommands.BeginAutoSaveBatch())
             {
-                _fileCommands.TryAutoSaveElement(element);
+                foreach ((ElementSave element, (StateSave state, StateSave before)) in _nudgedStates)
+                {
+                    _fileCommands.TryAutoSaveElement(element);
+                    _setVariableLogic.ReactToChangedVariables(element, state, before, refresh: true);
+                }
             }
-            _nudgedElements.Clear();
+            _undoManager.RecordUndo();
+            _nudgedStates.Clear();
         }
     }
 
     bool _isNudging;
 
-    // The elements the nudge under way changed; the selection can hold instances of several.
-    private readonly HashSet<ElementSave> _nudgedElements;
+    // The elements the nudge under way changed, each with the state it writes and a copy from before; the selection can
+    // hold instances of several.
+    private readonly Dictionary<ElementSave, (StateSave State, StateSave Before)> _nudgedStates;
 
     public bool ProcessCmdKeyWireframe(GumKey? key, bool isShiftDown, bool isCtrlDown, bool isAltDown)
     {
@@ -478,14 +486,18 @@ public class HotkeyManager : IHotkeyManager
                 _undoManager.RecordState();
             }
             
+            foreach (ElementSave element in nudged.Select(item => item.Element).OfType<ElementSave>())
+            {
+                StateSave? state = element == _selectedState.SelectedElement ? _selectedState.SelectedStateSave : element.DefaultState;
+                if (state != null && !_nudgedStates.ContainsKey(element))
+                {
+                    _nudgedStates.Add(element, (state, state.Clone()));
+                }
+            }
             _elementCommands.MoveSelectedObjectsBy(nudgeX, nudgeY);
             handled = true;
             foreach ((ElementSave? element, InstanceSave? instance, float oldX, float oldY) in nudged)
             {
-                if (element != null)
-                {
-                    _nudgedElements.Add(element);
-                }
                 if (nudgeX != 0)
                 {
                     _pluginManager.VariableSet(element, instance, "X", oldX);

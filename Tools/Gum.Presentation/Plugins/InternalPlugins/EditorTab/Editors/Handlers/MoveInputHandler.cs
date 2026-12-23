@@ -6,6 +6,7 @@ using Gum.Converters;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Input;
+using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.ToolCommands;
 using Gum.ToolStates;
 using RenderingLibrary;
@@ -101,6 +102,7 @@ public class MoveInputHandler : InputHandlerBase
 
             // The canvas edit and the move in the other elements are one undo step.
             using IDisposable undoLock = Context.UndoManager.RequestLock();
+            using IDisposable saveBatch = Context.FileCommands.BeginAutoSaveBatch();
             MoveInstancesOffCanvas();
             SelectionEditLog.WriteMove("edit.drag", Context.SelectedState, Context.ElementCommands);
             Context.DoEndOfSettingValuesLogic();
@@ -157,26 +159,9 @@ public class MoveInputHandler : InputHandlerBase
             }
         }
 
-        using IDisposable saveBatch = Context.FileCommands.BeginAutoSaveBatch();
         foreach ((ElementSave element, StateSave before) in statesBefore)
         {
-            StateSave state = element.GetDefaultStateOrThrow();
-            bool hasChanged = false;
-            foreach (VariableSave variable in state.Variables.ToList())
-            {
-                // The stored value: GetValue gives null for one that is stored but not set.
-                object? oldValue = before.GetVariableSave(variable.Name)?.Value;
-                if (StateValueComparer.DoValuesDiffer(oldValue, variable.Value))
-                {
-                    hasChanged = true;
-                    Context.SetVariableLogic.PropertyValueChanged(variable.GetRootName(), oldValue,
-                        element.GetInstance(variable.SourceObject), state, refresh: false, recordUndo: false, trySave: false);
-                }
-            }
-            if (hasChanged)
-            {
-                Context.FileCommands.TryAutoSaveElement(element);
-            }
+            Context.SetVariableLogic.ReactToChangedVariables(element, element.GetDefaultStateOrThrow(), before, refresh: false);
         }
     }
 

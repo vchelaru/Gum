@@ -222,9 +222,11 @@ public class EditorContext
         List<VariableSave> editedVariables = stateSave.Variables.ToList();
         List<VariableListSave> editedVariableLists = stateSave.VariableLists.ToList();
 
-        FileCommands.TryAutoSaveElement(selectedElement);
-
+        // One undo step and one write per file, for this element and every other one whose lines read what changed. The
+        // files are written before the lock is released.
         using var undoLock = UndoManager.RequestLock();
+        using IDisposable saveBatch = FileCommands.BeginAutoSaveBatch();
+        FileCommands.TryAutoSaveElement(selectedElement);
 
         GuiCommands.RefreshVariableValues();
 
@@ -244,7 +246,7 @@ public class EditorContext
                    element.DefaultState,
                    refresh: true,
                    recordUndo: false,
-                   trySave: false);
+                   trySave: true);
             }
         }
 

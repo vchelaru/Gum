@@ -422,12 +422,12 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         new System.Text.RegularExpressions.Regex(@"\bTexture\.(Width|Height|Name)\b");
 
     /// <inheritdoc/>
-    public StoredValueChange[] ReapplyReferences(ElementSave element, ElementSave before, ElementSave? otherSide, bool derivesBehaviorValues = true)
+    public bool ReapplyReferences(ElementSave element, ElementSave before, ElementSave? otherSide, bool derivesBehaviorValues = true)
     {
         RestoredChanges restored = RestoredChanges.Find(element, before);
         if (restored.IsEmpty)
         {
-            return Array.Empty<StoredValueChange>();
+            return false;
         }
 
         GraphicalUiElement? liveRoot = _wireframeObjectManager.GetRepresentation(element);
@@ -482,7 +482,16 @@ public class VariableReferenceLogic : IVariableReferenceLogic
             }
         }
 
-        return ApplyReferencesToElement(element, trySave: true);
+        return true;
+    }
+
+    /// <inheritdoc/>
+    public void ApplyReferencesToElementsReadingRestored(IReadOnlyCollection<ElementSave> changed, IReadOnlyCollection<ElementSave> restored)
+    {
+        foreach (ElementSave element in changed)
+        {
+            ApplyReferencesToElement(element, trySave: true, isFullCommit: true, restored);
+        }
     }
 
     // An undo or redo that changes an instance's rows changes what those rows carried into the containers of the
@@ -682,9 +691,13 @@ public class VariableReferenceLogic : IVariableReferenceLogic
     }
 
     /// <inheritdoc/>
-    public StoredValueChange[] ApplyReferencesToElement(ElementSave element, bool trySave, bool isFullCommit = true)
+    public StoredValueChange[] ApplyReferencesToElement(ElementSave element, bool trySave, bool isFullCommit = true) =>
+        ApplyReferencesToElement(element, trySave, isFullCommit, restored: null);
+
+    private StoredValueChange[] ApplyReferencesToElement(ElementSave element, bool trySave, bool isFullCommit,
+        IReadOnlyCollection<ElementSave>? restored)
     {
-        ReferenceCascadeResult result = _cascade.ApplyToElementsReading(element, _wireframeObjectManager.GetRepresentation, isFullCommit);
+        ReferenceCascadeResult result = _cascade.ApplyToElementsReading(element, _wireframeObjectManager.GetRepresentation, isFullCommit, restored);
         ScanCount += result.ElementsScanned;
 
         if (trySave)

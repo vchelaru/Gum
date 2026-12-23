@@ -529,12 +529,27 @@ public class ElementUndoStrategy
         // An undo or redo has the same effect on the rest of the app as typing the value: whatever the
         // snapshot held for a variable a reference row feeds, the row's followers re-read their sources
         // (#6868). Before the baseline, so the next edit starts from the cascaded values, and with no undo
-        // lock held, so no history entry is added.
-        _variableReferenceLogic.Value.ReapplyReferences(toApplyTo, beforeRestore,
+        // lock held, so no history entry is added. The other elements follow once the whole step is restored.
+        bool hasChangedValues = _variableReferenceLogic.Value.ReapplyReferences(toApplyTo, beforeRestore,
             (isUndo ? step.RedoState : step.UndoState)?.Element, derivesBehaviorValues: !step.FollowsBase);
 
         // The base's own events cover an element that only follows it.
-        return new RestoredElement(toApplyTo, step.FollowsBase ? null : addedAndRemovedInstances, shouldRefreshStateTreeView, shouldRefreshBehaviorView);
+        return new RestoredElement(toApplyTo, step.FollowsBase ? null : addedAndRemovedInstances, shouldRefreshStateTreeView,
+            shouldRefreshBehaviorView, hasChangedValues);
+    }
+
+    /// <summary>
+    /// Updates the elements that read a value of <paramref name="restoredElements"/>, all of one step. Called once every
+    /// part of the step is restored.
+    /// </summary>
+    public void ApplyToReaders(IReadOnlyCollection<RestoredElement> restoredElements)
+    {
+        List<ElementSave> changed = restoredElements.Where(item => item.HasChangedValues).Select(item => item.Element).ToList();
+        if (changed.Count > 0)
+        {
+            _variableReferenceLogic.Value.ApplyReferencesToElementsReadingRestored(changed,
+                restoredElements.Select(item => item.Element).ToHashSet());
+        }
     }
 
     /// <summary>
@@ -1014,7 +1029,7 @@ public class ElementUndoStrategy
 
     /// <summary>An element a step restored, and what the rest of the tool has to refresh for it.</summary>
     public record RestoredElement(ElementSave Element, AddedAndRemovedInstances? Instances,
-        bool ShouldRefreshStateTreeView, bool ShouldRefreshBehaviorView);
+        bool ShouldRefreshStateTreeView, bool ShouldRefreshBehaviorView, bool HasChangedValues);
 
     AddedAndRemovedInstances AddAndRemoveInstances(List<InstanceSave>? undoList, List<InstanceSave>? listToApplyTo, ElementSave parent)
     {

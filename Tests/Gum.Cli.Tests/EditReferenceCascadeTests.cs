@@ -251,4 +251,46 @@ public class EditReferenceCascadeTests : BaseTestClass
         Load(projectPath).Components.Single(item => item.Name == "Hud").DefaultState!.GetValue("Width").ShouldBe(151f);
         AssertConsistent(projectPath);
     }
+
+    // Hud's Cap is a Label with the Big state picked, and its height follows its width (#9569).
+    [Theory]
+    [InlineData("""{ "op": "removeState", "element": "Label", "category": "Size", "name": "Big" }""", 77f)]
+    [InlineData("""{ "op": "removeCategory", "element": "Label", "name": "Size" }""", 77f)]
+    [InlineData("""{ "op": "setBaseType", "element": "Hud", "instance": "Cap", "baseType": "Other" }""", 30f)]
+    [InlineData("""{ "op": "setBaseType", "element": "Plain", "baseType": "Other" }""", 30f)]
+    public void RemovingAPickedStateOrChangingABaseType_UpdatesTheLinesThatReadTheOldValue(string operation, float expected)
+    {
+        string projectPath = CreateEmptyProject();
+        Edit(projectPath, """
+            { "version": 1, "operations": [
+              { "op": "addComponent", "name": "Label" },
+              { "op": "setVariable", "element": "Label", "name": "Width", "value": 77 },
+              { "op": "addCategory", "element": "Label", "name": "Size" },
+              { "op": "addState", "element": "Label", "category": "Size", "name": "Big" },
+              { "op": "setVariable", "element": "Label", "category": "Size", "state": "Big", "name": "Width", "value": 200 },
+              { "op": "addComponent", "name": "Other" },
+              { "op": "setVariable", "element": "Other", "name": "Width", "value": 30 },
+              { "op": "addComponent", "name": "Plain", "baseType": "Label" },
+              { "op": "setVariableReferences", "element": "Plain", "lines": [ "Height = Width" ] },
+              { "op": "addScreen", "name": "Hud" },
+              { "op": "addInstance", "element": "Hud", "name": "Cap", "type": "Label" },
+              { "op": "setVariable", "element": "Hud", "name": "Cap.SizeState", "value": "Big" },
+              { "op": "setVariableReferences", "element": "Hud", "instance": "Cap", "lines": [ "Height = @Width" ] }
+            ] }
+            """);
+        bool isPlain = operation.Contains("Plain");
+        object? Height()
+        {
+            GumProjectSave project = Load(projectPath);
+            return isPlain
+                ? project.Components.Single(item => item.Name == "Plain").DefaultState!.GetValue("Height")
+                : project.Screens.Single().DefaultState!.GetValue("Cap.Height");
+        }
+        Height().ShouldBe(isPlain ? 77f : 200f);
+
+        Edit(projectPath, """{ "version": 1, "operations": [ """ + operation + " ] }");
+
+        Height().ShouldBe(expected);
+        AssertConsistent(projectPath);
+    }
 }
