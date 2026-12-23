@@ -366,7 +366,7 @@ public class ElementSaveDisplayer
         InstanceSave? instanceSave, StateSave? currentState)
     {
         IReadOnlyDictionary<string, StateSaveCategory> forced =
-            BehaviorToolOnlyReferencesApplier.GetVariablesSetByForcedCategories(element, currentState);
+            BehaviorToolOnlyReferencesApplier.GetVariablesSetByForcedCategories(element, currentState, instanceSave);
         if (forced.Count == 0)
         {
             return;
@@ -388,13 +388,6 @@ public class ElementSaveDisplayer
         }
     }
 
-    /// <summary>
-    /// Maps variable name to the right side of the reference assigning it, for every variable the
-    /// grid should show as reference-driven (read-only, with the assignment as subtext). Composite
-    /// lines are expanded first: <c>Color = Other.FillColor</c> is stored collapsed but applied as
-    /// Red/Green/Blue, and only the channel rows exist in the grid - without expanding here the
-    /// swatch stays editable and silently loses its value on the next apply (issue #4942).
-    /// </summary>
     // A row bound to a design token shows the token as a pill in its field (#8996), so it gets no "Set by" line.
     internal static string? SetByCaption(string rightSide) =>
         DesignTokenReferences.IsSingleToken(rightSide) ? null : "Set by " + rightSide;
@@ -407,76 +400,22 @@ public class ElementSaveDisplayer
         return DesignTokenReferences.IsSingleToken(written) ? written : expanded.Substring(expandedEquals + 1).Trim();
     }
 
+    /// <summary>
+    /// Maps variable name to the right side of the reference assigning it, for every variable the
+    /// grid should show as reference-driven (read-only, with the assignment as subtext). Composite
+    /// lines are expanded first: <c>Color = Other.FillColor</c> is stored collapsed but applied as
+    /// Red/Green/Blue, and only the channel rows exist in the grid - without expanding here the
+    /// swatch stays editable and silently loses its value on the next apply (issue #4942).
+    /// </summary>
     public static Dictionary<string, string> GetVariablesSetThroughReferences(ElementSave elementSave, StateSave? currentState, string variableListName)
     {
-        Dictionary<string, string> variablesSetThroughReference = new Dictionary<string, string>();
-
-        if (currentState != null)
+        if (currentState == null)
         {
-            string? instanceName = VariableSave.GetSourceObject(variableListName);
-            foreach ((string variableName, ReferenceSetter setter) in ReferenceListDeclaration.FindSetters(currentState,
-                string.IsNullOrEmpty(instanceName) ? null : instanceName, elementSave, ObjectFinder.Self))
-            {
-                variablesSetThroughReference[variableName] = CaptionRightSide(setter.Line, setter.Expanded, setter.Expanded.IndexOf('='));
-            }
+            return new Dictionary<string, string>();
         }
-
-        HashSet<InstanceSave> instancesWithExposedVariables = new HashSet<InstanceSave>();
-        // Exposures declared on base types count too (#7650).
-        foreach (var variable in ExposedVariableLookup.GetExposures(elementSave))
-        {
-            if (!string.IsNullOrEmpty(variable.SourceObject))
-            {
-                var instance = elementSave.GetInstance(variable.SourceObject);
-                if (instance != null)
-                {
-                    instancesWithExposedVariables.Add(instance);
-                }
-            }
-        }
-
-        foreach (var instanceWithExposedVariables in instancesWithExposedVariables)
-        {
-            var instanceVariableListName = "VariableReferences";
-
-            var instanceRfv = new RecursiveVariableFinder(instanceWithExposedVariables, elementSave);
-
-            var variable = instanceRfv.GetVariableList(instanceVariableListName);
-
-            if (variable?.ValueAsIList != null)
-            {
-                var channelOwner = ObjectFinder.Self.GetElementSave(instanceWithExposedVariables);
-
-                foreach (string? item in variable.ValueAsIList)
-                {
-                    if(item == null || item.StartsWith("//"))
-                    {
-                        continue;
-                    }
-
-                    foreach (var expanded in ElementSaveExtensions.ExpandCompositeReferenceLine(item, channelOwner, variable.ValueAsIList))
-                    {
-                        var indexOfEquals = expanded.IndexOf("=");
-
-                        if(indexOfEquals == -1)
-                        {
-                            continue;
-                        }
-
-                        try
-                        {
-                            var variableName = instanceWithExposedVariables.Name + "." + expanded.Substring(0, indexOfEquals).Trim();
-                            variablesSetThroughReference[variableName] = CaptionRightSide(item, expanded, indexOfEquals);
-                        }
-                        // swallow this exception, anything could be typed in this text box, and we don't
-                        // want to crash here because of it.
-                        catch { }
-                    }
-                }
-            }
-        }
-
-        return variablesSetThroughReference;
+        string? instanceName = VariableSave.GetSourceObject(variableListName);
+        return VariableLocks.FindSetters(elementSave, string.IsNullOrEmpty(instanceName) ? null : instanceName, currentState)
+            .ToDictionary(pair => pair.Key, pair => CaptionRightSide(pair.Value.Line, pair.Value.Expanded, pair.Value.Expanded.IndexOf('=')));
     }
 
     public List<VariableCategoryDescriptor> GetCategories(BehaviorSave behavior, InstanceSave? instance)

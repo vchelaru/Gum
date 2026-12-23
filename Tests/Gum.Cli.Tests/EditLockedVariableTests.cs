@@ -1,0 +1,88 @@
+using Gum.DataTypes;
+using Gum.ProjectServices;
+using Shouldly;
+
+namespace Gum.Cli.Tests;
+
+/// <summary>setVariable refuses what the Variables tab shows read-only, and names what sets it (#9534).</summary>
+public class EditLockedVariableTests : BaseTestClass
+{
+    [Fact]
+    public void SetVariable_OfAValueALineSets_FailsAndNamesTheLine()
+    {
+        string project = CreateProject();
+
+        CliTestHelper result = Edit(project, """{ "op": "setVariable", "element": "Menu", "name": "Quit.Width", "value": 5 }""");
+
+        result.ExitCode.ShouldNotBe(0);
+        string output = result.StandardOutput + result.StandardError;
+        output.ShouldContain("\"Quit.Width\" can't be set");
+        output.ShouldContain("Width = Play.Width");
+        Value(project, "Quit.Width").ShouldBe(300f);
+    }
+
+    [Fact]
+    public void SetVariable_OfAValueALineOfTheInstancesComponentSets_Fails()
+    {
+        string project = CreateProject();
+        Edit(project, """
+            { "op": "addComponent", "name": "Icon" },
+            { "op": "setVariableReferences", "element": "Icon", "lines": [ "Width = Height" ] },
+            { "op": "addInstance", "element": "Menu", "name": "One", "type": "Icon" }
+            """).ExitCode.ShouldBe(0);
+
+        CliTestHelper result = Edit(project, """{ "op": "setVariable", "element": "Menu", "name": "One.Width", "value": 5 }""");
+
+        result.ExitCode.ShouldNotBe(0);
+        (result.StandardOutput + result.StandardError).ShouldContain("\"Width = Height\" on \"Icon\"");
+    }
+
+    [Fact]
+    public void SetVariable_AfterRemovingItsLineInTheSameEdit_Works()
+    {
+        string project = CreateProject();
+
+        CliTestHelper result = Edit(project, """
+            { "op": "setVariableReferences", "element": "Menu", "instance": "Quit", "lines": [] },
+            { "op": "setVariable", "element": "Menu", "name": "Quit.Width", "value": 5 }
+            """);
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        Value(project, "Quit.Width").ShouldBe(5f);
+    }
+
+    [Fact]
+    public void SetVariable_OfAnotherVariableOfTheInstance_Works()
+    {
+        string project = CreateProject();
+
+        Edit(project, """{ "op": "setVariable", "element": "Menu", "name": "Quit.Height", "value": 5 }""").ExitCode.ShouldBe(0);
+
+        Value(project, "Quit.Height").ShouldBe(5f);
+    }
+
+    private string CreateProject()
+    {
+        string project = Path.Combine(TempDirectory, "MyProject", "MyProject.gumx");
+        CliTestHelper.Run("new", project, "--template", "empty").ExitCode.ShouldBe(0);
+        CliTestHelper result = Edit(project, """
+            { "op": "addScreen", "name": "Menu" },
+            { "op": "addInstance", "element": "Menu", "name": "Play", "type": "Container" },
+            { "op": "addInstance", "element": "Menu", "name": "Quit", "type": "Container" },
+            { "op": "setVariable", "element": "Menu", "name": "Play.Width", "value": 300 },
+            { "op": "setVariableReferences", "element": "Menu", "instance": "Quit", "lines": [ "Width = Play.Width" ] }
+            """);
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        return project;
+    }
+
+    private CliTestHelper Edit(string project, string operations)
+    {
+        string path = Path.Combine(TempDirectory, "ops-" + Guid.NewGuid().ToString("N") + ".json");
+        File.WriteAllText(path, $$"""{ "version": 1, "operations": [ {{operations}} ] }""");
+        return CliTestHelper.Run("edit", project, path);
+    }
+
+    private static object? Value(string project, string name) =>
+        new ProjectLoader().Load(project).Project!.Screens.Single().DefaultState!.GetValue(name);
+}

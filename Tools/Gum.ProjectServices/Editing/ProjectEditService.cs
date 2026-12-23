@@ -573,6 +573,13 @@ public partial class ProjectEditService : IProjectEditService
         {
             RefuseHiddenVariable(instance, VariableSave.GetRootName(variableName));
         }
+        // An exposed name is the element's own row, which a locked instance leaves editable.
+        InstanceSave? editedInstance = VariableSave.GetSourceObject(requestedName) == null ? null : instance;
+        string editedName = editedInstance == null ? requestedName : VariableSave.GetRootName(variableName);
+        if (new VariableLocks(element, editedInstance, state).Find(editedName) is { } locked)
+        {
+            throw new EditException($"\"{requestedName}\" can't be set: {locked.Describe()}");
+        }
         if (category != null && OwnCategorySelector.IsOwnSelector(element, state, variableName))
         {
             throw new EditException($"\"{requestedName}\" picks a state of \"{category.Name}\", so a state of \"{category.Name}\" cannot set it (GUM0003).");

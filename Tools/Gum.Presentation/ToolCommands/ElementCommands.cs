@@ -274,12 +274,12 @@ public class ElementCommands : IElementCommands
         // A selected component or standard element is the selected element.
         if (isMovingElement && _selectedState.SelectedElement is { } element)
         {
-            if (xToMoveBy != 0)
+            if (xToMoveBy != 0 && !_selectedState.IsVariableLocked(null, "X"))
             {
                 hasChangeOccurred = true;
                 ModifyVariable("X", xToMoveBy, element);
             }
-            if (yToMoveBy != 0)
+            if (yToMoveBy != 0 && !_selectedState.IsVariableLocked(null, "Y"))
             {
                 hasChangeOccurred = true;
                 ModifyVariable("Y", yToMoveBy, element);
@@ -314,12 +314,12 @@ public class ElementCommands : IElementCommands
             }
 
             // This could prevent a double-layout by locking layout until all values have been set
-            if (xToMoveBy != 0)
+            if (xToMoveBy != 0 && !_selectedState.IsVariableLocked(instance, "X"))
             {
                 hasChangeOccurred = true;
                 ModifyVariable("X", xToMoveBy, instance, offCanvas);
             }
-            if (yToMoveBy != 0)
+            if (yToMoveBy != 0 && !_selectedState.IsVariableLocked(instance, "Y"))
             {
                 hasChangeOccurred = true;
                 ModifyVariable("Y", yToMoveBy, instance, offCanvas);
@@ -396,6 +396,11 @@ public class ElementCommands : IElementCommands
             _selectedState.GetOwnerOf(instanceSave) is { } element &&
             _selectedState.GetStateFor(element) is { } stateSave)
         {
+            if (_selectedState.IsVariableLocked(instanceSave, baseVariableName))
+            {
+                return (float)currentValueAsObject;
+            }
+
             bool isOnCanvas = element == _selectedState.SelectedElement;
             GraphicalUiElement? graphicalUiElement = isOnCanvas
                 ? _wireframeObjectManager.GetRepresentation(instanceSave, null)
@@ -486,6 +491,10 @@ public class ElementCommands : IElementCommands
         for (int i = 0; i < ratioSiblings.Count; i++)
         {
             InstanceSave siblingInstance = (InstanceSave)ratioSiblings[i].Tag!;
+            if (_selectedState.IsVariableLocked(siblingInstance, baseVariableName))
+            {
+                continue;
+            }
             string siblingNameWithInstance = siblingInstance.Name + "." + baseVariableName;
 
             stateSave.SetValue(siblingNameWithInstance, siblingNewRatios[i], siblingInstance, "float");
@@ -530,6 +539,11 @@ public class ElementCommands : IElementCommands
         }
 
         float currentValue = (float)currentValueAsObject;
+        if (_selectedState.IsVariableLocked(null, baseVariableName))
+        {
+            return currentValue;
+        }
+
         string unitsVariableName = baseVariableName + "Units";
         GetCurrentValueForVariable(unitsVariableName, null, out _, out object? unitsVariableAsObject);
 

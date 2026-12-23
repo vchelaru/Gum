@@ -1,0 +1,118 @@
+using Avalonia.Headless.XUnit;
+using Gum.DataTypes;
+using Gum.DataTypes.Variables;
+using Gum.ProjectServices.Editing;
+using Gum.PropertyGridHelpers;
+using Shouldly;
+
+namespace Gum.Avalonia.Tests.VariableGrid;
+
+/// <summary>
+/// <see cref="VariableLocks"/>, which every other edit asks, agrees with the rows the Variables tab shows read-only (#9534).
+/// </summary>
+public class VariableLocksParityTests
+{
+    [AvaloniaTheory]
+    [InlineData(true, false, "Visible")]
+    [InlineData(true, true, "X")]
+    [InlineData(false, false, "")]
+    public void AnInstancesRows_MatchTheLocks(bool hasBehaviorLine, bool isCategoryStateWithALine, string locked)
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        (ComponentSave button, InstanceSave ring) = ForcedCategoryRowScenarioTests.AddButton(grid,
+            hasBehaviorLine ? "ButtonCategoryState = IsEnabled ? \"Enabled\" : \"Disabled\"" : null);
+        StateSave state = button.GetDefaultStateOrThrow();
+        grid.Select(button);
+        if (isCategoryStateWithALine)
+        {
+            state = button.Categories.Single().States.Single(item => item.Name == "Disabled");
+            SetLines(state, "Ring", "X = Y");
+            grid.Select(state);
+        }
+        grid.Select(ring);
+
+        ShouldMatch(grid, new VariableLocks(button, ring, state), locked);
+    }
+
+    // Label exposes Caption.Height as TextHeight; a line locks it from inside Label or by the exposed name.
+    [AvaloniaTheory]
+    [InlineData("inner", true, "TextHeight")]
+    [InlineData("inner", false, "TextHeight")]
+    [InlineData("exposed", true, "TextHeight")]
+    public void AnExposedRow_MatchesTheLocks(string lineIs, bool isInstanceSelected, string locked)
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave label = grid.Project.AddComponent("Label");
+        grid.Project.AddInstance(label, "Caption", "Container");
+        StateSave labelState = label.GetDefaultStateOrThrow();
+        labelState.SetValue("Caption.Height", 20f, "float");
+        labelState.GetVariableSave("Caption.Height")!.ExposedAsName = "TextHeight";
+        ComponentSave card = grid.Project.AddComponent("Card");
+        InstanceSave one = grid.Project.AddInstance(card, "One", "Label");
+        if (lineIs == "inner")
+        {
+            SetLines(labelState, "Caption", "Height = Width");
+        }
+        else
+        {
+            SetLines(card.GetDefaultStateOrThrow(), "One", "TextHeight = Width");
+        }
+        grid.Select(isInstanceSelected ? card : label);
+        if (isInstanceSelected)
+        {
+            grid.Select(one);
+        }
+
+        ShouldMatch(grid, isInstanceSelected
+            ? new VariableLocks(card, one, card.GetDefaultStateOrThrow())
+            : new VariableLocks(label, null, labelState), locked);
+    }
+
+    // The line is on the instance in the base of the base.
+    [AvaloniaFact]
+    public void AnInheritedInstancesRows_MatchTheLocks()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave card = grid.Project.AddComponent("Card");
+        grid.Project.AddComponent("BigCard", "Card");
+        ComponentSave hugeCard = grid.Project.AddComponent("HugeCard", "BigCard");
+        grid.Project.AddInstance(card, "One", "Container");
+        SetLines(card.GetDefaultStateOrThrow(), "One", "Width = Height");
+        InstanceSave one = hugeCard.Instances.Single();
+        grid.Select(hugeCard);
+        grid.Select(one);
+
+        ShouldMatch(grid, new VariableLocks(hugeCard, one, hugeCard.GetDefaultStateOrThrow()), "Width");
+    }
+
+    [AvaloniaFact]
+    public void ALockedInstancesRows_MatchTheLocks()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave card = grid.Project.AddComponent("Card");
+        InstanceSave one = grid.Project.AddInstance(card, "One", "Container");
+        one.Locked = true;
+        grid.Select(card);
+        grid.Select(one);
+        VariableLocks locks = new VariableLocks(card, one, card.GetDefaultStateOrThrow());
+
+        foreach (string name in new[] { "X", "Width", "Visible", "Locked" })
+        {
+            locks.IsLocked(name).ShouldBe(grid.Member(name).IsReadOnly, name);
+        }
+        locks.IsLocked("Locked").ShouldBeFalse();
+    }
+
+    private static void ShouldMatch(VariableGridHarness grid, VariableLocks locks, string expected)
+    {
+        foreach (string name in new[] { "X", "Y", "Width", "Height" }.Concat(expected.Split(',', StringSplitOptions.RemoveEmptyEntries)).Distinct())
+        {
+            bool isLocked = expected.Split(',').Contains(name);
+            grid.Member(name).IsReadOnly.ShouldBe(isLocked, name + " in the grid");
+            locks.IsLocked(name).ShouldBe(isLocked, name + " in the locks");
+        }
+    }
+
+    private static void SetLines(StateSave state, string instanceName, params string[] lines) =>
+        state.VariableLists.Add(new VariableListSave<string> { Name = instanceName + ".VariableReferences", Type = "string", Value = lines.ToList() });
+}

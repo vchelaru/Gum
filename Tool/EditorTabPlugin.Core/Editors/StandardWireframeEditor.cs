@@ -5,6 +5,7 @@ using Gum.DataTypes.Variables;
 using Gum.Input;
 using Gum.Managers;
 using Gum.PropertyGridHelpers;
+using Gum.ProjectServices.Editing;
 using Gum.ToolStates;
 using RenderingLibrary;
 using RenderingLibrary.Graphics;
@@ -196,65 +197,23 @@ public class StandardWireframeEditor : WireframeEditor
 
         var tag = item.Tag;
 
-        RecursiveVariableFinder? rfv = null;
-
-        if (tag is InstanceSave { ParentContainer: { } instanceContainer } instance)
-        {
-            rfv = new RecursiveVariableFinder(instance, instanceContainer);
-        }
-        if(tag is ElementSave element)
-        {
-            // SelectedStateSave is null when a category node is selected (no state to check)
-            var selectedStateSave = _context.SelectedState.SelectedStateSave;
-            if(selectedStateSave != null)
-            {
-                rfv = new RecursiveVariableFinder(selectedStateSave);
-            }
-        }
-
         _editHandleRestrictions.Apply(_context, tag);
         _resizeHandlesVisual.ShowOrigin = _editHandleRestrictions.GetShouldShowOrigin(tag);
         _resizeHandlesVisual.ShowXOffsetLine = _editHandleRestrictions.GetShouldShowXOffsetLine(tag);
         _resizeHandlesVisual.ShowYOffsetLine = _editHandleRestrictions.GetShouldShowYOffsetLine(tag);
 
-        var variableReferences = rfv?.GetVariableList("VariableReferences");
+        // Available when any selected object can change; ElementCommands and the resize handler then skip the locked ones.
+        // Rotation turns only the first object.
+        List<VariableLocks?> locks = selectedObjects
+            .Select(selected => _context.SelectedState.GetVariableLocks(selected.Tag as InstanceSave))
+            .ToList();
+        _context.IsXMovementEnabled &= CanAnyChange("X");
+        _context.IsYMovementEnabled &= CanAnyChange("Y");
+        _context.IsWidthChangeEnabled &= CanAnyChange("Width");
+        _context.IsHeightChangeEnabled &= CanAnyChange("Height");
+        _context.IsRotationEnabled &= locks[0]?.IsLocked("Rotation") != true;
 
-        if(variableReferences != null)
-        {
-            var list = variableReferences.ValueAsIList;
-
-            foreach (string variableReference in list)
-            {
-                var split = variableReference.Split('=', 2);
-
-                if(split.Length == 2)
-                {
-                    var variable = split[0].Trim();
-
-                    if(variable == "X")
-                    {
-                        _context.IsXMovementEnabled = false;
-                    }
-                    if(variable == "Y")
-                    {
-                        _context.IsYMovementEnabled = false;
-
-                    }
-                    if (variable == "Width")
-                    {
-                        _context.IsWidthChangeEnabled = false;
-                    }
-                    if (variable == "Height")
-                    {
-                        _context.IsHeightChangeEnabled = false;
-                    }
-                    if (variable == "Rotation")
-                    {
-                        _context.IsRotationEnabled = false;
-                    }
-                }
-            }
-        }
+        bool CanAnyChange(string variableName) => locks.Any(item => item?.IsLocked(variableName) != true);
 
         if (tag is InstanceSave instanceSave)
         {

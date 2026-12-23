@@ -5,7 +5,7 @@ using GumRuntime;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Gum.Plugins.InternalPlugins.VariableGrid;
+namespace Gum.ProjectServices.Editing;
 
 /// <summary>
 /// One of the reference lists that set variables of a selected instance or element, and the state that holds it. An

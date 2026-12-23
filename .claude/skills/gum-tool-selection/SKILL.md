@@ -67,6 +67,12 @@ The rectangle selector activates on drag when no handler is active and the curso
 
 `InstanceSave.Locked` is defined in `GumDataTypes/InstanceSave.cs`. The helper `EditorContext.IsSelectionLocked()` (in `Tools/Gum.Presentation/Plugins/InternalPlugins/EditorTab/Editors/EditorContext.cs`) returns `true` when the selected instance is locked.
 
+### Locked variables (`VariableLocks`)
+
+A variable that is read-only in the Variables tab is read-only for every edit. `VariableLocks` (`Tools/Gum.ProjectServices/Editing/`) answers it for one object and state (reference line, forced category state, `Locked`); tool code asks through `ISelectedState.IsVariableLocked` / `GetVariableLocks`, and `gumcli edit` directly. A new route that writes a variable asks it too, and never checks reference lines itself. The `EditorContext.Is...Enabled` flags are on when any selected object can change, so a handler also asks for each object.
+
+Landmine: a test that locks through the instance's own line can pass with no check, because the edit's reaction applies that line again. Lock through a line in the instance's component.
+
 ### Where Locking Is Enforced
 
 | Location | File | What It Prevents |
@@ -81,7 +87,7 @@ The rectangle selector activates on drag when no handler is active and the curso
 | `MoveInputHandler.SnapSelectedToUnitValues()` | `MoveInputHandler.cs` | Skips locked instances during snap-to-unit |
 | `RectangleSelector.GetElementsInRectangle()` | `RectangleSelector.cs` | Excludes locked instances from marquee results |
 | `SelectionManager.ReverseLoopToFindIpso()` | `SelectionManager.cs` | Prevents click-selection of locked instances on canvas |
-| `AlignmentViewModel.ApplyToSelection()` / `CommonControlLogic.SetAndCallReact()` | `Tools/Gum.Presentation/Plugins/InternalPlugins/AlignmentButtons/` | Alignment tab skips locked instances and names them in Output |
+| `AlignmentViewModel.ApplyToSelection()` / `CommonControlLogic.SetAndCallReact()` | `Tools/Gum.Presentation/Plugins/InternalPlugins/AlignmentButtons/` | Alignment tab skips locked instances and names them in Output; an axis with a locked variable is skipped as a whole (position, units, origin) |
 | `ListBoxDisplay` (variable grid) | `WpfDataUi/Controls/ListBoxDisplay.xaml.cs` (WPF) and the list editor in `AvaloniaDataUi/Controls/CompositeDisplays.cs` (Avalonia), both over `ListBoxDisplayLogic` in `DataUi.Core` | Disables Add/Delete/Edit in list variables (e.g. polygon Points) |
 
 ### Locked + IsActive Interaction (Critical)

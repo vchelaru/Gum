@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using Gum.ProjectServices.Editing;
 using Gum.ToolStates;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
