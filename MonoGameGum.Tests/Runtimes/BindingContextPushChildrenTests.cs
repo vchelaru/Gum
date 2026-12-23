@@ -1,6 +1,7 @@
 using Gum.Forms.Controls;
 using Gum.GueDeriving;
 using Gum.Wireframe;
+using MonoGameGum.TestsCommon;
 using Shouldly;
 using System;
 using System.Collections.Generic;
@@ -196,8 +197,6 @@ public class BindingContextPushChildrenTests : BaseTestClass
         {
             parent.AddChild(new ContainerRuntime());
         }
-        MeasurePush(single);
-        MeasurePush(parent);
 
         long singleBytes = MeasurePush(single);
         long parentBytes = MeasurePush(parent);
@@ -210,13 +209,13 @@ public class BindingContextPushChildrenTests : BaseTestClass
     {
         object first = new object();
         object second = new object();
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 100; i++)
-        {
-            element.BindingContext = first;
-            element.BindingContext = second;
-        }
-        return GC.GetAllocatedBytesForCurrentThread() - before;
+        return AllocationMeasurer.Measure(
+            () =>
+            {
+                element.BindingContext = first;
+                element.BindingContext = second;
+            },
+            measuredIterations: 100).TotalBytes;
     }
 
     private class PushViewModel : Gum.Mvvm.ViewModel
