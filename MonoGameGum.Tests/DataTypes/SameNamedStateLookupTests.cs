@@ -13,6 +13,7 @@ namespace MonoGameGum.Tests.DataTypes;
 /// <summary>
 /// Two categories of one component can hold a state of the same name. A lookup reads the one in the category the
 /// selector names, which is the one the runtime applies, so each value here is also read from the built visual (#9540).
+/// The component's own selectors can set its children too (#9557).
 /// </summary>
 public class SameNamedStateLookupTests : BaseTestClass
 {
@@ -317,6 +318,175 @@ public class SameNamedStateLookupTests : BaseTestClass
         HeightFromInstance(card).ShouldBe(44f);
         HeightInGame(card, "One").ShouldBe(44f);
     }
+
+    #region Own selector that sets a child
+
+    // Selectors apply in list order, whichever object they are on, and before the state's plain values.
+    [Theory]
+    [InlineData(new[] { "LookState" }, 91f)]
+    [InlineData(new[] { "LookState", "One.StyleState" }, 44f)]
+    [InlineData(new[] { "One.StyleState", "LookState" }, 91f)]
+    [InlineData(new[] { "LookState", "MoodState" }, 92f)]
+    [InlineData(new[] { "MoodState", "LookState" }, 91f)]
+    [InlineData(new[] { "LookState", "One.Height" }, 5f)]
+    [InlineData(new[] { "One.Height", "LookState" }, 5f)]
+    public void GetValueRecursive_OwnSelector_ReadsTheValueAppliedLast(string[] setInDefault, float height)
+    {
+        ComponentSave card = AddCardWithOwnStates();
+        ComponentSave derived = AddDerivedHolder("DerivedCard", card);
+        StateSave hovered = AddState(card, "Hover", "Hovered");
+        SetAll(card.DefaultState!, setInDefault);
+
+        AssertHeight(card, card.DefaultState!, height);
+        AssertHeight(card, hovered, height);
+        AssertHeight(derived, derived.DefaultState!, height);
+    }
+
+    [Theory]
+    [InlineData(new[] { "LookState" }, 91f)]
+    [InlineData(new[] { "LookState", "One.StyleState" }, 44f)]
+    [InlineData(new[] { "One.Height", "LookState" }, 5f)]
+    public void GetValueRecursive_OwnSelectorInACategoryState_ReadsTheValueAppliedLast(string[] setInHovered, float height)
+    {
+        ComponentSave card = AddCardWithOwnStates();
+        SetAll(card.DefaultState!, "MoodState");
+        StateSave hovered = AddState(card, "Hover", "Hovered");
+        SetAll(hovered, setInHovered);
+
+        AssertHeight(card, hovered, height);
+    }
+
+    [Fact]
+    public void GetValueRecursive_OwnSelectorSetsAnExposedVariable_ReadsItByEitherName()
+    {
+        ComponentSave card = AddCardWithOwnStates();
+        Expose(card.DefaultState!, "One.Height", "OneHeight");
+        ComponentSave screen = AddHolder("Panel", "Inner", card);
+        Set(screen.DefaultState!, "Inner.LookState", "On");
+
+        screen.DefaultState!.GetValueRecursive("Inner.OneHeight").ShouldBe(91f);
+        HeightInGame(screen, "Inner.One").ShouldBe(91f);
+
+        Set(card.DefaultState!, "LookState", "On");
+        card.DefaultState!.GetValueRecursive("OneHeight").ShouldBe(91f);
+        card.DefaultState!.GetValueRecursive("One.Height").ShouldBe(91f);
+        HeightInGame(card, "One").ShouldBe(91f);
+    }
+
+    [Fact]
+    public void GetValueRecursive_StatesThatSelectEachOther_ReadTheOneTheVisualShows()
+    {
+        ComponentSave card = AddCardWithOwnStates();
+        StateSave on = card.Categories.Single(item => item.Name == "Look").States.Single();
+        on.Variables.Clear();
+        Set(on, "MoodState", "On");
+        Set(card.Categories.Single(item => item.Name == "Mood").States.Single(), "LookState", "On");
+        SetAll(card.DefaultState!, "LookState");
+
+        AssertHeight(card, card.DefaultState!, 92f);
+    }
+
+    [Fact]
+    public void GetValueRecursive_CategoryStateClearsWhatTheStateDefaultSelectsSets_IsNull()
+    {
+        ComponentSave card = AddHolder("Card", "One", AddIcon(otherCategoryFirst: true));
+        Set(AddState(card, "Look", "Limited"), "One.MaxHeight", 252f);
+        StateSave free = AddState(card, "Look", "Free");
+        free.Variables.Add(new VariableSave { Name = "One.MaxHeight", Type = "float?", Value = null, SetsValue = true });
+        Set(card.DefaultState!, "LookState", "Limited");
+        GraphicalUiElement visual = card.ToGraphicalUiElement();
+        GraphicalUiElement one = visual.GetGraphicalUiElementByName("One")!;
+
+        card.DefaultState!.GetValueRecursive("One.MaxHeight").ShouldBe(252f);
+        one.MaxHeight.ShouldBe(252f);
+
+        visual.ApplyState(free);
+        free.GetValueRecursive("One.MaxHeight").ShouldBeNull();
+        one.MaxHeight.ShouldBeNull();
+    }
+
+    [Fact]
+    public void GetValueRecursive_IgnoringTheOwnValueOfTheStateDefaultSelects_DoesNotReadItBack()
+    {
+        ComponentSave card = AddCardWithOwnStates();
+        SetAll(card.DefaultState!, "LookState");
+        StateSave on = card.Categories.Single(item => item.Name == "Look").States.Single();
+
+        on.GetValueRecursive("One.Height", ignoreOwnValue: true).ShouldBe(DefaultHeight);
+    }
+
+    [Fact]
+    public void Lookups_OwnSelectorSetsAList_ReadPointsButNotReferenceLines()
+    {
+        ComponentSave card = AddCardWithOwnStates();
+        List<System.Numerics.Vector2> points = new List<System.Numerics.Vector2> { new System.Numerics.Vector2(1, 2) };
+        StateSave on = card.Categories.Single(item => item.Name == "Look").States.Single();
+        on.VariableLists.Add(new VariableListSave<System.Numerics.Vector2> { Name = "One.Points", Type = "Vector2", Value = points });
+        on.VariableLists.Add(new VariableListSave<string> { Name = "One.VariableReferences", Type = "string", Value = new List<string> { "Width = Height" } });
+        SetAll(card.DefaultState!, "LookState");
+
+        card.DefaultState!.GetValueRecursive("One.Points").ShouldBe(points);
+        LinesOf(card.DefaultState!.GetVariableListRecursive("One.VariableReferences")).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void GetValueRecursive_RandomSelectorsAndValues_MatchTheVisual()
+    {
+        System.Random random = new System.Random(9557);
+        string[] names = { "LookState", "MoodState", "One.StyleState", "One.OtherState", "One.Height" };
+        for (int i = 0; i < 400; i++)
+        {
+            _project.Components.Clear();
+            ComponentSave card = AddHolder("Card", "One", AddIcon(otherCategoryFirst: random.Next(2) == 0));
+            StateSave hovered = AddState(card, "Hover", "Hovered");
+            StateSave lookOn = AddState(card, "Look", "On");
+            StateSave moodOn = AddState(card, "Mood", "On");
+            ComponentSave derived = AddDerivedHolder("DerivedCard", card);
+            StateSave derivedHovered = AddState(derived, "DerivedHover", "Hovered");
+            foreach (StateSave state in new[] { card.DefaultState!, hovered, lookOn, moodOn, derived.DefaultState!, derivedHovered })
+            {
+                foreach (string name in names.OrderBy(_ => random.Next()).Take(random.Next(4)).ToArray())
+                {
+                    object value = name == "One.Height" ? 100f + random.Next(1000) : name.StartsWith("One.") ? "Big" : "On";
+                    Set(state, name, value);
+                }
+            }
+
+            AssertHeight(card, card.DefaultState!, null);
+            AssertHeight(card, hovered, null);
+            AssertHeight(derived, derived.DefaultState!, null);
+            AssertHeight(derived, derivedHovered, null);
+        }
+    }
+
+    // Card holds an Icon named One; its states Look.On and Mood.On set One.Height to 91 and 92.
+    private ComponentSave AddCardWithOwnStates()
+    {
+        ComponentSave card = AddHolder("Card", "One", AddIcon(otherCategoryFirst: true));
+        Set(AddState(card, "Look", "On"), "One.Height", 91f);
+        Set(AddState(card, "Mood", "On"), "One.Height", 92f);
+        return card;
+    }
+
+    private static void SetAll(StateSave state, params string[] names)
+    {
+        foreach (string name in names)
+        {
+            Set(state, name, name == "One.Height" ? 5f : name == "One.StyleState" ? "Big" : "On");
+        }
+    }
+
+    // Null checks only that the lookups agree with the visual.
+    private static void AssertHeight(ComponentSave shown, StateSave state, float? expected)
+    {
+        float inGame = HeightInGame(shown, "One", state == shown.DefaultState ? null : state);
+        string setup = string.Join("; ", shown.AllStates.Select(item => item.Name + ": " + string.Join(", ", item.Variables.Select(variable => variable.Name))));
+        inGame.ShouldBe(expected ?? inGame, setup);
+        state.GetValueRecursive("One.Height").ShouldBe(inGame, setup);
+        HeightFromInstance(shown, state).ShouldBe(inGame, setup);
+    }
+
+    #endregion
 
     #region Unchanged results
 
