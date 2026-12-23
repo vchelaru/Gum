@@ -346,6 +346,31 @@ public class SnapLayoutToWholePixelsTests : BaseTestClass
         text.WrappedText.Count.ShouldBe(1);
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void AbsoluteWidthSetToMeasuredTextWidth_DoesNotWrap(bool isSnapped, bool isAfterAFractionalSibling)
+    {
+        ContainerRuntime parent = new() { Width = 300, Height = 100, SnapLayoutToWholePixels = isSnapped };
+        if (isAfterAFractionalSibling)
+        {
+            parent.ChildrenLayout = ChildrenLayout.LeftToRightStack;
+            parent.AddChild(new ContainerRuntime { X = 0.5f, Width = 10 });
+        }
+        TextRuntime text = new() { FontScale = 0.5f, Text = "Self-delivering", WidthUnits = DimensionUnitType.RelativeToChildren };
+        parent.AddChild(text);
+        parent.UpdateLayout();
+        float measuredWidth = text.AbsoluteWidth;
+
+        text.WidthUnits = DimensionUnitType.Absolute;
+        text.Width = measuredWidth;
+
+        text.AbsoluteWidth.ShouldBe(measuredWidth);
+        text.WrappedText.Count.ShouldBe(1);
+    }
+
     [Fact]
     public void Setting_OnAParentWithChildren_IsInheritedUnlessTheChildOverrides()
     {

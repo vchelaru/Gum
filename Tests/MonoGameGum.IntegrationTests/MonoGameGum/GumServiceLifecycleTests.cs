@@ -89,6 +89,29 @@ public class GumServiceLifecycleTests : BaseTestClass
         IGumService.Default.ShouldBeSameAs(service);
     }
 
+    [Fact]
+    public void Initialize_SetsTheCameraToDrawTheCanvasFromItsTopLeft()
+    {
+        using ServiceTestGame game = new();
+        game.Start();
+        GumService service = game.CreateService();
+
+        service.Initialize(game, DefaultVisualsVersion.V3);
+
+        Camera camera = service.Renderer.Camera;
+        camera.CameraCenterOnScreen.ShouldBe(CameraCenterOnScreen.TopLeft);
+        camera.X.ShouldBe(0);
+        camera.Y.ShouldBe(0);
+
+        service.EnableExpandToWindow(3f);
+        service.Update(FrameTime);
+        ContainerRuntime element = new() { X = 20, Y = 30, Width = 10, Height = 10 };
+        service.Root.AddChild(element);
+        camera.WorldToScreen(element.AbsoluteLeft, element.AbsoluteTop, out float screenX, out float screenY);
+        screenX.ShouldBe(60);
+        screenY.ShouldBe(90);
+    }
+
     // -------------------------------------------------------------------------
     // External SystemManagers
     // -------------------------------------------------------------------------
