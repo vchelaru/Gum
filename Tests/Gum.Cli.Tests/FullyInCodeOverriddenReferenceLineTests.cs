@@ -79,6 +79,37 @@ public class FullyInCodeOverriddenReferenceLineTests : GeneratedFormsConstructio
         });
     }
 
+    [Theory]
+    [InlineData(OutputLibrary.GumForms)]
+    [InlineData(OutputLibrary.MonoGame)]
+    public void FullyInCode_LineReadingAnExposedName_FollowsTheInstance(OutputLibrary outputLibrary)
+    {
+        string suffix = outputLibrary == OutputLibrary.GumForms ? "" : "Runtime";
+        WithGumExpressions(() =>
+        {
+            Assembly generated = GenerateAndCompile(outputLibrary, editProject: project =>
+            {
+                ComponentSave component = AddComponent(project, "Lines/ExposedReader", "Container", ("Inner", "Container"));
+                component.Instances.Add(new InstanceSave { Name = "Mirror", BaseType = "Container", ParentContainer = component });
+                SetValue(component, "Inner.Width", "float", 50f);
+                SetValue(component, "Mirror.Width", "float", 50f);
+                component.DefaultState!.GetVariableSave("Inner.Width")!.ExposedAsName = "InnerWidth";
+                AddLine(component.DefaultState!, "Mirror.VariableReferences", "Width = InnerWidth");
+                AddCard(project, "Lines/ExposedReaderCard", component.Name, "InnerWidth");
+            });
+            LoadProjectForFindByName();
+
+            GraphicalUiElement reader = RootVisual(ConstructWithDefaults(generated, "ExposedReader" + suffix));
+            Child(reader, "Inner").Width = 70;
+            Child(reader, "Mirror").Width.ShouldBe(70);
+
+            GraphicalUiElement card = RootVisual(ConstructWithDefaults(generated, "ExposedReaderCard" + suffix));
+            Child(Child(card, "One"), "Mirror").Width.ShouldBe(300);
+            Child(card, "Outside").Width = 310;
+            Child(Child(card, "One"), "Mirror").Width.ShouldBe(310);
+        });
+    }
+
     // Default: Inner.Width = Source.Width. Lined: Inner.Width = Other.Width. The card: One.InnerWidth = Outside.Width.
     private static void AddExposedElements(GumProjectSave project)
     {

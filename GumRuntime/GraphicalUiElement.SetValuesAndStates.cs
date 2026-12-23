@@ -1410,20 +1410,67 @@ public partial class GraphicalUiElement
     [ThreadStatic]
     private static List<PendingReferenceChange>? _pendingReferenceChanges;
 
-    private static bool ReportsFromTypedSetter(string propertyName)
+    [Flags]
+    private enum TypedVariables : byte
+    {
+        None = 0,
+        X = 1,
+        Y = 2,
+        Width = 4,
+        Height = 8,
+        Rotation = 16,
+        Visible = 32
+    }
+
+    // The variables whose last write changed their value, so RecordAppliedState can tell what a generated setter changed.
+    private TypedVariables _changedByLastWrite;
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private void RecordTypedWrite(TypedVariables variable, bool changed)
+    {
+        if (changed)
+        {
+            _changedByLastWrite |= variable;
+        }
+        else
+        {
+            _changedByLastWrite &= ~variable;
+        }
+    }
+
+    // The variables that only report a write that changes the value; None for one that reports every write.
+    private static TypedVariables GetTypedVariable(string propertyName)
     {
         switch (propertyName)
         {
-            case "X":
-            case "Y":
-            case "Width":
-            case "Height":
-            case "Rotation":
-            case "Visible":
-                return true;
-            default:
-                return false;
+            case "X": return TypedVariables.X;
+            case "Y": return TypedVariables.Y;
+            case "Width": return TypedVariables.Width;
+            case "Height": return TypedVariables.Height;
+            case "Rotation": return TypedVariables.Rotation;
+            case "Visible": return TypedVariables.Visible;
+            default: return TypedVariables.None;
         }
+    }
+
+    private static bool ReportsFromTypedSetter(string propertyName) => GetTypedVariable(propertyName) != TypedVariables.None;
+
+    /// <summary>
+    /// Whether the last write of the variable (<c>Width</c>, <c>Instance.Width</c> or an exposed name) reported a change.
+    /// </summary>
+    internal bool DidLastWriteReport(string variableName)
+    {
+        if (ExposedVariables is { } exposedVariables && exposedVariables.TryGetValue(variableName, out string? underlying))
+        {
+            variableName = underlying;
+        }
+        int dot = variableName.IndexOf('.');
+        if (dot > 0)
+        {
+            return GetGraphicalUiElementByName(variableName.Substring(0, dot))?.DidLastWriteReport(variableName.Substring(dot + 1)) != false;
+        }
+        TypedVariables variable = GetTypedVariable(variableName);
+        return variable == TypedVariables.None || (_changedByLastWrite & variable) != 0;
     }
 
     // Which elements have a reference that reads the variable: this element's own, and the one
@@ -1467,7 +1514,7 @@ public partial class GraphicalUiElement
             // The container may expose this variable under its own name (IsMyButtonVisible for
             // MyButton.Visible). That is the same value, so rows reading the exposed name follow a write
             // through the instance. A write made through the exposed name is reported under it already.
-            if (container.mExposedVariables?.Count > 0 && container._exposedForwardDepth == 0 &&
+            if (container._exposedForwardDepth == 0 && container.ExposedVariables?.Count > 0 &&
                 container.FindExposedNameOf(instance.Name, propertyName) is string exposedName &&
                 container.GetReferenceAudience(exposedName, forFormsProperty) != ReferenceAudience.None)
             {
@@ -1500,7 +1547,7 @@ public partial class GraphicalUiElement
         if (mWhatContainsThis is GraphicalUiElement container && container.IsFullyCreated)
         {
             // An exposed name reports to whatever reads the container, which this does not walk.
-            if (container.mExposedVariables?.Count > 0)
+            if (container.ExposedVariables?.Count > 0)
             {
                 return true;
             }
@@ -1723,18 +1770,6 @@ public partial class GraphicalUiElement
         string? storedPrefix, bool valuesAreSet)
     {
         VariableReferenceGraph? before = GetReferenceGraph();
-        StateSave? previousState = null;
-        if (valuesAreSet && TryGetCategory(categoryName, out StateSaveCategory? category))
-        {
-            foreach (KeyValuePair<string, string> picked in _pickedReferenceStates ?? s_noPickedStates)
-            {
-                if (picked.Key == categoryName)
-                {
-                    previousState = category.States.FindByName(picked.Value);
-                }
-            }
-        }
-
         ForgetPickedReferenceState(categoryName);
         if (pickedStateName != null)
         {
@@ -1769,14 +1804,12 @@ public partial class GraphicalUiElement
             }
             // Values set while the ended line was in force did not run this one. A stored value stands unless the state
             // also changed what the line reads, as when the state is applied by name.
-            if (!isStored || owner.IsDrivenBy(row, newState, previousState, this))
+            if (!isStored || owner.IsDrivenBy(row, newState, this))
             {
                 owner.RunLineAndReaders(row);
             }
         }
     }
-
-    private static readonly List<KeyValuePair<string, string>> s_noPickedStates = new List<KeyValuePair<string, string>>();
 
     /// <summary>
     /// Ends the lines of the category's applied state, for values about to be applied that replace it without being a state of
@@ -1853,15 +1886,15 @@ public partial class GraphicalUiElement
         return false;
     }
 
-    // Whether the values of a state of stateOwner change what a line of this visual reads.
-    private bool IsDrivenBy(ReferenceRow row, StateSave state, StateSave? previousState, GraphicalUiElement stateOwner)
+    // Whether the values of a state of stateOwner, which are already set, changed what a line of this visual reads.
+    private bool IsDrivenBy(ReferenceRow row, StateSave state, GraphicalUiElement stateOwner)
     {
         if (this == stateOwner)
         {
-            return GetReferenceGraph()!.IsRowDrivenBy(row, state, previousState, null);
+            return GetReferenceGraph()!.IsRowDrivenBy(row, state, stateOwner, null);
         }
         return mWhatContainsThis == stateOwner && Tag is InstanceSave instance
-            && GetReferenceGraph()!.IsRowDrivenBy(row, state, previousState, instance.Name);
+            && GetReferenceGraph()!.IsRowDrivenBy(row, state, stateOwner, instance.Name);
     }
 
     private void RunLineAndReaders(ReferenceRow row)

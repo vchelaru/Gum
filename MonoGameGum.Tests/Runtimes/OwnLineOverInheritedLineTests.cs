@@ -497,6 +497,68 @@ public class OwnLineOverInheritedLineTests : BaseTestClass
         visual.Width.ShouldBe(60);
     }
 
+    // Generated code sets the state's values, then records it. Source holds sourceBefore, the state stores 33 for it.
+    [Theory]
+    [InlineData("Source.Width", 33, 44)]
+    [InlineData("Source.Width", 60, 33)]
+    [InlineData("SourceWidth", 33, 44)]
+    [InlineData("SourceWidth", 60, 33)]
+    public void RecordAppliedState_StoresTheVariableAndTheLinesSource_DefaultLineRunsOnlyIfTheSourceChanged(
+        string storedSource, float sourceBefore, float expectedWidth)
+    {
+        GumProjectSave project = CreateProject();
+        ComponentSave icon = AddSources(AddComponent(project, "Icon", "Container"), ("Source", 70), ("Other", 100));
+        icon.DefaultState!.GetVariableSave("Source.Width")!.ExposedAsName = "SourceWidth";
+        AddLine(icon, "VariableReferences", "Width = Source.Width");
+        AddCategory(icon, "Style", ("Lined", "VariableReferences", "Width = Other.Width"), ("Plain", null, null));
+        icon.Categories[0].States[1].Variables.Add(new VariableSave { Name = "Width", Type = "float", Value = 44f, SetsValue = true });
+        icon.Categories[0].States[1].Variables.Add(new VariableSave { Name = storedSource, Type = "float", Value = 33f, SetsValue = true });
+        GraphicalUiElement visual = Build(project, icon);
+        visual.ApplyState("Style", "Lined");
+        Child(visual, "Source").Width = sourceBefore;
+
+        Child(visual, "Source").Width = 33;
+        visual.Width = 44;
+        visual.RecordAppliedState("Style", "Plain");
+
+        visual.Width.ShouldBe(expectedWidth);
+    }
+
+    // The variables that report only a write that changes the value, set to it twice for the unchanged case.
+    [Theory]
+    [InlineData("X", "float", 33f, 44f)]
+    [InlineData("Y", "float", 33f, 44f)]
+    [InlineData("Height", "float", 33f, 44f)]
+    [InlineData("Rotation", "float", 33f, 44f)]
+    [InlineData("Visible", "bool", false, true)]
+    public void RecordAppliedState_EachTypedVariable_DefaultLineRunsOnlyIfTheSourceChanged(
+        string variable, string type, object sourceValue, object storedValue)
+    {
+        GumProjectSave project = CreateProject();
+        ComponentSave icon = AddSources(AddComponent(project, "Icon", "Container"), ("Source", 70), ("Other", 100));
+        AddLine(icon, "VariableReferences", variable + " = Source." + variable);
+        AddCategory(icon, "Style", ("Lined", "VariableReferences", variable + " = Other." + variable), ("Plain", null, null));
+        icon.Categories[0].States[1].Variables.Add(new VariableSave { Name = variable, Type = type, Value = storedValue, SetsValue = true });
+        icon.Categories[0].States[1].Variables.Add(new VariableSave { Name = "Source." + variable, Type = type, Value = sourceValue, SetsValue = true });
+
+        foreach (bool changes in new[] { false, true })
+        {
+            GraphicalUiElement visual = Build(project, icon);
+            visual.ApplyState("Style", "Lined");
+            if (!changes)
+            {
+                visual.SetProperty("Source." + variable, sourceValue);
+            }
+
+            visual.SetProperty("Source." + variable, sourceValue);
+            visual.SetProperty(variable, storedValue);
+            visual.RecordAppliedState("Style", "Plain");
+
+            visual.TryGetProperty(variable, out object? result).ShouldBeTrue();
+            result.ShouldBe(changes ? sourceValue : storedValue, changes ? "the state changed the source" : "the source had the value");
+        }
+    }
+
     [Fact]
     public void RecordAppliedState_OfTheStateAppliedByName_KeepsItsLine()
     {

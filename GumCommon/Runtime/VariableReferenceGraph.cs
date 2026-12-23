@@ -503,11 +503,11 @@ public sealed class VariableReferenceGraph
     }
 
     /// <summary>
-    /// Whether the row reads, directly or through other rows, a variable that <paramref name="state"/> sets to another
-    /// value than <paramref name="previousState"/> does. <paramref name="instanceName"/> is the instance this graph's element
-    /// is in the element that has the states, or null when it is that element.
+    /// Whether the row reads, directly or through other rows, a variable that setting the values of <paramref name="state"/>
+    /// on <paramref name="stateOwner"/> changed. <paramref name="instanceName"/> is the instance this graph's element
+    /// is in the element that has the state, or null when it is that element.
     /// </summary>
-    internal bool IsRowDrivenBy(ReferenceRow target, StateSave state, StateSave? previousState, string? instanceName)
+    internal bool IsRowDrivenBy(ReferenceRow target, StateSave state, GraphicalUiElement stateOwner, string? instanceName)
     {
         _scratch.Clear();
         foreach (VariableSave variable in state.Variables)
@@ -517,10 +517,15 @@ public sealed class VariableReferenceGraph
             {
                 continue;
             }
-            VariableSave? previous = previousState?.GetVariableSave(variable.Name);
-            if (previous == null || !Equals(previous.Value, variable.Value))
+            if (stateOwner.DidLastWriteReport(variable.Name))
             {
-                _scratch.Add(instanceName == null ? variable.Name : variable.GetRootName());
+                string name = instanceName == null ? variable.Name : variable.GetRootName();
+                _scratch.Add(name);
+                // Rows can read the instance variable behind an exposed name.
+                if (ExposedVariables.TryGetValue(name, out string? underlying))
+                {
+                    _scratch.Add(underlying);
+                }
             }
         }
         foreach (ReferenceRow row in _liveRows)

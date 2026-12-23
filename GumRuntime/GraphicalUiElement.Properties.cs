@@ -140,6 +140,7 @@ public partial class GraphicalUiElement
         get => mContainedObjectAsIVisible?.Visible ?? false;
         set
         {
+            RecordTypedWrite(TypedVariables.Visible, mContainedObjectAsIVisible != null && value != mContainedObjectAsIVisible.Visible);
             // If this is a Screen, then it doesn't have a contained IVisible:
             if (mContainedObjectAsIVisible != null && value != mContainedObjectAsIVisible.Visible)
             {
