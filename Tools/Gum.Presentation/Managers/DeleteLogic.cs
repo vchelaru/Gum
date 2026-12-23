@@ -1124,20 +1124,23 @@ public class DeleteLogic : IDeleteLogic
             () => RemoveAdded(added, elementsSelectedBefore, behaviorsSelectedBefore),
             () => AddAgain(added),
             description,
-            isUndo => isUndo
+            (isUndo, elementsOfTheStep) => isUndo
                 ? WhyCannotRemoveAgain(added.Elements, added.Behaviors, "undo the add", "Delete it instead.")
-                    ?? WhyStillInUse(added)
+                    ?? WhyStillInUse(added, elementsOfTheStep)
                 : WhyCannotRestore(added.Removed, "redo the add", "redo"),
             added.Targets);
     }
 
     // The edits that used the item are undone before its add. A use that is left has no step to undo: a reload dropped it
     // with a changed file, or it came from outside the tool. Finds the uses the delete dialog warns about.
-    private string? WhyStillInUse(AddedItems added)
+    // An element of the same step does not count: Create Component replaces an instance with the component it adds, and
+    // undoing the step takes that use back.
+    private string? WhyStillInUse(AddedItems added, IReadOnlyCollection<ElementSave> elementsOfTheStep)
     {
+        HashSet<string> namesInTheStep = elementsOfTheStep.Select(element => element.Name).ToHashSet();
         IEnumerable<(string Item, string User)> elementUses = added.Elements.SelectMany(element =>
             _referenceFinder.GetReferencesToElement(element, element.Name).GetUserNames()
-                .Where(user => user != element.Name).Select(user => (element.Name, user)));
+                .Where(user => user != element.Name && !namesInTheStep.Contains(user)).Select(user => (element.Name, user)));
         IEnumerable<(string Item, string User)> behaviorUses = added.Behaviors.SelectMany(behavior =>
             _referenceFinder.GetReferencesToBehavior(behavior, behavior.Name).ElementsWithBehaviorReference
                 .Select(use => (behavior.Name, use.Container.Name)));

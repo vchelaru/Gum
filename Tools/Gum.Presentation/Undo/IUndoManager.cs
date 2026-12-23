@@ -139,8 +139,10 @@ public interface IUndoManager
     /// <summary>
     /// As <see cref="RecordProjectChange(System.Action, System.Action, string, System.Func{bool, string?})"/>, for a change
     /// whose callbacks act on <paramref name="targets"/>, which follow a reload that left them as they were.
+    /// <paramref name="whyCannotApply"/> also gets the elements the same step restores.
     /// </summary>
-    void RecordProjectChange(System.Action undo, System.Action redo, string description, System.Func<bool, string?> whyCannotApply,
+    void RecordProjectChange(System.Action undo, System.Action redo, string description,
+        System.Func<bool, IReadOnlyCollection<ElementSave>, string?> whyCannotApply,
         ProjectChangeTargets targets);
 
     /// <summary>

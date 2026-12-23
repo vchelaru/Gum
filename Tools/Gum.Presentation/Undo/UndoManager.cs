@@ -245,11 +245,11 @@ public class UndoManager : IUndoManager
 
     /// <inheritdoc/>
     public void RecordProjectChange(Action undo, Action redo, string description, Func<bool, string?> whyCannotApply) =>
-        AddPendingProjectChange(new ProjectUndoChange(undo, redo, description, whyCannotApply));
+        AddPendingProjectChange(new ProjectUndoChange(undo, redo, description, (isUndo, _) => whyCannotApply(isUndo)));
 
     /// <inheritdoc/>
-    public void RecordProjectChange(Action undo, Action redo, string description, Func<bool, string?> whyCannotApply,
-        ProjectChangeTargets targets) =>
+    public void RecordProjectChange(Action undo, Action redo, string description,
+        Func<bool, IReadOnlyCollection<ElementSave>, string?> whyCannotApply, ProjectChangeTargets targets) =>
         AddPendingProjectChange(new ProjectUndoChange(undo, redo, description, whyCannotApply, targets));
 
     private void AddPendingProjectChange(ProjectUndoChange change)
@@ -373,9 +373,10 @@ public class UndoManager : IUndoManager
         }
         // A project change the project no longer allows (a deleted element's name taken since) refuses the whole step,
         // which stays where it is.
+        List<ElementSave> elementsOfTheStep = step.SelfAndParts.Select(part => part.Element).OfType<ElementSave>().ToList();
         string? whyNot = step.SelfAndParts
             .SelectMany(part => part.ProjectChanges ?? new List<ProjectUndoChange>())
-            .Select(change => change.WhyCannotApply?.Invoke(isUndo))
+            .Select(change => change.WhyCannotApply?.Invoke(isUndo, elementsOfTheStep))
             .FirstOrDefault(reason => reason != null);
         if (whyNot != null)
         {

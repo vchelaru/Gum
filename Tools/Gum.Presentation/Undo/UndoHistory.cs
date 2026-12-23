@@ -113,12 +113,12 @@ public class HistoryAction
 /// <param name="Redo">Makes the change again.</param>
 /// <param name="Description">The History tab's text for the change, such as <c>Delete component: Card</c>; null for none.</param>
 /// <param name="WhyCannotApply">
-/// Given true for undo and false for redo, why the project no longer allows the change, or null when it does. Null for a
-/// change that always applies.
+/// Given true for undo and false for redo, and the elements the same step restores, why the project no longer allows the
+/// change, or null when it does. Null for a change that always applies.
 /// </param>
 /// <param name="Targets">The elements and behaviors the callbacks act on, kept current across reloads; null for none.</param>
 public record ProjectUndoChange(System.Action Undo, System.Action Redo, string? Description = null,
-    System.Func<bool, string?>? WhyCannotApply = null, ProjectChangeTargets? Targets = null);
+    System.Func<bool, IReadOnlyCollection<ElementSave>, string?>? WhyCannotApply = null, ProjectChangeTargets? Targets = null);
 
 /// <summary>
 /// The elements and behaviors a <see cref="ProjectUndoChange"/> acts on. Its callbacks read them from here, because a

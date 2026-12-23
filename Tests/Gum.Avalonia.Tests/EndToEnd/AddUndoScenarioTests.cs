@@ -268,6 +268,30 @@ public class AddUndoScenarioTests
         tree.AssertOracles();
     }
 
+    [AvaloniaFact]
+    public void CreatingAComponentFromAnInstance_AndReplacingIt_IsUndoneWhole_ThoughTheSourceUsesTheNewComponent()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        tree.Project.AddInstance(tree.Project.AddComponent("Main"), "Title", "Text");
+        tree.Project.SaveAndReload();
+        tree.TreeManager.RefreshUi();
+        tree.Input.Layout();
+        ProjectFileSnapshot start = tree.SnapshotFiles();
+        ComponentSave main = tree.Project.Project.Components.Single();
+        InstanceSave title = main.Instances.Single();
+        tree.SelectedState.SelectedInstance = title;
+
+        TestAppBuilder.Services.GetRequiredService<ICopyPasteLogic>().CreateComponentFromInstance(title, "Panel", replaceWithInstance: true);
+        main.Instances.Single().BaseType.ShouldBe("Panel");
+        tree.Undo();
+        tree.Input.Layout();
+
+        tree.Project.Project.Components.Select(item => item.Name).ShouldBe(new[] { "Main" }, tree.OutputWritten);
+        main.Instances.Single().BaseType.ShouldBe("Text");
+        tree.SnapshotFiles().ShouldMatch(start, "undo should restore the files");
+        tree.AssertOracles();
+    }
+
     // Reads the project, or only the one file, as it is on disk.
     private static void Reload(ProjectTreeHarness tree, string reload, string file)
     {
