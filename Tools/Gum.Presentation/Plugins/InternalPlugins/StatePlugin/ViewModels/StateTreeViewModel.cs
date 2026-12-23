@@ -151,6 +151,7 @@ public class StateTreeViewModel : ViewModel
             ReserveColorDotSlot = Categories.Any(category => category.ColorName != null);
 
             RestoreExpandedCategories();
+            SelectRowOf(selectedState);
 
             IsPushingChangesToGum = true;
 
@@ -188,6 +189,19 @@ public class StateTreeViewModel : ViewModel
             {
                 category.IsExpanded = isExpanded;
             }
+        }
+    }
+
+    // The tree control drops its selection when a selected row moves, and clears IsSelected with it, so this runs once
+    // every row is in its place.
+    private void SelectRowOf(ISelectedState selectedState)
+    {
+        StateTreeViewItem? row = selectedState.SelectedStateSave is { } state
+            ? States.Concat(Categories.SelectMany(category => category.States)).FirstOrDefault(item => item.Data == state)
+            : Categories.FirstOrDefault(item => item.Data == selectedState.SelectedStateCategorySave);
+        if (row != null)
+        {
+            row.IsSelected = true;
         }
     }
 

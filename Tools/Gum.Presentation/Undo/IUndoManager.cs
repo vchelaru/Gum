@@ -145,7 +145,8 @@ public interface IUndoManager
     /// </summary>
     /// <param name="name">What the log calls the gesture.</param>
     /// <param name="finish">Saves the gesture's result and records its step. Runs at most once.</param>
-    void HoldOpenGesture(string name, System.Action finish);
+    /// <param name="drop">Ends the gesture so that nothing later, such as the button's release, saves or records it.</param>
+    void HoldOpenGesture(string name, System.Action finish, System.Action drop);
 
     /// <summary>Lets go of the held gesture without finishing it.</summary>
     void ReleaseOpenGesture();
@@ -157,6 +158,13 @@ public interface IUndoManager
     /// </summary>
     /// <param name="reason">What ends the gesture, for the log.</param>
     void FinishOpenGesture(string reason);
+
+    /// <summary>
+    /// Drops the held gesture, if there is one, without saving or recording it. Call it before a reload from disk
+    /// replaces what the gesture edits: finishing it would save the replaced object over the file.
+    /// </summary>
+    /// <param name="reason">What ends the gesture, for the log.</param>
+    void DropOpenGesture(string reason);
 
     void PerformUndo();
 

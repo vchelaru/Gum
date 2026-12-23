@@ -818,6 +818,9 @@ namespace Gum.Managers
                 _unsavedChangesTracker.DiscardAll(project);
             }
 
+            // Before the load, which would finish it and save over an element file changed along with the project.
+            _undoManager.DropOpenGesture("project reloaded");
+
             var currentElement = _selectedState.SelectedElement;
             var elementName = currentElement?.Name;
 
@@ -1126,6 +1129,10 @@ namespace Gum.Managers
                 whatHappened = Reloaded(element.Name);
                 // The copy the reload replaces, to find what its behaviors materialized and no longer do.
                 ElementSave previousElement = element;
+                if (refreshingSelected || _selectedState.SelectedInstances.Any(instance => instance.ParentContainer == element))
+                {
+                    _undoManager.DropOpenGesture("element reloaded");
+                }
                 // File changes are only watched while a project is open.
                 var gumProject = _projectState.GetLoadedProject();
                 gumProject.ReloadElement(element);

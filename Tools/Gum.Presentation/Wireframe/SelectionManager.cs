@@ -1030,7 +1030,7 @@ public class SelectionManager : ISelectionManager
         editor.ProcessHandleInput(cursor, worldX, worldY);
         if (editor.IsAnyHandlerActive)
         {
-            _undoManager.HoldOpenGesture("drag", () => FinishDrag(editor));
+            _undoManager.HoldOpenGesture("drag", () => FinishDrag(editor), () => DropDrag(editor));
         }
     }
 
@@ -1040,6 +1040,12 @@ public class SelectionManager : ISelectionManager
         _isPickPendingOnRelease = false;
         _rectangleSelector?.HandleRelease();
         editor.FinishActiveHandler();
+    }
+
+    private void DropDrag(WireframeEditor editor)
+    {
+        editor.ForgetDragChanges();
+        FinishDrag(editor);
     }
 
     /// <summary>

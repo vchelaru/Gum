@@ -1,5 +1,6 @@
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Dialogs;
@@ -156,6 +157,77 @@ public class BehaviorStateUndoScenarioTests
         AssertUndoRedo(tree, behavior,
             before: new[] { "Looks: Pressed, Hover" },
             after: System.Array.Empty<string>());
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, "rename")]
+    [InlineData(false, "add state")]
+    [InlineData(false, "delete")]
+    [InlineData(true, "rename")]
+    [InlineData(true, "add state")]
+    [InlineData(true, "delete")]
+    public void ChangingTheFirstOfTwoCategories_UndoAndRedoHighlightTheSelectedRow(bool onComponent, string change)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        IStateContainer owner = onComponent ? AddComponentWithStates(tree) : AddBehaviorWithStates(tree);
+        tree.Dialogs.AnswerNext<AddCategoryDialogViewModel>(dialog => { dialog.Value = "Size"; return true; });
+        tree.States.ClickNewCategory();
+        tree.States.Click(tree.States.ItemFor("Looks"));
+
+        if (change == "rename")
+        {
+            tree.Dialogs.AnswerNextUserString("Appearance");
+            tree.States.RightClick(tree.States.ItemFor("Looks"));
+            tree.States.PickMenu("Rename Category");
+        }
+        else if (change == "add state")
+        {
+            tree.Dialogs.AnswerNext<AddStateDialogViewModel>(dialog => { dialog.Value = "Disabled"; return true; });
+            tree.States.ClickAddState(tree.States.ItemFor("Looks"));
+        }
+        else
+        {
+            tree.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+            tree.States.RightClick(tree.States.ItemFor("Looks"));
+            tree.States.PickMenu("Delete \"Looks\"");
+        }
+
+        tree.Undo();
+        AssertOneRowHighlighted(tree, owner, "after the undo");
+        tree.SelectedState.SelectedStateCategorySave!.Name.ShouldBe("Looks");
+        tree.Redo();
+        if (change != "delete")
+        {
+            AssertOneRowHighlighted(tree, owner, "after the redo");
+        }
+        tree.Undo();
+        AssertOneRowHighlighted(tree, owner, "after the second undo");
+    }
+
+    // The row the tree control draws as selected is the selected state's or category's, and no other.
+    private static void AssertOneRowHighlighted(ProjectTreeHarness tree, IStateContainer owner, string when)
+    {
+        StateSaveCategory category = tree.SelectedState.SelectedStateCategorySave.ShouldNotBeNull(when);
+        owner.Categories.ShouldContain(category, when);
+        StateTreeViewItem row = tree.SelectedState.SelectedStateSave is { } state
+            ? tree.States.ItemFor(category.Name, state.Name)
+            : tree.States.ItemFor(category.Name);
+        tree.States.RowItemFor(row).IsSelected.ShouldBeTrue(when);
+        tree.States.Tree.SelectedItem.ShouldBeSameAs(row, when);
+        tree.States.ViewModel.Categories.SelectMany(item => item.States.Prepend<StateTreeViewItem>(item))
+            .Where(item => item.IsSelected).ShouldBe(new[] { row }, when);
+    }
+
+    private static ComponentSave AddComponentWithStates(ProjectTreeHarness tree)
+    {
+        ComponentSave component = tree.Project.AddComponent("Card");
+        StateSaveCategory looks = tree.Project.AddCategory(component, "Looks");
+        tree.Project.AddState(component, looks, "Pressed");
+        tree.Project.AddState(component, looks, "Hover");
+        tree.SaveAll();
+        tree.TreeManager.RefreshUi();
+        tree.Click(tree.NodeFor(component));
+        return component;
     }
 
     // A behavior "Clickable" with category Looks holding Pressed and Hover, built through the tab.
