@@ -21,4 +21,4 @@ Replace `TabControlInstance` above with the name of your instance.
 
 ## Selected Tab
 
-`SelectedIndex` on the TabControl instance picks the selected tab, starting at `0`. The tool shows the selected tab and its page, and hides the other pages. Changing `SelectedIndex` is a quick way to check each page while you edit it.
+`SelectedIndex` on the TabControl instance picks the selected tab, starting at `0`. The tool shows the selected tab and its page, and hides the other pages. An index with no tab, such as `2` after you delete the third tab, has no effect. The tab control uses the index it inherits, normally `0` for the first tab. Changing `SelectedIndex` is a quick way to check each page while you edit it.
