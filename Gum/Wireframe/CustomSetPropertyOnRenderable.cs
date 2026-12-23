@@ -1806,8 +1806,13 @@ public partial class CustomSetPropertyOnRenderable
 
         else if (propertyName == nameof(TextOverflowHorizontalMode))
         {
-            if (textRuntime != null) { textRuntime.TextOverflowHorizontalMode = (TextOverflowHorizontalMode)value; } else
-            { textRenderable.IsTruncatingWithEllipsisOnLastLine = (TextOverflowHorizontalMode)value == TextOverflowHorizontalMode.EllipsisLetter; }
+            bool isEllipsis = (TextOverflowHorizontalMode)value == TextOverflowHorizontalMode.EllipsisLetter;
+            if (textRuntime != null) { textRuntime.TextOverflowHorizontalMode = (TextOverflowHorizontalMode)value; }
+            else if (textRenderable.IsTruncatingWithEllipsisOnLastLine != isEllipsis)
+            {
+                textRenderable.IsTruncatingWithEllipsisOnLastLine = isEllipsis;
+                graphicalUiElement.UpdateLayout();
+            }
             handled = true;
         }
         else if (propertyName == nameof(TextOverflowVerticalMode))

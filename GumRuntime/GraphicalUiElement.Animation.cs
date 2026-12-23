@@ -265,6 +265,48 @@ public partial class GraphicalUiElement
             (after.OriginalWidth != before.OriginalWidth || after.OriginalHeight != before.OriginalHeight);
     }
 
+    /// <summary>
+    /// Runs <paramref name="change"/>, which may show another animation frame on the contained renderable, copies
+    /// that frame's source rectangle to the texture values layout reads, and lays this out once if a size its units
+    /// read changed. Two frames can have the same source rectangle and still differ in texture or untrimmed size,
+    /// which no texture value reports.
+    /// </summary>
+    /// <param name="state">Passed to <paramref name="change"/>, so a static lambda can be used.</param>
+    /// <param name="change">Applies the change, and returns whether a frame was applied.</param>
+    protected internal void ChangeAnimationFrame<TState>(TState state, Func<TState, bool> change)
+    {
+        ITrimmedFrameSource? trimmedSource = mContainedObjectAsIpso as ITrimmedFrameSource;
+        FrameTrim trimBefore = default;
+        bool wasTrimmed = trimmedSource != null && trimmedSource.TryGetFrameTrim(out trimBefore);
+        RenderableMeasurement before = MeasureRenderable();
+
+        // Suspended so the texture values and the size share one layout.
+        bool wasSuspended = mIsLayoutSuspended;
+        mIsLayoutSuspended = true;
+        try
+        {
+            if (change(state) && mContainedObjectAsIpso is ITextureCoordinate textureCoordinate)
+            {
+                UpdateTextureValuesFrom(textureCoordinate);
+            }
+
+            bool didTrimChange = trimmedSource != null && HasFrameTrimChanged(trimmedSource, wasTrimmed, trimBefore);
+            if (DoesLayoutReadChangedMeasurement(before) || (didTrimChange && IsSizedOrPlacedFromTexture()))
+            {
+                UpdateLayout();
+            }
+        }
+        finally
+        {
+            mIsLayoutSuspended = wasSuspended;
+        }
+
+        if (!wasSuspended)
+        {
+            ResumeLayout();
+        }
+    }
+
     public void UpdateTextureValuesFrom(ITextureCoordinate asSprite)
     {
         // suspend layouts while we do this so that previou values don't apply:

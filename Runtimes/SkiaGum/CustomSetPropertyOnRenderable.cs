@@ -2298,8 +2298,13 @@ public partial class CustomSetPropertyOnRenderable
             // ADR 0009 fixed in the core dispatcher's copy of this property), so every assignment
             // redundantly fell through to reflection afterward. Redispatched onto TextRuntime, which
             // already implements the identical enum-to-bool mapping this used to duplicate.
+            bool isEllipsis = (TextOverflowHorizontalMode)value == TextOverflowHorizontalMode.EllipsisLetter;
             if (gueAsTextRuntime != null) { gueAsTextRuntime.TextOverflowHorizontalMode = (TextOverflowHorizontalMode)value; }
-            else { text.IsTruncatingWithEllipsisOnLastLine = (TextOverflowHorizontalMode)value == TextOverflowHorizontalMode.EllipsisLetter; }
+            else if (text.IsTruncatingWithEllipsisOnLastLine != isEllipsis)
+            {
+                text.IsTruncatingWithEllipsisOnLastLine = isEllipsis;
+                gue.UpdateLayout();
+            }
             handled = true;
         }
         else if (propertyName == nameof(TextOverflowVerticalMode))

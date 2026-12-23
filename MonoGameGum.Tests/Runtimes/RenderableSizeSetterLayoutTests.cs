@@ -1,0 +1,213 @@
+using Gum.DataTypes;
+using Gum.DataTypes.Variables;
+using Gum.Graphics.Animation;
+using Gum.GueDeriving;
+using Gum.Managers;
+using Gum.Wireframe;
+using Shouldly;
+using Xunit;
+#if SKIA_LINKED_TESTS
+using Texture = SkiaSharp.SKBitmap;
+#elif RAYLIB_LINKED_TESTS
+using Texture = Raylib_cs.Texture2D;
+#else
+using Texture = Microsoft.Xna.Framework.Graphics.Texture2D;
+#endif
+
+namespace MonoGameGum.Tests.Runtimes;
+
+/// <summary>
+/// A setter that changes the size an element lays out at lays the element and its parent out, set directly or by a
+/// state. A state marks only what it changed (#9651), so nothing else would.
+/// </summary>
+public class RenderableSizeSetterLayoutTests : BaseTestClass
+{
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CircleRadius_ResizesTheCircleAndItsParent(bool setByState)
+    {
+        CircleRuntime circle = new();
+        ContainerRuntime panel = PanelWith(circle);
+
+        Set(circle, panel, "Radius", 30f, setByState);
+
+        SizeOf(circle).ShouldBe((60, 60));
+        SizeOf(panel).ShouldBe((60, 60));
+    }
+
+    [Fact]
+    public void CircleRadius_SameValueOrSuspended_RunsNoLayout()
+    {
+        CircleRuntime circle = new();
+        ContainerRuntime panel = PanelWith(circle);
+        circle.SetProperty("Radius", 30f);
+
+        LayoutsRunBy(() => circle.SetProperty("Radius", 30f)).ShouldBe(0);
+
+        circle.SuspendLayout();
+        LayoutsRunBy(() => circle.SetProperty("Radius", 40f)).ShouldBe(0);
+        circle.ResumeLayout();
+        SizeOf(panel).ShouldBe((80, 80));
+    }
+
+    // Both frames show the same 20x10 region, so no texture value changes with the frame.
+    [Theory]
+    [InlineData(false, false, "AnimationChains")]
+    [InlineData(true, false, "AnimationChains")]
+#if SKIA_LINKED_TESTS
+    // By name, the other runtimes write the chains to the renderable, which shows no frame until it animates.
+    [InlineData(false, true, "AnimationChains")]
+    [InlineData(true, true, "AnimationChains")]
+#endif
+    [InlineData(false, true, "AnimationChainFrameIndex")]
+    [InlineData(true, true, "AnimationChainFrameIndex")]
+    [InlineData(false, true, "AnimationChainTime")]
+    [InlineData(true, true, "AnimationChainTime")]
+    [InlineData(false, false, "CurrentChainName")]
+    [InlineData(true, false, "CurrentChainName")]
+    public void AnimationSetter_ShowingAFrameOfAnotherTexture_ResizesTheElementAndItsParent(
+        bool isNineSlice, bool setByState, string variable)
+    {
+        AnimationFrame small = Frame(20, 10, rightCoordinate: 1);
+        AnimationFrame large = Frame(40, 10, rightCoordinate: .5f);
+        GraphicalUiElement element = isNineSlice ? new NineSliceRuntime() : new SpriteRuntime();
+        // Sized from the whole texture rather than from the region the frame shows.
+        element.TextureAddress = TextureAddress.DimensionsBased;
+        ContainerRuntime panel = AnimatedPanel(element, small, large);
+        SizeOf(panel).ShouldBe((20, 10));
+
+        Set(element, panel, variable, ValueShowing(variable, large), setByState);
+
+        SizeOf(element).ShouldBe((40, 10));
+        SizeOf(panel).ShouldBe((40, 10));
+    }
+
+    [Theory]
+    [InlineData(false)]
+#if SKIA_LINKED_TESTS
+    [InlineData(true)]
+#endif
+    public void AnimationChains_ShowingAFrameTrimmedFromAnotherSize_ResizesTheSpriteAndItsParent(bool setByState)
+    {
+        AnimationFrame small = Frame(20, 10, rightCoordinate: 1);
+        AnimationFrame trimmed = Frame(20, 10, rightCoordinate: 1);
+        trimmed.OriginalWidth = 48;
+        trimmed.OriginalHeight = 30;
+        trimmed.TrimX = 0;
+        trimmed.TrimY = 0;
+        SpriteRuntime sprite = new();
+        ContainerRuntime panel = AnimatedPanel(sprite, small, trimmed);
+        SizeOf(panel).ShouldBe((20, 10));
+
+        Set(sprite, panel, "AnimationChains", ValueShowing("AnimationChains", trimmed), setByState);
+
+        SizeOf(sprite).ShouldBe((48, 30));
+        SizeOf(panel).ShouldBe((48, 30));
+    }
+
+    [Fact]
+    public void AnimationChainFrameIndex_OfTheFrameAlreadyShown_RunsNoLayout()
+    {
+        SpriteRuntime sprite = new();
+        AnimatedPanel(sprite, Frame(20, 10, rightCoordinate: 1), Frame(40, 10, rightCoordinate: 1));
+        sprite.AnimationChainFrameIndex = 1;
+
+        LayoutsRunBy(() => sprite.AnimationChainFrameIndex = 1).ShouldBe(0);
+    }
+
+    private static int LayoutsRunBy(System.Action action)
+    {
+        int before = GraphicalUiElement.UpdateLayoutCallCount;
+        action();
+        return GraphicalUiElement.UpdateLayoutCallCount - before;
+    }
+
+    private static object ValueShowing(string variable, AnimationFrame frame) => variable switch
+    {
+        "AnimationChains" => new AnimationChainList { Chain("First", frame) },
+        "AnimationChainFrameIndex" => 1,
+        "AnimationChainTime" => 1.5,
+        _ => "Second",
+    };
+
+    // The first chain plays both frames, the second only the second one.
+    private static ContainerRuntime AnimatedPanel(GraphicalUiElement element, AnimationFrame first, AnimationFrame second)
+    {
+        element.WidthUnits = DimensionUnitType.PercentageOfSourceFile;
+        element.Width = 100;
+        element.HeightUnits = DimensionUnitType.PercentageOfSourceFile;
+        element.Height = 100;
+        AnimationChainList chains = new() { Chain("First", first, second), Chain("Second", second) };
+        SetDirectly(element, "AnimationChains", chains);
+        SetDirectly(element, "CurrentChainName", "First");
+        return PanelWith(element);
+    }
+
+    private static AnimationChain Chain(string name, params AnimationFrame[] frames)
+    {
+        AnimationChain chain = new() { Name = name };
+        chain.AddRange(frames);
+        return chain;
+    }
+
+    private static AnimationFrame Frame(int textureWidth, int textureHeight, float rightCoordinate) => new()
+    {
+        FrameLength = 1,
+        Texture = NewTexture(textureWidth, textureHeight),
+        RightCoordinate = rightCoordinate,
+        BottomCoordinate = 1,
+    };
+
+    // Only the size is read, so no graphics device is needed.
+    private static Texture NewTexture(int width, int height)
+    {
+#if SKIA_LINKED_TESTS
+        return new Texture(width, height);
+#elif RAYLIB_LINKED_TESTS
+        return new Texture { Id = 1, Width = width, Height = height };
+#else
+        const System.Reflection.BindingFlags Flags =
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        Texture texture = (Texture)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Texture));
+        typeof(Texture).GetField("width", Flags)!.SetValue(texture, width);
+        typeof(Texture).GetField("height", Flags)!.SetValue(texture, height);
+        return texture;
+#endif
+    }
+
+    private static ContainerRuntime PanelWith(GraphicalUiElement child)
+    {
+        ContainerRuntime panel = new();
+        panel.WidthUnits = DimensionUnitType.RelativeToChildren;
+        panel.Width = 0;
+        panel.HeightUnits = DimensionUnitType.RelativeToChildren;
+        panel.Height = 0;
+        child.Name = "Child";
+        panel.AddChild(child);
+        panel.UpdateLayout();
+        panel.UpdateLayout();
+        return panel;
+    }
+
+    private static void Set(GraphicalUiElement element, ContainerRuntime panel, string variable, object value, bool setByState)
+    {
+        if (setByState)
+        {
+            StateSave state = new();
+            state.Variables.Add(new VariableSave { Name = "Child." + variable, Value = value, SetsValue = true });
+            panel.ApplyState(state);
+        }
+        else
+        {
+            SetDirectly(element, variable, value);
+        }
+    }
+
+    // Through the property, as game code sets it.
+    private static void SetDirectly(GraphicalUiElement element, string property, object value) =>
+        element.GetType().GetProperty(property)!.SetValue(element, value);
+
+    private static (float Width, float Height) SizeOf(GraphicalUiElement element) =>
+        (element.AbsoluteWidth, element.AbsoluteHeight);
+}
