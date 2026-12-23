@@ -4,6 +4,7 @@ using System.Linq;
 using Gum.Commands;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
+using Gum.Logic;
 using Gum.Managers;
 using Gum.ProjectServices.Editing;
 using Gum.Services.Dialogs;
@@ -373,6 +374,28 @@ public class ElementAddUndoTests : DeleteUndoTestBase
             "Can't undo the add: Card is no longer the one in the project. Delete it instead."), Times.Once);
     }
 
+    [Fact]
+    public void UndoOfAnAddedBehavior_ChangesNothing_AndSaysWhy_WhenAReloadDroppedTheStepThatUsedIt()
+    {
+        Project.FullFileName = "/game/Project.gumx";
+        UndoManager.HandleProjectLoaded(Project);
+        ComponentSave card = AddComponent("Card");
+        _nameTyped = "Clickable";
+        _editCommands.AddBehavior();
+        using (UndoManager.RequestLock(card))
+        {
+            card.Behaviors.Add(new ElementBehaviorReference { BehaviorName = "Clickable" });
+        }
+        GumProjectSave reloaded = ReloadProject(copy => copy.Components.Single().DefaultState.SetValue("X", 5f, "float"));
+
+        UndoManager.PerformUndo();
+
+        reloaded.Behaviors.ShouldHaveSingleItem();
+        reloaded.Components.Single().Behaviors.ShouldHaveSingleItem();
+        Mocker.GetMock<IGuiCommands>().Verify(x => x.PrintOutput(
+            "Can't undo the add: Card uses Clickable. Delete Clickable instead."), Times.Once);
+    }
+
     // Loads a copy of the project from the same file, as the tool does when the .gumx changes on disk.
     private GumProjectSave ReloadProject(Action<GumProjectSave>? changeOnDisk = null)
     {
@@ -383,6 +406,7 @@ public class ElementAddUndoTests : DeleteUndoTestBase
         reloaded.BehaviorReferences.AddRange(Project.BehaviorReferences);
         changeOnDisk?.Invoke(reloaded);
         Mocker.GetMock<IDeleteProjectProvider>().Setup(x => x.GumProjectSave).Returns(reloaded);
+        Mocker.GetMock<IReferenceFinderProjectProvider>().Setup(x => x.GumProjectSave).Returns(reloaded);
         ObjectFinder.Self.GumProjectSave = reloaded;
         UndoManager.HandleProjectLoaded(reloaded);
         return reloaded;

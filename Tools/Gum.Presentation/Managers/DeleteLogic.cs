@@ -1126,8 +1126,24 @@ public class DeleteLogic : IDeleteLogic
             description,
             isUndo => isUndo
                 ? WhyCannotRemoveAgain(added.Elements, added.Behaviors, "undo the add", "Delete it instead.")
+                    ?? WhyStillInUse(added)
                 : WhyCannotRestore(added.Removed, "redo the add", "redo"),
             added.Targets);
+    }
+
+    // The edits that used the item are undone before its add. A use that is left has no step to undo: a reload dropped it
+    // with a changed file, or it came from outside the tool. Finds the uses the delete dialog warns about.
+    private string? WhyStillInUse(AddedItems added)
+    {
+        IEnumerable<(string Item, string User)> elementUses = added.Elements.SelectMany(element =>
+            _referenceFinder.GetReferencesToElement(element, element.Name).GetUserNames()
+                .Where(user => user != element.Name).Select(user => (element.Name, user)));
+        IEnumerable<(string Item, string User)> behaviorUses = added.Behaviors.SelectMany(behavior =>
+            _referenceFinder.GetReferencesToBehavior(behavior, behavior.Name).ElementsWithBehaviorReference
+                .Select(use => (behavior.Name, use.Container.Name)));
+        return elementUses.Concat(behaviorUses)
+            .Select(use => $"Can't undo the add: {use.User} uses {use.Item}. Delete {use.Item} instead.")
+            .FirstOrDefault();
     }
 
     // Undoing an add recycles only files the add wrote, never one the add adopted (an animations file or custom code

@@ -199,16 +199,7 @@ public class AddUndoScenarioTests
         ComponentSave added = AddThroughTheTool(tree, card, gesture);
         ProjectFileSnapshot finished = tree.SnapshotFiles();
 
-        if (reload == "project")
-        {
-            tree.Project.SaveAndReload();
-        }
-        else
-        {
-            string addedFile = Path.Combine(tree.Project.ProjectFolder, "Components", added.Name + ".gucx");
-            TestAppBuilder.Services.GetRequiredService<FileChangeReactionLogic>().ReactToFileChanged(new ToolsUtilities.FilePath(addedFile));
-        }
-        tree.Input.Layout();
+        Reload(tree, reload, Path.Combine(tree.Project.ProjectFolder, "Components", added.Name + ".gucx"));
         tree.Project.Project.Components.ShouldNotContain(added, "the reload should have replaced it");
 
         tree.Undo();
@@ -224,6 +215,75 @@ public class AddUndoScenarioTests
         tree.SelectedState.SelectedElement?.Name.ShouldBe(added.Name);
         tree.SnapshotFiles().ShouldMatch(finished, $"redoing the {gesture} should restore the files");
         tree.AssertOracles();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("instance", "project")]
+    [InlineData("instance", "element file")]
+    [InlineData("base type", "project")]
+    public void Undo_KeepsAnAddedComponentStillInUse_WhenAReloadDroppedTheStepThatUsedIt_AndWorksOnceTheUseIsGone(string use, string reload)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        tree.Project.AddComponent("Main");
+        tree.Project.SaveAndReload();
+        tree.TreeManager.RefreshUi();
+        tree.Input.Layout();
+        string mainFile = Path.Combine(tree.Project.ProjectFolder, "Components", "Main.gucx");
+        string withoutTheUse = File.ReadAllText(mainFile);
+        ComponentSave panel = AddComponentThroughTheTree(tree, "Panel");
+        ComponentSave main = tree.Project.Project.Components.Single(item => item.Name == "Main");
+        tree.Click(tree.NodeFor(main));
+        if (use == "instance")
+        {
+            TestAppBuilder.Services.GetRequiredService<IAddInstanceLogic>().AddInstanceAtDestination(panel, "PanelInstance");
+        }
+        else
+        {
+            using (tree.UndoManager.RequestLock(main))
+            {
+                main.BaseType = "Panel";
+            }
+        }
+        main.GetDefaultStateOrThrow().SetValue("Width", 31f, "float");
+        tree.SaveAll();
+        string withTheUse = File.ReadAllText(mainFile);
+        withTheUse.ShouldContain(">31<");
+        File.WriteAllText(mainFile, withTheUse.Replace(">31<", ">32<"));
+        Reload(tree, reload, mainFile);
+        ProjectFileSnapshot files = tree.SnapshotFiles();
+
+        // Re-reading only the file keeps the step that used it, which undo skips first.
+        tree.Undo();
+        tree.Undo();
+        tree.Input.Layout();
+        tree.OutputWritten.ShouldContain("Can't undo the add: Main uses Panel. Delete Panel instead.");
+        tree.Project.Project.Components.Select(item => item.Name).ShouldBe(new[] { "Main", "Panel" });
+        tree.SnapshotFiles().ShouldMatch(files, "a refused undo should leave the files alone");
+
+        File.WriteAllText(mainFile, withoutTheUse);
+        Reload(tree, reload, mainFile);
+        tree.Undo();
+        tree.Input.Layout();
+        tree.Project.Project.Components.Select(item => item.Name).ShouldBe(new[] { "Main" }, tree.OutputWritten);
+        tree.AssertOracles();
+    }
+
+    // Reads the project, or only the one file, as it is on disk.
+    private static void Reload(ProjectTreeHarness tree, string reload, string file)
+    {
+        if (reload == "project")
+        {
+            Task load = TestAppBuilder.Services.GetRequiredService<IProjectManager>()
+                .LoadProjectAsync(new ToolsUtilities.FilePath(tree.Project.ProjectFilePath));
+            tree.WaitUntil(() => load.IsCompleted, AsyncWork, "the project to load again");
+            load.GetAwaiter().GetResult();
+            tree.Project.FollowProjectFile(tree.Project.ProjectFilePath);
+        }
+        else
+        {
+            TestAppBuilder.Services.GetRequiredService<FileChangeReactionLogic>().ReactToFileChanged(new ToolsUtilities.FilePath(file));
+        }
+        tree.Input.Layout();
     }
 
     private static ComponentSave AddThroughTheTool(ProjectTreeHarness tree, ComponentSave card, string gesture)
