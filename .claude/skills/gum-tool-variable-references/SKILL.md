@@ -134,7 +134,7 @@ Variable references write **hard values** into the `StateSave`. The `ElementSave
 
 ### Cross-Element References and Cascading
 
-When a variable changes, `DoVariableReferenceReaction` finds all elements that reference the changed element via `ObjectFinder.GetElementReferencesToThis` (filtered to `ReferenceType.VariableReference`). It then applies variable references on those elements too, creating a cascade. Modified elements are auto-saved.
+When a variable changes, `VariableReferenceCascade.ApplyToElementsReading` applies the references of every element that can see the value and saves the ones whose stored values changed. `ValueReaders` finds them: a row sees a value by naming the element (`Components/Styles.Width`), through the type of an instance it reads (`@Width`, `Caption.Width`), or through the element it inherits from, at any depth. A search for the element's name alone misses the last two. The edited element is applied before its readers, so a row of it that reads one of them back keeps the old value.
 
 A typed edit also re-reads the rows of the element's other states (Highlighted, Disabled) that read the changed variables, through the same row selection undo uses (`FindRowsToApply`), so a typed edit, an undo and a redo leave a categorized state's followers the same. A row in a loop is not evaluated.
 
