@@ -96,7 +96,7 @@ changed for the next test unless its harness puts it back. When an end-to-end te
 but fails in a full run, it is usually state an earlier test left behind.
 
 `HeldInputGuardAttribute` starts every test with no modifier key held, and the tool itself lets go of
-modifiers, keys and mouse buttons when a harness window closes. `Press(key, ..., RawInputModifiers.Alt)` still leaves
+modifiers and keys when a harness window closes. `Press(key, ..., RawInputModifiers.Alt)` still leaves
 Alt held for the rest of the same test, until the next key or pointer event.
 
 ## Hosting a singleton tab's view

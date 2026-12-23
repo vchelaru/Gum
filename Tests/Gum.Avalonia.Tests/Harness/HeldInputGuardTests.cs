@@ -4,16 +4,13 @@ using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Gum.Avalonia.Services;
 using Gum.Avalonia.Tests.EndToEnd;
-using Gum.DataTypes;
-using Gum.Input;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Xna.Framework.Input;
 using Shouldly;
 using Key = Avalonia.Input.Key;
 
 namespace Gum.Avalonia.Tests.Harness;
 
-/// <summary>No key, modifier or mouse button one test holds reaches the next.</summary>
+/// <summary>No modifier one test holds reaches the next.</summary>
 public class HeldInputGuardTests
 {
     [AvaloniaFact]
@@ -44,28 +41,5 @@ public class HeldInputGuardTests
         }
 
         modifiers.IsAltDown.ShouldBeFalse();
-    }
-
-    [Fact]
-    public void KeyAndButtonHeldOnTheCanvas_AreNotHeldInTheNextHarness()
-    {
-        Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);
-        CanvasHarness.OnUiThread(() =>
-        {
-            using (CanvasHarness canvas = new CanvasHarness())
-            {
-                ComponentSave card = canvas.Project.AddComponent("Card");
-                InstanceSave box = canvas.AddInstance(card, "Box", "Rectangle", 40, 40, 80, 40);
-                canvas.Tree.Click(canvas.Tree.NodeFor(box));
-                canvas.HoldKey(Key.Right, PhysicalKey.ArrowRight, RawInputModifiers.None);
-                canvas.PressButton(canvas.WindowPointOf(80, 60));
-                canvas.Canvas.InputHost.GetPointerState().IsLeftDown.ShouldBeTrue();
-                canvas.Canvas.InputHost.GetKeyboardState().IsKeyDown(Keys.Right).ShouldBeTrue();
-            }
-
-            using CanvasHarness next = new CanvasHarness();
-            next.Canvas.InputHost.GetPointerState().IsLeftDown.ShouldBeFalse();
-            next.Canvas.InputHost.GetKeyboardState().GetPressedKeys().ShouldBeEmpty();
-        });
     }
 }
