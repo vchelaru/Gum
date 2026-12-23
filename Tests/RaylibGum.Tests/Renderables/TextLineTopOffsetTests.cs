@@ -50,12 +50,12 @@ public class TextLineTopOffsetTests : BaseTestClass
     [Fact]
     public void GetLineTopOffsets_ReadsEachLineHeightOnce()
     {
-        Text text = Styled(ThreeLines, out _);
+        Text text = Styled("a\n[FontScale=2]b[/FontScale]\nc\nd\ne", out _);
 
         int before = RenderingLibrary.Graphics.StyledTextMeasurement.LineHeightsRead;
         text.GetLineTopOffsets();
 
-        (RenderingLibrary.Graphics.StyledTextMeasurement.LineHeightsRead - before).ShouldBe(3);
+        (RenderingLibrary.Graphics.StyledTextMeasurement.LineHeightsRead - before).ShouldBe(5);
     }
 
     [Fact]
