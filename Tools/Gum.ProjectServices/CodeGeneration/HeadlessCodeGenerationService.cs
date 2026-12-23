@@ -56,14 +56,14 @@ public class HeadlessCodeGenerationService : IHeadlessCodeGenerationService
         IReadOnlyList<ElementSave> elements = subset ??
             project.Screens.Cast<ElementSave>().Concat(project.Components).ToList();
 
-        CodeGenerationRunResult result;
+        ElementRunGate gate = new ElementRunGate(options?.Gate);
+        List<ElementSave> generated = new List<ElementSave>();
         ObjectFinder.Self.EnableCache();
         try
         {
-            List<ElementSave> generated = new List<ElementSave>();
             // A subset run generates referenced elements that have no code yet; a whole-project run
             // reaches them anyway.
-            result = GenerateEach(elements, projectSettings, options, checkForMissing: subset != null, generated);
+            generated.AddRange(GenerateEach(elements, projectSettings, options, gate, checkForMissing: subset != null));
 
             if (subset == null)
             {
@@ -71,12 +71,7 @@ public class HeadlessCodeGenerationService : IHeadlessCodeGenerationService
             }
             else
             {
-                CodeGenerationRunResult derived = GenerateDerived(generated, exclude: subset, projectSettings, options);
-                result = new CodeGenerationRunResult
-                {
-                    GeneratedCount = result.GeneratedCount + derived.GeneratedCount,
-                    BlockedCount = result.BlockedCount + derived.BlockedCount
-                };
+                generated.AddRange(GenerateDerived(generated, exclude: subset, projectSettings, options, gate));
             }
 
             EditorConfig.Sync(projectSettings);
@@ -86,17 +81,19 @@ public class HeadlessCodeGenerationService : IHeadlessCodeGenerationService
             ObjectFinder.Self.DisableCache();
         }
 
-        return result;
+        return new CodeGenerationRunResult { GeneratedCount = generated.Count, BlockedCount = gate.BlockedCount };
     }
 
     /// <inheritdoc/>
     public CodeGenerationRunResult GenerateCodeForDerivedElements(IReadOnlyCollection<ElementSave> elements,
         CodeOutputProjectSettings projectSettings, CodeGenerationRunOptions? options = null)
     {
+        ElementRunGate gate = new ElementRunGate(options?.Gate);
         ObjectFinder.Self.EnableCache();
         try
         {
-            return GenerateDerived(elements, exclude: elements, projectSettings, options);
+            List<ElementSave> generated = GenerateDerived(elements, exclude: elements, projectSettings, options, gate);
+            return new CodeGenerationRunResult { GeneratedCount = generated.Count, BlockedCount = gate.BlockedCount };
         }
         finally
         {
@@ -104,20 +101,20 @@ public class HeadlessCodeGenerationService : IHeadlessCodeGenerationService
         }
     }
 
-    // checkForMissing is off: it would write files for elements in between that are set to never generate.
-    private CodeGenerationRunResult GenerateDerived(IEnumerable<ElementSave> elements, IEnumerable<ElementSave> exclude,
-        CodeOutputProjectSettings projectSettings, CodeGenerationRunOptions? options) =>
+    // checkForMissing is off: only the elements that were asked for bring in what they reference.
+    private List<ElementSave> GenerateDerived(IEnumerable<ElementSave> elements, IEnumerable<ElementSave> exclude,
+        CodeOutputProjectSettings projectSettings, CodeGenerationRunOptions? options, ElementRunGate gate) =>
         GenerateEach(elements.SelectMany(ObjectFinder.Self.GetElementsInheritingFrom).Distinct().Except(exclude).ToList(),
-            projectSettings, options, checkForMissing: false, generated: new List<ElementSave>());
+            projectSettings, options, gate, checkForMissing: false);
 
-    // Adds the elements it generated to generated.
-    private CodeGenerationRunResult GenerateEach(IEnumerable<ElementSave> elements, CodeOutputProjectSettings projectSettings,
-        CodeGenerationRunOptions? options, bool checkForMissing, List<ElementSave> generated)
+    // Returns the elements it generated.
+    private List<ElementSave> GenerateEach(IEnumerable<ElementSave> elements, CodeOutputProjectSettings projectSettings,
+        CodeGenerationRunOptions? options, ElementRunGate gate, bool checkForMissing)
     {
+        LoggingElementCodeFileHost host = new LoggingElementCodeFileHost(_logger, _fileWriter, gate);
         ElementCodeGenerator generateElement = options?.ElementGenerator ??
-            ((element, settings, check) => GenerateCodeForElement(element, settings, projectSettings, check));
-
-        int blockedCount = 0;
+            ((element, settings, check) => _elementFileGenerator.Generate(element, settings, projectSettings, check, host));
+        List<ElementSave> generated = new List<ElementSave>();
 
         foreach (ElementSave element in elements)
         {
@@ -133,9 +130,8 @@ public class HeadlessCodeGenerationService : IHeadlessCodeGenerationService
                 continue;
             }
 
-            if (options?.Gate != null && !options.Gate(element))
+            if (!gate.Passes(element))
             {
-                blockedCount++;
                 continue;
             }
 
@@ -145,7 +141,7 @@ public class HeadlessCodeGenerationService : IHeadlessCodeGenerationService
             }
         }
 
-        return new CodeGenerationRunResult { GeneratedCount = generated.Count, BlockedCount = blockedCount };
+        return generated;
     }
 
     private bool GenerateStandardElementsFallbackFile(GumProjectSave project, CodeOutputProjectSettings projectSettings)

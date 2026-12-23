@@ -28,6 +28,11 @@ public class CodeGenerationServiceTests : BaseTestClass
 
     public CodeGenerationServiceTests()
     {
+        _codeGenerationService = CreateService(projectDirectory: null);
+    }
+
+    private CodeGenerationService CreateService(string? projectDirectory)
+    {
         Mock<INameVerifier> nameVerifier = new();
         string whyNotValid;
         CommonValidationError error;
@@ -36,7 +41,7 @@ public class CodeGenerationServiceTests : BaseTestClass
             .Returns(true);
 
         CodeGenerationNameVerifier codeGenNameVerifier = new(nameVerifier.Object);
-        FixedProjectDirectoryProvider directoryProvider = new(projectDirectory: null);
+        FixedProjectDirectoryProvider directoryProvider = new(projectDirectory);
         CodeOutputElementSettingsManager elementSettingsManager = new(directoryProvider);
         LocalizationService localizationService = new();
 
@@ -48,7 +53,7 @@ public class CodeGenerationServiceTests : BaseTestClass
 
         CustomCodeGenerator customCodeGenerator = new(codeGenerator, codeGenNameVerifier);
 
-        _codeGenerationService = new CodeGenerationService(
+        return new CodeGenerationService(
             _guiCommands.Object,
             codeGenerator,
             _dialogService.Object,
@@ -285,6 +290,23 @@ public class CodeGenerationServiceTests : BaseTestClass
 
         (thrown is IOException or UnauthorizedAccessException).ShouldBeTrue(thrown.ToString());
         log.ShouldBe(Enumerable.Repeat("retry", retries));
+    }
+
+    [Fact]
+    public void GenerateCodeForElement_WhenTheReferenceIsNeverGenerate_NeitherAsksNorGeneratesIt()
+    {
+        using GeneratedCodeFolders folders = CreateGeneratedCodeFolders();
+        ScreenSave title = AddTitleScreen("Card");
+        string projectDirectory = folders.Settings.CodeProjectRoot!;
+        Directory.CreateDirectory(Path.Combine(projectDirectory, "Components"));
+        new CodeOutputElementSettingsManager(new FixedProjectDirectoryProvider(projectDirectory)).WriteSettingsForElement(
+            ObjectFinder.Self.GetElementSave("Card")!, new CodeOutputElementSettings { GenerationBehavior = GenerationBehavior.NeverGenerate });
+        List<string> log = RecordMessagesAndRetries(MessageDialogResult.Affirmative);
+
+        CreateService(projectDirectory).GenerateCodeForElement(title, new CodeOutputElementSettings(), folders.Settings, showPopups: true).ShouldBeTrue();
+
+        log.Where(line => line != "retry").ShouldBe(new[] { "dialog : Generated code to \"Title.Generated.cs\"" });
+        folders.Files().Where(file => file.EndsWith(".cs")).ShouldBe(new[] { "Gum/Custom/Screens/Title.cs", "Gum/Gen/Screens/Title.Generated.cs" });
     }
 
     private const string BaitAndSwitchHint = "\n\nYou should click \"Yes\" unless you intend to create the code for these components by hand, or if you are using " +

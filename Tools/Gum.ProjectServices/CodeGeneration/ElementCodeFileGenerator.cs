@@ -86,8 +86,7 @@ internal class ElementCodeFileGenerator
             .OfType<ElementSave>()
             .Where(item => item is not StandardElementSave &&
                 !_codeGenerator.IsElementBlockedByEngineProfile(item) &&
-                _fileLocationsService.GetGeneratedFileName(
-                    item, _elementSettingsManager.LoadOrCreateSettingsFor(item), projectSettings, visualApi)?.Exists() == false)
+                IsMissing(item, projectSettings, visualApi))
             .ToList();
 
         if (missing.Count == 0 || !host.ShouldGenerateMissing(missing))
@@ -100,5 +99,13 @@ internal class ElementCodeFileGenerator
             Generate(item, _elementSettingsManager.LoadOrCreateSettingsFor(item), projectSettings,
                 checkForMissing: false, host.MissingElementHost);
         }
+    }
+
+    // An element set to never generate has code written by hand, so no file of Gum's is missing.
+    private bool IsMissing(ElementSave element, CodeOutputProjectSettings projectSettings, VisualApi visualApi)
+    {
+        CodeOutputElementSettings settings = _elementSettingsManager.LoadOrCreateSettingsFor(element);
+        return settings.GenerationBehavior != GenerationBehavior.NeverGenerate &&
+            _fileLocationsService.GetGeneratedFileName(element, settings, projectSettings, visualApi)?.Exists() == false;
     }
 }
