@@ -1474,9 +1474,10 @@ public class Text : IVisible, IRenderableIpso,
     public IReadOnlyList<float> GetLineTopOffsets()
     {
         var offsets = new float[WrappedText.Count];
+        Func<int, float> getLineTop = ((IFormsText)this).GetDrawnLineTopReader();
         for (int i = 0; i < offsets.Length; i++)
         {
-            offsets[i] = GetDrawnLineTop(i);
+            offsets[i] = getLineTop(i);
         }
         return offsets;
     }
@@ -1495,32 +1496,21 @@ public class Text : IVisible, IRenderableIpso,
 
     /// <inheritdoc cref="IFormsText.GetDrawnLineTop"/>
     /// <remarks>
-    /// With inline variables each line steps by its own <see cref="GetLineAdvance(int, int, string)"/>, as
-    /// <see cref="Render"/> does. Lines past the last one step by the plain line height.
+    /// With size runs each line steps by its own <see cref="GetLineAdvance(int, int, string)"/>, as <see cref="Render"/>
+    /// does; without them every line steps by the plain line height.
     /// </remarks>
-    public float GetDrawnLineTop(int lineIndex)
-    {
-        float plainAdvance = GetLineAdvance(0);
-        if (InlineVariables.Count == 0)
-        {
-            return lineIndex * plainAdvance;
-        }
+    public float GetDrawnLineTop(int lineIndex) => UniformDrawnLineHeight is float lineHeight
+        ? lineIndex * lineHeight
+        : StyledTextMeasurement.GetDrawnLineTop(this, WrappedText, lineIndex, GetLineAdvance(0));
 
-        float top = 0;
-        int startOfLineIndex = 0;
-        for (int i = 0; i < lineIndex; i++)
-        {
-            if (i >= WrappedText.Count)
-            {
-                return top + (lineIndex - i) * plainAdvance;
-            }
+    // The height of every drawn line, or null when a size run can make a line taller.
+    private float? UniformDrawnLineHeight => IsSizeRun(InlineVariables) ? null : GetLineAdvance(0);
 
-            string line = WrappedText[i];
-            top += GetLineAdvance(i, startOfLineIndex, line);
-            startOfLineIndex += line.Length;
-        }
-        return top;
-    }
+    Func<int, float> IFormsText.GetDrawnLineTopReader() =>
+        StyledTextMeasurement.GetDrawnLineTopReader(this, WrappedText, UniformDrawnLineHeight);
+
+    float IStyledLineMeasurer.GetDrawnLineHeight(int lineIndex, int startOfLineIndex, string line) =>
+        GetLineAdvance(lineIndex, startOfLineIndex, line);
 
     /// <inheritdoc cref="IFormsText.DrawnGlyphRowHeight"/>
     public float DrawnGlyphRowHeight => PlacedLineHeight * MeasurementFontScale;
