@@ -12,7 +12,7 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("EditorTabPlugin.Core")]
 [assembly: InternalsVisibleTo("Gum.Avalonia.Tests")]
 
-// KernSmithFontCreator reads BmfcSave.UsesOwnTexture and frees textures through SpriteBatchStack.DisposeWhenFlushed.
+// KernSmithFontCreator reads BmfcSave.OversampleZoom and frees textures through SpriteBatchStack.DisposeWhenFlushed.
 [assembly: InternalsVisibleTo("KernSmith.MonoGameGum")]
 [assembly: InternalsVisibleTo("KernSmith.KniGum")]
 [assembly: InternalsVisibleTo("KernSmith.FnaGum")]

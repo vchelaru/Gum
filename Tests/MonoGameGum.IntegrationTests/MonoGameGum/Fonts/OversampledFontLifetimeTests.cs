@@ -16,8 +16,8 @@ using XnaColor = Microsoft.Xna.Framework.Color;
 namespace MonoGameGum.IntegrationTests.MonoGameGum.Fonts;
 
 /// <summary>
-/// Issue #9559: a font made for a zoom level has its own texture, which is freed when no text uses the font any more,
-/// and never while something can still draw with it.
+/// Issue #9559: the fonts made for one zoom level share a texture, apart from the game's fonts. It is freed when no text
+/// uses any of them any more, and never while something can still draw with it.
 /// </summary>
 [Collection(SharedGame.CollectionName)]
 public class OversampledFontLifetimeTests : BaseTestClass
@@ -60,7 +60,7 @@ public class OversampledFontLifetimeTests : BaseTestClass
     }
 
     [Fact]
-    public void ZoomedText_FontsAndShadowsHaveTheirOwnTextures_WhileNormalFontsShareTheAtlas()
+    public void ZoomedText_FontsAndShadowsShareATexture_ApartFromNormalFonts()
     {
         TextRuntime text = CreateText("Ab [FontSize=30]cd[/FontSize]");
         text.HasDropshadow = true;
@@ -75,8 +75,8 @@ public class OversampledFontLifetimeTests : BaseTestClass
         renderable.MeasurementFont!.Texture.ShouldBeSameAs(shared);
         ((BitmapFont)run.Value).Texture.ShouldBeSameAs(shared);
         renderable.BitmapFont!.Texture.ShouldNotBeSameAs(shared);
-        runFont.Texture.ShouldNotBeSameAs(shared);
-        runFont.Texture.ShouldNotBeSameAs(renderable.BitmapFont.Texture);
+        runFont.ShouldNotBeSameAs(renderable.BitmapFont);
+        runFont.Texture.ShouldBeSameAs(renderable.BitmapFont.Texture, "because one texture lets both draw in one batch");
         renderable.BitmapFont.ShadowFont!.Texture.ShouldBeSameAs(renderable.BitmapFont.Texture);
     }
 
@@ -298,6 +298,159 @@ public class OversampledFontLifetimeTests : BaseTestClass
         page.IsDisposed.ShouldBeFalse("because the batch has not drawn the first text yet");
         batch.End();
         page.IsDisposed.ShouldBeTrue();
+    }
+
+    // The added font makes the level's texture grow, which replaces it under the first text.
+    [Fact]
+    public void FontAddedToALevelInUse_LeavesTheOtherTextsDrawingTheSame()
+    {
+        TextRuntime first = CreateText("HHHH");
+        TextRuntime second = CreateText("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz");
+        second.FontSize = 40;
+        second.Y = 1000;
+        XnaColor[] expected = DrawToPixels(batch => batch.Draw(first));
+        Texture2D before = GetText(first).BitmapFont!.Texture!;
+
+        XnaColor[] queuedBeforeGrowth = DrawToPixels(batch =>
+        {
+            batch.Draw(first);
+            batch.Draw(second);
+            before.IsDisposed.ShouldBeFalse("because the batch has not drawn the first text yet");
+        });
+        XnaColor[] drawnAfterGrowth = DrawToPixels(batch => batch.Draw(first));
+
+        GetText(first).BitmapFont!.Texture.ShouldNotBeSameAs(before, "because the texture must have grown");
+        GetText(second).BitmapFont!.Texture.ShouldBeSameAs(GetText(first).BitmapFont!.Texture);
+        before.IsDisposed.ShouldBeTrue();
+        expected.Count(color => color == XnaColor.White).ShouldBeGreaterThan(50);
+        queuedBeforeGrowth.ShouldBe(expected);
+        drawnAfterGrowth.ShouldBe(expected);
+
+        XnaColor[] DrawToPixels(Action<GumBatch> draw)
+        {
+            using RenderTarget2D target = new(_game.GraphicsDevice, 300, 100);
+            _game.GraphicsDevice.SetRenderTarget(target);
+            _game.GraphicsDevice.Clear(XnaColor.Black);
+            GumBatch batch = new(_managers);
+            batch.Begin();
+            draw(batch);
+            batch.End();
+            _game.GraphicsDevice.SetRenderTarget(null);
+            XnaColor[] pixels = new XnaColor[300 * 100];
+            target.GetData(pixels);
+            return pixels;
+        }
+    }
+
+    [Fact]
+    public void LayersAtDifferentZooms_UseDifferentTextures_FreedSeparately()
+    {
+        TextRuntime near = AddOnLayer(zoom: 4, out Layer nearLayer);
+        TextRuntime far = AddOnLayer(zoom: 2, out Layer farLayer);
+        try
+        {
+            Draw();
+            Texture2D nearTexture = GetText(near).BitmapFont!.Texture!;
+            Texture2D farTexture = GetText(far).BitmapFont!.Texture!;
+            nearTexture.ShouldNotBeSameAs(farTexture);
+
+            near.RemoveFromManagers();
+            Wait(seconds: 2);
+
+            nearTexture.IsDisposed.ShouldBeTrue();
+            farTexture.IsDisposed.ShouldBeFalse();
+            GetText(far).BitmapFont!.Texture.ShouldBeSameAs(farTexture);
+        }
+        finally
+        {
+            far.RemoveFromManagers();
+            _managers.Renderer.RemoveLayer(nearLayer);
+            _managers.Renderer.RemoveLayer(farLayer);
+        }
+
+        TextRuntime AddOnLayer(float zoom, out Layer layer)
+        {
+            layer = _managers.Renderer.AddLayer();
+            layer.LayerCameraSettings = new LayerCameraSettings { Zoom = zoom };
+            TextRuntime text = CreateText("Abcd");
+            text.AddToManagers(_managers, layer);
+            return text;
+        }
+    }
+
+    [Fact]
+    public void FullLevel_AddsAPage_AndFreesEveryPageTogether()
+    {
+        CustomSetPropertyOnRenderable.InMemoryFontCreator = new KernSmithFontCreator(_game.GraphicsDevice,
+            new KernSmith.IncrementalAtlas(256, 256, KernSmith.AdditionOverflowPolicy.GrowThenNewPage));
+        TextRuntime first = CreateText("ABCDEFGH");
+        TextRuntime second = CreateText("ABCDEFGHIJKLMNOPQRS");
+        second.FontSize = 24;
+        first.AddToRoot();
+        second.AddToRoot();
+
+        Draw();
+
+        Texture2D[] pages = GetText(first).BitmapFont!.Textures.ToArray()!;
+        pages.Length.ShouldBeGreaterThan(1);
+        GetText(second).BitmapFont!.Textures.ShouldBe(pages);
+
+        first.RemoveFromRoot();
+        Wait(seconds: 2);
+        pages.ShouldAllBe(page => !page.IsDisposed);
+
+        second.RemoveFromRoot();
+        Wait(seconds: 2);
+        pages.ShouldAllBe(page => page.IsDisposed);
+    }
+
+    [Fact]
+    public void LastFontOfALevel_ReleasedInsideABatch_FreesTheTextureOnceTheBatchHasDrawn()
+    {
+        TextRuntime first = CreateText("Abcd");
+        TextRuntime second = CreateText("Abcd");
+        second.FontSize = 30;
+        GumBatch batch = new(_managers);
+        batch.Begin();
+        batch.Draw(first);
+        batch.Draw(second);
+        batch.End();
+        Texture2D texture = GetText(first).BitmapFont!.Texture!;
+
+        first.FontSize = 25;
+        texture.IsDisposed.ShouldBeFalse("because the second text's font is in it");
+
+        batch.Begin();
+        batch.Draw(second);
+        second.FontSize = 25;
+        texture.IsDisposed.ShouldBeFalse("because the batch has not drawn the second text yet");
+        batch.End();
+        texture.IsDisposed.ShouldBeTrue();
+    }
+
+    // Otherwise hiding and showing a text would fill the texture for as long as another text stays on its level.
+    [Fact]
+    public void FontMadeAgainInALevelInUse_ReusesItsGlyphs()
+    {
+        TextRuntime staying = CreateText("Abcd");
+        TextRuntime text = CreateText("Abcd");
+        text.FontSize = 30;
+        staying.AddToRoot();
+        text.AddToRoot();
+        Draw();
+        BitmapFont font = GetText(text).BitmapFont!;
+        text.Visible = false;
+        Wait(seconds: 2);
+        font.IsDisposed.ShouldBeTrue();
+
+        text.Visible = true;
+        Draw();
+
+        BitmapFont again = GetText(text).BitmapFont!;
+        again.ShouldNotBeSameAs(font);
+        again.Texture.ShouldBeSameAs(font.Texture);
+        again.Characters['A'].TULeft.ShouldBe(font.Characters['A'].TULeft);
+        again.Characters['A'].TVTop.ShouldBe(font.Characters['A'].TVTop);
     }
 
     private static Text GetText(TextRuntime text) => (Text)text.RenderableComponent!;

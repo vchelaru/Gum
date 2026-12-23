@@ -68,7 +68,7 @@ using System.Runtime.CompilerServices;
 // which uses the internal BbCodeTextEffect.
 [assembly: InternalsVisibleTo("GumPlugin")]
 
-// KernSmithFontCreator reads BmfcSave.UsesOwnTexture and frees textures through SpriteBatchStack.DisposeWhenFlushed.
+// KernSmithFontCreator reads BmfcSave.OversampleZoom and frees textures through SpriteBatchStack.DisposeWhenFlushed.
 [assembly: InternalsVisibleTo("KernSmith.MonoGameGum")]
 [assembly: InternalsVisibleTo("KernSmith.KniGum")]
 [assembly: InternalsVisibleTo("KernSmith.FnaGum")]

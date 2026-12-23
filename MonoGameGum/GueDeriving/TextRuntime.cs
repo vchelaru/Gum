@@ -797,7 +797,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             return false;
         }
 
-        return RegenerateOversampledFontAtRasterSize(GetOversampleRasterFontSize(oversampleRatio));
+        return RegenerateOversampledFontAtRasterSize(GetOversampleRasterFontSize(oversampleRatio), oversampleRatio);
     }
 
     // Issues #8035 and #9436: what the creator could not supply, for the rest of the run. Automatic
@@ -858,7 +858,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         }
     }
 
-    bool RegenerateOversampledFontAtRasterSize(float rasterFontSize)
+    bool RegenerateOversampledFontAtRasterSize(float rasterFontSize, float zoom)
     {
         if (!CanOversample)
         {
@@ -871,7 +871,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
 
 #if XNALIKE
         // A native font baked on demand makes a display font baked on demand from the same ranges.
-        bmfcSave.UsesOwnTexture = true;
+        bmfcSave.OversampleZoom = zoom;
         BitmapFont? font = FindSharedOversampledFont(bmfcSave.FontCacheFileName)
             ?? CreateOversampledFont(bmfcSave, NativeOnDemandRanges);
         if (font == null)
@@ -895,6 +895,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         // hinting rounds advances differently at each raster size. The drawn text can then differ from
         // the box by that rounding; Text aligns on the drawn width so it stays centered or right-aligned.
         ContainedText.OversampleCompensationScale = FontSize / rasterFontSize;
+        _oversampledZoom = zoom;
         UseOversampledRunFonts(rasterFontSize / FontSize);
 #else
         bool isFamilyFailed = IsOversampleFailureRemembered(GetOversampleFamilyKey(bmfcSave));
@@ -1032,7 +1033,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
 
             float rasterFontSize = System.MathF.Max(1f, source!.FontSize * ratio);
             BmfcSave bmfcSave = ToInMemorySize(source, rasterFontSize);
-            bmfcSave.UsesOwnTexture = true;
+            bmfcSave.OversampleZoom = _oversampledZoom;
             string key = bmfcSave.FontCacheFileName;
             BitmapFont? font = FindSharedOversampledFont(key);
             if (font == null)
@@ -1168,6 +1169,10 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     // The raster size of the live oversampled display font, or null while this text draws with its
     // native font. Automatic oversampling compares against it, and glyph growth bakes at it.
     float? _oversampledRasterFontSize;
+#if XNALIKE
+    // The zoom the live oversampled font was made for, which fonts added for new markup are packed with.
+    float _oversampledZoom;
+#endif
 
     // How long the zoom must hold still before automatic oversampling rebuilds. Time, not frames: a
     // wheel zoom changes the zoom only on frames with a wheel notch.
@@ -1276,7 +1281,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         float currentRasterFontSize = _oversampledRasterFontSize ?? FontSize;
 
         var rasterDelta = System.MathF.Abs(rasterFontSize - currentRasterFontSize);
-        return rasterDelta >= OversamplingRegenerateThresholdPixels && RegenerateOversampledFontAtRasterSize(rasterFontSize);
+        return rasterDelta >= OversamplingRegenerateThresholdPixels && RegenerateOversampledFontAtRasterSize(rasterFontSize, effectiveZoom);
     }
 
     /// <summary>
@@ -1832,7 +1837,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
 
         void DisposeUnusedFont()
         {
-            if (bmfcSave.UsesOwnTexture)
+            if (bmfcSave.OversampleZoom != null)
             {
                 font.Dispose();
             }

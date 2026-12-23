@@ -16,8 +16,8 @@ namespace KernSmith.Gum;
 /// Creates <see cref="BitmapFont"/> instances in memory using KernSmith for Gum games.
 /// Every font this creator builds (any family, size, style, outline or drop shadow) packs into one
 /// shared KernSmith <see cref="IncrementalAtlas"/>, and glyphs are added when text needs a character
-/// a font does not have yet. Fonts made for a zoom level (<c>TextRuntime.UseFontOversampling</c>) each get
-/// their own texture instead, which is freed with the font. No disk I/O is performed.
+/// a font does not have yet. Fonts made for a zoom level (<c>TextRuntime.UseFontOversampling</c>) go into
+/// an atlas for that level instead, which is freed with the last of them. No disk I/O is performed.
 /// </summary>
 public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, IPremultipliableFontCreator, IGlyphQueryFontCreator<BitmapFont>
 {
@@ -33,24 +33,28 @@ public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, 
     internal RasterizerBackend? Backend => _backend;
     private readonly Texture2D? _callerTexture;
     private readonly FontPages _sharedPages;
-    private readonly Dictionary<string, FontEntry> _entries;
+    private readonly Dictionary<float, FontPages> _pagesByZoom;
     private readonly ConditionalWeakTable<BitmapFont, FontEntry> _entriesByFont;
 
-    // An atlas with its textures and the fonts packed into it: the shared one, or one font's own.
+    // An atlas with its textures and the fonts packed into it: the one for fonts the game keeps, or one zoom level's.
     private sealed class FontPages
     {
         public FontPages(IncrementalAtlas atlas)
         {
             Atlas = atlas;
             Textures = new List<Texture2D>();
-            Entries = new List<FontEntry>();
+            Entries = new Dictionary<string, FontEntry>();
         }
 
         public IncrementalAtlas Atlas { get; }
 
         public List<Texture2D> Textures { get; }
 
-        public List<FontEntry> Entries { get; }
+        // By GetFontKey. An entry outlives its fonts, so making a font again reuses the glyphs already packed.
+        public Dictionary<string, FontEntry> Entries { get; }
+
+        // Fonts not disposed yet. Only counted for a zoom level.
+        public int FontCount { get; set; }
     }
 
     // One KernSmith session per distinct font. Every BitmapFont built for that font is a view over the
@@ -119,7 +123,7 @@ public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, 
         _callerTexture = atlasTexture;
         _backend = backend;
         _sharedPages = new FontPages(atlas);
-        _entries = new Dictionary<string, FontEntry>();
+        _pagesByZoom = new Dictionary<float, FontPages>();
         _entriesByFont = new ConditionalWeakTable<BitmapFont, FontEntry>();
     }
 
@@ -236,53 +240,69 @@ public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, 
         => GumFontGenerator.ClearRegisteredFonts();
 
     /// <summary>
-    /// Packs <paramref name="bmfcSave"/>'s <see cref="BmfcSave.Ranges"/> into the shared atlas and
-    /// returns a font over them. Creating the same font again reuses the glyphs already packed.
+    /// Packs <paramref name="bmfcSave"/>'s <see cref="BmfcSave.Ranges"/> into the shared atlas, or its zoom
+    /// level's, and returns a font over them. Creating the same font again reuses the glyphs already packed.
     /// </summary>
     /// <param name="bmfcSave">The font to create.</param>
-    /// <returns>The font, drawing from the shared atlas pages.</returns>
+    /// <returns>The font, drawing from the atlas pages.</returns>
     public BitmapFont? TryCreateFont(BmfcSave bmfcSave)
     {
-        bool ownsTexture = bmfcSave.UsesOwnTexture;
-        FontEntry? entry;
-        if (ownsTexture)
+        FontPages fontPages = GetPages(bmfcSave.OversampleZoom);
+        string key = GetFontKey(bmfcSave);
+        if (!fontPages.Entries.TryGetValue(key, out FontEntry? entry))
         {
-            // Not kept in _entries, so the font's session and pages go away with the font. The page-size cap is the
-            // shared atlas's, unless that one is a region of the caller's texture.
-            entry = CreateEntry(bmfcSave, new FontPages(new IncrementalAtlas(
-                _callerTexture == null ? Atlas.MaxWidth : DefaultAtlasSize,
-                _callerTexture == null ? Atlas.MaxHeight : DefaultAtlasSize,
-                AdditionOverflowPolicy.GrowThenNewPage)));
-        }
-        else
-        {
-            string key = GetFontKey(bmfcSave);
-            if (!_entries.TryGetValue(key, out entry))
-            {
-                entry = CreateEntry(bmfcSave, _sharedPages);
-                _entries.Add(key, entry);
-            }
+            entry = new FontEntry(fontPages, GumFontGenerator.BeginIncremental(bmfcSave, fontPages.Atlas, _backend),
+                bmfcSave.HasDropshadow, new FontCodepoints(bmfcSave));
+            fontPages.Entries.Add(key, entry);
         }
 
         Apply(entry, entry.Session.AddGlyphs(BmfcSave.ParseCharRanges(bmfcSave.Ranges)));
 
-        Texture2D[] pages = entry.Pages.Textures.ToArray();
-        BitmapFont font = new BitmapFont(pages, GumFontGenerator.FormatFntText(entry.Session.CurrentModel), ownsTexture);
+        Texture2D[] pages = fontPages.Textures.ToArray();
+        BitmapFont font = new BitmapFont(pages, GumFontGenerator.FormatFntText(entry.Session.CurrentModel), ownsTextures: false);
         if (entry.HasShadow)
         {
-            font.ShadowFont = new BitmapFont(pages, entry.Session.GetVariantFntText(ShadowVariantName), ownsTexture);
+            font.ShadowFont = new BitmapFont(pages, entry.Session.GetVariantFntText(ShadowVariantName), ownsTextures: false);
         }
         entry.Fonts.Add(new WeakReference<BitmapFont>(font));
         _entriesByFont.Add(font, entry);
+        if (bmfcSave.OversampleZoom is float zoom)
+        {
+            // Registered only now, so a font that throws above leaves no level behind that nothing would free.
+            _pagesByZoom[zoom] = fontPages;
+            fontPages.FontCount++;
+            font.Disposed = () => ReleaseZoomFont(zoom, fontPages);
+        }
         return font;
     }
 
-    private FontEntry CreateEntry(BmfcSave bmfcSave, FontPages pages)
+    private FontPages GetPages(float? zoom)
     {
-        FontEntry entry = new FontEntry(pages, GumFontGenerator.BeginIncremental(bmfcSave, pages.Atlas, _backend),
-            bmfcSave.HasDropshadow, new FontCodepoints(bmfcSave));
-        pages.Entries.Add(entry);
-        return entry;
+        if (zoom == null)
+        {
+            return _sharedPages;
+        }
+        // The page-size cap is the shared atlas's, unless that one is a region of the caller's texture.
+        return _pagesByZoom.TryGetValue(zoom.Value, out FontPages? pages) ? pages : new FontPages(new IncrementalAtlas(
+            _callerTexture == null ? Atlas.MaxWidth : DefaultAtlasSize,
+            _callerTexture == null ? Atlas.MaxHeight : DefaultAtlasSize,
+            AdditionOverflowPolicy.GrowThenNewPage));
+    }
+
+    // TextRuntime disposes a font only once every batch that may have queued it has drawn, so when the last one is
+    // disposed nothing draws with the pages any more.
+    private void ReleaseZoomFont(float zoom, FontPages pages)
+    {
+        pages.FontCount--;
+        if (pages.FontCount > 0)
+        {
+            return;
+        }
+        _pagesByZoom.Remove(zoom);
+        foreach (Texture2D texture in pages.Textures)
+        {
+            texture.Dispose();
+        }
     }
 
     // Everything that changes the rasterized glyphs. Ranges are left out because they only decide which
@@ -431,7 +451,7 @@ public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, 
         }
 
         Texture2D[] pages = textures.ToArray();
-        foreach (FontEntry entry in fontPages.Entries)
+        foreach (FontEntry entry in fontPages.Entries.Values)
         {
             foreach (BitmapFont font in LiveFonts(entry))
             {

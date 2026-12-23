@@ -300,10 +300,10 @@ public class BmfcSave
     }
 
     /// <summary>
-    /// Whether an in-memory font creator should give this font a texture of its own, which disposing the font frees,
-    /// instead of packing it with the fonts the game keeps. Set for fonts made for a zoom level (#9559).
+    /// The zoom this font is made for, or null for a font the game keeps. An in-memory font creator packs the fonts of
+    /// one zoom together, apart from the fonts the game keeps, so their texture can be freed with them (#9559).
     /// </summary>
-    internal bool UsesOwnTexture { get; set; }
+    internal float? OversampleZoom { get; set; }
 
     /// <summary>A copy that can be edited without changing this one; every member is a value or a string.</summary>
     public BmfcSave Clone() => (BmfcSave)MemberwiseClone();
