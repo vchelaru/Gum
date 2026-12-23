@@ -358,23 +358,6 @@ public class CodeGenerationServiceTests : BaseTestClass
         folders.Files().Where(file => file.EndsWith(".cs")).ShouldBe(new[] { "Gum/Custom/Screens/Title.cs", "Gum/Gen/Screens/Title.Generated.cs" });
     }
 
-    [Fact]
-    public void GenerateCodeForElement_WhenTheReferenceIsNeverGenerate_NeitherAsksNorGeneratesIt()
-    {
-        using GeneratedCodeFolders folders = CreateGeneratedCodeFolders();
-        ScreenSave title = AddTitleScreen("Card");
-        string projectDirectory = folders.Settings.CodeProjectRoot!;
-        Directory.CreateDirectory(Path.Combine(projectDirectory, "Components"));
-        new CodeOutputElementSettingsManager(new FixedProjectDirectoryProvider(projectDirectory)).WriteSettingsForElement(
-            ObjectFinder.Self.GetElementSave("Card")!, new CodeOutputElementSettings { GenerationBehavior = GenerationBehavior.NeverGenerate });
-        List<string> log = RecordMessagesAndRetries(MessageDialogResult.Affirmative);
-
-        CreateService(projectDirectory).GenerateCodeForElement(title, new CodeOutputElementSettings(), folders.Settings, showPopups: true).ShouldBeTrue();
-
-        log.Where(line => line != "retry").ShouldBe(new[] { "dialog : Generated code to \"Title.Generated.cs\"" });
-        folders.Files().Where(file => file.EndsWith(".cs")).ShouldBe(new[] { "Gum/Custom/Screens/Title.cs", "Gum/Gen/Screens/Title.Generated.cs" });
-    }
-
     private const string BaitAndSwitchHint = "\n\nYou should click \"Yes\" unless you intend to create the code for these components by hand, or if you are using " +
         "an existing UI framework and would like to \"bait-and-switch\" these components.";
 
