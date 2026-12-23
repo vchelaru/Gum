@@ -324,10 +324,16 @@ public class ToggleButtonStateTests : BaseTestClass
         List<string> applied = new List<string>();
         SetByCodeToggle toggle = new SetByCodeToggle(CreateVisual("ToggleCategory", NonFocusedStates, applied));
         toggle.AddToRoot();
-        toggle.Click += (_, _) => toggle.IsChecked = true;
+        // Read inside the handler: the push ending after the click refreshes the state too.
+        string? inHandler = null;
+        toggle.Click += (_, _) =>
+        {
+            toggle.IsChecked = true;
+            inHandler = applied[^1];
+        };
 
         toggle.Visual.CallClick();
-        applied[^1].ShouldBe("EnabledOn");
+        inHandler.ShouldBe("EnabledOn");
 
         MoveCursorOver(toggle.Visual);
         applied[^1].ShouldBe("HighlightedOn");

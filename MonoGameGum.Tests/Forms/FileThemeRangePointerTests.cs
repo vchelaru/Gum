@@ -3,6 +3,7 @@ using Gum.Forms.Controls;
 using Gum.Forms.Controls.Primitives;
 using Gum.Wireframe;
 using Shouldly;
+using System.Collections.Generic;
 using Xunit;
 
 namespace MonoGameGum.Tests.Forms;
@@ -183,16 +184,20 @@ public class FileThemeRangePointerTests : FileThemeInputTestBase
     {
         Slider slider = PlaceMoveToPointSlider(theme, out GraphicalUiElement track);
         slider.IsSnapToTickEnabled = true;
+        // Every reported value, because the frame after the push snaps the value again.
+        List<double> seen = new List<double>();
+        slider.ValueChangedByUi += (_, _) => seen.Add(slider.Value);
 
         foreach ((float ratio, double expected) in new[] { (0.33f, 7.0), (0.5f, 10.0), (0.71f, 14.0) })
         {
             // Back to the start, so the thumb does not cover the clicked point.
             slider.Value = 0;
             Driver.Step();
+            seen.Clear();
 
             Driver.Click(XAt(track, ratio), CenterY(track));
 
-            slider.Value.ShouldBe(expected, $"{theme} click at {ratio}");
+            seen.ShouldBe(new[] { expected });
         }
     }
 
