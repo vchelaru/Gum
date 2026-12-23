@@ -230,6 +230,9 @@ public partial class GraphicalUiElement
     private float _settledRowSize;
 
     // What the stack's children read from it to be placed, when none of them reads its size along the stacking axis.
+    // A change to the stack itself does not clear its children's records, and one made while its parent is suspended,
+    // or by a layout event during an append, is first seen by an append's layout. So each input is compared here, and a
+    // change to the order of the children sets Version to 0 (see HandleCollectionChanged).
     private PlacementInputs? _placementInputs;
     private static int s_lastPlacementInputsVersion;
 
@@ -238,6 +241,8 @@ public partial class GraphicalUiElement
         public int Version;
         public ChildrenLayout Layout;
         public float CrossAxisSize;
+        public float StackSpacing;
+        public bool UseFixedStackChildrenSize;
         public float Rotation;
         public int GlobalInputsEpoch;
     }
@@ -259,11 +264,14 @@ public partial class GraphicalUiElement
         int epoch = GetGlobalLayoutInputsEpoch();
         PlacementInputs inputs = _placementInputs ??= new PlacementInputs();
         if (inputs.Version == 0 || inputs.Layout != ChildrenLayout || inputs.CrossAxisSize != crossAxisSize ||
+            inputs.StackSpacing != StackSpacing || inputs.UseFixedStackChildrenSize != UseFixedStackChildrenSize ||
             inputs.Rotation != rotation || inputs.GlobalInputsEpoch != epoch)
         {
             inputs.Version = System.Threading.Interlocked.Increment(ref s_lastPlacementInputsVersion);
             inputs.Layout = ChildrenLayout;
             inputs.CrossAxisSize = crossAxisSize;
+            inputs.StackSpacing = StackSpacing;
+            inputs.UseFixedStackChildrenSize = UseFixedStackChildrenSize;
             inputs.Rotation = rotation;
             inputs.GlobalInputsEpoch = epoch;
         }
@@ -280,8 +288,6 @@ public partial class GraphicalUiElement
             positionUnits == GeneralUnitType.PixelsFromSmall &&
             sizeDependency != HierarchyDependencyType.DependsOnParent;
     }
-
-    private bool HasNoPendingLayout => currentDirtyState == null && !mIsLayoutSuspended && !isFontDirty;
 
     #endregion
 

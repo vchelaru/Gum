@@ -113,6 +113,134 @@ public class ListBoxRefillTests : BaseTestClass
         }
     }
 
+    [Fact]
+    public void ItemsAdd_ShouldMoveRowsUp_WhenASizeChangedHandlerRemovesTheFirstRow()
+    {
+        ListBox listBox = new() { Width = 200, Height = 150 };
+        Gum.GumService.Default.Root.Children!.Add(listBox.Visual);
+        listBox.InnerPanel.SizeChanged += (_, _) =>
+        {
+            if (listBox.Items.Count > 10)
+            {
+                listBox.Items.RemoveAt(0);
+            }
+        };
+
+        Add(listBox, 14);
+
+        float expectedTop = listBox.InnerPanel.AbsoluteTop;
+        foreach (ListBoxItem row in listBox.ListBoxItems)
+        {
+            row.Visual.AbsoluteTop.ShouldBe(expectedTop, tolerance: 0.01f);
+            expectedTop += row.Visual.AbsoluteHeight + listBox.InnerPanel.StackSpacing;
+        }
+    }
+
+    public enum StackEdit
+    {
+        StackSpacing,
+        UseFixedStackChildrenSize,
+        Rotation,
+        GlobalFontScale,
+        RemoveFirst,
+        Move,
+        InsertEmptyFirst,
+    }
+
+    // The two ways an edit of the stack itself is first seen by the layout of an append.
+    [Theory]
+    [InlineData(StackEdit.StackSpacing, false)]
+    [InlineData(StackEdit.StackSpacing, true)]
+    [InlineData(StackEdit.UseFixedStackChildrenSize, false)]
+    [InlineData(StackEdit.UseFixedStackChildrenSize, true)]
+    [InlineData(StackEdit.Rotation, false)]
+    [InlineData(StackEdit.Rotation, true)]
+    [InlineData(StackEdit.GlobalFontScale, false)]
+    [InlineData(StackEdit.RemoveFirst, false)]
+    [InlineData(StackEdit.RemoveFirst, true)]
+    [InlineData(StackEdit.Move, false)]
+    [InlineData(StackEdit.Move, true)]
+    [InlineData(StackEdit.InsertEmptyFirst, false)]
+    [InlineData(StackEdit.InsertEmptyFirst, true)]
+    public void Append_ShouldMatchPlacingEveryRow_WhenTheStackWasEdited(StackEdit edit, bool fromHandler)
+    {
+        string expected = AppendAfterEdit(edit, fromHandler, skip: false, out bool wasEdited);
+        wasEdited.ShouldBeTrue();
+
+        AppendAfterEdit(edit, fromHandler, skip: true, out _).ShouldBe(expected);
+    }
+
+    private static string AppendAfterEdit(StackEdit edit, bool fromHandler, bool skip, out bool wasEdited)
+    {
+        GraphicalUiElement.SkipUnchangedChildrenOnAppend = skip;
+        GraphicalUiElement.GlobalFontScale = 1;
+        ContainerRuntime stack = CreateStack(new ContainerRuntime());
+        GraphicalUiElement outer = stack.Parent!;
+        if (edit == StackEdit.GlobalFontScale)
+        {
+            // Sizing from its children would lay each row out twice and hide a row that was left as it was.
+            stack.HeightUnits = DimensionUnitType.Absolute;
+            stack.Height = 150;
+        }
+        if (!fromHandler)
+        {
+            // The outer element has to hear of the stack's size, so an edit of the stack is left to it.
+            outer.HeightUnits = DimensionUnitType.RelativeToChildren;
+        }
+        stack.StackSpacing = edit == StackEdit.InsertEmptyFirst ? 5 : 0;
+        void AddRow(float height)
+        {
+            ContainerRuntime row = new() { Width = 20, Height = height };
+            row.HeightUnits = DimensionUnitType.AbsoluteMultipliedByFontScale;
+            stack.AddChild(row);
+        }
+        for (int i = 0; i < 6; i++)
+        {
+            AddRow(10 + i);
+        }
+
+        bool edited = false;
+        void Edit()
+        {
+            if (edited)
+            {
+                return;
+            }
+            edited = true;
+            switch (edit)
+            {
+                case StackEdit.StackSpacing: stack.StackSpacing = 5; break;
+                case StackEdit.UseFixedStackChildrenSize: stack.UseFixedStackChildrenSize = true; break;
+                case StackEdit.Rotation: stack.Rotation = 90; break;
+                case StackEdit.GlobalFontScale: GraphicalUiElement.GlobalFontScale = 2; break;
+                case StackEdit.RemoveFirst: stack.Children!.RemoveAt(0); break;
+                case StackEdit.Move: stack.Children!.Move(0, 3); break;
+                case StackEdit.InsertEmptyFirst:
+                    stack.Children!.Insert(0, new ContainerRuntime { Width = 0, Height = 0 });
+                    break;
+            }
+        }
+
+        if (fromHandler)
+        {
+            stack.SizeChanged += (_, _) => Edit();
+        }
+        else
+        {
+            outer.SuspendLayout();
+            Edit();
+        }
+        AddRow(16);
+        AddRow(17);
+
+        wasEdited = edited;
+        StringBuilder log = new StringBuilder();
+        Describe(stack, log);
+        GraphicalUiElement.GlobalFontScale = 1;
+        outer.Parent = null;
+        return log.ToString();
+    }
+
     // Random edits between adds, compared with laying out every row on every add.
     [Fact]
     public void ItemsAdd_ShouldMatchLayingEveryRowOutAgain_WhenRowsAreEditedBetweenAdds()

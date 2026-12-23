@@ -431,7 +431,7 @@ public partial class GraphicalUiElement
                     var child = _childrenWrapper[i];
                     child._cachedSiblingIndex = i;
                     if (isUnchangedSoFar && i < _firstAppendedIndex &&
-                        child._settledPlacementVersion == placementVersion && child.HasNoPendingLayout)
+                        child._settledPlacementVersion == placementVersion)
                     {
                         lastSkipped = child;
                         continue;
@@ -448,7 +448,8 @@ public partial class GraphicalUiElement
                         lastSkipped = null;
                     }
 
-                    if (isSettledSoFar && i < _firstAppendedIndex && carryRowSize)
+                    bool isAlreadyUpdated = alreadyUpdated?.Contains(child) == true;
+                    if (isSettledSoFar && i < _firstAppendedIndex && carryRowSize && !isAlreadyUpdated)
                     {
                         wasPlacedOnBothAxes = false;
                         _rowColumnPassChild = child;
@@ -472,7 +473,9 @@ public partial class GraphicalUiElement
                         continue;
                     }
 
-                    if (alreadyUpdated == null || !alreadyUpdated.Contains(child))
+                    isSettledSoFar = false;
+                    isUnchangedSoFar = false;
+                    if (!isAlreadyUpdated)
                     {
                         if (carryRowSize)
                         {
