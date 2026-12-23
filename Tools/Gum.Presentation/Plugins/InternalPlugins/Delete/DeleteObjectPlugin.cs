@@ -30,8 +30,9 @@ public class DeleteObjectPlugin : CorePriorityPlugin
     private DeleteOptionCheckboxViewModel? _deleteXmlOption;
 
     // Remembers the user's last "Delete children?" pick for this session, so the dialog pre-selects
-    // it next time instead of always defaulting to "Delete only parent(s)".
-    private bool _lastShouldDeleteChildren;
+    // it next time instead of always defaulting to "Delete only parent(s)". Internal so the test
+    // harness, which runs many sessions in one process, can start each from the default.
+    internal bool LastShouldDeleteChildren { get; set; }
 
     [ImportingConstructor]
     public DeleteObjectPlugin(
@@ -63,8 +64,8 @@ public class DeleteObjectPlugin : CorePriorityPlugin
         {
             _deleteChildrenChoice = new DeleteOptionChoiceViewModel(DeleteChildrenHeader, new[]
             {
-                new DeleteOptionCheckboxViewModel { Label = DeleteOnlyParentsLabel, IsChecked = !_lastShouldDeleteChildren },
-                new DeleteOptionCheckboxViewModel { Label = DeleteParentsAndChildrenLabel, IsChecked = _lastShouldDeleteChildren },
+                new DeleteOptionCheckboxViewModel { Label = DeleteOnlyParentsLabel, IsChecked = !LastShouldDeleteChildren },
+                new DeleteOptionCheckboxViewModel { Label = DeleteParentsAndChildrenLabel, IsChecked = LastShouldDeleteChildren },
             });
             dialog.Choices.Add(_deleteChildrenChoice);
         }
@@ -105,7 +106,7 @@ public class DeleteObjectPlugin : CorePriorityPlugin
         bool shouldDeleteChildren = _deleteChildrenChoice?.Options[1].IsChecked == true;
         if (_deleteChildrenChoice != null)
         {
-            _lastShouldDeleteChildren = shouldDeleteChildren;
+            LastShouldDeleteChildren = shouldDeleteChildren;
         }
         _deleteChildrenChoice = null;
         _deleteXmlOption = null;
