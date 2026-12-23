@@ -49,8 +49,10 @@ public class VariableOverrideRemover : IVariableOverrideRemover
                 continue;
             }
 
-            change.State.Variables.Remove(change.Variable);
-            removed.Add(new RemovedVariable(element, change.State, change.Variable));
+            if (change.State.Variables.Remove(change.Variable))
+            {
+                removed.Add(new RemovedVariable(element, change.State, change.Variable));
+            }
         }
         return removed;
     }

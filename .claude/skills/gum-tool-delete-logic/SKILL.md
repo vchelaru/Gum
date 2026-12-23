@@ -47,7 +47,7 @@ Used for screens, components, behaviors, and instances. All go through one share
 - An element with its own instance of that name (`DefinedByBase` false), and what derives from it, is left alone (`InheritsInstance`).
 - `RemoveInstanceKeepingInheritingValues` leaves inheriting elements' data: for Cut, so pasting back restores it. `RemoveReplacedInstance`, for Create Component's replacement of the same name, also leaves what other elements set through their instances (`DerivedInst.Box.Y`).
 - Create Component with replace leaves an inherited child in the element, inside the replacement, and out of the new component (`ComponentExtractionLogic`, `willReplace`).
-- A base type change calls `CleanUpAfterBaseTypeChange` for the instances that went with the old base.
+- A base type change calls `CleanUpAfterBaseTypeChange` for the instances and variables that went with the old base.
 
 ## Contributing an option to DeleteOptionsWindow
 
