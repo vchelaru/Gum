@@ -226,16 +226,17 @@ public class LockedVariableScenarioTests
     [Fact]
     public void UndoAndRedo_OfADragThatALockPartlyStopped_RestoreTheFiles()
     {
-        OnCanvas((canvas, _, front, back) =>
+        OnCanvas((canvas, card, front, back) =>
         {
             SetLines(TypeOf(front), null, "X = Y");
+            SetLines(card.GetDefaultStateOrThrow(), "Front", "Rotation = Source.Rotation");
             Select(canvas, front, back);
             ProjectFileSnapshot start = canvas.Tree.SnapshotFiles();
             int steps = Steps(canvas);
 
             canvas.Drag(canvas.WindowPointOf(230, 60), canvas.WindowPointOf(250, 70), steps: 5);
 
-            canvas.SavedValue(front.ParentContainer!, "Front.X").ShouldBe(40f);
+            ShouldBeAt(canvas, card, "Front", 40, 50);
             Steps(canvas).ShouldBe(steps + 1);
             ProjectFileSnapshot after = canvas.Tree.SnapshotFiles();
             canvas.Undo();
