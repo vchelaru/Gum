@@ -399,39 +399,6 @@ namespace Gum.DataTypes
             return null;
         }
 
-        /// <summary>
-        /// The path of the variable that <paramref name="name"/> sets on <paramref name="element"/>, with every exposed name
-        /// replaced by the variable behind it: "Card1.TitleHeight" becomes "Card1.Title.Height".
-        /// </summary>
-        internal static string GetPathBehindExposed(ElementSave element, string name)
-        {
-            string prefix = "";
-            for (int depth = 0; depth < MaxBaseTypeDepth; depth++)
-            {
-                int dot = name.IndexOf('.');
-                if (dot < 0)
-                {
-                    VariableSave? exposed = FindExposedVariable(element, name, out _);
-                    if (exposed == null || string.IsNullOrEmpty(exposed.SourceObject))
-                    {
-                        break;
-                    }
-                    name = exposed.Name;
-                    dot = name.IndexOf('.');
-                }
-                InstanceSave? instance = element.GetInstance(name.Substring(0, dot));
-                ElementSave? type = instance == null ? null : ObjectFinder.Self.GetElementSave(instance);
-                if (type == null)
-                {
-                    break;
-                }
-                prefix += name.Substring(0, dot + 1);
-                name = name.Substring(dot + 1);
-                element = type;
-            }
-            return prefix + name;
-        }
-
         /// <summary>Whether <paramref name="element"/> or one of its bases exposes any variable.</summary>
         internal static bool ExposesAnyVariable(ElementSave element)
         {

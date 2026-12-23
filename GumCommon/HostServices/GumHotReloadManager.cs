@@ -2338,28 +2338,17 @@ public class GumHotReloadManager : IGumHotReloadManager
             {
                 // A diagnostic subscriber must never break a reload.
             }
-            HashSet<string> names = RecordPath(element, variable.Name);
-            names.Add(variable.GetRootName());
-            if (!string.IsNullOrEmpty(variable.ExposedAsName))
-            {
-                names.Add(variable.ExposedAsName!);
-            }
-        }
-
-        // Records the name, and the path of the variable behind it when it is an exposed one.
-        public HashSet<string> RecordPath(GraphicalUiElement element, string name)
-        {
             if (!Applied.TryGetValue(element, out HashSet<string>? names))
             {
                 names = new HashSet<string>(StringComparer.Ordinal);
                 Applied[element] = names;
             }
-            names.Add(name);
-            if (element.ElementSave is { } owner)
+            names.Add(variable.Name);
+            names.Add(variable.GetRootName());
+            if (!string.IsNullOrEmpty(variable.ExposedAsName))
             {
-                names.Add(ElementSaveExtensionMethods.GetPathBehindExposed(owner, name));
+                names.Add(variable.ExposedAsName!);
             }
-            return names;
         }
     }
 
@@ -2677,10 +2666,7 @@ public class GumHotReloadManager : IGumHotReloadManager
 
             if (!applies)
             {
-                applies = WasResetThisReload(element, variable.Name, context)
-                    || (element.ElementSave is { } owner
-                        && ElementSaveExtensionMethods.GetPathBehindExposed(owner, variable.Name) is { } path && path != variable.Name
-                        && WasResetThisReload(element, path, context));
+                applies = WasResetThisReload(element, variable.Name, context);
             }
 
             if (applies)
@@ -2738,9 +2724,7 @@ public class GumHotReloadManager : IGumHotReloadManager
     // Whether this reload applied the element's own assignment of the state (an empty LookState applies nothing).
     private static bool AppliedAssignment(GraphicalUiElement element, string assignment, string stateName, ReloadContext context) =>
         context.Applied.TryGetValue(element, out HashSet<string>? applied) && applied.Contains(assignment)
-        && element.ElementSave is { } owner
-        && (owner.DefaultState?.GetValueRecursive(assignment) as string == stateName
-            || GraphicalUiElement.IsStateAssignedBy(owner, assignment, stateName));
+        && element.ElementSave?.DefaultState?.GetValueRecursive(assignment) as string == stateName;
 
     // The same-named state of the same-named category in the previous project's version of the element
     // that owns the state, or null when there is none to compare against.
@@ -2866,8 +2850,11 @@ public class GumHotReloadManager : IGumHotReloadManager
                 continue;
             }
 
-            // A dropped state assignment falls back to the state the layers below pick. With none there, it stays:
-            // un-applying a state would mean undoing everything it set.
+            if (StaysWhenDropped(variable, oldEs))
+            {
+                continue;
+            }
+
             ResetToDefault(element, newState, variable, context);
         }
 
@@ -2881,7 +2868,7 @@ public class GumHotReloadManager : IGumHotReloadManager
             }
 
             VariableSave variable = new VariableSave { Name = target };
-            if (variable.GetRootName() != "Parent")
+            if (variable.GetRootName() != "Parent" && !StaysWhenDropped(variable, oldEs))
             {
                 ResetToDefault(element, newState, variable, context);
             }
@@ -2937,7 +2924,7 @@ public class GumHotReloadManager : IGumHotReloadManager
 
                     foreach (VariableSave variable in oldState.Variables)
                     {
-                        if (!AppliesAValue(variable) || stillSet.Contains(variable.Name))
+                        if (!AppliesAValue(variable) || stillSet.Contains(variable.Name) || StaysWhenDropped(variable, oldEs))
                         {
                             continue;
                         }
@@ -2968,6 +2955,25 @@ public class GumHotReloadManager : IGumHotReloadManager
         return null;
     }
 
+    // Whether a dropped variable is a state assignment, which stays: un-applying a state would mean undoing everything it set.
+    // One made through an exposed name that the instance's component inherits, at any level, is reset like a value instead, so
+    // the state a lower layer picks comes back. #9609 is to give both the same rule.
+    private static bool StaysWhenDropped(VariableSave variable, ElementSave owner) =>
+        variable.IsState(owner) && !UsesInheritedExposedName(variable, owner);
+
+    // Ends because IsState, checked first, found the state behind the same names.
+    private static bool UsesInheritedExposedName(VariableSave variable, ElementSave owner)
+    {
+        if (string.IsNullOrEmpty(variable.SourceObject)
+            || owner.GetInstance(variable.SourceObject) is not { } instance
+            || ObjectFinder.Self.GetElementSave(instance) is not { } type
+            || ElementSaveExtensionMethods.FindExposedVariable(type, variable.GetRootName(), out ElementSave? exposer) is not { } exposed)
+        {
+            return false;
+        }
+        return exposer != type || UsesInheritedExposedName(exposed, type);
+    }
+
     private static void ResetToDefault(
         GraphicalUiElement element, StateSave newState, VariableSave variable, ReloadContext context)
     {
@@ -2983,11 +2989,6 @@ public class GumHotReloadManager : IGumHotReloadManager
             if (owner != null)
             {
                 context.RecordApplied(owner, variable);
-            }
-            if (owner != element)
-            {
-                // A state this picked is under the values of the layer that picks it, so its re-apply has to see the pick.
-                context.RecordPath(element, variable.Name);
             }
         }
     }
@@ -3012,11 +3013,11 @@ public class GumHotReloadManager : IGumHotReloadManager
         return targets;
     }
 
-    // Whether applying a state would set this variable, which an explicit null of a nullable type does. An empty Parent
-    // sets nothing, since GraphicalUiElement ignores it.
+    // Whether applying a state would set this variable. An empty Parent sets nothing either, since
+    // GraphicalUiElement ignores it.
     private static bool AppliesAValue(VariableSave variable)
     {
-        if (!variable.SetsValue || (variable.Value == null && !variable.IsAppliedNull()))
+        if (!variable.SetsValue || variable.Value == null)
         {
             return false;
         }

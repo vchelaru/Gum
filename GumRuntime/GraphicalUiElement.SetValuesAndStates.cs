@@ -2168,9 +2168,7 @@ public partial class GraphicalUiElement
         bool isCodeCreated = skipCodeCreated && ElementSave == null && Tag is not InstanceSave;
         if (_appliedCategoryStates != null && !isCodeCreated)
         {
-            // What an earlier category wrote here, a later one that also sets it has to write again.
-            HashSet<string> written = new HashSet<string>(StringComparer.Ordinal);
-            foreach (KeyValuePair<string, string> applied in GetAppliedStatesInBuildOrder(_appliedCategoryStates))
+            foreach (KeyValuePair<string, string> applied in _appliedCategoryStates.ToArray())
             {
                 // Re-applying is not a new decision about the state, so a build-time state stays one.
                 bool isBuildTime = _buildTimeCategoryStates?.Contains(applied.Key) == true;
@@ -2180,7 +2178,7 @@ public partial class GraphicalUiElement
                     StateSave subset = new StateSave { Name = state.Name, ParentContainer = state.ParentContainer };
                     foreach (VariableSave variable in state.Variables)
                     {
-                        if (reapplies(this, applied.Key, state, variable) || written.Contains(variable.Name))
+                        if (reapplies(this, applied.Key, state, variable))
                         {
                             subset.Variables.Add(variable);
                         }
@@ -2190,7 +2188,6 @@ public partial class GraphicalUiElement
                     {
                         ApplyState(subset);
                         ReassertContainerOverrides(applied.Key, applied.Value, subset);
-                        written.UnionWith(subset.Variables.Where(variable => variable.IsAppliedWhenStateApplies(subset)).Select(variable => variable.Name));
                     }
                     continue;
                 }
@@ -2202,12 +2199,12 @@ public partial class GraphicalUiElement
     }
 
     // A state applied by name overwrites the explicit values the elements gave this visual (a ListBox
-    // sizing its ScrollBar, a screen sizing the ListBox). A build applies the layers bottom up: an element's bases, the
-    // element, the category states it is in, then the same for the container outside it. So re-applying a state must
-    // put back the values of the layer that picks it (`Widget1.LookState` in a screen) and of the ones above, never of
-    // one below, which the state overrides (#9305, #9580). A build-time state no element picks (applied before the
-    // instance joined its container) is under every container. A state code applied at runtime (Highlighted on hover)
-    // is neither, and keeps beating those values.
+    // sizing its ScrollBar, a screen sizing the ListBox). Building applies a state first and the explicit
+    // values of the element that assigns it, and of every container outside that, after it. So re-applying
+    // the state must put those values back, innermost first so the outermost one wins. A build-time state
+    // (applied before the instance joined its container) is under every container; a state a project
+    // element assigns (`Widget1.LookState` in a screen) is under that element and the ones outside it (#9305).
+    // A state code applied at runtime (Highlighted on hover) is neither, and keeps beating those values.
     private HashSet<string>? _buildTimeCategoryStates;
 
     // appliedVariables, when given, is the part of the state that was applied; only its values are put back.
@@ -2218,213 +2215,85 @@ public partial class GraphicalUiElement
         {
             return;
         }
+        StateSave state = appliedVariables ?? fullState;
 
-        List<OverrideLayer> layers = GetOverrideLayers();
-        int first = FindPickingLayer(layers, categoryName, stateName, out VariableSave? pick);
-        if (pick != null)
+        string stateVariable = categoryName + "State";
+        bool reassert = false;
+        if (ElementSave != null && IsStateAssignedBy(ElementSave, stateVariable, stateName))
         {
-            // A build orders a state assignment before the element's other values only for a direct instance, by its own
-            // name or an exposed one (StateApplyOrder); a nested one (Holder1.W.LookState) applies in list order, so the
-            // values next to it are left as the state set them.
-            OverrideLayer layer = layers[first];
-            if (layer.IsNested && !pick.IsState(layer.Element))
-            {
-                first++;
-            }
+            reassert = true;
+            ReassertExplicitValues(state, ElementSave, "");
         }
-        else if (_buildTimeCategoryStates?.Contains(categoryName) == true)
-        {
-            first = layers.FindIndex(layer => layer.Prefix.Length > 0);
-        }
-        else
+
+        if (Tag is not InstanceSave instance)
         {
             return;
         }
 
-        StateSave state = appliedVariables ?? fullState;
-        for (int i = first; i >= 0 && i < layers.Count; i++)
+        reassert |= _buildTimeCategoryStates?.Contains(categoryName) == true;
+        string path = instance.Name;
+        GraphicalUiElement? container = ElementGueContainingThis;
+        ElementSave? containerElement = container?.ElementSave ?? instance.ParentContainer;
+        while (containerElement != null)
         {
-            foreach (VariableSave variable in state.Variables)
+            bool assignedHere = !reassert && IsStateAssignedBy(containerElement, path + "." + stateVariable, stateName);
+            reassert |= assignedHere;
+            // A build orders a state assignment before the element's other values only for a direct instance
+            // (StateApplyOrder); a nested one (Holder1.W.LookState) applies in list order, so the assigning
+            // element's values are left as the state set them.
+            if (reassert && !(assignedHere && path.Contains('.')))
             {
-                if (variable.IsAppliedWhenStateApplies(state) && layers[i].Find(variable.Name) is { } overridden)
-                {
-                    // An explicit nullable null is an override too (#7662).
-                    SetProperty(variable.Name, overridden.Value);
-                }
+                ReassertExplicitValues(state, containerElement, path + ".");
             }
-        }
-    }
 
-    // The outermost layer that picks the state, or -1.
-    private static int FindPickingLayer(List<OverrideLayer> layers, string categoryName, string stateName, out VariableSave? pick)
-    {
-        for (int i = layers.Count - 1; i >= 0; i--)
-        {
-            pick = layers[i].Find(categoryName + "State");
-            if (pick?.Value as string == stateName)
-            {
-                return i;
-            }
-        }
-        pick = null;
-        return -1;
-    }
-
-    // The order a build applies the states in: a build-time one no layer picks, then by the layer that picks it and its place
-    // there, then one only code applied. Two categories can set the same variable, and the later one wins.
-    private KeyValuePair<string, string>[] GetAppliedStatesInBuildOrder(Dictionary<string, string> appliedStates)
-    {
-        KeyValuePair<string, string>[] states = appliedStates.ToArray();
-        if (states.Length < 2)
-        {
-            return states;
-        }
-
-        List<OverrideLayer> layers = GetOverrideLayers();
-        return states
-            .Select(applied =>
-            {
-                int layer = FindPickingLayer(layers, applied.Key, applied.Value, out VariableSave? pick);
-                return pick != null ? (Applied: applied, Layer: layer, Position: layers[layer].State.Variables.IndexOf(pick))
-                    : (Applied: applied, Layer: _buildTimeCategoryStates?.Contains(applied.Key) == true ? -1 : layers.Count, Position: 0);
-            })
-            .OrderBy(item => item.Layer).ThenBy(item => item.Position)
-            .Select(item => item.Applied)
-            .ToArray();
-    }
-
-    // A state that can set this visual's variables, under Prefix + the variable's name.
-    private readonly struct OverrideLayer
-    {
-        public readonly StateSave State;
-        public readonly ElementSave Element;
-        public readonly string Prefix;
-
-        public OverrideLayer(StateSave state, ElementSave element, string prefix)
-        {
-            State = state;
-            Element = element;
-            Prefix = prefix;
-        }
-
-        public bool IsNested => Prefix.IndexOf('.') != Prefix.LastIndexOf('.');
-
-        public VariableSave? Find(string name) => FindExplicitVariable(State, Element, Prefix + name);
-    }
-
-    // The layers of this visual's own element and of every container outside it, in the order a build applies them.
-    private List<OverrideLayer> GetOverrideLayers()
-    {
-        List<OverrideLayer> layers = new List<OverrideLayer>();
-        if (ElementSave != null)
-        {
-            AddDefaultStates(layers, ElementSave, "");
-        }
-
-        List<(GraphicalUiElement Container, string Prefix, int Start)> containers = new List<(GraphicalUiElement, string, int)>();
-        GraphicalUiElement current = this;
-        string prefix = "";
-        while (current.Tag is InstanceSave instance)
-        {
-            prefix = instance.Name + "." + prefix;
-            GraphicalUiElement? container = current.ElementGueContainingThis;
-            if ((container?.ElementSave ?? instance.ParentContainer) is { } containerElement)
-            {
-                if (container != null) { containers.Add((container, prefix, layers.Count)); }
-                AddDefaultStates(layers, containerElement, prefix);
-            }
-            if (container == null)
+            if (container?.Tag is not InstanceSave containerInstance)
             {
                 break;
             }
-            current = container;
+            path = containerInstance.Name + "." + path;
+            container = container.ElementGueContainingThis;
+            containerElement = container?.ElementSave ?? containerInstance.ParentContainer;
         }
-
-        // Outermost first, so the layers outside a container are complete when its states are placed.
-        for (int i = containers.Count - 1; i >= 0; i--)
-        {
-            int end = i + 1 < containers.Count ? containers[i + 1].Start : layers.Count;
-            containers[i].Container.InsertAppliedStates(layers, containers[i].Prefix, containers[i].Start, end);
-        }
-        return layers;
     }
 
-    private static void AddDefaultStates(List<OverrideLayer> layers, ElementSave element, string prefix)
+    private void ReassertExplicitValues(StateSave state, ElementSave element, string prefix)
     {
-        int start = layers.Count;
-        for (ElementSave? current = element; current != null; current = ObjectFinder.Self.GetBaseElement(current))
+        foreach (VariableSave variable in state.Variables)
         {
-            if (current.DefaultState is { } defaultState)
+            if (variable.IsAppliedWhenStateApplies(state)
+                && FindExplicitVariable(element, prefix + variable.Name) is { } overridden)
             {
-                layers.Insert(start, new OverrideLayer(defaultState, element, prefix));
+                // An explicit nullable null is an override too (#7662).
+                SetProperty(variable.Name, overridden.Value);
             }
         }
     }
 
-    // Adds the category states this container is in to its default states, which are layers[start..end].
-    private void InsertAppliedStates(List<OverrideLayer> layers, string prefix, int start, int end)
+    private static bool IsStateAssignedBy(ElementSave element, string name, string stateName) =>
+        FindExplicitVariable(element, name)?.Value as string == stateName;
+
+    // Only a value an element (or one of its base types) writes for the path counts as an override. The
+    // instance's own base component default, which GetValueRecursive falls back to, is not one: putting it
+    // back would replace what the instance's state set (a standalone ScrollBar's Vertical Height).
+    private static VariableSave? FindExplicitVariable(ElementSave element, string name)
     {
-        if (_appliedCategoryStates == null || start == end)
+        for (ElementSave? current = element; current != null; current = ObjectFinder.Self.GetBaseElement(current))
         {
-            return;
-        }
-        foreach (KeyValuePair<string, string> applied in _appliedCategoryStates)
-        {
-            if (!TryGetCategory(applied.Key, out StateSaveCategory? category)
-                || category.States.FindByName(applied.Value) is not { } state)
+            StateSave? defaultState = current.DefaultState;
+            if (defaultState == null)
             {
                 continue;
             }
-
-            bool Picks(OverrideLayer layer) => FindExplicitVariable(layer.State, layer.Element,
-                layer.Prefix.Substring(0, layer.Prefix.Length - prefix.Length) + applied.Key + "State")?.Value as string == applied.Value;
-
-            // Over the default states, unless one of them is what picks it: then its other values are over the state.
-            int index = end;
-            if (!layers.Skip(end).Any(Picks))
+            foreach (VariableSave variable in defaultState.Variables)
             {
-                int picking = layers.FindLastIndex(end - 1, end - start, Picks);
-                index = picking < 0 ? end : picking;
-            }
-            layers.Insert(index, new OverrideLayer(state, layers[start].Element, prefix));
-            end++;
-        }
-    }
-
-    internal static bool IsStateAssignedBy(ElementSave element, string name, string stateName)
-    {
-        for (ElementSave? current = element; current != null; current = ObjectFinder.Self.GetBaseElement(current))
-        {
-            if (current.DefaultState is { } defaultState && FindExplicitVariable(defaultState, element, name) is { } assignment)
-            {
-                return assignment.Value as string == stateName;
+                if (variable.IsAppliedWhenStateApplies(defaultState) && variable.Name == name)
+                {
+                    return variable;
+                }
             }
         }
-        return false;
+        return null;
     }
-
-    // Only a value a state of the element (or of one of its base types) writes for the path counts as an override. The
-    // instance's own base component default, which GetValueRecursive falls back to, is not one: putting it
-    // back would replace what the instance's state set (a standalone ScrollBar's Vertical Height).
-    // The element can write the path (Holder1.Inner.Height) under an exposed name (Holder1.InnerHeight).
-    private static VariableSave? FindExplicitVariable(StateSave state, ElementSave element, string name)
-    {
-        VariableSave? found = null;
-        foreach (VariableSave variable in state.Variables)
-        {
-            if (variable.IsAppliedWhenStateApplies(state) && (variable.Name == name || IsExposedNameOf(element, variable, name)))
-            {
-                // The last one a build applies wins.
-                found = variable;
-            }
-        }
-        return found;
-    }
-
-    private static bool IsExposedNameOf(ElementSave element, VariableSave variable, string path) =>
-        path.Contains('.')
-        && (string.IsNullOrEmpty(variable.SourceObject) || path.StartsWith(variable.SourceObject + ".", StringComparison.Ordinal))
-        && ElementSaveExtensionMethods.GetPathBehindExposed(element, variable.Name) == path;
 
     internal static readonly Dictionary<string, StateSaveCategory> EmptyCategories = new();
     HashSet<StateSave>? statesInStack;
