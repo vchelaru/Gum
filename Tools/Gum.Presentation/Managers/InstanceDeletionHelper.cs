@@ -22,6 +22,7 @@ public class InstanceDeletionHelper
     private readonly IWireframeCommands _wireframeCommands;
     private readonly IFileCommands _fileCommands;
     private readonly IInstanceChildDetacher _childDetacher;
+    private readonly InstanceRemovalRule _removalRule;
 
     public InstanceDeletionHelper(
         IDeleteLogic deleteLogic,
@@ -35,6 +36,7 @@ public class InstanceDeletionHelper
         _fileCommands = fileCommands;
         // Pure data logic shared with gumcli; no tool state, so the helper owns one.
         _childDetacher = new InstanceChildDetacher();
+        _removalRule = new InstanceRemovalRule();
     }
 
     /// <summary>
@@ -125,7 +127,8 @@ public class InstanceDeletionHelper
     }
 
     /// <summary>
-    /// Recursively deletes all children of the specified instance, starting from the bottom of the hierarchy.
+    /// Recursively deletes all children of the specified instance, starting from the bottom of the hierarchy. A child
+    /// that a base defines stays, with everything in it.
     /// </summary>
     public void RecursivelyDeleteChildrenOf(InstanceSave? instance)
     {
@@ -146,7 +149,7 @@ public class InstanceDeletionHelper
 
         foreach (var child in childrenOfInstance)
         {
-            if (!visited.Add(child))
+            if (!visited.Add(child) || _removalRule.GetWhyCannotRemove(child) != null)
             {
                 continue;
             }

@@ -3,6 +3,7 @@ using System.Linq;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Logic;
+using Gum.Managers;
 
 namespace Gum.ProjectServices.Editing;
 
@@ -18,11 +19,29 @@ public interface IInstanceRemovalLogic
     string? GetWhyCannotRemove(InstanceSave instance);
 
     /// <summary>
-    /// Removes <paramref name="instance"/>, its events and every variable in <paramref name="element"/> that sets
-    /// or names it, plus the values other elements set on the variables the element exposes from it and the values
-    /// they store on it through their own instances. Returns those values from other elements.
+    /// Removes <paramref name="instance"/>, its events and every variable that sets or names it from
+    /// <paramref name="element"/>. The same goes for the elements that inherit it, except the copy in their instance
+    /// lists, which <see cref="IInheritanceSync.RemoveInstance"/> takes out. Children still there move to the instance's
+    /// own parent (<see cref="IInstanceChildDetacher"/>). Also removes the values other elements set on the variables
+    /// exposed from it and the values they store on it through their own instances, and returns those.
     /// </summary>
     IReadOnlyList<RemovedVariable> RemoveInstance(InstanceSave instance, ElementSave element);
+
+    /// <summary>
+    /// As <see cref="RemoveInstance"/>, but what the inheriting elements store for the instance and put in it stays:
+    /// for an instance the caller replaces with another of the same name, or that Cut may paste back.
+    /// </summary>
+    IReadOnlyList<RemovedVariable> RemoveInstanceKeepingInheritingValues(InstanceSave instance, ElementSave element);
+
+    /// <summary>
+    /// After <paramref name="element"/>'s base type changed and its inherited instances were replaced
+    /// (<see cref="IInheritanceSync.ReplaceInheritedInstancesWithInheritingElements"/>), cleans up after the instances
+    /// it lost as <see cref="RemoveInstance"/> does, in the element and those inheriting from it.
+    /// </summary>
+    /// <param name="element">The element whose base type changed.</param>
+    /// <param name="instancesBefore">The element's instances before they were replaced.</param>
+    /// <param name="oldBaseType">The base type the element had.</param>
+    IReadOnlyList<RemovedVariable> CleanUpAfterBaseTypeChange(ElementSave element, IReadOnlyList<InstanceSave> instancesBefore, string? oldBaseType);
 
     /// <summary>
     /// Removes the variables and variable lists in <paramref name="element"/>'s states that set a value on
@@ -37,12 +56,14 @@ public class InstanceRemovalLogic : IInstanceRemovalLogic
     private readonly IReferenceFinder _referenceFinder;
     private readonly IVariableOverrideRemover _overrideRemover;
     private readonly InstanceRemovalRule _removalRule;
+    private readonly InstanceChildDetacher _childDetacher;
 
     public InstanceRemovalLogic(IReferenceFinder referenceFinder, IVariableOverrideRemover overrideRemover)
     {
         _referenceFinder = referenceFinder;
         _overrideRemover = overrideRemover;
         _removalRule = new InstanceRemovalRule();
+        _childDetacher = new InstanceChildDetacher();
     }
 
     /// <inheritdoc/>
@@ -51,24 +72,108 @@ public class InstanceRemovalLogic : IInstanceRemovalLogic
     /// <inheritdoc/>
     public IReadOnlyList<RemovedVariable> RemoveInstance(InstanceSave instance, ElementSave element)
     {
-        // Must run before the instance's exposed variables are removed below.
-        List<RemovedVariable> removed = new List<RemovedVariable>(RemoveValuesSetOnExposedVariablesOf(instance, element));
-        removed.AddRange(RemoveValuesSetThroughOtherInstances(instance, element));
+        IReadOnlyList<RemovedVariable> removed = RemoveWhatNames(new[] { instance.Name }, element,
+            ObjectFinder.Self.GetBaseElement(element), includesInheriting: true);
         element.Instances.Remove(instance);
-        element.Events.RemoveAll(item => item.GetSourceObject() == instance.Name);
-        RemoveReferencesToInstance(instance, element);
         return removed;
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<RemovedVariable> RemoveInstanceKeepingInheritingValues(InstanceSave instance, ElementSave element)
+    {
+        IReadOnlyList<RemovedVariable> removed = RemoveWhatNames(new[] { instance.Name }, element,
+            ObjectFinder.Self.GetBaseElement(element), includesInheriting: false);
+        element.Instances.Remove(instance);
+        return removed;
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<RemovedVariable> CleanUpAfterBaseTypeChange(ElementSave element, IReadOnlyList<InstanceSave> instancesBefore, string? oldBaseType)
+    {
+        List<string> lost = instancesBefore.Select(item => item.Name).Where(name => element.GetInstance(name) == null).ToList();
+        ElementSave? oldBase = string.IsNullOrEmpty(oldBaseType) ? null : ObjectFinder.Self.GetElementSave(oldBaseType!);
+        return RemoveWhatNames(lost, element, oldBase, includesInheriting: true);
+    }
+
+    /// <param name="names">The instances that go away together.</param>
+    /// <param name="element">The element that loses them.</param>
+    /// <param name="baseElement">The base <paramref name="element"/> had while it held the instances.</param>
+    /// <param name="includesInheriting">Whether the elements that inherit them lose them too.</param>
+    private IReadOnlyList<RemovedVariable> RemoveWhatNames(IReadOnlyCollection<string> names, ElementSave element,
+        ElementSave? baseElement, bool includesInheriting)
+    {
+        List<ElementSave> inheriting = ObjectFinder.Self.GetElementsInheritingFrom(element).ToList();
+        List<(string Name, ElementSave Owner, string? NewParent)> removals = new List<(string, ElementSave, string?)>();
+        List<RemovedVariable> removed = new List<RemovedVariable>();
+        foreach (string name in names)
+        {
+            HashSet<ElementSave> owners = new HashSet<ElementSave>(inheriting.Where(item => item.InheritsInstance(element, name))) { element };
+            foreach (ElementSave owner in includesInheriting ? owners : new HashSet<ElementSave> { element })
+            {
+                // All read before anything is removed: the parent can be stored in a base, or be another removed instance.
+                removals.Add((name, owner, GetParentThatStays(name, names, owner, element, baseElement)));
+                // Must run before the instance's exposed variables are removed below.
+                removed.AddRange(RemoveValuesSetOnExposedVariablesOf(name, owner, owners));
+            }
+            removed.AddRange(RemoveValuesSetThroughOtherInstances(name, element, owners));
+        }
+
+        foreach ((string name, ElementSave owner, string? newParent) in removals)
+        {
+            _childDetacher.DetachChildren(name, newParent, owner);
+            owner.Events.RemoveAll(item => item.GetSourceObject() == name);
+            RemoveReferencesToInstance(name, owner);
+        }
+        return removed;
+    }
+
+    private static string? GetParentThatStays(string name, IReadOnlyCollection<string> removedNames, ElementSave owner,
+        ElementSave element, ElementSave? baseElement)
+    {
+        HashSet<string> visited = new HashSet<string>();
+        string? parent = name;
+        // A path into a removed instance (Box.Slot) goes with it.
+        while (!string.IsNullOrEmpty(parent) && removedNames.Contains(parent!.Split('.')[0]))
+        {
+            if (!visited.Add(parent!) || (parent != name && parent!.Contains('.')))
+            {
+                return null;
+            }
+            parent = GetStoredParent(parent!, owner, element, baseElement);
+        }
+        return parent;
+    }
+
+    // Reads up the bases like GetVariableRecursive, but through the base the element had.
+    private static string? GetStoredParent(string name, ElementSave owner, ElementSave element, ElementSave? baseElement)
+    {
+        ElementSave? current = owner;
+        while (current != null)
+        {
+            if (current.DefaultState?.GetVariableSave(name + ".Parent") is { } variable)
+            {
+                return variable.Value as string;
+            }
+            if (current.GetInstance(name) is { DefinedByBase: false })
+            {
+                return null;
+            }
+            current = current == element ? baseElement : ObjectFinder.Self.GetBaseElement(current);
+        }
+        return null;
     }
 
     /// <summary>
     /// Values other elements store on the instance through their own instances, such as Outer1.Inner.Pic.X for Pic,
-    /// set a variable on nothing once it is gone.
+    /// set a variable on nothing once it is gone. Only those that reach one of <paramref name="owners"/>: another
+    /// inheriting element has its own instance of the name.
     /// </summary>
-    private IReadOnlyList<RemovedVariable> RemoveValuesSetThroughOtherInstances(InstanceSave instance, ElementSave element)
+    private IReadOnlyList<RemovedVariable> RemoveValuesSetThroughOtherInstances(string name, ElementSave element, HashSet<ElementSave> owners)
     {
         List<RemovedVariable> removed = new List<RemovedVariable>();
-        InstanceReferences references = _referenceFinder.GetReferencesToInstance(element, instance, instance.Name);
-        foreach (InstancePathReference reference in references.PathReferences.Where(item => !item.IsInValue))
+        InstanceReferences references = _referenceFinder.GetReferencesToInstance(element, new InstanceSave { Name = name }, name);
+        foreach (InstancePathReference reference in references.PathReferences
+            .Where(item => !item.IsInValue && ReachesOneOf(owners, item)))
         {
             reference.State.Variables.Remove(reference.Variable);
             removed.Add(new RemovedVariable(reference.Container, reference.State, reference.Variable));
@@ -76,27 +181,50 @@ public class InstanceRemovalLogic : IInstanceRemovalLogic
         return removed;
     }
 
+    private static bool ReachesOneOf(HashSet<ElementSave> owners, InstancePathReference reference)
+    {
+        ElementSave? current = reference.Container;
+        foreach (string segment in reference.Variable.Name.Split('.').Take(reference.SegmentIndex))
+        {
+            current = current?.GetInstance(segment) is { } instance ? ObjectFinder.Self.GetElementSave(instance) : null;
+        }
+        return current != null && owners.Contains(current);
+    }
+
     /// <summary>
     /// Removing an instance removes the variables the element exposes from it, so the values other elements set
-    /// for those exposed names (RowA.Caption, a derived component's own value) would be orphans.
+    /// for those exposed names (RowA.Caption, a derived component's own value) would be orphans. An inheriting element
+    /// that is not one of <paramref name="owners"/> has its own instance of the name, so those values are its own.
     /// </summary>
-    private IReadOnlyList<RemovedVariable> RemoveValuesSetOnExposedVariablesOf(InstanceSave instance, ElementSave element)
+    private IReadOnlyList<RemovedVariable> RemoveValuesSetOnExposedVariablesOf(string name, ElementSave element, HashSet<ElementSave> owners)
     {
         List<VariableChange> valuesToClear = new List<VariableChange>();
-        foreach (VariableSave exposed in element.GetDefaultStateOrThrow().Variables
-            .Where(v => v.SourceObject == instance.Name && !string.IsNullOrEmpty(v.ExposedAsName))
+        foreach (VariableSave exposed in (element.DefaultState?.Variables ?? new List<VariableSave>())
+            .Where(v => v.SourceObject == name && !string.IsNullOrEmpty(v.ExposedAsName))
             .ToList())
         {
             VariableChangeResponse references =
                 _referenceFinder.GetReferencesToVariable(element, exposed.Name, exposed.ExposedAsName!);
-            valuesToClear.AddRange(references.VariableChanges.Where(c => c.IsRemovableValue));
+            valuesToClear.AddRange(references.VariableChanges.Where(c => c.IsRemovableValue && SetsValueOnOneOf(owners, c)));
         }
 
         return _overrideRemover.Remove(valuesToClear);
     }
 
+    private static bool SetsValueOnOneOf(HashSet<ElementSave> owners, VariableChange change)
+    {
+        ElementSave? container = change.Container as ElementSave;
+        ElementSave? target = change.IsInheritingElementValue || container?.GetInstance(change.Variable.SourceObject) is not { } instance
+            ? container
+            : ObjectFinder.Self.GetElementSave(instance);
+        return target != null && owners.Contains(target);
+    }
+
     /// <inheritdoc/>
-    public void RemoveReferencesToInstance(InstanceSave instance, ElementSave element)
+    public void RemoveReferencesToInstance(InstanceSave instance, ElementSave element) =>
+        RemoveReferencesToInstance(instance.Name, element);
+
+    private static void RemoveReferencesToInstance(string instanceName, ElementSave element)
     {
         foreach (StateSave state in element.AllStates)
         {
@@ -104,14 +232,14 @@ public class InstanceRemovalLogic : IInstanceRemovalLogic
             {
                 VariableSave variable = state.Variables[i];
 
-                if (variable.SourceObject == instance.Name)
+                if (variable.SourceObject == instanceName)
                 {
                     // Sets a value on the removed object.
                     state.Variables.RemoveAt(i);
                 }
                 else if ((variable.GetRootName() == "Parent" || variable.GetRootName() == "RenderTargetTextureSource") &&
                          variable.Value is string valueAsString &&
-                         (valueAsString == instance.Name || valueAsString.StartsWith(instance.Name + ".")))
+                         (valueAsString == instanceName || valueAsString.StartsWith(instanceName + ".")))
                 {
                     // Names the removed object: a Parent assignment (or a dotted reference like "Parent.Container")
                     // or a Sprite's render-target source.
@@ -120,7 +248,7 @@ public class InstanceRemovalLogic : IInstanceRemovalLogic
             }
             for (int i = state.VariableLists.Count - 1; i > -1; i--)
             {
-                if (state.VariableLists[i].SourceObject == instance.Name)
+                if (state.VariableLists[i].SourceObject == instanceName)
                 {
                     state.VariableLists.RemoveAt(i);
                 }

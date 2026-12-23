@@ -31,7 +31,10 @@ public class ComponentExtraction
     /// <summary>The element that holds <see cref="Instance"/>.</summary>
     public ElementSave SourceElement { get; }
 
-    /// <summary>The instances under <see cref="Instance"/> in <see cref="SourceElement"/>, which the component copies.</summary>
+    /// <summary>
+    /// The instances under <see cref="Instance"/> in <see cref="SourceElement"/>, which the component copies. For a
+    /// replacement, not the ones a base defines.
+    /// </summary>
     public IReadOnlyList<InstanceSave> MovedInstances { get; }
 }
 
@@ -50,7 +53,10 @@ public interface IComponentExtractionLogic
     /// </summary>
     /// <param name="instance">The instance to promote. Its <see cref="InstanceSave.ParentContainer"/> is the source element.</param>
     /// <param name="componentName">The new component's name, including any folder.</param>
-    ComponentExtraction CreateComponent(InstanceSave instance, string componentName);
+    /// <param name="willReplace">Whether <see cref="ReplaceWithComponentInstance"/> follows. An instance a base defines
+    /// (<see cref="InstanceRemovalRule"/>) then stays in the source element with everything in it, and the component
+    /// does not get a second one.</param>
+    ComponentExtraction CreateComponent(InstanceSave instance, string componentName, bool willReplace = false);
 
     /// <summary>
     /// Why <paramref name="instance"/> cannot become a component, or null. The new component exposes what the
@@ -59,7 +65,9 @@ public interface IComponentExtractionLogic
     /// </summary>
     /// <param name="getWhyVariableNameInvalid">The Expose Variable name check: why a new variable name is invalid
     /// in an element, or null when it is valid.</param>
-    string? GetWhyCannotCreateComponent(InstanceSave instance, Func<string, ElementSave, string?> getWhyVariableNameInvalid);
+    /// <param name="willReplace">As for <see cref="CreateComponent"/>. An instance a base defines cannot be replaced.</param>
+    string? GetWhyCannotCreateComponent(InstanceSave instance, Func<string, ElementSave, string?> getWhyVariableNameInvalid,
+        bool willReplace = false);
 
     /// <summary>
     /// Removes the promoted instance and the instances under it from the source element and puts one instance of
@@ -68,9 +76,12 @@ public interface IComponentExtractionLogic
     /// the subtree that name it.
     /// </summary>
     /// <param name="extraction">What <see cref="CreateComponent"/> returned.</param>
-    /// <param name="removeInstance">Removes one instance from the source element, as the caller removes instances.</param>
+    /// <param name="removeMoved">Removes a moved instance from the source element, as the caller removes instances.</param>
+    /// <param name="removeReplaced">Removes the promoted instance, whose name the replacement keeps
+    /// (<see cref="IInstanceRemovalLogic.RemoveInstanceKeepingInheritingValues"/>).</param>
     /// <returns>The replacement instance.</returns>
-    InstanceSave ReplaceWithComponentInstance(ComponentExtraction extraction, Action<InstanceSave> removeInstance);
+    InstanceSave ReplaceWithComponentInstance(ComponentExtraction extraction, Action<InstanceSave> removeMoved,
+        Action<InstanceSave> removeReplaced);
 }
 
 /// <inheritdoc/>
@@ -87,6 +98,7 @@ public class ComponentExtractionLogic : IComponentExtractionLogic
     };
 
     private readonly IElementCreationLogic _elementCreation;
+    private readonly InstanceRemovalRule _removalRule = new InstanceRemovalRule();
 
     public ComponentExtractionLogic(IElementCreationLogic elementCreation)
     {
@@ -94,15 +106,19 @@ public class ComponentExtractionLogic : IComponentExtractionLogic
     }
 
     /// <inheritdoc/>
-    public string? GetWhyCannotCreateComponent(InstanceSave instance, Func<string, ElementSave, string?> getWhyVariableNameInvalid)
+    public string? GetWhyCannotCreateComponent(InstanceSave instance, Func<string, ElementSave, string?> getWhyVariableNameInvalid,
+        bool willReplace = false)
     {
+        if (willReplace && _removalRule.GetWhyCannotRemove(instance) is { } whyCannotReplace)
+        {
+            return whyCannotReplace;
+        }
         StateSave? sourceDefault = instance.ParentContainer?.DefaultState;
         if (sourceDefault == null)
         {
             return null;
         }
-        HashSet<string> movedNames = new HashSet<string>(instance.ParentContainer!.GetInstancesAndChildrenOf(new[] { instance })
-            .Where(item => item.Name != instance.Name)
+        HashSet<string> movedNames = new HashSet<string>(GetMoved(instance, instance.ParentContainer!, willReplace)
             .Select(item => item.Name), StringComparer.Ordinal);
         List<VariableSave> exposed = sourceDefault.Variables
             .Where(item => !string.IsNullOrEmpty(item.ExposedAsName) && item.SourceObject is { } owner && movedNames.Contains(owner))
@@ -125,8 +141,14 @@ public class ComponentExtractionLogic : IComponentExtractionLogic
         return null;
     }
 
+    private List<InstanceSave> GetMoved(InstanceSave instance, ElementSave sourceElement, bool willReplace) =>
+        sourceElement.GetInstancesAndChildrenOf(new[] { instance },
+                canTake: willReplace ? item => _removalRule.GetWhyCannotRemove(item) == null : null)
+            .Where(item => item.Name != instance.Name)
+            .ToList();
+
     /// <inheritdoc/>
-    public ComponentExtraction CreateComponent(InstanceSave instance, string componentName)
+    public ComponentExtraction CreateComponent(InstanceSave instance, string componentName, bool willReplace = false)
     {
         ElementSave sourceElement = instance.ParentContainer
             ?? throw new InvalidOperationException(
@@ -138,9 +160,7 @@ public class ComponentExtractionLogic : IComponentExtractionLogic
         StateSave componentDefault = component.GetDefaultStateOrThrow();
 
         // The promoted instance becomes the component root, not one of its instances.
-        List<InstanceSave> descendants = sourceElement.GetInstancesAndChildrenOf(new[] { instance })
-            .Where(item => item.Name != instance.Name)
-            .ToList();
+        List<InstanceSave> descendants = GetMoved(instance, sourceElement, willReplace);
         HashSet<string> descendantNames = new HashSet<string>(descendants.Select(item => item.Name), StringComparer.Ordinal);
 
         foreach (InstanceSave descendant in descendants)
@@ -248,7 +268,8 @@ public class ComponentExtractionLogic : IComponentExtractionLogic
     }
 
     /// <inheritdoc/>
-    public InstanceSave ReplaceWithComponentInstance(ComponentExtraction extraction, Action<InstanceSave> removeInstance)
+    public InstanceSave ReplaceWithComponentInstance(ComponentExtraction extraction, Action<InstanceSave> removeMoved,
+        Action<InstanceSave> removeReplaced)
     {
         InstanceSave instance = extraction.Instance;
         ElementSave sourceElement = extraction.SourceElement;
@@ -261,9 +282,8 @@ public class ComponentExtractionLogic : IComponentExtractionLogic
             .Count(item => !descendants.Contains(item));
 
         // Removing the instance strips everything that names it, but the replacement keeps its name.
-        List<(StateSave State, VariableSave Variable)> keptVariables =
-            GetVariablesKeptByReplacement(instance, sourceElement, sourceDefault, descendants);
-        keptVariables.AddRange(GetExposedVariablesCarriedByReplacement(instance, sourceElement, sourceDefault, descendants));
+        List<(StateSave State, VariableSave Variable)> carriedVariables =
+            GetExposedVariablesCarriedByReplacement(instance, sourceElement, sourceDefault, descendants);
         List<(StateSave State, VariableListSave List)> keptLists = sourceElement.AllStates
             .Where(state => state != sourceDefault)
             .SelectMany(state => state.VariableLists
@@ -274,9 +294,13 @@ public class ComponentExtractionLogic : IComponentExtractionLogic
 
         foreach (InstanceSave descendant in descendants)
         {
-            removeInstance(descendant);
+            removeMoved(descendant);
         }
-        removeInstance(instance);
+        // Read now, because an instance that stays may just have moved up from a moved one into the promoted one.
+        List<(StateSave State, VariableSave Variable)> keptVariables =
+            GetVariablesKeptByReplacement(instance, sourceElement, sourceDefault);
+        keptVariables.AddRange(carriedVariables);
+        removeReplaced(instance);
 
         InstanceSave replacement = new InstanceSave
         {
@@ -425,17 +449,14 @@ public class ComponentExtractionLogic : IComponentExtractionLogic
     }
 
     /// <summary>
-    /// Copies of the variables in <paramref name="sourceElement"/> that still apply to the replacement instance:
+    /// Copies of the variables in <paramref name="sourceElement"/>, which no longer has the moved instances, that still
+    /// apply to the replacement instance:
     /// its position (the rest of its default state became the component root's), what the other states set on
     /// it, and values outside the subtree that name it, such as a Parent set in another state.
     /// </summary>
     private static List<(StateSave State, VariableSave Variable)> GetVariablesKeptByReplacement(InstanceSave instance,
-        ElementSave sourceElement, StateSave sourceDefault, IReadOnlyList<InstanceSave> descendants)
+        ElementSave sourceElement, StateSave sourceDefault)
     {
-        HashSet<string> insideNames = new HashSet<string>(descendants.Select(item => item.Name), StringComparer.Ordinal)
-        {
-            instance.Name
-        };
         List<(StateSave State, VariableSave Variable)> kept = new List<(StateSave State, VariableSave Variable)>();
         foreach (StateSave state in sourceElement.AllStates)
         {
@@ -444,7 +465,7 @@ public class ComponentExtractionLogic : IComponentExtractionLogic
                 string rootName = variable.GetRootName();
                 bool isOnInstance = variable.SourceObject == instance.Name &&
                     (state != sourceDefault || PositionalRootNames.Contains(rootName));
-                bool namesInstance = !insideNames.Contains(variable.SourceObject ?? "") &&
+                bool namesInstance = variable.SourceObject != instance.Name &&
                     (rootName == "Parent" || rootName == "RenderTargetTextureSource") &&
                     variable.Value is string value &&
                     (value == instance.Name || value.StartsWith(instance.Name + ".", StringComparison.Ordinal));

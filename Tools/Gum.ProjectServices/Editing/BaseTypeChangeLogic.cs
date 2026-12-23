@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Gum.DataTypes;
 using Gum.Managers;
 
@@ -21,7 +22,7 @@ public interface IBaseTypeChangeLogic
     /// <summary>
     /// Sets the base type of <paramref name="element"/> (empty clears it) and reacts as the tool does: removes the
     /// variables the new base lacks and replaces the instances inherited from the old base, in the elements inheriting
-    /// from it too.
+    /// from it too. What those elements stored for an instance they lose goes, and its children stay.
     /// </summary>
     void SetElementBaseType(ElementSave element, string newBaseType);
 
@@ -45,13 +46,15 @@ public class BaseTypeChangeLogic : IBaseTypeChangeLogic
     private readonly IInstanceAddRules _instanceAddRules;
     private readonly IBaseTypeVariableRemover _variableRemover;
     private readonly IInheritanceSync _inheritanceSync;
+    private readonly IInstanceRemovalLogic _instanceRemoval;
 
     public BaseTypeChangeLogic(IInstanceAddRules instanceAddRules, IBaseTypeVariableRemover variableRemover,
-        IInheritanceSync inheritanceSync)
+        IInheritanceSync inheritanceSync, IInstanceRemovalLogic instanceRemoval)
     {
         _instanceAddRules = instanceAddRules;
         _variableRemover = variableRemover;
         _inheritanceSync = inheritanceSync;
+        _instanceRemoval = instanceRemoval;
     }
 
     /// <inheritdoc/>
@@ -117,10 +120,13 @@ public class BaseTypeChangeLogic : IBaseTypeChangeLogic
     /// <inheritdoc/>
     public void SetElementBaseType(ElementSave element, string newBaseType)
     {
+        string? oldBaseType = element.BaseType;
+        List<InstanceSave> instancesBefore = element.Instances.ToList();
         element.BaseType = string.IsNullOrEmpty(newBaseType) ? null : newBaseType;
 
         _variableRemover.PruneElement(element);
         _inheritanceSync.ReplaceInheritedInstancesWithInheritingElements(element);
+        _instanceRemoval.CleanUpAfterBaseTypeChange(element, instancesBefore, oldBaseType);
     }
 
     /// <inheritdoc/>

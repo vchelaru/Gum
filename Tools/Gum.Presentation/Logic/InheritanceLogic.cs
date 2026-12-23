@@ -3,6 +3,7 @@ using Gum.DataTypes;
 using Gum.Managers;
 using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.ProjectServices.Editing;
+using Gum.Services;
 using Gum.Undo;
 using System;
 using System.Collections.Generic;
@@ -22,6 +23,8 @@ public class InheritanceLogic
     private readonly IBaseTypeVariablePruner _baseTypeVariablePruner;
     private readonly IInheritanceSync _inheritanceSync;
     private readonly IUndoManager _undoManager;
+    private readonly IInstanceRemovalLogic _instanceRemovalLogic;
+    private readonly IInstanceOverrideRemover _instanceOverrideRemover;
 
     // The rename the undo or redo in progress repeats, until the container's instance events arrive.
     private (string From, string To)? _replayedRename;
@@ -30,8 +33,12 @@ public class InheritanceLogic
         IStandardElementsManagerGumTool standardElementsManagerGumTool,
         IBaseTypeVariablePruner baseTypeVariablePruner,
         IInheritanceSync inheritanceSync,
-        IUndoManager undoManager)
+        IUndoManager undoManager,
+        IInstanceRemovalLogic instanceRemovalLogic,
+        IInstanceOverrideRemover instanceOverrideRemover)
     {
+        _instanceRemovalLogic = instanceRemovalLogic;
+        _instanceOverrideRemover = instanceOverrideRemover;
         _undoManager = undoManager;
         _fileCommands = fileCommands;
         _guiCommands = guiCommands;
@@ -43,20 +50,7 @@ public class InheritanceLogic
     // Undo and redo raise the container's instance events too, but restore the inheriting elements the step holds. Only the
     // others follow the container then: those imported, or reloaded from disk, since the edit.
     private Func<ElementSave, bool> NotRestored(ElementSave container, string instanceName) => element =>
-        _undoManager.ElementsBeingRestored?.Contains(element) != true && !HasOwnInstance(element, container, instanceName);
-
-    // Whether element, or one between it and container, has its own instance of the name, which hides the container's.
-    private static bool HasOwnInstance(ElementSave element, ElementSave container, string instanceName)
-    {
-        for (ElementSave? current = element; current != null && current != container; current = ObjectFinder.Self.GetElementSave(current.BaseType))
-        {
-            if (current.GetInstance(instanceName) is { DefinedByBase: false })
-            {
-                return true;
-            }
-        }
-        return false;
-    }
+        _undoManager.ElementsBeingRestored?.Contains(element) != true && element.InheritsInstance(container, instanceName);
 
     public void HandleInstanceAdded(ElementSave container, InstanceSave instance)
     {
@@ -143,14 +137,19 @@ public class InheritanceLogic
     /// <summary>
     /// Reacts to the element's base type having changed: removes the variables the new type cannot have (see
     /// <see cref="IBaseTypeVariablePruner"/>; undo restores them) and replaces the instances inherited from the old
-    /// base, in the elements inheriting from it too. The caller holds the undo lock of the edit.
+    /// base, in the elements inheriting from it too, with what they stored for an instance they lose. The caller holds
+    /// the undo lock of the edit.
     /// </summary>
-    public void HandleElementBaseType(ElementSave asElementSave)
+    public void HandleElementBaseType(ElementSave asElementSave, string? oldBaseType)
     {
+        List<InstanceSave> instancesBefore = asElementSave.Instances.ToList();
         _undoManager.IncludeInheritingElements(asElementSave);
         _baseTypeVariablePruner.PruneElement(asElementSave);
 
-        SaveAndRefresh(_inheritanceSync.ReplaceInheritedInstancesWithInheritingElements(asElementSave));
+        IReadOnlyList<ElementSave> changed = _inheritanceSync.ReplaceInheritedInstancesWithInheritingElements(asElementSave);
+        _instanceOverrideRemover.RecordRemoved(
+            _instanceRemovalLogic.CleanUpAfterBaseTypeChange(asElementSave, instancesBefore, oldBaseType));
+        SaveAndRefresh(changed);
         _standardElementsManagerGumTool.FixCustomTypeConverters(asElementSave);
 
         const bool fullRefresh = true;
