@@ -96,6 +96,10 @@ public class ScreenshotCommandTests : BaseTestClass
         pixel.Alpha.ShouldBe((byte)255);
     }
 
+    [Fact]
+    public void Screenshot_Help_ShowsMonoGameAsTheDefaultBackend() =>
+        CliTestHelper.Run("screenshot", "--help").StandardOutput.ShouldContain("[default: monogame]");
+
     // The default backend, MonoGame, opens a window, so gumcli runs as its own process.
     [SkippableTheory]
     [InlineData("Cards/Card", true)]
@@ -123,7 +127,7 @@ public class ScreenshotCommandTests : BaseTestClass
                 SKColor pixel = bitmap.GetPixel(x, y);
                 if (drawsCard && x < 32 && y < 16)
                 {
-                    // The shape shader leaves a few pixels of a solid fill one level off.
+                    // Apos.Shapes dithers shape colors, so a solid fill can be one level off.
                     Math.Min(pixel.Red, Math.Min(pixel.Green, pixel.Blue)).ShouldBeGreaterThanOrEqualTo((byte)254, $"pixel ({x}, {y})");
                     pixel.Alpha.ShouldBe((byte)255, $"pixel ({x}, {y})");
                 }
