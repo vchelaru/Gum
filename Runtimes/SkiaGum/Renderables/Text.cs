@@ -2708,8 +2708,7 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
         {
             if (SvgRecorder != null && (run.Embolden || run.SkewX != 0))
             {
-                // Skia's SVG text takes its weight and slant from the typeface, which has neither when the bold or italic is synthetic.
-                SvgRecorder.BeginTextStyle(isBold: run.Embolden, isItalic: run.SkewX != 0);
+                SvgRecorder.BeginTextStyle(run.Embolden, run.SkewX);
                 run.BoldStrokeWidth = 0;
                 DrawRunGlyphs(canvas, run, configure, x, y, textColor, haloColor);
                 SvgRecorder.EndGroup();

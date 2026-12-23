@@ -33,6 +33,17 @@ public class DefaultTypeResolverTests
         result.ShouldBe(expectedType);
     }
 
+    // Gum.Blend, the enum of blend factors, has the same short name.
+    [Theory]
+    [InlineData("Blend", typeof(Gum.RenderingLibrary.Blend))]
+    [InlineData("Blend?", typeof(Gum.RenderingLibrary.Blend?))]
+    public void GetTypeFromString_ShouldResolveBlendToTheVariableType(string typeName, Type expectedType)
+    {
+        Type? result = _sut.GetTypeFromString(typeName);
+
+        result.ShouldBe(expectedType);
+    }
+
     [Fact]
     public void GetTypeFromString_ShouldReturnNull_ForUnknownType()
     {

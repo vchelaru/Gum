@@ -111,6 +111,27 @@ public class EditCommandTests : BaseTestClass
     }
 
     [Fact]
+    public void Edit_SetVariable_Blend_IsSavedAsTheBlendVariableType()
+    {
+        string projectPath = CreateEmptyProject();
+        string operations = WriteOperations("""
+            { "version": 1, "operations": [
+              { "op": "addComponent", "name": "Hud" },
+              { "op": "addInstance", "element": "Hud", "name": "Glow", "type": "Sprite" },
+              { "op": "setVariable", "element": "Hud", "name": "Glow.Blend", "value": "Additive" }
+            ] }
+            """);
+
+        CliTestHelper result = CliTestHelper.Run("edit", projectPath, operations);
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        GumProjectSave project = new ProjectLoader().Load(projectPath).Project!;
+        ObjectFinder.Self.GumProjectSave = project;
+        project.Components.Single(item => item.Name == "Hud").DefaultState.GetValue("Glow.Blend")
+            .ShouldBe(Gum.RenderingLibrary.Blend.Additive);
+    }
+
+    [Fact]
     public void Edit_SetVariable_TextLetterSpacing_IsSavedAsAFloat()
     {
         // #8587: a new project is at the version that defines Text.LetterSpacing.

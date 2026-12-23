@@ -192,20 +192,70 @@ public class SkiaGumSvgImageTests : IDisposable
         ShouldMatchScreenshot("rotation " + rotation);
     }
 
-    // The bundled font is a single regular file, so Gum draws its bold and italic synthetically (Skia writes neither).
-    [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    [InlineData(true, true)]
-    public void ExportSvg_TextWithSyntheticStyle_ShouldKeepItsWeightAndSlant(bool isBold, bool isItalic)
+    // A clip-path makes a browser blend the clipped group on its own, so an additive draw in it would add to nothing.
+    [Fact]
+    public void ExportSvg_AdditiveBlendInClips_ShouldBeOutsideTheClipGroupsAndKeepOrderAndClips()
     {
-        AddInstance("Label", "Text", ("Text", "string", "Hi"), ("IsBold", "bool", isBold), ("IsItalic", "bool", isItalic));
+        AddInstance("Outer", "Container", ("Width", "float", 80f), ("Height", "float", 80f), ("ClipsChildren", "bool", true));
+        // Rotated, since Skia merges two straight clips into one.
+        AddInstance("Inner", "Container", ("Rotation", "float", -10f), ("Width", "float", 60f), ("Height", "float", 60f), ("ClipsChildren", "bool", true), ("Parent", "string", "Outer"));
+        AddInstance("Before", "Text", ("Text", "string", "Before"), ("Parent", "string", "Inner"));
+        AddInstance("Glow", "Text", ("Text", "string", "Glow"), ("Blend", "Blend", global::Gum.RenderingLibrary.Blend.Additive), ("Parent", "string", "Inner"));
+        AddInstance("After", "Text", ("Text", "string", "After"), ("Parent", "string", "Inner"));
+
+        XElement[] texts = Export().Descendants(Svg + "text").ToArray();
+
+        texts.Select(text => text.Value.Trim()).ShouldBe(["Before", "Glow", "After"]);
+        XElement additive = texts[1].Ancestors().Single(item => (string?)item.Attribute("style") == "mix-blend-mode:plus-lighter");
+        additive.Ancestors().ShouldAllBe(item => item.Attribute("clip-path") == null);
+        string?[][] clips = texts.Select(text => text.Ancestors().Select(item => (string?)item.Attribute("clip-path")).Where(clip => clip != null).ToArray()).ToArray();
+        clips[0].Length.ShouldBe(2);
+        clips[1].ShouldBe(clips[0]);
+        clips[2].ShouldBe(clips[0]);
+    }
+
+    // The bundled font is a single regular file, so Skia strokes and skews it for bold and italic. A font-weight or
+    // font-style would make a browser use a real bold or italic face instead.
+    [Theory]
+    [InlineData(18, 255, false, false, null, null)]
+    [InlineData(9, 255, true, false, "0.375", null)]
+    [InlineData(18, 255, true, false, "0.6875", null)]
+    [InlineData(48, 255, true, false, "1.5", null)]
+    [InlineData(18, 128, true, false, "0.6875", null)]
+    [InlineData(18, 255, false, true, null, "matrix(1 0 -0.21256 1 ")]
+    [InlineData(18, 255, true, true, "0.6875", "matrix(1 0 -0.21256 1 ")]
+    public void ExportSvg_TextWithSyntheticStyle_ShouldDrawTheRegularFaceStrokedAndSkewed(int fontSize, int alpha, bool isBold, bool isItalic,
+        string? strokeWidth, string? skew)
+    {
+        AddInstance("Label", "Text", ("Text", "string", "Hi"), ("FontSize", "int", fontSize), ("Alpha", "int", alpha),
+            ("IsBold", "bool", isBold), ("IsItalic", "bool", isItalic));
 
         XElement text = Export().Descendants(Svg + "text").ShouldHaveSingleItem();
 
-        text.AncestorsAndSelf().Any(item => (string?)item.Attribute("font-weight") == "bold").ShouldBe(isBold);
-        text.AncestorsAndSelf().Any(item => (string?)item.Attribute("font-style") == "italic").ShouldBe(isItalic);
+        text.AncestorsAndSelf().Attributes("font-weight").ShouldBeEmpty();
+        text.AncestorsAndSelf().Attributes("font-style").ShouldBeEmpty();
+        ((string?)text.Attribute("stroke-width")).ShouldBe(strokeWidth);
+        if (isBold)
+        {
+            text.Attribute("stroke")!.Value.ShouldBe(text.Attribute("fill")!.Value);
+            // Fading fill and stroke apart would show where they overlap.
+            text.Attribute("fill-opacity").ShouldBeNull();
+            (text.Attribute("opacity") != null).ShouldBe(alpha != 255);
+        }
+        if (skew != null)
+        {
+            text.Attribute("transform")!.Value.ShouldContain(skew);
+        }
+    }
+
+    [Fact]
+    public void ExportSvg_OutlinedSyntheticBold_ShouldWidenTheOutlineToo()
+    {
+        AddInstance("Label", "Text", ("Text", "string", "Hi"), ("FontSize", "int", 18), ("IsBold", "bool", true), ("OutlineThickness", "int", 2));
+
+        string?[] widths = Export().Descendants(Svg + "text").Select(text => (string?)text.Attribute("stroke-width")).ToArray();
+
+        widths.ShouldBe(["4.6875", "0.6875"]);
     }
 
     [Fact]

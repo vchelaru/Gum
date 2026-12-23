@@ -57,7 +57,8 @@ internal sealed class SvgRecorder : IDisposable
 
     private abstract record Record;
     private sealed record ImageRecord(SKMatrix Matrix, SKRect Bounds, List<Piece> Pieces, SvgTint Tint, byte Alpha, bool Nearest) : Record;
-    private sealed record GroupStart(SKRect Bounds, SvgTint Tint, byte Alpha, bool IsAdditive, bool IsBold, bool IsItalic, SvgShadow? Shadow) : Record;
+    private sealed record GroupStart(SKRect Bounds, SvgTint Tint, byte Alpha, bool IsAdditive, SvgShadow? Shadow) : Record;
+    private sealed record TextStyleStart(bool IsBold, float SkewX) : Record;
     private sealed record GroupEnd(int StartIndex) : Record;
 
     private readonly record struct Piece(int ImageIndex, SKRect Source, SKRect Destination, bool Repeats);
@@ -103,7 +104,7 @@ internal sealed class SvgRecorder : IDisposable
     /// be called under the same clip.
     /// </summary>
     public void BeginGroup(SvgTint tint, byte alpha, bool isAdditive) =>
-        BeginGroup(new GroupStart(Canvas.DeviceClipBounds, tint, alpha, isAdditive, IsBold: false, IsItalic: false, Shadow: null));
+        BeginGroup(new GroupStart(Canvas.DeviceClipBounds, tint, alpha, isAdditive, Shadow: null));
 
     /// <summary>Starts a group that casts <paramref name="shadow"/>, if any, and is then blended as one. Ends with <see cref="EndGroup"/>.</summary>
     /// <remarks>The shadow's offset turns with the canvas's current matrix.</remarks>
@@ -114,14 +115,16 @@ internal sealed class SvgRecorder : IDisposable
             SKPoint offset = Canvas.TotalMatrix.MapVector(unmapped.OffsetX, unmapped.OffsetY);
             shadow = unmapped with { OffsetX = offset.X, OffsetY = offset.Y };
         }
-        BeginGroup(new GroupStart(Canvas.DeviceClipBounds, SvgTint.None, Alpha: 255, isAdditive, IsBold: false, IsItalic: false, shadow));
+        BeginGroup(new GroupStart(Canvas.DeviceClipBounds, SvgTint.None, Alpha: 255, isAdditive, shadow));
     }
 
-    /// <summary>Starts a group whose text is bold or italic where the text does not say so itself. Ends with <see cref="EndGroup"/>.</summary>
-    public void BeginTextStyle(bool isBold, bool isItalic) =>
-        BeginGroup(new GroupStart(Canvas.DeviceClipBounds, SvgTint.None, Alpha: 255, IsAdditive: false, isBold, isItalic, Shadow: null));
+    /// <summary>
+    /// Starts text drawn with <see cref="SKFont.Embolden"/> and <see cref="SKFont.SkewX"/>, which Skia does not write.
+    /// Ends with <see cref="EndGroup"/>.
+    /// </summary>
+    public void BeginTextStyle(bool isBold, float skewX) => BeginGroup(new TextStyleStart(isBold, skewX));
 
-    private void BeginGroup(GroupStart start)
+    private void BeginGroup(Record start)
     {
         _openGroups.Push(_records.Count);
         AddRecord(start, Canvas.LocalClipBounds);
@@ -185,6 +188,7 @@ internal sealed class SvgRecorder : IDisposable
         XElement root = document.Root!;
         XElement definitions = new XElement(Svg + "defs");
         ReplaceMarkers(root, definitions);
+        MoveAdditiveGroupsOutOfClips(root);
         if (definitions.HasElements)
         {
             root.AddFirst("\n\t", definitions);
@@ -224,6 +228,7 @@ internal sealed class SvgRecorder : IDisposable
                     marker.ReplaceWith(CreateImage(image, definitions, filterIds, definedIds));
                     break;
                 case GroupStart:
+                case TextStyleStart:
                     groupStarts[index] = marker;
                     break;
                 case GroupEnd end:
@@ -233,9 +238,20 @@ internal sealed class SvgRecorder : IDisposable
                     {
                         node.Remove();
                     }
-                    XElement group = CreateGroup((GroupStart)_records[end.StartIndex], definitions, filterIds);
-                    group.Add(content);
-                    start.ReplaceWith(group);
+                    if (_records[end.StartIndex] is TextStyleStart style)
+                    {
+                        foreach (XElement text in content.OfType<XElement>().SelectMany(item => item.DescendantsAndSelf(Svg + "text")))
+                        {
+                            ApplyTextStyle(text, style);
+                        }
+                        start.ReplaceWith(content);
+                    }
+                    else
+                    {
+                        XElement group = CreateGroup((GroupStart)_records[end.StartIndex], definitions, filterIds);
+                        group.Add(content);
+                        start.ReplaceWith(group);
+                    }
                     marker.Remove();
                     break;
             }
@@ -262,19 +278,85 @@ internal sealed class SvgRecorder : IDisposable
         {
             group.SetAttributeValue("filter", DefineFilter(start.Bounds, CreateShadow(shadow), definitions, filterIds));
         }
-        if (start.IsBold)
-        {
-            group.SetAttributeValue("font-weight", "bold");
-        }
-        if (start.IsItalic)
-        {
-            group.SetAttributeValue("font-style", "italic");
-        }
         if (start.IsAdditive)
         {
             group.SetAttributeValue("style", AdditiveStyle);
         }
         return group;
+    }
+
+    // A font-weight or font-style would pick the browser's real bold or italic face, which looks different. This is what
+    // Skia draws: the regular face, stroked and skewed.
+    private static void ApplyTextStyle(XElement text, TextStyleStart style)
+    {
+        if (style.IsBold && TryReadFloat(text.Attribute("font-size"), out float fontSize))
+        {
+            float boldWidth = GetSyntheticBoldWidth(fontSize);
+            if (TryReadFloat(text.Attribute("stroke-width"), out float outlineWidth))
+            {
+                text.SetAttributeValue("stroke-width", Format(outlineWidth + boldWidth));
+            }
+            else
+            {
+                text.SetAttributeValue("stroke", text.Attribute("fill")?.Value ?? "black");
+                text.SetAttributeValue("stroke-width", Format(boldWidth));
+                if (text.Attribute("fill-opacity") is XAttribute fillOpacity)
+                {
+                    // The stroke overlaps the fill, so translucent text fades the two as one.
+                    text.SetAttributeValue("opacity", fillOpacity.Value);
+                    fillOpacity.Remove();
+                }
+            }
+        }
+        if (style.SkewX != 0 && TryReadFloat(text.Attribute("y"), out float baseline))
+        {
+            string skew = $"matrix(1 0 {Format(style.SkewX)} 1 {Format(-style.SkewX * baseline)} 0)";
+            text.SetAttributeValue("transform", $"{text.Attribute("transform")?.Value} {skew}".TrimStart());
+        }
+    }
+
+    // SkScalerContextRec::useStrokeForFakeBold: 1/24 of the size up to size 9, 1/32 from size 36, linear between.
+    private static float GetSyntheticBoldWidth(float fontSize)
+    {
+        float amount = System.Math.Clamp((fontSize - 9) / (36 - 9), 0, 1);
+        return fontSize * (1 / 24f + amount * (1 / 32f - 1 / 24f));
+    }
+
+    // The first number of a value or of Skia's comma-separated list of positions.
+    private static bool TryReadFloat(XAttribute? attribute, out float value)
+    {
+        value = 0;
+        return attribute != null
+            && float.TryParse(attribute.Value.Split(',')[0], NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+    }
+
+    // A group with a clip-path is blended on its own, so an additive group inside one would add to nothing. Each additive
+    // group moves out of the clip groups around it, taking a copy of their clips along inside it.
+    private static void MoveAdditiveGroupsOutOfClips(XElement root)
+    {
+        foreach (XElement additive in root.Descendants(Svg + "g").Where(group => (string?)group.Attribute("style") == AdditiveStyle).ToList())
+        {
+            if (additive.Parent?.Attribute("clip-path") == null)
+            {
+                continue;
+            }
+
+            additive.SetAttributeValue("style", null);
+            XElement moved = additive;
+            while (moved.Parent is { } clip && clip.Attribute("clip-path") is XAttribute clipPath)
+            {
+                XElement after = new XElement(clip.Name, clip.Attributes());
+                List<XNode> following = moved.NodesAfterSelf().ToList();
+                following.ForEach(node => node.Remove());
+                after.Add(following);
+                moved.Remove();
+                moved = new XElement(Svg + "g", new XAttribute(clipPath), moved);
+                clip.AddAfterSelf(moved, after);
+            }
+            XElement blended = new XElement(Svg + "g", new XAttribute("style", AdditiveStyle));
+            moved.ReplaceWith(blended);
+            blended.Add(moved);
+        }
     }
 
     private XElement CreateImage(ImageRecord record, XElement definitions, Dictionary<string, string> filterIds, HashSet<string> definedIds)
