@@ -45,6 +45,8 @@ public class ImportFromGumxFixedSourceScreenshotTests
             Dispatcher.UIThread.RunJobs();
             Thread.Sleep(10);
         }
+        // The source box is hidden here, but the path guard reads it too. The preview is already loaded.
+        viewModel.SourcePath = @"C:\Gum\Content\FormsThemes\Neon\GumProject.gumx";
 
         using ScreenshotWindow window = PrScreenshot.ShowDialog(viewModel, ThemeVariant.Dark);
         window.Save("add-forms-pick-what-to-import");

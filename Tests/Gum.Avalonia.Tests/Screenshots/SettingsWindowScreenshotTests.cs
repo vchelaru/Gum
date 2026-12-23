@@ -14,11 +14,7 @@ using Gum.Avalonia.Tests.Harness;
 using Gum.SettingsWindow;
 using Gum.DataTypes;
 using WpfDataUi.DataTypes;
-using Gum.Dialogs;
 using Gum.Managers;
-using Gum.Plugins;
-using Gum.Services;
-using Gum.Services.Dialogs;
 using Gum.ToolStates;
 using Moq;
 using Microsoft.Extensions.DependencyInjection;
@@ -52,7 +48,7 @@ public class SettingsWindowScreenshotTests
     {
         using ProjectTreeHarness tree = new ProjectTreeHarness();
         using MadeUpUserDataFolder userData = new MadeUpUserDataFolder();
-        SettingsDialogViewModel viewModel = SettingsWithMadeUpPluginFolder(TestAppBuilder.Services.GetRequiredService<IProjectState>());
+        SettingsDialogViewModel viewModel = SettingsWithMadeUpPluginFolder.Create();
         using ScreenshotWindow window = PrScreenshot.ShowDialog(viewModel, ThemeVariant.Dark);
 
         foreach ((string pageId, string name) in Pages)
@@ -61,23 +57,6 @@ public class SettingsWindowScreenshotTests
             PrScreenshot.SaveWindowAtZoomLevels(window.Window, $"settings-{name}");
         }
     });
-
-    // The real plugins, found in a made-up folder, because the Plugins page shows where they were looked for.
-    private static SettingsDialogViewModel SettingsWithMadeUpPluginFolder(IProjectState projectState)
-    {
-        IServiceProvider services = TestAppBuilder.Services;
-        IPluginManager realPlugins = services.GetRequiredService<IPluginManager>();
-        Mock<IPluginManager> plugins = new Mock<IPluginManager>();
-        plugins.Setup(x => x.GetAllPluginSummaries()).Returns(realPlugins.GetAllPluginSummaries());
-        plugins.Setup(x => x.GetPluginScanReport())
-            .Returns(realPlugins.GetPluginScanReport()! with { FolderPath = @"C:\Gum\Plugins", ExecutablePath = @"C:\Gum\Gum.exe" });
-        return new SettingsDialogViewModel(
-            services.GetRequiredService<ISettingsPageRegistry>(),
-            projectState,
-            services.GetRequiredService<GeneralSettingsViewModel>(),
-            services.GetRequiredService<ThemingDialogViewModel>(),
-            new PluginsDialogViewModel(Mock.Of<IDialogService>(), plugins.Object, Mock.Of<IClipboardService>()));
-    }
 
     [Fact]
     public void FirstPage_Light() => PrScreenshot.Run(() =>
@@ -282,7 +261,7 @@ public class SettingsWindowScreenshotTests
     {
         using MadeUpUserDataFolder userData = new MadeUpUserDataFolder();
         // Not the head's project state, which still holds the project an earlier test loaded.
-        SettingsDialogViewModel viewModel = SettingsWithMadeUpPluginFolder(new Mock<IProjectState>().Object);
+        SettingsDialogViewModel viewModel = SettingsWithMadeUpPluginFolder.Create(new Mock<IProjectState>().Object);
         using ScreenshotWindow window = PrScreenshot.ShowDialog(viewModel, ThemeVariant.Dark);
 
         window.Save("settings-no-project");

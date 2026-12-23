@@ -95,7 +95,7 @@ public class ZoomFixedSizesScreenshotTests
         }
 
         using MadeUpUserDataFolder userData = new MadeUpUserDataFolder();
-        SettingsDialogViewModel settings = TestAppBuilder.Services.GetRequiredService<SettingsDialogViewModel>();
+        SettingsDialogViewModel settings = SettingsWithMadeUpPluginFolder.Create();
         using (ScreenshotWindow window = PrScreenshot.ShowDialog(settings, ThemeVariant.Dark))
         {
             foreach ((string pageId, string name) in new[]

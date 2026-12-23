@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Gum.Avalonia.Tests.Harness;
 using Shouldly;
 
 namespace Gum.Avalonia.Tests;
@@ -13,7 +14,7 @@ public class GumSolutionTests
     [Fact]
     public void Slnx_ListsEveryProjectItsProjectsReference()
     {
-        string root = FindRepositoryRoot();
+        string root = RepositoryRoot.Find();
         string slnx = File.ReadAllText(Path.Combine(root, "Gum.slnx"));
         HashSet<string> listed = Regex.Matches(slnx, "Path=\"([^\"]+\\.\\w+proj)\"")
             .Select(match => Normalize(Path.Combine(root, match.Groups[1].Value)))
@@ -46,16 +47,4 @@ public class GumSolutionTests
 
     private static string Normalize(string path) =>
         Path.GetFullPath(path.Replace('\\', Path.DirectorySeparatorChar));
-
-    private static string FindRepositoryRoot()
-    {
-        for (DirectoryInfo? directory = new DirectoryInfo(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "Gum.slnx")))
-            {
-                return directory.FullName;
-            }
-        }
-        throw new InvalidOperationException("The test is not running inside the Gum repository.");
-    }
 }

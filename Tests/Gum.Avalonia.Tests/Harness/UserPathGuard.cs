@@ -4,7 +4,7 @@ using Avalonia.VisualTree;
 namespace Gum.Avalonia.Tests.Harness;
 
 /// <summary>
-/// Refuses a screenshot whose text shows the user's profile folder or user name as a path segment.
+/// Refuses a screenshot whose text shows the user's profile folder, user name as a path segment, or checkout.
 /// Screenshots are published in a pull request, and a real install or temp path names the person
 /// running the test. A test that trips it shows fixture data (a made-up folder) instead.
 /// </summary>
@@ -13,13 +13,15 @@ internal static class UserPathGuard
     public static void ThrowIfShown(Window window)
     {
         // The temp folder too: on Windows it can be the short 8.3 form (C:\Users\PATDOE~1\...),
-        // which matches neither the profile path nor the user name.
+        // which matches neither the profile path nor the user name. The checkout too: it names the user only
+        // on some machines, and a test must not pass on one and fail on another.
         string? leak = FindLeak(ShownTexts(window), Environment.UserName,
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Path.GetTempPath());
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Path.GetTempPath(),
+            AppContext.BaseDirectory, RepositoryRoot.Find());
         if (leak != null)
         {
             throw new InvalidOperationException(
-                $"The screenshot would show a path naming the current user: \"{leak}\". Give the view fixture data instead of a real path.");
+                $"The screenshot would show a real path of this machine: \"{leak}\". Give the view fixture data instead of a real path.");
         }
     }
 

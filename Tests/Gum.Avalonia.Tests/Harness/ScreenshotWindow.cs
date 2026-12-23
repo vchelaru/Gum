@@ -114,7 +114,7 @@ internal sealed class ScreenshotWindow : IDisposable
         return path;
     }
 
-    /// <summary>The window's frame for an image file; refuses one that shows a path naming the current user.</summary>
+    /// <summary>The window's frame for an image file; refuses one that shows a real path of this machine.</summary>
     internal static WriteableBitmap CaptureFrame(Window window)
     {
         UserPathGuard.ThrowIfShown(window);

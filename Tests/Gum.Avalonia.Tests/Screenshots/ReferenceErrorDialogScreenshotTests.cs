@@ -30,7 +30,9 @@ public class ReferenceErrorDialogScreenshotTests
     [Fact]
     public void BadLineTypedInTheTextbox() => PrScreenshot.Run(() =>
     {
-        using VariableGridHarness grid = new VariableGridHarness();
+        VariableGridHarness grid = new VariableGridHarness();
+        // The typed line is never applied; left in the box, closing the harness would apply it and open a dialog.
+        using DiscardingScope discarding = new DiscardingScope(grid);
         SelectLabel(grid);
         grid.TypeLines("VariableReferences", "Text = Typo");
 

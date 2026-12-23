@@ -30,10 +30,18 @@ public class UserPathGuardTests
             .ShouldBeNull();
     }
 
-    [AvaloniaFact]
-    public void SaveContactSheet_RefusesAWindowThatShowsAPathNamingTheUser()
+    public static TheoryData<string> RealFolders => new TheoryData<string>
     {
-        using ScreenshotWindow window = PrScreenshot.Show(new TextBlock { Text = Path.GetTempPath() }, 200, 50);
+        Path.GetTempPath(),
+        Path.Combine(AppContext.BaseDirectory, "Plugins"),
+        Path.Combine(RepositoryRoot.Find(), "Samples"),
+    };
+
+    [AvaloniaTheory]
+    [MemberData(nameof(RealFolders))]
+    public void SaveContactSheet_RefusesAWindowThatShowsARealFolder(string folder)
+    {
+        using ScreenshotWindow window = PrScreenshot.Show(new TextBlock { Text = folder }, 200, 50);
 
         Should.Throw<InvalidOperationException>(() => PrScreenshot.SaveContactSheet(window.Window, "user-path-guard"));
     }

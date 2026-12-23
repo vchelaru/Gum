@@ -291,7 +291,14 @@ internal sealed class DiscardingScope : IDisposable
 
     public void Dispose()
     {
-        _grid.Editor<StringListTextBoxDisplay>("VariableReferences").EditorTextBox.Text = string.Empty;
-        _grid.Dispose();
+        try
+        {
+            _grid.Editor<StringListTextBoxDisplay>("VariableReferences").EditorTextBox.Text = string.Empty;
+        }
+        finally
+        {
+            // A test that failed before the row showed has no editor; the harness must still go.
+            _grid.Dispose();
+        }
     }
 }
