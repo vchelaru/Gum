@@ -902,6 +902,95 @@ public class GumxImportServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ImportAsync_ReadOnlyAnimationFile_IsNeitherReplacedNorRemoved_AndIsReported()
+    {
+        StandardElementSave text = WriteSourceStandard("Text");
+        StandardElementSave sprite = WriteSourceStandard("Sprite");
+        WriteAnimationSidecar(_sourceDir, "Standards", "Text", isJsonFormat: false, new AnimationSave { Name = "FromSource" });
+        GumProjectSave source = SourceProject();
+        source.StandardElements.Add(text);
+        source.StandardElements.Add(sprite);
+        string[] files = new[] { "Text", "Sprite" }
+            .Select(name => Path.Combine(_projectDir, "Standards", name + "Animations.ganx")).ToArray();
+        foreach (string name in new[] { "Text", "Sprite" })
+        {
+            WriteAnimationSidecar(_projectDir, "Standards", name, isJsonFormat: false, new AnimationSave { Name = "Mine" });
+        }
+        foreach (string file in files)
+        {
+            File.SetAttributes(file, FileAttributes.ReadOnly);
+        }
+
+        ImportResult result;
+        try
+        {
+            result = await _sut.ImportAsync(new ImportSelections { Standards = { text, sprite } }, source, _sourceDir, destinationSubfolder: "");
+        }
+        finally
+        {
+            foreach (string file in files)
+            {
+                File.SetAttributes(file, FileAttributes.Normal);
+            }
+        }
+
+        result.DescribeSkipped().ShouldBe(new[]
+        {
+            "Standards/Text animations: \"TextAnimations.ganx\" is read-only, so it was left as it is",
+            "Standards/Sprite animations: \"SpriteAnimations.ganx\" is read-only, so it was left as it is",
+        });
+        foreach (string file in files)
+        {
+            ElementAnimationsSave.Load(file).Animations.Single().Name.ShouldBe("Mine");
+        }
+    }
+
+    // An earlier import wrote the element but not its animations (#9529). A file listed under another name is not the
+    // element's own sidecar, so nothing is written beside it.
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("Components/MyButtonAnimations.ganx", true)]
+    [InlineData("Anim/Custom.ganx", false)]
+    public async Task ImportAsync_UnchangedComponentWithoutItsAnimationFile_GetsIt(string? listedFile, bool isWritten)
+    {
+        ComponentSave component = ComponentWithWidth("MyButton", 100);
+        GumProjectSave source = SourceProject();
+        source.Components.Add(component);
+        WriteSourceAnimationSidecar("MyButton", isJsonFormat: false, animationName: "Blink");
+        if (listedFile != null)
+        {
+            source.Version = _gumProject.Version = (int)GumProjectSave.GumxVersions.ExplicitAnimationFileReferences;
+            component.AnimationFiles.Add(listedFile);
+            Directory.CreateDirectory(Path.Combine(_sourceDir, "Anim"));
+            File.Copy(Path.Combine(_sourceDir, "Components", "MyButtonAnimations.ganx"), Path.Combine(_sourceDir, "Anim", "Custom.ganx"));
+        }
+        Directory.CreateDirectory(Path.Combine(_projectDir, "Components"));
+        component.Save(Path.Combine(_projectDir, "Components", "MyButton.gucx"), useCompactFormat: true);
+        _gumProject.Components.Add(new ComponentSave { Name = "MyButton" });
+
+        ImportResult result = await _sut.ImportAsync(SelectionsForComponent(component), source, _sourceDir, destinationSubfolder: "");
+
+        result.ConflictingElements.ShouldBeEmpty();
+        _importLogic.RegisteredComponents.ShouldBeEmpty();
+        File.Exists(Path.Combine(_projectDir, "Components", "MyButtonAnimations.ganx")).ShouldBe(isWritten);
+    }
+
+    [Fact]
+    public async Task ImportAsync_UnchangedComponentWhoseFileNeitherProjectHas_SaysSo()
+    {
+        ComponentSave component = ComponentWithAsset("MyButton", "gone.png");
+        GumProjectSave source = SourceProject();
+        source.Components.Add(component);
+        Directory.CreateDirectory(Path.Combine(_projectDir, "Components"));
+        component.Save(Path.Combine(_projectDir, "Components", "MyButton.gucx"), useCompactFormat: true);
+        _gumProject.Components.Add(new ComponentSave { Name = "MyButton" });
+
+        ImportResult result = await _sut.ImportAsync(SelectionsForComponent(component), source, _sourceDir, destinationSubfolder: "");
+
+        result.DescribeSkipped().ShouldBe(new[] { "gone.png: file not found" });
+    }
+
+    [Fact]
     public async Task ImportAsync_LeavesTheDestinationsStandardAnimationsAlone_WhenToldNotToReplaceThem()
     {
         // Add Forms replaces the project's Standards but has never touched their animations.
@@ -1846,6 +1935,7 @@ public class GumxImportServiceTests : IDisposable
             return SaveSucceeds;
         }
         public bool ThrowOnLoadProject { get; set; }
+        public Task ReloadSavedProjectAsync() => Task.CompletedTask;
         public Task LoadProjectAsync(string fileName) =>
             ThrowOnLoadProject ? Task.FromException(new IOException("disk error")) : Task.CompletedTask;
         public void DeleteDirectory(FilePath filePath) { }

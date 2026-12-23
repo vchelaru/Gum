@@ -277,17 +277,14 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
         {
             var variable = state.Variables[i];
             if (!variable.SetsValue || string.IsNullOrEmpty(variable.SourceObject)) continue;
-            if (!variable.IsState(element, out _, out StateSaveCategory? category)) continue;
-            if (category == null) continue; // only categorized states own references
 
             InstanceSave? instance = element.GetInstance(variable.SourceObject);
             if (instance == null) continue;
             ElementSave? instanceType = ObjectFinder.Self.GetElementSave(instance);
             if (instanceType == null) continue;
 
-            string? stateName = variable.Value as string;
-            if (string.IsNullOrEmpty(stateName)) continue;
-            StateSave? matchedState = instanceType.GetStateSaveRecursively(stateName);
+            // Only categorized states own references.
+            StateSave? matchedState = instanceType.GetStateSelectedBy(variable.GetRootName(), variable.Value as string);
             if (matchedState == null) continue;
 
             // If the source state already has a local VariableReferences row for this instance,

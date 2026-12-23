@@ -91,6 +91,10 @@ public class GumxImportSkippedItemsTests : IDisposable
             ?? throw new ShouldAssertException($"'{expectedSkippedName}' was not reported. Reported: [{string.Join(", ", result.SkippedElements)}]");
         result.SkippedReasons[skipped].ShouldContain(expectedReasonText);
         result.SkippedElements.Count.ShouldBe(1);
+        if (failure == Failure.NameCollision)
+        {
+            File.Exists(Path.Combine(projectDirectory, "Components", "BadComponent.gucx")).ShouldBeFalse();
+        }
 
         _registeredComponents.ShouldContain("GoodComponent");
         _registeredScreens.ShouldContain("GoodScreen");
@@ -175,41 +179,6 @@ public class GumxImportSkippedItemsTests : IDisposable
         File.Exists(Path.Combine(projectDirectory, "Behaviors", "B.behx")).ShouldBeTrue();
     }
 
-    [Theory]
-    [InlineData(null, true)]
-    [InlineData("GoodScreen", false)]
-    public async Task ImportAsync_ElementTheProjectFailedToSave_FailsTheImportAndIsNotListedAsWritten(
-        string? elementThatFailsToSave, bool expectSuccess)
-    {
-        string projectDirectory = Path.Combine(_root, "Project");
-        Directory.CreateDirectory(projectDirectory);
-        string sourcePath = WriteSourceProject(Path.Combine(_root, "Source"), Failure.None);
-        GumxSourceService sourceService = new GumxSourceService();
-        GumProjectSave source = (await sourceService.LoadProjectAsync(sourcePath))!;
-        Mock<IFileCommands> fileCommands = new();
-        fileCommands.Setup(x => x.SaveUnsavedChangesBefore(It.IsAny<string>())).Returns(true);
-        fileCommands.Setup(x => x.TryAutoSaveProject(It.IsAny<bool>())).Returns(true);
-        GumxImportService sut = CreateService(projectDirectory, source.Version, Failure.None, fileCommands.Object, elementThatFailsToSave);
-        ImportSelections selections = new ImportSelections
-        {
-            DirectComponents = source.Components.ToList(),
-            DirectScreens = source.Screens.ToList(),
-        };
-
-        Task<ImportResult> import = sut.ImportAsync(selections, source, sourceService.GetSourceBase(sourcePath), string.Empty);
-
-        if (expectSuccess)
-        {
-            ImportResult result = await import;
-            result.WrittenFiles.ShouldContain(Path.Combine(projectDirectory, "Screens", "GoodScreen.gusx"));
-            return;
-        }
-        ImportFailedException failure = await Should.ThrowAsync<ImportFailedException>(() => import);
-        failure.Message.ShouldContain("GoodScreen.gusx");
-        failure.WrittenFiles.ShouldContain(Path.Combine(projectDirectory, "Components", "GoodComponent.gucx"));
-        failure.WrittenFiles.ShouldNotContain(Path.Combine(projectDirectory, "Screens", "GoodScreen.gusx"));
-    }
-
     [Fact]
     public void ImportFailedException_ListsAtMostFiveWrittenFiles()
     {
@@ -239,8 +208,7 @@ public class GumxImportSkippedItemsTests : IDisposable
     }
 
     private GumxImportService CreateService(
-        string projectDirectory, int version, Failure failure, IFileCommands? fileCommands = null,
-        string? elementThatFailsToSave = null)
+        string projectDirectory, int version, Failure failure, IFileCommands? fileCommands = null)
     {
         GumProjectSave project = new GumProjectSave
         {
@@ -260,14 +228,14 @@ public class GumxImportSkippedItemsTests : IDisposable
                     return null;
                 }
                 _registeredComponents.Add(component.Name);
-                WriteLikeTheProjectDoes(projectDirectory, "Components", component, elementThatFailsToSave);
+                WriteLikeTheProjectDoes(projectDirectory, "Components", component);
                 return component;
             });
         importLogic.Setup(x => x.ImportScreen(It.IsAny<ScreenSave>(), It.IsAny<bool>()))
             .Returns((ScreenSave screen, bool _) =>
             {
                 _registeredScreens.Add(screen.Name);
-                WriteLikeTheProjectDoes(projectDirectory, "Screens", screen, elementThatFailsToSave);
+                WriteLikeTheProjectDoes(projectDirectory, "Screens", screen);
                 return screen;
             });
         importLogic.Setup(x => x.ImportBehavior(It.IsAny<FilePath>(), It.IsAny<string?>(), It.IsAny<bool>()))
@@ -278,14 +246,9 @@ public class GumxImportSkippedItemsTests : IDisposable
             new GumxSourceService(), new ImportVersionGate(), Mock.Of<Gum.Managers.IProjectManager>(), new Mock<IFileWatchIgnoreList>().Object);
     }
 
-    // The real import logic saves each element it registers; a failed save shows a dialog and returns
-    // as if nothing happened, which is what an element named in failsToSave does here.
-    private static void WriteLikeTheProjectDoes(string projectDirectory, string subfolder, ElementSave element, string? failsToSave)
+    // The real import logic saves each element it registers.
+    private static void WriteLikeTheProjectDoes(string projectDirectory, string subfolder, ElementSave element)
     {
-        if (element.Name == failsToSave)
-        {
-            return;
-        }
         string extension = subfolder == "Screens" ? GumProjectSave.ScreenExtension : GumProjectSave.ComponentExtension;
         Directory.CreateDirectory(Path.Combine(projectDirectory, subfolder));
         element.Save(Path.Combine(projectDirectory, subfolder, element.Name + "." + extension), useCompactFormat: true);

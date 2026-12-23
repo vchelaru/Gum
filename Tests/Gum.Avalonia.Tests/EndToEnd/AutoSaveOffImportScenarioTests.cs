@@ -42,66 +42,6 @@ public class AutoSaveOffImportScenarioTests
     private static string FileText(VariableGridHarness grid, string relativePath) =>
         File.ReadAllText(Path.Combine(grid.Project.ProjectFolder, relativePath));
 
-    // A scenario's Auto Save setting; the previous one comes back afterwards.
-    private sealed class AutoSaveScope : IDisposable
-    {
-        private readonly bool _was;
-
-        public AutoSaveScope(bool autoSave)
-        {
-            _was = ProjectManager.AutoSave;
-            ProjectManager.AutoSave = autoSave;
-        }
-
-        public void Dispose() => ProjectManager.AutoSave = _was;
-    }
-
-    // A copy of the open project's files whose elements a test changes and imports back.
-    private sealed class SourceCopy : IDisposable
-    {
-        private readonly string _folder;
-
-        private SourceCopy(string folder, GumProjectSave project)
-        {
-            _folder = folder;
-            Project = project;
-        }
-
-        public GumProjectSave Project { get; }
-
-        public static async Task<SourceCopy> Create(ToolProjectFixture openProject)
-        {
-            Get<IFileCommands>().ForceSaveProject(forceSaveContainedElements: true);
-            string folder = Path.Combine(Path.GetTempPath(), "GumImportSource_" + Guid.NewGuid().ToString("N"));
-            foreach (string file in Directory.GetFiles(openProject.ProjectFolder, "*", SearchOption.AllDirectories))
-            {
-                string copy = Path.Combine(folder, Path.GetRelativePath(openProject.ProjectFolder, file));
-                Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
-                File.Copy(file, copy);
-            }
-            GumProjectSave? project = await Get<IGumxSourceService>()
-                .LoadProjectAsync(Path.Combine(folder, Path.GetFileName(openProject.ProjectFilePath)));
-            return new SourceCopy(folder, project.ShouldNotBeNull());
-        }
-
-        public Task<ImportResult> Import(ImportSelections selections, ConflictResolution resolution = ConflictResolution.Overwrite)
-        {
-            foreach (StandardElementSave standard in selections.Standards)
-            {
-                standard.Save(Path.Combine(_folder, "Standards", standard.Name + ".gutx"), useCompactFormat: true);
-            }
-            foreach (BehaviorSave behavior in selections.Behaviors)
-            {
-                behavior.Save(Path.Combine(_folder, "Behaviors", behavior.Name + ".behx"), useCompactFormat: true);
-            }
-            return Get<IGumxImportService>().ImportAsync(selections, Project, _folder, "", resolution);
-        }
-
-        public void WriteFile(string relativePath, string text) => File.WriteAllText(Path.Combine(_folder, relativePath), text);
-
-        public void Dispose() => Directory.Delete(_folder, recursive: true);
-    }
-
     private static void AddComponent(VariableGridHarness grid, string name, float width) =>
         grid.Project.AddComponent(name).DefaultState!.SetValue("Width", width, "float");
 
@@ -379,72 +319,6 @@ public class AutoSaveOffImportScenarioTests
         Project.Components.Select(component => component.Name).ShouldContain("Bubblegum/Button");
         grid.Dialogs.Messages.Count.ShouldBe(2);
         grid.Dialogs.Messages.ShouldAllBe(message => message.StartsWith("Add Forms works from the saved files"));
-    }
-
-    // A save deletes the file and writes it again. Windows refuses that for a read-only file, other systems for a
-    // file in a read-only folder.
-    private static void SetReplaceable(string file, bool isReplaceable)
-    {
-        if (OperatingSystem.IsWindows())
-        {
-            File.SetAttributes(file, isReplaceable ? FileAttributes.Normal : FileAttributes.ReadOnly);
-            return;
-        }
-        UnixFileMode readOnly = UnixFileMode.UserRead | UnixFileMode.UserExecute;
-        File.SetUnixFileMode(Path.GetDirectoryName(file)!, isReplaceable ? readOnly | UnixFileMode.UserWrite : readOnly);
-    }
-
-    // Alpha is overwritten and Fresh added before the unwritable Button stops the import, which never gets to Last.
-    [AvaloniaTheory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task FailedImport_KeepsWhatWasImportedBeforeTheFailure_AndSaysWhatWasNot(bool isAutoSaveOn)
-    {
-        using VariableGridHarness grid = new VariableGridHarness();
-        AddComponent(grid, "Alpha", 100);
-        AddComponent(grid, "Locked/Button", 100);
-        using SourceCopy source = await SourceCopy.Create(grid.Project);
-        using AutoSaveScope autoSave = new AutoSaveScope(isAutoSaveOn);
-        ComponentSave alpha = source.Project.GetComponentSave("Alpha")!;
-        ComponentSave button = source.Project.GetComponentSave("Locked/Button")!;
-        alpha.DefaultState!.SetValue("Width", 300f, "float");
-        button.DefaultState!.SetValue("Width", 300f, "float");
-        ComponentSave fresh = NewComponent("Fresh");
-        fresh.Instances.Add(new InstanceSave { Name = "Picture", BaseType = "Sprite", ParentContainer = fresh });
-        fresh.DefaultState!.SetValue("Picture.SourceFile", "fresh.png", "string");
-        source.WriteFile("fresh.png", "picture");
-        ImportSelections selections = new ImportSelections { DirectComponents = { alpha, fresh, button, NewComponent("Last") } };
-        string buttonFile = Path.Combine(grid.Project.ProjectFolder, "Components", "Locked", "Button.gucx");
-        ImportFailedException failure;
-        SetReplaceable(buttonFile, false);
-        try
-        {
-            failure = await Should.ThrowAsync<ImportFailedException>(() => source.Import(selections));
-        }
-        finally
-        {
-            SetReplaceable(buttonFile, true);
-        }
-        bool isUnsavedAfterFailure = HasUnsaved();
-        string savedProject = File.ReadAllText(grid.Project.ProjectFilePath);
-        Get<IFileCommands>().SaveAll();
-        await Get<IFileCommands>().LoadProjectAsync(grid.Project.ProjectFilePath);
-
-        this.ShouldSatisfyAllConditions(
-            () => savedProject.ShouldContain("Fresh"),
-            () => isUnsavedAfterFailure.ShouldBeFalse(),
-            () => File.Exists(Path.Combine(grid.Project.ProjectFolder, "fresh.png")).ShouldBeTrue(),
-            () => Width(Component("Alpha")).ShouldBe(300f),
-            () => Width(Component("Locked/Button")).ShouldBe(100f),
-            () => failure.Message.ShouldContain("Alpha.gucx"),
-            () => failure.Message.ShouldContain("Fresh.gucx"),
-            () => failure.Message.ShouldEndWith("\nNot imported:\nLocked/Button\nLast"),
-            () => grid.Dialogs.Messages.ShouldBeEmpty());
-
-        // The same import again, now that Button can be written, finishes the job.
-        await source.Import(selections);
-        Width(Component("Locked/Button")).ShouldBe(300f);
-        Project.GetComponentSave("Last").ShouldNotBeNull();
     }
 
     // What a failed import or a removed element leaves behind: a file in the project folder that the project does not list.

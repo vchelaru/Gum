@@ -124,6 +124,43 @@ public class SkippedComponentMissingInstancesTests : BaseTestClass
         kept.DefaultState!.GetValue("Accent.Red").ShouldBe(9);
     }
 
+    // The second import finds Button already there and unchanged (#9529).
+    [Fact]
+    public async Task SkippedComponent_ThatIsReadOnly_IsReported_AndTheNextImportAddsWhatItLacks()
+    {
+        ComponentSave palette = Component("Palette", Instance("Accent", "ColoredRectangle"));
+        ComponentSave button = Component("Button");
+        References(button.DefaultState!, owner: null, "Color = Components/Palette.Accent.Color");
+        ComponentSave inMemory = Component("Palette");
+        Directory.CreateDirectory(Path.GetDirectoryName(DestinationPath("Palette"))!);
+        inMemory.Save(DestinationPath("Palette"), useCompactFormat: true);
+        GumProjectSave source = new GumProjectSave();
+        source.Components.AddRange(new[] { palette, button });
+        GumProjectSave destination = new GumProjectSave { FullFileName = Path.Combine(_projectDir, "Test.gumx"), Version = source.Version };
+        destination.Components.Add(inMemory);
+        GumxImportService service = CreateService(destination, onRegister: destination.Components.Add);
+        Task<ImportResult> ImportBoth() => service.ImportAsync(new ImportSelections { DirectComponents = { palette, button } },
+            source, _projectDir, destinationSubfolder: "", conflictResolution: ConflictResolution.Skip);
+
+        File.SetAttributes(DestinationPath("Palette"), FileAttributes.ReadOnly);
+        ImportResult first;
+        try
+        {
+            first = await ImportBoth();
+        }
+        finally
+        {
+            File.SetAttributes(DestinationPath("Palette"), FileAttributes.Normal);
+        }
+
+        first.DescribeSkipped().ShouldBe(new[] { "Palette: \"Palette.gucx\" is read-only, so it was left as it is" });
+        inMemory.Instances.ShouldBeEmpty();
+        _registered.ShouldHaveSingleItem().Name.ShouldBe("Button");
+
+        (await ImportBoth()).SkippedElements.ShouldBeEmpty();
+        Load(DestinationPath("Palette")).Instances.ShouldHaveSingleItem().Name.ShouldBe("Accent");
+    }
+
     [Fact]
     public async Task SkippedComponent_KeepsAnExistingParentAsItIs_WhenAnAddedInstanceIsAttachedToIt()
     {

@@ -23,10 +23,21 @@ namespace Gum.Wireframe
             set;
         }
 
+        // Set through StateSave; null when only a name was given.
+        private DataTypes.Variables.StateSave? _stateSave;
+        private string? _stateName;
+
+        /// <summary>
+        /// The name of the state. Two categories can share a state name, so set <see cref="StateSave"/> when the state is known.
+        /// </summary>
         public string? StateName
         {
-            get;
-            set;
+            get => _stateName;
+            set
+            {
+                _stateName = value;
+                _stateSave = null;
+            }
         }
 
         public Dictionary<string, string> CategorizedStates
@@ -70,10 +81,18 @@ namespace Gum.Wireframe
             }
         }
 
+        /// <summary>
+        /// The state that was set if the element has it, otherwise the element's first state named
+        /// <see cref="StateName"/>, otherwise its default state.
+        /// </summary>
         public DataTypes.Variables.StateSave StateSave
         {
             get
             {
+                if (_stateSave != null && Element.AllStates.Contains(_stateSave))
+                {
+                    return _stateSave;
+                }
                 var toReturn = Element.AllStates.FirstOrDefault(item => item.Name == StateName);
                 if (toReturn == null)
                 {
@@ -81,6 +100,11 @@ namespace Gum.Wireframe
                     toReturn = Element.DefaultState!;
                 }
                 return toReturn;
+            }
+            set
+            {
+                StateName = value.Name;
+                _stateSave = value;
             }
         }
 
