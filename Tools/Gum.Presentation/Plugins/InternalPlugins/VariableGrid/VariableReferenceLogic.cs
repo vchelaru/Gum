@@ -290,15 +290,15 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         // wireframe reflects FormsProperty values), the other states, the elements that read this one, and
         // references inside the edited instances' types.
         EditReaction reaction;
-        IReadOnlyCollection<ElementSave> changedInheriting;
+        IReadOnlyCollection<ElementSave> changedDependents;
         using (ToolLog.Begin("ReactToEdit", count: parentElement.Instances.Count))
         using (_wireframeObjectManager.LayoutWithoutSnapping())
         {
             reaction = _cascade.ReactToEdit(parentElement, stateSave, valuesBefore, edits,
                 _wireframeObjectManager.GetRepresentation, isFullCommit);
-            changedInheriting = SiblingDependentReferences.ApplyEditToInheritingElements(parentElement, stateSave, edits,
+            changedDependents = SiblingDependentReferences.ApplyEditToDependentElements(parentElement, stateSave, edits,
                 reaction.ChangedNames, _cascade, _wireframeObjectManager.GetRepresentation,
-                () => _undoManager?.Value.IncludeInheritingElements(parentElement));
+                dependents => _undoManager?.Value.IncludeDependentElements(dependents));
         }
         ScanCount += reaction.BehaviorLinesScanned + reaction.Cascade.ElementsScanned;
         bool didSetDeepReference = reaction.DidSetDeepReference;
@@ -313,7 +313,7 @@ public class VariableReferenceLogic : IVariableReferenceLogic
 
         if (trySave)
         {
-            foreach (ElementSave elementToSave in reaction.Cascade.ChangedElements.Union(changedInheriting))
+            foreach (ElementSave elementToSave in reaction.Cascade.ChangedElements.Union(changedDependents))
             {
                 _fileCommands.TryAutoSaveElement(elementToSave);
             }
@@ -377,7 +377,8 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         if (SiblingDependentReferences.AnyWithInheritingElements(element, beforeEdit))
         {
             ReapplyAgainstRefreshedWireframe(element, () => SiblingDependentReferences.ApplyWithInheritingElements(
-                element, beforeEdit, _cascade, _wireframeObjectManager.GetRepresentation));
+                element, beforeEdit, _cascade, _wireframeObjectManager.GetRepresentation,
+                users => _undoManager?.Value.IncludeDependentElements(users)));
         }
     }
 

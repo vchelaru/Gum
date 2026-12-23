@@ -98,6 +98,9 @@ Rules that keep scenarios honest:
   font generation continuation reporting progress to the status bar, read it from a pool thread in
   that window and built a dispatcher bound to the wrong platform. The next window then rendered
   and hit-tested nothing.
+- Hovering opens no tooltip in the test app (`TestAppBuilder`): headless draws it inside the window, where it
+  can take the click meant for the control under it. A test that needs one open calls `ToolTip.SetIsOpen`, or
+  `ToolTip.SetServiceEnabled(window, true)` to have hovering open it.
 - Hit testing reads what the compositor last rendered, and the compositor sends one frame at a
   time. The shared application renders nothing between tests, so the last test's final frame can
   still be waiting when a new window opens, holding back the window's first frame. A window of your

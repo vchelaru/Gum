@@ -8,7 +8,7 @@
   </FormsProperty>
   <FormsProperty Type="int" Name="SelectedIndex">
     <Value xsi:type="xsd:int">0</Value>
-    <Description>The index of the selected tab. Tab N shows page N; an index with no tab selects none.</Description>
+    <Description>The index of the selected tab. Tab N shows page N; -1 selects none, and an index with no tab is ignored.</Description>
   </FormsProperty>
   <RequiredInstances>
     <InstanceSave Name="InnerPanelInstance" BaseType="">
