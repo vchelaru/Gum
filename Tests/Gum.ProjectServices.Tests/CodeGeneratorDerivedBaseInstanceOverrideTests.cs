@@ -103,14 +103,14 @@ public class CodeGeneratorDerivedBaseInstanceOverrideTests : BaseTestClass
         string code = Generate("Middle", OutputLibrary.MonoGame, ObjectInstantiationType.FullyInCode, (grand, middle, _) =>
         {
             Gum.Expressions.GumExpressionService.Initialize();
-            grand.DefaultState.VariableLists.Add(new VariableListSave<string>
+            grand.DefaultState!.VariableLists.Add(new VariableListSave<string>
             {
                 Name = "Holder.VariableReferences",
                 Type = "string",
                 Value = new List<string> { "Height = @Width" }
             });
             ObjectFinder.Self.GumProjectSave = Project;
-            new Gum.ProjectServices.Editing.VariableReferenceCascade().ApplyRows(middle, middle.DefaultState, liveRoot: null);
+            new Gum.ProjectServices.Editing.VariableReferenceCascade().ApplyRows(middle, middle.DefaultState!, liveRoot: null);
             GumRuntime.ElementSaveExtensions.CustomEvaluateExpression = null;
         });
 
