@@ -195,11 +195,11 @@ public partial class Renderer
                 hash = Mix(Mix(hash, text.DropshadowOffsetX), text.DropshadowOffsetY);
                 hash = MixInlineVariables(hash, text.InlineVariables);
 #if !FRB
-                // Changes once, when the zoom has settled, so a text that no draw reaches cannot ask for more than one.
+                // Changes once for each wait, when the zoom has settled, so a text that no draw reaches cannot ask for more than one.
                 if (text.ZoomSettlesAt != null && Gum.GueDeriving.TextRuntime.OversamplingClock() >= text.ZoomSettlesAt
                     && !IsInsideManualBake(renderable))
                 {
-                    hash = Mix(hash, true);
+                    hash = Mix(hash, text.ZoomSettlesAt.Value.Ticks.GetHashCode());
                 }
 #endif
                 hash = Mix(hash, text.RenderBoundary);

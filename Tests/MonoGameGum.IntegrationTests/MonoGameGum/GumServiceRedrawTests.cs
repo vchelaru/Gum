@@ -765,13 +765,30 @@ public class GumServiceRedrawTests : BaseTestClass
         draws.ShouldBeLessThanOrEqualTo(3);
     }
 
+    // The second step is drawn after the first one's wait is over, and so is the frame after it.
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeTrue_UntilTheLastZoomStepHasItsFont_OnSlowFrames()
+    {
+        (float compensation, int draws) = ZoomAndDrawOnDemand((game, text) =>
+        {
+            game.A.Root.Children.Add(text);
+            return () => game.A.SystemManagers.Renderer.Camera.Zoom = 4;
+        }, frameMilliseconds: 300);
+
+        compensation.ShouldBe(0.25f);
+        draws.ShouldBeLessThanOrEqualTo(4);
+    }
+
     // The game redraws a Manual container, so a text baked in one never asks for a draw.
     [Theory]
-    [InlineData("plain")]
-    [InlineData("refreshed while waiting")]
-    [InlineData("nested")]
-    [InlineData("sprite source")]
-    public void IsRedrawNeeded_ShouldBeFalse_AfterAZoomedTextIsBakedInAManualContainer(string variant)
+    [InlineData("plain", 100)]
+    [InlineData("refreshed while waiting", 100)]
+    [InlineData("nested", 100)]
+    [InlineData("sprite source", 100)]
+    [InlineData("plain", 300)]
+    [InlineData("nested", 300)]
+    [InlineData("sprite source", 300)]
+    public void IsRedrawNeeded_ShouldBeFalse_AfterAZoomedTextIsBakedInAManualContainer(string variant, int frameMilliseconds)
     {
         (float compensation, int draws) = ZoomAndDrawOnDemand((game, text) =>
         {
@@ -788,7 +805,7 @@ public class GumServiceRedrawTests : BaseTestClass
                 game.A.Root.Children.Add(new SpriteRuntime { RenderTargetTextureSource = container });
             }
             return variant == "refreshed while waiting" ? container.RefreshRenderTarget : null;
-        });
+        }, frameMilliseconds);
 
         compensation.ShouldBe(1f);
         draws.ShouldBe(variant == "refreshed while waiting" ? 2 : 1);
@@ -811,10 +828,10 @@ public class GumServiceRedrawTests : BaseTestClass
     }
 
     /// <summary>
-    /// Zooms to 200% and runs two seconds of a game that draws only when IsRedrawNeeded says so, which has to end idle.
-    /// The function <paramref name="add"/> returns, if any, runs 100 ms after the zoom.
+    /// Zooms to 200% and runs 20 frames of a game that draws only when IsRedrawNeeded says so, which has to end idle.
+    /// The function <paramref name="add"/> returns, if any, runs one frame after the zoom.
     /// </summary>
-    private static (float Compensation, int Draws) ZoomAndDrawOnDemand(Func<RedrawGame, TextRuntime, Action?> add)
+    private static (float Compensation, int Draws) ZoomAndDrawOnDemand(Func<RedrawGame, TextRuntime, Action?> add, int frameMilliseconds = 100)
     {
         Func<DateTime> savedClock = TextRuntime.OversamplingClock;
         IInMemoryFontCreator? savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
@@ -845,7 +862,7 @@ public class GumServiceRedrawTests : BaseTestClass
                     game.A.Draw();
                     draws++;
                 }
-                now = now.AddMilliseconds(100);
+                now = now.AddMilliseconds(frameMilliseconds);
             }
 
             game.A.IsRedrawNeeded.ShouldBeFalse();
