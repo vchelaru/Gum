@@ -181,7 +181,7 @@ Takes the behavior off a Component. Like unchecking it in the **Behaviors** tab,
 
 Removes the instance and every variable that sets or names it. Its children move to the instance's own parent, like the tool's default **Delete only parent(s)**. An instance defined in a base element cannot be removed.
 
-The copy in each component that derives from `element` is removed too, with the values that component set on it. Instances the component added to it move the same way.
+The copy in each component that derives from `element` is removed too.
 
 ### removeState and removeCategory
 
@@ -272,7 +272,7 @@ Replaces the variable references of `Total`, or of `SegmentBar` itself when `ins
 { "op": "setBaseType", "element": "Hud", "instance": "Score", "baseType": "Sprite" }
 ```
 
-Changes the base type of `element`, or the type of its instance `instance`, like picking another **Base Type** in the **Variables** tab. Gum removes the variables, variable lists and variable reference lines the new type does not define, in every state, and the values other elements set for an exposed variable that goes. Variables on elements that inherit from `element` stay as hidden leftovers, as in the tool. A Component that changes base type swaps its inherited instances for the new base's. The values it and the components that derive from it set on an instance they lose are removed, and their own instances in it move to its parent. An instance whose type changes changes the same way in every component that inherits it.
+Changes the base type of `element`, or the type of its instance `instance`, like picking another **Base Type** in the **Variables** tab. Gum removes the variables, variable lists and variable reference lines the new type does not define, in every state, and the values other elements set for an exposed variable that goes. Variables on elements that inherit from `element` stay as hidden leftovers, as in the tool. A Component that changes base type swaps its inherited instances for the new base's. An instance whose type changes changes the same way in every component that inherits it.
 
 The op fails, naming what to change, when `baseType` is not a Screen, Component or standard element in the project, would create a circular reference, or is empty for a Component or an instance. A Screen can derive only from another Screen, and `""` clears its base. A Component cannot derive from a Screen, and an instance cannot be a Screen. An instance that `element` inherits from its base cannot change type here; change it in the base. A standard element has no base type. The op does not apply a project's engine profile restrictions, so it can pick a type the tool's picker hides.
 
