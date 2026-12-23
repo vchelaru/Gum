@@ -100,6 +100,10 @@ public class EditParentTests : BaseTestClass, IClassFixture<PreparedProjectFixtu
     [InlineData("""{ "op": "addInstance", "element": "Page", "name": "Added", "type": "Text", "parent": "SpriteHost" }""", "SpriteHost.Inner", "Added")]
     [InlineData("""{ "op": "setVariable", "element": "Page", "name": "Label.Parent", "value": "Sprites" }""", "Sprites", "Label")]
     [InlineData("""{ "op": "setVariable", "element": "Page", "name": "Label.Parent", "value": "SpriteHost.Inner" }""", "SpriteHost.Inner", "Label")]
+    [InlineData("""
+        { "op": "exposeVariable", "element": "Page", "instance": "Label", "variable": "Parent", "name": "LabelParent" },
+        { "op": "setVariable", "element": "Page", "name": "LabelParent", "value": "Sprites" }
+        """, "Sprites", "Label")]
     public void Edit_ParentWhoseContainedTypeRefusesTheInstance_Fails(string operation, string parent, string child)
     {
         string projectPath = CreateProject();

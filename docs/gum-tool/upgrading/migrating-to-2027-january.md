@@ -285,6 +285,12 @@ text.FontScale = 1;
 
 Animating `FontScale` no longer rebuilds the font every frame. See [FontSize and FontScale](../../code/files-and-fonts/font-oversampling.md#fontsize-and-fontscale).
 
+### Oversampled Outlines and Shadow Blur Grow With the Font
+
+With `TextRuntime.UseFontOversampling` on, `OutlineThickness` and `DropshadowBlur` now grow with the oversampled font. Before, a zoomed outline was drawn too thin and a zoomed shadow too sharp.
+
+If your `FontCache` holds oversampled sizes of a font with an outline or a shadow, build them again with both multiplied by the zoom. At 2x, `_o1` in the file name becomes `_o2`, and `_ds2` becomes `_ds4`.
+
 ## States
 
 ### Empty Nullable Variables Set Null

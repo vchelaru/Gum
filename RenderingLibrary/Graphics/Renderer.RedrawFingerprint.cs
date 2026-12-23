@@ -194,6 +194,14 @@ public partial class Renderer
                 hash = Mix(hash, text.DropshadowColor);
                 hash = Mix(Mix(hash, text.DropshadowOffsetX), text.DropshadowOffsetY);
                 hash = MixInlineVariables(hash, text.InlineVariables);
+#if !FRB
+                // Changes once for each wait, when the zoom has settled, so a text that no draw reaches cannot ask for more than one.
+                if (text.ZoomSettlesAt != null && Gum.GueDeriving.TextRuntime.OversamplingClock() >= text.ZoomSettlesAt
+                    && !IsInsideManualBake(renderable))
+                {
+                    hash = Mix(hash, text.ZoomSettlesAt.Value.Ticks.GetHashCode());
+                }
+#endif
                 hash = Mix(hash, text.RenderBoundary);
                 break;
             case NineSlice nineSlice:
@@ -330,6 +338,21 @@ public partial class Renderer
         (float x, float y) = animation.CurrentOffset;
         return Mix(Mix(hash, x), y);
     }
+
+#if !FRB
+    // Whether the renderable is part of a Manual container's cached image, which stays as it is until the game refreshes it.
+    private bool IsInsideManualBake(IRenderableIpso renderable)
+    {
+        for (IRenderableIpso? ancestor = renderable.Parent; ancestor != null; ancestor = ancestor.Parent)
+        {
+            if (ancestor.IsRenderTarget && TryGetManualBakePlan(ancestor, out _))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+#endif
 
     // Visible descendants of a baked container. Not culled, so a change to a child the bake clips away still counts.
     private ulong MixSubtree(ulong hash, IRenderableIpso container)

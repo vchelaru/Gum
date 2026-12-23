@@ -16,7 +16,7 @@ public class ShapeVariableExclusionLogicTests
     {
         var finder = MakeFinder(("StrokeWidth", 0f));
 
-        _logic.GetIfShapeVariableIsExcluded(variableName, finder, "Circle", "", out bool shouldExclude)
+        _logic.GetIfShapeVariableIsExcluded(variableName, finder.GetValue, "Circle", out bool shouldExclude)
             .ShouldBeTrue();
         shouldExclude.ShouldBeTrue();
     }
@@ -30,7 +30,7 @@ public class ShapeVariableExclusionLogicTests
         // hide stroke vars, but StrokeWidth = 0 should.
         var finder = MakeFinder(("StrokeWidth", 0f), ("IsFilled", false));
 
-        _logic.GetIfShapeVariableIsExcluded(variableName, finder, "ColoredCircle", "", out bool shouldExclude)
+        _logic.GetIfShapeVariableIsExcluded(variableName, finder.GetValue, "ColoredCircle", out bool shouldExclude)
             .ShouldBeTrue();
         shouldExclude.ShouldBeTrue();
     }
@@ -44,7 +44,7 @@ public class ShapeVariableExclusionLogicTests
     {
         var finder = MakeFinder(("StrokeWidth", 0f));
 
-        _logic.GetIfShapeVariableIsExcluded(variableName, finder, "Circle", "", out bool shouldExclude)
+        _logic.GetIfShapeVariableIsExcluded(variableName, finder.GetValue, "Circle", out bool shouldExclude)
             .ShouldBeTrue();
         shouldExclude.ShouldBeTrue();
     }
@@ -54,7 +54,7 @@ public class ShapeVariableExclusionLogicTests
     {
         var finder = MakeFinder(("StrokeWidth", 0f));
 
-        _logic.GetIfShapeVariableIsExcluded("StrokeWidth", finder, "Circle", "", out bool shouldExclude);
+        _logic.GetIfShapeVariableIsExcluded("StrokeWidth", finder.GetValue, "Circle", out bool shouldExclude);
         shouldExclude.ShouldBeFalse();
     }
 
@@ -69,7 +69,7 @@ public class ShapeVariableExclusionLogicTests
     {
         var finder = MakeFinder(("StrokeWidth", 2f));
 
-        _logic.GetIfShapeVariableIsExcluded(variableName, finder, "Circle", "", out bool shouldExclude);
+        _logic.GetIfShapeVariableIsExcluded(variableName, finder.GetValue, "Circle", out bool shouldExclude);
         shouldExclude.ShouldBeFalse();
     }
 
@@ -86,7 +86,7 @@ public class ShapeVariableExclusionLogicTests
     {
         var finder = MakeFinder(("IsFilled", true), ("UseGradient", true), ("StrokeWidth", 2f));
 
-        _logic.GetIfShapeVariableIsExcluded(variableName, finder, "Circle", "", out bool shouldExclude);
+        _logic.GetIfShapeVariableIsExcluded(variableName, finder.GetValue, "Circle", out bool shouldExclude);
         shouldExclude.ShouldBeFalse();
     }
 
@@ -99,7 +99,7 @@ public class ShapeVariableExclusionLogicTests
     {
         var finder = MakeFinder(("IsFilled", false), ("UseGradient", true), ("StrokeWidth", 2f));
 
-        _logic.GetIfShapeVariableIsExcluded(variableName, finder, "Circle", "", out bool shouldExclude)
+        _logic.GetIfShapeVariableIsExcluded(variableName, finder.GetValue, "Circle", out bool shouldExclude)
             .ShouldBeTrue();
         shouldExclude.ShouldBeTrue();
     }
@@ -112,7 +112,7 @@ public class ShapeVariableExclusionLogicTests
     {
         var finder = MakeFinder(("IsFilled", isFilled));
 
-        _logic.GetIfShapeVariableIsExcluded("FillRed", finder, "Polygon", "", out bool shouldExclude)
+        _logic.GetIfShapeVariableIsExcluded("FillRed", finder.GetValue, "Polygon", out bool shouldExclude)
             .ShouldBeTrue();
         shouldExclude.ShouldBe(expectedExcluded);
     }
@@ -128,7 +128,7 @@ public class ShapeVariableExclusionLogicTests
     {
         var finder = MakeFinder(("UseGradient", true));
 
-        _logic.GetIfShapeVariableIsExcluded(variableName, finder, "Arc", "", out bool shouldExclude);
+        _logic.GetIfShapeVariableIsExcluded(variableName, finder.GetValue, "Arc", out bool shouldExclude);
         shouldExclude.ShouldBeFalse();
     }
 
@@ -141,7 +141,7 @@ public class ShapeVariableExclusionLogicTests
     {
         var finder = MakeFinder(("UseGradient", true));
 
-        _logic.GetIfShapeVariableIsExcluded("Red", finder, standardType, "", out bool shouldExclude)
+        _logic.GetIfShapeVariableIsExcluded("Red", finder.GetValue, standardType, out bool shouldExclude)
             .ShouldBeTrue();
         shouldExclude.ShouldBeTrue();
     }
@@ -158,7 +158,7 @@ public class ShapeVariableExclusionLogicTests
     {
         var finder = MakeFinder(("UseGradient", true));
 
-        _logic.GetIfShapeVariableIsExcluded(variableName, finder, "Arc", "", out bool shouldExclude)
+        _logic.GetIfShapeVariableIsExcluded(variableName, finder.GetValue, "Arc", out bool shouldExclude)
             .ShouldBeTrue();
         shouldExclude.ShouldBeTrue();
     }
@@ -172,7 +172,7 @@ public class ShapeVariableExclusionLogicTests
     {
         var finder = MakeFinder(("UseGradient", true));
 
-        _logic.GetIfShapeVariableIsExcluded("Red1", finder, standardType, "", out bool shouldExclude);
+        _logic.GetIfShapeVariableIsExcluded("Red1", finder.GetValue, standardType, out bool shouldExclude);
         shouldExclude.ShouldBeFalse();
     }
 

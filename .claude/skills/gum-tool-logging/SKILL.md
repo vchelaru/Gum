@@ -31,7 +31,7 @@ All tool diagnostics go through `Gum.Diagnostics.ToolLog` (`Tools/Gum.Presentati
 
 ## A file was not used, or texture coordinates changed
 
-`variable.file` says what happened to a picked, typed or dropped file (copied, referenced where it is, canceled, or rejected with the reason). `variable.textureCoordinates` gives the coordinates stored because Texture Address became Custom. Both name the element, instance and state written to (`SetVariableLogic.DescribeTarget`).
+`variable.file` says what happened to a picked, typed or dropped file (copied, referenced where it is, canceled, or rejected with the reason). `variable.textureCoordinates` gives the coordinates that follow from Texture Address becoming Custom, and whether they were stored (an instance can only store those its component exposes). Both name the element, instance and state written to (`SetVariableLogic.DescribeTarget`).
 
 ## Crash reporting (Sentry)
 

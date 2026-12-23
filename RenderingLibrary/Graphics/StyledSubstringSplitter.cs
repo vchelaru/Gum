@@ -28,6 +28,15 @@ public class InlineVariable
     public int CharacterCount;
     public object Value = null!;
 
+    /// <summary>
+    /// For a font run while its text is oversampled, the larger font its letters are drawn from, or null to draw
+    /// them from <see cref="Value"/>. Drawn at <see cref="OversampledFontScale"/> it is the size of the normal font.
+    /// </summary>
+    internal object? OversampledFont;
+
+    /// <summary>The scale that brings <see cref="OversampledFont"/> back to the size of <see cref="Value"/>.</summary>
+    internal float OversampledFontScale = 1;
+
     public override string ToString()
     {
         return $"{VariableName} = {Value} at [{StartIndex}] for {CharacterCount} characters";

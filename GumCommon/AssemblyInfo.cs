@@ -61,6 +61,9 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("StrideGum")]
 [assembly: InternalsVisibleTo("UnityGum")]
 
+// The tool's canvas makes its zoomed fonts with BmfcSave.AtSize, as the game's oversampling does.
+[assembly: InternalsVisibleTo("EditorTabPlugin.Core")]
+
 // FlatRedBall's Glue GumPlugin (FRB1) source-links GumRuntime/BbCodeParser.cs,
 // which uses the internal BbCodeTextEffect.
 [assembly: InternalsVisibleTo("GumPlugin")]
