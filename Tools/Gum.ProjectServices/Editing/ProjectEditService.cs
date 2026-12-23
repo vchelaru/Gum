@@ -49,7 +49,7 @@ public class ProjectEditResult
 
     /// <summary>
     /// What the operations changed that the user may not expect, one line each: a derived element's own instance
-    /// order changed by a move in its base. Empty when the edit failed.
+    /// order changed by a move in its base, and the references an extraction to a component dropped. Empty when the edit failed.
     /// </summary>
     public IReadOnlyList<string> Notes { get; init; } = Array.Empty<string>();
 }
@@ -177,6 +177,7 @@ public partial class ProjectEditService : IProjectEditService
     private readonly InstancePropertyLogic _instanceProperties = new InstancePropertyLogic();
     private readonly IProjectUpgradeChecker _upgradeChecker = new ProjectUpgradeChecker();
     private ProjectUpgradeReport? _upgradeReport;
+    private readonly List<string> _extractionNotes = new List<string>();
 
     public ProjectEditService(
         IElementCreationLogic elementCreation,
@@ -298,6 +299,7 @@ public partial class ProjectEditService : IProjectEditService
         StartRenames(project);
         _upgradeReport = null;
         _reorder.ClearNotes();
+        _extractionNotes.Clear();
         List<(string Op, JsonElement Operation)> operations;
         JsonDocument document;
         try
@@ -336,7 +338,7 @@ public partial class ProjectEditService : IProjectEditService
             }
         }
 
-        return new ProjectEditResult { PendingFiles = _pendingFiles, UpgradeReport = _upgradeReport, Notes = _reorder.Notes.ToList() };
+        return new ProjectEditResult { PendingFiles = _pendingFiles, UpgradeReport = _upgradeReport, Notes = _reorder.Notes.Concat(_extractionNotes).ToList() };
     }
 
     // Every op that edits a state names its element, so the categories' missing variables are set here for all of them,
@@ -1026,7 +1028,9 @@ public partial class ProjectEditService : IProjectEditService
         if (replace)
         {
             // Runs while the moved instances are still in the element, so their references still resolve.
-            _movedReferenceDrop.Drop(_movedReferenceDrop.Find(element, instance, extraction.MovedInstances, animations: null));
+            MovedInstanceReferenceDrops drops = _movedReferenceDrop.Find(element, instance, extraction.MovedInstances, animations: null);
+            _movedReferenceDrop.Drop(drops);
+            _extractionNotes.AddRange(MovedInstanceReference.Describe(drops.Reports, extraction.Component.Name));
             InstanceSave replacement = _componentExtraction.ReplaceWithComponentInstance(extraction,
                 moved =>
                 {

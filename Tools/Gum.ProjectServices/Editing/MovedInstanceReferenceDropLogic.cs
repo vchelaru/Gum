@@ -147,10 +147,12 @@ public class MovedInstanceReferenceDropLogic : IMovedInstanceReferenceDropLogic
     };
 
     private readonly IReferenceFinder _referenceFinder;
+    private readonly IReferenceLineParser _lineParser;
 
     public MovedInstanceReferenceDropLogic(IReferenceFinder referenceFinder)
     {
         _referenceFinder = referenceFinder;
+        _lineParser = new ReferenceLineParser();
     }
 
     /// <inheritdoc/>
@@ -341,9 +343,10 @@ public class MovedInstanceReferenceDropLogic : IMovedInstanceReferenceDropLogic
     /// The default-state lines owned by an instance inside the subtree whose right side reads from
     /// outside it. The move drops the whole list and carries each line's stored value.
     /// </summary>
-    private static IEnumerable<MovedInstanceReference> GetLinesReadingOutside(ElementSave sourceElement, StateSave defaultState,
+    private IEnumerable<MovedInstanceReference> GetLinesReadingOutside(ElementSave sourceElement, StateSave defaultState,
         HashSet<string> insideNames)
     {
+        ReferenceNameScope scope = new ReferenceNameScope();
         foreach (VariableListSave list in defaultState.VariableLists)
         {
             if (list.GetRootName() != "VariableReferences" || list.SourceObject is not { } owner || !insideNames.Contains(owner))
@@ -352,14 +355,16 @@ public class MovedInstanceReferenceDropLogic : IMovedInstanceReferenceDropLogic
             }
             foreach (object item in list.ValueAsIList)
             {
-                if (item is not string line || line.StartsWith("//") || !line.Contains('='))
+                if (item is not string line || _lineParser.Parse(sourceElement, defaultState, list, line, scope) is not { } parsed)
                 {
                     continue;
                 }
                 string rightSide = line.Substring(line.IndexOf('=') + 1).Trim();
                 string read = DesignTokenReferences.RemoveStatePrefix(rightSide, out _);
                 // A row reading only tokens moves with its instance (ComponentExtractionLogic), so nothing is lost.
-                if (!DesignTokenReferences.ReadsOnlyTokens(read) && !insideNames.Any(inside => read.StartsWith(inside + ".", StringComparison.Ordinal)))
+                bool readsOnlyInside = parsed.Right.Count > 0 && parsed.Right.All(path => path.ElementName == null
+                    && path.Names.FirstOrDefault() is { IsInstance: true } first && first.Owner == sourceElement && insideNames.Contains(first.Text));
+                if (!DesignTokenReferences.ReadsOnlyTokens(read) && !readsOnlyInside)
                 {
                     yield return new MovedInstanceReference(owner,
                         $"{sourceElement.Name} ({defaultState.Name}): {list.Name} line \"{line}\"", GetKeptValue(defaultState, list, line));

@@ -59,6 +59,53 @@ public class EditRenameTests : BaseTestClass
         CliTestHelper.Run("check", projectPath).ExitCode.ShouldBe(0);
     }
 
+    [Fact]
+    public void RenameCategory_ALineThatSetsAState_KeepsApplying()
+    {
+        string projectPath = CreateEmptyProject();
+        EditOk(projectPath, """
+            { "op": "addComponent", "name": "Card" },
+            { "op": "addCategory", "element": "Card", "name": "Mode" },
+            { "op": "addState", "element": "Card", "category": "Mode", "name": "On" },
+            { "op": "addComponent", "name": "User" },
+            { "op": "addInstance", "element": "User", "name": "Shown", "type": "Card" },
+            { "op": "setVariableReferences", "element": "User", "instance": "Shown", "lines": [ "ModeState = \"On\"" ] }
+            """);
+
+        EditOk(projectPath, """{ "op": "renameCategory", "element": "Card", "name": "Mode", "newName": "Kind" }""");
+
+        string saved = File.ReadAllText(Path.Combine(Folder(projectPath), "Components", "User.gucx"));
+        saved.ShouldContain("Shown.KindState");
+        saved.ShouldNotContain("ModeState");
+        CliTestHelper.Run("check-references", projectPath).ExitCode.ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData("Width = Front.X + Own.X")]
+    [InlineData("Width = Own.X + Front.X")]
+    public void ExtractToComponent_NamesTheLinesItDropped(string line)
+    {
+        string projectPath = CreateEmptyProject();
+        EditOk(projectPath, """
+            { "op": "addComponent", "name": "Card" },
+            { "op": "addInstance", "element": "Card", "name": "Box", "type": "Container" },
+            { "op": "addInstance", "element": "Card", "name": "Front", "type": "Text" },
+            { "op": "addInstance", "element": "Card", "name": "Target", "type": "Text" },
+            { "op": "addInstance", "element": "Card", "name": "Own", "type": "Text" },
+            { "op": "setVariable", "element": "Card", "name": "Front.Parent", "value": "Box" },
+            { "op": "setVariable", "element": "Card", "name": "Target.Parent", "value": "Box" },
+            { "op": "setVariable", "element": "Card", "name": "Front.X", "value": 7 },
+            { "op": "setVariable", "element": "Card", "name": "Own.X", "value": 3 },
+            { "op": "setVariableReferences", "element": "Card", "instance": "Target", "lines": [ "LINE" ] },
+            { "op": "setVariableReferences", "element": "Card", "instance": "Own", "lines": [ "Height = Own.X + Front.X" ] }
+            """.Replace("LINE", line));
+
+        CliTestHelper result = EditOk(projectPath, """{ "op": "extractToComponent", "element": "Card", "instance": "Box", "name": "Part", "replace": true }""");
+
+        result.StandardOutput.ShouldContain($"Card (Default): Target.VariableReferences line \"{line}\", kept Target.Width = 10");
+        result.StandardOutput.ShouldContain("Card (Default): Own.VariableReferences line \"Height = Own.X + Front.X\", kept Own.Height = 10");
+    }
+
     private static string Folder(string projectPath) => Path.GetDirectoryName(projectPath)!;
 
     private static GumProjectSave Load(string projectPath)

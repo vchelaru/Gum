@@ -131,19 +131,22 @@ public class RenameReferenceApplier : IRenameReferenceApplier
         category.Name = newName;
 
         List<(object? Token, VariableSave Variable)> captured = new List<(object?, VariableSave)>();
-        foreach (VariableChange change in changes.VariableChanges)
+        foreach (VariableChange change in changes.VariableChanges.Concat(changes.VariablesOfOtherType))
         {
             if (change.Container is ElementSave containerElement)
             {
                 changedElements.Add(containerElement);
                 captured.Add((observer?.BeforeChange(containerElement, change.State, change.Variable), change.Variable));
             }
-            change.Variable.Type = newName;
-            if (change.Variable.GetRootName() == $"{oldName}State")
+            if (!changes.VariablesOfOtherType.Contains(change))
             {
-                change.Variable.Name = string.IsNullOrEmpty(change.Variable.SourceObject)
-                    ? $"{newName}State"
-                    : $"{change.Variable.SourceObject}.{newName}State";
+                change.Variable.Type = newName;
+            }
+            string[] segments = change.Variable.Name.Split('.');
+            if (segments[segments.Length - 1] == $"{oldName}State")
+            {
+                segments[segments.Length - 1] = $"{newName}State";
+                change.Variable.Name = string.Join(".", segments);
             }
         }
 

@@ -106,6 +106,8 @@ public class RenameReferenceUndoScenarioTests
         reader.GetDefaultStateOrThrow().SetValue("Shown.ModeState", "On", "Mode");
         AddLines(reader, null, "Width = Components/Card.Front.X", "Height = Components/Big.Own.X", "Y = Shown.Front.X", "X = 1 + Max(Shown.Front.X, Components/Big.Own.X) + Shown.Speed + Shown.Lift",
             "Visible = Shown.ModeState == \"On\"");
+        tree.Project.AddInstance(reader, "Set", "Huge");
+        AddLines(reader, "Set", "ModeState = \"On\"", "Speed = 5", "Lift = 6");
         ComponentSave far = tree.Project.AddComponent("Far");
         AddLines(far, null, "X = Components/Reader.Width + Components/Huge.Width + Components/Huge.Height");
         tree.SaveAll();

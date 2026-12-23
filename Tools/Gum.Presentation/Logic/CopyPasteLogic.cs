@@ -18,7 +18,6 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using System.Text.RegularExpressions;
 using ToolsUtilities;
 
@@ -1504,22 +1503,10 @@ public class CopyPasteLogic : ICopyPasteLogic
 
     private void ReportDroppedReferences(MovedInstanceReference[] droppedReferences, ComponentSave component)
     {
-        if (droppedReferences.Length == 0)
+        IReadOnlyList<string> message = MovedInstanceReference.Describe(droppedReferences, component.Name);
+        if (message.Count > 0)
         {
-            return;
+            _outputManager.AddOutput(string.Join(Environment.NewLine, message));
         }
-        string movedNames = string.Join(", ", droppedReferences.Select(item => item.MovedInstanceName).Distinct());
-        StringBuilder message = new StringBuilder();
-        message.Append($"{movedNames} moved into \"{component.Name}\", so these references were dropped:");
-        foreach (MovedInstanceReference reference in droppedReferences)
-        {
-            message.AppendLine();
-            message.Append($"  {reference.Description}");
-            if (reference.KeptValue != null)
-            {
-                message.Append($", kept {reference.KeptValue}");
-            }
-        }
-        _outputManager.AddOutput(message.ToString());
     }
 }

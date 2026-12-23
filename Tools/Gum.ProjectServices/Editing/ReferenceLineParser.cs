@@ -218,7 +218,7 @@ public class ReferenceLineParser : IReferenceLineParser
                 }
                 else if (c == '@' && index + 1 < right.Length && right[index + 1] != '"')
                 {
-                    index = MaskPath(right, text, index + 1, offset, _rowElement);
+                    index = MaskPath(right, text, index + 1, offset, _rowElement, _rowInstance);
                 }
                 else if (c == '@')
                 {
@@ -235,7 +235,7 @@ public class ReferenceLineParser : IReferenceLineParser
                 }
                 else if (IsIdentifierCharacter(c))
                 {
-                    index = MaskPath(right, text, index, offset, _container);
+                    index = MaskPath(right, text, index, offset, _container, null);
                 }
                 else
                 {
@@ -245,7 +245,7 @@ public class ReferenceLineParser : IReferenceLineParser
             return new string(text);
         }
 
-        private int MaskPath(string right, char[] text, int index, int offset, ElementSave? element)
+        private int MaskPath(string right, char[] text, int index, int offset, ElementSave? element, InstanceSave? instance)
         {
             if (TryReadElementPath(right, index, offset, out int end))
             {
@@ -258,6 +258,8 @@ public class ReferenceLineParser : IReferenceLineParser
                 }
                 index++;
             }
+            bool isInContainer = element == _container || instance == _rowInstance;
+            bool isFirst = true;
 
             while (true)
             {
@@ -276,8 +278,8 @@ public class ReferenceLineParser : IReferenceLineParser
                 }
 
                 string segment = right.Substring(index, end - index);
-                InstanceSave? instance = element == null ? null : _scope.FindInstance(element, segment);
-                if (instance != null && (!SyntaxFacts.IsValidIdentifier(segment) || SyntaxFacts.GetKeywordKind(segment) != SyntaxKind.None))
+                InstanceSave? next = element == null ? null : _scope.FindInstance(element, segment);
+                if (next != null && (!SyntaxFacts.IsValidIdentifier(segment) || SyntaxFacts.GetKeywordKind(segment) != SyntaxKind.None))
                 {
                     Mask(text, index, end);
                 }
@@ -285,7 +287,17 @@ public class ReferenceLineParser : IReferenceLineParser
                 {
                     return end;
                 }
-                element = instance == null ? null : _scope.FindType(instance);
+                if (next == null && segment == "Parent" && instance != null && isInContainer)
+                {
+                    (element, instance) = FindParent(instance);
+                }
+                else
+                {
+                    isInContainer = isFirst && element == _container;
+                    instance = next;
+                    element = next == null ? null : _scope.FindType(next);
+                }
+                isFirst = false;
                 index = end + 1;
             }
         }

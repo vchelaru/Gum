@@ -46,4 +46,29 @@ public class MovedInstanceReferenceDropLogicTests : BaseTestClass
         game.GetDefaultStateOrThrow().GetValue("HudInstance.LabelText").ShouldBe("Yo");
         hudDefault.GetValue("Label.Text").ShouldBe("Hi");
     }
+
+    [Theory]
+    [InlineData("X = Label.X + Caption.X", true)]
+    [InlineData("X = Caption.X + Label.X", true)]
+    [InlineData("X = Max(Label.X, Caption.X)", true)]
+    [InlineData("X = Label.X + Width", true)]
+    [InlineData("X = Label.X + Panel.X", false)]
+    [InlineData("X = (Label.X)", false)]
+    public void Find_ReportsAMovedInstancesLine_ThatReadsFromOutsideAnywhereInIt(string line, bool isReported)
+    {
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+        InstanceSave panel = EditingTestProject.AddInstance(hud, "Panel", "Container");
+        InstanceSave label = EditingTestProject.AddInstance(hud, "Label", "Text");
+        InstanceSave target = EditingTestProject.AddInstance(hud, "Target", "Text");
+        EditingTestProject.AddInstance(hud, "Caption", "Text");
+        VariableListSave<string> lines = new VariableListSave<string> { Name = "Target.VariableReferences", Type = "string" };
+        lines.ValueAsIList.Add(line);
+        hud.GetDefaultStateOrThrow().VariableLists.Add(lines);
+        MovedInstanceReferenceDropLogic logic = new MovedInstanceReferenceDropLogic(EditingTestProject.CreateReferenceFinder());
+
+        MovedInstanceReferenceDrops drops = logic.Find(hud, panel, new[] { label, target }, animations: null);
+
+        drops.Reports.Select(item => item.Description).ShouldBe(
+            isReported ? new[] { $"Hud (Default): Target.VariableReferences line \"{line}\"" } : new string[0]);
+    }
 }

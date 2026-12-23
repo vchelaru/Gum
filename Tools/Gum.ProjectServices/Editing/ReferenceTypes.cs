@@ -358,6 +358,8 @@ public class CategoryReferences
 {
     // Variables in referencing elements/components whose Type matches the old category name
     public List<VariableChange> VariableChanges = new();
+    // Values of the category's state variable stored with another type, as a VariableReferences line stores them
+    public List<VariableChange> VariablesOfOtherType = new();
     // VariableReferences lines naming the category's state variable, as in ModeState = "On"
     public List<VariableReferenceChange> VariableReferenceChanges = new();
 

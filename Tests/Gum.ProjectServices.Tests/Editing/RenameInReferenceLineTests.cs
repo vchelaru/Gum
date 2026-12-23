@@ -1,8 +1,10 @@
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Expressions;
 using Gum.Logic;
 using Gum.Managers;
 using Gum.ProjectServices.Editing;
+using GumRuntime;
 using Shouldly;
 
 namespace Gum.ProjectServices.Tests.Editing;
@@ -207,6 +209,76 @@ public class RenameInReferenceLineTests : BaseTestClass
     [InlineData("Badge", null, "ModeState = \"On\"", "ModeState = \"On\"")]
     public void RenameCategory(string container, string? row, string line, string expected) =>
         ShouldBecome(Get(container), row, line, expected, () => _renamer.RenameCategory(_card, _card.Categories[0], "Look"));
+
+    /// <summary>A line stores its result under a name, so a rename that left the old one behind makes the next apply store a second.</summary>
+    [Theory]
+    [InlineData("category")]
+    [InlineData("state")]
+    [InlineData("custom")]
+    [InlineData("exposed")]
+    [InlineData("instance")]
+    public void Rename_WhatTheLinesStored_FollowsTheLines(string kind)
+    {
+        GumExpressionService.Initialize();
+        _card.Categories[0].States.Add(new StateSave { Name = "Off", ParentContainer = _card });
+        InstanceSave mine = new InstanceSave { Name = "Mine", BaseType = "UI/Card", ParentContainer = _big };
+        _big.Instances.Add(mine);
+        _huge.Instances.Add(new InstanceSave { Name = "Mine", BaseType = "UI/Card", ParentContainer = _huge, DefinedByBase = true });
+        StateSave wide = new StateSave { Name = "Wide", ParentContainer = _reader };
+        _reader.Categories.Add(new StateSaveCategory { Name = "Size" });
+        _reader.Categories[0].States.Add(wide);
+        ComponentSave far = AddComponent("Far", null, ("Inner", "Reader"));
+        AddLines(_big.DefaultState!, null, "ModeState = \"On\"", "Speed = 2", "FrontSpeed = 3", "Front.X = 4");
+        AddLines(_huge.DefaultState!, null, "ModeState = \"On\"", "Speed = 5", "FrontSpeed = 6", "Front.X = 7");
+        AddLines(_huge.DefaultState!, "Mine", "ModeState = \"On\"", "Speed = 8");
+        AddLines(_reader.DefaultState!, "Shown", "ModeState = \"On\"", "Speed = 2", "FrontSpeed = 3");
+        AddLines(_reader.DefaultState!, "Deep", "ModeState = \"On\"", "Speed = 2", "FrontSpeed = 3");
+        AddLines(wide, "Shown", "ModeState = \"On\"", "Speed = 9", "FrontSpeed = 1");
+        AddLines(far.DefaultState!, "Inner", "ShownMode = \"On\"");
+        _reader.DefaultState!.Variables.RemoveAll(item => item.Name == "Shown.ModeState");
+        ApplyAllLines();
+        GetStored().ShouldContain("Reader Wide Shown.ModeState = On");
+
+        switch (kind)
+        {
+            case "category": _renamer.RenameCategory(_card, _card.Categories[0], "Look"); break;
+            case "state": _renamer.RenameState(_card, _card.Categories[0], _card.Categories[0].States[0], "Lit"); break;
+            case "custom": _renamer.RenameVariable(_card, _card.DefaultState!.Variables.Single(item => item.Name == "Speed"), renameExposedName: false, "Pace"); break;
+            case "exposed": _renamer.RenameVariable(_card, _card.DefaultState!.Variables.Single(item => item.Name == "Front.Speed"), renameExposedName: true, "FrontPace"); break;
+            default: _renamer.RenameInstance(_card, _card.GetInstance("Front")!, "Face"); break;
+        }
+
+        List<string> afterRename = GetStored();
+        ApplyAllLines();
+        GetStored().ShouldBe(afterRename);
+    }
+
+    private static void AddLines(StateSave state, string? row, params string[] lines) =>
+        state.VariableLists.Add(new VariableListSave<string> { Type = "string", Name = (row == null ? "" : row + ".") + "VariableReferences", Value = lines.ToList() });
+
+    private void ApplyAllLines()
+    {
+        foreach (ComponentSave component in Project.Components)
+        {
+            component.AllStates.ToList().ForEach(state => component.ApplyVariableReferences(state));
+        }
+    }
+
+    private List<string> GetStored() => Project.Components
+        .SelectMany(component => component.AllStates.SelectMany(state => state.Variables.Select(item => $"{component.Name} {state.Name} {item.Name} = {item.Value}")))
+        .OrderBy(item => item, StringComparer.Ordinal).ToList();
+
+    [Theory]
+    [InlineData("Front", "Text", "Width = Front.Parent.my-logo.X + Front.Parent.Front.X", "Width = Front.Parent.Face.X + Front.Parent.Front.X", "my-logo")]
+    [InlineData("Front", "Text", "Width = 1 + @Parent.my logo.X", "Width = 1 + @Parent.Face.X", "my logo")]
+    [InlineData("Front", "Text", "Width = 1 + @Parent.class.X", "Width = 1 + @Parent.Face.X", "class")]
+    public void RenameInstance_WhoseNameIsNotAnIdentifier_AfterParent(string row, string type, string line, string expected, string name)
+    {
+        _card.GetInstance("my-logo")!.Name = name;
+        _reader.GetInstance(row)!.BaseType = type;
+
+        ShouldBecome(_reader, row, line, expected, () => _renamer.RenameInstance(_card, _card.GetInstance(name)!, "Face"));
+    }
 
     [Fact]
     public void Rename_LineInACategoryState_IsUpdated()

@@ -390,32 +390,27 @@ public class ReferenceFinder : IReferenceFinder
         {
             foreach (var variable in state.Variables)
             {
-                var variableType = variable.Type;
+                bool isOfType = variable.Type == oldName;
+                // The owner's own values typed <Category>State are the applier's to rename.
+                bool isNamedForCategory = !variable.IsCustomVariable && variable.Name.Split('.').Last() == oldName + "State"
+                    && (element != inheritingElements.FirstOrDefault() || variable.Type != oldName + "State");
 
-                if (variableType == oldName)
+                if ((isOfType || isNamedForCategory) && FindElementHolding(element, variable) is { } holder && inheritingElements.Contains(holder))
                 {
-                    if (string.IsNullOrEmpty(variable.SourceObject))
-                    {
-                        if (inheritingElements.Contains(element))
-                        {
-                            AddVariableToList(element, changes.VariableChanges, state, variable);
-                        }
-                    }
-                    else
-                    {
-                        // only do it if the instance is in the inheritance chain
-                        var instance = element.GetInstance(variable.SourceObject);
-                        if (instance != null)
-                        {
-                            var instanceElement = ObjectFinder.Self.GetElementSave(instance);
-                            if (instanceElement != null && inheritingElements.Contains(instanceElement))
-                            {
-                                AddVariableToList(element, changes.VariableChanges, state, variable);
-                            }
-                        }
-                    }
+                    AddVariableToList(element, isOfType ? changes.VariableChanges : changes.VariablesOfOtherType, state, variable);
                 }
             }
+        }
+
+        // The type of the instance the variable is set on, at any depth, or the element itself.
+        static ElementSave? FindElementHolding(ElementSave element, VariableSave variable)
+        {
+            ElementSave? holder = element;
+            foreach (string name in variable.Name.Split('.').SkipLast(1))
+            {
+                holder = holder?.GetInstance(name) is { } instance ? ObjectFinder.Self.GetElementSave(instance) : null;
+            }
+            return holder;
         }
 
         static void AddVariableToList(ElementSave element, List<VariableChange> toReturn, StateSave state, VariableSave variable)
