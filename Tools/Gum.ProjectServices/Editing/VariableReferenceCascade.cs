@@ -274,10 +274,10 @@ public class VariableReferenceCascade : IVariableReferenceCascade
                     }
                     foreach ((string left, string read) in added)
                     {
-                        object? value = state.Variables.FirstOrDefault(item => item.Name == instance.Name + "." + read)?.Value;
-                        if (value != null)
+                        VariableSave? source = state.Variables.FirstOrDefault(item => item.Name == instance.Name + "." + read);
+                        if (source?.Value != null)
                         {
-                            state.SetValue(prefix + left, value);
+                            state.SetValue(prefix + left, source.Value, source.Type);
                             didChange = true;
                         }
                     }
