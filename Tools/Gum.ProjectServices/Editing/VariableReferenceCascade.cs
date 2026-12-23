@@ -144,11 +144,13 @@ public class VariableReferenceCascade : IVariableReferenceCascade
         // A tunneled variable may need its value carried one level deeper, into the instance's type. A cleared
         // variable removes the deeper value, which the type's own reference then sets again.
         bool didSetDeepReference = false;
+        // Each lookup scans the project, and one edit can write the same variable on many instances of a type.
+        Dictionary<ElementSave, List<TypedElementReference>> referencesByType = new Dictionary<ElementSave, List<TypedElementReference>>();
         foreach (EditedMember edit in edits)
         {
             bool isStored = state.Variables.Any(variable => variable.Name == edit.QualifiedName && variable.Value != null);
             didSetDeepReference |= ApplyToInstanceInternals(element, edit.Instance, state, edit.UnqualifiedMember,
-                isStored ? state.GetValueRecursive(edit.QualifiedName) : null);
+                isStored ? state.GetValueRecursive(edit.QualifiedName) : null, referencesByType);
         }
 
         return new EditReaction(cascade, behaviorLinesScanned, didSetDeepReference, changedNames);
@@ -384,7 +386,12 @@ public class VariableReferenceCascade : IVariableReferenceCascade
 
     /// <inheritdoc/>
     public bool ApplyToInstanceInternals(ElementSave container, InstanceSave? instance, StateSave stateSave,
-        string unqualifiedVariableName, object? newValue)
+        string unqualifiedVariableName, object? newValue) =>
+        ApplyToInstanceInternals(container, instance, stateSave, unqualifiedVariableName, newValue,
+            new Dictionary<ElementSave, List<TypedElementReference>>());
+
+    private bool ApplyToInstanceInternals(ElementSave container, InstanceSave? instance, StateSave stateSave,
+        string unqualifiedVariableName, object? newValue, Dictionary<ElementSave, List<TypedElementReference>> referencesByType)
     {
         var didAssignDeepReference = false;
         ElementSave? instanceElement = null;
@@ -398,7 +405,11 @@ public class VariableReferenceCascade : IVariableReferenceCascade
             // variable, forceDefault: true) expansion, without depending on that Locator-touching, Gum-only file.
             var variableOnInstance = instanceElement.GetDefaultStateOrThrow().GetVariableRecursive(unqualifiedVariableName);
 
-            List<TypedElementReference> references = ObjectFinder.Self.GetVariableReferencesToThis(instanceElement);
+            if (!referencesByType.TryGetValue(instanceElement, out List<TypedElementReference>? references))
+            {
+                references = ObjectFinder.Self.GetVariableReferencesToThis(instanceElement);
+                referencesByType.Add(instanceElement, references);
+            }
 
             if (variableOnInstance != null)
             {

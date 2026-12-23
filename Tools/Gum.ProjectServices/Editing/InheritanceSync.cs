@@ -23,7 +23,8 @@ public interface IInheritanceSync
 
     /// <summary>
     /// Removes the instance named like <paramref name="instance"/> from every element inheriting from
-    /// <paramref name="container"/>. Returns the elements that had it.
+    /// <paramref name="container"/>. An element with its own instance of that name, and what derives from it, keeps
+    /// it. Returns the elements that had it.
     /// </summary>
     IReadOnlyList<ElementSave> RemoveInstance(ElementSave container, InstanceSave instance, Func<ElementSave, bool>? follows = null);
 
@@ -88,7 +89,9 @@ public class InheritanceSync : IInheritanceSync
     public IReadOnlyList<ElementSave> RemoveInstance(ElementSave container, InstanceSave instance, Func<ElementSave, bool>? follows = null)
     {
         return ObjectFinder.Self.GetElementsInheritingFrom(container)
-            .Where(inheriting => follows?.Invoke(inheriting) != false && inheriting.Instances.RemoveAll(item => item.Name == instance.Name) > 0)
+            .Where(inheriting => follows?.Invoke(inheriting) != false
+                && inheriting.InheritsInstance(container, instance.Name)
+                && inheriting.Instances.RemoveAll(item => item.Name == instance.Name) > 0)
             .ToList();
     }
 

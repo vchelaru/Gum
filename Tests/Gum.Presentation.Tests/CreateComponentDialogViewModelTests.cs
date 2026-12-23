@@ -131,4 +131,18 @@ public class CreateComponentDialogViewModelTests : BaseTestClass
         _copyPasteLogic.Verify(x => x.CreateComponentFromInstance(It.IsAny<InstanceSave>(), It.IsAny<string>(), It.IsAny<bool>()),
             Times.Never);
     }
+
+    [Fact]
+    public void ReplacingAnInheritedInstance_IsRefused_ButMakingAComponentFromItIsNot()
+    {
+        _sut.Instance = new InstanceSave { Name = "MyButton", ParentContainer = new ComponentSave(), DefinedByBase = true };
+        _sut.Error.ShouldBeNull();
+
+        _sut.IsCheckboxChecked = true;
+        _sut.Error.ShouldNotBeNull().ShouldContain("defined in a base object");
+        _sut.CanExecuteAffirmative().ShouldBeFalse();
+
+        _sut.IsCheckboxChecked = false;
+        _sut.Error.ShouldBeNull();
+    }
 }

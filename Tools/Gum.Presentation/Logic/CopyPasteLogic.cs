@@ -421,7 +421,8 @@ public class CopyPasteLogic : ICopyPasteLogic
                     var originalForCopy = sourceElement.Instances.FirstOrDefault(item => item.Name == clone.Name);
                     if (originalForCopy != null)
                     {
-                        _deleteLogic.RemoveInstance(originalForCopy, sourceElement);
+                        // Pasting it back brings what derived elements set on it and put in it back too.
+                        _deleteLogic.RemoveInstanceKeepingInheritingValues(originalForCopy, sourceElement);
                     }
                 }
 
@@ -1410,7 +1411,7 @@ public class CopyPasteLogic : ICopyPasteLogic
     /// <inheritdoc/>
     public ComponentSave CreateComponentFromInstance(InstanceSave instance, string componentName, bool replaceWithInstance)
     {
-        ComponentExtraction extraction = _componentExtraction.CreateComponent(instance, componentName);
+        ComponentExtraction extraction = _componentExtraction.CreateComponent(instance, componentName, replaceWithInstance);
         ComponentSave component = extraction.Component;
         _standardElementsManagerGumTool.FixCustomTypeConverters(component);
 
@@ -1450,7 +1451,8 @@ public class CopyPasteLogic : ICopyPasteLogic
             sourceElement, extraction.Instance, extraction.MovedInstances);
 
         InstanceSave replacement = _componentExtraction.ReplaceWithComponentInstance(extraction,
-            instance => _deleteLogic.RemoveInstance(instance, sourceElement));
+            moved => _deleteLogic.RemoveInstance(moved, sourceElement),
+            replaced => _deleteLogic.RemoveInstanceKeepingInheritingValues(replaced, sourceElement));
 
         _copyPastePluginNotifier.InstanceAdd(sourceElement, replacement);
         _fileCommands.TryAutoSaveElement(sourceElement);

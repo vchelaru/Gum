@@ -34,7 +34,9 @@ public class InheritanceLogicTests : BaseTestClass
             new Mock<IStandardElementsManagerGumTool>().Object,
             new Mock<IBaseTypeVariablePruner>().Object,
             new Gum.ProjectServices.Editing.InheritanceSync(),
-            new Mock<Gum.Undo.IUndoManager>().Object);
+            new Mock<Gum.Undo.IUndoManager>().Object,
+            Mock.Of<Gum.ProjectServices.Editing.IInstanceRemovalLogic>(),
+            Mock.Of<Gum.Services.IInstanceOverrideRemover>());
     }
 
     [Fact]

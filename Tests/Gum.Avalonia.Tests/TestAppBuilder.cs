@@ -1,5 +1,7 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Styling;
 using Gum.Avalonia;
 using Gum.Avalonia.Tests;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,5 +33,18 @@ public static class TestAppBuilder
             // The tool's own startup steps, before any test body can raise a plugin event at a
             // manager that has not been initialized yet. The head runs them once the window opens,
             // which the headless lifetime never does.
-            .AfterSetup(_ => ToolStartup.EnsureInitialized());
+            .AfterSetup(builder =>
+            {
+                ToolStartup.EnsureInitialized();
+                builder.Instance!.Styles.Add(CreateNoHoverToolTipsStyle());
+            });
+
+    // Headless draws a tooltip inside the window, where it can cover the control under the pointer and take its click.
+    // One opens at once when any tooltip, an earlier test's included, closed in the last 100 ms. ToolTip.SetIsOpen still works.
+    private static Style CreateNoHoverToolTipsStyle()
+    {
+        Style style = new Style(selector => selector.Is<Window>());
+        style.Setters.Add(new Setter(ToolTip.ServiceEnabledProperty, false));
+        return style;
+    }
 }

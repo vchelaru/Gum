@@ -48,8 +48,9 @@ public class ComponentExtractionExposedVariableTests : BaseTestClass
             ReferenceFinder referenceFinder = EditingTestProject.CreateReferenceFinder();
             MovedInstanceReferenceDropLogic drop = new MovedInstanceReferenceDropLogic(referenceFinder);
             drop.Drop(drop.Find(_card, _header, extraction.MovedInstances, animations: null));
-            logic.ReplaceWithComponentInstance(extraction, instance =>
-                new InstanceRemovalLogic(referenceFinder, new VariableOverrideRemover()).RemoveInstance(instance, _card));
+            InstanceRemovalLogic removal = new InstanceRemovalLogic(referenceFinder, new VariableOverrideRemover());
+            logic.ReplaceWithComponentInstance(extraction, moved => removal.RemoveInstance(moved, _card),
+                replaced => removal.RemoveInstanceKeepingInheritingValues(replaced, _card));
         }
         return extraction.Component;
     }
@@ -213,8 +214,9 @@ public class ComponentExtractionExposedVariableTests : BaseTestClass
         Project.Components.Add(extraction.Component);
         ReferenceFinder referenceFinder = EditingTestProject.CreateReferenceFinder();
 
-        logic.ReplaceWithComponentInstance(extraction, instance =>
-            new InstanceRemovalLogic(referenceFinder, new VariableOverrideRemover()).RemoveInstance(instance, screen));
+        InstanceRemovalLogic removal = new InstanceRemovalLogic(referenceFinder, new VariableOverrideRemover());
+        logic.ReplaceWithComponentInstance(extraction, moved => removal.RemoveInstance(moved, screen),
+            replaced => removal.RemoveInstanceKeepingInheritingValues(replaced, screen));
 
         extraction.Component.GetDefaultStateOrThrow().GetVariableSave("Caption.Text").ShouldNotBeNull()
             .ExposedAsName.ShouldBe("CaptionText");
