@@ -94,15 +94,16 @@ public class LockedParentScenarioTests
     public void F2_LeavesAnInheritedInstanceAlone()
     {
         using ProjectTreeHarness tree = new ProjectTreeHarness();
-        AddCard(tree, isInstanceLocked: true);
+        ComponentSave card = AddCard(tree, isInstanceLocked: true);
         ComponentSave bigCard = tree.Project.AddComponent("BigCard", "Card");
-        InstanceSave inherited = bigCard.GetInstance("B")!;
+        tree.Project.AddInstance(card, "C", "Container");
+        InstanceSave inherited = bigCard.GetInstance("C")!;
         tree.Click(tree.NodeFor(bigCard));
         tree.Grid.Select(inherited);
 
         tree.Press(Key.F2, PhysicalKey.F2);
 
-        inherited.Name.ShouldBe("B");
+        inherited.Name.ShouldBe("C");
     }
 
     // A is locked, by Locked or by a line in its component; B and Panel are free.
