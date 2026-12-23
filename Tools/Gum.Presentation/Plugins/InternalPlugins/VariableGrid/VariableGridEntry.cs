@@ -888,7 +888,7 @@ public class VariableGridEntry
             return;
         }
 
-        // What follows from the reset (the texture coordinates of a Custom address) belongs to its undo step.
+        // What follows from the reset (a converted position) belongs to its undo step.
         using UndoLock undoLock = _undoManager.RequestLock();
 
         string variableName = Name;
@@ -984,7 +984,15 @@ public class VariableGridEntry
             _fileCommands.TryAutoSaveElement(selectedElement);
         }
 
-        NotifyVariableLogic(Instance, VariablePropertyCommitType.Full, trySave: true);
+        _setVariableLogic.IsMakingDefault = true;
+        try
+        {
+            NotifyVariableLogic(Instance, VariablePropertyCommitType.Full, trySave: true);
+        }
+        finally
+        {
+            _setVariableLogic.IsMakingDefault = false;
+        }
     }
 
     #endregion

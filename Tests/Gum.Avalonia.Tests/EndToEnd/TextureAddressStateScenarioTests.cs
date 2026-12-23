@@ -172,10 +172,57 @@ public class TextureAddressStateScenarioTests
         });
     }
 
+    [Theory]
+    [InlineData("Big", "Front")]
+    [InlineData("Big", "Front,Back")]
+    [InlineData("Big", "Card")]
+    [InlineData("Default", "Front")]
+    public void MakeDefault_ShowsTheInheritedCropAgain_AndStoresNoCoordinates(string editedState, string selected)
+    {
+        Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);
+        CanvasHarness.OnUiThread(() =>
+        {
+            using CanvasHarness canvas = new CanvasHarness();
+            ProjectTreeHarness tree = canvas.Tree;
+            string[] prefixes = selected == "Card" ? new[] { "" } : selected.Split(',').Select(name => name + ".").ToArray();
+            // In a category state the crop comes from Default, in Default from the component the instance is of.
+            ComponentSave card = BuildCard(tree, editedState == "Default" ? new[] { "" } : prefixes, defaultHasCrop: true);
+            if (editedState == "Default")
+            {
+                ComponentSave holder = tree.Project.AddComponent("Holder");
+                tree.Project.AddInstance(holder, "Front", "Card");
+                tree.SaveAll();
+                card = holder;
+                tree.Click(tree.NodeFor(card));
+                tree.Click(tree.NodeFor(card.GetInstance("Front")!));
+            }
+            else
+            {
+                SelectInBig(tree, card, selected);
+            }
+            canvas.Frame();
+            tree.Grid.PickComboItem("TextureAddress", nameof(TextureAddress.EntireTexture));
+
+            tree.Grid.PickRowMenuItem("TextureAddress", "Make Default");
+            canvas.Frame();
+
+            foreach (string prefix in prefixes)
+            {
+                Coordinates.Select(name => Stored(tree, editedState, prefix + name)).ShouldAllBe(value => value == null);
+                Gum.Wireframe.GraphicalUiElement visual = Visual(canvas, card, prefix);
+                visual.TextureAddress.ShouldBe(TextureAddress.Custom);
+                new[] { visual.TextureLeft, visual.TextureTop, visual.TextureWidth, visual.TextureHeight }.ShouldBe(new[] { 3, 2, 5, 4 });
+            }
+        });
+    }
+
+    private static Gum.Wireframe.GraphicalUiElement Visual(CanvasHarness canvas, ComponentSave card, string prefix) =>
+        prefix == ""
+            ? canvas.Wireframe.GetRepresentation(card)!
+            : canvas.Wireframe.GetRepresentation(card.GetInstance(prefix.TrimEnd('.'))!)!;
+
     private static float[] Sizes(CanvasHarness canvas, ComponentSave card, string[] prefixes) =>
-        prefixes.Select(prefix => prefix == ""
-                ? canvas.Wireframe.GetRepresentation(card)!
-                : canvas.Wireframe.GetRepresentation(card.GetInstance(prefix.TrimEnd('.'))!)!)
+        prefixes.Select(prefix => Visual(canvas, card, prefix))
             .SelectMany(visual => new[] { visual.AbsoluteWidth, visual.AbsoluteHeight })
             .ToArray();
 

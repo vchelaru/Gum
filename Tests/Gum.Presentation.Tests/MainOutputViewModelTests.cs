@@ -109,4 +109,35 @@ public class MainOutputViewModelTests
 
         viewModel.OutputText.ShouldBe(string.Empty);
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AddingALineThatTrimsTheText_RaisesOneChange(bool isError)
+    {
+        MainOutputViewModel viewModel = new MainOutputViewModel(echoToConsole: false);
+        viewModel.AddOutput(new string('x', 49_960));
+        List<string> shown = new List<string>();
+        viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainOutputViewModel.OutputText))
+            {
+                shown.Add(viewModel.OutputText);
+            }
+        };
+        string line = "The line that goes over the limit of the text kept";
+
+        if (isError)
+        {
+            viewModel.AddError(line);
+        }
+        else
+        {
+            viewModel.AddOutput(line);
+        }
+
+        string text = shown.ShouldHaveSingleItem();
+        text.Length.ShouldBeLessThan(26_000);
+        text.ShouldEndWith(line);
+    }
 }

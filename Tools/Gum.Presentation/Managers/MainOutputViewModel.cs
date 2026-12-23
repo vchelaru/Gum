@@ -48,12 +48,14 @@ public partial class MainOutputViewModel : ViewModel, IOutputManager
     public void AddOutput(string value)
     {
         Echo(value);
-        OutputText += "\n[" + DateTime.Now.ToShortTimeString() + "] " + value;
+        Append(value);
+    }
 
-        if (OutputText.Length > MaxCharacterLength)
-        {
-            OutputText = OutputText.Substring(MaxCharacterLength / 2);
-        }
+    // Sets the text once, so a line that makes it too long still raises one change.
+    private void Append(string line)
+    {
+        string text = OutputText + "\n[" + DateTime.Now.ToShortTimeString() + "] " + line;
+        OutputText = text.Length > MaxCharacterLength ? text.Substring(MaxCharacterLength / 2) : text;
     }
 
     /// <inheritdoc/>
@@ -69,12 +71,7 @@ public partial class MainOutputViewModel : ViewModel, IOutputManager
     {
         HasErrors = true;
         Echo("ERROR:  " + value);
-        OutputText += "\n[" + DateTime.Now.ToShortTimeString() + "] ERROR:  " + value;
-
-        if (OutputText.Length > MaxCharacterLength)
-        {
-            OutputText = OutputText.Substring(MaxCharacterLength / 2);
-        }
+        Append("ERROR:  " + value);
 
         ErrorAdded?.Invoke();
     }

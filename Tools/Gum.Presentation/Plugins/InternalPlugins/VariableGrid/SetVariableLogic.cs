@@ -147,6 +147,9 @@ public class SetVariableLogic : ISetVariableLogic
 
     public bool AttemptToPersistPositionsOnUnitChanges { get; set; } = true;
 
+    /// <inheritdoc/>
+    public bool IsMakingDefault { get; set; }
+
 
 
     // added instance property so we can change values even if a tree view is selected
@@ -571,24 +574,20 @@ public class SetVariableLogic : ISetVariableLogic
     }
 
     /// <summary>
-    /// When a font property changes in the property grid, trigger propagation to generate
-    /// missing font files for all elements that reference the changed element. This ensures
-    /// font files exist on disk even if those elements are never viewed before the tool closes.
-    ///
-    /// The actual font creation for the directly-changed element is handled by the shared
-    /// CustomSetPropertyOnRenderable.UpdateToFontValues path via IRuntimeFontService.
-    ///
-    /// The recursive resolution at the top handles exposed variables: e.g., if a component
-    /// exposes an inner Text's "FontSize" as "LabelFontSize", we must unwrap to the root
-    /// name "FontSize" before checking whether it's a font property.
-    /// </summary>
-    /// <summary>
     /// The variable an instance's exposed variable stands for: "FontSize" when its component exposes an inner Text's
     /// "FontSize" as "LabelFontSize". Any other name is returned as it is.
     /// </summary>
     private static string GetUnderlyingVariableName(string changedMember, InstanceSave? instance) =>
         (instance == null ? null : ObjectFinder.Self.GetRootVariable(changedMember, instance)?.GetRootName()) ?? changedMember;
 
+    /// <summary>
+    /// When a font property changes in the property grid, trigger propagation to generate
+    /// missing font files for all elements that reference the changed element. This ensures
+    /// font files exist on disk even if those elements are never viewed before the tool closes.
+    ///
+    /// The actual font creation for the directly-changed element is handled by the shared
+    /// CustomSetPropertyOnRenderable.UpdateToFontValues path via IRuntimeFontService.
+    /// </summary>
     private void ReactIfChangedMemberIsFont(StateSave? stateSave, string changedMember)
     {
         if (changedMember == "Font" || changedMember == "FontSize" || changedMember == "OutlineThickness" ||
@@ -1251,7 +1250,7 @@ public class SetVariableLogic : ISetVariableLogic
 
     private void ReactIfChangedMemberIsTextureAddress(ElementSave parentElement, InstanceSave? instance, StateSave? stateSave, string changedMember, object? oldValue)
     {
-        if (changedMember == "TextureAddress" && stateSave != null)
+        if (changedMember == "TextureAddress" && stateSave != null && !IsMakingDefault)
         {
             // What the edited state shows: its own value, else what it inherits.
             RecursiveVariableFinder rvf = new RecursiveVariableFinder(stateSave);

@@ -14,6 +14,12 @@ public interface ISetVariableLogic
 {
     bool AttemptToPersistPositionsOnUnitChanges { get; set; }
 
+    /// <summary>
+    /// True while the change to react to is a Make Default. A Texture Address that becomes Custom then stores no
+    /// coordinates, so the inherited crop shows.
+    /// </summary>
+    bool IsMakingDefault { get; set; }
+
     GeneralResponse PropertyValueChanged(string unqualifiedMemberName, object? oldValue,
         InstanceSave? instance, StateSave? stateContainingVariable, bool refresh = true, bool recordUndo = true,
         bool trySave = true, bool isFullCommit = true);
