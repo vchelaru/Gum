@@ -8,6 +8,7 @@ using RenderingLibrary;
 using RenderingLibrary.Graphics;
 using Shouldly;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using Xunit;
 
 namespace MonoGameGum.Tests.Runtimes;
@@ -591,6 +592,30 @@ public class LayoutHierarchyTriggerTests : BaseTestClass
 
         second.AbsoluteTop.ShouldBe(0);
         first.AbsoluteTop.ShouldBe(20);
+    }
+
+    // The event still goes out, because a listener may count on one per Move call.
+    [Fact]
+    public void ChildrenMove_ToTheSameIndex_ShouldRaiseTheEventAndNotLayOut()
+    {
+        ContainerRuntime stack = CreateContainer(100, 0);
+        stack.ChildrenLayout = ChildrenLayout.TopToBottomStack;
+        stack.HeightUnits = DimensionUnitType.RelativeToChildren;
+        stack.AddChild(CreateContainer(50, 10));
+        ContainerRuntime second = CreateContainer(50, 20);
+        stack.AddChild(second);
+        List<NotifyCollectionChangedEventArgs> events = new();
+        stack.Children.CollectionChanged += (_, args) => events.Add(args);
+        int countBefore = GraphicalUiElement.UpdateLayoutCallCount;
+
+        stack.Children.Move(1, 1);
+
+        GraphicalUiElement.UpdateLayoutCallCount.ShouldBe(countBefore);
+        second.AbsoluteTop.ShouldBe(10);
+        NotifyCollectionChangedEventArgs moved = events.ShouldHaveSingleItem();
+        moved.Action.ShouldBe(NotifyCollectionChangedAction.Move);
+        moved.OldStartingIndex.ShouldBe(1);
+        moved.NewStartingIndex.ShouldBe(1);
     }
 
     [Fact]

@@ -8,19 +8,24 @@ using XnaColor = Microsoft.Xna.Framework.Color;
 
 namespace MonoGameGum.IntegrationTests.MonoGameGum.Rendering;
 
-/// <summary>How a [Color] run's color meets the text's own color and its container's alpha.</summary>
+/// <summary>
+/// A [Color] run draws in its own color and alpha, whatever the text's color and Alpha are; only the
+/// container's alpha fades it.
+/// </summary>
 [Collection(SharedGame.CollectionName)]
 public class BbCodeTextColorDrawTests : BaseTestClass
 {
     [Theory]
-    [InlineData(255, 255, 209)]
-    [InlineData(128, 128, 105)]
-    public void ColorRun_ReplacesTheTextColor_AndFadesWithTheContainer(int containerAlpha, int expectedRed, int expectedGreen)
+    [InlineData(255, 255, 255, 209)]
+    [InlineData(128, 255, 255, 209)]
+    [InlineData(255, 128, 128, 105)]
+    public void ColorRun_ReplacesTheTextColorAndAlpha_AndFadesWithTheContainer(
+        int textAlpha, int containerAlpha, int expectedRed, int expectedGreen)
     {
         using MinimalGame game = new();
         game.RunOneFrame();
         ContainerRuntime container = new() { X = 10, Y = 10, Width = 150, Height = 60, Alpha = containerAlpha };
-        TextRuntime text = new() { Red = 0, Green = 0, Blue = 255, Text = "[Color=0xFFFFD100]MMMM[/Color]" };
+        TextRuntime text = new() { Red = 0, Green = 0, Blue = 255, Alpha = textAlpha, Text = "[Color=0xFFFFD100]MMMM[/Color]" };
         container.AddChild(text);
         container.AddToManagers(SystemManagers.Default, null);
         try
