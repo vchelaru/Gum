@@ -101,8 +101,8 @@ public interface IPluginManager : Gum.ProjectServices.Editing.ITopLevelNameSourc
         object? oldValue, bool isFullCommit = true);
 
     /// <summary>
-    /// Opens a batch of <see cref="VariableSet"/> calls, as a multi-select edit makes (one per selected
-    /// instance). Plugins still hear every call, but those whose reaction covers the whole element
+    /// Opens a batch of <see cref="VariableSet"/> and <see cref="VariableSetThroughReference"/> calls, as an edit
+    /// of several instances makes. Plugins still hear every call, but those whose reaction covers the whole element
     /// (the error check, code generation) wait for the scope's disposal, when each affected element
     /// is announced once through the plugin base's VariableSetBatchCompleted event.
     /// </summary>

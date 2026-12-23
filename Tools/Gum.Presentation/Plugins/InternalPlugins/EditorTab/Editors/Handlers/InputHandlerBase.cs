@@ -1,5 +1,10 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using Gum.Converters;
+using Gum.DataTypes;
 using Gum.Input;
+using RenderingLibrary.Math;
 
 namespace Gum.Wireframe.Editors.Handlers;
 
@@ -64,6 +69,8 @@ public abstract class InputHandlerBase : IInputHandler
         {
             Context.GrabbedState.BeginDragFrame();
             using IDisposable unsnapped = Context.WireframeObjectManager.LayoutWithoutSnapping();
+            // One frame can set variables on every selected instance and on whatever reads them.
+            using IDisposable variableSetBatch = Context.PluginManager.BeginVariableSetBatch();
             OnDrag();
         }
     }
@@ -75,6 +82,7 @@ public abstract class InputHandlerBase : IInputHandler
         if (!IsActive) return;
 
         using (Context.WireframeObjectManager.LayoutWithoutSnapping())
+        using (Context.PluginManager.BeginVariableSetBatch())
         {
             OnRelease();
         }
@@ -110,6 +118,86 @@ public abstract class InputHandlerBase : IInputHandler
     {
         Context.HasChangedAnythingSinceLastPush = true;
     }
+
+    /// <summary>
+    /// With <see cref="EditorContext.RestrictToUnitValues"/> on, rounds the selection's X, Y, Width and Height to
+    /// whole numbers. Only values in pixel-based units are rounded. Called on release, before the edit is saved.
+    /// </summary>
+    protected void RoundSelectionToUnitValues()
+    {
+        if (!Context.RestrictToUnitValues)
+        {
+            return;
+        }
+
+        bool wasAnythingModified = false;
+
+        // A selected component or standard element is the selected element, shown as the selected elementGue.
+        if (!Context.SelectedState.SelectedInstances.Any())
+        {
+            if ((Context.SelectedState.SelectedComponent != null || Context.SelectedState.SelectedStandardElement != null) &&
+                Context.SelectedState.SelectedElement is { } selectedElement &&
+                Context.SelectionManager.SelectedGue is { } elementGue)
+            {
+                wasAnythingModified = RoundToUnitValues(elementGue,
+                    (name, difference) => Context.ElementCommands.AddToVariable(name, difference, selectedElement));
+            }
+        }
+        else
+        {
+            wasAnythingModified = RoundInstancesToUnitValues(Context.SelectionManager.SelectedGues.ToArray());
+        }
+
+        if (wasAnythingModified)
+        {
+            Context.GuiCommands.RefreshVariables(true);
+        }
+    }
+
+    /// <summary>Rounds each unlocked instance in <paramref name="gues"/>. Returns whether anything changed.</summary>
+    protected bool RoundInstancesToUnitValues(IReadOnlyCollection<GraphicalUiElement> gues)
+    {
+        bool wasAnythingModified = false;
+        foreach (GraphicalUiElement gue in gues)
+        {
+            if (gue.Tag is InstanceSave { Locked: false } instance && !Context.ElementCommands.ShouldSkipDraggingMovementOn(instance))
+            {
+                wasAnythingModified |= RoundToUnitValues(gue,
+                    (name, difference) => Context.ElementCommands.AddToVariable(name, difference, instance));
+            }
+        }
+        return wasAnythingModified;
+    }
+
+    private static bool RoundToUnitValues(GraphicalUiElement gue, Func<string, float, float> addToVariable)
+    {
+        float differenceX = GetDifferenceToUnit(gue.X, gue.XUnits.GetIsPixelBased());
+        float differenceY = GetDifferenceToUnit(gue.Y, gue.YUnits.GetIsPixelBased());
+        float differenceWidth = GetDifferenceToUnit(gue.Width, gue.WidthUnits.GetIsPixelBased());
+        float differenceHeight = GetDifferenceToUnit(gue.Height, gue.HeightUnits.GetIsPixelBased());
+
+        if (differenceX != 0)
+        {
+            gue.X = addToVariable("X", differenceX);
+        }
+        if (differenceY != 0)
+        {
+            gue.Y = addToVariable("Y", differenceY);
+        }
+        if (differenceWidth != 0)
+        {
+            gue.Width = addToVariable("Width", differenceWidth);
+        }
+        if (differenceHeight != 0)
+        {
+            gue.Height = addToVariable("Height", differenceHeight);
+        }
+
+        return differenceX != 0 || differenceY != 0 || differenceWidth != 0 || differenceHeight != 0;
+    }
+
+    private static float GetDifferenceToUnit(float value, bool isPixelBased) =>
+        isPixelBased ? MathFunctions.RoundToInt(value) - value : 0;
 
     #endregion
 }

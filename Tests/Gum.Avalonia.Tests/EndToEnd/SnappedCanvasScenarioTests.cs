@@ -4,6 +4,7 @@ using Avalonia.Input.Raw;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
+using Gum.Plugins;
 using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.PropertyGridHelpers;
 using Gum.Wireframe;
@@ -220,6 +221,8 @@ public class SnappedCanvasScenarioTests
     {
         ComponentSave component = canvas.Project.AddComponent(componentName);
         canvas.Project.Project.RestrictToUnitValues = false;
+        // The canvas took the setting when the project loaded.
+        TestAppBuilder.Services.GetRequiredService<IPluginManager>().ProjectPropertySet(nameof(GumProjectSave.RestrictToUnitValues));
         canvas.Project.Project.SnapLayoutToWholePixels = snap;
         canvas.AddInstance(component, "Panel", "Container", x: 10.4f, y: 10.6f, width: 200.6f, height: 150.6f);
         return component;

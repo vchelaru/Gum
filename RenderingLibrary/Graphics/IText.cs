@@ -16,8 +16,9 @@ namespace RenderingLibrary.Graphics
         /// <summary>
         /// The distance from the baseline to the bottom of the line, in unscaled pixels. Every
         /// implementation must return it without <see cref="FontScale"/> applied, even when its own
-        /// text measurement already includes the scale. Layout multiplies it by <see cref="FontScale"/>
-        /// wherever it positions against the baseline (the TextBaseline origin, PixelsFromBaseline
+        /// text measurement already includes the scale. It comes from the font <see cref="WrappedTextHeight"/>
+        /// is measured with, and layout multiplies it by the scale of that height
+        /// (<see cref="IWrappedText.WordWrapFontScale"/>) wherever it positions against the baseline (the TextBaseline origin, PixelsFromBaseline
         /// children, and content sizing).
         /// </summary>
         float DescenderHeight { get; }

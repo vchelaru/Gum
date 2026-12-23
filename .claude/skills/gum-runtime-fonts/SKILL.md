@@ -29,6 +29,8 @@ All texts at a settled zoom use fonts of one level, because each level has its o
 
 While oversampled, a Text draws from the bigger display font but lays out with the pinned native font, and the two fonts' whole-pixel advances add up to different widths. Layout (wrapping, sizing) uses `MeasureString`; a position within a line (caret, selection, click, alignment offset) uses `IFormsText.MeasureDrawnString` or `GetDrawnCharacterAdvance`. Never fit the drawn glyphs to the measured width: the exact inverse raster ratio keeps each atlas pixel on one screen pixel.
 
+Landmine: on MonoGame `IText.FontScale` includes the oversampling shrink. Layout scales a font metric such as `DescenderHeight` by `IWrappedText.WordWrapFontScale` (`GraphicalUiElement.GetScaledDescender`), the scale `WrappedTextHeight` is in.
+
 Everything else about oversampled text is the normal font's: line tops, baseline, shadow offset, outline and run sizes. `Text.ResolveRunFont` maps a normal font to the one drawn, and `BmfcSave.AtSize` scales what is baked into it (the canvas uses it too). Go through those two instead of applying `OversampleCompensationScale` to an effect. This holds at every `FontScale`; a condition on it makes text jump while `FontScale` animates.
 
 ## `.fnt` encodings

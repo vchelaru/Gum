@@ -39,8 +39,12 @@ public class TabIndexWithoutTabTests : FileThemeInputTestBase
         return ((TabControl)((InteractiveGue)Card(tabCase, visual).GetGraphicalUiElementByName("Tabs")!).FormsControlAsObject!, visual);
     }
 
-    private static GraphicalUiElement Card(TabIndexCase tabCase, GraphicalUiElement visual) =>
-        tabCase.Shows == TabIndexShown.User ? visual.GetGraphicalUiElementByName("Card")! : visual;
+    private static GraphicalUiElement Card(TabIndexCase tabCase, GraphicalUiElement visual) => tabCase.Shows switch
+    {
+        TabIndexShown.User => visual.GetGraphicalUiElementByName("Card")!,
+        TabIndexShown.Top => visual.GetGraphicalUiElementByName("Holder")!.GetGraphicalUiElementByName("Card")!,
+        _ => visual,
+    };
 
     [Theory]
     [MemberData(nameof(TabIndexCase.Indexes), MemberType = typeof(TabIndexCase))]

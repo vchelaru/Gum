@@ -371,7 +371,7 @@ public class Slider : ThumbRangeBase, IInputReceiver
 
         if (Value != newValue)
         {
-            Value = newValue;
+            SetValueInRange(newValue);
         }
         else
         {
@@ -518,12 +518,12 @@ public class Slider : ThumbRangeBase, IInputReceiver
             if (IsEnabled && !isOverridePressed && (gamepad.ButtonRepeatRate(GamepadButton.DPadLeft) ||
                 gamepad.LeftStick.AsDPadPushedRepeatRate(DPadDirection.Left)))
             {
-                this.Value -= this.SmallChange;
+                SetValueInRange(Value - SmallChange);
             }
             else if (IsEnabled && !isOverridePressed && (gamepad.ButtonRepeatRate(GamepadButton.DPadRight) ||
                 gamepad.LeftStick.AsDPadPushedRepeatRate(DPadDirection.Right)))
             {
-                this.Value += this.SmallChange;
+                SetValueInRange(Value + SmallChange);
             }
 
             if (valueBeforeGamepad != Value)
@@ -563,12 +563,12 @@ public class Slider : ThumbRangeBase, IInputReceiver
             if (gamepad.DPadRepeatRate(FlatRedBall.Input.Xbox360GamePad.DPadDirection.Left) ||
                 leftStick?.AsDPadPushedRepeatRate(FlatRedBall.Input.Xbox360GamePad.DPadDirection.Left) == true)
             {
-                this.Value -= this.SmallChange;
+                SetValueInRange(Value - SmallChange);
             }
             else if (gamepad.DPadRepeatRate(FlatRedBall.Input.Xbox360GamePad.DPadDirection.Right) ||
                 leftStick?.AsDPadPushedRepeatRate(FlatRedBall.Input.Xbox360GamePad.DPadDirection.Right) == true)
             {
-                this.Value += this.SmallChange;
+                SetValueInRange(Value + SmallChange);
             }
 
             if (valueBeforeGamepad != Value)
@@ -600,11 +600,11 @@ public class Slider : ThumbRangeBase, IInputReceiver
             // Fully qualified so this compiles regardless of the file-level `using Keys = ...` alias.
             if(!isKeyboardOverridePressed && keyboard.KeyTyped(Gum.Forms.Input.Keys.Right) == true)
             {
-                this.Value += SmallChange;
+                SetValueInRange(Value + SmallChange);
             }
             if(!isKeyboardOverridePressed && keyboard.KeyTyped(Gum.Forms.Input.Keys.Left) == true)
             {
-                this.Value -= SmallChange;
+                SetValueInRange(Value - SmallChange);
             }
 
             if (valueBeforeKeyboard != Value)

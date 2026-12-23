@@ -202,40 +202,40 @@ public abstract class SkiaShapeRuntime : InteractiveGue, IShapeGradientPropertie
 
     public virtual int Alpha
     {
-        get => ContainedRenderable.Alpha;
+        get => BodyColor.Alpha;
         set
         {
-            ContainedRenderable.Alpha = value;
+            SetBodyColors(_fillColor.WithAlpha((byte)value), _strokeColor.WithAlpha((byte)value));
             NotifyPropertyChanged();
         }
     }
 
     public virtual int Blue
     {
-        get => ContainedRenderable.Blue;
+        get => BodyColor.Blue;
         set
         {
-            ContainedRenderable.Blue = value;
+            SetBodyColors(_fillColor.WithBlue((byte)value), _strokeColor.WithBlue((byte)value));
             NotifyPropertyChanged();
         }
     }
 
     public virtual int Green
     {
-        get => ContainedRenderable.Green;
+        get => BodyColor.Green;
         set
         {
-            ContainedRenderable.Green = value;
+            SetBodyColors(_fillColor.WithGreen((byte)value), _strokeColor.WithGreen((byte)value));
             NotifyPropertyChanged();
         }
     }
 
     public virtual int Red
     {
-        get => ContainedRenderable.Red;
+        get => BodyColor.Red;
         set
         {
-            ContainedRenderable.Red = value;
+            SetBodyColors(_fillColor.WithRed((byte)value), _strokeColor.WithRed((byte)value));
             NotifyPropertyChanged();
         }
     }
@@ -264,23 +264,41 @@ public abstract class SkiaShapeRuntime : InteractiveGue, IShapeGradientPropertie
     /// </summary>
     protected virtual SKColor SolidColor
     {
-        get => ContainedRenderable.Color;
-        set => ContainedRenderable.Color = value;
+        get => BodyColor;
+        set => SetBodyColors(value, value);
     }
 
-    // Issue #2938 regression fix: defaults to transparent (alpha 0) so a freshly-constructed
-    // shape runtime renders as a stroke-only outline (matching pre-#2938 visual). IsFilled is
-    // true by default so the gate is open — assigning FillColor to a visible color lights up
-    // the fill without flipping IsFilled.
-    SKColor _fillColor = new SKColor(0, 0, 0, 0);
+    // The colors live in _fillColor and _strokeColor; the renderables only show them. A single-slot shape
+    // shows one at a time, as an outline once StrokeColor or IsFilled = false is assigned (#9531).
+    bool _showsStrokeColor;
+
+    // What the single-color members (Color, Red..Alpha) read.
+    SKColor BodyColor => StrokeRenderable == null && _showsStrokeColor ? _strokeColor : _fillColor;
+
+    // The single-color members color the shape whether it is filled or outlined, as on MonoGame, so on a
+    // single-slot shape they write both colors. A separate stroke slot keeps its own color.
+    void SetBodyColors(SKColor fill, SKColor stroke)
+    {
+        _fillColor = fill;
+        if (StrokeRenderable == null)
+        {
+            _strokeColor = stroke;
+        }
+        PushBodyColor();
+    }
+
+    void PushBodyColor() =>
+        ContainedRenderable.Color = StrokeRenderable != null && !_isFilled ? SKColor.Empty : BodyColor;
+
+    // Starts as the contained renderable's own color; see OnContainedObjectSet.
+    SKColor _fillColor;
 
     /// <summary>
     /// Color of the filled disk/shape. Non-nullable since issue #2938 — use <see cref="IsFilled"/>
     /// to hide the fill rather than nulling the color. When <see cref="IsFilled"/> is <c>true</c>
     /// (the default) the fill slot renders with this color; when <c>false</c> the fill slot's
     /// alpha is forced to 0 while the backing color round-trips so toggling <see cref="IsFilled"/>
-    /// back on restores the previously-set color. Defaults to transparent (alpha 0) preserving
-    /// the historical stroke-only ctor visual.
+    /// back on restores the previously-set color. Defaults to the shape's own starting color.
     /// </summary>
     /// <remarks>
     /// When the runtime opts into two-slot composition (issue #2790) via
@@ -365,25 +383,26 @@ public abstract class SkiaShapeRuntime : InteractiveGue, IShapeGradientPropertie
 
     void PushFillColorToSlot()
     {
-        SKColor pushed = _isFilled ? _fillColor : new SKColor(0, 0, 0, 0);
         if (StrokeRenderable != null)
         {
             // Two-slot: fill slot is locked to IsFilled = true; IsFilled = false alpha-0s the
             // fill slot while leaving the stroke slot untouched.
             ContainedRenderable.IsFilled = true;
-            ContainedRenderable.Color = pushed;
         }
         else
         {
             // Single-slot legacy model: fill and stroke share the contained renderable.
             ContainedRenderable.IsFilled = _isFilled;
-            ContainedRenderable.Color = pushed;
+            _showsStrokeColor = !_isFilled;
         }
+        PushBodyColor();
         // Issue #3009 — keep each slot's gradient start in lockstep with its body color (two-slot only).
         SyncGradientStartToBody();
     }
 
     SKColor _strokeColor = SKColors.White;
+
+    bool _hasStartingColor;
 
     /// <summary>
     /// Color of the stroked outline. Non-nullable since issue #2938 — use <see cref="StrokeWidth"/>
@@ -411,7 +430,8 @@ public abstract class SkiaShapeRuntime : InteractiveGue, IShapeGradientPropertie
             else
             {
                 ContainedRenderable.IsFilled = false;
-                ContainedRenderable.Color = value;
+                _showsStrokeColor = true;
+                PushBodyColor();
             }
             // Issue #3009 — keep the stroke slot's gradient start in lockstep with StrokeColor (two-slot only).
             SyncGradientStartToBody();
@@ -741,7 +761,8 @@ public abstract class SkiaShapeRuntime : InteractiveGue, IShapeGradientPropertie
     /// <summary>
     /// Gates fill rendering. When <c>true</c> (the default since issue #2938) the fill slot is
     /// painted with <see cref="FillColor"/>; when <c>false</c> the fill slot's alpha is forced
-    /// to 0 so only the stroke draws. Mirrors the XNALIKE <c>CircleRuntime.IsFilled</c> gate.
+    /// to 0 so only the stroke draws. A single-slot shape then draws its outline with
+    /// <see cref="StrokeColor"/>. Mirrors the XNALIKE <c>CircleRuntime.IsFilled</c> gate.
     /// Stroke visibility is gated separately by <see cref="StrokeWidth"/> (0 hides stroke).
     /// </summary>
     public bool IsFilled
@@ -1033,6 +1054,13 @@ public abstract class SkiaShapeRuntime : InteractiveGue, IShapeGradientPropertie
         if (containedObject is RenderableShapeBase shape)
         {
             shape.OnPreRender = PreRender;
+            // The first renderable's own color is the starting color. A clone already copied its colors.
+            if (!_hasStartingColor)
+            {
+                _hasStartingColor = true;
+                _fillColor = shape.Color;
+                _strokeColor = shape.Color;
+            }
         }
     }
 

@@ -1,5 +1,6 @@
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Managers;
 using Gum.ProjectServices;
 using Gum.ProjectServices.MonoGame;
 using Gum.ProjectServices.Screenshot;
@@ -142,6 +143,68 @@ public class MonoGameScreenshotServiceTests : IDisposable
         SKColor outsideContainer = bitmap.GetPixel(150, 120);
         outsideContainer.Blue.ShouldBeGreaterThan((byte)245);
         outsideContainer.Red.ShouldBeLessThan((byte)10);
+    }
+
+    // The project sits in one folder and its art beside it, as a game keeps them.
+    [Theory]
+    [InlineData("Sprite", "Project.gumx")]
+    [InlineData("NineSlice", "Project.gumj")]
+    public void TakeScreenshot_FileOutsideTheProjectFolderWithCustomRect_DrawsTheSlice(string type, string projectFile)
+    {
+        string spritesFolder = Path.Combine(_tempDirectory, "Sprites");
+        Directory.CreateDirectory(spritesFolder);
+        // Left half red, right half blue.
+        using (SKBitmap sheet = new SKBitmap(8, 4))
+        {
+            sheet.Erase(SKColors.Red);
+            sheet.Erase(SKColors.Blue, new SKRectI(4, 0, 8, 4));
+            using FileStream stream = File.Create(Path.Combine(spritesFolder, "sheet.png"));
+            sheet.Encode(stream, SKEncodedImageFormat.Png, 100).ShouldBeTrue();
+        }
+        string projectPath = Path.Combine(_tempDirectory, "Project", projectFile);
+        Directory.CreateDirectory(Path.GetDirectoryName(projectPath)!);
+        GumProjectSave project = new ProjectCreator().Create(projectPath);
+        ScreenSave screen = new ScreenSave { Name = "Screen" };
+        StateSave defaultState = new StateSave { Name = "Default", ParentContainer = screen };
+        screen.States.Add(defaultState);
+        screen.Instances.Add(new InstanceSave { Name = "Slice", BaseType = type, ParentContainer = screen });
+        defaultState.SetValue("Slice.SourceFile", "../Sprites/sheet.png", "string");
+        defaultState.SetValue("Slice.TextureAddress", TextureAddress.Custom, "TextureAddress");
+        defaultState.SetValue("Slice.TextureLeft", 4, "int");
+        defaultState.SetValue("Slice.TextureTop", 0, "int");
+        defaultState.SetValue("Slice.TextureWidth", 4, "int");
+        defaultState.SetValue("Slice.TextureHeight", 4, "int");
+        defaultState.SetValue("Slice.X", 10f, "float");
+        defaultState.SetValue("Slice.Y", 10f, "float");
+        defaultState.SetValue("Slice.Width", 4f, "float");
+        defaultState.SetValue("Slice.WidthUnits", DimensionUnitType.Absolute, "DimensionUnitType");
+        defaultState.SetValue("Slice.Height", 4f, "float");
+        defaultState.SetValue("Slice.HeightUnits", DimensionUnitType.Absolute, "DimensionUnitType");
+        project.Screens.Add(screen);
+        project.ScreenReferences.Add(new ElementReference { Name = "Screen", ElementType = ElementType.Screen });
+        project.Save(projectPath, saveElements: true);
+        string outputPath = Path.Combine(_tempDirectory, "Screen.png");
+
+        ScreenshotResult result = new MonoGameScreenshotService().TakeScreenshot(new ScreenshotRequest
+        {
+            ProjectPath = projectPath,
+            ElementName = "Screen",
+            OutputPath = outputPath,
+            Width = 32,
+            Height = 32,
+            BackgroundColor = new ScreenshotColor(0, 0, 0, 255),
+        });
+
+        result.Success.ShouldBeTrue(result.ErrorMessage);
+        using SKBitmap bitmap = SKBitmap.Decode(outputPath);
+        for (int y = 0; y < 32; y++)
+        {
+            for (int x = 0; x < 32; x++)
+            {
+                bool isInside = x is >= 10 and < 14 && y is >= 10 and < 14;
+                bitmap.GetPixel(x, y).ShouldBe(isInside ? SKColors.Blue : SKColors.Black, $"at ({x}, {y})");
+            }
+        }
     }
 
     public void Dispose()

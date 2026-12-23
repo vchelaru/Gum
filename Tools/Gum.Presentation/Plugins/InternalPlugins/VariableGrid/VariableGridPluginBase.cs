@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
@@ -71,7 +73,7 @@ public abstract class VariableGridPluginBase : PluginBase, IPriorityPlugin
         this.RefreshVariableView += HandleRefreshVariableView;
         this.AfterUndo += HandleAfterUndo;
         this.VariableSet += HandleVariableSet;
-        this.VariableSetBatchCompleted += _ => FlushDeferredRefresh();
+        this.VariableSetBatchEnded += FlushDeferredRefresh;
         this.FocusVariableFilter += HandleFocusVariableFilter;
         this.BehaviorReferencesChanged += HandleBehaviorReferencesChanged;
         this.WireframeRefreshed += HandleWireframeRefreshed;
@@ -111,7 +113,7 @@ public abstract class VariableGridPluginBase : PluginBase, IPriorityPlugin
     // once, when it completes.
     private bool _isRefreshDeferred;
     private bool _isDeferredRefreshForced;
-    private (ElementSave? Element, InstanceSave? Instance, string Name, object? OldValue)? _deferredVariableSet;
+    private readonly List<(ElementSave? Element, InstanceSave? Instance, string Name)> _deferredVariableSets = new();
 
     private void HandleVariableSet(ElementSave? element, InstanceSave? instance, string strippedName, object? oldValue,
         bool isFullCommit)
@@ -137,7 +139,7 @@ public abstract class VariableGridPluginBase : PluginBase, IPriorityPlugin
             }
             else
             {
-                _deferredVariableSet = (element, instance, strippedName, oldValue);
+                _deferredVariableSets.Add((element, instance, strippedName));
             }
             return;
         }
@@ -149,19 +151,19 @@ public abstract class VariableGridPluginBase : PluginBase, IPriorityPlugin
     {
         bool isRefreshDeferred = _isRefreshDeferred;
         bool isForced = _isDeferredRefreshForced;
-        var deferredSet = _deferredVariableSet;
+        List<(ElementSave? Element, InstanceSave? Instance, string Name)> deferredSets = _deferredVariableSets.Distinct().ToList();
         _isRefreshDeferred = false;
         _isDeferredRefreshForced = false;
-        _deferredVariableSet = null;
+        _deferredVariableSets.Clear();
 
         if (isRefreshDeferred)
         {
             // A rebuild also refreshes the values.
             _propertyGridManager.RefreshEntireGrid(isForced);
         }
-        else if (deferredSet is { } set)
+        else if (deferredSets.Any(set => _propertyGridManager.NeedsRebuildAfter(set.Element, set.Instance, set.Name, isFullCommit: true)))
         {
-            _propertyGridManager.HandleVariableSet(set.Element, set.Instance, set.Name, set.OldValue, isFullCommit: true);
+            _propertyGridManager.RefreshEntireGrid(force: true);
         }
 
         _propertyGridManager.FlushDeferredValueRefresh();

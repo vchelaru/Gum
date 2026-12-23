@@ -328,6 +328,33 @@ public class VariableReferenceFormsPropertyReadTests : BaseTestClass
     }
 
     [Fact]
+    public void Live_DerivedLineReadsAFormsProperty_WinsOverTheBaseLine()
+    {
+        Built built = Build(true, 12.0, "Width = Slider.Minimum");
+        ComponentSave derived = new ComponentSave { Name = "Custom/DerivedSlider", BaseType = built.Owner.Name };
+        StateSave state = new StateSave { Name = "Default", ParentContainer = derived };
+        derived.States.Add(state);
+        foreach (InstanceSave instance in built.Owner.Instances)
+        {
+            derived.Instances.Add(new InstanceSave { Name = instance.Name, BaseType = instance.BaseType, ParentContainer = derived, DefinedByBase = true });
+        }
+        VariableListSave<string> list = new VariableListSave<string> { Name = "Target.VariableReferences", Type = "string" };
+        list.Value.Add("Width = Slider.Maximum");
+        state.VariableLists.Add(list);
+        built.Project.Components.Add(derived);
+        built.Project.ApplyAllVariableReferences();
+        GraphicalUiElement visual = derived.ToGraphicalUiElement();
+        Slider slider = (Slider)((InteractiveGue)visual.GetGraphicalUiElementByName("Slider")!).FormsControlAsObject!;
+        GraphicalUiElement target = visual.GetGraphicalUiElementByName("Target")!;
+
+        slider.Minimum = 20;
+        target.Width.ShouldBe((float)slider.Maximum);
+
+        slider.Maximum = 70;
+        target.Width.ShouldBe(70f);
+    }
+
+    [Fact]
     public void Live_MinimumSetByACategoryState_RowAndControlBothTakeIt()
     {
         Built built = Build(true, 12.0, "Width = Slider.Minimum");

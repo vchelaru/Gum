@@ -319,6 +319,7 @@ public partial class GraphicalUiElement
                 throw new Exception($"Invalid Rotation value set: {value}");
             }
 #endif
+            RecordTypedWrite(TypedVariables.Rotation, mRotation != value);
             if (mRotation != value)
             {
                 mRotation = value;
@@ -357,6 +358,7 @@ public partial class GraphicalUiElement
         }
         set
         {
+            RecordTypedWrite(TypedVariables.X, mX != value && mContainedObjectAsIpso != null);
             if (mX != value && mContainedObjectAsIpso != null)
             {
 #if FULL_DIAGNOSTICS
@@ -407,6 +409,7 @@ public partial class GraphicalUiElement
         }
         set
         {
+            RecordTypedWrite(TypedVariables.Y, mY != value && mContainedObjectAsIpso != null);
             if (mY != value && mContainedObjectAsIpso != null)
             {
 #if FULL_DIAGNOSTICS
@@ -512,6 +515,7 @@ public partial class GraphicalUiElement
         get => mWidth;
         set
         {
+            RecordTypedWrite(TypedVariables.Width, mWidth != value);
             if (mWidth != value)
             {
 #if FULL_DIAGNOSTICS
@@ -597,6 +601,7 @@ public partial class GraphicalUiElement
         get => mHeight;
         set
         {
+            RecordTypedWrite(TypedVariables.Height, mHeight != value);
             if (mHeight != value)
             {
 #if FULL_DIAGNOSTICS

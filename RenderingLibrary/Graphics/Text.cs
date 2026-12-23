@@ -95,7 +95,7 @@ public class ParameterizedLetterCustomizationCall
 #endregion
 
 public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrappedText, IFormsText, ICloneable, IStencilRenderable,
-    IAnimatingRenderable, ILayoutInputRenderable
+    IAnimatingRenderable, ILayoutInputRenderable, IStyledLineMeasurer
 {
     #region Fields
 
@@ -293,37 +293,31 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     private float PlainDrawnLineStep =>
         (EffectiveMeasurementFont?.LineHeightInPixels ?? LineHeightInPixels) * MeasurementFontScale * LineHeightMultiplier;
 
+    // The height of every drawn line, or null when a size run can make a line taller.
+    private float? UniformDrawnLineHeight =>
+        InlineVariables.Count == 0 || DrawnFont == null ? PlainDrawnLineStep
+        : ((IWrappedText)this).HasSizeRun ? null
+        : GetPlainDrawnLineHeight(DrawnFont);
+
     /// <inheritdoc cref="IFormsText.GetDrawnLineTop"/>
     /// <remarks>
-    /// With inline variables each line steps as <see cref="DrawWithInlineVariables"/> advances (a size run makes
-    /// its line taller); without them every line steps by the plain line height.
+    /// With size runs each line steps as <see cref="DrawWithInlineVariables"/> advances; without them every line steps
+    /// by the plain line height.
     /// </remarks>
-    public float GetDrawnLineTop(int lineIndex)
+    public float GetDrawnLineTop(int lineIndex) => UniformDrawnLineHeight is float lineHeight
+        ? lineIndex * lineHeight
+        : StyledTextMeasurement.GetDrawnLineTop(this, WrappedText, lineIndex, GetPlainDrawnLineHeight(DrawnFont!));
+
+    Func<int, float> IFormsText.GetDrawnLineTopReader() =>
+        StyledTextMeasurement.GetDrawnLineTopReader(this, WrappedText, UniformDrawnLineHeight);
+
+    float IStyledLineMeasurer.GetDrawnLineHeight(int lineIndex, int startOfLineIndex, string line)
     {
-        if (InlineVariables.Count == 0 || DrawnFont == null)
-        {
-            return lineIndex * PlainDrawnLineStep;
-        }
-
-        var font = DrawnFont;
-        float top = 0;
-        int startOfLineIndex = 0;
-        for (int i = 0; i < lineIndex; i++)
-        {
-            if (i >= WrappedText.Count)
-            {
-                top += GetPlainDrawnLineHeight(font);
-                continue;
-            }
-
-            var line = WrappedText[i];
-            var substrings = GetCachedStyledSubstrings(i, startOfLineIndex, line);
-            top += substrings.Count == 0
-                ? GetPlainDrawnLineHeight(font)
-                : ComputeStyledLineHeight(font, substrings, out _);
-            startOfLineIndex += line.Length;
-        }
-        return top;
+        BitmapFont font = DrawnFont!;
+        List<StyledSubstring> substrings = GetCachedStyledSubstrings(lineIndex, startOfLineIndex, line);
+        return substrings.Count == 0
+            ? GetPlainDrawnLineHeight(font)
+            : ComputeStyledLineHeight(font, substrings, out _);
     }
 
     /// <inheritdoc cref="IFormsText.DrawnGlyphRowHeight"/>
@@ -591,6 +585,20 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
 
                 UpdatePreRenderDimensions();
             }
+        }
+    }
+
+    /// <summary>
+    /// Sets <see cref="RawText"/> without wrapping or measuring, for the markup path, which wraps once after it has
+    /// filled <see cref="InlineVariables"/>. Fonts still grow here, because the runs' fonts are resolved next.
+    /// </summary>
+    internal void SetRawTextBeforeRuns(string? value)
+    {
+        if (mRawText != value)
+        {
+            mRawText = value;
+            ParsedBbCodeTags = null;
+            OnGlyphGrowthCheck?.Invoke();
         }
     }
 
@@ -1055,8 +1063,8 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     }
 
     /// <inheritdoc/>
-    /// <remarks>Read from the BitmapFont.</remarks>
-    public float DescenderHeight => BitmapFont?.DescenderHeight ?? 0;
+    /// <remarks>Read from the font the text is measured with, so it matches <see cref="WrappedTextHeight"/>.</remarks>
+    public float DescenderHeight => EffectiveMeasurementFont?.DescenderHeight ?? 0;
 
     /// <summary>
     /// Line height in pixels as defined by the BitmapFont, ignoring FontScale
@@ -1230,10 +1238,9 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
 
     /// <summary>
     /// Re-runs line wrapping and rebuilds <see cref="WrappedText"/>. Normally invoked by the property
-    /// setters that affect wrapping (RawText, Width, FontScale, ...), but also callable after the inline
-    /// BBCode <see cref="InlineVariables"/> are populated: the BBCode assignment path sets RawText (which
-    /// wraps) before the runs exist, so a re-wrap is needed for wrapping to account for an inline
-    /// [FontSize]/[FontScale] run's real size (issue #3520).
+    /// setters that affect wrapping (RawText, Width, FontScale, ...), and by the BBCode assignment path once
+    /// <see cref="InlineVariables"/> are populated, so wrapping accounts for an inline [FontSize]/[FontScale]
+    /// run's real size (issue #3520).
     /// </summary>
     public void UpdateWrappedText()
     {
@@ -1949,7 +1956,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                     startOfRun += GetKerningAcrossRunBoundary(previousSubstring, previousFont, previousScale, substring, effectiveFont, fontScale) * xAxis;
                     // The first letter of a run after an earlier letter on the line is spaced at this run's scale,
                     // matching SumStyledRunWidths.
-                    bool runHasLetter = ContainsLetter(substring.Substring);
+                    bool runHasLetter = ContainsLetter(substring.Substring.AsSpan());
                     if (runHasLetter && lineHasEarlierLetter)
                     {
                         startOfRun += letterSpacing * fontScale * xAxis;
@@ -2257,13 +2264,22 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     private static float GetKerningAcrossRunBoundary(StyledSubstring? previous, BitmapFont? previousFont, float previousScale,
         StyledSubstring run, BitmapFont? runFont, float runScale)
     {
-        if (previous == null || runFont == null || previousFont != runFont || previousScale != runScale
-            || previous.Substring.Length == 0 || run.Substring.Length == 0
-            || HasCustomVariable(previous.Variables) || HasCustomVariable(run.Variables))
+        if (previous == null || previous.Substring.Length == 0 || run.Substring.Length == 0)
         {
             return 0;
         }
-        return runFont.GetKerning(previous.Substring[previous.Substring.Length - 1], run.Substring[0]) * runScale;
+        return GetKerningAcrossRunBoundary(previous.Substring[previous.Substring.Length - 1], previousFont, previousScale, HasCustomVariable(previous.Variables),
+            run.Substring[0], runFont, runScale, HasCustomVariable(run.Variables));
+    }
+
+    private static float GetKerningAcrossRunBoundary(char previousLetter, BitmapFont? previousFont, float previousScale, bool previousHasCustom,
+        char letter, BitmapFont? runFont, float runScale, bool hasCustom)
+    {
+        if (runFont == null || previousFont != runFont || previousScale != runScale || previousHasCustom || hasCustom)
+        {
+            return 0;
+        }
+        return runFont.GetKerning(previousLetter, letter) * runScale;
     }
 
     private static void ApplyBuiltInEffect(ParameterizedLetterCustomizationCall call, float letterX,
@@ -2601,7 +2617,8 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                 // and it avoids a divide-by-zero in the per-run base-unit conversion).
                 if (InlineVariables.Count > 0 && EffectiveFontScale > 0)
                 {
-                    GetInlineVariableAwareWidthAndHeight(out requiredWidth, out requiredHeight);
+                    StyledTextMeasurement.GetRequiredSize(this, WrappedText, EffectiveMeasurementFont!.LineHeightInPixels, LineHeightMultiplier,
+                        out requiredWidth, out requiredHeight);
                     usedStyledSizePass = true;
                 }
                 else
@@ -2631,102 +2648,51 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     }
 
     /// <summary>
-    /// Mirrors <see cref="BitmapFont.GetRequiredWidthAndHeight(List{string}, out int, out int, List{int}?)"/>
-    /// but grows each line by the largest inline <see cref="FontScale"/> run covering it (issue #3481).
+    /// The width in base units (font scale factored out, like <see cref="MeasureString(string)"/>) of a line whose
+    /// runs are each measured with the font and scale <see cref="DrawWithInlineVariables"/> draws them with, and the
+    /// tallest size run's height over the base scale (0 without one). Used by both the wrap and the size pass, so the
+    /// measured, wrapped and drawn size of a run cannot drift (#3481, #3520).
     /// </summary>
     /// <remarks>
-    /// <see cref="mPreRenderWidth"/>/<see cref="mPreRenderHeight"/> are stored in BASE units (the caller
-    /// multiplies by <see cref="EffectiveFontScale"/> downstream), while an inline [FontScale=N] is an
-    /// ABSOLUTE per-run scale (matching how <see cref="DrawWithInlineVariables"/> draws it). So each
-    /// run's contribution is divided by <see cref="EffectiveFontScale"/> to land back in base units.
-    /// Each line is <see cref="TextLineHeight.Compute"/>: the larger of the multiplied base and the tallest
-    /// size run, so the multiplier applies to the base but not to a run, and a line with no runs, or only
-    /// non-scale runs (e.g. Color), is the multiplied base. This equals the advance DrawWithInlineVariables
-    /// takes (#6459), so the caller does not multiply the result by <see cref="LineHeightMultiplier"/> again.
-    /// Line-wrapping is intentionally still base-scale-only (deferred per #3471); this only affects
-    /// size reporting. The outline-thickness padding the BitmapFont path adds is skipped here because
-    /// that field is private to BitmapFont and outline + inline scale is a rare combination.
+    /// The outline padding <see cref="BitmapFont.GetRequiredWidthAndHeight(List{string}, out int, out int, List{int}?)"/>
+    /// adds is left out.
     /// </remarks>
-    private void GetInlineVariableAwareWidthAndHeight(out int requiredWidth, out int requiredHeight)
-    {
-        float maxWidth = 0;
-        float totalHeight = 0;
-
-        int startOfLineIndex = 0;
-        for (int lineIndex = 0; lineIndex < WrappedText.Count; lineIndex++)
-        {
-            var line = WrappedText[lineIndex];
-            var substrings = GetCachedStyledSubstrings(lineIndex, startOfLineIndex, line);
-
-            float lineHeightFactor;
-            float lineWidthInBaseUnits;
-
-            if (substrings.Count == 0)
-            {
-                lineHeightFactor = 0;
-                // Only reached from UpdatePreRenderDimensions, which requires mBitmapFont.
-                lineWidthInBaseUnits = EffectiveMeasurementFont!.MeasureString(line);
-            }
-            else
-            {
-                lineWidthInBaseUnits = MeasureStyledLineInBaseUnits(substrings, out lineHeightFactor);
-            }
-
-            maxWidth = System.Math.Max(maxWidth, lineWidthInBaseUnits);
-            totalHeight += TextLineHeight.Compute(EffectiveMeasurementFont?.LineHeightInPixels ?? LineHeightInPixels, 1, LineHeightMultiplier, lineHeightFactor);
-
-            startOfLineIndex += line.Length;
-        }
-
-        // Width must round UP (not to-nearest): this value becomes the Text's own self-imposed wrap
-        // width (RelativeToChildren sets Text.Width to it), which is then compared against the same
-        // line's raw, unrounded measurement in IWrappedTextExtensions.UpdateLines. Rounding to-nearest
-        // can round DOWN when the fractional part is < 0.5 (e.g. maxWidth=116.4 -> 116), making that
-        // self-imposed width narrower than the content that produced it, so the very run that determined
-        // the width no longer "fits" and gets force-wrapped (#3645). Only affects fractional widths, which
-        // only occur via inline-run scaling (e.g. [FontScale]) - the non-inline-variable path measures
-        // whole bitmap-font glyph advances, which are already integers.
-        // No upper limit, so siblings and parents lay out after every drawn line (#8506).
-        requiredWidth = (int)System.Math.Ceiling(maxWidth);
-        requiredHeight = (int)(totalHeight + .5f);
-    }
-
-    /// <summary>
-    /// Sums the base-unit width of a single line already split into styled runs, measuring each run with its
-    /// own inline font (a [FontSize] "BitmapFont" swap run) and scale (a [FontScale] run) — the same per-run
-    /// resolution <see cref="DrawWithInlineVariables"/> draws with — and reports the tallest size run's height
-    /// factor relative to the base scale (0 when the line has no size run, so it is the multiplied base).
-    /// </summary>
-    /// <remarks>
-    /// Shared by the size pass (<see cref="GetInlineVariableAwareWidthAndHeight"/>, #3481/#3523/#3524) and
-    /// the font-aware wrap seam (<see cref="MeasureString(string, int)"/>, #3520) so the measured, drawn, and
-    /// wrapped size of a run cannot drift. A [FontSize=N] run swaps in a font generated at that size which the
-    /// run is drawn with, so measuring it with the base font sizes a RelativeToChildren Text too narrow and
-    /// wraps it at the base size. Only the final run uses TrimRight (matching the whole-line MeasureString the
-    /// plain path uses); interior runs use Full, or each run boundary trims its last glyph (often a space
-    /// before the next run) and the line is under-measured. Widths are returned in BASE units (font scale
-    /// factored out), matching <see cref="MeasureString(string)"/>.
-    /// </remarks>
-    private float MeasureStyledLineInBaseUnits(List<StyledSubstring> substrings, out float lineHeightFactor)
+    private float MeasureStyledLine(ReadOnlySpan<char> line, int startOfLineIndex, bool isDrawnLine, out float lineHeightFactor)
     {
         // Issue #7282: measure with the same font and scale as the plain path (the pinned measurement font
         // while oversampled), so a text with only a [Color] run wraps and sizes like the same text without it.
-        var effectiveFontScale = MeasurementFontScale;
+        float effectiveFontScale = MeasurementFontScale;
+        BitmapFont? font = EffectiveMeasurementFont;
 
-        float lineWidthAtScale = SumStyledRunWidths(substrings, EffectiveMeasurementFont, forMeasurement: true,
+        // Runs that keep every letter's size (colors, built-in effects) add up to the plain line. Only at scale 1 with
+        // no letter spacing, where the sum has no rounding to preserve.
+        if (font != null && effectiveFontScale == 1 && _letterSpacing == 0 && !((IWrappedText)this).HasSizeRun
+            && !HasCustomVariable(InlineVariables) && StyledTextMeasurement.CanMeasureAsOneRun(line))
+        {
+            lineHeightFactor = 0;
+            // A letter whose run ends right before the line's break is not the last of its run's line, so it keeps its advance.
+            bool lastLetterKeepsAdvance = line.Length > 1 && MandatoryLineBreak.IsBreak(line[line.Length - 1])
+                && StyledTextMeasurement.IsRunBoundary(InlineVariables, startOfLineIndex + line.Length - 1);
+            return font.MeasureString(line, lastLetterKeepsAdvance ? HorizontalMeasurementStyle.Full : HorizontalMeasurementStyle.TrimRight);
+        }
+
+        float lineWidthAtScale = SumStyledRunWidths(line, startOfLineIndex, isDrawnLine, font, forMeasurement: true,
             HorizontalMeasurementStyle.TrimRight, out float maxRunScale);
         lineHeightFactor = effectiveFontScale > 0 ? maxRunScale / effectiveFontScale : 1;
         return effectiveFontScale > 0 ? lineWidthAtScale / effectiveFontScale : 0;
     }
 
+    float IStyledLineMeasurer.MeasureDrawnLine(string line, int startOfLineIndex, out float lineHeightFactor) =>
+        MeasureStyledLine(line.AsSpan(), startOfLineIndex, isDrawnLine: true, out lineHeightFactor);
+
     /// <summary>
-    /// The width of a line already split into styled runs, each run measured with the font and scale
+    /// The width of a line with inline runs, each run measured with the font and scale
     /// <see cref="ResolveRunFont"/> gives it against <paramref name="baseFont"/>, plus the kerning across run
     /// boundaries. Layout passes the measurement font (<paramref name="forMeasurement"/>); hit testing passes the
     /// drawn font, so both follow the runs the way <see cref="DrawWithInlineVariables"/> does (#8321). Only the
     /// final run uses <paramref name="lastRunStyle"/>; interior runs use Full so a run boundary keeps its space.
     /// </summary>
-    private float SumStyledRunWidths(List<StyledSubstring> substrings, BitmapFont? baseFont, bool forMeasurement,
+    private float SumStyledRunWidths(ReadOnlySpan<char> line, int startOfLineIndex, bool isDrawnLine, BitmapFont? baseFont, bool forMeasurement,
         HorizontalMeasurementStyle lastRunStyle, out float maxRunHeightScale)
     {
         maxRunHeightScale = 0;
@@ -2734,13 +2700,15 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
         float letterSpacing = forMeasurement ? _letterSpacing : DrawnLetterSpacing;
         bool isOversampledDraw = !forMeasurement && IsPlacedAsNormalFont;
         bool hasEarlierLetter = false;
-        StyledSubstring? previousSubstring = null;
+        char previousLetter = default;
+        bool previousHasCustom = false;
         BitmapFont? previousFont = null;
         float previousScale = 0;
-        for (int substringIndex = 0; substringIndex < substrings.Count; substringIndex++)
+        StyledRunReader reader = styledSubstringSplitter.ReadRuns(startOfLineIndex, line, InlineVariables, isDrawnLine);
+        while (reader.MoveNext())
         {
-            var substring = substrings[substringIndex];
-            bool isSizeRun = ResolveRunFont(substring.Variables, baseFont, out RunFont run, forMeasurement);
+            ReadOnlySpan<char> letters = reader.Run;
+            bool isSizeRun = ResolveRunFont(reader.Variables, baseFont, out RunFont run, forMeasurement);
             // runFont is null when no font is loaded yet (see MeasureString); that run then measures as 0.
             BitmapFont? runFont = forMeasurement ? run.Font : run.DrawnFont;
             float runScale = forMeasurement ? run.Scale : run.DrawnScale;
@@ -2757,16 +2725,16 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                     runHeightScale = runScale * runFont.LineHeightInPixels / baseFont.LineHeightInPixels;
                 }
             }
-            var measurementStyle = substringIndex == substrings.Count - 1
-                ? lastRunStyle
-                : HorizontalMeasurementStyle.Full;
-            lineWidthAtScale += GetKerningAcrossRunBoundary(previousSubstring, previousFont, previousScale, substring, runFont, runScale);
-            lineWidthAtScale += (runFont?.MeasureString(substring.Substring, measurementStyle) ?? 0) * runScale;
+            var measurementStyle = reader.IsLastRun ? lastRunStyle : HorizontalMeasurementStyle.Full;
+            bool hasCustom = HasCustomVariable(reader.Variables);
+            lineWidthAtScale += GetKerningAcrossRunBoundary(previousLetter, previousFont, previousScale, previousHasCustom,
+                letters[0], runFont, runScale, hasCustom);
+            lineWidthAtScale += (runFont?.MeasureString(letters, measurementStyle) ?? 0) * runScale;
             if (letterSpacing != 0)
             {
                 // Each letter after the line's first is spaced at the scale of the run it is in, as drawn.
-                int gaps = IWrappedTextExtensions.GetLetterSpacingGapCount(substring.Substring.AsSpan());
-                bool hasLetter = gaps > 0 || ContainsLetter(substring.Substring);
+                int gaps = IWrappedTextExtensions.GetLetterSpacingGapCount(letters);
+                bool hasLetter = gaps > 0 || ContainsLetter(letters);
                 if (hasLetter && hasEarlierLetter)
                 {
                     gaps++;
@@ -2774,7 +2742,8 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                 hasEarlierLetter |= hasLetter;
                 lineWidthAtScale += letterSpacing * runScale * gaps;
             }
-            previousSubstring = substring;
+            previousLetter = letters[letters.Length - 1];
+            previousHasCustom = hasCustom;
             previousFont = runFont;
             previousScale = runScale;
             maxRunHeightScale = System.Math.Max(maxRunHeightScale, runHeightScale);
@@ -2783,7 +2752,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     }
 
     // Whether text has a letter LetterSpacing counts; a mandatory line break is not one.
-    private static bool ContainsLetter(string text)
+    private static bool ContainsLetter(ReadOnlySpan<char> text)
     {
         for (int i = 0; i < text.Length; i++)
         {
@@ -2804,18 +2773,12 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     /// </summary>
     public float MeasureDrawnString(string whatToMeasure, int absoluteStartIndexInStrippedText, HorizontalMeasurementStyle style)
     {
-        if (InlineVariables.Count == 0)
+        if (InlineVariables.Count == 0 || whatToMeasure.Length == 0)
         {
             return MeasureDrawnString(whatToMeasure, style);
         }
 
-        var substrings = GetStyledSubstrings(absoluteStartIndexInStrippedText, whatToMeasure);
-        if (substrings.Count == 0)
-        {
-            return MeasureDrawnString(whatToMeasure, style);
-        }
-
-        return SumStyledRunWidths(substrings, DrawnFont, forMeasurement: false, style, out _);
+        return SumStyledRunWidths(whatToMeasure.AsSpan(), absoluteStartIndexInStrippedText, isDrawnLine: false, DrawnFont, forMeasurement: false, style, out _);
     }
 
     /// <summary>
@@ -2827,32 +2790,23 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     /// </summary>
     public float MeasureString(string whatToMeasure, int absoluteStartIndexInStrippedText)
     {
-        if (InlineVariables.Count == 0)
+        if (InlineVariables.Count == 0 || whatToMeasure.Length == 0)
         {
             return MeasureString(whatToMeasure);
         }
 
-        var substrings = GetStyledSubstrings(absoluteStartIndexInStrippedText, whatToMeasure);
-        if (substrings.Count == 0)
-        {
-            return MeasureString(whatToMeasure);
-        }
-
-        return MeasureStyledLineInBaseUnits(substrings, out _);
+        return MeasureStyledLine(whatToMeasure.AsSpan(), absoluteStartIndexInStrippedText, isDrawnLine: false, out _);
     }
 
-    /// <summary>
-    /// Span form of <see cref="MeasureString(string, int)"/>. Without inline runs it measures in place;
-    /// with them the styled measurement needs a string, so one is made.
-    /// </summary>
+    /// <summary>Span form of <see cref="MeasureString(string, int)"/>; measures in place.</summary>
     public float MeasureString(ReadOnlySpan<char> whatToMeasure, int absoluteStartIndexInStrippedText)
     {
-        if (InlineVariables.Count == 0)
+        if (InlineVariables.Count == 0 || whatToMeasure.Length == 0)
         {
             return MeasureString(whatToMeasure);
         }
 
-        return MeasureString(whatToMeasure.ToString(), absoluteStartIndexInStrippedText);
+        return MeasureStyledLine(whatToMeasure, absoluteStartIndexInStrippedText, isDrawnLine: false, out _);
     }
 
     /// <inheritdoc/>

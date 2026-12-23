@@ -84,10 +84,35 @@ public class PluginManagerBroadcastTests
         plugin.IsBatchOpenNow.ShouldBeFalse();
     }
 
+    [Fact]
+    public void VariableSetBatch_AnnouncesAnElementOnlyAReferenceChanged_AndEndsOnce()
+    {
+        PluginManager manager = new PluginManager(
+            new Mock<IPluginEnablementStore>().Object,
+            new Mock<IPluginHostConfiguration>().Object);
+        BatchPlugin plugin = new BatchPlugin();
+        manager.Plugins = new List<PluginBase> { plugin };
+        PluginManager.StartupPlugin(plugin, manager);
+
+        using (manager.BeginVariableSetBatch())
+        {
+            manager.VariableSetThroughReference(new Gum.DataTypes.ComponentSave(), null, "Width", 0, true);
+        }
+        plugin.CompletedCount.ShouldBe(1);
+        plugin.EndedCount.ShouldBe(1);
+
+        using (manager.BeginVariableSetBatch())
+        {
+        }
+        plugin.CompletedCount.ShouldBe(1, "no variable was set");
+        plugin.EndedCount.ShouldBe(2);
+    }
+
     private sealed class BatchPlugin : PluginBase
     {
         public int SetsSeenWhileBatchOpen { get; private set; }
         public int CompletedCount { get; private set; }
+        public int EndedCount { get; private set; }
         public bool IsBatchOpenNow => IsVariableSetBatchOpen;
 
         public override string FriendlyName => "BatchCounting";
@@ -96,6 +121,7 @@ public class PluginManagerBroadcastTests
         {
             VariableSet += (_, _, _, _, _) => { if (IsVariableSetBatchOpen) { SetsSeenWhileBatchOpen++; } };
             VariableSetBatchCompleted += _ => CompletedCount++;
+            VariableSetBatchEnded += () => EndedCount++;
         }
 
         public override bool ShutDown(PluginShutDownReason shutDownReason) => true;

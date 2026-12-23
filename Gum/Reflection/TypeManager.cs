@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Threading;
 using RenderingLibrary.Graphics;
 using Gum.DataTypes;
+using Gum.DataTypes.Variables;
 
 namespace Gum.Reflection;
 
@@ -60,6 +61,8 @@ public class TypeManager : ITypeManager
         {
             throw new ArgumentNullException(nameof(typeAsString));
         }
+
+        typeAsString = VariableSave.GetSimpleTypeName(typeAsString)!;
 
         // A lookup scans every known type, and project load asks for the same few names once per
         // variable. Concurrent in case a lookup comes from a background thread.

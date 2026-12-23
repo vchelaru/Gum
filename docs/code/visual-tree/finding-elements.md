@@ -89,6 +89,8 @@ FrameworkElement anyControl = screenRoot.FindFormsControlByName("OkButton")!;
 
 `FindFormsControl<T>()` returns the first descendant whose Forms control is assignable to `T`. `FindFormsControl<T>(name)` adds a name filter on the underlying visual. `FindFormsControlByName(name)` matches on name only, without a type filter. All three return `null` when no match is found.
 
+When searching by name, an instance that belongs to the screen or component itself wins over a same-named control inside one of its components, even when it is nested deeper. If `MainMenu` has its own `CloseButton` and also contains a `SettingsBox` with a `CloseButton`, `FindFormsControl<Button>("CloseButton")` returns the one that belongs to `MainMenu`.
+
 This is the cross-layer counterpart to `FindVisual<T>` on `FrameworkElement` — one goes visual → Forms, the other goes Forms → visual.
 
 {% hint style="warning" %}
@@ -97,7 +99,7 @@ This is the cross-layer counterpart to `FindVisual<T>` on `FrameworkElement` —
 
 ## Ordering
 
-`Descendants()` and the `Find*` methods enumerate **shallowest-first**, so the closest match wins. A `ListBox` has a `FocusedIndicator` near its root and another inside each `ListBoxItem`; shallowest-first returns the outer one, which is what you want.
+`Descendants()` and the `Find*` methods enumerate **shallowest-first**, so the closest match wins. The exception is a `FindFormsControl` search by name, which checks the element's own instances first. A `ListBox` has a `FocusedIndicator` near its root and another inside each `ListBoxItem`; shallowest-first returns the outer one, which is what you want.
 
 `Ancestors()` enumerates nearest-first.
 

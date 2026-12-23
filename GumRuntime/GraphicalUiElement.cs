@@ -754,9 +754,15 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
         newClone._appliedCategoryStates = _appliedCategoryStates == null
             ? null
             : new Dictionary<string, string>(_appliedCategoryStates);
+        newClone._settledDefaultPicks = _settledDefaultPicks == null
+            ? null
+            : new HashSet<string>(_settledDefaultPicks);
         newClone._buildTimeCategoryStates = _buildTimeCategoryStates == null
             ? null
             : new HashSet<string>(_buildTimeCategoryStates);
+        newClone._pickedReferenceStates = _pickedReferenceStates == null
+            ? null
+            : new List<KeyValuePair<string, string>>(_pickedReferenceStates);
 #if !FRB
         newClone.Animations = Animations == null ? null : new List<AnimationRuntime>(Animations);
 #endif

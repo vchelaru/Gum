@@ -24,7 +24,7 @@ public class VariableDefinedByTypeLogic : IVariableDefinedByTypeLogic
         || GetShortName(first!) == GetShortName(second!);
 
     // float? and float hold the same values, and a file can name an enum with or without its namespace.
-    private static string GetShortName(string type) => type.TrimEnd('?').Split('.').Last();
+    private static string GetShortName(string type) => VariableSave.GetSimpleTypeName(type)!.TrimEnd('?').Split('.').Last();
 
     /// <inheritdoc/>
     public bool GetIfVariableListIsDefinedByType(string variableListName, ElementSave typeElement) =>

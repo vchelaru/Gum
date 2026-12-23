@@ -65,9 +65,9 @@ public class TabIndexWithoutTabPreviewTests : BaseTestClass
         TabIndexCase tabCase = TabIndexCase.All[caseIndex];
         TabIndexParts parts = tabCase.AddTo(_project);
         ComponentSave shown = tabCase.GetShown(parts);
-        StateSave state = tabCase.State == null ? shown.DefaultState! : parts.Mode(tabCase.State);
+        StateSave state = tabCase.State == null ? shown.DefaultState! : TabIndexParts.Mode(shown, tabCase.State);
 
-        foreach (ComponentSave component in new[] { parts.Control, parts.Base, parts.Derived, parts.User })
+        foreach (ComponentSave component in new[] { parts.Control, parts.Base, parts.Derived, parts.User, parts.Top })
         {
             BehaviorToolOnlyReferencesApplier.Apply(component, component.DefaultState!);
         }
@@ -108,7 +108,7 @@ public class TabIndexWithoutTabPreviewTests : BaseTestClass
     public void Canvas_ProjectSavedWithNoTabSelected_DrawsTheTabAGameSelects_AndKeepsTheSavedData(int? componentIndex)
     {
         TabIndexCase tabCase = new TabIndexCase(componentIndex == null ? "T0" : "T1", Base: 5, Component: componentIndex);
-        (_, ComponentSave baseComponent, ComponentSave derived, _) = tabCase.AddTo(_project);
+        (_, ComponentSave baseComponent, ComponentSave derived, _, _) = tabCase.AddTo(_project);
         foreach (string tab in tabCase.TabNames)
         {
             baseComponent.DefaultState!.SetValue(tab + ".TabItemCategoryState", "Unselected", baseComponent.GetInstance(tab));

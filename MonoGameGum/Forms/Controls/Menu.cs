@@ -172,35 +172,13 @@ public class Menu : ItemsControl
     #endregion
 
     // Selecting items queues this action, and one queued action is enough to close the menu on the next
-    // push however many times items are selected before it. Whether it is still queued is read from the
-    // engine each time, so nothing here goes stale when queued actions are dropped without running.
-    private Action? _queuedPushAction;
+    // push however many times items are selected before it.
+    SingleNextPushAction? _nextPushAction;
 
     private void QueueNextPushAction()
     {
-        _queuedPushAction ??= RunQueuedPushAction;
-
-#if !FRB
-        if (InteractiveGue.IsNextPushActionQueued(_queuedPushAction))
-        {
-            return;
-        }
-#endif
-
-        // Not the owner overload (FrameworkElement.AddNextPushAction): the visual-left-the-tree check
-        // is made in RunQueuedPushAction instead.
-        InteractiveGue.AddNextPushAction(_queuedPushAction);
-    }
-
-    private void RunQueuedPushAction()
-    {
-#if !FRB
-        if (Visual.EffectiveManagers == null)
-        {
-            return;
-        }
-#endif
-        HandleNextPush();
+        _nextPushAction ??= new SingleNextPushAction(this, HandleNextPush);
+        _nextPushAction.Queue();
     }
 
     private void HandleNextPush()
