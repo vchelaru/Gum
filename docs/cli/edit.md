@@ -69,7 +69,7 @@ Copies a Component like the tool's **Duplicate**: the copy has the same instance
 
 `parent` is optional and names another instance in the same element. When that instance's component has a **Default Slot**, the new instance goes in it. To use another slot, name it, such as `"parent": "Tabs.ContentPanelInstance"`.
 
-Components that derive from `element` get a copy of the new instance.
+Components that derive from `element` get a copy of the new instance. The op fails if one of them already has its own instance with that name, and `renameInstance` fails the same way.
 
 ### addVariable
 

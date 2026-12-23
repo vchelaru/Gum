@@ -127,9 +127,7 @@ public class ElementCommands : IElementCommands
 #endif
         // remove the path - we dont want folders to be part of the name
         string name = FileManager.RemovePath(elementSaveForNewInstance.Name) + "Instance";
-        IEnumerable<string> existingNames = containerForNewInstance.Instances.Select(i => i.Name);
-
-        return StringFunctions.MakeStringUnique(name, existingNames);
+        return containerForNewInstance.GetUniqueInstanceName(name);
     }
 
     public string GetUniqueNameForNewInstance(ElementSave elementSaveForNewInstance, BehaviorSave containerForNewInstance)

@@ -73,7 +73,7 @@ The derived component has the following restrictions when working with children 
 * Base Type cannot be changed. For example, the base type for Background must be ColoredRectangle
 * Children defined in the base cannot be removed. For example, the Background child cannot be deleted from CancelButton. Children can be made invisible.
 
-If the base type adds new instances, then the derived types automatically get the same instances added as well. Similarly, if the base type deletes a child, then the child is also removed from the derived type.
+If the base type adds new instances, then the derived types automatically get the same instances added as well. Similarly, if the base type deletes a child, then the child is also removed from the derived type. A child in the base cannot have the name of a child that a derived type added itself.
 
 <figure><img src="../../../.gitbook/assets/28_05 58 17.gif" alt=""><figcaption><p>Children added and removed to base types are also added and removed on the derived types</p></figcaption></figure>
 

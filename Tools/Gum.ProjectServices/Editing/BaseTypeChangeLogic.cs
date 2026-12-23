@@ -15,7 +15,8 @@ public interface IBaseTypeChangeLogic
     /// <summary>
     /// Why <paramref name="element"/> cannot get <paramref name="newBaseType"/> as its base type, or null when it
     /// can. A Screen can derive only from another Screen or from nothing (empty); a Component needs a standard
-    /// element or another Component; the new base must not create a circular reference.
+    /// element or another Component; the new base must not create a circular reference; and none of the
+    /// base's instances may have the name of an own instance of the element or of one inheriting from it.
     /// </summary>
     string? GetWhyCannotSetElementBaseType(ElementSave element, string newBaseType);
 
@@ -97,7 +98,7 @@ public class BaseTypeChangeLogic : IBaseTypeChangeLogic
         {
             return $"Setting \"{element.Name}\"'s base type to \"{newBaseType}\" would create a circular reference";
         }
-        return null;
+        return element.GetWhyCannotInheritInstances(newBase);
     }
 
     // Walks the base type names itself: ObjectFinder.GetBaseElement stops at an element already in a cycle, which is
