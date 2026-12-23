@@ -18,17 +18,29 @@ public class TabIndexWithoutTabTests : FileThemeInputTestBase
     private static (TabControl Tabs, GraphicalUiElement Visual) Build(TabIndexCase tabCase, StateSaveCategory? category = null)
     {
         GumProjectSave project = LoadTheme("");
-        (_, ComponentSave derived) = tabCase.AddTo(project);
+        TabIndexParts parts = tabCase.AddTo(project);
+        ComponentSave shown = tabCase.GetShown(parts);
         if (category != null)
         {
-            derived.Categories.Add(category);
-            category.States.ForEach(state => state.ParentContainer = derived);
+            shown.Categories.Add(category);
+            category.States.ForEach(state => state.ParentContainer = shown);
         }
         FormsUtilities.RegisterFromFileFormRuntimeDefaults();
-        GraphicalUiElement visual = derived.ToGraphicalUiElement();
+        GraphicalUiElement visual = shown.ToGraphicalUiElement();
         visual.AddToRoot();
-        return ((TabControl)((InteractiveGue)visual.GetGraphicalUiElementByName("Tabs")!).FormsControlAsObject!, visual);
+        if (tabCase.State != null)
+        {
+            visual.SetProperty("ModeState", tabCase.State);
+        }
+        if (tabCase.Shows == TabIndexShown.Control)
+        {
+            return ((TabControl)((InteractiveGue)visual).FormsControlAsObject!, visual);
+        }
+        return ((TabControl)((InteractiveGue)Card(tabCase, visual).GetGraphicalUiElementByName("Tabs")!).FormsControlAsObject!, visual);
     }
+
+    private static GraphicalUiElement Card(TabIndexCase tabCase, GraphicalUiElement visual) =>
+        tabCase.Shows == TabIndexShown.User ? visual.GetGraphicalUiElementByName("Card")! : visual;
 
     [Theory]
     [MemberData(nameof(TabIndexCase.Indexes), MemberType = typeof(TabIndexCase))]
@@ -40,7 +52,7 @@ public class TabIndexWithoutTabTests : FileThemeInputTestBase
 
         string? selected = tabs.SelectedIndex < 0 ? "" : tabs.TabItems[tabs.SelectedIndex].Visual.Name;
         selected.ShouldBe(tabCase.Selected, tabCase.ToString());
-        string.Join("+", tabCase.PageNames.Where(name => visual.GetGraphicalUiElementByName(name)!.Visible))
+        string.Join("+", tabCase.PageNames.Where(name => Card(tabCase, visual).GetGraphicalUiElementByName(name)?.Visible == true))
             .ShouldBe(tabCase.SelectedPage, tabCase.ToString());
     }
 

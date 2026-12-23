@@ -109,8 +109,8 @@ public static class SiblingDependentReferences
         {
             return false;
         }
-        (int StripCount, object? Index)? now = StoredTabIndex.GetComponentValues(element, _ => null);
-        return !Equals(StoredTabIndex.GetComponentValues(element, beforeEdit), now) ||
+        object? now = ShownTabs.GetComponentValues(element, _ => null);
+        return !Equals(ShownTabs.GetComponentValues(element, beforeEdit), now) ||
             (now != null && GetElementsWithInstanceOf(GetInheritingElements(element).Prepend(element).ToHashSet())
                 .Any(user => beforeEdit(user) != null));
     }
@@ -141,11 +141,11 @@ public static class SiblingDependentReferences
             return;
         }
 
-        Dictionary<string, (string Parent, int Index, int? ShownTab)> placesBefore = GetPlaces(target, beforeEdit);
-        Dictionary<string, (string Parent, int Index, int? ShownTab)> placesNow = GetPlaces(target, _ => null);
+        Dictionary<string, (string Parent, int Index, (int, int?)? Tab)> placesBefore = GetPlaces(target, beforeEdit);
+        Dictionary<string, (string Parent, int Index, (int, int?)? Tab)> placesNow = GetPlaces(target, _ => null);
         // One replaced by an instance of another type is new: it holds nothing its own lines derived.
         HashSet<string> moved = placesNow
-            .Where(place => !placesBefore.TryGetValue(place.Key, out (string Parent, int Index, int? ShownTab) old) || old != place.Value
+            .Where(place => !placesBefore.TryGetValue(place.Key, out (string Parent, int Index, (int, int?)? Tab) old) || old != place.Value
                 || (before?.GetInstance(place.Key) is { } instanceBefore && instanceBefore.BaseType != target.GetInstance(place.Key)?.BaseType))
             .Select(place => place.Key).ToHashSet();
         if (isInheriting)
@@ -219,7 +219,8 @@ public static class SiblingDependentReferences
     /// A <c>Parent</c> edit is <see cref="ApplyWithInheritingElements"/>'s.
     /// </summary>
     /// <param name="element">The edited element.</param>
-    /// <param name="state">The edited state. Behavior lines write only a Default state, so another one reaches nothing.</param>
+    /// <param name="state">The edited state. Behavior lines write only a Default state, so another one reaches only the
+    /// elements whose Default state selects it, <paramref name="element"/> included.</param>
     /// <param name="edits">What the edit set.</param>
     /// <param name="changedNames">What the edit changed in <paramref name="state"/>, from <see cref="EditReaction"/>.</param>
     /// <param name="cascade">Re-applies what reads the changed values.</param>
@@ -231,16 +232,26 @@ public static class SiblingDependentReferences
         Func<ElementSave, GraphicalUiElement?> liveRootFor, Action<IReadOnlyCollection<ElementSave>>? beforeChange = null)
     {
         HashSet<ElementSave> changedElements = new HashSet<ElementSave>();
-        if (state != element.DefaultState || edits.Any(edit => edit.UnqualifiedMember == "Parent"))
+        bool isDefault = state == element.DefaultState;
+        if (isDefault && edits.Any(edit => edit.UnqualifiedMember == "Parent"))
         {
             return changedElements;
         }
-        HashSet<string> namesInLines = changedNames.Where(IsInBehaviorLine).ToHashSet();
+        HashSet<string> namesInLines = isDefault
+            ? changedNames.Where(IsInBehaviorLine).Concat(changedNames.SelectMany(name => ShownTabs.GetIndexesSetByCategory(element, name))).ToHashSet()
+            : changedNames.Where(name => VariableSave.GetRootName(name) == ShownTabs.VariableName).ToHashSet();
         List<ElementSave> inheriting = namesInLines.Count == 0 ? new List<ElementSave>() : GetInheritingElements(element).ToList();
         List<string> namesReadFromInside = namesInLines.Where(IsReadFromInside).ToList();
         List<ElementSave> users = namesReadFromInside.Count == 0
             ? new List<ElementSave>()
             : GetElementsWithInstanceOf(inheriting.Prepend(element).ToHashSet());
+        if (!isDefault && namesInLines.Count > 0)
+        {
+            string stateVariable = element.Categories.FirstOrDefault(category => category.States.Contains(state))?.Name + "State";
+            inheriting = inheriting.Prepend(element).Where(item => SelectsState(item, stateVariable, state)).ToList();
+            users = users.Where(user => user.Instances.Any(instance => SelectsState(user, $"{instance.Name}.{stateVariable}", state) ||
+                (ShownTabs.GetTabControl(instance) is { } component && SelectsState(component, stateVariable, state)))).ToList();
+        }
         if (inheriting.Count == 0 && users.Count == 0)
         {
             return changedElements;
@@ -252,6 +263,11 @@ public static class SiblingDependentReferences
         Dictionary<ElementSave, HashSet<string>> changedIn = new Dictionary<ElementSave, HashSet<string>> { [element] = namesInLines };
         foreach (ElementSave target in inheriting)
         {
+            if (!isDefault)
+            {
+                Derive(target, namesInLines, skipsInherited: target != element);
+                continue;
+            }
             if (target.DefaultState is not { } defaultState || ObjectFinder.Self.GetElementSave(target.BaseType) is not { } directBase ||
                 !changedIn.TryGetValue(directBase, out HashSet<string>? changedInBase))
             {
@@ -261,8 +277,9 @@ public static class SiblingDependentReferences
             // A SelectedIndex stored here that has no tab leaves the base's in effect.
             HashSet<string> reached = changedInBase
                 .Where(name => !IsStored(defaultState, name)
-                    || (VariableSave.GetRootName(name) == StoredTabIndex.VariableName && VariableSave.GetSourceObject(name) is { } tabControl
-                        && StoredTabIndex.FindReplacement(InstancePlaces.GetChainBaseFirst(target), tabControl) != null))
+                    || (VariableSave.GetRootName(name) == ShownTabs.VariableName && VariableSave.GetSourceObject(name) is { } tabControl
+                        && ShownTabs.Find(InstancePlaces.GetChainBaseFirst(target), tabControl) is { } shown
+                        && !Equals(defaultState.GetValue(name), shown.SelectedIndex)))
                 .ToHashSet();
             changedIn[target] = reached;
             if (reached.Count == 0 || (FollowsBase(target) && reached.All(name => !string.IsNullOrEmpty(VariableSave.GetSourceObject(name)))))
@@ -270,19 +287,39 @@ public static class SiblingDependentReferences
                 continue;
             }
 
+            Derive(target, reached, skipsInherited: true);
+        }
+
+        ApplyToInstancesInside(users, isDefault
+                ? (chain, instance, component) => changedIn.TryGetValue(component, out HashSet<string>? changed) &&
+                    namesReadFromInside.Any(name => changed.Contains(name) && IsFromComponent(chain, instance.Name, name))
+                : (_, _, component) => ShownTabs.IsTabControl(component),
+            cascade, liveRootFor, changedElements);
+        // The caller saves the edited element.
+        changedElements.Remove(element);
+        return changedElements;
+
+        void Derive(ElementSave target, HashSet<string> reached, bool skipsInherited)
+        {
+            StateSave defaultState = target.DefaultState!;
             Dictionary<string, object?> valuesBefore = VariableReferenceCascade.SnapshotValues(defaultState);
-            BehaviorToolOnlyReferencesApplier.ApplyAffectedBy(target, defaultState, reached, keptNames, skipsInherited: true);
+            BehaviorToolOnlyReferencesApplier.ApplyAffectedBy(target, defaultState, reached.ToHashSet(), keptNames, skipsInherited);
             if (ReactToWrittenValues(target, defaultState, valuesBefore, cascade, liveRootFor, changedElements).Count > 0)
             {
                 changedElements.Add(target);
             }
         }
-
-        ApplyToInstancesInside(users, (chain, instance, component) => changedIn.TryGetValue(component, out HashSet<string>? changed) &&
-            namesReadFromInside.Any(name => changed.Contains(name) && StoredTabIndex.IsFromComponent(chain, instance.Name, name)),
-            cascade, liveRootFor, changedElements);
-        return changedElements;
     }
+
+    private static bool SelectsState(ElementSave element, string variableName, StateSave state) =>
+        element.DefaultState?.GetValueRecursive(variableName) as string == state.Name;
+
+    // Whether the instance gets the variable from its component: nothing in the chain stores it, or each SelectedIndex
+    // stored there has no tab.
+    private static bool IsFromComponent(List<ElementSave> chainBaseFirst, string instanceName, string variable) =>
+        variable == ShownTabs.VariableName && ShownTabs.Find(chainBaseFirst, instanceName) is { } shown
+            ? shown.IsFromComponent
+            : chainBaseFirst.All(element => element.DefaultState?.GetValue($"{instanceName}.{variable}") == null);
 
     // Derives what is inside each instance in users that isReached accepts (it gets the user's chain, the instance and its
     // component). Users come bases first: where a base wrote a value that a user inherits, the user derives it again,
@@ -418,30 +455,24 @@ public static class SiblingDependentReferences
         state.Variables.All(variable => values.TryGetValue(variable.Name, out object? value) && Equals(value, variable.Value));
 
     // Each instance's parents and position among the children of its parent, empty when nothing in element depends on a
-    // place. Parent is the path of parents up to the element, so moving a container moves what is inside it. ShownTab is
-    // the tab its tab control shows when the stored SelectedIndex has none, which the number of tabs changes.
-    private static Dictionary<string, (string Parent, int Index, int? ShownTab)> GetPlaces(ElementSave element, Func<ElementSave, ElementSave?> beforeEdit)
+    // place. Parent is the path of parents up to the element, so moving a container moves what is inside it. Tab is the
+    // selected index of its tab control and its own index there, which the other tabs change.
+    private static Dictionary<string, (string Parent, int Index, (int, int?)? Tab)> GetPlaces(ElementSave element, Func<ElementSave, ElementSave?> beforeEdit)
     {
-        Dictionary<string, (string Parent, int Index, int? ShownTab)> places = new Dictionary<string, (string Parent, int Index, int? ShownTab)>();
+        Dictionary<string, (string Parent, int Index, (int, int?)? Tab)> places = new Dictionary<string, (string Parent, int Index, (int, int?)? Tab)>();
         ElementSave shown = beforeEdit(element) ?? element;
         if (shown.DefaultState == null || !Any(shown))
         {
             return places;
         }
 
-        // The same places Index reads, so an instance counts as moved exactly when its index, parent or shown tab changed.
+        // The same places Index reads, so an instance counts as moved exactly when its index, parent or tab changed.
         List<ElementSave> chain = InstancePlaces.GetChainBaseFirst(element, beforeEdit);
         Dictionary<string, (string Parent, int Index)> direct = InstancePlaces.Get(chain);
-        Dictionary<string, int?> shownTabs = new Dictionary<string, int?>();
+        TabPlaces tabs = new TabPlaces(chain);
         foreach (KeyValuePair<string, (string Parent, int Index)> place in direct.Where(place => shown.GetInstance(place.Key) != null))
         {
-            int? shownTab = null;
-            if (StoredTabIndex.FindTabControlAround(chain, direct, place.Key) is { } tabControl && !shownTabs.TryGetValue(tabControl, out shownTab))
-            {
-                shownTab = StoredTabIndex.FindReplacement(chain, tabControl);
-                shownTabs.Add(tabControl, shownTab);
-            }
-            places[place.Key] = (GetParentPath(place.Key, direct), place.Value.Index, shownTab);
+            places[place.Key] = (GetParentPath(place.Key, direct), place.Value.Index, tabs.Find(place.Key));
         }
         return places;
     }
