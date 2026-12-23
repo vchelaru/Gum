@@ -63,12 +63,12 @@ partial class ScrollViewer : global::Gum.Forms.Controls.ScrollViewer
             switch (value)
             {
                 case ScrollBarVisibility.NoScrollBar:
-                    this.VerticalScrollBarInstance.Visual.Visible = false;
                     this.Visual.RecordAppliedState("ScrollBarVisibility", @"NoScrollBar");
+                    this.VerticalScrollBarInstance.Visual.Visible = false;
                     break;
                 case ScrollBarVisibility.VerticalScrollVisible:
-                    this.VerticalScrollBarInstance.Visual.Visible = true;
                     this.Visual.RecordAppliedState("ScrollBarVisibility", @"VerticalScrollVisible");
+                    this.VerticalScrollBarInstance.Visual.Visible = true;
                     break;
             }
         }
@@ -90,12 +90,12 @@ partial class ScrollViewer : global::Gum.Forms.Controls.ScrollViewer
             switch (value)
             {
                 case ScrollViewerCategory.Enabled:
-                    this.FocusedIndicator.Visible = false;
                     this.Visual.RecordAppliedState("ScrollViewerCategory", @"Enabled");
+                    this.FocusedIndicator.Visible = false;
                     break;
                 case ScrollViewerCategory.Focused:
-                    this.FocusedIndicator.Visible = true;
                     this.Visual.RecordAppliedState("ScrollViewerCategory", @"Focused");
+                    this.FocusedIndicator.Visible = true;
                     break;
             }
         }

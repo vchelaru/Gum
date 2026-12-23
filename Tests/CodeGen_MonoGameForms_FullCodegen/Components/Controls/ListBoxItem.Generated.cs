@@ -61,28 +61,28 @@ partial class ListBoxItem : global::Gum.Forms.Controls.ListBoxItem
             switch (value)
             {
                 case ListBoxItemCategory.Enabled:
+                    this.Visual.RecordAppliedState("ListBoxItemCategory", @"Enabled");
                     this.Background.SetProperty("ColorCategoryState", "DarkGray");
                     this.Background.Visible = false;
                     this.FocusedIndicator.Visible = false;
-                    this.Visual.RecordAppliedState("ListBoxItemCategory", @"Enabled");
                     break;
                 case ListBoxItemCategory.Highlighted:
+                    this.Visual.RecordAppliedState("ListBoxItemCategory", @"Highlighted");
                     this.Background.SetProperty("ColorCategoryState", "PrimaryLight");
                     this.Background.Visible = true;
                     this.FocusedIndicator.Visible = false;
-                    this.Visual.RecordAppliedState("ListBoxItemCategory", @"Highlighted");
                     break;
                 case ListBoxItemCategory.Selected:
+                    this.Visual.RecordAppliedState("ListBoxItemCategory", @"Selected");
                     this.Background.SetProperty("ColorCategoryState", "Accent");
                     this.Background.Visible = true;
                     this.FocusedIndicator.Visible = false;
-                    this.Visual.RecordAppliedState("ListBoxItemCategory", @"Selected");
                     break;
                 case ListBoxItemCategory.Focused:
+                    this.Visual.RecordAppliedState("ListBoxItemCategory", @"Focused");
                     this.Background.SetProperty("ColorCategoryState", "DarkGray");
                     this.Background.Visible = false;
                     this.FocusedIndicator.Visible = true;
-                    this.Visual.RecordAppliedState("ListBoxItemCategory", @"Focused");
                     break;
             }
         }

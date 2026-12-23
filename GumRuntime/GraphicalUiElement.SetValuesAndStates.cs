@@ -566,7 +566,7 @@ public partial class GraphicalUiElement
         List<ReferenceRow> affected = _affectedRowsScratch ??= new List<ReferenceRow>();
         // Rows reading a laid-out value re-run after the layout that changes it, not on every set.
         graph.FindAffectedRows(changedVariables, affected, includeLiveLayoutRows: false,
-            skipRowsNeedingExpressions: ElementSaveExtensions.CustomEvaluateExpression == null);
+            skipRowsNeedingExpressions: ElementSaveExtensions.CustomEvaluateExpression == null, liveRoot: this);
         if (affected.Count == 0)
         {
             return;
@@ -641,7 +641,7 @@ public partial class GraphicalUiElement
             s_liveLayoutRows = null;
             try
             {
-                graph.FindLiveLayoutRows(rows, skipRowsNeedingExpressions: withoutExpressions);
+                graph.FindLiveLayoutRows(rows, skipRowsNeedingExpressions: withoutExpressions, liveRoot: this);
 #if !FRB
                 if (withoutExpressions && TryApplyPlainRows(element, rows, null))
                 {
@@ -1654,6 +1654,144 @@ public partial class GraphicalUiElement
         }
     }
 
+    // The applied category states with reference lines, as (category, state), the last applied one last. By name, since a
+    // hot reload replaces the state objects. Null until such a state is applied.
+    private List<KeyValuePair<string, string>>? _pickedReferenceStates;
+    private bool _pickedReferenceStatesChanged;
+
+    // Called before a state's values are applied, so the default-state lines its own lines override don't run for the
+    // values it sets, and the ones overridden by the state it replaces run again. A state the element's own default state
+    // picks is not kept: that default state is applied over it.
+    private void TrackPickedReferenceState(StateSave state)
+    {
+        if (_referenceLoadDepth > 0 || mCategories == null
+            || (_pickedReferenceStates == null && !VariableReferenceGraph.HasReferenceLines(state)))
+        {
+            return;
+        }
+
+        foreach (KeyValuePair<string, StateSaveCategory> category in mCategories)
+        {
+            if (!category.Value.States.Contains(state))
+            {
+                continue;
+            }
+            bool hasLines = VariableReferenceGraph.HasReferenceLines(state);
+            int count = _pickedReferenceStates?.Count ?? 0;
+            if (hasLines && count > 0 && _pickedReferenceStates![count - 1].Key == category.Key
+                && _pickedReferenceStates[count - 1].Value == state.Name)
+            {
+                return;
+            }
+            ForgetPickedReferenceState(category.Key);
+            if (hasLines)
+            {
+                (_pickedReferenceStates ??= new List<KeyValuePair<string, string>>())
+                    .Add(new KeyValuePair<string, string>(category.Key, state.Name));
+                _pickedReferenceStatesChanged = true;
+            }
+            return;
+        }
+    }
+
+    private void ForgetPickedReferenceState(string categoryName)
+    {
+        for (int i = 0; i < (_pickedReferenceStates?.Count ?? 0); i++)
+        {
+            if (_pickedReferenceStates![i].Key == categoryName)
+            {
+                _pickedReferenceStates.RemoveAt(i);
+                _pickedReferenceStatesChanged = true;
+                return;
+            }
+        }
+    }
+
+    private bool IsPickedReferenceState(string categoryName)
+    {
+        for (int i = 0; i < (_pickedReferenceStates?.Count ?? 0); i++)
+        {
+            if (_pickedReferenceStates![i].Key == categoryName)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Applying the default state over everything (a build, RefreshStyles) leaves no category state applied.
+    internal void ForgetPickedReferenceStates()
+    {
+        if (_pickedReferenceStates?.Count > 0)
+        {
+            _pickedReferenceStates.Clear();
+            _pickedReferenceStatesChanged = true;
+        }
+    }
+
+    private List<StateSave> ResolvePickedReferenceStates()
+    {
+        List<StateSave> states = new List<StateSave>();
+        foreach (KeyValuePair<string, string> picked in _pickedReferenceStates!)
+        {
+            if (TryGetCategory(picked.Key, out StateSaveCategory? category)
+                && category.States.FindByName(picked.Value) is { } state)
+            {
+                states.Add(state);
+            }
+        }
+        return states;
+    }
+
+    internal bool HasPickedReferenceStates => _pickedReferenceStates?.Count > 0;
+
+    /// <summary>
+    /// Whether a line of an applied category state writes the variable, so the default-state line for it does not run.
+    /// </summary>
+    internal bool IsWrittenByPickedState(string? instanceName, string variableName)
+    {
+        if (!HasPickedReferenceStates || GetReferenceGraph() is not { } graph)
+        {
+            return false;
+        }
+        // The graph lists what an exposed name's line writes under the instance's variable.
+        if (string.IsNullOrEmpty(instanceName) && mExposedVariables != null
+            && mExposedVariables.TryGetValue(variableName, out string? underlying) && underlying.IndexOf('.') is var dot and > 0)
+        {
+            return graph.PickedStateWrites(underlying.Substring(0, dot), underlying.Substring(dot + 1));
+        }
+        return graph.PickedStateWrites(instanceName, variableName);
+    }
+
+    /// <summary>
+    /// Whether a line of the element that holds this instance, or of one further out through exposed names, writes the
+    /// variable. Such a line is more specific than any line of this element.
+    /// </summary>
+    internal bool IsWrittenFromOutside(string? instanceName, string variableName)
+    {
+        GraphicalUiElement? container = mWhatContainsThis;
+        if (container == null || Tag is not InstanceSave instance)
+        {
+            return false;
+        }
+
+        // Only the element's own variables and the ones it exposes can be written from outside.
+        string? outsideName = string.IsNullOrEmpty(instanceName) ? variableName : FindExposedNameOf(instanceName!, variableName);
+        if (outsideName == null)
+        {
+            return false;
+        }
+
+        // Trusted: whatever reported the change that got here has validated it.
+        VariableReferenceGraph? graph = container.GetReferenceGraph(trustCached: true);
+        if (graph != null && graph.Writes(instance.Name, outsideName))
+        {
+            return true;
+        }
+        // One further out, by the name the container exposes the variable under.
+        return container.IsWrittenFromOutside(instance.Name, outsideName);
+    }
+
     private VariableReferenceGraph? GetReferenceGraph(bool trustCached = false)
     {
         ElementSave? element = ElementSave;
@@ -1667,14 +1805,17 @@ public partial class GraphicalUiElement
         VariableReferenceGraph? graph = _referenceGraph;
         // A Forms property setter can run on every frame and almost never has a reader, and validating the graph walks every
         // reference list of the element. It trusts the graph it has; a row added since is found by the next path that validates.
-        if (trustCached && graph != null)
+        if (trustCached && graph != null && !_pickedReferenceStatesChanged)
         {
             return graph;
         }
-        if (graph == null || !graph.IsCurrent(element))
+        if (graph == null || _pickedReferenceStatesChanged || !graph.IsCurrent(element))
         {
             bool readParent = graph?.ReadsOwnParent == true;
-            graph = VariableReferenceGraph.GetFor(element);
+            graph = _pickedReferenceStates == null
+                ? VariableReferenceGraph.GetFor(element)
+                : VariableReferenceGraph.GetFor(element, ResolvePickedReferenceStates());
+            _pickedReferenceStatesChanged = false;
             _referenceGraph = graph;
             if (readParent != graph.ReadsOwnParent)
             {
@@ -2128,8 +2269,15 @@ public partial class GraphicalUiElement
     /// returns it. Generated Fully In Code <c>&lt;Category&gt;State</c> setters call it after setting the
     /// state's values in code; other code should call <see cref="ApplyState(string, string)"/>.
     /// </summary>
-    public void RecordAppliedState(string categoryName, string stateName) =>
+    public void RecordAppliedState(string categoryName, string stateName)
+    {
         RecordAppliedCategoryState(categoryName, stateName);
+        if (TryGetCategory(categoryName, out StateSaveCategory? category)
+            && category.States.FindByName(stateName) is { } state)
+        {
+            TrackPickedReferenceState(state);
+        }
+    }
 
     private void RecordAppliedCategoryState(string categoryName, string stateName)
     {
@@ -2173,6 +2321,14 @@ public partial class GraphicalUiElement
             {
                 // Re-applying is not a new decision about the state, so a build-time state stays one.
                 bool isBuildTime = _buildTimeCategoryStates?.Contains(applied.Key) == true;
+                // Neither is it one for the lines: one the default state picked stays under that default state's lines.
+                bool isUnderDefaultState = ElementSave != null && !IsPickedReferenceState(applied.Key)
+                    && IsStateAssignedBy(ElementSave, applied.Key + "State", applied.Value);
+                if (!isUnderDefaultState && TryGetCategory(applied.Key, out StateSaveCategory? appliedCategory)
+                    && appliedCategory.States.FindByName(applied.Value) is { } appliedState)
+                {
+                    TrackPickedReferenceState(appliedState);
+                }
                 if (reapplies != null && TryGetCategory(applied.Key, out StateSaveCategory? category)
                     && category.States.FindByName(applied.Value) is { Apply: null } state)
                 {
@@ -2194,6 +2350,7 @@ public partial class GraphicalUiElement
                 }
                 ApplyState(applied.Key, applied.Value);
                 if (isBuildTime) { _buildTimeCategoryStates!.Add(applied.Key); }
+                if (isUnderDefaultState) { ForgetPickedReferenceState(applied.Key); }
                 ReassertContainerOverrides(applied.Key, applied.Value);
             }
         }
@@ -2450,6 +2607,7 @@ public partial class GraphicalUiElement
         //}
 #endif
         (statesInStack ??= new HashSet<StateSave>()).Add(state);
+        TrackPickedReferenceState(state);
         _stateBatchDepth++;
         try
         {

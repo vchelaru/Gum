@@ -62,20 +62,20 @@ partial class ListBox : global::Gum.Forms.Controls.ListBox
             switch (value)
             {
                 case ListBoxCategory.Enabled:
-                    this.FocusedIndicator.Visible = false;
                     this.Visual.RecordAppliedState("ListBoxCategory", @"Enabled");
+                    this.FocusedIndicator.Visible = false;
                     break;
                 case ListBoxCategory.Disabled:
-                    this.FocusedIndicator.Visible = false;
                     this.Visual.RecordAppliedState("ListBoxCategory", @"Disabled");
+                    this.FocusedIndicator.Visible = false;
                     break;
                 case ListBoxCategory.Focused:
-                    this.FocusedIndicator.Visible = true;
                     this.Visual.RecordAppliedState("ListBoxCategory", @"Focused");
+                    this.FocusedIndicator.Visible = true;
                     break;
                 case ListBoxCategory.DisabledFocused:
-                    this.FocusedIndicator.Visible = true;
                     this.Visual.RecordAppliedState("ListBoxCategory", @"DisabledFocused");
+                    this.FocusedIndicator.Visible = true;
                     break;
             }
         }

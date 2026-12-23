@@ -930,6 +930,7 @@ namespace GumRuntime
             // This applies the element's references itself, in the order they are written, so the
             // variables it sets on the element do not also trigger live re-evaluation. Variables it
             // sets on its children do (see BeginReferenceLoad).
+            graphicalElement.ForgetPickedReferenceStates();
             graphicalElement.BeginReferenceLoad();
             try
             {
@@ -1286,7 +1287,8 @@ namespace GumRuntime
                         {
                             foreach (string expandedReferenceString in ExpandCompositeReferenceLine(referenceString, channelOwner, variableList.ValueAsIList))
                             {
-                                if (cyclicRows?.Contains(CyclicRowKey(null, expandedReferenceString)) == true)
+                                if (cyclicRows?.Contains(CyclicRowKey(null, expandedReferenceString)) == true
+                                    || IsReplacedByPickedStateLine(graphicalElement, null, expandedReferenceString, stateSave))
                                 {
                                     continue;
                                 }
@@ -1318,7 +1320,8 @@ namespace GumRuntime
                             {
                                 foreach (string expandedReferenceString in ExpandCompositeReferenceLine(referenceString, channelOwner, variableList.ValueAsIList))
                                 {
-                                    if (cyclicRows?.Contains(CyclicRowKey(variableList.SourceObject, expandedReferenceString)) == true)
+                                    if (cyclicRows?.Contains(CyclicRowKey(variableList.SourceObject, expandedReferenceString)) == true
+                                        || IsReplacedByPickedStateLine(graphicalElement, variableList.SourceObject, expandedReferenceString, stateSave))
                                     {
                                         continue;
                                     }
@@ -1329,6 +1332,18 @@ namespace GumRuntime
                     }
                 }
             }
+        }
+
+        // Whether an applied category state has its own line for the variable this default-state line writes (a hot reload
+        // applies the default state's lines again while the state stays applied).
+        private static bool IsReplacedByPickedStateLine(GraphicalUiElement graphicalElement, string? instanceName, string line, StateSave stateSave)
+        {
+            if (!graphicalElement.HasPickedReferenceStates || stateSave != stateSave.ParentContainer?.DefaultState)
+            {
+                return false;
+            }
+            int equalsIndex = line.IndexOf('=');
+            return equalsIndex > 0 && graphicalElement.IsWrittenByPickedState(instanceName, line.Substring(0, equalsIndex).Trim());
         }
 
         // Rows that read each other keep their stored values (#6871); null when the state has no loop.

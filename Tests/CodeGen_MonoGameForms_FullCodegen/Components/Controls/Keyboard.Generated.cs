@@ -59,14 +59,14 @@ partial class Keyboard : global::Gum.Forms.Controls.FrameworkElement
             switch (value)
             {
                 case CursorMoveCategory.LeftRightMoveSupported:
+                    this.Visual.RecordAppliedState("CursorMoveCategory", @"LeftRightMoveSupported");
                     this.KeyLeft.Visual.Visible = true;
                     this.KeyRight.Visual.Visible = true;
-                    this.Visual.RecordAppliedState("CursorMoveCategory", @"LeftRightMoveSupported");
                     break;
                 case CursorMoveCategory.NoMovement:
+                    this.Visual.RecordAppliedState("CursorMoveCategory", @"NoMovement");
                     this.KeyLeft.Visual.Visible = false;
                     this.KeyRight.Visual.Visible = false;
-                    this.Visual.RecordAppliedState("CursorMoveCategory", @"NoMovement");
                     break;
             }
         }

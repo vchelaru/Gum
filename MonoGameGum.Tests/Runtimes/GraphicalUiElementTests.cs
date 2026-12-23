@@ -2332,7 +2332,7 @@ public class GraphicalUiElementTests : BaseTestClass
         "mStates",
         "mCategories",
         "_appliedCategoryStates",
-        "_buildTimeCategoryStates",
+        "_buildTimeCategoryStates", "_pickedReferenceStates",
         "<StackedRowOrColumnDimensions>k__BackingField",
         "_ratioSiblingTotals",
         "<Animations>k__BackingField",

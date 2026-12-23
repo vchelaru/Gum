@@ -197,580 +197,580 @@ partial class Icon : global::Gum.Forms.Controls.FrameworkElement
             switch (value)
             {
                 case IconCategory.None:
+                    this.Visual.RecordAppliedState("IconCategory", @"None");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 288;
                     this.IconSprite.TextureTop = 0;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = false;
-                    this.Visual.RecordAppliedState("IconCategory", @"None");
                     break;
                 case IconCategory.ArrowUpDown:
+                    this.Visual.RecordAppliedState("IconCategory", @"ArrowUpDown");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 384;
                     this.IconSprite.TextureTop = 256;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"ArrowUpDown");
                     break;
                 case IconCategory.Arrow1:
+                    this.Visual.RecordAppliedState("IconCategory", @"Arrow1");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 288;
                     this.IconSprite.TextureTop = 256;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Arrow1");
                     break;
                 case IconCategory.Arrow2:
+                    this.Visual.RecordAppliedState("IconCategory", @"Arrow2");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 320;
                     this.IconSprite.TextureTop = 256;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Arrow2");
                     break;
                 case IconCategory.Arrow3:
+                    this.Visual.RecordAppliedState("IconCategory", @"Arrow3");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 352;
                     this.IconSprite.TextureTop = 256;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Arrow3");
                     break;
                 case IconCategory.Basket:
+                    this.Visual.RecordAppliedState("IconCategory", @"Basket");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 288;
                     this.IconSprite.TextureTop = 224;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Basket");
                     break;
                 case IconCategory.Battery:
+                    this.Visual.RecordAppliedState("IconCategory", @"Battery");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 320;
                     this.IconSprite.TextureTop = 224;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Battery");
                     break;
                 case IconCategory.Check:
+                    this.Visual.RecordAppliedState("IconCategory", @"Check");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 384;
                     this.IconSprite.TextureTop = 128;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Check");
                     break;
                 case IconCategory.CheckeredFlag:
+                    this.Visual.RecordAppliedState("IconCategory", @"CheckeredFlag");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 384;
                     this.IconSprite.TextureTop = 288;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"CheckeredFlag");
                     break;
                 case IconCategory.Circle1:
+                    this.Visual.RecordAppliedState("IconCategory", @"Circle1");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 448;
                     this.IconSprite.TextureTop = 128;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Circle1");
                     break;
                 case IconCategory.Circle2:
+                    this.Visual.RecordAppliedState("IconCategory", @"Circle2");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 416;
                     this.IconSprite.TextureTop = 128;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Circle2");
                     break;
                 case IconCategory.Close:
+                    this.Visual.RecordAppliedState("IconCategory", @"Close");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 416;
                     this.IconSprite.TextureTop = 192;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Close");
                     break;
                 case IconCategory.Crosshairs:
+                    this.Visual.RecordAppliedState("IconCategory", @"Crosshairs");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 352;
                     this.IconSprite.TextureTop = 288;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Crosshairs");
                     break;
                 case IconCategory.Currency:
+                    this.Visual.RecordAppliedState("IconCategory", @"Currency");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 352;
                     this.IconSprite.TextureTop = 224;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Currency");
                     break;
                 case IconCategory.Cursor:
+                    this.Visual.RecordAppliedState("IconCategory", @"Cursor");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 384;
                     this.IconSprite.TextureTop = 32;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Cursor");
                     break;
                 case IconCategory.CursorText:
+                    this.Visual.RecordAppliedState("IconCategory", @"CursorText");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 416;
                     this.IconSprite.TextureTop = 32;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"CursorText");
                     break;
                 case IconCategory.Dash:
+                    this.Visual.RecordAppliedState("IconCategory", @"Dash");
                     this.IconSprite.TextureHeight = 20;
                     this.IconSprite.TextureLeft = 352;
                     this.IconSprite.TextureTop = 204;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Dash");
                     break;
                 case IconCategory.Delete:
+                    this.Visual.RecordAppliedState("IconCategory", @"Delete");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 288;
                     this.IconSprite.TextureTop = 320;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Delete");
                     break;
                 case IconCategory.Enter:
+                    this.Visual.RecordAppliedState("IconCategory", @"Enter");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 320;
                     this.IconSprite.TextureTop = 320;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Enter");
                     break;
                 case IconCategory.Expand:
+                    this.Visual.RecordAppliedState("IconCategory", @"Expand");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 384;
                     this.IconSprite.TextureTop = 192;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Expand");
                     break;
                 case IconCategory.Gamepad:
+                    this.Visual.RecordAppliedState("IconCategory", @"Gamepad");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 352;
                     this.IconSprite.TextureTop = 320;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Gamepad");
                     break;
                 case IconCategory.GamepadNES:
+                    this.Visual.RecordAppliedState("IconCategory", @"GamepadNES");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 416;
                     this.IconSprite.TextureTop = 320;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"GamepadNES");
                     break;
                 case IconCategory.GamepadSNES:
+                    this.Visual.RecordAppliedState("IconCategory", @"GamepadSNES");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 448;
                     this.IconSprite.TextureTop = 320;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"GamepadSNES");
                     break;
                 case IconCategory.GamepadNintendo64:
+                    this.Visual.RecordAppliedState("IconCategory", @"GamepadNintendo64");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 384;
                     this.IconSprite.TextureTop = 352;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"GamepadNintendo64");
                     break;
                 case IconCategory.GamepadGamecube:
+                    this.Visual.RecordAppliedState("IconCategory", @"GamepadGamecube");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 416;
                     this.IconSprite.TextureTop = 352;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"GamepadGamecube");
                     break;
                 case IconCategory.GamepadSwitchPro:
+                    this.Visual.RecordAppliedState("IconCategory", @"GamepadSwitchPro");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 352;
                     this.IconSprite.TextureTop = 320;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"GamepadSwitchPro");
                     break;
                 case IconCategory.GamepadXbox:
+                    this.Visual.RecordAppliedState("IconCategory", @"GamepadXbox");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 384;
                     this.IconSprite.TextureTop = 320;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"GamepadXbox");
                     break;
                 case IconCategory.GamepadPlaystationDualShock:
+                    this.Visual.RecordAppliedState("IconCategory", @"GamepadPlaystationDualShock");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 352;
                     this.IconSprite.TextureTop = 352;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"GamepadPlaystationDualShock");
                     break;
                 case IconCategory.GamepadSegaGenesis:
+                    this.Visual.RecordAppliedState("IconCategory", @"GamepadSegaGenesis");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 448;
                     this.IconSprite.TextureTop = 352;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"GamepadSegaGenesis");
                     break;
                 case IconCategory.Gear:
+                    this.Visual.RecordAppliedState("IconCategory", @"Gear");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 320;
                     this.IconSprite.TextureTop = 96;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Gear");
                     break;
                 case IconCategory.FastForward:
+                    this.Visual.RecordAppliedState("IconCategory", @"FastForward");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 384;
                     this.IconSprite.TextureTop = 160;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"FastForward");
                     break;
                 case IconCategory.FastForwardBar:
+                    this.Visual.RecordAppliedState("IconCategory", @"FastForwardBar");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 416;
                     this.IconSprite.TextureTop = 160;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"FastForwardBar");
                     break;
                 case IconCategory.FitToScreen:
+                    this.Visual.RecordAppliedState("IconCategory", @"FitToScreen");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 288;
                     this.IconSprite.TextureTop = 192;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"FitToScreen");
                     break;
                 case IconCategory.Flame1:
+                    this.Visual.RecordAppliedState("IconCategory", @"Flame1");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 320;
                     this.IconSprite.TextureTop = 64;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Flame1");
                     break;
                 case IconCategory.Flame2:
+                    this.Visual.RecordAppliedState("IconCategory", @"Flame2");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 352;
                     this.IconSprite.TextureTop = 64;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Flame2");
                     break;
                 case IconCategory.Heart:
+                    this.Visual.RecordAppliedState("IconCategory", @"Heart");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 320;
                     this.IconSprite.TextureTop = 128;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Heart");
                     break;
                 case IconCategory.Info:
+                    this.Visual.RecordAppliedState("IconCategory", @"Info");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 416;
                     this.IconSprite.TextureTop = 256;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Info");
                     break;
                 case IconCategory.Keyboard:
+                    this.Visual.RecordAppliedState("IconCategory", @"Keyboard");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 320;
                     this.IconSprite.TextureTop = 32;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Keyboard");
                     break;
                 case IconCategory.Leaf:
+                    this.Visual.RecordAppliedState("IconCategory", @"Leaf");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 288;
                     this.IconSprite.TextureTop = 64;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Leaf");
                     break;
                 case IconCategory.Lightning:
+                    this.Visual.RecordAppliedState("IconCategory", @"Lightning");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 416;
                     this.IconSprite.TextureTop = 64;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Lightning");
                     break;
                 case IconCategory.Minimize:
+                    this.Visual.RecordAppliedState("IconCategory", @"Minimize");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 352;
                     this.IconSprite.TextureTop = 192;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Minimize");
                     break;
                 case IconCategory.Monitor:
+                    this.Visual.RecordAppliedState("IconCategory", @"Monitor");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 448;
                     this.IconSprite.TextureTop = 192;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Monitor");
                     break;
                 case IconCategory.Mouse:
+                    this.Visual.RecordAppliedState("IconCategory", @"Mouse");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 448;
                     this.IconSprite.TextureTop = 32;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Mouse");
                     break;
                 case IconCategory.Music:
+                    this.Visual.RecordAppliedState("IconCategory", @"Music");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 384;
                     this.IconSprite.TextureTop = 224;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Music");
                     break;
                 case IconCategory.Pause:
+                    this.Visual.RecordAppliedState("IconCategory", @"Pause");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 320;
                     this.IconSprite.TextureTop = 160;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Pause");
                     break;
                 case IconCategory.Pencil:
+                    this.Visual.RecordAppliedState("IconCategory", @"Pencil");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 288;
                     this.IconSprite.TextureTop = 96;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Pencil");
                     break;
                 case IconCategory.Play:
+                    this.Visual.RecordAppliedState("IconCategory", @"Play");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 288;
                     this.IconSprite.TextureTop = 160;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Play");
                     break;
                 case IconCategory.PlayBar:
+                    this.Visual.RecordAppliedState("IconCategory", @"PlayBar");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 448;
                     this.IconSprite.TextureTop = 160;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"PlayBar");
                     break;
                 case IconCategory.Power:
+                    this.Visual.RecordAppliedState("IconCategory", @"Power");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 288;
                     this.IconSprite.TextureTop = 288;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Power");
                     break;
                 case IconCategory.Radiation:
+                    this.Visual.RecordAppliedState("IconCategory", @"Radiation");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 384;
                     this.IconSprite.TextureTop = 64;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Radiation");
                     break;
                 case IconCategory.Reduce:
+                    this.Visual.RecordAppliedState("IconCategory", @"Reduce");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 320;
                     this.IconSprite.TextureTop = 192;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Reduce");
                     break;
                 case IconCategory.Shield:
+                    this.Visual.RecordAppliedState("IconCategory", @"Shield");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 416;
                     this.IconSprite.TextureTop = 288;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Shield");
                     break;
                 case IconCategory.Shot:
+                    this.Visual.RecordAppliedState("IconCategory", @"Shot");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 320;
                     this.IconSprite.TextureTop = 288;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Shot");
                     break;
                 case IconCategory.Skull:
+                    this.Visual.RecordAppliedState("IconCategory", @"Skull");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 448;
                     this.IconSprite.TextureTop = 288;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Skull");
                     break;
                 case IconCategory.Sliders:
+                    this.Visual.RecordAppliedState("IconCategory", @"Sliders");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 352;
                     this.IconSprite.TextureTop = 96;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Sliders");
                     break;
                 case IconCategory.SoundMaximum:
+                    this.Visual.RecordAppliedState("IconCategory", @"SoundMaximum");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 448;
                     this.IconSprite.TextureTop = 224;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"SoundMaximum");
                     break;
                 case IconCategory.SoundMinimum:
+                    this.Visual.RecordAppliedState("IconCategory", @"SoundMinimum");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 416;
                     this.IconSprite.TextureTop = 224;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"SoundMinimum");
                     break;
                 case IconCategory.Speech:
+                    this.Visual.RecordAppliedState("IconCategory", @"Speech");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 448;
                     this.IconSprite.TextureTop = 96;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Speech");
                     break;
                 case IconCategory.Star:
+                    this.Visual.RecordAppliedState("IconCategory", @"Star");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 352;
                     this.IconSprite.TextureTop = 128;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Star");
                     break;
                 case IconCategory.Stop:
+                    this.Visual.RecordAppliedState("IconCategory", @"Stop");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 352;
                     this.IconSprite.TextureTop = 160;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Stop");
                     break;
                 case IconCategory.Temperature:
+                    this.Visual.RecordAppliedState("IconCategory", @"Temperature");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 448;
                     this.IconSprite.TextureTop = 64;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Temperature");
                     break;
                 case IconCategory.Touch:
+                    this.Visual.RecordAppliedState("IconCategory", @"Touch");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 352;
                     this.IconSprite.TextureTop = 32;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Touch");
                     break;
                 case IconCategory.Trash:
+                    this.Visual.RecordAppliedState("IconCategory", @"Trash");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 416;
                     this.IconSprite.TextureTop = 96;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Trash");
                     break;
                 case IconCategory.Trophy:
+                    this.Visual.RecordAppliedState("IconCategory", @"Trophy");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 288;
                     this.IconSprite.TextureTop = 128;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Trophy");
                     break;
                 case IconCategory.User:
+                    this.Visual.RecordAppliedState("IconCategory", @"User");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 288;
                     this.IconSprite.TextureTop = 0;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"User");
                     break;
                 case IconCategory.UserAdd:
+                    this.Visual.RecordAppliedState("IconCategory", @"UserAdd");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 384;
                     this.IconSprite.TextureTop = 0;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"UserAdd");
                     break;
                 case IconCategory.UserDelete:
+                    this.Visual.RecordAppliedState("IconCategory", @"UserDelete");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 416;
                     this.IconSprite.TextureTop = 0;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"UserDelete");
                     break;
                 case IconCategory.UserGear:
+                    this.Visual.RecordAppliedState("IconCategory", @"UserGear");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 352;
                     this.IconSprite.TextureTop = 0;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"UserGear");
                     break;
                 case IconCategory.UserMulti:
+                    this.Visual.RecordAppliedState("IconCategory", @"UserMulti");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 320;
                     this.IconSprite.TextureTop = 0;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"UserMulti");
                     break;
                 case IconCategory.UserRemove:
+                    this.Visual.RecordAppliedState("IconCategory", @"UserRemove");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 448;
                     this.IconSprite.TextureTop = 0;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"UserRemove");
                     break;
                 case IconCategory.Warning:
+                    this.Visual.RecordAppliedState("IconCategory", @"Warning");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 448;
                     this.IconSprite.TextureTop = 256;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Warning");
                     break;
                 case IconCategory.Wrench:
+                    this.Visual.RecordAppliedState("IconCategory", @"Wrench");
                     this.IconSprite.TextureHeight = 32;
                     this.IconSprite.TextureLeft = 384;
                     this.IconSprite.TextureTop = 96;
                     this.IconSprite.TextureWidth = 32;
                     this.IconSprite.Visible = true;
-                    this.Visual.RecordAppliedState("IconCategory", @"Wrench");
                     break;
             }
         }
