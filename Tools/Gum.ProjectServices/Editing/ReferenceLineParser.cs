@@ -4,7 +4,6 @@ using System.Linq;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Expressions;
-using Gum.Managers;
 using GumRuntime;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -115,7 +114,7 @@ public class ReferenceLineParser : IReferenceLineParser
             if (!string.IsNullOrEmpty(list.SourceObject))
             {
                 _rowInstance = scope.FindInstance(container, list.SourceObject);
-                _rowElement = _rowInstance == null ? null : ObjectFinder.Self.GetElementSave(_rowInstance);
+                _rowElement = _rowInstance == null ? null : _scope.FindType(_rowInstance);
             }
         }
 
@@ -170,7 +169,7 @@ public class ReferenceLineParser : IReferenceLineParser
                 {
                     isInContainer = element == _container && i == 0;
                     instance = next;
-                    element = next == null ? null : ObjectFinder.Self.GetElementSave(next);
+                    element = next == null ? null : _scope.FindType(next);
                 }
             }
             return names;
@@ -187,7 +186,7 @@ public class ReferenceLineParser : IReferenceLineParser
                 foreach (string name in parent!.Split('.'))
                 {
                     instance = element == null ? null : _scope.FindInstance(element, name);
-                    element = instance == null ? null : ObjectFinder.Self.GetElementSave(instance);
+                    element = instance == null ? null : _scope.FindType(instance);
                 }
             }
             return (element, instance);
@@ -286,7 +285,7 @@ public class ReferenceLineParser : IReferenceLineParser
                 {
                     return end;
                 }
-                element = instance == null ? null : ObjectFinder.Self.GetElementSave(instance);
+                element = instance == null ? null : _scope.FindType(instance);
                 index = end + 1;
             }
         }
