@@ -1,6 +1,7 @@
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
+using Gum.ProjectServices.Editing;
 using Gum.ToolStates;
 using GumRuntime;
 using System;
@@ -113,7 +114,7 @@ public class VariableReferenceLinkLogic : IVariableReferenceLinkLogic
     /// <inheritdoc/>
     public DetailTextLink? GetUnlinkAction(string variableName, InstanceSave? instance, ElementSave owner, StateSave state)
     {
-        string listName = GetListName(instance);
+        string listName = OwnReferenceLines.GetListName(instance);
         VariableListSave<string>? list = state.VariableLists.FirstOrDefault(item => item.Name == listName) as VariableListSave<string>;
         if (list == null)
         {
@@ -147,33 +148,17 @@ public class VariableReferenceLinkLogic : IVariableReferenceLinkLogic
     /// <inheritdoc/>
     public ReferenceDeclaration? GetDeclaration(string variableName, InstanceSave? instance, ElementSave owner, StateSave state)
     {
+        ReferenceListDeclaration? found = ReferenceListDeclaration.FindSetter(instance, owner, state, variableName, _objectFinder)?.Declaration;
+        // A line the row's own list holds is unlinked here, not elsewhere.
+        if (found == null || (found.State == state && !found.IsInstanceType))
+        {
+            return null;
+        }
         // The instance's type (or a base of it) holds the line on its own element-level row (#9073).
-        ReferenceListDeclaration? typeDeclaration = ReferenceListDeclaration.FindInInstanceType(instance, owner, state, variableName, _objectFinder);
-        if (typeDeclaration != null)
+        if (found.IsInstanceType)
         {
-            return Declaration("Set in ", typeDeclaration.Element.Name + ", " + typeDeclaration.State.Name + " state",
-                typeDeclaration.Element, null, typeDeclaration.State, variableName);
-        }
-
-        string listName = GetListName(instance);
-        // A state's own list replaces inherited ones, so a row it holds is unlinked here, not elsewhere.
-        if (state.VariableLists.Any(item => item.Name == listName))
-        {
-            return null;
-        }
-
-        // The same walk that decides which list the row reads (ElementSaveDisplayer.GetVariablesSetThroughReferences).
-        VariableListSave? list = state.GetVariableListRecursive(listName);
-        ElementSave? lineOwner = instance == null ? owner : _objectFinder.GetElementSave(instance);
-        if (list?.ValueAsIList is not List<string> lines || !lines.Any(line => AssignsVariable(line, variableName, lineOwner, lines)))
-        {
-            return null;
-        }
-
-        ReferenceListDeclaration? found = ReferenceListDeclaration.Find(list, instance, owner, _objectFinder);
-        if (found == null || found.IsInstanceType)
-        {
-            return null;
+            return Declaration("Set in ", found.Element.Name + ", " + found.State.Name + " state",
+                found.Element, null, found.State, variableName);
         }
 
         ElementSave element = found.Element;
@@ -202,9 +187,6 @@ public class VariableReferenceLinkLogic : IVariableReferenceLinkLogic
         }, ToolTip: $"Select \"{element.Name}/{state.Name}\"", Start: prefix.Length);
         return new ReferenceDeclaration(prefix + location, link);
     }
-
-    private static string GetListName(InstanceSave? instance) =>
-        instance == null ? "VariableReferences" : instance.Name + ".VariableReferences";
 
     private static bool AssignsVariable(string line, string variableName, ElementSave? lineOwner, List<string> listRows)
     {

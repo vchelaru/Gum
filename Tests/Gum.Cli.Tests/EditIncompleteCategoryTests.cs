@@ -506,15 +506,14 @@ public class EditIncompleteCategoryTests : BaseTestClass
     }
 
     [Fact]
-    public void ClearingLinesAStateDoesNotHave_KeepsTheDefaultStatesLinesOutOfIt()
+    public void ClearingLinesAStateDoesNotHave_WritesNothing()
     {
         string projectPath = CreateProjectWithIncompleteCategory();
         Edit(projectPath, """{ "op": "setVariableReferences", "element": "Button", "lines": [ "X = Width" ] }""");
 
         Edit(projectPath, """{ "op": "setVariableReferences", "element": "Button", "category": "Looks", "state": "Hover", "lines": [] }""");
-        Edit(projectPath, """{ "op": "setVariableReferences", "element": "Button", "category": "Looks", "state": "Pressed", "lines": [ "Y = Width" ] }""");
 
-        LoadStates(projectPath)[1].GetVariableListSave("VariableReferences").ShouldNotBeNull().ValueAsIList.Count.ShouldBe(0);
+        LoadStates(projectPath)[1].GetVariableListSave("VariableReferences").ShouldBeNull();
     }
 
     [Theory]
