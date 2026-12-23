@@ -5,7 +5,10 @@ using Gum.ProjectServices.FontGeneration;
 using Gum.ToolStates;
 using RenderingLibrary.Graphics.Fonts;
 using System;
+using System.Collections.Concurrent;
 using System.Drawing;
+using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using ToolsUtilities;
 
@@ -22,6 +25,12 @@ public class FontManager : IFontManager
     private readonly IHeadlessFontGenerationService _fontGenerationService;
     private readonly IProjectState _projectState;
 
+    // Work that clears or fills the font cache folder runs one at a time: a clear during a generation
+    // deletes files the generation already counts as made.
+    private readonly SemaphoreSlim _fontCacheGate;
+    // The newest remake requested per font cache folder.
+    private readonly ConcurrentDictionary<string, object> _newestRemakes;
+
     /// <inheritdoc/>
     public string AbsoluteFontCacheFolder => _fileCommands.ProjectDirectory + "FontCache/";
 
@@ -32,17 +41,78 @@ public class FontManager : IFontManager
         _fileCommands = fileCommands;
         _projectState = projectState;
         _fontGenerationService = fontGenerationService;
+        _fontCacheGate = new SemaphoreSlim(1, 1);
+        _newestRemakes = new ConcurrentDictionary<string, object>();
     }
 
     /// <summary>
     /// Clears the font cache for the current project. The folder itself is left in place (rather
     /// than deleted and later re-created) so it can always be watched from project load onward (#4259).
     /// </summary>
-    public void DeleteFontCacheFolder()
+    public void DeleteFontCacheFolder() => ClearFolder(AbsoluteFontCacheFolder);
+
+    /// <inheritdoc/>
+    public Task DeleteFontCacheFolderAfterRebuilds()
+    {
+        string folder = AbsoluteFontCacheFolder;
+        return RunAlone(() =>
+        {
+            ClearFolder(folder);
+            return Task.FromResult(true);
+        });
+    }
+
+    /// <inheritdoc/>
+    public Task<FontRemakeResult> RemakeAllFonts(GumProjectSave? project)
+    {
+        // Read now: another project may be open by the time this runs.
+        string folder = AbsoluteFontCacheFolder;
+        string projectDirectory = project == null ? "" : _fileCommands.ProjectDirectory.FullPath;
+        object request = new object();
+        _newestRemakes[folder] = request;
+
+        return RunAlone(async () =>
+        {
+            if (!ReferenceEquals(_newestRemakes[folder], request))
+            {
+                return new FontRemakeResult(WasReplaced: true, ClearError: null);
+            }
+
+            try
+            {
+                ClearFolder(folder);
+            }
+            catch (IOException exception)
+            {
+                return new FontRemakeResult(WasReplaced: false, ClearError: exception);
+            }
+
+            if (project != null)
+            {
+                await _fontGenerationService.CreateAllMissingFontFiles(project, projectDirectory);
+            }
+            return new FontRemakeResult(WasReplaced: false, ClearError: null);
+        });
+    }
+
+    private async Task<T> RunAlone<T>(Func<Task<T>> work)
+    {
+        await _fontCacheGate.WaitAsync();
+        try
+        {
+            return await work();
+        }
+        finally
+        {
+            _fontCacheGate.Release();
+        }
+    }
+
+    private void ClearFolder(string folder)
     {
         try
         {
-            _fileCommands.ClearDirectoryContents(AbsoluteFontCacheFolder);
+            _fileCommands.ClearDirectoryContents(folder);
         }
         finally
         {
@@ -61,17 +131,22 @@ public class FontManager : IFontManager
     }
 
     /// <inheritdoc/>
-    public async Task<int> CreateAllMissingFontFiles(GumProjectSave project, bool forceRecreate = false)
+    public Task<int> CreateAllMissingFontFiles(GumProjectSave project, bool forceRecreate = false)
     {
-        return await _fontGenerationService.CreateAllMissingFontFiles(project, _fileCommands.ProjectDirectory.FullPath, forceRecreate);
+        string projectDirectory = _fileCommands.ProjectDirectory.FullPath;
+        return RunAlone(() => _fontGenerationService.CreateAllMissingFontFiles(project, projectDirectory, forceRecreate));
     }
 
     /// <inheritdoc/>
     public void GenerateMissingFontsForReferencingElements(GumProjectSave gumProject,
         StateSave stateSave)
     {
-        _fontGenerationService.GenerateMissingFontsForReferencingElements(
-            gumProject, stateSave, _fileCommands.ProjectDirectory.FullPath);
+        string projectDirectory = _fileCommands.ProjectDirectory.FullPath;
+        _ = RunAlone(async () =>
+        {
+            await _fontGenerationService.GenerateMissingFontsForReferencingElements(gumProject, stateSave, projectDirectory);
+            return true;
+        });
     }
 
     /// <inheritdoc/>

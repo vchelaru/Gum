@@ -108,8 +108,7 @@ public class FontsChangeLogic
                 // An invalid range is saved as typed (the Errors tab reports it) but never baked.
                 if (viewModel.Entries.All(entry => BmfcSave.GetIfIsValidRange(entry.Ranges)))
                 {
-                    await RemakeFonts(project, "re-create it with the new font range values");
-                    shouldReloadContent = true;
+                    shouldReloadContent = await RemakeFonts(project, "re-create it with the new font range values");
                 }
                 break;
             case nameof(FontsViewModel.UseFontCharacterFile):
@@ -150,11 +149,9 @@ public class FontsChangeLogic
             case nameof(FontsViewModel.FontGenerator):
                 // Some rows are available only with KernSmith. They are read again before the slow remake.
                 viewModel.NotifyReloaded();
-                if (await RemakeFonts(project, "re-create it with the new font generator"))
-                {
-                    shouldReloadContent = true;
-                    _guiCommands.RefreshVariables(force: true);
-                }
+                shouldReloadContent = await RemakeFonts(project, "re-create it with the new font generator");
+                // Even when a newer change does the remaking: the warnings depend on the generator.
+                _guiCommands.RefreshVariables(force: true);
                 break;
         }
 
@@ -198,25 +195,19 @@ public class FontsChangeLogic
     private static List<(string?, string)> GetEntryKeys(GumProjectSave? project) =>
         project?.FontRangeEntries.Select(entry => (entry.FontFamily, entry.Ranges)).ToList() ?? new List<(string?, string)>();
 
-    /// <summary>Clears the baked fonts and makes the missing ones again; false when the cache could not be cleared.</summary>
+    /// <summary>
+    /// Clears the baked fonts and makes the missing ones again; false when the cache could not be cleared, or
+    /// when a newer change does it instead.
+    /// </summary>
     private async Task<bool> RemakeFonts(GumProjectSave? project, string whyClearing)
     {
-        try
-        {
-            _fontManager.DeleteFontCacheFolder();
-        }
-        catch (System.IO.IOException exception)
+        FontRemakeResult result = await _fontManager.RemakeAllFonts(project);
+        if (result.ClearError != null)
         {
             _dialogService.ShowMessage(
-                $"Attempted to clear the font cache to {whyClearing} but was unable to do so:\n\n{exception}");
+                $"Attempted to clear the font cache to {whyClearing} but was unable to do so:\n\n{result.ClearError}");
             return false;
         }
-
-        // The tab is only filled from a loaded project.
-        if (project != null)
-        {
-            await _fontManager.CreateAllMissingFontFiles(project);
-        }
-        return true;
+        return !result.WasReplaced;
     }
 }

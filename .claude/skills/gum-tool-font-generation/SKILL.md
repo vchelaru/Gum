@@ -22,7 +22,7 @@ FontManager (tool facade)
        └─ FontFileGeneratorSelector → BmFontExeFileGenerator | KernSmithFileGenerator
 ```
 
-**FontManager** is the tool-facing entry point. It wires `IFontGenerationCallbacks` (UI output, spinner, file-watch suppression) and delegates all real work to **HeadlessFontGenerationService** via `IHeadlessFontGenerationService`.
+**FontManager** is the tool-facing entry point. It wires `IFontGenerationCallbacks` (UI output, spinner, file-watch suppression) and delegates all real work to **HeadlessFontGenerationService** via `IHeadlessFontGenerationService`. It also runs everything that clears or fills FontCache in bulk one at a time: to clear and rebuild, call `RemakeAllFonts` (a waiting call is dropped when a newer one arrives), never `DeleteFontCacheFolder` followed by `CreateAllMissingFontFiles`.
 
 **HeadlessFontGenerationService** is platform-checked for the bmfont.exe backend only (throws `PlatformNotSupportedException` off-Windows when `FontGeneratorType.BmFont` is selected). It owns:
 - Collecting all unique fonts a project needs (`CollectRequiredFonts`)

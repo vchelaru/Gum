@@ -163,7 +163,7 @@ public class MainFontsPlugin : PluginBase, IPriorityPlugin
         }
     }
 
-    private async void HandleFileChanged(FilePath file)
+    private void HandleFileChanged(FilePath file)
     {
         if (_fontCharacterFileAbsolute == null || file != _fontCharacterFileAbsolute)
         {
@@ -174,21 +174,8 @@ public class MainFontsPlugin : PluginBase, IPriorityPlugin
         {
             string ranges = BmfcSave.GenerateRangesFromFile(_fontCharacterFileAbsolute.FullPath);
 
+            // The changed ranges save and rebuild the fonts, as when they are typed.
             _dispatcher.Invoke(() => _viewModel.DefaultEntry.Ranges = ranges);
-
-            try
-            {
-                _fontManager.DeleteFontCacheFolder();
-            }
-            catch (System.IO.IOException)
-            {
-                // ignore, if the folder is locked fonts will be recreated on next change
-            }
-
-            if (_projectState.GumProjectSave is { } project)
-            {
-                await _fontManager.CreateAllMissingFontFiles(project);
-            }
         }
     }
 }

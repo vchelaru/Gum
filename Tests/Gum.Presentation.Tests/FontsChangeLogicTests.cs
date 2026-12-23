@@ -53,8 +53,7 @@ public class FontsChangeLogicTests
         await _logic.HandlePropertyChanged(viewModel, nameof(FontsViewModel.Entries));
 
         _project.GetFontRanges("Material Icons").ShouldBe("57344-63743");
-        _fontManager.Verify(fonts => fonts.DeleteFontCacheFolder(), Times.Once);
-        _fontManager.Verify(fonts => fonts.CreateAllMissingFontFiles(_project, It.IsAny<bool>()), Times.Once);
+        _fontManager.Verify(fonts => fonts.RemakeAllFonts(_project), Times.Once);
         _wireframeCommands.Verify(wireframe => wireframe.Refresh(true, true), Times.Once);
         _fileCommands.Verify(files => files.TryAutoSaveProject(It.IsAny<bool>()), Times.Once);
         _pluginManager.Verify(plugins => plugins.ProjectPropertySet(nameof(FontsViewModel.Entries)), Times.Once);
@@ -82,7 +81,7 @@ public class FontsChangeLogicTests
 
         await _logic.HandlePropertyChanged(viewModel, nameof(FontsViewModel.Entries));
 
-        _fontManager.Verify(fonts => fonts.DeleteFontCacheFolder(), Times.Never);
+        _fontManager.Verify(fonts => fonts.RemakeAllFonts(It.IsAny<GumProjectSave?>()), Times.Never);
         viewModel.Entries[0].HasError.ShouldBeTrue();
     }
 
@@ -95,7 +94,7 @@ public class FontsChangeLogicTests
         await _logic.HandlePropertyChanged(viewModel, nameof(FontsViewModel.Entries));
 
         viewModel.Entries[0].Ranges.ShouldBe("32-126,160-255");
-        _fontManager.Verify(fonts => fonts.DeleteFontCacheFolder(), Times.Never);
+        _fontManager.Verify(fonts => fonts.RemakeAllFonts(It.IsAny<GumProjectSave?>()), Times.Never);
     }
 
     [Fact]
@@ -107,7 +106,7 @@ public class FontsChangeLogicTests
         await _logic.HandlePropertyChanged(viewModel, nameof(FontsViewModel.Entries));
 
         _project.FontRangeEntries.Count.ShouldBe(1);
-        _fontManager.Verify(fonts => fonts.DeleteFontCacheFolder(), Times.Never);
+        _fontManager.Verify(fonts => fonts.RemakeAllFonts(It.IsAny<GumProjectSave?>()), Times.Never);
         _fileCommands.Verify(files => files.TryAutoSaveProject(It.IsAny<bool>()), Times.Never);
     }
 
@@ -134,8 +133,7 @@ public class FontsChangeLogicTests
         await _logic.HandlePropertyChanged(viewModel, nameof(FontsViewModel.FontGenerator));
 
         _project.FontGenerator.ShouldBe(FontGeneratorType.KernSmith);
-        _fontManager.Verify(fonts => fonts.DeleteFontCacheFolder(), Times.Once);
-        _fontManager.Verify(fonts => fonts.CreateAllMissingFontFiles(_project, It.IsAny<bool>()), Times.Once);
+        _fontManager.Verify(fonts => fonts.RemakeAllFonts(_project), Times.Once);
         _guiCommands.Verify(gui => gui.RefreshVariables(true), Times.Once);
     }
 
@@ -149,7 +147,7 @@ public class FontsChangeLogicTests
 
         _project.FontSpacingVertical.ShouldBe(5);
         _fileCommands.Verify(files => files.TryAutoSaveProject(It.IsAny<bool>()), Times.Once);
-        _fontManager.Verify(fonts => fonts.DeleteFontCacheFolder(), Times.Never);
+        _fontManager.Verify(fonts => fonts.RemakeAllFonts(It.IsAny<GumProjectSave?>()), Times.Never);
     }
 
     [Theory]
@@ -166,10 +164,10 @@ public class FontsChangeLogicTests
     }
 
     [Theory]
-    [InlineData(Gum.Services.Dialogs.MessageDialogResult.Affirmative, 1, false)]
-    [InlineData(Gum.Services.Dialogs.MessageDialogResult.Negative, 0, true)]
+    [InlineData(Gum.Services.Dialogs.MessageDialogResult.Affirmative, 1)]
+    [InlineData(Gum.Services.Dialogs.MessageDialogResult.Negative, 0)]
     public async Task PackFontsIntoSharedAtlasChanged_AsksWhetherToClearTheCache_ThenRegeneratesEveryFont(
-        Gum.Services.Dialogs.MessageDialogResult answer, int expectedDeletes, bool expectedForceRecreate)
+        Gum.Services.Dialogs.MessageDialogResult answer, int expectedDeletes)
     {
         _dialogService.Setup(dialogs => dialogs.ShowMessage(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<Gum.Services.Dialogs.MessageDialogStyle?>()))
             .Returns(answer);
@@ -180,8 +178,8 @@ public class FontsChangeLogicTests
 
         _project.PackFontsIntoSharedAtlas.ShouldBeTrue();
         _dialogService.Verify(dialogs => dialogs.ShowMessage(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<Gum.Services.Dialogs.MessageDialogStyle?>()), Times.Once);
-        _fontManager.Verify(fonts => fonts.DeleteFontCacheFolder(), Times.Exactly(expectedDeletes));
-        _fontManager.Verify(fonts => fonts.CreateAllMissingFontFiles(_project, expectedForceRecreate), Times.Once);
+        _fontManager.Verify(fonts => fonts.RemakeAllFonts(_project), Times.Exactly(expectedDeletes));
+        _fontManager.Verify(fonts => fonts.CreateAllMissingFontFiles(_project, true), Times.Exactly(1 - expectedDeletes));
         _wireframeCommands.Verify(wireframe => wireframe.Refresh(true, true), Times.Once);
         _fileCommands.Verify(files => files.TryAutoSaveProject(It.IsAny<bool>()), Times.Once);
     }
@@ -202,8 +200,8 @@ public class FontsChangeLogicTests
     [Fact]
     public async Task FontGeneratorChanged_ReloadsTheRows_BeforeTheFontsAreMade()
     {
-        TaskCompletionSource<int> making = new TaskCompletionSource<int>();
-        _fontManager.Setup(fonts => fonts.CreateAllMissingFontFiles(_project, It.IsAny<bool>())).Returns(making.Task);
+        TaskCompletionSource<FontRemakeResult> making = new TaskCompletionSource<FontRemakeResult>();
+        _fontManager.Setup(fonts => fonts.RemakeAllFonts(_project)).Returns(making.Task);
         _project.FontGenerator = FontGeneratorType.BmFont;
         FontsViewModel viewModel = MakeViewModel();
         int reloads = 0;
@@ -214,7 +212,7 @@ public class FontsChangeLogicTests
 
         change.IsCompleted.ShouldBeFalse();
         reloads.ShouldBe(1);
-        making.SetResult(0);
+        making.SetResult(default);
         await change;
     }
 
@@ -231,7 +229,7 @@ public class FontsChangeLogicTests
         log.Lines("project.setting").ShouldBe(new[] { "project.setting UseFontOversampling: False -> True in (a project never saved)" });
         _fileCommands.Verify(files => files.TryAutoSaveProject(It.IsAny<bool>()), Times.Once);
         _wireframeCommands.Verify(wireframe => wireframe.Refresh(true, false), Times.Once);
-        _fontManager.Verify(fonts => fonts.DeleteFontCacheFolder(), Times.Never);
+        _fontManager.Verify(fonts => fonts.RemakeAllFonts(It.IsAny<GumProjectSave?>()), Times.Never);
         _fontManager.Verify(fonts => fonts.CreateAllMissingFontFiles(It.IsAny<GumProjectSave>(), It.IsAny<bool>()), Times.Never);
     }
 

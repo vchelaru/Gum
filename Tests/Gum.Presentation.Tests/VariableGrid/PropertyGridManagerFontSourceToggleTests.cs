@@ -91,11 +91,55 @@ public class PropertyGridManagerFontSourceToggleTests : BaseTestClass
         filter.ShouldNotContain("*.woff2");
     }
 
-    private StateReferencingInstanceMember CreateFontMember(ComponentSave component, StateSave state) =>
+    // Off Windows a BMFont project's fonts are made by KernSmith, which can do both.
+    [Theory]
+    [InlineData(FontGeneratorType.BmFont, true, true)]
+    [InlineData(FontGeneratorType.BmFont, false, false)]
+    [InlineData(FontGeneratorType.KernSmith, true, false)]
+    public void GeneratorWarnings_GoByTheGeneratorThatRunsOnThisOs(FontGeneratorType saved, bool isWindows, bool expectsWarnings)
+    {
+        ComponentSave component = new ComponentSave { Name = "WarnedComponent", BaseType = "Text" };
+        StateSave defaultState = new StateSave { ParentContainer = component };
+        component.States.Add(defaultState);
+        GumProjectSave project = new GumProjectSave { FontGenerator = saved };
+        project.Components.Add(component);
+        project.StandardElements.Add(new StandardElementSave { Name = "Text", States = { new StateSave() } });
+        ObjectFinder.Self.GumProjectSave = project;
+        _mocker.GetMock<IProjectState>().Setup(state => state.GumProjectSave).Returns(project);
+        _mocker.GetMock<IOperatingSystemInfo>().Setup(os => os.IsWindows).Returns(isWindows);
+        PropertyGridManager sut = _mocker.CreateInstance<PropertyGridManager>();
+
+        defaultState.SetValue("Font", "Fonts/Some.ttf");
+        StateReferencingInstanceMember fontFile = CreateFontMember(component, defaultState);
+        sut.AdjustFontSourceToggle(new List<MemberCategory> { CategoryOf("Font", fontFile) }, defaultState, null);
+
+        defaultState.SetValue("Font", "Arial");
+        StateReferencingInstanceMember switchedToFile = CreateFontMember(component, defaultState);
+        MemberCategory switched = CategoryOf("Font", switchedToFile);
+        sut.AdjustFontSourceToggle(new List<MemberCategory> { switched }, defaultState, null);
+        switched.Members.First(member => member.Name == "Font Source").Value = "From File";
+
+        StateReferencingInstanceMember dropshadow = CreateFontMember(component, defaultState, "HasDropshadow", typeof(bool));
+        sut.AdjustDropshadowFontGeneratorWarning(new List<MemberCategory> { CategoryOf("Dropshadow", dropshadow) }, component, null);
+
+        (fontFile.DetailText == FontGeneratorWarningText.CannotGenerateFromFontFiles).ShouldBe(expectsWarnings);
+        (switchedToFile.DetailText == FontGeneratorWarningText.CannotGenerateFromFontFiles).ShouldBe(expectsWarnings);
+        (dropshadow.DetailText == FontGeneratorWarningText.CannotBakeDropshadows).ShouldBe(expectsWarnings);
+    }
+
+    private static MemberCategory CategoryOf(string name, InstanceMember member)
+    {
+        MemberCategory category = new MemberCategory(name);
+        category.Members.Add(member);
+        return category;
+    }
+
+    private StateReferencingInstanceMember CreateFontMember(ComponentSave component, StateSave state,
+        string variableName = "Font", Type? type = null) =>
         new StateReferencingInstanceMember(
-            Array.Empty<Attribute>(), null, typeof(string),
+            Array.Empty<Attribute>(), null, type ?? typeof(string),
             isReadOnly: false, isAssignedByReference: false, isVariable: true,
-            state, null, "Font", null, component,
+            state, null, variableName, null, component,
             _mocker.Get<ISelectedState>(),
             _mocker.Get<IUndoManager>(),
             _mocker.Get<IGuiCommands>(),
