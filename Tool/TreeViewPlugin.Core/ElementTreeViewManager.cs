@@ -1862,13 +1862,20 @@ public partial class ElementTreeViewManager : IRecipient<ThemeChangedMessage>, I
             }
         }
 
+        // All of them before any is placed: an instance can come before its parent in the list.
+        Dictionary<InstanceSave, GumTreeNode> nodesByInstance = new Dictionary<InstanceSave, GumTreeNode>();
+        foreach (InstanceSave instance in allInstances)
+        {
+            nodesByInstance[instance] = GetTreeNodeFor(instance, node)
+                ?? (GumTreeNode)AddTreeNodeForInstance(instance, node, tolerateMissingTypes: false);
+        }
+
         // Built on first use: per sibling group, GetSiblingsIncludingThis read every instance's Parent again.
         InstanceSiblingGroups? siblingGroups = null;
 
         foreach (InstanceSave instance in allInstances)
         {
-            GumTreeNode nodeForInstance = GetTreeNodeFor(instance, node)
-                ?? (GumTreeNode)AddTreeNodeForInstance(instance, node, tolerateMissingTypes:false);
+            GumTreeNode nodeForInstance = nodesByInstance[instance];
 
             if(instance.DefinedByBase)
             {
@@ -1910,7 +1917,7 @@ public partial class ElementTreeViewManager : IRecipient<ThemeChangedMessage>, I
 
                 if(instanceParent != null)
                 {
-                    desiredParentNode = GetTreeNodeFor(instanceParent, node);
+                    desiredParentNode = nodesByInstance[instanceParent];
                 }
             }
             // A saved project can hold Parents that form a loop. One instance of the loop stays directly under the

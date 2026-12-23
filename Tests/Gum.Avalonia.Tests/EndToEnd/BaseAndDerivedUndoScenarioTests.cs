@@ -402,4 +402,21 @@ public class BaseAndDerivedUndoScenarioTests
         }
         tree.AssertOracles();
     }
+
+    [AvaloniaFact]
+    public void Refresh_ShowsAnInstanceUnderItsReturnedParent_WhenItComesFirstInTheList()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Cards cards = Build(tree);
+        cards.Card.GetDefaultStateOrThrow().SetValue("Back.Parent", "Front", "string");
+        InstanceSave front = cards.Card.GetInstance("Front")!;
+        cards.Card.Instances.Remove(front);
+        tree.TreeManager.RefreshUi(cards.Card);
+        Rows(tree.NodeFor(cards.Card)).ShouldBe("(Back, Middle, Shared)");
+
+        cards.Card.Instances.Add(front);
+        tree.TreeManager.RefreshUi(cards.Card);
+
+        Rows(tree.NodeFor(cards.Card)).ShouldBe("(Middle, Shared, Front(Back))");
+    }
 }
