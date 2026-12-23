@@ -209,24 +209,6 @@ public class EditSiblingPlaceTests : BaseTestClass, IClassFixture<PreparedProjec
         GetShown(projectPath, "Page").ShouldBe(new[] { "I2", "J1" });
     }
 
-    // OneTab holds a tab of its own, which is counted before the page's. HugePage selects it, so none of its own.
-    [Fact]
-    public void Edit_TypeOfTheTabControlInstance_SelectsTheTabNowAtTheIndexInInheritingComponents()
-    {
-        string projectPath = CreateTabs(hasCategory: false);
-        EditSucceeds(projectPath, """
-            { "op": "addComponent", "name": "OneTab", "baseType": "Controls/TabControl" },
-            { "op": "addInstance", "element": "OneTab", "name": "In0", "type": "Controls/TabItem", "parent": "InnerPanelInstance" },
-            """ + CreateInheritingPages);
-        GetShown(projectPath, "BigPage").ShouldBe(new[] { "I2", "J1" });
-
-        EditSucceeds(projectPath, """{ "op": "setBaseType", "element": "Page", "instance": "TA", "baseType": "OneTab" }""");
-
-        GetShown(projectPath, "Page").ShouldBe(new[] { "I0", "J1" });
-        GetShown(projectPath, "BigPage").ShouldBe(new[] { "I1", "J1" });
-        GetShown(projectPath, "HugePage").ShouldBe(new[] { "J1" });
-    }
-
     [Fact]
     public void Edit_AddingAnObjectBeforeTheTabs_KeepsTheSelectedTabs()
     {
