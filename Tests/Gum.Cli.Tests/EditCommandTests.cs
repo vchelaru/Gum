@@ -8,14 +8,41 @@ using Shouldly;
 
 namespace Gum.Cli.Tests;
 
-public class EditCommandTests : BaseTestClass
+public class EditCommandTests : BaseTestClass, IClassFixture<PreparedProjectFixture>
 {
+    private readonly PreparedProjectFixture _projects;
+
+    public EditCommandTests(PreparedProjectFixture projects)
+    {
+        _projects = projects;
+    }
+
     private string CreateEmptyProject()
     {
         string projectPath = Path.Combine(TempDirectory, "MyProject", "MyProject.gumx");
         CliTestHelper.Run("new", projectPath, "--template", "empty").ExitCode.ShouldBe(0);
         return projectPath;
     }
+
+    private string CreateFormsProject() =>
+        _projects.Copy("Forms", TempDirectory, "MyProject.gumx", projectPath =>
+        {
+            CliTestHelper.Run("new", projectPath, "--template", "empty").ExitCode.ShouldBe(0);
+            CliTestHelper.Run("add-forms", projectPath).ExitCode.ShouldBe(0);
+            PreparedProjectFixture.KeepOnly(projectPath, "Controls/ButtonStandard");
+        });
+
+    private string CreateFormsProjectWithButtonAndScreen() =>
+        _projects.Copy("FormsButtonAndScreen", TempDirectory, "MyProject.gumx", projectPath =>
+        {
+            CliTestHelper.Run("new", projectPath, "--template", "empty").ExitCode.ShouldBe(0);
+            CliTestHelper.Run("add-forms", projectPath).ExitCode.ShouldBe(0);
+            PreparedProjectFixture.KeepOnly(projectPath, "Controls/ButtonStandard");
+            string setup = WriteOperations("""
+                { "version": 1, "operations": [ { "op": "addComponent", "name": "MyButton" }, { "op": "addScreen", "name": "Game" } ] }
+                """);
+            CliTestHelper.Run("edit", projectPath, setup).ExitCode.ShouldBe(0);
+        });
 
     private string WriteOperations(string json)
     {
@@ -317,8 +344,7 @@ public class EditCommandTests : BaseTestClass
     [Fact]
     public void Edit_AddAndRemoveBehavior_RoundTripsAndPassesCheck()
     {
-        string projectPath = CreateEmptyProject();
-        CliTestHelper.Run("add-forms", projectPath).ExitCode.ShouldBe(0);
+        string projectPath = CreateFormsProject();
         string add = WriteOperations("""
             { "version": 1, "operations": [
               { "op": "addComponent", "name": "MyButton" },
@@ -355,12 +381,7 @@ public class EditCommandTests : BaseTestClass
     [InlineData("""{ "op": "removeBehavior", "element": "MyButton", "behavior": "ButtonBehavior" }""", "does not have")]
     public void Edit_BehaviorOpThatCannotApply_FailsAndWritesNothing(string operation, string expectedInMessage)
     {
-        string projectPath = CreateEmptyProject();
-        CliTestHelper.Run("add-forms", projectPath).ExitCode.ShouldBe(0);
-        string setup = WriteOperations("""
-            { "version": 1, "operations": [ { "op": "addComponent", "name": "MyButton" }, { "op": "addScreen", "name": "Game" } ] }
-            """);
-        CliTestHelper.Run("edit", projectPath, setup).ExitCode.ShouldBe(0);
+        string projectPath = CreateFormsProjectWithButtonAndScreen();
         Dictionary<string, string> before = ReadProjectFiles(projectPath);
 
         CliTestHelper result = CliTestHelper.Run("edit", projectPath,
@@ -374,8 +395,7 @@ public class EditCommandTests : BaseTestClass
     [Fact]
     public void Edit_AddBehaviorTwice_Fails()
     {
-        string projectPath = CreateEmptyProject();
-        CliTestHelper.Run("add-forms", projectPath).ExitCode.ShouldBe(0);
+        string projectPath = CreateFormsProject();
         string operations = WriteOperations("""
             { "version": 1, "operations": [
               { "op": "addComponent", "name": "MyButton" },

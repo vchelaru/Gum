@@ -1167,11 +1167,13 @@ public class SetVariableLogic : ISetVariableLogic
 
                 if(response.Succeeded && instance != null)
                 {
-                    var newParent = parentElement.Instances.FirstOrDefault(item => item.Name == newName);
+                    // A slot path ("Tabs.ContentPanelInstance") is inside the instance it starts with.
+                    string newParentName = newName.Split('.')[0];
+                    var newParent = parentElement.Instances.FirstOrDefault(item => item.Name == newParentName);
                     var newValue = variable.Value;
                     // unset it before finding recursive children, in case there is a circular reference:
                     variable.Value = null;
-                    var childrenInstances = GetRecursiveChildrenOf(parentElement, instance);
+                    var childrenInstances = parentElement.GetInstancesAndChildrenOf(new[] { instance });
 
                     if (newParent != null && childrenInstances.Contains(newParent))
                     {
@@ -1207,33 +1209,6 @@ public class SetVariableLogic : ISetVariableLogic
 
     static char[] equalsArray = new char[] { '=' };
 
-
-    private List<InstanceSave> GetRecursiveChildrenOf(ElementSave parent, InstanceSave instance)
-    {
-        var defaultState = parent.GetDefaultStateOrThrow();
-        List<InstanceSave> toReturn = new List<InstanceSave>();
-        List<InstanceSave> directChildren = new List<InstanceSave>();
-        foreach (var potentialChild in parent.Instances)
-        {
-            var foundParentVariable = defaultState.Variables
-                .FirstOrDefault(item => item.Name == $"{potentialChild.Name}.Parent" && item.Value as string == instance.Name);
-
-            if (foundParentVariable != null)
-            {
-                directChildren.Add(potentialChild);
-            }
-        }
-
-        toReturn.AddRange(directChildren);
-
-        foreach (var child in directChildren)
-        {
-            var childrenOfChild = GetRecursiveChildrenOf(parent, child);
-            toReturn.AddRange(childrenOfChild);
-        }
-
-        return toReturn;
-    }
 
     private void ReactIfChangedMemberIsTextureAddress(ElementSave parentElement, InstanceSave? instance, StateSave? stateSave, string changedMember,
         VariableBehindName behind, object? oldValue)

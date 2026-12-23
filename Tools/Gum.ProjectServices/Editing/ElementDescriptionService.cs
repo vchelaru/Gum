@@ -141,6 +141,11 @@ public class ElementDescriptionService : IElementDescriptionService
         List<HiddenVariable> hiddenByVersion = new List<HiddenVariable>();
         foreach (DefinedVariable variable in _variableDefinedByType.GetVariablesDefinedByType(typeElement))
         {
+            // An instance cannot set its component's Default Slot.
+            if (instance != null && variable.Name == DefaultSlotRule.VariableName)
+            {
+                continue;
+            }
             if (instance != null && ObjectFinder.Self.IsVariableHiddenRecursively(typeElement, variable.Name))
             {
                 continue;

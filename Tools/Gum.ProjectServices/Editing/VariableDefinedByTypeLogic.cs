@@ -38,6 +38,12 @@ public class VariableDefinedByTypeLogic : IVariableDefinedByTypeLogic
     {
         yield return new DefinedVariable("State", "State", null);
 
+        // The Default Slot, which every component has whatever its base type.
+        if (typeElement is ComponentSave)
+        {
+            yield return new DefinedVariable(DefaultSlotRule.VariableName, "string", null);
+        }
+
         foreach (ElementSave inChain in GetSelfAndBaseElements(typeElement))
         {
             foreach (StateSaveCategory category in inChain.Categories)
