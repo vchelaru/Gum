@@ -53,6 +53,13 @@ public interface IVariableReferenceLogic
     void ReapplySiblingDependentReferences(ElementSave element);
 
     /// <summary>
+    /// Holds back <see cref="ReapplySiblingDependentReferences"/> until the returned scope ends, then runs it once per
+    /// element, for a gesture that moves instances in steps (a drop sets the parent, then the order). End it inside the
+    /// gesture's undo lock.
+    /// </summary>
+    IDisposable BeginSiblingBatch();
+
+    /// <summary>
     /// Re-applies the rows of <paramref name="element"/> that read a Sprite's or NineSlice's texture
     /// (<c>@Texture.Width</c>) once the wireframe shows a new <c>SourceFile</c>. Does nothing, and does
     /// not touch the wireframe, when no row reads a texture.

@@ -144,20 +144,20 @@ public class VariableReferenceLogic : IVariableReferenceLogic
     {
         _batchDepth++;
         _pendingReactions ??= new List<PendingReaction>();
-        return new BatchScope(this);
+        return new BatchScope(EndBatch);
     }
 
     private sealed class BatchScope : IDisposable
     {
-        private VariableReferenceLogic? _owner;
+        private Action? _onEnd;
 
-        public BatchScope(VariableReferenceLogic owner) => _owner = owner;
+        public BatchScope(Action onEnd) => _onEnd = onEnd;
 
         public void Dispose()
         {
-            VariableReferenceLogic? owner = _owner;
-            _owner = null;
-            owner?.EndBatch();
+            Action? onEnd = _onEnd;
+            _onEnd = null;
+            onEnd?.Invoke();
         }
     }
 
@@ -332,11 +332,43 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         }
     }
 
+    // The elements to re-apply when the outermost batch ends; null outside a batch.
+    private HashSet<ElementSave>? _siblingBatch;
+
+    /// <inheritdoc/>
+    public IDisposable BeginSiblingBatch()
+    {
+        if (_siblingBatch != null)
+        {
+            return new BatchScope(() => { });
+        }
+        _siblingBatch = new HashSet<ElementSave>();
+        return new BatchScope(() =>
+        {
+            HashSet<ElementSave> elements = _siblingBatch;
+            _siblingBatch = null;
+            foreach (ElementSave element in elements)
+            {
+                ReapplySiblingDependentReferences(element);
+            }
+            if (elements.Count > 0)
+            {
+                // The grid read the values when the variable was set, before this wrote them.
+                _guiCommands.RefreshVariableValues();
+            }
+        });
+    }
+
     /// <inheritdoc/>
     public void ReapplySiblingDependentReferences(ElementSave element)
     {
         // A Parent change reaches the inheriting elements only here.
         _undoManager?.Value.IncludeInheritingElements(element);
+        if (_siblingBatch != null)
+        {
+            _siblingBatch.Add(element);
+            return;
+        }
         Func<ElementSave, ElementSave?> beforeEdit = item => _undoManager?.Value.GetElementBeforeEdit(item);
         if (SiblingDependentReferences.AnyWithInheritingElements(element, beforeEdit))
         {

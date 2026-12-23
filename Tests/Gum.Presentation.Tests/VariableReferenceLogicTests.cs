@@ -1636,6 +1636,27 @@ public class VariableReferenceLogicTests : BaseTestClass
             expectsRefresh ? Times.AtLeastOnce() : Times.Never());
     }
 
+    [Fact]
+    public void BeginSiblingBatch_ReappliesAnElementOnceWhenTheOutermostScopeEnds()
+    {
+        ScreenSave screen = BuildScreenWithVariableReference("Width = @Index * 10", out _, out _);
+        _sut.ReapplySiblingDependentReferences(screen);
+        int refreshesOfOnePass = _wireframeObjectManagerMock.Invocations.Count(call => call.Method.Name == "RefreshAll");
+        _wireframeObjectManagerMock.Invocations.Clear();
+
+        using (_sut.BeginSiblingBatch())
+        {
+            using (_sut.BeginSiblingBatch())
+            {
+                _sut.ReapplySiblingDependentReferences(screen);
+            }
+            _sut.ReapplySiblingDependentReferences(screen);
+            _wireframeObjectManagerMock.Invocations.ShouldNotContain(call => call.Method.Name == "RefreshAll");
+        }
+
+        _wireframeObjectManagerMock.Invocations.Count(call => call.Method.Name == "RefreshAll").ShouldBe(refreshesOfOnePass);
+    }
+
     private static ScreenSave BuildScreenWithVariableReference(string line, out StateSave defaultState, out VariableListSave<string> varList)
     {
         ScreenSave screen = new ScreenSave { Name = "TestScreen" };
