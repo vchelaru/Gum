@@ -77,7 +77,7 @@ internal static class ProjectOracles
 
     /// <summary>
     /// The Project tree shows exactly the saved project's folders, screens and components, and under
-    /// each element its instances with their saved parents, in the order they are drawn.
+    /// each element its instances with their saved parents, in their saved order.
     /// </summary>
     public static void AssertTreeMatchesSavedProject(ElementTreeViewManager tree, string projectPath)
     {
@@ -116,40 +116,13 @@ internal static class ProjectOracles
 
     private static void DescribeSavedInstances(GumProjectSave saved, ElementSave element, string? parentName, string path, List<string> lines)
     {
-        List<InstanceSave> children = InDrawnOrder(saved, element).Where(instance => SavedParentName(saved, element, instance) == parentName).ToList();
+        List<InstanceSave> children = element.Instances.Where(instance => SavedParentName(saved, element, instance) == parentName).ToList();
         for (int i = 0; i < children.Count; i++)
         {
             string line = $"{path} > [{i}] {children[i].Name}";
             lines.Add(line);
             DescribeSavedInstances(saved, element, children[i].Name, line, lines);
         }
-    }
-
-    // Each element of the inheritance chain, base first, moves the instances it gives another Parent to the end.
-    private static List<InstanceSave> InDrawnOrder(GumProjectSave saved, ElementSave element)
-    {
-        List<InstanceSave> order = element.Instances.ToList();
-        List<ElementSave> chain = new List<ElementSave>();
-        for (ElementSave? source = element; source != null; source = saved.AllElements.FirstOrDefault(candidate => candidate.Name == source.BaseType))
-        {
-            chain.Insert(0, source);
-        }
-        Dictionary<string, string> parents = new Dictionary<string, string>();
-        foreach (ElementSave source in chain)
-        {
-            foreach (InstanceSave instance in element.Instances)
-            {
-                if (source.DefaultState?.GetValue(instance.Name + ".Parent") is string parent
-                    && parent != parents.GetValueOrDefault(instance.Name, "")
-                    && (parent == "" || element.Instances.Any(candidate => candidate.Name == parent.Split('.')[0])))
-                {
-                    parents[instance.Name] = parent;
-                    order.Remove(instance);
-                    order.Add(instance);
-                }
-            }
-        }
-        return order;
     }
 
     // The tree nests an instance under the instance its Parent names (up to any ".slot"), and at
