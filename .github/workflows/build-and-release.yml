@@ -12,7 +12,9 @@ on:
         required: true
   # A PR that touches packaging builds and smoke-tests every package (#5465) without releasing:
   # the build job, which tags and creates the release, runs on workflow_dispatch only.
+  # Not for a stacked PR; see build-and-test.yaml.
   pull_request:
+    branches: [main, 'release/**']
     paths:
       - .github/workflows/build-and-release.yml
       - .github/actions/smoke-test-package/**

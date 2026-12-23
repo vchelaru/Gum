@@ -581,6 +581,43 @@ public class CodegenCommandTests : BaseTestClass
         result.StandardError.ShouldContain("would set it to 100");
     }
 
+    [Fact]
+    public void Codegen_WhenOneGeneratedFileIsReadOnly_ReportsItOnce_GeneratesTheRest_AndReturnsExitCode1()
+    {
+        string gumxPath = Path.Combine(TempDirectory, "MyProject.gumx");
+        new ProjectCreator().Create(gumxPath);
+        foreach (string name in new[] { "Badge", "Card", "Panel" })
+        {
+            AddComponent(gumxPath, name, $"<ComponentSave><Name>{name}</Name><BaseType>Container</BaseType><State><Name>Default</Name></State></ComponentSave>");
+        }
+        File.WriteAllText(Path.Combine(TempDirectory, "ProjectCodeSettings.codsj"),
+            """{ "CodeProjectRoot": "Code/", "RootNamespace": "TestNamespace", "OutputLibrary": 5 }""");
+        string components = Path.Combine(TempDirectory, "Code", "Components");
+        string cardPath = Path.Combine(components, "Card.Generated.cs");
+        Directory.CreateDirectory(components);
+        File.WriteAllText(cardPath, "// old");
+
+        CliTestHelper result;
+        File.SetAttributes(cardPath, FileAttributes.ReadOnly);
+        try
+        {
+            result = CliTestHelper.Run("codegen", gumxPath);
+        }
+        finally
+        {
+            File.SetAttributes(cardPath, FileAttributes.Normal);
+        }
+
+        result.ExitCode.ShouldBe(1);
+        result.StandardError.Split("Error writing").Length.ShouldBe(2, customMessage: result.StandardError);
+        result.StandardError.ShouldContain("Card.Generated.cs\": ");
+        result.StandardOutput.ShouldContain("Generated code for 2 element(s).");
+        File.ReadAllText(cardPath).ShouldBe("// old");
+        File.Exists(Path.Combine(components, "Badge.Generated.cs")).ShouldBeTrue();
+        File.Exists(Path.Combine(components, "Panel.Generated.cs")).ShouldBeTrue();
+        File.Exists(Path.Combine(components, "Card.cs")).ShouldBeFalse();
+    }
+
     private static void AddComponent(string gumxPath, string name, string componentXml)
     {
         File.WriteAllText(Path.Combine(Path.GetDirectoryName(gumxPath)!, "Components", name + ".gucx"), componentXml);
