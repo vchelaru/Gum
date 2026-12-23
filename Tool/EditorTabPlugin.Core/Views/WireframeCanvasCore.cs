@@ -161,6 +161,11 @@ public sealed class WireframeCanvasCore
     /// </summary>
     public void HandleKeyDown(GumKeyEventArgs keyArgs)
     {
+        if (_hotkeyManager != null && keyArgs.Key == _hotkeyManager.CancelDrag.Key && _selectionManager?.TryCancelDrag() == true)
+        {
+            keyArgs.Handled = true;
+            return;
+        }
         _hotkeyManager?.HandleEditorKeyDown(keyArgs);
         _cameraController?.HandleKeyPress(keyArgs);
     }

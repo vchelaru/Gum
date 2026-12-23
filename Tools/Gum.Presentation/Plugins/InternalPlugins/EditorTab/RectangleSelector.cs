@@ -163,6 +163,12 @@ public class RectangleSelector
         // Refresh UI
         _guiCommands.RefreshVariables();
 
+        Cancel();
+    }
+
+    /// <summary>Drops the marquee and the push that started it, leaving the selection as it is.</summary>
+    public void Cancel()
+    {
         _isActive = false;
         _hasMovedEnough = false;
         _hasValidPush = false;

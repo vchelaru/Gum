@@ -39,6 +39,12 @@ public interface IHotkeyManager
     KeyCombination SnapRotationTo15Degrees { get; }
     KeyCombination MultiSelect { get; }
     KeyCombination ResizeFromCenter { get; }
+
+    /// <summary>
+    /// Cancels the canvas drag or marquee in progress. Match its key alone: a drag can hold Shift or Alt.
+    /// </summary>
+    KeyCombination CancelDrag { get; }
+
     KeyCombination MoveCameraLeft { get; }
     KeyCombination MoveCameraRight { get; }
     KeyCombination MoveCameraUp { get; }

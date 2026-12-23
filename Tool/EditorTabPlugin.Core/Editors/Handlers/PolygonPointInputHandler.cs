@@ -28,6 +28,8 @@ public class PolygonPointInputHandler : InputHandlerBase
 
     private int? _grabbedIndex = null;
     private PolygonPointDrag? _drag = null;
+    // Whether the push added the grabbed point.
+    private bool _addedGrabbedPoint = false;
     private int? _selectedIndex = null;
     // The selected polygon's instance or element. Its visual is rebuilt after every edit, so the
     // visual itself cannot say whether the selection moved to another polygon.
@@ -111,6 +113,7 @@ public class PolygonPointInputHandler : InputHandlerBase
             // Grabbing an existing point
             Context.GrabbedState.HandlePush();
             _grabbedIndex = existingPointIndexOver;
+            _addedGrabbedPoint = false;
             _selectedIndex = _grabbedIndex;
             _drag = CreateDrag(existingPointIndexOver.Value);
             UpdateVisualState();
@@ -122,6 +125,7 @@ public class PolygonPointInputHandler : InputHandlerBase
             // Adding a new point
             int newIndex = AddPointAt(worldX, worldY);
             _grabbedIndex = newIndex;
+            _addedGrabbedPoint = true;
             _selectedIndex = newIndex;
             _drag = CreateDrag(newIndex);
             UpdateVisualState();
@@ -157,6 +161,11 @@ public class PolygonPointInputHandler : InputHandlerBase
                 Context.RemoveVariablesAddedWithoutChange(stateSave);
             }
             DoEndOfSettingValuesLogic();
+        }
+        else if (_addedGrabbedPoint)
+        {
+            // Adding is a change, so this drag was dropped and the point goes away.
+            _selectedIndex = null;
         }
 
         UpdateVisualState();
