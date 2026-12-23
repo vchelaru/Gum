@@ -31,6 +31,12 @@ namespace RaylibGum.Tests;
 /// </summary>
 public class TestAssemblyInitialize
 {
+    /// <summary>The test that last called <see cref="ApplyDefaultTestState"/>, for failure messages.</summary>
+    internal static string LastAppliedBy { get; private set; } = "";
+
+    /// <summary>The managers the last <see cref="ApplyDefaultTestState"/> left as the default, for failure messages.</summary>
+    internal static SystemManagers? LastAppliedManagers { get; private set; }
+
     public TestAssemblyInitialize()
     {
         ApplyDefaultTestState();
@@ -43,6 +49,7 @@ public class TestAssemblyInitialize
     /// </summary>
     public static void ApplyDefaultTestState()
     {
+        LastAppliedBy = Xunit.TestContext.Current.Test?.TestDisplayName ?? "assembly start";
         GraphicalUiElement.SetPropertyOnRenderable = CustomSetPropertyOnRenderable.SetPropertyOnRenderable;
         // Re-establish the font loader here too: tests that tear down GumService null it (GumService
         // sets UpdateFontFromProperties = null), and this bootstrap is re-run after such teardowns.
@@ -102,6 +109,7 @@ public class TestAssemblyInitialize
         // can sweep anything a test leaks onto the shared layers, keeping draw-call-count tests
         // isolated from each other regardless of run order.
         BaseTestClass.CaptureRenderableBaseline();
+        LastAppliedManagers = SystemManagers.Default;
 
         // Intentionally do NOT call GumService.Default.UseKeyboardDefaults() here.
         // KeyCombo.IsComboPushed returns inside the first iteration of
