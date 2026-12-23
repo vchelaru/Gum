@@ -113,6 +113,7 @@ internal abstract class UntypedBindingExpression : BindingExpressionBase
     public override void Pause()
     {
         FlushPendingTargetValue();
+        ForgetSuppressedSource();
         _wasAttachedWhenPaused = CurrentRoot is not null;
         DetachPathObserver();
     }
@@ -153,7 +154,45 @@ internal abstract class UntypedBindingExpression : BindingExpressionBase
         AttachToSource(e.NewBindingContext);
     }
 
+    /// <summary>
+    /// Set while the target property is being written, so a context changed by its setter does not repoint the
+    /// binding in the middle of the write. <see cref="AttachToSuppressedSource"/> does it afterwards.
+    /// </summary>
     protected bool SuppressAttach { get; set; }
+
+    private bool _hasSuppressedSource;
+    private object? _suppressedSource;
+
+    /// <summary>Attaches to the source that arrived while <see cref="SuppressAttach"/> was set, if any.</summary>
+    [UnconditionalSuppressMessage("Trimming", "IL2026",
+        Justification = "Finishes a relayed BindingContext change. The trim risk is already surfaced wherever " +
+            "SetBinding was actually called to create this binding.")]
+    protected void AttachToSuppressedSource()
+    {
+        if (!_hasSuppressedSource)
+        {
+            return;
+        }
+        object? source = _suppressedSource;
+        ForgetSuppressedSource();
+        AttachToSource(source);
+    }
+
+    /// <summary>Has <see cref="AttachToSuppressedSource"/> read the current source again, unless a new one waits.</summary>
+    protected void ReattachAfterWrite()
+    {
+        if (!_hasSuppressedSource)
+        {
+            _hasSuppressedSource = true;
+            _suppressedSource = CurrentRoot;
+        }
+    }
+
+    private void ForgetSuppressedSource()
+    {
+        _hasSuppressedSource = false;
+        _suppressedSource = null;
+    }
 
     /// <summary>
     /// Whether the source this binding is attached to is the target's current BindingContext. False
@@ -185,8 +224,12 @@ internal abstract class UntypedBindingExpression : BindingExpressionBase
     {
         if (SuppressAttach)
         {
+            _hasSuppressedSource = true;
+            _suppressedSource = newSource;
             return;
         }
+        // Left behind when a handler threw during the write.
+        ForgetSuppressedSource();
 
         FlushPendingTargetValue();
 
@@ -397,6 +440,7 @@ internal abstract class UntypedBindingExpression : BindingExpressionBase
     public override void Dispose()
     {
         TargetElement.BindingContextChanged -= OnTargetBindingContextChanged;
+        ForgetSuppressedSource();
         PathObserver.ValueChanged -= UpdateTarget;
         PathObserver.Dispose();
         if (IsBindingContextTarget)

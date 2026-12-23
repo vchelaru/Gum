@@ -2354,6 +2354,7 @@ public class GraphicalUiElementTests : BaseTestClass
         "_bindingTargetContextChanged",
         "mBindingContext",
         "mInheritedBindingContext",
+        "_announcedBindingContext",
         "SizeChanged",
         "PositionChanged",
         "VisibleChanged",

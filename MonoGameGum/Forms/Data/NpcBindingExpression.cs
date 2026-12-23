@@ -266,6 +266,11 @@ internal class NpcBindingExpression : UntypedBindingExpression
     {
         if (_isUpdatingTarget || Mode is BindingMode.OneWayToSource)
         {
+            // A handler of the BindingContext being set changed the member it is bound to.
+            if (_isUpdatingTarget && IsBindingContextTarget)
+            {
+                ReattachAfterWrite();
+            }
             return;
         }
 
@@ -280,17 +285,20 @@ internal class NpcBindingExpression : UntypedBindingExpression
         {
             _isUpdatingTarget = true;
             SuppressAttach = true;
+            bool isWritten;
             try
             {
-                if (_directTargetWriter.TryWrite(root))
-                {
-                    return;
-                }
+                isWritten = _directTargetWriter.TryWrite(root);
             }
             finally
             {
                 SuppressAttach = false;
                 _isUpdatingTarget = false;
+            }
+            if (isWritten)
+            {
+                AttachToSuppressedSource();
+                return;
             }
         }
 
@@ -382,6 +390,7 @@ internal class NpcBindingExpression : UntypedBindingExpression
             _isUpdatingTarget = false;
         }
         LastTargetValue = value is NoTranslateText ? TargetProperty.GetValue(TargetElement) : value;
+        AttachToSuppressedSource();
     }
 
     /// <summary>

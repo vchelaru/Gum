@@ -149,7 +149,7 @@ public class BindingContextPushChildrenTests : BaseTestClass
         removed.BindingContext.ShouldBeNull();
         _told.ShouldBe(new List<(string, object?)>
         {
-            ("A", replaced), ("A", final), ("C", final), ("D", final), ("Added", final)
+            ("A", replaced), ("Added", final), ("A", final), ("C", final), ("D", final)
         });
     }
 
