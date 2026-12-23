@@ -125,11 +125,12 @@ public class BehaviorFindAncestorReferenceTests : BaseTestClass
     }
 
     [Fact]
-    public void Apply_SelectedIndexOutOfRange_NoTabIsSelected()
+    public void Apply_SelectedIndexOutOfRange_FirstTabIsSelected()
     {
+        // A game ignores the index and keeps the declared default, 0.
         ScreenSave screen = Build(selectedIndex: 7);
         BehaviorToolOnlyReferencesApplier.Apply(screen, screen.DefaultState);
-        States(screen.DefaultState).ShouldBe(new string?[] { "Unselected", "Unselected", "Unselected" });
+        States(screen.DefaultState).ShouldBe(new string?[] { "Selected", "Unselected", "Unselected" });
     }
 
     [Fact]
@@ -341,11 +342,30 @@ public class BehaviorFindAncestorReferenceTests : BaseTestClass
                 tabControl.Instances.Add(new InstanceSave { Name = "ContentPanelInstance", BaseType = "Container", ParentContainer = tabControl });
             }, customizeTabItem: tabItem => tabItem.Behaviors[0].BehaviorName = behavior);
             _project!.Behaviors.Single(item => item.Name == "TabItemBehavior").Name = behavior;
+            if (behavior == "TabPageBehavior")
+            {
+                // A page shows only when its tab control has a tab for it.
+                AddTabToStrip(screen);
+            }
 
             BehaviorToolOnlyReferencesApplier.Apply(screen, screen.DefaultState!);
 
             States(screen.DefaultState!)[0].ShouldBe(expected);
         }
+    }
+
+    private void AddTabToStrip(ScreenSave screen)
+    {
+        ComponentSave tab = new ComponentSave { Name = "Controls/StripTab", BaseType = "Container" };
+        tab.States.Add(new StateSave { Name = "Default", ParentContainer = tab });
+        tab.Behaviors.Add(new ElementBehaviorReference { BehaviorName = "TabItemBehavior" });
+        _project!.Components.Add(tab);
+        _project.Behaviors.Add(new BehaviorSave { Name = "TabItemBehavior" });
+        screen.Instances.Add(new InstanceSave { Name = "StripTab", BaseType = tab.Name, ParentContainer = screen });
+        screen.DefaultState!.Variables.Add(new VariableSave
+        {
+            Type = "string", Name = "StripTab.Parent", Value = "TabControl1.InnerPanelInstance", SetsValue = true
+        });
     }
 
     [Fact]

@@ -318,6 +318,7 @@ public static class BehaviorToolOnlyReferencesApplier
     /// instances, at any depth. A category state set explicitly for the instance by any state in effect wins and is
     /// left out: the element's Default and bases with <paramref name="selectedState"/> on top, the Default and bases of
     /// each component on the way down, the category states those select, and what an owner sets for a nested instance.
+    /// The exception is a tab or page whose tab control has a <c>SelectedIndex</c> with no tab: it shows what a game does.
     /// For the in-memory canvas only; the project data is not touched.
     /// </summary>
     public static StateSave GetFormsDefaultCategoryStates(ElementSave element, StateSave? selectedState)
@@ -421,7 +422,10 @@ public static class BehaviorToolOnlyReferencesApplier
                 {
                     string outputName = $"{instancePath}.{left}";
                     string ownerName = $"{instance.Name}.{left}";
-                    if (ownerState.Variables.Any(item => item.Name == ownerName) || !GetCategoryStatesWrittenBy(component, left, componentDefault).Any())
+                    // A project can hold the tab states of a SelectedIndex that has no tab, where a game shows another tab.
+                    bool isStored = ownerState.Variables.Any(item => item.Name == ownerName)
+                        && AncestorFinder.ReplaceTabIndexWithoutTab(right, instance, ownerState) == null;
+                    if (isStored || !GetCategoryStatesWrittenBy(component, left, componentDefault).Any())
                     {
                         continue;
                     }
@@ -894,13 +898,18 @@ public static class BehaviorToolOnlyReferencesApplier
     /// </summary>
     private static EvaluatedLine? EvaluateLine(string left, string right, InstanceSave? instance, StateSave stateSave, Func<string, object?> fallback)
     {
-        bool isOutsideSlots = false;
+        bool isReplaced = false;
         if (instance != null)
         {
             if (AncestorFinder.ReplaceIndexOutsideSlots(right, instance, stateSave) is { } withoutIndex)
             {
                 right = withoutIndex;
-                isOutsideSlots = true;
+                isReplaced = true;
+            }
+            if (AncestorFinder.ReplaceTabIndexWithoutTab(right, instance, stateSave) is { } withShownTab)
+            {
+                right = withShownTab;
+                isReplaced = true;
             }
             // FindAncestor runs first so an ancestor name that is not an identifier (tab-control) is still
             // encoded by ResolveOwnerPrefix, which also turns @Index into Owner.Index.
@@ -925,8 +934,8 @@ public static class BehaviorToolOnlyReferencesApplier
         string effectiveLeft = instance == null ? left : $"{instance.Name}.{left}";
 
         EvaluatedSyntax? resting = EvaluatedSyntax.FromSyntaxNodeUsingDefaultsOnly(rightSyntax, fallback);
-        // A line that reads Index has no resting value, so neither has one whose Index was replaced.
-        bool isResting = !isOutsideSlots && resting != null && Equals(resting.Value, evaluated.Value);
+        // A line that reads Index has no resting value, so neither has one whose Index or SelectedIndex was replaced.
+        bool isResting = !isReplaced && resting != null && Equals(resting.Value, evaluated.Value);
 
         // Coerce the evaluated value to the left-hand variable's declared type - the same step the
         // state-level VariableReferences apply path performs via EvaluatedSyntax.CastTo (see

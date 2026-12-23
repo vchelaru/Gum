@@ -71,6 +71,42 @@ public class EditSiblingPlaceTests : BaseTestClass, IClassFixture<PreparedProjec
         GetSelected(projectPath).ShouldBe(expected);
     }
 
+    // I2 is TA's last tab. The index 2 then has no tab, and a game shows the first one.
+    [Theory]
+    [InlineData("""{ "op": "removeInstance", "element": "Page", "name": "I2" }""")]
+    [InlineData("""{ "op": "clearVariable", "element": "Page", "name": "I2.Parent" }""")]
+    [InlineData("""{ "op": "setVariable", "element": "Page", "name": "TA.SelectedIndex", "value": 9 }""")]
+    public void Edit_LeavingTheIndexWithoutATab_SelectsTheTabAGameSelects(string operation)
+    {
+        string projectPath = CreateTabs(hasCategory: false);
+        EditSucceeds(projectPath, CreateInheritingPages + """
+            , { "op": "setVariable", "element": "Page", "name": "TA.SelectedIndex", "value": 2 },
+            { "op": "setVariable", "element": "HugePage", "name": "TA.SelectedIndex", "value": 9 }
+            """);
+        GetShown(projectPath, "Page").ShouldBe(new[] { "I2", "J1" });
+        GetShown(projectPath, "HugePage").ShouldBe(new[] { "I2", "J1" });
+
+        EditSucceeds(projectPath, operation);
+
+        GetShown(projectPath, "Page").ShouldBe(new[] { "I0", "J1" });
+        // BigPage sets 2 itself, so it keeps I2 while that is a tab, and HugePage inherits from it.
+        string expected = operation.Contains("SelectedIndex") ? "I2" : "I0";
+        GetShown(projectPath, "BigPage").ShouldBe(new[] { expected, "J1" });
+        GetShown(projectPath, "HugePage").ShouldBe(new[] { expected, "J1" });
+    }
+
+    [Fact]
+    public void Edit_AddInstanceAtAnIndexThatHadNoTab_SelectsOnlyTheNewTab()
+    {
+        string projectPath = CreateTabs(hasCategory: false);
+        EditSucceeds(projectPath, """{ "op": "setVariable", "element": "Page", "name": "TA.SelectedIndex", "value": 3 }""");
+        GetSelected(projectPath).ShouldBe(new[] { "I0", "J1" });
+
+        EditSucceeds(projectPath, """{ "op": "addInstance", "element": "Page", "name": "I3", "type": "Controls/TabItem", "parent": "TA" }""");
+
+        GetSelected(projectPath).ShouldBe(new[] { "I3", "J1" });
+    }
+
     // I0 is drawn before TB's tabs, so it becomes TB's first tab and J0 the second.
     [Theory]
     [InlineData(false)]
@@ -138,12 +174,13 @@ public class EditSiblingPlaceTests : BaseTestClass, IClassFixture<PreparedProjec
         GetSelected(projectPath, "BigPage").ShouldBe(new[] { "I0" });
     }
 
-    // BigPage selects TA's third tab, and HugePage, from BigPage, the first. TB's tabs are inherited in both.
+    // BigPage selects TA's third tab, and HugePage, from BigPage, the first. TB's tabs are inherited in both. With two
+    // tabs left BigPage's index has no tab, and Page's 1 is used.
     [Theory]
     [InlineData("""{ "op": "moveInstance", "element": "Page", "name": "I0", "after": "I2" }""", "I0", "I1")]
-    [InlineData("""{ "op": "removeInstance", "element": "Page", "name": "I0" }""", "", "I1")]
-    [InlineData("""{ "op": "setVariable", "element": "Page", "name": "I2.Parent", "value": "TB.InnerPanelInstance" }""", "", "I0")]
-    [InlineData("""{ "op": "clearVariable", "element": "Page", "name": "I0.Parent" }""", "", "I1")]
+    [InlineData("""{ "op": "removeInstance", "element": "Page", "name": "I0" }""", "I2", "I1")]
+    [InlineData("""{ "op": "setVariable", "element": "Page", "name": "I2.Parent", "value": "TB.InnerPanelInstance" }""", "I1", "I0")]
+    [InlineData("""{ "op": "clearVariable", "element": "Page", "name": "I0.Parent" }""", "I2", "I1")]
     [InlineData("""{ "op": "extractToComponent", "element": "Page", "instance": "I0", "name": "FancyTab", "replace": true }""", "I2", "I0")]
     public void Edit_MovingATabInABase_SelectsTheTabNowAtTheIndexInInheritingComponents(string operation, string big, string huge)
     {

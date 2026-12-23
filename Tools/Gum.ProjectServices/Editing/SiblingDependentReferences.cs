@@ -114,11 +114,11 @@ public static class SiblingDependentReferences
             return;
         }
 
-        Dictionary<string, (string Parent, int Index)> placesBefore = GetPlaces(target, beforeEdit);
-        Dictionary<string, (string Parent, int Index)> placesNow = GetPlaces(target, _ => null);
+        Dictionary<string, (string Parent, int Index, int? ShownTab)> placesBefore = GetPlaces(target, beforeEdit);
+        Dictionary<string, (string Parent, int Index, int? ShownTab)> placesNow = GetPlaces(target, _ => null);
         // One replaced by an instance of another type is new: it holds nothing its own lines derived.
         HashSet<string> moved = placesNow
-            .Where(place => !placesBefore.TryGetValue(place.Key, out (string Parent, int Index) old) || old != place.Value
+            .Where(place => !placesBefore.TryGetValue(place.Key, out (string Parent, int Index, int? ShownTab) old) || old != place.Value
                 || (before?.GetInstance(place.Key) is { } instanceBefore && instanceBefore.BaseType != target.GetInstance(place.Key)?.BaseType))
             .Select(place => place.Key).ToHashSet();
         List<InstanceSave> removed = before?.Instances.Where(instance => target.GetInstance(instance.Name) == null).ToList()
@@ -220,8 +220,12 @@ public static class SiblingDependentReferences
                 continue;
             }
 
+            // A SelectedIndex stored here that has no tab leaves the base's in effect.
             HashSet<string> reached = changedInBase
-                .Where(name => defaultState.Variables.All(variable => variable.Name != name || variable.Value == null)).ToHashSet();
+                .Where(name => defaultState.Variables.All(variable => variable.Name != name || variable.Value == null)
+                    || (VariableSave.GetRootName(name) == StoredTabIndex.VariableName && VariableSave.GetSourceObject(name) is { } tabControl
+                        && StoredTabIndex.FindReplacement(InstancePlaces.GetChainBaseFirst(target), tabControl) != null))
+                .ToHashSet();
             changedIn[target] = reached;
             if (reached.Count == 0 || (FollowsBase(target) && reached.All(name => !string.IsNullOrEmpty(VariableSave.GetSourceObject(name)))))
             {
@@ -304,21 +308,30 @@ public static class SiblingDependentReferences
         state.Variables.All(variable => values.TryGetValue(variable.Name, out object? value) && Equals(value, variable.Value));
 
     // Each instance's parents and position among the children of its parent, empty when nothing in element depends on a
-    // place. Parent is the path of parents up to the element, so moving a container moves what is inside it.
-    private static Dictionary<string, (string Parent, int Index)> GetPlaces(ElementSave element, Func<ElementSave, ElementSave?> beforeEdit)
+    // place. Parent is the path of parents up to the element, so moving a container moves what is inside it. ShownTab is
+    // the tab its tab control shows when the stored SelectedIndex has none, which the number of tabs changes.
+    private static Dictionary<string, (string Parent, int Index, int? ShownTab)> GetPlaces(ElementSave element, Func<ElementSave, ElementSave?> beforeEdit)
     {
-        Dictionary<string, (string Parent, int Index)> places = new Dictionary<string, (string Parent, int Index)>();
+        Dictionary<string, (string Parent, int Index, int? ShownTab)> places = new Dictionary<string, (string Parent, int Index, int? ShownTab)>();
         ElementSave shown = beforeEdit(element) ?? element;
         if (shown.DefaultState == null || !Any(shown))
         {
             return places;
         }
 
-        // The same places Index reads, so an instance counts as moved exactly when its index or parent changed.
-        Dictionary<string, (string Parent, int Index)> direct = InstancePlaces.Get(InstancePlaces.GetChainBaseFirst(element, beforeEdit));
+        // The same places Index reads, so an instance counts as moved exactly when its index, parent or shown tab changed.
+        List<ElementSave> chain = InstancePlaces.GetChainBaseFirst(element, beforeEdit);
+        Dictionary<string, (string Parent, int Index)> direct = InstancePlaces.Get(chain);
+        Dictionary<string, int?> shownTabs = new Dictionary<string, int?>();
         foreach (KeyValuePair<string, (string Parent, int Index)> place in direct.Where(place => shown.GetInstance(place.Key) != null))
         {
-            places[place.Key] = (GetParentPath(place.Key, direct), place.Value.Index);
+            int? shownTab = null;
+            if (StoredTabIndex.FindTabControlAround(chain, direct, place.Key) is { } tabControl && !shownTabs.TryGetValue(tabControl, out shownTab))
+            {
+                shownTab = StoredTabIndex.FindReplacement(chain, tabControl);
+                shownTabs.Add(tabControl, shownTab);
+            }
+            places[place.Key] = (GetParentPath(place.Key, direct), place.Value.Index, shownTab);
         }
         return places;
     }
