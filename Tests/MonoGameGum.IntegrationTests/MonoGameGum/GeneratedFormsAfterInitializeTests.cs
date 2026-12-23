@@ -23,6 +23,21 @@ public class GeneratedFormsAfterInitializeTests : BaseTestClass
 
     private static readonly Lazy<byte[]> CompiledHarness = new(CompileHarness);
 
+    // The module initializer registers process-wide, and only a service that got to Initialize clears that again.
+    private readonly Gum.ElementTypeRegistry _baseTypes = Gum.ElementTypeRegistry.Base.Snapshot();
+    private readonly Dictionary<Type, Gum.Forms.VisualTemplate> _templates = new(FrameworkElement.DefaultFormsTemplates);
+
+    public override void Dispose()
+    {
+        base.Dispose();
+        Gum.ElementTypeRegistry.Base.Restore(_baseTypes);
+        FrameworkElement.DefaultFormsTemplates.Clear();
+        foreach ((Type type, Gum.Forms.VisualTemplate template) in _templates)
+        {
+            FrameworkElement.DefaultFormsTemplates[type] = template;
+        }
+    }
+
     [Fact]
     public void ModuleInitializerTemplates_SurviveInitialize()
     {
@@ -47,7 +62,7 @@ public class GeneratedFormsAfterInitializeTests : BaseTestClass
         screen.BindingContext = viewModel;
         Gum.GumService.Default.Root.Children.Add(screen.Visual);
 
-        // The component beside it holds a same-named button closer to the root.
+        // The component beside it holds a same-named button that a plain search reaches first.
         FrameworkElement section = GetControl(screen, "Section");
         FrameworkElement own = GetControl(screen, "ButtonStandardIconInstance");
         FrameworkElement nested = GetControl(section, "ButtonStandardIconInstance");

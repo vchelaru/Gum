@@ -67,7 +67,7 @@ public class CodeGenParityScenarioTests
         toolFiles.Keys.ShouldContain("Gum/Gen/Screens/Menus/TitleScreen.Generated.cs");
         toolFiles.Keys.ShouldContain("Gum/Custom/Screens/Menus/TitleScreen.cs");
         toolFiles.Keys.ShouldContain("Gum/Gen/.editorconfig");
-        ShouldBeSameFiles(toolFiles, CodeFiles(Path.Combine(cliGame, "Game")));
+        ShouldBeSameBytes(Path.Combine(toolGame, "Game"), Path.Combine(cliGame, "Game"));
 
         // One edit in the tool regenerates the screen by itself; gumcli generates the same edited project's screen.
         ScreenSave screen = (ScreenSave)ObjectFinder.Self.GetElementSave("Menus/TitleScreen")!;
@@ -80,7 +80,7 @@ public class CodeGenParityScenarioTests
         const string screenFile = "Gum/Gen/Screens/Menus/TitleScreen.Generated.cs";
         toolFiles = CodeFiles(Path.Combine(toolGame, "Game"));
         toolFiles[screenFile].ShouldContain("AddedLater");
-        ShouldBeSameFiles(toolFiles, CodeFiles(Path.Combine(cliGame, "Game")));
+        ShouldBeSameBytes(Path.Combine(toolGame, "Game"), Path.Combine(cliGame, "Game"));
     }
 
     // GumProject/ with the Forms template, a component derived from a control and a screen in a folder, next to a Game/
@@ -168,6 +168,18 @@ public class CodeGenParityScenarioTests
 
     // Checked-in files have the checkout's line endings, so those are not compared.
     private static string ReadCode(string file) => File.ReadAllText(file).Replace("\r\n", "\n");
+
+    private static void ShouldBeSameBytes(string actualFolder, string expectedFolder)
+    {
+        // Text first, for a readable difference.
+        Dictionary<string, string> expected = CodeFiles(expectedFolder);
+        ShouldBeSameFiles(CodeFiles(actualFolder), expected);
+        foreach (string file in expected.Keys)
+        {
+            File.ReadAllBytes(Path.Combine(actualFolder, file)).SequenceEqual(File.ReadAllBytes(Path.Combine(expectedFolder, file)))
+                .ShouldBeTrue($"{file} differs in line endings or byte order mark");
+        }
+    }
 
     private static void ShouldBeSameFiles(Dictionary<string, string> actual, Dictionary<string, string> expected)
     {
