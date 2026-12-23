@@ -170,6 +170,13 @@ public partial class GraphicalUiElement
         InvalidateSubtreeCaches();
         OnChildrenChangedForBinding();
 
+        if (e.Action != NotifyCollectionChangedAction.Add && _placementInputs != null)
+        {
+            // The children after the change have other children before them now. An added child needs no reset: it is
+            // laid out on its first visit, and then every child after it is placed again.
+            _placementInputs.Version = 0;
+        }
+
         if (e.Action == NotifyCollectionChangedAction.Add)
         {
             // Index rather than foreach: NotifyCollectionChangedEventArgs.NewItems is a non-generic
