@@ -318,7 +318,7 @@ public class BehaviorFindAncestorReferenceTests : BaseTestClass
             }
         }, selectedIndex);
         BehaviorToolOnlyReferencesApplier.Apply(screen, screen.DefaultState!);
-        States(screen.DefaultState).ShouldBe(new string?[] { "Unselected", "Unselected", "Unselected" });
+        States(screen.DefaultState!).ShouldBe(new string?[] { "Unselected", "Unselected", "Unselected" });
     }
 
     // A Forms tab control takes its tabs from InnerPanelInstance and its pages from ContentPanelInstance.

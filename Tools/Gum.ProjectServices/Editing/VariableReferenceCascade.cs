@@ -32,6 +32,7 @@ public record EditedMember(InstanceSave? Instance, string UnqualifiedMember, str
 /// <param name="Cascade">The elements that read the edited element, which the caller saves.</param>
 /// <param name="BehaviorLinesScanned">How many behavior tool-only lines were looked at.</param>
 /// <param name="DidSetDeepReference">Whether a reference inside an instance's type had a deeper value written.</param>
+/// <param name="ChangedNames">Every name in the edited state whose value the edit or the reaction changed.</param>
 public record EditReaction(ReferenceCascadeResult Cascade, int BehaviorLinesScanned, bool DidSetDeepReference,
     IReadOnlyCollection<string> ChangedNames);
 

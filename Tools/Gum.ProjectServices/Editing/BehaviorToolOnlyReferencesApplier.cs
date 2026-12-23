@@ -78,9 +78,9 @@ public static class BehaviorToolOnlyReferencesApplier
     /// A change to the element's own variable can reach any instance, so it applies the whole element. Every name
     /// the lines write or remove is added to <paramref name="changedNames"/>. A name in <paramref name="keptNames"/>
     /// keeps its stored value whatever its line derives.
+    /// <para>With <paramref name="skipsInherited"/>, for an element that inherits what changed, a value it already inherits
+    /// is not stored, and a change to its own variable reaches only its own lines.</para>
     /// </summary>
-    /// <param name="skipsInherited">For an element that inherits what changed: a value it already inherits is not stored, and a
-    /// change to its own variable reaches only its own lines.</param>
     /// <returns>How many components' behavior lines were evaluated, so a caller can count its work.</returns>
     public static int ApplyAffectedBy(ElementSave element, StateSave stateSave, ISet<string> changedNames,
         ICollection<string>? keptNames = null, bool skipsInherited = false)
