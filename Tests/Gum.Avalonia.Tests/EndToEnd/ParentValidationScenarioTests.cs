@@ -64,6 +64,25 @@ public class ParentValidationScenarioTests
         tree.Dialogs.Messages.Count(message => message.Contains("circular reference")).ShouldBe(1);
     }
 
+    [AvaloniaFact]
+    public void SettingAParentWhoseContainedTypeRefusesIt_ThroughAnExposedParentOnTheComponent_IsRejected()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave panel = tree.Project.AddComponent("Panel");
+        tree.Project.AddInstance(panel, "Sprites", "Container");
+        InstanceSave label = tree.Project.AddInstance(panel, "Label", "Text");
+        panel.GetDefaultStateOrThrow().SetValue("Sprites.ContainedType", "Sprite", "string");
+        tree.Click(tree.NodeFor(label));
+        tree.Dialogs.AnswerNextUserString("LabelParent");
+        tree.Grid.PickRowMenuItem("Parent", "Expose Variable");
+        tree.Click(tree.NodeFor(panel));
+
+        PickIsolated(tree, tree.Grid, "LabelParent", "Sprites");
+
+        VariableGridHarness.StoredValue(panel, "Label.Parent").ShouldBeNull();
+        tree.OutputWritten.ShouldContain("type restriction of Sprite");
+    }
+
     [AvaloniaTheory]
     [InlineData("Box", "Host.Slot", "Host", "Box")]
     [InlineData("Host", "Box", "Box", "Host.Slot")]

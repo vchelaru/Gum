@@ -39,20 +39,14 @@ public class EditParentTests : BaseTestClass, IClassFixture<PreparedProjectFixtu
             { "op": "addInstance", "element": "Page", "name": "Sprites", "type": "Container" },
             { "op": "setVariable", "element": "Page", "name": "Sprites.ContainedType", "value": "Sprite" },
             { "op": "addInstance", "element": "Page", "name": "Plain", "type": "Container" },
-            { "op": "addInstance", "element": "Page", "name": "Label", "type": "Text" }
+            { "op": "addInstance", "element": "Page", "name": "Label", "type": "Text" },
+            { "op": "addCategory", "element": "Panel", "name": "Size" },
+            { "op": "addState", "element": "Panel", "category": "Size", "name": "Big" },
+            { "op": "setVariable", "element": "Panel", "name": "DefaultChildContainer", "value": "Inner" },
+            { "op": "setVariable", "element": "Outer", "name": "DefaultChildContainer", "value": "Mid" },
+            { "op": "setVariable", "element": "SpritePanel", "name": "DefaultChildContainer", "value": "Inner" }
             """);
-        SetDefaultSlot(projectPath, "Panel", "Inner");
-        SetDefaultSlot(projectPath, "Outer", "Mid");
-        SetDefaultSlot(projectPath, "SpritePanel", "Inner");
     });
-
-    private static void SetDefaultSlot(string projectPath, string componentName, string instanceName)
-    {
-        GumProjectSave project = new ProjectLoader().Load(projectPath).Project!;
-        ComponentSave component = project.Components.Single(item => item.Name == componentName);
-        component.GetDefaultStateOrThrow().SetValue("DefaultChildContainer", instanceName, "string");
-        component.Save(Path.Combine(Path.GetDirectoryName(projectPath)!, "Components", componentName + ".gucx"), useCompactFormat: true);
-    }
 
     private CliTestHelper Edit(string projectPath, string operations)
     {
@@ -67,8 +61,10 @@ public class EditParentTests : BaseTestClass, IClassFixture<PreparedProjectFixtu
         result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
     }
 
-    private static object? GetPageValue(string projectPath, string name) =>
-        new ProjectLoader().Load(projectPath).Project!.Components.Single(item => item.Name == "Page")
+    private static object? GetPageValue(string projectPath, string name) => GetValue(projectPath, "Page", name);
+
+    private static object? GetValue(string projectPath, string componentName, string name) =>
+        new ProjectLoader().Load(projectPath).Project!.Components.Single(item => item.Name == componentName)
             .GetDefaultStateOrThrow().GetVariableSave(name)?.Value;
 
     [Theory]
@@ -104,6 +100,10 @@ public class EditParentTests : BaseTestClass, IClassFixture<PreparedProjectFixtu
     [InlineData("""{ "op": "addInstance", "element": "Page", "name": "Added", "type": "Text", "parent": "SpriteHost" }""", "SpriteHost.Inner", "Added")]
     [InlineData("""{ "op": "setVariable", "element": "Page", "name": "Label.Parent", "value": "Sprites" }""", "Sprites", "Label")]
     [InlineData("""{ "op": "setVariable", "element": "Page", "name": "Label.Parent", "value": "SpriteHost.Inner" }""", "SpriteHost.Inner", "Label")]
+    [InlineData("""
+        { "op": "exposeVariable", "element": "Page", "instance": "Label", "variable": "Parent", "name": "LabelParent" },
+        { "op": "setVariable", "element": "Page", "name": "LabelParent", "value": "Sprites" }
+        """, "Sprites", "Label")]
     public void Edit_ParentWhoseContainedTypeRefusesTheInstance_Fails(string operation, string parent, string child)
     {
         string projectPath = CreateProject();
@@ -140,5 +140,52 @@ public class EditParentTests : BaseTestClass, IClassFixture<PreparedProjectFixtu
         result.StandardError.ShouldContain(error);
         new ProjectLoader().Load(projectPath).Project!.Components.Single(item => item.Name == "Page")
             .GetDefaultStateOrThrow().GetVariableSave("Label.Text")!.ExposedAsName.ShouldBe("Caption");
+    }
+
+    [Theory]
+    [InlineData("""{ "op": "setVariable", "element": "Panel", "name": "DefaultChildContainer", "value": "Extra" }""", "Extra", "PanelHost.Extra")]
+    [InlineData("""{ "op": "clearVariable", "element": "Panel", "name": "DefaultChildContainer" }""", null, "PanelHost")]
+    [InlineData("""{ "op": "setBaseType", "element": "Panel", "baseType": "Rectangle" }""", "Inner", "PanelHost.Inner")]
+    public void Edit_DefaultSlot_IsUsedByTheNextAdd(string operation, string? expectedSlot, string expectedParent)
+    {
+        string projectPath = CreateProject();
+
+        EditSucceeds(projectPath, operation + """
+            , { "op": "addInstance", "element": "Page", "name": "Added", "type": "Text", "parent": "PanelHost" }
+            """);
+
+        GetValue(projectPath, "Panel", "DefaultChildContainer").ShouldBe(expectedSlot);
+        GetPageValue(projectPath, "Added.Parent").ShouldBe(expectedParent);
+    }
+
+    [Theory]
+    [InlineData("""{ "op": "setVariable", "element": "Panel", "name": "DefaultChildContainer", "value": "Missing" }""",
+        "\"Panel\" has no instance named \"Missing\".")]
+    [InlineData("""{ "op": "setVariable", "element": "Panel", "category": "Size", "state": "Big", "name": "DefaultChildContainer", "value": "Extra" }""",
+        "\"DefaultChildContainer\" can only be set in the default state.")]
+    [InlineData("""{ "op": "setVariable", "element": "Page", "name": "PanelHost.DefaultChildContainer", "value": "Extra" }""",
+        "Use \"DefaultChildContainer\" on \"Panel\".")]
+    public void Edit_DefaultSlotThatTheToolWouldNotStore_Fails(string operation, string error)
+    {
+        string projectPath = CreateProject();
+
+        CliTestHelper result = Edit(projectPath, operation);
+
+        result.ExitCode.ShouldBe(1);
+        result.StandardError.ShouldContain(error);
+        GetValue(projectPath, "Panel", "DefaultChildContainer").ShouldBe("Inner");
+    }
+
+    [Fact]
+    public void Describe_ListsTheDefaultSlotForAComponentAndNotForAnInstance()
+    {
+        string projectPath = CreateProject();
+
+        CliTestHelper component = CliTestHelper.Run("describe", projectPath, "Panel");
+        CliTestHelper instance = CliTestHelper.Run("describe", projectPath, "Page", "--instance", "PanelHost");
+
+        component.StandardOutput.ShouldContain("DefaultChildContainer");
+        instance.ExitCode.ShouldBe(0);
+        instance.StandardOutput.ShouldNotContain("DefaultChildContainer");
     }
 }

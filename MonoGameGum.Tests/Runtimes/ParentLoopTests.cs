@@ -29,8 +29,8 @@ public class ParentLoopTests : BaseTestClass
         host.SetProperty("Parent", "Box");
         page.UpdateLayout();
 
-        box.Parent.ShouldBe(host);
-        host.Parent.ShouldBe(page);
+        host.Parent.ShouldBe(box);
+        box.Parent.ShouldBe(page);
     }
 
     [Fact]
@@ -41,5 +41,25 @@ public class ParentLoopTests : BaseTestClass
         box.SetProperty("Parent", "Box");
 
         box.Parent.ShouldBe(page);
+    }
+
+    // While it is applied, the state goes through a loop: Box moves into Host before Host has left Box.
+    [Fact]
+    public void ApplyState_ThatSwapsAParentAndItsChild_AppliesBoth()
+    {
+        (ContainerRuntime page, ContainerRuntime box, ContainerRuntime host) = CreatePage();
+        ContainerRuntime other = new ContainerRuntime { Name = "Other", ElementGueContainingThis = page };
+        page.AddChild(other);
+        box.SetProperty("Parent", "Other");
+        host.SetProperty("Parent", "Box");
+        StateSave swap = new StateSave { Name = "Swap" };
+        swap.SetValue("Box.Parent", "Host", "string");
+        swap.SetValue("Host.Parent", "Other", "string");
+
+        page.ApplyState(swap);
+
+        host.Parent.ShouldBe(other);
+        box.Parent.ShouldBe(host);
+        other.Children.ShouldBe(new[] { host });
     }
 }

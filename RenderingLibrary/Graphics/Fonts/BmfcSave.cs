@@ -303,6 +303,20 @@ public class BmfcSave
     public BmfcSave Clone() => (BmfcSave)MemberwiseClone();
 
     /// <summary>
+    /// The same font at <paramref name="fontSize"/>, for drawing this one zoomed: the outline and the shadow's
+    /// blur grow with the size, so drawn back at this size it looks like this font. An outline never rounds away.
+    /// </summary>
+    internal BmfcSave AtSize(float fontSize)
+    {
+        float ratio = fontSize / FontSize;
+        BmfcSave scaled = Clone();
+        scaled.FontSize = fontSize;
+        scaled.OutlineThickness = OutlineThickness == 0 ? 0 : System.Math.Max(1, (int)System.MathF.Round(OutlineThickness * ratio));
+        scaled.DropshadowBlur = DropshadowBlur * ratio;
+        return scaled;
+    }
+
+    /// <summary>
     /// Saves this configuration as a .bmfc file by substituting values into
     /// the BmfcTemplate.bmfc template file.
     /// </summary>

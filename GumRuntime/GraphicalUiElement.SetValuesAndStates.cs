@@ -1829,10 +1829,9 @@ public partial class GraphicalUiElement
                         if (!string.IsNullOrEmpty(valueAsString) && mWhatContainsThis != null)
                         {
                             var newParent = this.mWhatContainsThis.GetGraphicalUiElementByName(valueAsString);
-                            // A saved project can hold Parents that form a loop. The one that would close it is ignored.
-                            if (newParent != null && !newParent.IsThisOrInside(this))
+                            if (newParent != null)
                             {
-                                Parent = newParent;
+                                SetParentFromVariable(newParent);
                             }
                         }
                         toReturn = true;
