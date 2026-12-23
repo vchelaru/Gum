@@ -272,6 +272,30 @@ public class StateNullValueApplyTests : BaseTestClass
 
     #endregion
 
+    #region The root State variable of a Default state
+
+    // The Forms template's components store a root State in their Default state. Applying the base's Default
+    // for it would put X back to 10.
+    [Fact]
+    public void DerivedDefault_RootStateVariableDefault_ChangesNothing()
+    {
+        GraphicalUiElement child = Build(
+            baseDefault: s => s.Variables.Add(Var("X", "float", 10f)),
+            derivedDefault: s =>
+            {
+                s.Variables.Add(Var("SizeCategoryState", "SizeCategory", "Size"));
+                s.Variables.Add(Var("State", "State", "Default"));
+                s.Variables.Add(Var("Y", "float", 5f));
+            },
+            sizeState: s => s.Variables.Add(Var("X", "float", 50f)));
+
+        child.X.ShouldBe(50f);
+        child.Y.ShouldBe(5f);
+        child.GetAppliedState("SizeCategory").ShouldBe("Size");
+    }
+
+    #endregion
+
     private static VariableSave Var(string name, string type, object? value, bool setsValue = true) =>
         new VariableSave { Name = name, Type = type, Value = value, SetsValue = setsValue };
 

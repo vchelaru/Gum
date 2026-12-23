@@ -42,6 +42,70 @@ public partial class StateSelectionCanvasPrecedenceTests : BaseTestClass
         base.Dispose();
     }
 
+    #region A category of a base two levels up
+
+    // LeafToggle : IconToggle : Toggle. Toggle owns the category Look, whose states set the width of its instance.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RefreshAll_GrandparentCategoryStatePicked_ShowsItOnTheComponentAndOnAnInstance(bool onInstance)
+    {
+        StandardElementsManager.Self.Initialize();
+        GumProjectSave project = new GumProjectSave();
+        project.StandardElements.Add(BuildStandard("Container"));
+        ObjectFinder.Self.GumProjectSave = project;
+        ComponentSave toggle = AddComponent("Toggle", "Container");
+        toggle.Instances.Add(new InstanceSave { Name = "Back", BaseType = "Container", ParentContainer = toggle });
+        StateSaveCategory look = new StateSaveCategory { Name = "Look" };
+        foreach ((string stateName, float width) in new[] { ("On", 37f), ("Off", 81f) })
+        {
+            StateSave state = new StateSave { Name = stateName, ParentContainer = toggle };
+            state.SetValue("Back.Width", width, "float");
+            look.States.Add(state);
+        }
+        toggle.Categories.Add(look);
+        ComponentSave leaf = null!;
+        foreach ((string name, string baseType) in new[] { ("IconToggle", "Toggle"), ("LeafToggle", "IconToggle") })
+        {
+            leaf = AddComponent(name, baseType);
+            leaf.Instances.Add(new InstanceSave { Name = "Back", BaseType = "Container", DefinedByBase = true, ParentContainer = leaf });
+        }
+        ElementSave shown = leaf;
+        if (onInstance)
+        {
+            ScreenSave screen = new ScreenSave { Name = "Menu" };
+            screen.States.Add(new StateSave { Name = "Default", ParentContainer = screen });
+            screen.Instances.Add(new InstanceSave { Name = "Leaf", BaseType = "LeafToggle", ParentContainer = screen });
+            project.Screens.Add(screen);
+            shown = screen;
+        }
+        string variable = onInstance ? "Leaf.LookState" : "LookState";
+        shown.DefaultState!.SetValue(variable, "On", "Look");
+        CanvasSession session = new CanvasSession(shown, shown.DefaultState!);
+        BackWidth().ShouldBe(37f);
+
+        shown.DefaultState!.SetValue(variable, "Off", "Look");
+        session.Refresh();
+
+        BackWidth().ShouldBe(81f);
+
+        float BackWidth()
+        {
+            GraphicalUiElement owner = onInstance ? session.Root!.GetGraphicalUiElementByName("Leaf")! : session.Root!;
+            return owner.GetGraphicalUiElementByName("Back")!.Width;
+        }
+
+        ComponentSave AddComponent(string name, string baseType)
+        {
+            ComponentSave component = new ComponentSave { Name = name, BaseType = baseType };
+            component.States.Add(new StateSave { Name = "Default", ParentContainer = component });
+            project.Components.Add(component);
+            return component;
+        }
+    }
+
+    #endregion
+
     #region Button states: every Forms state, with and without default reference, materialized or not, authored IsEnabled
 
     private static readonly Dictionary<string, (int Red, int Green, int Blue)> ButtonColors = new()

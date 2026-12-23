@@ -183,6 +183,45 @@ public class EditFormsPropertiesTests : BaseTestClass, IClassFixture<PreparedPro
             .GetDefaultStateOrThrow().Variables.ShouldNotContain(item => item.Name == "VolumeSlider.Maximum");
     }
 
+    // The behavior's tool-only reference writes the width of the bar's indicator, an instance inside the instance.
+    [Fact]
+    public void Edit_SetProgressBarValueOnInstance_StoresTheIndicatorWidthTheBehaviorComputes()
+    {
+        string projectPath = _projects.Copy("ProgressBar", TempDirectory, "MyProject.gumx", path =>
+        {
+            CliTestHelper.Run("new", path, "--template", "empty").ExitCode.ShouldBe(0);
+            CliTestHelper.Run("add-forms", path).ExitCode.ShouldBe(0);
+            PreparedProjectFixture.KeepOnly(path, "Controls/ProgressBar");
+        });
+
+        CliTestHelper result = Edit(projectPath, """
+            { "version": 1, "operations": [
+              { "op": "addScreen", "name": "Settings" },
+              { "op": "addInstance", "element": "Settings", "name": "Bar", "type": "Controls/ProgressBar" },
+              { "op": "setVariable", "element": "Settings", "name": "Bar.Maximum", "value": 60 },
+              { "op": "setVariable", "element": "Settings", "name": "Bar.Value", "value": 45 }
+            ] }
+            """);
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        VariableSave width = GetVariable(projectPath, "Settings", "Bar.IndicatorInstance.Width");
+        width.Type.ShouldBe("float");
+        width.Value.ShouldBe(75f);
+        CliTestHelper.Run("check", projectPath).ExitCode.ShouldBe(0);
+
+        Edit(projectPath, """
+            { "version": 1, "operations": [ { "op": "setVariable", "element": "Settings", "name": "Bar.Value", "value": 60 } ] }
+            """).ExitCode.ShouldBe(0);
+        GetVariable(projectPath, "Settings", "Bar.IndicatorInstance.Width").Value.ShouldBe(100f);
+
+        Edit(projectPath, """
+            { "version": 1, "operations": [ { "op": "clearVariable", "element": "Settings", "name": "Bar.Value" } ] }
+            """).ExitCode.ShouldBe(0);
+        new ProjectLoader().Load(projectPath).Project!.Screens.Single(item => item.Name == "Settings")
+            .GetDefaultStateOrThrow().Variables.ShouldNotContain(item => item.Name == "Bar.IndicatorInstance.Width");
+        CliTestHelper.Run("check", projectPath).ExitCode.ShouldBe(0);
+    }
+
     [Fact]
     public void Edit_VariableReferenceThatReadsAFormsProperty_StillAppliesAndPassesCheck()
     {
