@@ -327,6 +327,13 @@ public partial class GraphicalUiElement
 
                 this.TextureTop = asSprite.SourceRectangle.Value.Top;
                 this.TextureHeight = asSprite.SourceRectangle.Value.Height;
+
+                if (this.TextureAddress == TextureAddress.DimensionsBased)
+                {
+                    // The frame wrote its own region to the renderable, and the setters above ask for no layout
+                    // when the values are the ones already set, so the DimensionsBased region is put back here.
+                    UpdateTextureCoordinatesDimensionBased();
+                }
             }
 
             this.FlipHorizontal = asSprite.FlipHorizontal;
@@ -350,6 +357,19 @@ public partial class GraphicalUiElement
         if (isSuspended == false)
         {
             this.ResumeLayout();
+        }
+    }
+
+    /// <summary>
+    /// <see cref="UpdateTextureValuesFrom"/> after a chain or its file was assigned, which may have applied no frame
+    /// (a missing chain name). A DimensionsBased renderable then holds the region computed from this element's
+    /// size, which must not become its TextureWidth and TextureHeight.
+    /// </summary>
+    internal void UpdateTextureValuesAfterChainChange(ITextureCoordinate renderable, bool didApplyFrame)
+    {
+        if (didApplyFrame || TextureAddress != TextureAddress.DimensionsBased)
+        {
+            UpdateTextureValuesFrom(renderable);
         }
     }
 
