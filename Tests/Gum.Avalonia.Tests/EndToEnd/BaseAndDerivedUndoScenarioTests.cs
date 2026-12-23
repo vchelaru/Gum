@@ -21,7 +21,7 @@ public class BaseAndDerivedUndoScenarioTests
     // What the tool names the first Rectangle added to an element.
     private const string AddedName = "RectangleInstance";
 
-    // Card <- BigCard <- HugeCard. BigCard has its own Own, Shared (which Card has too) and AddedName, HugeCard its own Deep.
+    // Card <- BigCard <- HugeCard. BigCard has its own Own, Loose, Shared (which Card has too) and AddedName, HugeCard its own Deep.
     private sealed record Cards(ComponentSave Card, ComponentSave BigCard, ComponentSave HugeCard)
     {
         public ComponentSave[] All => new[] { Card, BigCard, HugeCard };
@@ -42,6 +42,8 @@ public class BaseAndDerivedUndoScenarioTests
             tree.Project.AddInstance(bigCard, name, "Rectangle");
             bigCard.GetDefaultStateOrThrow().SetValue(name + ".X", 5f, "float");
         }
+        // Loose sets no Parent, so it takes the one an instance of that name has in Card.
+        tree.Project.AddInstance(bigCard, "Loose", "Rectangle");
         bigCard.GetInstance("Shared")!.DefinedByBase = false;
         bigCard.GetInstance("Shared")!.BaseType = "Text";
         bigCard.GetDefaultStateOrThrow().SetValue("Shared.X", 6f, "float");
@@ -125,6 +127,8 @@ public class BaseAndDerivedUndoScenarioTests
             case "drag derived into base": Drag(tree, bigCard, "Own", card, "Front"); break;
             case "drag deepest into base": Drag(tree, hugeCard, "Deep", card, "Front"); break;
             case "drag inherited into base": Drag(tree, hugeCard, "Own", card, "Front"); break;
+            case "drag unset into base": Drag(tree, bigCard, "Loose", card, "Front"); break;
+            case "drag within the base": Drag(tree, card, "Middle", card, "Front"); break;
             case "drag base into derived": Drag(tree, card, "Middle", bigCard, "Own"); break;
             case "paste derived into base": Copy(tree, bigCard, "Own", card, Key.C); break;
             case "paste base into derived": Copy(tree, card, "Middle", bigCard, Key.C); break;
@@ -159,6 +163,9 @@ public class BaseAndDerivedUndoScenarioTests
         $"{element.Name} : {element.BaseType} [{string.Join(", ", element.Instances.Select(item => $"{item.Name} {item.BaseType}{(item.DefinedByBase ? " inherited" : "")}"))}]" +
         $" tree {Rows(tree.NodeFor(element))}"));
 
+    private static void ShouldShowWhatWasSaved(ProjectTreeHarness tree) =>
+        ProjectOracles.AssertTreeMatchesSavedProject(tree.TreeManager, tree.Project.ProjectFilePath);
+
     private static string Rows(GumTreeNode node) =>
         "(" + string.Join(", ", node.Nodes.Select(child => child.Text + (child.Nodes.Any() ? Rows(child) : ""))) + ")";
 
@@ -168,6 +175,8 @@ public class BaseAndDerivedUndoScenarioTests
     [InlineData("drag derived into base")]
     [InlineData("drag deepest into base")]
     [InlineData("drag inherited into base")]
+    [InlineData("drag unset into base")]
+    [InlineData("drag within the base")]
     [InlineData("drag base into derived")]
     [InlineData("paste derived into base")]
     [InlineData("paste base into derived")]
@@ -195,6 +204,7 @@ public class BaseAndDerivedUndoScenarioTests
         int stepsBefore = tree.UndoManager.History.UndoIndex;
 
         Do(tree, cards, gesture);
+        ShouldShowWhatWasSaved(tree);
         ProjectFileSnapshot filesAfter = tree.SnapshotFiles();
         string after = Describe(tree, cards);
         after.ShouldNotBe(before);
@@ -209,6 +219,7 @@ public class BaseAndDerivedUndoScenarioTests
             }
             Describe(tree, cards).ShouldBe(before, $"after undo {round}");
             tree.SnapshotFiles().ShouldMatch(filesBefore, $"after undo {round}");
+            ShouldShowWhatWasSaved(tree);
 
             for (int i = 0; i < steps; i++)
             {
@@ -216,6 +227,7 @@ public class BaseAndDerivedUndoScenarioTests
             }
             Describe(tree, cards).ShouldBe(after, $"after redo {round}");
             tree.SnapshotFiles().ShouldMatch(filesAfter, $"after redo {round}");
+            ShouldShowWhatWasSaved(tree);
         }
         for (int i = 0; i < steps; i++)
         {

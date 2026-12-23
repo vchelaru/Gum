@@ -1640,6 +1640,17 @@ public partial class ElementTreeViewManager : IRecipient<ThemeChangedMessage>, I
         {
             RecordSelection();
             RefreshUi(foundNode);
+            // An inheriting element's instances take the Parent their base sets, so its nodes move with the base's.
+            if (instanceContainer is ElementSave element)
+            {
+                foreach (ElementSave inheriting in ObjectFinder.Self.GetElementsInheritingFrom(element))
+                {
+                    if (GetTreeNodeFor(inheriting) is { } inheritingNode)
+                    {
+                        RefreshUi(inheritingNode);
+                    }
+                }
+            }
             SelectRecordedSelection();
         }
     }
