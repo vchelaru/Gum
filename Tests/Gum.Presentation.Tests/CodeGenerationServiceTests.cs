@@ -192,6 +192,134 @@ public class CodeGenerationServiceTests : BaseTestClass
         folders.Read("Gum/Custom/Components/Controls/Card.cs").ShouldBe("// mine");
     }
 
+    [Fact]
+    public void GenerateCodeForElement_Popups_AsksAboutTheMissingFile_ThenGeneratesItQuietly_AndShowsOneDialog()
+    {
+        using GeneratedCodeFolders folders = CreateGeneratedCodeFolders();
+        ScreenSave title = AddTitleScreen("Card");
+        List<string> log = RecordMessagesAndRetries(MessageDialogResult.Affirmative);
+
+        _codeGenerationService.GenerateCodeForElement(title, new CodeOutputElementSettings(), folders.Settings, showPopups: true).ShouldBeTrue();
+
+        log.ShouldBe(new[]
+        {
+            "dialog Generate missing files?: The following elements are missing code generation files:\nCard\n\nGenerate this file too?" + BaitAndSwitchHint,
+            "retry", "retry", "output: Generated code to \"Card.Generated.cs\"",
+            "retry", "retry", "dialog : Generated code to \"Title.Generated.cs\"",
+        });
+        folders.Files().Length.ShouldBe(4);
+
+        // Unchanged: nothing is written, and the dialog still answers the click.
+        log.Clear();
+        _codeGenerationService.GenerateCodeForElement(title, new CodeOutputElementSettings(), folders.Settings, showPopups: true).ShouldBeTrue();
+        log.ShouldBe(new[] { "dialog : Generated code to \"Title.Generated.cs\"" });
+    }
+
+    [Fact]
+    public void GenerateCodeForElement_Popups_MissingFilesDeclined_GeneratesOnlyTheElement()
+    {
+        using GeneratedCodeFolders folders = CreateGeneratedCodeFolders();
+        ScreenSave title = AddTitleScreen("Card", "Badge");
+        List<string> log = RecordMessagesAndRetries(MessageDialogResult.Negative);
+
+        _codeGenerationService.GenerateCodeForElement(title, new CodeOutputElementSettings(), folders.Settings, showPopups: true).ShouldBeTrue();
+
+        log[0].ShouldBe("dialog Generate missing files?: The following elements are missing code generation files:\nCard\nBadge\n\nGenerate these files too?" + BaitAndSwitchHint);
+        folders.Files().ShouldBe(new[] { "Gum/Custom/Screens/Title.cs", "Gum/Gen/Screens/Title.Generated.cs" });
+    }
+
+    [Fact]
+    public void GenerateCodeForElement_NoPopups_PrintsWhatItWrote_AndNothingWhenUnchanged()
+    {
+        using GeneratedCodeFolders folders = CreateGeneratedCodeFolders();
+        ScreenSave title = AddTitleScreen("Card");
+        folders.Settings.MarkGeneratedCodeFolder = true;
+        List<string> log = RecordMessagesAndRetries(MessageDialogResult.Negative);
+
+        _codeGenerationService.GenerateCodeForElement(title, new CodeOutputElementSettings(), folders.Settings, showPopups: false).ShouldBeTrue();
+
+        // One element is enough to mark the folder; gumcli does it at the end of a run.
+        folders.Files().ShouldContain("Gum/Gen/.editorconfig");
+        log.Where(line => line != "retry").Select(line => line.StartsWith("output: Wrote ") ? "output: Wrote .editorconfig" : line).ShouldBe(new[]
+        {
+            "output: The following elements are missing code generation files:\nCard",
+            "output: Wrote .editorconfig",
+            "output: Generated code to \"Card.Generated.cs\"",
+            "output: Generated code to \"Title.Generated.cs\"",
+        });
+
+        log.Clear();
+        _codeGenerationService.GenerateCodeForElement(title, new CodeOutputElementSettings(), folders.Settings, showPopups: false).ShouldBeTrue();
+        log.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void GenerateCodeForElement_WhenTheFolderCannotBeCreated_PrintsWhy_AndWritesNothing()
+    {
+        using GeneratedCodeFolders folders = CreateGeneratedCodeFolders();
+        ComponentSave card = AddComponent("Card");
+        List<string> log = RecordMessagesAndRetries(MessageDialogResult.Negative);
+        folders.Write("Gum", "a file where the folder goes");
+
+        _codeGenerationService.GenerateCodeForElement(card, new CodeOutputElementSettings(), folders.Settings, showPopups: true).ShouldBeFalse();
+
+        log.Count.ShouldBe(2);
+        log[0].ShouldBe("retry");
+        log[1].ShouldStartWith("output: Error creating directory \"");
+        folders.Files().ShouldBe(new[] { "Gum" });
+    }
+
+    // Both failures reach the caller; only the generated file's write is retried.
+    [Theory]
+    [InlineData("Gum/Gen/Components/Card.Generated.cs/", 1)]
+    [InlineData("Gum/Custom/Components/", 2)]
+    public void GenerateCodeForElement_WhenAFileCannotBeWritten_Throws(string blockedPath, int retries)
+    {
+        using GeneratedCodeFolders folders = CreateGeneratedCodeFolders();
+        ComponentSave card = AddComponent("Card");
+        List<string> log = RecordMessagesAndRetries(MessageDialogResult.Negative);
+        folders.Block(blockedPath);
+
+        Exception thrown = Should.Throw<Exception>(() =>
+            _codeGenerationService.GenerateCodeForElement(card, new CodeOutputElementSettings(), folders.Settings, showPopups: true));
+
+        (thrown is IOException or UnauthorizedAccessException).ShouldBeTrue(thrown.ToString());
+        log.ShouldBe(Enumerable.Repeat("retry", retries));
+    }
+
+    private const string BaitAndSwitchHint = "\n\nYou should click \"Yes\" unless you intend to create the code for these components by hand, or if you are using " +
+        "an existing UI framework and would like to \"bait-and-switch\" these components.";
+
+    private static ScreenSave AddTitleScreen(params string[] components)
+    {
+        ScreenSave title = new() { Name = "Title" };
+        title.States.Add(new StateSave { Name = "Default", ParentContainer = title });
+        foreach (string component in components)
+        {
+            AddComponent(component);
+            title.Instances.Add(new InstanceSave { Name = component + "1", BaseType = component, ParentContainer = title });
+        }
+        ObjectFinder.Self.GumProjectSave!.Screens.Add(title);
+        return title;
+    }
+
+    // Every dialog, Output line and retried action, in order.
+    private List<string> RecordMessagesAndRetries(MessageDialogResult answer)
+    {
+        List<string> log = new();
+        _guiCommands.Setup(x => x.PrintOutput(It.IsAny<string>())).Callback<string>(message => log.Add("output: " + message));
+        _dialogService.Setup(x => x.ShowMessage(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<MessageDialogStyle?>()))
+            .Callback<string, string?, MessageDialogStyle?>((message, title, _) => log.Add($"dialog {title}: {message}"))
+            .Returns(answer);
+        _retryService.Setup(x => x.TryMultipleTimes(It.IsAny<Action>(), It.IsAny<int>()))
+            .Callback<Action, int>((action, _) =>
+            {
+                log.Add("retry");
+                action();
+            });
+        return log;
+    }
+
     private static ComponentSave AddComponent(string name)
     {
         ComponentSave component = new() { Name = name, BaseType = "Container" };
@@ -243,6 +371,21 @@ public class CodeGenerationServiceTests : BaseTestClass
         public string Read(string relativePath) => File.ReadAllText(Path.Combine(_root, relativePath));
 
         public void Write(string relativePath, string text) => File.WriteAllText(Path.Combine(_root, relativePath), text);
+
+        // A folder (path ending in '/') takes a file's place, or a file takes a folder's.
+        public void Block(string relativePath)
+        {
+            string path = Path.Combine(_root, relativePath.TrimEnd('/'));
+            if (relativePath.EndsWith(".cs/", StringComparison.Ordinal))
+            {
+                Directory.CreateDirectory(path);
+            }
+            else
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllText(path, "a file where the folder goes");
+            }
+        }
 
         public void Delete(string relativePath) => File.Delete(Path.Combine(_root, relativePath));
 
@@ -306,12 +449,14 @@ public class CodeGenerationServiceTests : BaseTestClass
         _retryService.Verify(x => x.TryMultipleTimes(It.IsAny<Action>(), It.IsAny<int>()), Times.Never);
     }
 
-    [Fact]
-    public void GenerateCodeForElement_WithEmptyCodeProjectRoot_AndShowPopups_ShowsErrorMessage()
+    [Theory]
+    [InlineData("")]
+    [InlineData(null)]
+    public void GenerateCodeForElement_WithEmptyCodeProjectRoot_AndShowPopups_ShowsErrorMessage(string? codeProjectRoot)
     {
         var element = CreateComponent();
         var elementSettings = new CodeOutputElementSettings();
-        var projectSettings = new CodeOutputProjectSettings(); // CodeProjectRoot defaults to empty
+        var projectSettings = new CodeOutputProjectSettings { CodeProjectRoot = codeProjectRoot! };
 
         _codeGenerationService.GenerateCodeForElement(element, elementSettings, projectSettings, showPopups: true);
 
