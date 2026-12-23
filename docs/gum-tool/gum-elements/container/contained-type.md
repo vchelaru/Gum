@@ -4,8 +4,10 @@
 
 Contained Type enables code generation and Gum runtimes (such as FlatRedBall) to create strongly-typed containers.
 
+In the Gum tool, a container with a Contained Type accepts only children of that type, or of a type that inherits from it. Gum refuses to drag, add, or paste an instance of another type into the container, or to set the container as its `Parent`. Children already in the container when you set Contained Type stay there.
+
 {% hint style="info" %}
-Currently the Contained Type variable does not have any affect on objects in the Gum tool and it exists only to support strongly-typed runtimes. This may change in future versions of the Gum tool.
+**As of January 2027:** pasted instances are checked, and types that inherit from the Contained Type are accepted. Before this, pasting ignored Contained Type, and inheriting types were refused. Available in January 2027, or now if building Gum from source.
 {% endhint %}
 
 ### Common Usage
@@ -24,4 +26,4 @@ In this example, FlatRedBall respects the Contained Type variable and generates 
 
 <figure><img src="../../../.gitbook/assets/image (1) (1) (1) (1) (2) (1) (1) (1).png" alt=""><figcaption><p>ContainerRuntime can be generic in FlatRedBall, so it respects the Contained Type variable</p></figcaption></figure>
 
-As mentioned above, the implementation of this variable depends on the runtime you are using. If you are using a runtime which does not implement this feature and you would like to have it added, please create a GitHub issue or make a request in Discord.
+The implementation of this variable depends on the runtime you are using. If you are using a runtime which does not implement this feature and you would like to have it added, please create a GitHub issue or make a request in Discord.

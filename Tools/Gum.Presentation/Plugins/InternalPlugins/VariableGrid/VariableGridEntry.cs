@@ -644,11 +644,27 @@ public class VariableGridEntry
 
             return toReturn;
         }
+        else if (RootVariableName == "VariableReferences")
+        {
+            // Inherited lines are not shown here, so an edit cannot store them (#9558). The row of each variable they
+            // set says where they are.
+            return OwnReferenceLines.Get(_stateSave, InstanceSave);
+        }
         else
         {
             var effectiveVariableName = VariableSave?.Name ?? _variableName;
             return _stateSave?.GetValueRecursive(effectiveVariableName);
         }
+    }
+
+    /// <summary>
+    /// <see cref="GetValue"/> as the row shows it: an empty Parent is the "&lt;NONE&gt;" choice, so it differs from one
+    /// that is not set.
+    /// </summary>
+    public object? GetDisplayedValue()
+    {
+        object? value = GetValue(Instance);
+        return value is "" && _converter is AvailableParentsTypeConverter ? "<NONE>" : value;
     }
 
     /// <summary>

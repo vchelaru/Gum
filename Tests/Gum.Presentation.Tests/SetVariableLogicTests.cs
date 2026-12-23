@@ -590,10 +590,10 @@ public class SetVariableLogicTests : BaseTestClass
     }
 
     [Theory]
-    [InlineData("RenderTargetTextureSource")]
-    [InlineData("DefaultChildContainer")]
-    [InlineData("Parent")]
-    public void ReactToPropertyValueChanged_ShouldClearAnExposedVariable_WhenNoneSelected(string variableName)
+    [InlineData("RenderTargetTextureSource", null)]
+    [InlineData("DefaultChildContainer", null)]
+    [InlineData("Parent", "")]
+    public void ReactToPropertyValueChanged_ShouldClearAnExposedVariable_WhenNoneSelected(string variableName, string? expected)
     {
         (ComponentSave card, InstanceSave front) = CreateInstanceExposing(variableName, "Exposed");
         card.DefaultState!.SetValue("Front.Exposed", "<NONE>", "string");
@@ -601,7 +601,7 @@ public class SetVariableLogicTests : BaseTestClass
         _setVariableLogic.ReactToPropertyValueChanged(
             "Exposed", null, card, front, card.DefaultState, refresh: false, recordUndo: false, trySave: false);
 
-        card.DefaultState.GetVariableSave("Front.Exposed").ShouldNotBeNull().Value.ShouldBeNull();
+        card.DefaultState.GetVariableSave("Front.Exposed").ShouldNotBeNull().Value.ShouldBe(expected);
     }
 
     [Theory]

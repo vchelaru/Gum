@@ -24,7 +24,7 @@ internal class ParentBeforeEdit
     /// <summary>The qualified name, such as "Front.Parent".</summary>
     public string VariableName { get; }
 
-    /// <summary>The parent now stored in the edited state; null when there is none.</summary>
+    /// <summary>The parent now stored in the edited state; null when there is none, or an empty one.</summary>
     public string? CurrentValue =>
         EditedState.GetVariableSave(VariableName)?.Value is string { Length: > 0 } value and not "<NONE>" ? value : null;
 

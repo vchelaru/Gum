@@ -1824,11 +1824,12 @@ public partial class GraphicalUiElement
                     break;
                 case "Parent":
                     {
-                        string valueAsString = (string)value!;
-
-                        if (!string.IsNullOrEmpty(valueAsString) && mWhatContainsThis != null)
+                        // Empty is directly in the containing element; null sets nothing.
+                        if (value is string parentName && mWhatContainsThis != null)
                         {
-                            var newParent = this.mWhatContainsThis.GetGraphicalUiElementByName(valueAsString);
+                            var newParent = parentName.Length == 0
+                                ? mWhatContainsThis
+                                : mWhatContainsThis.GetGraphicalUiElementByName(parentName);
                             if (newParent != null)
                             {
                                 SetParentFromVariable(newParent);
@@ -2286,13 +2287,149 @@ public partial class GraphicalUiElement
             }
             foreach (VariableSave variable in defaultState.Variables)
             {
-                if (variable.IsAppliedWhenStateApplies(defaultState) && variable.Name == name)
+                if (variable.IsAppliedWhenStateApplies(defaultState) && (variable.Name == name || IsExposedParentAt(element, variable, name)))
                 {
                     return variable;
                 }
             }
         }
         return null;
+    }
+
+    // Whether the variable sets the Parent at path under an exposed name (Card1.IconParent for Card1.Icon.Parent).
+    private static bool IsExposedParentAt(ElementSave element, VariableSave variable, string path) =>
+        variable.Value is string
+        && path.EndsWith(".Parent", StringComparison.Ordinal)
+        && (string.IsNullOrEmpty(variable.SourceObject) || path.StartsWith(variable.SourceObject + ".", StringComparison.Ordinal))
+        && ElementSaveExtensionMethods.GetPathBehindExposed(element, variable.Name) == path;
+
+    /// <summary>
+    /// Every Parent a build of the whole tree sets on this element's own instances, in the order it sets them: each
+    /// default state's from this element outward, with the states they pick where they pick them, then those of the
+    /// states only code applied.
+    /// </summary>
+    internal List<(string Instance, string Parent)> GetInstanceParentsInBuildOrder()
+    {
+        // The instance names from the visual being read down to this element, each with a dot.
+        List<(GraphicalUiElement Visual, string Path)> inside = new List<(GraphicalUiElement, string)>();
+        List<(string, string)> parents = new List<(string, string)>();
+        HashSet<(GraphicalUiElement, string, string)> picked = new HashSet<(GraphicalUiElement, string, string)>();
+
+        void AddState(int visualIndex, string categoryName, string stateName)
+        {
+            GraphicalUiElement visual = inside[visualIndex].Visual;
+            if (visual.ElementSave is { } element && visual.TryGetCategory(categoryName, out StateSaveCategory? category)
+                && category.States.FindByName(stateName) is { } state)
+            {
+                AddVariables(state, element, visualIndex);
+            }
+        }
+
+        // The states the visual is in that no other state picks: from its own build, or applied by code later.
+        void AddAppliedStates(int visualIndex, bool isBuildTime)
+        {
+            GraphicalUiElement visual = inside[visualIndex].Visual;
+            if (visual._appliedCategoryStates == null)
+            {
+                return;
+            }
+            foreach (KeyValuePair<string, string> applied in visual._appliedCategoryStates)
+            {
+                if ((visual._buildTimeCategoryStates?.Contains(applied.Key) == true) == isBuildTime
+                    && !picked.Contains((visual, applied.Key, applied.Value)))
+                {
+                    AddState(visualIndex, applied.Key, applied.Value);
+                }
+            }
+        }
+
+        void AddVariables(StateSave state, ElementSave element, int visualIndex)
+        {
+            const string parentSuffix = ".Parent";
+            const string stateSuffix = "State";
+            string prefix = inside[visualIndex].Path;
+            string firstInstance = prefix.Length == 0 ? "" : prefix.Substring(0, prefix.IndexOf('.'));
+            StateApplyOrder order = StateApplyOrder.Rent();
+            try
+            {
+                order.Fill(state, element);
+                foreach (VariableSave variable in order.Ordered)
+                {
+                    if (variable.Value is not string value || !variable.IsAppliedWhenStateApplies(state)
+                        || (firstInstance.Length > 0 && !string.IsNullOrEmpty(variable.SourceObject) && variable.SourceObject != firstInstance))
+                    {
+                        continue;
+                    }
+                    string path = ElementSaveExtensionMethods.GetPathBehindExposed(element, variable.Name);
+                    int lastDot = path.LastIndexOf('.');
+                    string owner = path.Substring(0, lastDot + 1);
+                    if (path.EndsWith(parentSuffix, StringComparison.Ordinal))
+                    {
+                        string instance = path.Substring(0, lastDot);
+                        if (instance.StartsWith(prefix, StringComparison.Ordinal) && instance.IndexOf('.', prefix.Length) < 0)
+                        {
+                            parents.Add((instance.Substring(prefix.Length), value));
+                        }
+                    }
+                    else if (path.EndsWith(stateSuffix, StringComparison.Ordinal) && prefix.StartsWith(owner, StringComparison.Ordinal))
+                    {
+                        // The state of this element, or of one between it and the visual being read.
+                        int pickedIndex = inside.FindIndex(item => item.Path == prefix.Substring(owner.Length));
+                        string categoryName = path.Substring(lastDot + 1, path.Length - lastDot - 1 - stateSuffix.Length);
+                        if (pickedIndex >= 0)
+                        {
+                            picked.Add((inside[pickedIndex].Visual, categoryName, value));
+                            AddState(pickedIndex, categoryName, value);
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                StateApplyOrder.Return(order);
+            }
+        }
+
+        // How many parents each visual and the ones inside it set.
+        List<int> counts = new List<int>();
+        string pathToThis = "";
+        for (GraphicalUiElement? visual = this; visual != null; visual = visual.ElementGueContainingThis)
+        {
+            inside.Add((visual, pathToThis));
+            Stack<StateSave> baseFirst = new Stack<StateSave>();
+            for (ElementSave? current = visual.ElementSave; current != null; current = ObjectFinder.Self.GetBaseElement(current))
+            {
+                if (current.DefaultState is { } defaultState)
+                {
+                    baseFirst.Push(defaultState);
+                }
+            }
+            foreach (StateSave state in baseFirst)
+            {
+                AddVariables(state, visual.ElementSave!, inside.Count - 1);
+            }
+            counts.Add(parents.Count);
+            if (visual.Tag is not InstanceSave instance)
+            {
+                break;
+            }
+            pathToThis = instance.Name + "." + pathToThis;
+        }
+
+        // Known only now that every pick is read. The outermost goes first, so the inner counts still hold.
+        for (int i = inside.Count - 1; i >= 0; i--)
+        {
+            int start = parents.Count;
+            AddAppliedStates(i, isBuildTime: true);
+            List<(string, string)> added = parents.GetRange(start, parents.Count - start);
+            parents.RemoveRange(start, added.Count);
+            parents.InsertRange(counts[i], added);
+        }
+        for (int i = 0; i < inside.Count; i++)
+        {
+            AddAppliedStates(i, isBuildTime: false);
+        }
+        return parents;
     }
 
     internal static readonly Dictionary<string, StateSaveCategory> EmptyCategories = new();
@@ -2426,7 +2563,7 @@ public partial class GraphicalUiElement
         {
             foreach (var variable in variableSaveValues)
             {
-                if (variable.Value != null)
+                if (variable.Value != null && !VariableSaveExtensionMethods.IsOwnEmptyParent(variable.Name, variable.Value))
                 {
                     this.SetProperty(variable.Name, variable.Value);
                 }

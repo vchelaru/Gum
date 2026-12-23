@@ -1714,7 +1714,10 @@ public class CodeGenerator
                     // A shader parameter is no property of the runtime: it is only reachable by name through
                     // SetProperty, so the exposed property is write-only.
                     bool isShaderParameter = !string.IsNullOrEmpty(rootVariable?.ShaderParameter);
-                    if (isShaderParameter)
+                    // The project's Parent is the name of an instance, which only SetProperty looks up. The runtime's
+                    // Parent property is the object.
+                    bool isParent = rootVariable?.Name == "Parent" && !IsXamarinFormsFamily(context.CodeOutputProjectSettings.OutputLibrary);
+                    if (isShaderParameter || isParent)
                     {
                         hasGetter = false;
                     }
@@ -1754,7 +1757,7 @@ public class CodeGenerator
                         var rightSide = $"{sourceObjectCSharpName}.SetProperty(\"{exposedVariable.GetRootName()}\", value?.ToString())";
                         stringBuilder.AppendLine(ToTabs(tabCount) + $"set => {rightSide};");
                     }
-                    else if (isShaderParameter)
+                    else if (isShaderParameter || (isParent && exposedVariable.GetRootName() == "Parent"))
                     {
                         stringBuilder.AppendLine(ToTabs(tabCount) + $"set => {sourceObjectCSharpName}.SetProperty(\"{exposedVariable.GetRootName()}\", value);");
                     }
@@ -4060,7 +4063,7 @@ public class CodeGenerator
     /// <summary>
     /// Writes the Parent assignments of a category state. The runtime applies a state's Parent variables before
     /// its other variables, in the element's instance order (StateApplyOrder), and leaves an instance where it is
-    /// when its Parent names no instance, so an empty Parent writes nothing.
+    /// when its Parent names no instance. An empty Parent puts it directly in the element.
     /// </summary>
     private void FillWithStateParentAssignments(StateSave stateSave, StringBuilder stringBuilder, int tabCount, CodeGenerationContext context)
     {
@@ -4077,7 +4080,9 @@ public class CodeGenerator
         {
             context.Instance = instance;
             var visualApi = GetVisualApiForInstance(instance!, container);
-            var codeLine = GetParentAssignmentLine(container, instance!, variable, visualApi, stateSave, context);
+            var codeLine = variable.Value is ""
+                ? $"{GetRootVisual(context)}.AddChild({context.CodePrefixNoTabs});"
+                : GetParentAssignmentLine(container, instance!, variable, visualApi, stateSave, context);
             if (!string.IsNullOrWhiteSpace(codeLine))
             {
                 using var debugGuard = GuardIfDebugOnly(stringBuilder, instance);
@@ -4090,7 +4095,8 @@ public class CodeGenerator
     /// <summary>
     /// The children of <paramref name="element"/> as loading it from file leaves them: every instance is added to the
     /// element in saved order, then each level's Parent variables apply, base first, in the element's own instance
-    /// order (StateApplyOrder). A Parent that names no instance leaves the instance where it is.
+    /// order (StateApplyOrder). An empty Parent puts the instance directly in the element, and one that names no instance
+    /// leaves it where it is.
     /// </summary>
     private ChildPlacement GetLoadedPlacement(ElementSave element)
     {
@@ -4109,7 +4115,7 @@ public class CodeGenerator
                 string variableName = instance.Name + ".Parent";
                 foreach (VariableSave variable in state.Variables.Where(item => item.SetsValue && item.Name == variableName))
                 {
-                    if (GetParentInstance(element, variable) != null)
+                    if (variable.Value is "" || GetParentInstance(element, variable) != null)
                     {
                         AssignParent(placement, element, instance, variable);
                     }
