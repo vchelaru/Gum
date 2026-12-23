@@ -28,6 +28,7 @@ public class GeneralSettingsScreenshotTests
         {
             general.AutoSave = optionsOn;
             general.UseStandardsPalette = optionsOn;
+            using MadeUpUserDataFolder userData = new MadeUpUserDataFolder();
             SettingsDialogViewModel viewModel = TestAppBuilder.Services.GetRequiredService<SettingsDialogViewModel>();
             using ScreenshotWindow window = PrScreenshot.ShowDialog(viewModel, dark ? ThemeVariant.Dark : ThemeVariant.Light);
             viewModel.SelectPage(SettingsPageIds.General);
@@ -50,12 +51,13 @@ public class GeneralSettingsScreenshotTests
     [InlineData(false)]
     public void GeneralPageWithSearch(bool dark) => PrScreenshot.Run(() =>
     {
+        using MadeUpUserDataFolder userData = new MadeUpUserDataFolder();
         SettingsDialogViewModel viewModel = TestAppBuilder.Services.GetRequiredService<SettingsDialogViewModel>();
         using ScreenshotWindow window = PrScreenshot.ShowDialog(viewModel, dark ? ThemeVariant.Dark : ThemeVariant.Light);
         viewModel.SelectPage(SettingsPageIds.General);
         window.Window.SizeToContent = global::Avalonia.Controls.SizeToContent.Manual;
-            window.Window.MaxHeight = double.PositiveInfinity;
-            window.Window.Height = 1100;
+        window.Window.MaxHeight = double.PositiveInfinity;
+        window.Window.Height = 1100;
         viewModel.SearchText = "project panel";
         try
         {

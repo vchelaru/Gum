@@ -9,6 +9,7 @@ using Gum.Avalonia.Tests.EndToEnd;
 using Gum.Avalonia.Tests.Harness;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Managers;
 using Gum.Plugins.ProjectUpgrade;
 using Gum.ProjectServices.Upgrading;
 using Gum.Services;
@@ -25,6 +26,8 @@ public class ProjectUpgradeScreenshotTests
     {
         using ProjectTreeHarness tree = new ProjectTreeHarness();
         LowerVersion(tree);
+        // The save lines in the Output tab name the temp folder.
+        TestAppBuilder.Services.GetRequiredService<MainOutputViewModel>().ClearOutputCommand.Execute(null);
         tree.Input.Window.Content = null;
         MainWindow window = TestAppBuilder.Services.GetRequiredService<MainWindow>();
         window.MinHeight = 0;

@@ -94,6 +94,7 @@ public class ZoomFixedSizesScreenshotTests
             SaveAtSizes(window.Window, "dialog-add-component");
         }
 
+        using MadeUpUserDataFolder userData = new MadeUpUserDataFolder();
         SettingsDialogViewModel settings = TestAppBuilder.Services.GetRequiredService<SettingsDialogViewModel>();
         using (ScreenshotWindow window = PrScreenshot.ShowDialog(settings, ThemeVariant.Dark))
         {

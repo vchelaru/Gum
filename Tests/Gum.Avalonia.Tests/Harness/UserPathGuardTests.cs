@@ -1,3 +1,5 @@
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
 using Shouldly;
 
 namespace Gum.Avalonia.Tests.Harness;
@@ -26,5 +28,13 @@ public class UserPathGuardTests
     {
         UserPathGuard.FindLeak(new[] { "dev tools", @"C:\Program Files\Gum" }, "dev", @"C:\Users\dev", "")
             .ShouldBeNull();
+    }
+
+    [AvaloniaFact]
+    public void SaveContactSheet_RefusesAWindowThatShowsAPathNamingTheUser()
+    {
+        using ScreenshotWindow window = PrScreenshot.Show(new TextBlock { Text = Path.GetTempPath() }, 200, 50);
+
+        Should.Throw<InvalidOperationException>(() => PrScreenshot.SaveContactSheet(window.Window, "user-path-guard"));
     }
 }

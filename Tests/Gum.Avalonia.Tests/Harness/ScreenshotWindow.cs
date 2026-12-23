@@ -106,13 +106,19 @@ internal sealed class ScreenshotWindow : IDisposable
 
     internal static string SaveFrame(Window window, string name)
     {
-        UserPathGuard.ThrowIfShown(window);
+        using WriteableBitmap frame = CaptureFrame(window);
         string folder = PrScreenshot.OutputDirectory ?? Path.Combine(Path.GetTempPath(), "GumScreenshots");
         Directory.CreateDirectory(folder);
         string path = Path.Combine(folder, name + ".png");
-        using WriteableBitmap frame = window.CaptureRenderedFrame()
-            ?? throw new InvalidOperationException("The headless window rendered no frame.");
         frame.Save(path);
         return path;
+    }
+
+    /// <summary>The window's frame for an image file; refuses one that shows a path naming the current user.</summary>
+    internal static WriteableBitmap CaptureFrame(Window window)
+    {
+        UserPathGuard.ThrowIfShown(window);
+        return window.CaptureRenderedFrame()
+            ?? throw new InvalidOperationException("The headless window rendered no frame.");
     }
 }

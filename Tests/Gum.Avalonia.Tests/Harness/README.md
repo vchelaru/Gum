@@ -46,7 +46,7 @@ Take every screenshot at 100%, zoomed in and zoomed out. The tool zooms by chang
 
 `PrScreenshot.Run` skips the test unless `GUM_SCREENSHOT_DIR` names an output folder, so CI and
 `Tools/verify.ps1` report it as skipped. A save fails when the window shows the user's profile
-folder or user name in a path; feed the view made-up paths.
+folder or user name in a path; feed the view made-up paths (`MadeUpUserDataFolder` for the settings folder).
 
 **Take the "before" first.** Write the screenshot test before the first source edit, run it with
 `GUM_SCREENSHOT_DIR` pointing at a scratch folder, and keep those PNGs as the "before". After the

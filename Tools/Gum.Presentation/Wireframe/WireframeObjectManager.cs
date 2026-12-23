@@ -135,8 +135,18 @@ public partial class WireframeObjectManager : IWireframeObjectManager
     public IDisposable LayoutWithoutSnapping()
     {
         _layoutWithoutSnappingDepth++;
-        ApplyWholePixelSnapping();
-        return new SnappingRestorer(this);
+        SnappingRestorer restorer = new SnappingRestorer(this);
+        try
+        {
+            ApplyWholePixelSnapping();
+        }
+        catch
+        {
+            // The caller gets nothing to dispose, so the canvas would stay unsnapped.
+            restorer.Dispose();
+            throw;
+        }
+        return restorer;
     }
 
     // Lays the canvas out again only when this changes whether it snaps.
