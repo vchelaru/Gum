@@ -17,6 +17,7 @@ namespace Gum.ProjectServices.Editing;
 internal sealed class ValueReaders
 {
     private readonly Dictionary<string, ElementSave?> _elementsByTypeName = new Dictionary<string, ElementSave?>();
+    private readonly InheritedReferenceRows _inheritedRows = new InheritedReferenceRows();
     private readonly HashSet<ElementSave> _reached = new HashSet<ElementSave>();
     private readonly HashSet<string> _reachedNames = new HashSet<string>();
     private readonly ElementSave _changed;
@@ -217,6 +218,11 @@ internal sealed class ValueReaders
                 .Where(state => state == element.DefaultState || PickedStates.Contains(state.Name))
                 .SelectMany(state => VariableReferenceGraph.GetForState(element, state).OrderedRows.Select(row => (state, row)))
                 .ToList();
+            if (element.DefaultState is { } defaultState)
+            {
+                rows.AddRange(_inheritedRows.GetRowsInEffect(element)
+                    .Where(row => InheritedReferenceRows.IsInherited(element, row)).Select(row => (defaultState, row)));
+            }
             _rows.Add(element, rows);
         }
         return rows;

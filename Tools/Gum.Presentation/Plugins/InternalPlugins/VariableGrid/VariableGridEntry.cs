@@ -988,6 +988,8 @@ public class VariableGridEntry
                 if (variableList != null)
                 {
                     state!.VariableLists.Remove(variableList);
+                    // The reaction removes what the lines stored.
+                    LastOldFullCommitValue = variableList.ValueAsIList;
                     wasChangeMade = true;
                 }
             }

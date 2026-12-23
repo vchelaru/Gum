@@ -23,12 +23,15 @@ public static class SiblingDependentReferences
 
     /// <summary>Whether <paramref name="element"/> has a row or a behavior line that depends on an instance's place.</summary>
     public static bool Any(ElementSave element) =>
-        FindStatesWithRow(element, PlaceInRow).Any() || BehaviorToolOnlyReferencesApplier.AnyInstanceLineMatches(element, PlaceInBehaviorLine);
+        FindStatesWithRow(element, PlaceInRow).Any() || HasRow(InheritedReferenceRows.GetBaseRowLists(element), PlaceInRow) ||
+        BehaviorToolOnlyReferencesApplier.AnyInstanceLineMatches(element, PlaceInBehaviorLine);
 
     /// <summary>The states of <paramref name="element"/> with a <c>VariableReferences</c> row that matches <paramref name="rowPattern"/>.</summary>
     public static IEnumerable<StateSave> FindStatesWithRow(ElementSave element, Regex rowPattern) =>
-        element.AllStates.Where(state => state.VariableLists.Any(list =>
-            list.GetRootName() == "VariableReferences" && list.ValueAsIList.OfType<string>().Any(row => rowPattern.IsMatch(row))));
+        element.AllStates.Where(state => HasRow(state.VariableLists.Where(list => list.GetRootName() == "VariableReferences"), rowPattern));
+
+    private static bool HasRow(IEnumerable<VariableListSave> rowLists, Regex rowPattern) =>
+        rowLists.Any(list => list.ValueAsIList.OfType<string>().Any(row => rowPattern.IsMatch(row)));
 
     /// <summary>
     /// Re-applies the rows that depend on a place, then the behaviors of the instances those rows reached and of the
@@ -53,6 +56,10 @@ public static class SiblingDependentReferences
 
         if (defaultState != null)
         {
+            if (HasRow(InheritedReferenceRows.GetBaseRowLists(element), PlaceInRow))
+            {
+                new VariableReferenceCascade().ApplyRows(element, defaultState, liveRoot);
+            }
             HashSet<string> changedNames = new VariableReferenceCascade().GetChangedNames(defaultState, valuesBefore, Enumerable.Empty<string>());
             BehaviorToolOnlyReferencesApplier.ApplyAffectedBy(element, defaultState, changedNames);
             foreach (InstanceSave instance in element.Instances.Where(leftInstance))
@@ -120,7 +127,8 @@ public static class SiblingDependentReferences
         GetInheritingElements(element).Prepend(element).Any(target => Any(target) || (beforeEdit(target) is { } before && Any(before))) ||
         ChangesInstancesOf(element, beforeEdit);
 
-    private static IEnumerable<ElementSave> GetInheritingElements(ElementSave element) =>
+    /// <summary>The elements that inherit from <paramref name="element"/>, bases first.</summary>
+    internal static IEnumerable<ElementSave> GetInheritingElements(ElementSave element) =>
         ObjectFinder.Self.GumProjectSave == null
             ? Enumerable.Empty<ElementSave>()
             : ObjectFinder.Self.GetElementsInheritingFrom(element).OrderBy(item => ObjectFinder.Self.GetBaseElements(item).Count).ToList();

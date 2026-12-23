@@ -96,6 +96,27 @@ public class CodeGeneratorDerivedBaseInstanceOverrideTests : BaseTestClass
         }
     }
 
+    // #9608: the generated class has no project to read the inherited line from, so it assigns the stored result.
+    [Fact]
+    public void FullyInCode_InheritedReferenceLine_AssignsTheResultWithTheComponentsOwnValue()
+    {
+        string code = Generate("Middle", OutputLibrary.MonoGame, ObjectInstantiationType.FullyInCode, (grand, middle, _) =>
+        {
+            Gum.Expressions.GumExpressionService.Initialize();
+            grand.DefaultState.VariableLists.Add(new VariableListSave<string>
+            {
+                Name = "Holder.VariableReferences",
+                Type = "string",
+                Value = new List<string> { "Height = @Width" }
+            });
+            ObjectFinder.Self.GumProjectSave = Project;
+            new Gum.ProjectServices.Editing.VariableReferenceCascade().ApplyRows(middle, middle.DefaultState, liveRoot: null);
+            GumRuntime.ElementSaveExtensions.CustomEvaluateExpression = null;
+        });
+
+        code.ShouldContain("Holder.Height = 111f;");
+    }
+
     // #9498: loading applies the base's Parent values first, so an own instance saved in front of an inherited one
     // still follows it inside an inherited parent.
     [Theory]

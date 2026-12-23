@@ -276,7 +276,7 @@ public class VariableReferenceLogic : IVariableReferenceLogic
             using IDisposable unsnapped = _wireframeObjectManager.LayoutWithoutSnapping();
             using (ToolLog.Begin("ApplyVariableReferences(state)", count: stateSave.Variables.Count))
             {
-                ElementSaveExtensions.ApplyVariableReferences(parentElement, stateSave, liveRoot, isFullCommit);
+                _cascade.ApplyRows(parentElement, stateSave, liveRoot, isFullCommit);
             }
             ScanCount += BehaviorToolOnlyReferencesApplier.ApplyDrivenBy(parentElement, leftSideInstance, unqualifiedMember, stateSave);
 
@@ -295,7 +295,8 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         using (_wireframeObjectManager.LayoutWithoutSnapping())
         {
             reaction = _cascade.ReactToEdit(parentElement, stateSave, valuesBefore, edits,
-                _wireframeObjectManager.GetRepresentation, isFullCommit);
+                _wireframeObjectManager.GetRepresentation, isFullCommit,
+                inheriting => _undoManager?.Value.IncludeDependentElements(inheriting));
             changedDependents = SiblingDependentReferences.ApplyEditToDependentElements(parentElement, stateSave, edits,
                 reaction.ChangedNames, _cascade, _wireframeObjectManager.GetRepresentation,
                 dependents => _undoManager?.Value.IncludeDependentElements(dependents));

@@ -414,6 +414,7 @@ public sealed class VariableReferenceGraph
         List<ReferenceRow> rows = new List<ReferenceRow>();
         IEnumerable<string> instanceNames = ElementSaveExtensions.GetReferencableInstanceNames(element);
         bool hasInheritedRows = false;
+        List<string>? missingInstances = null;
 
         for (int stateIndex = 0; stateIndex < states.Count; stateIndex++)
         {
@@ -432,7 +433,9 @@ public sealed class VariableReferenceGraph
                     instance = element.GetInstance(sourceObject);
                     if (instance == null)
                     {
-                        // The instance is gone, so there is nothing for the row to write to.
+                        // The instance is gone, or a base has it and this element does not have its copy yet, so there is
+                        // nothing for the row to write to.
+                        (missingInstances ??= new List<string>()).Add(sourceObject!);
                         continue;
                     }
                 }
@@ -527,6 +530,7 @@ public sealed class VariableReferenceGraph
         VariableReferenceGraph graph = new VariableReferenceGraph(ordered, cyclic, sourceStates, element.BaseType, hasChains);
         graph.HasInheritedRows = hasInheritedRows;
         graph.HasElementReads = hasElementReads;
+        graph._missingInstances = missingInstances;
         graph.RecordSources();
         return graph;
     }
@@ -1701,6 +1705,9 @@ public sealed class VariableReferenceGraph
         }
     }
 
+    // The instances whose rows were left out because the element did not have them, or null.
+    private List<string>? _missingInstances;
+
     // True when the rows this graph was built from are unchanged. Compares references and strings
     // only, so it is cheap enough to run before every use.
     internal bool IsCurrent(ElementSave element)
@@ -1713,6 +1720,11 @@ public sealed class VariableReferenceGraph
         // A visual keeps its graph when hot reload gives it a new element of the same name, so the
         // graph must also be for this element's states and not an earlier copy's.
         if (_sourceStates.Length > 0 && element.DefaultState != null && !ReferenceEquals(_sourceStates[_sourceStates.Length - 1], element.DefaultState))
+        {
+            return false;
+        }
+
+        if (_missingInstances != null && _missingInstances.Exists(name => element.GetInstance(name) != null))
         {
             return false;
         }
