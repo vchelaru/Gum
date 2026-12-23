@@ -178,6 +178,10 @@ public partial class GraphicalUiElement
         {
             for (int i = 0; i < this.Children.Count; i++)
             {
+                if (_appendWalk != AppendWalk.None && this.Children[i]._settledAppendWalk == _appendWalk)
+                {
+                    continue;
+                }
                 this.Children[i].UpdateFontRecursive();
             }
         }
