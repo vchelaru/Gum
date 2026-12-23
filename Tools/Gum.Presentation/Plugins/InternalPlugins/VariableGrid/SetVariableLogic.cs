@@ -1162,7 +1162,9 @@ public class SetVariableLogic : ISetVariableLogic
 
                 if(response.Succeeded && instance != null)
                 {
-                    var newParent = parentElement.Instances.FirstOrDefault(item => item.Name == newName);
+                    // A slot path ("Tabs.ContentPanelInstance") is inside the instance it starts with.
+                    string newParentName = newName.Split('.')[0];
+                    var newParent = parentElement.Instances.FirstOrDefault(item => item.Name == newParentName);
                     var newValue = variable.Value;
                     // unset it before finding recursive children, in case there is a circular reference:
                     variable.Value = null;
@@ -1211,7 +1213,7 @@ public class SetVariableLogic : ISetVariableLogic
         foreach (var potentialChild in parent.Instances)
         {
             var foundParentVariable = defaultState.Variables
-                .FirstOrDefault(item => item.Name == $"{potentialChild.Name}.Parent" && item.Value as string == instance.Name);
+                .FirstOrDefault(item => item.Name == $"{potentialChild.Name}.Parent" && (item.Value as string)?.Split('.')[0] == instance.Name);
 
             if (foundParentVariable != null)
             {

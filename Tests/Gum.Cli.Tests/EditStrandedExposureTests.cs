@@ -66,7 +66,7 @@ public class EditStrandedExposureTests : BaseTestClass
 
     [Theory]
     [InlineData("""{ "op": "renameVariable", "element": "Button", "name": "LabelWidth", "newName": "Wide" }""")]
-    [InlineData("""{ "op": "exposeVariable", "element": "Button", "instance": "Label", "variable": "Width", "name": "Wide" }""")]
+    [InlineData("""{ "op": "unexposeVariable", "element": "Button", "name": "LabelWidth" }, { "op": "exposeVariable", "element": "Button", "instance": "Label", "variable": "Width", "name": "Wide" }""")]
     [InlineData("""{ "op": "unexposeVariable", "element": "Button", "name": "LabelWidth" }""")]
     [InlineData("""{ "op": "clearVariable", "element": "Button", "name": "Label.Width" }""")]
     [InlineData("""{ "op": "clearVariable", "element": "Button", "name": "Label.Width", "category": "Looks", "state": "Hover" }""")]

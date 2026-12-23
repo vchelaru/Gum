@@ -3,7 +3,7 @@ using Gum.DataTypes.Variables;
 using Gum.Managers;
 using System.Linq;
 
-namespace Gum.Logic;
+namespace Gum.ProjectServices.Editing;
 
 /// <summary>Which instances a container's Contained Type variable lets in.</summary>
 public class ContainedTypeRule

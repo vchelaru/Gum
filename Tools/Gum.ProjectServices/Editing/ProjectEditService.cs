@@ -172,6 +172,8 @@ public partial class ProjectEditService : IProjectEditService
     private readonly IInheritanceSync _inheritanceSync;
     private readonly ReorderEditOperations _reorder;
     private readonly IBaseTypeChangeLogic _baseTypeChange;
+    private readonly ContainedTypeRule _containedTypeRule;
+    private readonly DefaultSlotRule _defaultSlotRule;
     private readonly InstancePropertyLogic _instanceProperties = new InstancePropertyLogic();
     private readonly IProjectUpgradeChecker _upgradeChecker = new ProjectUpgradeChecker();
     private ProjectUpgradeReport? _upgradeReport;
@@ -231,6 +233,8 @@ public partial class ProjectEditService : IProjectEditService
         _componentBehaviors = new ComponentBehaviorLogic(stateCreation, propagator);
         _inheritanceSync = inheritanceSync;
         _baseTypeChange = baseTypeChange;
+        _containedTypeRule = new ContainedTypeRule();
+        _defaultSlotRule = new DefaultSlotRule();
 
         _operations = new Dictionary<string, OperationSpec>
         {
@@ -516,7 +520,14 @@ public partial class ProjectEditService : IProjectEditService
         }
 
         InstanceSave instance = new InstanceSave { Name = name, BaseType = type, ParentContainer = element };
-        _instanceCreation.AddInstance(element, instance, GetOptionalString(operation, "parent"), desiredIndex: null);
+        string? parentName = GetOptionalString(operation, "parent");
+        // A slot path ("Tabs.ContentPanelInstance") or a missing instance is kept as it is; the error check reports the missing one.
+        if (parentName != null && element.GetInstance(parentName) is { } parent)
+        {
+            parentName = _defaultSlotRule.GetParentName(parent);
+        }
+        RefuseParent(element, element.GetDefaultStateOrThrow(), instance, parentName);
+        _instanceCreation.AddInstance(element, instance, parentName, desiredIndex: null);
         _inheritanceSync.AddInstance(element, instance);
         // A later edit derives only the instances it names, so the new one derives its lines from its parent now (#8753).
         if (element.DefaultState is { } defaultState)
@@ -580,6 +591,11 @@ public partial class ProjectEditService : IProjectEditService
             ?? throw new EditException($"The type of \"{requestedName}\" could not be found.");
         object? value = _values.ConvertVariableValue(operation.GetProperty("value"), element, variableName, type, requestedName);
 
+        if (instance != null && VariableSave.GetRootName(variableName) == "Parent")
+        {
+            RefuseParent(element, state, instance, value as string);
+        }
+
         Dictionary<InstanceSave, (string Parent, int Index)>? places = GetPlacesIfParent(element, variableName);
         Dictionary<string, object?> valuesBefore = VariableReferenceCascade.SnapshotValues(state);
         _variableWriter.SetVariable(element, state, variableName, value, instance, fallbackType: type);
@@ -596,6 +612,14 @@ public partial class ProjectEditService : IProjectEditService
             && HiddenInstanceVariable.GetWhyComputed(element, instance, variableName, requestedName) is { } whyComputed)
         {
             throw new EditException(whyComputed);
+        }
+    }
+
+    private void RefuseParent(ElementSave element, StateSave state, InstanceSave instance, string? parentName)
+    {
+        if (_containedTypeRule.GetWhyCannotContain(element, state, parentName, instance.Name, instance.BaseType) is { } whyNot)
+        {
+            throw new EditException(whyNot);
         }
     }
 
@@ -702,6 +726,10 @@ public partial class ProjectEditService : IProjectEditService
         if (existing == null && _exposeVariables.GetUnauthoredVariableType(instance, rootName, element) == null)
         {
             throw new EditException($"\"{instanceName}\" has no variable named \"{rootName}\" to expose.");
+        }
+        if (!string.IsNullOrEmpty(existing?.ExposedAsName))
+        {
+            throw new EditException($"\"{instanceName}.{rootName}\" is already exposed as \"{existing.ExposedAsName}\"; use renameVariable to rename it.");
         }
         if (!_nameValidator.IsVariableNameValid(exposedName, element, existing, out string? whyNotValid))
         {

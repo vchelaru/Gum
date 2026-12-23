@@ -113,6 +113,7 @@ public class CopyPasteLogic : ICopyPasteLogic
     private readonly IProjectRestrictions _projectRestrictions;
     private readonly IElementDuplicateRestrictions _elementDuplicateRestrictions;
     private readonly IExposedNameSync _exposedNameSync;
+    private readonly DefaultSlotRule _defaultSlotRule;
 
     // The screen or component the last cut took, which the next paste on a folder moves. Null when
     // the last copy or cut was anything else, or the cut element was already moved.
@@ -150,6 +151,7 @@ public class CopyPasteLogic : ICopyPasteLogic
         )
     {
         _exposedNameSync = exposedNameSync;
+        _defaultSlotRule = new DefaultSlotRule();
         _projectRestrictions = projectRestrictions;
         _elementDuplicateRestrictions = elementDuplicateRestrictions;
         _movedInstanceReferenceDropper = movedInstanceReferenceDropper;
@@ -1009,25 +1011,18 @@ public class CopyPasteLogic : ICopyPasteLogic
 
                     if(desiredParent is InstanceSave desiredParentInstance)
                     {
-                        newParentName = desiredParentInstance.Name;
-
                         // If the source instance's original parent was a dotted path rooted at
                         // this same instance (e.g. "ComboBoxInstance.InnerPanelInstance"), preserve
-                        // that suffix. Otherwise fall back to GetDefaultChildName so that pasting
+                        // that suffix. Otherwise use the Default Slot so that pasting
                         // into a new parent still picks up its default sub-container.
                         if (copiedParentMap.TryGetValue(sourceInstance.Name, out var originalParentPath) &&
                             originalParentPath.StartsWith(desiredParentInstance.Name + "."))
                         {
-                            newParentName += originalParentPath.Substring(desiredParentInstance.Name.Length);
+                            newParentName = originalParentPath;
                         }
                         else
                         {
-                            var childName = ObjectFinder.Self.GetDefaultChildName(desiredParentInstance);
-
-                            if (!string.IsNullOrEmpty(childName))
-                            {
-                                newParentName += "." + childName;
-                            }
+                            newParentName = _defaultSlotRule.GetParentName(desiredParentInstance);
                         }
                     }
 

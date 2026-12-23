@@ -1,0 +1,144 @@
+using Gum.DataTypes;
+using Gum.DataTypes.Variables;
+using Gum.ProjectServices;
+using Shouldly;
+
+namespace Gum.Cli.Tests;
+
+/// <summary>
+/// <c>gumcli edit</c> puts an added instance where the tool's add puts it (the parent component's Default Slot) and
+/// refuses the parents the tool refuses.
+/// </summary>
+public class EditParentTests : BaseTestClass, IClassFixture<PreparedProjectFixture>
+{
+    private readonly PreparedProjectFixture _projects;
+
+    public EditParentTests(PreparedProjectFixture projects)
+    {
+        _projects = projects;
+    }
+
+    // Panel's Default Slot is Inner, Outer's is a Panel, and SpritePanel's only takes Sprites.
+    private string CreateProject() => _projects.Copy("Page", TempDirectory, "MyProject.gumx", projectPath =>
+    {
+        CliTestHelper.Run("new", projectPath, "--template", "empty").ExitCode.ShouldBe(0);
+        EditSucceeds(projectPath, """
+            { "op": "addComponent", "name": "Panel" },
+            { "op": "addInstance", "element": "Panel", "name": "Inner", "type": "Container" },
+            { "op": "addInstance", "element": "Panel", "name": "Extra", "type": "Container" },
+            { "op": "setInstanceProperty", "element": "Panel", "instance": "Extra", "property": "IsSlot", "value": true },
+            { "op": "addComponent", "name": "Outer" },
+            { "op": "addInstance", "element": "Outer", "name": "Mid", "type": "Panel" },
+            { "op": "addComponent", "name": "SpritePanel" },
+            { "op": "addInstance", "element": "SpritePanel", "name": "Inner", "type": "Container" },
+            { "op": "setVariable", "element": "SpritePanel", "name": "Inner.ContainedType", "value": "Sprite" },
+            { "op": "addComponent", "name": "Page" },
+            { "op": "addInstance", "element": "Page", "name": "PanelHost", "type": "Panel" },
+            { "op": "addInstance", "element": "Page", "name": "OuterHost", "type": "Outer" },
+            { "op": "addInstance", "element": "Page", "name": "SpriteHost", "type": "SpritePanel" },
+            { "op": "addInstance", "element": "Page", "name": "Sprites", "type": "Container" },
+            { "op": "setVariable", "element": "Page", "name": "Sprites.ContainedType", "value": "Sprite" },
+            { "op": "addInstance", "element": "Page", "name": "Plain", "type": "Container" },
+            { "op": "addInstance", "element": "Page", "name": "Label", "type": "Text" }
+            """);
+        SetDefaultSlot(projectPath, "Panel", "Inner");
+        SetDefaultSlot(projectPath, "Outer", "Mid");
+        SetDefaultSlot(projectPath, "SpritePanel", "Inner");
+    });
+
+    private static void SetDefaultSlot(string projectPath, string componentName, string instanceName)
+    {
+        GumProjectSave project = new ProjectLoader().Load(projectPath).Project!;
+        ComponentSave component = project.Components.Single(item => item.Name == componentName);
+        component.GetDefaultStateOrThrow().SetValue("DefaultChildContainer", instanceName, "string");
+        component.Save(Path.Combine(Path.GetDirectoryName(projectPath)!, "Components", componentName + ".gucx"), useCompactFormat: true);
+    }
+
+    private CliTestHelper Edit(string projectPath, string operations)
+    {
+        string path = Path.Combine(TempDirectory, "ops-" + Guid.NewGuid().ToString("N") + ".json");
+        File.WriteAllText(path, "{ \"version\": 1, \"operations\": [ " + operations + " ] }");
+        return CliTestHelper.Run("edit", projectPath, path);
+    }
+
+    private void EditSucceeds(string projectPath, string operations)
+    {
+        CliTestHelper result = Edit(projectPath, operations);
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+    }
+
+    private static object? GetPageValue(string projectPath, string name) =>
+        new ProjectLoader().Load(projectPath).Project!.Components.Single(item => item.Name == "Page")
+            .GetDefaultStateOrThrow().GetVariableSave(name)?.Value;
+
+    [Theory]
+    [InlineData("PanelHost", "PanelHost.Inner")]
+    [InlineData("OuterHost", "OuterHost.Mid.Inner")]
+    [InlineData("PanelHost.Extra", "PanelHost.Extra")]
+    [InlineData("Plain", "Plain")]
+    public void Edit_AddInstance_PutsItInTheParentsDefaultSlotUnlessASlotIsNamed(string parent, string expected)
+    {
+        string projectPath = CreateProject();
+
+        EditSucceeds(projectPath, "{ \"op\": \"addInstance\", \"element\": \"Page\", \"name\": \"Added\", \"type\": \"Text\", \"parent\": \"" + parent + "\" }");
+
+        GetPageValue(projectPath, "Added.Parent").ShouldBe(expected);
+    }
+
+    // The tool's Parent list offers the instance and its slots separately, and stores the one picked.
+    [Theory]
+    [InlineData("PanelHost")]
+    [InlineData("PanelHost.Inner")]
+    [InlineData("PanelHost.Extra")]
+    public void Edit_SetParent_StoresTheParentAsGiven(string parent)
+    {
+        string projectPath = CreateProject();
+
+        EditSucceeds(projectPath, "{ \"op\": \"setVariable\", \"element\": \"Page\", \"name\": \"Label.Parent\", \"value\": \"" + parent + "\" }");
+
+        GetPageValue(projectPath, "Label.Parent").ShouldBe(parent);
+    }
+
+    [Theory]
+    [InlineData("""{ "op": "addInstance", "element": "Page", "name": "Added", "type": "Text", "parent": "Sprites" }""", "Sprites", "Added")]
+    [InlineData("""{ "op": "addInstance", "element": "Page", "name": "Added", "type": "Text", "parent": "SpriteHost" }""", "SpriteHost.Inner", "Added")]
+    [InlineData("""{ "op": "setVariable", "element": "Page", "name": "Label.Parent", "value": "Sprites" }""", "Sprites", "Label")]
+    [InlineData("""{ "op": "setVariable", "element": "Page", "name": "Label.Parent", "value": "SpriteHost.Inner" }""", "SpriteHost.Inner", "Label")]
+    public void Edit_ParentWhoseContainedTypeRefusesTheInstance_Fails(string operation, string parent, string child)
+    {
+        string projectPath = CreateProject();
+
+        CliTestHelper result = Edit(projectPath, operation);
+
+        result.ExitCode.ShouldBe(1);
+        result.StandardError.ShouldContain($"The instance \"{parent}\" has a type restriction of Sprite so \"{child}\" cannot be added as a child.");
+        GetPageValue(projectPath, child + ".Parent").ShouldBeNull();
+    }
+
+    [Fact]
+    public void Edit_ParentWhoseContainedTypeMatches_IsSet()
+    {
+        string projectPath = CreateProject();
+
+        EditSucceeds(projectPath, """{ "op": "addInstance", "element": "Page", "name": "Icon", "type": "Sprite", "parent": "SpriteHost" }""");
+
+        GetPageValue(projectPath, "Icon.Parent").ShouldBe("SpriteHost.Inner");
+    }
+
+    [Theory]
+    [InlineData("Caption")]
+    [InlineData("Title")]
+    public void Edit_ExposeVariableThatIsAlreadyExposed_FailsAndKeepsItsName(string newName)
+    {
+        string projectPath = CreateProject();
+        EditSucceeds(projectPath, """{ "op": "exposeVariable", "element": "Page", "instance": "Label", "variable": "Text", "name": "Caption" }""");
+
+        CliTestHelper result = Edit(projectPath,
+            "{ \"op\": \"exposeVariable\", \"element\": \"Page\", \"instance\": \"Label\", \"variable\": \"Text\", \"name\": \"" + newName + "\" }");
+
+        result.ExitCode.ShouldBe(1);
+        result.StandardError.ShouldContain("\"Label.Text\" is already exposed as \"Caption\"; use renameVariable to rename it.");
+        new ProjectLoader().Load(projectPath).Project!.Components.Single(item => item.Name == "Page")
+            .GetDefaultStateOrThrow().GetVariableSave("Label.Text")!.ExposedAsName.ShouldBe("Caption");
+    }
+}

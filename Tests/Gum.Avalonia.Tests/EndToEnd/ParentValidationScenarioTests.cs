@@ -64,6 +64,29 @@ public class ParentValidationScenarioTests
         tree.Dialogs.Messages.Count(message => message.Contains("circular reference")).ShouldBe(1);
     }
 
+    [AvaloniaTheory]
+    [InlineData("Box", "Host.Slot", "Host", "Box")]
+    [InlineData("Host", "Box", "Box", "Host.Slot")]
+    public void PickingAParentThatLoopsThroughASlot_IsRejected(string child, string parent, string looping, string loopingParent)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave slotted = tree.Project.AddComponent("Slotted");
+        tree.Project.AddInstance(slotted, "Slot", "Container").IsSlot = true;
+        ComponentSave panel = tree.Project.AddComponent("Panel");
+        tree.Project.AddInstance(panel, "Host", "Slotted");
+        tree.Project.AddInstance(panel, "Box", "Container");
+        tree.Click(tree.NodeFor(panel.GetInstance(child)!));
+        VariableGridHarness grid = tree.Grid;
+        grid.PickComboItem("Parent", parent);
+        tree.Click(tree.NodeFor(panel.GetInstance(looping)!));
+        tree.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+
+        PickIsolated(tree, grid, "Parent", loopingParent);
+
+        VariableGridHarness.StoredValue(panel, looping + ".Parent").ShouldBeNull();
+        tree.Dialogs.Messages.Count(message => message.Contains("circular reference")).ShouldBe(1);
+    }
+
     /// <summary>
     /// Picks <paramref name="item"/> and returns how many undo locks the commit left held. The undo
     /// manager is shared by every test, so a leaked lock is released here, or later tests would
