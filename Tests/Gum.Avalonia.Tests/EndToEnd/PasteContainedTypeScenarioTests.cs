@@ -3,11 +3,16 @@ using Avalonia.Input;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Presentation.Tests;
+using Gum.ProjectServices.Editing;
+using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 
 namespace Gum.Avalonia.Tests.EndToEnd;
 
-/// <summary>A paste gives no instance a parent whose Contained Type refuses it, as a drag doesn't (#9578).</summary>
+/// <summary>
+/// The parent a paste gives each instance: never one whose Contained Type refuses it, as in a drag (#9578), and otherwise
+/// the one the source has or the one the user picked.
+/// </summary>
 [Trait("Category", "EndToEnd")]
 public class PasteContainedTypeScenarioTests
 {
@@ -128,6 +133,89 @@ public class PasteContainedTypeScenarioTests
         tree.AssertOracles();
     }
 
+    // The inherited Parent is only in Card's own states.
+    [AvaloniaTheory]
+    [InlineData("BigCard", "InOther", "Host.Other", true)]
+    [InlineData("BigCard", "InOther", "Host.Other", false)]
+    [InlineData("HugeCard", "InOther", "Host.Other", true)]
+    [InlineData("HugeCard", "InOther", "Host.Other", false)]
+    [InlineData("BigCard", "Loose", "Host", true)]
+    [InlineData("HugeCard", "Loose", "Host", false)]
+    public void CopyingAnInheritedInstance_KeepsItsParent(string element, string name, string expectedParent, bool isDuplicate)
+    {
+        using ProjectTreeHarness tree = CreateProjectWithInheritance();
+        ComponentSave derived = Component(tree, element);
+        tree.Click(tree.NodeFor(derived.GetInstance(name)!));
+
+        CopyInPlace(tree, isDuplicate);
+
+        SavedParent(tree, name + "1", derived).ShouldBe(expectedParent);
+        tree.OutputWritten.ShouldNotContain("type restriction");
+        tree.AssertOracles();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("BigCard", true)]
+    [InlineData("HugeCard", false)]
+    public void CopyingAnInheritedContainer_KeepsItsChildrenInTheirSlots(string element, bool isDuplicate)
+    {
+        using ProjectTreeHarness tree = CreateProjectWithInheritance();
+        ComponentSave derived = Component(tree, element);
+        tree.Click(tree.NodeFor(derived.GetInstance("Host")!));
+
+        CopyInPlace(tree, isDuplicate);
+
+        SavedParent(tree, "InOther1", derived).ShouldBe("Host1.Other");
+        SavedParent(tree, "InSlot1", derived).ShouldBe("Host1.Slot");
+        SavedParent(tree, "Loose1", derived).ShouldBe("Host1");
+        tree.AssertOracles();
+    }
+
+    // An empty Parent detaches the inherited instance; a null one sets nothing.
+    [AvaloniaTheory]
+    [InlineData("", null)]
+    [InlineData(null, "Host.Other")]
+    public void DuplicatingAnInheritedInstanceWhoseParentIsCleared_PutsTheCopyBesideIt(string? cleared, string? expectedParent)
+    {
+        using ProjectTreeHarness tree = CreateProjectWithInheritance();
+        ComponentSave derived = Component(tree, "BigCard");
+        derived.GetDefaultStateOrThrow().SetValue("InOther.Parent", cleared, "string");
+        Refresh(tree);
+        tree.Click(tree.NodeFor(derived.GetInstance("InOther")!));
+
+        CopyInPlace(tree, isDuplicate: true);
+
+        SavedParent(tree, "InOther1", derived).ShouldBe(expectedParent);
+        tree.NodeFor(derived.GetInstance("InOther1")!).Parent.ShouldBe(tree.NodeFor(derived.GetInstance("InOther")!).Parent);
+        tree.AssertOracles();
+    }
+
+    // Front holds Middle, which holds Leaf. Each expected entry is a copy and its Parent.
+    [AvaloniaTheory]
+    [InlineData("Back", "Kid", "Back1:Kid,Kid1:Back1")]
+    [InlineData("Front", "Leaf", "Front1:Leaf,Middle1:Front1,Leaf1:Middle1")]
+    [InlineData("Front,Back", "Leaf", "Front1:Leaf,Middle1:Front1,Leaf1:Middle1,Back1:Leaf,Kid1:Back1")]
+    [InlineData("Hero,Front", "Front", "Hero1:Front,Front1:Front,Middle1:Front1,Leaf1:Middle1")]
+    public void PastingOntoAnInstanceThatIsCopiedToo_PutsTheCopiesInThatInstance(string copied, string target, string expected)
+    {
+        using ProjectTreeHarness tree = CreateProject();
+        SetParent(tree, "Leaf", "Middle");
+        SetParent(tree, "Middle", "Front");
+        Refresh(tree);
+        Copy(tree, copied.Split(','));
+        // A click on one of several selected instances would only select it on release; the element clears the selection.
+        tree.Click(tree.NodeFor(Card(tree)));
+        tree.Click(tree.NodeFor(Find(tree, target)));
+
+        Paste(tree);
+
+        foreach (string[] pair in expected.Split(',').Select(entry => entry.Split(':')))
+        {
+            SavedParent(tree, pair[0]).ShouldBe(pair[1], pair[0]);
+        }
+        tree.AssertOracles();
+    }
+
     [AvaloniaFact]
     public void DraggingAnInstanceThatWasJustPasted_IntoAnotherElement_PutsItWhereItIsDropped()
     {
@@ -154,11 +242,28 @@ public class PasteContainedTypeScenarioTests
 
     private static void Paste(ProjectTreeHarness tree) => tree.Press(Key.V, PhysicalKey.V, RawInputModifiers.Control);
 
+    private static void CopyInPlace(ProjectTreeHarness tree, bool isDuplicate)
+    {
+        if (isDuplicate)
+        {
+            tree.Press(Key.D, PhysicalKey.D, RawInputModifiers.Control);
+        }
+        else
+        {
+            tree.Press(Key.C, PhysicalKey.C, RawInputModifiers.Control);
+            Paste(tree);
+        }
+    }
+
     private static void SetParent(ProjectTreeHarness tree, string child, string parent) =>
         Card(tree).GetDefaultStateOrThrow().SetValue(child + ".Parent", parent, "string");
 
-    private static string? SavedParent(ProjectTreeHarness tree, string child) =>
-        tree.Grid.ReadSaved(Card(tree)).GetDefaultStateOrThrow().GetValue(child + ".Parent") as string;
+    private static string? SavedParent(ProjectTreeHarness tree, string child, ComponentSave? element = null)
+    {
+        ElementSave saved = tree.Grid.ReadSaved(element ?? Card(tree));
+        saved.Instances.ShouldContain(instance => instance.Name == child);
+        return saved.GetDefaultStateOrThrow().GetValue(child + ".Parent") as string;
+    }
 
     private static string[] SelectedNames(ProjectTreeHarness tree) =>
         tree.SelectedState.SelectedInstances.Select(instance => instance.Name).ToArray();
@@ -204,6 +309,25 @@ public class PasteContainedTypeScenarioTests
         state.SetValue("Back.ContainedType", "Sprite", "string");
         state.SetValue("Kid.Parent", "Back", "string");
         state.SetValue("OpenHost.Holds", "Sprite", "string");
+        Refresh(tree);
+        return tree;
+    }
+
+    // HugeCard inherits BigCard, which inherits Card. InOther is in Host's container Other, InSlot in its Default Slot and
+    // Loose in neither.
+    private static ProjectTreeHarness CreateProjectWithInheritance()
+    {
+        ProjectTreeHarness tree = CreateProject();
+        tree.Project.AddInstance(Component(tree, "Box"), "Other", "Container");
+        tree.Project.AddInstance(Card(tree), "InOther", "Text");
+        tree.Project.AddInstance(Card(tree), "InSlot", "Sprite");
+        tree.Project.AddInstance(Card(tree), "Loose", "Container");
+        SetParent(tree, "InOther", "Host.Other");
+        SetParent(tree, "InSlot", "Host.Slot");
+        SetParent(tree, "Loose", "Host");
+        IInheritanceSync inheritance = TestAppBuilder.Services.GetRequiredService<IInheritanceSync>();
+        inheritance.ReplaceInheritedInstances(tree.Project.AddComponent("BigCard", "Card"));
+        inheritance.ReplaceInheritedInstances(tree.Project.AddComponent("HugeCard", "BigCard"));
         Refresh(tree);
         return tree;
     }

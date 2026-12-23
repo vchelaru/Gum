@@ -982,56 +982,17 @@ public class CopyPasteLogic : ICopyPasteLogic
                     }
 
                     PasteParent desiredPasteParent = newInstanceToParentDictionary[newInstance];
-                    object desiredParent = desiredPasteParent.Parent;
 
                     string? newParentName = null;
 
-                    if(desiredParent is InstanceSave desiredParentInstance)
+                    if (desiredPasteParent.Parent is InstanceSave desiredParent)
                     {
-                        newParentName = GetParentName(sourceInstance, desiredParentInstance, desiredPasteParent.IsOriginal, copiedParentMap);
-                    }
-
-                    var desiredParentName = newParentName;
-
-                    // do parent attachment here:
-                    var desiredParentNameWithoutSubItem = desiredParentName;
-                    if (desiredParentNameWithoutSubItem?.Contains(".") == true)
-                    {
-                        desiredParentNameWithoutSubItem = desiredParentNameWithoutSubItem.Substring(0, desiredParentNameWithoutSubItem.IndexOf("."));
-                    }
-
-                    bool isParentOfPastedInstanceAlsoAPastedInstance = desiredParentNameWithoutSubItem != null && oldNewNameDictionary.ContainsKey(desiredParentNameWithoutSubItem);
-
-                    if(isParentOfPastedInstanceAlsoAPastedInstance && desiredParent is InstanceSave desiredParentInstance2)
-                    {
-                        isParentOfPastedInstanceAlsoAPastedInstance = instancesToCopy.Any(item => AreMatch(item, desiredParentInstance2));
-                    }
-
-                    bool AreMatch(InstanceSave instance1, InstanceSave instance2)
-                    {
-                        if(instance1 == instance2)
+                        newParentName = GetParentName(sourceInstance, desiredParent, desiredPasteParent.IsOriginal, copiedParentMap);
+                        // Only a child that stays with its copied parent goes in the copy; a parent the user picked is
+                        // the picked instance itself, even when it is copied too.
+                        if (desiredPasteParent.IsCopied)
                         {
-                            return true;
-                        }
-                        return
-                            instance1.ParentContainer?.Name == instance2.ParentContainer?.Name &&
-                            instance1.Name == instance2.Name;
-                    }
-
-                    // desiredParentNameWithoutSubItem is only non-null when desiredParentName is.
-                    if (isParentOfPastedInstanceAlsoAPastedInstance && desiredParentName != null && desiredParentNameWithoutSubItem != null)
-                    {
-                        // this is a parent and it may be attached to a copy, so update the value
-                        var remappedName = oldNewNameDictionary[desiredParentNameWithoutSubItem];
-                        if (desiredParentName.Contains("."))
-                        {
-                            remappedName += desiredParentName.Substring(desiredParentName.IndexOf("."));
-                        }
-                        // Don't remap if it would create a self-reference (e.g. pasting into
-                        // a previously-pasted instance that shares the same source name)
-                        if (remappedName != newInstance.Name)
-                        {
-                            newParentName = remappedName;
+                            newParentName = oldNewNameDictionary[desiredParent.Name] + newParentName.Substring(desiredParent.Name.Length);
                         }
                     }
 
@@ -1097,7 +1058,7 @@ public class CopyPasteLogic : ICopyPasteLogic
     private string GetParentName(InstanceSave sourceInstance, InstanceSave parent, bool isOriginalParent,
         Dictionary<string, string> copiedParentMap)
     {
-        return copiedParentMap.TryGetValue(sourceInstance.Name, out string? originalPath) &&
+        return GetOriginalParentPath(sourceInstance, copiedParentMap) is { } originalPath &&
             (originalPath.StartsWith(parent.Name + ".") || (isOriginalParent && originalPath == parent.Name))
                 ? originalPath
                 : _defaultSlotRule.GetParentName(parent);
@@ -1244,6 +1205,13 @@ public class CopyPasteLogic : ICopyPasteLogic
         return -1;
     }
 
+    // The copied parent map comes first (source of truth for copied/cut instances). An instance that is not in it, because
+    // it was not copied or its Parent is inherited, has the value its element shows.
+    private static string? GetOriginalParentPath(InstanceSave instance, Dictionary<string, string> copiedParentMap) =>
+        copiedParentMap.TryGetValue(instance.Name, out string? path)
+            ? path
+            : instance.ParentContainer?.GetDefaultStateOrThrow().GetValueRecursive($"{instance.Name}.Parent") as string;
+
     // Null for a behavior's instance, which has no element.
     object? GetParentElementOrInstanceFor(InstanceSave instance,
         Dictionary<string, string> copiedParentMap,
@@ -1256,13 +1224,7 @@ public class CopyPasteLogic : ICopyPasteLogic
             return null;
         }
 
-        // Check the copied parent map first (source of truth for copied/cut instances).
-        // For instances not in the copied data (e.g. selected instances, target element
-        // instances used for index calculation), fall back to the element state.
-        if(!copiedParentMap.TryGetValue(instance.Name, out var parentName))
-        {
-            parentName = element.GetDefaultStateOrThrow().GetValueRecursive($"{instance.Name}.Parent") as string;
-        }
+        string? parentName = GetOriginalParentPath(instance, copiedParentMap);
 
         if(string.IsNullOrEmpty(parentName))
         {
