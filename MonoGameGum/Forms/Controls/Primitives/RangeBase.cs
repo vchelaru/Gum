@@ -180,6 +180,12 @@ public abstract class RangeBase :
 
     protected virtual void OnValueChanged(double oldValue, double newValue) { }
 
+    // For a change made by the user, who cannot ask for a value outside the range.
+    private protected void SetValueInRange(double newValue)
+    {
+        Value = System.Math.Max(Minimum, System.Math.Min(Maximum, newValue));
+    }
+
     // Skipped while Minimum is above Maximum, which happens between the two assignments that move a range.
     // Either bound can be the one that makes the range valid again, so each checks Value against both.
     private void ClampValueToRange(bool wasRangeValid)

@@ -1,5 +1,6 @@
 using Gum.Forms.Controls;
 using Gum.Forms.Data;
+using Gum.Mvvm;
 using Shouldly;
 using Xunit;
 
@@ -72,5 +73,34 @@ public class LostFocusBindingValueComparisonTests : BaseTestClass
         textBox.IsFocused = false;
 
         vm.TimesSet.ShouldBe(setsAfterCommit, "because the view model raises no PropertyChanged, so the binding must remember what it wrote");
+    }
+
+    private class NoteViewModel : ViewModel
+    {
+        public string? Text { get => Get<string?>(); set => Set(value); }
+    }
+
+    // Not derived from NoteViewModel, so a getter built for one cannot read the other.
+    private class LetterViewModel : ViewModel
+    {
+        public string? Text { get => Get<string?>(); set => Set(value); }
+    }
+
+    [Fact]
+    public void LostFocusTrigger_UncommittedEdit_ContextChangesToAnotherType_CommitsToTheOldOneAndShowsTheNew()
+    {
+        NoteViewModel note = new() { Text = "note" };
+        LetterViewModel letter = new() { Text = "letter" };
+        TextBox textBox = new() { BindingContext = note };
+        textBox.SetBinding(nameof(TextBox.Text),
+            new Binding(nameof(NoteViewModel.Text)) { UpdateSourceTrigger = UpdateSourceTrigger.LostFocus });
+        textBox.IsFocused = true;
+        textBox.Text = "typed";
+
+        textBox.BindingContext = letter;
+
+        note.Text.ShouldBe("typed");
+        letter.Text.ShouldBe("letter");
+        textBox.Text.ShouldBe("letter");
     }
 }
