@@ -134,6 +134,10 @@ public class ScrollViewer :
     float _horizontalViewportMeasuredFrom = float.NaN;
     bool _isRefreshingStaleBars;
 
+    // True while the bar's visibility is being set, which lays out and can raise the events that update it again.
+    bool _isSettingVerticalBarVisibility;
+    bool _isSettingHorizontalBarVisibility;
+
     protected ScrollBar? verticalScrollBar;
     protected ScrollBar? horizontalScrollBar;
 
@@ -1660,23 +1664,7 @@ public class ScrollViewer :
         // scroll bar height...
         var innerPanelHeight = panel.AbsoluteHeight;
 
-        switch (verticalScrollBarVisibility)
-        {
-            case ScrollBarVisibility.Hidden:
-                scrollBar.IsVisible = false;
-                break;
-            case ScrollBarVisibility.Visible:
-                scrollBar.IsVisible = true;
-                break;
-            case ScrollBarVisibility.Auto:
-                {
-                    var clipContainerHeight = clip.AbsoluteHeight;
-                    scrollBar.IsVisible = innerPanelHeight > clipContainerHeight;
-                }
-                break;
-        }
-        SetScrollBarState();
-
+        SetScrollBarVisibility(scrollBar, verticalScrollBarVisibility, panel, clip, isVertical: true, ref _isSettingVerticalBarVisibility);
 
         // now that we've set the visibility state, let's see if the height has changed
         var didHeightChange = panel.AbsoluteHeight != innerPanelHeight;
@@ -1721,7 +1709,7 @@ public class ScrollViewer :
         try
         {
             // Each pass can show or hide a bar and so resize the clip again; three passes settle every
-            // combination of two bars, and an Auto pair that would flip forever stops there.
+            // combination of two bars.
             for (int i = 0; i < 3; i++)
             {
                 if (verticalScrollBar != null && clip.AbsoluteHeight != _verticalViewportMeasuredFrom)
@@ -1743,6 +1731,40 @@ public class ScrollViewer :
             _isRefreshingStaleBars = false;
         }
     }
+
+    // Content whose height follows its width (or the reverse) can fit beside the bar and overflow without it. An
+    // Auto bar stays visible then, or it would show and hide without end.
+    private void SetScrollBarVisibility(ScrollBar scrollBar, ScrollBarVisibility visibility, GraphicalUiElement panel,
+        GraphicalUiElement clip, bool isVertical, ref bool isSetting)
+    {
+        bool isNested = isSetting;
+        isSetting = true;
+        try
+        {
+            // A nested update runs in the middle of showing or hiding this bar, so it can only show it.
+            scrollBar.IsVisible = visibility switch
+            {
+                ScrollBarVisibility.Hidden => false,
+                ScrollBarVisibility.Visible => true,
+                _ => IsOverflowing(panel, clip, isVertical) || (isNested && scrollBar.IsVisible),
+            };
+            SetScrollBarState();
+
+            if (visibility == ScrollBarVisibility.Auto && !scrollBar.IsVisible && IsOverflowing(panel, clip, isVertical))
+            {
+                scrollBar.IsVisible = true;
+                SetScrollBarState();
+            }
+        }
+        finally
+        {
+            isSetting = isNested;
+        }
+    }
+
+    private static bool IsOverflowing(GraphicalUiElement panel, GraphicalUiElement clip, bool isVertical) => isVertical
+        ? panel.AbsoluteHeight > clip.AbsoluteHeight
+        : panel.AbsoluteWidth > clip.AbsoluteWidth;
 
     private void SetScrollBarState()
     {
@@ -1772,24 +1794,7 @@ public class ScrollViewer :
         // scroll bar width...
         var innerPanelWidth = panel.AbsoluteWidth;
 
-        switch (horizontalScrollBarVisibility)
-        {
-            case ScrollBarVisibility.Hidden:
-                scrollBar.IsVisible = false;
-                break;
-            case ScrollBarVisibility.Visible:
-                scrollBar.IsVisible = true;
-                break;
-            case ScrollBarVisibility.Auto:
-                {
-                    var clipContainerWidth = clip.AbsoluteWidth;
-                    scrollBar.IsVisible = innerPanelWidth > clipContainerWidth;
-                }
-                break;
-        }
-
-        SetScrollBarState();
-
+        SetScrollBarVisibility(scrollBar, horizontalScrollBarVisibility, panel, clip, isVertical: false, ref _isSettingHorizontalBarVisibility);
 
         // now that we've set the visibility state, let's see if the width has changed
         var didWidthChange = panel.AbsoluteWidth != innerPanelWidth;
