@@ -70,10 +70,7 @@ public class ManagePluginsScreenshotTests
         window.Save("manage-plugins-refused-plugin-folder-scan");
     });
 
-    private static PluginsDialogViewModel CreateViewModel() => new PluginsDialogViewModel(
-        Mock.Of<IDialogService>(),
-        TestAppBuilder.Services.GetRequiredService<IPluginManager>(),
-        Mock.Of<IClipboardService>());
+    private static PluginsDialogViewModel CreateViewModel() => SettingsWithMadeUpPluginFolder.CreatePluginsPage();
 
     private static string RowText(CheckBox row) =>
         string.Concat(row.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text));

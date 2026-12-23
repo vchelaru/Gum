@@ -14,14 +14,9 @@ using Gum.Avalonia.Tests.Harness;
 using Gum.SettingsWindow;
 using Gum.DataTypes;
 using WpfDataUi.DataTypes;
-using Gum.Dialogs;
 using Gum.Managers;
-using Gum.Plugins;
-using Gum.Services;
-using Gum.Services.Dialogs;
 using Gum.ToolStates;
 using Moq;
-using ToolsUtilities;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Gum.Avalonia.Tests.Screenshots;
@@ -52,42 +47,16 @@ public class SettingsWindowScreenshotTests
     public void EveryPage_Dark() => PrScreenshot.Run(() =>
     {
         using ProjectTreeHarness tree = new ProjectTreeHarness();
-        SettingsDialogViewModel viewModel = SettingsWithMadeUpPluginFolder();
+        using MadeUpUserDataFolder userData = new MadeUpUserDataFolder();
+        SettingsDialogViewModel viewModel = SettingsWithMadeUpPluginFolder.Create();
         using ScreenshotWindow window = PrScreenshot.ShowDialog(viewModel, ThemeVariant.Dark);
 
-        // A made-up folder, because the General page shows the settings folder and an image may name no real user.
-        string? originalFolder = FileManager.UserApplicationDataFolderOverride;
-        FileManager.UserApplicationDataFolderOverride = @"C:\Users\someone\AppData\Roaming\Gum";
-        try
+        foreach ((string pageId, string name) in Pages)
         {
-            foreach ((string pageId, string name) in Pages)
-            {
-                viewModel.SelectPage(pageId);
-                PrScreenshot.SaveWindowAtZoomLevels(window.Window, $"settings-{name}");
-            }
-        }
-        finally
-        {
-            FileManager.UserApplicationDataFolderOverride = originalFolder;
+            viewModel.SelectPage(pageId);
+            PrScreenshot.SaveWindowAtZoomLevels(window.Window, $"settings-{name}");
         }
     });
-
-    // The real plugins, found in a made-up folder, because the Plugins page shows where they were looked for.
-    private static SettingsDialogViewModel SettingsWithMadeUpPluginFolder()
-    {
-        IServiceProvider services = TestAppBuilder.Services;
-        IPluginManager realPlugins = services.GetRequiredService<IPluginManager>();
-        Mock<IPluginManager> plugins = new Mock<IPluginManager>();
-        plugins.Setup(x => x.GetAllPluginSummaries()).Returns(realPlugins.GetAllPluginSummaries());
-        plugins.Setup(x => x.GetPluginScanReport())
-            .Returns(realPlugins.GetPluginScanReport()! with { FolderPath = @"C:\Gum\Plugins", ExecutablePath = @"C:\Gum\Gum.exe" });
-        return new SettingsDialogViewModel(
-            services.GetRequiredService<ISettingsPageRegistry>(),
-            services.GetRequiredService<IProjectState>(),
-            services.GetRequiredService<GeneralSettingsViewModel>(),
-            services.GetRequiredService<ThemingDialogViewModel>(),
-            new PluginsDialogViewModel(Mock.Of<IDialogService>(), plugins.Object, Mock.Of<IClipboardService>()));
-    }
 
     [Fact]
     public void FirstPage_Light() => PrScreenshot.Run(() =>
@@ -290,7 +259,9 @@ public class SettingsWindowScreenshotTests
     [Fact]
     public void WithoutAProject_ListsOnlyTheApplicationPages() => PrScreenshot.Run(() =>
     {
-        SettingsDialogViewModel viewModel = TestAppBuilder.Services.GetRequiredService<SettingsDialogViewModel>();
+        using MadeUpUserDataFolder userData = new MadeUpUserDataFolder();
+        // Not the head's project state, which still holds the project an earlier test loaded.
+        SettingsDialogViewModel viewModel = SettingsWithMadeUpPluginFolder.Create(new Mock<IProjectState>().Object);
         using ScreenshotWindow window = PrScreenshot.ShowDialog(viewModel, ThemeVariant.Dark);
 
         window.Save("settings-no-project");
