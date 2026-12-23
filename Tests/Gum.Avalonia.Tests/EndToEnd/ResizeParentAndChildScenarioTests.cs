@@ -103,16 +103,26 @@ public class ResizeParentAndChildScenarioTests
     }
 
     [Theory]
-    [InlineData(34, 34)]
-    [InlineData(246, 196)]
-    public void APercentSize_StaysAsItWas(float handleX, float handleY)
+    [InlineData(34, 34, false)]
+    [InlineData(246, 196, false)]
+    [InlineData(34, 34, true)]
+    [InlineData(246, 196, true)]
+    public void APercentSize_StaysAsItWas(float handleX, float handleY, bool snapToGrid)
     {
         OnCanvas((canvas, card) =>
         {
             Parent(canvas, card, "percent size");
-            Select(canvas, card, "Panel", "Kid");
-
-            canvas.Drag(canvas.WindowPointOf(handleX, handleY), canvas.WindowPointOf(handleX + 23, handleY + 11), steps: 4);
+            bool snap = canvas.Editor.SnapToGrid;
+            try
+            {
+                canvas.Editor.SnapToGrid = snapToGrid;
+                Select(canvas, card, "Panel", "Kid");
+                canvas.Drag(canvas.WindowPointOf(handleX, handleY), canvas.WindowPointOf(handleX + 63, handleY + 51), steps: 4);
+            }
+            finally
+            {
+                canvas.Editor.SnapToGrid = snap;
+            }
 
             Saved(canvas, card, "Panel.Width").ShouldNotBe(200);
             Saved(canvas, card, "Kid.Width").ShouldBe(30);
@@ -190,14 +200,15 @@ public class ResizeParentAndChildScenarioTests
                     "middle not selected" => new[] { "Panel", "Deep" },
                     _ => Names
                 });
-                float[] panel = start[0];
-                // Turned counterclockwise, Panel goes up and right from its top left corner.
-                (float left, float top, float width, float height) = kind == "rotated"
-                    ? (panel[0], panel[1] - panel[2], panel[3], panel[2])
-                    : (panel[0], panel[1], panel[2], panel[3]);
-                // The handles sit just outside.
-                Point from = canvas.WindowPointOf(left + width / 2 + handleX * (width / 2 + 6), top + height / 2 + handleY * (height / 2 + 6));
-                Vector by = kind == "past the other edge" ? new Vector(-handleX * 260, -handleY * 200) : new Vector(20, 15);
+                // The handles sit just outside of the objects' boxes, turned about the top left corner when they are rotated.
+                float left = start.Min(box => box[0]);
+                float top = start.Min(box => box[1]);
+                float width = start.Max(box => box[0] + box[2]) - left;
+                float height = start.Max(box => box[1] + box[3]) - top;
+                float x = width / 2 + handleX * (width / 2 + 6);
+                float y = height / 2 + handleY * (height / 2 + 6);
+                Point from = kind == "rotated" ? canvas.WindowPointOf(left + y, top - x) : canvas.WindowPointOf(left + x, top + y);
+                Vector by = kind == "past the other edge" ? new Vector(-handleX * 330, -handleY * 260) : new Vector(20, 15);
 
                 if (modifiers != RawInputModifiers.None)
                 {
@@ -210,7 +221,7 @@ public class ResizeParentAndChildScenarioTests
                 }
 
                 float[][] after = Boxes(canvas, card);
-                after.SelectMany(box => box).ShouldNotBe(start.SelectMany(box => box), $"{kind}, handle {(handleX, handleY)} resized nothing");
+                after.SelectMany(box => box.Skip(2)).ShouldNotBe(start.SelectMany(box => box.Skip(2)), $"{kind}, handle {(handleX, handleY)} resized nothing");
                 toReturn.Add(after);
                 canvas.Undo();
                 Boxes(canvas, card).SelectMany(box => box).ShouldBe(start.SelectMany(box => box), $"{kind}, handle {(handleX, handleY)} undone");
@@ -231,7 +242,7 @@ public class ResizeParentAndChildScenarioTests
         switch (kind)
         {
             case "rotated":
-                state.SetValue("Panel.Y", 240f, "float");
+                state.SetValue("Panel.Y", 300f, "float");
                 state.SetValue("Panel.Rotation", 90f, "float");
                 break;
             case "percent size":

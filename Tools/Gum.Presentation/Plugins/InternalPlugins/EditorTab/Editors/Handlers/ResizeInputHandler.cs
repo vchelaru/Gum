@@ -626,6 +626,8 @@ public class ResizeInputHandler : InputHandlerBase
 
         bool hasChange = ModifyCarried("Width", widthChange);
         hasChange |= ModifyCarried("Height", heightChange);
+        // In a rotated parent, a change of one axis alone leaves the object in the wrong place until a full layout.
+        visual.UpdateLayout();
 
         // X and Y are in the parent's space.
         Vector2 toAnchor = atPush.GetPoint(anchorRatioX, anchorRatioY) - CanvasBox.Of(visual).GetPoint(anchorRatioNowX, anchorRatioNowY);
@@ -639,6 +641,7 @@ public class ResizeInputHandler : InputHandlerBase
         bool isYFree = layout == ChildrenLayout.Regular || (layout == ChildrenLayout.LeftToRightStack && !isWrapped);
         hasChange |= isXFree && ModifyCarried("X", toAnchor.X);
         hasChange |= isYFree && ModifyCarried("Y", toAnchor.Y);
+        visual.UpdateLayout();
         return hasChange;
 
         bool ModifyCarried(string name, float change)
