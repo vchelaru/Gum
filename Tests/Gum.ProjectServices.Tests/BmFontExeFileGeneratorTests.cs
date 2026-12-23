@@ -60,6 +60,25 @@ public class BmFontExeFileGeneratorTests : IDisposable
         File.ReadAllText(outputPath).ShouldContain("face=Arial");
     }
 
+    [Theory]
+    [InlineData("32-126,160-255,8226,8722,8734,9679", new[] { "chars=32-126,160-255,8226,8722,8734,9679" })]
+    [InlineData("32-126,160-255,300,302,304,306,308,310,312,314,316,318",
+        new[] { "chars=32-126,160-255,300,302,304,306,308,310,312,314", "chars=316,318" })]
+    public void Save_WritesSingleCodePointsAndSpacing_IntoTheBmfc(string ranges, string[] expectedCharsLines)
+    {
+        BmFontExeFileGenerator generator = new BmFontExeFileGenerator(callbacks: null, toolsDirectory: _toolsDirectory);
+        generator.EnsureToolsExtracted();
+        string outputPath = Path.Combine(_toolsDirectory, "out.bmfc");
+        BmfcSave bmfcSave = new BmfcSave { FontName = "Arial", FontSize = 12, Ranges = ranges, SpacingHorizontal = 2, SpacingVertical = 3 };
+
+        bmfcSave.Save(outputPath, Path.Combine(_toolsDirectory, "Content", "BmfcTemplate.bmfc"));
+
+        string[] lines = File.ReadAllLines(outputPath);
+        lines.Where(line => line.StartsWith("chars=")).ShouldBe(expectedCharsLines);
+        lines.ShouldContain("spacingHoriz=2");
+        lines.ShouldContain("spacingVert=3");
+    }
+
     // The .bmfc sits in the project's FontCache, so the machine's absolute path never goes into it (#6722).
     [Fact]
     public void WriteBmfc_ShouldWriteFontFileRelativeToTheBmfc()

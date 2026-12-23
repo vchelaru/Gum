@@ -454,7 +454,9 @@ public partial class LayoutRandomTreeSweepTests : BaseTestClass
         ToggleVisible,
         Spacing,
         AddChild,
-        RemoveChild
+        RemoveChild,
+        MoveChild,
+        Reparent
     }
 
     /// <summary>Applies one seeded edit to both the spec and its live runtime. Returns a label for failures.</summary>
@@ -514,10 +516,52 @@ public partial class LayoutRandomTreeSweepTests : BaseTestClass
                 parent.Runtime.RemoveChild(target.Runtime);
                 return "remove child";
             }
+            case Edit.MoveChild:
+            {
+                List<Node> containers = all.Where(n => n.Children.Count > 1).ToList();
+                if (containers.Count == 0)
+                {
+                    return "none";
+                }
+                Node target = containers[rng.Int(0, containers.Count)];
+                int oldIndex = rng.Int(0, target.Children.Count);
+                int newIndex = rng.Int(0, target.Children.Count);
+                Node moved = target.Children[oldIndex];
+                target.Children.RemoveAt(oldIndex);
+                target.Children.Insert(newIndex, moved);
+                target.Runtime.Children.Move(oldIndex, newIndex);
+                return "move child";
+            }
+            case Edit.Reparent:
+            {
+                // Only nodes not sized from their parent, so the tree stays well-formed wherever they land.
+                List<Node> movable = nonRoot.Where(n => IsIndependentOfParent(n.WidthUnits) && IsIndependentOfParent(n.HeightUnits)).ToList();
+                if (movable.Count == 0)
+                {
+                    return "none";
+                }
+                Node target = movable[rng.Int(0, movable.Count)];
+                HashSet<Node> subtree = Walk(target).ToHashSet();
+                List<Node> containers = all.Where(n => !n.IsText && !subtree.Contains(n)).ToList();
+                Node newParent = containers[rng.Int(0, containers.Count)];
+                all.First(n => n.Children.Contains(target)).Children.Remove(target);
+                newParent.Children.Add(target);
+                target.Runtime.Parent = null;
+                target.Runtime.Parent = newParent.Runtime;
+                return "reparent";
+            }
             default:
                 return "none";
         }
     }
+
+    private static bool IsIndependentOfParent(DimensionUnitType units) =>
+        units == DimensionUnitType.Absolute || units == DimensionUnitType.RelativeToChildren;
+
+    private static readonly Edit[] StructuralEditSequence =
+    {
+        Edit.ToggleVisible, Edit.AddChild, Edit.MoveChild, Edit.Reparent, Edit.RemoveChild, Edit.ToggleVisible
+    };
 
     private static readonly Edit[] EditSequence =
     {
@@ -776,6 +820,44 @@ public partial class LayoutRandomTreeSweepTests : BaseTestClass
         differences.Count.ShouldBe(0,
             $"{differences.Count} sweep results changed, first: {string.Join("; ", differences.Take(5))}. " +
             "If the change is intended, rerun with GUM_UPDATE_LAYOUT_SWEEP=1 and review the diff.");
+    }
+
+    [Fact]
+    public void Sweep_EditsBatchedByGumServiceSuspendLayout_ShouldMatchTheSameEditsMadeLive()
+    {
+        // Nothing is laid out explicitly after the resume, so an edit that records the wrong element shows.
+        List<string> failures = new();
+        for (int seed = 0; seed < Seeds; seed++)
+        {
+            string EditedSnapshot(bool batched)
+            {
+                Node root = GenerateTree(seed, wellFormed: true);
+                BuildLive(root);
+                Rng editRng = new Rng(seed + 100000);
+                if (batched)
+                {
+                    Gum.GumService.Default.SuspendLayout();
+                }
+                foreach (Edit edit in StructuralEditSequence)
+                {
+                    ApplyEdit(root, editRng, edit);
+                }
+                if (batched)
+                {
+                    Gum.GumService.Default.ResumeLayout();
+                }
+                return Snapshot(root, includeHidden: false);
+            }
+
+            string live = EditedSnapshot(batched: false);
+            string batchedSnapshot = EditedSnapshot(batched: true);
+            if (live != batchedSnapshot)
+            {
+                failures.Add($"seed {seed}: {FirstDifference(live, batchedSnapshot)}");
+            }
+        }
+
+        failures.Count.ShouldBe(0, string.Join("\n", failures.Take(10)));
     }
 
     [Theory]

@@ -970,6 +970,42 @@ public class ScrollViewerTests : BaseTestClass
         sut.HorizontalScrollBar!.Maximum.ShouldBeGreaterThan(maximumBefore);
     }
 
+    [Fact]
+    public void WrappingInnerPanel_ShouldWrapAtTheViewportWidthAndScrollOverTheWrappedRows()
+    {
+        const int cellCount = 12;
+        ScrollViewer sut = new() { Width = 220, Height = 100 };
+        sut.InnerPanel.ChildrenLayout = global::Gum.Managers.ChildrenLayout.LeftToRightStack;
+        sut.InnerPanel.WrapsChildren = true;
+        sut.InnerPanel.StackSpacing = 4;
+        for (int i = 0; i < cellCount; i++)
+        {
+            sut.AddChild(new ContainerRuntime { Width = 40, Height = 30 });
+        }
+
+        void AssertWraps(int expectedCellsPerRow)
+        {
+            int cellsPerRow = (int)((sut.ClipContainer.AbsoluteWidth + 4) / 44);
+            cellsPerRow.ShouldBe(expectedCellsPerRow);
+            int rows = (cellCount + cellsPerRow - 1) / cellsPerRow;
+            for (int i = 0; i < cellCount; i++)
+            {
+                GraphicalUiElement cell = sut.InnerPanel.Children[i];
+                (cell.AbsoluteLeft - sut.InnerPanel.AbsoluteLeft).ShouldBe(i % cellsPerRow * 44, $"cell {i} left");
+                (cell.AbsoluteTop - sut.InnerPanel.AbsoluteTop).ShouldBe(i / cellsPerRow * 34, $"cell {i} top");
+            }
+            float wrappedHeight = rows * 30 + (rows - 1) * 4;
+            sut.InnerPanel.AbsoluteHeight.ShouldBe(wrappedHeight);
+            sut.VerticalScrollBarMaximum.ShouldBe(wrappedHeight - sut.ClipContainer.AbsoluteHeight, 0.001);
+        }
+
+        AssertWraps(expectedCellsPerRow: 4);
+
+        sut.Width = 140;
+
+        AssertWraps(expectedCellsPerRow: 2);
+    }
+
     #endregion
 
     #region Visual

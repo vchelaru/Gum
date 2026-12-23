@@ -8,6 +8,7 @@ using RenderingLibrary;
 using RenderingLibrary.Graphics;
 using Shouldly;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using Xunit;
 
 namespace MonoGameGum.Tests.Runtimes;
@@ -591,6 +592,30 @@ public class LayoutHierarchyTriggerTests : BaseTestClass
 
         second.AbsoluteTop.ShouldBe(0);
         first.AbsoluteTop.ShouldBe(20);
+    }
+
+    // The event still goes out, because a listener may count on one per Move call.
+    [Fact]
+    public void ChildrenMove_ToTheSameIndex_ShouldRaiseTheEventAndNotLayOut()
+    {
+        ContainerRuntime stack = CreateContainer(100, 0);
+        stack.ChildrenLayout = ChildrenLayout.TopToBottomStack;
+        stack.HeightUnits = DimensionUnitType.RelativeToChildren;
+        stack.AddChild(CreateContainer(50, 10));
+        ContainerRuntime second = CreateContainer(50, 20);
+        stack.AddChild(second);
+        List<NotifyCollectionChangedEventArgs> events = new();
+        stack.Children.CollectionChanged += (_, args) => events.Add(args);
+        int countBefore = GraphicalUiElement.UpdateLayoutCallCount;
+
+        stack.Children.Move(1, 1);
+
+        GraphicalUiElement.UpdateLayoutCallCount.ShouldBe(countBefore);
+        second.AbsoluteTop.ShouldBe(10);
+        NotifyCollectionChangedEventArgs moved = events.ShouldHaveSingleItem();
+        moved.Action.ShouldBe(NotifyCollectionChangedAction.Move);
+        moved.OldStartingIndex.ShouldBe(1);
+        moved.NewStartingIndex.ShouldBe(1);
     }
 
     [Fact]
@@ -1622,6 +1647,48 @@ public class LayoutHierarchyTriggerTests : BaseTestClass
 
         element.AbsoluteWidth.ShouldBe(200);
         element.AbsoluteHeight.ShouldBe(150);
+    }
+
+    public enum SameValueSet
+    {
+        Parent,
+        Visible,
+        VisibleOnHiddenChild
+    }
+
+    [Theory]
+    [InlineData(SameValueSet.Parent)]
+    [InlineData(SameValueSet.Visible)]
+    [InlineData(SameValueSet.VisibleOnHiddenChild)]
+    public void SettingParentOrVisibleToTheCurrentValue_ShouldNotLayOut(SameValueSet set)
+    {
+        ContainerRuntime stack = CreateContainer(100, 0);
+        stack.ChildrenLayout = ChildrenLayout.TopToBottomStack;
+        stack.HeightUnits = DimensionUnitType.RelativeToChildren;
+        stack.StackSpacing = 2;
+        ContainerRuntime hiddenChild = CreateContainer(50, 10);
+        hiddenChild.Visible = false;
+        ContainerRuntime child = CreateContainer(50, 10);
+        stack.AddChild(hiddenChild);
+        stack.AddChild(child);
+        stack.AddChild(CreateContainer(50, 10));
+        int events = 0;
+        foreach (GraphicalUiElement element in stack.Children)
+        {
+            element.ParentChanged += (_, _) => events++;
+            element.VisibleChanged += (_, _) => events++;
+        }
+        int countBefore = GraphicalUiElement.UpdateLayoutCallCount;
+
+        switch (set)
+        {
+            case SameValueSet.Parent: child.Parent = stack; break;
+            case SameValueSet.Visible: child.Visible = true; break;
+            case SameValueSet.VisibleOnHiddenChild: hiddenChild.Visible = false; break;
+        }
+
+        GraphicalUiElement.UpdateLayoutCallCount.ShouldBe(countBefore);
+        events.ShouldBe(0);
     }
 
     #endregion

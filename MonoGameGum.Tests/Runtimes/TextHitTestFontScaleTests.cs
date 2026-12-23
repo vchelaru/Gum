@@ -156,6 +156,24 @@ public class TextHitTestFontScaleTests : BaseTestClass
         }
     }
 
+    [Fact]
+    public void GetCharacterIndexAtPosition_OutsideTheText_ClampsToTheNearestLine()
+    {
+        string[] lines = { "ABCDEFGHIJ", "ABCDE", "ABCDEFG" };
+        TextRuntime sut = CreateText(string.Join("\n", lines), fontScale: 0.5f, compensation: 1f, HorizontalAlignment.Left);
+        Text contained = (Text)sut.RenderableComponent!;
+        float left = contained.GetAbsoluteLeft();
+        float top = contained.GetAbsoluteTop();
+        // Just past the start of the fourth character.
+        float x = left + contained.MeasureString("ABC") * 0.5f + 0.5f;
+        int startOfLine1 = lines[0].Length + 1;
+        int startOfLine2 = startOfLine1 + lines[1].Length + 1;
+
+        contained.GetCharacterIndexAtPosition(x, top - 5).ShouldBe(3);
+        contained.GetCharacterIndexAtPosition(x, top + contained.WrappedTextHeight + 5).ShouldBe(startOfLine2 + 3);
+        contained.GetCharacterIndexAtPosition(left - 5, top + contained.WrappedTextHeight / 2).ShouldBe(startOfLine1);
+    }
+
     // A text box and a plain text with the same font scale answer the same for every point.
     [Theory]
     [InlineData(0.5f)]

@@ -60,6 +60,27 @@ public class TextRuntimeStyledLineHeightTests : BaseTestClass
         return total;
     }
 
+    // The block is rounded to whole base pixels and only then halved: 15 x 0.92 is 13.8, so 14, so 7.
+    [Theory]
+    [InlineData("Ag", 0.93333334f, 7f)]
+    [InlineData("a\nb\nc", 0.93333334f, 21f)]
+    [InlineData("Ag", 0.92f, 7f)]
+    public void PlainText_RelativeToChildrenHeight_IsRoundedMultipliedLineHeight_WhenMultiplierBelowOne(
+        string value, float multiplier, float expectedHeight)
+    {
+        TextRuntime runtime = new();
+        runtime.HeightUnits = Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+        runtime.FontScale = 0.5f;
+        runtime.LineHeightMultiplier = multiplier;
+        Text text = (Text)runtime.RenderableComponent!;
+        text.BitmapFont = StubFont.Create(15, ('A', 7), ('g', 7), ('a', 7), ('b', 7), ('c', 7));
+
+        runtime.Text = value;
+
+        runtime.AbsoluteHeight.ShouldBe(expectedHeight);
+        text.GetDrawnLineTop(1).ShouldBe(15 * multiplier * 0.5f, tolerance: 0.001f);
+    }
+
     public static IEnumerable<object[]> BaseRunMultiplier()
     {
         foreach (float baseScale in new[] { 0.5f, 1f, 2f })
