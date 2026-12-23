@@ -176,6 +176,44 @@ public class CreateComponentReplaceScenarioTests
         tree.SnapshotFiles().ShouldMatch(byTheTool, "gumcli edit extractToComponent against the tool");
     }
 
+    // Clashing is a child of Box, or in its Holder. The gumcli result is in EditInheritanceSyncTests (Gum.Cli.Tests).
+    [AvaloniaTheory]
+    [InlineData("Slot", "Box", true)]
+    [InlineData("Slot", "Box", false)]
+    [InlineData("Slot", "Holder", true)]
+    [InlineData("slot", "Box", true)]
+    public void AMovedInstanceNamedLikeAnInheritedOne_IsRefused_AndChangesNothing(string clashing, string parent, bool replace)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave frame = tree.Project.AddComponent("Frame");
+        AddIn(tree, frame, "Slot", "Container", null);
+        ComponentSave card = tree.Project.AddComponent("Card");
+        AddIn(tree, card, "Box", "Frame", null);
+        AddIn(tree, card, "Holder", "Container", "Box");
+        AddIn(tree, card, clashing, "Sprite", parent);
+        tree.SaveAll();
+        tree.TreeManager.RefreshUi();
+        ProjectFileSnapshot before = tree.SnapshotFiles();
+        int steps = tree.UndoManager.History.Actions.Count;
+        string? error = null;
+
+        tree.Dialogs.AnswerNext<CreateComponentDialogViewModel>(dialog =>
+        {
+            dialog.IsCheckboxChecked = replace;
+            dialog.Value = "BoxPart";
+            dialog.OnAffirmative();
+            error = dialog.Error;
+            return false;
+        });
+        tree.RightClick(tree.NodeFor(card.GetInstance("Box")!));
+        tree.PickMenu("Create Component");
+
+        error.ShouldBe($"\"{clashing}\" has the name of an instance the new component inherits from \"Frame\". Rename it first.");
+        tree.SnapshotFiles().ShouldMatch(before, "a refused Create Component");
+        tree.UndoManager.History.Actions.Count.ShouldBe(steps);
+        tree.AssertOracles();
+    }
+
     // The service behind gumcli edit, on the tool's project.
     private static void GumcliExtract(ProjectTreeHarness tree, string instance, bool replace)
     {

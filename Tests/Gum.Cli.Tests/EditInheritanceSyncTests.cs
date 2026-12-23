@@ -328,6 +328,44 @@ public class EditInheritanceSyncTests : BaseTestClass
         (result.StandardOutput + result.StandardError).ShouldContain("defined in a base object");
     }
 
+    // The tool's result for the same edit is in CreateComponentReplaceScenarioTests (Gum.Avalonia.Tests).
+    [Theory]
+    [InlineData("Slot", "Box", "true")]
+    [InlineData("Slot", "Box", "false")]
+    [InlineData("Slot", "Holder", "true")]
+    [InlineData("slot", "Box", "true")]
+    public void ExtractToComponent_RefusesAMovedInstanceNamedLikeAnInheritedOne_AndWritesNothing(string clashing, string parent, string replace)
+    {
+        string projectPath = CreateEmptyProject();
+        CliTestHelper result = Edit(projectPath, $$"""
+            { "version": 1, "operations": [
+              { "op": "addComponent", "name": "Frame" },
+              { "op": "addInstance", "element": "Frame", "name": "Slot", "type": "Container" },
+              { "op": "addComponent", "name": "Card" },
+              { "op": "addInstance", "element": "Card", "name": "Box", "type": "Frame" },
+              { "op": "addInstance", "element": "Card", "name": "Holder", "type": "Container", "parent": "Box" },
+              { "op": "addInstance", "element": "Card", "name": "{{clashing}}", "type": "Sprite", "parent": "{{parent}}" }
+            ] }
+            """);
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        Dictionary<string, string> before = ProjectFiles(projectPath);
+
+        result = Edit(projectPath, $$"""
+            { "version": 1, "operations": [
+              { "op": "extractToComponent", "element": "Card", "instance": "Box", "name": "BoxPart", "replace": {{replace}} }
+            ] }
+            """);
+
+        result.ExitCode.ShouldBe(1);
+        (result.StandardOutput + result.StandardError)
+            .ShouldContain($"\"{clashing}\" has the name of an instance the new component inherits from \"Frame\". Rename it first.");
+        ProjectFiles(projectPath).ShouldBe(before);
+    }
+
+    private static Dictionary<string, string> ProjectFiles(string projectPath) =>
+        Directory.GetFiles(Path.GetDirectoryName(projectPath)!, "*", SearchOption.AllDirectories)
+            .ToDictionary(file => file, File.ReadAllText);
+
     private static string InheritedKidInOwnBox(string promoted) => $$"""
         { "version": 1, "operations": [
           { "op": "addComponent", "name": "Card" },
