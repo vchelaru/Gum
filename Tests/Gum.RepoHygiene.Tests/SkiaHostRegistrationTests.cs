@@ -143,7 +143,27 @@ public class SkiaHostRegistrationTests : IDisposable
         string message = Single();
 
         message.ShouldContain("README.md");
-        message.ShouldContain("| Foo |");
+        message.ShouldContain("Name Foo in the first column");
+    }
+
+    [Theory]
+    [InlineData("| [Foo](https://example.com/foo) | pkg |")]
+    [InlineData("| [Bar, Foo and others](https://example.com) | See the guides |")]
+    public void RootReadmeRow_MayLinkTheNameOrShareARow(string row)
+    {
+        BuildFakeRepo("FooGum");
+        Write("README.md", row + "\n");
+
+        SkiaHostRegistrationChecker.Check(_root).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void RootReadme_NamingTheHostOnlyInAnotherColumn_IsStillMissing()
+    {
+        BuildFakeRepo("FooGum");
+        Write("README.md", "| Bar | Foo |\n");
+
+        Single().ShouldContain("README.md");
     }
 
     [Fact]
@@ -183,7 +203,7 @@ public class SkiaHostRegistrationTests : IDisposable
 
         problems.Count.ShouldBe(4);
         problems[0].ShouldContain("silk.net.md");
-        problems[3].ShouldContain("| Silk.NET |");
+        problems[3].ShouldContain("Name Silk.NET in the first column");
     }
 
     [Fact]
