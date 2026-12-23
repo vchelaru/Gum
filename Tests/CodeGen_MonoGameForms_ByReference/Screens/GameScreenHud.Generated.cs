@@ -26,11 +26,11 @@ partial class GameScreenHud : global::Gum.Forms.Controls.FrameworkElement
             visual.HasEvents = false;
             var element = ObjectFinder.Self.GetRequiredElementSave("GameScreenHud");
             element.SetGraphicalUiElement(visual, global::RenderingLibrary.SystemManagers.Default);
-            if(createForms) visual.FormsControlAsObject = new GameScreenHud(visual);
             visual.Width = 0;
             visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
             visual.Height = 0;
             visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            if(createForms) visual.FormsControlAsObject = new GameScreenHud(visual);
             return visual;
         });
         global::Gum.Forms.Controls.FrameworkElement.DefaultFormsTemplates[typeof(GameScreenHud)] = template;

@@ -1751,10 +1751,22 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             GrowFontIfNeeded(text);
         }
 
+        if (MissingCharacterBehavior == MissingCharacterBehavior.ConsumeSilently)
+        {
+            return;
+        }
+
         // #7293: while the font load is deferred (layout suspended, as during a project load) the Text is
         // still on its previous or the default font, so a character it lacks says nothing about the font
-        // that will draw. The load re-wraps, which checks again against the real font.
-        if (MissingCharacterBehavior != MissingCharacterBehavior.ConsumeSilently && !IsFontDirty)
+        // that will draw. A new font wraps the text again, which checks again against the real font.
+        if (IsFontDirty)
+        {
+#if XNALIKE
+            // The load may keep the font in use, which wraps nothing, so the next width change has to check.
+            ContainedText.PostponeGlyphCheck();
+#endif
+        }
+        else
         {
 #if XNALIKE
             // A Text with no font of its own draws with the default font.

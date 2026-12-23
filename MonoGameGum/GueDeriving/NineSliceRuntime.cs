@@ -235,8 +235,11 @@ public class NineSliceRuntime : InteractiveGue
         get => ContainedNineSlice.AnimationLogic.CurrentChainName;
         set
         {
-            ContainedNineSlice.AnimationLogic.CurrentChainName = value;
-            UpdateTextureValuesFromCurrentFrame();
+            ChangeAnimationFrame((logic: ContainedNineSlice.AnimationLogic, value), static state =>
+            {
+                state.logic.CurrentChainName = state.value;
+                return state.logic.UpdateToCurrentAnimationFrame();
+            });
             NotifyPropertyChanged();
         }
     }
@@ -249,8 +252,11 @@ public class NineSliceRuntime : InteractiveGue
         get => ContainedNineSlice.AnimationLogic.AnimationChains;
         set
         {
-            ContainedNineSlice.AnimationLogic.AnimationChains = value;
-            UpdateTextureValuesFromCurrentFrame();
+            ChangeAnimationFrame((logic: ContainedNineSlice.AnimationLogic, value), static state =>
+            {
+                state.logic.AnimationChains = state.value;
+                return state.logic.UpdateToCurrentAnimationFrame();
+            });
             NotifyPropertyChanged();
         }
     }
@@ -264,8 +270,11 @@ public class NineSliceRuntime : InteractiveGue
         get => ContainedNineSlice.AnimationLogic.CurrentFrameIndex;
         set
         {
-            ContainedNineSlice.AnimationLogic.CurrentFrameIndex = value;
-            UpdateTextureValuesFromCurrentFrame();
+            ChangeAnimationFrame((logic: ContainedNineSlice.AnimationLogic, value), static state =>
+            {
+                state.logic.CurrentFrameIndex = state.value;
+                return state.logic.UpdateToCurrentAnimationFrame();
+            });
             NotifyPropertyChanged();
         }
     }
@@ -279,19 +288,12 @@ public class NineSliceRuntime : InteractiveGue
         get => ContainedNineSlice.AnimationLogic.TimeIntoAnimation;
         set
         {
-            ContainedNineSlice.AnimationLogic.TimeIntoAnimation = value;
-            UpdateTextureValuesFromCurrentFrame();
+            ChangeAnimationFrame((logic: ContainedNineSlice.AnimationLogic, value), static state =>
+            {
+                state.logic.TimeIntoAnimation = state.value;
+                return state.logic.UpdateToCurrentAnimationFrame();
+            });
             NotifyPropertyChanged();
-        }
-    }
-
-    // Same as SpriteRuntime: copy the current frame's source rectangle to the texture values
-    // layout reads, as AnimateSelf does.
-    void UpdateTextureValuesFromCurrentFrame()
-    {
-        if (ContainedNineSlice.AnimationLogic.UpdateToCurrentAnimationFrame())
-        {
-            UpdateTextureValuesFrom(ContainedNineSlice);
         }
     }
 

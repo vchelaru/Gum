@@ -563,7 +563,8 @@ public class HotkeyManager : IHotkeyManager
     private record struct NudgedObject(ElementSave? Element, InstanceSave? Instance, float OldX, float OldY,
         bool MovesX = false, bool MovesY = false);
 
-    private bool CanNudge(NudgedObject item, string variableName) => !_selectedState.IsVariableLocked(item.Instance, variableName);
+    private bool CanNudge(NudgedObject item, string variableName) => !_selectedState.IsVariableLocked(item.Instance, variableName) &&
+        (item.Instance == null || !_elementCommands.ShouldSkipDraggingMovementOn(item.Instance, variableName));
 
     /// <summary>
     /// What an arrow key moves: the selected instances that can move, each with its own element, or the
@@ -587,7 +588,6 @@ public class HotkeyManager : IHotkeyManager
             // A behavior's instance has no element and no position, and one whose type is missing has no X or Y.
             if (!instance.Locked &&
                 instance.ParentContainer is { } element &&
-                !_elementCommands.ShouldSkipDraggingMovementOn(instance) &&
                 instance.GetValueFromThisOrBase(element, "X") is float x &&
                 instance.GetValueFromThisOrBase(element, "Y") is float y)
             {

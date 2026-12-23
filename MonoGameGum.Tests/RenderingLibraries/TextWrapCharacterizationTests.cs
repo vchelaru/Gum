@@ -172,77 +172,70 @@ public class TextWrapCharacterizationTests : IDisposable
 
     [Theory]
     [MemberData(nameof(CaseNames))]
-    public void TryRestoreWidthWithoutWrapping_MatchesSettingWidth(string name)
+    public void Width_MatchesWrappingAgain(string name)
     {
         Case unwrapped = Cases.Single(c => c.Name == name) with { Width = null };
         float measured = Build(unwrapped).WrappedTextWidth;
-        List<float?> restoredWidths = new() { measured - 1, measured, measured + 1 };
+        List<float?> widths = new() { measured - 1, measured, measured + 1 };
         if (Cases.Single(c => c.Name == name).Width is float caseWidth)
         {
-            restoredWidths.Add(caseWidth);
+            widths.Add(caseWidth);
         }
 
-        foreach (float? restoredWidth in restoredWidths)
+        foreach (float? width in widths)
         {
-            Text restored = Build(unwrapped);
-            Text set = Build(unwrapped);
+            Text text = Build(unwrapped);
 
-            RestoreWidth(restored, restoredWidth);
-            set.Width = restoredWidth;
+            text.Width = width;
+            ShouldMatchWrappingAgain(text, $"width {width}");
 
-            Describe(restored).ShouldBe(Describe(set), $"width {restoredWidth}");
-            restored.Width.ShouldBe(set.Width);
+            text.Width = null;
+            ShouldMatchWrappingAgain(text, $"width {width}, then null");
         }
     }
 
     [Fact]
-    public void TryRestoreWidthWithoutWrapping_MatchesSettingWidth_ForAHyphenatedWord()
+    public void Width_MatchesWrappingAgain_ForAHyphenatedWord()
     {
         BitmapFont font = CreateFont();
         float measured = new Text { BitmapFont = font, Width = null, RawText = "aaa-bbb" }.WrappedTextWidth;
         float upToTheHyphen = new Text { BitmapFont = font, Width = null, RawText = "aaa-" }.WrappedTextWidth;
 
-        foreach (float restoredWidth in new[] { measured + 1, measured, measured - 1, upToTheHyphen })
+        foreach (float width in new[] { measured + 1, measured, measured - 1, upToTheHyphen })
         {
-            Text restored = new() { BitmapFont = font, Width = null, RawText = "aaa-bbb" };
-            Text set = new() { BitmapFont = font, Width = null, RawText = "aaa-bbb" };
+            Text text = new() { BitmapFont = font, Width = null, RawText = "aaa-bbb" };
 
-            RestoreWidth(restored, restoredWidth);
-            set.Width = restoredWidth;
+            text.Width = width;
 
-            Describe(restored).ShouldBe(Describe(set), $"width {restoredWidth}");
+            ShouldMatchWrappingAgain(text, $"width {width}");
         }
     }
 
     [Fact]
-    public void TryRestoreWidthWithoutWrapping_MatchesSettingWidth_WhenASpaceBeforeANewlineIsTrimmed()
+    public void Width_MatchesWrappingAgain_WhenASpaceBeforeANewlineIsTrimmed()
     {
         // The space draws nothing, so the first line measures 24 trimmed but 29 at full advance.
         BitmapFont font = CreateFont(spacePixelWidth: 0, spaceAdvance: 5);
-        Text restored = new() { BitmapFont = font, Width = null, RawText = "aaaa \nbb" };
-        Text set = new() { BitmapFont = font, Width = null, RawText = "aaaa \nbb" };
-        float measured = restored.WrappedTextWidth;
+        Text text = new() { BitmapFont = font, Width = null, RawText = "aaaa \nbb" };
 
-        RestoreWidth(restored, measured);
-        set.Width = measured;
+        text.Width = text.WrappedTextWidth;
 
-        Describe(restored).ShouldBe(Describe(set));
+        ShouldMatchWrappingAgain(text);
     }
 
     [Fact]
-    public void TryRestoreWidthWithoutWrapping_MatchesSettingWidth_WhenOnlyTheDefaultFontMeasures()
+    public void Width_MatchesWrappingAgain_WhenOnlyTheDefaultFontMeasures()
     {
         BitmapFont? originalDefault = Text.DefaultBitmapFont;
         Text.DefaultBitmapFont = CreateFont();
         try
         {
-            Text restored = new() { BitmapFont = null, Width = null, RawText = "the quick brown fox" };
-            Text set = new() { BitmapFont = null, Width = null, RawText = "the quick brown fox" };
+            Text text = new() { BitmapFont = null, Width = null, RawText = "the quick brown fox" };
 
-            RestoreWidth(restored, 60);
-            set.Width = 60;
+            text.Width = 60;
 
-            restored.WrappedText.ShouldBe(set.WrappedText);
+            text.WrappedText.Count.ShouldBeGreaterThan(1);
+            ShouldMatchWrappingAgain(text);
         }
         finally
         {
@@ -252,8 +245,8 @@ public class TextWrapCharacterizationTests : IDisposable
 
     [Theory]
     [InlineData("fits", true)]
-    [InlineData("same-width", false)]
-    [InlineData("null-width", false)]
+    [InlineData("exact", true)]
+    [InlineData("null-width", true)]
     [InlineData("narrower", false)]
     [InlineData("newline", false)]
     [InlineData("several-lines", false)]
@@ -262,14 +255,17 @@ public class TextWrapCharacterizationTests : IDisposable
     [InlineData("inline-variable", false)]
     [InlineData("truncate-line", false)]
     [InlineData("truncate-line-height-from-lines", true)]
-    public void TryRestoreWidthWithoutWrapping_SkipsTheWrapOnlyWhenTheLinesCannotChange(string setup, bool expectedSkip)
+    [InlineData("wrap-setting-changed", false)]
+    [InlineData("override-unwrapped", true)]
+    [InlineData("override-narrower", false)]
+    public void Width_SkipsTheWrapOnlyWhenTheLinesCannotChange(string setup, bool expectedSkip)
     {
         Text text = new() { BitmapFont = CreateFont() };
         text.Width = setup switch
         {
             "several-lines" => 60,
             "one-truncated-line" => 40,
-            "same-width" or "null-width" => 1000,
+            "null-width" => 1000,
             _ => null
         };
         text.MaxNumberOfLines = setup switch
@@ -278,12 +274,19 @@ public class TextWrapCharacterizationTests : IDisposable
             "no-lines" => 0,
             _ => null
         };
-        text.RawText = setup == "newline" ? "short\ntext" : "short text and more";
-        float? restoredWidth = setup switch
+        // With no break inside the word, it stays one line at an override narrower than it.
+        Text.IsMidWordLineBreakEnabled = setup != "override-narrower";
+        text.RawText = setup switch
+        {
+            "newline" => "short\ntext",
+            "override-narrower" => "abcdefghij",
+            _ => "short text and more"
+        };
+        float? width = setup switch
         {
             "null-width" => null,
-            "narrower" => text.WrappedTextWidth - 1,
-            "same-width" => text.Width,
+            "exact" => text.WrappedTextWidth,
+            "narrower" or "override-unwrapped" => text.WrappedTextWidth - 1,
             _ => text.WrappedTextWidth + 10
         };
         if (setup == "inline-variable")
@@ -295,10 +298,23 @@ public class TextWrapCharacterizationTests : IDisposable
             text.TextOverflowVerticalMode = TextOverflowVerticalMode.TruncateLine;
             text.IsHeightDependentOnLines = setup == "truncate-line-height-from-lines";
         }
+        if (setup == "wrap-setting-changed")
+        {
+            Text.IsMidWordLineBreakEnabled = !Text.IsMidWordLineBreakEnabled;
+        }
+        text.WrapWidthOverride = setup switch
+        {
+            "override-unwrapped" => float.PositiveInfinity,
+            "override-narrower" => 20,
+            _ => null
+        };
+        int wrapsBefore = Text.UpdateWrappedTextCount;
 
-        bool skipped = ((IRestorableWrapWidth)text).TryRestoreWidthWithoutWrapping(restoredWidth);
+        text.Width = width;
 
-        skipped.ShouldBe(expectedSkip);
+        (Text.UpdateWrappedTextCount == wrapsBefore).ShouldBe(expectedSkip);
+        text.Width.ShouldBe(width);
+        ShouldMatchWrappingAgain(text);
     }
 
     [Theory]
@@ -308,44 +324,154 @@ public class TextWrapCharacterizationTests : IDisposable
     [InlineData("AAAA \r", 1, true)]
     [InlineData("aaaa \r", 1, false)]
     [InlineData("aaaa \u2028", 1, false)]
-    public void TryRestoreWidthWithoutWrapping_TrailingMandatoryBreak_MatchesWidthSetter(
-        string rawText, int? maxLines, bool ellipsis)
+    public void Width_MatchesWrappingAgain_WithATrailingMandatoryBreak(string rawText, int? maxLines, bool ellipsis)
     {
         BitmapFont font = CreateFont(spacePixelWidth: 0, spaceAdvance: 5);
-        Text MakeText() => new() { BitmapFont = font, Width = null, MaxNumberOfLines = maxLines,
+        Text text = new() { BitmapFont = font, Width = null, MaxNumberOfLines = maxLines,
             IsTruncatingWithEllipsisOnLastLine = ellipsis, RawText = rawText };
-        Text restored = MakeText();
-        Text set = MakeText();
-        float measured = restored.WrappedTextWidth;
 
-        bool skipped = ((IRestorableWrapWidth)restored).TryRestoreWidthWithoutWrapping(measured);
-        skipped.ShouldBeFalse();
-        restored.Width = measured;
-        set.Width = measured;
+        text.Width = text.WrappedTextWidth;
 
-        Describe(restored).ShouldBe(Describe(set));
+        ShouldMatchWrappingAgain(text);
+    }
+
+    // Cut to nothing but its ellipsis, "..." is a line equal to the whole text.
+    [Fact]
+    public void Width_ForgetsTheEllipsis_WhenTheCutTextFitsAgain()
+    {
+        Text text = new() { BitmapFont = CreateFont(), Width = 5, MaxNumberOfLines = 1,
+            IsTruncatingWithEllipsisOnLastLine = true, RawText = "..." };
+        text.LastLineEllipsisStart.ShouldNotBeNull();
+
+        text.Width = 1000;
+
+        text.LastLineEllipsisStart.ShouldBeNull();
     }
 
     [Fact]
-    public void TryRestoreWidthWithoutWrapping_ResizesTheBoundaryRectangle()
+    public void Width_MeasuresAgain_WhenTheFontChangedInPlace()
     {
-        Text text = new(new SystemManagers()) { BitmapFont = CreateFont(), RenderBoundary = true, Width = null, RawText = "short text" };
-        float restoredWidth = text.WrappedTextWidth + 10;
+        BitmapFont font = CreateFont();
+        Text text = new() { BitmapFont = font, Width = null, RawText = "aaaa" };
+        float widthBefore = text.WrappedTextWidth;
+        font.AddOrUpdateCharacter(new FontFileCharLine { Id = 'a', Width = 20, Height = 13, XAdvance = 20 }, 256, 256);
 
-        bool skipped = ((IRestorableWrapWidth)text).TryRestoreWidthWithoutWrapping(restoredWidth);
+        text.Width = widthBefore + 1;
 
-        skipped.ShouldBeTrue();
-        LinePrimitive bounds = (LinePrimitive)typeof(Text).GetField("mBounds", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(text)!;
-        bounds.PointAt(1).X.ShouldBe(restoredWidth);
+        text.WrappedText.Count.ShouldBeGreaterThan(1);
+        ShouldMatchWrappingAgain(text);
     }
 
-    // What AssignTextAndUpdateLayout does to put back a RelativeToChildren text's laid-out width.
-    private static void RestoreWidth(Text text, float? width)
+    [Fact]
+    public void Width_ResizesTheBoundaryRectangle_WhenTheWrapIsSkipped()
     {
-        if (!((IRestorableWrapWidth)text).TryRestoreWidthWithoutWrapping(width))
+        Text text = new(new SystemManagers()) { BitmapFont = CreateFont(), RenderBoundary = true, Width = null, RawText = "short text" };
+        float width = text.WrappedTextWidth + 10;
+
+        text.Width = width;
+
+        LinePrimitive bounds = (LinePrimitive)typeof(Text).GetField("mBounds", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(text)!;
+        bounds.PointAt(1).X.ShouldBe(width);
+    }
+
+    // Sets every input of wrapping and measuring in random order. Whatever was set before, a changed width leaves
+    // the text as a full wrap at that width would.
+    [Fact]
+    public void Width_MatchesWrappingAgain_OverRandomSettings()
+    {
+        float originalGlobalScale = SystemManagers.GlobalFontScale;
+        string?[] texts = { "abc", "ab cd", "abc ", " abc", "self-delivering", "the quick brown fox", "...", "abc...", "ab\ncd", "ab\n", "ab\r\n", "\u200B", " ", "", null };
+        float[] scales = { 0, 0.33f, 0.5f, 1, 1.7f, 3 };
+        int skips = 0;
+        try
         {
-            text.Width = width;
+            for (int seed = 0; seed < SweepScale.Cases(4000); seed++)
+            {
+                Random random = new(seed);
+                Text.IsMidWordLineBreakEnabled = true;
+                SystemManagers.GlobalFontScale = 1;
+                Text text = new() { BitmapFont = CreateFont(random.Next(5), random.Next(1, 8)), Width = null, RawText = "abc" };
+                List<string> steps = new();
+                for (int step = 0; step < 40; step++)
+                {
+                    int setting = random.Next(28);
+                    switch (setting)
+                    {
+                        case 0: text.MaxNumberOfLines = random.Next(3) == 0 ? null : random.Next(4); break;
+                        case 1: text.IsTruncatingWithEllipsisOnLastLine = random.Next(2) == 0; break;
+                        case 2: text.TextOverflowVerticalMode = random.Next(2) == 0 ? TextOverflowVerticalMode.TruncateLine : TextOverflowVerticalMode.SpillOver; break;
+                        case 3: text.IsHeightDependentOnLines = random.Next(2) == 0; break;
+                        case 4: text.Height = random.Next(-5, 100); break;
+                        case 5: text.LetterSpacing = random.Next(-24, 24) / 4f; break;
+                        case 6: text.FontScale = scales[random.Next(scales.Length)]; break;
+                        case 7: SystemManagers.GlobalFontScale = scales[random.Next(1, scales.Length)]; break;
+                        case 8: text.LineHeightMultiplier = random.Next(1, 6) / 2f; break;
+                        case 9: Text.IsMidWordLineBreakEnabled = random.Next(2) == 0; break;
+                        case 10: text.WrapWidthOverride = random.Next(3) switch { 0 => null, 1 => float.PositiveInfinity, _ => random.Next(0, 80) }; break;
+                        case 11: text.SetOversampledDisplayFont(CreateFont(random.Next(5), random.Next(1, 8))); break;
+                        case 12: text.OversampleCompensationScale = scales[random.Next(1, scales.Length)]; break;
+                        case 13: text.BitmapFont = random.Next(8) == 0 ? null : CreateFont(random.Next(5), random.Next(1, 8)); break;
+                        case 14:
+                            text.BitmapFont?.AddOrUpdateCharacter(new FontFileCharLine { Id = 'a' + random.Next(4), Width = random.Next(1, 20), Height = 13, XAdvance = random.Next(1, 20) }, 256, 256);
+                            break;
+                        case 15:
+                            if (random.Next(2) == 0)
+                            {
+                                text.InlineVariables.Clear();
+                                text.UpdateWrappedText();
+                                text.UpdatePreRenderDimensions();
+                            }
+                            else
+                            {
+                                text.InlineVariables.Add(new InlineVariable { VariableName = "FontScale", Value = 2f, StartIndex = 0, CharacterCount = 1 });
+                            }
+                            break;
+                        case < 19: text.RawText = texts[random.Next(texts.Length)]; break;
+                        default:
+                            float? width = random.Next(6) switch
+                            {
+                                0 or 1 => null,
+                                2 => text.WrappedTextWidth,
+                                3 => text.WrappedTextWidth + random.Next(-3, 4) / 2f,
+                                4 => random.Next(-10, 1),
+                                _ => random.Next(1, 200)
+                            };
+                            bool changes = width != text.Width;
+                            int wrapsBefore = Text.UpdateWrappedTextCount;
+                            text.Width = width;
+                            steps.Add($"width {width}");
+                            if (changes)
+                            {
+                                if (text.BitmapFont != null && Text.UpdateWrappedTextCount == wrapsBefore)
+                                {
+                                    skips++;
+                                }
+                                ShouldMatchWrappingAgain(text, $"seed {seed}: {string.Join(", ", steps)}");
+                            }
+                            continue;
+                    }
+                    steps.Add($"setting {setting}");
+                }
+            }
         }
+        finally
+        {
+            SystemManagers.GlobalFontScale = originalGlobalScale;
+        }
+        skips.ShouldBeGreaterThan(SweepScale.Cases(4000), "because a sweep that rarely skips a wrap proves nothing");
+    }
+
+    // Compares with a copy that wraps in full, so nothing the text left out is repaired here.
+    private static void ShouldMatchWrappingAgain(Text text, string? because = null)
+    {
+        Text wrappedAgain = text.Clone();
+        wrappedAgain.UpdateWrappedText();
+        wrappedAgain.UpdatePreRenderDimensions();
+
+        text.WrappedText.ShouldBe(wrappedAgain.WrappedText, because);
+        text.WrappedTextWidth.ShouldBe(wrappedAgain.WrappedTextWidth, because);
+        text.WrappedTextHeight.ShouldBe(wrappedAgain.WrappedTextHeight, because);
+        text.LastLineEllipsisStart.ShouldBe(wrappedAgain.LastLineEllipsisStart, because);
     }
 
     [Fact]
