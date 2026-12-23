@@ -38,7 +38,7 @@ public class TabIndexWithoutTabTests : FileThemeInputTestBase
 
         (TabControl tabs, GraphicalUiElement visual) = Build(tabCase);
 
-        string selected = tabs.SelectedIndex < 0 ? "" : tabs.TabItems[tabs.SelectedIndex].Visual.Name;
+        string? selected = tabs.SelectedIndex < 0 ? "" : tabs.TabItems[tabs.SelectedIndex].Visual.Name;
         selected.ShouldBe(tabCase.Selected, tabCase.ToString());
         string.Join("+", tabCase.PageNames.Where(name => visual.GetGraphicalUiElementByName(name)!.Visible))
             .ShouldBe(tabCase.SelectedPage, tabCase.ToString());
