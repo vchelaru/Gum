@@ -1170,18 +1170,7 @@ namespace RenderingLibrary.Graphics
                 using SKSurface scratch = _renderTargetService.CreateSurface(width, height);
                 BakeChildrenInto(container, managers, scratch, zoom, fractionX, fractionY);
                 using SKImage source = scratch.Snapshot();
-
-                SKCanvas canvas = image.Surface.Canvas;
-                canvas.Clear(SKColors.Transparent);
-                canvas.Save();
-                if (zoom != 1)
-                {
-                    canvas.Scale(zoom);
-                }
-                using SKPaint paint = new SKPaint();
-                SKRect destination = new SKRect(0, 0, width / zoom, height / zoom);
-                DrawRenderTargetImage(null, destination, paint, owner, 0, 0, plan.Width, plan.Height, zoom, canvas, source);
-                canvas.Restore();
+                ApplyEffectInto(image.Surface.Canvas, source, owner, plan.Width, plan.Height, zoom);
             }
             else
             {
@@ -1191,6 +1180,45 @@ namespace RenderingLibrary.Graphics
             _renderTargetService.CommitImage(owner,
                 new SkiaCachedImage(plan.ContainerWidth, plan.ContainerHeight, zoom, plan.RefreshVersion, fractionX, fractionY));
             RegisterBakedSurface(owner, image.Surface, zoom);
+        }
+
+        // Clears an offscreen canvas of the source's size and draws the source into it through the owner's effect.
+        private void ApplyEffectInto(SKCanvas canvas, SKImage source, IRenderableIpso owner, int width, int height, float zoom)
+        {
+            canvas.Clear(SKColors.Transparent);
+            canvas.Save();
+            if (zoom != 1)
+            {
+                canvas.Scale(zoom);
+            }
+            using SKPaint paint = new SKPaint();
+            SKRect destination = new SKRect(0, 0, source.Width / zoom, source.Height / zoom);
+            DrawRenderTargetImage(null, destination, paint, owner, 0, 0, width, height, zoom, canvas, source);
+            canvas.Restore();
+        }
+
+        // An SVG gets the container as an image. It has no shaders, so an effect is run into that image first.
+        private void DrawRenderTargetToSvg(SvgRecorder svg, IRenderableIpso owner, SKRect destination, byte alpha,
+            int width, int height, float zoom, bool applyEffect)
+        {
+            SKImage image = GetBakedImage(owner)!;
+            if (applyEffect && (owner as IRenderTargetRenderable)?.RenderTargetEffect is SKRuntimeEffect)
+            {
+                using SKSurface surface = _renderTargetService.CreateSurface(image.Width, image.Height);
+                ApplyEffectInto(surface.Canvas, image, owner, width, height, zoom);
+                image = surface.Snapshot();
+            }
+
+            bool isAdditive = Gum.RenderingLibrary.BlendExtensions.ToBlend(owner.BlendState) == Gum.RenderingLibrary.Blend.Additive;
+            if (isAdditive)
+            {
+                svg.BeginGroup(SvgTint.None, alpha: 255, isAdditive: true);
+            }
+            svg.DrawImage(image, destination, SvgTint.None, alpha, SKSamplingOptions.Default);
+            if (isAdditive)
+            {
+                svg.EndGroup();
+            }
         }
 
         // Bakes every render-target container's subtree under whatToRender into its offscreen
@@ -1287,8 +1315,15 @@ namespace RenderingLibrary.Graphics
             try
             {
                 // The effect of a manual container is already in its cached image.
-                DrawRenderTargetImage(surface, destination, paint, owner, imageLeft, imageTop, width, height, zoom, canvas,
-                    sourceImage: null, applyEffect: !isManual);
+                if (managers.SvgRecorderFor(canvas) is { } svg)
+                {
+                    DrawRenderTargetToSvg(svg, owner, destination, alpha, width, height, zoom, applyEffect: !isManual);
+                }
+                else
+                {
+                    DrawRenderTargetImage(surface, destination, paint, owner, imageLeft, imageTop, width, height, zoom, canvas,
+                        sourceImage: null, applyEffect: !isManual);
+                }
                 RenderStateChangeStatistics.RecordDrawCall();
             }
             finally

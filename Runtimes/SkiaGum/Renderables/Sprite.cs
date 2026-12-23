@@ -646,6 +646,14 @@ public class Sprite : RenderableShapeBase, IAspectRatio, ITextureCoordinate, IAn
         return MathF.Min(MaxPointSamplingInset, MathF.Min(0.25f / pixelsPerTexel, sourceLength / 4f));
     }
 
+    // The source rectangle is null to draw the whole image. It is not pulled in for Point sampling: the SVG crops exactly.
+    private void DrawToSvg(SvgRecorder svg, SKImage image, SKRect? sourceRectangle, bool isTiled, SKRect boundingRect, byte alpha)
+    {
+        SKRect source = sourceRectangle ?? SKRect.Create(image.Width, image.Height);
+        svg.AddPiece(image, source, boundingRect, repeats: isTiled && sourceRectangle != null && ExtendsPastTexture(source));
+        svg.DrawPieces(boundingRect, GetSvgTint(), alpha, Renderer.TextureSampling);
+    }
+
     private void DrawBoundAtOrigin(SKRect boundingRect, SKCanvas canvas, float absoluteRotation)
     {
         // Render-target pull (#3988): display the baked texture of the referenced container instead of
@@ -731,7 +739,12 @@ public class Sprite : RenderableShapeBase, IAspectRatio, ITextureCoordinate, IAn
                 boundingRect.MidY);
         }
 
-        if (bakedImage != null)
+        if (SvgRecorder != null)
+        {
+            DrawToSvg(SvgRecorder, bakedImage ?? Image!, bakedImage == null && EffectiveRectangle != null ? sourceRectangle : null,
+                isTiled: Wrap && !isSourceSwappedHorizontal && !isSourceSwappedVertical, boundingRect, paint.Color.Alpha);
+        }
+        else if (bakedImage != null)
         {
             canvas.DrawImage(bakedImage, boundingRect, Renderer.TextureSampling, paint);
         }

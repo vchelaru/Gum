@@ -187,6 +187,8 @@
 
 	<ItemGroup>
 		<InternalsVisibleTo Include="SkiaGum.Tests" />
+		<!-- SvgRecorder, which only an SVG export sets up. -->
+		<InternalsVisibleTo Include="Gum.ProjectServices.SkiaGum" />
 		<InternalsVisibleTo Include="Gum.NetStandard.Tests" />
 		<!-- Interactive hosts and their tests: SkiaTargetHolder, ISkiaHostTarget and the canvas-based
 		     Initialize/HandleResize/Draw are host plumbing, not game API (#7788). Gum.Unity is the Unity

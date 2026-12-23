@@ -69,6 +69,20 @@ public class DescribeCommandTests : BaseTestClass
     }
 
     [Fact]
+    public void Describe_Blend_ListsTheBlendsAVariableCanHold()
+    {
+        string projectPath = CreateHudProject();
+
+        CliTestHelper result = CliTestHelper.Run("describe", projectPath, "Sprite", "--json");
+
+        result.ExitCode.ShouldBe(0, result.StandardError);
+        using JsonDocument document = JsonDocument.Parse(result.StandardOutput);
+        JsonElement blend = document.RootElement.GetProperty("variables").EnumerateArray().Single(item => item.GetProperty("name").GetString() == "Blend");
+        blend.GetProperty("values").EnumerateArray().Select(item => item.GetString())
+            .ShouldBe(Enum.GetNames<Gum.RenderingLibrary.Blend>());
+    }
+
+    [Fact]
     public void Describe_Json_HasTheDocumentedLayout()
     {
         string projectPath = CreateHudProject();

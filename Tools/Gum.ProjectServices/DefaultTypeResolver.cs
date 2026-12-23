@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using Gum.DataTypes;
 using Gum.Managers;
-using Gum.RenderingLibrary;
 using RenderingLibrary.Graphics;
 
 namespace Gum.ProjectServices;
@@ -52,10 +51,9 @@ public class DefaultTypeResolver : ITypeResolver
 
         // "Orientation?" names the nullable enum.
         if (typeAsString.Length > 1 && typeAsString[typeAsString.Length - 1] == '?'
-            && _gumCommonTypesByName.TryGetValue(typeAsString.Substring(0, typeAsString.Length - 1), out found)
-            && found.IsEnum)
+            && GetTypeFromString(typeAsString.Substring(0, typeAsString.Length - 1)) is { IsEnum: true } enumType)
         {
-            return typeof(Nullable<>).MakeGenericType(found);
+            return typeof(Nullable<>).MakeGenericType(enumType);
         }
         return null;
     }
@@ -106,7 +104,8 @@ public class DefaultTypeResolver : ITypeResolver
         RegisterType(typeof(VerticalAlignment));
         RegisterType(typeof(PositionUnitType));
         RegisterType(typeof(DimensionUnitType));
-        RegisterType(typeof(Blend));
+        // Unqualified, Blend is Gum.Blend, the enum of blend factors.
+        RegisterType(typeof(global::Gum.RenderingLibrary.Blend));
         RegisterType(typeof(TextureAddress));
         RegisterType(typeof(ChildrenLayout));
         RegisterType(typeof(TextOverflowHorizontalMode));

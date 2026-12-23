@@ -4,6 +4,7 @@ using Gum.ProjectServices.SvgExport;
 using Gum.Wireframe;
 using GumRuntime;
 using RenderingLibrary;
+using RenderingLibrary.Graphics;
 using SkiaSharp;
 using System;
 using System.IO;
@@ -15,8 +16,8 @@ namespace Gum.ProjectServices.SkiaGum;
 /// Renders a Gum element to an SVG file using SkiaGum and <see cref="SKSvgCanvas"/>.
 /// </summary>
 /// <remarks>
-/// Uses SkiaSharp's SVG canvas backend, which records drawing commands as SVG elements.
-/// Bitmap content (sprites, textures) will be embedded as base64-encoded images in the SVG.
+/// Shapes and text become SVG elements through SkiaSharp's SVG canvas. Bitmap content (sprites, nine-slices, render
+/// targets) goes through <see cref="SvgRecorder"/>, which embeds each distinct image once as base64.
 /// </remarks>
 public class SkiaGumSvgExportService : ISvgExportService
 {
@@ -73,13 +74,13 @@ public class SkiaGumSvgExportService : ISvgExportService
 
                 SKRect bounds = SKRect.Create(width, height);
 
-                using (FileStream fileStream = File.Create(outputPath))
+                using (SvgRecorder recorder = new SvgRecorder(bounds))
                 {
-                    using (SKCanvas svgCanvas = SKSvgCanvas.Create(bounds, fileStream))
+                    // Swap in the SVG canvas for rendering.
+                    SystemManagers.Default.Canvas = recorder.Canvas;
+                    SystemManagers.Default.SvgRecorder = recorder;
+                    try
                     {
-                        // Swap in the SVG canvas for rendering.
-                        SystemManagers.Default.Canvas = svgCanvas;
-
                         // For components, translate so the element renders at the SVG origin.
                         if (elementSave is not ScreenSave)
                         {
@@ -87,13 +88,19 @@ public class SkiaGumSvgExportService : ISvgExportService
                             float offsetY = element.GetAbsoluteY();
                             if (offsetX != 0 || offsetY != 0)
                             {
-                                svgCanvas.Translate(-offsetX, -offsetY);
+                                recorder.Canvas.Translate(-offsetX, -offsetY);
                             }
                         }
 
                         gumService.Draw();
                     }
-                    // SVG document is finalized when svgCanvas is disposed
+                    finally
+                    {
+                        SystemManagers.Default.SvgRecorder = null;
+                    }
+
+                    using FileStream fileStream = File.Create(outputPath);
+                    recorder.Save(fileStream);
                 }
             }
 

@@ -868,6 +868,12 @@ public class RenderableShapeBase : IRenderableIpso, IVisible, IDisposable, IClon
     /// </summary>
     private protected NineSliceVertexBatch? VertexBatch { get; private set; }
 
+    /// <summary>The SVG export being drawn while <see cref="Render"/> runs, null otherwise. Image draws go to it instead of the canvas.</summary>
+    private protected SvgRecorder? SvgRecorder { get; private set; }
+
+    /// <summary>The tint <see cref="ApplyTextureTint"/> puts on the paint, for a draw that goes to <see cref="SvgRecorder"/>.</summary>
+    private protected SvgTint GetSvgTint() => new SvgTint(ColorOperation, Color);
+
     private void DrawBoundCounted(RenderableShapeBase shape, SKRect boundingRect, SKCanvas canvas)
     {
         RenderStateChangeStatistics? statistics = DrawStatistics;
@@ -896,12 +902,29 @@ public class RenderableShapeBase : IRenderableIpso, IVisible, IDisposable, IClon
         DrawStatistics = systemManagers.RenderStatisticsIfInitialized;
         AtlasBatch = systemManagers.ActiveSpriteBatch;
         VertexBatch = systemManagers.ActiveNineSliceBatch;
+        SvgRecorder = systemManagers.SvgRecorderFor(canvas);
+        // The SVG canvas ignores a paint's blend and blur, and drops a shape whose paint has an image filter.
+        bool needsSvgGroup = SvgRecorder != null && (HasDropshadow || Blend == Gum.RenderingLibrary.Blend.Additive);
         try
         {
+            if (needsSvgGroup)
+            {
+                // The shape turns the canvas only when it draws, and its shadow's offset turns with it.
+                SKPoint offset = SKMatrix.CreateRotationDegrees(-this.GetAbsoluteRotation()).MapVector(DropshadowOffsetX, DropshadowOffsetY);
+                SvgShadow shadow = new SvgShadow(offset.X, offset.Y,
+                    global::Gum.Wireframe.DropshadowBlur.GetSigma(DropshadowBlurX),
+                    global::Gum.Wireframe.DropshadowBlur.GetSigma(DropshadowBlurY), DropshadowColor);
+                SvgRecorder!.BeginShadowGroup(HasDropshadow ? shadow : null, Blend == Gum.RenderingLibrary.Blend.Additive);
+            }
             RenderToCanvas(canvas);
+            if (needsSvgGroup)
+            {
+                SvgRecorder!.EndGroup();
+            }
         }
         finally
         {
+            SvgRecorder = null;
             DrawStatistics = null;
             AtlasBatch = null;
             VertexBatch = null;
@@ -1112,6 +1135,13 @@ public class RenderableShapeBase : IRenderableIpso, IVisible, IDisposable, IClon
         NeedsUpdate = true;
     }
 
+    // An SVG export gives the shape's group the shadow (see Render), so its paints carry none.
+#if SKIA
+    private bool HasSvgShadow => SvgRecorder != null && HasDropshadow;
+#else
+    private bool HasSvgShadow => false;
+#endif
+
     // The dropshadow of a shape that opts in is a second draw of the same geometry with a blur mask filter,
     // offset by the dropshadow offset, instead of an image filter on the shape's paint. The image filter makes
     // Skia render each shape into an offscreen layer and blur that, which costs about 0.12 ms of GPU time per
@@ -1137,7 +1167,7 @@ public class RenderableShapeBase : IRenderableIpso, IVisible, IDisposable, IClon
     {
         get
         {
-            if (!DrawsBlurredShadow || !HasDropshadow || (UseGradient && Alpha1 != Alpha2) || Blend == Gum.RenderingLibrary.Blend.Replace || this.GetAbsoluteRotation() != 0 || _replacesPaintBelow || !IsInsideEveryClip())
+            if (!DrawsBlurredShadow || !HasDropshadow || HasSvgShadow || (UseGradient && Alpha1 != Alpha2) || Blend == Gum.RenderingLibrary.Blend.Replace || this.GetAbsoluteRotation() != 0 || _replacesPaintBelow || !IsInsideEveryClip())
             {
                 return false;
             }
@@ -1266,14 +1296,17 @@ public class RenderableShapeBase : IRenderableIpso, IVisible, IDisposable, IClon
     }
 
     bool _lastUsedBlurredShadowDraw;
+    bool _lastHadSvgShadow;
     float _lastAbsoluteRotation;
     protected SKPaint GetCachedPaint(SKRect boundingRect, float absoluteRotation)
     {
         // Which shadow draw applies (see UsesBlurredShadowDraw) follows the shape's rotation, its place in its
         // clips and its size, none of which touch a paint property, so a change of draw rebuilds the paint.
         bool usesBlurredShadowDraw = UsesBlurredShadowDraw;
-        if (usesBlurredShadowDraw != _lastUsedBlurredShadowDraw)
+        bool hasSvgShadow = HasSvgShadow;
+        if (usesBlurredShadowDraw != _lastUsedBlurredShadowDraw || hasSvgShadow != _lastHadSvgShadow)
         {
+            _lastHadSvgShadow = hasSvgShadow;
             _lastUsedBlurredShadowDraw = usesBlurredShadowDraw;
             ClearCachedPaint();
         }
@@ -1376,7 +1409,7 @@ public class RenderableShapeBase : IRenderableIpso, IVisible, IDisposable, IClon
 
         // The paint keeps its own reference to a filter, shader or path effect, so the object made here
         // is released as soon as it is assigned instead of waiting for the finalizer.
-        if (HasDropshadow && !UsesBlurredShadowDraw)
+        if (HasDropshadow && !UsesBlurredShadowDraw && !HasSvgShadow)
         {
             using SKImageFilter dropshadow = SKImageFilter.CreateDropShadow(
                         DropshadowOffsetX,
