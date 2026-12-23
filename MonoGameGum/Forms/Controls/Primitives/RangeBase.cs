@@ -3,12 +3,10 @@ using System;
 
 #if FRB
 using InteractiveGue = global::Gum.Wireframe.GraphicalUiElement;
-using FlatRedBall.Forms.Data;
 namespace FlatRedBall.Forms.Controls.Primitives;
 #endif
 
 #if !FRB
-using Gum.Forms.Data;
 namespace Gum.Forms.Controls.Primitives;
 #endif
 
@@ -69,6 +67,9 @@ public abstract class RangeBase :
 
     double value;
 
+    // Value as it was last set, before clamping. A value cut off by the old range can fit the new one.
+    double requestedValue;
+
     /// <summary>
     /// The current value of the RangeBase. This value is clamped to be between Minimum and Maximum.
     /// </summary>
@@ -83,6 +84,7 @@ public abstract class RangeBase :
                 throw new InvalidOperationException("Can't set the ScrollBar Value to NaN");
             }
 #endif
+            requestedValue = value;
             var oldValue = this.value;
             var newValue = value;
 
@@ -182,21 +184,22 @@ public abstract class RangeBase :
     // Either bound can be the one that makes the range valid again, so each checks Value against both.
     private void ClampValueToRange(bool wasRangeValid)
     {
-        if (Minimum > Maximum)
+        // Written so that a NaN bound is skipped too.
+        if (!(Minimum <= Maximum))
         {
             return;
         }
 
-        if (!wasRangeValid && PropertyRegistry.GetBindingExpression(nameof(Value)) is NpcBindingExpression binding)
+        if (!wasRangeValid)
         {
-            // The view model's value may fit the new range even though the old one cut it off, so it is read
-            // again before the clamp below can write over it.
-            binding.RefreshTarget();
-            PushValueToViewModel(nameof(Value));
+            Value = requestedValue;
         }
-
-        // The setter clamps, and does nothing when Value is already in range.
-        Value = Value;
+        else if (Value < Minimum || Value > Maximum)
+        {
+            // The setter clamps.
+            Value = Value;
+        }
+        requestedValue = Value;
     }
 
     protected virtual void OnMaximumChanged(double oldMaximum, double newMaximum)

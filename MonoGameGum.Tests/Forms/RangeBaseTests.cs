@@ -2,6 +2,7 @@ using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Forms.Controls;
 using Gum.Forms.Controls.Primitives;
+using Gum.Forms.Data;
 using Gum.Mvvm;
 using Gum.Wireframe;
 using Gum.GueDeriving;
@@ -87,10 +88,7 @@ public class RangeBaseTests : BaseTestClass
     public void BoundRange_MovedAwayFromTheValue_ClampsControlAndViewModelOnce()
     {
         RangeViewModel viewModel = new() { Minimum = 0, Maximum = 100, Value = 50 };
-        Slider slider = new() { BindingContext = viewModel };
-        slider.SetBinding(nameof(Slider.Minimum), nameof(RangeViewModel.Minimum));
-        slider.SetBinding(nameof(Slider.Maximum), nameof(RangeViewModel.Maximum));
-        slider.SetBinding(nameof(Slider.Value), nameof(RangeViewModel.Value));
+        Slider slider = CreateBoundSlider(viewModel, new Binding(nameof(Slider.Value)));
         int changes = 0;
         slider.ValueChanged += (_, _) => changes++;
 
@@ -100,6 +98,76 @@ public class RangeBaseTests : BaseTestClass
         slider.Value.ShouldBe(200);
         viewModel.Value.ShouldBe(200);
         changes.ShouldBe(1);
+    }
+
+    // Minimum and Maximum attach to the new view model while Value still points at the old one.
+    [Fact]
+    public void BoundRange_SwappedToAViewModelOfAnotherType_ShowsItsValue()
+    {
+        RangeViewModel first = new() { Minimum = 0, Maximum = 100, Value = 50 };
+        OtherRangeViewModel second = new() { Minimum = 200, Maximum = 300, Value = 250 };
+        Slider slider = CreateBoundSlider(first, new Binding(nameof(Slider.Value)));
+
+        slider.BindingContext = second;
+
+        slider.Value.ShouldBe(250);
+        second.Value.ShouldBe(250);
+        first.Value.ShouldBe(50);
+    }
+
+    // The clamp counts as a pending edit, which is written to the old view model while the new one is attaching.
+    [Fact]
+    public void BoundRange_LostFocusValueSwappedToAViewModelOfAnotherType_ShowsItsValue()
+    {
+        RangeViewModel first = new() { Minimum = 0, Maximum = 100, Value = 50 };
+        OtherRangeViewModel second = new() { Minimum = 200, Maximum = 300, Value = 250 };
+        Slider slider = CreateBoundSlider(
+            first, new Binding(nameof(Slider.Value)) { UpdateSourceTrigger = UpdateSourceTrigger.LostFocus });
+
+        slider.BindingContext = second;
+
+        slider.Value.ShouldBe(250);
+        second.Value.ShouldBe(250);
+    }
+
+    [Theory]
+    [InlineData(BindingMode.OneWay, UpdateSourceTrigger.Default)]
+    [InlineData(BindingMode.TwoWay, UpdateSourceTrigger.LostFocus)]
+    public void BoundRange_InvalidThenRestored_KeepsAnEditTheViewModelDoesNotHave(
+        BindingMode mode, UpdateSourceTrigger trigger)
+    {
+        RangeViewModel viewModel = new() { Minimum = 0, Maximum = 100, Value = 50 };
+        Slider slider = CreateBoundSlider(
+            viewModel, new Binding(nameof(Slider.Value)) { Mode = mode, UpdateSourceTrigger = trigger });
+        slider.Value = 70;
+
+        viewModel.Maximum = -1;
+        viewModel.Maximum = 100;
+
+        slider.Value.ShouldBe(70);
+        viewModel.Value.ShouldBe(50);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Value_BoundIsNaNThenRestored_IsKept(bool isMaximum)
+    {
+        ProgressBar progressBar = new() { Value = 50 };
+
+        if (isMaximum)
+        {
+            progressBar.Maximum = double.NaN;
+        }
+        else
+        {
+            progressBar.Minimum = double.NaN;
+        }
+        progressBar.Value.ShouldBe(50);
+
+        progressBar.Minimum = 0;
+        progressBar.Maximum = 100;
+        progressBar.Value.ShouldBe(50);
     }
 
     [Fact]
@@ -116,6 +184,23 @@ public class RangeBaseTests : BaseTestClass
 
         progressBar.Maximum.ShouldBe(300);
         progressBar.Value.ShouldBe(200);
+    }
+
+    private static Slider CreateBoundSlider(ViewModel viewModel, Binding valueBinding)
+    {
+        Slider slider = new() { BindingContext = viewModel };
+        slider.SetBinding(nameof(Slider.Minimum), nameof(RangeViewModel.Minimum));
+        slider.SetBinding(nameof(Slider.Maximum), nameof(RangeViewModel.Maximum));
+        slider.SetBinding(nameof(Slider.Value), valueBinding);
+        return slider;
+    }
+
+    // Not derived from RangeViewModel, so a getter built for one cannot read the other.
+    private class OtherRangeViewModel : ViewModel
+    {
+        public double Minimum { get => Get<double>(); set => Set(value); }
+        public double Maximum { get => Get<double>(); set => Set(value); }
+        public double Value { get => Get<double>(); set => Set(value); }
     }
 
     private class RangeViewModel : ViewModel
