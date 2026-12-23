@@ -363,6 +363,8 @@ public partial class GraphicalUiElement
             // https://github.com/vchelaru/Gum/issues/141
             var shouldFlagAsUpdated = this.ChildrenLayout == ChildrenLayout.Regular;
 
+            // Set by LayOutChild for a child from an earlier session that it only placed.
+            bool wasPlacedOnBothAxes = false;
             bool doesAnyChildUseRatio = doesAnyChildUseRatioWidth || doesAnyChildUseRatioHeight;
             long previousRatioPass = doesAnyChildUseRatio ? BeginRatioSiblingPass() : 0;
             try
@@ -415,10 +417,61 @@ public partial class GraphicalUiElement
 
             void VisitChildren(bool carryRowSize)
             {
+                // Children from before an append that are where placing them again would put them are skipped (#9639).
+                int placementVersion = doesAnyChildUseRatio ? 0 : GetPlacementInputsVersion();
+                // Whether every child so far is where a placement under this version puts it, and whether none of
+                // them changed since the children after it were placed.
+                bool isSettledSoFar = placementVersion != 0;
+                bool isUnchangedSoFar = isSettledSoFar;
+                XOrY stackingAxis = ChildrenLayout == ChildrenLayout.TopToBottomStack ? XOrY.Y : XOrY.X;
+                GraphicalUiElement? lastSkipped = null;
+
                 for (int i = 0; i < _childrenWrapper.Count; i++)
                 {
                     var child = _childrenWrapper[i];
                     child._cachedSiblingIndex = i;
+                    if (isUnchangedSoFar && i < _firstAppendedIndex &&
+                        child._settledPlacementVersion == placementVersion && child.HasNoPendingLayout)
+                    {
+                        lastSkipped = child;
+                        continue;
+                    }
+
+                    child._settledPlacementVersion = 0;
+                    if (lastSkipped != null)
+                    {
+                        if (carryRowSize)
+                        {
+                            RecordRowColumnPass(lastSkipped._cachedSiblingIndex, lastSkipped.StackedRowOrColumnIndex,
+                                lastSkipped._settledRowSize, lastSkipped.GetStackedLineDimension(this));
+                        }
+                        lastSkipped = null;
+                    }
+
+                    if (isSettledSoFar && i < _firstAppendedIndex && carryRowSize)
+                    {
+                        wasPlacedOnBothAxes = false;
+                        _rowColumnPassChild = child;
+                        UpdateChild(child, flagAsUpdated: shouldFlagAsUpdated);
+
+                        isSettledSoFar = wasPlacedOnBothAxes && child.IsPlacedFromCrossAxisOnly(ChildrenLayout) &&
+                            _rowColumnPassIndex == i;
+                        if (isSettledSoFar)
+                        {
+                            float stackedEnd = GetStackedEnd(child, stackingAxis);
+                            isUnchangedSoFar &= child._settledStackedEnd == stackedEnd &&
+                                child._settledRowSize == _rowColumnPassRowSize;
+                            child._settledPlacementVersion = placementVersion;
+                            child._settledStackedEnd = stackedEnd;
+                            child._settledRowSize = _rowColumnPassRowSize;
+                        }
+                        else
+                        {
+                            isUnchangedSoFar = false;
+                        }
+                        continue;
+                    }
+
                     if (alreadyUpdated == null || !alreadyUpdated.Contains(child))
                     {
                         if (carryRowSize)
@@ -450,6 +503,7 @@ public partial class GraphicalUiElement
                             {
                                 SubtreeReuseCount++;
                             }
+                            wasPlacedOnBothAxes = xOrY == null;
                             return;
                         }
                         child._settledSession = -1;

@@ -147,8 +147,20 @@ public partial class GraphicalUiElement
     /// <paramref name="firstAppendedIndex"/> on were appended while layout was suspended, and which was clean
     /// before (<paramref name="wasCleanBeforeAppend"/>): the children before them are not laid out again (#6702).
     /// </summary>
-    internal void ResumeDeferredLayoutAfterAppend(int firstAppendedIndex, bool wasCleanBeforeAppend) =>
-        RunWithAppendHint(firstAppendedIndex, wasCleanBeforeAppend, ResumeDeferredLayoutKeepingSuspensions);
+    internal void ResumeDeferredLayoutAfterAppend(int firstAppendedIndex, bool wasCleanBeforeAppend)
+    {
+        AppendWalk outerWalk = _appendWalk;
+        _appendWalk = !SkipUnchangedChildrenOnAppend ? AppendWalk.None
+            : this.IsHiddenWithinRenderTarget() ? AppendWalk.Hidden : AppendWalk.Shown;
+        try
+        {
+            RunWithAppendHint(firstAppendedIndex, wasCleanBeforeAppend, ResumeDeferredLayoutKeepingSuspensions);
+        }
+        finally
+        {
+            _appendWalk = outerWalk;
+        }
+    }
 
     /// <summary>
     /// <see cref="ResumeLayout(bool)"/> (not recursive) for a stack suspended with <see cref="SuspendLayout(bool)"/>
@@ -180,6 +192,96 @@ public partial class GraphicalUiElement
     }
 
     internal bool IsCleanForAppend => CanSkipChildrenBeforeAppend();
+
+    #endregion
+
+    #region Children unchanged between appends
+
+    // Appending to a stack one child at a time would otherwise place every earlier child again and walk its
+    // whole subtree for pending work on each append, so filling a list cost the square of its rows (#9639).
+    // Both records below are dropped on an element, and on every ancestor, when anything in it changes
+    // (see InvalidateLayoutPath).
+
+    /// <summary>
+    /// Test hook. When false an append places and walks every earlier child, which is the result skipping the
+    /// unchanged ones has to reproduce exactly.
+    /// </summary>
+    internal static bool SkipUnchangedChildrenOnAppend = true;
+
+    private enum AppendWalk : byte
+    {
+        None,
+        Shown,
+        Hidden,
+    }
+
+    // On a stack: the resume walk for an append that is running now. On its child: the kind of walk that last
+    // found nothing left to do in the child. Work left on a hidden element waits for it to be shown, so a walk
+    // of a hidden stack says nothing about one of a shown stack.
+    private AppendWalk _appendWalk;
+    private AppendWalk _settledAppendWalk;
+
+    // The stack's PlacementInputs version this child was last placed under, or 0. While it holds and no child
+    // before this one changed, placing this child again would leave it where it is.
+    private int _settledPlacementVersion;
+    // What the children after this one were placed from: where it ended along the stacking axis, and the size of
+    // its row (or column) up to and including it.
+    private float _settledStackedEnd;
+    private float _settledRowSize;
+
+    // What the stack's children read from it to be placed, when none of them reads its size along the stacking axis.
+    private PlacementInputs? _placementInputs;
+    private static int s_lastPlacementInputsVersion;
+
+    private sealed class PlacementInputs
+    {
+        public int Version;
+        public ChildrenLayout Layout;
+        public float CrossAxisSize;
+        public float Rotation;
+        public int GlobalInputsEpoch;
+    }
+
+    /// <summary>
+    /// The version of what this stack's children are placed from, for the append layout running now, or 0 when
+    /// every child has to be placed.
+    /// </summary>
+    private int GetPlacementInputsVersion()
+    {
+        if (_firstAppendedIndex <= 0 || !SkipUnchangedChildrenOnAppend || mWrapsChildren || mReversesChildren ||
+            _effectiveSnapLayoutToWholePixels || this.GetAbsoluteFlipHorizontal() || this.IsHiddenWithinRenderTarget())
+        {
+            return 0;
+        }
+
+        float crossAxisSize = ChildrenLayout == ChildrenLayout.TopToBottomStack ? AbsoluteWidth : AbsoluteHeight;
+        float rotation = this.GetAbsoluteRotation();
+        int epoch = GetGlobalLayoutInputsEpoch();
+        PlacementInputs inputs = _placementInputs ??= new PlacementInputs();
+        if (inputs.Version == 0 || inputs.Layout != ChildrenLayout || inputs.CrossAxisSize != crossAxisSize ||
+            inputs.Rotation != rotation || inputs.GlobalInputsEpoch != epoch)
+        {
+            inputs.Version = System.Threading.Interlocked.Increment(ref s_lastPlacementInputsVersion);
+            inputs.Layout = ChildrenLayout;
+            inputs.CrossAxisSize = crossAxisSize;
+            inputs.Rotation = rotation;
+            inputs.GlobalInputsEpoch = epoch;
+        }
+        return inputs.Version;
+    }
+
+    // Whether this child's place in the stack depends only on the children before it and on PlacementInputs.
+    private bool IsPlacedFromCrossAxisOnly(ChildrenLayout stackLayout)
+    {
+        bool isVertical = stackLayout == ChildrenLayout.TopToBottomStack;
+        GeneralUnitType positionUnits = isVertical ? mYUnits : mXUnits;
+        HierarchyDependencyType sizeDependency = (isVertical ? mHeightUnit : mWidthUnit).GetDependencyType();
+        return IsPlacedByParentLayout && !_effectiveSnapLayoutToWholePixels &&
+            positionUnits == GeneralUnitType.PixelsFromSmall &&
+            sizeDependency != HierarchyDependencyType.DependsOnParent;
+    }
+
+    private bool HasNoPendingLayout => currentDirtyState == null && !mIsLayoutSuspended && !isFontDirty;
 
     #endregion
 
@@ -262,6 +364,8 @@ public partial class GraphicalUiElement
             if (markInput)
             {
                 element._subtreeLayoutClean = false;
+                element._settledPlacementVersion = 0;
+                element._settledAppendWalk = AppendWalk.None;
             }
             if (flushPending && element._pendingSubtreeInvalidationDepth > 0)
             {

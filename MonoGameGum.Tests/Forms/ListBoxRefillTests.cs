@@ -1,0 +1,284 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.Globalization;
+using System.Text;
+using Gum.Converters;
+using Gum.DataTypes;
+using Gum.Forms.Controls;
+using Gum.GueDeriving;
+using Gum.Managers;
+using Gum.Wireframe;
+using MonoGameGum.TestsCommon;
+using RenderingLibrary;
+using Shouldly;
+using Xunit;
+
+namespace MonoGameGum.Tests.Forms;
+
+/// <summary>
+/// Refilling a list one item at a time does the same work for each added row however many rows there are (#9639),
+/// and gives the same rows, positions and events as laying every row out again.
+/// </summary>
+public class ListBoxRefillTests : BaseTestClass
+{
+    public override void Dispose()
+    {
+        GraphicalUiElement.SkipUnchangedChildrenOnAppend = true;
+        base.Dispose();
+    }
+
+    public enum Kind
+    {
+        ListBox,
+        HiddenListBox,
+        ItemsControl,
+    }
+
+    private static ItemsControl CreateInRoot(Kind kind)
+    {
+        ItemsControl control = kind == Kind.ItemsControl ? new ItemsControl() : new ListBox();
+        control.IsVisible = kind != Kind.HiddenListBox;
+        Gum.GumService.Default.Root.Children!.Add(control.Visual);
+        return control;
+    }
+
+    private static void Add(ItemsControl control, int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            // Rows of different widths make the stack find its column's size again.
+            control.Items.Add("Item " + new string('x', i % 7));
+        }
+    }
+
+    [Theory]
+    [InlineData(Kind.ListBox)]
+    [InlineData(Kind.HiddenListBox)]
+    [InlineData(Kind.ItemsControl)]
+    public void ItemsAdd_WorkPerRowStaysLevel_AfterClear(Kind kind)
+    {
+        ItemsControl control = CreateInRoot(kind);
+        Add(control, 30);
+        control.Items.Clear();
+
+        Add(control, 63);
+        (WorkCounters Work, int FontChecks) few = Measure(() => Add(control, 14));
+        Add(control, 140);
+        (WorkCounters Work, int FontChecks) many = Measure(() => Add(control, 14));
+
+        many.Work.UpdateLayoutCalls.ShouldBeLessThanOrEqualTo(few.Work.UpdateLayoutCalls);
+        many.Work.PlaceOnlyVisits.ShouldBeLessThanOrEqualTo(few.Work.PlaceOnlyVisits);
+        many.Work.LayoutResumedRaises.ShouldBeLessThanOrEqualTo(few.Work.LayoutResumedRaises);
+        many.Work.RowColumnSiblingScans.ShouldBeLessThanOrEqualTo(few.Work.RowColumnSiblingScans);
+        many.FontChecks.ShouldBeLessThanOrEqualTo(few.FontChecks);
+    }
+
+    private static (WorkCounters Work, int FontChecks) Measure(Action action)
+    {
+        int fontChecksBefore = GraphicalUiElement.FontCheckCount;
+        WorkCounters work = WorkCounters.Measure(action);
+        return (work, GraphicalUiElement.FontCheckCount - fontChecksBefore);
+    }
+
+    [Fact]
+    public void Refill_ShouldRaiseTheSameEventsInTheSameOrder_AndKeepNoSelection()
+    {
+        ListBox listBox = (ListBox)CreateInRoot(Kind.ListBox);
+        Add(listBox, 5);
+        listBox.SelectedIndex = 3;
+        List<ListBoxItem> oldRows = new List<ListBoxItem>(listBox.ListBoxItems);
+        List<string> log = new List<string>();
+        listBox.ItemsCollectionChanged += (_, e) => log.Add(e.Action + " " + e.NewStartingIndex);
+        listBox.SelectionChanged += (_, e) => log.Add("selection -" + e.RemovedItems.Count + " +" + e.AddedItems.Count);
+
+        listBox.Items.Clear();
+        listBox.Items.Add("a");
+        listBox.Items.Add("b");
+
+        log.ShouldBe(new[]
+        {
+            "selection -1 +0",
+            NotifyCollectionChangedAction.Reset + " -1",
+            NotifyCollectionChangedAction.Add + " 0",
+            NotifyCollectionChangedAction.Add + " 1",
+        });
+        listBox.SelectedIndex.ShouldBe(-1);
+        listBox.ListBoxItems.Count.ShouldBe(2);
+        listBox.ListBoxItems[0].DataObject.ShouldBe("a");
+        listBox.ListBoxItems[1].DataObject.ShouldBe("b");
+        foreach (ListBoxItem oldRow in oldRows)
+        {
+            listBox.ListBoxItems.ShouldNotContain(oldRow);
+        }
+    }
+
+    // Random edits between adds, compared with laying out every row on every add.
+    [Fact]
+    public void ItemsAdd_ShouldMatchLayingEveryRowOutAgain_WhenRowsAreEditedBetweenAdds()
+    {
+        for (int seed = 0; seed < SweepScale.Cases(200); seed++)
+        {
+            string expected = RunScript(seed, skip: false);
+            string actual = RunScript(seed, skip: true);
+
+            (actual == expected).ShouldBeTrue("seed " + seed + FirstDifference(expected, actual));
+        }
+    }
+
+    private static string FirstDifference(string expected, string actual)
+    {
+        string[] expectedLines = expected.Split('\n');
+        string[] actualLines = actual.Split('\n');
+        string step = "";
+        for (int i = 0; i < Math.Min(expectedLines.Length, actualLines.Length); i++)
+        {
+            if (expectedLines[i].StartsWith("step"))
+            {
+                step = expectedLines[i];
+            }
+            if (expectedLines[i] != actualLines[i])
+            {
+                return $" after {step}: expected <{expectedLines[i]}> but was <{actualLines[i]}>";
+            }
+        }
+        return "";
+    }
+
+    private static string RunScript(int seed, bool skip)
+    {
+        GraphicalUiElement.SkipUnchangedChildrenOnAppend = skip;
+        Gum.GumService.Default.Root.Children!.Clear();
+        GraphicalUiElement.GlobalFontScale = 1;
+        Random random = new Random(seed);
+        StringBuilder log = new StringBuilder();
+        // Rotating or wrapping a scroll viewer's panel can make its scroll bars show and hide without end, so only a plain stack gets those edits.
+        bool isPlainStack = random.Next(4) == 0;
+        ItemsControl control = CreateInRoot((Kind)random.Next(3));
+        GraphicalUiElement panel = isPlainStack ? CreateStack(control.Visual) : control.InnerPanel;
+        GraphicalUiElement outer = isPlainStack ? panel.Parent! : control.Visual;
+        if (random.Next(4) == 0)
+        {
+            panel.ChildrenLayout = ChildrenLayout.LeftToRightStack;
+        }
+        int rowNumber = 0;
+
+        void AddRow()
+        {
+            GraphicalUiElement row;
+            if (random.Next(3) == 0)
+            {
+                ContainerRuntime container = new();
+                container.Width = random.Next(10, 60);
+                container.Height = random.Next(5, 30);
+                container.WidthUnits = Pick(DimensionUnitType.Absolute, DimensionUnitType.RelativeToParent,
+                    DimensionUnitType.RelativeToChildren, DimensionUnitType.PercentageOfParent);
+                container.HeightUnits = Pick(DimensionUnitType.Absolute, DimensionUnitType.RelativeToChildren,
+                    DimensionUnitType.PercentageOfOtherDimension, DimensionUnitType.Absolute);
+                container.XUnits = random.Next(4) == 0 ? GeneralUnitType.PixelsFromMiddle : GeneralUnitType.PixelsFromSmall;
+                container.Children!.Add(new ContainerRuntime { Width = random.Next(5, 40), Height = random.Next(5, 40) });
+                row = container;
+                AddItem(container);
+            }
+            else if (isPlainStack)
+            {
+                row = new TextRuntime { Text = "Item " + new string('x', random.Next(8)) };
+                AddItem(row);
+            }
+            else
+            {
+                control.Items.Add("Item " + new string('x', random.Next(8)));
+                row = panel.Children![panel.Children.Count - 1];
+            }
+            string name = "row" + rowNumber++;
+            row.Name = name;
+            row.PositionChanged += (_, _) => log.Append(name).Append(" moved;");
+            row.SizeChanged += (_, _) => log.Append(name).Append(" sized;");
+        }
+
+        void AddItem(GraphicalUiElement row)
+        {
+            if (isPlainStack)
+            {
+                panel.AddChild(row);
+            }
+            else
+            {
+                control.Items.Add(row);
+            }
+        }
+
+        T Pick<T>(params T[] values) => values[random.Next(values.Length)];
+
+        for (int step = 0; step < 30; step++)
+        {
+            int count = panel.Children!.Count;
+            GraphicalUiElement? row = count == 0 ? null : panel.Children[random.Next(count)];
+            GraphicalUiElement? child = row?.Children!.Count > 0 ? row.Children[random.Next(row.Children.Count)] : null;
+            bool suspends = random.Next(4) == 0;
+            int edit = random.Next(20);
+            log.Append("step ").Append(step).Append(" edit ").Append(edit).Append(suspends ? " suspended" : "")
+                .Append(" on ").Append(row?.Name).AppendLine();
+            if (suspends)
+            {
+                GraphicalUiElement.IsAllLayoutSuspended = true;
+            }
+            switch (edit)
+            {
+                case 0: if (row != null) { row.Height = random.Next(5, 40); } break;
+                case 1: if (row != null) { row.Visible = !row.Visible; } break;
+                case 2: if (row != null) { row.X = random.Next(20); } break;
+                case 3: if (row != null) { row.Y = random.Next(8); } break;
+                case 4: if (child != null) { child.Height = random.Next(5, 60); } break;
+                case 5: if (child != null) { child.Visible = !child.Visible; } break;
+                case 6: panel.StackSpacing = random.Next(6); break;
+                case 7: outer.Width = random.Next(100, 300); break;
+                case 8: if (child is TextRuntime text) { text.Text = new string('y', random.Next(30)); } break;
+                case 9: if (row != null) { row.IgnoredByParentLayout = !row.IgnoredByParentLayout; } break;
+                case 10: outer.Visible = !outer.Visible; break;
+                case 11: if (row != null) { row.YUnits = Pick(GeneralUnitType.PixelsFromSmall, GeneralUnitType.PixelsFromMiddle); } break;
+                case 12: if (count > 2) { if (isPlainStack) { panel.Children.RemoveAt(random.Next(count)); } else { control.Items.RemoveAt(random.Next(count)); } } break;
+                case 13: if (row != null) { row.SuspendLayout(); row.Height = random.Next(5, 40); AddRow(); row.ResumeLayout(); } break;
+                case 14: if (isPlainStack) { outer.Rotation = random.Next(2) * 30; } break;
+                case 15: if (row != null) { row.HeightUnits = Pick(DimensionUnitType.Absolute, DimensionUnitType.PercentageOfParent, DimensionUnitType.Ratio); } break;
+                case 16: if (isPlainStack) { panel.WrapsChildren = !panel.WrapsChildren; } break;
+                case 17: GraphicalUiElement.GlobalFontScale = Pick(1f, 1.5f); break;
+                case 18: outer.FlipHorizontal = !outer.FlipHorizontal; break;
+                case 19: if (isPlainStack) { panel.Children.Clear(); } else { control.Items.Clear(); } break;
+            }
+            GraphicalUiElement.IsAllLayoutSuspended = false;
+
+            AddRow();
+            AddRow();
+            log.AppendLine();
+            Describe(outer, log);
+        }
+        return log.ToString();
+    }
+
+    private static ContainerRuntime CreateStack(GraphicalUiElement replaced)
+    {
+        ContainerRuntime outer = new() { Width = 200, Height = 200 };
+        Gum.GumService.Default.Root.Children!.Remove(replaced);
+        Gum.GumService.Default.Root.Children.Add(outer);
+        ContainerRuntime stack = new() { ChildrenLayout = ChildrenLayout.TopToBottomStack, Width = 0, Height = 0 };
+        stack.WidthUnits = DimensionUnitType.RelativeToParent;
+        stack.HeightUnits = DimensionUnitType.RelativeToChildren;
+        outer.Children!.Add(stack);
+        return stack;
+    }
+
+    private static void Describe(GraphicalUiElement element, StringBuilder log)
+    {
+        if (!element.Visible)
+        {
+            return;
+        }
+        log.Append(element.Name).Append(string.Create(CultureInfo.InvariantCulture,
+            $" {element.AbsoluteLeft} {element.AbsoluteTop} {element.AbsoluteWidth} {element.AbsoluteHeight}")).AppendLine();
+        for (int i = 0; i < element.Children!.Count; i++)
+        {
+            Describe(element.Children[i], log);
+        }
+    }
+}
