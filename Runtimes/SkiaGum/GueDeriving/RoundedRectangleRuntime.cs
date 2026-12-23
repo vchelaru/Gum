@@ -160,6 +160,7 @@ public class RoundedRectangleRuntime
             // (no explicit FillColor / StrokeColor) keep pre-#2814 visual behavior - neither
             // slot lights up until the user sets a color - but the slots are now independent.
             SetStrokeRenderable(new RoundedRectangle());
+            AdoptContainedColor();
 #endif
 
             // Defaults of 100 to match Glue / FRB conventions.
