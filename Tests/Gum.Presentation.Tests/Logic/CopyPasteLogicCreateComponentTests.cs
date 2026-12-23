@@ -50,7 +50,7 @@ public class CopyPasteLogicCreateComponentTests : BaseTestClass
         mocker.Use<IReferenceFinder>(mocker.CreateInstance<ReferenceFinder>());
         mocker.Use<IMovedInstanceReferenceDropLogic>(mocker.CreateInstance<MovedInstanceReferenceDropLogic>());
         mocker.Use<IMovedInstanceReferenceDropper>(mocker.CreateInstance<MovedInstanceReferenceDropper>());
-        mocker.Use<IComponentExtractionLogic>(new ComponentExtractionLogic(new ElementCreationLogic()));
+        mocker.Use<IComponentExtractionLogic>(new ComponentExtractionLogic(new ElementCreationLogic(), new InheritanceSync()));
         List<string> removed = new List<string>();
         InstanceRemovalLogic removal = new InstanceRemovalLogic(mocker.Get<IReferenceFinder>(), new VariableOverrideRemover());
         mocker.GetMock<IDeleteLogic>()
@@ -61,11 +61,11 @@ public class CopyPasteLogicCreateComponentTests : BaseTestClass
                 removal.RemoveInstance(instance, element);
             });
         mocker.GetMock<IDeleteLogic>()
-            .Setup(x => x.RemoveInstanceKeepingInheritingValues(It.IsAny<InstanceSave>(), It.IsAny<ElementSave>()))
+            .Setup(x => x.RemoveReplacedInstance(It.IsAny<InstanceSave>(), It.IsAny<ElementSave>()))
             .Callback((InstanceSave instance, ElementSave element) =>
             {
                 removed.Add(instance.Name);
-                removal.RemoveInstanceKeepingInheritingValues(instance, element);
+                removal.RemoveReplacedInstance(instance, element);
             });
         string output = "";
         mocker.GetMock<IOutputManager>().Setup(x => x.AddOutput(It.IsAny<string>())).Callback((string text) => output += text);
@@ -115,14 +115,14 @@ public class CopyPasteLogicCreateComponentTests : BaseTestClass
         UndoManager undoManager = mocker.CreateInstance<UndoManager>();
         mocker.Use<IUndoManager>(undoManager);
         mocker.Use<IMovedInstanceReferenceDropper>(mocker.CreateInstance<MovedInstanceReferenceDropper>());
-        mocker.Use<IComponentExtractionLogic>(new ComponentExtractionLogic(new ElementCreationLogic()));
+        mocker.Use<IComponentExtractionLogic>(new ComponentExtractionLogic(new ElementCreationLogic(), new InheritanceSync()));
         InstanceRemovalLogic removal = new InstanceRemovalLogic(mocker.Get<IReferenceFinder>(), new VariableOverrideRemover());
         mocker.GetMock<IDeleteLogic>()
             .Setup(x => x.RemoveInstance(It.IsAny<InstanceSave>(), It.IsAny<ElementSave>()))
             .Callback((InstanceSave instance, ElementSave element) => removal.RemoveInstance(instance, element));
         mocker.GetMock<IDeleteLogic>()
-            .Setup(x => x.RemoveInstanceKeepingInheritingValues(It.IsAny<InstanceSave>(), It.IsAny<ElementSave>()))
-            .Callback((InstanceSave instance, ElementSave element) => removal.RemoveInstanceKeepingInheritingValues(instance, element));
+            .Setup(x => x.RemoveReplacedInstance(It.IsAny<InstanceSave>(), It.IsAny<ElementSave>()))
+            .Callback((InstanceSave instance, ElementSave element) => removal.RemoveReplacedInstance(instance, element));
         Mock<ISelectedState> selectedState = mocker.GetMock<ISelectedState>();
         selectedState.Setup(x => x.SelectedElement).Returns(card);
         selectedState.Setup(x => x.SelectedStateContainer).Returns(card);

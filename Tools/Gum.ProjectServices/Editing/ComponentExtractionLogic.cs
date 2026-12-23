@@ -47,7 +47,8 @@ public interface IComponentExtractionLogic
 {
     /// <summary>
     /// Makes a component from <paramref name="instance"/> without adding it to the project: the instance's type
-    /// becomes the base type, the instances attached under it become the component's instances, and the
+    /// becomes the base type, the instances attached under it become the component's instances, next to those it
+    /// inherits from the base type, and the
     /// instance's own default-state variables, other than its position, become the component's. Variable
     /// references are not copied; the values they last wrote are.
     /// </summary>
@@ -78,7 +79,7 @@ public interface IComponentExtractionLogic
     /// <param name="extraction">What <see cref="CreateComponent"/> returned.</param>
     /// <param name="removeMoved">Removes a moved instance from the source element, as the caller removes instances.</param>
     /// <param name="removeReplaced">Removes the promoted instance, whose name the replacement keeps
-    /// (<see cref="IInstanceRemovalLogic.RemoveInstanceKeepingInheritingValues"/>).</param>
+    /// (<see cref="IInstanceRemovalLogic.RemoveReplacedInstance"/>).</param>
     /// <returns>The replacement instance.</returns>
     InstanceSave ReplaceWithComponentInstance(ComponentExtraction extraction, Action<InstanceSave> removeMoved,
         Action<InstanceSave> removeReplaced);
@@ -98,11 +99,13 @@ public class ComponentExtractionLogic : IComponentExtractionLogic
     };
 
     private readonly IElementCreationLogic _elementCreation;
+    private readonly IInheritanceSync _inheritanceSync;
     private readonly InstanceRemovalRule _removalRule = new InstanceRemovalRule();
 
-    public ComponentExtractionLogic(IElementCreationLogic elementCreation)
+    public ComponentExtractionLogic(IElementCreationLogic elementCreation, IInheritanceSync inheritanceSync)
     {
         _elementCreation = elementCreation;
+        _inheritanceSync = inheritanceSync;
     }
 
     /// <inheritdoc/>
@@ -263,6 +266,9 @@ public class ComponentExtractionLogic : IComponentExtractionLogic
                 component.Events.Add(CloneEvent(sourceEvent, sourceEvent.Name));
             }
         }
+
+        // A moved instance can be in a slot the base type has (Box.Slot).
+        _inheritanceSync.ReplaceInheritedInstances(component);
 
         return new ComponentExtraction(component, instance, sourceElement, descendants);
     }

@@ -1,5 +1,6 @@
 using System.Xml.Linq;
 using Gum.DataTypes;
+using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.ProjectServices;
 using Shouldly;
@@ -262,6 +263,41 @@ public class EditInheritanceSyncTests : BaseTestClass
         project.GetComponentSave("DerivedPanel")?.DefaultState?.GetVariableSave("Box.X")?.Value.ShouldBe(12f);
         SavedParent(project, "DerivedPanel", "Icon").ShouldBe("Box");
         SavedParent(project, "DerivedPanel", "Leaf").ShouldBe("Box");
+    }
+
+    // The tool's result for the same edit is in CreateComponentReplaceScenarioTests (Gum.Avalonia.Tests).
+    [Fact]
+    public void ExtractToComponent_Replace_KeepsValuesOtherElementsSetOnTheReplacedInstance()
+    {
+        string projectPath = CreateEmptyProject();
+
+        CliTestHelper result = Edit(projectPath, """
+            { "version": 1, "operations": [
+              { "op": "addComponent", "name": "Panel" },
+              { "op": "addInstance", "element": "Panel", "name": "Box", "type": "Container" },
+              { "op": "addInstance", "element": "Panel", "name": "Inside", "type": "Container", "parent": "Box" },
+              { "op": "addComponent", "name": "DerivedPanel", "baseType": "Panel" },
+              { "op": "addScreen", "name": "Game" },
+              { "op": "addInstance", "element": "Game", "name": "Used", "type": "DerivedPanel" }
+            ] }
+            """);
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        // edit has no operation that sets a value through an instance.
+        GumProjectSave project = new ProjectLoader().Load(projectPath).Project.ShouldNotBeNull();
+        project.Screens.Single().DefaultState.ShouldNotBeNull().SetValue("Used.Box.Y", 44f, "float");
+        project.Screens.Single().DefaultState.ShouldNotBeNull().SetValue("Used.Inside.Y", 45f, "float");
+        project.Save(projectPath, saveElements: true);
+
+        result = Edit(projectPath, """
+            { "version": 1, "operations": [
+              { "op": "extractToComponent", "element": "Panel", "instance": "Box", "name": "BoxPart", "replace": true }
+            ] }
+            """);
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        StateSave game = new ProjectLoader().Load(projectPath).Project.ShouldNotBeNull().Screens.Single().DefaultState.ShouldNotBeNull();
+        game.GetValue("Used.Box.Y").ShouldBe(44f);
+        game.GetVariableSave("Used.Inside.Y").ShouldBeNull("Inside moved into the new component");
     }
 
     // The tool's result for the same edit is in RemoveFromBaseScenarioTests (Gum.Avalonia.Tests).
