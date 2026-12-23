@@ -43,7 +43,9 @@ public interface IInstanceRemovalLogic
     /// <summary>
     /// After <paramref name="element"/>'s base type changed and its inherited instances were replaced
     /// (<see cref="IInheritanceSync.ReplaceInheritedInstancesWithInheritingElements"/>), cleans up after the instances
-    /// it lost as <see cref="RemoveInstance"/> does, in the element and those inheriting from it.
+    /// it lost as <see cref="RemoveInstance"/> does, in the element and those inheriting from it. Also removes the
+    /// values set for a variable that came with the old base (exposed, custom, a category's selector) and that the
+    /// element no longer has.
     /// </summary>
     /// <param name="element">The element whose base type changed.</param>
     /// <param name="instancesBefore">The element's instances before they were replaced.</param>
@@ -61,14 +63,16 @@ public interface IInstanceRemovalLogic
 public class InstanceRemovalLogic : IInstanceRemovalLogic
 {
     private readonly IReferenceFinder _referenceFinder;
-    private readonly IVariableOverrideRemover _overrideRemover;
+    private readonly IVariableDefinedByTypeLogic _variableDefinedByType;
+    private readonly LostVariableRemover _lostVariableRemover;
     private readonly InstanceRemovalRule _removalRule;
     private readonly InstanceChildDetacher _childDetacher;
 
     public InstanceRemovalLogic(IReferenceFinder referenceFinder, IVariableOverrideRemover overrideRemover)
     {
         _referenceFinder = referenceFinder;
-        _overrideRemover = overrideRemover;
+        _variableDefinedByType = new VariableDefinedByTypeLogic();
+        _lostVariableRemover = new LostVariableRemover(referenceFinder, overrideRemover, _variableDefinedByType);
         _removalRule = new InstanceRemovalRule();
         _childDetacher = new InstanceChildDetacher();
     }
@@ -115,7 +119,29 @@ public class InstanceRemovalLogic : IInstanceRemovalLogic
     {
         List<string> lost = instancesBefore.Select(item => item.Name).Where(name => element.GetInstance(name) == null).ToList();
         ElementSave? oldBase = string.IsNullOrEmpty(oldBaseType) ? null : ObjectFinder.Self.GetElementSave(oldBaseType!);
-        return RemoveWhatNames(lost, element, oldBase, includesInheriting: true);
+        List<RemovedVariable> removed = RemoveWhatNames(lost, element, oldBase, includesInheriting: true).ToList();
+        if (oldBase != null)
+        {
+            removed.AddRange(RemoveValuesOfVariablesFrom(oldBase, element));
+        }
+        return removed;
+    }
+
+    // A variable of the old base's standard element (a Text's FontSize) is left as it is on other elements (#7191).
+    private IReadOnlyList<RemovedVariable> RemoveValuesOfVariablesFrom(ElementSave oldBase, ElementSave element)
+    {
+        StandardElementSave? standard = ObjectFinder.Self.GetRootStandardElementSave(oldBase);
+        List<string> names = _variableDefinedByType.GetVariablesDefinedByType(oldBase).Select(item => item.Name)
+            .Where(name => standard == null || !_variableDefinedByType.GetIfVariableIsDefinedByType(name, standard))
+            .ToList();
+        List<RemovedVariable> removed = new List<RemovedVariable>();
+        foreach (string name in names)
+        {
+            // An inheriting element can have a variable of the name itself.
+            removed.AddRange(_lostVariableRemover.Remove(element, name, name,
+                item => !_variableDefinedByType.GetIfVariableIsDefinedByType(name, item)));
+        }
+        return removed;
     }
 
     /// <param name="names">The instances that go away together.</param>
@@ -208,15 +234,9 @@ public class InstanceRemovalLogic : IInstanceRemovalLogic
         return removed;
     }
 
-    private static bool ReachesOneOf(HashSet<ElementSave> owners, InstancePathReference reference)
-    {
-        ElementSave? current = reference.Container;
-        foreach (string segment in reference.Variable.Name.Split('.').Take(reference.SegmentIndex))
-        {
-            current = current?.GetInstance(segment) is { } instance ? ObjectFinder.Self.GetElementSave(instance) : null;
-        }
-        return current != null && owners.Contains(current);
-    }
+    private static bool ReachesOneOf(HashSet<ElementSave> owners, InstancePathReference reference) =>
+        LostVariableRemover.GetElementAt(reference.Container, reference.Variable.Name, reference.SegmentIndex) is { } target
+        && owners.Contains(target);
 
     /// <summary>
     /// Removing an instance removes the variables the element exposes from it, so the values other elements set
@@ -225,26 +245,14 @@ public class InstanceRemovalLogic : IInstanceRemovalLogic
     /// </summary>
     private IReadOnlyList<RemovedVariable> RemoveValuesSetOnExposedVariablesOf(string name, ElementSave element, HashSet<ElementSave> owners)
     {
-        List<VariableChange> valuesToClear = new List<VariableChange>();
+        List<RemovedVariable> removed = new List<RemovedVariable>();
         foreach (VariableSave exposed in (element.DefaultState?.Variables ?? new List<VariableSave>())
             .Where(v => v.SourceObject == name && !string.IsNullOrEmpty(v.ExposedAsName))
             .ToList())
         {
-            VariableChangeResponse references =
-                _referenceFinder.GetReferencesToVariable(element, exposed.Name, exposed.ExposedAsName!);
-            valuesToClear.AddRange(references.VariableChanges.Where(c => c.IsRemovableValue && SetsValueOnOneOf(owners, c)));
+            removed.AddRange(_lostVariableRemover.Remove(element, exposed.Name, exposed.ExposedAsName!, owners.Contains));
         }
-
-        return _overrideRemover.Remove(valuesToClear);
-    }
-
-    private static bool SetsValueOnOneOf(HashSet<ElementSave> owners, VariableChange change)
-    {
-        ElementSave? container = change.Container as ElementSave;
-        ElementSave? target = change.IsInheritingElementValue || container?.GetInstance(change.Variable.SourceObject) is not { } instance
-            ? container
-            : ObjectFinder.Self.GetElementSave(instance);
-        return target != null && owners.Contains(target);
+        return removed;
     }
 
     /// <inheritdoc/>
