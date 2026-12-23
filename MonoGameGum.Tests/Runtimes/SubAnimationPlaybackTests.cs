@@ -121,6 +121,24 @@ public class SubAnimationPlaybackTests : BaseTestClass
     }
 
     [Fact]
+    public void ApplyAtTimeTo_KeyframesAddedAndRemovedWithoutARefresh_PlaysTheCurrentKeyframes()
+    {
+        ContainerRuntime element = BuildElement(("Start", 0f), ("End", 100f), ("Far", 500f));
+        AnimationRuntime move = Playing("Move", (0, "C/Start"), (1, "C/End"));
+        move.RefreshCumulativeStates(element);
+        move.ApplyAtTimeTo(2, element);
+        element.X.ShouldBe(100f);
+
+        move.Keyframes.Add(new KeyframeRuntime { Time = 2, StateName = "C/Far", InterpolationType = InterpolationType.Linear });
+        move.ApplyAtTimeTo(2, element);
+        element.X.ShouldBe(500f);
+
+        move.Keyframes.RemoveRange(1, 2);
+        move.ApplyAtTimeTo(2, element);
+        element.X.ShouldBe(0f);
+    }
+
+    [Fact]
     public void ApplyAtTimeTo_OneSubAnimationInTwoAnimationsOnTwoElements_KeepsEachOnesValues()
     {
         ContainerRuntime first = BuildElement(("Start", 0f), ("End", 100f));
