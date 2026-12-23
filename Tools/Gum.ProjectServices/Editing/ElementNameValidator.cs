@@ -43,7 +43,8 @@ public interface IElementNameValidator
     bool IsStateNameValid(string? name, StateSaveCategory? category, StateSave? state, [NotNullWhen(false)] out string? whyNotValid);
 
     /// <summary>
-    /// Whether an instance in <paramref name="container"/> may be named <paramref name="name"/>.
+    /// Whether an instance in <paramref name="container"/> may be named <paramref name="name"/>, which its own instances
+    /// and those of the elements inheriting from it must leave free.
     /// </summary>
     bool IsInstanceNameValid(string? name, InstanceSave? instance, IInstanceContainer? container, [NotNullWhen(false)] out string? whyNotValid);
 
@@ -188,9 +189,10 @@ public class ElementNameValidator : IElementNameValidator
             IsNameAlreadyUsed(name, instance, container, out whyNotValid);
         }
 
-        if (string.IsNullOrEmpty(whyNotValid) && container is ElementSave element)
+        if (string.IsNullOrEmpty(whyNotValid) && container is ElementSave element
+            && IsNameValidTopLevel(name, element, instance, out whyNotValid))
         {
-            IsNameValidTopLevel(name, element, instance, out whyNotValid);
+            whyNotValid = element.GetWhyUsedByInheritingElement(name, instance);
         }
 
         return string.IsNullOrEmpty(whyNotValid);

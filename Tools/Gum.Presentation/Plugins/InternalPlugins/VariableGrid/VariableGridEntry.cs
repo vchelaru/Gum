@@ -644,6 +644,12 @@ public class VariableGridEntry
 
             return toReturn;
         }
+        else if (RootVariableName == "VariableReferences")
+        {
+            // Inherited lines are not shown here, so an edit cannot store them (#9558). The row of each variable they
+            // set says where they are.
+            return OwnReferenceLines.Get(_stateSave, InstanceSave);
+        }
         else
         {
             var effectiveVariableName = VariableSave?.Name ?? _variableName;

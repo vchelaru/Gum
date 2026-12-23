@@ -1082,6 +1082,46 @@ char id=66 x=0 y=0 width={xadvance} height=13 xoffset=0 yoffset=4 xadvance={xadv
         }
     }
 
+    [Theory]
+    [InlineData(3f, 18f)]
+    [InlineData(4f, 24f)]
+    [InlineData(5f, 30f)]
+    public void UpdateAutomaticFontOversampling_GlobalFontScaleBelowOne_BuildsTheDrawnSize(float zoom, float expectedFontSize)
+    {
+        bool savedUseFontOversampling = TextRuntime.UseFontOversampling;
+        IInMemoryFontCreator? savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
+        try
+        {
+            BitmapFont stubFont = new((Texture2D)null!, StubFontData);
+            stubFont.SetFontPattern(256, 256);
+            CapturingInMemoryFontCreator creator = new(stubFont);
+            TextRuntime.UseFontOversampling = true;
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = creator;
+            SystemManagers.GlobalFontScale = 0.5f;
+            TextRuntime textRuntime = new();
+            textRuntime.WidthUnits = DimensionUnitType.RelativeToChildren;
+            textRuntime.HeightUnits = DimensionUnitType.RelativeToChildren;
+            textRuntime.FontSize = 12;
+            textRuntime.Text = "    ";
+            float widthBefore = textRuntime.AbsoluteWidth;
+            float heightBefore = textRuntime.AbsoluteHeight;
+            widthBefore.ShouldBeGreaterThan(0);
+
+            textRuntime.UpdateAutomaticFontOversampling(zoom).ShouldBeTrue();
+
+            creator.CapturedFontSize.ShouldBe(expectedFontSize);
+            // The drawn scale includes GlobalFontScale, so one atlas pixel lands on one screen pixel.
+            (((IText)textRuntime.RenderableComponent!).FontScale * zoom).ShouldBe(1f, tolerance: 0.0001f);
+            textRuntime.AbsoluteWidth.ShouldBe(widthBefore);
+            textRuntime.AbsoluteHeight.ShouldBe(heightBefore);
+        }
+        finally
+        {
+            TextRuntime.UseFontOversampling = savedUseFontOversampling;
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = savedCreator;
+        }
+    }
+
     // Issue #9195: with no floor, a near-zero zoom would ask for a 0 px font, so the raster is clamped to
     // 1 px. The per-frame threshold compares the clamped size, so staying near zero does not rebuild.
     [Fact]

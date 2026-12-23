@@ -1872,6 +1872,33 @@ char id=67 x=0 y=0 width={xadvance} height=13 xoffset=0 yoffset=4 xadvance={xadv
     }
 
     [Fact]
+    public void Constructor_WithAssignFontInConstructorFalse_UsesReplacedDefaultFontAndCallsNoCreator()
+    {
+        IInMemoryFontCreator? savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
+        BitmapFont stubFont = StubFont.Create(15, ('A', 7), ('b', 7));
+        Mock<IInMemoryFontCreator> creator = new();
+        TextRuntime.AssignFontInConstructor = false;
+        try
+        {
+            RenderingLibrary.Graphics.Text.DefaultBitmapFont = stubFont;
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = creator.Object;
+
+            TextRuntime text = new();
+            text.HeightUnits = DimensionUnitType.RelativeToChildren;
+            text.Text = "Ab";
+
+            ((RenderingLibrary.Graphics.Text)text.RenderableComponent!).BitmapFont.ShouldBeSameAs(stubFont);
+            text.AbsoluteHeight.ShouldBe(15);
+            creator.Verify(x => x.TryCreateFont(It.IsAny<BmfcSave>()), Times.Never);
+        }
+        finally
+        {
+            TextRuntime.AssignFontInConstructor = true;
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = savedCreator;
+        }
+    }
+
+    [Fact]
     public void FontSize_SetWithoutFontAssignedInConstructor_DoesNotThrow()
     {
         TextRuntime.AssignFontInConstructor = false;

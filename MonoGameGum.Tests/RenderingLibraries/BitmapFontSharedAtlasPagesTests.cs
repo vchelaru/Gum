@@ -94,6 +94,42 @@ public class BitmapFontSharedAtlasPagesTests : BaseTestClass
         loadedPaths.Distinct().Count().ShouldBe(2, string.Join("\n", loadedPaths));
     }
 
+    // An in-memory font creator can bake several sizes into one texture that sprites also draw from.
+    [Fact]
+    public void SingleTextureConstructor_TwoFontsOnOneTexture_DrawFromTheirOwnRects()
+    {
+        Texture2D texture = MakeTexture(32, 32);
+
+        BitmapFont fontA = new(texture, OnePageFnt('A', 6));
+        BitmapFont fontB = new(texture, OnePageFnt('A', 18));
+
+        SpriteDrawCommand commandA = DrawText(fontA, "A").ShouldHaveSingleItem();
+        SpriteDrawCommand commandB = DrawText(fontB, "A").ShouldHaveSingleItem();
+        ReferenceEquals(commandA.Texture, texture).ShouldBeTrue();
+        ReferenceEquals(commandB.Texture, texture).ShouldBeTrue();
+        commandA.SourceRectangle!.Value.X.ShouldBe(6);
+        commandB.SourceRectangle!.Value.X.ShouldBe(18);
+    }
+
+    [Fact]
+    public void Dispose_SingleTextureConstructor_LeavesTheTextureAlive()
+    {
+        Texture2D texture = MakeTexture(32, 32);
+        BitmapFont fontA = new(texture, OnePageFnt('A', 6));
+        BitmapFont fontB = new(texture, OnePageFnt('A', 18));
+
+        fontA.Dispose();
+
+        texture.IsDisposed.ShouldBeFalse();
+        ReferenceEquals(DrawText(fontB, "A").ShouldHaveSingleItem().Texture, texture).ShouldBeTrue();
+    }
+
+    private static string OnePageFnt(char character, int x) =>
+        "info face=\"Stub\" size=-10 bold=0 italic=0 charset=\"\" unicode=1 stretchH=100 smooth=1 aa=1 padding=0,0,0,0 spacing=1,1 outline=0\n" +
+        "common lineHeight=10 base=8 scaleW=32 scaleH=32 pages=1 packed=0 alphaChnl=0 redChnl=4 greenChnl=4 blueChnl=4\n" +
+        "page id=0 file=\"Shared.png\"\nchars count=1\n" +
+        $"char id={(int)character} x={x} y=0 width=6 height=8 xoffset=0 yoffset=2 xadvance=7 page=0 chnl=15\n";
+
     private static List<SpriteDrawCommand> DrawText(BitmapFont font, string value)
     {
         TextRuntime runtime = new();

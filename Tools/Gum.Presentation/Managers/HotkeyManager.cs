@@ -198,6 +198,7 @@ public class HotkeyManager : IHotkeyManager
         if (match is not null)
         {
             e.Handled = true;
+            _undoManager.FinishOpenGesture("shortcut");
             match.Invoke();
         }
 
@@ -391,6 +392,11 @@ public class HotkeyManager : IHotkeyManager
             return;
         }
 
+        if (IsEditShortcut(e))
+        {
+            _undoManager.FinishOpenGesture("shortcut");
+        }
+
         HandleCopyCutPaste(e);
 
         HandleDelete(e);
@@ -404,11 +410,19 @@ public class HotkeyManager : IHotkeyManager
         HandleFocusSelection(e);
     }
 
-    public void HandleKeyUpWireframe()
+    // The keys HandleEditorKeyDown acts on. A modifier or Space alone leaves a drag or a held arrow key going.
+    private bool IsEditShortcut(GumKeyEventArgs e) =>
+        Copy.IsPressed(e) || Paste.IsPressed(e) || Cut.IsPressed(e) || Duplicate.IsPressed(e) || this.IsDeletePressed(e) ||
+        ReorderUp.IsPressed(e) || ReorderDown.IsPressed(e) || GoToDefinition.IsPressed(e) || FocusSelection.IsPressed(e);
+
+    public void HandleKeyUpWireframe() => FinishNudge();
+
+    private void FinishNudge()
     {
         if (_isNudging)
         {
             _isNudging = false;
+            _undoManager.ReleaseOpenGesture();
             // As at the end of a drag: the elements whose lines read the new position are saved in the same undo step.
             using (_undoManager.RequestLock())
             using (_fileCommands.BeginAutoSaveBatch())
@@ -422,6 +436,12 @@ public class HotkeyManager : IHotkeyManager
             _undoManager.RecordUndo();
             _nudgedStates.Clear();
         }
+    }
+
+    private void DropNudge()
+    {
+        _isNudging = false;
+        _nudgedStates.Clear();
     }
 
     bool _isNudging;
@@ -469,6 +489,11 @@ public class HotkeyManager : IHotkeyManager
 
         if (nudgeX != 0 || nudgeY != 0)
         {
+            if (!_isNudging)
+            {
+                // A mouse drag still going.
+                _undoManager.FinishOpenGesture("arrow key");
+            }
             List<NudgedObject> nudged = GetObjectsToNudge();
             // The first press only: a held key repeats.
             if (!_isNudging)
@@ -480,12 +505,16 @@ public class HotkeyManager : IHotkeyManager
                 return false;
             }
 
-            if(!_isNudging)
+            if (_isNudging)
+            {
+                _undoManager.ReleaseOpenGesture();
+            }
+            else
             {
                 _isNudging = true;
                 _undoManager.RecordState();
             }
-            
+
             foreach (ElementSave element in nudged.Select(item => item.Element).OfType<ElementSave>())
             {
                 StateSave? state = element == _selectedState.SelectedElement ? _selectedState.SelectedStateSave : element.DefaultState;
@@ -507,6 +536,7 @@ public class HotkeyManager : IHotkeyManager
                     _pluginManager.VariableSet(element, instance, "Y", oldY);
                 }
             }
+            _undoManager.HoldOpenGesture("nudge", FinishNudge, DropNudge);
         }
         return handled;
     }

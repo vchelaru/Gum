@@ -61,7 +61,9 @@ public class MainInheritancePlugin : CorePriorityPlugin
     private void HandleVariableSet(ElementSave? container, InstanceSave? instance,
         string variableName, object? oldValue, bool isFullCommit)
     {
-        if (variableName == "BaseType" && container != null)
+        // A refused base type was already put back, so there is nothing to follow.
+        if (variableName == "BaseType" && container != null
+            && (instance?.BaseType ?? container.BaseType ?? "") != (oldValue as string ?? ""))
         {
             if (instance != null)
             {

@@ -186,6 +186,41 @@ public class OversampledInlineLineStepTests : BaseTestClass
         }
     }
 
+    [Theory]
+    [MemberData(nameof(DisplayFonts))]
+    public void LinkHitTest_OnAWrappedLineWithAColorRun_FindsTheLinkWhereItIsDrawn(int displaySize, int displayLineHeight)
+    {
+        TextRuntime runtime = CreateRuntime("aaaa bbbb cccccc d [Link=item:Berry][Color=0xFFFFD100]Berry[/Color][/Link]",
+            displaySize, displayLineHeight, 1f, width: 50);
+        Text text = (Text)runtime.RenderableComponent!;
+        text.WrappedText.ShouldBe(new[] { "aaaa bbbb ", "cccccc d Berry" });
+        List<System.Numerics.Vector2> glyphs = new();
+        SpriteRenderer spriteRenderer = new() { CurrentZoom = 1 };
+        spriteRenderer.DrawObserver = (position, scale, source) =>
+        {
+            if (source!.Value.Width > 0)
+            {
+                glyphs.Add(new System.Numerics.Vector2(position.X, position.Y));
+            }
+        };
+        text.OverrideTextRenderingPositionMode = TextRenderingPositionMode.FreeFloating;
+        text.DrawCharacterByCharacterForTests(spriteRenderer);
+        // Nine characters come before the link on its line, and every character advances by 7 texels.
+        float advance = 7 * FontScale * NativeSize / displaySize;
+        float linkLeft = 9 * advance;
+        float y = runtime.GetAbsoluteTop() + NativeLineHeight * FontScale * 1.5f;
+        glyphs[^5].X.ShouldBe(linkLeft, tolerance: GlyphRounding);
+        glyphs[^1].X.ShouldBe(linkLeft + 4 * advance, tolerance: GlyphRounding);
+
+        string? LinkAt(float x) => runtime.GetTagAtIndex("Link",
+            runtime.GetCharacterIndexAtPosition(x, y, Gum.Wireframe.TextHitMode.CharacterUnderPoint))?.Argument;
+
+        LinkAt(linkLeft - advance * 0.25f).ShouldBeNull();
+        LinkAt(linkLeft + advance * 0.25f).ShouldBe("item:Berry");
+        LinkAt(linkLeft + advance * 4.75f).ShouldBe("item:Berry");
+        LinkAt(linkLeft + advance * 5.25f).ShouldBeNull();
+    }
+
     // The distinct tops of the glyphs drawn, one per line that has any. Every glyph of the test fonts has the
     // same height and offset, so these step exactly as the lines do.
     static List<float> DrawnLineTops(Text text)

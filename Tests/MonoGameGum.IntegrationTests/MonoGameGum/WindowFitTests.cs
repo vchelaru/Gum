@@ -30,6 +30,9 @@ public class WindowFitTests : BaseTestClass
         ZoomWidthDominant,
         Expand,
         ExpandDefaultZoom2,
+        ExpandDefaultZoom3,
+        ExpandDefaultZoom4,
+        ExpandDefaultZoom5,
     }
 
     // Back buffer size, then the viewport the game leaves set (equal to the back buffer when there is no
@@ -45,6 +48,9 @@ public class WindowFitTests : BaseTestClass
         { FitKind.ZoomWidthDominant, 1200, 720, 0, 0, 1200, 720, 1.5f, 800f, 480f },
         { FitKind.Expand, 1200, 900, 0, 0, 1200, 900, 1f, 1200f, 900f },
         { FitKind.ExpandDefaultZoom2, 1200, 900, 0, 0, 1200, 900, 2f, 600f, 450f },
+        { FitKind.ExpandDefaultZoom3, 1366, 768, 0, 0, 1366, 768, 3f, 455.3333f, 256f },
+        { FitKind.ExpandDefaultZoom4, 1920, 1080, 0, 0, 1920, 1080, 4f, 480f, 270f },
+        { FitKind.ExpandDefaultZoom5, 3840, 2160, 0, 0, 3840, 2160, 5f, 768f, 432f },
 
         // Letterbox (window taller than 800x480) and pillarbox (window wider), as a boxing adapter sets them.
         { FitKind.ZoomHeightDominant, 1200, 900, 0, 90, 1200, 720, 1.5f, 800f, 480f },
@@ -302,6 +308,27 @@ public class WindowFitTests : BaseTestClass
         cursor.YRespectingGumZoomAndBounds().ShouldBe((805 - 90) / 1.5f, 0.01f);
     }
 
+    [Fact]
+    public void Expand3_Cursor_MapsTheBottomRightPixelIntoTheCanvas()
+    {
+        using FitGame game = new();
+        game.RunOneFrame();
+        game.GumService.EnableExpandToWindow(defaultZoom: 3f);
+        ContainerRuntime fill = new();
+        fill.Dock(Dock.Fill);
+        game.GumService.Root.AddChild(fill);
+        game.Resize(1366, 768, new Viewport(0, 0, 1366, 768));
+        game.Update();
+        game.GumService.Draw();
+        Cursor cursor = new((GameWindow?)null);
+
+        cursor.Activity(0, MouseAt(1365, 767), new TouchCollection());
+
+        cursor.XRespectingGumZoomAndBounds().ShouldBe(455f, 0.001f);
+        cursor.YRespectingGumZoomAndBounds().ShouldBe(255.6667f, 0.001f);
+        fill.HasCursorOver(cursor).ShouldBeTrue();
+    }
+
     [Theory]
     [InlineData(3f)]
     [InlineData(4f)]
@@ -349,6 +376,15 @@ public class WindowFitTests : BaseTestClass
                 break;
             case FitKind.ExpandDefaultZoom2:
                 service.EnableExpandToWindow(defaultZoom: 2f);
+                break;
+            case FitKind.ExpandDefaultZoom3:
+                service.EnableExpandToWindow(defaultZoom: 3f);
+                break;
+            case FitKind.ExpandDefaultZoom4:
+                service.EnableExpandToWindow(defaultZoom: 4f);
+                break;
+            case FitKind.ExpandDefaultZoom5:
+                service.EnableExpandToWindow(defaultZoom: 5f);
                 break;
         }
     }

@@ -309,6 +309,11 @@ public class IncompleteCategoryScenarioTests
         looks.States[1].VariableLists.Single().ValueAsIList.Clear();
         looks.States[0].Variables.RemoveAll(variable => variable.Name == "Height");
         looks.States[0].VariableLists.Single().ValueAsIList.Clear();
+        if (!pressedGetsALine)
+        {
+            // Without a value of its own, Pressed follows the Default state's line and its Height is not editable.
+            looks.States[0].SetValue("Height", 65f, "float");
+        }
         tree.SaveAll();
         tree.Click(tree.NodeFor(primary));
         tree.Click(tree.NodeFor(button));
