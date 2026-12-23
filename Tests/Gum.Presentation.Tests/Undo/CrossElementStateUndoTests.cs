@@ -352,7 +352,8 @@ public class CrossElementStateUndoTests : BaseTestClass
     {
         ComponentSave button = AddComponentWithCategory("Button", "Visibility", "Shown", "Hidden");
         StateSaveCategory category = button.Categories[0];
-        AddScreenWithInstance("Panel", "MyButton", "Button");
+        ComponentSave panel = AddComponentWithCategory("Panel", "Size", "Wide");
+        panel.Instances.Add(new InstanceSave { Name = "MyButton", BaseType = "Button", ParentContainer = panel });
         ScreenSave screen = AddScreenWithInstance("MainScreen", "MyPanel", "Panel");
         AddStateVariable(screen.DefaultState, "MyPanel.MyButton.VisibilityState", "Visibility", "Shown");
         Select(button, category, category.States[0]);
