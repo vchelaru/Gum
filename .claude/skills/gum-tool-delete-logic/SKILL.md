@@ -38,6 +38,10 @@ Used for screens, components, behaviors, and instances. All go through one share
 | `IEditCommands` / `EditCommands` | All user-triggered deletes. Shows dialogs, acquires undo locks, then delegates to `IDeleteLogic`. Only entry point callers should use. |
 | `IDeleteLogic` / `DeleteLogic` | Pure data mutation after confirmation. `Remove*` methods do not show dialogs; their data change is in `Tools/Gum.ProjectServices/Editing/` (`ElementRemovalLogic`, `InstanceRemovalLogic`, `StateRemovalLogic`), shared with `gumcli edit`, and `DeleteLogic` adds undo records and saves. `HandleDeleteCommand` is the exception — it orchestrates the DeleteOptionsWindow flow and is only called from `EditCommands.DeleteSelection`. |
 
+## What deleting a state or category does to values
+
+Deleting a state clears the values that select it at every depth (`ReferenceFinder.GetReferencesToState`, which Rename State also uses) and keeps exposures, because the category still exists. Deleting a category removes the exposures too. `DeleteLogic.ReactToRemovedVariables` then re-reads the variable reference lines, as `ProjectEditService.ReactToRemoved` does for `gumcli edit`.
+
 ## What a removal does to children and inheriting elements
 
 `InstanceRemovalLogic.RemoveInstance` holds the rules for Delete and `gumcli edit`; add no second copy in a caller.

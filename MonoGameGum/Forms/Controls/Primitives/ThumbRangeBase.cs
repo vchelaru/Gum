@@ -529,7 +529,7 @@ public abstract class ThumbRangeBase : RangeBase
 
     protected virtual double ApplyValueConsideringSnapping(double newValue)
     {
-        Value = newValue;
+        SetValueInRange(newValue);
         return newValue;
     }
 

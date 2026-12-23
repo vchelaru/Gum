@@ -49,16 +49,17 @@ public static class FrameworkElementExt
         element.SetBinding(uiProperty, BinderHelpers.ExtractPath(propertyExpression));
 
     /// <summary>
-    /// Returns the shallowest descendant Forms control whose <c>Visual.Name</c> equals
-    /// <paramref name="name"/>, or null if none.
+    /// Returns the descendant Forms control whose <c>Visual.Name</c> equals <paramref name="name"/>,
+    /// or null if none. The element's own instances are checked first, then all descendants shallowest-first.
     /// </summary>
     public static FrameworkElement? GetFrameworkElement(this FrameworkElement element, string name) =>
         element.Visual?.FindFormsControl<FrameworkElement>(name);
 
     /// <summary>
-    /// Returns the shallowest descendant Forms control of type <typeparamref name="T"/> whose
-    /// <c>Visual.Name</c> equals <paramref name="name"/>, or null if none. A name match of
-    /// another type is skipped and the search continues.
+    /// Returns the descendant Forms control of type <typeparamref name="T"/> whose
+    /// <c>Visual.Name</c> equals <paramref name="name"/>, or null if none. The element's own instances
+    /// are checked first, then all descendants shallowest-first. A name match of another type is
+    /// skipped and the search continues.
     /// </summary>
     public static T? GetFrameworkElement<T>(this FrameworkElement element, string name) where T : FrameworkElement =>
         element.Visual?.FindFormsControl<T>(name);

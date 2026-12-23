@@ -9,18 +9,23 @@ using RenderingLibrary.Graphics;
 using Shouldly;
 using System;
 using System.IO;
+using System.Linq;
 using Xunit;
 
 namespace GumCrossRuntimeTests;
 
 /// <summary>
-/// Issue #9642: <see cref="TextRuntime.UseFontOversampling"/> does not move what a text's baseline places. Each runtime's
+/// Issue #9642: <see cref="TextRuntime.UseFontOversampling"/> does not move what a text's baseline places,
+/// nor the caret, selection, click and scroll of a multi-line <see cref="TextBox"/>. Each runtime's
 /// test project derives a class that supplies the real font creator, and names its test base class
 /// <c>CrossRuntimeTestBase</c> with a global using alias.
 /// </summary>
 public abstract class OversampledTextBaselineTestsBase : CrossRuntimeTestBase
 {
     private const float Tolerance = 0.001f;
+    private const float PositionTolerance = 0.01f;
+    private const int LineCount = 6;
+    private const int LineLength = 4; // "abc" and its line break
     private static readonly string RepoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
     private static readonly string RaylibFonts = Path.Combine(RepoRoot, "Tests", "RaylibGum.Tests", "Content", "Fonts");
     private static readonly string OpenSans = Path.Combine(RaylibFonts, "OpenSans-Regular.ttf");
@@ -121,6 +126,110 @@ public abstract class OversampledTextBaselineTestsBase : CrossRuntimeTestBase
         textBox.CaretIndex = "abc\n".Length;
         return ((IRenderableIpso)visual.CaretInstance.RenderableComponent!).GetAbsoluteX()
             - ((IRenderableIpso)text.RenderableComponent!).GetAbsoluteX();
+    }
+
+    [Fact]
+    public void Caret_WhileOversampled_SitsOnItsLine()
+    {
+        ForEachFontAndZoom((font, size, zoom, because) =>
+        {
+            TextBox normal = CreateTextBox(font, size, zoom: null);
+            TextBox oversampled = CreateTextBox(font, size, zoom);
+
+            for (int line = 0; line < LineCount; line++)
+            {
+                normal.CaretIndex = line * LineLength;
+                oversampled.CaretIndex = line * LineLength;
+                GetCenterY(GetVisual(oversampled).CaretInstance)
+                    .ShouldBe(GetCenterY(GetVisual(normal).CaretInstance), PositionTolerance, $"{because}, line {line}");
+            }
+        });
+    }
+
+    [Fact]
+    public void Click_WhileOversampled_PicksTheLineUnderIt()
+    {
+        ForEachFontAndZoom((font, size, zoom, because) =>
+        {
+            TextBox normal = CreateTextBox(font, size, zoom: null);
+            TextRuntime normalText = (TextRuntime)GetVisual(normal).TextInstance;
+            TextRuntime oversampledText = (TextRuntime)GetVisual(CreateTextBox(font, size, zoom)).TextInstance;
+            IFormsText normalRenderable = (IFormsText)normalText.RenderableComponent!;
+            float x = normalText.AbsoluteLeft;
+
+            for (int line = 0; line < LineCount; line++)
+            {
+                float lineTop = normalText.AbsoluteTop + normalRenderable.GetDrawnLineTop(line);
+                float lineBottom = normalText.AbsoluteTop + normalRenderable.GetDrawnLineTop(line + 1);
+                oversampledText.GetCharacterIndexAtPosition(x, lineTop + 0.5f).ShouldBe(line * LineLength, $"{because}, top of line {line}");
+                oversampledText.GetCharacterIndexAtPosition(x, lineBottom - 0.5f).ShouldBe(line * LineLength, $"{because}, bottom of line {line}");
+            }
+        });
+    }
+
+    [Fact]
+    public void ScrollToCaret_WhileOversampled_ScrollsAsFarAsTheNormalFont()
+    {
+        ForEachFontAndZoom((font, size, zoom, because) =>
+        {
+            TextBox normal = CreateTextBox(font, size, zoom: null, height: 50);
+            TextBox oversampled = CreateTextBox(font, size, zoom, height: 50);
+
+            normal.CaretIndex = (LineCount - 1) * LineLength;
+            oversampled.CaretIndex = (LineCount - 1) * LineLength;
+
+            float normalY = GetVisual(normal).TextInstance.Y;
+            normalY.ShouldBeLessThan(0, because);
+            GetVisual(oversampled).TextInstance.Y.ShouldBe(normalY, PositionTolerance, because);
+        });
+    }
+
+    [Fact]
+    public void Selection_AcrossLinesWhileOversampled_CoversEachLine()
+    {
+        ForEachFontAndZoom((font, size, zoom, because) =>
+        {
+            float[] expected = GetSelectionCenters(CreateTextBox(font, size, zoom: null));
+            float[] actual = GetSelectionCenters(CreateTextBox(font, size, zoom));
+
+            expected.Length.ShouldBe(LineCount, because);
+            actual.Length.ShouldBe(LineCount, because);
+            for (int line = 0; line < LineCount; line++)
+            {
+                actual[line].ShouldBe(expected[line], PositionTolerance, $"{because}, line {line}");
+            }
+        });
+    }
+
+    private static TextBox CreateTextBox(string font, int size, float? zoom, float height = 400)
+    {
+        TextBox textBox = new() { AcceptsReturn = true, Width = 300, Height = height };
+        TextRuntime text = (TextRuntime)GetVisual(textBox).TextInstance;
+        text.Font = font;
+        text.FontSize = size;
+        textBox.Text = string.Join("\n", Enumerable.Repeat("abc", LineCount));
+        textBox.IsFocused = true;
+        if (zoom.HasValue)
+        {
+            text.RegenerateOversampledFont(zoom.Value).ShouldBeTrue();
+        }
+        textBox.CaretIndex = 0;
+        return textBox;
+    }
+
+    private static TextBoxBaseVisual GetVisual(TextBox textBox) => (TextBoxBaseVisual)textBox.Visual;
+
+    private static float GetCenterY(GraphicalUiElement visual) => visual.AbsoluteTop + visual.AbsoluteHeight / 2;
+
+    private static float[] GetSelectionCenters(TextBox textBox)
+    {
+        textBox.SelectionStart = 0;
+        textBox.SelectionLength = LineCount * LineLength - 1;
+        return GetVisual(textBox).ClipContainer.Children
+            .Where(child => child.Name == "SelectionInstance" && child.Visible)
+            .Select(GetCenterY)
+            .OrderBy(center => center)
+            .ToArray();
     }
 
     private void ForEachFontAndZoom(Action<string, int, float, string> check) => WithFontCreator(() =>

@@ -293,16 +293,16 @@ public class ScrollBar : ThumbRangeBase
         }
     }
 
-    private void HandleUpButtonPush(object? sender, EventArgs args) => this.Value -= this.SmallChange;
+    private void HandleUpButtonPush(object? sender, EventArgs args) => SetValueInRange(Value - SmallChange);
 
-    private void HandleDownButtonPush(object? sender, EventArgs args) => this.Value += this.SmallChange;
+    private void HandleDownButtonPush(object? sender, EventArgs args) => SetValueInRange(Value + SmallChange);
 
     private void HandleUpButtonClick(object? sender, EventArgs e)
     {
 #if !FRB
         if (e is InputEventArgs iea && iea.InputDevice is IInputReceiverKeyboard)
         {
-            this.Value -= this.SmallChange;
+            SetValueInRange(Value - SmallChange);
         }
 #endif
     }
@@ -312,7 +312,7 @@ public class ScrollBar : ThumbRangeBase
 #if !FRB
         if (e is InputEventArgs iea && iea.InputDevice is IInputReceiverKeyboard)
         {
-            this.Value += this.SmallChange;
+            SetValueInRange(Value + SmallChange);
         }
 #endif
     }
@@ -332,22 +332,22 @@ public class ScrollBar : ThumbRangeBase
         {
             if (MainCursor.YRespectingGumZoomAndBounds() < thumb.AbsoluteTop)
             {
-                Value -= LargeChange;
+                SetValueInRange(Value - LargeChange);
             }
             else if (MainCursor.YRespectingGumZoomAndBounds() > thumb.AbsoluteTop + thumb.ActualHeight)
             {
-                Value += LargeChange;
+                SetValueInRange(Value + LargeChange);
             }
         }
         else
         {
             if(MainCursor.XRespectingGumZoomAndBounds() < thumb.AbsoluteLeft)
             {
-                Value -= LargeChange;
+                SetValueInRange(Value - LargeChange);
             }
             else if(MainCursor.XRespectingGumZoomAndBounds() > thumb.AbsoluteLeft + thumb.ActualWidth)
             {
-                Value += LargeChange;
+                SetValueInRange(Value + LargeChange);
             }
         }
     }

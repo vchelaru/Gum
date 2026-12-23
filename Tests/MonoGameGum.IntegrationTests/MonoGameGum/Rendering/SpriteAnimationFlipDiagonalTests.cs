@@ -21,7 +21,7 @@ public class SpriteAnimationFlipDiagonalTests : BaseTestClass
 {
     // One letter per texel, the first row of the texture first. R, G, B and W are the only
     // letters used, the rest are placeholders so a wrong transpose cannot match by accident.
-    private static Color ColorFor(char letter) => letter switch
+    internal static Color ColorFor(char letter) => letter switch
     {
         'R' => new Color(255, 0, 0, 255),
         'G' => new Color(0, 255, 0, 255),
@@ -34,7 +34,7 @@ public class SpriteAnimationFlipDiagonalTests : BaseTestClass
         _ => throw new System.ArgumentOutOfRangeException(nameof(letter)),
     };
 
-    private static Texture2D CreateTexture(GraphicsDevice graphicsDevice, int width, int height, string texels)
+    internal static Texture2D CreateTexture(GraphicsDevice graphicsDevice, int width, int height, string texels)
     {
         Texture2D texture = new(graphicsDevice, width, height);
         Color[] data = texels.Select(ColorFor).ToArray();
@@ -220,7 +220,7 @@ public class SpriteAnimationFlipDiagonalTests : BaseTestClass
         ShouldBeLetters(pixels, "RGBW" + "CMYK");
     }
 
-    private static Color[] RenderAndSample(GraphicsDevice gd, Renderer renderer, SystemManagers managers,
+    internal static Color[] RenderAndSample(GraphicsDevice gd, Renderer renderer, SystemManagers managers,
         (int X, int Y)[] samples)
     {
         const int w = 128;
@@ -241,7 +241,7 @@ public class SpriteAnimationFlipDiagonalTests : BaseTestClass
         return samples.Select(sample => data[(sample.Y * w) + sample.X]).ToArray();
     }
 
-    private sealed class MinimalGame : SharedGameLease
+    internal sealed class MinimalGame : SharedGameLease
     {
         public Gum.GumService GumService { get; } = new Gum.GumService();
 

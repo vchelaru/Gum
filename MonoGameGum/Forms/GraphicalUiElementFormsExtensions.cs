@@ -47,30 +47,37 @@ public static class GraphicalUiElementFormsExtensions
     }
 
     /// <summary>
-    /// Returns the first descendant <see cref="FrameworkElement"/> whose underlying
+    /// Returns the descendant <see cref="FrameworkElement"/> whose underlying
     /// <c>Visual.Name</c> equals <paramref name="name"/>, or null if none. Visual-only
     /// descendants with no Forms control are skipped — only nodes that project to a
-    /// <see cref="FrameworkElement"/> are considered.
+    /// <see cref="FrameworkElement"/> are considered. The element's own instances win over
+    /// same-named controls inside them, as in <see cref="FindFormsControl{T}(GraphicalUiElement, string)"/>.
     /// </summary>
-    public static FrameworkElement? FindFormsControlByName(this GraphicalUiElement element, string name)
-    {
-        foreach (FrameworkElement descendant in FrameworkElementTreeExtensions.ProjectToFrameworkElements(element.Descendants()))
-        {
-            if (descendant.Visual?.Name == name)
-            {
-                return descendant;
-            }
-        }
-        return null;
-    }
+    public static FrameworkElement? FindFormsControlByName(this GraphicalUiElement element, string name) =>
+        element.FindFormsControl<FrameworkElement>(name);
 
     /// <summary>
-    /// Returns the first descendant <see cref="FrameworkElement"/> assignable to
+    /// Returns the descendant <see cref="FrameworkElement"/> assignable to
     /// <typeparamref name="T"/> whose underlying <c>Visual.Name</c> equals
-    /// <paramref name="name"/>, or null if none. Search is shallowest-first.
+    /// <paramref name="name"/>, or null if none. The instances of the Screen or Component this
+    /// element was built from are checked first, however deep they are; then all descendants are
+    /// searched shallowest-first.
     /// </summary>
     public static T? FindFormsControl<T>(this GraphicalUiElement element, string name) where T : FrameworkElement
     {
+        // Generated properties call this, so an instance of the element itself has to win over a
+        // same-named one that belongs to a component inside it (#9636).
+        IList<GraphicalUiElement> instances = element.ContainedElements;
+        for (int i = 0; i < instances.Count; i++)
+        {
+            if (instances[i].Name == name && instances[i] is InteractiveGue { FormsControlAsObject: T ownMatch }
+                // An instance the game took out of the tree is still listed, and may have a replacement.
+                && IsDescendant(instances[i], element))
+            {
+                return ownMatch;
+            }
+        }
+
         foreach (FrameworkElement descendant in FrameworkElementTreeExtensions.ProjectToFrameworkElements(element.Descendants()))
         {
             if (descendant is T match && match.Visual?.Name == name)
@@ -79,6 +86,18 @@ public static class GraphicalUiElementFormsExtensions
             }
         }
         return null;
+    }
+
+    private static bool IsDescendant(GraphicalUiElement candidate, GraphicalUiElement element)
+    {
+        foreach (GraphicalUiElement ancestor in candidate.Ancestors())
+        {
+            if (ancestor == element)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     #endregion

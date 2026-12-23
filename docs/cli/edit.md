@@ -192,7 +192,7 @@ Each component that derives from `element` changes the same way.
 { "op": "removeCategory", "element": "Hud", "name": "Mood" }
 ```
 
-`category` is optional on `removeState`. Variables that set the removed state, in this element or others, are removed so they fall back to their inherited value. When another component exposes the removed category's state variable again, `removeCategory` also removes the values set through that exposed name. The default state, and a state or category a behavior needs, cannot be removed.
+`category` is optional on `removeState`. Variables that set the removed state, in this element or others, are cleared so they fall back to their inherited value; an exposed variable stays exposed. When another component exposes the removed category's state variable again, `removeCategory` also removes the values set through that exposed name. The default state, and a state or category a behavior needs, cannot be removed.
 
 ### removeVariable
 
