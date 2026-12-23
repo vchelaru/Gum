@@ -425,6 +425,30 @@ public class DialogBoxBbCodeTests : BaseTestClass
         visual.TextInstance.GetAbsoluteHeight().ShouldBe(visual.Core.GetDrawnLineTop(secondPageLines), 1f);
     }
 
+    [Theory]
+    [InlineData("a\n\nb", 1)]
+    [InlineData("a\n \nb", 1)]
+    [InlineData("a\n[Color=Red]\nb[/Color]", 1)]
+    [InlineData("a\nb\n\n\nc", 2)]
+    public void Show_BlankPageWithRelativeHeight_IsOneLineHigh(string markup, int maxNumberOfLines)
+    {
+        var (dialogBox, visual) = Create(paginating: true);
+        dialogBox.LettersPerSecond = 0;
+        visual.TextInstance.HeightUnits = DimensionUnitType.RelativeToChildren;
+        visual.TextInstance.Height = 0;
+        visual.TextInstance.MaxNumberOfLines = maxNumberOfLines;
+        dialogBox.Show(markup);
+        float lineHeight = visual.Core.GetDrawnLineTop(1);
+
+        visual.CallClick();
+
+        string.Concat(visual.Core.WrappedText).Trim().ShouldBe(string.Empty);
+        visual.TextInstance.GetAbsoluteHeight().ShouldBe(lineHeight, 1f);
+        visual.CallClick();
+        string.Concat(visual.Core.WrappedText).Trim().ShouldBe(markup.Contains('c') ? "c" : "b");
+        dialogBox.PagesRemaining.ShouldBe(0);
+    }
+
     [Fact]
     public void Show_WhenASizeChangedHandlerThrows_KeepsMaxNumberOfLinesAndOverflowMode()
     {

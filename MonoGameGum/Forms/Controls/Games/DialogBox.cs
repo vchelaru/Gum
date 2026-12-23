@@ -714,8 +714,17 @@ public class DialogBox : FrameworkElement, IInputReceiver
                 // Tags are written back per page, not per line, so a tag spanning lines or pages styles every
                 // character it covers (#8319).
                 string page = BbCodeParser.AddTags(pageLines, pageLineStarts, pageEnd, foundTagsWithoutNewlines);
-                // A Text sized to its lines would be a blank line too tall with the newline.
-                pages.Add(heightLimitsLines ? page + "\n" : page);
+                if (heightLimitsLines)
+                {
+                    page += "\n";
+                }
+                else if (pageLines.Count == 1 && string.IsNullOrWhiteSpace(pageLines[0]))
+                {
+                    // A Text sized to its lines would be a blank line too tall with a newline, and has no height when
+                    // empty, so a blank page holds a space.
+                    page = " ";
+                }
+                pages.Add(page);
             }
 
             return pages.ToArray();
