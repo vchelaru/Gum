@@ -1,0 +1,380 @@
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Gum.DataTypes;
+using Gum.DataTypes.Behaviors;
+using Gum.DataTypes.Variables;
+using Gum.Managers;
+using Gum.Plugins;
+using Gum.Plugins.BaseClasses;
+using Gum.ProjectServices.Editing;
+using Gum.Services.Dialogs;
+using Microsoft.Extensions.DependencyInjection;
+using Shouldly;
+
+namespace Gum.Avalonia.Tests.EndToEnd;
+
+/// <summary>
+/// #9527: a tab is selected by its place in its tab control. Moving tabs in a base component updates that in the base and
+/// in every component that inherits from it, as one undo step that saves each changed file once.
+/// </summary>
+[Trait("Category", "EndToEnd")]
+public class InheritedTabSelectionScenarioTests
+{
+    private static IServiceProvider Services => TestAppBuilder.Services;
+
+    // Card has the tabs A, B, C in Tabs, with B selected. BigCard selects C, HugeCard (from BigCard) selects A, and
+    // PlainCard sets nothing.
+    private sealed record Cards(ComponentSave Card, ComponentSave Big, ComponentSave Huge, ComponentSave Plain)
+    {
+        public ComponentSave[] All => new[] { Card, Big, Huge, Plain };
+    }
+
+    private static Cards Build(ProjectTreeHarness tree)
+    {
+        AddBehavior(tree, "TabControlBehavior").FormsProperties.Add(new VariableSave { Type = "int", Name = "SelectedIndex", Value = 0 });
+        AddBehavior(tree, "TabItemBehavior").ToolOnlyVariableReferences.Add(
+            "TabItemCategoryState = @FindAncestor<TabControlBehavior>().SelectedIndex == @Index ? \"Selected\" : \"Unselected\"");
+        ComponentSave tabControl = tree.Project.AddComponent("TabControl");
+        tabControl.Behaviors.Add(new ElementBehaviorReference { BehaviorName = "TabControlBehavior" });
+        ComponentSave tabItem = tree.Project.AddComponent("TabItem");
+        tabItem.Behaviors.Add(new ElementBehaviorReference { BehaviorName = "TabItemBehavior" });
+        StateSaveCategory category = tree.Project.AddCategory(tabItem, "TabItemCategory");
+        tree.Project.AddState(tabItem, category, "Selected");
+        tree.Project.AddState(tabItem, category, "Unselected");
+
+        tree.Project.AddComponent("Empty");
+        ComponentSave card = tree.Project.AddComponent("Card");
+        tree.Project.AddInstance(card, "Tabs", "TabControl");
+        foreach (string name in new[] { "A", "B", "C" })
+        {
+            tree.Project.AddInstance(card, name, "TabItem");
+            card.DefaultState!.SetValue($"{name}.Parent", "Tabs", "string");
+        }
+        tree.Project.AddInstance(card, "Other", "TabControl");
+        tree.Project.AddInstance(card, "Box", "Container");
+        tree.TreeManager.RefreshUi();
+        SelectTab(tree, card, "1");
+        ComponentSave big = AddDerived(tree, "BigCard", "Card");
+        SelectTab(tree, big, "2");
+        ComponentSave huge = AddDerived(tree, "HugeCard", "BigCard");
+        SelectTab(tree, huge, "0");
+        ComponentSave plain = AddDerived(tree, "PlainCard", "Card");
+        tree.SaveAll();
+        ShowCard(tree, card);
+
+        Cards cards = new Cards(card, big, huge, plain);
+        Selected(cards).ShouldBe(new[] { "B", "C", "A", "-" });
+        return cards;
+    }
+
+    private static BehaviorSave AddBehavior(ProjectTreeHarness tree, string name)
+    {
+        GumProjectSave project = tree.Project.Project;
+        project.Behaviors.RemoveAll(item => item.Name == name);
+        project.BehaviorReferences.RemoveAll(item => item.Name == name);
+        BehaviorSave behavior = new BehaviorSave { Name = name };
+        project.Behaviors.Add(behavior);
+        project.BehaviorReferences.Add(new BehaviorReference { Name = name });
+        return behavior;
+    }
+
+    private static ComponentSave AddDerived(ProjectTreeHarness tree, string name, string baseType)
+    {
+        ComponentSave derived = tree.Project.AddComponent(name, baseType);
+        Services.GetRequiredService<IInheritanceSync>().ReplaceInheritedInstances(derived);
+        tree.TreeManager.RefreshUi();
+        return derived;
+    }
+
+    private static void SelectTab(ProjectTreeHarness tree, ComponentSave component, string index)
+    {
+        tree.Click(tree.NodeFor(component.GetInstance("Tabs")!));
+        tree.Grid.TypeAndEnter("SelectedIndex", index);
+    }
+
+    private static void ShowCard(ProjectTreeHarness tree, ComponentSave card)
+    {
+        tree.Click(tree.NodeFor(card));
+        tree.NodeFor(card).IsExpanded = true;
+    }
+
+    /// <summary>The tabs each component stores as selected, "-" for one that stores no tab state.</summary>
+    private static string[] Selected(Cards cards) => cards.All.Select(component =>
+    {
+        List<VariableSave> stored = component.DefaultState!.Variables.Where(item => item.GetRootName() == "TabItemCategoryState").ToList();
+        return stored.Count == 0 ? "-" : string.Join("+", stored.Where(item => item.Value as string == "Selected").Select(item => item.SourceObject));
+    }).ToArray();
+
+    private static object? Stored(ComponentSave component, string name) =>
+        component.DefaultState!.Variables.FirstOrDefault(item => item.Name == name)?.Value;
+
+    private static List<string> SavedDuring(ProjectTreeHarness tree, Action action)
+    {
+        PluginBase plugin = ((PluginManager)Services.GetRequiredService<IPluginManager>()).InitializedPlugins.First();
+        List<string> saved = new List<string>();
+        Action<ElementSave> onSave = element => saved.Add(element.Name);
+        plugin.BeforeElementSave += onSave;
+        try
+        {
+            action();
+            tree.ThrowIfCrashed();
+        }
+        finally
+        {
+            plugin.BeforeElementSave -= onSave;
+        }
+        saved.Sort(StringComparer.Ordinal);
+        return saved;
+    }
+
+    public enum Gesture { DragToBox, DragToRoot, DragToOther, DragAfterC, AltDown, PickParent, PickNoParent, MakeParentDefault, Cut, Delete, DeleteTwo, DeleteTabControl, Rename, RenameTabControl }
+
+    private static void Perform(ProjectTreeHarness tree, ComponentSave card, Gesture gesture)
+    {
+        InstanceSave tabs = card.GetInstance("Tabs")!;
+        InstanceSave a = card.GetInstance("A")!;
+        InstanceSave b = card.GetInstance("B")!;
+        switch (gesture)
+        {
+            case Gesture.DragToBox: tree.Drag(tree.NodeFor(b), tree.NodeFor(card.GetInstance("Box")!)); break;
+            case Gesture.DragToRoot: tree.Drag(tree.NodeFor(b), tree.NodeFor(card)); break;
+            case Gesture.DragToOther: tree.Drag(tree.NodeFor(b), tree.NodeFor(card.GetInstance("Other")!)); break;
+            case Gesture.DragAfterC: tree.Drag(tree.NodeFor(a), tree.NodeFor(card.GetInstance("C")!), 0.9); break;
+            case Gesture.AltDown:
+                tree.Click(tree.NodeFor(a));
+                tree.Press(Key.Down, PhysicalKey.ArrowDown, RawInputModifiers.Alt);
+                break;
+            case Gesture.PickParent: tree.Click(tree.NodeFor(b)); tree.Grid.PickComboItem("Parent", "Box"); break;
+            case Gesture.PickNoParent: tree.Click(tree.NodeFor(b)); tree.Grid.PickComboItem("Parent", "<NONE>"); break;
+            case Gesture.MakeParentDefault: tree.Click(tree.NodeFor(b)); tree.Grid.PickRowMenuItem("Parent", "Make Default"); break;
+            case Gesture.Cut:
+                tree.Click(tree.NodeFor(b));
+                tree.Press(Key.X, PhysicalKey.X, RawInputModifiers.Control);
+                break;
+            case Gesture.Delete: tree.Click(tree.NodeFor(b)); PressDelete(tree); break;
+            case Gesture.DeleteTwo:
+                tree.Click(tree.NodeFor(a));
+                tree.Click(tree.NodeFor(b), RawInputModifiers.Control);
+                PressDelete(tree);
+                break;
+            case Gesture.DeleteTabControl: tree.Click(tree.NodeFor(tabs)); PressDelete(tree); break;
+            case Gesture.Rename: tree.Click(tree.NodeFor(b)); tree.Grid.TypeAndEnter("Name", "Second"); break;
+            case Gesture.RenameTabControl: tree.Click(tree.NodeFor(tabs)); tree.Grid.TypeAndEnter("Name", "Pages"); break;
+        }
+    }
+
+    private static void PressDelete(ProjectTreeHarness tree)
+    {
+        tree.Dialogs.AnswerNext<DeleteOptionsDialogViewModel>(_ => true);
+        tree.Press(Key.Delete, PhysicalKey.Delete);
+    }
+
+    // PlainCard stores no tab state whatever happens. Its file changes only with its instances.
+    [AvaloniaTheory]
+    [InlineData(Gesture.DragToBox, "C", "", "A", true)]
+    [InlineData(Gesture.DragToRoot, "C", "", "A", true)]
+    [InlineData(Gesture.DragToOther, "B+C", "B", "A+B", true)]
+    [InlineData(Gesture.DragAfterC, "C", "A", "B", true)]
+    [InlineData(Gesture.AltDown, "A", "C", "B", true)]
+    [InlineData(Gesture.PickParent, "C", "", "A", false)]
+    [InlineData(Gesture.PickNoParent, "C", "", "A", false)]
+    [InlineData(Gesture.MakeParentDefault, "C", "", "A", false)]
+    [InlineData(Gesture.Cut, "C", "", "A", true)]
+    [InlineData(Gesture.Delete, "C", "", "A", true)]
+    [InlineData(Gesture.DeleteTwo, "", "", "C", true)]
+    [InlineData(Gesture.DeleteTabControl, "-", "-", "-", true)]
+    public void MovingATabInTheBase_SelectsTheRightTabInEveryComponent_AsOneStepAndOneSaveEach(Gesture gesture,
+        string card, string big, string huge, bool changesPlain)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Cards cards = Build(tree);
+        ProjectFileSnapshot start = tree.SnapshotFiles();
+        int step = tree.UndoManager.History.UndoIndex;
+
+        List<string> saved = SavedDuring(tree, () => Perform(tree, cards.Card, gesture));
+
+        Selected(cards).ShouldBe(new[] { card, big, huge, "-" });
+        saved.ShouldBe(changesPlain ? new[] { "BigCard", "Card", "HugeCard", "PlainCard" } : new[] { "BigCard", "Card", "HugeCard" });
+        tree.UndoManager.History.UndoIndex.ShouldBe(step + 1);
+        ProjectFileSnapshot moved = tree.SnapshotFiles();
+        tree.Undo();
+        tree.SnapshotFiles().ShouldMatch(start, "undo should restore every file");
+        tree.Redo();
+        tree.SnapshotFiles().ShouldMatch(moved, "redo should bring back every file");
+        tree.SaveAll();
+        tree.SnapshotFiles().ShouldMatch(moved, "every change was saved");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(Gesture.Rename, "Second", "C", "A")]
+    [InlineData(Gesture.RenameTabControl, "B", "C", "A")]
+    public void RenamingATabOrItsTabControl_KeepsTheSelectedTabs(Gesture gesture, string card, string big, string huge)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Cards cards = Build(tree);
+        ProjectFileSnapshot start = tree.SnapshotFiles();
+
+        Perform(tree, cards.Card, gesture);
+
+        Selected(cards).ShouldBe(new[] { card, big, huge, "-" });
+        tree.Undo();
+        tree.SnapshotFiles().ShouldMatch(start, "undo should restore every file");
+    }
+
+    [AvaloniaFact]
+    public void PuttingATabBackInATabControl_SelectsExactlyOne()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Cards cards = Build(tree);
+
+        Perform(tree, cards.Card, Gesture.PickParent);
+        tree.Grid.PickComboItem("Parent", "Tabs");
+        Selected(cards).ShouldBe(new[] { "B", "C", "A", "-" });
+
+        Perform(tree, cards.Card, Gesture.DragToBox);
+        tree.Drag(tree.NodeFor(cards.Card.GetInstance("B")!), tree.NodeFor(cards.Card.GetInstance("Tabs")!));
+        // B is the last tab now.
+        Selected(cards).ShouldBe(new[] { "C", "B", "A", "-" });
+    }
+
+    [AvaloniaFact]
+    public void PastingACutTabOutsideATabControl_LeavesItUnselected()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Cards cards = Build(tree);
+
+        Perform(tree, cards.Card, Gesture.Cut);
+        tree.Click(tree.NodeFor(cards.Card.GetInstance("Box")!));
+        tree.Press(Key.V, PhysicalKey.V, RawInputModifiers.Control);
+
+        cards.Card.GetInstance("B").ShouldNotBeNull();
+        Selected(cards).ShouldBe(new[] { "C", "", "A", "-" });
+    }
+
+    [AvaloniaFact]
+    public void ATabStateSetInADerivedComponent_StaysWhenTheTabDidNotMove()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Cards cards = Build(tree);
+        cards.Plain.DefaultState!.SetValue("A.TabItemCategoryState", "Selected", cards.Plain.GetInstance("A"));
+        tree.SaveAll();
+        ProjectFileSnapshot start = tree.SnapshotFiles();
+
+        Perform(tree, cards.Card, Gesture.DragToBox);
+
+        Selected(cards).ShouldBe(new[] { "C", "", "A", "A" });
+        tree.Undo();
+        tree.SnapshotFiles().ShouldMatch(start, "undo should restore every file");
+    }
+
+    [AvaloniaFact]
+    public void MovingTheContainerOfATab_UpdatesTheTab()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Cards cards = Build(tree);
+        tree.Click(tree.NodeFor(cards.Card.GetInstance("Box")!));
+        tree.Grid.PickComboItem("Parent", "Tabs");
+        Perform(tree, cards.Card, Gesture.PickParent);
+        // B is the first child of Box, which is in Tabs: only HugeCard selects index 0.
+        Selected(cards).ShouldBe(new[] { "C", "", "A+B", "-" });
+
+        tree.Click(tree.NodeFor(cards.Card.GetInstance("Box")!));
+        tree.Grid.PickComboItem("Parent", "<NONE>");
+
+        Selected(cards).ShouldBe(new[] { "C", "", "A", "-" });
+        cards.All.ShouldAllBe(component => Stored(component, "B.TabItemCategoryState") == null);
+    }
+
+    [AvaloniaFact]
+    public void ChangingTheBaseTypeOfTheMiddleComponent_FollowsInTheOneBelowIt_AsOneStepAndOneSaveEach()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Cards cards = Build(tree);
+        ProjectFileSnapshot start = tree.SnapshotFiles();
+        tree.Click(tree.NodeFor(cards.Big));
+
+        List<string> saved = SavedDuring(tree, () => tree.Grid.PickComboItem("BaseType", "Empty"));
+
+        cards.Huge.Instances.ShouldBeEmpty();
+        Selected(cards).ShouldBe(new[] { "B", "-", "-", "-" });
+        saved.ShouldBe(new[] { "BigCard", "HugeCard" });
+        ProjectFileSnapshot changed = tree.SnapshotFiles();
+        tree.Undo();
+        tree.SnapshotFiles().ShouldMatch(start, "undo should restore every file");
+        tree.Redo();
+        tree.SnapshotFiles().ShouldMatch(changed, "redo should bring back every file");
+    }
+
+    [AvaloniaFact]
+    public void WithAutoSaveOff_EveryChangedComponentIsMarkedUnsaved_AndNothingIsWritten()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Cards cards = Build(tree);
+        ProjectFileSnapshot start = tree.SnapshotFiles();
+        IProjectManager projectManager = Services.GetRequiredService<IProjectManager>();
+        IUnsavedChangesTracker tracker = Services.GetRequiredService<IUnsavedChangesTracker>();
+        bool autoSave = projectManager.AutoSave;
+        try
+        {
+            projectManager.AutoSave = false;
+
+            Perform(tree, cards.Card, Gesture.PickParent);
+
+            tree.SnapshotFiles().ShouldMatch(start, "Auto Save is off");
+            cards.All.Where(tracker.HasUnsavedChanges).Select(item => item.Name).ShouldBe(new[] { "Card", "BigCard", "HugeCard" });
+        }
+        finally
+        {
+            projectManager.AutoSave = autoSave;
+        }
+    }
+
+    [AvaloniaFact]
+    public void RowsThatReadAValueFollowingTheIndex_FollowInEveryState_AndInDerivedComponents()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Cards cards = Build(tree);
+        AddRow(cards.Card.DefaultState!, "A", "Width = @Index * 10 + 50");
+        AddRow(cards.Card.DefaultState!, "Other", "Width = A.Width");
+        StateSave wide = tree.Project.AddState(cards.Card, tree.Project.AddCategory(cards.Card, "Look"), "Wide");
+        AddRow(wide, "Box", "Width = A.Width");
+        AddRow(cards.Big.DefaultState!, "Box", "Width = A.Width");
+        StateSave own = tree.Project.AddState(cards.Big, tree.Project.AddCategory(cards.Big, "Own"), "Wide");
+        AddRow(own, "Box", "Width = A.Width");
+        tree.SaveAll();
+        ShowCard(tree, cards.Card);
+
+        Perform(tree, cards.Card, Gesture.DragAfterC);
+
+        Stored(cards.Card, "A.Width").ShouldBe(70f);
+        Stored(cards.Card, "Other.Width").ShouldBe(70f);
+        wide.GetValue("Box.Width").ShouldBe(70f);
+        Stored(cards.Big, "Box.Width").ShouldBe(70f);
+        own.GetValue("Box.Width").ShouldBe(70f);
+    }
+
+    [AvaloniaFact]
+    public void ARowInADerivedComponentThatReadsTheParent_FollowsANewParentInTheBase()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Cards cards = Build(tree);
+        cards.Card.DefaultState!.SetValue("Tabs.Width", 300f, "float");
+        cards.Card.DefaultState.SetValue("Box.Width", 200f, "float");
+        AddRow(cards.Big.DefaultState!, "B", "Width = @Parent.Width");
+        cards.Big.DefaultState!.SetValue("B.Width", 300f, "float");
+        tree.SaveAll();
+        ShowCard(tree, cards.Card);
+
+        Perform(tree, cards.Card, Gesture.PickParent);
+
+        Stored(cards.Big, "B.Width").ShouldBe(200f);
+    }
+
+    private static void AddRow(StateSave state, string instance, string row)
+    {
+        VariableListSave<string> list = new VariableListSave<string> { Name = instance + ".VariableReferences", Type = "string" };
+        list.Value.Add(row);
+        state.VariableLists.Add(list);
+        state.SetValue(instance + ".Width", 50f, "float");
+    }
+}

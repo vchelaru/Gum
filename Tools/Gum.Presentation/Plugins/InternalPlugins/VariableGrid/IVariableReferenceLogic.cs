@@ -40,12 +40,13 @@ public interface IVariableReferenceLogic
     /// held before the restore, because a removed or null source never resets a value; one the action did
     /// change takes the restored value. Null counts as no change.</param>
     /// <returns>The values that changed in other elements.</returns>
-    StoredValueChange[] ReapplyReferences(ElementSave element, ElementSave before, ElementSave? otherSide);
+    StoredValueChange[] ReapplyReferences(ElementSave element, ElementSave before, ElementSave? otherSide, bool derivesBehaviorValues = true);
 
     /// <summary>
-    /// Re-applies the rows of <paramref name="element"/> that read a sibling-dependent name
-    /// (<c>Index</c>), after paste, delete, reorder or a Parent change moved instances around. Does
-    /// nothing, and does not touch the wireframe, when no row uses such a name.
+    /// Re-applies what depends on the place of an instance (its <c>Index</c> or parent) in <paramref name="element"/> and in
+    /// the elements that inherit from it, after paste, delete, reorder, or a Parent or base type change moved instances
+    /// around. Call it once the inheriting elements have the element's instances. Does nothing, and does not touch the
+    /// wireframe, when nothing depends on a place.
     /// </summary>
     void ReapplySiblingDependentReferences(ElementSave element);
 

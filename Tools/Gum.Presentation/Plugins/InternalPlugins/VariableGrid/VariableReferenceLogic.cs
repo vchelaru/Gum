@@ -37,6 +37,7 @@ public class VariableReferenceLogic : IVariableReferenceLogic
     private readonly IVariableReferenceCascade _cascade;
     private readonly IDispatcher _dispatcher;
     private readonly IWireframeObjectManager _wireframeObjectManager;
+    private readonly Lazy<IUndoManager>? _undoManager;
 
     #endregion
 
@@ -47,8 +48,10 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         IVariableReferenceValidator validator,
         IVariableReferenceCascade cascade,
         IDispatcher dispatcher,
-        IWireframeObjectManager wireframeObjectManager)
+        IWireframeObjectManager wireframeObjectManager,
+        Lazy<IUndoManager>? undoManager = null)
     {
+        _undoManager = undoManager;
         _guiCommands = guiCommands;
         _wireframeCommands = wireframeCommands;
         _dialogService =  dialogService;
@@ -332,9 +335,13 @@ public class VariableReferenceLogic : IVariableReferenceLogic
     /// <inheritdoc/>
     public void ReapplySiblingDependentReferences(ElementSave element)
     {
-        if (SiblingDependentReferences.Any(element))
+        // A Parent change reaches the inheriting elements only here.
+        _undoManager?.Value.IncludeInheritingElements(element);
+        Func<ElementSave, ElementSave?> beforeEdit = item => _undoManager?.Value.GetElementBeforeEdit(item);
+        if (SiblingDependentReferences.AnyWithInheritingElements(element, beforeEdit))
         {
-            ReapplyAgainstRefreshedWireframe(element, liveRoot => SiblingDependentReferences.Apply(element, liveRoot));
+            ReapplyAgainstRefreshedWireframe(element, () => SiblingDependentReferences.ApplyWithInheritingElements(
+                element, beforeEdit, _cascade, _wireframeObjectManager.GetRepresentation));
         }
     }
 
@@ -344,35 +351,41 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         List<StateSave> states = SiblingDependentReferences.FindStatesWithRow(element, TextureDependentName).ToList();
         if (states.Count > 0)
         {
-            ReapplyAgainstRefreshedWireframe(element, liveRoot =>
+            ReapplyAgainstRefreshedWireframe(element, () =>
             {
                 foreach (StateSave state in states)
                 {
-                    ElementSaveExtensions.ApplyVariableReferences(element, state, liveRoot);
+                    ElementSaveExtensions.ApplyVariableReferences(element, state, _wireframeObjectManager.GetRepresentation(element));
                 }
+                return Array.Empty<ElementSave>();
             });
         }
     }
 
-    private void ReapplyAgainstRefreshedWireframe(ElementSave element, Action<GraphicalUiElement?> apply)
+    // apply returns the other elements it changed.
+    private void ReapplyAgainstRefreshedWireframe(ElementSave element, Func<IReadOnlyCollection<ElementSave>> apply)
     {
         // Index and Texture read the live tree, so the wireframe must already reflect the change.
         _wireframeObjectManager.RefreshAll(forceLayout: true);
+        IReadOnlyCollection<ElementSave> changedElements;
         using (_wireframeObjectManager.LayoutWithoutSnapping())
         {
-            apply(_wireframeObjectManager.GetRepresentation(element));
+            changedElements = apply();
         }
 
         // The values written above are what the wireframe should now show.
         _wireframeObjectManager.RefreshAll(forceLayout: true);
-        _fileCommands.TryAutoSaveElement(element);
+        foreach (ElementSave changed in changedElements.Prepend(element).Distinct())
+        {
+            _fileCommands.TryAutoSaveElement(changed);
+        }
     }
 
     private static readonly System.Text.RegularExpressions.Regex TextureDependentName =
         new System.Text.RegularExpressions.Regex(@"\bTexture\.(Width|Height|Name)\b");
 
     /// <inheritdoc/>
-    public StoredValueChange[] ReapplyReferences(ElementSave element, ElementSave before, ElementSave? otherSide)
+    public StoredValueChange[] ReapplyReferences(ElementSave element, ElementSave before, ElementSave? otherSide, bool derivesBehaviorValues = true)
     {
         RestoredChanges restored = RestoredChanges.Find(element, before);
         if (restored.IsEmpty)
@@ -426,7 +439,10 @@ public class VariableReferenceLogic : IVariableReferenceLogic
 
             // As a typed edit does, derive again what the behaviors' tool-only references write from the
             // restored Forms values. The snapshot may hold what a reload from disk has since replaced (#6907).
-            BehaviorToolOnlyReferencesApplier.Apply(element, state);
+            if (derivesBehaviorValues)
+            {
+                BehaviorToolOnlyReferencesApplier.Apply(element, state);
+            }
         }
 
         return ApplyReferencesToElement(element, trySave: true);

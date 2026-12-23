@@ -46,6 +46,12 @@ public interface IUndoManager
     /// </summary>
     void IncludeInheritingElements(ElementSave container);
 
+    /// <summary>
+    /// A copy of <paramref name="element"/> as it was before the edit in progress, or null when the next step does not
+    /// cover it or an undo or redo is applying. Never change it.
+    /// </summary>
+    ElementSave? GetElementBeforeEdit(ElementSave element);
+
     void ClearAll();
 
     /// <summary>

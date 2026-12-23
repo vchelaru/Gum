@@ -225,6 +225,8 @@ public class DeleteLogic : IDeleteLogic
         Array objectsDeleted,
         IDeleteDialogResult? deleteDialogResult)
     {
+        // The plugins save what they change in response to the removal: one write per file once all is done.
+        using IDisposable saveBatch = _fileCommands.BeginAutoSaveBatch();
         var siblings = selectedInstance.GetSiblingsIncludingThis();
         var parentInstance = selectedInstance.GetParentInstance();
 
@@ -343,6 +345,9 @@ public class DeleteLogic : IDeleteLogic
         using IDisposable? fileDeleteSaves = deletesFromProject ? _deleteProjectProvider.ForceAutoSave() : null;
         using IDisposable? recycles = deletesFromProject ? _fileCommands.RecordRecyclesForUndo() : null;
         DeletedItems? deleted = deletesFromProject ? RecordUndoableDelete(elements, behaviors) : null;
+
+        // One write per file, as for a single instance. Not when an element goes: its file must not be written afterwards.
+        using IDisposable? saveBatch = deletesFromProject ? null : _fileCommands.BeginAutoSaveBatch();
 
         // Cache behavior parents before removal (GetBehaviorContainerOf won't find them after)
         var affectedBehaviorParents = deletableInstances

@@ -383,6 +383,7 @@ public class CopyPasteLogic : ICopyPasteLogic
         // The removal below is what Ctrl+Z must bring back, so the whole cut records as one action
         // the way Delete and Paste do (#4691).
         using var undoLock = _undoManager.RequestLock();
+        using IDisposable saveBatch = _fileCommands.BeginAutoSaveBatch();
 
         StoreCopiedObject(copyType, _selectedState);
 

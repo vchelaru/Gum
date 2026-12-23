@@ -4,6 +4,7 @@ using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.ProjectServices.Editing;
 using Gum.Undo;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Gum.Logic;
 
@@ -92,13 +93,23 @@ public class InheritanceLogic
     /// <summary>
     /// Reacts to the element's base type having changed: removes the variables the new type cannot have (see
     /// <see cref="IBaseTypeVariablePruner"/>; undo restores them) and replaces the instances inherited from the old
-    /// base. The caller holds the undo lock of the edit.
+    /// base, in the elements inheriting from it too. The caller holds the undo lock of the edit.
     /// </summary>
     public void HandleElementBaseType(ElementSave asElementSave)
     {
+        _undoManager.IncludeInheritingElements(asElementSave);
         _baseTypeVariablePruner.PruneElement(asElementSave);
 
+        List<InstanceSave> instancesBefore = asElementSave.Instances.ToList();
         _inheritanceSync.ReplaceInheritedInstances(asElementSave);
+        foreach (InstanceSave removed in instancesBefore.Where(item => asElementSave.GetInstance(item.Name) == null))
+        {
+            SaveAndRefresh(_inheritanceSync.RemoveInstance(asElementSave, removed));
+        }
+        foreach (InstanceSave added in asElementSave.Instances.Where(item => instancesBefore.All(old => old.Name != item.Name)).ToList())
+        {
+            SaveAndRefresh(_inheritanceSync.AddInstance(asElementSave, added));
+        }
         _standardElementsManagerGumTool.FixCustomTypeConverters(asElementSave);
 
         const bool fullRefresh = true;

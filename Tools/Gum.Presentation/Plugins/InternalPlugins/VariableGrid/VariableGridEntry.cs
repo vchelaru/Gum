@@ -899,6 +899,9 @@ public class VariableGridEntry
     /// </summary>
     public void ResetToDefault()
     {
+        // Clearing saves, and so does the reaction to it: one write per file once both are done.
+        using IDisposable saveBatch = _fileCommands.BeginAutoSaveBatch();
+
         if (_isBaseTypeThatMustKeepAValue)
         {
             // Reached by a multi-select, where the wrapper does not read SupportsMakeDefault.
@@ -1028,6 +1031,8 @@ public class VariableGridEntry
         _parentBeforeEdit = null;
         if (parentBeforeEdit == null || commitType != VariablePropertyCommitType.Full)
         {
+            // A new base type changes the inheriting elements once per instance: one write per file.
+            using IDisposable? baseTypeSaves = RootVariableName == "BaseType" ? _fileCommands.BeginAutoSaveBatch() : null;
             return ReactToWrittenValue(gumElementOrInstanceSaveAsObject, commitType, trySave);
         }
 
