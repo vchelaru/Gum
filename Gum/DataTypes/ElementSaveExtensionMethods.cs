@@ -337,6 +337,62 @@ namespace Gum.DataTypes
             return null;
         }
 
+        /// <summary>
+        /// The state that setting <paramref name="selectorName"/> (such as "StyleState") to <paramref name="stateName"/>
+        /// on this element applies: the one in the category the selector names, taken from the nearest of this element
+        /// and its bases that has the category. Another category can have a state of the same name.
+        /// </summary>
+        /// <returns>
+        /// Null when the category has no such state, and when the name is that of an exposed variable, which selects a
+        /// state of an inner instance and none of this element.
+        /// </returns>
+        public static StateSave? GetStateSelectedBy(this ElementSave element, string selectorName, string? stateName)
+        {
+            if (!VariableSaveExtensionMethods.EndsWithState(selectorName))
+            {
+                return null;
+            }
+
+            StateSaveCategory? category = FindCategoryRecursively(element, selectorName, static (item, selector) =>
+                item.Name != null && item.Name.Length == selector.Length - "State".Length &&
+                selector.StartsWith(item.Name, StringComparison.Ordinal), out _);
+            if (category == null || IsExposedRecursively(element, selectorName))
+            {
+                return null;
+            }
+
+            List<StateSave> states = category.States;
+            for (int i = 0; i < states.Count; i++)
+            {
+                if (states[i].Name == stateName)
+                {
+                    return states[i];
+                }
+            }
+            return null;
+        }
+
+        private static bool IsExposedRecursively(ElementSave element, string name)
+        {
+            ElementSave? current = element;
+            for (int depth = 0; current != null && depth < MaxBaseTypeDepth; depth++)
+            {
+                if (current.DefaultState is { } defaultState)
+                {
+                    List<VariableSave> variables = defaultState.Variables;
+                    for (int i = 0; i < variables.Count; i++)
+                    {
+                        if (variables[i].ExposedAsName == name)
+                        {
+                            return true;
+                        }
+                    }
+                }
+                current = string.IsNullOrEmpty(current.BaseType) ? null : ObjectFinder.Self.GetBaseElement(current);
+            }
+            return false;
+        }
+
         public static StateSaveCategory? GetStateSaveCategoryRecursively(this IStateContainer element, Func<StateSaveCategory, bool> condition) =>
             GetStateSaveCategoryRecursively(element, condition, out IStateContainer? _);
         

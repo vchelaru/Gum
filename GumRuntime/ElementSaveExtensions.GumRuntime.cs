@@ -1147,7 +1147,7 @@ namespace GumRuntime
         ///   (c) Direct scalar variables on that matched categorized state — their names
         ///       are owned even without a reference, because the state's direct set would
         ///       otherwise be shadowed by a base-level scalar of the same name.
-        /// The instance type's BaseType chain is walked via <c>GetStateSaveRecursively</c>.
+        /// The instance type's BaseType chain is walked via <c>GetStateSelectedBy</c>.
         /// Used by copy/paste to filter base-element captures so the new instance picks
         /// up the active categorized state instead of inheriting the source's base-level
         /// orphans/overrides.
@@ -1176,12 +1176,7 @@ namespace GumRuntime
             {
                 var variable = state.Variables[i];
                 if (!variable.SetsValue || variable.SourceObject != instance.Name) continue;
-                if (!variable.IsState(element, out _, out StateSaveCategory? category)) continue;
-                if (category == null) continue;
-
-                string? stateName = variable.Value as string;
-                if (string.IsNullOrEmpty(stateName)) continue;
-                StateSave? matchedState = instanceType.GetStateSaveRecursively(stateName);
+                StateSave? matchedState = instanceType.GetStateSelectedBy(variable.GetRootName(), variable.Value as string);
                 if (matchedState == null) continue;
 
                 // (b) refs on the matched state — LHSes + a marker for the row itself.

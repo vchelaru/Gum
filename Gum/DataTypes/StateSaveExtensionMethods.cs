@@ -156,23 +156,14 @@ public static class StateSaveExtensionMethods
 
                         for (int i = 0; i < stateSave.Variables.Count; i++)
                         {
-                            var instanceStateVariable = stateSave.Variables[i];
-                            if (instanceStateVariable.SourceObject == sourceObjectName && instanceStateVariable.SetsValue &&
-                                // check this last since it's the slowest:
-                                instanceStateVariable.IsState(elementContainingState))
+                            StateSave? matchingState = GetStateSelectedOnInstance(stateSave.Variables[i], sourceObjectName, instanceType);
+                            if (matchingState != null)
                             {
-                                // GetStateSaveRecursively walks the instance type's BaseType
-                                // chain so categories inherited from a base component are found.
-                                var matchingState = instanceType.GetStateSaveRecursively((string?)instanceStateVariable.Value);
-
-                                if (matchingState != null)
+                                value = matchingState.GetValue(nameInBase);
+                                wasFound = value != null;
+                                if (wasFound)
                                 {
-                                    value = matchingState.GetValue(nameInBase);
-                                    wasFound = value != null;
-                                    if (wasFound)
-                                    {
-                                        break;
-                                    }
+                                    break;
                                 }
                             }
                         }
@@ -193,26 +184,12 @@ public static class StateSaveExtensionMethods
                     for (int i = 0; i < stateSave.Variables.Count; i++)
                     {
                         var stateVariable = stateSave.Variables[i];
-                        ElementSave? categoryOwner = null;
-                        StateSaveCategory? category = null;
-                        // A state with no ParentContainer has no categories to look through, and
-                        // IsState throws on a null container.
+                        // A state with no ParentContainer has no categories to look through.
                         if (elementContainingState != null &&
                             string.IsNullOrEmpty(stateVariable.SourceObject) && stateVariable.SetsValue &&
-                            stateVariable.Value is string stateName &&
-                            // check this last since it's the slowest:
-                            stateVariable.IsState(elementContainingState, out categoryOwner, out category) && category != null)
+                            stateVariable.Value is string stateName)
                         {
-                            StateSave? foundBaseDefinedState = null;
-                            foreach (StateSave categoryState in category.States)
-                            {
-                                if (categoryState.Name == stateName)
-                                {
-                                    foundBaseDefinedState = categoryState;
-                                    break;
-                                }
-                            }
-                            value = foundBaseDefinedState?.GetValue(nameInBase);
+                            value = elementContainingState.GetStateSelectedBy(stateVariable.Name, stateName)?.GetValue(nameInBase);
                             wasFound = value != null;
                             if (wasFound)
                             {
@@ -322,6 +299,20 @@ public static class StateSaveExtensionMethods
             }
         }
         return null;
+    }
+
+    // The state of the instance's type that the variable selects on the instance, or null if it selects none.
+    private static StateSave? GetStateSelectedOnInstance(VariableSave variable, string? instanceName, ElementSave instanceType)
+    {
+        if (variable.SourceObject != instanceName || !variable.SetsValue || variable.Value is not string stateName)
+        {
+            return null;
+        }
+        string selectorName = variable.GetRootName();
+        // "State" names no category.
+        return selectorName == "State"
+            ? instanceType.GetStateSaveRecursively(stateName)
+            : instanceType.GetStateSelectedBy(selectorName, stateName);
     }
 
     /// <summary>
@@ -455,20 +446,13 @@ public static class StateSaveExtensionMethods
                         var nameInBase = VariableSave.GetRootName(variableName);
                         for (int i = 0; i < stateSave.Variables.Count; i++)
                         {
-                            var instanceStateVariable = stateSave.Variables[i];
-                            if (instanceStateVariable.SourceObject == sourceObjectName &&
-                                instanceStateVariable.SetsValue &&
-                                // check this last since it's the slowest:
-                                instanceStateVariable.IsState(elementContainingState))
+                            StateSave? matchingState = GetStateSelectedOnInstance(stateSave.Variables[i], sourceObjectName, instanceType);
+                            if (matchingState != null)
                             {
-                                // GetStateSaveRecursively walks the instance type's BaseType
-                                // chain so categories inherited from a base component are found.
-                                var matchingState = instanceType.GetStateSaveRecursively(
-                                    (string?)instanceStateVariable.Value);
-                                if (matchingState != null)
+                                variableListSave = matchingState.GetVariableListRecursive(nameInBase);
+                                if (variableListSave != null)
                                 {
-                                    variableListSave = matchingState.GetVariableListRecursive(nameInBase);
-                                    if (variableListSave != null) break;
+                                    break;
                                 }
                             }
                         }
@@ -564,35 +548,8 @@ public static class StateSaveExtensionMethods
 
                     if (instanceType != null)
                     {
-                        var nameInBase = VariableSave.GetRootName(variableName);
-                        var wasFound = false;
-                        for (int i = 0; i < stateSave.Variables.Count; i++)
-                        //foreach (var instanceStateVariable in statesSetOnThisInstance)
-                        {
-                            var instanceStateVariable = stateSave.Variables[i];
-                            if (instanceStateVariable.SourceObject == instanceName && instanceStateVariable.SetsValue &&
-                                // check this last since it's the slowest:
-                                instanceStateVariable.IsState(elementContainingState))
-                            {
-                                var matchingState = instanceType.GetStateSaveRecursively(
-                                    (string?)instanceStateVariable.Value);
-
-                                if (matchingState != null)
-                                {
-                                    variableListSave = matchingState.GetVariableListRecursive(nameInBase);
-                                    wasFound = variableListSave != null;
-                                    if (wasFound)
-                                    {
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-
-                        if (!wasFound)
-                        {
-                            variableListSave = instanceType.DefaultState!.GetVariableListRecursive(nameInBase);
-                        }
+                        // The states selected on the instance were read above.
+                        variableListSave = instanceType.DefaultState!.GetVariableListRecursive(VariableSave.GetRootName(variableName));
                     }
                 }
             }

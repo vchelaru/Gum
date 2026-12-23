@@ -99,7 +99,10 @@ public class VariableSaveLogic : IVariableSaveLogic
                 var elementWithState = new ElementWithState(container!);
                 elementWithState.InstanceName = currentInstance.Name;
                 // The selected state belongs to the selected element; another element's instance uses its default state.
-                elementWithState.StateName = container == _selectedState.SelectedElement ? _selectedState.SelectedStateSave?.Name : null;
+                if (container == _selectedState.SelectedElement && _selectedState.SelectedStateSave is { } selectedStateSave)
+                {
+                    elementWithState.StateSave = selectedStateSave;
+                }
                 var stack = new List<ElementWithState>() { elementWithState };
 
                 // Pass in the current instance so that everything is relative to that and the checks don't have to prefix anything

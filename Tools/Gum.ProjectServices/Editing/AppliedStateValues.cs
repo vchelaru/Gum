@@ -122,7 +122,7 @@ internal static class AppliedStateValues
                 .Select(applied => applied with { Path = instanceName + "." + applied.Path, Name = GetNameOnInstance(type, instanceName, applied.Name) })
                 .ToList();
         }
-        StateSave? selected = CategoryVariablePropagator.FindTypeState(element, variableName, stateName);
+        StateSave? selected = element.GetStateSelectedBy(variableName, stateName);
         if (selected == null)
         {
             return null;

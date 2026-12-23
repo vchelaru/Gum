@@ -1523,7 +1523,7 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
         }
 
         List<ElementWithState> elementStack = new List<ElementWithState>();
-        elementStack.Add(new ElementWithState(_selectedState.SelectedElement) { StateName = _selectedState.SelectedStateSave.Name });
+        elementStack.Add(new ElementWithState(_selectedState.SelectedElement) { StateSave = _selectedState.SelectedStateSave });
 
         // see if it's over the component:
         IPositionedSizedObject? ipsoOver = _selectionManager.GetRepresentationAt(worldX, worldY, IsComponentNoInstanceSelected, elementStack);
@@ -1772,7 +1772,7 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
         }
 
         List<ElementWithState> elementStack = new List<ElementWithState>();
-        elementStack.Add(new ElementWithState(_selectedState.SelectedElement) { StateName = _selectedState.SelectedStateSave.Name });
+        elementStack.Add(new ElementWithState(_selectedState.SelectedElement) { StateSave = _selectedState.SelectedStateSave });
 
         IPositionedSizedObject? ipsoOver = _selectionManager.GetRepresentationAt(worldX, worldY, IsComponentNoInstanceSelected, elementStack);
 
@@ -1804,7 +1804,12 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
         }
 
         List<ElementWithState> elementStack = new List<ElementWithState>();
-        elementStack.Add(new ElementWithState(_selectedState.SelectedElement) { StateName = _selectedState.ShownStateSave?.Name });
+        ElementWithState shown = new ElementWithState(_selectedState.SelectedElement);
+        if (_selectedState.ShownStateSave is { } shownState)
+        {
+            shown.StateSave = shownState;
+        }
+        elementStack.Add(shown);
 
         IPositionedSizedObject? ipsoOver = _selectionManager.GetRepresentationAt(position.Value.X, position.Value.Y, IsComponentNoInstanceSelected, elementStack);
 
