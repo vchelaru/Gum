@@ -81,6 +81,48 @@ public class ResizeToWholeNumbersTests
         Values(card.DefaultState!, "Box").ShouldBe(new[] { 10.4f, 10.6f, 80.3f, 40.7f });
     }
 
+    /// <summary>Canvas movement is negated or scaled to reach these stored values; the rounding must not be.</summary>
+    [AvaloniaTheory]
+    [InlineData("flipped parent", false, 10, 11, 87, 41)]
+    [InlineData("flipped parent", true, 3, 16, 80, 41)]
+    [InlineData("font scale width", false, 10, 11, 84, 41)]
+    [InlineData("font scale width", true, 17, 16, 80, 41)]
+    public void Release_RoundsTheStoredValue(string kind, bool isMove, float x, float y, float width, float height)
+    {
+        float fontScale = GraphicalUiElement.GlobalFontScale;
+        try
+        {
+            using ProjectTreeHarness tree = new ProjectTreeHarness();
+            ComponentSave card = tree.Project.AddComponent("Card");
+            InstanceSave box = AddBox(tree, card, "Box", 10.4f, 10.6f, 80.3f, 40.7f);
+            if (kind == "font scale width")
+            {
+                GraphicalUiElement.GlobalFontScale = 2;
+                card.DefaultState!.SetValue("Box.WidthUnits", DimensionUnitType.AbsoluteMultipliedByFontScale, nameof(DimensionUnitType));
+            }
+            tree.SaveAll();
+            tree.Grid.Select(box);
+
+            using (HandlerDrag drag = new HandlerDrag(restrictToUnitValues: true, isParentFlipped: kind == "flipped parent"))
+            {
+                if (isMove)
+                {
+                    drag.Move((7, 5));
+                }
+                else
+                {
+                    drag.Resize(ResizeSide.Right, (7, 5));
+                }
+            }
+
+            Values(card.DefaultState!, "Box").ShouldBe(new[] { x, y, width, height });
+        }
+        finally
+        {
+            GraphicalUiElement.GlobalFontScale = fontScale;
+        }
+    }
+
     [AvaloniaFact]
     public void Resize_WithTheSettingOff_KeepsTheFractions()
     {

@@ -140,7 +140,7 @@ public abstract class InputHandlerBase : IInputHandler
                 Context.SelectionManager.SelectedGue is { } elementGue)
             {
                 wasAnythingModified = RoundToUnitValues(elementGue,
-                    (name, difference) => Context.ElementCommands.ModifyVariable(name, difference, selectedElement));
+                    (name, difference) => Context.ElementCommands.AddToVariable(name, difference, selectedElement));
             }
         }
         else
@@ -163,13 +163,13 @@ public abstract class InputHandlerBase : IInputHandler
             if (gue.Tag is InstanceSave { Locked: false } instance && !Context.ElementCommands.ShouldSkipDraggingMovementOn(instance))
             {
                 wasAnythingModified |= RoundToUnitValues(gue,
-                    (name, difference) => Context.ElementCommands.ModifyVariable(name, difference, instance));
+                    (name, difference) => Context.ElementCommands.AddToVariable(name, difference, instance));
             }
         }
         return wasAnythingModified;
     }
 
-    private static bool RoundToUnitValues(GraphicalUiElement gue, Func<string, float, float> modifyVariable)
+    private static bool RoundToUnitValues(GraphicalUiElement gue, Func<string, float, float> addToVariable)
     {
         float differenceX = GetDifferenceToUnit(gue.X, gue.XUnits.GetIsPixelBased());
         float differenceY = GetDifferenceToUnit(gue.Y, gue.YUnits.GetIsPixelBased());
@@ -178,19 +178,19 @@ public abstract class InputHandlerBase : IInputHandler
 
         if (differenceX != 0)
         {
-            gue.X = modifyVariable("X", differenceX);
+            gue.X = addToVariable("X", differenceX);
         }
         if (differenceY != 0)
         {
-            gue.Y = modifyVariable("Y", differenceY);
+            gue.Y = addToVariable("Y", differenceY);
         }
         if (differenceWidth != 0)
         {
-            gue.Width = modifyVariable("Width", differenceWidth);
+            gue.Width = addToVariable("Width", differenceWidth);
         }
         if (differenceHeight != 0)
         {
-            gue.Height = modifyVariable("Height", differenceHeight);
+            gue.Height = addToVariable("Height", differenceHeight);
         }
 
         return differenceX != 0 || differenceY != 0 || differenceWidth != 0 || differenceHeight != 0;
