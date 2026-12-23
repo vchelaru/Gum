@@ -4,6 +4,7 @@ using Avalonia.VisualTree;
 using AvaloniaDataUi.Controls;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Managers;
 using Gum.Plugins.InternalPlugins.VariableGrid.ViewModels;
 using Gum.Services.Dialogs;
 using Shouldly;
@@ -403,5 +404,86 @@ public class VariableRowScenarioTests
         grid.TypeAndEnter("Height", "44");
 
         grid.UndoManager.History.Actions.Count.ShouldBe(historyBefore);
+    }
+
+    // Each stored value is the opposite of the inherited one, so the check box can only show it by reading it.
+    [AvaloniaTheory]
+    [InlineData("Container", "HasEvents", false)]
+    [InlineData("Container", "ExposeChildrenEvents", false)]
+    [InlineData("Container", "IgnoredByParentSize", true)]
+    [InlineData("Container", "ClipsChildren", true)]
+    [InlineData("Container", "WrapsChildren", true)]
+    [InlineData("Container", "RaiseChildrenEventsOutsideOfBounds", true)]
+    [InlineData("Sprite", "FlipVertical", true)]
+    public void StoredBool_ShowsInItsCheckBox_AndClickingStoresTheOther(string type, string variable, bool stored)
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ScreenSave screen = grid.Project.AddScreen("Main");
+        InstanceSave item = grid.Project.AddInstance(screen, "Item", type);
+        if (variable == "WrapsChildren")
+        {
+            screen.DefaultState!.SetValue("Item.ChildrenLayout", ChildrenLayout.TopToBottomStack, nameof(ChildrenLayout));
+        }
+        grid.Project.Standard(type).DefaultState!.GetValue(variable).ShouldBe(!stored);
+        screen.DefaultState!.SetValue("Item." + variable, stored, "bool");
+        grid.Select(screen);
+        grid.Select(item);
+        grid.Editor<CheckBoxDisplay>(variable).CheckBox.IsChecked.ShouldBe(stored);
+
+        grid.Input.Click(grid.Editor<CheckBoxDisplay>(variable).CheckBox);
+        grid.Settle();
+
+        grid.Editor<CheckBoxDisplay>(variable).CheckBox.IsChecked.ShouldBe(!stored);
+        VariableGridHarness.StoredValue(screen, "Item." + variable).ShouldBe(!stored);
+        VariableGridHarness.StoredValue(grid.ReadSaved(screen), "Item." + variable).ShouldBe(!stored);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Text", "Text", "Line one\nLine two")]
+    [InlineData("Sprite", "SourceFile", "../Content/Sprites/Hud.png")]
+    public void StoredString_ShowsAsStored_AndLeavingWritesNothing(string type, string variable, string stored)
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave panel = grid.Project.AddComponent("Panel");
+        grid.Project.AddInstance(panel, "Item", type);
+        panel.DefaultState!.SetValue("Item." + variable, stored, "string");
+        grid.Project.SaveAndReload();
+        panel = grid.Project.Project.Components.Single();
+        string file = Path.Combine(grid.Project.ProjectFolder, "Components", "Panel.gucx");
+        string savedBefore = File.ReadAllText(file);
+        int historyBefore = grid.UndoManager.History.Actions.Count;
+
+        grid.Select(panel.GetInstance("Item")!);
+        grid.FieldText(variable).ShouldBe(stored);
+        grid.ClickAndLeave(variable);
+
+        grid.FieldText(variable).ShouldBe(stored);
+        VariableGridHarness.StoredValue(panel, "Item." + variable).ShouldBe(stored);
+        grid.UndoManager.History.Actions.Count.ShouldBe(historyBefore);
+        File.ReadAllText(file).ShouldBe(savedBefore);
+    }
+
+    [AvaloniaFact]
+    public void PickingASlotInsideAComponentInstance_StoresTheDottedParent_AndSelectingAgainShowsIt()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave window = grid.Project.AddComponent("Window");
+        grid.Project.AddInstance(window, "Body", "Container");
+        window.DefaultState!.SetValue("DefaultChildContainer", "Body", "string");
+        ScreenSave screen = grid.Project.AddScreen("Main");
+        grid.Project.AddInstance(screen, "Dialog", "Window");
+        InstanceSave label = grid.Project.AddInstance(screen, "Label", "Text");
+        grid.Select(label);
+
+        grid.PickComboItem("Parent", "Dialog.Body");
+
+        grid.ComboText("Parent").ShouldBe("Dialog.Body");
+        VariableGridHarness.StoredValue(screen, "Label.Parent").ShouldBe("Dialog.Body");
+        VariableGridHarness.StoredValue(grid.ReadSaved(screen), "Label.Parent").ShouldBe("Dialog.Body");
+
+        grid.Select(screen);
+        grid.Select(label);
+
+        grid.ComboText("Parent").ShouldBe("Dialog.Body");
     }
 }

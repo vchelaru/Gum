@@ -1,7 +1,10 @@
 using Avalonia.Headless.XUnit;
+using AvaloniaDataUi.Controls;
 using Gum.Avalonia.Tests.Harness;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Forms;
+using Gum.Forms.Controls;
 using Gum.Managers;
 using Gum.Startup;
 using Gum.ToolStates;
@@ -190,6 +193,91 @@ public class FormsTemplateInstanceVariablesScenarioTests
 
         grid.ShownMemberNames().ShouldContain("ControlInstance.ClipsChildren");
         grid.ShownMemberNames().ShouldNotContain("ControlInstance.IsRenderTarget");
+    }
+
+    // One screen for all of them, because loading the template is most of the time.
+    [AvaloniaFact]
+    public void FormsPropertyOnAnInstance_ShowsTheStoredValue_AndSettingItStoresTheNewOne()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        LoadStandardTemplate(grid.Project);
+        ScreenSave screen = grid.Project.AddScreen("TemplateScreen");
+        (string Control, string Property, string Type, object Stored, object Set)[] cases =
+        {
+            ("ScrollViewer", "HorizontalScrollBarVisibility", "ScrollBarVisibility", ScrollBarVisibility.Hidden, ScrollBarVisibility.Auto),
+            ("CheckBox", "IsChecked", "bool", true, false),
+            ("Slider", "Value", "double", 2.0, 3.0),
+            ("Slider", "IsSnapToTickEnabled", "bool", true, false),
+            ("TextBox", "AcceptsReturn", "bool", true, false),
+            ("TextBox", "TextWrapping", "TextWrapping", TextWrapping.Wrap, TextWrapping.NoWrap),
+            ("TextBox", "Placeholder", "string", "Find", "Search"),
+        };
+        foreach (string control in cases.Select(item => item.Control).Distinct())
+        {
+            grid.Project.AddInstance(screen, control, "Controls/" + control);
+        }
+        foreach ((string control, string property, string type, object stored, _) in cases)
+        {
+            screen.DefaultState!.SetValue($"{control}.{property}", stored, type);
+        }
+
+        foreach ((string control, string property, _, object stored, object set) in cases)
+        {
+            string name = $"{control}.{property}";
+            grid.Select(screen.Instances.Single(item => item.Name == control));
+            Shown(name, stored).ShouldBe(stored.ToString(), name);
+
+            Set(name, set);
+
+            Shown(name, set).ShouldBe(set.ToString(), name);
+            VariableGridHarness.StoredValue(screen, name).ShouldBe(set, name);
+            VariableGridHarness.StoredValue(grid.ReadSaved(screen), name).ShouldBe(set is Enum ? (int)set : set, name);
+        }
+
+        string? Shown(string name, object value) => value switch
+        {
+            Enum => grid.ComboText(name),
+            bool => grid.Editor<CheckBoxDisplay>(name).CheckBox.IsChecked.ToString(),
+            _ => grid.FieldText(name),
+        };
+
+        void Set(string name, object value)
+        {
+            switch (value)
+            {
+                case Enum:
+                    grid.PickComboItem(name, value.ToString()!);
+                    break;
+                case bool:
+                    grid.Input.Click(grid.Editor<CheckBoxDisplay>(name).CheckBox);
+                    grid.Settle();
+                    break;
+                default:
+                    grid.TypeAndLeave(name, value.ToString()!);
+                    break;
+            }
+        }
+    }
+
+    // A file can name the type "double" where the tool writes "System.Double".
+    [AvaloniaFact]
+    public void SliderInstance_MaximumStoredAsDouble_Shows_AndTypingKeepsOneVariable()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        InstanceSave slider = AddStandardInstance(grid, "Slider", "Controls/Slider");
+        ElementSave screen = grid.SelectedState.SelectedElement!;
+        screen.DefaultState!.SetValue("Slider.Maximum", 1.0, "double");
+        grid.Select(slider);
+        grid.FieldText("Maximum").ShouldBe("1");
+
+        grid.TypeAndEnter("Maximum", "4");
+
+        screen.DefaultState.Variables.Where(item => item.Name == "Slider.Maximum").ShouldHaveSingleItem().Value.ShouldBe(4.0);
+        grid.Project.SaveAndReload();
+        screen = grid.Project.Project.Screens.Single(item => item.Name == "TemplateScreen");
+        screen.DefaultState!.Variables.Where(item => item.Name == "Slider.Maximum").ShouldHaveSingleItem().Value.ShouldBe(4.0);
+        grid.Select(screen.Instances.Single());
+        grid.FieldText("Maximum").ShouldBe("4");
     }
 
     /// <summary>
