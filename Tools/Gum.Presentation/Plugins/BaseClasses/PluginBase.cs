@@ -300,6 +300,15 @@ public abstract class PluginBase : IPlugin
 
     public void CallVariableSetBatchCompleted(ElementSave? element) =>
         VariableSetBatchCompleted?.Invoke(element);
+
+    /// <summary>
+    /// Raised once when a batch of <see cref="VariableSet"/> calls ends, after <see cref="VariableSetBatchCompleted"/>
+    /// and also when no variable was set in it.
+    /// </summary>
+    public event Action? VariableSetBatchEnded;
+
+    public void CallVariableSetBatchEnded() => VariableSetBatchEnded?.Invoke();
+
     public event Action<IStateContainer?, VariableSave?>? VariableSelected;
 
     /// <summary>

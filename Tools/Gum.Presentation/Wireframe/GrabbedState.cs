@@ -29,11 +29,10 @@ public class GrabbedState
     private readonly IGumCursorState _cursor;
     private readonly ICanvasDisplayScale _displayScale;
 
-    // The variable names each state of the selected category had at the last push.
-    private readonly Dictionary<StateSave, HashSet<string>> _categoryVariableNamesAtPush;
+    private GestureStartState? _startState;
 
     /// <summary>A copy of the selected state at the last push, or null if no state was selected yet.</summary>
-    public StateSave? StateSave { get; private set; }
+    public StateSave? StateSave => _startState?.Before;
 
     public XOrY? AxisMovedFurthestAlong
     {
@@ -229,7 +228,6 @@ public class GrabbedState
         _wireframeObjectManager = wireframeObjectManager;
         _cursor = cursor;
         _displayScale = displayScale;
-        _categoryVariableNamesAtPush = new Dictionary<StateSave, HashSet<string>>();
     }
 
     public void HandlePush()
@@ -258,82 +256,11 @@ public class GrabbedState
     }
 
     /// <summary>
-    /// Removes what the gesture since the last push added to <paramref name="selectedStateSave"/> without
-    /// changing a value: a variable absent at the push that now holds null or the value the state would
-    /// inherit anyway. Category propagation copied each of those into the other states of
-    /// <paramref name="category"/>, so a copy those states did not have at the push goes too. Returns
-    /// whether anything was removed.
+    /// Takes back what the gesture since the last push added to <paramref name="selectedStateSave"/> and its category
+    /// without changing a value (see <see cref="GestureStartState.RemoveVariablesAddedWithoutChange"/>).
     /// </summary>
-    public bool RemoveVariablesAddedWithoutChange(StateSave selectedStateSave, StateSaveCategory? category)
-    {
-        if (StateSave is not { } stateAtPush)
-        {
-            return false;
-        }
-
-        List<string> removedNames = new List<string>();
-
-        foreach (VariableSave variable in selectedStateSave.Variables.ToList())
-        {
-            if (stateAtPush.GetVariableSave(variable.Name) != null)
-            {
-                continue;
-            }
-            int index = selectedStateSave.Variables.IndexOf(variable);
-            selectedStateSave.Variables.RemoveAt(index);
-            // With the variable out of the state, this is the value the state inherits.
-            object? inheritedValue = selectedStateSave.GetValueRecursive(variable.Name);
-            if (variable.Value != null && StateValueComparer.DoValuesDiffer(variable.Value, inheritedValue))
-            {
-                selectedStateSave.Variables.Insert(index, variable);
-            }
-            else
-            {
-                removedNames.Add(variable.Name);
-            }
-        }
-
-        foreach (VariableListSave variableList in selectedStateSave.VariableLists.ToList())
-        {
-            if (stateAtPush.GetVariableListSave(variableList.Name) != null)
-            {
-                continue;
-            }
-            int index = selectedStateSave.VariableLists.IndexOf(variableList);
-            selectedStateSave.VariableLists.RemoveAt(index);
-            IList? inheritedList = selectedStateSave.GetVariableListRecursive(variableList.Name)?.ValueAsIList;
-            if (StateValueComparer.DoValuesDiffer(variableList.ValueAsIList, inheritedList))
-            {
-                selectedStateSave.VariableLists.Insert(index, variableList);
-            }
-            else
-            {
-                removedNames.Add(variableList.Name);
-            }
-        }
-
-        if (category != null)
-        {
-            foreach (StateSave otherState in category.States)
-            {
-                if (otherState == selectedStateSave ||
-                    !_categoryVariableNamesAtPush.TryGetValue(otherState, out HashSet<string>? namesAtPush))
-                {
-                    continue;
-                }
-                foreach (string name in removedNames)
-                {
-                    if (!namesAtPush.Contains(name))
-                    {
-                        otherState.Variables.RemoveAll(variable => variable.Name == name);
-                        otherState.VariableLists.RemoveAll(variableList => variableList.Name == name);
-                    }
-                }
-            }
-        }
-
-        return removedNames.Count > 0;
-    }
+    public bool RemoveVariablesAddedWithoutChange(StateSave selectedStateSave, StateSaveCategory? category) =>
+        _startState?.RemoveVariablesAddedWithoutChange(selectedStateSave, category) == true;
 
     private void RecordInitialPositions(StateSave selectedStateSave)
     {
@@ -342,18 +269,7 @@ public class GrabbedState
         InstancePositions.Clear();
         InstanceSizes.Clear();
 
-        StateSave = selectedStateSave.Clone();
-
-        _categoryVariableNamesAtPush.Clear();
-        if (_selectedState.SelectedStateCategorySave is { } category)
-        {
-            foreach (StateSave state in category.States)
-            {
-                _categoryVariableNamesAtPush[state] = state.Variables.Select(variable => variable.Name)
-                    .Concat(state.VariableLists.Select(variableList => variableList.Name))
-                    .ToHashSet();
-            }
-        }
+        _startState = new GestureStartState(selectedStateSave, _selectedState.SelectedStateCategorySave);
 
         if (_selectedState.SelectedInstances.Count() == 0 && _selectedState.SelectedElement != null &&
             _wireframeObjectManager.GetRepresentation(_selectedState.SelectedElement) is { } graphicalUiElement)
