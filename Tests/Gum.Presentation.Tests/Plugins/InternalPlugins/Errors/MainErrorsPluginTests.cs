@@ -175,6 +175,26 @@ public class MainErrorsPluginTests : BaseTestClass
         _errorChecker.Verify(c => c.GetErrorsFor(_screen, _project), Times.Once);
     }
 
+    [Fact]
+    public void VariableSetBatchCompleted_ForAnElementThatIsNotSelected_KeepsTheSelectedElementsRows()
+    {
+        ComponentSave other = new ComponentSave { Name = "Other" };
+        ErrorViewModel selectedError = new ErrorViewModel { Message = "selected" };
+        _errorChecker.Setup(c => c.GetErrorsFor(_screen, _project)).Returns(new[] { selectedError });
+        _errorChecker.Setup(c => c.GetErrorsFor(other, _project)).Returns(new[] { new ErrorViewModel { Message = "other" } });
+        _selectedState.Setup(s => s.SelectedElement).Returns(_screen);
+
+        _plugin.CallVariableSetBatchCompleted(_screen);
+        _plugin.CallVariableSetBatchCompleted(other);
+        foreach (Action posted in _posted.ToArray())
+        {
+            posted();
+        }
+
+        _errorChecker.Verify(c => c.GetErrorsFor(other, _project), Times.Once);
+        _viewModel.Errors.ShouldBe(new[] { selectedError });
+    }
+
     /// <summary>
     /// A plain VariableSet (undo, a hotkey, a command) on an element that isn't selected checks that
     /// element right away, as it always has; only reference-propagated changes are deferred.

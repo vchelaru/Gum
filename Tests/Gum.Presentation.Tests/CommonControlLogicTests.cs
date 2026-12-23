@@ -1,3 +1,4 @@
+using Gum.Plugins;
 using Gum.Commands;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
@@ -30,7 +31,8 @@ public class CommonControlLogicTests
             _wireframeCommands.Object,
             _guiCommands.Object,
             _fileCommands.Object,
-            Mock.Of<ISetVariableLogic>());
+            Mock.Of<ISetVariableLogic>(),
+            Mock.Of<IPluginManager>());
     }
 
     [Fact]
@@ -53,7 +55,8 @@ public class CommonControlLogicTests
         selectedState.Setup(s => s.SelectedInstances).Returns(new[] { locked });
         selectedState.Setup(s => s.SelectedComponent).Returns(new ComponentSave { Name = "Card" });
         CommonControlLogic logic = new(selectedState.Object, _wireframeCommands.Object, _guiCommands.Object,
-            _fileCommands.Object, Mock.Of<ISetVariableLogic>());
+            _fileCommands.Object, Mock.Of<ISetVariableLogic>(),
+            Mock.Of<IPluginManager>());
 
         logic.SetAndCallReact("Width", 10f, "float");
 
