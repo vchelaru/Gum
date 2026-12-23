@@ -126,9 +126,9 @@ public class EditParentTests : BaseTestClass, IClassFixture<PreparedProjectFixtu
     }
 
     [Theory]
-    [InlineData("Caption")]
-    [InlineData("Title")]
-    public void Edit_ExposeVariableThatIsAlreadyExposed_FailsAndKeepsItsName(string newName)
+    [InlineData("Caption", 0, "")]
+    [InlineData("Title", 1, "\"Label.Text\" is already exposed as \"Caption\"; use renameVariable to rename it.")]
+    public void Edit_ExposeVariableThatIsAlreadyExposed_KeepsItsNameAndFailsOnlyForAnotherName(string newName, int exitCode, string error)
     {
         string projectPath = CreateProject();
         EditSucceeds(projectPath, """{ "op": "exposeVariable", "element": "Page", "instance": "Label", "variable": "Text", "name": "Caption" }""");
@@ -136,8 +136,8 @@ public class EditParentTests : BaseTestClass, IClassFixture<PreparedProjectFixtu
         CliTestHelper result = Edit(projectPath,
             "{ \"op\": \"exposeVariable\", \"element\": \"Page\", \"instance\": \"Label\", \"variable\": \"Text\", \"name\": \"" + newName + "\" }");
 
-        result.ExitCode.ShouldBe(1);
-        result.StandardError.ShouldContain("\"Label.Text\" is already exposed as \"Caption\"; use renameVariable to rename it.");
+        result.ExitCode.ShouldBe(exitCode);
+        result.StandardError.ShouldContain(error);
         new ProjectLoader().Load(projectPath).Project!.Components.Single(item => item.Name == "Page")
             .GetDefaultStateOrThrow().GetVariableSave("Label.Text")!.ExposedAsName.ShouldBe("Caption");
     }

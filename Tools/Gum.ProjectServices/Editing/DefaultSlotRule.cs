@@ -7,6 +7,9 @@ namespace Gum.ProjectServices.Editing;
 /// <summary>Where a child goes when it is put in an instance without naming a slot.</summary>
 public class DefaultSlotRule
 {
+    /// <summary>The component's variable that names its Default Slot.</summary>
+    public const string VariableName = "DefaultChildContainer";
+
     /// <summary>
     /// The value of a child's Parent variable for <paramref name="parent"/>: the parent's name, plus the Default Slot
     /// of its component (a ScrollViewer's clip panel) when it has one.

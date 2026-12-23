@@ -67,7 +67,7 @@ Copies a Component like the tool's **Duplicate**: the copy has the same instance
 { "op": "addInstance", "element": "Hud", "name": "Counter1", "type": "Controls/Counter", "parent": "Stack" }
 ```
 
-`parent` is optional and names another instance in the same element. When that instance's component has a **Default Slot**, the new instance goes in it. To use another slot, name it, such as `"parent": "Tabs.ContentPanelInstance"`. The op fails if the parent's **Contained Type** does not allow `type`.
+`parent` is optional and names another instance in the same element. When that instance's component has a **Default Slot**, the new instance goes in it. To use another slot, name it, such as `"parent": "Tabs.ContentPanelInstance"`.
 
 Components that derive from `element` get a copy of the new instance.
 
@@ -117,7 +117,7 @@ A derived component edits only its own categories, as in the tool's State tab. N
 { "op": "exposeVariable", "element": "Hud", "instance": "Counter1", "variable": "Text", "name": "Counter1Text" }
 ```
 
-Exposes `Counter1.Text` on `Hud` as `Counter1Text`, so instances of `Hud` can set it. The op fails if `name` is already a variable or property of `Hud`, such as `Width` or `Name`, ignoring case. It also fails if `Counter1.Text` is already exposed; use [renameVariable](#renaming) to change its exposed name.
+Exposes `Counter1.Text` on `Hud` as `Counter1Text`, so instances of `Hud` can set it. The op fails if `name` is already a variable or property of `Hud`, such as `Width` or `Name`, ignoring case.
 
 ### addBehavior
 

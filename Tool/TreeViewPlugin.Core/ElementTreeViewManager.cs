@@ -1870,11 +1870,13 @@ public partial class ElementTreeViewManager : IRecipient<ThemeChangedMessage>, I
                     desiredParentNode = GetTreeNodeFor(instanceParent, node);
                 }
             }
-            if(desiredParentNode != nodeForInstance.Parent && desiredParentNode != null &&
-                // Just in case Gum gets into a weird circular reference situation.
-                // Gum should protect against this at a higher level, but in case it fails to we
-                // don't want to bring down the entire treeview so let's run a last minute check:
-                nodeForInstance != desiredParentNode)
+            // A saved project can hold Parents that form a loop. One instance of the loop stays directly under the
+            // element, so all of them can still be selected and repaired.
+            if (desiredParentNode != null && IsOrIsInside(desiredParentNode, nodeForInstance))
+            {
+                desiredParentNode = node;
+            }
+            if(desiredParentNode != nodeForInstance.Parent && desiredParentNode != null)
             {
                 ((ITreeNodeMutable)nodeForInstance).RemoveSelf();
                 ((ITreeNodeMutable)desiredParentNode).AddChild((ITreeNodeMutable)nodeForInstance);
@@ -1905,6 +1907,18 @@ public partial class ElementTreeViewManager : IRecipient<ThemeChangedMessage>, I
             var toExpand = GetInstanceTreeNodeByName(expandedInstance.Name, node);
             toExpand?.Expand();
         }
+    }
+
+    private static bool IsOrIsInside(GumTreeNode node, GumTreeNode container)
+    {
+        for (GumTreeNode? current = node; current != null; current = current.Parent)
+        {
+            if (current == container)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void RefreshBehaviorTreeNode(GumTreeNode node, BehaviorSave behavior)
@@ -1958,14 +1972,10 @@ public partial class ElementTreeViewManager : IRecipient<ThemeChangedMessage>, I
             GumTreeNode? parentInstanceNode = GetTreeNodeFor(parentInstance, (GumTreeNode)parentContainerNode);
 
             // Make sure we are not already trying to add the parent (protects against stack overflow with invalid data)
-            if (parentInstanceNode == null && (pendingAdditions == null || !pendingAdditions.Contains(parentInstance)))
+            pendingAdditions ??= new HashSet<InstanceSave>();
+            pendingAdditions.Add(instance);
+            if (parentInstanceNode == null && !pendingAdditions.Contains(parentInstance))
             {
-                if (pendingAdditions == null)
-                {
-                    pendingAdditions = new HashSet<InstanceSave>();
-                }
-
-                pendingAdditions.Add(parentInstance);
                 parentInstanceNode = (GumTreeNode)AddTreeNodeForInstance(parentInstance, parentContainerNode, tolerateMissingTypes, pendingAdditions);
             }
 

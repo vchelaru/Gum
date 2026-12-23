@@ -591,6 +591,10 @@ public partial class ProjectEditService : IProjectEditService
             ?? throw new EditException($"The type of \"{requestedName}\" could not be found.");
         object? value = _values.ConvertVariableValue(operation.GetProperty("value"), element, variableName, type, requestedName);
 
+        if (variableName == DefaultSlotRule.VariableName)
+        {
+            RefuseDefaultSlot(element, category, value as string);
+        }
         if (instance != null && VariableSave.GetRootName(variableName) == "Parent")
         {
             RefuseParent(element, state, instance, value as string);
@@ -620,6 +624,19 @@ public partial class ProjectEditService : IProjectEditService
         if (_containedTypeRule.GetWhyCannotContain(element, state, parentName, instance.Name, instance.BaseType) is { } whyNot)
         {
             throw new EditException(whyNot);
+        }
+    }
+
+    // The tool's Default Slot row lists the component's instances, and is read-only outside the default state.
+    private static void RefuseDefaultSlot(ElementSave element, StateSaveCategory? category, string? slotName)
+    {
+        if (category != null)
+        {
+            throw new EditException($"\"{DefaultSlotRule.VariableName}\" can only be set in the default state.");
+        }
+        if (!string.IsNullOrEmpty(slotName) && element.GetInstance(slotName) == null)
+        {
+            throw new EditException($"\"{element.Name}\" has no instance named \"{slotName}\".");
         }
     }
 
@@ -726,6 +743,11 @@ public partial class ProjectEditService : IProjectEditService
         if (existing == null && _exposeVariables.GetUnauthoredVariableType(instance, rootName, element) == null)
         {
             throw new EditException($"\"{instanceName}\" has no variable named \"{rootName}\" to expose.");
+        }
+        if (existing?.ExposedAsName == exposedName)
+        {
+            // So a script can be run twice.
+            return;
         }
         if (!string.IsNullOrEmpty(existing?.ExposedAsName))
         {
