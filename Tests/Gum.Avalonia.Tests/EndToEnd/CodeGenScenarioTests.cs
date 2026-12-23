@@ -1,8 +1,11 @@
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Gum.DataTypes;
+using Gum.DataTypes.Behaviors;
+using Gum.DataTypes.Variables;
 using Gum.Avalonia.Tests.Harness;
 using Gum.Dialogs;
+using Gum.Services;
 using Gum.Services.Dialogs;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
@@ -450,6 +453,38 @@ public class CodeGenScenarioTests
 
     private static string GeneratedFileFor(CodeTabHarness code, string className) =>
         File.ReadAllText(Directory.GetFiles(code.CodeFolder, className + "*.Generated.cs", SearchOption.AllDirectories).Single());
+
+    [AvaloniaTheory]
+    [Trait("Feature", "CODE-001")]
+    [InlineData("Components/Controls/Card.Generated.cs")]
+    [InlineData("Screens/Menus/Title.Generated.cs")]
+    public void Preview_OfAnElement_IsTheFileGenerateWrites(string generatedFile)
+    {
+        using CodeTabHarness code = new CodeTabHarness();
+        ElementSave element = generatedFile.StartsWith("Screens/", StringComparison.Ordinal)
+            ? code.Project.AddScreen("Menus/Title")
+            : code.Project.AddComponent("Controls/Card");
+        if (element is ComponentSave)
+        {
+            element.Behaviors.Add(new ElementBehaviorReference { BehaviorName = "ButtonBehavior" });
+        }
+        InstanceSave caption = code.Project.AddInstance(element, "Caption", "Text");
+        StateSaveCategory looks = code.Project.AddCategory(element, "Looks");
+        code.Project.AddState(element, looks, "Calm");
+        code.Project.AddState(element, looks, "Loud");
+        TestAppBuilder.Services.GetRequiredService<IExposeVariableService>()
+            .ExposeVariable(caption, "Text", "CaptionText").Succeeded.ShouldBeTrue();
+        code.Tree.SaveAll();
+        code.Select(element);
+
+        code.SetUpManualGeneration();
+        code.ClickGenerate();
+
+        string written = File.ReadAllText(code.CodeFile(generatedFile));
+        written.ShouldContain("CaptionText");
+        written.ShouldContain("enum Looks");
+        code.Preview.Replace("\r\n", "\n").ShouldBe(written.Replace("\r\n", "\n"));
+    }
 
     [AvaloniaFact]
     [Trait("Feature", "CODE-003")]

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
@@ -98,6 +99,16 @@ public class ElementReferences
         }
         return details;
     }
+
+    /// <summary>The names of the elements and behaviors that use the element, in the order of the lists above; one can repeat.</summary>
+    public IEnumerable<string> GetUserNames() =>
+        ElementsWithBaseTypeReference
+            .Concat(InstancesWithBaseTypeReference.Select(item => item.Container))
+            .Concat(ContainedTypeVariableReferences.Select(item => item.Container))
+            .Concat(ComponentVariableReferences.Select(item => item.Container))
+            .Concat(VariableReferenceChanges.Select(item => item.Container))
+            .Select(element => element.Name)
+            .Concat(BehaviorsWithDefaultImplementation.Select(item => item.Behavior.Name));
 
     /// <summary>Drops the behaviors that go away in the same delete.</summary>
     public void ExcludeBehaviorsBeingDeleted(IEnumerable<BehaviorSave> deletedBehaviors)

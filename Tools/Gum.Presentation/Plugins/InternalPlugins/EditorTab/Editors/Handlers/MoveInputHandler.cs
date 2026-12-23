@@ -94,11 +94,7 @@ public class MoveInputHandler : InputHandlerBase
                 Context.GuiCommands.RefreshVariables();
             }
 
-            // Snap to unit values if enabled
-            if (Context.RestrictToUnitValues)
-            {
-                SnapSelectedToUnitValues();
-            }
+            RoundSelectionToUnitValues(isMove: true);
 
             // The canvas edit and the move in the other elements are one undo step.
             using IDisposable undoLock = Context.UndoManager.RequestLock();
@@ -155,7 +151,7 @@ public class MoveInputHandler : InputHandlerBase
             }
             if (Context.RestrictToUnitValues)
             {
-                SnapInstancesToUnitValues(gues);
+                RoundInstancesToUnitValues(gues, isMove: true);
             }
         }
 
@@ -175,7 +171,7 @@ public class MoveInputHandler : InputHandlerBase
             : 0;
 
         var vector2 = new Vector2(xToMoveBy, yToMoveBy);
-        var selectedObject = Context.WireframeObjectManager.GetSelectedRepresentation();
+        var selectedObject = GetFirstMovedRepresentation();
 
         if (selectedObject?.Parent != null)
         {
@@ -253,6 +249,20 @@ public class MoveInputHandler : InputHandlerBase
 
             MarkAsChanged();
         }
+    }
+
+    // One that is locked, or that its selected parent carries, does not move itself, so its parent's rotation does not count.
+    private GraphicalUiElement? GetFirstMovedRepresentation()
+    {
+        InstanceSave? firstMoved = Context.SelectedState.SelectedInstances.FirstOrDefault(instance =>
+            !instance.Locked && (Moves(instance, "X") || Moves(instance, "Y")));
+        return firstMoved == null || firstMoved == Context.SelectedState.SelectedInstance
+            ? Context.WireframeObjectManager.GetSelectedRepresentation()
+            : Context.WireframeObjectManager.GetRepresentation(firstMoved);
+
+        bool Moves(InstanceSave instance, string variableName) =>
+            !Context.SelectedState.IsVariableLocked(instance, variableName) &&
+            !Context.ElementCommands.ShouldSkipDraggingMovementOn(instance, variableName);
     }
 
     private void AccumulateTrueOffsetForGridSnap(float deltaX, float deltaY)
@@ -379,90 +389,6 @@ public class MoveInputHandler : InputHandlerBase
         return true;
     }
 
-    private void SnapSelectedToUnitValues()
-    {
-        bool wasAnythingModified = false;
-
-        // A selected component or standard element is the selected element, shown as the selected elementGue.
-        if (Context.SelectedState.SelectedInstances.Count() == 0 &&
-            (Context.SelectedState.SelectedComponent != null || Context.SelectedState.SelectedStandardElement != null) &&
-            Context.SelectedState.SelectedElement is { } selectedElement &&
-            Context.SelectionManager.SelectedGue is { } elementGue)
-        {
-
-            GetDifferenceToUnit(elementGue, out float differenceToUnitX, out float differenceToUnitY,
-                out float differenceToUnitWidth, out float differenceToUnitHeight);
-
-            if (differenceToUnitX != 0)
-            {
-                elementGue.X = Context.ElementCommands.ModifyVariable("X", differenceToUnitX, selectedElement);
-                wasAnythingModified = true;
-            }
-            if (differenceToUnitY != 0)
-            {
-                elementGue.Y = Context.ElementCommands.ModifyVariable("Y", differenceToUnitY, selectedElement);
-                wasAnythingModified = true;
-            }
-            if (differenceToUnitWidth != 0)
-            {
-                elementGue.Width = Context.ElementCommands.ModifyVariable("Width", differenceToUnitWidth, selectedElement);
-                wasAnythingModified = true;
-            }
-            if (differenceToUnitHeight != 0)
-            {
-                elementGue.Height = Context.ElementCommands.ModifyVariable("Height", differenceToUnitHeight, selectedElement);
-                wasAnythingModified = true;
-            }
-        }
-        else if (Context.SelectedState.SelectedInstances.Count() != 0)
-        {
-            wasAnythingModified = SnapInstancesToUnitValues(Context.SelectionManager.SelectedGues.ToArray());
-        }
-
-        if (wasAnythingModified)
-        {
-            Context.GuiCommands.RefreshVariables(true);
-        }
-    }
-
-    private bool SnapInstancesToUnitValues(IReadOnlyCollection<GraphicalUiElement> gues)
-    {
-        bool wasAnythingModified = false;
-        foreach (GraphicalUiElement gue in gues)
-        {
-            InstanceSave? instanceSave = gue.Tag as InstanceSave;
-
-            if (instanceSave != null && !instanceSave.Locked && !Context.ElementCommands.ShouldSkipDraggingMovementOn(instanceSave))
-            {
-                GetDifferenceToUnit(gue, out float differenceToUnitX, out float differenceToUnitY,
-                    out float differenceToUnitWidth, out float differenceToUnitHeight);
-
-                if (differenceToUnitX != 0)
-                {
-                    gue.X = Context.ElementCommands.ModifyVariable("X", differenceToUnitX, instanceSave);
-                    wasAnythingModified = true;
-                }
-                if (differenceToUnitY != 0)
-                {
-                    gue.Y = Context.ElementCommands.ModifyVariable("Y", differenceToUnitY, instanceSave);
-                    wasAnythingModified = true;
-                }
-                if (differenceToUnitWidth != 0)
-                {
-                    gue.Width = Context.ElementCommands.ModifyVariable("Width", differenceToUnitWidth, instanceSave);
-                    wasAnythingModified = true;
-                }
-                if (differenceToUnitHeight != 0)
-                {
-                    gue.Height = Context.ElementCommands.ModifyVariable("Height", differenceToUnitHeight, instanceSave);
-                    wasAnythingModified = true;
-                }
-            }
-        }
-
-        return wasAnythingModified;
-    }
-
     private void SnapSelectedToGrid(XOrY? axisHeldAtGrab)
     {
         bool wasAnythingModified = false;
@@ -512,7 +438,7 @@ public class MoveInputHandler : InputHandlerBase
         {
             InstanceSave? instanceSave = gue.Tag as InstanceSave;
 
-            if (instanceSave != null && !instanceSave.Locked && !Context.ElementCommands.ShouldSkipDraggingMovementOn(instanceSave))
+            if (instanceSave != null && !instanceSave.Locked)
             {
                 Vector2 grabStartLocal = Context.GrabbedState.InstancePositions.TryGetValue(instanceSave, out var grabbedPosition)
                     ? new Vector2(grabbedPosition.AbsoluteX, grabbedPosition.AbsoluteY) // despite the field name, these are local X/Y at grab
@@ -523,12 +449,12 @@ public class MoveInputHandler : InputHandlerBase
                     out float differenceToGridX, out float differenceToGridY);
                 ClearHeldAxis(axisHeldAtGrab, ref differenceToGridX, ref differenceToGridY);
 
-                if (differenceToGridX != 0)
+                if (differenceToGridX != 0 && !Context.ElementCommands.ShouldSkipDraggingMovementOn(instanceSave, "X"))
                 {
                     gue.X = Context.ElementCommands.ModifyVariable("X", differenceToGridX, instanceSave);
                     wasAnythingModified = true;
                 }
-                if (differenceToGridY != 0)
+                if (differenceToGridY != 0 && !Context.ElementCommands.ShouldSkipDraggingMovementOn(instanceSave, "Y"))
                 {
                     gue.Y = Context.ElementCommands.ModifyVariable("Y", differenceToGridY, instanceSave);
                     wasAnythingModified = true;
@@ -589,43 +515,6 @@ public class MoveInputHandler : InputHandlerBase
             float trueWorldY = grabStartLocal.Y + trueOffsetSinceGrab.Y + parentOffsetY;
             float snappedWorldY = GridSnapper.Snap(trueWorldY, gridSize);
             differenceToGridY = snappedWorldY - gue.AbsoluteY;
-        }
-    }
-
-    private static void GetDifferenceToUnit(GraphicalUiElement gue,
-        out float differenceToUnitPositionX, out float differenceToUnitPositionY,
-        out float differenceToUnitWidth, out float differenceToUnitHeight)
-    {
-        differenceToUnitPositionX = 0;
-        differenceToUnitPositionY = 0;
-        differenceToUnitWidth = 0;
-        differenceToUnitHeight = 0;
-
-        if (gue.XUnits.GetIsPixelBased())
-        {
-            float x = gue.X;
-            float desiredX = MathFunctions.RoundToInt(x);
-            differenceToUnitPositionX = desiredX - x;
-        }
-        if (gue.YUnits.GetIsPixelBased())
-        {
-            float y = gue.Y;
-            float desiredY = MathFunctions.RoundToInt(y);
-            differenceToUnitPositionY = desiredY - y;
-        }
-
-        if (gue.WidthUnits.GetIsPixelBased())
-        {
-            float width = gue.Width;
-            float desiredWidth = MathFunctions.RoundToInt(width);
-            differenceToUnitWidth = desiredWidth - width;
-        }
-
-        if (gue.HeightUnits.GetIsPixelBased())
-        {
-            float height = gue.Height;
-            float desiredHeight = MathFunctions.RoundToInt(height);
-            differenceToUnitHeight = desiredHeight - height;
         }
     }
 }

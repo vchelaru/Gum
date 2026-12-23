@@ -179,6 +179,156 @@ public class AddUndoScenarioTests
         tree.AssertOracles();
     }
 
+    [AvaloniaTheory]
+    [InlineData("paste", "project")]
+    [InlineData("paste", "element file")]
+    [InlineData("duplicate", "project")]
+    [InlineData("add", "project")]
+    [InlineData("add", "element file")]
+    public void UndoAndRedo_StillWork_AfterAReloadThatLeftTheAddedComponentAsItWas(string gesture, string reload)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        tree.Project.AddInstance(tree.Project.AddComponent("Card"), "Title", "Text");
+        // Every file has been through one save and load, so a later reload alone changes none of them.
+        tree.Project.SaveAndReload();
+        tree.TreeManager.RefreshUi();
+        tree.Input.Layout();
+        ProjectFileSnapshot start = tree.SnapshotFiles();
+        ComponentSave card = tree.Project.Project.Components.Single();
+        tree.Click(tree.NodeFor(card));
+        ComponentSave added = AddThroughTheTool(tree, card, gesture);
+        ProjectFileSnapshot finished = tree.SnapshotFiles();
+
+        Reload(tree, reload, Path.Combine(tree.Project.ProjectFolder, "Components", added.Name + ".gucx"));
+        tree.Project.Project.Components.ShouldNotContain(added, "the reload should have replaced it");
+
+        tree.Undo();
+        tree.Input.Layout();
+        tree.Project.Project.Components.Select(item => item.Name).ShouldBe(new[] { "Card" }, tree.OutputWritten);
+        tree.ChildTexts(tree.RootNode("Components")).ShouldBe(new[] { "Card" });
+        tree.SelectedState.SelectedElement?.Name.ShouldBe("Card");
+        tree.SnapshotFiles().ShouldMatch(start, $"undoing the {gesture} should restore the files");
+
+        tree.Redo();
+        tree.Input.Layout();
+        tree.Project.Project.Components.Select(item => item.Name).ShouldBe(new[] { "Card", added.Name });
+        tree.SelectedState.SelectedElement?.Name.ShouldBe(added.Name);
+        tree.SnapshotFiles().ShouldMatch(finished, $"redoing the {gesture} should restore the files");
+        tree.AssertOracles();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("instance", "project")]
+    [InlineData("instance", "element file")]
+    [InlineData("base type", "project")]
+    public void Undo_KeepsAnAddedComponentStillInUse_WhenAReloadDroppedTheStepThatUsedIt_AndWorksOnceTheUseIsGone(string use, string reload)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        tree.Project.AddComponent("Main");
+        tree.Project.SaveAndReload();
+        tree.TreeManager.RefreshUi();
+        tree.Input.Layout();
+        string mainFile = Path.Combine(tree.Project.ProjectFolder, "Components", "Main.gucx");
+        string withoutTheUse = File.ReadAllText(mainFile);
+        ComponentSave panel = AddComponentThroughTheTree(tree, "Panel");
+        ComponentSave main = tree.Project.Project.Components.Single(item => item.Name == "Main");
+        tree.Click(tree.NodeFor(main));
+        if (use == "instance")
+        {
+            TestAppBuilder.Services.GetRequiredService<IAddInstanceLogic>().AddInstanceAtDestination(panel, "PanelInstance");
+        }
+        else
+        {
+            using (tree.UndoManager.RequestLock(main))
+            {
+                main.BaseType = "Panel";
+            }
+        }
+        main.GetDefaultStateOrThrow().SetValue("Width", 31f, "float");
+        tree.SaveAll();
+        string withTheUse = File.ReadAllText(mainFile);
+        withTheUse.ShouldContain(">31<");
+        File.WriteAllText(mainFile, withTheUse.Replace(">31<", ">32<"));
+        Reload(tree, reload, mainFile);
+        ProjectFileSnapshot files = tree.SnapshotFiles();
+
+        // Re-reading only the file keeps the step that used it, which undo skips first.
+        tree.Undo();
+        tree.Undo();
+        tree.Input.Layout();
+        tree.OutputWritten.ShouldContain("Can't undo the add: Main uses Panel. Delete Panel instead.");
+        tree.Project.Project.Components.Select(item => item.Name).ShouldBe(new[] { "Main", "Panel" });
+        tree.SnapshotFiles().ShouldMatch(files, "a refused undo should leave the files alone");
+
+        File.WriteAllText(mainFile, withoutTheUse);
+        Reload(tree, reload, mainFile);
+        tree.Undo();
+        tree.Input.Layout();
+        tree.Project.Project.Components.Select(item => item.Name).ShouldBe(new[] { "Main" }, tree.OutputWritten);
+        tree.AssertOracles();
+    }
+
+    [AvaloniaFact]
+    public void CreatingAComponentFromAnInstance_AndReplacingIt_IsUndoneWhole_ThoughTheSourceUsesTheNewComponent()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        tree.Project.AddInstance(tree.Project.AddComponent("Main"), "Title", "Text");
+        tree.Project.SaveAndReload();
+        tree.TreeManager.RefreshUi();
+        tree.Input.Layout();
+        ProjectFileSnapshot start = tree.SnapshotFiles();
+        ComponentSave main = tree.Project.Project.Components.Single();
+        InstanceSave title = main.Instances.Single();
+        tree.SelectedState.SelectedInstance = title;
+
+        TestAppBuilder.Services.GetRequiredService<ICopyPasteLogic>().CreateComponentFromInstance(title, "Panel", replaceWithInstance: true);
+        main.Instances.Single().BaseType.ShouldBe("Panel");
+        tree.Undo();
+        tree.Input.Layout();
+
+        tree.Project.Project.Components.Select(item => item.Name).ShouldBe(new[] { "Main" }, tree.OutputWritten);
+        main.Instances.Single().BaseType.ShouldBe("Text");
+        tree.SnapshotFiles().ShouldMatch(start, "undo should restore the files");
+        tree.AssertOracles();
+    }
+
+    // Reads the project, or only the one file, as it is on disk.
+    private static void Reload(ProjectTreeHarness tree, string reload, string file)
+    {
+        if (reload == "project")
+        {
+            Task load = TestAppBuilder.Services.GetRequiredService<IProjectManager>()
+                .LoadProjectAsync(new ToolsUtilities.FilePath(tree.Project.ProjectFilePath));
+            tree.WaitUntil(() => load.IsCompleted, AsyncWork, "the project to load again");
+            load.GetAwaiter().GetResult();
+            tree.Project.FollowProjectFile(tree.Project.ProjectFilePath);
+        }
+        else
+        {
+            TestAppBuilder.Services.GetRequiredService<FileChangeReactionLogic>().ReactToFileChanged(new ToolsUtilities.FilePath(file));
+        }
+        tree.Input.Layout();
+    }
+
+    private static ComponentSave AddThroughTheTool(ProjectTreeHarness tree, ComponentSave card, string gesture)
+    {
+        switch (gesture)
+        {
+            case "paste":
+                tree.Press(Key.C, PhysicalKey.C, RawInputModifiers.Control);
+                tree.Press(Key.V, PhysicalKey.V, RawInputModifiers.Control);
+                break;
+            case "duplicate":
+                tree.Dialogs.AnswerNextUserString("CardCopy");
+                tree.RightClick(tree.NodeFor(card));
+                tree.PickMenu("Duplicate \"Card\"");
+                break;
+            default:
+                return AddComponentThroughTheTree(tree, "Panel");
+        }
+        return tree.Project.Project.Components.Single(item => item != card);
+    }
+
     [AvaloniaFact]
     public void AddingAComponent_WhoseAnimationsFileIsAlreadyOnDisk_SavesItWithItsAnimationFiles()
     {

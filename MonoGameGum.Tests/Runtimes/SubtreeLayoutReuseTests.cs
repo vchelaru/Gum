@@ -549,6 +549,7 @@ public class SubtreeLayoutReuseTests : BaseTestClass
         FontSizeSetWithoutResizingTheText,
         DirtyStateCleared,
         ResumedRecursivelyWhileAllLayoutWasSuspended,
+        ResumedByItsRowAfterItSkippedTheRowsLayout,
         Hidden,
         RemovedFromItsRow,
         PutInAContainerWithoutARenderable,
@@ -561,6 +562,7 @@ public class SubtreeLayoutReuseTests : BaseTestClass
     [InlineData(Change.FontSizeSetWithoutResizingTheText)]
     [InlineData(Change.DirtyStateCleared)]
     [InlineData(Change.ResumedRecursivelyWhileAllLayoutWasSuspended)]
+    [InlineData(Change.ResumedByItsRowAfterItSkippedTheRowsLayout)]
     [InlineData(Change.Hidden)]
     [InlineData(Change.RemovedFromItsRow)]
     [InlineData(Change.PutInAContainerWithoutARenderable)]
@@ -599,6 +601,15 @@ public class SubtreeLayoutReuseTests : BaseTestClass
                     GraphicalUiElement.IsAllLayoutSuspended = false;
                     rows[3].Container.SuspendLayout(recursive: true);
                     rows[3].Text.X += 1;
+                    GraphicalUiElement.IsAllLayoutSuspended = true;
+                    rows[3].Container.ResumeLayout(recursive: true);
+                    break;
+                case Change.ResumedByItsRowAfterItSkippedTheRowsLayout:
+                    GraphicalUiElement.IsAllLayoutSuspended = false;
+                    rows[3].Text.SuspendLayout();
+                    rows[3].A.Width = 33;
+                    // The text skipped its row's layout, not a change of its own, so only the resume clears it.
+                    rows[3].Text.IsSubtreeLayoutClean.ShouldBeTrue();
                     GraphicalUiElement.IsAllLayoutSuspended = true;
                     rows[3].Container.ResumeLayout(recursive: true);
                     break;

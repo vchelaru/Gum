@@ -530,11 +530,71 @@ internal interface IStyledLineMeasurer
     /// <paramref name="lineHeightFactor"/> is the tallest size run's height over the base scale, 0 without one.
     /// </summary>
     float MeasureDrawnLine(string line, int startOfLineIndex, out float lineHeightFactor);
+
+    /// <summary>How far below the top of <paramref name="line"/>, a line as drawn, the next line is drawn.</summary>
+    float GetDrawnLineHeight(int lineIndex, int startOfLineIndex, string line);
 }
 
 /// <summary>What the runtimes that wrap with <see cref="IWrappedTextExtensions"/> share to measure styled text.</summary>
 internal static class StyledTextMeasurement
 {
+    /// <summary>Test hook: how many line heights <see cref="GetDrawnLineTop"/> has read on this thread.</summary>
+    [ThreadStatic]
+    internal static int LineHeightsRead;
+
+    /// <summary>
+    /// The drawn top of line <paramref name="lineIndex"/>, the sum of the heights of the lines above it. Lines past the
+    /// last one are <paramref name="plainLineHeight"/> tall. When given, <paramref name="tops"/> receives the top of
+    /// every line passed and of <paramref name="lineIndex"/> itself.
+    /// </summary>
+    public static float GetDrawnLineTop<TText>(TText text, List<string> lines, int lineIndex, float plainLineHeight,
+        float[]? tops = null) where TText : IStyledLineMeasurer
+    {
+        float top = 0;
+        int startOfLineIndex = 0;
+        for (int i = 0; i < lineIndex; i++)
+        {
+            if (tops != null)
+            {
+                tops[i] = top;
+            }
+
+            if (i < lines.Count)
+            {
+                LineHeightsRead++;
+                top += text.GetDrawnLineHeight(i, startOfLineIndex, lines[i]);
+                startOfLineIndex += lines[i].Length;
+            }
+            else
+            {
+                top += plainLineHeight;
+            }
+        }
+
+        if (tops != null)
+        {
+            tops[lineIndex] = top;
+        }
+        return top;
+    }
+
+    /// <summary>
+    /// Reads the drawn top of any line, or of <c>lines.Count</c>, from one pass over the lines. A text whose lines are
+    /// all <paramref name="uniformLineHeight"/> tall needs no pass.
+    /// </summary>
+    public static Func<int, float> GetDrawnLineTopReader<TText>(TText text, List<string> lines, float? uniformLineHeight)
+        where TText : IStyledLineMeasurer
+    {
+        if (uniformLineHeight is float lineHeight)
+        {
+            return lineIndex => lineIndex * lineHeight;
+        }
+
+        float[] tops = new float[lines.Count + 1];
+        GetDrawnLineTop(text, lines, lines.Count, plainLineHeight: 0, tops);
+        return lineIndex => tops[lineIndex];
+    }
+
     /// <summary>
     /// The size in base units of wrapped lines with inline runs. Each line is <see cref="TextLineHeight.Compute"/> tall,
     /// as it is drawn, so the result already includes <paramref name="lineHeightMultiplier"/> (#3481, #6450, #6459).

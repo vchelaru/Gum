@@ -95,7 +95,7 @@ public class ParameterizedLetterCustomizationCall
 #endregion
 
 public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrappedText, IFormsText, ICloneable, IStencilRenderable,
-    IAnimatingRenderable, IRestorableWrapWidth, ILayoutInputRenderable, IStyledLineMeasurer
+    IAnimatingRenderable, ILayoutInputRenderable, IStyledLineMeasurer
 {
     #region Fields
 
@@ -260,6 +260,15 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     /// </summary>
     internal Action? OnGlyphGrowthCheck;
 
+    // Set by PostponeGlyphCheck: the next width change has to wrap, which runs OnGlyphGrowthCheck again.
+    bool _isGlyphCheckPending;
+
+    /// <summary>
+    /// Called by <see cref="OnGlyphGrowthCheck"/> when it cannot tell yet which characters are missing, because the
+    /// font is still to be loaded. The next change of <see cref="Width"/> then wraps, and checks, in any case.
+    /// </summary>
+    internal void PostponeGlyphCheck() => _isGlyphCheckPending = true;
+
     /// <summary>
     /// Set when the inline font runs were replaced, so the owning <c>TextRuntime</c> finds their
     /// <see cref="InlineVariable.OversampledFont"/> before the next draw.
@@ -284,37 +293,31 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     private float PlainDrawnLineStep =>
         (EffectiveMeasurementFont?.LineHeightInPixels ?? LineHeightInPixels) * MeasurementFontScale * LineHeightMultiplier;
 
+    // The height of every drawn line, or null when a size run can make a line taller.
+    private float? UniformDrawnLineHeight =>
+        InlineVariables.Count == 0 || DrawnFont == null ? PlainDrawnLineStep
+        : ((IWrappedText)this).HasSizeRun ? null
+        : GetPlainDrawnLineHeight(DrawnFont);
+
     /// <inheritdoc cref="IFormsText.GetDrawnLineTop"/>
     /// <remarks>
-    /// With inline variables each line steps as <see cref="DrawWithInlineVariables"/> advances (a size run makes
-    /// its line taller); without them every line steps by the plain line height.
+    /// With size runs each line steps as <see cref="DrawWithInlineVariables"/> advances; without them every line steps
+    /// by the plain line height.
     /// </remarks>
-    public float GetDrawnLineTop(int lineIndex)
+    public float GetDrawnLineTop(int lineIndex) => UniformDrawnLineHeight is float lineHeight
+        ? lineIndex * lineHeight
+        : StyledTextMeasurement.GetDrawnLineTop(this, WrappedText, lineIndex, GetPlainDrawnLineHeight(DrawnFont!));
+
+    Func<int, float> IFormsText.GetDrawnLineTopReader() =>
+        StyledTextMeasurement.GetDrawnLineTopReader(this, WrappedText, UniformDrawnLineHeight);
+
+    float IStyledLineMeasurer.GetDrawnLineHeight(int lineIndex, int startOfLineIndex, string line)
     {
-        if (InlineVariables.Count == 0 || DrawnFont == null)
-        {
-            return lineIndex * PlainDrawnLineStep;
-        }
-
-        var font = DrawnFont;
-        float top = 0;
-        int startOfLineIndex = 0;
-        for (int i = 0; i < lineIndex; i++)
-        {
-            if (i >= WrappedText.Count)
-            {
-                top += GetPlainDrawnLineHeight(font);
-                continue;
-            }
-
-            var line = WrappedText[i];
-            var substrings = GetCachedStyledSubstrings(i, startOfLineIndex, line);
-            top += substrings.Count == 0
-                ? GetPlainDrawnLineHeight(font)
-                : ComputeStyledLineHeight(font, substrings, out _);
-            startOfLineIndex += line.Length;
-        }
-        return top;
+        BitmapFont font = DrawnFont!;
+        List<StyledSubstring> substrings = GetCachedStyledSubstrings(lineIndex, startOfLineIndex, line);
+        return substrings.Count == 0
+            ? GetPlainDrawnLineHeight(font)
+            : ComputeStyledLineHeight(font, substrings, out _);
     }
 
     /// <inheritdoc cref="IFormsText.DrawnGlyphRowHeight"/>
@@ -670,6 +673,12 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
             if (mWidth != value || mWrapSettingsVersion != TextWrapSettings.Version)
             {
                 mWidth = value;
+                if (TryKeepOneLine())
+                {
+                    mNeedsBitmapFontRefresh = true;
+                    UpdateLinePrimitive();
+                    return;
+                }
                 UpdateWrappedText();
                 UpdateLinePrimitive();
                 MeasurePreRenderDimensions();
@@ -677,29 +686,27 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
         }
     }
 
-    // One unwrapped line takes the wrap's single-line fast path at any width that is at least its measured
-    // width, because that path measures exactly as mPreRenderWidth does. A mandatory break, even at the
-    // end, sends the wrap through the word loop, which measures a trailing space at full advance.
-    bool IRestorableWrapWidth.TryRestoreWidthWithoutWrapping(float? width)
+    // Whether the text is one line and wrapping at the current width would give that line again; measures it if so.
+    // This is the wrap's single-line fast path, which measures the text exactly as mPreRenderWidth is. A mandatory
+    // break, even at the end, sends the wrap through the word loop, which measures a trailing space at full advance.
+    private bool TryKeepOneLine()
     {
-        bool isOneUnwrappedLine = mWrappedText.Count == 1 && mWrappedText[0] == mRawText;
         bool linesDependOnHeight = TextOverflowVerticalMode != TextOverflowVerticalMode.SpillOver && !IsHeightDependentOnLines;
 
-        // mPreRenderWidth is null with no mBitmapFont (a DefaultBitmapFont still wraps) and in render-target mode.
-        if (width == null || width == mWidth || mPreRenderWidth == null || InlineVariables.Count != 0
-            || linesDependOnHeight || !isOneUnwrappedLine
-            || MandatoryLineBreak.Contains(mRawText!)
-            || width.Value < WrappedTextWidth)
+        // With no mBitmapFont nothing is measured, though a DefaultBitmapFont still wraps. A line cut to an ellipsis
+        // can equal the whole text ("..."), and only a wrap forgets where that ellipsis starts.
+        if (mBitmapFont == null || InlineVariables.Count != 0 || linesDependOnHeight || _isGlyphCheckPending
+            || mWrapSettingsVersion != TextWrapSettings.Version
+            || mWrappedText.Count != 1 || mWrappedText[0] != mRawText || LastLineEllipsisStart != null
+            || MandatoryLineBreak.Contains(mRawText!))
         {
             return false;
         }
 
-        global::RenderingLibrary.Graphics.NonFiniteCheck.ThrowIfNotFinite(width, "Width");
-        mWidth = width;
-        mNeedsBitmapFontRefresh = true;
-        UpdateLinePrimitive();
+        // The font can have changed in place since the last measurement (AddOrUpdateCharacter).
         MeasurePreRenderDimensions();
-        return true;
+        float? wrapWidth = this.GetLineWrapWidth();
+        return wrapWidth == null || wrapWidth.Value >= WrappedTextWidth;
     }
 
     public float Height
@@ -1237,6 +1244,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     /// </summary>
     public void UpdateWrappedText()
     {
+        _isGlyphCheckPending = false;
         OnGlyphGrowthCheck?.Invoke();
         mWrapSettingsVersion = TextWrapSettings.Version;
 
