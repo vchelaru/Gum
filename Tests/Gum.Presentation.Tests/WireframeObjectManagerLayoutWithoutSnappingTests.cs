@@ -86,9 +86,9 @@ public class WireframeObjectManagerLayoutWithoutSnappingTests : BaseTestClass
         using (_sut.LayoutWithoutSnapping())
         {
             _root.EffectiveSnapLayoutToWholePixels.ShouldBeFalse();
-            _root.GetAbsoluteWidth().ShouldBe(100.4f);
+            _root.AbsoluteWidth.ShouldBe(100.4f);
         }
         _root.EffectiveSnapLayoutToWholePixels.ShouldBeTrue();
-        _root.GetAbsoluteWidth().ShouldBe(100);
+        _root.AbsoluteWidth.ShouldBe(100);
     }
 }
