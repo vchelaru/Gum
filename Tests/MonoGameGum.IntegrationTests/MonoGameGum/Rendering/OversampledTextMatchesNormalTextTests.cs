@@ -218,7 +218,9 @@ public class OversampledTextMatchesNormalTextTests : BaseTestClass
         {
             actual.Left.ShouldBe(expected.Left, sideTolerance, because);
             actual.Bottom.ShouldBe(expected.Bottom, bottomTolerance, because);
-            ((actual.Bottom - actual.Top) / (expected.Bottom - expected.Top)).ShouldBe(1f, tolerance: 0.13f, because);
+            float expectedHeight = expected.Bottom - expected.Top;
+            // The two pixels are for the outline around a space, which is only a few pixels tall.
+            (actual.Bottom - actual.Top).ShouldBe(expectedHeight, tolerance: MathF.Max(2.1f, expectedHeight * 0.13f), because);
         }
         if (normal.Shadows.Count == normal.Letters.Count)
         {
