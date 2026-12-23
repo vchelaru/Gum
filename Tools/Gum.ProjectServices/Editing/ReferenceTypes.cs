@@ -291,12 +291,12 @@ public class StateReferences
     }
 
     /// <summary>
-    /// Returns a description of which variables reference this state and will be removed
+    /// Returns a description of which variables reference this state and will lose their value
     /// when it is deleted.
     /// </summary>
     public string GetDeleteImpactDetails()
     {
-        string details = VariablesToUpdate.Count == 0 ? string.Empty : "The following variables reference this state and will be removed:";
+        string details = VariablesToUpdate.Count == 0 ? string.Empty : "The following variables reference this state and will be cleared:";
         foreach (var (container, variable) in VariablesToUpdate)
         {
             details += $"\n• {variable.Name} in {container.Name}";
@@ -377,18 +377,21 @@ public class CategoryReferences
     }
 
     /// <summary>
-    /// Returns a description of which variables use this category type and will become
-    /// invalid after deletion.
+    /// Returns a description of which variables use this category type and will be removed with it.
     /// </summary>
     public string GetDeleteImpactDetails()
     {
-        string details = VariableChanges.Count == 0 ? string.Empty : "The following variables use this category type and will become invalid:";
+        string details = VariableChanges.Count == 0 ? string.Empty : "The following variables use this category type and will be removed:";
         foreach (var change in VariableChanges)
         {
             var containerDisplay = change.Container is ElementSave elementSave
                 ? elementSave.Name
                 : change.Container.ToString();
             details += $"\n• {change.Variable.Name} in {containerDisplay}";
+            if (!string.IsNullOrEmpty(change.Variable.ExposedAsName))
+            {
+                details += $", exposed as \"{change.Variable.ExposedAsName}\"";
+            }
         }
         return VariableReferenceChange.AppendLines(details, VariableReferenceChanges, "The following variable references will become invalid:");
     }
