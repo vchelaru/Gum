@@ -35,12 +35,12 @@ internal class NpcBindingExpression : UntypedBindingExpression
     /// (an unchecked CheckBox, SelectedIndex -1, a visual's authored Text).
     /// </summary>
     internal object? UnboundTargetValue { get; set; }
-    private bool _isUpdatingTarget;
     private bool _isUpdatingSource;
     private bool _isLostFocusTrigger;
     // Text typed mid-edit ("", "-") often does not convert yet; a failure is reported only if it is still the
     // last write when the edit ends.
     private (object Value, Type SourceType)? _pendingFailedSourceConversion;
+    private int _targetWriteCount;
     // The target's last change came from user input rather than from code; only such a change is reported
     // when the source cannot take it.
     private bool _isTargetValueFromInput;
@@ -140,10 +140,18 @@ internal class NpcBindingExpression : UntypedBindingExpression
             "this binding.")]
     private void OnInheritedBindingContextChanged(object? sender, BindingContextChangedEventArgs e)
     {
-        if (!TargetElement.AreBindingsPaused)
+        if (TargetElement.AreBindingsPaused)
         {
-            AttachToSource(e.NewBindingContext);
+            return;
         }
+#if !FRB
+        // An earlier handler replaced this context. FRB's target does not expose the inherited context.
+        if (e.NewBindingContext != TargetElement.InheritedBindingContext)
+        {
+            return;
+        }
+#endif
+        AttachToSource(e.NewBindingContext);
     }
 
     private void HookUpdateSource(UpdateSourceTrigger trigger)
@@ -264,12 +272,24 @@ internal class NpcBindingExpression : UntypedBindingExpression
 
     public override void UpdateTarget()
     {
-        if (_isUpdatingTarget || Mode is BindingMode.OneWayToSource)
+        if (Mode is BindingMode.OneWayToSource)
+        {
+            return;
+        }
+
+        if (IsUpdatingTarget)
         {
             // A handler of the BindingContext being set changed the member it is bound to.
-            if (_isUpdatingTarget && IsBindingContextTarget)
+            if (IsBindingContextTarget && TryBeginNestedTargetWrite())
             {
-                ReattachAfterWrite();
+                try
+                {
+                    UpdateTarget();
+                }
+                finally
+                {
+                    EndNestedTargetWrite();
+                }
             }
             return;
         }
@@ -283,22 +303,17 @@ internal class NpcBindingExpression : UntypedBindingExpression
 
         if (_directTargetWriter is not null && TryGetSourceRoot(out object? root))
         {
-            _isUpdatingTarget = true;
-            SuppressAttach = true;
-            bool isWritten;
+            IsUpdatingTarget = true;
             try
             {
-                isWritten = _directTargetWriter.TryWrite(root);
+                if (_directTargetWriter.TryWrite(root))
+                {
+                    return;
+                }
             }
             finally
             {
-                SuppressAttach = false;
-                _isUpdatingTarget = false;
-            }
-            if (isWritten)
-            {
-                AttachToSuppressedSource();
-                return;
+                IsUpdatingTarget = false;
             }
         }
 
@@ -378,19 +393,21 @@ internal class NpcBindingExpression : UntypedBindingExpression
 
     private void SetTargetValue(object? value)
     {
-        _isUpdatingTarget = true;
-        SuppressAttach = true;
+        int write = ++_targetWriteCount;
+        IsUpdatingTarget = true;
         try
         {
             SetTargetProperty(TargetElement, TargetProperty, value);
         }
         finally
         {
-            SuppressAttach = false;
-            _isUpdatingTarget = false;
+            IsUpdatingTarget = false;
         }
-        LastTargetValue = value is NoTranslateText ? TargetProperty.GetValue(TargetElement) : value;
-        AttachToSuppressedSource();
+        // A nested write came later and already recorded its value.
+        if (write == _targetWriteCount)
+        {
+            LastTargetValue = value is NoTranslateText ? TargetProperty.GetValue(TargetElement) : value;
+        }
     }
 
     /// <summary>
@@ -540,7 +557,7 @@ internal class NpcBindingExpression : UntypedBindingExpression
             return;
         }
         // A field or a property with no setter ignores the push; the target asked for the write, so say why once.
-        if (!_isUpdatingTarget)
+        if (!IsUpdatingTarget)
         {
             ReportUnwritableSourceOnce("pushed its value", advise: false);
         }
@@ -572,7 +589,7 @@ internal class NpcBindingExpression : UntypedBindingExpression
     {
         // During a BindingContext change, a binding that has not re-attached yet still points at the
         // outgoing view model; a target change raised by a sibling binding must not be written there (#7856).
-        if (_isUpdatingSource || _isUpdatingTarget || !IsAttachedToCurrentBindingContext)
+        if (_isUpdatingSource || IsUpdatingTarget || !IsAttachedToCurrentBindingContext)
         {
             return;
         }

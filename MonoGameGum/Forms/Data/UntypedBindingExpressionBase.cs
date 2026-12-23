@@ -113,7 +113,6 @@ internal abstract class UntypedBindingExpression : BindingExpressionBase
     public override void Pause()
     {
         FlushPendingTargetValue();
-        ForgetSuppressedSource();
         _wasAttachedWhenPaused = CurrentRoot is not null;
         DetachPathObserver();
     }
@@ -151,47 +150,41 @@ internal abstract class UntypedBindingExpression : BindingExpressionBase
         {
             return;
         }
-        AttachToSource(e.NewBindingContext);
-    }
-
-    /// <summary>
-    /// Set while the target property is being written, so a context changed by its setter does not repoint the
-    /// binding in the middle of the write. <see cref="AttachToSuppressedSource"/> does it afterwards.
-    /// </summary>
-    protected bool SuppressAttach { get; set; }
-
-    private bool _hasSuppressedSource;
-    private object? _suppressedSource;
-
-    /// <summary>Attaches to the source that arrived while <see cref="SuppressAttach"/> was set, if any.</summary>
-    [UnconditionalSuppressMessage("Trimming", "IL2026",
-        Justification = "Finishes a relayed BindingContext change. The trim risk is already surfaced wherever " +
-            "SetBinding was actually called to create this binding.")]
-    protected void AttachToSuppressedSource()
-    {
-        if (!_hasSuppressedSource)
+        // An earlier handler replaced this context, and that change already reached this binding.
+        if (e.NewBindingContext != TargetElement.BindingContext)
         {
             return;
         }
-        object? source = _suppressedSource;
-        ForgetSuppressedSource();
-        AttachToSource(source);
+        AttachToSource(e.NewBindingContext);
     }
 
-    /// <summary>Has <see cref="AttachToSuppressedSource"/> read the current source again, unless a new one waits.</summary>
-    protected void ReattachAfterWrite()
+    /// <summary>Whether this binding is writing its target property.</summary>
+    protected bool IsUpdatingTarget { get; set; }
+
+    // Deep enough for setters that redirect one context to the next. A setter that makes a new context every time
+    // it runs stops here, and the target keeps the last value written.
+    private const int MaxNestedTargetWrites = 4;
+    private int _nestedTargetWrites;
+
+    /// <summary>
+    /// Lets this binding write its target again while it is already writing it, because that write changed the
+    /// source. Returns false at the nesting limit; otherwise call <see cref="EndNestedTargetWrite"/> afterwards.
+    /// </summary>
+    protected bool TryBeginNestedTargetWrite()
     {
-        if (!_hasSuppressedSource)
+        if (_nestedTargetWrites >= MaxNestedTargetWrites)
         {
-            _hasSuppressedSource = true;
-            _suppressedSource = CurrentRoot;
+            return false;
         }
+        _nestedTargetWrites++;
+        IsUpdatingTarget = false;
+        return true;
     }
 
-    private void ForgetSuppressedSource()
+    protected void EndNestedTargetWrite()
     {
-        _hasSuppressedSource = false;
-        _suppressedSource = null;
+        IsUpdatingTarget = true;
+        _nestedTargetWrites--;
     }
 
     /// <summary>
@@ -222,17 +215,30 @@ internal abstract class UntypedBindingExpression : BindingExpressionBase
         "nothing else in the app references them.")]
     protected void AttachToSource(object? newSource)
     {
-        if (SuppressAttach)
+        if (IsUpdatingTarget)
         {
-            _hasSuppressedSource = true;
-            _suppressedSource = newSource;
+            // The target holds the outgoing source's value, not an edit, so nothing is flushed.
+            if (TryBeginNestedTargetWrite())
+            {
+                try
+                {
+                    ReplaceSource(newSource);
+                }
+                finally
+                {
+                    EndNestedTargetWrite();
+                }
+            }
             return;
         }
-        // Left behind when a handler threw during the write.
-        ForgetSuppressedSource();
 
         FlushPendingTargetValue();
+        ReplaceSource(newSource);
+    }
 
+    [RequiresUnreferencedCode("Resolves the binding path by name; see " + nameof(AttachToSource) + ".")]
+    private void ReplaceSource(object? newSource)
+    {
         bool wasAttached = CurrentRoot is not null;
         DetachPathObserver();
 
@@ -440,7 +446,6 @@ internal abstract class UntypedBindingExpression : BindingExpressionBase
     public override void Dispose()
     {
         TargetElement.BindingContextChanged -= OnTargetBindingContextChanged;
-        ForgetSuppressedSource();
         PathObserver.ValueChanged -= UpdateTarget;
         PathObserver.Dispose();
         if (IsBindingContextTarget)

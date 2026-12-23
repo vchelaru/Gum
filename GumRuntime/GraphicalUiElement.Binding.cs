@@ -60,9 +60,6 @@ public partial class GraphicalUiElement : IBindingTarget
         mBindingContext = null;
         _hasLocalBindingContext = false;
         mInheritedBindingContext = null;
-        _announcedBindingContext = null;
-        _isApplyingBindingContext = false;
-        _isRaisingBindingContextChanged = false;
         _isBindingContextBound = false;
         _isLeftRoot = false;
         _isAncestorBindingPaused = false;
@@ -200,8 +197,7 @@ public partial class GraphicalUiElement : IBindingTarget
     /// <remarks>
     /// Indexed, so it allocates nothing, and repeated when the children changed meanwhile: a child's handler can add,
     /// remove or move its siblings, which shifts children not reached yet past the index. A child that already has
-    /// the state is not told again. The paused state is read for each child, since a handler can change this element's
-    /// too; a handler that changes this element's context ends the pass, and ApplyBindingContext starts another.
+    /// the state is not told again. The state is read for each child, since a handler can change this element's too.
     /// </remarks>
     [RequiresUnreferencedCode(
         "Each binding re-resolves its VM member by name on the context's own type. Those members may " +
@@ -209,7 +205,6 @@ public partial class GraphicalUiElement : IBindingTarget
     private void PushToChildren(bool pushesContext, bool clearsLeftRoot = false)
     {
         int version;
-        object? context = BindingContext;
         do
         {
             version = _childrenVersion;
@@ -219,11 +214,7 @@ public partial class GraphicalUiElement : IBindingTarget
                 GraphicalUiElement child = children[i];
                 if (pushesContext)
                 {
-                    child.InheritedBindingContext = context;
-                    if (BindingContext != context)
-                    {
-                        return;
-                    }
+                    child.InheritedBindingContext = BindingContext;
                 }
                 else
                 {
@@ -280,7 +271,7 @@ public partial class GraphicalUiElement : IBindingTarget
                 object? oldContext = IsBindingContextOwn ? mBindingContext : oldInherited;
                 if (oldContext != BindingContext)
                 {
-                    HandleBindingContextChangedInternal();
+                    HandleBindingContextChangedInternal(oldContext, BindingContext);
                 }
             }
         }
@@ -302,7 +293,7 @@ public partial class GraphicalUiElement : IBindingTarget
             _isBindingContextBound = isBound;
             if (oldContext != BindingContext)
             {
-                HandleBindingContextChangedInternal();
+                HandleBindingContextChangedInternal(oldContext, BindingContext);
             }
         }
     }
@@ -342,7 +333,7 @@ public partial class GraphicalUiElement : IBindingTarget
 
             if (oldEffectiveBindingContext != BindingContext)
             {
-                HandleBindingContextChangedInternal();
+                HandleBindingContextChangedInternal(oldEffectiveBindingContext, BindingContext);
             }
         }
     }
@@ -368,7 +359,7 @@ public partial class GraphicalUiElement : IBindingTarget
 
         if (oldEffectiveBindingContext != BindingContext)
         {
-            HandleBindingContextChangedInternal();
+            HandleBindingContextChangedInternal(oldEffectiveBindingContext, BindingContext);
         }
     }
 
@@ -387,83 +378,20 @@ public partial class GraphicalUiElement : IBindingTarget
     [RequiresUnreferencedCode(
         "Each binding re-resolves its VM member by name on the new context's own type. Those members may " +
         "be removed under PublishTrimmed if nothing else in the app references them.")]
-    private void HandleBindingContextChangedInternal()
+    private void HandleBindingContextChangedInternal(object? oldContext, object? newContext)
     {
-        // Changed by one of this element's bindings or by a child while the context is being applied: the loop in
-        // ApplyBindingContext goes on with the new one.
-        if (_isApplyingBindingContext)
+        BindingContextChangedEventArgs args = new()
         {
-            return;
-        }
+            OldBindingContext = oldContext,
+            NewBindingContext = newContext
+        };
 
-        BindingContextChangedEventArgs args = ApplyBindingContext();
+        // This element's own bindings follow the new context before its children inherit it.
+        _bindingTargetContextChanged?.Invoke(this, args);
 
-        // Changed by a BindingContextChanged handler: this element's visual bindings and its children have the new
-        // context already, and the loop below announces it once every handler was told of the earlier one.
-        if (_isRaisingBindingContextChanged)
-        {
-            return;
-        }
+        PushToChildren(pushesContext: true);
 
-        _isRaisingBindingContextChanged = true;
-        try
-        {
-            while (args.NewBindingContext != args.OldBindingContext)
-            {
-                _announcedBindingContext = args.NewBindingContext;
-                BindingContextChanged?.Invoke(this, args);
-
-                if (BindingContext == _announcedBindingContext)
-                {
-                    break;
-                }
-                args = new() { OldBindingContext = _announcedBindingContext, NewBindingContext = BindingContext };
-            }
-        }
-        finally
-        {
-            _isRaisingBindingContextChanged = false;
-        }
-    }
-
-    // The context the last BindingContextChanged reported, so each event's old value is the one before it.
-    object? _announcedBindingContext;
-    bool _isApplyingBindingContext;
-    bool _isRaisingBindingContextChanged;
-
-    /// <summary>
-    /// Gives this element's visual bindings and its children the current context, again while they change it.
-    /// Returns the event args for the change from the last announced context to the one it ended with.
-    /// </summary>
-    [RequiresUnreferencedCode(
-        "Each binding re-resolves its VM member by name on the new context's own type. Those members may " +
-        "be removed under PublishTrimmed if nothing else in the app references them.")]
-    private BindingContextChangedEventArgs ApplyBindingContext()
-    {
-        BindingContextChangedEventArgs args;
-        _isApplyingBindingContext = true;
-        try
-        {
-            do
-            {
-                args = new() { OldBindingContext = _announcedBindingContext, NewBindingContext = BindingContext };
-
-                // This element's own bindings follow the new context before its children inherit it.
-                _bindingTargetContextChanged?.Invoke(this, args);
-
-                // Children get only a context the bindings above have too, even if it changes and changes back.
-                if (BindingContext == args.NewBindingContext)
-                {
-                    PushToChildren(pushesContext: true);
-                }
-            }
-            while (args.NewBindingContext != BindingContext);
-        }
-        finally
-        {
-            _isApplyingBindingContext = false;
-        }
-        return args;
+        BindingContextChanged?.Invoke(this, args);
     }
 
     /// <summary>

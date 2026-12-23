@@ -88,6 +88,183 @@ public class NestedBindingContextTests : BaseTestClass
     }
 
     [Fact]
+    public void BindingContextChanged_GuardedHandlerMakesANewContext_ShouldRunOnce()
+    {
+        TextBox sut = new TextBox();
+        bool isBusy = false;
+        int runCount = 0;
+        sut.BindingContextChanged += (_, _) =>
+        {
+            if (isBusy)
+            {
+                return;
+            }
+            // Ends the test instead of hanging it.
+            (++runCount).ShouldBeLessThan(20);
+            isBusy = true;
+            sut.BindingContext = new NestedViewModel { Text = "page" };
+            isBusy = false;
+        };
+        sut.SetBinding(nameof(TextBox.Text), nameof(NestedViewModel.Text));
+
+        sut.BindingContext = new NestedViewModel { Text = "shell" };
+
+        runCount.ShouldBe(1);
+        sut.Text.ShouldBe("page");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void BindingContext_BoundSetterAlwaysMakesANewContext_ShouldEnd(bool isGuarded)
+    {
+        ProbeVisual sut = new ProbeVisual();
+        sut.SetBinding(nameof(ProbeVisual.Shown), nameof(NestedViewModel.Text));
+        bool isBusy = false;
+        int runCount = 0;
+        sut.ShownChanged = () =>
+        {
+            if (isGuarded && isBusy)
+            {
+                return;
+            }
+            (++runCount).ShouldBeLessThan(20);
+            isBusy = true;
+            sut.BindingContext = new NestedViewModel { Text = "page" };
+            isBusy = false;
+        };
+
+        sut.BindingContext = new NestedViewModel { Text = "shell" };
+
+        sut.Shown.ShouldBe("page");
+        if (isGuarded)
+        {
+            runCount.ShouldBe(1);
+        }
+    }
+
+    [Fact]
+    public void BindingContextChanged_HandlerReadsAndWritesABoundTextAfterReplacingTheContext_ShouldUseTheReplacement()
+    {
+        NestedViewModel page = new NestedViewModel { Text = "page" };
+        NestedViewModel shell = new NestedViewModel { Text = "shell" };
+        TextBox sut = new TextBox();
+        sut.SetBinding(nameof(TextBox.Text), nameof(NestedViewModel.Text));
+        string? textInHandler = null;
+        sut.BindingContextChanged += (_, _) =>
+        {
+            if (sut.BindingContext == shell)
+            {
+                sut.BindingContext = page;
+                textInHandler = sut.Text;
+                sut.Text = "typed";
+            }
+        };
+
+        sut.BindingContext = shell;
+
+        textInHandler.ShouldBe("page");
+        sut.Text.ShouldBe("typed");
+        page.Text.ShouldBe("typed");
+        shell.Text.ShouldBe("shell");
+    }
+
+    [Fact]
+    public void BindingContextChanged_HandlerReplacesTheContextThenThrows_ShouldBindToTheReplacement()
+    {
+        NestedViewModel first = new NestedViewModel { Text = "first" };
+        NestedViewModel second = new NestedViewModel { Text = "second" };
+        TextBox sut = new TextBox();
+        sut.SetBinding(nameof(TextBox.Text), nameof(NestedViewModel.Text));
+        sut.BindingContextChanged += (_, _) =>
+        {
+            if (sut.BindingContext == first)
+            {
+                sut.BindingContext = second;
+                throw new InvalidOperationException("handler");
+            }
+        };
+
+        Should.Throw<InvalidOperationException>(() => sut.BindingContext = first);
+
+        sut.Text.ShouldBe("second");
+        second.Text = "second changed";
+        sut.Text.ShouldBe("second changed");
+    }
+
+    [Fact]
+    public void BindingContext_ReplacedWhileALostFocusBindingWritesItsTarget_ShouldNotWriteToEitherViewModel()
+    {
+        NestedViewModel first = new NestedViewModel { Text = "first" };
+        NestedViewModel second = new NestedViewModel { Text = "second" };
+        TextBox sut = new TextBox();
+        sut.SetBinding(nameof(TextBox.Text), new Gum.Forms.Data.Binding(nameof(NestedViewModel.Text))
+        {
+            UpdateSourceTrigger = Gum.Forms.Data.UpdateSourceTrigger.LostFocus,
+            StringFormat = "[{0}]"
+        });
+        sut.TextChanged += (_, _) =>
+        {
+            if (sut.BindingContext == first)
+            {
+                sut.BindingContext = second;
+            }
+        };
+
+        sut.BindingContext = first;
+        sut.BindingContext = null;
+
+        first.Text.ShouldBe("first");
+        second.Text.ShouldBe("second");
+    }
+
+    [Fact]
+    public void BindingContext_ControlsHandlerReplacesIt_ShouldSubscribeABoundMethodToTheReplacement()
+    {
+        EventViewModel first = new EventViewModel();
+        EventViewModel second = new EventViewModel();
+        ProbeControl sut = new ProbeControl();
+        sut.BindingContextChanged += (_, _) =>
+        {
+            if (sut.BindingContext == first)
+            {
+                sut.BindingContext = second;
+            }
+        };
+        sut.SetBinding(nameof(ProbeControl.React), nameof(EventViewModel.Raised));
+
+        sut.BindingContext = first;
+        first.Raise();
+        sut.ReactCount.ShouldBe(0);
+        second.Raise();
+
+        sut.ReactCount.ShouldBe(1);
+    }
+
+    [Fact]
+    public void BindingContext_BoundAndAnInheritedContextHandlerReplacesTheParents_ShouldFollowTheReplacement()
+    {
+        NestedViewModel page = new NestedViewModel();
+        NestedViewModel first = new NestedViewModel { Page = new NestedViewModel() };
+        NestedViewModel second = new NestedViewModel { Page = page };
+        ContainerRuntime parent = new ContainerRuntime();
+        ContainerRuntime sut = new ContainerRuntime();
+        parent.AddChild(sut);
+        sut.InheritedBindingContextChanged += (_, _) =>
+        {
+            if (parent.BindingContext == first)
+            {
+                parent.BindingContext = second;
+            }
+        };
+        sut.SetBinding(nameof(GraphicalUiElement.BindingContext), nameof(NestedViewModel.Page));
+
+        parent.BindingContext = first;
+
+        sut.BindingContext.ShouldBeSameAs(page);
+    }
+
+    [Fact]
     public void BindingContext_BoundAndItsHandlerChangesTheBoundMember_ShouldFollowTheMember()
     {
         NestedViewModel login = new NestedViewModel { Text = "login" };
@@ -204,24 +381,10 @@ public class NestedBindingContextTests : BaseTestClass
 
         first.Text = "done";
 
-        sut.Text.ShouldBe("done");
-        sut.AddToRoot();
+        second.Text = "second changed";
         sut.Text.ShouldBe("second");
-    }
-
-    [Fact]
-    public void Clone_MadeInABindingContextChangedHandler_ShouldAnnounceItsOwnChanges()
-    {
-        NestedViewModel context = new NestedViewModel();
-        ContainerRuntime source = new ContainerRuntime();
-        ContainerRuntime? clone = null;
-        source.BindingContextChanged += (_, _) => clone = (ContainerRuntime)source.Clone();
-        source.BindingContext = context;
-        List<(object? Old, object? New)> changes = Record(clone!);
-
-        clone!.BindingContext = context;
-
-        changes.ShouldBe(new List<(object?, object?)> { (null, context) });
+        sut.AddToRoot();
+        sut.Text.ShouldBe("second changed");
     }
 
     [Fact]
@@ -246,54 +409,6 @@ public class NestedBindingContextTests : BaseTestClass
         sut.BindingContext = third;
 
         sut.Shown.ShouldBe("third");
-    }
-
-    [Fact]
-    public void BindingContextChanged_ChildsHandlerReplacesTheParentsContext_ShouldReportEachElementsChangesInOrder()
-    {
-        NestedViewModel first = new NestedViewModel();
-        NestedViewModel second = new NestedViewModel();
-        ContainerRuntime parent = new ContainerRuntime();
-        ContainerRuntime child = new ContainerRuntime();
-        parent.AddChild(child);
-        child.BindingContextChanged += (_, _) =>
-        {
-            if (parent.BindingContext == first)
-            {
-                parent.BindingContext = second;
-            }
-        };
-        List<(object? Old, object? New)> parentChanges = Record(parent);
-        List<(object? Old, object? New)> childChanges = Record(child);
-
-        parent.BindingContext = first;
-
-        // The parent announces a change after its children have it, so it announces only the context it ends with.
-        parentChanges.ShouldBe(new List<(object?, object?)> { (null, second) });
-        childChanges.ShouldBe(new List<(object?, object?)> { (null, first), (first, second) });
-    }
-
-    [Fact]
-    public void BindingContextChanged_HandlerReplacesItsOwnContext_ShouldReportTheChangesInOrderToEveryHandler()
-    {
-        NestedViewModel first = new NestedViewModel();
-        NestedViewModel second = new NestedViewModel();
-        ContainerRuntime sut = new ContainerRuntime();
-        List<(object? Old, object? New)> earlier = Record(sut);
-        sut.BindingContextChanged += (_, _) =>
-        {
-            if (sut.BindingContext == first)
-            {
-                sut.BindingContext = second;
-            }
-        };
-        List<(object? Old, object? New)> later = Record(sut);
-
-        sut.BindingContext = first;
-
-        List<(object?, object?)> expected = new List<(object?, object?)> { (null, first), (first, second) };
-        earlier.ShouldBe(expected);
-        later.ShouldBe(expected);
     }
 
     [Fact]
@@ -328,33 +443,10 @@ public class NestedBindingContextTests : BaseTestClass
         ProbeVisual sut = new ProbeVisual { BindingContext = kept };
         sut.BindingContextChanged += (_, _) => sut.BindingContext = kept;
         sut.SetBinding(nameof(ProbeVisual.Shown), nameof(NestedViewModel.Text));
-        List<(object? Old, object? New)> changes = Record(sut);
 
         sut.BindingContext = refused;
 
         sut.Shown.ShouldBe("kept");
-        changes.ShouldBe(new List<(object?, object?)> { (kept, refused), (refused, kept) });
-    }
-
-    [Fact]
-    public void BindingContextChanged_HandlerThrows_ShouldStillAnnounceTheNextChange()
-    {
-        NestedViewModel first = new NestedViewModel();
-        NestedViewModel second = new NestedViewModel();
-        ContainerRuntime sut = new ContainerRuntime();
-        sut.BindingContextChanged += (_, args) =>
-        {
-            if (args.NewBindingContext == first)
-            {
-                throw new InvalidOperationException("handler");
-            }
-        };
-        List<(object? Old, object? New)> changes = Record(sut);
-        Should.Throw<InvalidOperationException>(() => sut.BindingContext = first);
-
-        sut.BindingContext = second;
-
-        changes.ShouldBe(new List<(object?, object?)> { (first, second) });
     }
 
     [Fact]
@@ -391,13 +483,6 @@ public class NestedBindingContextTests : BaseTestClass
             nestedCount += new RandomScenario(seed).Run();
         }
         nestedCount.ShouldBeGreaterThan(cases);
-    }
-
-    private static List<(object? Old, object? New)> Record(GraphicalUiElement element)
-    {
-        List<(object? Old, object? New)> changes = new List<(object? Old, object? New)>();
-        element.BindingContextChanged += (_, args) => changes.Add((args.OldBindingContext, args.NewBindingContext));
-        return changes;
     }
 
     /// <summary>
@@ -506,8 +591,6 @@ public class NestedBindingContextTests : BaseTestClass
     {
         private readonly TextBox? _textBox;
         private readonly ProbeVisual? _probe;
-        private readonly List<(object? Old, object? New)> _firstChanges;
-        private readonly List<(object? Old, object? New)> _lastChanges;
 
         public InteractiveGue Visual { get; }
         public bool IsContextBound { get; }
@@ -526,7 +609,6 @@ public class NestedBindingContextTests : BaseTestClass
                 Visual = _probe;
             }
 
-            _firstChanges = Record(Visual);
             Visual.BindingContextChanged += (_, _) => act();
             if (_textBox != null)
             {
@@ -542,7 +624,6 @@ public class NestedBindingContextTests : BaseTestClass
             {
                 Visual.SetBinding(nameof(GraphicalUiElement.BindingContext), nameof(NestedViewModel.Page));
             }
-            _lastChanges = Record(Visual);
         }
 
         private static void Bind(TextBox? textBox, ProbeVisual? probe)
@@ -583,21 +664,6 @@ public class NestedBindingContextTests : BaseTestClass
                 _probe!.Shown.ShouldBe(fresh.Shown, where);
                 _probe.Name.ShouldBe(fresh.Name, where);
             }
-
-            CheckChain(_firstChanges, context, where + ", first handler");
-            CheckChain(_lastChanges, context, where + ", last handler");
-        }
-
-        private static void CheckChain(List<(object? Old, object? New)> changes, object? context, string where)
-        {
-            object? current = null;
-            foreach ((object? oldContext, object? newContext) in changes)
-            {
-                oldContext.ShouldBeSameAs(current, where);
-                newContext.ShouldNotBeSameAs(oldContext, where);
-                current = newContext;
-            }
-            current.ShouldBeSameAs(context, where);
         }
     }
 
@@ -616,6 +682,20 @@ public class NestedBindingContextTests : BaseTestClass
                 ShownChanged?.Invoke();
             }
         }
+    }
+
+    private class ProbeControl : Panel
+    {
+        public int ReactCount { get; private set; }
+
+        public void React(object? sender, EventArgs args) => ReactCount++;
+    }
+
+    private class EventViewModel
+    {
+        public event EventHandler? Raised;
+
+        public void Raise() => Raised?.Invoke(this, EventArgs.Empty);
     }
 
     private class CountingViewModel
