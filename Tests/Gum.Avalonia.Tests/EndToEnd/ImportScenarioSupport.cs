@@ -55,10 +55,10 @@ internal sealed class SourceCopy : IDisposable
     }
 
     public Task<ImportResult> Import(ImportSelections selections, ConflictResolution resolution = ConflictResolution.Overwrite,
-        string destinationSubfolder = "")
+        string destinationSubfolder = "", Action? beforeImport = null)
     {
         SaveFiles(selections);
-        return ImportSavedFiles(selections, resolution, destinationSubfolder);
+        return ImportSavedFiles(selections, resolution, destinationSubfolder, beforeImport);
     }
 
     // The import reads Standards and behaviors from their files.
@@ -75,8 +75,9 @@ internal sealed class SourceCopy : IDisposable
         }
     }
 
-    public Task<ImportResult> ImportSavedFiles(ImportSelections selections, ConflictResolution resolution, string destinationSubfolder = "") =>
-        TestAppBuilder.Services.GetRequiredService<IGumxImportService>().ImportAsync(selections, Project, _folder, destinationSubfolder, resolution);
+    public Task<ImportResult> ImportSavedFiles(ImportSelections selections, ConflictResolution resolution,
+        string destinationSubfolder = "", Action? beforeImport = null) =>
+        TestAppBuilder.Services.GetRequiredService<IGumxImportService>().ImportAsync(selections, Project, _folder, destinationSubfolder, resolution, beforeImport);
 
     public string PathOf(string relativePath) => Path.Combine(_folder, relativePath);
 

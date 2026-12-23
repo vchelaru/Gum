@@ -71,6 +71,27 @@ public class GumxImportDesignTokenFilesTests : IDisposable
     }
 
     [Fact]
+    public async Task ImportAsync_TokenFileForAReadOnlyProject_FailsTheImport()
+    {
+        // Listed already, so only the token file needs the project file.
+        _destination.Components.Add(new ComponentSave { Name = "Holder" });
+        File.WriteAllText(_destination.FullFileName!, "old");
+        File.SetAttributes(_destination.FullFileName!, FileAttributes.ReadOnly);
+        try
+        {
+            ImportFailedException failure = await Should.ThrowAsync<ImportFailedException>(
+                () => Import(Source(("Brand", "Tokens/Brand.tokens.json")), _sourceDir, "Color = {Brand:color.primary}"));
+
+            failure.Message.ShouldStartWith("\"Test.gumx\" could not be saved");
+            File.ReadAllText(_destination.FullFileName!).ShouldBe("old");
+        }
+        finally
+        {
+            File.SetAttributes(_destination.FullFileName!, FileAttributes.Normal);
+        }
+    }
+
+    [Fact]
     public async Task ImportAsync_AliasInDestinationForDifferentFile_IsReportedAndNotOverwritten()
     {
         _destination.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Brand", Path = "Mine.tokens.json" });

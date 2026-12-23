@@ -7,7 +7,6 @@ using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.Plugins.ImportPlugin.Manager;
 using Gum.Services;
-using Gum.Services.Dialogs;
 using ImportFromGumxPlugin.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
@@ -79,13 +78,15 @@ public class ImportFileFailureScenarioTests
         AddInstance("BitmapLabel", "Text", "CustomFontFile", "art/bitmap.fnt");
         using SourceCopy source = await SourceCopy.Create(grid.Project);
         using AutoSaveScope autoSave = new AutoSaveScope(isAutoSaveOn);
-        string[] insideFiles = { "art/picture.png", "art/icon.svg", "art/font.ttf", "art/bitmap.fnt", "art/glow.fx", "art/walk.achx", "art/frames.png" };
+        string[] insideFiles = { "art/picture.png", "art/icon.svg", "art/font.ttf", "art/bitmap.fnt", "art/glow.fx", "art/walk.achx", "art/frames.png", "art/pages/bitmap_0.png", "art/bitmap_1.png" };
         foreach (string file in insideFiles)
         {
             source.WriteFile(file, "content of " + file);
         }
         source.WriteFile("art/walk.achx", "<?xml version=\"1.0\"?><AnimationChainArraySave><FileRelativeTextures>true</FileRelativeTextures>" +
             "<AnimationChain><Name>Walk</Name><Frame><TextureName>frames.png</TextureName><FrameLength>0.1</FrameLength></Frame></AnimationChain></AnimationChainArraySave>");
+        source.WriteFile("art/bitmap.fnt", "info face=\"Arial\" size=18\ncommon lineHeight=18 base=14 pages=2\n" +
+            "page id=0 file=\"pages/bitmap_0.png\"\npage id=1 file=\"bitmap_1.png\"\n");
         Directory.CreateDirectory(outsideFolder);
         File.WriteAllText(outsideFile, "outside picture");
         try
@@ -316,7 +317,47 @@ public class ImportFileFailureScenarioTests
     [AvaloniaTheory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task ReadOnlyProjectFile_FailsTheImport_AndTheNextOneListsWhatItWrote(bool isAutoSaveOn)
+    public async Task ReadOnlyProjectFile_RefusesNewItemsBeforeWritingAnything_ButNotNewContentOfListedOnes(bool isAutoSaveOn)
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        SetWidth(grid.Project.AddComponent("Alpha"), 100);
+        using SourceCopy source = await SourceCopy.Create(grid.Project);
+        using AutoSaveScope autoSave = new AutoSaveScope(isAutoSaveOn);
+        ComponentSave alpha = source.Project.GetComponentSave("Alpha")!;
+        SetWidth(alpha, 300);
+        ImportSelections withNewItem = new ImportSelections { DirectComponents = { alpha, NewElement<ComponentSave>("Fresh") } };
+        Dictionary<string, string> before = ReadFiles();
+
+        using (new ReadOnlyFiles(grid.Project.ProjectFilePath))
+        {
+            ImportFailedException failure = await Should.ThrowAsync<ImportFailedException>(() => source.Import(withNewItem));
+
+            failure.Message.ShouldBe("\"Harness.gumx\" is read-only, so the new items cannot be added to the project; nothing had been written yet.");
+            ReadFiles().ShouldBe(before, ignoreOrder: true);
+            Project.GetComponentSave("Fresh").ShouldBeNull();
+
+            ImportResult listedOnly = await source.Import(new ImportSelections { DirectComponents = { alpha } });
+
+            listedOnly.SkippedElements.ShouldBeEmpty();
+            Width(Component("Alpha")).ShouldBe(300f);
+            File.ReadAllText(grid.Project.ProjectFilePath).ShouldBe(before[grid.Project.ProjectFilePath]);
+        }
+
+        ImportResult finished = await source.Import(withNewItem);
+
+        finished.SkippedElements.ShouldBeEmpty();
+        Project.GetComponentSave("Fresh").ShouldNotBeNull();
+        File.ReadAllText(grid.Project.ProjectFilePath).ShouldContain("Fresh");
+        grid.Dialogs.Messages.ShouldBeEmpty();
+
+        Dictionary<string, string> ReadFiles() =>
+            Directory.GetFiles(grid.Project.ProjectFolder, "*", SearchOption.AllDirectories).ToDictionary(file => file, File.ReadAllText);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ProjectFileThatTurnsReadOnlyMeanwhile_FailsTheImport_AndTheNextOneListsWhatItWrote(bool isAutoSaveOn)
     {
         using VariableGridHarness grid = new VariableGridHarness();
         SetWidth(grid.Project.AddComponent("Alpha"), 100);
@@ -326,14 +367,17 @@ public class ImportFileFailureScenarioTests
         SetWidth(alpha, 300);
         ImportSelections selections = new ImportSelections { DirectComponents = { alpha, NewElement<ComponentSave>("Fresh") } };
         string before = File.ReadAllText(grid.Project.ProjectFilePath);
-        // The project save's own dialogs: the file is read-only, then it was not saved.
-        grid.Dialogs.AnswerNext<ChoiceDialogViewModel>(_ => false);
-        grid.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
 
         ImportFailedException failure;
-        using (new ReadOnlyFiles(grid.Project.ProjectFilePath))
+        ReadOnlyFiles? readOnly = null;
+        try
         {
-            failure = await Should.ThrowAsync<ImportFailedException>(() => source.Import(selections));
+            failure = await Should.ThrowAsync<ImportFailedException>(() =>
+                source.Import(selections, beforeImport: () => readOnly = new ReadOnlyFiles(grid.Project.ProjectFilePath)));
+        }
+        finally
+        {
+            readOnly?.Dispose();
         }
 
         failure.Message.ShouldStartWith("\"Harness.gumx\" could not be saved, so the project does not list everything that was imported; ");
@@ -347,5 +391,6 @@ public class ImportFileFailureScenarioTests
         second.SkippedElements.ShouldBeEmpty();
         Project.GetComponentSave("Fresh").ShouldNotBeNull();
         File.ReadAllText(grid.Project.ProjectFilePath).ShouldContain("Fresh");
+        grid.Dialogs.Messages.ShouldBeEmpty();
     }
 }

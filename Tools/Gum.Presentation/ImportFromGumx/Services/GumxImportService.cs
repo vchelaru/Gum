@@ -1,4 +1,3 @@
-using Gum.Content.AnimationChain;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
@@ -176,7 +175,7 @@ public class GumxImportService : IGumxImportService
                 .Concat(selections.DirectComponents)
                 .Concat(selections.DirectScreens))
                 .Concat(CollectBehaviorAssetPaths(selections.Behaviors)),
-            sourceBase, projectDir, AnimationChainTextureNames.Read);
+            sourceBase, projectDir);
         var (conflicts, unchanged, _) = ClassifyExistingDestinations(
             selections, source, nameMap, qualifiedNameMap, projectDir, IsDestinationJsonFormat, externalPlan);
         if (conflicts.Count > 0 && conflictResolution == ConflictResolution.Cancel)
@@ -195,11 +194,37 @@ public class GumxImportService : IGumxImportService
         bool IsInProject(string assetPath) => File.Exists(DestinationPathFor(assetPath, projectDir, externalPlan));
         List<string> unchangedAssetPaths = CollectReferencedAssetPaths(unchangedElements)
             .Concat(CollectOutsideBehaviorAssetPaths(selections.Behaviors.Where(unchanged.Contains), sourceBase))
-            // A chain that is there can still lack a texture.
-            .Where(path => AnimationChainTextureNames.IsChainFile(path) || !IsInProject(path))
+            // A chain or font that is there can still lack a texture.
+            .Where(path => LinkedTextureNames.IsLinkingFile(path) || !IsInProject(path))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
         selections = selections.WithoutUnchanged(unchanged);
+
+        string? projectFile = _projectState.GumProjectSave?.FullFileName;
+        if (projectFile != null && ImportFile.IsReadOnly(projectFile) && AddsToProject())
+        {
+            throw new ImportFailedException(
+                new IOException($"\"{Path.GetFileName(projectFile)}\" is read-only, so the new items cannot be added to the project"),
+                result.WrittenFiles);
+        }
+
+        bool IsListed(object item) => item switch
+        {
+            ComponentSave component => IsComponentListed(nameMap.GetValueOrDefault(component.Name) ?? component.Name),
+            ScreenSave screen => IsScreenListed(nameMap.GetValueOrDefault(screen.Name) ?? screen.Name),
+            BehaviorSave behavior => IsBehaviorListed(behavior.Name),
+            _ => false,
+        };
+
+        // Whether the import would list an item the project does not have. One kept by Skip stays as it is.
+        bool AddsToProject()
+        {
+            bool IsKept(string name) => conflictResolution == ConflictResolution.Skip && conflictNameSet.Contains(name);
+            return selections.TransitiveComponents.Concat<ElementSave>(selections.DirectComponents).Concat(selections.DirectScreens)
+                    .Any(element => !element.IsSourceFileMissing && !IsListed(element)
+                        && !IsKept(nameMap.GetValueOrDefault(element.Name) ?? element.Name))
+                || selections.Behaviors.Any(behavior => !behavior.IsSourceFileMissing && !IsListed(behavior) && !IsKept(behavior.Name));
+        }
 
         // The items the import brought in, or left as they are on Skip.
         HashSet<object> imported = new HashSet<object>(ReferenceEqualityComparer.Instance);
@@ -265,7 +290,7 @@ public class GumxImportService : IGumxImportService
                 result.AddSkipped(problem.Name, problem.Reason);
 
             // The textures inside each fetched .achx/.achj are found now and fetched with the rest.
-            Dictionary<string, ChainTextures> chainTextures = await ResolveChainTexturesAsync(assetCache, sourceBase, externalPlan);
+            Dictionary<string, LinkedTextures> linkedTextures = await ResolveLinkedTexturesAsync(assetCache, sourceBase, externalPlan);
 
             HashSet<ElementSave> skippedElements = allCandidateElements.Where(e => e.IsSourceFileMissing).ToHashSet();
             foreach (ElementSave element in allCandidateElements.Where(e => !e.IsSourceFileMissing))
@@ -284,10 +309,10 @@ public class GumxImportService : IGumxImportService
                     result.AddSkipped(path, $"Source File used by \"{element.Name}\" has an unrecognized extension, so it was not copied");
             }
 
-            foreach (string chainPath in CollectReferencedAssetPaths(allCandidateElements.Where(e => !skippedElements.Contains(e))))
+            foreach (string linkingPath in CollectReferencedAssetPaths(allCandidateElements.Where(e => !skippedElements.Contains(e))))
             {
-                if (chainTextures.TryGetValue(chainPath, out ChainTextures? chain))
-                    ReportChainProblems(chainPath, chain, result);
+                if (linkedTextures.TryGetValue(linkingPath, out LinkedTextures? linked))
+                    ReportLinkProblems(linkingPath, linked, result);
             }
 
             foreach (string path in unchangedAssetPaths)
@@ -295,8 +320,8 @@ public class GumxImportService : IGumxImportService
                 FetchedFile file = fetchedFiles[path];
                 if (file.Bytes == null && !IsInProject(path))
                     result.AddSkipped(path, file.ReadFailure ?? "file not found");
-                else if (chainTextures.TryGetValue(path, out ChainTextures? chain))
-                    ReportMissingTextures(path, chain, result, isInProject: IsInProject);
+                else if (linkedTextures.TryGetValue(path, out LinkedTextures? linked))
+                    ReportMissingTextures(path, linked, result, isInProject: IsInProject);
             }
 
             bool IsWritten(ElementSave element) =>
@@ -380,6 +405,7 @@ public class GumxImportService : IGumxImportService
                 failure = exception;
             }
 
+            bool addedTokenFiles = false;
             try
             {
                 // 6. Write pre-fetched asset files to disk for imported elements
@@ -389,8 +415,8 @@ public class GumxImportService : IGumxImportService
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .ToList();
                 CopyAssets(importedAssetPaths.Select(path => (path, assetCache.GetValueOrDefault(path)))
-                    .Concat(importedAssetPaths.Where(chainTextures.ContainsKey)
-                        .SelectMany(path => chainTextures[path].Textures.Select(texture => (texture.Key, texture.Value.Bytes)))),
+                    .Concat(importedAssetPaths.Where(linkedTextures.ContainsKey)
+                        .SelectMany(path => linkedTextures[path].Textures.Select(texture => (texture.Key, texture.Value.Bytes)))),
                     projectDir, result, externalPlan);
 
                 // An unchanged element that lists other animation files does not use the one the import writes.
@@ -427,8 +453,10 @@ public class GumxImportService : IGumxImportService
                 // 8. The source's design token files that written elements read are listed in the destination (#8975).
                 if (_projectState.GumProjectSave is { } destinationProject)
                 {
+                    int tokenFileCount = destinationProject.DesignTokenFiles.Count;
                     DesignTokenFileImport.AddUsedTokenFiles(allCandidateElements.Where(e => imported.Contains(e) && IsWritten(e)), source, sourceBase,
                         destinationProject, projectDir, result);
+                    addedTokenFiles = destinationProject.DesignTokenFiles.Count > tokenFileCount;
                 }
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
@@ -437,25 +465,18 @@ public class GumxImportService : IGumxImportService
             }
 
             // 9. Save project then reload (standards take effect only after reload)
-            string? fileName = _projectState.GumProjectSave?.FullFileName;
-            bool IsListed(object item) => item switch
-            {
-                ComponentSave component => IsComponentListed(nameMap.GetValueOrDefault(component.Name) ?? component.Name),
-                ScreenSave screen => IsScreenListed(nameMap.GetValueOrDefault(screen.Name) ?? screen.Name),
-                BehaviorSave behavior => IsBehaviorListed(behavior.Name),
-                _ => false,
-            };
             List<object> listed = imported.Where(IsListed).ToList();
-            bool wasSaved = _fileCommands.TryAutoSaveProject();
-            if (fileName is not null)
+            bool isReadOnly = projectFile != null && ImportFile.IsReadOnly(projectFile);
+            bool wasSaved = !isReadOnly && _fileCommands.TryAutoSaveProject();
+            if (projectFile is not null)
             {
-                await (wasSaved ? _fileCommands.LoadProjectAsync(fileName) : _fileCommands.ReloadSavedProjectAsync());
+                await (wasSaved ? _fileCommands.LoadProjectAsync(projectFile) : _fileCommands.ReloadSavedProjectAsync());
 
                 List<object> notSaved = listed.Where(item => !IsListed(item)).ToList();
-                if (notSaved.Count > 0)
+                if (notSaved.Count > 0 || (isReadOnly && addedTokenFiles))
                 {
                     imported.ExceptWith(notSaved);
-                    failure ??= new IOException($"\"{Path.GetFileName(fileName)}\" could not be saved, so the project does not list everything that was imported");
+                    failure ??= new IOException($"\"{Path.GetFileName(projectFile)}\" could not be saved, so the project does not list everything that was imported");
                 }
             }
 
@@ -553,43 +574,26 @@ public class GumxImportService : IGumxImportService
         {
             return new FetchedFile(await _sourceService.FetchBinaryAsync(relativePath, sourceBase), null);
         }
-        catch (Exception exception) when (IsFileFailure(exception))
+        catch (Exception exception) when (ImportFile.IsFileFailure(exception))
         {
-            return new FetchedFile(null, $"could not be read ({FirstLine(exception)})");
+            return new FetchedFile(null, $"could not be read ({ImportFile.FirstLine(exception)})");
         }
     }
 
-    // One file being locked, read-only or in the way, or the disk being full. It is reported and the import goes on.
-    private static bool IsFileFailure(Exception exception) => exception is IOException or UnauthorizedAccessException;
-
-    private static string FirstLine(Exception exception) => exception.Message.Split('\n')[0].Trim();
-
-    private static bool IsReadOnly(string path) => File.Exists(path) && new FileInfo(path).IsReadOnly;
-
-    /// <summary>Runs <paramref name="write"/>, which writes or deletes <paramref name="path"/>. Returns null, or why it failed.</summary>
-    private string? TryWrite(string path, Action write)
+    /// <summary>Writes a project file with <see cref="ImportFile.TryWrite"/> and records it. Returns null, or why it failed.</summary>
+    private string? TryWrite(string path, ImportResult result, Action<string> write)
     {
-        try
-        {
-            MuteFileWatcher(path);
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            write();
-            return null;
-        }
-        catch (Exception exception) when (IsFileFailure(exception))
-        {
-            string name = Path.GetFileName(path);
-            return IsReadOnly(path)
-                ? $"\"{name}\" is read-only, so it was left as it is"
-                : $"\"{name}\" could not be written ({FirstLine(exception)})";
-        }
+        MuteFileWatcher(path);
+        string? failure = ImportFile.TryWrite(path, write);
+        if (failure == null && !result.WrittenFiles.Contains(path)) { result.WrittenFiles.Add(path); }
+        return failure;
     }
 
     /// <summary>
-    /// The textures one .achx/.achj lists: each as its source-relative path with the fetched file, plus the entries that
+    /// The textures one .achx/.achj or .fnt lists: each as its source-relative path with the fetched file, plus the entries that
     /// were refused and why.
     /// </summary>
-    private sealed class ChainTextures
+    private sealed class LinkedTextures
     {
         public string? LoadFailure;
         public Dictionary<string, FetchedFile> Textures { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -597,48 +601,47 @@ public class GumxImportService : IGumxImportService
     }
 
     /// <summary>
-    /// Loads each fetched animation chain with the tool's own loader and fetches the textures it lists. A texture
-    /// name is relative to the chain (or to the project when the chain says FileRelativeTextures is false).
+    /// Loads each fetched animation chain and bitmap font with Gum's own loader and fetches the textures it lists. A texture
+    /// name is relative to that file (or to the project when a chain says FileRelativeTextures is false).
     /// </summary>
-    private async Task<Dictionary<string, ChainTextures>> ResolveChainTexturesAsync(
+    private async Task<Dictionary<string, LinkedTextures>> ResolveLinkedTexturesAsync(
         Dictionary<string, byte[]?> assetCache, string sourceBase, ExternalAssetPlan externalPlan)
     {
-        Dictionary<string, ChainTextures> chains = new(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, LinkedTextures> linkingFiles = new(StringComparer.OrdinalIgnoreCase);
         Dictionary<string, Task<FetchedFile>> fetches = new(StringComparer.OrdinalIgnoreCase);
-        foreach ((string chainPath, byte[]? bytes) in assetCache.Where(pair => pair.Value != null && AnimationChainTextureNames.IsChainFile(pair.Key)))
+        foreach ((string linkingPath, byte[]? bytes) in assetCache.Where(pair => pair.Value != null && LinkedTextureNames.IsLinkingFile(pair.Key)))
         {
-            ChainTextures chain = new ChainTextures();
-            chains[chainPath] = chain;
+            LinkedTextures linked = new LinkedTextures();
+            linkingFiles[linkingPath] = linked;
 
-            AnimationChainListSave? list = null;
-            string temp = Path.Combine(Path.GetTempPath(), "GumChain_" + Guid.NewGuid().ToString("N") + Path.GetExtension(chainPath));
+            List<string> names;
+            bool isFileRelative;
+            string temp = Path.Combine(Path.GetTempPath(), "GumLinks_" + Guid.NewGuid().ToString("N") + Path.GetExtension(linkingPath));
             try
             {
                 File.WriteAllBytes(temp, bytes!);
-                list = AnimationChainListSave.FromFile(temp);
+                (names, isFileRelative) = LinkedTextureNames.Read(temp);
             }
             catch (Exception exception)
             {
-                chain.LoadFailure = exception.Message;
+                linked.LoadFailure = exception.Message;
+                continue;
             }
             finally
             {
                 try { File.Delete(temp); } catch (IOException) { } catch (UnauthorizedAccessException) { }
             }
 
-            if (list == null) continue;
-
-            string[] baseSegments = list.FileRelativeTextures
-                ? chainPath.Split('/', '\\').SkipLast(1).ToArray()
+            string[] baseSegments = isFileRelative
+                ? linkingPath.Split('/', '\\').SkipLast(1).ToArray()
                 : Array.Empty<string>();
-            IEnumerable<string> names = AnimationChainTextureNames.Get(list);
             foreach (string name in names)
             {
                 string? resolved;
                 string? refusal = null;
-                if (externalPlan.HasChain(chainPath) && !Path.IsPathRooted(name) && !name.Contains("://"))
+                if (externalPlan.HasChain(linkingPath) && !Path.IsPathRooted(name) && !name.Contains("://"))
                 {
-                    externalPlan.TryGetChainTexture(chainPath, name, out string planned);
+                    externalPlan.TryGetChainTexture(linkingPath, name, out string planned);
                     resolved = planned;
                 }
                 else
@@ -647,30 +650,30 @@ public class GumxImportService : IGumxImportService
                 }
                 if (resolved == null)
                 {
-                    chain.Refused.Add((name, refusal!));
+                    linked.Refused.Add((name, refusal!));
                     continue;
                 }
                 string? linkRefusal = externalPlan.Contains(resolved) ? null : SourceProjectContainment.GetRefusal(sourceBase, resolved);
                 if (linkRefusal != null && linkRefusal != SourceProjectContainment.LeavesProjectReason)
                 {
-                    chain.Refused.Add((resolved, linkRefusal));
+                    linked.Refused.Add((resolved, linkRefusal));
                     continue;
                 }
                 if (!fetches.ContainsKey(resolved))
                 {
                     fetches[resolved] = FetchFileAsync(resolved, sourceBase);
                 }
-                chain.Textures[resolved] = default;
+                linked.Textures[resolved] = default;
             }
         }
 
         await Task.WhenAll(fetches.Values);
-        foreach (ChainTextures chain in chains.Values)
+        foreach (LinkedTextures linked in linkingFiles.Values)
         {
-            foreach (string resolved in chain.Textures.Keys.ToList())
-                chain.Textures[resolved] = fetches[resolved].Result;
+            foreach (string resolved in linked.Textures.Keys.ToList())
+                linked.Textures[resolved] = fetches[resolved].Result;
         }
-        return chains;
+        return linkingFiles;
     }
 
     /// <summary>
@@ -708,24 +711,24 @@ public class GumxImportService : IGumxImportService
         return stack.Count == 0 ? null : string.Join("/", stack);
     }
 
-    private static void ReportChainProblems(string chainPath, ChainTextures chain, ImportResult result)
+    private static void ReportLinkProblems(string linkingPath, LinkedTextures linked, ImportResult result)
     {
-        string chainName = Path.GetFileName(chainPath);
-        if (chain.LoadFailure != null)
-            result.AddSkipped(chainPath, $"animation chain could not be read, so its textures were not copied ({chain.LoadFailure})");
-        foreach ((string name, string reason) in chain.Refused)
-            result.AddSkipped(name, $"used by \"{chainName}\": {reason}");
-        ReportMissingTextures(chainPath, chain, result, isInProject: _ => false);
+        string linkingName = Path.GetFileName(linkingPath);
+        if (linked.LoadFailure != null)
+            result.AddSkipped(linkingPath, $"{(LinkedTextureNames.IsFontFile(linkingPath) ? "font" : "animation chain")} could not be read, so its textures were not copied ({linked.LoadFailure})");
+        foreach ((string name, string reason) in linked.Refused)
+            result.AddSkipped(name, $"used by \"{linkingName}\": {reason}");
+        ReportMissingTextures(linkingPath, linked, result, isInProject: _ => false);
     }
 
-    private static void ReportMissingTextures(string chainPath, ChainTextures chain, ImportResult result, Func<string, bool> isInProject)
+    private static void ReportMissingTextures(string linkingPath, LinkedTextures linked, ImportResult result, Func<string, bool> isInProject)
     {
-        string chainName = Path.GetFileName(chainPath);
-        foreach ((string texture, FetchedFile file) in chain.Textures.Where(pair => pair.Value.Bytes == null && !isInProject(pair.Key)))
+        string linkingName = Path.GetFileName(linkingPath);
+        foreach ((string texture, FetchedFile file) in linked.Textures.Where(pair => pair.Value.Bytes == null && !isInProject(pair.Key)))
         {
             result.AddSkipped(texture, file.ReadFailure != null
-                ? $"used by \"{chainName}\": {file.ReadFailure}"
-                : $"texture used by \"{chainName}\" not found");
+                ? $"used by \"{linkingName}\": {file.ReadFailure}"
+                : $"texture used by \"{linkingName}\" not found");
         }
     }
 
@@ -753,12 +756,11 @@ public class GumxImportService : IGumxImportService
             if (!File.Exists(destPath))
             {
                 if (bytes == null) continue;
-                if (TryWrite(destPath, () => FileManager.WriteBytesIfChanged(destPath, bytes)) is { } failure)
+                if (TryWrite(destPath, result, path => File.WriteAllBytes(path, bytes)) is { } failure)
                 {
                     result.AddSkipped(relativePath, failure);
                     continue;
                 }
-                result.WrittenFiles.Add(destPath);
             }
             result.CopiedAssets.Add(relativePath);
         }
@@ -802,34 +804,23 @@ public class GumxImportService : IGumxImportService
             }
             catch (Exception exception)
             {
-                result.AddSkipped(skippedName, $"its animation file could not be read ({FirstLine(exception)})");
+                result.AddSkipped(skippedName, $"its animation file could not be read ({ImportFile.FirstLine(exception)})");
                 continue;
             }
             if (animations == null)
             {
-                if (removeWhenSourceHasNone && File.Exists(destPath)
-                    && TryWrite(destPath, () => DeleteUnlessReadOnly(destPath)) is { } deleteFailure)
+                if (removeWhenSourceHasNone && File.Exists(destPath))
                 {
-                    result.AddSkipped(skippedName, deleteFailure);
+                    MuteFileWatcher(destPath);
+                    if (ImportFile.TryDelete(destPath) is { } deleteFailure) { result.AddSkipped(skippedName, deleteFailure); }
                 }
                 continue;
             }
 
-            string? failure = TryWrite(destPath, () =>
-            {
-                animations.Save(destPath);
-                result.WrittenFiles.Add(destPath);
-                ListDestinationSidecar(elementSubfolder, destName, projectDir);
-            });
+            string? failure = TryWrite(destPath, result, animations.Save)
+                ?? ListDestinationSidecar(elementSubfolder, destName, projectDir, result);
             if (failure != null) result.AddSkipped(skippedName, failure);
         }
-    }
-
-    // Only Windows refuses to delete a read-only file by itself.
-    private static void DeleteUnlessReadOnly(string path)
-    {
-        if (IsReadOnly(path)) throw new UnauthorizedAccessException($"Access to the path '{path}' is denied.");
-        File.Delete(path);
     }
 
     // The source's paths mean nothing in the destination, so the clone starts with none; the animation step lists the
@@ -845,14 +836,14 @@ public class GumxImportService : IGumxImportService
         _importedClones.TryGetValue(inMemory.Subfolder + "/" + inMemory.Name, out ElementSave? clone) && clone != inMemory;
 
     // Lists the sidecar just written on the imported element and writes the element again, since it was saved before
-    // the animation step.
-    private void ListDestinationSidecar(string elementSubfolder, string destName, string projectDir)
+    // the animation step. Returns null, or why it could not be written.
+    private string? ListDestinationSidecar(string elementSubfolder, string destName, string projectDir, ImportResult result)
     {
         if (_projectState.GumProjectSave is not { } destination ||
             !_importedClones.TryGetValue(elementSubfolder + "/" + destName, out ElementSave? clone) ||
             !ElementAnimationFiles.UpdateReference(clone, destination, hasAnimations: true))
         {
-            return;
+            return null;
         }
         string extension = clone switch
         {
@@ -860,9 +851,7 @@ public class GumxImportService : IGumxImportService
             StandardElementSave => StandardExtension(IsDestinationJsonFormat),
             _ => ComponentExtension(IsDestinationJsonFormat),
         };
-        string elementPath = Path.Combine(projectDir, elementSubfolder, destName + "." + extension);
-        MuteFileWatcher(elementPath);
-        clone.Save(elementPath, UseCompact);
+        return WriteElementToDisk(clone, Path.Combine(projectDir, elementSubfolder, destName + "." + extension), result);
     }
 
     /// <summary>
@@ -1170,11 +1159,11 @@ public class GumxImportService : IGumxImportService
         // Standards are not imported via IImportLogic - they are loaded on project reload.
         return await CopySourceFileAsync(relativeSrc, sourceBase, destPath, result,
             text => DeserializeElementText<StandardElementSave>(relativeSrc, text),
-            standardFile =>
+            (standardFile, path) =>
             {
                 externalPlan.Rewrite(standardFile);
                 TrackClone(standardFile);
-                standardFile.Save(destPath, UseCompact);
+                standardFile.Save(path, UseCompact);
             });
     }
 
@@ -1625,11 +1614,7 @@ public class GumxImportService : IGumxImportService
 
     /// <returns>Null when the file was written, or why it was not.</returns>
     private string? WriteElementToDisk(ElementSave element, string destPath, ImportResult result) =>
-        TryWrite(destPath, () =>
-        {
-            element.Save(destPath, UseCompact);
-            result.WrittenFiles.Add(destPath);
-        });
+        TryWrite(destPath, result, path => element.Save(path, UseCompact));
 
     /// <returns>Null when the behavior is in, or why it is not.</returns>
     private async Task<string?> WriteAndImportBehaviorAsync(
@@ -1656,12 +1641,13 @@ public class GumxImportService : IGumxImportService
         string destPath = Path.Combine(projectDir, "Behaviors",
             behavior.Name + "." + BehaviorExtension(IsDestinationJsonFormat));
 
+        BehaviorSave? written = null;
         string? failure = await CopySourceFileAsync(relativeSrc, sourceBase, destPath, result,
             text => string.Equals(FileManager.GetExtension(relativeSrc), BehaviorReference.JsonExtension,
                 StringComparison.OrdinalIgnoreCase)
                 ? GumJsonFileSerializer.DeserializeBehavior(text)
                 : GumFileSerializer.DeserializeBehaviorSave(text, GumProjectSave.NativeVersion),
-            behaviorFile =>
+            (behaviorFile, path) =>
             {
                 externalPlan.Rewrite(behaviorFile);
                 // The source project's override is not in the behavior's file.
@@ -1669,26 +1655,29 @@ public class GumxImportService : IGumxImportService
                     ? behaviorFile.DefaultImplementation
                     : matchingReference.DefaultImplementationOverride;
                 behaviorFile.DefaultImplementation = DestinationDefaultImplementation(sourceDefault, nameMap);
-                behaviorFile.Save(destPath, UseCompact);
-                if (isConflict && _projectState.GumProjectSave is { } destinationProject)
-                {
-                    // The overwritten behavior may add categories or states; its implementers get them
-                    // the way they would on adding the behavior, saved so the reload below sees them. One this
-                    // import already overwrote is still the old version in memory, so saving it would undo that.
-                    foreach (ElementSave implementer in new ComponentBehaviorLogic(new StateCreationLogic(), new CategoryVariablePropagator())
-                        .AddCategoriesToImplementers(destinationProject, behaviorFile)
-                        .Where(implementer => !IsOverwritten(implementer)))
-                    {
-                        _fileCommands.TryAutoSaveElement(implementer);
-                    }
-                }
+                behaviorFile.Save(path, UseCompact);
+                written = behaviorFile;
             });
-        if (failure == null && (!isConflict || !IsBehaviorListed(behavior.Name))
+        if (failure != null) { return failure; }
+
+        if (isConflict && written != null && _projectState.GumProjectSave is { } destinationProject)
+        {
+            // The overwritten behavior may add categories or states; its implementers get them
+            // the way they would on adding the behavior, saved so the reload below sees them. One this
+            // import already overwrote is still the old version in memory, so saving it would undo that.
+            foreach (ElementSave implementer in new ComponentBehaviorLogic(new StateCreationLogic(), new CategoryVariablePropagator())
+                .AddCategoriesToImplementers(destinationProject, written)
+                .Where(implementer => !IsOverwritten(implementer)))
+            {
+                _fileCommands.TryAutoSaveElement(implementer);
+            }
+        }
+        if ((!isConflict || !IsBehaviorListed(behavior.Name))
             && _importLogic.ImportBehavior(new FilePath(destPath), saveProject: false) == null)
         {
             return "the project did not take it";
         }
-        return failure;
+        return null;
     }
 
     /// <summary>
@@ -1700,7 +1689,7 @@ public class GumxImportService : IGumxImportService
     /// <returns>Null when the file was written, or why it was not (nothing is written then).</returns>
     private async Task<string?> CopySourceFileAsync<T>(
         string relativeSourcePath, string sourceBase, string destPath, ImportResult result,
-        Func<string, T?> deserialize, Action<T> save)
+        Func<string, T?> deserialize, Action<T, string> save)
         where T : class
     {
         T? parsed;
@@ -1712,15 +1701,11 @@ public class GumxImportService : IGumxImportService
         }
         catch (Exception exception)
         {
-            return $"{relativeSourcePath} could not be read ({FirstLine(exception)})";
+            return $"{relativeSourcePath} could not be read ({ImportFile.FirstLine(exception)})";
         }
         if (parsed == null) return $"{relativeSourcePath} could not be read";
 
-        return TryWrite(destPath, () =>
-        {
-            save(parsed);
-            result.WrittenFiles.Add(destPath);
-        });
+        return TryWrite(destPath, result, path => save(parsed, path));
     }
 
     /// <summary>
