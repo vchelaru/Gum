@@ -62,10 +62,22 @@ public class InterruptedGestureScenarioTests
         world.Canvas.Tree.SelectedState.SelectedStateSave = world.Card.Categories[0].States[0]);
 
     [Fact]
-    public void Nudge_Copy() => ShouldKeepTheNudge(world => world.Canvas.Press(Key.C, PhysicalKey.C, RawInputModifiers.Control));
+    public void Nudge_Copy() => ShouldKeepTheNudge(world =>
+    {
+        world.Canvas.HoldKey(Key.C, PhysicalKey.C, RawInputModifiers.Control);
+        // Before any key is released, which would end the nudge by itself.
+        world.ShouldHaveSteps(1);
+        world.Canvas.ReleaseKey(Key.C, PhysicalKey.C);
+    });
 
     [Fact]
-    public void Nudge_Save() => ShouldKeepTheNudge(world => world.Canvas.Press(Key.S, PhysicalKey.S, RawInputModifiers.Control));
+    public void Nudge_Save() => ShouldKeepTheNudge(world =>
+    {
+        world.Canvas.HoldKey(Key.S, PhysicalKey.S, RawInputModifiers.Control);
+        // Before any key is released, which would end the nudge by itself.
+        world.ShouldHaveSteps(1);
+        world.Canvas.ReleaseKey(Key.S, PhysicalKey.S);
+    });
 
     [Fact]
     public void Nudge_Delete() => ShouldKeepTheNudge(world =>
@@ -83,7 +95,10 @@ public class InterruptedGestureScenarioTests
     [Fact]
     public void Nudge_MouseDrag() => ShouldKeepTheNudge(world =>
     {
-        world.Canvas.Drag(world.Canvas.WindowPointOf(140, 120), world.Canvas.WindowPointOf(160, 120), steps: 5);
+        world.Canvas.PressButton(world.Canvas.WindowPointOf(140, 120));
+        world.ShouldHaveSteps(1);
+        world.Canvas.DragTo(world.Canvas.WindowPointOf(160, 120), steps: 5);
+        world.Canvas.ReleaseButton();
         world.SavedX.ShouldBe(121f);
         world.ShouldHaveSteps(2);
         world.Canvas.Undo();
