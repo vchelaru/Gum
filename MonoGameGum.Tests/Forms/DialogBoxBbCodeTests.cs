@@ -404,6 +404,55 @@ public class DialogBoxBbCodeTests : BaseTestClass
         ShowEveryPage(dialogBox, visual).ShouldBe(new[] { "a\nb", "c" });
     }
 
+    // Height relative to children is the shown page's height, not the whole message's.
+    [Theory]
+    [InlineData("a\nb\nc\nd", 1, 1)]
+    [InlineData("[FontScale=2]a\nb\nc\nd[/FontScale]", 1, 1)]
+    [InlineData("a\nb\nc\nd", 3, 1)]
+    public void Show_TextWithMaxNumberOfLinesAndRelativeHeight_IsAsTallAsThePage(
+        string markup, int maxNumberOfLines, int secondPageLines)
+    {
+        var (dialogBox, visual) = Create(paginating: true);
+        dialogBox.LettersPerSecond = 0;
+        visual.TextInstance.HeightUnits = DimensionUnitType.RelativeToChildren;
+        visual.TextInstance.Height = 0;
+        visual.TextInstance.MaxNumberOfLines = maxNumberOfLines;
+
+        dialogBox.Show(markup);
+
+        visual.TextInstance.GetAbsoluteHeight().ShouldBe(visual.Core.GetDrawnLineTop(maxNumberOfLines), 1f);
+        visual.CallClick();
+        visual.TextInstance.GetAbsoluteHeight().ShouldBe(visual.Core.GetDrawnLineTop(secondPageLines), 1f);
+    }
+
+    [Fact]
+    public void Show_WhenASizeChangedHandlerThrows_KeepsMaxNumberOfLinesAndOverflowMode()
+    {
+        var (dialogBox, visual) = Create(paginating: true);
+        dialogBox.LettersPerSecond = 0;
+        visual.HeightUnits = DimensionUnitType.RelativeToChildren;
+        visual.Height = 0;
+        visual.TextInstance.HeightUnits = DimensionUnitType.RelativeToChildren;
+        visual.TextInstance.Height = 0;
+        visual.TextInstance.MaxNumberOfLines = 2;
+        ContainerRuntime parent = new() { HeightUnits = DimensionUnitType.RelativeToChildren, Height = 0 };
+        parent.AddChild(visual);
+        bool hasThrown = false;
+        parent.SizeChanged += (_, _) =>
+        {
+            if (!hasThrown)
+            {
+                hasThrown = true;
+                throw new System.InvalidOperationException("from the game");
+            }
+        };
+
+        Should.Throw<System.InvalidOperationException>(() => dialogBox.Show("a\nb\nc\nd"));
+
+        visual.TextInstance.MaxNumberOfLines.ShouldBe(2);
+        visual.TextInstance.TextOverflowVerticalMode.ShouldBe(TextOverflowVerticalMode.TruncateLine);
+    }
+
     [Fact]
     public void Show_TextWithMaxNumberOfLinesZero_StaysOnOnePage()
     {
