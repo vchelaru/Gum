@@ -1,3 +1,5 @@
+using Gum.Wireframe;
+using System.Collections.Generic;
 using Gum.Commands;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
@@ -344,6 +346,39 @@ public class ExclusionsLogicTests : BaseTestClass
         }
     }
 
+    [Theory]
+    [MemberData(nameof(ExposedRules))]
+    public void AnExposedRow_InACategoryState_IsDecidedByTheComponentStatePickedInDefault(string type, string variable,
+        string decider, object hides, object shows)
+    {
+        foreach (bool isDeciderExposed in new[] { true, false })
+        {
+            foreach (bool isShown in new[] { true, false })
+            {
+                (ComponentSave card, InstanceSave front, ComponentSave badge) = BuildExposed(type, variable, decider,
+                    componentValue: isShown ? hides : shows, isDeciderExposed, levels: 1);
+                StateSave on = AddState(badge, "Mode", "On");
+                on.Variables.Add(new VariableSave
+                {
+                    Name = "Content." + decider, Value = isShown ? shows : hides, SetsValue = true,
+                    ExposedAsName = isDeciderExposed ? ExposedName(decider, 1) : null
+                });
+                card.DefaultState!.Variables.Add(new VariableSave { Name = "Front.ModeState", Type = "Mode", Value = "On", SetsValue = true });
+                AddState(card, "Size", "Big");
+                _selectedState.Setup(s => s.SelectedElement).Returns(card);
+                _selectedState.Setup(s => s.SelectedInstance).Returns(front);
+                VariableSave row = badge.DefaultState!.Variables.Single(item => item.ExposedAsName == ExposedName(variable, 1));
+
+                foreach (string selectedState in new[] { "Default", "Big" })
+                {
+                    ElementWithState shown = new(card) { InstanceName = front.Name, StateName = selectedState };
+                    _logic.GetIfVariableIsExcluded(row, new RecursiveVariableFinder(front, new List<ElementWithState> { shown }))
+                        .ShouldBe(!isShown, $"{variable} in {selectedState}, {decider} {(isDeciderExposed ? "exposed" : "not exposed")}");
+                }
+            }
+        }
+    }
+
     [Fact]
     public void HandleVariableSet_ExposedChildrenLayoutChanged_ForcesVariableRefresh()
     {
@@ -387,6 +422,15 @@ public class ExclusionsLogicTests : BaseTestClass
         }
         ComponentSave card = AddComponent(project, "Card", "Front", owner.Name);
         return (card, card.Instances[0], owner);
+    }
+
+    private static StateSave AddState(ComponentSave component, string categoryName, string stateName)
+    {
+        StateSave state = new() { Name = stateName, ParentContainer = component };
+        StateSaveCategory category = new() { Name = categoryName };
+        category.States.Add(state);
+        component.Categories.Add(category);
+        return state;
     }
 
     private static ComponentSave AddComponent(GumProjectSave project, string name, string instanceName, string instanceType)
