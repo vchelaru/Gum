@@ -97,8 +97,99 @@ public class ExposedParentDropDownScenarioTests
             canvas.Tree.Grid.PickComboItem(scene.Exposed("Parent"), "<NONE>");
             canvas.Frame();
 
-            scene.Stored(editedState, "Parent").ShouldBeNull();
+            scene.Stored(editedState, "Parent").ShouldBe("");
             scene.IconParent().ShouldBeNull();
+        });
+    }
+
+    [Theory]
+    [InlineData("Badge", "Default")]
+    [InlineData("Outer", "Default")]
+    [InlineData("Derived", "Default")]
+    [InlineData("Badge", "Big")]
+    [InlineData("Outer", "Big")]
+    public void PickingNone_TakesTheInnerInstanceOutOfTheComponentsParent_UntilMadeDefault(string type, string editedState)
+    {
+        OnCanvas(canvas =>
+        {
+            Scene scene = new Scene(canvas, type);
+            scene.PutIconInBox();
+            scene.Select(editedState);
+            string row = scene.Exposed("Parent");
+            scene.IconParent().ShouldBe("Box");
+            canvas.Tree.Grid.ComboText(row).ShouldBe("Box");
+            canvas.Tree.Grid.ShowsSetMarker(row).ShouldBeFalse();
+            ProjectFileSnapshot filesBefore = canvas.Tree.SnapshotFiles();
+            int stepsBefore = canvas.Tree.UndoManager.History.Actions.Count;
+
+            canvas.Tree.Grid.PickComboItem(row, "<NONE>");
+            canvas.Frame();
+
+            ShouldBeOut();
+            canvas.AssertOracles();
+            canvas.Tree.UndoManager.History.Actions.Count.ShouldBe(stepsBefore + 1);
+            ProjectFileSnapshot filesAfter = canvas.Tree.SnapshotFiles();
+            canvas.Tree.Undo();
+            canvas.Frame();
+            canvas.Tree.SnapshotFiles().ShouldMatch(filesBefore, "undo restores the files");
+            scene.IconParent().ShouldBe("Box");
+            canvas.Tree.Redo();
+            canvas.Frame();
+            canvas.Tree.SnapshotFiles().ShouldMatch(filesAfter, "redo writes what the edit wrote");
+            scene.IconParent().ShouldBeNull();
+
+            canvas.Project.SaveAndReload();
+            canvas.Tree.TreeManager.RefreshUi();
+            scene.Select(editedState);
+            ShouldBeOut();
+
+            canvas.Tree.Grid.PickRowMenuItem(row, "Make Default");
+            canvas.Frame();
+            scene.Stored(editedState, "Parent").ShouldBeNull();
+            scene.IconParent().ShouldBe("Box");
+            canvas.Tree.Grid.ComboText(row).ShouldBe("Box");
+            canvas.Tree.Grid.ShowsSetMarker(row).ShouldBeFalse();
+
+            void ShouldBeOut()
+            {
+                scene.Stored(editedState, "Parent").ShouldBe("");
+                scene.IconParent().ShouldBeNull();
+                canvas.Tree.Grid.ComboText(row).ShouldBe("<NONE>");
+                canvas.Tree.Grid.ShowsSetMarker(row).ShouldBeTrue();
+            }
+        });
+    }
+
+    // Where nothing below gives a parent, clearing the variable is enough, as it has always been.
+    [Theory]
+    [InlineData("Default", null)]
+    [InlineData("Big", "")]
+    public void PickingNone_OnAPlainParent_StoresAnEmptyParentOnlyOverOneGivenBelow(string editedState, string? stored)
+    {
+        OnCanvas(canvas =>
+        {
+            ComponentSave page = canvas.Project.AddComponent("Page");
+            canvas.Project.AddInstance(page, "Box", "Container");
+            canvas.Project.AddInstance(page, "Label", "Text");
+            using (canvas.Tree.UndoManager.RequestLock(page))
+            {
+                page.GetDefaultStateOrThrow().SetValue("Label.Parent", "Box", "string");
+            }
+            StateSaveCategory category = canvas.Project.AddCategory(page, "Size");
+            canvas.Project.AddState(page, category, "Big");
+            canvas.Tree.SaveAll();
+            canvas.Tree.Click(canvas.Tree.NodeFor(page));
+            canvas.Tree.Click(canvas.Tree.NodeFor(page.GetInstance("Label")!));
+            canvas.Tree.Grid.Select(page.AllStates.Single(item => item.Name == editedState));
+            canvas.Frame();
+
+            canvas.Tree.Grid.PickComboItem("Parent", "<NONE>");
+            canvas.Frame();
+
+            VariableGridHarness.StoredValue(page, "Label.Parent", page.AllStates.Single(item => item.Name == editedState)).ShouldBe(stored);
+            GraphicalUiElement label = canvas.Wireframe.GetRepresentation(page.GetInstance("Label")!)!;
+            label.Parent.ShouldBe(label.ElementGueContainingThis);
+            canvas.AssertOracles();
         });
     }
 
@@ -367,6 +458,17 @@ public class ExposedParentDropDownScenarioTests
                 _expose.Expose(_outer, _outer.GetInstance("Mid")!, exposedName, "O" + exposedName);
             }
             _canvas.Tree.SaveAll();
+        }
+
+        /// <summary>Makes Badge itself put Icon in Box.</summary>
+        public void PutIconInBox()
+        {
+            using (_canvas.Tree.UndoManager.RequestLock(Badge))
+            {
+                Badge.GetDefaultStateOrThrow().SetValue("Icon.Parent", "Box", "string");
+            }
+            _canvas.Tree.SaveAll();
+            _canvas.Tree.TreeManager.RefreshUi();
         }
 
         public void Select(string state)

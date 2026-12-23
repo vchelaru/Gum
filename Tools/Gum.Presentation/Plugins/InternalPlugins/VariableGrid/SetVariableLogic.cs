@@ -465,7 +465,7 @@ public class SetVariableLogic : ISetVariableLogic
 
             ReactIfChangedMemberIsTextureAddress(parentElement, instance, stateSave, rootVariableName, behind, oldValue);
 
-            ReactIfNoneWasPicked(changedVariable, underlyingName);
+            ReactIfNoneWasPicked(stateSave, instance, changedVariable, rootVariableName, underlyingName);
 
             ReactIfChangedMemberIsParent(parentElement, instance, stateSave, changedVariable, rootVariableName, behind, oldValue, response);
 
@@ -533,13 +533,19 @@ public class SetVariableLogic : ISetVariableLogic
         }
     }
 
-    /// <summary>Picking "&lt;NONE&gt;" clears the variable instead of storing that text.</summary>
-    private static void ReactIfNoneWasPicked(VariableSave? variable, string underlyingName)
+    /// <summary>
+    /// Picking "&lt;NONE&gt;" clears the variable instead of storing that text. Clearing a Parent brings back the one the
+    /// component, a base or the default state gives, so over one of those it stores an empty Parent, which has none.
+    /// </summary>
+    private void ReactIfNoneWasPicked(StateSave? stateSave, InstanceSave? instance, VariableSave? variable, string changedMember, string underlyingName)
     {
         if (underlyingName is "Parent" or "DefaultChildContainer" or "RenderTargetTextureSource" &&
             variable?.Value as string == "<NONE>")
         {
-            variable.Value = null;
+            bool storesEmpty = underlyingName == "Parent" &&
+                (_parentRule.FindExposed(changedMember, instance) != null ||
+                 stateSave?.GetValueRecursive(variable.Name, ignoreOwnValue: true) is string { Length: > 0 });
+            variable.Value = storesEmpty ? "" : null;
         }
     }
 

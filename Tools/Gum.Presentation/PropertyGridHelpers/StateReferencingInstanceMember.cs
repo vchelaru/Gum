@@ -368,7 +368,7 @@ public class StateReferencingInstanceMember : InstanceMember
 
     // The custom get/set/type handlers read the entry's instance rather than the event argument:
     // this member's Instance is always the entry's (see Initialize and Retarget), and the entry's is non-null.
-    private object? HandleCustomGet(object? _) => _entry.GetValue(_entry.Instance);
+    private object? HandleCustomGet(object? _) => _entry.GetDisplayedValue();
 
     #endregion
 
