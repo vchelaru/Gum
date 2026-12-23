@@ -73,14 +73,20 @@ public class OwnReferenceLinesScenarioTests
         grid.Member("Width").DetailText.ShouldBe("Set by One.Width\nSet in Default state");
     }
 
-    [AvaloniaFact]
-    public void CategoryStateHasItsOwnValueNextToItsLines_TheValueStaysEditable()
+    [AvaloniaTheory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("X = Y")]
+    public void CategoryStateStoresAValueThatDefaultHasALineFor_TheValueIsEditable(string? ownLine)
     {
         using VariableGridHarness grid = new VariableGridHarness();
         ComponentSave card = AddCardWithIcon(grid, out _, out InstanceSave box);
         StateSave hovered = grid.Project.AddState(card, grid.Project.AddCategory(card, "Look"), "Hovered");
         SetLines(card.GetDefaultStateOrThrow(), "Box", "Width = One.Width");
-        SetLines(hovered, "Box", "X = Y");
+        if (ownLine != null)
+        {
+            SetLines(hovered, "Box", ownLine.Length == 0 ? Array.Empty<string>() : new[] { ownLine });
+        }
         hovered.SetValue("Box.Width", 70f, "float");
 
         Select(grid, card, box, hovered);
@@ -254,8 +260,142 @@ public class OwnReferenceLinesScenarioTests
         OwnLines(card.GetDefaultStateOrThrow()).ShouldBe(new[] { "Width = Height", "X = Y", "Rotation = Box.Rotation" });
     }
 
+    // The line runs again on the canvas and in a game, because the state changes what it reads.
+    [AvaloniaTheory]
+    [InlineData(null)]
+    [InlineData("X = Y")]
+    public void CategoryStateAlsoSetsWhatDefaultsLineReads_TheValueIsLocked(string? ownLine)
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave card = AddCardWithIcon(grid, out _, out InstanceSave box);
+        StateSave hovered = grid.Project.AddState(card, grid.Project.AddCategory(card, "Look"), "Hovered");
+        SetLines(card.GetDefaultStateOrThrow(), "Box", "Width = One.Width");
+        if (ownLine != null)
+        {
+            SetLines(hovered, "Box", ownLine);
+        }
+        hovered.SetValue("Box.Width", 70f, "float");
+        hovered.SetValue("One.Width", 50f, "float");
+
+        Select(grid, card, box, hovered);
+
+        grid.Member("Width").IsReadOnly.ShouldBeTrue();
+    }
+
+    [AvaloniaFact]
+    public void EmptyListInACategoryState_KeepsTheRowOfDefaultsLineLocked()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave card = AddCardWithIcon(grid, out _, out InstanceSave box);
+        StateSaveCategory look = grid.Project.AddCategory(card, "Look");
+        StateSave hovered = grid.Project.AddState(card, look, "Hovered");
+        StateSave pressed = grid.Project.AddState(card, look, "Pressed");
+        SetLines(card.GetDefaultStateOrThrow(), "Box", "Width = One.Width");
+        Select(grid, card, box, hovered);
+
+        AddLine(grid, "X = Y");
+        Select(grid, card, box, pressed);
+        pressed.GetVariableListSave("Box." + References).ShouldNotBeNull().ValueAsIList.Count.ShouldBe(0);
+        ShouldBeSetInDefault(grid);
+
+        Select(grid, card, box, hovered);
+        grid.TypeLinesAndApply(References);
+        hovered.GetVariableListSave("Box." + References).ShouldNotBeNull().ValueAsIList.Count.ShouldBe(0);
+        ShouldBeSetInDefault(grid);
+
+        static void ShouldBeSetInDefault(VariableGridHarness grid)
+        {
+            grid.Member("Width").IsReadOnly.ShouldBeTrue();
+            grid.Member("Width").DetailText.ShouldBe("Set by One.Width\nSet in Default state");
+        }
+    }
+
+    // The base picks Unique, whose line sets Width. The derived component picks a state that stores a Width instead, in the
+    // same category or in another one.
+    [AvaloniaTheory]
+    [InlineData("Style", "Plain")]
+    [InlineData("Size", "Big")]
+    public void DerivedComponentPicksAStateWithAValue_TheLineOfTheBasesStateDoesNotLockIt(string category, string state)
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave derived = AddDerivedOfCard(grid, out ComponentSave card);
+        ComponentSave icon = grid.Project.Project.Components.Single(item => item.Name == "Icon");
+        StateSaveCategory picked = icon.Categories.FirstOrDefault(item => item.Name == category) ?? grid.Project.AddCategory(icon, category);
+        grid.Project.AddState(icon, picked, state).SetValue("Width", 31f, "float");
+        card.GetDefaultStateOrThrow().SetValue("One.StyleState", "Unique", "Style");
+        Select(grid, derived, derived.GetInstance("One")!);
+        grid.Member("Width").IsReadOnly.ShouldBeTrue();
+
+        grid.PickComboItem(category + "State", state);
+
+        grid.FieldText("Width").ShouldBe("31");
+        grid.Member("Width").IsReadOnly.ShouldBeFalse();
+        grid.Member("Width").DetailText.ShouldBeNullOrEmpty();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Paste", "X = Y", new[] { "Width = Height", "Rotation = Height", "X = Y" })]
+    [InlineData("PasteInAnotherElement", "X = Y", new[] { "Width = Height", "Rotation = Height", "X = Y" })]
+    [InlineData("Duplicate", "X = Y", new[] { "Width = Height", "Rotation = Height", "X = Y" })]
+    [InlineData("Paste", "Width = One.Width", new[] { "Rotation = Height", "Width = One.Width" })]
+    public void PastingAnInheritedInstance_KeepsTheLinesOfItsBase(string command, string ownLine, string[] expected)
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave derived = AddDerivedOfCard(grid, out ComponentSave card);
+        SetLines(card.GetDefaultStateOrThrow(), "Box", "Width = Height", "Rotation = Height");
+        SetLines(derived.GetDefaultStateOrThrow(), "Box", ownLine);
+        ComponentSave target = command == "PasteInAnotherElement" ? grid.Project.AddComponent("Other") : derived;
+        List<string> before = target.Instances.Select(instance => instance.Name).ToList();
+        Select(grid, derived, derived.GetInstance("Box")!);
+        ICopyPasteLogic copyPaste = TestAppBuilder.Services.GetRequiredService<ICopyPasteLogic>();
+
+        if (command == "Duplicate")
+        {
+            copyPaste.OnDuplicate(CopyType.InstanceOrElement);
+        }
+        else
+        {
+            copyPaste.OnCopy(CopyType.InstanceOrElement);
+            if (target != derived)
+            {
+                grid.Select(target);
+            }
+            copyPaste.OnPaste(CopyType.InstanceOrElement);
+        }
+
+        string pasted = target.Instances.Select(instance => instance.Name).Except(before).ShouldHaveSingleItem();
+        OwnLines(target.GetDefaultStateOrThrow(), pasted).ShouldBe(expected);
+        OwnLines(card.GetDefaultStateOrThrow(), "Box").ShouldBe(new[] { "Width = Height", "Rotation = Height" });
+        OwnLines(derived.GetDefaultStateOrThrow(), "Box").ShouldBe(new[] { ownLine });
+    }
+
+    // Unique sets Width, so the copy leaves out only the base's Width line.
+    [AvaloniaFact]
+    public void PastingAnInheritedInstanceWithASelectedState_KeepsTheBasesOtherLines()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave derived = AddDerivedOfCard(grid, out ComponentSave card);
+        SetLines(card.GetDefaultStateOrThrow(), "One", "Width = Box.Width", "Rotation = Box.Rotation");
+        derived.GetDefaultStateOrThrow().SetValue("One.StyleState", "Unique", "Style");
+        List<string> before = derived.Instances.Select(instance => instance.Name).ToList();
+        Select(grid, derived, derived.GetInstance("One")!);
+        ICopyPasteLogic copyPaste = TestAppBuilder.Services.GetRequiredService<ICopyPasteLogic>();
+
+        copyPaste.OnCopy(CopyType.InstanceOrElement);
+        copyPaste.OnPaste(CopyType.InstanceOrElement);
+
+        string pasted = derived.Instances.Select(instance => instance.Name).Except(before).ShouldHaveSingleItem();
+        OwnLines(derived.GetDefaultStateOrThrow(), pasted).ShouldBe(new[] { "Rotation = Box.Rotation" });
+    }
+
+    private static ComponentSave AddDerivedOfCard(VariableGridHarness grid, out ComponentSave card)
+    {
+        card = AddCardWithIcon(grid, out _, out _, addDerived: true);
+        return grid.Project.Project.Components.Single(item => item.Name == "Derived");
+    }
+
     // Card holds One, an Icon, and Box. Icon's Style/Unique state has Height 44 and the line Width = Height.
-    private static ComponentSave AddCardWithIcon(VariableGridHarness grid, out InstanceSave one, out InstanceSave box)
+    private static ComponentSave AddCardWithIcon(VariableGridHarness grid, out InstanceSave one, out InstanceSave box, bool addDerived = false)
     {
         ComponentSave icon = grid.Project.AddComponent("Icon");
         StateSave unique = grid.Project.AddState(icon, grid.Project.AddCategory(icon, "Style"), "Unique");
@@ -263,6 +403,11 @@ public class OwnReferenceLinesScenarioTests
         unique.SetValue("Width", 44f, "float");
         SetLines(unique, null, "Width = Height");
         ComponentSave card = grid.Project.AddComponent("Card");
+        if (addDerived)
+        {
+            // Before the instances, so that adding them adds their inherited copies here.
+            grid.Project.AddComponent("Derived", "Card");
+        }
         one = grid.Project.AddInstance(card, "One", "Icon");
         box = grid.Project.AddInstance(card, "Box", "Container");
         return card;
