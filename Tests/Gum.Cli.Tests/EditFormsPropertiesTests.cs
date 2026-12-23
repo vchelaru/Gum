@@ -293,4 +293,29 @@ public class EditFormsPropertiesTests : BaseTestClass, IClassFixture<PreparedPro
 
         result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
     }
+
+    // Older tools stored a double as System.Double (#9470).
+    [Fact]
+    public void Edit_FormsPropertyStoredAsSystemDouble_SetsThatVariable_AndAResaveKeepsTheFile()
+    {
+        string projectPath = CreateFormsProject();
+        Edit(projectPath, """
+            { "version": 1, "operations": [ { "op": "setVariable", "element": "Settings", "name": "VolumeSlider.Maximum", "value": 10 } ] }
+            """).ExitCode.ShouldBe(0);
+        string screenFile = Path.Combine(Path.GetDirectoryName(projectPath)!, "Screens", "Settings.gusx");
+        string oldFile = File.ReadAllText(screenFile).Replace("\"double\"", "\"System.Double\"");
+        oldFile.ShouldContain("System.Double");
+        File.WriteAllText(screenFile, oldFile);
+
+        CliTestHelper.Run("resave", projectPath).ExitCode.ShouldBe(0);
+        File.ReadAllText(screenFile).ShouldBe(oldFile);
+
+        CliTestHelper result = Edit(projectPath, """
+            { "version": 1, "operations": [ { "op": "setVariable", "element": "Settings", "name": "VolumeSlider.Maximum", "value": 20 } ] }
+            """);
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        GetVariable(projectPath, "Settings", "VolumeSlider.Maximum").Value.ShouldBe(20.0);
+        CliTestHelper.Run("check", projectPath).ExitCode.ShouldBe(0);
+    }
 }

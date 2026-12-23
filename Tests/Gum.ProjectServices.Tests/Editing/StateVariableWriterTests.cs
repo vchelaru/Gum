@@ -1,4 +1,5 @@
 using Gum.DataTypes;
+using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.ProjectServices.Editing;
 using Shouldly;
@@ -79,5 +80,44 @@ public class StateVariableWriterTests : BaseTestClass
         VariableSave written = hud.DefaultState!.GetVariableSave("Label.HorizontalAlignment")!;
         written.Value.ShouldBeNull();
         written.SetsValue.ShouldBeFalse();
+    }
+
+    // #9470: the tool's rows write through this with no fallback type, and gumcli edit stores the declared type.
+    [Theory]
+    [InlineData("double", 10.0)]
+    [InlineData("double?", 10.0)]
+    [InlineData("int?", 3)]
+    [InlineData("Orientation?", global::Gum.Forms.Controls.Orientation.Horizontal)]
+    [InlineData("Component", "Hud")]
+    public void SetVariable_UnsetFormsProperty_TakesTheTypeItsBehaviorDeclares(string declaredType, object value)
+    {
+        BehaviorSave behavior = new BehaviorSave { Name = "ControlBehavior" };
+        behavior.FormsProperties.Add(new VariableSave { Name = "Setting", Type = declaredType });
+        Project.Behaviors.Add(behavior);
+        ComponentSave control = EditingTestProject.AddComponent(Project, "Control");
+        control.Behaviors.Add(new ElementBehaviorReference { BehaviorName = "ControlBehavior" });
+        ComponentSave derived = EditingTestProject.AddComponent(Project, "Derived", "Control");
+        ComponentSave twiceDerived = EditingTestProject.AddComponent(Project, "TwiceDerived", "Derived");
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+        InstanceSave instance = EditingTestProject.AddInstance(hud, "Inner", "TwiceDerived");
+        StateSave categoryState = EditingTestProject.AddCategory(hud, "Sizes", "Big").States[0];
+        StateVariableWriter writer = new StateVariableWriter();
+
+        writer.SetVariable(twiceDerived, twiceDerived.DefaultState!, "Setting", value, null, fallbackType: null);
+        writer.SetVariable(hud, categoryState, "Inner.Setting", value, instance, fallbackType: null);
+
+        twiceDerived.DefaultState!.GetVariableSave("Setting")!.Type.ShouldBe(declaredType);
+        categoryState.GetVariableSave("Inner.Setting")!.Type.ShouldBe(declaredType);
+        categoryState.GetVariableSave("Inner.Setting")!.Value.ShouldBe(value);
+    }
+
+    [Fact]
+    public void SetValue_DoubleThatNothingDeclares_IsStoredAsDouble()
+    {
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+
+        hud.DefaultState!.SetValue("Speed", 1.5, instanceSave: null);
+
+        hud.DefaultState!.GetVariableSave("Speed")!.Type.ShouldBe("double");
     }
 }
