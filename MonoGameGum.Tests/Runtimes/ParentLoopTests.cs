@@ -203,7 +203,7 @@ public class ParentLoopTests : BaseTestClass
         {
             GraphicalUiElement slot = instance.ContainedElements.Single();
             GraphicalUiElement parent = (GraphicalUiElement)instance.Parent!;
-            string parentName = parent.Name == "Extra" ? parent.ElementGueContainingThis!.Name + ".Extra" : parent.Name;
+            string? parentName = parent.Name == "Extra" ? parent.ElementGueContainingThis!.Name + ".Extra" : parent.Name;
             parent.Children.Count(child => child == instance).ShouldBe(1);
             lines.Add(instance.Name + " in " + parentName + ", Extra in " + slot.Parent!.Name);
         }

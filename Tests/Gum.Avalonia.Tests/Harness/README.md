@@ -160,8 +160,8 @@ Gotchas in scenario setup:
 - The Animations tab reads an element's `.ganx` when the element is selected. A scenario that
   writes a sidecar after adding the element (which selects it) selects something else and back
   before the gesture, or the tab keeps its empty copy and writes that over the file.
-- The delete dialog remembers the last "delete children" choice for the session. A scenario that
-  deletes a parent instance sets both options itself.
+- The delete dialog remembers the last "delete children" choice for the session. Each fixture starts
+  on "Delete only parent(s)"; a scenario that deletes a second parent instance sets both options itself.
 - The Standard folder is hidden while the Standards palette is on (the default), so a standard
   element has no tree row to right-click.
 - The search box and "Include Variables" belong to the head's panel, which outlives the test; the
