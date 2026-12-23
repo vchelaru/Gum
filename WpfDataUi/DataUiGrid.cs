@@ -163,7 +163,7 @@ public class DataUiGrid : ItemsControl, INotifyPropertyChanged, IDataUiGrid
 
     public void InsertSpacesInCamelCaseMemberNames() => _model.InsertSpacesInCamelCaseMemberNames();
 
-    public void SetMultipleCategoryLists(List<List<MemberCategory>> listOfCategoryLists) =>
+    public IReadOnlyList<string> SetMultipleCategoryLists(List<List<MemberCategory>> listOfCategoryLists) =>
         _model.SetMultipleCategoryLists(listOfCategoryLists);
 
     public void Refresh()

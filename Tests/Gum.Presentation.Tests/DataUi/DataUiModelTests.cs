@@ -247,6 +247,44 @@ public class DataUiModelTests
         }
     }
 
+    // Selecting many instances builds every row's choices, which can read a file or walk the project.
+    [Fact]
+    public void SetMultipleCategoryLists_ReadsTheChoicesOfEachFurtherMemberOnce()
+    {
+        List<CountingMember> members = Enumerable.Range(0, 5).Select(_ => new CountingMember()).ToList();
+        List<List<MemberCategory>> lists = new List<List<MemberCategory>>();
+        foreach (CountingMember member in members)
+        {
+            MemberCategory category = new MemberCategory("Dimensions");
+            category.Members.Add(member);
+            lists.Add(new List<MemberCategory> { category });
+        }
+        DataUiGridModel grid = new DataUiGridModel();
+
+        grid.SetMultipleCategoryLists(lists);
+
+        grid.Categories.Single().Members.Count.ShouldBe(1);
+        members.Skip(1).ShouldAllBe(member => member.OptionReads == 1);
+    }
+
+    private class CountingMember : InstanceMember
+    {
+        public int OptionReads { get; private set; }
+
+        public CountingMember() : base(nameof(Target.Width), new Target())
+        {
+        }
+
+        public override IList<object>? CustomOptions
+        {
+            get
+            {
+                OptionReads++;
+                return new List<object> { "A", "B" };
+            }
+        }
+    }
+
     [Fact]
     public void SetMultipleCategoryLists_DoesNotOfferMakeDefault_WhenAWrappedMemberDoesNot()
     {

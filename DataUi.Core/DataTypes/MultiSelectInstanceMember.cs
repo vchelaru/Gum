@@ -177,7 +177,14 @@ public class MultiSelectInstanceMember : InstanceMember
 
     private Type? HandleCustomGetTypeEvent(object? arg)
     {
-        return InstanceMembers.FirstOrDefault()?.PropertyType;
+        Type? type = InstanceMembers.FirstOrDefault()?.PropertyType;
+        // The row can only be emptied to null when every member can be.
+        if (type != null && Nullable.GetUnderlyingType(type) is { } plainType &&
+            InstanceMembers.Any(member => member.PropertyType == plainType))
+        {
+            return plainType;
+        }
+        return type;
     }
 
     private void HandleValueError(object obj)

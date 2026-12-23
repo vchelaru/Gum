@@ -30,7 +30,7 @@ public interface IDataUiGrid
     void SetCategories(IList<MemberCategory> newCategories);
 
     /// <inheritdoc cref="DataUiGridModel.SetMultipleCategoryLists"/>
-    void SetMultipleCategoryLists(List<List<MemberCategory>> listOfCategoryLists);
+    IReadOnlyList<string> SetMultipleCategoryLists(List<List<MemberCategory>> listOfCategoryLists);
 
     /// <inheritdoc cref="DataUiGridModel.ApplyMemberFilter"/>
     void ApplyMemberFilter(Func<InstanceMember, bool>? isMatch);
