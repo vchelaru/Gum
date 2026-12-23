@@ -82,4 +82,43 @@ public class ChurnAllocationTests : BaseTestClass
         // consumes to reparent — removing it needs a notification-design change, out of scope here.
         result.BytesPerIteration.ShouldBeLessThanOrEqualTo(400);
     }
+
+    [Fact]
+    public void ClearChildren_ManyChildren_BytesPerChildDoNotGrowWithTheirCount()
+    {
+        double bytesPerChildOfFew = MeasureAddAndClearBytesPerChild(childCount: 50);
+        double bytesPerChildOfMany = MeasureAddAndClearBytesPerChild(childCount: 1000);
+
+        _output.WriteLine($"Add all + clear: {bytesPerChildOfFew:N0} bytes/child with 50 children, " +
+            $"{bytesPerChildOfMany:N0} bytes/child with 1000");
+
+        // A per-sibling list copied on each removal would cost thousands of bytes per child here.
+        bytesPerChildOfMany.ShouldBeLessThanOrEqualTo(bytesPerChildOfFew + 50);
+    }
+
+    private static double MeasureAddAndClearBytesPerChild(int childCount)
+    {
+        ContainerRuntime parent = new();
+        ContainerRuntime[] children = new ContainerRuntime[childCount];
+        for (int i = 0; i < childCount; i++)
+        {
+            children[i] = new ContainerRuntime();
+        }
+
+        AllocationResult result = AllocationMeasurer.Measure(
+            () =>
+            {
+                for (int i = 0; i < children.Length; i++)
+                {
+                    parent.AddChild(children[i]);
+                }
+                children[^1].Parent.ShouldBeSameAs(parent);
+                parent.Children.Clear();
+                children[^1].Parent.ShouldBeNull();
+            },
+            warmupIterations: 5,
+            measuredIterations: 5);
+
+        return result.BytesPerIteration / childCount;
+    }
 }

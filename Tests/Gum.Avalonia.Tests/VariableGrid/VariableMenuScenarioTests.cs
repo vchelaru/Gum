@@ -1,10 +1,13 @@
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using AvaloniaDataUi.Controls;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Plugins.InternalPlugins.VariableGrid.ViewModels;
+using Gum.ProjectServices.Editing;
 using Gum.Services.Dialogs;
+using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 
 namespace Gum.Avalonia.Tests.VariableGrid;
@@ -33,6 +36,34 @@ public class VariableMenuScenarioTests
         grid.TypeAndLeave("LabelText", "Howdy");
 
         VariableGridHarness.StoredValue(screenOwner, "ButtonInstance.LabelText").ShouldBe("Howdy");
+    }
+
+    [AvaloniaFact]
+    public void ExposureOnTheDerivedComponent_OfABaseDefinedInstance_ShowsOnItsInstances()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        // The variable is hidden below version 8.
+        grid.Project.Project.Version = 12;
+        ComponentSave baseWindow = grid.Project.AddComponent("BaseWindow");
+        grid.Project.AddInstance(baseWindow, "Body", "Container");
+        ComponentSave derivedWindow = grid.Project.AddComponent("DerivedWindow", "BaseWindow");
+        TestAppBuilder.Services.GetRequiredService<IInheritanceSync>().ReplaceInheritedInstances(derivedWindow);
+        InstanceSave body = derivedWindow.GetInstance("Body")!;
+        body.DefinedByBase.ShouldBeTrue();
+        grid.Select(body);
+        grid.Dialogs.AnswerNextUserString("BodyRaiseChildrenEventsOutsideOfBounds");
+        grid.PickRowMenuItem("RaiseChildrenEventsOutsideOfBounds", "Expose Variable");
+        ScreenSave screen = grid.Project.AddScreen("MainScreen");
+        InstanceSave dialog = grid.Project.AddInstance(screen, "Dialog", "DerivedWindow");
+
+        grid.Select(dialog);
+        grid.Editor<CheckBoxDisplay>("BodyRaiseChildrenEventsOutsideOfBounds").CheckBox.IsChecked = true;
+        grid.Settle();
+
+        baseWindow.GetDefaultStateOrThrow().Variables.ShouldNotContain(variable => !string.IsNullOrEmpty(variable.ExposedAsName));
+        grid.ReadSaved(derivedWindow).GetDefaultStateOrThrow().GetVariableSave("Body.RaiseChildrenEventsOutsideOfBounds")
+            .ShouldNotBeNull().ExposedAsName.ShouldBe("BodyRaiseChildrenEventsOutsideOfBounds");
+        VariableGridHarness.StoredValue(grid.ReadSaved(screen), "Dialog.BodyRaiseChildrenEventsOutsideOfBounds").ShouldBe(true);
     }
 
     [AvaloniaFact]
