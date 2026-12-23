@@ -11,7 +11,7 @@ using Shouldly;
 namespace Gum.Avalonia.Tests.EndToEnd;
 
 /// <summary>
-/// A line inside a component reads a value that an instance of the component sets. Other has Size (5), Gap (1), Box and
+/// A line inside a component reads a value that an instance of the component sets. Other has Size (5), Count (an int, 5), Gap (1), Box and
 /// Box2, whose Width is exposed as Box2W; Big inherits from Other. Mid has Core (an Other), whose Size it exposes as CoreSize.
 /// Main has In (an Other), Large (a Big) and Outer (a Mid). What a screen stores for
 /// <c>In.Box.Height</c> is what the game shows there, however the line names what it reads.
@@ -22,6 +22,7 @@ public class InstanceReferenceLineScenarioTests
     [AvaloniaTheory]
     [InlineData("Height = Size", "Size", 9f, 11f)]
     [InlineData("Height = Components/Other.Size", "Size", 9f, 11f)]
+    [InlineData("Height = Count", "Count", 9f, 11f)]
     [InlineData("Height = Size * 2 + Gap", "Size", 19f, 23f)]
     [InlineData("Height = Components/Other.Size * 2", "Size", 18f, 22f)]
     [InlineData("Height = Box2.Width", "Box2W", 9f, 11f)]
@@ -192,6 +193,7 @@ public class InstanceReferenceLineScenarioTests
         ComponentSave other = tree.Project.AddComponent("Other");
         AddVariable(other, "Size", 5f);
         AddVariable(other, "Gap", 1f);
+        other.DefaultState!.Variables.Add(new VariableSave { Name = "Count", Type = "int", Value = 5, SetsValue = true, IsCustomVariable = true });
         InstanceSave box = tree.Project.AddInstance(other, "Box", "Container");
         InstanceSave box2 = tree.Project.AddInstance(other, "Box2", "Container");
         other.DefaultState!.SetValue("Box2.Width", 5f, box2);
