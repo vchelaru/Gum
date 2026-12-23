@@ -69,6 +69,9 @@ public class VariableInCategoryPropagationLogic : IVariableInCategoryPropagation
         PrintAdditions(_propagator.PropagateVariablesInCategory(memberName, element, states));
     }
 
+    public void RemoveTypeLine(string variableName, ElementSave element, StateSave state) =>
+        _propagator.RemoveTypeLine(variableName, element, state);
+
     private void PrintAdditions(IReadOnlyList<PropagatedVariable> added)
     {
         foreach (PropagatedVariable addition in added)

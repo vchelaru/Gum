@@ -14,6 +14,9 @@ public interface IVariableInCategoryPropagationLogic
 
     void PropagateVariablesInCategory(string memberName, ElementSave? element, List<StateSave> states);
 
+    /// <inheritdoc cref="Gum.ProjectServices.Editing.ICategoryVariablePropagator.RemoveTypeLine"/>
+    void RemoveTypeLine(string variableName, ElementSave element, StateSave state);
+
     /// <summary>
     /// Propagates every variable and variable list that any state in the category sets to all the
     /// category's states, so a state that was just added or moved in is consistent with its siblings.

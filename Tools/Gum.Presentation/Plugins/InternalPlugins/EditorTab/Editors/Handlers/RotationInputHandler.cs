@@ -90,6 +90,10 @@ public class RotationInputHandler : InputHandlerBase
             rotationValueDegrees - parentRotation,
             Context.SelectedState.SelectedInstance,
             "float");
+        if (Context.SelectedState.SelectedElement is { } element)
+        {
+            Context.VariablePropagationLogic.RemoveTypeLine(nameWithInstance, element, stateSave);
+        }
 
         Context.VariablePropagationLogic.PropagateVariablesInCategory(
             nameWithInstance,

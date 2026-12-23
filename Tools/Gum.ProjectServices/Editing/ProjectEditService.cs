@@ -585,6 +585,10 @@ public partial class ProjectEditService : IProjectEditService
         _variableWriter.SetVariable(element, state, variableName, value, instance, fallbackType: type);
         if (category != null)
         {
+            if (value != null)
+            {
+                _propagator.RemoveTypeLine(variableName, element, state);
+            }
             _propagator.PropagateVariablesInCategory(variableName, element, category.States);
         }
         ReactToEdit(element, state, valuesBefore, instance, variableName, keepsValue: allowHidden);

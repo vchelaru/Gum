@@ -406,6 +406,17 @@ public class IncompleteCategoryScenarioTests
                 canvas.Wireframe.RootGue!.GetGraphicalUiElementByName("Caption")!.X.ShouldBe(x);
             }
 
+            // A move in Normal wins over the line that the fill gave it.
+            tree.Click(tree.NodeFor(button));
+            tree.States.Click(tree.States.ItemFor("Looks", "Normal"));
+            tree.Click(tree.NodeFor(caption));
+            canvas.Click(canvas.WindowPointOf(100, typeSource == "Y" ? 97 : 38));
+            canvas.Press(Key.Right, PhysicalKey.ArrowRight);
+            StateSave normal = canvas.SavedElement(button).Categories.Single().States[0];
+            normal.GetValue("Caption.X").ShouldBe(78f, canvas.Describe());
+            normal.GetVariableListSave("Caption.VariableReferences").ShouldNotBeNull().ValueAsIList.Count.ShouldBe(0);
+            canvas.Wireframe.RootGue!.GetGraphicalUiElementByName("Caption")!.X.ShouldBe(78f);
+
             void AssertStates(float normalX)
             {
                 List<StateSave> saved = canvas.SavedElement(button).Categories.Single().States;

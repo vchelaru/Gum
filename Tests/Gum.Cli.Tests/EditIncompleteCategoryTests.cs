@@ -201,6 +201,45 @@ public class EditIncompleteCategoryTests : BaseTestClass
         CliTestHelper.Run("check-references", projectPath).ExitCode.ShouldBe(0);
     }
 
+    // Big's edit gave Normal Label's lines. A value set in Normal afterwards still wins, and the lines of the other
+    // variables stay.
+    [Fact]
+    public void AValueSetInAState_ReplacesTheLineAFillGaveIt()
+    {
+        string projectPath = Path.Combine(TempDirectory, "MyProject", "MyProject.gumx");
+        CliTestHelper.Run("new", projectPath, "--template", "empty").ExitCode.ShouldBe(0);
+        Edit(projectPath, """
+            { "op": "addComponent", "name": "Styles", "baseType": "Text" },
+            { "op": "addComponent", "name": "Label", "baseType": "Text" },
+            { "op": "setVariableReferences", "element": "Label", "lines": [ "Color = Components/Styles.Color", "Height = Components/Styles.Height" ] },
+            { "op": "addComponent", "name": "Button" },
+            { "op": "addInstance", "element": "Button", "name": "Caption", "type": "Label" },
+            { "op": "addCategory", "element": "Button", "name": "Looks" },
+            { "op": "addState", "element": "Button", "category": "Looks", "name": "Normal" },
+            { "op": "addState", "element": "Button", "category": "Looks", "name": "Big" },
+            { "op": "setVariable", "element": "Button", "category": "Looks", "state": "Big", "name": "Caption.Height", "value": 30 },
+            { "op": "setVariable", "element": "Button", "category": "Looks", "state": "Big", "name": "Caption.Red", "value": 3 }
+            """);
+        LoadStates(projectPath)[0].GetVariableListSave("Caption.VariableReferences").ShouldNotBeNull().ValueAsIList
+            .ShouldBe(new[] { "Height = Components/Styles.Height", "Color = Components/Styles.Color" });
+
+        Edit(projectPath, """
+            { "op": "setVariable", "element": "Button", "category": "Looks", "state": "Normal", "name": "Caption.Height", "value": 40 },
+            { "op": "setVariable", "element": "Button", "category": "Looks", "state": "Normal", "name": "Caption.Red", "value": 4 },
+            { "op": "setVariable", "element": "Styles", "name": "Height", "value": 77 },
+            { "op": "setVariable", "element": "Styles", "name": "Red", "value": 77 },
+            { "op": "setVariable", "element": "Styles", "name": "Green", "value": 77 }
+            """);
+
+        StateSave normal = LoadStates(projectPath)[0];
+        normal.GetValue("Caption.Height").ShouldBe(40f);
+        normal.GetValue("Caption.Red").ShouldBe(4);
+        normal.GetValue("Caption.Green").ShouldBe(77);
+        normal.GetVariableListSave("Caption.VariableReferences").ShouldNotBeNull().ValueAsIList
+            .ShouldBe(new[] { "Green = Components/Styles.Green", "Blue = Components/Styles.Blue" });
+        CliTestHelper.Run("check-references", projectPath).ExitCode.ShouldBe(0);
+    }
+
     // Normal shows Caption in the Tall state of its type, not as the type's default state has it.
     [Theory]
     [InlineData("\"op\": \"setVariableReferences\", \"instance\": \"Caption\", \"lines\": [ \"Height = 15 * 2\" ]", "Height", 44f)]

@@ -62,6 +62,13 @@ public interface ICategoryVariablePropagator
     /// </summary>
     /// <returns>The states it was removed from.</returns>
     IReadOnlyList<StateSave> RemoveVariableFromCategory(string variableName, StateSaveCategory category);
+
+    /// <summary>
+    /// Removes the line a fill brought into a category's state from the type of <paramref name="variableName"/>'s
+    /// instance, so a value set in that state is not replaced by the line's. Call it before the references are applied.
+    /// Lines of other variables, and any other line for this one, stay.
+    /// </summary>
+    void RemoveTypeLine(string variableName, ElementSave element, StateSave state);
 }
 
 /// <inheritdoc/>
@@ -150,6 +157,40 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
             }
         }
         return changed;
+    }
+
+    /// <inheritdoc/>
+    public void RemoveTypeLine(string variableName, ElementSave element, StateSave state)
+    {
+        string listName = GetReferenceListName(variableName);
+        if (state.GetVariableListSave(listName) is not { } list || !element.Categories.Any(category => category.States.Contains(state)) ||
+            !SelectedStateReferenceMerger.GetVariablesWrittenBy(list, state).Contains(variableName))
+        {
+            return;
+        }
+        ElementSave? channelOwner = ElementSaveExtensions.ResolveChannelOwner(element.GetDefaultStateOrThrow(), VariableSave.GetSourceObject(variableName));
+        HashSet<string> typeLines = GetTypeLines(element, state, listName)
+            .SelectMany(line => ElementSaveExtensions.ExpandCompositeReferenceLine(line, channelOwner).Prepend(line)).ToHashSet();
+        string rootName = VariableSave.GetRootName(variableName);
+        for (int i = list.ValueAsIList.Count - 1; i >= 0; i--)
+        {
+            if (list.ValueAsIList[i] is not string line || !typeLines.Contains(line))
+            {
+                continue;
+            }
+            // A whole Color line leaves the lines of its other channels.
+            List<string> expanded = ElementSaveExtensions.ExpandCompositeReferenceLine(line, channelOwner).ToList();
+            List<string> kept = expanded.Where(item => item.Split('=')[0].Trim() != rootName).ToList();
+            if (kept.Count == expanded.Count)
+            {
+                continue;
+            }
+            list.ValueAsIList.RemoveAt(i);
+            for (int j = 0; j < kept.Count; j++)
+            {
+                list.ValueAsIList.Insert(i + j, kept[j]);
+            }
+        }
     }
 
     private static bool IsReferenceList(string name) => VariableSave.GetRootName(name) == "VariableReferences";

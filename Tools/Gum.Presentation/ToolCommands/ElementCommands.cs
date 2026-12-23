@@ -435,6 +435,7 @@ public class ElementCommands : IElementCommands
 
             float newValue = currentValue + modificationAmount;
             stateSave.SetValue(nameWithInstance, newValue, instanceSave, "float");
+            _variableInCategoryPropagationLogic.RemoveTypeLine(nameWithInstance, element, stateSave);
 
             // Push the dragged instance's own new value onto its live GUE *before* resolving
             // references, so a sibling reference reading a runtime-computed identifier such as
@@ -481,6 +482,7 @@ public class ElementCommands : IElementCommands
             out float newValue, out float[] siblingNewRatios);
 
         stateSave.SetValue(nameWithInstance, newValue, instanceSave, "float");
+        _variableInCategoryPropagationLogic.RemoveTypeLine(nameWithInstance, element, stateSave);
         graphicalUiElement.SetProperty(baseVariableName, newValue);
 
         for (int i = 0; i < ratioSiblings.Count; i++)
@@ -489,6 +491,7 @@ public class ElementCommands : IElementCommands
             string siblingNameWithInstance = siblingInstance.Name + "." + baseVariableName;
 
             stateSave.SetValue(siblingNameWithInstance, siblingNewRatios[i], siblingInstance, "float");
+            _variableInCategoryPropagationLogic.RemoveTypeLine(siblingNameWithInstance, element, stateSave);
             ratioSiblings[i].SetProperty(baseVariableName, siblingNewRatios[i]);
         }
 
