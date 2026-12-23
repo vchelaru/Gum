@@ -3,6 +3,7 @@ using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Logic;
+using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.ProjectServices.Editing;
 using Gum.Services;
 using Gum.Services.Dialogs;
@@ -36,6 +37,8 @@ public class DeleteLogic : IDeleteLogic
     private readonly Lazy<IInstanceOverrideRemover> _instanceOverrideRemover;
     // Lazy: UndoManager depends on RenameLogic, which depends on this class.
     private readonly Lazy<IUndoManager> _undoManager;
+    // Lazy: it needs IFileCommands and IGuiCommands, whose plugins depend on this class.
+    private readonly Lazy<IVariableReferenceLogic> _variableReferenceLogic;
 
     // Deleting from the project only happens while one is open.
     private GumProjectSave LoadedProject =>
@@ -55,7 +58,8 @@ public class DeleteLogic : IDeleteLogic
         IStateRemovalLogic stateRemovalLogic,
         IElementRemovalLogic elementRemovalLogic,
         Lazy<IInstanceOverrideRemover> instanceOverrideRemover,
-        Lazy<IUndoManager> undoManager)
+        Lazy<IUndoManager> undoManager,
+        Lazy<IVariableReferenceLogic> variableReferenceLogic)
     {
         _selectedState = selectedState;
         _dialogService = dialogService;
@@ -71,6 +75,7 @@ public class DeleteLogic : IDeleteLogic
         _elementRemovalLogic = elementRemovalLogic;
         _instanceOverrideRemover = instanceOverrideRemover;
         _undoManager = undoManager;
+        _variableReferenceLogic = variableReferenceLogic;
         _instanceRemovalRule = new InstanceRemovalRule();
     }
 
@@ -710,7 +715,7 @@ public class DeleteLogic : IDeleteLogic
     {
         var isRemovingSelectedCategory = _selectedState.SelectedStateCategorySave == category;
 
-        RecordAndSaveRemovedVariables(_stateRemovalLogic.RemoveCategory(category, stateCategoryListContainer));
+        ReactToRemovedVariables(_stateRemovalLogic.RemoveCategory(category, stateCategoryListContainer));
 
         if (isRemovingSelectedCategory)
         {
@@ -849,7 +854,7 @@ public class DeleteLogic : IDeleteLogic
 
     public void RemoveState(StateSave stateSave, IStateContainer elementToRemoveFrom)
     {
-        RecordAndSaveRemovedVariables(_stateRemovalLogic.RemoveState(stateSave, elementToRemoveFrom));
+        ReactToRemovedVariables(_stateRemovalLogic.RemoveState(stateSave, elementToRemoveFrom));
 
         if (elementToRemoveFrom is BehaviorSave behaviorSave)
         {
@@ -862,19 +867,53 @@ public class DeleteLogic : IDeleteLogic
     }
 
     /// <summary>
-    /// Records variables a state or category removal took out of other elements, so undo restores them, and saves
-    /// those elements. Their own undo snapshots cover only their selected state, so each removal is recorded as a
-    /// cross-element change.
+    /// Records variables a state or category removal took out of elements or cleared, so undo restores them, updates the
+    /// variable references that read them, and saves those elements. Their own undo snapshots cover only their selected
+    /// state, so each removal is recorded as a cross-element change.
     /// </summary>
-    private void RecordAndSaveRemovedVariables(IReadOnlyList<RemovedVariable> removed)
+    private void ReactToRemovedVariables(IReadOnlyList<RemovedVariable> removed)
     {
         _undoManager.Value.RecordCrossElementVariableChanges(removed
-            .Select(item => CrossElementVariableChange.CaptureBefore(item.Container, item.State, item.Variable))
+            .Select(item =>
+            {
+                CrossElementVariableChange change = CrossElementVariableChange.CaptureBefore(item.Container, item.State, item.Variable);
+                if (item.Cleared != null)
+                {
+                    change.CaptureAfter(item.Cleared);
+                }
+                return change;
+            })
             .ToList());
+
+        UpdateReferencesReading(removed);
 
         foreach (ElementSave elementToSave in removed.Select(item => item.Container).Distinct())
         {
             _fileCommands.TryAutoSaveElement(elementToSave);
+        }
+    }
+
+    private void UpdateReferencesReading(IReadOnlyList<RemovedVariable> removed)
+    {
+        List<ElementSave> elementsWithLines = _deleteProjectProvider.GumProjectSave?.AllElements
+            .Where(element => element.AllStates.Any(state => state.VariableLists.Any(list => list.GetRootName() == "VariableReferences")))
+            .ToList() ?? new List<ElementSave>();
+        if (removed.Count == 0 || elementsWithLines.Count == 0)
+        {
+            return;
+        }
+
+        // Captured after the removals, which are recorded on their own, so a step holds only what the lines change.
+        _undoManager.Value.IncludeDependentElements(elementsWithLines.Concat(removed.Select(item => item.Container)).Distinct());
+        // A line reads the shown objects, so they must already have lost the state.
+        _wireframeObjectManager.RefreshAll(true);
+        using (_variableReferenceLogic.Value.BeginReferenceBatch())
+        {
+            foreach (RemovedVariable item in removed)
+            {
+                _variableReferenceLogic.Value.DoVariableReferenceReaction(item.Container, item.Container.GetInstance(item.Variable.SourceObject),
+                    item.Variable.GetRootName(), item.State, item.Variable.Name, trySave: true);
+            }
         }
     }
 

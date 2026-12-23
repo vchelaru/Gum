@@ -275,46 +275,58 @@ public class ReferenceFinder : IReferenceFinder
 
         if (container is ElementSave elementSave)
         {
-            List<InstanceSave> instances = new List<InstanceSave>();
-            ObjectFinder.Self.GetElementsReferencing(elementSave, foundInstances: instances);
-
-            foreach (var instance in instances)
-            {
-                var parentOfInstance = instance.ParentContainer;
-                var variableNameToLookFor = $"{instance.Name}.{variableName}";
-
-                if (parentOfInstance != null)
-                {
-                    var variablesToFix = parentOfInstance.AllStates
-                        .SelectMany(item => item.Variables)
-                        .Where(item => item.Name == variableNameToLookFor)
-                        .Where(item => item.Value as string == oldName);
-
-                    foreach (var variable in variablesToFix)
-                    {
-                        changes.VariablesToUpdate.Add((parentOfInstance, variable));
-                    }
-                }
-            }
-
-            // Elements deriving from the container can set the state on themselves.
-            foreach (var derivedElement in ObjectFinder.Self.GetElementsInheritingFrom(elementSave))
-            {
-                var variablesToFix = derivedElement.AllStates
-                    .SelectMany(item => item.Variables)
-                    .Where(item => item.Name == variableName)
-                    .Where(item => item.Value as string == oldName);
-
-                foreach (var variable in variablesToFix)
-                {
-                    changes.VariablesToUpdate.Add((derivedElement, variable));
-                }
-            }
-
+            CollectValuesNamingState(elementSave, variableName, oldName, changes);
             CollectLinesNamingState(elementSave, variableName, oldName, changes);
         }
 
         return changes;
+    }
+
+    // Everything that sets the variable: the owner and what derives from it, instances of those at any depth, and values set
+    // through a name that exposes it, however many components expose it again.
+    private void CollectValuesNamingState(ElementSave owner, string variableName, string oldName, StateReferences changes)
+    {
+        if (_projectProvider.GumProjectSave is not { } project)
+        {
+            return;
+        }
+
+        List<(ElementSave Owner, string Name)> names = new List<(ElementSave, string)> { (owner, variableName) };
+        HashSet<VariableSave> found = new HashSet<VariableSave>();
+        for (int i = 0; i < names.Count; i++)
+        {
+            (ElementSave nameOwner, string name) = names[i];
+            HashSet<ElementSave> family = new HashSet<ElementSave>(ObjectFinder.Self.GetElementsInheritingFrom(nameOwner)) { nameOwner };
+            foreach (ElementSave element in project.AllElements)
+            {
+                foreach (VariableSave variable in element.AllStates.SelectMany(state => state.Variables))
+                {
+                    if (variable.GetRootName() != name || FindElementHolding(element, variable) is not { } holder || !family.Contains(holder))
+                    {
+                        continue;
+                    }
+                    if (variable.Value as string == oldName && found.Add(variable))
+                    {
+                        changes.VariablesToUpdate.Add((element, variable));
+                    }
+                    if (!string.IsNullOrEmpty(variable.ExposedAsName) && !names.Contains((element, variable.ExposedAsName)))
+                    {
+                        names.Add((element, variable.ExposedAsName));
+                    }
+                }
+            }
+        }
+    }
+
+    // The type of the instance the variable is set on, at any depth, or the element itself.
+    private static ElementSave? FindElementHolding(ElementSave element, VariableSave variable)
+    {
+        ElementSave? holder = element;
+        foreach (string name in variable.Name.Split('.').SkipLast(1))
+        {
+            holder = holder?.GetInstance(name) is { } instance ? ObjectFinder.Self.GetElementSave(instance) : null;
+        }
+        return holder;
     }
 
     // A line names a state as the text in quotes given to, or compared with, a variable of the state's category.
@@ -400,17 +412,6 @@ public class ReferenceFinder : IReferenceFinder
                     AddVariableToList(element, isOfType ? changes.VariableChanges : changes.VariablesOfOtherType, state, variable);
                 }
             }
-        }
-
-        // The type of the instance the variable is set on, at any depth, or the element itself.
-        static ElementSave? FindElementHolding(ElementSave element, VariableSave variable)
-        {
-            ElementSave? holder = element;
-            foreach (string name in variable.Name.Split('.').SkipLast(1))
-            {
-                holder = holder?.GetInstance(name) is { } instance ? ObjectFinder.Self.GetElementSave(instance) : null;
-            }
-            return holder;
         }
 
         static void AddVariableToList(ElementSave element, List<VariableChange> toReturn, StateSave state, VariableSave variable)
