@@ -6,6 +6,7 @@ using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.Messages;
 using Gum.Plugins;
+using Gum.Undo;
 using Gum.Wireframe;
 using RenderingLibrary;
 using System;
@@ -23,6 +24,8 @@ public class SelectedState : ISelectedState
     private readonly IMessenger _messenger;
     // Lazy because PropertyGridManager depends on ISelectedState; this breaks the DI construction cycle.
     private readonly Lazy<IBehaviorVariablePropertyGridSink> _lazyPropertyGridManager;
+    // Lazy because the undo manager depends on ISelectedState.
+    private readonly Lazy<IUndoManager> _undoManager;
     SelectedStateSnapshot snapshot = new SelectedStateSnapshot();
 
     #endregion
@@ -107,8 +110,15 @@ public class SelectedState : ISelectedState
         }
     }
 
+    // A canvas gesture still open belongs to what is selected now, so it ends before the selection changes.
+    private void FinishOpenGesture() => _undoManager.Value.FinishOpenGesture("selection change");
+
     private void HandleElementsSelected(List<ElementSave> value)
     {
+        if (snapshot.SelectedInstance != null || !value.SequenceEqual(SelectedElements))
+        {
+            FinishOpenGesture();
+        }
         var elementsBefore = SelectedElements.ToList();
         var instancesBefore = SelectedInstances.ToList();
 
@@ -265,6 +275,10 @@ public class SelectedState : ISelectedState
 
     private void HandleBehaviorsSelected(List<BehaviorSave>? value)
     {
+        if (value?.Count > 0 && !value.SequenceEqual(SelectedBehaviors))
+        {
+            FinishOpenGesture();
+        }
         var behaviorBefore = SelectedBehaviors.ToList();
         var instancesBefore = SelectedInstances.ToList();
 
@@ -342,8 +356,10 @@ public class SelectedState : ISelectedState
     public SelectedState(IGuiCommands guiCommands,
         IPluginManager pluginManager,
         IMessenger messenger,
-        Lazy<IBehaviorVariablePropertyGridSink> lazyPropertyGridManager)
+        Lazy<IBehaviorVariablePropertyGridSink> lazyPropertyGridManager,
+        Lazy<IUndoManager> undoManager)
     {
+        _undoManager = undoManager;
         _guiCommands = guiCommands;
         _pluginManager = pluginManager;
         _messenger = messenger;
@@ -387,6 +403,10 @@ public class SelectedState : ISelectedState
 
     private void HandleSelectedInstances(List<InstanceSave> value)
     {
+        if (!AreSame(value, snapshot.SelectedInstances))
+        {
+            FinishOpenGesture();
+        }
         var instancesBefore = snapshot.SelectedInstances.ToList();
         var elementBefore = snapshot.SelectedElement;
 
@@ -555,6 +575,10 @@ public class SelectedState : ISelectedState
     private void HandleSelectedStateCategorySave(StateSaveCategory? value)
     {
         if (_isHandlingCategoryAssigment) return;
+        if (value != snapshot.SelectedStateCategorySave || (value != null && snapshot.SelectedStateSave != null))
+        {
+            FinishOpenGesture();
+        }
         _isHandlingCategoryAssigment = true;
         try
         {
@@ -610,6 +634,10 @@ public class SelectedState : ISelectedState
 
     private void HandleCustomStateSaveSelected(StateSave? value)
     {
+        if (value != snapshot.CustomCurrentStateSave)
+        {
+            FinishOpenGesture();
+        }
         snapshot.CustomCurrentStateSave = value;
 
         _pluginManager.ReactToCustomStateSaveSelected(value);
@@ -640,6 +668,10 @@ public class SelectedState : ISelectedState
 
     private void HandleStateSaveSelected(StateSave? stateSave)
     {
+        if (stateSave != snapshot.SelectedStateSave)
+        {
+            FinishOpenGesture();
+        }
         StateSaveCategory? category = null;
         var elementContainer =
             ObjectFinder.Self.GetStateContainerOf(stateSave);

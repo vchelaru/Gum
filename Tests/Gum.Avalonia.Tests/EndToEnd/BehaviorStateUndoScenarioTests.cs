@@ -1,6 +1,7 @@
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Gum.DataTypes.Behaviors;
+using Gum.DataTypes.Variables;
 using Gum.Dialogs;
 using Gum.Plugins.InternalPlugins.StatePlugin.ViewModels;
 using Gum.Services.Dialogs;
@@ -179,11 +180,34 @@ public class BehaviorStateUndoScenarioTests
         tree.Undo();
         Shown(behavior).ShouldBe(before, "after the undo");
         tree.SelectedState.SelectedBehavior.ShouldBeSameAs(behavior, "after the undo");
+        AssertSelectionIsLive(tree, behavior, "after the undo");
 
         tree.Redo();
         Shown(behavior).ShouldBe(after, "after the redo");
         tree.SelectedState.SelectedBehavior.ShouldBeSameAs(behavior, "after the redo");
+        AssertSelectionIsLive(tree, behavior, "after the redo");
         tree.AssertOracles();
+    }
+
+    // The States tab highlights what is selected, and it is something the behavior has (#9597).
+    private static void AssertSelectionIsLive(ProjectTreeHarness tree, BehaviorSave behavior, string when)
+    {
+        if (tree.SelectedState.SelectedStateSave is { } state)
+        {
+            StateSaveCategory owner = behavior.Categories.Single(category => category.States.Contains(state));
+            tree.SelectedState.SelectedStateCategorySave.ShouldBeSameAs(owner, when);
+            tree.States.ItemFor(owner.Name, state.Name).IsSelected.ShouldBeTrue(when);
+        }
+        else if (behavior.Categories.Count > 0)
+        {
+            StateSaveCategory category = tree.SelectedState.SelectedStateCategorySave.ShouldNotBeNull(when);
+            behavior.Categories.ShouldContain(category, when);
+            tree.States.ItemFor(category.Name).IsSelected.ShouldBeTrue(when);
+        }
+        else
+        {
+            tree.SelectedState.SelectedStateCategorySave.ShouldBeNull(when);
+        }
     }
 
     private static string[] Shown(BehaviorSave behavior) => behavior.Categories
