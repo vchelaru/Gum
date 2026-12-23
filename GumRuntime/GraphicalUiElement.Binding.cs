@@ -83,11 +83,6 @@ public partial class GraphicalUiElement : IBindingTarget
             "BindingContext/SetBinding was actually called by the app.")]
     partial void OnParentChangedForBinding(GraphicalUiElement? oldParent, GraphicalUiElement? newParent)
     {
-        if (oldParent is not null)
-        {
-            oldParent.BindingContextChanged -= ParentBindingContextChanged;
-        }
-
         GetBindingRootKind(oldParent, out bool wasUnderLiveRoot, out bool wasUnderPausingRoot);
         GetBindingRootKind(newParent, out bool isUnderLiveRoot, out _);
         // Entering a live root tree from outside it resumes everything below, including descendants that left
@@ -106,11 +101,7 @@ public partial class GraphicalUiElement : IBindingTarget
             SetBindingsPaused(isLeftRoot, isAncestorPaused, clearsLeftRoot: false);
         }
 
-        if (newParent is not null)
-        {
-            newParent.BindingContextChanged += ParentBindingContextChanged;
-        }
-
+        // Later changes of the parent's context are pushed by its HandleBindingContextChangedInternal.
         InheritedBindingContext = newParent?.BindingContext;
 
         if (!isPausing)
@@ -180,15 +171,6 @@ public partial class GraphicalUiElement : IBindingTarget
             GraphicalUiElement child = children[i];
             child.SetBindingsPaused(clearsLeftRoot ? false : child._isLeftRoot, isPaused, clearsLeftRoot);
         }
-    }
-
-    [UnconditionalSuppressMessage("Trimming", "IL2026",
-        Justification = "Automatic parent-to-child BindingContext propagation, always wired regardless " +
-            "of whether binding is used. The trim risk is already surfaced wherever an ancestor's " +
-            "BindingContext/SetBinding was actually called by the app.")]
-    void ParentBindingContextChanged(object? s, BindingContextChangedEventArgs e)
-    {
-        InheritedBindingContext = EffectiveParentGue?.BindingContext;
     }
 
     public event EventHandler<BindingContextChangedEventArgs>? InheritedBindingContextChanged;
@@ -355,7 +337,8 @@ public partial class GraphicalUiElement : IBindingTarget
 
         foreach (GraphicalUiElement child in GetAllBindableChildren())
         {
-            child.InheritedBindingContext = newContext;
+            // Read each time: a child's handler can replace this element's context during the loop.
+            child.InheritedBindingContext = BindingContext;
         }
 
         BindingContextChanged?.Invoke(this, args);

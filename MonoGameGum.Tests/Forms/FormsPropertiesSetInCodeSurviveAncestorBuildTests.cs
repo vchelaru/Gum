@@ -242,6 +242,25 @@ public class FormsPropertiesSetInCodeSurviveAncestorBuildTests : BaseTestClass
         slider.Maximum.ShouldBe(7);
     }
 
+    // Maximum applies before Minimum, so this range is invalid against the default 0 to 100 until Minimum applies.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void SliderNegativeRangeAuthoredOnTheHostInstance_AncestorsBuilt_ValueIsInRange(int wrapperCount)
+    {
+        LoadProject(wrapperCount, SliderBehavior(), controlComponent: "Controls/Slider",
+            hostVariables: new[]
+            {
+                Variable("double", "Control.Maximum", -200.0),
+                Variable("double", "Control.Minimum", -300.0)
+            });
+
+        Slider slider = BuildAndFindControl<Slider>(wrapperCount);
+
+        slider.Value.ShouldBe(-200);
+    }
+
     // Other controls -----------------------------------------------------------------------
 
     [Theory]

@@ -294,11 +294,7 @@ internal class NpcBindingExpression : UntypedBindingExpression
             }
         }
 
-        object? value = TargetProperty.Name switch
-        {
-            nameof(FrameworkElement.BindingContext) => GetRootSourceValue(),
-            _ => GetSourceValue()
-        };
+        object? value = GetRootSourceValue();
 
         bool isPathBroken = value == GumProperty.UnsetValue;
         if (isPathBroken)

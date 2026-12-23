@@ -307,6 +307,39 @@ public class AnimationTickValuesTests : BaseTestClass
         }));
     }
 
+    // Two levels of animations made only of other animations, with one sub-animation shared at several times and
+    // on two targets. Recorded on main before sub-animations reused their tick states (#9638).
+    [Fact]
+    public void Tick_AnimationsMadeOnlyOfAnimations_TwoLevelsDeep()
+    {
+        Check(nameof(Tick_AnimationsMadeOnlyOfAnimations_TwoLevelsDeep), Run(() =>
+        {
+            World w = BuildWorld();
+            AddState(w, "C", "A", ("X", 0f), ("Fill.Red", 0));
+            AddState(w, "C", "B", ("X", 100f), ("Fill.Red", 200), ("Y", 40f));
+            AddState(w, "Size", "Small", ("Width", 10f));
+            AddState(w, "Size", "Large", ("Width", 90f), ("X", 7f));
+            w.Box.Categories["C"] = w.Root.Categories["C"];
+            AnimationRuntime move = new AnimationRuntime { Name = "Move" };
+            move.Keyframes.Add(Key(0, "C/A", InterpolationType.Bounce, Easing.Out));
+            move.Keyframes.Add(Key(0.3f, "C/B"));
+            AnimationRuntime grow = new AnimationRuntime { Name = "Grow", Loops = true };
+            grow.Keyframes.Add(Key(0, "Size/Small", InterpolationType.Quadratic, Easing.InOut));
+            grow.Keyframes.Add(Key(0.25f, "Size/Large"));
+            AnimationRuntime middle = new AnimationRuntime { Name = "Middle" };
+            middle.Keyframes.Add(new KeyframeRuntime { Time = 0, AnimationName = "Move", SubAnimation = move });
+            middle.Keyframes.Add(new KeyframeRuntime { Time = 0.1f, AnimationName = "Box.Move", SubAnimation = move });
+            middle.Keyframes.Add(new KeyframeRuntime { Time = 0.4f, AnimationName = "Move", SubAnimation = move });
+            AnimationRuntime animation = new AnimationRuntime { Name = "Anim", Loops = true };
+            animation.Keyframes.Add(new KeyframeRuntime { Time = 0, AnimationName = "Middle", SubAnimation = middle });
+            animation.Keyframes.Add(new KeyframeRuntime { Time = 0.35f, AnimationName = "Grow", SubAnimation = grow });
+            animation.Keyframes.Add(new KeyframeRuntime { Time = 0.6f, AnimationName = "Box.Move", SubAnimation = move });
+            animation.RefreshCumulativeStates(w.Root);
+            w.Root.Animations = new List<AnimationRuntime> { animation };
+            return (w, animation);
+        }));
+    }
+
     // The same AnimationRuntime playing on two elements at different times, interleaved.
     [Fact]
     public void Tick_OneAnimationOnTwoElements_KeepsEachElementsOwnValues()

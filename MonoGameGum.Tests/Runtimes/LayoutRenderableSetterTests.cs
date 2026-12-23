@@ -218,6 +218,129 @@ public class LayoutRenderableSetterTests : BaseTestClass
         }
     }
 
+    [Theory]
+    [InlineData("before.png")]
+    [InlineData("after.png")]
+    [InlineData("missing.png")]
+    [InlineData("")]
+    public void SpriteSourceFile_ShouldNotLayOut_WhenNoUnitReadsTheTexture(string file)
+    {
+        Texture2D before = MakeTexture(200, 80);
+        Texture2D after = MakeTexture(300, 100);
+        UseTextures(before, after);
+        GraphicalUiElement.MissingFileBehavior = MissingFileBehavior.ConsumeSilently;
+        ContainerRuntime parent = new();
+        SpriteRuntime sprite = new();
+        sprite.WidthUnits = DimensionUnitType.Absolute;
+        sprite.HeightUnits = DimensionUnitType.Absolute;
+        parent.AddChild(sprite);
+        sprite.SetProperty("SourceFile", "before.png");
+        int layoutsBefore = GraphicalUiElement.UpdateLayoutCallCount;
+
+        sprite.SetProperty("SourceFile", file);
+
+        GraphicalUiElement.UpdateLayoutCallCount.ShouldBe(layoutsBefore);
+        sprite.Texture.ShouldBeSameAs(file switch { "before.png" => before, "after.png" => after, _ => null });
+    }
+
+    [Fact]
+    public void SpriteSourceFile_ShouldNotLayOut_WhenSizedFromTheSameTexture()
+    {
+        UseTextures(before: MakeTexture(200, 80), after: MakeTexture(300, 100));
+        SpriteRuntime sprite = new();
+        sprite.SetProperty("SourceFile", "before.png");
+        sprite.AbsoluteWidth.ShouldBe(200);
+        int layoutsBefore = GraphicalUiElement.UpdateLayoutCallCount;
+
+        sprite.SetProperty("SourceFile", "before.png");
+
+        GraphicalUiElement.UpdateLayoutCallCount.ShouldBe(layoutsBefore);
+    }
+
+    // The 64x64 rows are the size layout uses without a texture.
+    [Theory]
+    [InlineData("after.png", TextureAddress.EntireTexture, 300, 100)]
+    [InlineData("after.png", TextureAddress.DimensionsBased, 300, 100)]
+    [InlineData("missing.png", TextureAddress.EntireTexture, 64, 64)]
+    [InlineData("", TextureAddress.EntireTexture, 64, 64)]
+    public void SpriteSourceFile_ShouldResizeSpriteAndParent_WhenSizedFromTexture(
+        string file, TextureAddress textureAddress, float expectedWidth, float expectedHeight)
+    {
+        UseTextures(before: MakeTexture(200, 80), after: MakeTexture(300, 100));
+        GraphicalUiElement.MissingFileBehavior = MissingFileBehavior.ConsumeSilently;
+        ContainerRuntime parent = new();
+        parent.WidthUnits = DimensionUnitType.RelativeToChildren;
+        parent.HeightUnits = DimensionUnitType.RelativeToChildren;
+        parent.Width = 0;
+        parent.Height = 0;
+        SpriteRuntime sprite = new();
+        sprite.TextureAddress = textureAddress;
+        parent.AddChild(sprite);
+        sprite.SetProperty("SourceFile", "before.png");
+        parent.AbsoluteWidth.ShouldBe(200);
+        parent.AbsoluteHeight.ShouldBe(80);
+
+        sprite.SetProperty("SourceFile", file);
+
+        sprite.AbsoluteWidth.ShouldBe(expectedWidth);
+        sprite.AbsoluteHeight.ShouldBe(expectedHeight);
+        parent.AbsoluteWidth.ShouldBe(expectedWidth);
+        parent.AbsoluteHeight.ShouldBe(expectedHeight);
+    }
+
+    [Fact]
+    public void SpriteSourceFile_ShouldResizeMaintainFileAspectRatioHeight()
+    {
+        UseTextures(before: MakeTexture(200, 100), after: MakeTexture(100, 200));
+        SpriteRuntime sprite = new();
+        sprite.WidthUnits = DimensionUnitType.Absolute;
+        sprite.Width = 50;
+        sprite.HeightUnits = DimensionUnitType.MaintainFileAspectRatio;
+        sprite.SetProperty("SourceFile", "before.png");
+        sprite.AbsoluteHeight.ShouldBe(25);
+
+        sprite.SetProperty("SourceFile", "after.png");
+
+        sprite.AbsoluteHeight.ShouldBe(100);
+    }
+
+    [Fact]
+    public void SpriteSourceFile_ShouldMovePercentageOfFileSprite()
+    {
+        UseTextures(before: MakeTexture(200, 80), after: MakeTexture(300, 100));
+        SpriteRuntime sprite = new();
+        sprite.WidthUnits = DimensionUnitType.Absolute;
+        sprite.HeightUnits = DimensionUnitType.Absolute;
+        sprite.XUnits = Gum.Converters.GeneralUnitType.PercentageOfFile;
+        sprite.YUnits = Gum.Converters.GeneralUnitType.PercentageOfFile;
+        sprite.X = 50;
+        sprite.Y = 50;
+        sprite.SetProperty("SourceFile", "before.png");
+        sprite.AbsoluteLeft.ShouldBe(100);
+        sprite.AbsoluteTop.ShouldBe(40);
+
+        sprite.SetProperty("SourceFile", "after.png");
+
+        sprite.AbsoluteLeft.ShouldBe(150);
+        sprite.AbsoluteTop.ShouldBe(50);
+    }
+
+    [Fact]
+    public void SpriteSourceFile_ShouldResizeOnResume_WhenSetWhileSuspended()
+    {
+        UseTextures(before: MakeTexture(200, 80), after: MakeTexture(300, 100));
+        SpriteRuntime sprite = new();
+        sprite.SetProperty("SourceFile", "before.png");
+
+        sprite.SuspendLayout();
+        sprite.SetProperty("SourceFile", "after.png");
+        sprite.AbsoluteWidth.ShouldBe(200);
+        sprite.ResumeLayout();
+
+        sprite.AbsoluteWidth.ShouldBe(300);
+        sprite.AbsoluteHeight.ShouldBe(100);
+    }
+
     [Fact]
     public void SpriteCurrentChainName_ShouldResizeToNewChainFrame()
     {
@@ -366,6 +489,16 @@ public class LayoutRenderableSetterTests : BaseTestClass
         chains.Add(square);
         chains.Add(wide);
         return chains;
+    }
+
+    // Loads "before.png" and "after.png" as the given textures and any other file as missing.
+    // BaseTestClass restores the loader and MissingFileBehavior.
+    static void UseTextures(Texture2D before, Texture2D after)
+    {
+        Mock<IContentLoader> loader = new();
+        loader.Setup(x => x.LoadContent<Texture2D>(It.Is<string>(file => file.EndsWith("before.png")))).Returns(before);
+        loader.Setup(x => x.LoadContent<Texture2D>(It.Is<string>(file => file.EndsWith("after.png")))).Returns(after);
+        LoaderManager.Self.ContentLoader = loader.Object;
     }
 
     // Fabricates a Texture2D (its constructor needs a GraphicsDevice we don't have headlessly) and

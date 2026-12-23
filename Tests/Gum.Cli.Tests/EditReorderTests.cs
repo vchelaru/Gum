@@ -224,6 +224,52 @@ public class EditReorderTests : BaseTestClass
     }
 
     [Fact]
+    public void AddAndMoveInstance_InADerivedComponent_KeepsTheOwnInstancesPlaceAmongTheInheritedOnes()
+    {
+        string projectPath = CreateEmptyProject();
+        CliTestHelper setup = Edit(projectPath, """
+            { "version": 1, "operations": [
+              { "op": "addComponent", "name": "Base" },
+              { "op": "addInstance", "element": "Base", "name": "Background", "type": "Container" },
+              { "op": "addInstance", "element": "Base", "name": "Content", "type": "Container" },
+              { "op": "addInstance", "element": "Base", "name": "Label", "type": "Container", "parent": "Content" },
+              { "op": "addComponent", "name": "Derived", "baseType": "Base" } ] }
+            """);
+        setup.ExitCode.ShouldBe(0, setup.StandardOutput + setup.StandardError);
+        string baseBefore = ComponentFile(projectPath, "Base").ToString();
+
+        CliTestHelper result = Edit(projectPath, """
+            { "version": 1, "operations": [
+              { "op": "addInstance", "element": "Derived", "name": "Icon", "type": "Sprite", "parent": "Content" },
+              { "op": "addInstance", "element": "Derived", "name": "Badge", "type": "Sprite" },
+              { "op": "moveInstance", "element": "Derived", "name": "Badge", "before": "Content" } ] }
+            """);
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        SavedInstances(projectPath, "Derived").ShouldBe(new[] { "Background", "Badge", "Content", "Label", "Icon" });
+        SavedParent(projectPath, "Derived", "Icon").ShouldBe("Content");
+        ComponentFile(projectPath, "Base").ToString().ShouldBe(baseBefore);
+        ShouldBeCheckCleanAndResaveStable(projectPath);
+
+        CliTestHelper addToBase = Edit(projectPath, """
+            { "version": 1, "operations": [
+              { "op": "addInstance", "element": "Base", "name": "Late", "type": "Sprite", "parent": "Content" } ] }
+            """);
+
+        addToBase.ExitCode.ShouldBe(0, addToBase.StandardOutput + addToBase.StandardError);
+        string[] derived = SavedInstances(projectPath, "Derived");
+        derived.ShouldContain("Late");
+        derived.Where(name => name != "Late").ShouldBe(new[] { "Background", "Badge", "Content", "Label", "Icon" });
+        SavedParent(projectPath, "Derived", "Icon").ShouldBe("Content");
+        ShouldBeCheckCleanAndResaveStable(projectPath);
+    }
+
+    private static string? SavedParent(string projectPath, string component, string instance) =>
+        ComponentFile(projectPath, component).Descendants("Variable")
+            .SingleOrDefault(item => (item.Attribute("Name")?.Value ?? item.Element("Name")?.Value) == instance + ".Parent")?
+            .Element("Value")?.Value;
+
+    [Fact]
     public void MoveInstance_AnchorWithADifferentParent_IsRefusedListingTheSiblings()
     {
         string projectPath = CreateEmptyProject();

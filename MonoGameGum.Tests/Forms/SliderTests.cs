@@ -197,6 +197,36 @@ public class SliderTests : BaseTestClass
         slider.Value.ShouldBe(55);
     }
 
+    // A range that is invalid for a moment and then wider brings back the value last asked for, which must not
+    // be the 110 or -10 that the key press would have reached.
+    [Theory]
+    [InlineData(Gum.Forms.Input.Keys.Right, 100.0)]
+    [InlineData(Gum.Forms.Input.Keys.Left, 0.0)]
+    public void ArrowPressedAtTheEnd_RangeThenWidens_ValueStaysAtTheOldEnd(Gum.Forms.Input.Keys key, double end)
+    {
+        Slider slider = new() { Minimum = 0, Maximum = 100, SmallChange = 10, Value = end };
+        Mock<IInputReceiverKeyboardMonoGame> keyboard = new Mock<IInputReceiverKeyboardMonoGame>();
+        keyboard.As<IInputReceiverKeyboard>()
+            .Setup(k => k.KeyTyped(key)).Returns(true);
+        keyboard.As<IInputReceiverKeyboard>()
+            .Setup(k => k.KeysTyped).Returns(new List<Gum.Forms.Input.Keys>());
+        FrameworkElement.KeyboardsForUiControl.Add(keyboard.Object);
+
+        slider.OnFocusUpdate();
+        if (key == Gum.Forms.Input.Keys.Right)
+        {
+            slider.Maximum = -1;
+            slider.Maximum = 200;
+        }
+        else
+        {
+            slider.Minimum = 101;
+            slider.Minimum = -200;
+        }
+
+        slider.Value.ShouldBe(end);
+    }
+
     [Fact]
     public void Slider_RightArrowPressed_RaisesValueChangedByUi()
     {
