@@ -237,6 +237,6 @@ public class EditProjectPropertyTests : BaseTestClass
         CliTestHelper result = CliTestHelper.Run("edit", "--schema");
 
         result.ExitCode.ShouldBe(0, result.StandardError);
-        result.StandardOutput.Split('\n').Single(line => line.Contains("RestrictToUnitValues")).ShouldContain("whole numbers");
+        result.StandardOutput.Split('\n').Single(line => line.Contains("RestrictToUnitValues")).ShouldContain("whole numbers after a move or resize");
     }
 }
