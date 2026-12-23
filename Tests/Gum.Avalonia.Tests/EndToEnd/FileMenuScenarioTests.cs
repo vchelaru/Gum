@@ -1,6 +1,6 @@
 using Avalonia.Headless.XUnit;
-using Avalonia.Threading;
 using Gum.Avalonia.Shell;
+using Gum.Avalonia.Tests.Harness;
 using Gum.Avalonia.Tests.VariableGrid;
 using Gum.Commands;
 using Gum.DataTypes;
@@ -94,7 +94,7 @@ public class FileMenuScenarioTests
 
         // The next launch: startup reads the last project from the settings and opens it again.
         GumProjectSave loadedBefore = ProjectManager.GumProjectSave!;
-        Pump(ProjectManager.Initialize());
+        TaskPump.Run(ProjectManager.Initialize());
         ProjectManager.GumProjectSave.ShouldNotBeSameAs(loadedBefore, "the launch loaded the project from disk");
         IsLoaded(other).ShouldBeTrue();
         tree.ChildTexts(tree.RootNode("Components")).ShouldBe(new[] { "Badge" });
@@ -510,22 +510,5 @@ public class FileMenuScenarioTests
             File.Copy(file, target);
         }
         return Path.Combine(folder, projectFileName);
-    }
-
-    // [AvaloniaFact] tests stay synchronous; the work posts to the UI thread it waits on.
-    private static void Pump(Task task)
-    {
-        DateTime deadline = DateTime.UtcNow + AsyncWork;
-        while (!task.IsCompleted)
-        {
-            if (DateTime.UtcNow > deadline)
-            {
-                throw new TimeoutException("The launch's project load did not finish.");
-            }
-            Thread.Sleep(10);
-            Dispatcher.UIThread.RunJobs();
-        }
-        task.GetAwaiter().GetResult();
-        Dispatcher.UIThread.RunJobs();
     }
 }
