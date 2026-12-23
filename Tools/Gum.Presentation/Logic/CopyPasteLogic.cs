@@ -918,15 +918,16 @@ public class CopyPasteLogic : ICopyPasteLogic
                         {
                             VariableListSave baseSourceList = baseStateSave.VariableLists[i];
                             if (baseSourceList.SourceObject != sourceInstance.Name) continue;
-                            // Drop base-snapshotted lists (e.g. the inherited VariableReferences row)
-                            // when a reachable categorized state would otherwise be shadowed by it.
-                            if (itemsOwnedByReachableStates != null &&
-                                itemsOwnedByReachableStates.Contains(baseSourceList.Name)) continue;
                             VariableListSave copiedBaseList = baseSourceList.Clone();
+                            // A line for a variable that a state selected on the source sets would beat that state in the copy.
+                            if (itemsOwnedByReachableStates != null &&
+                                itemsOwnedByReachableStates.Contains(baseSourceList.Name))
+                            {
+                                RemoveLinesSetting(copiedBaseList, baseStateSave, itemsOwnedByReachableStates);
+                            }
                             copiedBaseList.Name = newInstance.Name + "." + copiedBaseList.GetRootName();
                             RemapPastedReferenceLines(copiedBaseList, oldNewNameDictionary);
-                            baseTargetState.VariableLists.RemoveAll(item => item.Name == copiedBaseList.Name);
-                            baseTargetState.VariableLists.Add(copiedBaseList);
+                            AddPastedList(copiedBaseList, baseTargetState);
                         }
                     }
                 }
@@ -997,8 +998,7 @@ public class CopyPasteLogic : ICopyPasteLogic
                             copiedList.Name = newInstance.Name + "." + copiedList.GetRootName();
                             RemapPastedReferenceLines(copiedList, oldNewNameDictionary);
 
-                            targetState.VariableLists.RemoveAll(item => item.Name == copiedList.Name);
-                            targetState.VariableLists.Add(copiedList);
+                            AddPastedList(copiedList, targetState);
                         }
                     }
 
@@ -1123,6 +1123,40 @@ public class CopyPasteLogic : ICopyPasteLogic
             kept.RemoveAll(item => copiedParents.TryGetValue(item.Name, out string? parentName) && !keptNames.Contains(parentName));
         } while (kept.Count != countBefore);
         return kept;
+    }
+
+    // The copy does not inherit from the source's bases, so it keeps their reference lines next to the nearer ones, except
+    // for a variable that a nearer line sets. Any other list replaces the one from a base.
+    private static void AddPastedList(VariableListSave list, StateSave targetState)
+    {
+        VariableListSave? fromBase = targetState.VariableLists.FirstOrDefault(item => item.Name == list.Name);
+        if (fromBase != null)
+        {
+            targetState.VariableLists.Remove(fromBase);
+            if (list is VariableListSave<string> lines && fromBase is VariableListSave<string> baseLines && list.GetRootName() == "VariableReferences")
+            {
+                RemoveLinesSetting(baseLines, targetState, SelectedStateReferenceMerger.GetVariablesWrittenBy(list, targetState));
+                lines.Value.InsertRange(0, baseLines.Value);
+            }
+        }
+        targetState.VariableLists.Add(list);
+    }
+
+    // Leaves the list as written when no line sets one of the variables.
+    private static void RemoveLinesSetting(VariableListSave list, StateSave state, ICollection<string> names)
+    {
+        if (list is not VariableListSave<string> lines ||
+            !SelectedStateReferenceMerger.GetVariablesWrittenBy(list, state).Any(names.Contains))
+        {
+            return;
+        }
+        StateSave holder = new StateSave { ParentContainer = state.ParentContainer };
+        holder.VariableLists.Add(list);
+        SelectedStateReferenceMerger.RemoveSettersOf(holder, names);
+        if (holder.VariableLists.Count == 0)
+        {
+            lines.Value.Clear();
+        }
     }
 
     // A pasted reference to a sibling that was pasted with it points at that sibling's copy, which

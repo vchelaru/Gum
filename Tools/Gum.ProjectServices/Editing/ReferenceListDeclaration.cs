@@ -1,7 +1,9 @@
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
+using Gum.Wireframe;
 using GumRuntime;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -19,8 +21,14 @@ namespace Gum.ProjectServices.Editing;
 public record ReferenceListDeclaration(ElementSave Element, StateSave State, VariableListSave List, bool IsInstanceType)
 {
     /// <summary>
+    /// The variables, by their name on the instance or element, that keep the value of a state applied after this list,
+    /// so its lines do not set them.
+    /// </summary>
+    public IReadOnlyCollection<string> OverriddenNames { get; init; } = Array.Empty<string>();
+
+    /// <summary>
     /// Every list that sets variables in <paramref name="state"/>, the one that wins first. The lists of different states
-    /// and elements add up; an own list hides no other.
+    /// and elements add up: no list hides another, an empty one included, as on the canvas and in a running game.
     /// </summary>
     /// <param name="state">The selected state.</param>
     /// <param name="instanceName">The selected instance, or null for the element itself.</param>
@@ -35,25 +43,25 @@ public record ReferenceListDeclaration(ElementSave Element, StateSave State, Var
         }
 
         string listName = instanceName == null ? "VariableReferences" : instanceName + ".VariableReferences";
-        VariableListSave? ownList = state.GetVariableListSave(listName);
-        bool isDefault = state == owner.DefaultState;
-        // An empty list in a category state says that it does not have the lines of the states below it.
-        bool readsStatesBelow = isDefault || ownList == null || ownList.ValueAsIList.Count > 0;
+        // What a category state sets and the lines below it (on the element, in the type) do not set again.
+        HashSet<string> keptFromElement = new HashSet<string>();
+        HashSet<string> keptFromType = new HashSet<string>();
+        // The states selected on the instance and the values stored on it, nearest first, so far.
+        HashSet<string> readSelectors = new HashSet<string>();
+        HashSet<string> storedNearer = new HashSet<string>();
 
         AddLayer(state, owner, readsSelectors: true);
-        if (readsStatesBelow)
+        if (state != owner.DefaultState && owner.DefaultState is { } defaultState)
         {
-            if (!isDefault && owner.DefaultState is { } defaultState)
+            FindNamesKeptByCategoryState(state, defaultState);
+            // A state that Default selects does not lock the variables it sets in a category state, which can override them.
+            AddLayer(defaultState, owner, readsSelectors: false);
+        }
+        foreach (ElementSave baseElement in objectFinder.GetBaseElements(owner))
+        {
+            if (baseElement.DefaultState is { } baseState)
             {
-                // A state that Default selects does not lock the variables it sets in a category state, which can override them.
-                AddLayer(defaultState, owner, readsSelectors: false);
-            }
-            foreach (ElementSave baseElement in objectFinder.GetBaseElements(owner))
-            {
-                if (baseElement.DefaultState is { } baseState)
-                {
-                    AddLayer(baseState, baseElement, readsSelectors: true);
-                }
+                AddLayer(baseState, baseElement, readsSelectors: true);
             }
         }
         if (instanceName != null && instanceType != null)
@@ -64,17 +72,26 @@ public record ReferenceListDeclaration(ElementSave Element, StateSave State, Var
 
         void AddLayer(StateSave layer, ElementSave element, bool readsSelectors)
         {
-            Add(layer, element, listName, isInstanceType: false);
-            if (!readsSelectors || instanceName == null || instanceType == null)
+            Add(layer, element, listName, isInstanceType: false, keptFromElement);
+            if (instanceName == null || instanceType == null)
             {
                 return;
             }
-            foreach (VariableSave variable in layer.Variables)
+            storedNearer.UnionWith(layer.Variables.Where(variable => variable.SetsValue && variable.SourceObject == instanceName)
+                .Select(variable => variable.GetRootName()));
+            // The last selector in a state is applied last. A selector hides the same one in the states below.
+            foreach (VariableSave variable in Enumerable.Reverse(layer.Variables))
             {
                 if (variable.SetsValue && variable.Value is string stateName && variable.SourceObject == instanceName &&
-                    instanceType.GetStateSelectedBy(variable.GetRootName(), stateName) is { } selected)
+                    instanceType.GetStateSelectedBy(variable.GetRootName(), stateName) is { } selected &&
+                    readSelectors.Add(variable.GetRootName()))
                 {
-                    Add(selected, selected.ParentContainer ?? instanceType, "VariableReferences", isInstanceType: true);
+                    if (readsSelectors)
+                    {
+                        Add(selected, selected.ParentContainer ?? instanceType, "VariableReferences", isInstanceType: true,
+                            new HashSet<string>(storedNearer));
+                    }
+                    storedNearer.UnionWith(selected.Variables.Where(item => item.SetsValue).Select(item => item.Name));
                 }
             }
         }
@@ -85,18 +102,48 @@ public record ReferenceListDeclaration(ElementSave Element, StateSave State, Var
             {
                 if (element.DefaultState is { } typeState)
                 {
-                    Add(typeState, element, "VariableReferences", isInstanceType: true);
+                    Add(typeState, element, "VariableReferences", isInstanceType: true, keptFromType);
                 }
             }
         }
 
-        void Add(StateSave declaring, ElementSave element, string name, bool isInstanceType)
+        void Add(StateSave declaring, ElementSave element, string name, bool isInstanceType, IReadOnlyCollection<string> overridden)
         {
             if (declaring.GetVariableListSave(name) is { ValueAsIList.Count: > 0 } list && !found.Any(item => item.List == list))
             {
-                found.Add(new ReferenceListDeclaration(element, declaring, list, isInstanceType));
+                found.Add(new ReferenceListDeclaration(element, declaring, list, isInstanceType) { OverriddenNames = overridden });
             }
         }
+
+        // A value the category state stores beats a line below it, unless the state also changes what the line reads: the
+        // canvas and a running game then evaluate the line again.
+        void FindNamesKeptByCategoryState(StateSave categoryState, StateSave defaultState)
+        {
+            HashSet<string> set = SelectedStateReferenceMerger.GetVariablesSetBy(categoryState, defaultState);
+            HashSet<string> changed = new HashSet<string>(set);
+            foreach (VariableSave variable in categoryState.Variables)
+            {
+                if (variable.SetsValue && variable.Value is string stateName && variable.SourceObject is { Length: > 0 } sourceObject &&
+                    owner.GetInstance(sourceObject) is { } instance && objectFinder.GetElementSave(instance) is { } type &&
+                    type.GetStateSelectedBy(variable.GetRootName(), stateName) is { } selected)
+                {
+                    changed.UnionWith(SelectedStateReferenceMerger.GetVariablesSetBy(selected).Select(name => sourceObject + "." + name));
+                }
+            }
+
+            List<ReferenceRow> evaluatedAgain = new List<ReferenceRow>();
+            VariableReferenceGraph.GetFor(owner).FindAffectedRows(changed, evaluatedAgain);
+            keptFromElement = GetNamesInInstance(set.Except(evaluatedAgain.Select(row => row.WrittenName)));
+            if (instanceName != null && instanceType != null)
+            {
+                VariableReferenceGraph.GetFor(instanceType).FindAffectedRows(GetNamesInInstance(changed), evaluatedAgain);
+                keptFromType = GetNamesInInstance(set);
+                keptFromType.ExceptWith(evaluatedAgain.Select(row => row.WrittenName));
+            }
+        }
+
+        HashSet<string> GetNamesInInstance(IEnumerable<string> names) => instanceName == null ? names.ToHashSet()
+            : names.Where(name => VariableSave.GetSourceObject(name) == instanceName).Select(VariableSave.GetRootName).ToHashSet();
     }
 
     /// <summary>
@@ -111,7 +158,6 @@ public record ReferenceListDeclaration(ElementSave Element, StateSave State, Var
     {
         Dictionary<string, ReferenceSetter> setters = new Dictionary<string, ReferenceSetter>();
         List<ReferenceListDeclaration> declarations = FindAll(state, instanceName, instanceName == null ? null : channelOwner, objectFinder);
-        bool hasOwnLines = declarations.Any(IsOwn);
         foreach (ReferenceListDeclaration declaration in declarations)
         {
             Dictionary<string, ReferenceSetter> inList = new Dictionary<string, ReferenceSetter>();
@@ -132,26 +178,13 @@ public record ReferenceListDeclaration(ElementSave Element, StateSave State, Var
             }
             foreach ((string name, ReferenceSetter setter) in inList)
             {
-                if (hasOwnLines && !IsOwn(declaration) && IsBeatenByOwnValue(declaration, name))
+                if (!declaration.OverriddenNames.Contains(name))
                 {
-                    continue;
+                    setters.TryAdd(name, setter);
                 }
-                setters.TryAdd(name, setter);
             }
         }
         return setters;
-
-        bool IsOwn(ReferenceListDeclaration declaration) => declaration.State == state && !declaration.IsInstanceType;
-
-        // A value the state stores beats the lines of the states below a category state, and of a state selected on the
-        // instance. The live lines of a base's or the type's default state run again over a value in Default.
-        bool IsBeatenByOwnValue(ReferenceListDeclaration declaration, string name)
-        {
-            bool isBelowCategoryState = !declaration.IsInstanceType && state != state.ParentContainer?.DefaultState;
-            bool isSelectedOnInstance = declaration.IsInstanceType && declaration.State != declaration.Element.DefaultState;
-            return (isBelowCategoryState || isSelectedOnInstance) &&
-                state.GetVariableSave(instanceName == null ? name : instanceName + "." + name)?.SetsValue == true;
-        }
     }
 
     /// <summary>The line that sets <paramref name="variableName"/> on the row of an instance or element, or null.</summary>
