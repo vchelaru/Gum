@@ -559,6 +559,26 @@ public sealed class VariableReferenceGraph
             || (instance != null && TypeWrites(ObjectFinder.Self.GetElementSave(instance), innerName));
     }
 
+    private Dictionary<string, string>? _exposedVariables;
+
+    /// <summary>The variable (<c>Instance.Variable</c>) behind each name the element exposes, its base elements' included.</summary>
+    internal Dictionary<string, string> ExposedVariables
+    {
+        get
+        {
+            if (_exposedVariables == null)
+            {
+                Dictionary<string, string> exposedVariables = new Dictionary<string, string>();
+                foreach (KeyValuePair<string, VariableSave> exposed in GetExposedNames(_sourceStates))
+                {
+                    exposedVariables[exposed.Key] = exposed.Value.Name;
+                }
+                _exposedVariables = exposedVariables;
+            }
+            return _exposedVariables;
+        }
+    }
+
     // The instance variable each exposed name stands for; a later state's wins.
     private static Dictionary<string, VariableSave> GetExposedNames(IReadOnlyList<StateSave> states)
     {

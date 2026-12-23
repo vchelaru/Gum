@@ -1515,14 +1515,18 @@ public partial class GraphicalUiElement
     // Greater than zero while this element forwards a write made through an exposed name to an instance.
     private int _exposedForwardDepth;
 
+    // Generated visuals expose names as C# properties and don't fill mExposedVariables, so theirs come from the element.
+    private Dictionary<string, string>? ExposedVariables =>
+        mExposedVariables ?? GetReferenceGraph(trustCached: true)?.ExposedVariables;
+
     // The name this element exposes instanceName.memberName under, or null. Allocates nothing.
     private string? FindExposedNameOf(string instanceName, string memberName)
     {
-        if (mExposedVariables == null)
+        if (ExposedVariables is not { } exposedVariables)
         {
             return null;
         }
-        foreach (KeyValuePair<string, string> exposed in mExposedVariables)
+        foreach (KeyValuePair<string, string> exposed in exposedVariables)
         {
             string underlying = exposed.Value;
             if (underlying.Length == instanceName.Length + 1 + memberName.Length
@@ -1841,7 +1845,7 @@ public partial class GraphicalUiElement
         {
             return GetGraphicalUiElementByName(instanceName)?.TryFindLineInForce(null, variableName, out owner, out row) == true;
         }
-        if (mExposedVariables != null && mExposedVariables.TryGetValue(variableName, out string? underlying)
+        if (ExposedVariables is { } exposedVariables && exposedVariables.TryGetValue(variableName, out string? underlying)
             && underlying.IndexOf('.') is var dot and > 0)
         {
             return TryFindLineInForce(underlying.Substring(0, dot), underlying.Substring(dot + 1), out owner, out row);
@@ -1944,8 +1948,8 @@ public partial class GraphicalUiElement
             return false;
         }
         // The graph lists what an exposed name's line writes under the instance's variable.
-        if (string.IsNullOrEmpty(instanceName) && mExposedVariables != null
-            && mExposedVariables.TryGetValue(variableName, out string? underlying) && underlying.IndexOf('.') is var dot and > 0)
+        if (string.IsNullOrEmpty(instanceName) && ExposedVariables is { } exposedVariables
+            && exposedVariables.TryGetValue(variableName, out string? underlying) && underlying.IndexOf('.') is var dot and > 0)
         {
             return graph.PickedStateWrites(underlying.Substring(0, dot), underlying.Substring(dot + 1));
         }

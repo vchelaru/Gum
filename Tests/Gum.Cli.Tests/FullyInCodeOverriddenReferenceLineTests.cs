@@ -42,16 +42,71 @@ public class FullyInCodeOverriddenReferenceLineTests : GeneratedFormsConstructio
         });
     }
 
+    [Theory]
+    [InlineData(OutputLibrary.GumForms)]
+    [InlineData(OutputLibrary.MonoGame)]
+    public void FullyInCode_LinesOnAnExposedVariable_FollowTheSameOrder(OutputLibrary outputLibrary)
+    {
+        string suffix = outputLibrary == OutputLibrary.GumForms ? "" : "Runtime";
+        WithGumExpressions(() =>
+        {
+            Assembly generated = GenerateAndCompile(outputLibrary, editProject: AddExposedElements);
+            LoadProjectForFindByName();
+
+            // A Forms control applies a state by name, then the game sets one in code that stores the exposed name.
+            object generatedIcon = ConstructWithDefaults(generated, "ExposedIcon" + suffix);
+            GraphicalUiElement icon = RootVisual(generatedIcon);
+            icon.ApplyState("Style", "Lined");
+            SetGeneratedState(generatedIcon, "Style", "Plain").ShouldBeNull();
+            Child(icon, "Inner").Width.ShouldBe(44);
+
+            GraphicalUiElement card = RootVisual(ConstructWithDefaults(generated, "ExposedCard" + suffix));
+            GraphicalUiElement one = Child(card, "One");
+            GraphicalUiElement inner = Child(one, "Inner");
+            Child(one, "Source").Width = 61;
+            inner.Width.ShouldBe(300, "the type's own line lost to the container's");
+            one.ApplyState("Style", "Lined");
+            Child(one, "Other").Width = 121;
+            inner.Width.ShouldBe(300, "the line of the applied state lost to the container's");
+            one.ApplyState("Style", "Empty");
+            inner.Width.ShouldBe(300, "the line of the applied state ended");
+            Child(card, "Outside").Width = 310;
+            inner.Width.ShouldBe(310);
+        });
+    }
+
+    // Default: Inner.Width = Source.Width. Lined: Inner.Width = Other.Width. The card: One.InnerWidth = Outside.Width.
+    private static void AddExposedElements(GumProjectSave project)
+    {
+        ComponentSave icon = AddComponent(project, "Lines/ExposedIcon", "Container",
+            ("Source", "Container"), ("Other", "Container"), ("Inner", "Container"));
+        SetValue(icon, "Source.Width", "float", 50f);
+        SetValue(icon, "Other.Width", "float", 100f);
+        SetValue(icon, "Inner.Width", "float", 50f);
+        icon.DefaultState!.GetVariableSave("Inner.Width")!.ExposedAsName = "InnerWidth";
+        AddLine(icon.DefaultState!, "Inner.VariableReferences", "Width = Source.Width");
+        AddCategory(icon, "Style",
+            ("Lined", new (string, string, object)[] { ("Inner.Width", "float", 100f) }),
+            ("Plain", new (string, string, object)[] { ("InnerWidth", "float", 44f) }),
+            ("Empty", new (string, string, object)[0]));
+        AddLine(icon.Categories[0].States[0], "Inner.VariableReferences", "Width = Other.Width");
+        AddCard(project, "Lines/ExposedCard", icon.Name, "InnerWidth");
+    }
+
     private static void AddElements(GumProjectSave project)
     {
         AddIcon(project, "Lines/LineIcon");
         SetValue(AddIcon(project, "Lines/LinePicked"), "StyleState", "Style", "Lined");
+        AddCard(project, "Lines/LineCard", "Lines/LineIcon", "Height");
+    }
 
-        ComponentSave card = AddComponent(project, "Lines/LineCard", "Container", ("One", "Lines/LineIcon"));
+    private static void AddCard(GumProjectSave project, string name, string iconName, string variable)
+    {
+        ComponentSave card = AddComponent(project, name, "Container", ("One", iconName));
         card.Instances.Add(new InstanceSave { Name = "Outside", BaseType = "Container", ParentContainer = card });
         SetValue(card, "Outside.Width", "float", 300f);
-        SetValue(card, "One.Height", "float", 300f);
-        AddLine(card.DefaultState!, "One.VariableReferences", "Height = Outside.Width");
+        SetValue(card, "One." + variable, "float", 300f);
+        AddLine(card.DefaultState!, "One.VariableReferences", variable + " = Outside.Width");
     }
 
     // Default: Height = Width. Lined: Height = Other.Width.
