@@ -1,6 +1,7 @@
 ﻿using Gum.Commands;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
+using Gum.Diagnostics;
 using Gum.Managers;
 using Gum.Plugins;
 using Gum.ProjectServices.Editing;
@@ -22,6 +23,7 @@ public class ReorderLogic : IReorderLogic
     private readonly IFileCommands _fileCommands;
     private readonly IPluginManager _pluginManager;
     private readonly IInheritedOrderNotes _inheritedOrderNotes;
+    private readonly IInstanceMover _instanceMover;
     private readonly IOutputManager _outputManager;
 
     public ReorderLogic(ISelectedState selectedState,
@@ -30,6 +32,7 @@ public class ReorderLogic : IReorderLogic
         IFileCommands fileCommands,
         IPluginManager pluginManager,
         IInheritedOrderNotes inheritedOrderNotes,
+        IInstanceMover instanceMover,
         IOutputManager outputManager)
     {
         _selectedState = selectedState;
@@ -38,6 +41,7 @@ public class ReorderLogic : IReorderLogic
         _fileCommands = fileCommands;
         _pluginManager = pluginManager;
         _inheritedOrderNotes = inheritedOrderNotes;
+        _instanceMover = instanceMover;
         _outputManager = outputManager;
     }
     
@@ -118,7 +122,15 @@ public class ReorderLogic : IReorderLogic
         InstanceSave[] orderBefore = element?.Instances.ToArray() ?? Array.Empty<InstanceSave>();
         if (element != null)
         {
-            ListMover.Move(element.Instances, instance, placement, anchor);
+            if (_instanceMover.Move(instance, placement, anchor) is { } refusal)
+            {
+                _outputManager.AddOutput(refusal);
+                if (ToolLog.IsEnabled)
+                {
+                    ToolLog.Write("instance.reorder", detail: "refused: " + refusal);
+                }
+                return;
+            }
             _guiCommands.RefreshElementTreeView(element);
             _fileCommands.TryAutoSaveElement(element);
         }

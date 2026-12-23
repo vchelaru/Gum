@@ -14,6 +14,8 @@ namespace GumRuntime;
 /// </summary>
 internal static class InstancePlaces
 {
+    private const int MaxDepth = 64;
+
     /// <summary>
     /// The place of each instance: its <c>Parent</c> value (empty at the root or when it names nothing) and its position
     /// among that parent's children. A tab on <c>Tabs</c> and one on <c>Tabs.InnerPanelInstance</c> have different
@@ -32,6 +34,95 @@ internal static class InstancePlaces
     {
         IReadOnlyList<InstanceSave> instances = GetInstances(chainBaseFirst);
         return Move(instances, GetListOrder(instances), moves, new HashSet<ElementSave>());
+    }
+
+    /// <summary>
+    /// Whether an element of the chain gives an instance it inherits another parent. The instance is then drawn after the
+    /// ones already there, whatever the element's list says.
+    /// </summary>
+    internal static bool MovesAnInheritedInstance(List<ElementSave> chainBaseFirst)
+    {
+        for (int i = 1; i < chainBaseFirst.Count; i++)
+        {
+            List<string> candidates = chainBaseFirst[i].DefaultState?.Variables
+                .Where(variable => variable.SetsValue && variable.Value is string && variable.SourceObject != null
+                    && variable.GetRootName() == "Parent"
+                    && chainBaseFirst.Take(i).Any(item => item.Instances.Any(instance => instance.Name == variable.SourceObject)))
+                .Select(variable => variable.SourceObject!)
+                .ToList() ?? new List<string>();
+            if (candidates.Count == 0)
+            {
+                continue;
+            }
+            Dictionary<string, (string Parent, int Index)> inherited = Get(chainBaseFirst.GetRange(0, i));
+            Dictionary<string, (string Parent, int Index)> own = Get(chainBaseFirst.GetRange(0, i + 1));
+            if (candidates.Any(name => inherited[name].Parent != own[name].Parent))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// The index in the chain of the last element that moves the instance to another parent, or -1 when none does and it
+    /// stays at the root. Among one parent's children, a lower level is drawn first.
+    /// </summary>
+    internal static int GetLevelThatPlaces(List<ElementSave> chainBaseFirst, string instanceName)
+    {
+        int level = -1;
+        string current = "";
+        for (int i = 0; i < chainBaseFirst.Count; i++)
+        {
+            if (Get(chainBaseFirst.GetRange(0, i + 1)).TryGetValue(instanceName, out (string Parent, int Index) place)
+                && place.Parent != current)
+            {
+                level = i;
+                current = place.Parent;
+            }
+        }
+        return level;
+    }
+
+    /// <summary>
+    /// The child index at each step from an element down to <paramref name="path"/> inside it (<c>Host.Other</c>), so
+    /// comparing two of these compares when they are drawn. Null when nothing is at the path.
+    /// </summary>
+    /// <param name="chainBaseFirst">The element and what it inherits from (<see cref="GetChainBaseFirst"/>).</param>
+    /// <param name="places">The element's places (<see cref="Get(List{ElementSave}, StateSave?)"/>).</param>
+    /// <param name="path">A <c>Parent</c> value; empty is the element itself.</param>
+    /// <param name="depth">How many steps were taken further out, so Parents that form a loop end.</param>
+    internal static List<int>? GetIndexPath(List<ElementSave> chainBaseFirst,
+        Dictionary<string, (string Parent, int Index)> places, string path, int depth = 0)
+    {
+        if (path.Length == 0)
+        {
+            return new List<int>();
+        }
+        string first = GetFirstSegment(path);
+        if (depth > MaxDepth || !places.TryGetValue(first, out (string Parent, int Index) place)
+            || GetIndexPath(chainBaseFirst, places, place.Parent, depth + 1) is not { } indexes)
+        {
+            return null;
+        }
+        indexes.Add(place.Index);
+        if (first.Length == path.Length)
+        {
+            return indexes;
+        }
+
+        InstanceSave? instance = GetInstances(chainBaseFirst).FirstOrDefault(item => item.Name == first);
+        if (instance == null || ObjectFinder.Self.GetElementSave(instance) is not { } element)
+        {
+            return null;
+        }
+        List<ElementSave> chain = GetChainBaseFirst(element);
+        if (GetIndexPath(chain, Get(chain), path.Substring(first.Length + 1), depth + 1) is not { } inside)
+        {
+            return null;
+        }
+        indexes.AddRange(inside);
+        return indexes;
     }
 
     /// <summary>The elements <paramref name="element"/> inherits from, most base first, then itself.</summary>

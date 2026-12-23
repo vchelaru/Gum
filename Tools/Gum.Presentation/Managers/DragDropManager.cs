@@ -449,7 +449,7 @@ public class DragDropManager : IDragDropManager
             // The base decides the parent, so only the order can change here.
             if (IsChildOf(dropTarget.ParentElement, dragDroppedInstance, dropTarget.ParentInstance))
             {
-                ReorderInheritedInstance(dragDroppedInstance, dropTarget.Position);
+                ReorderBesideSibling(dragDroppedInstance, dropTarget.Position);
                 return;
             }
 
@@ -490,6 +490,15 @@ public class DragDropManager : IDragDropManager
             return;
         }
 
+        // The flat list does not decide every order there, so the reorder commands' move finds the place or refuses it.
+        bool isPlacedByMove = dropTarget.Position is DropPosition.BeforeSibling or DropPosition.AfterSibling
+            && new InstanceSiblingGroups(targetElementSave).IsDrawnOrder;
+        if (isPlacedByMove && ParentVariableAlreadyMatches(targetElementSave, dragDroppedInstance, parentName))
+        {
+            ReorderBesideSibling(dragDroppedInstance, dropTarget.Position);
+            return;
+        }
+
         // Since the Parent property can only be set in the default state, we will
         // set the Parent variable on that instead of the _selectedState.SelectedStateSave
         StateSave stateToAssignOn = targetElementSave.GetDefaultStateOrThrow();
@@ -510,6 +519,14 @@ public class DragDropManager : IDragDropManager
             LogRefusal($"\"{dragDroppedInstance.Name}\" was not accepted by \"{parentName}\": {response?.Message ?? "a plugin put the old parent back"}");
             _guiCommands.RefreshElementTreeView(targetElementSave);
             _guiCommands.RefreshVariables(force: true);
+            return;
+        }
+
+        if (isPlacedByMove)
+        {
+            ReorderBesideSibling(dragDroppedInstance, dropTarget.Position);
+            _guiCommands.RefreshElementTreeView(targetElementSave);
+            targetTreeNode?.Expand();
             return;
         }
 
@@ -571,7 +588,7 @@ public class DragDropManager : IDragDropManager
     }
 
     // Dropping an instance beside itself, or into the parent it already has, changes nothing.
-    private void ReorderInheritedInstance(InstanceSave instance, DropPosition position)
+    private void ReorderBesideSibling(InstanceSave instance, DropPosition position)
     {
         (ReorderPlacement Placement, InstanceSave Anchor)? move = position switch
         {
