@@ -3,14 +3,18 @@ using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using AvaloniaDataUi;
 using AvaloniaDataUi.Controls;
+using Gum.Avalonia.Dialogs;
+using Gum.Avalonia.Dialogs.Views;
 using Gum.Avalonia.Settings;
 using Gum.Avalonia.Shell;
 using Gum.Avalonia.Tests.Harness;
 using Gum.DataTypes;
 using Gum.Managers;
+using Gum.Services;
 using Gum.SettingsWindow;
 using Gum.Plugins.FontsPlugin;
 using Microsoft.Extensions.DependencyInjection;
+using Moq;
 using RenderingLibrary.Graphics.Fonts;
 using Shouldly;
 using WpfDataUi.Controls;
@@ -140,17 +144,9 @@ public class FontsTabScenarioTests
         fonts.TypeAndEnterInGrid("FontSpacingHorizontal", "2");
         fonts.TypeAndEnterInGrid("FontSpacingVertical", "3");
         fonts.ClickGridCheckBox("AutoSizeFontOutputs");
-        if (OperatingSystem.IsWindows())
-        {
-            FontGeneratorType generator = fonts.ViewModel.FontGenerator == FontGeneratorType.KernSmith ? FontGeneratorType.BmFont : FontGeneratorType.KernSmith;
-            fonts.PickGridCombo("FontGenerator", generator.ToString());
-            tree.WaitUntil(() => SavedProject(tree).FontGenerator == generator, AsyncWork, "the font generator to save");
-        }
-        else
-        {
-            // bmfont.exe runs only on Windows, so elsewhere the row is read-only and KernSmith is used.
-            fonts.GridRow("FontGenerator").GetVisualDescendants().OfType<ComboBox>().Single().IsEffectivelyEnabled.ShouldBeFalse();
-        }
+        FontGeneratorType generator = fonts.ViewModel.FontGenerator == FontGeneratorType.KernSmith ? FontGeneratorType.BmFont : FontGeneratorType.KernSmith;
+        fonts.PickGridCombo("FontGenerator", generator.ToString());
+        tree.WaitUntil(() => SavedProject(tree).FontGenerator == generator, AsyncWork, "the font generator to save");
         tree.WaitUntil(() => SavedProject(tree).AutoSizeFontOutputs, AsyncWork, "the font outputs setting to save");
 
         GumProjectSave saved = SavedProject(tree);
@@ -177,6 +173,59 @@ public class FontsTabScenarioTests
 
         fonts.View.Grid.Categories.SelectMany(category => category.Members).Where(row => row.IsSearchMatch)
             .Select(row => row.DisplayName).ShouldBe(new[] { "Font character file" });
+    }
+
+    [AvaloniaFact]
+    [Trait("Feature", "PROP-015")]
+    public void FontGenerator_OnMacOS_ChangesBothWaysInTheSettingsWindow()
+    {
+        const string bmFontHint = "BMFont only runs on Windows. On macOS, Gum uses KernSmith instead.";
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        tree.Project.Project.FontGenerator = FontGeneratorType.BmFont;
+        SettingsDialogViewModel settings = TestAppBuilder.Services.GetRequiredService<SettingsDialogViewModel>();
+        DialogWindow shown = new DialogWindow(settings, SettingsWindowOn(settings, MacOS));
+        shown.Show();
+        using DialogWindowDriver window = new DialogWindowDriver(shown);
+        settings.SelectPage(SettingsPageIds.Fonts);
+
+        window.Text().ShouldContain(bmFontHint);
+        Oversampling().IsEffectivelyEnabled.ShouldBeFalse();
+
+        Pick(FontGeneratorType.KernSmith);
+        window.Text().ShouldNotContain(bmFontHint);
+        Oversampling().IsEffectivelyEnabled.ShouldBeTrue();
+        tree.WaitUntil(() => SavedProject(tree).FontGenerator == FontGeneratorType.KernSmith, AsyncWork, "KernSmith to save");
+
+        Pick(FontGeneratorType.BmFont);
+        window.Text().ShouldContain(bmFontHint);
+        Oversampling().IsEffectivelyEnabled.ShouldBeFalse();
+        tree.WaitUntil(() => SavedProject(tree).FontGenerator == FontGeneratorType.BmFont, AsyncWork, "BMFont to save");
+
+        tree.AssertOracles();
+
+        CheckBox Oversampling() => window.Find<CheckBox>(box => Equals(box.Content, "Use font oversampling"));
+
+        void Pick(FontGeneratorType generator)
+        {
+            ComboBox combo = window.Find<ComboBox>(candidate => candidate.Items.Contains(generator));
+            combo.IsEffectivelyEnabled.ShouldBeTrue();
+            combo.IsDropDownOpen = true;
+            window.Layout();
+            combo.SelectedItem = generator;
+            combo.IsDropDownOpen = false;
+            window.Layout();
+        }
+    }
+
+    /// <summary>The OS as the tool sees it on a Mac.</summary>
+    internal static IOperatingSystemInfo MacOS => Mock.Of<IOperatingSystemInfo>(os => os.IsMacOS && os.DisplayName == "macOS");
+
+    /// <summary>The real Settings window's view, with its Fonts page built for <paramref name="operatingSystem"/>.</summary>
+    internal static SettingsDialogView SettingsWindowOn(SettingsDialogViewModel settings, IOperatingSystemInfo operatingSystem)
+    {
+        SettingsPageViewRegistry pageViews = new SettingsPageViewRegistry();
+        pageViews.Register<FontsViewModel>(() => new FontsSettingsPageView(operatingSystem));
+        return new SettingsDialogView(pageViews) { DataContext = settings };
     }
 
     private static GumProjectSave SavedProject(ProjectTreeHarness tree) =>

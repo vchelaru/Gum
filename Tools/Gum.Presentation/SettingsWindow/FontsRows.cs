@@ -14,8 +14,8 @@ namespace Gum.SettingsWindow;
 /// The rows of the Project > Fonts page of the Settings window over <see cref="FontsViewModel"/>, built with
 /// <see cref="SettingsRows"/>: a Character ranges section (the .gumfcs toggle, then the per-font ranges as one
 /// compact list) and a Generation section with one row per setting. Each row reads and writes the same view
-/// model property the page always did, so every setting is saved as before. Off Windows the generator row is
-/// read-only, since bmfont.exe cannot run there and KernSmith is used regardless.
+/// model property the page always did, so every setting is saved as before. Off Windows the generator row
+/// says that KernSmith runs while BMFont is selected, since bmfont.exe cannot run there.
 /// </summary>
 public sealed class FontsRows : IRowsSettingsPage
 {
@@ -59,10 +59,9 @@ public sealed class FontsRows : IRowsSettingsPage
             "The program that bakes the font atlases.",
             typeof(FontGeneratorType), new object[] { FontGeneratorType.BmFont, FontGeneratorType.KernSmith },
             () => vm.FontGenerator, value => vm.FontGenerator = (FontGeneratorType)value!);
-        if (FontGeneratorResolver.IsSubstituted(FontGeneratorType.BmFont, _operatingSystem.IsWindows))
+        if (FontGeneratorResolver.IsSubstituted(vm.FontGenerator, _operatingSystem.IsWindows))
         {
-            generator.IsReadOnly = true;
-            generator.DetailText = $"KernSmith is used on {_operatingSystem.DisplayName}";
+            generator.DetailText = $"BMFont only runs on Windows. On {_operatingSystem.DisplayName}, Gum uses KernSmith instead.";
         }
 
         InstanceMember oversampling = SettingsRows.Toggle(nameof(vm.UseFontOversampling), "Zoomed text",
