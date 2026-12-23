@@ -301,7 +301,7 @@ public class ReferenceFinder : IReferenceFinder
             {
                 foreach (VariableSave variable in element.AllStates.SelectMany(state => state.Variables))
                 {
-                    if (variable.GetRootName() != name || FindElementHolding(element, variable) is not { } holder || !family.Contains(holder))
+                    if (variable.Name.Split('.').Last() != name || FindElementHolding(element, variable) is not { } holder || !family.Contains(holder))
                     {
                         continue;
                     }

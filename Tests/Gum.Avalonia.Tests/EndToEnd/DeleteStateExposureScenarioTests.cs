@@ -174,6 +174,36 @@ public class DeleteStateExposureScenarioTests
         UndoAndRedoShouldBeExact(tree, before, steps);
     }
 
+    // A state can store a value on an instance inside a component instance, which has no row in the tool.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DeletingOrRenamingAState_ReachesAValueOnANestedInstance(bool rename)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        (ComponentSave root, StateSaveCategory looks) = AddRoot(tree);
+        ComponentSave group = tree.Project.AddComponent("Group");
+        tree.Project.AddInstance(group, "I0", "Root");
+        ScreenSave game = tree.Project.AddScreen("Game");
+        tree.Project.AddInstance(game, "G0", "Group");
+        game.GetDefaultStateOrThrow().SetValue("G0.I0.LooksState", "Wide", "Looks");
+        ProjectFileSnapshot before = Start(tree, root);
+        int steps = tree.UndoManager.History.UndoIndex;
+
+        if (rename)
+        {
+            tree.Dialogs.AnswerNextUserString("Broad");
+            Get<IEditCommands>().AskToRenameState(looks.States.Single(state => state.Name == "Wide"), root);
+        }
+        else
+        {
+            Delete(tree, root, looks, wholeCategory: false).ShouldContain("G0.I0.LooksState in Game");
+        }
+
+        tree.Grid.ReadSaved(game).GetDefaultStateOrThrow().GetValue("G0.I0.LooksState").ShouldBe(rename ? "Broad" : null);
+        UndoAndRedoShouldBeExact(tree, before, steps);
+    }
+
     // The same lookup finds what a rename updates.
     [AvaloniaFact]
     public void RenamingAState_UpdatesTheValuesSetThroughAnExposure()
