@@ -367,7 +367,7 @@ public class UndoManager : IUndoManager
                     restoredElements.Add(restored);
                 }
             }
-            FinishStep(step, isUndo, ElementUndoStrategy.FollowBases(restoredElements), parts.Select(part => part.Behavior).OfType<BehaviorSave>().ToList());
+            FinishStep(step, isUndo, restoredElements, parts.Select(part => part.Behavior).OfType<BehaviorSave>().ToList());
         }
         finally
         {

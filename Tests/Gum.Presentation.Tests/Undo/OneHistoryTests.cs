@@ -232,11 +232,11 @@ public class OneHistoryTests : RealUndoManagerTestBase
         Select(a);
         Edit(() =>
         {
-            a.DefaultState.SetValue("X", 1f, "float");
-            b.DefaultState.SetValue("Y", 2f, "float");
+            a.DefaultState!.SetValue("X", 1f, "float");
+            b.DefaultState!.SetValue("Y", 2f, "float");
             UndoManager.RecordCrossElementVariableChanges(new[]
             {
-                new CrossElementVariableChange { Container = b, State = b.DefaultState, After = b.DefaultState.GetVariableSave("Y")!.Clone() }
+                new CrossElementVariableChange { Container = b, State = b.DefaultState!, After = b.DefaultState!.GetVariableSave("Y")!.Clone() }
             });
         });
         ComponentSave reloadedB = FileManager.CloneSaveObject(b);
@@ -262,7 +262,7 @@ public class OneHistoryTests : RealUndoManagerTestBase
         ComponentSave Reload(float x)
         {
             ComponentSave reloaded = FileManager.CloneSaveObject(a);
-            reloaded.DefaultState.SetValue("X", x, "float");
+            reloaded.DefaultState!.SetValue("X", x, "float");
             Project.Components.Clear();
             Project.Components.Add(reloaded);
             UndoManager.HandleElementReloaded(reloaded);
