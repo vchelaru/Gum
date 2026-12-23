@@ -196,6 +196,223 @@ public class HotReloadInheritedExposedStateTests : BaseTestClass
         pick.Value = "Small";
     }
 
+    // The name of the Icon's variable on an instance of the type: exposed ("Holder1.InnerHeight"), or its own on a direct Icon.
+    private static string NameOn(string type, string exposedName, string iconName) =>
+        "Holder1." + (type == "Widgets/Icon" ? iconName : exposedName);
+
+    private static void SetHeight(StateSave state, string type, float height) =>
+        Set(state, NameOn(type, "InnerHeight", "Height"), "float", height);
+
+    private static void PickStyle(StateSave state, string type, string style) =>
+        Set(state, NameOn(type, "InnerStyle", "StyleState"), "Style", style);
+
+    // Card holds Holder1 and has a Mode/On state; the screen shows CardDerived. setCards gets the default states of both and On.
+    // Big also sets Width and MaxHeight, and the category Other sets Height, all exposed by Holder.
+    private static Action<GumProjectSave> Cards(string type, Action<StateSave, StateSave, StateSave> setCards, bool selectsOn = false) => project =>
+    {
+        AddHolders(project);
+        ComponentSave icon = Component(project, "Widgets/Icon");
+        Set(icon, "Width", "float", 31f);
+        Set(icon.Categories[0].States.Find(state => state.Name == "Big")!, "Width", "float", 88f);
+        Set(icon.Categories[0].States.Find(state => state.Name == "Big")!, "MaxHeight", "float?", 77f);
+        StateSaveCategory other = new StateSaveCategory { Name = "Other" };
+        StateSave tall = new StateSave { Name = "Tall", ParentContainer = icon };
+        Set(tall, "Height", "float", 22f);
+        other.States.Add(tall);
+        icon.Categories.Add(other);
+        StateSave holder = Component(project, "Widgets/Holder").DefaultState!;
+        holder.Variables.Add(new VariableSave { Name = "Inner.OtherState", Type = "Other", ExposedAsName = "InnerOther", SetsValue = false });
+        holder.Variables.Add(new VariableSave { Name = "Inner.Width", Type = "float", ExposedAsName = "InnerWidth", SetsValue = false });
+        holder.Variables.Add(new VariableSave { Name = "Inner.MaxHeight", Type = "float?", ExposedAsName = "InnerMaxHeight", SetsValue = false });
+
+        ComponentSave card = NewComponent("Widgets/Card");
+        AddInstance(card, "Holder1", type);
+        StateSave on = new StateSave { Name = "On", ParentContainer = card };
+        Set(on, "X", "float", 3f);
+        StateSaveCategory mode = new StateSaveCategory { Name = "Mode" };
+        mode.States.Add(on);
+        card.Categories.Add(mode);
+        project.Components.Add(card);
+        ComponentSave derived = NewComponent("Widgets/CardDerived", "Widgets/Card");
+        project.Components.Add(derived);
+        setCards(card.DefaultState!, derived.DefaultState!, on);
+
+        AddInstance(MainScreen(project), "Card1", "Widgets/CardDerived");
+        if (selectsOn)
+        {
+            Set(MainScreen(project), "Card1.ModeState", "Mode", "On");
+        }
+    };
+
+    // Starts from a fresh load of the project, so the reload under test is the first one.
+    private void BootWith(Action<GumProjectSave> edit)
+    {
+        _world.Boot("MainScreen");
+        _world.Save(edit);
+        _world.Manager.Stop();
+        GumProjectSave project = GumProjectSave.Load(_world.Gumx)!;
+        project.Initialize();
+        ObjectFinder.Self.GumProjectSave = project;
+        _world.Screen = MainScreen(project).ToGraphicalUiElement(RenderingLibrary.SystemManagers.Default, addToManagers: false);
+    }
+
+    private GraphicalUiElement IconInCard()
+    {
+        GraphicalUiElement holder = _world.Screen.GetGraphicalUiElementByName("Card1")!.GetGraphicalUiElementByName("Holder1")!;
+        return holder.GetGraphicalUiElementByName("Inner") ?? holder;
+    }
+
+    private GraphicalUiElement SaveAndGetIconInCard(Action<GumProjectSave> edit)
+    {
+        PreviewVerdict verdict = _world.Save(edit);
+        (verdict.Differs || !verdict.Result.MatchesRestart).ShouldBeFalse(verdict.Explain());
+        return IconInCard();
+    }
+
+    [Theory]
+    [InlineData("Widgets/Holder")]
+    [InlineData("Widgets/HolderDerived")]
+    [InlineData("Widgets/Icon")]
+    public void StatePick_OverAValueOfTheBaseComponent_KeepsTheStatesValue(string type)
+    {
+        Action<GumProjectSave> With(bool picks, float iconHeight, float bigHeight) => project =>
+        {
+            Cards(type, (card, derived, on) =>
+            {
+                SetHeight(card, type, 5f);
+                if (picks)
+                {
+                    PickStyle(derived, type, "Big");
+                }
+            })(project);
+            SetIconHeight(project, iconHeight);
+            Set(Component(project, "Widgets/Icon").Categories[0].States.Find(state => state.Name == "Big")!, "Height", "float", bigHeight);
+        };
+        BootWith(With(picks: false, iconHeight: 30f, bigHeight: 44f));
+        IconInCard().Height.ShouldBe(5f);
+
+        SaveAndGetIconInCard(With(picks: true, iconHeight: 30f, bigHeight: 44f)).Height.ShouldBe(44f);
+        SaveAndGetIconInCard(With(picks: true, iconHeight: 31f, bigHeight: 44f)).Height.ShouldBe(44f);
+        SaveAndGetIconInCard(With(picks: true, iconHeight: 31f, bigHeight: 45f)).Height.ShouldBe(45f);
+    }
+
+    [Theory]
+    [InlineData("Widgets/Holder")]
+    [InlineData("Widgets/HolderDerived")]
+    [InlineData("Widgets/Icon")]
+    public void StatePickInACategoryState_OverTheDefaultsValueAndPick_KeepsTheStatesValue(string type)
+    {
+        Action<GumProjectSave> With(float iconHeight) => project =>
+        {
+            Cards(type, (card, derived, on) =>
+            {
+                SetHeight(derived, type, 5f);
+                PickStyle(derived, type, "Big");
+                PickStyle(on, type, "Big");
+            }, selectsOn: true)(project);
+            SetIconHeight(project, iconHeight);
+        };
+        BootWith(With(iconHeight: 30f));
+        IconInCard().Height.ShouldBe(44f);
+
+        SaveAndGetIconInCard(With(iconHeight: 31f)).Height.ShouldBe(44f);
+    }
+
+    [Theory]
+    [InlineData("Widgets/Holder", false)]
+    [InlineData("Widgets/HolderDerived", false)]
+    [InlineData("Widgets/Icon", false)]
+    [InlineData("Widgets/Holder", true)]
+    [InlineData("Widgets/HolderDerived", true)]
+    [InlineData("Widgets/Icon", true)]
+    public void ValueAndStatePick_RemovedWhereTheBaseHasBoth_ShowsTheBasesValue(string type, bool inCategoryState)
+    {
+        Action<GumProjectSave> With(bool overrides) => Cards(type, (card, derived, on) =>
+        {
+            SetHeight(card, type, 5f);
+            PickStyle(card, type, "Big");
+            if (overrides)
+            {
+                SetHeight(inCategoryState ? on : derived, type, 6f);
+                PickStyle(inCategoryState ? on : derived, type, "Big");
+            }
+        }, selectsOn: inCategoryState);
+        BootWith(With(overrides: true));
+        IconInCard().Height.ShouldBe(6f);
+
+        SaveAndGetIconInCard(With(overrides: false)).Height.ShouldBe(5f);
+    }
+
+    [Theory]
+    [InlineData("Widgets/Holder")]
+    [InlineData("Widgets/HolderDerived")]
+    public void StatePick_RemovedNextToAPickOfAnotherCategory_KeepsTheOtherCategorysValue(string type)
+    {
+        Action<GumProjectSave> With(bool picksBig) => project =>
+        {
+            Cards(type, (card, derived, on) =>
+            {
+                if (picksBig)
+                {
+                    PickStyle(card, type, "Big");
+                }
+                Set(derived, "Holder1.InnerOther", "Other", "Tall");
+            })(project);
+            PickSmallInHolder(project);
+            // What only the dropped state sets would stay, since a reload does not undo a state.
+            StateSave small = Component(project, "Widgets/Icon").Categories[0].States.Find(state => state.Name == "Small")!;
+            Set(small, "Width", "float", 40f);
+            Set(small, "MaxHeight", "float?", 70f);
+        };
+        BootWith(With(picksBig: true));
+        IconInCard().Height.ShouldBe(22f);
+
+        SaveAndGetIconInCard(With(picksBig: false)).Height.ShouldBe(22f);
+    }
+
+    [Theory]
+    [InlineData("Widgets/Holder")]
+    [InlineData("Widgets/HolderDerived")]
+    [InlineData("Widgets/Icon")]
+    public void StatePick_AddedUnderAnotherPickOfTheCategory_ShowsTheValueBetweenThem(string type)
+    {
+        Action<GumProjectSave> With(bool basePicks) => Cards(type, (card, derived, on) =>
+        {
+            if (basePicks)
+            {
+                PickStyle(card, type, "Big");
+            }
+            Set(derived, NameOn(type, "InnerWidth", "Width"), "float", 215f);
+            PickStyle(on, type, "Small");
+        }, selectsOn: true);
+        BootWith(With(basePicks: false));
+
+        GraphicalUiElement icon = SaveAndGetIconInCard(With(basePicks: true));
+
+        icon.Width.ShouldBe(215f);
+        icon.Height.ShouldBe(11f);
+    }
+
+    [Theory]
+    [InlineData("Widgets/Holder")]
+    [InlineData("Widgets/HolderDerived")]
+    [InlineData("Widgets/Icon")]
+    public void ExplicitNull_RemovedNextToAStatePick_ShowsTheStatesValue(string type)
+    {
+        Action<GumProjectSave> With(bool clearsMaxHeight) => Cards(type, (card, derived, on) =>
+        {
+            PickStyle(card, type, "Big");
+            if (clearsMaxHeight)
+            {
+                Set(card, NameOn(type, "InnerMaxHeight", "MaxHeight"), "float?", null);
+            }
+        });
+        BootWith(With(clearsMaxHeight: true));
+        IconInCard().MaxHeight.ShouldBeNull();
+
+        SaveAndGetIconInCard(With(clearsMaxHeight: false)).MaxHeight.ShouldBe(77f);
+    }
+
     [Theory]
     [InlineData("Widgets/Holder")]
     [InlineData("Widgets/HolderDerived")]

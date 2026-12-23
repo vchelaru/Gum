@@ -2338,21 +2338,28 @@ public class GumHotReloadManager : IGumHotReloadManager
             {
                 // A diagnostic subscriber must never break a reload.
             }
-            if (!Applied.TryGetValue(element, out HashSet<string>? names))
-            {
-                names = new HashSet<string>(StringComparer.Ordinal);
-                Applied[element] = names;
-            }
-            names.Add(variable.Name);
+            HashSet<string> names = RecordPath(element, variable.Name);
             names.Add(variable.GetRootName());
             if (!string.IsNullOrEmpty(variable.ExposedAsName))
             {
                 names.Add(variable.ExposedAsName!);
             }
+        }
+
+        // Records the name, and the path of the variable behind it when it is an exposed one.
+        public HashSet<string> RecordPath(GraphicalUiElement element, string name)
+        {
+            if (!Applied.TryGetValue(element, out HashSet<string>? names))
+            {
+                names = new HashSet<string>(StringComparer.Ordinal);
+                Applied[element] = names;
+            }
+            names.Add(name);
             if (element.ElementSave is { } owner)
             {
-                names.Add(ElementSaveExtensionMethods.GetPathBehindExposed(owner, variable.Name));
+                names.Add(ElementSaveExtensionMethods.GetPathBehindExposed(owner, name));
             }
+            return names;
         }
     }
 
@@ -2977,6 +2984,11 @@ public class GumHotReloadManager : IGumHotReloadManager
             {
                 context.RecordApplied(owner, variable);
             }
+            if (owner != element)
+            {
+                // A state this picked is under the values of the layer that picks it, so its re-apply has to see the pick.
+                context.RecordPath(element, variable.Name);
+            }
         }
     }
 
@@ -3000,11 +3012,11 @@ public class GumHotReloadManager : IGumHotReloadManager
         return targets;
     }
 
-    // Whether applying a state would set this variable. An empty Parent sets nothing either, since
-    // GraphicalUiElement ignores it.
+    // Whether applying a state would set this variable, which an explicit null of a nullable type does. An empty Parent
+    // sets nothing, since GraphicalUiElement ignores it.
     private static bool AppliesAValue(VariableSave variable)
     {
-        if (!variable.SetsValue || variable.Value == null)
+        if (!variable.SetsValue || (variable.Value == null && !variable.IsAppliedNull()))
         {
             return false;
         }
