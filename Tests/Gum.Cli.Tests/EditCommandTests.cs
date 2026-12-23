@@ -127,7 +127,7 @@ public class EditCommandTests : BaseTestClass
         result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
         GumProjectSave project = new ProjectLoader().Load(projectPath).Project!;
         ObjectFinder.Self.GumProjectSave = project;
-        project.Components.Single(item => item.Name == "Hud").DefaultState.GetValue("Glow.Blend")
+        project.Components.Single(item => item.Name == "Hud").DefaultState!.GetValue("Glow.Blend")
             .ShouldBe(Gum.RenderingLibrary.Blend.Additive);
     }
 
