@@ -492,8 +492,17 @@ public class VariableReferenceCascade : IVariableReferenceCascade
 
         // The edited element can read itself through its qualified name.
         List<ElementSave> inOrder = readers.InOrder.Where(reader => restored?.Contains(reader) != true).ToList();
-        foreach (ElementSave reader in inOrder.Prepend(element))
+        foreach (ElementSave reader in readers.InOrder.Prepend(element))
         {
+            if (reader != element && restored?.Contains(reader) == true)
+            {
+                // It keeps its values, and the elements that inherit from it still need to know what changed above them.
+                if (readers.GetBase(reader) is { } baseElement && changedIn?.GetValueOrDefault(baseElement) is { } changedInBase)
+                {
+                    changedIn[reader] = changedInBase;
+                }
+                continue;
+            }
             ApplyStatesReading(reader, readers, changedElements, changes, liveRootFor, isFullCommit, isFirstPass: true,
                 inherits: reader != element, beforeInheritingChange, changedIn);
         }

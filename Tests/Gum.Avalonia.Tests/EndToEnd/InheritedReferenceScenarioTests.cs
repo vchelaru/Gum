@@ -250,6 +250,35 @@ public class InheritedReferenceScenarioTests
         BigFile().ShouldBe(before, "redo");
     }
 
+    // Big follows Card's X, so the step restores Big too. Huge holds an old result and is not in the step: with its own X the
+    // edit can't change it, and without one the edit gives the 305 it already holds, which undo has to bring to 301.
+    [AvaloniaTheory]
+    [InlineData(true, 999f, 999f)]
+    [InlineData(false, 305f, 301f)]
+    public void OldResultTwoLevelsDown_FollowsOnlyAnEditItDependsOn(bool ownX, float old, float undone)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Build(tree);
+        SelectCap(tree, "Card");
+        tree.Grid.TypeAndEnter("X", "1");
+        tree.Grid.TypeLinesAndApply("VariableReferences", "Height = @Width + @X");
+        if (ownX)
+        {
+            SelectCap(tree, "Huge");
+            tree.Grid.TypeAndEnter("X", "7");
+        }
+        Find(tree, "Huge").DefaultState!.SetValue("Cap.Height", old, "float");
+        tree.SaveAll();
+        SelectCap(tree, "Card");
+
+        tree.Grid.TypeAndEnter("X", "5");
+        Heights(tree).ShouldBe(new object?[] { 65f, 205f, old, null }, "the edit");
+        tree.Undo();
+        Heights(tree).ShouldBe(new object?[] { 61f, 201f, undone, null }, "undo");
+        tree.Redo();
+        Heights(tree).ShouldBe(new object?[] { 65f, 205f, old, null }, "redo");
+    }
+
     [AvaloniaFact]
     public void SeveralSelectedInstances_EachGetTheirResult_AsOneStep()
     {
