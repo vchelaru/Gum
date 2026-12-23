@@ -81,7 +81,6 @@
     <Compile Include="..\Tests\Shared\LeftoverVariablesProject.cs" Link="Shared\LeftoverVariablesProject.cs" />
     <Compile Include="..\Tests\Shared\GraphicalUiElementState.cs" Link="Shared\GraphicalUiElementState.cs" />
     <Compile Include="..\Tests\Shared\GraphicalUiElementStateAssert.cs" Link="Shared\GraphicalUiElementStateAssert.cs" />
-    <Compile Include="..\Tests\Shared\StaticRegistrationScopeAssert.cs" Link="Shared\StaticRegistrationScopeAssert.cs" />
   </ItemGroup>
 
 </Project>

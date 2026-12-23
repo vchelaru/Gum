@@ -3,6 +3,7 @@ using Gum.GueDeriving;
 using Gum.Wireframe;
 using RenderingLibrary;
 using Gum.Tests.Shared;
+using MonoGameGum.TestsCommon;
 using Shouldly;
 
 namespace RaylibGum.Tests;

@@ -1,8 +1,6 @@
-#nullable enable
 using Gum.GueDeriving;
 using Gum.Wireframe;
 using GumRuntime;
-using MonoGameGum.TestsCommon;
 using Moq;
 using RenderingLibrary;
 using RenderingLibrary.Content;
@@ -10,7 +8,7 @@ using RenderingLibrary.Graphics;
 using Shouldly;
 using System;
 
-namespace Gum.Tests.Shared;
+namespace MonoGameGum.TestsCommon;
 
 /// <summary>
 /// Asserts that disposing a runtime test base class puts back the renderable hooks, the content loader and the

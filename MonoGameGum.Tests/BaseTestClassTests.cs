@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework.Graphics;
 using RenderingLibrary;
 using RenderingLibrary.Graphics;
 using Gum.Tests.Shared;
+using MonoGameGum.TestsCommon;
 using Shouldly;
 using Xunit;
 
