@@ -137,7 +137,8 @@ public static class StateSaveExtensionMethods
                     }
                     if (value == null && selectorType != null)
                     {
-                        value = GetSelectedStateSetting(state, instanceName, selectorType, nameInBase)?.GetValue(nameInBase);
+                        // Lists were looked up above.
+                        value = GetSelectedStateSetting(state, instanceName, selectorType, nameInBase)?.GetVariableSave(nameInBase)?.Value;
                     }
                     state = GetStateBelow(state, ref owner);
                 }
@@ -393,7 +394,10 @@ public static class StateSaveExtensionMethods
         {
             list = state.GetVariableListSave(variableName);
             // The runtime applies the lines of every selected state; this returns the first one's list.
-            for (int i = 0; list == null && instanceType != null && i < state.Variables.Count; i++)
+            // A category state does not get the lines of a state that Default selects: the Variables tab would store them
+            // in the category state on an edit, and lock the variables they set, which the category state can override.
+            bool readsSelectors = state == stateSave || state != stateSave.ParentContainer.DefaultState;
+            for (int i = 0; list == null && readsSelectors && instanceType != null && i < state.Variables.Count; i++)
             {
                 list = GetSelectedState(state.Variables[i], instanceName, instanceType)?.GetVariableListRecursive(nameInType);
             }

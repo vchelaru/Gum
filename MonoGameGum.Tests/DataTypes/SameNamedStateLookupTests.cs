@@ -222,9 +222,45 @@ public class SameNamedStateLookupTests : BaseTestClass
         StateSave hovered = AddState(shown, "Look", "Hovered");
 
         hovered.GetValueRecursive("One.Height").ShouldBe(44f);
-        LinesOf(hovered.GetVariableListRecursive("One.VariableReferences")).ShouldBe(new[] { "Y = Style" });
         HeightFromInstance(shown, hovered).ShouldBe(44f);
         HeightInGame(shown, "One", hovered).ShouldBe(44f);
+    }
+
+    [Fact]
+    public void Lookups_CategoryState_DoNotReadTheListOfAStateSelectedInDefault()
+    {
+        ComponentSave card = AddHolder("Card", "One", AddIcon(otherCategoryFirst: true));
+        Set(card.DefaultState!, "One.StyleState", "Big");
+        StateSave hovered = AddState(card, "Look", "Hovered");
+
+        hovered.GetVariableListRecursive("One.VariableReferences").ShouldBeNull();
+        (hovered.GetValueRecursive("One.VariableReferences") as IEnumerable<string> ?? new string[0]).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CategoryStatesValue_OverridesALineOfTheStateSelectedInDefault(bool lineReadsAnotherComponent)
+    {
+        ComponentSave styles = AddComponent("Styles", "Container");
+        Set(styles.DefaultState!, "Height", 44f);
+        ComponentSave icon = AddComponent("Icon", "Container");
+        StateSave unique = AddState(icon, "Style", "Unique");
+        Set(unique, "Height", 44f);
+        Set(unique, "Width", 44f);
+        AddLine(unique, lineReadsAnotherComponent ? "Width = Components/Styles.Height" : "Width = Height");
+        ComponentSave card = AddHolder("Card", "One", icon);
+        Set(card.DefaultState!, "One.StyleState", "Unique");
+        StateSave hovered = AddState(card, "Look", "Hovered");
+        Set(hovered, "One.Width", 50f);
+        GraphicalUiElement visual = card.ToGraphicalUiElement();
+        GraphicalUiElement one = visual.GetGraphicalUiElementByName("One")!;
+        one.Width.ShouldBe(44f);
+
+        visual.ApplyState(hovered);
+
+        one.Width.ShouldBe(50f);
+        hovered.GetValueRecursive("One.Width").ShouldBe(50f);
     }
 
     [Fact]
