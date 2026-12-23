@@ -68,9 +68,12 @@ public interface IComponentExtractionLogic
     /// the subtree that name it.
     /// </summary>
     /// <param name="extraction">What <see cref="CreateComponent"/> returned.</param>
-    /// <param name="removeInstance">Removes one instance from the source element, as the caller removes instances.</param>
+    /// <param name="removeMoved">Removes a moved instance from the source element, as the caller removes instances.</param>
+    /// <param name="removeReplaced">Removes the promoted instance, whose name the replacement keeps
+    /// (<see cref="IInstanceRemovalLogic.RemoveInstanceToReplace"/>).</param>
     /// <returns>The replacement instance.</returns>
-    InstanceSave ReplaceWithComponentInstance(ComponentExtraction extraction, Action<InstanceSave> removeInstance);
+    InstanceSave ReplaceWithComponentInstance(ComponentExtraction extraction, Action<InstanceSave> removeMoved,
+        Action<InstanceSave> removeReplaced);
 }
 
 /// <inheritdoc/>
@@ -248,7 +251,8 @@ public class ComponentExtractionLogic : IComponentExtractionLogic
     }
 
     /// <inheritdoc/>
-    public InstanceSave ReplaceWithComponentInstance(ComponentExtraction extraction, Action<InstanceSave> removeInstance)
+    public InstanceSave ReplaceWithComponentInstance(ComponentExtraction extraction, Action<InstanceSave> removeMoved,
+        Action<InstanceSave> removeReplaced)
     {
         InstanceSave instance = extraction.Instance;
         ElementSave sourceElement = extraction.SourceElement;
@@ -274,9 +278,9 @@ public class ComponentExtractionLogic : IComponentExtractionLogic
 
         foreach (InstanceSave descendant in descendants)
         {
-            removeInstance(descendant);
+            removeMoved(descendant);
         }
-        removeInstance(instance);
+        removeReplaced(instance);
 
         InstanceSave replacement = new InstanceSave
         {

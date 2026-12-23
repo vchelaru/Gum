@@ -193,4 +193,74 @@ public class EditInheritanceSyncTests : BaseTestClass
         derived.DefaultState.GetValue("Box.InsideText").ShouldBe("Derived");
         derived.DefaultState.GetVariableSave("Inside.Text").ShouldBeNull();
     }
+
+    // The tool's result for the same edits is in RemoveFromBaseScenarioTests (Gum.Avalonia.Tests).
+    [Theory]
+    [InlineData("""{ "op": "removeInstance", "element": "Card", "name": "Box" }""")]
+    [InlineData("""{ "op": "setBaseType", "element": "Derived", "baseType": "Other" }""")]
+    public void ABaseLosingAContainer_MovesTheDerivedComponentsOwnChildrenUp_AndDropsTheirValuesForIt(string operation)
+    {
+        string projectPath = CreateEmptyProject();
+
+        CliTestHelper result = Edit(projectPath, $$"""
+            { "version": 1, "operations": [
+              { "op": "addComponent", "name": "Card" },
+              { "op": "addInstance", "element": "Card", "name": "Outer", "type": "Container" },
+              { "op": "addInstance", "element": "Card", "name": "Box", "type": "Container", "parent": "Outer" },
+              { "op": "addComponent", "name": "Other" },
+              { "op": "addInstance", "element": "Other", "name": "Outer", "type": "Container" },
+              { "op": "addComponent", "name": "Derived", "baseType": "Card" },
+              { "op": "addInstance", "element": "Derived", "name": "Icon", "type": "Sprite", "parent": "Box" },
+              { "op": "setVariable", "element": "Derived", "name": "Box.X", "value": 12 },
+              { "op": "exposeVariable", "element": "Derived", "instance": "Box", "variable": "Height", "name": "BoxHeight" },
+              { "op": "addComponent", "name": "Deep", "baseType": "Derived" },
+              { "op": "addInstance", "element": "Deep", "name": "Leaf", "type": "Sprite", "parent": "Box" },
+              { "op": "setVariable", "element": "Deep", "name": "Box.Y", "value": 9 },
+              { "op": "addScreen", "name": "Game" },
+              { "op": "addInstance", "element": "Game", "name": "DerivedInstance", "type": "Derived" },
+              { "op": "setVariable", "element": "Game", "name": "DerivedInstance.BoxHeight", "value": 44 },
+              {{operation}}
+            ] }
+            """);
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        string folder = Path.GetDirectoryName(projectPath)!;
+        SavedInstances(projectPath, "Derived").Select(item => item.Name).ShouldBe(new[] { "Outer", "Icon" }, ignoreOrder: true);
+        SavedInstances(projectPath, "Deep").Select(item => item.Name).ShouldBe(new[] { "Outer", "Icon", "Leaf" }, ignoreOrder: true);
+        File.ReadAllText(Path.Combine(folder, "Components", "Derived.gucx")).ShouldNotContain("Box");
+        File.ReadAllText(Path.Combine(folder, "Components", "Deep.gucx")).ShouldNotContain("Box");
+        File.ReadAllText(Path.Combine(folder, "Screens", "Game.gusx")).ShouldNotContain("BoxHeight");
+        GumProjectSave project = new ProjectLoader().Load(projectPath).Project.ShouldNotBeNull();
+        SavedParent(project, "Derived", "Icon").ShouldBe("Outer");
+        SavedParent(project, "Deep", "Leaf").ShouldBe("Outer");
+        CliTestHelper.Run("check", projectPath).ExitCode.ShouldBe(0);
+    }
+
+    private static object? SavedParent(GumProjectSave project, string component, string instance) =>
+        project.GetComponentSave(component)?.DefaultState?.GetVariableSave(instance + ".Parent")?.Value;
+
+    [Fact]
+    public void ExtractToComponent_Replace_KeepsWhatADerivedComponentHasInTheReplacedInstance()
+    {
+        string projectPath = CreateEmptyProject();
+
+        CliTestHelper result = Edit(projectPath, """
+            { "version": 1, "operations": [
+              { "op": "addComponent", "name": "Panel" },
+              { "op": "addInstance", "element": "Panel", "name": "Box", "type": "Container" },
+              { "op": "addInstance", "element": "Panel", "name": "Inside", "type": "Container", "parent": "Box" },
+              { "op": "addComponent", "name": "DerivedPanel", "baseType": "Panel" },
+              { "op": "addInstance", "element": "DerivedPanel", "name": "Icon", "type": "Sprite", "parent": "Box" },
+              { "op": "addInstance", "element": "DerivedPanel", "name": "Leaf", "type": "Sprite", "parent": "Inside" },
+              { "op": "setVariable", "element": "DerivedPanel", "name": "Box.X", "value": 12 },
+              { "op": "extractToComponent", "element": "Panel", "instance": "Box", "name": "BoxPart", "replace": true }
+            ] }
+            """);
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        GumProjectSave project = new ProjectLoader().Load(projectPath).Project.ShouldNotBeNull();
+        project.GetComponentSave("DerivedPanel")?.DefaultState?.GetVariableSave("Box.X")?.Value.ShouldBe(12f);
+        SavedParent(project, "DerivedPanel", "Icon").ShouldBe("Box");
+        SavedParent(project, "DerivedPanel", "Leaf").ShouldBe("Box");
+    }
 }

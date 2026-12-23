@@ -66,11 +66,13 @@ public class LeftoverVariablesBaseTypeChangeTests : BaseTestClass
             new Mock<IStandardElementsManagerGumTool>().Object,
             _mocker.CreateInstance<BaseTypeVariablePruner>(),
             new InheritanceSync(),
-            new Mock<Gum.Undo.IUndoManager>().Object);
+            new Mock<Gum.Undo.IUndoManager>().Object,
+            _mocker.CreateInstance<InstanceRemovalLogic>(),
+            _mocker.Get<IInstanceOverrideRemover>());
         // The real check: the mock answers false, which makes the tool revert an instance's base type.
         _mocker.Use<ICircularReferenceManager>(new CircularReferenceManager(ObjectFinder.Self));
         _mocker.Use<IBaseTypeChangeLogic>(new BaseTypeChangeLogic(new InstanceAddRules(new CircularReferenceManager(ObjectFinder.Self)),
-            _mocker.Get<Gum.ProjectServices.Editing.IBaseTypeVariableRemover>(), new InheritanceSync()));
+            _mocker.Get<Gum.ProjectServices.Editing.IBaseTypeVariableRemover>(), new InheritanceSync(), _mocker.CreateInstance<InstanceRemovalLogic>()));
         _setVariableLogic = _mocker.CreateInstance<SetVariableLogic>();
         _displayer = _mocker.CreateInstance<ElementSaveDisplayer>();
     }
@@ -84,7 +86,7 @@ public class LeftoverVariablesBaseTypeChangeTests : BaseTestClass
         component.BaseType = newBaseType;
         _setVariableLogic.ReactToPropertyValueChanged("BaseType", oldValue, component, instance: null,
             component.DefaultState, refresh: false, recordUndo: false, trySave: false);
-        _inheritanceLogic.HandleElementBaseType(component);
+        _inheritanceLogic.HandleElementBaseType(component, oldValue);
     }
 
     /// <summary>Does what the tool does when the user picks a new base type for the instance.</summary>

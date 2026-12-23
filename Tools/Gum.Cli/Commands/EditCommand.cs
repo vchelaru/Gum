@@ -243,6 +243,7 @@ public static class EditCommand
         VariableDefinedByTypeLogic variableDefinedByType = new VariableDefinedByTypeLogic();
         InheritanceSync inheritanceSync = new InheritanceSync();
         ExposedNameSync exposedNameSync = new ExposedNameSync();
+        InstanceRemovalLogic instanceRemoval = new InstanceRemovalLogic(referenceFinder, overrideRemover);
         return new ProjectEditService(
             elementCreation,
             new InstanceCreationLogic(),
@@ -255,8 +256,7 @@ public static class EditCommand
             variableDefinedByType,
             nameValidator,
             new DefaultTypeResolver(),
-            new InstanceRemovalLogic(referenceFinder, overrideRemover),
-            new InstanceChildDetacher(),
+            instanceRemoval,
             new StateRemovalLogic(referenceFinder, new ObjectFinderProjectProvider()),
             new VariableRemovalLogic(referenceFinder),
             overrideRemover,
@@ -268,7 +268,7 @@ public static class EditCommand
             new VariableReferenceValidator(),
             new VariableReferenceCascade(),
             inheritanceSync,
-            new BaseTypeChangeLogic(instanceAddRules, new BaseTypeVariableRemover(variableDefinedByType, referenceFinder, overrideRemover, exposedNameSync), inheritanceSync),
+            new BaseTypeChangeLogic(instanceAddRules, new BaseTypeVariableRemover(variableDefinedByType, referenceFinder, overrideRemover, exposedNameSync), inheritanceSync, instanceRemoval),
             new AnimationEditOperations(new AnimationEditLogic(nameValidator), pendingAnimations));
     }
 

@@ -1450,7 +1450,8 @@ public class CopyPasteLogic : ICopyPasteLogic
             sourceElement, extraction.Instance, extraction.MovedInstances);
 
         InstanceSave replacement = _componentExtraction.ReplaceWithComponentInstance(extraction,
-            instance => _deleteLogic.RemoveInstance(instance, sourceElement));
+            moved => _deleteLogic.RemoveInstance(moved, sourceElement),
+            replaced => _deleteLogic.RemoveInstanceToReplace(replaced, sourceElement));
 
         _copyPastePluginNotifier.InstanceAdd(sourceElement, replacement);
         _fileCommands.TryAutoSaveElement(sourceElement);

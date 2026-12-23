@@ -157,7 +157,6 @@ public partial class ProjectEditService : IProjectEditService
     private readonly IElementNameValidator _nameValidator;
     private readonly VariableValueConverter _values;
     private readonly IInstanceRemovalLogic _instanceRemoval;
-    private readonly IInstanceChildDetacher _childDetacher;
     private readonly IStateRemovalLogic _stateRemoval;
     private readonly IVariableRemovalLogic _variableRemoval;
     private readonly IVariableOverrideRemover _overrideRemover;
@@ -192,7 +191,6 @@ public partial class ProjectEditService : IProjectEditService
         IElementNameValidator nameValidator,
         ITypeResolver typeResolver,
         IInstanceRemovalLogic instanceRemoval,
-        IInstanceChildDetacher childDetacher,
         IStateRemovalLogic stateRemoval,
         IVariableRemovalLogic variableRemoval,
         IVariableOverrideRemover overrideRemover,
@@ -220,7 +218,6 @@ public partial class ProjectEditService : IProjectEditService
         _nameValidator = nameValidator;
         _values = new VariableValueConverter(variableDefinedByType, typeResolver);
         _instanceRemoval = instanceRemoval;
-        _childDetacher = childDetacher;
         _stateRemoval = stateRemoval;
         _variableRemoval = variableRemoval;
         _overrideRemover = overrideRemover;
@@ -839,7 +836,6 @@ public partial class ProjectEditService : IProjectEditService
         }
 
         // The tool's default "Delete only parent(s)": children move up to the removed instance's parent.
-        _childDetacher.DetachChildren(instance, element);
         _instanceRemoval.RemoveInstance(instance, element);
         _inheritanceSync.RemoveInstance(element, instance);
     }
@@ -1016,11 +1012,17 @@ public partial class ProjectEditService : IProjectEditService
         {
             // Runs while the moved instances are still in the element, so their references still resolve.
             _movedReferenceDrop.Drop(_movedReferenceDrop.Find(element, instance, extraction.MovedInstances, animations: null));
-            InstanceSave replacement = _componentExtraction.ReplaceWithComponentInstance(extraction, moved =>
-            {
-                _instanceRemoval.RemoveInstance(moved, element);
-                _inheritanceSync.RemoveInstance(element, moved);
-            });
+            InstanceSave replacement = _componentExtraction.ReplaceWithComponentInstance(extraction,
+                moved =>
+                {
+                    _instanceRemoval.RemoveInstance(moved, element);
+                    _inheritanceSync.RemoveInstance(element, moved);
+                },
+                replaced =>
+                {
+                    _instanceRemoval.RemoveInstanceToReplace(replaced, element);
+                    _inheritanceSync.RemoveInstance(element, replaced);
+                });
             _inheritanceSync.AddInstance(element, replacement);
         }
     }

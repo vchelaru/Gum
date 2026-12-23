@@ -2,8 +2,10 @@ using Gum.Commands;
 using Gum.DataTypes;
 using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.ProjectServices.Editing;
+using Gum.Services;
 using Gum.Undo;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Gum.Logic;
 
@@ -19,13 +21,19 @@ public class InheritanceLogic
     private readonly IBaseTypeVariablePruner _baseTypeVariablePruner;
     private readonly IInheritanceSync _inheritanceSync;
     private readonly IUndoManager _undoManager;
+    private readonly IInstanceRemovalLogic _instanceRemovalLogic;
+    private readonly IInstanceOverrideRemover _instanceOverrideRemover;
 
     public InheritanceLogic(IFileCommands fileCommands, IGuiCommands guiCommands,
         IStandardElementsManagerGumTool standardElementsManagerGumTool,
         IBaseTypeVariablePruner baseTypeVariablePruner,
         IInheritanceSync inheritanceSync,
-        IUndoManager undoManager)
+        IUndoManager undoManager,
+        IInstanceRemovalLogic instanceRemovalLogic,
+        IInstanceOverrideRemover instanceOverrideRemover)
     {
+        _instanceRemovalLogic = instanceRemovalLogic;
+        _instanceOverrideRemover = instanceOverrideRemover;
         _undoManager = undoManager;
         _fileCommands = fileCommands;
         _guiCommands = guiCommands;
@@ -92,14 +100,19 @@ public class InheritanceLogic
     /// <summary>
     /// Reacts to the element's base type having changed: removes the variables the new type cannot have (see
     /// <see cref="IBaseTypeVariablePruner"/>; undo restores them) and replaces the instances inherited from the old
-    /// base, in the elements inheriting from it too. The caller holds the undo lock of the edit.
+    /// base, in the elements inheriting from it too, with what they stored for an instance they lose. The caller holds
+    /// the undo lock of the edit.
     /// </summary>
-    public void HandleElementBaseType(ElementSave asElementSave)
+    public void HandleElementBaseType(ElementSave asElementSave, string? oldBaseType)
     {
+        List<InstanceSave> instancesBefore = asElementSave.Instances.ToList();
         _undoManager.IncludeInheritingElements(asElementSave);
         _baseTypeVariablePruner.PruneElement(asElementSave);
 
-        SaveAndRefresh(_inheritanceSync.ReplaceInheritedInstancesWithInheritingElements(asElementSave));
+        IReadOnlyList<ElementSave> changed = _inheritanceSync.ReplaceInheritedInstancesWithInheritingElements(asElementSave);
+        _instanceOverrideRemover.RecordRemoved(
+            _instanceRemovalLogic.CleanUpAfterBaseTypeChange(asElementSave, instancesBefore, oldBaseType));
+        SaveAndRefresh(changed);
         _standardElementsManagerGumTool.FixCustomTypeConverters(asElementSave);
 
         const bool fullRefresh = true;

@@ -45,16 +45,18 @@ public class ToolSavedBaseInstanceTests : BaseTestClass
             new Mock<IStandardElementsManagerGumTool>().Object,
             new Mock<IBaseTypeVariablePruner>().Object,
             new Gum.ProjectServices.Editing.InheritanceSync(),
-            new Mock<Gum.Undo.IUndoManager>().Object);
+            new Mock<Gum.Undo.IUndoManager>().Object,
+            Mock.Of<Gum.ProjectServices.Editing.IInstanceRemovalLogic>(),
+            Mock.Of<Gum.Services.IInstanceOverrideRemover>());
 
         // The tool path when a user picks a Base Type in the dropdown.
         ComponentSave chosenBase = AddComponent(project, "ChosenBaseButton", "Container");
         chosenBase.BaseType = "ButtonBase";
-        inheritanceLogic.HandleElementBaseType(chosenBase);
+        inheritanceLogic.HandleElementBaseType(chosenBase, "Container");
 
         // The tool path when a user adds an instance to a base that already has derived elements.
         ComponentSave existingDerived = AddComponent(project, "ExistingDerivedButton", "ButtonBase");
-        inheritanceLogic.HandleElementBaseType(existingDerived);
+        inheritanceLogic.HandleElementBaseType(existingDerived, null);
         InstanceSave icon = new InstanceSave { Name = "Icon", BaseType = "Sprite", ParentContainer = buttonBase };
         buttonBase.Instances.Add(icon);
         inheritanceLogic.HandleInstanceAdded(buttonBase, icon);

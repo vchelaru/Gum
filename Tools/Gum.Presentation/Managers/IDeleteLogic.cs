@@ -26,6 +26,12 @@ public interface IDeleteLogic
     List<BehaviorSave> GetBehaviorsNeedingCategory(StateSaveCategory category, ComponentSave? componentSave);
     void Remove(StateSave stateSave);
     void RemoveInstance(InstanceSave instanceToRemove, ElementSave elementToRemoveFrom);
+
+    /// <summary>
+    /// As <see cref="RemoveInstance"/>, for an instance the caller replaces with another of the same name: what the
+    /// inheriting elements store for it and put in it stays for the replacement.
+    /// </summary>
+    void RemoveInstanceToReplace(InstanceSave instanceToRemove, ElementSave elementToRemoveFrom);
     void RemoveReferencesToInstance(InstanceSave instanceToRemove, ElementSave elementToRemoveFrom);
     void RemoveInstances(List<InstanceSave> instances, ElementSave elementToRemoveFrom);
     void RemoveState(StateSave stateSave, IStateContainer elementToRemoveFrom);

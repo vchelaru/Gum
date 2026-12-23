@@ -788,14 +788,21 @@ public class DeleteLogic : IDeleteLogic
     /// </summary>
     /// <param name="instanceToRemove">The instance to remove.</param>
     /// <param name="elementToRemoveFrom">The element to remove from.</param>
-    public void RemoveInstance(InstanceSave instanceToRemove, ElementSave elementToRemoveFrom)
+    public void RemoveInstance(InstanceSave instanceToRemove, ElementSave elementToRemoveFrom) =>
+        RemoveInstance(instanceToRemove, elementToRemoveFrom, isReplaced: false);
+
+    /// <inheritdoc/>
+    public void RemoveInstanceToReplace(InstanceSave instanceToRemove, ElementSave elementToRemoveFrom) =>
+        RemoveInstance(instanceToRemove, elementToRemoveFrom, isReplaced: true);
+
+    private void RemoveInstance(InstanceSave instanceToRemove, ElementSave elementToRemoveFrom, bool isReplaced)
     {
         if (!elementToRemoveFrom.Instances.Contains(instanceToRemove))
         {
             throw new Exception("Could not find the instance " + instanceToRemove.Name + " in " + elementToRemoveFrom.Name);
         }
 
-        RemoveInstanceFromElement(instanceToRemove, elementToRemoveFrom);
+        RemoveInstanceFromElement(instanceToRemove, elementToRemoveFrom, isReplaced);
 
         // Plugins handling InstanceDelete (e.g. CodeOutputPlugin) read
         // _selectedState.SelectedElement to decide what to regenerate. Earlier steps
@@ -812,11 +819,13 @@ public class DeleteLogic : IDeleteLogic
         }
     }
 
-    private void RemoveInstanceFromElement(InstanceSave instance, ElementSave element)
+    private void RemoveInstanceFromElement(InstanceSave instance, ElementSave element, bool isReplaced = false)
     {
         // Before the removal, which also clears values the inheriting elements set.
         _undoManager.Value.IncludeInheritingElements(element);
-        _instanceOverrideRemover.Value.RecordRemoved(_instanceRemovalLogic.RemoveInstance(instance, element));
+        _instanceOverrideRemover.Value.RecordRemoved(isReplaced
+            ? _instanceRemovalLogic.RemoveInstanceToReplace(instance, element)
+            : _instanceRemovalLogic.RemoveInstance(instance, element));
     }
 
     public void RemoveReferencesToInstance(InstanceSave instanceToRemove, ElementSave elementToRemoveFrom) =>

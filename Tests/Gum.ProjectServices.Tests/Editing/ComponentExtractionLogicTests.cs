@@ -91,12 +91,19 @@ public class ComponentExtractionLogicTests : BaseTestClass
         ComponentExtraction extraction = logic.CreateComponent(_myButton, "ButtonComponent");
         List<string> removed = new List<string>();
 
-        InstanceSave replacement = logic.ReplaceWithComponentInstance(extraction, instance =>
-        {
-            removed.Add(instance.Name);
-            new InstanceRemovalLogic(EditingTestProject.CreateReferenceFinder(), new VariableOverrideRemover())
-                .RemoveInstance(instance, _screen);
-        });
+        InstanceRemovalLogic removal = new InstanceRemovalLogic(EditingTestProject.CreateReferenceFinder(), new VariableOverrideRemover());
+
+        InstanceSave replacement = logic.ReplaceWithComponentInstance(extraction,
+            moved =>
+            {
+                removed.Add(moved.Name);
+                removal.RemoveInstance(moved, _screen);
+            },
+            replaced =>
+            {
+                removed.Add(replaced.Name);
+                removal.RemoveInstanceToReplace(replaced, _screen);
+            });
 
         removed.ShouldBe(new[] { "ChildText", "GrandChild", "MyButton" });
         _screen.Instances.Select(item => item.Name).ShouldBe(new[] { "First", "MyButton", "UnrelatedSibling" });
