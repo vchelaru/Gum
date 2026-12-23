@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace RenderingLibrary.Graphics
@@ -110,6 +111,12 @@ namespace RenderingLibrary.Graphics
         /// lines comes from this: caret, click, selection rows, Up/Down and scrolling.
         /// </summary>
         float GetDrawnLineTop(int lineIndex) => lineIndex * LineHeightInPixels * WordWrapFontScale * LineHeightMultiplier;
+
+        /// <summary>
+        /// <see cref="GetDrawnLineTop"/> for reading many lines, from 0 through <c>WrappedText.Count</c>: a Text that adds
+        /// up the lines above does it once here instead of once per call. Valid until the text changes, so don't keep it.
+        /// </summary>
+        internal Func<int, float> GetDrawnLineTopReader() => GetDrawnLineTop;
 
         /// <summary>
         /// The height of one drawn glyph row, without the <see cref="LineHeightMultiplier"/> (which only
