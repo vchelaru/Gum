@@ -21,13 +21,13 @@ All tool diagnostics go through `Gum.Diagnostics.ToolLog` (`Tools/Gum.Presentati
 
 `%TEMP%\Gum\Logs\tool-yyyyMMdd-HHmmss.log`, one per session (`ToolLog.DefaultPath`); read the newest. `GUM_TOOL_LOG` overrides the path. `GumPreview` has its own log (`PreviewDebugLog`, `preview.log` plus `.previous`) that shares `DiagnosticLogFile`; tests are in `AlwaysOnDebugLogTests`.
 
-## An edit was not saved
-
-`SaveElement <name>` and `SaveBehavior <name>` mark each save attempt. `SaveBehavior.skipped` (Auto Save off, read-only, missing source file) and `SaveBehavior.failed` (the write threw) give the reason a behavior was not written. `ReactToPropertyValueChanged` with no save after it means the edit never reached the save.
-
 ## A drop did nothing, or only some of the selected instances changed
 
 `tree.drop` names each tree drop and, when it changed nothing, `refused:` with the reason. `edit.drag`, `edit.nudge`, `edit.align` and `edit.resize` list the element and state each selected instance was written in, and the instances left out with the reason (`SelectionEditLog`). `edit.parent` gives a Parent picked in the Variables tab that was refused.
+
+## An edit was not saved
+
+`SaveElement <name>` and `SaveBehavior <name>` mark each save attempt. `SaveBehavior.skipped` (Auto Save off, read-only, missing source file) and `SaveBehavior.failed` (the write threw) give the reason a behavior was not written. `ReactToPropertyValueChanged` with no save after it means the edit never reached the save.
 
 ## Crash reporting (Sentry)
 
