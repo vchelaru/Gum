@@ -198,8 +198,9 @@ public class VariableEditScenarioTests
 
             grid.TypeAndEnter(name, scope.Localize(text));
 
-            VariableGridHarness.StoredValue(panel, name).ShouldBe(expected);
-            VariableGridHarness.StoredValue(grid.ReadSaved(panel), name).ShouldBe(expected);
+            // ShouldBeOfType because ShouldBe on an object takes 0.5 for 0.5f.
+            VariableGridHarness.StoredValue(panel, name).ShouldBeOfType<float>().ShouldBe(expected);
+            VariableGridHarness.StoredValue(grid.ReadSaved(panel), name).ShouldBeOfType<float>().ShouldBe(expected);
             grid.FieldText(name).ShouldBe(scope.Localize(text));
         }
     }
@@ -222,8 +223,8 @@ public class VariableEditScenarioTests
         grid.PressToggle("WidthUnits", DimensionUnitType.RelativeToParent);
 
         VariableGridHarness.StoredValue(screen, "Box.WidthUnits").ShouldBe(DimensionUnitType.RelativeToParent);
-        VariableGridHarness.StoredValue(screen, "Box.Width").ShouldBe(expected);
-        VariableGridHarness.StoredValue(grid.ReadSaved(screen), "Box.Width").ShouldBe(expected);
+        VariableGridHarness.StoredValue(screen, "Box.Width").ShouldBeOfType<float>().ShouldBe(expected);
+        VariableGridHarness.StoredValue(grid.ReadSaved(screen), "Box.Width").ShouldBeOfType<float>().ShouldBe(expected);
         grid.FieldText("Width").ShouldBe(expectedText);
     }
 

@@ -230,8 +230,15 @@ public class FormsTemplateInstanceVariablesScenarioTests
             Set(name, set);
 
             Shown(name, set).ShouldBe(set.ToString(), name);
-            VariableGridHarness.StoredValue(screen, name).ShouldBe(set, name);
-            VariableGridHarness.StoredValue(grid.ReadSaved(screen), name).ShouldBe(set is Enum ? (int)set : set, name);
+            ShouldHold(VariableGridHarness.StoredValue(screen, name), set, name);
+            ShouldHold(VariableGridHarness.StoredValue(grid.ReadSaved(screen), name), set is Enum ? (int)set : set, name);
+        }
+
+        // The type too, because ShouldBe on an object takes 3f for 3.0.
+        static void ShouldHold(object? actual, object expected, string name)
+        {
+            actual.ShouldBe(expected, name);
+            actual!.GetType().ShouldBe(expected.GetType(), name);
         }
 
         string? Shown(string name, object value) => value switch
@@ -259,7 +266,7 @@ public class FormsTemplateInstanceVariablesScenarioTests
         }
     }
 
-    // A file can name the type "double" where the tool writes "System.Double".
+    // A project file can name the type "double" or "System.Double".
     [AvaloniaFact]
     public void SliderInstance_MaximumStoredAsDouble_Shows_AndTypingKeepsOneVariable()
     {
@@ -272,10 +279,10 @@ public class FormsTemplateInstanceVariablesScenarioTests
 
         grid.TypeAndEnter("Maximum", "4");
 
-        screen.DefaultState.Variables.Where(item => item.Name == "Slider.Maximum").ShouldHaveSingleItem().Value.ShouldBe(4.0);
+        screen.DefaultState.Variables.Where(item => item.Name == "Slider.Maximum").ShouldHaveSingleItem().Value.ShouldBeOfType<double>().ShouldBe(4.0);
         grid.Project.SaveAndReload();
         screen = grid.Project.Project.Screens.Single(item => item.Name == "TemplateScreen");
-        screen.DefaultState!.Variables.Where(item => item.Name == "Slider.Maximum").ShouldHaveSingleItem().Value.ShouldBe(4.0);
+        screen.DefaultState!.Variables.Where(item => item.Name == "Slider.Maximum").ShouldHaveSingleItem().Value.ShouldBeOfType<double>().ShouldBe(4.0);
         grid.Select(screen.Instances.Single());
         grid.FieldText("Maximum").ShouldBe("4");
     }

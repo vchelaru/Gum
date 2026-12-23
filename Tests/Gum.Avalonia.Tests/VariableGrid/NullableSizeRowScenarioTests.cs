@@ -28,9 +28,10 @@ public class NullableSizeRowScenarioTests
         grid.TypeAndEnter(variable, "120");
 
         VariableSave stored = list.DefaultState!.GetVariableSave("Clip." + variable)!;
-        stored.Value.ShouldBe(120f);
+        // ShouldBeOfType because ShouldBe on an object takes 120.0 for 120f.
+        stored.Value.ShouldBeOfType<float>().ShouldBe(120f);
         stored.Type.ShouldBe("float?");
-        VariableGridHarness.StoredValue(grid.ReadSaved(list), "Clip." + variable).ShouldBe(120f);
+        VariableGridHarness.StoredValue(grid.ReadSaved(list), "Clip." + variable).ShouldBeOfType<float>().ShouldBe(120f);
 
         grid.ClickIsNull(variable);
 
@@ -53,7 +54,7 @@ public class NullableSizeRowScenarioTests
         grid.Input.TypeAndEnter(SourceCut(grid).UniformTextBox, "4");
         grid.Settle();
 
-        VariableGridHarness.StoredValue(grid.ReadSaved(panel), "Frame.CustomFrameTextureCoordinateWidth").ShouldBe(4f);
+        VariableGridHarness.StoredValue(grid.ReadSaved(panel), "Frame.CustomFrameTextureCoordinateWidth").ShouldBeOfType<float>().ShouldBe(4f);
         ReloadAndSelectFrame(grid);
         SourceCut(grid).UniformTextBox.Text.ShouldBe("4");
         SourceCut(grid).IsLinked.ShouldBeTrue();

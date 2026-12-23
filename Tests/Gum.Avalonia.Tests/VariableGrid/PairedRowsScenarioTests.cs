@@ -241,8 +241,9 @@ public class PairedRowsScenarioTests
 
         foreach (ComponentSave component in new[] { button, grid.ReadSaved(button) })
         {
-            TextureCoordinates.Select(name => VariableGridHarness.StoredValue(component, "Icon." + name))
-                .ShouldBe(new object?[] { 48, 16, 24, 32 });
+            // ShouldBeOfType because ShouldBe on an object takes 16f for 16.
+            TextureCoordinates.Select(name => VariableGridHarness.StoredValue(component, "Icon." + name).ShouldBeOfType<int>())
+                .ShouldBe(new[] { 48, 16, 24, 32 });
         }
     }
 
@@ -263,8 +264,8 @@ public class PairedRowsScenarioTests
         grid.PickComboItem("TextureAddress", nameof(TextureAddress.EntireTexture));
 
         ShownTextureRows().ShouldBeEmpty();
-        VariableGridHarness.StoredValue(button, "Frame.TextureLeft").ShouldBe(8);
-        VariableGridHarness.StoredValue(grid.ReadSaved(button), "Frame.TextureLeft").ShouldBe(8);
+        VariableGridHarness.StoredValue(button, "Frame.TextureLeft").ShouldBeOfType<int>().ShouldBe(8);
+        VariableGridHarness.StoredValue(grid.ReadSaved(button), "Frame.TextureLeft").ShouldBeOfType<int>().ShouldBe(8);
 
         IEnumerable<string> ShownTextureRows() =>
             grid.ShownMemberNames().Select(name => name.Replace("Frame.", "")).Where(name => TextureCoordinates.Contains(name));
