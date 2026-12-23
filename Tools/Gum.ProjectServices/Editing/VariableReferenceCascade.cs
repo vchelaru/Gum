@@ -439,7 +439,8 @@ public class VariableReferenceCascade : IVariableReferenceCascade
             }
         }
 
-        InstanceInternalValues internals = new InstanceInternalValues(element, changedNames, changes, removedNames ?? Array.Empty<string>());
+        InstanceInternalValues internals = new InstanceInternalValues(element, changedNames, changes, removedNames ?? Array.Empty<string>(),
+            addsMissing: restored == null);
         foreach (ElementSave container in readers.InOrder.Prepend(element).Where(item => restored?.Contains(item) != true))
         {
             // An undo derives again what the rows above changed, so its baseline must not be taken after them.

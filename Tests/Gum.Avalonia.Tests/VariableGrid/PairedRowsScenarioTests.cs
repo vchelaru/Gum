@@ -222,4 +222,54 @@ public class PairedRowsScenarioTests
         grid.ClickDetailLink("Y");
         grid.SelectedState.SelectedInstance!.Name.ShouldBe("Leader");
     }
+
+    [AvaloniaFact]
+    public void TypingTextureCoordinates_OnACustomSprite_StoresEachInt()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave button = grid.Project.AddComponent("Button");
+        InstanceSave sprite = grid.Project.AddInstance(button, "Icon", "Sprite");
+        button.DefaultState!.SetValue("Icon.TextureAddress", TextureAddress.Custom, nameof(TextureAddress));
+        button.DefaultState.SetValue("Icon.TextureLeft", 48, "int");
+        grid.Select(button);
+        grid.Select(sprite);
+        grid.FieldText("TextureLeft").ShouldBe("48");
+
+        grid.TypeAndEnter("TextureTop", "16");
+        grid.TypeAndEnter("TextureWidth", "24");
+        grid.TypeAndEnter("TextureHeight", "32");
+
+        foreach (ComponentSave component in new[] { button, grid.ReadSaved(button) })
+        {
+            // ShouldBeOfType because ShouldBe on an object takes 16f for 16.
+            TextureCoordinates.Select(name => VariableGridHarness.StoredValue(component, "Icon." + name).ShouldBeOfType<int>())
+                .ShouldBe(new[] { 48, 16, 24, 32 });
+        }
+    }
+
+    [AvaloniaFact]
+    public void NineSlice_PickingCustom_ShowsTheTextureRows_AndEntireTextureHidesThem()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave button = grid.Project.AddComponent("Button");
+        InstanceSave frame = grid.Project.AddInstance(button, "Frame", "NineSlice");
+        grid.Select(frame);
+        ShownTextureRows().ShouldBeEmpty();
+
+        grid.PickComboItem("TextureAddress", nameof(TextureAddress.Custom));
+
+        ShownTextureRows().ShouldBe(TextureCoordinates, ignoreOrder: true);
+        grid.TypeAndEnter("TextureLeft", "8");
+
+        grid.PickComboItem("TextureAddress", nameof(TextureAddress.EntireTexture));
+
+        ShownTextureRows().ShouldBeEmpty();
+        VariableGridHarness.StoredValue(button, "Frame.TextureLeft").ShouldBeOfType<int>().ShouldBe(8);
+        VariableGridHarness.StoredValue(grid.ReadSaved(button), "Frame.TextureLeft").ShouldBeOfType<int>().ShouldBe(8);
+
+        IEnumerable<string> ShownTextureRows() =>
+            grid.ShownMemberNames().Select(name => name.Replace("Frame.", "")).Where(name => TextureCoordinates.Contains(name));
+    }
+
+    private static readonly string[] TextureCoordinates = { "TextureLeft", "TextureTop", "TextureWidth", "TextureHeight" };
 }

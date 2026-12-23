@@ -113,6 +113,7 @@ public class CopyPasteLogic : ICopyPasteLogic
     private readonly IProjectRestrictions _projectRestrictions;
     private readonly IElementDuplicateRestrictions _elementDuplicateRestrictions;
     private readonly IExposedNameSync _exposedNameSync;
+    private readonly IVariableReferenceLogic _variableReferenceLogic;
     private readonly DefaultSlotRule _defaultSlotRule;
     private readonly ContainedTypeRule _containedTypeRule;
     private readonly InstanceRemovalRule _instanceRemovalRule;
@@ -149,9 +150,11 @@ public class CopyPasteLogic : ICopyPasteLogic
         IComponentExtractionLogic componentExtraction,
         IProjectRestrictions projectRestrictions,
         IElementDuplicateRestrictions elementDuplicateRestrictions,
-        IExposedNameSync exposedNameSync
+        IExposedNameSync exposedNameSync,
+        IVariableReferenceLogic variableReferenceLogic
         )
     {
+        _variableReferenceLogic = variableReferenceLogic;
         _exposedNameSync = exposedNameSync;
         _defaultSlotRule = new DefaultSlotRule();
         _containedTypeRule = new ContainedTypeRule();
@@ -514,6 +517,7 @@ public class CopyPasteLogic : ICopyPasteLogic
         targetElement.Categories.Add(newCategory);
         _elementCommands.AddCategoryStateVariable(targetElement, newCategory.Name);
         _copyPastePluginNotifier.CategoryAdd(newCategory);
+        _variableReferenceLogic.ApplyPastedReferences(targetElement, newCategory.States);
 
         var targetInstanceNames = new HashSet<string>(targetElement.Instances.Select(item => item.Name));
         var missingInstanceNames = newCategory.States
@@ -600,7 +604,9 @@ public class CopyPasteLogic : ICopyPasteLogic
         else
         {
             // Duplicate shares this routine; a paste adds at the end because the source may be in another category.
-            _selectedState.SelectedStateSave = _elementCommands.AddCopyOfState(container, targetCategory, copiedState);
+            StateSave newState = _elementCommands.AddCopyOfState(container, targetCategory, copiedState);
+            _selectedState.SelectedStateSave = newState;
+            _variableReferenceLogic.ApplyPastedReferences(container, new[] { newState });
         }
     }
 
@@ -1032,7 +1038,12 @@ public class CopyPasteLogic : ICopyPasteLogic
 
         _wireframeObjectManager.RefreshAll(true);
         _guiCommands.RefreshElementTreeView(targetElement);
-        _fileCommands.TryAutoSaveElement(targetElement);
+        // The reaction saves the target too when a line depends on the paste: one write for both.
+        using (_fileCommands.BeginAutoSaveBatch())
+        {
+            _variableReferenceLogic.ApplyPastedReferences(targetElement, targetElement.AllStates, newInstances);
+            _fileCommands.TryAutoSaveElement(targetElement);
+        }
 
         if (expandedInstanceNames != null && expandedInstanceNames.Count > 0)
         {
@@ -1357,6 +1368,8 @@ public class CopyPasteLogic : ICopyPasteLogic
 
         _selectedState.SelectedElement = toAdd;
 
+        // What its lines read may have changed since the copy.
+        _variableReferenceLogic.ApplyPastedReferences(toAdd, toAdd.AllStates);
         _fileCommands.TryAutoSaveElement(toAdd);
         _fileCommands.TryAutoSaveProject();
     }

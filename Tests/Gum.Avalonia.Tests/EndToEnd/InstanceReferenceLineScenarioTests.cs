@@ -167,6 +167,49 @@ public class InstanceReferenceLineScenarioTests
         UndoRedo(tree, () => tree.Grid.TypeAndEnter("Large", "60"), () => CheckIn(tree, "In.Box.Height", 60f));
     }
 
+    // Large is a Big, which has no line of its own either once Other's goes.
+    [AvaloniaTheory]
+    [InlineData("Height = Size")]
+    [InlineData("Height = Size * 2")]
+    [InlineData("Height = Size", "// Height = Size")]
+    public void OnlyLineOfTheComponentRemoved(string line, params string[] left)
+    {
+        using ProjectTreeHarness tree = Build(line);
+        float factor = line.Contains('*') ? 2 : 1;
+        TypeUndoRedo(tree, "In", "Size", "11", () => CheckIn(tree, "In.Box.Height", 11f * factor));
+        TypeUndoRedo(tree, "Large", "Size", "12", () => CheckIn(tree, "Large.Box.Height", 12f * factor));
+        TypeUndoRedo(tree, "Outer", "CoreSize", "13", () => CheckIn(tree, "Outer.Core.Box.Height", 13f * factor));
+
+        tree.Click(tree.NodeFor(Other(tree).GetInstance("Box")!));
+        UndoRedo(tree, () => tree.Grid.TypeLinesAndApply("VariableReferences", left), () =>
+        {
+            foreach (string path in new[] { "In.Box.Height", "Large.Box.Height", "Outer.Core.Box.Height" })
+            {
+                CheckIn(tree, path, null);
+                Shown(Main(tree), path).ShouldBe(5f * factor);
+            }
+        });
+    }
+
+    // A project saved before instances stored these values: undo and redo of an edit elsewhere add none.
+    [AvaloniaFact]
+    public void UndoOfAnotherEdit_AddsNoValueTheFileLacked()
+    {
+        using ProjectTreeHarness tree = Build("Height = Size");
+        Main(tree).DefaultState!.SetValue("In.Size", 9f, variableType: "float");
+        tree.SaveAll();
+
+        tree.Click(tree.NodeFor(Other(tree).GetInstance("Box")!));
+        ProjectFileSnapshot before = tree.SnapshotFiles();
+        tree.Dialogs.AnswerNextMessage(Gum.Services.Dialogs.MessageDialogResult.Affirmative);
+        tree.Grid.TypeAndEnter("Name", "Frame");
+        CheckIn(tree, "In.Frame.Height", null);
+        tree.Undo();
+
+        tree.SnapshotFiles().ShouldMatch(before, "undo of the rename");
+        CheckIn(tree, "In.Box.Height", null);
+    }
+
     // Main also reads Other by name, so the same edit changes Main through a line and inside In.
     [AvaloniaFact]
     public void LineTypedInTheComponent_WhenTheScreenAlsoReadsIt()

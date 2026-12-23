@@ -34,7 +34,7 @@ public static class BehaviorToolOnlyReferencesApplier
 
     /// <param name="element">The element whose lines apply.</param>
     /// <param name="stateSave">The state the lines read from and write into.</param>
-    /// <param name="skipsInherited">Whether a value the state does not store and already inherits is left unstored.</param>
+    /// <param name="skipsInherited">Whether the state is left as it is where it already gives the value: stored, inherited or resting.</param>
     /// <returns>How many components' behavior lines were evaluated, so a caller can count its work.</returns>
     public static int Apply(ElementSave element, StateSave stateSave, bool skipsInherited = false) =>
         ApplyTo(element, stateSave, includeElement: true, includeInstance: _ => true, written: null, skipsInherited: skipsInherited);
@@ -752,7 +752,7 @@ public static class BehaviorToolOnlyReferencesApplier
     /// <param name="stateSave">The state the lines read from and write into.</param>
     /// <param name="pattern">What a right side has to contain.</param>
     /// <param name="includeInstance">Limits the instances; null for all.</param>
-    /// <param name="skipsInherited">Whether a value <paramref name="element"/> does not store and already inherits is left unstored.</param>
+    /// <param name="skipsInherited">Whether the state is left as it is where it already gives the value: stored, inherited or resting.</param>
     public static void ApplyToInstancesWithLineMatching(ElementSave element, StateSave stateSave,
         System.Text.RegularExpressions.Regex pattern, Func<InstanceSave, bool>? includeInstance, bool skipsInherited = false) =>
         ApplyTo(element, stateSave, includeElement: false,
@@ -840,7 +840,7 @@ public static class BehaviorToolOnlyReferencesApplier
     /// <param name="stateSave">The state the lines read from and write into.</param>
     /// <param name="written">Gets each name whose stored value this pass changed or removed; null when no caller asks.</param>
     /// <param name="keptNames">Names (qualified) whose stored value the lines leave alone.</param>
-    /// <param name="skipsInherited">Whether a value the state does not store and already inherits is left unstored.</param>
+    /// <param name="skipsInherited">Whether the state is left as it is where it already gives the value: stored, inherited or resting.</param>
     /// <param name="tabs">Where the tabs of the instance's element are; null to compute it when a line reads it.</param>
     private static void ApplyBehaviorsOf(ComponentSave component, InstanceSave? instance, StateSave stateSave, ISet<string>? written,
         ICollection<string>? keptNames = null, bool skipsInherited = false, TabPlaces? tabs = null)
@@ -876,6 +876,15 @@ public static class BehaviorToolOnlyReferencesApplier
                 continue;
             }
 
+            if (skipsInherited && ShowsWithoutChange(line, stateSave))
+            {
+                if (!line.IsResting)
+                {
+                    writtenThisPass.Add(line.EffectiveLeft);
+                }
+                continue;
+            }
+
             if (line.IsResting)
             {
                 // The reference resolves to its resting (default) value, so the target belongs at its
@@ -904,12 +913,6 @@ public static class BehaviorToolOnlyReferencesApplier
                 continue;
             }
 
-            if (skipsInherited && stateSave.Variables.All(v => v.Name != line.EffectiveLeft) &&
-                InheritedReferenceRows.Inherits(stateSave, line.EffectiveLeft, line.Value))
-            {
-                continue;
-            }
-
             if (written != null && !ElementSaveExtensions.ValueEquality(stateSave.Variables.FirstOrDefault(v => v.Name == line.EffectiveLeft)?.Value, line.Value))
             {
                 written.Add(line.EffectiveLeft);
@@ -917,6 +920,18 @@ public static class BehaviorToolOnlyReferencesApplier
             stateSave.SetValue(line.EffectiveLeft, line.Value, instance);
             writtenThisPass.Add(line.EffectiveLeft);
         }
+    }
+
+    /// <summary>
+    /// Whether the variable of <paramref name="line"/> already has the line's value with <paramref name="stateSave"/> as
+    /// it is: stored, inherited, or, for a resting value, given by nothing at all. A valueless entry
+    /// (<c>SetsValue="false"</c>, or an exposure) stores nothing.
+    /// </summary>
+    private static bool ShowsWithoutChange(EvaluatedLine line, StateSave stateSave)
+    {
+        object? shown = stateSave.Variables.FirstOrDefault(v => v.Name == line.EffectiveLeft)?.Value
+            ?? stateSave.GetValueRecursive(line.EffectiveLeft, ignoreOwnValue: true);
+        return shown == null ? line.IsResting : ElementSaveExtensions.ValueEquality(shown, line.Value);
     }
 
     /// <summary>One reference line evaluated against a state: where it writes, what it resolves to, and whether that is the resting value.</summary>

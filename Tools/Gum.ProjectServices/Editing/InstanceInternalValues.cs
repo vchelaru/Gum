@@ -19,6 +19,7 @@ internal sealed class InstanceInternalValues
 {
     private readonly ElementSave _edited;
     private readonly IReadOnlyCollection<string> _removedNames;
+    private readonly bool _addsMissing;
     // Null for an element where anything can have changed.
     private readonly Dictionary<ElementSave, HashSet<string>?> _changedIn = new Dictionary<ElementSave, HashSet<string>?>();
     private readonly HashSet<string> _changedElementNames = new HashSet<string>();
@@ -31,7 +32,10 @@ internal sealed class InstanceInternalValues
         public string QualifiedPrefix { get; init; } = "";
         public Dictionary<string, string> PathByName { get; } = new Dictionary<string, string>();
         public bool HasRowsInside { get; set; }
+        public bool HasRowsInInstances { get; set; }
         public Changed? Changed { get; set; }
+        // What the rows that Changed reaches read and write.
+        public HashSet<string>? AffectedPaths { get; set; }
     }
 
     // Paths that changed. A new state or type changes every path that starts with one of Prefixes.
@@ -93,9 +97,12 @@ internal sealed class InstanceInternalValues
     /// <param name="changedNames">What changed in it, or null when the caller does not know.</param>
     /// <param name="changes">What changed in the elements that read it.</param>
     /// <param name="removedNames">The variables the rows removed from <paramref name="edited"/> wrote.</param>
+    /// <param name="addsMissing">False after an undo or redo, which only corrects what is stored: a file from an older version
+    /// can lack a value, and undoing an edit that did not add it must not add it either.</param>
     public InstanceInternalValues(ElementSave edited, IReadOnlyCollection<string>? changedNames, IEnumerable<StoredValueChange> changes,
-        IReadOnlyCollection<string> removedNames)
+        IReadOnlyCollection<string> removedNames, bool addsMissing)
     {
+        _addsMissing = addsMissing;
         _edited = edited;
         _removedNames = removedNames;
         _changedIn[edited] = changedNames == null ? null : new HashSet<string>(changedNames);
@@ -117,6 +124,7 @@ internal sealed class InstanceInternalValues
         if (_types.TryGetValue(element, out TypeInfo? info))
         {
             info.Changed = null;
+            info.AffectedPaths = null;
         }
     }
 
@@ -131,7 +139,8 @@ internal sealed class InstanceInternalValues
     {
         List<StoredValueChange> changes = new List<StoredValueChange>();
         Changed changedHere = GetChanged(container);
-        List<(InstanceSave Instance, ElementSave Type, Changed Changed)> affected = new List<(InstanceSave, ElementSave, Changed)>();
+        List<(InstanceSave Instance, ElementSave Type, Changed Changed, bool IsOnlyInType)> affected =
+            new List<(InstanceSave, ElementSave, Changed, bool)>();
         foreach (InstanceSave instance in container.Instances)
         {
             if (ObjectFinder.Self.GetElementSave(instance) is not ComponentSave type || !GetType(type).HasRowsInside)
@@ -139,10 +148,11 @@ internal sealed class InstanceInternalValues
                 continue;
             }
             Changed changed = changedHere.Inside(instance.Name + ".");
+            bool isOnlyInType = changed.IsEmpty;
             changed.Union(GetChanged(type));
             if (!changed.IsEmpty || GetType(type).Rows.Any(ReadsChangedElement) || HasNestedChange(type))
             {
-                affected.Add((instance, type, changed));
+                affected.Add((instance, type, changed, isOnlyInType));
             }
         }
         if (affected.Count == 0)
@@ -155,8 +165,12 @@ internal sealed class InstanceInternalValues
         foreach (StateSave state in container.AllStates)
         {
             ILookup<string, VariableSave> own = state == container.DefaultState ? defaults[defaults.Count - 1] : SplitByInstance(state);
-            foreach ((InstanceSave instance, ElementSave type, Changed changed) in affected)
+            foreach ((InstanceSave instance, ElementSave type, Changed changed, bool isOnlyInType) in affected)
             {
+                if (isOnlyInType && IsUnaffected(type, instance.Name, own, defaults))
+                {
+                    continue;
+                }
                 List<AppliedValue> ownValues = GetApplied(container, own, instance.Name);
                 if (ownValues.Count == 0)
                 {
@@ -173,7 +187,7 @@ internal sealed class InstanceInternalValues
                 foreach ((string name, object? result) in results)
                 {
                     object? stored = state.GetValue(name);
-                    if (VariableReferenceCascade.IsSameValue(stored, result))
+                    if (VariableReferenceCascade.IsSameValue(stored, result) || (stored == null && !_addsMissing))
                     {
                         continue;
                     }
@@ -201,6 +215,41 @@ internal sealed class InstanceInternalValues
             AddChange(container, change.VariableName);
         }
         return changes;
+    }
+
+    // A quick no for an instance that sets nothing the affected rows read or write, so that an edit of a component many
+    // elements use stays fast. It answers false when it can't tell. For a change in the type only.
+    private bool IsUnaffected(ElementSave type, string instanceName, ILookup<string, VariableSave> own, List<ILookup<string, VariableSave>> defaults)
+    {
+        TypeInfo info = GetType(type);
+        Changed changed = GetChanged(type);
+        static bool IsSelector(VariableSave variable) => variable.Name.EndsWith("State", StringComparison.Ordinal);
+        if (changed.Prefixes.Count > 0 || changed.RowOwners.Count > 0 || info.HasRowsInInstances ||
+            defaults.Append(own).Any(variables => variables[""].Any(IsSelector) || variables[instanceName].Any(IsSelector)))
+        {
+            return false;
+        }
+        info.AffectedPaths ??= FindAffectedPaths(type, info, changed);
+        return !own[instanceName].Any(variable =>
+            info.AffectedPaths.Contains(GetPath(type, variable.Name.Substring(instanceName.Length + 1))));
+    }
+
+    private HashSet<string> FindAffectedPaths(ElementSave type, TypeInfo info, Changed changed)
+    {
+        HashSet<string> reached = new HashSet<string>(changed.Paths);
+        HashSet<string> paths = new HashSet<string>();
+        foreach (ReferenceRow row in info.Rows)
+        {
+            string written = GetPath(type, row.WrittenName);
+            List<string> reads = row.Reads.Select(read => GetPath(type, read)).ToList();
+            if (reached.Contains(written) || ReadsChangedElement(row) || reads.Any(reached.Contains))
+            {
+                reached.Add(written);
+                paths.Add(written);
+                paths.UnionWith(reads);
+            }
+        }
+        return paths;
     }
 
     // Reads and writes are paths in type. view has the values set on the instance from outside, own the paths of those that the
@@ -381,8 +430,10 @@ internal sealed class InstanceInternalValues
             };
             // Added first, so a component that contains itself ends here.
             _types.Add(type, info);
-            info.HasRowsInside = info.Rows.Count > 0 || type.Instances.Any(inner =>
+            info.HasRowsInInstances = type.Instances.Any(inner =>
                 ObjectFinder.Self.GetElementSave(inner) is ComponentSave innerType && GetType(innerType).HasRowsInside);
+            // Removing the last row leaves none, and what it stored still has to go.
+            info.HasRowsInside = info.Rows.Count > 0 || info.HasRowsInInstances || (_removedNames.Count > 0 && IsOrInherits(type, _edited));
         }
         return info;
     }

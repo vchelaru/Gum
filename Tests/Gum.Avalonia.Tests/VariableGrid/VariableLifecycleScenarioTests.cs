@@ -1,4 +1,5 @@
 using Avalonia.Headless.XUnit;
+using Gum.Avalonia.Tests.Harness;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
@@ -99,5 +100,43 @@ public class VariableLifecycleScenarioTests
         pressed.Name.ShouldBe("Down");
         VariableGridHarness.StoredValue(button, "Width", pressed).ShouldBe(215f);
         (grid.ViewModel.StateInformation ?? "").ShouldContain("Down");
+    }
+
+    // A plugin can store variables of its own on an instance.
+    [AvaloniaFact]
+    public void VariablesTheTypeDoesNotDefine_StayHidden_AndSurviveAnEditUndoRedoRenameAndSave()
+    {
+        using ToolProjectFixture project = new ToolProjectFixture("GumVariableGrid", "Harness.gumj");
+        using VariableGridHarness grid = new VariableGridHarness(project);
+        ComponentSave button = project.AddComponent("Button");
+        project.AddInstance(button, "Icon", "Sprite");
+        button.DefaultState!.SetValue("Icon.MyPluginId", 42, "int");
+        button.DefaultState.SetValue("Icon.MyPluginName", "Icon_A", "string");
+        project.SaveAndReload();
+        button = project.Project.Components.Single();
+        grid.Select(button.GetInstance("Icon")!);
+        grid.ShownMemberNames().ShouldContain("Icon.X");
+        grid.ShownMemberNames().ShouldNotContain(name => name.Contains("MyPlugin"));
+
+        grid.TypeAndEnter("X", "5");
+        ShouldHoldThePluginVariables("Icon", expectedX: 5f);
+        grid.Undo();
+        ShouldHoldThePluginVariables("Icon", expectedX: null);
+        grid.Redo();
+        ShouldHoldThePluginVariables("Icon", expectedX: 5f);
+        grid.TypeAndEnter("Name", "Icon2");
+        ShouldHoldThePluginVariables("Icon2", expectedX: 5f);
+
+        void ShouldHoldThePluginVariables(string instance, float? expectedX)
+        {
+            StateSave saved = grid.ReadSaved((ComponentSave)grid.SelectedState.SelectedElement!).DefaultState!;
+            saved.GetVariableSave(instance + ".X")?.Value.ShouldBe(expectedX);
+            (saved.GetVariableSave(instance + ".X") != null).ShouldBe(expectedX != null);
+            saved.Variables.Where(variable => variable.Name.Contains("MyPlugin"))
+                .Select(variable => (variable.Name, variable.Type, variable.Value)).ShouldBe(new (string, string, object?)[]
+                {
+                    (instance + ".MyPluginId", "int", 42), (instance + ".MyPluginName", "string", "Icon_A")
+                }, ignoreOrder: true);
+        }
     }
 }
