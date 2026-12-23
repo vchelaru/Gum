@@ -25,7 +25,8 @@ public class GeneratedFormsCustomInitializeTests : GeneratedFormsConstructionHar
     }
 
     private static readonly string[] RecordedClasses =
-        { "ButtonStandard", "ButtonClose", "ButtonCloseDerived", "CheckBox", "ListBox", "ListBoxItem" };
+        { "ButtonStandard", "ButtonClose", "ButtonCloseDerived", "CheckBox", "ListBox", "ListBoxItem",
+          "ButtonCloseThirdLevel", "ChainA", "ChainB", "ChainC" };
 
     // Every path except the base-type constructors (BaseTypeConstructor_*).
     [Theory]
@@ -82,6 +83,54 @@ public class GeneratedFormsCustomInitializeTests : GeneratedFormsConstructionHar
         Records(generated).Clear();
     }
 
+    // Three generated levels over a Forms control, and three over a plain FrameworkElement: each level finds its own
+    // instances by name and runs its own CustomInitialize once, on the one object.
+    [Theory]
+    [InlineData("MyProject.gumx")]
+    [InlineData("MyProject.gumj")]
+    public void CreationPath_ThreeByNameLevels_RunEachLevelsCustomInitializeOnce_AndFindEachLevelsInstances(string projectFileName)
+    {
+        _projectFileName = projectFileName;
+        Assembly generated = Build(ObjectInstantiationType.FindByName);
+
+        ShouldBeThirdLevelButton(generated, Construct(generated, "ButtonCloseThirdLevel"));
+        ShouldBeChainC(generated, Construct(generated, "ChainC"));
+
+        // The same two as instances on a screen built from file.
+        GraphicalUiElement screen = BuildByReference("Screens/DerivedInstancesScreen");
+        object button = FormsOf(Child(screen, "ThirdLevel1"))!;
+        object chain = FormsOf(Child(screen, "Chain1"))!;
+        List<(string Class, object Instance)> records = Records(generated).ToList();
+        records.Count.ShouldBe(6);
+        Records(generated).RemoveAll(item => item.Instance != button);
+        ShouldBeThirdLevelButton(generated, button);
+        Records(generated).AddRange(records.Where(item => item.Instance == chain));
+        ShouldBeChainC(generated, chain);
+    }
+
+    private static void ShouldBeThirdLevelButton(Assembly generated, object button)
+    {
+        button.GetType().Name.ShouldBe("ButtonCloseThirdLevel");
+        ShouldRecord(generated, ("ButtonClose", button), ("ButtonCloseDerived", button), ("ButtonCloseThirdLevel", button));
+        GraphicalUiElement visual = RootVisual(button);
+        FormsOf(visual).ShouldBeSameAs(button);
+        foreach (string name in new[] { "Background", "Extra", "ThirdExtra" })
+        {
+            Get(button, name).ShouldNotBeNull(name).ShouldBeSameAs(Child(visual, name), name);
+        }
+        visual.Width.ShouldBe(200);
+    }
+
+    private static void ShouldBeChainC(Assembly generated, object chain)
+    {
+        chain.GetType().Name.ShouldBe("ChainC");
+        ShouldRecord(generated, ("ChainA", chain), ("ChainB", chain), ("ChainC", chain));
+        GraphicalUiElement visual = RootVisual(chain);
+        FormsOf(visual).ShouldBeSameAs(chain);
+        ChildNames(visual).ShouldBe("AChild,BChild,CChild");
+        new[] { "AChild", "BChild", "CChild" }.Select(name => Get(chain, name)).ShouldBe(visual.Children);
+    }
+
     // By design (#8954): CustomInitialize is an instance method on the generated derived Forms class
     // (ButtonStandard : Button). new Button() creates a plain Button that only uses the project's visual
     // (is ButtonStandard is false), so there is nothing to run it on; running it would need a second Forms object on
@@ -119,6 +168,8 @@ public class GeneratedFormsCustomInitializeTests : GeneratedFormsConstructionHar
             {
                 AddScreen(project, "Screens/HostScreen", null, ("StartButton", "Controls/ButtonStandard"));
                 AddComponent(project, "Elements/ButtonHolder", "Container", ("HeldButton", "Controls/ButtonStandard"));
+                ScreenSave derived = AddScreen(project, "Screens/DerivedInstancesScreen", null, ("ThirdLevel1", "Controls/ButtonCloseThirdLevel"));
+                derived.Instances.Add(new InstanceSave { Name = "Chain1", BaseType = "Elements/ChainC", ParentContainer = derived });
             },
             afterCodegen: WriteRecordingCustomCode);
         System.Runtime.CompilerServices.RuntimeHelpers.RunModuleConstructor(generated.ManifestModule.ModuleHandle);
