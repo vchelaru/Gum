@@ -48,6 +48,17 @@ public class TextLineTopOffsetTests : BaseTestClass
     }
 
     [Fact]
+    public void GetLineTopOffsets_ReadsEachLineHeightOnce()
+    {
+        Text text = Styled(ThreeLines, out _);
+
+        int before = RenderingLibrary.Graphics.StyledTextMeasurement.LineHeightsRead;
+        text.GetLineTopOffsets();
+
+        (RenderingLibrary.Graphics.StyledTextMeasurement.LineHeightsRead - before).ShouldBe(3);
+    }
+
+    [Fact]
     public void GetLineTopOffsets_RunSmallerThanBase_DoesNotShrinkTheLine()
     {
         float h = PlainLineAdvance();
