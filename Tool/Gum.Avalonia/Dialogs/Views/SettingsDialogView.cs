@@ -29,10 +29,10 @@ public sealed class SettingsDialogView : Grid
 
     private readonly SettingsPageViewRegistry _pageViews;
 
-    /// <summary>Builds the view.</summary>
-    public SettingsDialogView()
+    /// <summary>Builds the view over <paramref name="pageViews"/>, or over the head's own page views when none are given.</summary>
+    public SettingsDialogView(SettingsPageViewRegistry? pageViews = null)
     {
-        _pageViews = new SettingsPageViewRegistry();
+        _pageViews = pageViews ?? new SettingsPageViewRegistry();
         // Page views under the window mark the rows that match the search.
         this.Bind(global::Gum.Avalonia.Settings.SettingsRowsPageView.SearchTextProperty,
             new Binding(nameof(SettingsDialogViewModel.SearchText)));

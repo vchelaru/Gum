@@ -23,7 +23,18 @@ public interface IFontManager : IRuntimeFontService
     /// Clears the font cache for the current project. The folder itself is left in place so it
     /// can always be watched (#4259) - only its contents are deleted.
     /// </summary>
+    /// <remarks>Clears at once, even during a rebuild. Prefer <see cref="DeleteFontCacheFolderAfterRebuilds"/>.</remarks>
     void DeleteFontCacheFolder();
+
+    /// <summary>As <see cref="DeleteFontCacheFolder"/>, once any font rebuild already running or waiting has finished.</summary>
+    Task DeleteFontCacheFolderAfterRebuilds();
+
+    /// <summary>
+    /// Clears the font cache and makes every font of <paramref name="project"/> again (only clears when it is null).
+    /// Waits for font work already running. By then a newer call may have replaced this one, and it does nothing, or
+    /// another project may be open, and it only clears: opening the project again makes its missing fonts.
+    /// </summary>
+    Task<FontRemakeResult> RemakeAllFonts(GumProjectSave? project);
 
     /// <summary>
     /// Lets every font that failed be tried again, in font generation and on the canvas. Call it when what made one

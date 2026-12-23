@@ -112,7 +112,7 @@ public class HeadlessFontGenerationService : IHeadlessFontGenerationService
     /// Single-font on-demand creation is handled by the shared code in
     /// CustomSetPropertyOnRenderable.UpdateToFontValues via IFontManager.
     /// </summary>
-    public void GenerateMissingFontsForReferencingElements(GumProjectSave gumProject,
+    public async Task GenerateMissingFontsForReferencingElements(GumProjectSave gumProject,
         StateSave stateSave, string projectDirectory)
     {
         var container = stateSave.ParentContainer;
@@ -120,12 +120,12 @@ public class HeadlessFontGenerationService : IHeadlessFontGenerationService
         if (UsesSharedAtlas(gumProject))
         {
             // The shared atlas is built from the whole project's font set, never a part of it.
-            _ = GenerateMissingFontsFor(gumProject, gumProject.AllElements, projectDirectory, forceRecreate: false);
+            await GenerateMissingFontsFor(gumProject, gumProject.AllElements, projectDirectory, forceRecreate: false);
         }
         else if (container != null)
         {
             var references = ObjectFinder.Self.GetElementsReferencingRecursively(container);
-            _ = GenerateMissingFontsFor(gumProject, references, projectDirectory, forceRecreate: false);
+            await GenerateMissingFontsFor(gumProject, references, projectDirectory, forceRecreate: false);
         }
     }
 

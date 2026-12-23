@@ -29,6 +29,7 @@ using Gum.Reflection;
 using Gum.Plugins;
 using Gum.Diagnostics;
 using Gum.ProjectServices;
+using Gum.ProjectServices.FontGeneration;
 using WpfDataUi;
 using Gum.Plugins.InternalPlugins.StatePlugin;
 
@@ -61,6 +62,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
     private readonly TypeManager _typeManager;
     private readonly IPluginManager _pluginManager;
     private readonly IProjectState _projectState;
+    private readonly IOperatingSystemInfo _operatingSystem;
     private readonly ICompositeMemberRegistry _compositeMemberRegistry;
     private readonly INameVerifier _nameVerifier;
     private readonly IDeleteVariableService _deleteVariableService;
@@ -164,8 +166,10 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
         Lazy<IDesignTokenPicker> designTokenPicker,
         ICanvasValuePreviewService canvasValuePreviewService,
         ReferencedFileChoices referencedFileChoices,
-        IMessenger messenger)
+        IMessenger messenger,
+        IOperatingSystemInfo operatingSystem)
     {
+        _operatingSystem = operatingSystem;
         _canvasValuePreviewService = canvasValuePreviewService;
         _projectRestrictions = projectRestrictions;
         _designTokenPicker = designTokenPicker;
@@ -1663,9 +1667,13 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
         return current != _shaderParametersSignature;
     }
 
+    // The saved generator, or KernSmith where bmfont.exe cannot run.
+    private FontGeneratorType FontGeneratorThatRuns => FontGeneratorResolver.Resolve(
+        _projectState.GumProjectSave?.FontGenerator ?? FontGeneratorType.BmFont, _operatingSystem.IsWindows);
+
     private readonly TextDropshadowFontGeneratorWarningLogic _textDropshadowFontGeneratorWarningLogic = new();
 
-    private void AdjustDropshadowFontGeneratorWarning(List<MemberCategory> categories, ElementSave element, InstanceSave? instance)
+    internal void AdjustDropshadowFontGeneratorWarning(List<MemberCategory> categories, ElementSave element, InstanceSave? instance)
     {
         var dropshadowCategory = categories.FirstOrDefault(c => c.Name == "Dropshadow");
         if (dropshadowCategory == null)
@@ -1685,9 +1693,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
             ? _objectFinder.GetRootStandardElementSave(instance)
             : _objectFinder.GetRootStandardElementSave(element))?.Name;
 
-        var fontGenerator = _projectState.GumProjectSave?.FontGenerator ?? DataTypes.FontGeneratorType.BmFont;
-
-        var warning = _textDropshadowFontGeneratorWarningLogic.GetWarningIfApplicable(rootStandardTypeName, fontGenerator);
+        var warning = _textDropshadowFontGeneratorWarningLogic.GetWarningIfApplicable(rootStandardTypeName, FontGeneratorThatRuns);
         if (warning != null)
         {
             hasDropshadowMember.DetailText = warning;
@@ -1806,8 +1812,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
             SetFileChoices(fontMember, ReferencedFileChoices.AcceptingExtensions(FontFileFilter));
 
             // Warn if project uses bmfont.exe, which can't handle .ttf file fonts
-            var fontGenerator = _projectState.GumProjectSave?.FontGenerator ?? DataTypes.FontGeneratorType.BmFont;
-            if (fontGenerator == DataTypes.FontGeneratorType.BmFont)
+            if (FontGeneratorThatRuns == FontGeneratorType.BmFont)
             {
                 fontMember.DetailText = FontGeneratorWarningText.CannotGenerateFromFontFiles;
             }
@@ -1846,8 +1851,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
                 SetFileChoices(fontMember, ReferencedFileChoices.AcceptingExtensions(FontFileFilter));
 
                 // Warn if project uses bmfont.exe
-                var fontGenerator = _projectState.GumProjectSave?.FontGenerator ?? DataTypes.FontGeneratorType.BmFont;
-                if (fontGenerator == DataTypes.FontGeneratorType.BmFont)
+                if (FontGeneratorThatRuns == FontGeneratorType.BmFont)
                 {
                     fontMember.DetailText = FontGeneratorWarningText.CannotGenerateFromFontFiles;
                 }

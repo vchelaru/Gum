@@ -5,7 +5,7 @@
 `Has Dropshadow` draws a soft shadow behind a Text's letters. It is off by default. Checking it reveals the other properties in the **Dropshadow** category: `Dropshadow Offset X`, `Dropshadow Offset Y`, `Dropshadow Blur`, `Dropshadow Alpha`, `Dropshadow Red`, `Dropshadow Green`, and `Dropshadow Blue`.
 
 {% hint style="info" %}
-Text dropshadows require the project's font generator to be set to **KernSmith** (**Edit** > **Settings...** > **Fonts**). The BMFont generator cannot create shadows, and the tool shows a message under `Has Dropshadow` when it is selected.
+On Windows, Text dropshadows require the project's font generator to be set to **KernSmith** (**Edit** > **Settings...** > **Fonts**).
 {% endhint %}
 
 ## Properties

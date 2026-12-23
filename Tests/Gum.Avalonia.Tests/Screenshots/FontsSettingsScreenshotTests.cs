@@ -1,10 +1,12 @@
 using Avalonia.Controls;
 using Avalonia.Styling;
+using Gum.Avalonia.Dialogs;
 using Gum.Avalonia.Tests.EndToEnd;
 using Gum.Avalonia.Tests.Harness;
 using Gum.DataTypes;
 using Gum.Dialogs;
 using Gum.Plugins.FontsPlugin;
+using Gum.Services;
 using Gum.Services.Dialogs;
 using Gum.SettingsWindow;
 using Gum.ToolStates;
@@ -16,8 +18,7 @@ namespace Gum.Avalonia.Tests.Screenshots;
 /// <summary>
 /// The Project > Fonts page of the Settings window in the real window and theme, one contact sheet
 /// (zoom 9, 12, 16 and 24 on one PNG) per state and theme
-/// (<c>GUM_SCREENSHOT_DIR=&lt;folder&gt; dotnet test --filter FontsSettingsScreenshotTests</c>). Uses only API
-/// that main already has, so the same file renders the "before" side.
+/// (<c>GUM_SCREENSHOT_DIR=&lt;folder&gt; dotnet test --filter FontsSettingsScreenshotTests</c>).
 /// </summary>
 [Trait("Category", PrScreenshot.Category)]
 public class FontsSettingsScreenshotTests
@@ -64,6 +65,16 @@ public class FontsSettingsScreenshotTests
         Save(fonts, dark: true, $"settings-fonts-shared-atlas-{generator}");
     });
 
+    // #9549: off Windows the generator can be changed, and BMFont says what runs instead.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void BmFontOnMacOS(bool dark) => PrScreenshot.Run(() =>
+    {
+        FontsViewModel fonts = FontsViewModelFor(new GumProjectSave { FontGenerator = FontGeneratorType.BmFont });
+        Save(fonts, dark, $"settings-fonts-bmfont-macos-{(dark ? "dark" : "light")}", operatingSystem: FontsTabScenarioTests.MacOS);
+    });
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -83,7 +94,7 @@ public class FontsSettingsScreenshotTests
         return viewModel;
     }
 
-    private static void Save(FontsViewModel fonts, bool dark, string name, string search = "")
+    private static void Save(FontsViewModel fonts, bool dark, string name, string search = "", IOperatingSystemInfo? operatingSystem = null)
     {
         IServiceProvider services = TestAppBuilder.Services;
         SettingsPageRegistry registry = new SettingsPageRegistry();
@@ -97,7 +108,9 @@ public class FontsSettingsScreenshotTests
             services.GetRequiredService<ThemingDialogViewModel>(),
             services.GetRequiredService<PluginsDialogViewModel>());
 
-        using ScreenshotWindow window = PrScreenshot.ShowDialog(viewModel, dark ? ThemeVariant.Dark : ThemeVariant.Light);
+        using ScreenshotWindow window = new ScreenshotWindow(
+            new DialogWindow(viewModel, FontsTabScenarioTests.SettingsWindowOn(viewModel, operatingSystem ?? new OperatingSystemInfo())),
+            dark ? ThemeVariant.Dark : ThemeVariant.Light);
         viewModel.SelectPage(SettingsPageIds.Fonts);
         // Tall enough that the whole page shows at the largest zoom.
         window.Window.SizeToContent = SizeToContent.Manual;
