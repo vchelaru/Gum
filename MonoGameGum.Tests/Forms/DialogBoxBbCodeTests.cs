@@ -356,6 +356,175 @@ public class DialogBoxBbCodeTests : BaseTestClass
         string.Join(" ", pages.Select(p => p.Replace("\n", " ").Trim())).ShouldBe(text);
     }
 
+    // The box fits two lines, or ten when tall. A page takes the smaller of that and MaxNumberOfLines, and the lines past
+    // it go on the next pages.
+    [Theory]
+    [InlineData("a\nb\nc\nd\ne", 1, 42, new[] { "a", "b", "c", "d", "e" })]
+    [InlineData("a\nb\nc\nd\ne", 3, 42, new[] { "a\nb", "c\nd", "e" })]
+    [InlineData("a\nb\nc\nd\ne", 3, 210, new[] { "a\nb\nc", "d\ne" })]
+    [InlineData("a\nb\nc\nd\ne", 5, 210, new[] { "a\nb\nc\nd\ne" })]
+    [InlineData("a\n[Color=Red]b\nc\nd[/Color]\ne", 1, 42, new[] { "a", "b", "c", "d", "e" })]
+    [InlineData("a\n[Color=Red]b\nc\nd[/Color]\ne", 3, 42, new[] { "a\nb", "c\nd", "e" })]
+    [InlineData("a\n[Color=Red]b\nc\nd[/Color]\ne", 3, 210, new[] { "a\nb\nc", "d\ne" })]
+    // Two double-height lines are taller than two plain ones, and the tall box has room for them.
+    [InlineData("[FontScale=2]a\nb\nc[/FontScale]\nd\ne", 2, 210, new[] { "a\nb", "c\nd", "e" })]
+    [InlineData("[FontScale=2]a\nb\nc[/FontScale]\nd\ne", 3, 42, new[] { "a", "b", "c", "d\ne" })]
+    public void Show_TextWithMaxNumberOfLines_PutsTheLinesPastItOnTheNextPages(
+        string markup, int maxNumberOfLines, float boxHeight, string[] expectedPages)
+    {
+        var (dialogBox, visual) = Create(paginating: true);
+        dialogBox.LettersPerSecond = 0;
+        visual.TextInstance.Height = boxHeight;
+        visual.TextInstance.MaxNumberOfLines = maxNumberOfLines;
+
+        dialogBox.Show(markup);
+
+        ShowEveryPage(dialogBox, visual).ShouldBe(expectedPages);
+        visual.TextInstance.MaxNumberOfLines.ShouldBe(maxNumberOfLines);
+    }
+
+    // MaxNumberOfLines pages the text even when the height does not limit it.
+    [Theory]
+    [InlineData("a\nb\nc", DimensionUnitType.Absolute, TextOverflowVerticalMode.SpillOver)]
+    [InlineData("a\nb\nc", DimensionUnitType.RelativeToChildren, TextOverflowVerticalMode.TruncateLine)]
+    [InlineData("[FontScale=2]a\nb\nc[/FontScale]", DimensionUnitType.Absolute, TextOverflowVerticalMode.SpillOver)]
+    [InlineData("[FontScale=2]a\nb\nc[/FontScale]", DimensionUnitType.RelativeToChildren, TextOverflowVerticalMode.TruncateLine)]
+    public void Show_TextWithMaxNumberOfLinesAndNoHeightLimit_PagesByLineCount(
+        string markup, DimensionUnitType heightUnits, TextOverflowVerticalMode overflowMode)
+    {
+        var (dialogBox, visual) = Create(paginating: true);
+        dialogBox.LettersPerSecond = 0;
+        visual.TextInstance.HeightUnits = heightUnits;
+        visual.TextInstance.Height = 0;
+        visual.TextInstance.TextOverflowVerticalMode = overflowMode;
+        visual.TextInstance.MaxNumberOfLines = 2;
+
+        dialogBox.Show(markup);
+
+        ShowEveryPage(dialogBox, visual).ShouldBe(new[] { "a\nb", "c" });
+    }
+
+    // Height relative to children is the shown page's height, not the whole message's.
+    [Theory]
+    [InlineData("a\nb\nc\nd", 1, 1)]
+    [InlineData("[FontScale=2]a\nb\nc\nd[/FontScale]", 1, 1)]
+    [InlineData("a\nb\nc\nd", 3, 1)]
+    public void Show_TextWithMaxNumberOfLinesAndRelativeHeight_IsAsTallAsThePage(
+        string markup, int maxNumberOfLines, int secondPageLines)
+    {
+        var (dialogBox, visual) = Create(paginating: true);
+        dialogBox.LettersPerSecond = 0;
+        visual.TextInstance.HeightUnits = DimensionUnitType.RelativeToChildren;
+        visual.TextInstance.Height = 0;
+        visual.TextInstance.MaxNumberOfLines = maxNumberOfLines;
+
+        dialogBox.Show(markup);
+
+        visual.TextInstance.GetAbsoluteHeight().ShouldBe(visual.Core.GetDrawnLineTop(maxNumberOfLines), 1f);
+        visual.CallClick();
+        visual.TextInstance.GetAbsoluteHeight().ShouldBe(visual.Core.GetDrawnLineTop(secondPageLines), 1f);
+    }
+
+    [Theory]
+    [InlineData("a\n\nb", 1)]
+    [InlineData("a\n \nb", 1)]
+    [InlineData("a\n[Color=Red]\nb[/Color]", 1)]
+    [InlineData("a\nb\n\n\nc", 2)]
+    public void Show_BlankPageWithRelativeHeight_IsOneLineHigh(string markup, int maxNumberOfLines)
+    {
+        var (dialogBox, visual) = Create(paginating: true);
+        dialogBox.LettersPerSecond = 0;
+        visual.TextInstance.HeightUnits = DimensionUnitType.RelativeToChildren;
+        visual.TextInstance.Height = 0;
+        visual.TextInstance.MaxNumberOfLines = maxNumberOfLines;
+        dialogBox.Show(markup);
+        float lineHeight = visual.Core.GetDrawnLineTop(1);
+
+        visual.CallClick();
+
+        string.Concat(visual.Core.WrappedText).Trim().ShouldBe(string.Empty);
+        visual.TextInstance.GetAbsoluteHeight().ShouldBe(lineHeight, 1f);
+        visual.CallClick();
+        string.Concat(visual.Core.WrappedText).Trim().ShouldBe(markup.Contains('c') ? "c" : "b");
+        dialogBox.PagesRemaining.ShouldBe(0);
+    }
+
+    [Fact]
+    public void Show_WhenASizeChangedHandlerThrows_KeepsMaxNumberOfLinesAndOverflowMode()
+    {
+        var (dialogBox, visual) = Create(paginating: true);
+        dialogBox.LettersPerSecond = 0;
+        visual.HeightUnits = DimensionUnitType.RelativeToChildren;
+        visual.Height = 0;
+        visual.TextInstance.HeightUnits = DimensionUnitType.RelativeToChildren;
+        visual.TextInstance.Height = 0;
+        visual.TextInstance.MaxNumberOfLines = 2;
+        ContainerRuntime parent = new() { HeightUnits = DimensionUnitType.RelativeToChildren, Height = 0 };
+        parent.AddChild(visual);
+        bool hasThrown = false;
+        parent.SizeChanged += (_, _) =>
+        {
+            if (!hasThrown)
+            {
+                hasThrown = true;
+                throw new System.InvalidOperationException("from the game");
+            }
+        };
+
+        Should.Throw<System.InvalidOperationException>(() => dialogBox.Show("a\nb\nc\nd"));
+
+        visual.TextInstance.MaxNumberOfLines.ShouldBe(2);
+        visual.TextInstance.TextOverflowVerticalMode.ShouldBe(TextOverflowVerticalMode.TruncateLine);
+    }
+
+    [Fact]
+    public void Show_TextWithMaxNumberOfLinesZero_StaysOnOnePage()
+    {
+        var (dialogBox, visual) = Create(paginating: true);
+        dialogBox.LettersPerSecond = 0;
+        visual.TextInstance.MaxNumberOfLines = 0;
+
+        dialogBox.Show("a\nb\nc\nd\ne");
+
+        dialogBox.PagesRemaining.ShouldBe(0);
+    }
+
+    [Fact]
+    public void Show_SizeTagsWithSpillOverAndNoMaxNumberOfLines_StaysOnOnePage()
+    {
+        var (dialogBox, visual) = Create(paginating: true);
+        dialogBox.LettersPerSecond = 0;
+        visual.TextInstance.TextOverflowVerticalMode = TextOverflowVerticalMode.SpillOver;
+
+        dialogBox.Show("[FontScale=2]a\nb\nc[/FontScale]");
+
+        ShowEveryPage(dialogBox, visual).ShouldBe(new[] { "a\nb\nc" });
+    }
+
+    [Theory]
+    [InlineData("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen")]
+    [InlineData("one two [Color=Red]three four five six seven eight nine ten eleven[/Color] twelve thirteen fourteen fifteen sixteen")]
+    [InlineData("one two [FontScale=2]three four five six seven eight[/FontScale] nine ten eleven twelve thirteen fourteen fifteen sixteen")]
+    public void Show_WrappedTextWithMaxNumberOfLines_DrawsEveryWordOnceAndAgainForTheNextText(string markup)
+    {
+        var (dialogBox, visual) = Create(paginating: true);
+        dialogBox.LettersPerSecond = 0;
+        visual.TextInstance.Height = 210;
+        visual.TextInstance.MaxNumberOfLines = 1;
+
+        dialogBox.Show(markup);
+        List<string> longPages = ShowEveryPage(dialogBox, visual);
+        dialogBox.Show("short");
+        List<string> shortPages = ShowEveryPage(dialogBox, visual);
+        dialogBox.Show(markup);
+        List<string> longPagesAgain = ShowEveryPage(dialogBox, visual);
+
+        Normalize(string.Join(" ", longPages)).ShouldBe(Strip(markup));
+        longPages.ShouldAllBe(page => !page.Contains('\n'));
+        shortPages.ShouldBe(new[] { "short" });
+        longPagesAgain.ShouldBe(longPages);
+    }
+
     private static List<string> ShowEveryPageText(DialogBox dialogBox, TaggedDialogBoxVisual visual)
     {
         List<string> pages = new();
