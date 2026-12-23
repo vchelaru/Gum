@@ -498,6 +498,7 @@ internal sealed class VariableGridHarness : IDisposable
     {
         try
         {
+            Dialogs.CancelEverythingFromHere();
             ViewModel.VariableFilterText = string.Empty;
             _driver.Dispose();
         }

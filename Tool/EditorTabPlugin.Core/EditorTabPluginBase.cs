@@ -1496,22 +1496,56 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
 
         if (baseType == "Text")
         {
-            var variableName = instance.Name + ".Font";
-            var oldValue = defaultState.GetValueOrDefault<string>(variableName);
-            defaultState.SetValue(variableName, fileName, instance);
-            _setVariableLogic.ReactToPropertyValueChanged("Font", oldValue, element, instance, defaultState, refresh: false);
+            SetDroppedFile("Font", fileName, instance, defaultState, Notify);
         }
         else
         {
-            var variableName = instance.Name + ".SourceFile";
-            var oldValue = defaultState.GetValueOrDefault<string>(variableName);
-            defaultState.SetValue(variableName, fileName, instance);
-            _setVariableLogic.ReactToPropertyValueChanged("SourceFile", oldValue, element, instance, defaultState, refresh: false);
-
-            ApplyAnimateDefaultsIfAnimationChainFile(instance, fileName, defaultState,
-                (memberName, memberOldValue) => _setVariableLogic.ReactToPropertyValueChanged(
-                    memberName, memberOldValue, element, instance, defaultState, refresh: false));
+            SetDroppedFile("SourceFile", fileName, instance, defaultState, Notify);
         }
+
+        GeneralResponse Notify(string memberName, object? oldValue) => _setVariableLogic.ReactToPropertyValueChanged(
+            memberName, oldValue, element, instance, defaultState, refresh: false);
+    }
+
+    /// <summary>
+    /// Stores a dropped file in the element's or instance's Font or SourceFile, and with an animation chain also what
+    /// plays it. A canceled or rejected file leaves <paramref name="state"/> as it was.
+    /// </summary>
+    private void SetDroppedFile(string rootName, string fileName, InstanceSave? instance, StateSave state,
+        Func<string, object?, GeneralResponse> notifyPropertyChanged)
+    {
+        string variableName = instance != null ? instance.Name + "." + rootName : rootName;
+        string? oldValue = state.GetValueOrDefault<string>(variableName);
+        StateBeforeEdit beforeEdit = new StateBeforeEdit(state, variableName);
+        if (instance != null)
+        {
+            state.SetValue(variableName, fileName, instance);
+        }
+        else
+        {
+            state.SetValue(variableName, fileName, "string");
+        }
+        if (!notifyPropertyChanged(rootName, oldValue).Succeeded)
+        {
+            beforeEdit.Restore();
+            return;
+        }
+
+        if (rootName == "SourceFile")
+        {
+            ApplyAnimateDefaultsIfAnimationChainFile(instance, fileName, state, notifyPropertyChanged);
+        }
+    }
+
+    /// <summary>Stores a file dropped on the selected element, or on one of its instances, in the state that is selected.</summary>
+    private void SetFileDroppedOn(InstanceSave? instance, string rootName, string fileName)
+    {
+        // Selected first: selecting takes the undo baseline, which must not hold the dropped file yet.
+        _selectedState.SelectedInstance = instance;
+        // CanDrop has already rejected a drop with no selected state.
+        StateSave state = _selectedState.SelectedStateSave!;
+        SetDroppedFile(rootName, fileName, instance, state,
+            (memberName, oldValue) => _setVariableLogic.PropertyValueChanged(memberName, oldValue, instance, state));
     }
 
     private void TryHandleFileDropOnComponent(float worldX, float worldY, string[] files, ref bool handled, ref bool shouldUpdate)
@@ -1556,16 +1590,7 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
 
                     if (result == "set-font")
                     {
-                        var oldValue = _selectedState.SelectedStateSave
-                            .GetValueOrDefault<string>("Font");
-
-                        _selectedState.SelectedStateSave.SetValue("Font", fileName, "string");
-                        _selectedState.SelectedInstance = null;
-                        _setVariableLogic.PropertyValueChanged(
-                            "Font",
-                            oldValue,
-                            _selectedState.SelectedInstance,
-                            _selectedState.SelectedStateSave);
+                        SetFileDroppedOn(null, "Font", fileName);
 
                         shouldUpdate = true;
                         handled = true;
@@ -1587,20 +1612,7 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
 
                     if (result == "set-source")
                     {
-                        var oldValue = _selectedState.SelectedStateSave
-                            .GetValueOrDefault<string>("SourceFile");
-
-                        _selectedState.SelectedStateSave.SetValue("SourceFile", fileName, "string");
-                        _selectedState.SelectedInstance = null;
-                        _setVariableLogic.PropertyValueChanged(
-                            "SourceFile",
-                            oldValue,
-                            _selectedState.SelectedInstance,
-                            _selectedState.SelectedStateSave);
-
-                        ApplyAnimateDefaultsIfAnimationChainFile(null, fileName, _selectedState.SelectedStateSave,
-                            (memberName, memberOldValue) => _setVariableLogic.PropertyValueChanged(
-                                memberName, memberOldValue, _selectedState.SelectedInstance, _selectedState.SelectedStateSave));
+                        SetFileDroppedOn(null, "SourceFile", fileName);
 
                         shouldUpdate = true;
                         handled = true;
@@ -1660,16 +1672,7 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
 
                 if (result == "set-font")
                 {
-                    var oldValue = _selectedState.SelectedStateSave
-                        .GetValueOrDefault<string>(instance.Name + ".Font");
-
-                    _selectedState.SelectedStateSave.SetValue(instance.Name + ".Font", fileName, instance);
-                    _selectedState.SelectedInstance = instance;
-
-                    _setVariableLogic.PropertyValueChanged(
-                        "Font",
-                        oldValue, instance,
-                        _selectedState.SelectedStateSave);
+                    SetFileDroppedOn(instance, "Font", fileName);
 
                     shouldUpdate = true;
                     handled = true;
@@ -1691,20 +1694,7 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
 
                 if (result == "set-source")
                 {
-                    var oldValue = _selectedState.SelectedStateSave
-                        .GetValueOrDefault<string>(instance.Name + ".SourceFile");
-
-                    _selectedState.SelectedStateSave.SetValue(instance.Name + ".SourceFile", fileName, instance);
-                    _selectedState.SelectedInstance = instance;
-
-                    _setVariableLogic.PropertyValueChanged(
-                        "SourceFile",
-                        oldValue, instance,
-                        _selectedState.SelectedStateSave);
-
-                    ApplyAnimateDefaultsIfAnimationChainFile(instance, fileName, _selectedState.SelectedStateSave,
-                        (memberName, memberOldValue) => _setVariableLogic.PropertyValueChanged(
-                            memberName, memberOldValue, instance, _selectedState.SelectedStateSave));
+                    SetFileDroppedOn(instance, "SourceFile", fileName);
 
                     shouldUpdate = true;
                     handled = true;
@@ -1724,7 +1714,7 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
     /// frame until the user manually sets both (issue #4824).
     /// </summary>
     private void ApplyAnimateDefaultsIfAnimationChainFile(InstanceSave? instance, string fileName, StateSave? stateSave,
-        Action<string, object?> notifyPropertyChanged)
+        Func<string, object?, GeneralResponse> notifyPropertyChanged)
     {
         string absoluteFilePath = _fileLocations.ProjectFolder + fileName;
         string? chainName = AnimationChainDropDefaults.GetFirstChainNameOrNull(absoluteFilePath);

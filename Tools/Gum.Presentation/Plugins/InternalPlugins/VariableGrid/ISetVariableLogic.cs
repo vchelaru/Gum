@@ -14,6 +14,12 @@ public interface ISetVariableLogic
 {
     bool AttemptToPersistPositionsOnUnitChanges { get; set; }
 
+    /// <summary>
+    /// True while the change to react to is a Make Default. A Texture Address that becomes Custom then stores no
+    /// coordinates, so the inherited crop shows.
+    /// </summary>
+    bool IsMakingDefault { get; set; }
+
     GeneralResponse PropertyValueChanged(string unqualifiedMemberName, object? oldValue,
         InstanceSave? instance, StateSave? stateContainingVariable, bool refresh = true, bool recordUndo = true,
         bool trySave = true, bool isFullCommit = true);
@@ -34,6 +40,12 @@ public interface ISetVariableLogic
     /// Pass null to clear the batch decision and restore per-file dialog prompts.
     /// </summary>
     void SetBatchFileCopyDecision(bool? shouldCopy);
+
+    /// <summary>
+    /// Opens the edit of several instances: until it is disposed, the user is asked what to do with a file outside
+    /// the project once, and the answer holds for every instance given that file.
+    /// </summary>
+    IDisposable BeginFileCopyBatch();
 
     /// <summary>
     /// Why <paramref name="value"/> cannot be a SourceFile for <paramref name="instance"/> (or the

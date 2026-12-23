@@ -32,7 +32,7 @@ public class MultiInstanceEditScenarioTests
         tree.Grid.TypeAndEnter("SourceFile", "bad.xyz");
 
         tree.Dialogs.Messages.Count(message => message.Contains("xyz")).ShouldBe(2);
-        Values(pair, "SourceFile").ShouldBe(new object?[] { "", "" });
+        Values(pair, "SourceFile").ShouldBe(new object?[] { null, null });
     }
 
     [AvaloniaTheory]
@@ -52,8 +52,6 @@ public class MultiInstanceEditScenarioTests
             File.Copy(ExampleImage, file);
             InstanceSave[] pair = SelectPair(tree, type, twoElements);
             Choose(tree, "copy-relative");
-            Choose(tree, "copy-relative");
-            Choose(tree, "yes");
 
             tree.Grid.Member(variable).Value = file;
             tree.Grid.Settle();
@@ -65,6 +63,86 @@ public class MultiInstanceEditScenarioTests
         {
             Directory.Delete(outside, recursive: true);
         }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Make Default on a value", false)]
+    [InlineData("Make Default on a value", true)]
+    [InlineData("Make Default on a list", false)]
+    [InlineData("Make Default on a file", false)]
+    [InlineData("reference lines", false)]
+    [InlineData("reference lines", true)]
+    [InlineData("paste a category", false)]
+    [InlineData("color swatch", false)]
+    public void ARowActionOnSeveralInstances_IsOneUndoStep(string action, bool twoElements)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        InstanceSave[] pair = SelectPair(tree, "Text", twoElements, (state, name) =>
+        {
+            state.SetValue(name + ".X", 42f, "float");
+            state.SetValue("Width", 42f, "float");
+            state.SetValue(name + ".Font", "Inside.ttf", "string");
+            state.VariableLists.Add(new VariableListSave<string>
+            {
+                Name = name + ".VariableReferences",
+                Type = "string",
+                Value = new List<string> { "// a note" },
+            });
+        });
+        string changed = action switch
+        {
+            "Make Default on a file" => "Font",
+            "color swatch" => "Red",
+            "reference lines" => "Y",
+            _ => "X",
+        };
+        if (action == "paste a category")
+        {
+            tree.Grid.PickCategoryMenuItem("Position", "Copy Values");
+            tree.Grid.TypeAndEnter("X", "7");
+        }
+        ProjectFileSnapshot filesBefore = tree.SnapshotFiles();
+        object?[] valuesBefore = Values(pair, changed);
+        int stepsBefore = tree.UndoManager.History.Actions.Count;
+
+        switch (action)
+        {
+            case "Make Default on a value":
+                // The only entry a row of several instances has.
+                tree.Grid.RowMenu("X").ShouldHaveSingleItem().ShouldStartWith("Make Default");
+                tree.Grid.PickRowMenuItem("X", tree.Grid.RowMenu("X").Single());
+                Values(pair, "X").ShouldBe(new object?[] { null, null });
+                break;
+            case "Make Default on a list":
+                tree.Grid.PickRowMenuItem("VariableReferences", tree.Grid.RowMenu("VariableReferences").Single());
+                pair.ShouldAllBe(instance => instance.ParentContainer!.GetDefaultStateOrThrow().GetVariableListSave(instance.Name + ".VariableReferences") == null);
+                break;
+            case "Make Default on a file":
+                tree.Grid.PickRowMenuItem("Font", tree.Grid.RowMenu("Font").Single());
+                Values(pair, "Font").ShouldBe(new object?[] { null, null });
+                break;
+            case "reference lines":
+                tree.Grid.TypeLinesAndApply("VariableReferences", "Y = Width");
+                Values(pair, "Y").ShouldBe(new object?[] { 42f, 42f });
+                break;
+            case "paste a category":
+                tree.Grid.PickCategoryMenuItem("Position", "Paste Values");
+                Values(pair, "X").ShouldBe(new object?[] { 42f, 42f });
+                break;
+            case "color swatch":
+                tree.Grid.Member("Color").Value = System.Drawing.Color.FromArgb(10, 20, 30);
+                Values(pair, "Red").ShouldBe(new object?[] { 10, 10 });
+                break;
+        }
+
+        tree.UndoManager.History.Actions.Count.ShouldBe(stepsBefore + 1);
+        ProjectFileSnapshot filesAfter = tree.SnapshotFiles();
+        tree.Undo();
+        Values(pair, changed).ShouldBe(valuesBefore);
+        tree.SnapshotFiles().ShouldMatch(filesBefore, "one undo restores every instance");
+        tree.Redo();
+        tree.SnapshotFiles().ShouldMatch(filesAfter, "one redo writes what the action wrote");
+        tree.AssertOracles();
     }
 
     // The canvas tabs sit out here, so the parent is the 800-wide default canvas.

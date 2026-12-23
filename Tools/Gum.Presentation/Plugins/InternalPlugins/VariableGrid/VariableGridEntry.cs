@@ -723,6 +723,7 @@ public class VariableGridEntry
 
         if (_isVariable)
         {
+            StateBeforeEdit? beforeEdit = null;
             StoreLastOldValue(gumElementOrInstanceSaveAsObject, commitType, instanceSave, elementSave);
 
             // <None> is a reserved value for when we want to allow the user to reset a value through a
@@ -768,6 +769,10 @@ public class VariableGridEntry
             }
             else if (stateSave != null && elementSave != null)
             {
+                if (commitType == VariablePropertyCommitType.Full)
+                {
+                    beforeEdit = new StateBeforeEdit(stateSave, Name);
+                }
                 _stateVariableWriter.SetVariable(elementSave, stateSave, Name, newValue, instanceSave, ShaderBinding?.VariableType);
                 if (ShaderBinding != null)
                 {
@@ -783,7 +788,13 @@ public class VariableGridEntry
                 }
             }
 
-            return NotifyVariableLogic(gumElementOrInstanceSaveAsObject, commitType, trySave: commitType == VariablePropertyCommitType.Full);
+            GeneralResponse response = NotifyVariableLogic(gumElementOrInstanceSaveAsObject, commitType, trySave: commitType == VariablePropertyCommitType.Full);
+            if (beforeEdit != null && !response.Succeeded)
+            {
+                beforeEdit.Restore();
+                _guiCommands.RefreshVariableValues();
+            }
+            return response;
         }
         else
         {
@@ -894,6 +905,9 @@ public class VariableGridEntry
             return;
         }
 
+        // What follows from the reset (a converted position) belongs to its undo step.
+        using UndoLock undoLock = _undoManager.RequestLock();
+
         string variableName = Name;
 
         bool shouldReset = false;
@@ -973,7 +987,6 @@ public class VariableGridEntry
 
         if (wasChangeMade)
         {
-            _undoManager.RecordUndo();
             _guiCommands.RefreshVariables(force: true);
             _wireframeObjectManager.RefreshAll(true);
 
@@ -988,7 +1001,15 @@ public class VariableGridEntry
             _fileCommands.TryAutoSaveElement(selectedElement);
         }
 
-        NotifyVariableLogic(Instance, VariablePropertyCommitType.Full, trySave: true);
+        _setVariableLogic.IsMakingDefault = true;
+        try
+        {
+            NotifyVariableLogic(Instance, VariablePropertyCommitType.Full, trySave: true);
+        }
+        finally
+        {
+            _setVariableLogic.IsMakingDefault = false;
+        }
     }
 
     #endregion
