@@ -1261,10 +1261,14 @@ public class ElementSaveDisplayer
                 // The selection can hold instances of several elements, so the row names its own instance and state.
                 animationNamesConverter.InstanceSave = instanceSave;
                 animationNamesConverter.StateSave = currentState;
+                string prefix = instanceSave != null || string.IsNullOrEmpty(defaultVariable.SourceObject) ? "" : defaultVariable.SourceObject + ".";
+                animationNamesConverter.SourceFileName =
+                    prefix + VariableBehindName.ForRow(defaultVariable, instanceSave, elementSave).GetReadableName("SourceFile");
             }
             else if (typeConverter is IPerRowTypeConverter perRowConverter)
             {
-                typeConverter = perRowConverter.ForRow(instanceSave?.ParentContainer ?? elementSave, instanceSave);
+                VariableBehindName behind = VariableBehindName.ForRow(defaultVariable, instanceSave, elementSave);
+                typeConverter = perRowConverter.ForRow(behind.Owner ?? instanceSave?.ParentContainer ?? elementSave, behind.Instance);
             }
 
             Attribute[] customAttributes = GetAttributesForVariable(defaultVariable);

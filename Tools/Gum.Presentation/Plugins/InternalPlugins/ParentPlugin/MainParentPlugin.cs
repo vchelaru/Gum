@@ -12,12 +12,14 @@ namespace Gum.Plugins.ParentPlugin
     {
         private readonly ISelectedState _selectedState;
         private readonly ContainedTypeRule _containedTypeRule;
+        private readonly ExposedParentRule _exposedParentRule;
 
         [ImportingConstructor]
         public MainParentPlugin(ISelectedState selectedState)
         {
             _selectedState = selectedState;
             _containedTypeRule = new ContainedTypeRule();
+            _exposedParentRule = new ExposedParentRule();
         }
         
         public override void StartUp()
@@ -29,7 +31,12 @@ namespace Gum.Plugins.ParentPlugin
             bool isFullCommit)
         {
             ///////////////////////Early Out//////////////////
-            if (variableName != "Parent" || instance == null || container == null)
+            if (instance == null || container == null)
+            {
+                return;
+            }
+            VariableBehindName? exposed = _exposedParentRule.Find(variableName, instance);
+            if (variableName != "Parent" && exposed == null)
             {
                 return;
             }
@@ -38,10 +45,13 @@ namespace Gum.Plugins.ParentPlugin
             var currentState = _selectedState.GetStateFor(container) ??
                 // Only a category is selected, so no state is:
                 container.GetDefaultStateOrThrow();
-            string parentVariable = $"{instance.Name}.Parent";
+            string parentVariable = $"{instance.Name}.{variableName}";
             string? newParentName = currentState.GetValueRecursive(parentVariable) as string;
 
-            if (_containedTypeRule.GetWhyCannotContain(container, currentState, newParentName, instance.Name, instance.BaseType) is { } whyNot)
+            string? whyNot = exposed != null
+                ? _exposedParentRule.GetWhyCannotContain(exposed, newParentName)
+                : _containedTypeRule.GetWhyCannotContain(container, currentState, newParentName, instance.Name, instance.BaseType);
+            if (whyNot != null)
             {
                 // Parent is often written in the default state while another state is selected.
                 StateSave stateWithParent = currentState.GetVariableSave(parentVariable) != null

@@ -1,4 +1,5 @@
 ﻿using Gum.DataTypes;
+using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.Services;
 using Gum.ToolStates;
@@ -8,16 +9,30 @@ using System.ComponentModel;
 
 namespace Gum.PropertyGridHelpers.Converters
 {
-    public class AvailableContainedTypeConverter : TypeConverter
+    public class AvailableContainedTypeConverter : TypeConverter, IPerRowTypeConverter
     {
         private readonly ISelectedState _selectedState;
         private readonly IProjectManager _projectManager;
+        private readonly ElementSave? _rowElement;
+        private readonly InstanceSave? _rowInstance;
 
         public AvailableContainedTypeConverter()
         {
             _selectedState = Locator.GetRequiredService<ISelectedState>();
             _projectManager = Locator.GetRequiredService<IProjectManager>();
         }
+
+        private AvailableContainedTypeConverter(AvailableContainedTypeConverter shared, ElementSave rowElement, InstanceSave? rowInstance)
+        {
+            _selectedState = shared._selectedState;
+            _projectManager = shared._projectManager;
+            _rowElement = rowElement;
+            _rowInstance = rowInstance;
+        }
+
+        /// <inheritdoc/>
+        public TypeConverter ForRow(ElementSave element, InstanceSave? instance) =>
+            new AvailableContainedTypeConverter(this, element, instance);
         
         public override bool GetStandardValuesSupported(ITypeDescriptorContext? context)
         {
@@ -46,8 +61,8 @@ namespace Gum.PropertyGridHelpers.Converters
                 }
             }
 
-            var instance = _selectedState.SelectedInstance;
-            var currentElement = _selectedState.SelectedElement;
+            var instance = _rowElement == null ? _selectedState.SelectedInstance : _rowInstance;
+            var currentElement = _rowElement ?? _selectedState.SelectedElement;
             // During a project load/refresh the grid can rebuild while selection is transiently
             // inconsistent: SelectedInstance non-null while SelectedElement is null (the element
             // was cleared but a stale instance reference remains). Guard both (see issue #3196).
@@ -59,9 +74,7 @@ namespace Gum.PropertyGridHelpers.Converters
                 {
                     var parentVariableName = $"{otherInstance.Name}.Parent";
 
-                    var variable = currentElement.GetDefaultStateOrThrow().Variables.Find(item => item.Name == parentVariableName);
-
-                    if(variable != null && variable.Value is string asString && asString == instanceName)
+                    if (currentElement.GetDefaultStateOrThrow().GetValueRecursive(parentVariableName) as string == instanceName)
                     {
                         // this instance is a child of the current instance, so let's get that type:
                         var otherInstanceElement = ObjectFinder.Self.GetElementSave(otherInstance);

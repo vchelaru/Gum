@@ -81,6 +81,7 @@ public class SetVariableLogic : ISetVariableLogic
 
 
     private readonly IVariableReferenceLogic _variableReferenceLogic;
+    private readonly ExposedParentRule _exposedParentRule;
     private readonly IProjectRestrictions _projectRestrictions;
     private readonly IBaseTypeChangeLogic _baseTypeChange;
     private readonly IFontManager _fontManager;
@@ -132,6 +133,7 @@ public class SetVariableLogic : ISetVariableLogic
         _undoManager = undoManager;
         _wireframeCommands = wireframeCommands;
         _variableReferenceLogic = variableReferenceLogic;
+        _exposedParentRule = new ExposedParentRule();
         _guiCommands = guiCommands;
         _fontManager = fontManager;
         _fileCommands = fileCommands;
@@ -464,7 +466,7 @@ public class SetVariableLogic : ISetVariableLogic
 
             ReactIfNoneWasPicked(changedVariable, underlyingName);
 
-            ReactIfChangedMemberIsParent(parentElement, instance, changedVariable, rootVariableName, oldValue, response);
+            ReactIfChangedMemberIsParent(parentElement, instance, stateSave, changedVariable, rootVariableName, behind, oldValue, response);
 
             if (stateSave != null)
             {
@@ -1150,16 +1152,17 @@ public class SetVariableLogic : ISetVariableLogic
         }
     }
 
-    private void ReactIfChangedMemberIsParent(ElementSave parentElement, InstanceSave? instance, VariableSave? variable, string changedMember, object? oldValue, GeneralResponse response)
+    private void ReactIfChangedMemberIsParent(ElementSave parentElement, InstanceSave? instance, StateSave? stateSave, VariableSave? variable, string changedMember,
+        VariableBehindName behind, object? oldValue, GeneralResponse response)
     {
-        // Eventually need to handle tunneled variables
-        if (variable != null && changedMember == "Parent" && response.Succeeded)
+        VariableBehindName? exposed = _exposedParentRule.Find(changedMember, instance);
+        if (variable != null && behind.RootName == "Parent" && response.Succeeded)
         {
             if (variable.Value != null)
             {
                 var newName = (string)variable.Value;
                 // The Parent row also shows on the element itself, where there is no instance to check.
-                if(instance != null && newName == instance.Name)
+                if(behind.Instance != null && newName == behind.Instance.Name)
                 {
                     response.Succeeded = false;
                     response.Message = $"The instance \"{newName}\" cannot set itself as its parent";
@@ -1167,26 +1170,30 @@ public class SetVariableLogic : ISetVariableLogic
 
                 if(response.Succeeded && instance != null)
                 {
-                    // A slot path ("Tabs.ContentPanelInstance") is inside the instance it starts with.
-                    string newParentName = newName.Split('.')[0];
-                    var newParent = parentElement.Instances.FirstOrDefault(item => item.Name == newParentName);
-                    var newValue = variable.Value;
-                    // unset it before finding recursive children, in case there is a circular reference:
-                    variable.Value = null;
-                    var childrenInstances = parentElement.GetInstancesAndChildrenOf(new[] { instance });
+                    bool closesLoop;
+                    if (exposed != null && stateSave != null)
+                    {
+                        closesLoop = _exposedParentRule.GetLoop(exposed, instance, stateSave, newName) != null;
+                    }
+                    else
+                    {
+                        // A slot path ("Tabs.ContentPanelInstance") is inside the instance it starts with.
+                        string newParentName = newName.Split('.')[0];
+                        var newParent = parentElement.Instances.FirstOrDefault(item => item.Name == newParentName);
+                        // unset it before finding recursive children, in case there is a circular reference:
+                        variable.Value = null;
+                        var childrenInstances = parentElement.GetInstancesAndChildrenOf(new[] { instance });
+                        closesLoop = newParent != null && childrenInstances.Contains(newParent);
+                        variable.Value = newName;
+                    }
 
-                    if (newParent != null && childrenInstances.Contains(newParent))
+                    if (closesLoop)
                     {
                         // uh oh, circular referenced detected, don't allow it!
                         response.Succeeded = false;
                         string message = "This parent assignment would produce a circular reference, which is not allowed.";
                         response.Message = message;
                         _dialogService.ShowMessage(message);
-                    }
-                    else
-                    {
-                        // set it back:
-                        variable.Value = newValue;
                     }
                 }
 

@@ -115,6 +115,38 @@ public class EditParentTests : BaseTestClass, IClassFixture<PreparedProjectFixtu
         GetPageValue(projectPath, child + ".Parent").ShouldBeNull();
     }
 
+    // Label's Parent, exposed by Page and again by Book, is looked up in Page. Plain is inside Label.
+    [Theory]
+    [InlineData("Page", "LabelParent", "Sprites", "The instance \"Sprites\" has a type restriction of Sprite so \"Label\" cannot be added as a child.")]
+    [InlineData("Book", "DeepParent", "Sprites", "The instance \"Sprites\" has a type restriction of Sprite so \"Label\" cannot be added as a child.")]
+    [InlineData("Page", "LabelParent", "Neighbor", "\"Page\" has no instance \"Neighbor\"")]
+    [InlineData("Book", "DeepParent", "PanelHost.Nope", "has no instance \"Nope\"")]
+    [InlineData("Page", "LabelParent", "Label", "Label -> Label")]
+    [InlineData("Book", "DeepParent", "Plain", "Label -> Plain -> Label")]
+    [InlineData("Page", "LabelParent", "PanelHost.Extra", null)]
+    [InlineData("Book", "DeepParent", "PanelHost.Extra", null)]
+    public void Edit_ExposedParentOnAnInstance_IsCheckedInsideTheComponent(string type, string exposedName, string parent, string? error)
+    {
+        string projectPath = CreateProject();
+        EditSucceeds(projectPath, """
+            { "op": "setVariable", "element": "Page", "name": "Plain.Parent", "value": "Label" },
+            { "op": "exposeVariable", "element": "Page", "instance": "Label", "variable": "Parent", "name": "LabelParent" },
+            { "op": "addComponent", "name": "Book" },
+            { "op": "addInstance", "element": "Book", "name": "First", "type": "Page" },
+            { "op": "exposeVariable", "element": "Book", "instance": "First", "variable": "LabelParent", "name": "DeepParent" },
+            { "op": "addComponent", "name": "Shelf" },
+            { "op": "addInstance", "element": "Shelf", "name": "Neighbor", "type": "Container" }
+            """);
+
+        CliTestHelper result = Edit(projectPath,
+            "{ \"op\": \"addInstance\", \"element\": \"Shelf\", \"name\": \"Front\", \"type\": \"" + type + "\" }, " +
+            "{ \"op\": \"setVariable\", \"element\": \"Shelf\", \"name\": \"Front." + exposedName + "\", \"value\": \"" + parent + "\" }");
+
+        result.ExitCode.ShouldBe(error == null ? 0 : 1, result.StandardOutput + result.StandardError);
+        (result.StandardOutput + result.StandardError).ShouldContain(error ?? "");
+        GetValue(projectPath, "Shelf", $"Front.{exposedName}").ShouldBe(error == null ? parent : null);
+    }
+
     [Fact]
     public void Edit_ParentWhoseContainedTypeMatches_IsSet()
     {

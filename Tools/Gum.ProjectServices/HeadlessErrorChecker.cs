@@ -1,6 +1,7 @@
 using Gum.Bundle;
 using Gum.Content.AnimationChain;
 using Gum.DataTypes;
+using Gum.ProjectServices.Editing;
 using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Diagnostics;
@@ -183,6 +184,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
         errors.AddRange(GetInstanceCycleErrorFor(element));
         errors.AddRange(GetMissingBaseTypeErrorsFor(element));
         errors.AddRange(GetParentErrorsFor(element));
+        errors.AddRange(GetExposedParentErrorsFor(element));
         errors.AddRange(GetValueTypeMismatchErrorsFor(element));
         errors.AddRange(GetDuplicateNameErrorsFor(element));
         errors.AddRange(GetParentCycleErrorsFor(element));
@@ -1429,6 +1431,59 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
             }
         }
 
+        return errors;
+    }
+
+    // An instance's exposed Parent names an instance inside the component, so it is checked there (GUM0034 and GUM0024).
+    private static List<ErrorResult> GetExposedParentErrorsFor(ElementSave element)
+    {
+        List<ErrorResult> errors = new List<ErrorResult>();
+        ExposedParentRule rule = new ExposedParentRule();
+        foreach (StateSave state in element.AllStates)
+        {
+            foreach (VariableSave variable in state.Variables)
+            {
+                if (string.IsNullOrEmpty(variable.SourceObject) || variable.Value is not string { Length: > 0 } parentName ||
+                    element.GetInstance(variable.SourceObject) is not { } instance ||
+                    rule.Find(variable.GetRootName(), instance) is not { } exposed)
+                {
+                    continue;
+                }
+
+                string firstName = parentName.Split('.')[0];
+                MissingNestedInstance? missingNested = null;
+                bool isMissing = VariableBehindName.FindInstance(exposed.Owner!, firstName) == null ||
+                    (missingNested = FindMissingNestedInstance(exposed.Owner!, parentName)) != null;
+                if (isMissing)
+                {
+                    errors.Add(new ErrorResult
+                    {
+                        ElementName = element.Name,
+                        Code = "GUM0034",
+                        Message = $"\"{variable.Name}\" sets the parent of \"{exposed.Instance!.Name}\" to \"{parentName}\", but " +
+                            (missingNested?.Describe() ?? $"\"{exposed.Owner!.Name}\" has no instance \"{firstName}\"") +
+                            $", in the state \"{state.Name}\"",
+                        Details = new MissingParentDetails
+                        {
+                            InstanceName = instance.Name,
+                            ParentValue = parentName,
+                            StateName = state.Name
+                        }
+                    });
+                }
+                else if (rule.GetLoop(exposed, instance, state, parentName) is { } loop)
+                {
+                    errors.Add(new ErrorResult
+                    {
+                        ElementName = element.Name,
+                        Code = "GUM0024",
+                        Message = $"\"{variable.Name}\" makes the parents in \"{exposed.Owner!.Name}\" form a loop: {string.Join(" -> ", loop)}. " +
+                            "Clear or change it.",
+                        Details = new CycleDetails { Path = loop, StateName = state.Name }
+                    });
+                }
+            }
+        }
         return errors;
     }
 

@@ -842,7 +842,7 @@ public class VariableGridEntry
         }
     }
 
-    // Null for every row but an instance's Parent and an element's exposed one.
+    // Null for every row but an instance's Parent and an exposed one, on an instance or on the element.
     private ParentBeforeEdit? GetParentBeforeEdit(ElementSave? element, InstanceSave? instance)
     {
         if (element == null || GetStateToEdit(element) is not { } state)
@@ -851,8 +851,15 @@ public class VariableGridEntry
         }
         string? name = instance != null
             ? Name
-            : element.DefaultState?.Variables.FirstOrDefault(variable => variable.ExposedAsName == RootVariableName)?.Name;
-        return name?.EndsWith(".Parent") == true ? new ParentBeforeEdit(element, state, name) : null;
+            : ExposedVariableLookup.GetExposures(element).FirstOrDefault(variable => variable.ExposedAsName == RootVariableName)?.Name;
+        if (name == null)
+        {
+            return null;
+        }
+        InstanceSave? owner = instance ?? VariableBehindName.FindInstance(element, VariableSave.GetSourceObject(name));
+        return new VariableBehindName(VariableSave.GetRootName(name), owner).RootName == "Parent"
+            ? new ParentBeforeEdit(element, state, name)
+            : null;
     }
 
     private ParentBeforeEdit? _parentBeforeEdit;

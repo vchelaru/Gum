@@ -6,13 +6,13 @@ using Gum.Wireframe;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Gum.PropertyGridHelpers;
+namespace Gum.ProjectServices.Editing;
 
 /// <summary>
 /// The variable an edited name stands for. An instance's exposed variable stands for a variable of an instance inside
 /// its component, possibly several levels down; any other name stands for itself.
 /// </summary>
-internal sealed class VariableBehindName
+public sealed class VariableBehindName
 {
     // From the edited instance's type inward: the element, and the instance in it that the name leads to.
     private readonly List<(ElementSave Owner, InstanceSave Instance)> _path;
@@ -20,7 +20,11 @@ internal sealed class VariableBehindName
     /// <summary>The variable's own name on the instance that has it, such as "WidthUnits".</summary>
     public string RootName { get; }
 
+    /// <summary>Whether the name is an exposed one, which stands for another instance's variable.</summary>
     public bool IsExposed => _path.Count > 0;
+
+    /// <summary>The component that has <see cref="Instance"/> in it; null when the name is not exposed.</summary>
+    public ElementSave? Owner => _path.Count > 0 ? _path[^1].Owner : null;
 
     /// <summary>The instance that has the variable; null when the element itself is edited.</summary>
     public InstanceSave? Instance { get; }
@@ -46,6 +50,23 @@ internal sealed class VariableBehindName
     }
 
     /// <summary>
+    /// The variable behind a row of the Variables tab. An instance's row for an exposed variable is given the variable in
+    /// its component, "Content.TextureWidth", which the instance only knows by its exposed name.
+    /// </summary>
+    /// <param name="variable">The row's variable, as the shown element or the instance's component stores it.</param>
+    /// <param name="shownInstance">The instance the row belongs to; null for a row of <paramref name="shownElement"/>.</param>
+    /// <param name="shownElement">The element the row belongs to when it is not an instance's.</param>
+    public static VariableBehindName ForRow(VariableSave variable, InstanceSave? shownInstance, ElementSave? shownElement)
+    {
+        if (shownInstance != null)
+        {
+            return new VariableBehindName(string.IsNullOrEmpty(variable.ExposedAsName) ? variable.Name : variable.ExposedAsName, shownInstance);
+        }
+        InstanceSave? instance = shownElement == null || string.IsNullOrEmpty(variable.SourceObject) ? null : FindInstance(shownElement, variable.SourceObject);
+        return new VariableBehindName(variable.GetRootName(), instance);
+    }
+
+    /// <summary>
     /// The name under which the edited instance can store <paramref name="rootName"/>, a variable of the same instance
     /// as this one; null when it is not exposed all the way up.
     /// </summary>
@@ -57,12 +78,14 @@ internal sealed class VariableBehindName
 
     /// <summary>
     /// A name to read <paramref name="rootName"/> with from the edited instance, whether it is exposed or not:
-    /// the names of the instances that do not expose it, then the outermost name it has.
+    /// the names of the instances that do not expose it, then the outermost name it has. With <paramref name="sibling"/>,
+    /// another instance in <see cref="Owner"/>, the name is for that instance's variable.
     /// </summary>
-    public string GetReadableName(string rootName)
+    public string GetReadableName(string rootName, InstanceSave? sibling = null)
     {
-        string name = GetOutermostName(rootName, out int hiddenLevels);
-        return string.Concat(_path.Take(hiddenLevels).Select(level => level.Instance.Name + ".")) + name;
+        string name = GetOutermostName(rootName, out int hiddenLevels, sibling);
+        return string.Concat(_path.Take(hiddenLevels)
+            .Select((level, index) => (index == _path.Count - 1 && sibling != null ? sibling : level.Instance).Name + ".")) + name;
     }
 
     /// <summary>The visual that has the variable, inside <paramref name="editedInstance"/>'s.</summary>
@@ -76,12 +99,16 @@ internal sealed class VariableBehindName
         return visual;
     }
 
-    private string GetOutermostName(string rootName, out int hiddenLevels)
+    private string GetOutermostName(string rootName, out int hiddenLevels, InstanceSave? sibling = null)
     {
         string name = rootName;
         for (hiddenLevels = _path.Count; hiddenLevels > 0; hiddenLevels--)
         {
             (ElementSave owner, InstanceSave inner) = _path[hiddenLevels - 1];
+            if (hiddenLevels == _path.Count && sibling != null)
+            {
+                inner = sibling;
+            }
             if (ExposedVariableLookup.GetExposure(owner, inner, name)?.ExposedAsName is not { } exposedName)
             {
                 break;

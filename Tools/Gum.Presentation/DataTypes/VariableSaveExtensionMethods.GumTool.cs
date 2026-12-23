@@ -1,6 +1,7 @@
 using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.ProjectServices;
+using Gum.ProjectServices.Editing;
 using Gum.PropertyGridHelpers.Converters;
 using Gum.Services;
 using Gum.ToolStates;
@@ -152,7 +153,9 @@ namespace Gum.DataTypes
                 // We should see if it's an exposed variable, and if so, let's look to the source object's type converters
                 if (!string.IsNullOrEmpty(variableSave.SourceObject) && container != null)
                 {
-                    InstanceSave? instance = container.GetInstance(variableSave.SourceObject);
+                    // Through any number of components that expose it.
+                    VariableBehindName behind = new VariableBehindName(variableSave.GetRootName(), container.GetInstance(variableSave.SourceObject));
+                    InstanceSave? instance = behind.Instance;
 
                     if (instance != null)
                     {
@@ -161,7 +164,7 @@ namespace Gum.DataTypes
 
                         if (foundElementSave != null)
                         {
-                            VariableSave? rootVariableSave = foundElementSave.GetDefaultStateOrThrow().GetVariableSave(variableSave.GetRootName());
+                            VariableSave? rootVariableSave = foundElementSave.GetDefaultStateOrThrow().GetVariableSave(behind.RootName);
 
                             if (rootVariableSave != null)
                             {
