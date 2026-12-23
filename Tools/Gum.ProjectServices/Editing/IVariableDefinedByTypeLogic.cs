@@ -23,12 +23,18 @@ public interface IVariableDefinedByTypeLogic
     bool GetIfVariableIsDefinedByType(string variableName, ElementSave typeElement);
 
     /// <summary>
-    /// The variable list counterpart of <see cref="GetIfVariableIsDefinedByType"/>.
+    /// As <see cref="GetIfVariableIsDefinedByType(string, ElementSave)"/>, and the variable has the type of a value stored as
+    /// <paramref name="storedType"/>. A category's selector counts by name, and so do units of any unit type.
+    /// </summary>
+    bool GetIfVariableIsDefinedByType(string variableName, string? storedType, ElementSave typeElement);
+
+    /// <summary>
+    /// The variable list counterpart of <see cref="GetIfVariableIsDefinedByType(string, ElementSave)"/>.
     /// </summary>
     bool GetIfVariableListIsDefinedByType(string variableListName, ElementSave typeElement);
 
     /// <summary>
-    /// Lists every variable <see cref="GetIfVariableIsDefinedByType"/> accepts for <paramref name="typeElement"/>,
+    /// Lists every variable <see cref="GetIfVariableIsDefinedByType(string, ElementSave)"/> accepts for <paramref name="typeElement"/>,
     /// each name once, with its type.
     /// </summary>
     IEnumerable<DefinedVariable> GetVariablesDefinedByType(ElementSave typeElement);

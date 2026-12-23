@@ -42,8 +42,7 @@ public class BaseTypeVariableRemover : IBaseTypeVariableRemover
     };
 
     private readonly IVariableDefinedByTypeLogic _variableDefinedByType;
-    private readonly IReferenceFinder _referenceFinder;
-    private readonly IVariableOverrideRemover _overrideRemover;
+    private readonly LostVariableRemover _lostVariableRemover;
     private readonly IExposedNameSync _exposedNameSync;
 
     public BaseTypeVariableRemover(IVariableDefinedByTypeLogic variableDefinedByType, IReferenceFinder referenceFinder,
@@ -51,8 +50,7 @@ public class BaseTypeVariableRemover : IBaseTypeVariableRemover
     {
         _exposedNameSync = exposedNameSync;
         _variableDefinedByType = variableDefinedByType;
-        _referenceFinder = referenceFinder;
-        _overrideRemover = overrideRemover;
+        _lostVariableRemover = new LostVariableRemover(referenceFinder, overrideRemover, variableDefinedByType);
     }
 
     /// <inheritdoc/>
@@ -102,8 +100,7 @@ public class BaseTypeVariableRemover : IBaseTypeVariableRemover
         List<RemovedVariable> removed = new List<RemovedVariable>();
         foreach ((string fullName, string exposedName) in prunedExposures)
         {
-            VariableChangeResponse references = _referenceFinder.GetReferencesToVariable(container, fullName, exposedName);
-            removed.AddRange(_overrideRemover.Remove(references.VariableChanges.Where(change => change.IsRemovableValue).ToList()));
+            removed.AddRange(_lostVariableRemover.Remove(container, fullName, exposedName));
         }
         return removed;
     }
@@ -114,7 +111,7 @@ public class BaseTypeVariableRemover : IBaseTypeVariableRemover
         {
             return false;
         }
-        return !_variableDefinedByType.GetIfVariableIsDefinedByType(rootName, typeElement);
+        return !_variableDefinedByType.GetIfVariableIsDefinedByType(rootName, variable.Type, typeElement);
     }
 
     private void PruneVariableLists(StateSave state, string? instanceName, ElementSave typeElement)
