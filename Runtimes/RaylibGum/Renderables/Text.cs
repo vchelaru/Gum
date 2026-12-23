@@ -1462,14 +1462,9 @@ public class Text : IVisible, IRenderableIpso,
     public IReadOnlyList<float> GetLineTopOffsets()
     {
         var offsets = new float[WrappedText.Count];
-        float runningY = 0;
-        int startOfLineIndex = 0;
-        for (int i = 0; i < WrappedText.Count; i++)
+        for (int i = 0; i < offsets.Length; i++)
         {
-            offsets[i] = runningY;
-            var line = WrappedText[i];
-            runningY += GetLineAdvance(i, startOfLineIndex, line);
-            startOfLineIndex += line.Length;
+            offsets[i] = GetDrawnLineTop(i);
         }
         return offsets;
     }
@@ -1487,7 +1482,33 @@ public class Text : IVisible, IRenderableIpso,
     float IWrappedText.PlainLineAdvance => GetLineAdvance(0);
 
     /// <inheritdoc cref="IFormsText.GetDrawnLineTop"/>
-    public float GetDrawnLineTop(int lineIndex) => lineIndex * GetLineAdvance(0);
+    /// <remarks>
+    /// With inline variables each line steps by its own <see cref="GetLineAdvance(int, int, string)"/>, as
+    /// <see cref="Render"/> does. Lines past the last one step by the plain line height.
+    /// </remarks>
+    public float GetDrawnLineTop(int lineIndex)
+    {
+        float plainAdvance = GetLineAdvance(0);
+        if (InlineVariables.Count == 0)
+        {
+            return lineIndex * plainAdvance;
+        }
+
+        float top = 0;
+        int startOfLineIndex = 0;
+        for (int i = 0; i < lineIndex; i++)
+        {
+            if (i >= WrappedText.Count)
+            {
+                return top + (lineIndex - i) * plainAdvance;
+            }
+
+            string line = WrappedText[i];
+            top += GetLineAdvance(i, startOfLineIndex, line);
+            startOfLineIndex += line.Length;
+        }
+        return top;
+    }
 
     /// <inheritdoc cref="IFormsText.DrawnGlyphRowHeight"/>
     public float DrawnGlyphRowHeight => PlacedLineHeight * MeasurementFontScale;
