@@ -1,5 +1,6 @@
 using Gum.Commands;
 using Gum.DataTypes;
+using Gum.ProjectServices.Editing;
 using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Logic;
@@ -33,6 +34,7 @@ public class ElementUndoStrategy
     private readonly Lazy<IVariableReferenceLogic> _variableReferenceLogic;
     private readonly Func<bool> _areUndoLocksActive;
     private readonly UndoHistory _history;
+    private readonly ICategoryVariablePropagator _categoryVariablePropagator;
 
     // The baseline of each element that may change before the next record: the selected element's
     // (captured on selection) and any a caller named with RequestLock(element) (#4692).
@@ -60,8 +62,10 @@ public class ElementUndoStrategy
         IReferenceFinderProjectProvider projectProvider,
         Lazy<IVariableReferenceLogic> variableReferenceLogic,
         Func<bool> areUndoLocksActive,
-        UndoHistory history)
+        UndoHistory history,
+        ICategoryVariablePropagator categoryVariablePropagator)
     {
+        _categoryVariablePropagator = categoryVariablePropagator;
         _selectedState = selectedState;
         _renameLogic = renameLogic;
         _guiCommands = guiCommands;
@@ -157,6 +161,35 @@ public class ElementUndoStrategy
         // The element is not being edited through the states panel, so its default state stands
         // in for the selected state undo reselects.
         _baselines[element] = BuildSnapshot(element, element.DefaultState?.Name, null);
+    }
+
+    /// <summary>Runs <see cref="CompleteEditedCategories(ElementSave)"/> on every element with a baseline.</summary>
+    public void CompleteEditedCategories()
+    {
+        foreach (ElementSave element in _baselines.Keys.ToList())
+        {
+            CompleteEditedCategories(element);
+        }
+    }
+
+    /// <inheritdoc cref="IUndoManager.CompleteEditedCategories"/>
+    public void CompleteEditedCategories(ElementSave element)
+    {
+        if (!_baselines.TryGetValue(element, out UndoSnapshot? baseline) || IsLeftOverSelectionBaseline(element))
+        {
+            return;
+        }
+
+        IReadOnlyList<PropagatedVariable> added =
+            _categoryVariablePropagator.CompleteEditedCategories(element, baseline.Element);
+        foreach (PropagatedVariable addition in added)
+        {
+            _guiCommands.PrintOutput($"Adding \"{addition.Name}\" to \"{addition.State.Name}\"");
+        }
+        if (added.Any(addition => addition.State == _selectedState.SelectedStateSave))
+        {
+            _guiCommands.RefreshVariables(force: true);
+        }
     }
 
     /// <summary>

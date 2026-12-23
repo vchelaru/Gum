@@ -50,7 +50,8 @@ public class ElementCommands : IElementCommands
         IProjectState projectState,
         IInstanceCreationLogic instanceCreationLogic,
         IStateCreationLogic stateCreationLogic,
-        IExposedNameSync exposedNameSync)
+        IExposedNameSync exposedNameSync,
+        ICategoryVariablePropagator categoryVariablePropagator)
     {
         _exposedNameSync = exposedNameSync;
         _selectedState = selectedState;
@@ -63,7 +64,7 @@ public class ElementCommands : IElementCommands
         _projectState = projectState;
         _instanceCreationLogic = instanceCreationLogic;
         _stateCreationLogic = stateCreationLogic;
-        _componentBehaviorLogic = new ComponentBehaviorLogic(stateCreationLogic);
+        _componentBehaviorLogic = new ComponentBehaviorLogic(stateCreationLogic, categoryVariablePropagator);
     }
 
     #region Instance

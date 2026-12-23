@@ -6,7 +6,6 @@ using Gum.Plugins;
 using Gum.Plugins.BaseClasses;
 using Gum.Plugins.InternalPlugins.StatePlugin;
 using Gum.Plugins.InternalPlugins.StatePlugin.ViewModels;
-using Gum.PropertyGridHelpers;
 using Gum.Services.Dialogs;
 using Gum.ToolCommands;
 using Gum.ToolStates;
@@ -24,10 +23,10 @@ public class AvaloniaStatePlugin : StateTreePluginBase
     [ImportingConstructor]
     public AvaloniaStatePlugin(ISelectedState selectedState, IGuiCommands guiCommands, IFileCommands fileCommands,
         IElementCommands elementCommands, IEditCommands editCommands, IDialogService dialogService,
-        IHotkeyManager hotkeyManager, IVariableInCategoryPropagationLogic variableInCategoryPropagationLogic,
+        IHotkeyManager hotkeyManager,
         ICopyPasteLogic copyPasteLogic, IUndoManager undoManager, IPluginManager pluginManager)
         : base(selectedState, guiCommands, fileCommands, elementCommands, editCommands, dialogService,
-            hotkeyManager, variableInCategoryPropagationLogic, copyPasteLogic, undoManager, pluginManager)
+            hotkeyManager, copyPasteLogic, undoManager, pluginManager)
     {
     }
 

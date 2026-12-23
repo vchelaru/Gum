@@ -1,5 +1,6 @@
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Managers;
 using GumRuntime;
 using System;
 using System.Collections.Generic;
@@ -34,8 +35,7 @@ public class SelectedStateReferenceMerger
         StateSave merged = defaultState.Clone();
         merged.MergeIntoThis(selectedState);
 
-        HashSet<string> setBySelected = GetVariablesSetBy(selectedState);
-        AddInnerVariablesOfExposedNames(defaultState, setBySelected);
+        HashSet<string> setBySelected = GetVariablesSetBy(selectedState, defaultState);
 
         FilterReferenceRows(merged, (qualifiedLeft, expanded) =>
         {
@@ -72,6 +72,52 @@ public class SelectedStateReferenceMerger
         }
 
         return merged;
+    }
+
+    /// <summary>
+    /// The reference rows that give <paramref name="mergedState"/> its values, in dependency order: its own and those of
+    /// the base elements, without the rows in a loop.
+    /// </summary>
+    /// <param name="element">The element the states belong to.</param>
+    /// <param name="mergedState">What <see cref="Merge(StateSave, StateSave)"/> returned.</param>
+    /// <param name="statesOnTop">The states that were merged onto the default state.</param>
+    public static List<ReferenceRow> GetRowsToEvaluate(ElementSave element, StateSave mergedState, IReadOnlyList<StateSave> statesOnTop)
+    {
+        List<StateSave> states = new List<StateSave>();
+        List<ElementSave> baseElements = ObjectFinder.Self.GetBaseElements(element);
+        for (int i = baseElements.Count - 1; i >= 0; i--)
+        {
+            if (baseElements[i].DefaultState != null)
+            {
+                states.Add(baseElements[i].DefaultState!);
+            }
+        }
+        states.Add(mergedState);
+
+        VariableReferenceGraph graph = VariableReferenceGraph.Create(element, states);
+        if (!graph.HasRows)
+        {
+            return new List<ReferenceRow>();
+        }
+
+        // Rows a base component owns stay in the graph so a row reading their result is ordered after them,
+        // as when the element was created. Unlike the element's own rows, the merger has not dropped the
+        // ones the selected state overrides, so they are dropped here.
+        HashSet<string> ownRows = new HashSet<string>();
+        VariableReferenceGraph ownGraph = VariableReferenceGraph.GetForState(element, mergedState);
+        foreach (ReferenceRow row in ownGraph.OrderedRows.Concat(ownGraph.CyclicRows))
+        {
+            ownRows.Add(GetRowKey(row.WrittenName, row.Line));
+        }
+        HashSet<string> setBySelected = new HashSet<string>();
+        foreach (StateSave stateOnTop in statesOnTop)
+        {
+            setBySelected.UnionWith(GetVariablesSetBy(stateOnTop));
+        }
+
+        return graph.OrderedRows
+            .Where(row => row.IsLiveEvaluable && (ownRows.Contains(GetRowKey(row.WrittenName, row.Line)) || !setBySelected.Contains(row.WrittenName)))
+            .ToList();
     }
 
     /// <summary>
@@ -139,6 +185,17 @@ public class SelectedStateReferenceMerger
         }
     }
 
+    /// <summary>
+    /// The variables <paramref name="state"/> sets, by value or by a reference row, including the inner variables of
+    /// the names <paramref name="defaultState"/> exposes.
+    /// </summary>
+    public static HashSet<string> GetVariablesSetBy(StateSave state, StateSave defaultState)
+    {
+        HashSet<string> names = GetVariablesSetBy(state);
+        AddInnerVariablesOfExposedNames(defaultState, names);
+        return names;
+    }
+
     public static HashSet<string> GetVariablesSetBy(StateSave state)
     {
         HashSet<string> names = new HashSet<string>();
@@ -153,11 +210,18 @@ public class SelectedStateReferenceMerger
 
         foreach (VariableListSave list in state.VariableLists)
         {
-            if (list is not VariableListSave<string> referenceList || list.GetRootName() != ReferencesRootName)
-            {
-                continue;
-            }
+            names.UnionWith(GetVariablesWrittenBy(list, state));
+        }
 
+        return names;
+    }
+
+    /// <summary>The variables the lines of <paramref name="list"/>, a list of <paramref name="state"/>, write.</summary>
+    public static HashSet<string> GetVariablesWrittenBy(VariableListSave list, StateSave state)
+    {
+        HashSet<string> names = new HashSet<string>();
+        if (list is VariableListSave<string> referenceList && list.GetRootName() == ReferencesRootName)
+        {
             ElementSave? channelOwner = ElementSaveExtensions.ResolveChannelOwner(state, list.SourceObject);
             foreach (string line in referenceList.Value)
             {
@@ -170,7 +234,6 @@ public class SelectedStateReferenceMerger
                 }
             }
         }
-
         return names;
     }
 

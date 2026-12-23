@@ -90,7 +90,7 @@ public sealed class UndoOracleWorld : BaseTestClass
             new Lazy<IUndoManager>(() => _undo));
         _undo = new UndoManager(_selectedState.Object, _rename, new Mock<IGuiCommands>().Object,
             _fileCommands.Object, new Mock<IMessenger>().Object, new Mock<IUndoPluginNotifier>().Object,
-            new Mock<IAnimationUndoProvider>().Object, projectProvider.Object, new Lazy<IVariableReferenceLogic>(() => _logic));
+            new Mock<IAnimationUndoProvider>().Object, projectProvider.Object, new Lazy<IVariableReferenceLogic>(() => _logic), new Gum.ProjectServices.Editing.CategoryVariablePropagator());
     }
 
     public override void Dispose()

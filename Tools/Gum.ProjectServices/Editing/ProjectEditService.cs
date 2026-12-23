@@ -228,7 +228,7 @@ public partial class ProjectEditService : IProjectEditService
         _elementRemoval = elementRemoval;
         _referenceValidator = referenceValidator;
         _referenceCascade = referenceCascade;
-        _componentBehaviors = new ComponentBehaviorLogic(stateCreation);
+        _componentBehaviors = new ComponentBehaviorLogic(stateCreation, propagator);
         _inheritanceSync = inheritanceSync;
         _baseTypeChange = baseTypeChange;
 
@@ -324,7 +324,7 @@ public partial class ProjectEditService : IProjectEditService
                 {
                     OperationSpec spec = _operations[operations[i].Op];
                     RefuseStandardElement(project, operations[i].Op, spec, operations[i].Operation);
-                    spec.Apply(project, operations[i].Operation);
+                    ApplyAndCompleteCategories(project, spec, operations[i].Operation);
                 }
                 catch (EditException ex)
                 {
@@ -334,6 +334,34 @@ public partial class ProjectEditService : IProjectEditService
         }
 
         return new ProjectEditResult { PendingFiles = _pendingFiles, UpgradeReport = _upgradeReport, Notes = _reorder.Notes.ToList() };
+    }
+
+    // Every op that edits a state names its element, so the categories' missing variables are set here for all of them,
+    // as the tool does when it records or saves an edit.
+    private void ApplyAndCompleteCategories(GumProjectSave project, OperationSpec spec, JsonElement operation)
+    {
+        ElementSave? element = operation.TryGetProperty("element", out JsonElement name)
+            ? ProjectElementFinder.Find(project, name.GetString()!)
+            : null;
+        ElementSave? before = element == null ? null : CopyForCategoryEdits(element);
+
+        spec.Apply(project, operation);
+
+        if (element != null && before != null)
+        {
+            _propagator.CompleteEditedCategories(element, before);
+        }
+    }
+
+    // Holds what CompleteEditedCategories compares. ElementSave.Clone round trips the whole element through XML,
+    // which is too slow to run for every op of a large file.
+    private static ElementSave CopyForCategoryEdits(ElementSave element)
+    {
+        ComponentSave copy = new ComponentSave { Name = element.Name };
+        copy.States.AddRange(element.States.Select(state => state.Clone()));
+        copy.Categories.AddRange(element.Categories.Select(category => category.Clone()));
+        copy.Instances.AddRange(element.Instances.Select(instance => new InstanceSave { Name = instance.Name }));
+        return copy;
     }
 
     // An op that works on instances or custom variables has nothing to do on a standard element.
@@ -971,7 +999,7 @@ public partial class ProjectEditService : IProjectEditService
             instance = element.GetInstance(instanceName)
                 ?? throw new EditException($"\"{element.Name}\" has no instance named \"{instanceName}\".");
         }
-        (StateSave state, _) = GetState(element, operation);
+        (StateSave state, StateSaveCategory? category) = GetState(element, operation);
         string listName = instance == null ? "VariableReferences" : instance.Name + ".VariableReferences";
 
         List<string> lines = operation.GetProperty("lines").EnumerateArray().Select(item => item.GetString()!).ToList();
@@ -990,19 +1018,25 @@ public partial class ProjectEditService : IProjectEditService
             throw new EditException($"line \"{badLine}\": {failure.Response.Message}");
         }
 
+        // A category's state says it has no lines with an empty list, as typing them away in the tool does.
+        bool keepsEmptyList = category != null && (state.GetVariableListSave(listName) != null ||
+            element.DefaultState?.GetVariableListRecursive(listName)?.ValueAsIList?.Count > 0);
         state.VariableLists.RemoveAll(item => item.Name == listName);
+        if (lines.Count > 0 || keepsEmptyList)
+        {
+            state.VariableLists.Add(new VariableListSave<string>
+            {
+                Name = listName,
+                Type = "string",
+                Value = lines,
+            });
+        }
         if (lines.Count == 0)
         {
             VariableReferenceCascade.RemoveValuesOfRemovedNestedRows(element, state, instance, listName, oldRows);
             VariableReferenceCascade.SyncPropagatedValues(element, instance, oldRows, Array.Empty<string>());
             return;
         }
-        state.VariableLists.Add(new VariableListSave<string>
-        {
-            Name = listName,
-            Type = "string",
-            Value = lines,
-        });
 
         // The same reaction the tool runs after a typed edit, without the canvas: this state, its behaviors'
         // tool-only lines, the element's other states, the elements that read this one, and references inside

@@ -104,6 +104,7 @@ public class CopyPasteLogicCreateComponentTests : BaseTestClass
         mocker.GetMock<IReferenceFinderProjectProvider>().Setup(x => x.GumProjectSave).Returns(project);
         mocker.Use<IReferenceFinder>(mocker.CreateInstance<ReferenceFinder>());
         mocker.Use<IMovedInstanceReferenceDropLogic>(mocker.CreateInstance<MovedInstanceReferenceDropLogic>());
+        mocker.Use<Gum.ProjectServices.Editing.ICategoryVariablePropagator>(new Gum.ProjectServices.Editing.CategoryVariablePropagator());
         UndoManager undoManager = mocker.CreateInstance<UndoManager>();
         mocker.Use<IUndoManager>(undoManager);
         mocker.Use<IMovedInstanceReferenceDropper>(mocker.CreateInstance<MovedInstanceReferenceDropper>());

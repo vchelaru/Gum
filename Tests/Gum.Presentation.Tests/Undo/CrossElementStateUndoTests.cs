@@ -72,6 +72,7 @@ public class CrossElementStateUndoTests : BaseTestClass
             .Setup(x => x.IsStateNameValid(It.IsAny<string>(), It.IsAny<StateSaveCategory?>(), It.IsAny<StateSave?>(), out whyNotValid))
             .Returns(true);
 
+        _mocker.Use<Gum.ProjectServices.Editing.ICategoryVariablePropagator>(new Gum.ProjectServices.Editing.CategoryVariablePropagator());
         _undoManager = _mocker.CreateInstance<UndoManager>();
         _mocker.Use<IUndoManager>(_undoManager);
         _mocker.Use(new Lazy<IUndoManager>(() => _undoManager));

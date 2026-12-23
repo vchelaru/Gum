@@ -47,6 +47,7 @@ public class BaseTypeChangePrunesVariablesTests : BaseTestClass
         _selectedState.SetupProperty(x => x.SelectedStateSave);
         _selectedState.SetupProperty(x => x.SelectedStateCategorySave);
 
+        mocker.Use<Gum.ProjectServices.Editing.ICategoryVariablePropagator>(new Gum.ProjectServices.Editing.CategoryVariablePropagator());
         _undoManager = mocker.CreateInstance<UndoManager>();
         mocker.Use<IUndoManager>(_undoManager);
         mocker.Use(new Lazy<IUndoManager>(() => _undoManager));

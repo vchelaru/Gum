@@ -30,6 +30,7 @@ public class RecycledFileUndoTests : BaseTestClass
         Directory.CreateDirectory(_directory);
 
         AutoMocker mocker = new AutoMocker();
+        mocker.Use<Gum.ProjectServices.Editing.ICategoryVariablePropagator>(new Gum.ProjectServices.Editing.CategoryVariablePropagator());
         _undoManager = mocker.CreateInstance<UndoManager>();
         mocker.Use(new Lazy<IUndoManager>(() => _undoManager));
         mocker.GetMock<IRecycleBinService>()

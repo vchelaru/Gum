@@ -4,7 +4,6 @@ using Gum.Logic;
 using Gum.Managers;
 using Gum.Plugins.BaseClasses;
 using Gum.Plugins.InternalPlugins.StatePlugin.ViewModels;
-using Gum.PropertyGridHelpers;
 using Gum.Services.Dialogs;
 using Gum.ToolCommands;
 using Gum.ToolStates;
@@ -26,7 +25,7 @@ public abstract class StateTreePluginBase : PluginBase, IPriorityPlugin
     /// <summary>Creates the plugin over the services its menu, hotkeys and controller use.</summary>
     protected StateTreePluginBase(ISelectedState selectedState, IGuiCommands guiCommands, IFileCommands fileCommands,
         IElementCommands elementCommands, IEditCommands editCommands, IDialogService dialogService,
-        IHotkeyManager hotkeyManager, IVariableInCategoryPropagationLogic variableInCategoryPropagationLogic,
+        IHotkeyManager hotkeyManager,
         ICopyPasteLogic copyPasteLogic, IUndoManager undoManager, IPluginManager pluginManager)
     {
         RightClickService = new StateTreeRightClickService(
@@ -44,7 +43,6 @@ public abstract class StateTreePluginBase : PluginBase, IPriorityPlugin
             RightClickService,
             selectedState,
             ObjectFinder.Self,
-            variableInCategoryPropagationLogic,
             dialogService);
     }
 

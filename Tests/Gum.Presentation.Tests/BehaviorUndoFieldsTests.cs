@@ -41,7 +41,7 @@ public class BehaviorUndoFieldsTests : BaseTestClass
             new Mock<IUndoPluginNotifier>().Object,
             new Mock<IAnimationUndoProvider>().Object,
             projectProvider.Object,
-            new Lazy<IVariableReferenceLogic>(() => new Mock<IVariableReferenceLogic>().Object));
+            new Lazy<IVariableReferenceLogic>(() => new Mock<IVariableReferenceLogic>().Object), new Gum.ProjectServices.Editing.CategoryVariablePropagator());
     }
 
     [Fact]

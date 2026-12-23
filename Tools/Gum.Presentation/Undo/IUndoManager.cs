@@ -17,6 +17,14 @@ public interface IUndoManager
     /// <summary>Records a step for each element and behavior that changed since its baseline. A no-op while locks are held.</summary>
     void RecordUndo();
 
+    /// <summary>
+    /// When the edit in progress added a state or set a value in one of <paramref name="element"/>'s categories, sets every
+    /// variable that category's states are missing, so they are saved and undone with the edit. Recording a step
+    /// does this too; a save calls it because some edits save before they record. Does nothing for an element with
+    /// no baseline and while an undo or redo applies.
+    /// </summary>
+    void CompleteEditedCategories(ElementSave element);
+
     void BroadcastUndosChanged();
 
     UndoLock RequestLock();

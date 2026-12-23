@@ -93,7 +93,7 @@ public class UndoReferenceCascadeTests : BaseTestClass
     private UndoManager CreateUndoManager(IReferenceFinderProjectProvider projectProvider) => new UndoManager(
         _selectedState.Object, _rename, new Mock<IGuiCommands>().Object,
         _fileCommands.Object, new Mock<IMessenger>().Object, new Mock<IUndoPluginNotifier>().Object,
-        new Mock<IAnimationUndoProvider>().Object, projectProvider, new Lazy<IVariableReferenceLogic>(() => _logic));
+        new Mock<IAnimationUndoProvider>().Object, projectProvider, new Lazy<IVariableReferenceLogic>(() => _logic), new Gum.ProjectServices.Editing.CategoryVariablePropagator());
 
     private static ComponentSave NewComponent(string name)
     {

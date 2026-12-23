@@ -358,43 +358,11 @@ public partial class WireframeObjectManager : IWireframeObjectManager
     /// </summary>
     private static void ApplyReferencesInDependencyOrder(ElementSave elementSave, GraphicalUiElement root, StateSave state, IReadOnlyList<StateSave> statesOnTop)
     {
-        List<StateSave> states = new List<StateSave>();
-        List<ElementSave> baseElements = ObjectFinder.Self.GetBaseElements(elementSave);
-        for (int i = baseElements.Count - 1; i >= 0; i--)
+        List<ReferenceRow> rows = SelectedStateReferenceMerger.GetRowsToEvaluate(elementSave, state, statesOnTop);
+        if (rows.Count > 0)
         {
-            if (baseElements[i].DefaultState != null)
-            {
-                states.Add(baseElements[i].DefaultState!);
-            }
+            VariableReferenceGraph.Evaluate(rows, state.Clone(), root);
         }
-        states.Add(state);
-
-        VariableReferenceGraph graph = VariableReferenceGraph.Create(elementSave, states);
-        if (!graph.HasRows)
-        {
-            return;
-        }
-
-        // Rows a base component owns stay in the graph so a row reading their result is ordered after them,
-        // as when the element was created. Unlike the element's own rows, the merger has not dropped the
-        // ones the selected state overrides, so they are dropped here.
-        HashSet<string> ownRows = new HashSet<string>();
-        VariableReferenceGraph ownGraph = VariableReferenceGraph.GetForState(elementSave, state);
-        foreach (ReferenceRow row in ownGraph.OrderedRows.Concat(ownGraph.CyclicRows))
-        {
-            ownRows.Add(SelectedStateReferenceMerger.GetRowKey(row.WrittenName, row.Line));
-        }
-        HashSet<string> setBySelected = new HashSet<string>();
-        foreach (StateSave stateOnTop in statesOnTop)
-        {
-            setBySelected.UnionWith(SelectedStateReferenceMerger.GetVariablesSetBy(stateOnTop));
-        }
-
-        List<ReferenceRow> rows = graph.OrderedRows
-            .Where(row => row.IsLiveEvaluable &&
-                (ownRows.Contains(SelectedStateReferenceMerger.GetRowKey(row.WrittenName, row.Line)) || !setBySelected.Contains(row.WrittenName)))
-            .ToList();
-        VariableReferenceGraph.Evaluate(rows, state.Clone(), root);
     }
 
     /// <summary>

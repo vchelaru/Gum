@@ -174,7 +174,8 @@ public class UndoStepsSpanningHistoriesTests : RealUndoManagerTestBase
         FileCommands.Verify(x => x.TryAutoSaveBehavior(behavior), Times.Once);
     }
 
-    // Code generation waits for this message: plugins still add and remove inherited instances after AfterUndo.
+    // Code generation waits for this message because it names the changed elements, which AfterUndo does not: a step
+    // can change elements that are not selected.
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
