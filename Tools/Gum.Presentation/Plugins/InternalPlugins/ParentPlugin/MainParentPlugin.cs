@@ -11,13 +11,13 @@ namespace Gum.Plugins.ParentPlugin
     public class MainParentPlugin : CorePriorityPlugin
     {
         private readonly ISelectedState _selectedState;
-        private readonly ContainedTypeRule _containedTypeRule;
+        private readonly ParentRule _parentRule;
 
         [ImportingConstructor]
         public MainParentPlugin(ISelectedState selectedState)
         {
             _selectedState = selectedState;
-            _containedTypeRule = new ContainedTypeRule();
+            _parentRule = new ParentRule();
         }
         
         public override void StartUp()
@@ -29,7 +29,11 @@ namespace Gum.Plugins.ParentPlugin
             bool isFullCommit)
         {
             ///////////////////////Early Out//////////////////
-            if (variableName != "Parent" || instance == null || container == null)
+            if (instance == null || container == null)
+            {
+                return;
+            }
+            if (new VariableBehindName(variableName, instance).RootName != "Parent")
             {
                 return;
             }
@@ -38,10 +42,11 @@ namespace Gum.Plugins.ParentPlugin
             var currentState = _selectedState.GetStateFor(container) ??
                 // Only a category is selected, so no state is:
                 container.GetDefaultStateOrThrow();
-            string parentVariable = $"{instance.Name}.Parent";
+            string parentVariable = $"{instance.Name}.{variableName}";
             string? newParentName = currentState.GetValueRecursive(parentVariable) as string;
 
-            if (_containedTypeRule.GetWhyCannotContain(container, currentState, newParentName, instance.Name, instance.BaseType) is { } whyNot)
+            string? whyNot = _parentRule.GetWhyCannotContain(instance, variableName, currentState, newParentName);
+            if (whyNot != null)
             {
                 // Parent is often written in the default state while another state is selected.
                 StateSave stateWithParent = currentState.GetVariableSave(parentVariable) != null

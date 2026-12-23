@@ -1639,9 +1639,10 @@ public partial class ElementTreeViewManager : IRecipient<ThemeChangedMessage>, I
         if(foundNode != null)
         {
             RecordSelection();
+            HashSet<(string, string)> parentsBefore = InstanceParents(foundNode);
             RefreshUi(foundNode);
             // An inheriting element's instances take the Parent their base sets, so its nodes move with the base's.
-            if (instanceContainer is ElementSave element)
+            if (instanceContainer is ElementSave element && !parentsBefore.SetEquals(InstanceParents(foundNode)))
             {
                 foreach (ElementSave inheriting in ObjectFinder.Self.GetElementsInheritingFrom(element))
                 {
@@ -1653,6 +1654,25 @@ public partial class ElementTreeViewManager : IRecipient<ThemeChangedMessage>, I
             }
             SelectRecordedSelection();
         }
+    }
+
+    // Each instance shown under another instance, with that instance.
+    private static HashSet<(string, string)> InstanceParents(GumTreeNode elementNode)
+    {
+        HashSet<(string, string)> parents = new HashSet<(string, string)>();
+        void Add(GumTreeNode parent)
+        {
+            foreach (GumTreeNode child in parent.Nodes)
+            {
+                if (parent != elementNode)
+                {
+                    parents.Add((child.Text, parent.Text));
+                }
+                Add(child);
+            }
+        }
+        Add(elementNode);
+        return parents;
     }
 
     /// <summary>

@@ -147,7 +147,9 @@ public class VariableClearLogic : IVariableClearLogic
             return new CategoryResetValue(CategoryResetSource.ClearedState, null);
         }
 
-        object? inheritedValue = defaultState.GetValueRecursive(variable.Name);
+        // The default state can select the state being cleared, whose value is the one that goes away.
+        StateSave? clearedState = element.AllStates.FirstOrDefault(state => state.Variables.Contains(variable));
+        object? inheritedValue = StateSaveExtensionMethods.GetValueRecursive(defaultState, variable.Name, ignoreOwnValue: false, unreadState: clearedState);
         return inheritedValue != null
             ? new CategoryResetValue(CategoryResetSource.Inherited, inheritedValue)
             : new CategoryResetValue(CategoryResetSource.NotFound, null);

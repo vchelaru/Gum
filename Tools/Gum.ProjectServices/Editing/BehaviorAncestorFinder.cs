@@ -1,4 +1,5 @@
 using Gum.DataTypes;
+using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.ProjectServices;
@@ -22,6 +23,32 @@ internal sealed class BehaviorAncestorFinder
     private static readonly Regex FindAncestorCall =
         new Regex(@"(""(?:[^""\\]|\\.)*"")|@?FindAncestor\s*<\s*(\w+)\s*>\s*\(\s*\)");
 
+    // Group 1: a string literal, left untouched. Otherwise the owner's own Index, not another instance's (Item1.Index).
+    private static readonly Regex OwnIndex = new Regex(@"(""(?:[^""\\]|\\.)*"")|(?<![\w.@])@?Index\b");
+
+    // No item has this index, and SelectedIndex gives -1 a meaning of its own.
+    private const string NoItemIndex = "(-2147483647)";
+
+    // The part of a tab control whose children the Forms TabControl takes as its tabs.
+    private const string TabStripName = "InnerPanelInstance";
+
+    /// <summary>
+    /// <paramref name="right"/>, which <see cref="Resolve"/> gives a value, with <c>Index</c> replaced by one no item has
+    /// when <paramref name="instance"/> is on the ancestor (<c>Parent = Tabs</c>) and not in one of its slots
+    /// (<c>Tabs.InnerPanelInstance</c>), or is a tab in a slot other than the tab strip. A game then does not count it as an
+    /// item, although it has siblings. An ancestor with no instances of its own has no slots, so what is on it are its items.
+    /// </summary>
+    /// <returns>Null when that is not the case.</returns>
+    public string? ReplaceIndexOutsideSlots(string right, InstanceSave instance, StateSave stateSave)
+    {
+        bool isOutside = FindAncestorCall.Matches(right).Cast<Match>().Any(match =>
+            !match.Groups[1].Success && FindAncestorWithBehavior(instance, stateSave, match.Groups[2].Value) is { } ancestor &&
+            IsOutsideItemSlot(instance, ancestor.Instance, ancestor.Slot));
+        return isOutside && OwnIndex.Matches(right).Cast<Match>().Any(match => !match.Groups[1].Success)
+            ? OwnIndex.Replace(right, match => match.Groups[1].Success ? match.Value : NoItemIndex)
+            : null;
+    }
+
     /// <summary>
     /// <paramref name="right"/> with each <c>FindAncestor&lt;Behavior&gt;()</c> replaced by the ancestor's instance
     /// name; unchanged when it has no call; null when any call finds no ancestor.
@@ -41,7 +68,7 @@ internal sealed class BehaviorAncestorFinder
                 return match.Value;
             }
 
-            string? name = FindAncestorWithBehavior(instance, stateSave, match.Groups[2].Value);
+            string? name = FindAncestorWithBehavior(instance, stateSave, match.Groups[2].Value)?.Instance.Name;
             if (name == null)
             {
                 allFound = false;
@@ -52,11 +79,29 @@ internal sealed class BehaviorAncestorFinder
         return allFound ? result : null;
     }
 
+    private static bool IsOutsideItemSlot(InstanceSave instance, InstanceSave ancestor, string? slot)
+    {
+        if (ObjectFinder.Self.GetElementSave(ancestor.BaseType) is not { } ancestorElement)
+        {
+            return false;
+        }
+        if (slot == null)
+        {
+            return ObjectFinder.Self.GetBaseElements(ancestorElement).Prepend(ancestorElement).Any(item => item.Instances.Count > 0);
+        }
+        // A page has the same line as a tab, and its place is the other slot.
+        return slot != TabStripName &&
+            FormsBehaviorChain.FindInstanceInElementOrBase(ancestorElement, TabStripName) != null &&
+            ObjectFinder.Self.GetElementSave(instance.BaseType) is { } element &&
+            FormsBehaviorChain.GetBehaviors(element).Any(behavior => behavior.Name == StandardFormsBehaviorNames.TabItemBehaviorName);
+    }
+
     /// <summary>The instance named <paramref name="name"/> in <paramref name="container"/> or one of its base elements.</summary>
     public InstanceSave? FindInstanceInElementOrBase(ElementSave container, string name) =>
         FormsBehaviorChain.FindInstanceInElementOrBase(container, name);
 
-    private string? FindAncestorWithBehavior(InstanceSave instance, StateSave stateSave, string behaviorName)
+    // Slot is the part of the ancestor the instance is in, directly or through containers, or null when it is in none.
+    private (InstanceSave Instance, string? Slot)? FindAncestorWithBehavior(InstanceSave instance, StateSave stateSave, string behaviorName)
     {
         ElementSave? container = instance.ParentContainer ?? stateSave.ParentContainer;
         if (container == null)
@@ -88,7 +133,7 @@ internal sealed class BehaviorAncestorFinder
             if (ownerElement != null &&
                 FormsBehaviorChain.GetBehaviors(ownerElement).Any(behavior => behavior.Name == behaviorName))
             {
-                return owner.Name;
+                return (owner, dotIndex < 0 ? null : parent.Substring(dotIndex + 1).Split('.')[0]);
             }
 
             current = owner;

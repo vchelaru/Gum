@@ -16,6 +16,7 @@ public class AvailableParentsTypeConverter : TypeConverter, IPerRowTypeConverter
 {
     private readonly ISelectedState _selectedState;
     private readonly ElementSave? _rowElement;
+    private readonly InstanceSave? _rowInstance;
 
     public bool ExcludeCurrentInstance
     {
@@ -40,14 +41,15 @@ public class AvailableParentsTypeConverter : TypeConverter, IPerRowTypeConverter
         _selectedState = selectedState ?? throw new ArgumentNullException(nameof(selectedState));
     }
 
-    private AvailableParentsTypeConverter(ISelectedState selectedState, ElementSave rowElement) : this(selectedState)
+    private AvailableParentsTypeConverter(ISelectedState selectedState, ElementSave rowElement, InstanceSave? rowInstance) : this(selectedState)
     {
         _rowElement = rowElement;
+        _rowInstance = rowInstance;
     }
 
     /// <inheritdoc/>
     public TypeConverter ForRow(ElementSave element, InstanceSave? instance) =>
-        new AvailableParentsTypeConverter(_selectedState, element) { ExcludeCurrentInstance = ExcludeCurrentInstance };
+        new AvailableParentsTypeConverter(_selectedState, element, instance) { ExcludeCurrentInstance = ExcludeCurrentInstance };
 
 
 
@@ -63,7 +65,7 @@ public class AvailableParentsTypeConverter : TypeConverter, IPerRowTypeConverter
         {
             foreach(var instance in element.Instances)
             {
-                if(instance == _selectedState.SelectedInstance || _selectedState.SelectedInstances.Contains(instance))
+                if (_selectedState.IsEditedWith(_rowInstance, instance))
                 {
                     // An edited instance cannot be its own parent. Each row leaves out all of them, so rows
                     // of one element offer the same choices and stay on screen.

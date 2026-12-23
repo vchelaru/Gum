@@ -494,6 +494,9 @@ public partial class SystemManagers : ISystemManagers
             Renderer.NotifyHostFrameAdvanced();
         }
 #endif
+#if !FRB
+        Gum.GueDeriving.TextRuntime.ReleaseOversampledFontsOfUnshownTexts();
+#endif
 
 #if !RAYLIB
 #if FULL_DIAGNOSTICS

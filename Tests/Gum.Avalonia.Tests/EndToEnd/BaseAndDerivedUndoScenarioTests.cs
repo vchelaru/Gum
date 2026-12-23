@@ -4,10 +4,12 @@ using Avalonia.Input.Raw;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
+using Gum.Plugins.ImportPlugin.Manager;
 using Gum.ProjectServices.Editing;
 using Gum.Undo;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
+using ToolsUtilities;
 
 namespace Gum.Avalonia.Tests.EndToEnd;
 
@@ -233,6 +235,121 @@ public class BaseAndDerivedUndoScenarioTests
         {
             tree.Undo();
         }
+        tree.AssertOracles();
+    }
+
+    private static string FileOf(ProjectTreeHarness tree, string name) =>
+        Path.Combine(tree.Project.ProjectFolder, "Components", name + ".gucx");
+
+    private static ComponentSave Live(ProjectTreeHarness tree, string name) =>
+        tree.Project.Project.Components.Single(item => item.Name == name);
+
+    // Changes X of BigCard's Own in its file, as another program would, and lets the tool pick it up.
+    private static void ChangeOwnXOnDisk(ProjectTreeHarness tree, string element, string from, string to)
+    {
+        string text = File.ReadAllText(FileOf(tree, element));
+        text.ShouldContain($">{from}</Value>");
+        File.WriteAllText(FileOf(tree, element), text.Replace($">{from}</Value>", $">{to}</Value>"));
+        TestAppBuilder.Services.GetRequiredService<FileChangeReactionLogic>().ReactToFileChanged(new FilePath(FileOf(tree, element)));
+    }
+
+    private static void Import(ProjectTreeHarness tree, string copyOf, string name, string baseType)
+    {
+        ComponentSave source = Live(tree, copyOf);
+        string text = File.ReadAllText(FileOf(tree, copyOf))
+            .Replace($"<Name>{copyOf}</Name>", $"<Name>{name}</Name>")
+            .Replace($"<BaseType>{source.BaseType}</BaseType>", $"<BaseType>{baseType}</BaseType>");
+        File.WriteAllText(FileOf(tree, name), text);
+        TestAppBuilder.Services.GetRequiredService<IImportLogic>().ImportComponent(new FilePath(FileOf(tree, name)));
+    }
+
+    private static string Instances(ElementSave element) => string.Join(", ", element.Instances
+        .Select(item => $"{item.Name} {item.BaseType} {item.DefinedByBase}").OrderBy(text => text, StringComparer.Ordinal));
+
+    [AvaloniaTheory]
+    [InlineData("add to the base", false)]
+    [InlineData("rename in the base", false)]
+    [InlineData("delete in the base", false)]
+    [InlineData("retype in the base", false)]
+    [InlineData("add to the base", true)]
+    [InlineData("rename in the base", true)]
+    [InlineData("delete in the base", true)]
+    [InlineData("retype in the base", true)]
+    public void UndoAndRedo_AlsoReachDerivedComponentsTheStepDoesNotHold(string gesture, bool reloads)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Cards cards = Build(tree);
+        // Not in the way of the added instance, which these check in every component.
+        if (gesture == "add to the base")
+        {
+            Delete(tree, cards.BigCard, AddedName);
+        }
+        Dictionary<string, string> before = cards.All.ToDictionary(item => item.Name, Instances);
+        Do(tree, cards, gesture);
+        Dictionary<string, string> after = cards.All.ToDictionary(item => item.Name, Instances);
+        string? middle = gesture == "rename in the base" ? "Renamed" : gesture == "delete in the base" ? null : "Middle";
+
+        List<string> copies = new List<string> { "BigCard", "HugeCard" };
+        if (reloads)
+        {
+            ChangeOwnXOnDisk(tree, "BigCard", "5", "55");
+            ChangeOwnXOnDisk(tree, "HugeCard", "9", "99");
+            Live(tree, "BigCard").ShouldNotBeSameAs(cards.BigCard);
+        }
+        else
+        {
+            Import(tree, "BigCard", "NewBigCard", "Card");
+            Import(tree, "HugeCard", "NewHugeCard", "NewBigCard");
+            copies.AddRange(new[] { "NewBigCard", "NewHugeCard" });
+        }
+
+        void ShouldMatch(Dictionary<string, string> expected, string? middleName, string when)
+        {
+            foreach (string name in copies)
+            {
+                ComponentSave live = Live(tree, name);
+                Instances(live).ShouldBe(expected[name.Replace("New", "")], $"{name} {when}");
+                Instances(tree.Grid.ReadSaved(live)).ShouldBe(Instances(live), $"{name}'s file {when}");
+                bool isBig = name.EndsWith("BigCard");
+                string own = isBig ? "Own.X" : "Own.Y";
+                float ownValue = (isBig, reloads) switch { (true, true) => 55f, (true, false) => 5f, (false, true) => 99f, _ => 9f };
+                live.GetDefaultStateOrThrow().GetValue(own).ShouldBe(ownValue, $"{name} {when}");
+                tree.Grid.ReadSaved(live).GetDefaultStateOrThrow().GetValue(own).ShouldBe(ownValue, $"{name}'s file {when}");
+                if (middleName != null && isBig && gesture != "delete in the base")
+                {
+                    live.GetDefaultStateOrThrow().GetValue(middleName + ".Y").ShouldBe(4f, $"{name} {when}");
+                }
+            }
+            ShouldShowWhatWasSaved(tree);
+        }
+
+        for (int round = 1; round <= 2; round++)
+        {
+            tree.Undo();
+            Instances(cards.Card).ShouldBe(before["Card"]);
+            ShouldMatch(before, "Middle", $"after undo {round}");
+            tree.Redo();
+            Instances(cards.Card).ShouldBe(after["Card"]);
+            ShouldMatch(after, middle, $"after redo {round}");
+        }
+        tree.Undo();
+        tree.AssertOracles();
+    }
+
+    [AvaloniaFact]
+    public void UndoAndRedo_OfAnElementReloadedFromDisk_KeepTheFileAndSayWhy()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Cards cards = Build(tree);
+        Do(tree, cards, "rename in the base");
+        ChangeOwnXOnDisk(tree, "Card", "3", "33");
+        ProjectFileSnapshot files = tree.SnapshotFiles();
+
+        tree.Undo();
+        tree.SnapshotFiles().ShouldMatch(files, "after undo");
+        tree.OutputWritten.ShouldContain("Card was reloaded from disk");
+        tree.Redo();
+        tree.SnapshotFiles().ShouldMatch(files, "after redo");
         tree.AssertOracles();
     }
 }

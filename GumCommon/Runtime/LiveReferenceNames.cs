@@ -412,9 +412,8 @@ internal static class LiveReferenceNames
         return -1;
     }
 
-    // The sibling index of the instance named by path (Item.Index) computed from the element that owns state: its
-    // instances in order, base element instances first, grouped by each instance's Parent value. -1 when the path
-    // names no instance of that element (a bare Index is the element itself, which has no siblings).
+    // The sibling index of the instance named by path (Item.Index) computed from the element that owns state. -1 when
+    // the path names no instance of that element (a bare Index is the element itself, which has no siblings).
     private static int GetSiblingIndexFromData(StateSave state, string path)
     {
         var lastDot = path.LastIndexOf('.');
@@ -423,61 +422,7 @@ internal static class LiveReferenceNames
             return -1;
         }
 
-        var instanceName = path.Substring(0, lastDot);
-
-        // Most base first, matching the order the instances are created in.
-        var chain = new List<ElementSave>(ObjectFinder.Self.GetBaseElements(element));
-        chain.Remove(element);
-        chain.Reverse();
-        chain.Add(element);
-        var instances = new List<InstanceSave>();
-        foreach (var item in chain)
-        {
-            foreach (var instance in item.Instances)
-            {
-                if (!instances.Contains(instance))
-                {
-                    instances.Add(instance);
-                }
-            }
-        }
-
-        InstanceSave? target = null;
-        foreach (var instance in instances)
-        {
-            if (instance.Name == instanceName)
-            {
-                target = instance;
-                break;
-            }
-        }
-        if (target == null)
-        {
-            return -1;
-        }
-
-        var finder = new RecursiveVariableFinder(state);
-        var targetParent = GetParentValue(finder, target.Name);
-        var index = 0;
-        foreach (var instance in instances)
-        {
-            if (instance == target)
-            {
-                return index;
-            }
-            if (GetParentValue(finder, instance.Name) == targetParent)
-            {
-                index++;
-            }
-        }
-
-        return -1;
-    }
-
-    private static string? GetParentValue(RecursiveVariableFinder finder, string instanceName)
-    {
-        var parent = finder.GetValue(instanceName + ".Parent") as string;
-        return string.IsNullOrEmpty(parent) ? null : parent;
+        return InstancePlaces.Get(InstancePlaces.GetChainBaseFirst(element), state).TryGetValue(path.Substring(0, lastDot), out var place) ? place.Index : -1;
     }
 
     // The live element a path like Source.AbsoluteWidth reads from: everything before the last dot is the instance

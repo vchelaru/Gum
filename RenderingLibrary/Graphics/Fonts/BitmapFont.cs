@@ -83,6 +83,9 @@ public class BitmapFont : IDisposable
     /// released and it must not be used again.
     /// </summary>
     public bool IsDisposed { get; private set; }
+
+    /// <summary>Called once by <see cref="Dispose"/>, for a creator that frees textures several fonts share.</summary>
+    internal Action? Disposed { get; set; }
     #endregion
 
     #region Properties
@@ -1836,6 +1839,7 @@ public class BitmapFont : IDisposable
             return;
         }
         IsDisposed = true;
+        Disposed?.Invoke();
 
         if (_ownsTextures)
         {

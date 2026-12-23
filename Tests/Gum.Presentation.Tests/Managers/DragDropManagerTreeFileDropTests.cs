@@ -95,5 +95,6 @@ public class DragDropManagerTreeFileDropTests
             Mock.Of<IProjectManager>(),
             Mock.Of<IProjectState>(),
             new PathCaseSensitivity(),
-            Mock.Of<IProjectRestrictions>());
+            Mock.Of<IProjectRestrictions>(),
+            Mock.Of<IVariableReferenceLogic>());
 }

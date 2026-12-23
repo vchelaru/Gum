@@ -132,7 +132,7 @@ public class UndoManager : IUndoManager
 
         _elementStrategy.CompleteEditedCategories();
         List<HistoryAction> steps = new List<HistoryAction>();
-        _elementStrategy.CollectSteps(steps);
+        IReadOnlyList<ElementSave> unchangedInheriting = _elementStrategy.CollectSteps(steps);
         _behaviorStrategy.CollectSteps(steps);
         AttachPending(steps);
         if (steps.Count == 0)
@@ -148,6 +148,7 @@ public class UndoManager : IUndoManager
         {
             primary.Parts = steps;
         }
+        primary.UnchangedInheritingElements = unchangedInheriting;
         _history.Append(primary);
         InvokeUndosChanged(UndoOperation.HistoryAppended);
     }
@@ -281,7 +282,10 @@ public class UndoManager : IUndoManager
     }
 
     /// <inheritdoc/>
-    public bool IsApplyingStep => _isApplying;
+    public IReadOnlyCollection<ElementSave>? ElementsBeingRestored { get; private set; }
+
+    /// <inheritdoc/>
+    public ElementSave? GetElementBeforeEdit(ElementSave element) => _isApplying ? null : _elementStrategy.GetBaseline(element);
 
     public bool CanUndo() => _history.UndoIndex > -1;
 
@@ -324,13 +328,24 @@ public class UndoManager : IUndoManager
             return;
         }
 
+        // A step whose own element was reloaded from disk has nothing left to restore: its snapshots predate the file.
+        if (step.SelfAndParts.FirstOrDefault(part => !part.FollowsBase && _elementStrategy.IsReplaced(part.Element)) is { } outdated)
+        {
+            _history.UndoIndex += isUndo ? -1 : 1;
+            _guiCommands.PrintOutput($"Skipped {(isUndo ? "undoing" : "redoing")} an edit because {outdated.TargetName} was reloaded from disk since: {step.Description}");
+            InvokeUndosChanged(isUndo ? UndoOperation.Undo : UndoOperation.Redo);
+            return;
+        }
+
         _isApplying = true;
         try
         {
+            // Undo takes the parts back before the primary target; redo makes them after it. An inheriting element that was
+            // reloaded from disk follows its base instead (InheritanceLogic).
+            List<HistoryAction> parts = step.SelfAndParts.Where(part => !_elementStrategy.IsReplaced(part.Element)).ToList();
+            ElementsBeingRestored = parts.Select(part => part.Element).OfType<ElementSave>().Concat(step.UnchangedInheritingElements).ToHashSet();
             SelectTarget(step);
             _history.UndoIndex += isUndo ? -1 : 1;
-            // Undo takes the parts back before the primary target; redo makes them after it.
-            List<HistoryAction> parts = step.SelfAndParts.ToList();
             if (isUndo)
             {
                 parts.Reverse();
@@ -352,6 +367,7 @@ public class UndoManager : IUndoManager
         finally
         {
             _isApplying = false;
+            ElementsBeingRestored = null;
             _messenger.Send(new UndoStepRestoredMessage(ElementsIn(step)));
         }
     }
@@ -502,6 +518,8 @@ public class UndoManager : IUndoManager
             {
                 step.Behavior = BehaviorMatch(step.Behavior)!;
             }
+            // One the reload changed follows its base, like an element added since.
+            step.UnchangedInheritingElements = step.UnchangedInheritingElements.Select(ElementMatch).OfType<ElementSave>().ToList();
             foreach (CrossElementVariableChange change in step.CrossElementVariableChanges ?? Enumerable.Empty<CrossElementVariableChange>())
             {
                 // Instance and state are found again by name on replay.

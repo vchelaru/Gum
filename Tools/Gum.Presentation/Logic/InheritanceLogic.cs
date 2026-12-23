@@ -1,9 +1,12 @@
 using Gum.Commands;
 using Gum.DataTypes;
+using Gum.Managers;
 using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.ProjectServices.Editing;
 using Gum.Undo;
+using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Gum.Logic;
 
@@ -20,6 +23,9 @@ public class InheritanceLogic
     private readonly IInheritanceSync _inheritanceSync;
     private readonly IUndoManager _undoManager;
 
+    // The rename the undo or redo in progress repeats, until the container's instance events arrive.
+    private (string From, string To)? _replayedRename;
+
     public InheritanceLogic(IFileCommands fileCommands, IGuiCommands guiCommands,
         IStandardElementsManagerGumTool standardElementsManagerGumTool,
         IBaseTypeVariablePruner baseTypeVariablePruner,
@@ -34,12 +40,38 @@ public class InheritanceLogic
         _inheritanceSync = inheritanceSync;
     }
 
-    // Undo and redo raise the container's instance events too, but restore the inheriting elements themselves. Following
-    // the container then would change what they restored, such as an element's own instance of the same name.
+    // Undo and redo raise the container's instance events too, but restore the inheriting elements the step holds. Only the
+    // others follow the container then: those imported, or reloaded from disk, since the edit.
+    private Func<ElementSave, bool> NotRestored(ElementSave container, string instanceName) => element =>
+        _undoManager.ElementsBeingRestored?.Contains(element) != true && !HasOwnInstance(element, container, instanceName);
+
+    // Whether element, or one between it and container, has its own instance of the name, which hides the container's.
+    private static bool HasOwnInstance(ElementSave element, ElementSave container, string instanceName)
+    {
+        for (ElementSave? current = element; current != null && current != container; current = ObjectFinder.Self.GetElementSave(current.BaseType))
+        {
+            if (current.GetInstance(instanceName) is { DefinedByBase: false })
+            {
+                return true;
+            }
+        }
+        return false;
+    }
 
     public void HandleInstanceAdded(ElementSave container, InstanceSave instance)
     {
-        if (_undoManager.IsApplyingStep) return;
+        if (_undoManager.ElementsBeingRestored != null)
+        {
+            // Before the add, so the renamed instance keeps the values set on it.
+            if (_replayedRename is { } rename && rename.To == instance.Name)
+            {
+                Func<ElementSave, bool> follows = NotRestored(container, rename.From);
+                SaveAndRefresh(_inheritanceSync.RenameInstance(container, instance, rename.From,
+                    element => element.GetInstance(rename.To) == null && follows(element)));
+            }
+            SaveAndRefresh(_inheritanceSync.AddInstance(container, instance, NotRestored(container, instance.Name)));
+            return;
+        }
 
         _undoManager.IncludeInheritingElements(container);
         SaveAndRefresh(_inheritanceSync.AddInstance(container, instance));
@@ -47,26 +79,30 @@ public class InheritanceLogic
 
     public void HandleInstanceDeleted(ElementSave? container, InstanceSave instance)
     {
-        if (container == null || _undoManager.IsApplyingStep) return;
+        if (container == null) return;
 
-        SaveAndRefresh(_inheritanceSync.RemoveInstance(container, instance));
+        _replayedRename = null;
+        SaveAndRefresh(_inheritanceSync.RemoveInstance(container, instance,
+            _undoManager.ElementsBeingRestored == null ? null : NotRestored(container, instance.Name)));
     }
 
     public void HandleInstanceRenamed(ElementSave? container, InstanceSave instance, string oldName)
     {
-        if (container == null || _undoManager.IsApplyingStep) return;
+        if (container == null) return;
 
         _undoManager.IncludeInheritingElements(container);
         // The plugins hear a rename once per state; only the first renames anything.
         SaveAndRefresh(_inheritanceSync.RenameInstance(container, instance, oldName));
+
+        // The restored container only tells that one instance went and another came.
+        string newName = instance.Name;
+        _undoManager.RecordProjectChange(
+            undo: () => _replayedRename = (newName, oldName),
+            redo: () => _replayedRename = (oldName, newName));
     }
 
-    public void HandleInstanceReordered(InstanceSave instance)
-    {
-        if (_undoManager.IsApplyingStep) return;
-
+    public void HandleInstanceReordered(InstanceSave instance) =>
         SaveAndRefresh(_inheritanceSync.ReorderInstance(instance));
-    }
 
     /// <summary>
     /// Reacts to the instance's base type having changed: removes the variables the new type cannot have from the
@@ -82,18 +118,39 @@ public class InheritanceLogic
         {
             _fileCommands.TryAutoSaveElement(inheritingElement);
         }
+
+        if (_undoManager.GetElementBeforeEdit(container)?.GetInstance(instance.Name)?.BaseType is { } oldType && oldType != instance.BaseType)
+        {
+            string containerName = container.Name;
+            string instanceName = instance.Name;
+            string newType = instance.BaseType;
+            _undoManager.RecordProjectChange(
+                undo: () => RetypeNotRestored(containerName, instanceName, oldType),
+                redo: () => RetypeNotRestored(containerName, instanceName, newType));
+        }
+    }
+
+    // By name: a project reload since the edit replaced the container.
+    private void RetypeNotRestored(string containerName, string instanceName, string type)
+    {
+        if (ObjectFinder.Self.GetElementSave(containerName) is { } container)
+        {
+            SaveAndRefresh(_inheritanceSync.SetInstanceBaseType(container, new InstanceSave { Name = instanceName, BaseType = type },
+                NotRestored(container, instanceName)));
+        }
     }
 
     /// <summary>
     /// Reacts to the element's base type having changed: removes the variables the new type cannot have (see
     /// <see cref="IBaseTypeVariablePruner"/>; undo restores them) and replaces the instances inherited from the old
-    /// base. The caller holds the undo lock of the edit.
+    /// base, in the elements inheriting from it too. The caller holds the undo lock of the edit.
     /// </summary>
     public void HandleElementBaseType(ElementSave asElementSave)
     {
+        _undoManager.IncludeInheritingElements(asElementSave);
         _baseTypeVariablePruner.PruneElement(asElementSave);
 
-        _inheritanceSync.ReplaceInheritedInstances(asElementSave);
+        SaveAndRefresh(_inheritanceSync.ReplaceInheritedInstancesWithInheritingElements(asElementSave));
         _standardElementsManagerGumTool.FixCustomTypeConverters(asElementSave);
 
         const bool fullRefresh = true;

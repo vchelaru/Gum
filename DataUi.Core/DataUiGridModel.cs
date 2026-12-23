@@ -711,18 +711,8 @@ public class DataUiGridModel
         {
             return first != second;
         }
-        if (first.Count != second.Count)
-        {
-            return true;
-        }
-        for (int i = 0; i < first.Count; i++)
-        {
-            if (!object.Equals(first[i], second[i]))
-            {
-                return true;
-            }
-        }
-        return false;
+        // Only the choices count: Contained Type puts the types of each instance's own children first, and the row shows the first member's order.
+        return first.Count != second.Count || first.Except(second).Any() || second.Except(first).Any();
     }
 
     #endregion

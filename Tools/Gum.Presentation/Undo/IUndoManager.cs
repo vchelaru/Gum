@@ -47,10 +47,17 @@ public interface IUndoManager
     void IncludeInheritingElements(ElementSave container);
 
     /// <summary>
-    /// True while an undo or redo applies a step. The step restores every element its edit changed, so a reaction that
-    /// changes other elements must do nothing then.
+    /// The elements the undo or redo in progress restores, with those its edit reached without changing them; null when
+    /// none is applying. A reaction that changes other
+    /// elements must leave these alone: they get back exactly what they had.
     /// </summary>
-    bool IsApplyingStep { get; }
+    IReadOnlyCollection<ElementSave>? ElementsBeingRestored { get; }
+
+    /// <summary>
+    /// A copy of <paramref name="element"/> as it was before the edit in progress, or null when the next step does not
+    /// cover it or an undo or redo is applying. Never change it.
+    /// </summary>
+    ElementSave? GetElementBeforeEdit(ElementSave element);
 
     void ClearAll();
 

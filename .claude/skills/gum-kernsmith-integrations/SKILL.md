@@ -22,6 +22,8 @@ Each platform package plugs into `CustomSetPropertyOnRenderable.InMemoryFontCrea
 
 `KernSmithFontCreator` packs every font into one KernSmith `IncrementalAtlas` (`Atlas`, pages in `AtlasPages`): one session per distinct font (`GetFontKey`, ranges excluded), and every `BitmapFont` is a non-owning view (`ownsTextures: false`) over the shared pages. A page grow or added page repoints every live font, so code must never cache `font.Textures`. The automatic setup and `UseKernSmith(backend)` also turn on `TextRuntime.UseAutomaticFontGrowth`; a null backend keeps the automatically installed creator, and a bare `UseKernSmith()` binds to the obsolete no-op overload.
 
+- Fonts made for a zoom level (`BmfcSave.OversampleZoom`, internal, set by `TextRuntime`) pack into one atlas per zoom, so mixed sizes still draw in one batch. Disposing the last of them frees its pages. `Atlas` and `AtlasPages` never hold one. A level keeps its sessions while any of its fonts is in use, so a font made again there reuses its glyphs instead of filling the atlas.
+- Free a page or font through `SpriteBatchStack.DisposeWhenFlushed`, never `Dispose`: a GumBatch may still have letters queued with it.
 - Sessions take font bytes only, so a family name goes through `GumFontGenerator.ResolveFamilyFont`. KernSmith's own font registry is private, which is why `GumFontGenerator.RegisterFont` keeps a mirror; register through it, not `BmFont.RegisterFont`, or incremental fonts miss the face.
 - KernSmith formats only variant models as text, so the main model's `.fnt` comes from `GumFontGenerator.FormatFntText`.
 - Raylib keeps per-font atlases because a raylib `Font` holds one texture.

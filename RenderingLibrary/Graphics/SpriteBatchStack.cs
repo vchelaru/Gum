@@ -163,6 +163,80 @@ namespace RenderingLibrary.Graphics
         public SpriteBatchStack(GraphicsDevice graphicsDevice)
         {
             SpriteBatch = new SpriteBatch(graphicsDevice);
+            lock (_stacks)
+            {
+                _stacks.RemoveAll(reference => !reference.TryGetTarget(out _));
+                _stacks.Add(new WeakReference<SpriteBatchStack>(this));
+            }
+        }
+
+        // Every live stack, so a texture can wait for all batches that may have queued it.
+        static readonly List<WeakReference<SpriteBatchStack>> _stacks = new List<WeakReference<SpriteBatchStack>>();
+
+        // Guarded by _stacks.
+        static readonly List<PendingDispose> _pendingDisposes = new List<PendingDispose>();
+
+        // How many times this stack's queued sprites were drawn.
+        long _flushCount;
+
+        sealed class PendingDispose
+        {
+            public PendingDispose(IDisposable resource)
+            {
+                Resource = resource;
+                OpenBatches = new List<(WeakReference<SpriteBatchStack> Stack, long FlushCount)>();
+            }
+
+            public IDisposable Resource { get; }
+            public List<(WeakReference<SpriteBatchStack> Stack, long FlushCount)> OpenBatches { get; }
+        }
+
+        /// <summary>
+        /// Disposes a texture or font that nothing will draw with from now on. A batch that is open now may have
+        /// queued sprites that use it, so then it is disposed once every such batch has been drawn.
+        /// </summary>
+        internal static void DisposeWhenFlushed(IDisposable resource)
+        {
+            lock (_stacks)
+            {
+                PendingDispose pending = new PendingDispose(resource);
+                foreach (WeakReference<SpriteBatchStack> reference in _stacks)
+                {
+                    if (reference.TryGetTarget(out SpriteBatchStack? stack) && stack.beginEndState == SpriteBatchBeginEndState.Began)
+                    {
+                        pending.OpenBatches.Add((reference, stack._flushCount));
+                    }
+                }
+                if (pending.OpenBatches.Count > 0)
+                {
+                    _pendingDisposes.Add(pending);
+                    return;
+                }
+            }
+            resource.Dispose();
+        }
+
+        // Draws the queued sprites. Every End goes through here, so waiting resources are freed after it.
+        void EndSpriteBatch()
+        {
+            SpriteBatch.End();
+            beginEndState = SpriteBatchBeginEndState.Ended;
+            _flushCount++;
+
+            lock (_stacks)
+            {
+                for (int i = _pendingDisposes.Count - 1; i >= 0; i--)
+                {
+                    PendingDispose pending = _pendingDisposes[i];
+                    pending.OpenBatches.RemoveAll(batch =>
+                        !batch.Stack.TryGetTarget(out SpriteBatchStack? stack) || stack._flushCount != batch.FlushCount);
+                    if (pending.OpenBatches.Count == 0)
+                    {
+                        _pendingDisposes.RemoveAt(i);
+                        pending.Resource.Dispose();
+                    }
+                }
+            }
         }
 
         /// <summary>
@@ -179,8 +253,7 @@ namespace RenderingLibrary.Graphics
         {
             if (beginEndState == SpriteBatchBeginEndState.Began)
             {
-                SpriteBatch.End();
-                beginEndState = SpriteBatchBeginEndState.Ended;
+                EndSpriteBatch();
             }
         }
 
@@ -200,7 +273,7 @@ namespace RenderingLibrary.Graphics
 
             if (beginEndState == SpriteBatchBeginEndState.Began)
             {
-                SpriteBatch.End();
+                EndSpriteBatch();
             }
 
             beginEndState = SpriteBatchBeginEndState.Began;
@@ -311,7 +384,7 @@ namespace RenderingLibrary.Graphics
 
             if (beginEndState == SpriteBatchBeginEndState.Began)
             {
-                SpriteBatch.End();
+                EndSpriteBatch();
             }
 
             try
@@ -406,8 +479,7 @@ namespace RenderingLibrary.Graphics
 
                 if (beginEndState == SpriteBatchBeginEndState.Began)
                 {
-                    SpriteBatch.End();
-                    beginEndState = SpriteBatchBeginEndState.Ended;
+                    EndSpriteBatch();
                 }
             }
             else
@@ -415,8 +487,7 @@ namespace RenderingLibrary.Graphics
 
                 if (beginEndState == SpriteBatchBeginEndState.Began)
                 {
-                    SpriteBatch.End();
-                    beginEndState = SpriteBatchBeginEndState.Ended;
+                    EndSpriteBatch();
 
                 }
             }

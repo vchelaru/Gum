@@ -4,23 +4,26 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Managers;
 using Gum.Wireframe;
 using GumRuntime;
 
 namespace Gum.ProjectServices.Editing;
 
 /// <summary>
-/// The references that read <c>Index</c>, an instance's position among its siblings: typed rows and behavior lines
-/// (a tab's <c>SelectedIndex == @Index</c>). They go stale when an instance is added, removed, reordered or given
-/// another parent. The tool and <c>gumcli edit</c> both re-apply them through here.
+/// The references that depend on where an instance is: rows that read <c>Index</c> (its position among its siblings) or
+/// <c>Parent</c>, and behavior lines that read <c>Index</c> or an ancestor (a tab's
+/// <c>FindAncestor&lt;TabControlBehavior&gt;().SelectedIndex == @Index</c>). They go stale when an instance is added,
+/// removed, reordered or given another parent. The tool and <c>gumcli edit</c> both re-apply them through here.
 /// </summary>
 public static class SiblingDependentReferences
 {
-    private static readonly Regex IndexName = new Regex(@"\bIndex\b");
+    private static readonly Regex PlaceInRow = new Regex(@"\b(Index|Parent)\b");
+    private static readonly Regex PlaceInBehaviorLine = new Regex(@"\bIndex\b|\bFindAncestor\s*<");
 
-    /// <summary>Whether <paramref name="element"/> has a row or a behavior line that reads <c>Index</c>.</summary>
+    /// <summary>Whether <paramref name="element"/> has a row or a behavior line that depends on an instance's place.</summary>
     public static bool Any(ElementSave element) =>
-        FindStatesWithRow(element, IndexName).Any() || BehaviorToolOnlyReferencesApplier.AnyInstanceLineMatches(element, IndexName);
+        FindStatesWithRow(element, PlaceInRow).Any() || BehaviorToolOnlyReferencesApplier.AnyInstanceLineMatches(element, PlaceInBehaviorLine);
 
     /// <summary>The states of <paramref name="element"/> with a <c>VariableReferences</c> row that matches <paramref name="rowPattern"/>.</summary>
     public static IEnumerable<StateSave> FindStatesWithRow(ElementSave element, Regex rowPattern) =>
@@ -28,19 +31,22 @@ public static class SiblingDependentReferences
             list.GetRootName() == "VariableReferences" && list.ValueAsIList.OfType<string>().Any(row => rowPattern.IsMatch(row))));
 
     /// <summary>
-    /// Re-applies the rows that read <c>Index</c>, then the behaviors of the instances those rows reached and of the
-    /// instances with a line that reads <c>Index</c>. Every other instance keeps its saved values.
+    /// Re-applies the rows that depend on a place, then the behaviors of the instances those rows reached and of the
+    /// instances with a line that depends on it. Every other instance keeps its saved values.
     /// </summary>
     /// <param name="element">The element whose instances changed places.</param>
     /// <param name="liveRoot">The element's displayed tree, or null to read the saved data.</param>
-    /// <param name="includeInstance">Limits which instances' <c>Index</c> lines derive again; null for all.</param>
-    public static void Apply(ElementSave element, GraphicalUiElement? liveRoot, Func<InstanceSave, bool>? includeInstance = null)
+    /// <param name="derivesInstance">The instances whose lines derive again; null for all.</param>
+    /// <param name="leftInstance">The instances that lose what their lines wrote when they have no such ancestor anymore.</param>
+    /// <param name="skipsInherited">Whether a value the element already inherits is not stored.</param>
+    private static void Apply(ElementSave element, GraphicalUiElement? liveRoot, Func<InstanceSave, bool>? derivesInstance,
+        Func<InstanceSave, bool> leftInstance, bool skipsInherited)
     {
         StateSave? defaultState = element.DefaultState;
         Dictionary<string, object?> valuesBefore = defaultState == null
             ? new Dictionary<string, object?>()
             : VariableReferenceCascade.SnapshotValues(defaultState);
-        foreach (StateSave state in FindStatesWithRow(element, IndexName).ToList())
+        foreach (StateSave state in FindStatesWithRow(element, PlaceInRow).ToList())
         {
             ElementSaveExtensions.ApplyVariableReferences(element, state, liveRoot);
         }
@@ -49,36 +55,282 @@ public static class SiblingDependentReferences
         {
             HashSet<string> changedNames = new VariableReferenceCascade().GetChangedNames(defaultState, valuesBefore, Enumerable.Empty<string>());
             BehaviorToolOnlyReferencesApplier.ApplyAffectedBy(element, defaultState, changedNames);
-            BehaviorToolOnlyReferencesApplier.ApplyToInstancesWithLineMatching(element, defaultState, IndexName, includeInstance);
+            foreach (InstanceSave instance in element.Instances.Where(leftInstance))
+            {
+                BehaviorToolOnlyReferencesApplier.RemoveValuesWithoutAncestor(instance, defaultState);
+            }
+            BehaviorToolOnlyReferencesApplier.ApplyToInstancesWithLineMatching(element, defaultState, PlaceInBehaviorLine,
+                derivesInstance, skipsInherited);
         }
     }
 
     /// <summary>
-    /// Each instance's parent and position among the children of that parent, to compare before and after an edit.
-    /// Empty when nothing in <paramref name="element"/> reads <c>Index</c>.
+    /// The whole reaction to instances of <paramref name="element"/> having changed places: <see cref="Apply"/>
+    /// on it, then on every element that inherits from it, bases first, and everything that reads a value this changed.
+    /// An inheriting element derives again only the instances whose place there changed, so a value it stores for an
+    /// instance that stayed where it was is kept, and it stores nothing it already inherits.
     /// </summary>
-    public static Dictionary<InstanceSave, (string Parent, int Index)> GetPlaces(ElementSave element)
+    /// <param name="element">The element the edit was made in.</param>
+    /// <param name="beforeEdit">An element as it was before the edit, or null when it was not changed by it.</param>
+    /// <param name="cascade">Re-applies what reads the changed values.</param>
+    /// <param name="liveRootFor">An element's displayed tree, or null when nothing is displayed.</param>
+    /// <param name="onlyMovedInstances">Whether <paramref name="element"/> too derives only the instances whose place changed,
+    /// so a value written past its line on another instance is kept. It needs a <paramref name="beforeEdit"/> of the element.</param>
+    /// <returns>The elements whose values changed, which the caller saves.</returns>
+    public static IReadOnlyCollection<ElementSave> ApplyWithInheritingElements(ElementSave element, Func<ElementSave, ElementSave?> beforeEdit,
+        IVariableReferenceCascade cascade, Func<ElementSave, GraphicalUiElement?> liveRootFor, bool onlyMovedInstances = false)
     {
-        Dictionary<InstanceSave, (string Parent, int Index)> places = new Dictionary<InstanceSave, (string Parent, int Index)>();
-        if (element.DefaultState == null || !Any(element))
+        HashSet<ElementSave> changedElements = new HashSet<ElementSave>();
+        HashSet<string> changedNames = new HashSet<string>();
+        foreach (ElementSave target in GetInheritingElements(element).Prepend(element))
+        {
+            ApplyToMoved(target, target != element, onlyMovedInstances || target != element, beforeEdit, cascade, liveRootFor, changedNames, changedElements);
+        }
+        return changedElements;
+    }
+
+    /// <summary>Whether <see cref="ApplyWithInheritingElements"/> has anything to do for <paramref name="element"/>.</summary>
+    public static bool AnyWithInheritingElements(ElementSave element, Func<ElementSave, ElementSave?> beforeEdit) =>
+        GetInheritingElements(element).Prepend(element).Any(target => Any(target) || (beforeEdit(target) is { } before && Any(before)));
+
+    private static IEnumerable<ElementSave> GetInheritingElements(ElementSave element) =>
+        ObjectFinder.Self.GumProjectSave == null
+            ? Enumerable.Empty<ElementSave>()
+            : ObjectFinder.Self.GetElementsInheritingFrom(element).OrderBy(item => ObjectFinder.Self.GetBaseElements(item).Count).ToList();
+
+    // changedNames holds what changed in the elements the target inherits from, and gets what changes here.
+    private static void ApplyToMoved(ElementSave target, bool isInheriting, bool onlyMovedInstances, Func<ElementSave, ElementSave?> beforeEdit,
+        IVariableReferenceCascade cascade, Func<ElementSave, GraphicalUiElement?> liveRootFor, HashSet<string> changedNames,
+        HashSet<ElementSave> changedElements)
+    {
+        if (target.DefaultState is not { } defaultState)
+        {
+            return;
+        }
+
+        ElementSave? before = beforeEdit(target);
+        if (isInheriting && FollowsBase(target) && (before == null || StoresNothingForInstances(before)))
+        {
+            return;
+        }
+
+        Dictionary<string, (string Parent, int Index)> placesBefore = GetPlaces(target, beforeEdit);
+        Dictionary<string, (string Parent, int Index)> placesNow = GetPlaces(target, _ => null);
+        // One replaced by an instance of another type is new: it holds nothing its own lines derived.
+        HashSet<string> moved = placesNow
+            .Where(place => !placesBefore.TryGetValue(place.Key, out (string Parent, int Index) old) || old != place.Value
+                || (before?.GetInstance(place.Key) is { } instanceBefore && instanceBefore.BaseType != target.GetInstance(place.Key)?.BaseType))
+            .Select(place => place.Key).ToHashSet();
+        List<InstanceSave> removed = before?.Instances.Where(instance => target.GetInstance(instance.Name) == null).ToList()
+            ?? new List<InstanceSave>();
+
+        Dictionary<StateSave, Dictionary<string, object?>> valuesBefore =
+            target.AllStates.ToDictionary(state => state, VariableReferenceCascade.SnapshotValues);
+
+        foreach (InstanceSave instance in removed)
+        {
+            foreach (string name in BehaviorToolOnlyReferencesApplier.GetVariableNamesWrittenByLinesMatching(instance, PlaceInBehaviorLine))
+            {
+                BehaviorToolOnlyReferencesApplier.RemoveValue(defaultState, $"{instance.Name}.{name}");
+            }
+        }
+
+        if (!onlyMovedInstances)
+        {
+            Apply(target, liveRootFor(target), derivesInstance: null, instance => moved.Contains(instance.Name), skipsInherited: false);
+        }
+        else if (moved.Count > 0 || removed.Count > 0)
+        {
+            if (isInheriting && before?.DefaultState is { } defaultBefore)
+            {
+                RestoreInstancesInPlace(target, defaultState, defaultBefore, moved);
+            }
+            Apply(target, liveRootFor(target), instance => moved.Contains(instance.Name), instance => moved.Contains(instance.Name), skipsInherited: isInheriting);
+        }
+
+        HashSet<string> changedHere = ReactToWrittenValues(target, defaultState, valuesBefore[defaultState], cascade, liveRootFor, changedElements);
+        if (isInheriting && changedNames.Count > 0)
+        {
+            // The rows stored here that read a value inherited from the element that changed. No state is the edited one.
+            cascade.ApplyOtherStatesReading(target, new StateSave(), changedNames, liveRootFor(target), isFullCommit: true);
+        }
+
+        changedNames.UnionWith(changedHere);
+        if (valuesBefore.Any(pair => !HoldsSameValues(pair.Key, pair.Value)))
+        {
+            changedElements.Add(target);
+        }
+    }
+
+    // Re-applies what reads the values the lines wrote or removed in state, and returns the names of those values.
+    private static HashSet<string> ReactToWrittenValues(ElementSave target, StateSave state, Dictionary<string, object?> valuesBefore,
+        IVariableReferenceCascade cascade, Func<ElementSave, GraphicalUiElement?> liveRootFor, HashSet<ElementSave> changedElements)
+    {
+        HashSet<string> changedHere = cascade.GetChangedNames(state, valuesBefore, Enumerable.Empty<string>());
+        changedHere.UnionWith(valuesBefore.Keys.Where(name => state.Variables.All(variable => variable.Name != name)));
+        if (changedHere.Count > 0)
+        {
+            List<EditedMember> edits = changedHere
+                .Select(name => new EditedMember(target.GetInstance(VariableSave.GetSourceObject(name) ?? ""), VariableSave.GetRootName(name), name, KeepsValue: true))
+                .ToList();
+            EditReaction reaction = cascade.ReactToEdit(target, state, valuesBefore, edits, liveRootFor);
+            changedElements.UnionWith(reaction.Cascade.Changes.Select(change => change.Element));
+        }
+        return changedHere;
+    }
+
+    /// <summary>
+    /// The behavior lines of the elements that inherit from <paramref name="element"/>, after an edit of a value they inherit
+    /// (<c>Tabs.SelectedIndex</c>). An inheriting element derives only the instances the change reaches, and stores nothing
+    /// it already inherits. A <c>Parent</c> edit is <see cref="ApplyWithInheritingElements"/>'s.
+    /// </summary>
+    /// <param name="element">The edited element.</param>
+    /// <param name="state">The edited state. Behavior lines write only a Default state, so another one reaches nothing.</param>
+    /// <param name="edits">What the edit set.</param>
+    /// <param name="changedNames">What the edit changed in <paramref name="state"/>, from <see cref="EditReaction"/>.</param>
+    /// <param name="cascade">Re-applies what reads the changed values.</param>
+    /// <param name="liveRootFor">An element's displayed tree, or null when nothing is displayed.</param>
+    /// <param name="beforeChange">Runs before the first inheriting element is looked at, for a caller that records undo.</param>
+    /// <returns>The elements whose values changed, which the caller saves.</returns>
+    public static IReadOnlyCollection<ElementSave> ApplyEditToInheritingElements(ElementSave element, StateSave state,
+        IReadOnlyList<EditedMember> edits, IReadOnlyCollection<string> changedNames, IVariableReferenceCascade cascade,
+        Func<ElementSave, GraphicalUiElement?> liveRootFor, Action? beforeChange = null)
+    {
+        HashSet<ElementSave> changedElements = new HashSet<ElementSave>();
+        if (state != element.DefaultState || edits.Any(edit => edit.UnqualifiedMember == "Parent"))
+        {
+            return changedElements;
+        }
+        HashSet<string> namesInLines = changedNames.Where(IsInBehaviorLine).ToHashSet();
+        List<ElementSave> inheriting = namesInLines.Count == 0 ? new List<ElementSave>() : GetInheritingElements(element).ToList();
+        if (inheriting.Count == 0)
+        {
+            return changedElements;
+        }
+
+        beforeChange?.Invoke();
+        List<string> keptNames = edits.Where(edit => edit.KeepsValue).Select(edit => edit.QualifiedName).ToList();
+        // What changed in each element, for the ones that inherit from it directly.
+        Dictionary<ElementSave, HashSet<string>> changedIn = new Dictionary<ElementSave, HashSet<string>> { [element] = namesInLines };
+        foreach (ElementSave target in inheriting)
+        {
+            if (target.DefaultState is not { } defaultState || ObjectFinder.Self.GetElementSave(target.BaseType) is not { } directBase ||
+                !changedIn.TryGetValue(directBase, out HashSet<string>? changedInBase))
+            {
+                continue;
+            }
+
+            HashSet<string> reached = changedInBase
+                .Where(name => defaultState.Variables.All(variable => variable.Name != name || variable.Value == null)).ToHashSet();
+            changedIn[target] = reached;
+            if (reached.Count == 0 || (FollowsBase(target) && reached.All(name => !string.IsNullOrEmpty(VariableSave.GetSourceObject(name)))))
+            {
+                continue;
+            }
+
+            Dictionary<string, object?> valuesBefore = VariableReferenceCascade.SnapshotValues(defaultState);
+            BehaviorToolOnlyReferencesApplier.ApplyAffectedBy(target, defaultState, reached, keptNames, skipsInherited: true);
+            if (ReactToWrittenValues(target, defaultState, valuesBefore, cascade, liveRootFor, changedElements).Count > 0)
+            {
+                changedElements.Add(target);
+            }
+        }
+        return changedElements;
+    }
+
+    private static bool IsInBehaviorLine(string variableName)
+    {
+        Regex member = new Regex($@"\b{Regex.Escape(VariableSave.GetRootName(variableName))}\b");
+        return ObjectFinder.Self.GumProjectSave?.Behaviors.Any(behavior => behavior.ToolOnlyVariableReferences.Any(member.IsMatch)) == true;
+    }
+
+    /// <summary>
+    /// Copies of <paramref name="element"/> and the elements that inherit from it, for a caller with no undo baseline to
+    /// pass as <c>beforeEdit</c>. An element that only follows its base has none, because nothing is derived in it.
+    /// </summary>
+    public static IReadOnlyDictionary<ElementSave, ElementSave> CopyBeforeEdit(ElementSave element) =>
+        GetInheritingElements(element).Where(item => !FollowsBase(item)).Prepend(element).ToDictionary(item => item, CopyPlaces);
+
+    // What the places and the values of the lines are read from. ElementSave.Clone round trips through XML.
+    private static ElementSave CopyPlaces(ElementSave element)
+    {
+        ComponentSave copy = new ComponentSave { Name = element.Name, BaseType = element.BaseType };
+        copy.States.AddRange(element.States.Select(state => state.Clone()));
+        copy.Categories.AddRange(element.Categories.Select(category => category.Clone()));
+        copy.Instances.AddRange(element.Instances.Select(instance =>
+            new InstanceSave { Name = instance.Name, BaseType = instance.BaseType, ParentContainer = copy }));
+        foreach (StateSave state in copy.AllStates)
+        {
+            state.ParentContainer = copy;
+        }
+        return copy;
+    }
+
+    // Every place is then the base's, which is already done, so there is nothing to derive.
+    private static bool FollowsBase(ElementSave element) => StoresNothingForInstances(element) && HasInstancesOfBase(element);
+
+    private static bool StoresNothingForInstances(ElementSave element) =>
+        element.AllStates.All(state => state.VariableLists.Count == 0 &&
+            state.Variables.All(variable => variable.Value == null || string.IsNullOrEmpty(variable.SourceObject)));
+
+    private static bool HasInstancesOfBase(ElementSave element) =>
+        ObjectFinder.Self.GetElementSave(element.BaseType) is { } baseElement &&
+        element.Instances.Select(instance => instance.Name).SequenceEqual(baseElement.Instances.Select(instance => instance.Name));
+
+    // One gesture can change the places in steps (a drop sets the parent, then the order), so an instance that is back
+    // where it was may hold what an earlier step derived.
+    private static void RestoreInstancesInPlace(ElementSave target, StateSave state, StateSave stateBefore, HashSet<string> moved)
+    {
+        foreach (InstanceSave instance in target.Instances.Where(instance => !moved.Contains(instance.Name)))
+        {
+            foreach (string variable in BehaviorToolOnlyReferencesApplier.GetVariableNamesWrittenByLinesMatching(instance, PlaceInBehaviorLine))
+            {
+                string name = $"{instance.Name}.{variable}";
+                VariableSave? stored = stateBefore.Variables.FirstOrDefault(item => item.Name == name);
+                if (stored?.Value == null)
+                {
+                    BehaviorToolOnlyReferencesApplier.RemoveValue(state, name);
+                }
+                else if (!Equals(state.GetValue(name), stored.Value))
+                {
+                    state.SetValue(name, stored.Value, instance);
+                }
+            }
+        }
+    }
+
+    private static bool HoldsSameValues(StateSave state, Dictionary<string, object?> values) =>
+        state.Variables.Count == values.Count &&
+        state.Variables.All(variable => values.TryGetValue(variable.Name, out object? value) && Equals(value, variable.Value));
+
+    // Each instance's parents and position among the children of its parent, empty when nothing in element depends on a
+    // place. Parent is the path of parents up to the element, so moving a container moves what is inside it.
+    private static Dictionary<string, (string Parent, int Index)> GetPlaces(ElementSave element, Func<ElementSave, ElementSave?> beforeEdit)
+    {
+        Dictionary<string, (string Parent, int Index)> places = new Dictionary<string, (string Parent, int Index)>();
+        ElementSave shown = beforeEdit(element) ?? element;
+        if (shown.DefaultState == null || !Any(shown))
         {
             return places;
         }
 
-        Dictionary<string, int> childCounts = new Dictionary<string, int>();
-        foreach (InstanceSave instance in element.Instances)
+        // The same places Index reads, so an instance counts as moved exactly when its index or parent changed.
+        Dictionary<string, (string Parent, int Index)> direct = InstancePlaces.Get(InstancePlaces.GetChainBaseFirst(element, beforeEdit));
+        foreach (KeyValuePair<string, (string Parent, int Index)> place in direct.Where(place => shown.GetInstance(place.Key) != null))
         {
-            // A slot path (TabControl1.TabStripInstance) counts as the instance it starts with, and a parent that
-            // is not an instance counts as none, the way Index does.
-            string parent = (element.DefaultState.GetValueRecursive($"{instance.Name}.Parent") as string ?? "").Split('.')[0];
-            if (element.GetInstance(parent) == null)
-            {
-                parent = "";
-            }
-            childCounts.TryGetValue(parent, out int index);
-            places[instance] = (parent, index);
-            childCounts[parent] = index + 1;
+            places[place.Key] = (GetParentPath(place.Key, direct), place.Value.Index);
         }
         return places;
+    }
+
+    private static string GetParentPath(string instanceName, Dictionary<string, (string Parent, int Index)> places)
+    {
+        List<string> path = new List<string>();
+        for (string parent = places[instanceName].Parent; parent != "" && !path.Contains(parent);
+            parent = places[InstancePlaces.GetFirstSegment(parent)].Parent)
+        {
+            path.Add(parent);
+        }
+        return string.Join("/", path);
     }
 }

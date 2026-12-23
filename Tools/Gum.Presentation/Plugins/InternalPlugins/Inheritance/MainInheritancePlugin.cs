@@ -2,6 +2,7 @@ using Gum.DataTypes;
 using Gum.Logic;
 using Gum.Managers;
 using Gum.Plugins.BaseClasses;
+using Gum.Plugins.InternalPlugins.VariableGrid;
 using System.ComponentModel.Composition;
 
 namespace Gum.Plugins.Inheritance;
@@ -10,10 +11,12 @@ namespace Gum.Plugins.Inheritance;
 public class MainInheritancePlugin : CorePriorityPlugin
 {
     private readonly InheritanceLogic _inheritanceLogic;
+    private readonly IVariableReferenceLogic _variableReferenceLogic;
 
     [ImportingConstructor]
-    public MainInheritancePlugin(InheritanceLogic inheritanceLogic)
+    public MainInheritancePlugin(InheritanceLogic inheritanceLogic, IVariableReferenceLogic variableReferenceLogic)
     {
+        _variableReferenceLogic = variableReferenceLogic;
         _inheritanceLogic = inheritanceLogic;
     }
 
@@ -26,17 +29,34 @@ public class MainInheritancePlugin : CorePriorityPlugin
         this.VariableSet += HandleVariableSet;
     }
 
-    private void HandleInstanceAdded(ElementSave container, InstanceSave instance) =>
+    // What depends on an instance's place goes stale in the container and in the elements inheriting from it, so it is
+    // re-applied here, once those have followed the container.
+    private void HandleInstanceAdded(ElementSave container, InstanceSave instance)
+    {
         _inheritanceLogic.HandleInstanceAdded(container, instance);
+        _variableReferenceLogic.ReapplySiblingDependentReferences(container);
+    }
 
-    private void HandleInstanceDeleted(ElementSave? container, InstanceSave instance) =>
+    private void HandleInstanceDeleted(ElementSave? container, InstanceSave instance)
+    {
         _inheritanceLogic.HandleInstanceDeleted(container, instance);
+        if (container != null)
+        {
+            _variableReferenceLogic.ReapplySiblingDependentReferences(container);
+        }
+    }
 
     private void HandleInstanceRenamed(ElementSave? container, InstanceSave instance, string oldName) =>
         _inheritanceLogic.HandleInstanceRenamed(container, instance, oldName);
 
-    private void HandleInstanceReordered(InstanceSave instance) =>
+    private void HandleInstanceReordered(InstanceSave instance)
+    {
         _inheritanceLogic.HandleInstanceReordered(instance);
+        if (instance.ParentContainer is { } container)
+        {
+            _variableReferenceLogic.ReapplySiblingDependentReferences(container);
+        }
+    }
 
     private void HandleVariableSet(ElementSave? container, InstanceSave? instance,
         string variableName, object? oldValue, bool isFullCommit)
@@ -50,6 +70,7 @@ public class MainInheritancePlugin : CorePriorityPlugin
             else
             {
                 _inheritanceLogic.HandleElementBaseType(container);
+                _variableReferenceLogic.ReapplySiblingDependentReferences(container);
             }
         }
     }

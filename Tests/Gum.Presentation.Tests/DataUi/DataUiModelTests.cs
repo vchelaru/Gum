@@ -222,6 +222,31 @@ public class DataUiModelTests
         second.Width.ShouldBe(9f);
     }
 
+    // Contained Type lists the types of the instance's own children first.
+    [Theory]
+    [InlineData("Sprite,Text", "Text,Sprite", true)]
+    [InlineData("Sprite,Text", "Sprite,Circle", false)]
+    [InlineData("Sprite,Text", "Sprite", false)]
+    public void SetMultipleCategoryLists_KeepsARowWhoseMembersOfferTheSameChoices(string firstChoices, string secondChoices, bool isShown)
+    {
+        List<MemberCategory> CategoryWith(string choices)
+        {
+            MemberCategory category = new MemberCategory("Dimensions");
+            category.Members.Add(new InstanceMember(nameof(Target.Width), new Target()) { CustomOptions = choices.Split(',').Cast<object>().ToList() });
+            return new List<MemberCategory> { category };
+        }
+        DataUiGridModel grid = new DataUiGridModel();
+
+        grid.SetMultipleCategoryLists(new List<List<MemberCategory>> { CategoryWith(firstChoices), CategoryWith(secondChoices) });
+
+        InstanceMember? shown = grid.Categories.SelectMany(category => category.Members).SingleOrDefault();
+        (shown != null).ShouldBe(isShown);
+        if (isShown)
+        {
+            shown!.CustomOptions!.ShouldBe(firstChoices.Split(','));
+        }
+    }
+
     [Fact]
     public void SetMultipleCategoryLists_DoesNotOfferMakeDefault_WhenAWrappedMemberDoesNot()
     {

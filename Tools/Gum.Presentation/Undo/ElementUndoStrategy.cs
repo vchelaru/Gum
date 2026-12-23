@@ -144,6 +144,10 @@ public class ElementUndoStrategy
         CaptureBaselineIfMissing(element);
     }
 
+    /// <summary>The element's baseline, or null when it has none.</summary>
+    public ElementSave? GetBaseline(ElementSave element) =>
+        _baselines.TryGetValue(element, out UndoSnapshot? snapshot) ? snapshot.Element : null;
+
     private bool OnlyFollowsBase(ElementSave element) => _inheritingElements.Contains(element) && !_namedElements.Contains(element);
 
     // The selection moved while a lock was held: that baseline is not one the caller asked for.
@@ -194,10 +198,12 @@ public class ElementUndoStrategy
 
     /// <summary>
     /// Adds a step for each baseline element that changed, the selected element's first and those that only follow
-    /// their base last, then starts over with the selected element's baseline. Called with no lock held.
+    /// their base last, then starts over with the selected element's baseline. Returns the inheriting elements that did
+    /// not change. Called with no lock held.
     /// </summary>
-    public void CollectSteps(List<HistoryAction> steps)
+    public IReadOnlyList<ElementSave> CollectSteps(List<HistoryAction> steps)
     {
+        List<ElementSave> unchangedInheriting = new List<ElementSave>();
         foreach (KeyValuePair<ElementSave, UndoSnapshot> pair in _baselines.OrderBy(pair => OnlyFollowsBase(pair.Key)))
         {
             if (IsLeftOverSelectionBaseline(pair.Key))
@@ -210,8 +216,13 @@ public class ElementUndoStrategy
                 step.FollowsBase = OnlyFollowsBase(pair.Key);
                 steps.Add(step);
             }
+            else if (_inheritingElements.Contains(pair.Key))
+            {
+                unchangedInheriting.Add(pair.Key);
+            }
         }
         CaptureSelectionBaseline();
+        return unchangedInheriting;
     }
 
     private HistoryAction? TryCreateStep(ElementSave element, UndoSnapshot baseline)
@@ -480,6 +491,11 @@ public class ElementUndoStrategy
         return true;
     }
 
+    /// <summary>Whether the project holds another object in place of <paramref name="element"/>, as after a reload of its file.</summary>
+    public bool IsReplaced(ElementSave? element) =>
+        element != null && _projectProvider.GumProjectSave is { } project && !project.AllElements.Contains(element) &&
+        project.AllElements.Any(other => other.Name == element.Name && other.GetType() == element.GetType());
+
     /// <summary>
     /// Restores what an element or project-only <paramref name="step"/> changed: undo restores its undo snapshot and
     /// reverses its cross-element and project changes, redo the other way round. Returns the restored element for
@@ -515,7 +531,7 @@ public class ElementUndoStrategy
         // (#6868). Before the baseline, so the next edit starts from the cascaded values, and with no undo
         // lock held, so no history entry is added.
         _variableReferenceLogic.Value.ReapplyReferences(toApplyTo, beforeRestore,
-            (isUndo ? step.RedoState : step.UndoState)?.Element);
+            (isUndo ? step.RedoState : step.UndoState)?.Element, derivesBehaviorValues: !step.FollowsBase);
 
         // The base's own events cover an element that only follows it.
         return new RestoredElement(toApplyTo, step.FollowsBase ? null : addedAndRemovedInstances, shouldRefreshStateTreeView, shouldRefreshBehaviorView);

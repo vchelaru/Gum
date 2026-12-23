@@ -38,6 +38,29 @@ public class VariableClearLogicTests : BaseTestClass
     }
 
     [Fact]
+    public void ClearVariable_InTheStateDefaultSelects_DoesNotTakeItsOwnValueBack()
+    {
+        // #9557: the default state shows the value of the state it selects.
+        ComponentSave icon = EditingTestProject.AddComponent(Project, "Icon");
+        icon.GetDefaultStateOrThrow().Variables.Add(new VariableSave { Name = "Height", Type = "float", Value = 10f, SetsValue = true });
+        ComponentSave card = EditingTestProject.AddComponent(Project, "Card");
+        EditingTestProject.AddInstance(card, "One", "Icon");
+        StateSaveCategory look = EditingTestProject.AddCategory(card, "Look", "On", "Off");
+        VariableSave onHeight = new VariableSave { Name = "One.Height", Type = "float", Value = 91f, SetsValue = true };
+        VariableSave offHeight = new VariableSave { Name = "One.Height", Type = "float", Value = 5f, SetsValue = true };
+        look.States[0].Variables.Add(onHeight);
+        look.States[1].Variables.Add(offHeight);
+        card.GetDefaultStateOrThrow().Variables.Add(new VariableSave { Name = "LookState", Type = "Look", Value = "On", SetsValue = true });
+        VariableClearLogic logic = new VariableClearLogic();
+
+        logic.ClearVariable(card, look.States[1], offHeight, isPartOfCategory: true);
+        logic.ClearVariable(card, look.States[0], onHeight, isPartOfCategory: true);
+
+        offHeight.Value.ShouldBe(91f);
+        onHeight.Value.ShouldBe(10f);
+    }
+
+    [Fact]
     public void ClearVariable_InCategoryWhenTheDefaultEntryHasNoValue_InheritsANonNullableValue()
     {
         // #7662: an exposed variable's default entry holds null with SetsValue false; copying that null must not

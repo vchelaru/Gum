@@ -56,7 +56,7 @@ public class TextRuntimeOversampledRunFontTests : BaseTestClass
 
         _creator.CountRequestsAt(60f).ShouldBe(1);
 
-        first.RegenerateOversampledFont(3f);
+        first.RegenerateOversampledFont(3.5f);
         CreateText("[FontSize=30]A[/FontSize]").RegenerateOversampledFont(2f);
 
         _creator.CountRequestsAt(60f).ShouldBe(1, "because the second text still uses it");
