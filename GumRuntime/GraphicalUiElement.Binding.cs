@@ -335,11 +335,26 @@ public partial class GraphicalUiElement : IBindingTarget
         // This element's own bindings follow the new context before its children inherit it.
         _bindingTargetContextChanged?.Invoke(this, args);
 
-        foreach (GraphicalUiElement child in GetAllBindableChildren())
+        // Indexed, and repeated until every child has the context: a child's handler can add, remove or move its
+        // siblings, which shifts children not reached yet past the index.
+        bool isAnyChildPushed;
+        do
         {
-            // Read each time: a child's handler can replace this element's context during the loop.
-            child.InheritedBindingContext = BindingContext;
+            isAnyChildPushed = false;
+            IList<GraphicalUiElement> children = GetAllBindableChildren();
+            for (int i = 0; i < children.Count; i++)
+            {
+                GraphicalUiElement child = children[i];
+                // Read each time: a child's handler can replace this element's context during the loop.
+                object? context = BindingContext;
+                if (child.InheritedBindingContext != context)
+                {
+                    child.InheritedBindingContext = context;
+                    isAnyChildPushed = true;
+                }
+            }
         }
+        while (isAnyChildPushed);
 
         BindingContextChanged?.Invoke(this, args);
     }
