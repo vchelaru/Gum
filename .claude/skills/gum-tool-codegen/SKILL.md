@@ -75,7 +75,7 @@ A Code tab settings edit is the other trigger: `CodeFileLocationWatcher` sends o
 
 **Forms base type from behaviors** -- GumForms determines the generated base class by scanning the element's behaviors (e.g., ButtonBehavior maps to Button). The method `GetGumFormsTypeFromBehaviors` drives this.
 
-**Unsupported Forms base type** -- A component on a non-Container standard with no Forms behavior has no valid Forms base class. `CodeGenerator.GetUnsupportedFormsBaseTypeError` is the one check: `gumcli codegen` reports it via `FormsCodegenBaseTypeErrorSource` and skips the element, and the tool's `ToolElementCodeFileHost` and Code tab display call it directly, since the tool's Code tab runs no error checker.
+**Unsupported Forms base type** -- A component on a non-Container standard with no Forms behavior has no valid Forms base class. `CodeGenerator.GetUnsupportedFormsBaseTypeError` is the one check: `gumcli codegen` reports it via `FormsCodegenBaseTypeErrorSource` and skips the element, and the tool's `ToolElementCodeFileHost` and Code tab display call it directly, since the tool's Code tab runs no error checker. `gumcli check` does not run it, since it depends on the output library.
 
 **Screen inheritance resolution order** -- `CodeGenerator.GetInheritance` for `ScreenSave` resolves inheritance in this priority: `element.BaseType` > `projectSettings.DefaultScreenBase` > library-appropriate fallback (`FrameworkElement` for GumForms, `GraphicalUiElement` otherwise). `DefaultScreenBase` defaults to empty string so users can switch `OutputLibrary` without stale base classes bleeding through.
 
