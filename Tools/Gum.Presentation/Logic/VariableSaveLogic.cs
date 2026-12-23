@@ -276,25 +276,13 @@ public class VariableSaveLogic : IVariableSaveLogic
                     shouldInclude = rootElementSave.GetDefaultStateOrThrow().GetVariableSave(defaultVariable.Name) != null;
                 }
 
-                string? nameWithoutState = null;
-                if (!shouldInclude && defaultVariable.Name.EndsWith("State") && instanceSave != null)
+                if (!shouldInclude)
                 {
-                    nameWithoutState = defaultVariable.Name.Substring(0, defaultVariable.Name.Length - "State".Length);
-
-                    var instanceElement = ObjectFinder.Self.GetElementSave(instanceSave);
-
-
-                    // See if this is a category:
-                    if (!string.IsNullOrEmpty(nameWithoutState) &&
-                        instanceElement != null && instanceElement.Categories.Any(item => item.Name == nameWithoutState))
-                    {
-                        shouldInclude = true;
-                    }
-                }
-
-                if (!shouldInclude && instanceSave == null && container != null && defaultVariable.IsState(container))
-                {
-                    return true;
+                    // A category's selector: the category can be on the type itself or on any of its base types.
+                    ElementSave? typeElement = instanceSave != null
+                        ? ObjectFinder.Self.GetElementSave(instanceSave)
+                        : container;
+                    shouldInclude = typeElement != null && defaultVariable.IsState(typeElement);
                 }
             }
         }
