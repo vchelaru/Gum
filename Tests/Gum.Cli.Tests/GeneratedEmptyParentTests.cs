@@ -70,7 +70,7 @@ public class GeneratedEmptyParentTests : GeneratedFormsConstructionHarness
         GraphicalUiElement front = Child(visual, "Front");
         GraphicalUiElement holder = front.GetGraphicalUiElementByName("Mid") ?? front;
         GraphicalUiElement parent = (GraphicalUiElement)Child(holder, "Icon").Parent!;
-        return parent == holder ? "root" : parent.Name;
+        return parent == holder ? "root" : parent.Name!;
     }
 
     [Theory]
