@@ -371,15 +371,20 @@ public class VariableReferenceCascade : IVariableReferenceCascade
             onlyOwnRows.Any(own => own.Line == row.Line && own.SourceObject == row.SourceObject)), liveRoot, isFullCommit, beforeInheritingChange);
     }
 
+    /// <summary>
+    /// Whether two stored values are the same. <see cref="ElementSaveExtensions.ValueEquality"/> gives false for two nulls,
+    /// and a variable that never had a value (an unset <c>{Category}State</c>) did not change.
+    /// </summary>
+    public static bool IsSameValue(object? first, object? second) =>
+        (first == null && second == null) || ElementSaveExtensions.ValueEquality(first, second);
+
     /// <inheritdoc/>
     public HashSet<string> GetChangedNames(StateSave state, IReadOnlyDictionary<string, object?> valuesBefore, IEnumerable<string> editedNames)
     {
         HashSet<string> changedNames = new HashSet<string>(editedNames);
         foreach (VariableSave variable in state.Variables)
         {
-            // ValueEquality gives false for two nulls, and a variable that never had a value (an unset {Category}State) did not change.
-            if (!valuesBefore.TryGetValue(variable.Name, out object? oldValue)
-                || (!(oldValue == null && variable.Value == null) && !ElementSaveExtensions.ValueEquality(oldValue, variable.Value)))
+            if (!valuesBefore.TryGetValue(variable.Name, out object? oldValue) || !IsSameValue(oldValue, variable.Value))
             {
                 changedNames.Add(variable.Name);
             }

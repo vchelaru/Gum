@@ -550,7 +550,7 @@ public class VariableReferenceLogic : IVariableReferenceLogic
     {
         VariableSave? a = first.Variables.FirstOrDefault(item => item.Name == variableName);
         VariableSave? b = second.Variables.FirstOrDefault(item => item.Name == variableName);
-        return a == null || b == null ? a == b : ElementSaveExtensions.ValueEquality(a.Value, b.Value);
+        return a == null || b == null ? a == b : VariableReferenceCascade.IsSameValue(a.Value, b.Value);
     }
 
     /// <inheritdoc/>

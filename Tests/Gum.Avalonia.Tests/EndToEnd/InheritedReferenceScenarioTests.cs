@@ -43,14 +43,14 @@ public class InheritedReferenceScenarioTests
         Heights(tree).ShouldBe(new object?[] { 60f, 200f, 300f, null });
     }
 
-    private static void AddDerived(ProjectTreeHarness tree, string name, string baseType)
+    internal static void AddDerived(ProjectTreeHarness tree, string name, string baseType)
     {
         ComponentSave derived = tree.Project.AddComponent(name, baseType);
         TestAppBuilder.Services.GetRequiredService<IInheritanceSync>().ReplaceInheritedInstances(derived);
         tree.TreeManager.RefreshUi();
     }
 
-    private static ComponentSave Find(ProjectTreeHarness tree, string name) =>
+    internal static ComponentSave Find(ProjectTreeHarness tree, string name) =>
         tree.Project.Project.Components.Single(component => component.Name == name);
 
     private static void SelectCap(ProjectTreeHarness tree, string component) =>
@@ -279,6 +279,54 @@ public class InheritedReferenceScenarioTests
         Heights(tree).ShouldBe(new object?[] { 65f, 205f, old, null }, "redo");
     }
 
+    // A category adds the variable SizeState, which has no value.
+    [AvaloniaFact]
+    public void OldResult_IsNotTouchedByAnUnrelatedEditOrItsUndo_WhenTheBaseHasACategory()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Build(tree);
+        ComponentSave card = Find(tree, "Card");
+        tree.Project.AddState(card, tree.Project.AddCategory(card, "Size"), "Wide");
+        Find(tree, "Big").DefaultState!.SetValue("Cap.Height", 999f, "float");
+        tree.SaveAll();
+        SelectCap(tree, "Card");
+
+        EditUndoRedo(tree, () => tree.Grid.TypeAndEnter("X", "5"), "Cap.Height", 60f, 999f, 300f, null);
+    }
+
+    // Big's own Height is 60, so its Y differs from Card's until Card's X is 0.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ClearingAValueTheLineReads_DropsAResultThatIsNowInherited(bool makeDefault)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        Build(tree);
+        SelectCap(tree, "Big");
+        tree.Grid.TypeAndEnter("Width", "60");
+        tree.Grid.TypeLinesAndApply("VariableReferences", "Height = @Width");
+        SelectCap(tree, "Card");
+        tree.Grid.TypeAndEnter("X", "45");
+        tree.Grid.TypeLinesAndApply("VariableReferences", "Height = @Width + @X", "Y = @Height");
+        Heights(tree, "Cap.Y")[1].ShouldBe(60f);
+        tree.SaveAll();
+
+        EditUndoRedo(tree, () =>
+        {
+            if (makeDefault)
+            {
+                tree.Grid.PickRowMenuItem("X", "Make Default");
+            }
+            else
+            {
+                tree.Grid.TypeAndEnter("X", "0");
+            }
+            tree.Grid.FieldText("Height").ShouldBe("60");
+            tree.Grid.FieldText("Y").ShouldBe("60");
+            tree.AssertOracles();
+        }, "Cap.Y", 60f, null, 300f, null);
+    }
+
     [AvaloniaFact]
     public void SeveralSelectedInstances_EachGetTheirResult_AsOneStep()
     {
@@ -355,53 +403,6 @@ public class InheritedReferenceScenarioTests
         tree.UndoManager.History.Actions.Count.ShouldBe(steps + 1);
         tree.Undo();
         tree.SnapshotFiles().ShouldMatch(before, "one undo takes the drag back");
-    }
-
-    // Lid's Y follows Cap's X, which the drag changes. Card owns the line and Big inherits it; both behave the same.
-    [Theory]
-    [InlineData("Card")]
-    [InlineData("Big")]
-    public void CanvasDrag_IsFollowedDuringTheDrag_AndIsOneStep(string dragged)
-    {
-        Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);
-        CanvasHarness.OnUiThread(() =>
-        {
-            using CanvasHarness canvas = new CanvasHarness();
-            ProjectTreeHarness tree = canvas.Tree;
-            ComponentSave card = canvas.Project.AddComponent("Card");
-            card.DefaultState!.SetValue("Width", 400f, "float");
-            canvas.AddInstance(card, "Cap", "Container", x: 40, y: 40, width: 60, height: 40);
-            InstanceSave lid = canvas.AddInstance(card, "Lid", "Container", x: 200, y: 0, width: 20, height: 20);
-            tree.Click(tree.NodeFor(lid));
-            tree.Grid.TypeLinesAndApply("VariableReferences", "Y = Cap.X");
-            AddDerived(tree, "Big", "Card");
-            tree.SaveAll();
-            ComponentSave edited = Find(tree, dragged);
-            ProjectFileSnapshot before = tree.SnapshotFiles();
-            tree.Click(tree.NodeFor(edited.GetInstance("Cap")!));
-            // AddDerived adds the inherited instances past the canvas.
-            canvas.Wireframe.RefreshAll(forceLayout: true);
-            canvas.Frame();
-            int steps = tree.UndoManager.History.Actions.Count;
-
-            canvas.PressButton(canvas.WindowPointOf(70, 60));
-            canvas.DragTo(canvas.WindowPointOf(80, 60), steps: 3);
-            Shown("Cap").X.ShouldBe(50f);
-            Shown("Lid").Y.ShouldBe(50f);
-            canvas.DragTo(canvas.WindowPointOf(90, 60), steps: 3);
-            canvas.ReleaseButton();
-
-            Shown("Lid").Y.ShouldBe(60f);
-            canvas.SavedValue(edited, "Cap.X").ShouldBe(60f);
-            canvas.SavedValue(edited, "Lid.Y").ShouldBe(60f);
-            canvas.SavedValue(card, "Lid.Y").ShouldBe(dragged == "Card" ? 60f : 40f);
-            tree.UndoManager.History.Actions.Count.ShouldBe(steps + 1);
-            canvas.Undo();
-            tree.SnapshotFiles().ShouldMatch(before, "one undo takes the drag back");
-            canvas.AssertOracles();
-
-            GraphicalUiElement Shown(string name) => canvas.Wireframe.GetRepresentation(edited.GetInstance(name)!)!;
-        });
     }
 
     [AvaloniaFact]

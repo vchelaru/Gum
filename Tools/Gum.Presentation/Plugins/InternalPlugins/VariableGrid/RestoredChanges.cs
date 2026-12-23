@@ -1,6 +1,6 @@
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
-using GumRuntime;
+using Gum.ProjectServices.Editing;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -32,7 +32,7 @@ internal sealed class RestoredChanges
                 ?? new Dictionary<string, object?>();
             foreach (VariableSave variable in state.Variables)
             {
-                if (!oldValues.TryGetValue(variable.Name, out object? oldValue) || !ElementSaveExtensions.ValueEquality(oldValue, variable.Value))
+                if (!oldValues.TryGetValue(variable.Name, out object? oldValue) || !VariableReferenceCascade.IsSameValue(oldValue, variable.Value))
                 {
                     result.VariableNames.Add(variable.Name);
                 }
