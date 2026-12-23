@@ -19,6 +19,10 @@ Landmine: a font is never rebuilt while the zoom is changing. One rebuild costs 
 
 What `TextRuntime` remembers matches what the creator said (`_oversampleFailures`). **Throws** (KernSmith, for a family that is not registered or installed): the whole family, reported once. **Returns null**: only that exact font, style and size, reported once, because a creator that serves pre-made sizes can lack one and have others. FontCache (not on raylib) is still checked once per exact font even when the family failed. Assigning `InMemoryFontCreator` clears everything; there is no timer. With no creator, a missing size is silent and FontCache is checked again after a second. Accepted gap: a creator that throws for one size only blocks the family.
 
+## Oversampled font lifetime
+
+Each text's `OversampledFontHold` counts as one user of its shared zoom fonts; the last release disposes them. No element is told that an ancestor was removed or hidden, so `TextRuntime.ReleaseOversampledFontsOfUnshownTexts` checks every hold a few times a second and puts a text that is out of the shown tree and undrawn for a second back on its normal font. "Not drawn lately" alone must never release: draw on demand and cached render targets leave shown text undrawn for minutes, and the release would change the picture and ask for a redraw, forever.
+
 ## Oversampled text positions
 
 While oversampled, a Text draws from the bigger display font but lays out with the pinned native font, and the two fonts' whole-pixel advances add up to different widths. Layout (wrapping, sizing) uses `MeasureString`; a position within a line (caret, selection, click, alignment offset) uses `IFormsText.MeasureDrawnString` or `GetDrawnCharacterAdvance`. Never fit the drawn glyphs to the measured width: the exact inverse raster ratio keeps each atlas pixel on one screen pixel.

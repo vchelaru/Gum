@@ -115,7 +115,7 @@ GumUI.UseKernSmith(KernSmith.RasterizerBackend.StbTrueType);
 
 ### The Shared Glyph Atlas
 
-On MonoGame, KNI, and FNA, every font KernSmith builds (any family, size, style, outline, or drop shadow) packs into one shared texture, and a character is added the first time text needs it. The texture starts small, grows up to 4096x4096, then adds more 4096x4096 pages.
+On MonoGame, KNI, and FNA, every font KernSmith builds (any family, size, style, outline, or drop shadow) packs into one shared texture, and a character is added the first time text needs it. The texture starts small, grows up to 4096x4096, then adds more 4096x4096 pages. Fonts built for a zoom level by [font oversampling](font-oversampling.md) each get their own texture instead.
 
 {% hint style="info" %}
 Available in January 2027, or now if building Gum from source.
