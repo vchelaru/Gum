@@ -108,7 +108,7 @@ public class ProjectRenamer : IProjectRenamer
         _applier.ApplyInstanceReferences(references, newName, oldName, new HashSet<ElementSave>());
 
         _files.InstanceRenamed(container, oldName, newName);
-        foreach (ElementSave inheriting in _inheritanceSync.RenameInstance(container, instance, oldName))
+        foreach (ElementSave inheriting in _inheritanceSync.RenameInstance(container, instance, oldName).Where(item => item != container))
         {
             _files.InstanceRenamed(inheriting, oldName, newName);
         }

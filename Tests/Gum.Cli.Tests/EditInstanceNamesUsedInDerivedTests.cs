@@ -18,9 +18,7 @@ public class EditInstanceNamesUsedInDerivedTests : BaseTestClass
         { "op": "addComponent", "name": "Deep", "baseType": "Derived" },
         { "op": "addInstance", "element": "Deep", "name": "Pin", "type": "Rectangle" },
         { "op": "addComponent", "name": "Other" },
-        { "op": "addInstance", "element": "Other", "name": "Box", "type": "Container" },
-        { "op": "addInstance", "element": "Other", "name": "Holder", "type": "Card" },
-        { "op": "addInstance", "element": "Other", "name": "Inside", "type": "Sprite", "parent": "Holder" }
+        { "op": "addInstance", "element": "Other", "name": "Box", "type": "Container" }
         """;
 
     private string CreateProject()
@@ -58,7 +56,6 @@ public class EditInstanceNamesUsedInDerivedTests : BaseTestClass
     [InlineData("""{ "op": "renameInstance", "element": "Card", "name": "Leaf", "newName": "Pin" }""", "Deep", "Pin")]
     [InlineData("""{ "op": "setBaseType", "element": "Derived", "baseType": "Other" }""", "Derived", "Box")]
     [InlineData("""{ "op": "renameInstance", "element": "Other", "name": "Box", "newName": "Pin" }, { "op": "setBaseType", "element": "Derived", "baseType": "Other" }""", "Deep", "Pin")]
-    [InlineData("""{ "op": "renameInstance", "element": "Other", "name": "Inside", "newName": "Leaf" }, { "op": "extractToComponent", "element": "Other", "instance": "Holder", "name": "Part", "replace": true }""", "Card", "Leaf")]
     public void AnEditThatWouldGiveTwoInstancesOneName_IsRefused(string operations, string owner, string name)
     {
         string projectPath = CreateProject();
@@ -114,6 +111,36 @@ public class EditInstanceNamesUsedInDerivedTests : BaseTestClass
         string file = File.ReadAllText(FileOf(projectPath, "Derived"));
         file.ShouldContain("Leaf.X\"");
         file.ShouldContain("X = Leaf.X");
+        CliTestHelper.Run("check", projectPath).ExitCode.ShouldBe(0);
+    }
+
+    // Card <- Derived <- Deep, where Derived's own Box hides Card's, as in a project saved before the check. Deep has a value
+    // on Derived's Box.
+    [Theory]
+    [InlineData("""{ "op": "removeInstance", "element": "Derived", "name": "Box" }""", new string[0], "Box.X")]
+    [InlineData("""{ "op": "renameInstance", "element": "Derived", "name": "Box", "newName": "Mine" }""", new[] { "Mine Rectangle" }, "\"Box.X")]
+    [InlineData("""{ "op": "extractToComponent", "element": "Derived", "instance": "Box", "name": "Extracted", "replace": true }""", new[] { "Box Extracted" }, "Box.Width")]
+    public void ClearingTheClashInTheDerivedComponent_InheritsTheBasesInstanceAtOnce(string operations, string[] own, string absent)
+    {
+        string projectPath = CreateProject();
+        ShouldSucceed(Edit(projectPath, """
+            { "op": "setVariable", "element": "Derived", "name": "Box.X", "value": 12 },
+            { "op": "setVariable", "element": "Deep", "name": "Box.X", "value": 34 }
+            """));
+        XDocument card = XDocument.Load(FileOf(projectPath, "Card"));
+        card.Descendants("Instance").Single().AddBeforeSelf(
+            new XElement("Instance", new XAttribute("Name", "Box"), new XAttribute("BaseType", "Sprite")));
+        card.Save(FileOf(projectPath, "Card"));
+
+        ShouldSucceed(Edit(projectPath, operations));
+
+        bool replaced = own.Contains("Box Extracted");
+        string[] inherited = replaced ? new[] { "Leaf Sprite inherited" } : new[] { "Box Sprite inherited", "Leaf Sprite inherited" };
+        SavedInstances(projectPath, "Derived").ShouldBe(own.Concat(inherited), ignoreOrder: true);
+        SavedInstances(projectPath, "Deep").ShouldBe(
+            own.Select(item => item + " inherited").Concat(inherited).Append("Pin Rectangle"), ignoreOrder: true);
+        File.ReadAllText(FileOf(projectPath, "Derived")).ShouldNotContain(absent);
+        File.ReadAllText(FileOf(projectPath, "Deep")).ShouldNotContain(absent);
         CliTestHelper.Run("check", projectPath).ExitCode.ShouldBe(0);
     }
 }

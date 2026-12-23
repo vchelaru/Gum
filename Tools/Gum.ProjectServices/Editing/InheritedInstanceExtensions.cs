@@ -63,11 +63,11 @@ public static class InheritedInstanceExtensions
     }
 
     /// <summary>The message for a name that an instance of <paramref name="element"/> has.</summary>
-    internal static string GetNameTakenMessage(ElementSave element, InstanceSave instance) =>
+    private static string GetNameTakenMessage(ElementSave element, InstanceSave instance) =>
         $"\"{element.Name}\" already has an instance named \"{instance.Name}\"";
 
     /// <summary>The instance whose name is the same as <paramref name="name"/> to the name checks, or null.</summary>
-    internal static InstanceSave? FindNamed(IEnumerable<InstanceSave> instances, string name)
+    private static InstanceSave? FindNamed(IEnumerable<InstanceSave> instances, string name)
     {
         NameRules rules = new NameRules();
         string standardizedName = rules.Standardize(name);
