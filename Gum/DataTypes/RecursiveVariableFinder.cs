@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Gum.DataTypes.Variables;
+using Gum.Managers;
 using Gum.Wireframe;
 using GumDataTypes.Variables;
 
@@ -117,9 +118,8 @@ public class RecursiveVariableFinder : IVariableFinder
     }
 
     /// <remarks>
-    /// The supplied <paramref name="stateSave"/> is resolved <i>by name</i> through its
-    /// <c>ParentContainer</c>, not treated as a standalone bag of values: the finder records
-    /// <c>ParentContainer</c> plus the state's <c>Name</c>, and <c>GetVariableRecursive</c> routes any
+    /// The supplied <paramref name="stateSave"/> is resolved through its
+    /// <c>ParentContainer</c>, not treated as a standalone bag of values: <c>GetVariableRecursive</c> routes any
     /// non-default state up to the owning element's <c>DefaultState</c>. The <c>ParentContainer</c>
     /// must therefore be non-null (enforced under <c>FULL_DIAGNOSTICS</c>), and lookups dereference
     /// <c>ParentContainer.DefaultState</c>. A consequence worth calling out: an <i>empty</i> state owned
@@ -146,7 +146,7 @@ public class RecursiveVariableFinder : IVariableFinder
         ElementStack = new List<ElementWithState>();
 
 
-        ElementStack.Add(new ElementWithState(stateSave.ParentContainer!) { StateName = stateSave.Name });
+        ElementStack.Add(new ElementWithState(stateSave.ParentContainer!) { StateSave = stateSave });
     }
 
     /// <summary>
@@ -440,13 +440,18 @@ public class RecursiveVariableFinder : IVariableFinder
         string? instanceName = VariableSave.GetSourceObject(variableName);
         string nameInInstance = VariableSave.GetRootName(variableName);
 
+        InstanceSave? instance = current.Element.GetInstance(instanceName);
+        ElementSave? instanceType = instance == null ? null : ObjectFinder.Self.GetElementSave(instance);
+        if (instanceType == null)
+        {
+            return null;
+        }
+
         foreach (VariableSave variable in current.Element.DefaultState!.Variables)
         {
             if (variable.SourceObject != instanceName ||
                 string.IsNullOrEmpty(variable.ExposedAsName) ||
-                !variable.GetRootName().EndsWith("State", StringComparison.Ordinal) ||
-                !variable.IsState(current.Element, out _, out StateSaveCategory? category) ||
-                category == null)
+                !variable.GetRootName().EndsWith("State", StringComparison.Ordinal))
             {
                 continue;
             }
@@ -457,7 +462,7 @@ public class RecursiveVariableFinder : IVariableFinder
                 continue;
             }
 
-            object? value = category.States.FirstOrDefault(item => item.Name == stateName)?.GetValue(nameInInstance);
+            object? value = instanceType.GetStateSelectedBy(variable.GetRootName(), stateName)?.GetValue(nameInInstance);
             if (value != null)
             {
                 return value;

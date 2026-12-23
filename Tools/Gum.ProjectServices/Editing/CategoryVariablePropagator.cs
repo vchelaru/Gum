@@ -468,12 +468,6 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
         return GetDefaultStates(type).SelectMany(state => state.Variables).FirstOrDefault(variable => variable.ExposedAsName == rootName)?.Name ?? rootName;
     }
 
-    // The state of the element or a base that the selector names. Looked up in the selector's own category: another one
-    // can have a state of the same name.
-    internal static StateSave? FindTypeState(ElementSave element, string selector, string stateName) =>
-        ObjectFinder.Self.GetBaseElements(element).Prepend(element).SelectMany(item => item.Categories)
-            .FirstOrDefault(category => category.Name + "State" == selector)?.States.FirstOrDefault(state => state.Name == stateName);
-
     // The element's default state and those of its base elements.
     internal static List<StateSave> GetDefaultStates(ElementSave element) =>
         ObjectFinder.Self.GetBaseElements(element).Prepend(element).Select(item => item.DefaultState).OfType<StateSave>().ToList();

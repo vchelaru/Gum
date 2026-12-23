@@ -67,7 +67,7 @@ public interface ISelectedState
             ElementWithState item = new ElementWithState(SelectedElement);
             if (this.SelectedStateSave != null)
             {
-                item.StateName = this.SelectedStateSave.Name;
+                item.StateSave = this.SelectedStateSave;
             }
             toReturn.Add(item);
 

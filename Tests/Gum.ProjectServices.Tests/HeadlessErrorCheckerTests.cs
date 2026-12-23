@@ -942,6 +942,40 @@ public class HeadlessErrorCheckerTests : BaseTestClass
         error.Message.ShouldContain("TextInstance.FontSize");
     }
 
+    [Theory]
+    [InlineData("TextCategoryState", true)]
+    [InlineData("OtherCategoryState", false)]
+    public void GetErrorsFor_ReadsTheReferencesOfTheSelectedCategory_WhenTwoCategoriesShareAStateName(string selector, bool isConflict)
+    {
+        // Only TextCategory's Title has a reference row that disagrees with the local FontSize.
+        ComponentSave label = new ComponentSave { Name = "LabelSharedStateName", BaseType = "Container" };
+        label.States.Add(new StateSave { Name = "Default", ParentContainer = label });
+        StateSaveCategory otherCategory = new StateSaveCategory { Name = "OtherCategory" };
+        otherCategory.States.Add(new StateSave { Name = "Title", ParentContainer = label });
+        StateSaveCategory textCategory = new StateSaveCategory { Name = "TextCategory" };
+        StateSave title = new StateSave { Name = "Title", ParentContainer = label };
+        title.Variables.Add(new VariableSave { Name = "SourceFontSize", Type = "float", Value = 100f, SetsValue = true });
+        VariableListSave<string> references = new VariableListSave<string> { Name = "VariableReferences", Type = "string" };
+        references.Value.Add("FontSize = SourceFontSize");
+        title.VariableLists.Add(references);
+        textCategory.States.Add(title);
+        // The category that is not selected comes first.
+        label.Categories.AddRange(isConflict ? new[] { otherCategory, textCategory } : new[] { textCategory, otherCategory });
+        Project.Components.Add(label);
+
+        ComponentSave button = new ComponentSave { Name = "ButtonSharedStateName", BaseType = "Container" };
+        StateSave buttonDefault = new StateSave { Name = "Default", ParentContainer = button };
+        button.States.Add(buttonDefault);
+        button.Instances.Add(new InstanceSave { Name = "TextInstance", BaseType = label.Name, ParentContainer = button });
+        buttonDefault.Variables.Add(new VariableSave { Name = "TextInstance." + selector, Type = "string", Value = "Title", SetsValue = true });
+        buttonDefault.Variables.Add(new VariableSave { Name = "TextInstance.FontSize", Type = "float", Value = 14f, SetsValue = true });
+        Project.Components.Add(button);
+
+        IReadOnlyList<ErrorResult> errors = _sut.GetErrorsFor(button, Project);
+
+        errors.Any(error => error.Code == "GUM0002").ShouldBe(isConflict);
+    }
+
     [Fact]
     public void GetErrorsFor_ShouldNotReportGum0002_WhenLocalReferencesRowShadowsInheritedCategorizedRefs()
     {

@@ -37,6 +37,19 @@ public class FontReferenceCollectorNestedStateTests : IDisposable
     }
 
     [Fact]
+    public void Collect_finds_the_fonts_of_both_states_when_two_categories_share_a_state_name()
+    {
+        ScreenSave screen = BuildScreenWithButton(out ComponentSave button);
+        ExposeFontSize(button, "TextSize");
+        AddState(screen, "Layout", "Big", ("StartButton.TextSize", 30, "int"));
+        AddState(screen, "Emphasis", "Big", ("StartButton.TextSize", 40, "int"));
+
+        Dictionary<string, BmfcSave> fonts = Collect(button, screen, out _);
+
+        fonts.Keys.ShouldBe(new[] { PlainKey(DefaultSize), PlainKey(30), PlainKey(40) }, ignoreOrder: true);
+    }
+
+    [Fact]
     public void Collect_finds_a_style_an_exposed_state_variable_assigns_in_a_non_default_state()
     {
         ScreenSave screen = BuildScreenWithButton(out ComponentSave button);
