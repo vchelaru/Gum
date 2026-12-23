@@ -17,7 +17,8 @@ namespace MonoGameGum.Tests.Forms;
 
 /// <summary>
 /// ToggleButton picks its ToggleCategory state the way CheckBox and RadioButton do, focus included,
-/// and a visual made before the Focused states shows the matching non-focused state instead.
+/// and a visual made before the Focused states shows the matching non-focused state instead. A click
+/// changes IsChecked in OnClick before Click is raised, so an override of OnClick can leave it alone.
 /// </summary>
 public class ToggleButtonStateTests : BaseTestClass
 {
@@ -255,4 +256,88 @@ public class ToggleButtonStateTests : BaseTestClass
 
         applied[^1].ShouldBe("EnabledOff");
     }
+
+    #region Click order
+
+    [Theory]
+    [InlineData(typeof(CheckBox))]
+    [InlineData(typeof(ToggleButton))]
+    public void Click_HandlerSeesTheToggledValue(Type controlType)
+    {
+        ToggleButton control = (ToggleButton)Activator.CreateInstance(controlType)!;
+        control.IsChecked = false;
+        List<bool?> seen = new List<bool?>();
+        control.Click += (_, _) => seen.Add(control.IsChecked);
+
+        control.Visual.CallClick();
+        control.Visual.CallClick();
+
+        seen.ShouldBe(new bool?[] { true, false });
+    }
+
+    [Fact]
+    public void Click_RadioButtonHandlerSeesItselfChecked()
+    {
+        StackPanel panel = new StackPanel();
+        RadioButton first = new RadioButton();
+        RadioButton second = new RadioButton();
+        panel.AddChild(first);
+        panel.AddChild(second);
+        first.IsChecked = true;
+        List<(bool? First, bool? Second)> seen = new List<(bool?, bool?)>();
+        second.Click += (_, _) => seen.Add((first.IsChecked, second.IsChecked));
+
+        second.Visual.CallClick();
+
+        seen.ShouldBe(new (bool?, bool?)[] { (false, true) });
+    }
+
+    // A toggle whose game code decides IsChecked instead of the click.
+    private class SetByCodeToggle : ToggleButton
+    {
+        public SetByCodeToggle(InteractiveGue visual) : base(visual) { }
+
+        protected override void OnClick() { }
+    }
+
+    [Fact]
+    public void OnClickOverriddenWithNothing_KeepsIsCheckedAndRaisesClickOnce()
+    {
+        InstallCursor();
+        List<string> applied = new List<string>();
+        SetByCodeToggle toggle = new SetByCodeToggle(CreateVisual("ToggleCategory", NonFocusedStates, applied));
+        toggle.AddToRoot();
+        List<bool?> seen = new List<bool?>();
+        toggle.Click += (_, _) => seen.Add(toggle.IsChecked);
+
+        toggle.Visual.CallClick();
+
+        seen.ShouldBe(new bool?[] { false });
+        toggle.IsChecked.ShouldBe(false);
+        applied[^1].ShouldBe("EnabledOff");
+    }
+
+    [Fact]
+    public void OnClickOverriddenWithNothing_HandlerSetsIsChecked_ShowsOnState()
+    {
+        InstallCursor();
+        List<string> applied = new List<string>();
+        SetByCodeToggle toggle = new SetByCodeToggle(CreateVisual("ToggleCategory", NonFocusedStates, applied));
+        toggle.AddToRoot();
+        // Read inside the handler: the push ending after the click refreshes the state too.
+        string? inHandler = null;
+        toggle.Click += (_, _) =>
+        {
+            toggle.IsChecked = true;
+            inHandler = applied[^1];
+        };
+
+        toggle.Visual.CallClick();
+        inHandler.ShouldBe("EnabledOn");
+
+        MoveCursorOver(toggle.Visual);
+        applied[^1].ShouldBe("HighlightedOn");
+    }
+
+    #endregion
 }

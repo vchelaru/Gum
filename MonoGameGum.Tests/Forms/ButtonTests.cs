@@ -384,4 +384,28 @@ public class ButtonTests : BaseTestClass
 
         lastStateSet.ShouldBe(FrameworkElement.FocusedStateName);
     }
+
+    [Theory]
+    [InlineData(typeof(Button))]
+    [InlineData(typeof(ToggleButton))]
+    [InlineData(typeof(CheckBox))]
+    [InlineData(typeof(RadioButton))]
+    public void Click_SenderIsTheControl(Type controlType)
+    {
+        // RadioButton's constructor has only an optional parameter.
+        Gum.Forms.Controls.Primitives.ButtonBase control = controlType == typeof(RadioButton)
+            ? new RadioButton()
+            : (Gum.Forms.Controls.Primitives.ButtonBase)Activator.CreateInstance(controlType)!;
+        List<object> controlSenders = new List<object>();
+        List<object> visualSenders = new List<object>();
+        control.Click += (sender, _) => controlSenders.Add(sender!);
+        control.Visual.Click += (sender, _) => visualSenders.Add(sender!);
+
+        control.Visual.CallClick();
+        control.PerformClick();
+
+        controlSenders.ShouldBe(new object[] { control, control });
+        // PerformClick does not go through the visual.
+        visualSenders.ShouldBe(new object[] { control.Visual });
+    }
 }
