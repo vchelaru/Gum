@@ -55,6 +55,14 @@ public partial class GraphicalUiElement
         public float AspectRatio;
     }
 
+    /// <summary>
+    /// The distance from the last line's baseline to the bottom of the text, at the scale
+    /// <see cref="IText.WrappedTextHeight"/> is in. <see cref="IText.FontScale"/> also holds the display-only
+    /// compensation of an oversampled font, which the measured height does not.
+    /// </summary>
+    static float GetScaledDescender(IText text) =>
+        text.DescenderHeight * (text is IWrappedText wrappedText ? wrappedText.WordWrapFontScale : text.FontScale);
+
     RenderableMeasurement MeasureRenderable()
     {
         RenderableMeasurement measurement = default;

@@ -475,6 +475,7 @@ public class PluginManager : IPluginManager, IUndoPluginNotifier, IDeletePluginN
             {
                 CallMethodOnPlugin(plugin => plugin.CallVariableSetBatchCompleted(element), "VariableSetBatchCompleted");
             }
+            CallMethodOnPlugin(plugin => plugin.CallVariableSetBatchEnded(), "VariableSetBatchEnded");
         });
     }
 
@@ -516,6 +517,7 @@ public class PluginManager : IPluginManager, IUndoPluginNotifier, IDeletePluginN
     public void VariableSetThroughReference(ElementSave? parentElement, InstanceSave? instance, string unqualifiedChangedMemberName,
         object? oldValue, bool isFullCommit = true)
     {
+        _variableSetBatchElements?.Add(parentElement);
         CallMethodOnPlugin(plugin => plugin.CallVariableSetThroughReference(parentElement, instance, unqualifiedChangedMemberName, oldValue, isFullCommit));
         CallMethodOnPlugin(plugin => plugin.CallVariableSetLate(parentElement, instance, unqualifiedChangedMemberName, oldValue, isFullCommit), "VariableSet (Late)");
     }

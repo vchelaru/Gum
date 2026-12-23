@@ -1,8 +1,11 @@
+using Gum.DataTypes;
 using Gum.GueDeriving;
 using Gum.Renderables;
 using Raylib_cs;
 using RenderingLibrary;
+using RenderingLibrary.Graphics;
 using Shouldly;
+using Text = Gum.Renderables.Text;
 
 namespace RaylibGum.Tests.Rendering;
 
@@ -51,6 +54,33 @@ public class TextGlobalFontScaleTests : BaseTestClass
         {
             SystemManagers.GlobalFontScale = saved;
         }
+    }
+
+    [Fact]
+    public void TextBaselineOrigin_GlobalFontScaleTwo_PlacesTheTextAsFontScaleTwo()
+    {
+        float saved = SystemManagers.GlobalFontScale;
+        try
+        {
+            SystemManagers.GlobalFontScale = 1;
+            float expected = GetTop(fontScale: 2);
+
+            SystemManagers.GlobalFontScale = 2;
+            GetTop(fontScale: 1).ShouldBe(expected);
+        }
+        finally
+        {
+            SystemManagers.GlobalFontScale = saved;
+        }
+
+        static float GetTop(float fontScale) => new TextRuntime
+        {
+            FontScale = fontScale,
+            HeightUnits = DimensionUnitType.RelativeToChildren,
+            Y = 60,
+            YOrigin = VerticalAlignment.TextBaseline,
+            Text = "Baseline",
+        }.AbsoluteTop;
     }
 
     private static TextInkRender.Bounds Render(string markup, out float width, out float height)

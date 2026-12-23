@@ -29,6 +29,7 @@ public class AddInstanceLogic : IAddInstanceLogic
     private readonly IWireframeObjectManager _wireframeObjectManager;
     private readonly IProjectRestrictions _projectRestrictions;
     private readonly IFileCommands _fileCommands;
+    private readonly IReorderLogic _reorderLogic;
     private readonly ContainedTypeRule _containedTypeRule;
     private readonly DefaultSlotRule _defaultSlotRule;
 
@@ -41,8 +42,10 @@ public class AddInstanceLogic : IAddInstanceLogic
         IAddDestinationTracker addDestinationTracker,
         IWireframeObjectManager wireframeObjectManager,
         IProjectRestrictions projectRestrictions,
-        IFileCommands fileCommands)
+        IFileCommands fileCommands,
+        IReorderLogic reorderLogic)
     {
+        _reorderLogic = reorderLogic;
         _fileCommands = fileCommands;
         _containedTypeRule = new ContainedTypeRule();
         _defaultSlotRule = new DefaultSlotRule();
@@ -175,6 +178,11 @@ public class AddInstanceLogic : IAddInstanceLogic
             // The add refreshes the wireframe before the Parent variable exists, so the child would
             // draw un-parented until the next refresh (#973).
             _wireframeObjectManager.RefreshAll(true, forceReloadTextures: false);
+        }
+
+        if (newInstance != null)
+        {
+            _reorderLogic.PlaceAddedInstance(newInstance, position);
         }
 
         return newInstance;

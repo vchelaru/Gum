@@ -72,6 +72,30 @@ public class EditReorderTests : BaseTestClass
         return SavedInstances(projectPath, "Panel");
     }
 
+    // The derived Panel2 takes B out of A, so B is drawn after C whatever the list says (#9615).
+    [Fact]
+    public void MoveInstance_ThatTheListCannotGive_FailsWithTheReason_AndChangesNoFile()
+    {
+        string projectPath = CreateEmptyProject();
+        Edit(projectPath, $$"""
+            { "version": 1, "operations": [ {{FourInstances}},
+              { "op": "setVariable", "element": "Panel", "name": "B.Parent", "value": "A" },
+              { "op": "addComponent", "name": "Panel2", "baseType": "Panel" },
+              { "op": "setVariable", "element": "Panel2", "name": "B.Parent", "value": "" } ] }
+            """).ExitCode.ShouldBe(0);
+        string file = Path.Combine(Path.GetDirectoryName(projectPath)!, "Components", "Panel2.gucx");
+        string before = File.ReadAllText(file);
+
+        CliTestHelper result = Edit(projectPath, """
+            { "version": 1, "operations": [ { "op": "moveInstance", "element": "Panel2", "name": "B", "before": "C" } ] }
+            """);
+
+        result.ExitCode.ShouldNotBe(0);
+        (result.StandardOutput + result.StandardError).ShouldContain("\"B\" cannot be moved behind \"D\" in \"Panel2\".");
+        (result.StandardOutput + result.StandardError).ShouldContain("clear \"B\"'s Parent in \"Panel\"");
+        File.ReadAllText(file).ShouldBe(before);
+    }
+
     [Fact]
     public void MoveInstance_ToFront_PutsItLast() =>
         MoveInstanceAndRead("\"name\": \"A\", \"toFront\": true").ShouldBe(new[] { "B", "C", "D", "A" });

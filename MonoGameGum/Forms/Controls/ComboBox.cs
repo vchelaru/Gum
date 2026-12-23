@@ -833,13 +833,13 @@ public class ComboBox :
         PlaceListBoxRelativeToComboBox();
 
 #if FRB
-        GuiManager.AddNextPushAction(TryHideFromPushAction);
+        QueueHideFromPush();
         GuiManager.SortZAndLayerBased();
         listBox.RepositionToKeepInScreen();
 
 #else
 
-        InteractiveGue.AddNextPushAction(TryHideFromPushAction, Visual);
+        QueueHideFromPush();
 
         WatchAncestorsWhileOpen();
 
@@ -1172,13 +1172,18 @@ public class ComboBox :
 #endif
 
     // Queued on every open and again by every push inside the popup; created once, on first use (#7870).
-    Action? _tryHideFromPushAction;
-    Action TryHideFromPushAction => _tryHideFromPushAction ??= TryHideFromPush;
+    SingleNextPushAction? _hideFromPushAction;
+
+    private void QueueHideFromPush()
+    {
+        _hideFromPushAction ??= new SingleNextPushAction(this, TryHideFromPush);
+        _hideFromPushAction.Queue();
+    }
 
     private void TryHideFromPush()
     {
-        // A push action queued by an earlier open can run after the drop-down closed (or its ListBox or
-        // Visual was replaced); there is nothing to hide, and it must not queue itself again.
+        // Another action run by this same push can have closed the drop-down already, and FRB1 can't
+        // cancel the action on close; there is nothing to hide, and it must not queue itself again.
         if (!IsDropDownOpen)
         {
             return;
@@ -1205,11 +1210,7 @@ public class ComboBox :
             // to close this, but we may still want to next click if it's outside
             // of the list box. If the user keeps clicking on the scrollbar, this event
             // keeps getting raised, and it re-adds itself.
-#if FRB
-            GuiManager.AddNextPushAction(TryHideFromPushAction);
-#else
-            InteractiveGue.AddNextPushAction(TryHideFromPushAction, Visual);
-#endif
+            QueueHideFromPush();
         }
     }
 
@@ -1235,6 +1236,7 @@ public class ComboBox :
             ListBox hiddenListBox = listBox;
 
             listBox.IsVisible = false;
+            _hideFromPushAction?.Cancel();
 
 #if !FRB
             // A drop-down closed while shrunk gives its levels back their own layout values (#6769).

@@ -172,7 +172,7 @@ public partial class GraphicalUiElement
                     // January 9, 2025 - breaking layout logic to address this:
                     // https://github.com/vchelaru/Gum/issues/473
                     //value = parentHeight - text.DescenderHeight;
-                    value = text.WrappedTextHeight - text.DescenderHeight * text.FontScale;
+                    value = text.WrappedTextHeight - GetScaledDescender(text);
                 }
                 else
                 {
@@ -561,7 +561,7 @@ public partial class GraphicalUiElement
         {
             if (mContainedObjectAsIpso is IText text)
             {
-                offsetY += -mContainedObjectAsIpso.Height + text.DescenderHeight * text.FontScale;
+                offsetY += -mContainedObjectAsIpso.Height + GetScaledDescender(text);
             }
             else
             {

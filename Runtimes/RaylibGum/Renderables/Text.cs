@@ -816,7 +816,8 @@ public class Text : IVisible, IRenderableIpso,
     }
 
     /// <inheritdoc/>
-    public float DescenderHeight => _descenderHeight;
+    /// <remarks>Read from the font the text is measured with, so it matches <see cref="WrappedTextHeight"/>.</remarks>
+    public float DescenderHeight => _measurementFont != null ? _measurementDescenderHeight : _descenderHeight;
 
     public float FontScale { get; set; } = 1;
 
@@ -1471,6 +1472,12 @@ public class Text : IVisible, IRenderableIpso,
     bool IWrappedText.HasSizeRun => IsSizeRun(InlineVariables);
 
     float IWrappedText.PlainLineAdvance => GetLineAdvance(0);
+
+    /// <inheritdoc cref="IFormsText.GetDrawnLineTop"/>
+    public float GetDrawnLineTop(int lineIndex) => lineIndex * GetLineAdvance(0);
+
+    /// <inheritdoc cref="IFormsText.DrawnGlyphRowHeight"/>
+    public float DrawnGlyphRowHeight => PlacedLineHeight * MeasurementFontScale;
 
     // The line's drawn advance (GetLineAdvance, as Render steps) over a plain line's.
     float IWrappedText.GetDrawnLineHeightInBaseLines(string line, int absoluteStartIndexInStrippedText)
@@ -2160,7 +2167,7 @@ public class Text : IVisible, IRenderableIpso,
             }
 
             maxWidth = System.Math.Max(maxWidth, lineWidthInBaseUnits);
-            totalHeight += StyledLineHeight(1, lineHeightFactor);
+            totalHeight += TextLineHeight.Compute(PlacedLineHeight, 1, LineHeightMultiplier, lineHeightFactor);
 
             startOfLineIndex += line.Length;
         }

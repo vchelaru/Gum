@@ -256,7 +256,7 @@ public abstract class CodeOutputPluginBase : PluginBase
         this.VariableAdd += HandleVariableAdd;
         this.VariableSet += HandleVariableSet;
         this.VariableSetThroughReference += HandleVariableSetThroughReference;
-        this.VariableSetBatchCompleted += _ => HandleRefreshAndExport();
+        this.VariableSetBatchCompleted += element => RefreshAndExportChangedElement(element, isFullCommit: true);
         this.VariableDelete += HandleVariableDelete;
         this.VariableExcluded += HandleVariableExcluded;
         this.AddAndRemoveVariablesForType += CustomVariableManager.HandleAddAndRemoveVariablesForType;
@@ -477,6 +477,16 @@ public abstract class CodeOutputPluginBase : PluginBase
             _renameService.HandleVariableSet(element, instance, variableName, oldValue, codeOutputProjectSettings);
         }
 
+        if (IsVariableSetBatchOpen && isFullCommit)
+        {
+            return;
+        }
+
+        RefreshAndExportChangedElement(element, isFullCommit);
+    }
+
+    private void RefreshAndExportChangedElement(ElementSave? element, bool isFullCommit)
+    {
         if (IsProjectSettingsReadOnly)
         {
             RefreshCodeDisplay();
