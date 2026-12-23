@@ -2364,6 +2364,7 @@ public partial class GraphicalUiElement
         // UpdateLayout early-outs for a suspended element, so it would never lay out again.
         bool appliedAllVariables = false;
         StateApplyOrder applyOrder = StateApplyOrder.Rent();
+        _parentBatchDepth++;
         try
         {
             List<VariableSave> ordered = applyOrder.Ordered;
@@ -2385,10 +2386,12 @@ public partial class GraphicalUiElement
                 this.SetProperty(variableList.Name, variableList.SourceObject, variableList.GetRootName(), variableList.ValueAsIList);
             }
 
+            ApplyWaitingParents();
             appliedAllVariables = true;
         }
         finally
         {
+            EndParentBatch();
             StateApplyOrder.Return(applyOrder);
             if (didSuspend)
             {
@@ -2418,6 +2421,7 @@ public partial class GraphicalUiElement
         }
 
         bool appliedAllVariables = false;
+        _parentBatchDepth++;
         try
         {
             foreach (var variable in variableSaveValues)
@@ -2428,10 +2432,12 @@ public partial class GraphicalUiElement
                 }
             }
 
+            ApplyWaitingParents();
             appliedAllVariables = true;
         }
         finally
         {
+            EndParentBatch();
             if (didSuspend)
             {
                 if (appliedAllVariables)
