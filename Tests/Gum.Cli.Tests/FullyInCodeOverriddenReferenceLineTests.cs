@@ -45,6 +45,42 @@ public class FullyInCodeOverriddenReferenceLineTests : GeneratedFormsConstructio
     [Theory]
     [InlineData(OutputLibrary.GumForms)]
     [InlineData(OutputLibrary.MonoGame)]
+    public void FullyInCode_StateWithALineSetInCode_WinsOverTheDefaultLine(OutputLibrary outputLibrary)
+    {
+        string suffix = outputLibrary == OutputLibrary.GumForms ? "" : "Runtime";
+        WithGumExpressions(() =>
+        {
+            Assembly generated = GenerateAndCompile(outputLibrary, editProject: project =>
+            {
+                ComponentSave lineBase = AddIcon(project, "Lines/LineBase");
+                lineBase.Categories[0].States.Add(new StateSave { Name = "Plain", ParentContainer = lineBase });
+                ComponentSave derived = AddComponent(project, "Lines/LineDerived", "Lines/LineBase", ("Extra", "Container"));
+                SetValue(derived, "StyleState", "Style", "Lined");
+            });
+            LoadProjectForFindByName();
+
+            foreach (string name in new[] { "LineBase", "LineDerived" })
+            {
+                object generatedIcon = ConstructWithDefaults(generated, name + suffix);
+                GraphicalUiElement icon = RootVisual(generatedIcon);
+                icon.Width = 60;
+                icon.Height.ShouldBe(60, name + ": the Default's line wins over the state the Default picks");
+
+                SetGeneratedState(generatedIcon, "Style", "Lined").ShouldBeNull();
+                float stored = icon.Height;
+                icon.Width = 70;
+                icon.Height.ShouldBe(stored, name + ": the state's line wins once the state is set in code");
+
+                SetGeneratedState(generatedIcon, "Style", "Plain").ShouldBeNull();
+                icon.Width = 80;
+                icon.Height.ShouldBe(80, name + ": the state with the line ended");
+            }
+        });
+    }
+
+    [Theory]
+    [InlineData(OutputLibrary.GumForms)]
+    [InlineData(OutputLibrary.MonoGame)]
     public void FullyInCode_LinesOnAnExposedVariable_FollowTheSameOrder(OutputLibrary outputLibrary)
     {
         string suffix = outputLibrary == OutputLibrary.GumForms ? "" : "Runtime";

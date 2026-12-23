@@ -455,20 +455,108 @@ public class OwnLineOverInheritedLineTests : BaseTestClass
         Child(visual, "One").Width.ShouldBe(44);
     }
 
-    // Generated Fully In Code setters set a state's values themselves and then record it, which leaves the default line on.
+    // Generated Fully In Code setters set a state's values themselves and then record it.
     [Fact]
-    public void RecordAppliedState_StateWithALine_DefaultLineKeepsRunning()
+    public void RecordAppliedState_StateWithALine_ReplacesTheDefaultLine()
     {
         GumProjectSave project = CreateProject();
         GraphicalUiElement visual = Build(project, AddStyledIcon(project));
 
+        visual.Height = 50;
         visual.Width = 100;
+        visual.RecordAppliedState("Style", "Unique");
+        visual.Height = 60;
+        visual.Width.ShouldBe(100);
+    }
+
+    // The default line runs over the stored value while the setter sets the source it reads.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RecordAppliedState_StateWithALineStoresTheDefaultLinesSource_KeepsItsStoredValue(bool isAfterByName)
+    {
+        GumProjectSave project = CreateProject();
+        ComponentSave icon = AddSources(AddComponent(project, "Icon", "Container"), ("Source", 50), ("A", 100), ("B", 200));
+        AddLine(icon, "VariableReferences", "Width = Source.Width");
+        AddCategory(icon, "Style", ("LinedA", "VariableReferences", "Width = A.Width"), ("LinedB", "VariableReferences", "Width = B.Width"));
+        StateSave linedB = icon.Categories[0].States[1];
+        linedB.Variables.Clear();
+        linedB.Variables.Add(new VariableSave { Name = "Width", Type = "float", Value = 200f, SetsValue = true });
+        linedB.Variables.Add(new VariableSave { Name = "Source.Width", Type = "float", Value = 33f, SetsValue = true });
+        GraphicalUiElement visual = Build(project, icon);
+        if (isAfterByName)
+        {
+            visual.ApplyState("Style", "LinedA");
+        }
+
+        SetLikeGeneratedCode(visual, "Style", linedB);
+        visual.Width.ShouldBe(200);
+
+        Child(visual, "A").Width = 110;
+        Child(visual, "Source").Width = 60;
+        visual.Width.ShouldBe(200);
+    }
+
+    [Theory]
+    [InlineData("SourceChanges")]
+    [InlineData("EndsByName")]
+    [InlineData("EndsInCode")]
+    public void RecordAppliedState_StateWithALine_WinsOverAnotherCategorysEarlierState(string next)
+    {
+        GumProjectSave project = CreateProject();
+        ComponentSave icon = AddSources(AddComponent(project, "Icon", "Container"), ("Source", 50), ("T", 300), ("B", 200));
+        AddLine(icon, "VariableReferences", "Width = Source.Width");
+        AddCategory(icon, "Tone", ("T1", "VariableReferences", "Width = T.Width"), ("T0", null, null));
+        AddCategory(icon, "Style", ("LinedB", "VariableReferences", "Width = B.Width"));
+        StateSave linedB = icon.Categories[1].States[0];
+        linedB.Variables.Clear();
+        linedB.Variables.Add(new VariableSave { Name = "Width", Type = "float", Value = 200f, SetsValue = true });
+        GraphicalUiElement visual = Build(project, icon);
+        visual.ApplyState("Tone", "T1");
+        SetLikeGeneratedCode(visual, "Style", linedB);
+
+        switch (next)
+        {
+            case "SourceChanges":
+                Child(visual, "T").Width = 310;
+                break;
+            case "EndsByName":
+                visual.ApplyState("Tone", "T0");
+                break;
+            default:
+                SetLikeGeneratedCode(visual, "Tone", icon.Categories[0].States[1]);
+                break;
+        }
+
+        visual.Width.ShouldBe(200);
+    }
+
+    // The constructor of a derived generated class records the state its Default picks after the base class finished.
+    [Fact]
+    public void RecordAppliedState_StateTheDefaultPicks_LeavesTheDefaultLineOnUntilItIsSetAgain()
+    {
+        GumProjectSave project = CreateProject();
+        ComponentSave icon = AddStyledIcon(project);
+        GraphicalUiElement visual = Build(project, icon);
+        icon.DefaultState!.Variables.Add(new VariableSave { Name = "StyleState", Type = "Style", Value = "Unique", SetsValue = true });
+
         visual.RecordAppliedState("Style", "Unique");
         visual.Height = 60;
         visual.Width.ShouldBe(60);
 
-        Child(visual, "Other").Width = 170;
-        visual.Width.ShouldBe(60);
+        visual.Width = 100;
+        visual.RecordAppliedState("Style", "Unique");
+        visual.Height = 70;
+        visual.Width.ShouldBe(100);
+    }
+
+    private static void SetLikeGeneratedCode(GraphicalUiElement visual, string category, StateSave state)
+    {
+        foreach (VariableSave variable in state.Variables)
+        {
+            visual.SetProperty(variable.Name, variable.Value);
+        }
+        visual.RecordAppliedState(category, state.Name);
     }
 
     // A Forms control applies a state by name on a generated visual, and the game sets the next one in code.
@@ -613,24 +701,6 @@ public class OwnLineOverInheritedLineTests : BaseTestClass
 
             visual.Width.ShouldBe(changes ? 33 : 44);
         }
-    }
-
-    [Fact]
-    public void LineAddedBetweenTwoStates_IsFollowedByTheSecond()
-    {
-        GumProjectSave project = CreateProject();
-        ComponentSave icon = AddSources(AddComponent(project, "Icon", "Container"), ("Source", 50));
-        AddLine(icon, "VariableReferences", "X = Source.X");
-        AddCategory(icon, "Style", ("Wide", null, null), ("Wider", null, null));
-        icon.Categories[0].States[0].Variables.Add(new VariableSave { Name = "Source.Width", Type = "float", Value = 60f, SetsValue = true });
-        icon.Categories[0].States[1].Variables.Add(new VariableSave { Name = "Source.Width", Type = "float", Value = 70f, SetsValue = true });
-        GraphicalUiElement visual = Build(project, icon);
-        visual.ApplyState("Style", "Wide");
-
-        ((VariableListSave<string>)icon.DefaultState!.VariableLists[0]).Value.Add("Width = Source.Width");
-        visual.ApplyState("Style", "Wider");
-
-        visual.Width.ShouldBe(70);
     }
 
     // Default: Width = source. Lined: Width = Other.Width. Empty: nothing.
