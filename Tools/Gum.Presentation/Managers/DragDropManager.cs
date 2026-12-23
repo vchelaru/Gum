@@ -413,6 +413,8 @@ public class DragDropManager : IDragDropManager
                 }
 
                 _selectedState.SelectedInstances = newInstances;
+                // Only now is the target displayed, which a line reading a laid-out value (Src.AbsoluteWidth) needs.
+                _variableReferenceLogic.ApplyPastedReferences(targetElementSave, targetElementSave.AllStates, newInstances);
             }
         }
         else if(targetObject is BehaviorSave asBehaviorSave)
