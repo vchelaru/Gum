@@ -348,6 +348,28 @@ public class CrossElementStateUndoTests : BaseTestClass
     }
 
     [Fact]
+    public void AskToDeleteStateCategory_ValueOnANestedInstance_IsRemovedAndFollowsUndoAndRedo()
+    {
+        ComponentSave button = AddComponentWithCategory("Button", "Visibility", "Shown", "Hidden");
+        StateSaveCategory category = button.Categories[0];
+        ComponentSave panel = AddComponentWithCategory("Panel", "Size", "Wide");
+        panel.Instances.Add(new InstanceSave { Name = "MyButton", BaseType = "Button", ParentContainer = panel });
+        ScreenSave screen = AddScreenWithInstance("MainScreen", "MyPanel", "Panel");
+        AddStateVariable(screen.DefaultState, "MyPanel.MyButton.VisibilityState", "Visibility", "Shown");
+        Select(button, category, category.States[0]);
+
+        _editCommands.AskToDeleteStateCategory(category, button);
+        screen.DefaultState.Variables.ShouldBeEmpty();
+
+        _undoManager.PerformUndo();
+        screen.DefaultState.Variables.ShouldHaveSingleItem().Type.ShouldBe("Visibility");
+        screen.DefaultState.GetValue("MyPanel.MyButton.VisibilityState").ShouldBe("Shown");
+
+        _undoManager.PerformRedo();
+        screen.DefaultState.Variables.ShouldBeEmpty();
+    }
+
+    [Fact]
     public void AskToDeleteStateCategory_Undo_ShouldRestoreVariablesAcrossSeveralElementsAndStates()
     {
         ComponentSave button = AddComponentWithCategory("Button", "Visibility", "Shown", "Hidden");

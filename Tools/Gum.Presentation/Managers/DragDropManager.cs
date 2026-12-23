@@ -444,12 +444,20 @@ public class DragDropManager : IDragDropManager
         using IDisposable saveBatch = _fileCommands.BeginAutoSaveBatch();
         using IDisposable siblingBatch = _variableReferenceLogic.BeginSiblingBatch();
 
-        if (dragDroppedInstance.DefinedByBase)
+        bool isParentLocked = IsParentLocked(dragDroppedInstance, dropTarget.ParentElement);
+        if (dragDroppedInstance.DefinedByBase || isParentLocked)
         {
-            // The base decides the parent, so only the order can change here.
+            // The base, or what locks Parent, decides the parent, so only the order can change here.
             if (IsChildOf(dropTarget.ParentElement, dragDroppedInstance, dropTarget.ParentInstance))
             {
                 ReorderInheritedInstance(dragDroppedInstance, dropTarget.Position);
+                return;
+            }
+
+            if (isParentLocked)
+            {
+                // The drag already showed that it can't be dropped here.
+                LogRefusal($"the Parent of \"{dragDroppedInstance.Name}\" is locked");
                 return;
             }
 
@@ -555,6 +563,17 @@ public class DragDropManager : IDragDropManager
         _guiCommands.PrintOutput(whyNot);
         return true;
     }
+
+    // Parent is only set in the default state, so its lock is read there too.
+    private static bool IsParentLocked(InstanceSave instance, ElementSave element) =>
+        new VariableLocks(element, instance, element.GetDefaultStateOrThrow()).IsLocked("Parent");
+
+    private static bool WouldChangeALockedParent(ITreeNode dragged, DropTarget dropTarget) =>
+        dragged.Tag is InstanceSave instance &&
+        // Dropped in another element it is a copy.
+        instance.ParentContainer == dropTarget.ParentElement &&
+        IsParentLocked(instance, dropTarget.ParentElement) &&
+        !IsChildOf(dropTarget.ParentElement, instance, dropTarget.ParentInstance);
 
     private void RefuseWithMessage(string reason)
     {
@@ -684,9 +703,14 @@ public class DragDropManager : IDragDropManager
     {
         if (targetNode == null) return false;
 
-        var toReturn = draggedNodes.All(item => ValidateDrop(item, targetNode));
+        List<ITreeNode> nodes = draggedNodes.ToList();
+        // With some of them free, the drop moves those.
+        if (dropTarget != null && nodes.Count > 0 && nodes.All(item => WouldChangeALockedParent(item, dropTarget)))
+        {
+            return false;
+        }
 
-        return toReturn;
+        return nodes.All(item => ValidateDrop(item, targetNode));
     }
 
     bool ValidateDrop(ITreeNode draggedNode, ITreeNode targetTreeNode)

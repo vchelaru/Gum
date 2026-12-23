@@ -66,22 +66,7 @@ public class ElementReferences
         details = AppendComponentVariables(details, "will be updated");
         details = AppendBehaviors(details, "The following behaviors will have their default implementation updated:");
 
-        if (VariableReferenceChanges.Count > 0)
-        {
-            if (!string.IsNullOrEmpty(details)) details += "\n\n";
-            details += "The following variable references will be updated:";
-            foreach (var change in VariableReferenceChanges)
-            {
-                try
-                {
-                    var line = change.VariableReferenceList.ValueAsIList[change.LineIndex];
-                    details += $"\n• {line} in {change.Container.Name}";
-                }
-                catch { }
-            }
-        }
-
-        return details;
+        return VariableReferenceChange.AppendLines(details, VariableReferenceChanges, "The following variable references will be updated:");
     }
 
     private string AppendComponentVariables(string details, string outcome)
@@ -165,22 +150,7 @@ public class ElementReferences
         details = AppendComponentVariables(details, "will become invalid");
         details = AppendBehaviors(details, "The following behaviors will lose their default implementation:");
 
-        if (VariableReferenceChanges.Count > 0)
-        {
-            if (!string.IsNullOrEmpty(details)) details += "\n\n";
-            details += "The following variable references will become invalid:";
-            foreach (var change in VariableReferenceChanges)
-            {
-                try
-                {
-                    var line = change.VariableReferenceList.ValueAsIList[change.LineIndex];
-                    details += $"\n• {line} in {change.Container.Name}";
-                }
-                catch { }
-            }
-        }
-
-        return details;
+        return VariableReferenceChange.AppendLines(details, VariableReferenceChanges, "The following variable references will become invalid:");
     }
 }
 
@@ -264,22 +234,7 @@ public class InstanceReferences
             }
         }
 
-        if (VariableReferenceChanges.Count > 0)
-        {
-            if (!string.IsNullOrEmpty(details)) details += "\n\n";
-            details += "The following variable references will be updated:";
-            foreach (var change in VariableReferenceChanges)
-            {
-                try
-                {
-                    var line = change.VariableReferenceList.ValueAsIList[change.LineIndex];
-                    details += $"\n• {line} in {change.Container.Name}";
-                }
-                catch { }
-            }
-        }
-
-        return details;
+        return VariableReferenceChange.AppendLines(details, VariableReferenceChanges, "The following variable references will be updated:");
     }
 
     /// <summary>
@@ -307,22 +262,7 @@ public class InstanceReferences
             }
         }
 
-        if (VariableReferenceChanges.Count > 0)
-        {
-            if (!string.IsNullOrEmpty(details)) details += "\n\n";
-            details += "The following variable references will become invalid:";
-            foreach (var change in VariableReferenceChanges)
-            {
-                try
-                {
-                    var line = change.VariableReferenceList.ValueAsIList[change.LineIndex];
-                    details += $"\n• {line} in {change.Container.Name}";
-                }
-                catch { }
-            }
-        }
-
-        return details;
+        return VariableReferenceChange.AppendLines(details, VariableReferenceChanges, "The following variable references will become invalid:");
     }
 }
 
@@ -334,21 +274,20 @@ public class StateReferences
 {
     // Variables in referencing elements whose value == oldStateName and which need updating
     public List<(ElementSave Container, VariableSave Variable)> VariablesToUpdate = new();
+    // Variables a line in VariableReferenceChanges set to the state's name, so they follow the line
+    public List<(ElementSave Container, VariableSave Variable)> VariablesSetByLines = new();
+    // VariableReferences lines naming the state in quotes, as in ModeState = "On"
+    public List<VariableReferenceChange> VariableReferenceChanges = new();
 
     public string GetChangesDetails()
     {
-        if (VariablesToUpdate.Count == 0)
-        {
-            return string.Empty;
-        }
-
-        var details = "This will also update the following variables:";
+        string details = VariablesToUpdate.Count == 0 ? string.Empty : "This will also update the following variables:";
         foreach (var (container, variable) in VariablesToUpdate)
         {
             details += $"\n• {variable.Name} in {container.Name}";
         }
 
-        return details;
+        return VariableReferenceChange.AppendLines(details, VariableReferenceChanges, "The following variable references will be updated:");
     }
 
     /// <summary>
@@ -357,18 +296,13 @@ public class StateReferences
     /// </summary>
     public string GetDeleteImpactDetails()
     {
-        if (VariablesToUpdate.Count == 0)
-        {
-            return string.Empty;
-        }
-
-        var details = "The following variables reference this state and will be removed:";
+        string details = VariablesToUpdate.Count == 0 ? string.Empty : "The following variables reference this state and will be removed:";
         foreach (var (container, variable) in VariablesToUpdate)
         {
             details += $"\n• {variable.Name} in {container.Name}";
         }
 
-        return details;
+        return VariableReferenceChange.AppendLines(details, VariableReferenceChanges, "The following variable references will become invalid:");
     }
 }
 
@@ -424,15 +358,14 @@ public class CategoryReferences
 {
     // Variables in referencing elements/components whose Type matches the old category name
     public List<VariableChange> VariableChanges = new();
+    // Values of the category's state variable stored with another type, as a VariableReferences line stores them
+    public List<VariableChange> VariablesOfOtherType = new();
+    // VariableReferences lines naming the category's state variable, as in ModeState = "On"
+    public List<VariableReferenceChange> VariableReferenceChanges = new();
 
     public string GetChangesDetails()
     {
-        if (VariableChanges.Count == 0)
-        {
-            return string.Empty;
-        }
-
-        var details = "The following variables will be affected:";
+        string details = VariableChanges.Count == 0 ? string.Empty : "The following variables will be affected:";
         foreach (var change in VariableChanges)
         {
             var containerDisplay = change.Container is ElementSave elementSave
@@ -440,7 +373,7 @@ public class CategoryReferences
                 : change.Container.ToString();
             details += $"\n• {change.Variable.Name} in {containerDisplay}";
         }
-        return details;
+        return VariableReferenceChange.AppendLines(details, VariableReferenceChanges, "The following variable references will be updated:");
     }
 
     /// <summary>
@@ -449,12 +382,7 @@ public class CategoryReferences
     /// </summary>
     public string GetDeleteImpactDetails()
     {
-        if (VariableChanges.Count == 0)
-        {
-            return string.Empty;
-        }
-
-        var details = "The following variables use this category type and will become invalid:";
+        string details = VariableChanges.Count == 0 ? string.Empty : "The following variables use this category type and will become invalid:";
         foreach (var change in VariableChanges)
         {
             var containerDisplay = change.Container is ElementSave elementSave
@@ -462,7 +390,7 @@ public class CategoryReferences
                 : change.Container.ToString();
             details += $"\n• {change.Variable.Name} in {containerDisplay}";
         }
-        return details;
+        return VariableReferenceChange.AppendLines(details, VariableReferenceChanges, "The following variable references will become invalid:");
     }
 }
 

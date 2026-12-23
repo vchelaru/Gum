@@ -30,12 +30,12 @@ public interface IExposeVariableLogic
     VariableSave Expose(ElementSave element, InstanceSave instance, string rootVariableName, string exposedName);
 
     /// <summary>
-    /// Why the variable exposed as <paramref name="exposedName"/> cannot be un-exposed, or null when it can.
-    /// <paramref name="references"/> are the uses of the exposed name; a variable reference among them blocks.
-    /// Values other elements set through the exposed name do not block; they are returned in
-    /// <paramref name="valuesToClear"/> for the caller to remove or keep.
+    /// Why the exposed <paramref name="variable"/> of <paramref name="element"/> cannot be un-exposed, or null when it
+    /// can. A variable reference that uses its exposed name, or a name another element exposes it again under, blocks.
+    /// Values other elements set through those names do not block; they and the variables that expose it again are
+    /// returned in <paramref name="valuesToClear"/> for the caller to remove or keep.
     /// </summary>
-    string? GetWhyCannotUnexpose(VariableChangeResponse references, string exposedName, out List<VariableChange> valuesToClear);
+    string? GetWhyCannotUnexpose(ElementSave element, VariableSave variable, out List<VariableChange> valuesToClear);
 
     /// <summary>
     /// Clears the exposed name of <paramref name="variable"/> and of its copies (<see cref="IExposedNameSync"/>), then
@@ -49,10 +49,12 @@ public interface IExposeVariableLogic
 public class ExposeVariableLogic : IExposeVariableLogic
 {
     private readonly IExposedNameSync _exposedNameSync;
+    private readonly LostVariableRemover _lostVariables;
 
-    public ExposeVariableLogic(IExposedNameSync exposedNameSync)
+    public ExposeVariableLogic(IExposedNameSync exposedNameSync, IReferenceFinder referenceFinder)
     {
         _exposedNameSync = exposedNameSync;
+        _lostVariables = new LostVariableRemover(referenceFinder, new VariableOverrideRemover(), new VariableDefinedByTypeLogic());
     }
 
     /// <inheritdoc/>
@@ -100,8 +102,10 @@ public class ExposeVariableLogic : IExposeVariableLogic
     }
 
     /// <inheritdoc/>
-    public string? GetWhyCannotUnexpose(VariableChangeResponse references, string exposedName, out List<VariableChange> valuesToClear)
+    public string? GetWhyCannotUnexpose(ElementSave element, VariableSave variable, out List<VariableChange> valuesToClear)
     {
+        string exposedName = variable.ExposedAsName!;
+        VariableChangeResponse references = _lostVariables.Find(element, variable.Name, exposedName, variable);
         valuesToClear = new List<VariableChange>();
         if (references.VariableReferenceChanges.Count > 0)
         {
@@ -113,7 +117,7 @@ public class ExposeVariableLogic : IExposeVariableLogic
             return message;
         }
 
-        valuesToClear = references.VariableChanges.Where(change => change.IsRemovableValue).ToList();
+        valuesToClear = references.VariableChanges;
         return null;
     }
 

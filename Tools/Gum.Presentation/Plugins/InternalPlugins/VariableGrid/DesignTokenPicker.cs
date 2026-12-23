@@ -247,6 +247,12 @@ public class DesignTokenPicker : IDesignTokenPicker
     {
         ElementSave? element = variable.ElementSave;
         StateSave? state = variable.StateSave ?? element?.DefaultState;
+        // A row a line sets can take a token, which replaces the line. No other read-only row can.
+        if (element != null && state != null
+            && new VariableLocks(element, variable.InstanceSave, state).Find(variable.RootVariableName) is { Setter: null })
+        {
+            return null;
+        }
         return element == null || state == null ? null : new DesignTokenRow(leftSide, types, element, variable.InstanceSave, state);
     }
 

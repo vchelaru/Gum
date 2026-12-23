@@ -246,7 +246,11 @@ public class HotkeyManager : IHotkeyManager
     {
         if(Rename.IsPressed(e))
         {
-            if(_selectedState.SelectedInstance is { } selectedInstance)
+            if (_selectedState.SelectedInstance is { } locked && _selectedState.IsVariableLocked(locked, "Name"))
+            {
+                e.Handled = true;
+            }
+            else if(_selectedState.SelectedInstance is { } selectedInstance)
             {
                 string oldName = selectedInstance.Name;
                 GetUserStringOptions options = new()
@@ -494,7 +498,10 @@ public class HotkeyManager : IHotkeyManager
                 // A mouse drag still going.
                 _undoManager.FinishOpenGesture("arrow key");
             }
-            List<NudgedObject> nudged = GetObjectsToNudge();
+            List<NudgedObject> nudged = GetObjectsToNudge()
+                .Select(item => item with { MovesX = nudgeX != 0 && CanNudge(item, "X"), MovesY = nudgeY != 0 && CanNudge(item, "Y") })
+                .Where(item => item.MovesX || item.MovesY)
+                .ToList();
             // The first press only: a held key repeats.
             if (!_isNudging)
             {
@@ -525,13 +532,13 @@ public class HotkeyManager : IHotkeyManager
             }
             _elementCommands.MoveSelectedObjectsBy(nudgeX, nudgeY);
             handled = true;
-            foreach ((ElementSave? element, InstanceSave? instance, float oldX, float oldY) in nudged)
+            foreach ((ElementSave? element, InstanceSave? instance, float oldX, float oldY, bool movesX, bool movesY) in nudged)
             {
-                if (nudgeX != 0)
+                if (movesX)
                 {
                     _pluginManager.VariableSet(element, instance, "X", oldX);
                 }
-                if (nudgeY != 0)
+                if (movesY)
                 {
                     _pluginManager.VariableSet(element, instance, "Y", oldY);
                 }
@@ -541,7 +548,10 @@ public class HotkeyManager : IHotkeyManager
         return handled;
     }
 
-    private record struct NudgedObject(ElementSave? Element, InstanceSave? Instance, float OldX, float OldY);
+    private record struct NudgedObject(ElementSave? Element, InstanceSave? Instance, float OldX, float OldY,
+        bool MovesX = false, bool MovesY = false);
+
+    private bool CanNudge(NudgedObject item, string variableName) => !_selectedState.IsVariableLocked(item.Instance, variableName);
 
     /// <summary>
     /// What an arrow key moves: the selected instances that can move, each with its own element, or the

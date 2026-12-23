@@ -100,6 +100,40 @@ public class PolygonScaleDragTests : BaseTestClass
         polygon.AbsolutePointAt(0).Y.ShouldBe(draggedBefore.Y + worldOffset.Y, 0.001f);
     }
 
+    // The polygon spans 0 to 40 from its position, so only the left and top edges move X or Y.
+    [Theory]
+    [InlineData(ResizeSide.Left, true, false, 40, 40)]
+    [InlineData(ResizeSide.Left, false, true, 80, 40)]
+    [InlineData(ResizeSide.TopLeft, true, false, 40, 80)]
+    [InlineData(ResizeSide.TopLeft, false, true, 80, 40)]
+    [InlineData(ResizeSide.TopLeft, true, true, 40, 40)]
+    [InlineData(ResizeSide.TopLeft, false, false, 80, 80)]
+    public void Apply_ShouldLeaveAnAxisThatWouldMoveALockedPosition(ResizeSide side, bool isXLocked, bool isYLocked, float width, float height)
+    {
+        LinePolygon polygon = CreatePolygon(x: 3, y: 5);
+        PolygonScaleDrag drag = new PolygonScaleDrag(polygon, side, snapToGrid: false, gridSize: 16, isXLocked, isYLocked);
+
+        Vector2 shift = drag.Apply(new Vector2(-40, -40), lockAspectRatio: false, fromCenter: false);
+
+        polygon.PointAt(2).ShouldBe(new Vector2(width, height));
+        shift.ShouldBe(new Vector2(40 - width, 40 - height));
+    }
+
+    // Rotated by 90 degrees, the left edge moves the polygon along world Y.
+    [Theory]
+    [InlineData(true, false, 80)]
+    [InlineData(false, true, 40)]
+    public void Apply_ShouldCompareTheWorldAxes_WhenThePolygonIsRotated(bool isXLocked, bool isYLocked, float width)
+    {
+        LinePolygon polygon = CreatePolygon(x: 3, y: 5, rotation: 90);
+        PolygonScaleDrag drag = new PolygonScaleDrag(polygon, ResizeSide.Left, snapToGrid: false, gridSize: 16, isXLocked, isYLocked);
+        Vector2 localAxis = new Vector2(polygon.GetAbsoluteRotationMatrix().M11, polygon.GetAbsoluteRotationMatrix().M12);
+
+        drag.Apply(-40 * localAxis, lockAspectRatio: false, fromCenter: false);
+
+        polygon.PointAt(1).X.ShouldBe(width, 0.001f);
+    }
+
     [Fact]
     public void Apply_ShouldRestoreOriginalShape_WhenShrunkToNothingAndGrownBack()
     {

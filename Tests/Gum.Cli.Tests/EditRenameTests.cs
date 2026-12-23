@@ -23,18 +23,95 @@ public class EditRenameTests : BaseTestClass
         return projectPath;
     }
 
-    private CliTestHelper Edit(string projectPath, string operations)
+    private CliTestHelper Edit(string projectPath, string operations, params string[] options)
     {
         string path = Path.Combine(TempDirectory, "ops-" + Guid.NewGuid().ToString("N") + ".json");
         File.WriteAllText(path, "{ \"version\": 1, \"operations\": [" + operations + "] }");
-        return CliTestHelper.Run("edit", projectPath, path);
+        return CliTestHelper.Run(["edit", projectPath, path, .. options]);
     }
 
-    private CliTestHelper EditOk(string projectPath, string operations)
+    private CliTestHelper EditOk(string projectPath, string operations, params string[] options)
     {
-        CliTestHelper result = Edit(projectPath, operations);
+        CliTestHelper result = Edit(projectPath, operations, options);
         result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
         return result;
+    }
+
+    [Fact]
+    public void RenameInstance_NamedSecondInAReferenceLine_UpdatesTheLine()
+    {
+        string projectPath = CreateEmptyProject();
+        EditOk(projectPath, """
+            { "op": "addComponent", "name": "Card" },
+            { "op": "addInstance", "element": "Card", "name": "Own", "type": "Text" },
+            { "op": "addInstance", "element": "Card", "name": "Front", "type": "Text" },
+            { "op": "addInstance", "element": "Card", "name": "Target", "type": "Text" },
+            { "op": "setVariable", "element": "Card", "name": "Own.X", "value": 3 },
+            { "op": "setVariable", "element": "Card", "name": "Front.X", "value": 4 },
+            { "op": "setVariableReferences", "element": "Card", "instance": "Target", "lines": [ "Width = Own.X + Front.X" ] }
+            """);
+
+        EditOk(projectPath, """{ "op": "renameInstance", "element": "Card", "name": "Front", "newName": "Face" }""");
+
+        string saved = File.ReadAllText(Path.Combine(Folder(projectPath), "Components", "Card.gucx"));
+        saved.ShouldContain("Width = Own.X + Face.X");
+        saved.ShouldNotContain("Front");
+        CliTestHelper.Run("check", projectPath).ExitCode.ShouldBe(0);
+    }
+
+    [Fact]
+    public void RenameCategory_ALineThatSetsAState_KeepsApplying()
+    {
+        string projectPath = CreateEmptyProject();
+        EditOk(projectPath, """
+            { "op": "addComponent", "name": "Card" },
+            { "op": "addCategory", "element": "Card", "name": "Mode" },
+            { "op": "addState", "element": "Card", "category": "Mode", "name": "On" },
+            { "op": "addComponent", "name": "User" },
+            { "op": "addInstance", "element": "User", "name": "Shown", "type": "Card" },
+            { "op": "setVariableReferences", "element": "User", "instance": "Shown", "lines": [ "ModeState = \"On\"" ] }
+            """);
+
+        EditOk(projectPath, """{ "op": "renameCategory", "element": "Card", "name": "Mode", "newName": "Kind" }""");
+
+        string saved = File.ReadAllText(Path.Combine(Folder(projectPath), "Components", "User.gucx"));
+        saved.ShouldContain("Shown.KindState");
+        saved.ShouldNotContain("ModeState");
+        CliTestHelper.Run("check-references", projectPath).ExitCode.ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData("Width = Front.X + Own.X", 10, false)]
+    [InlineData("Width = Own.X + Front.X", 10, false)]
+    [InlineData("Width = Front.X", 7, false)]
+    [InlineData("Width = Front.X", 7, true)]
+    public void ExtractToComponent_NamesTheLinesItDropped(string line, int kept, bool json)
+    {
+        string projectPath = CreateEmptyProject();
+        EditOk(projectPath, """
+            { "op": "addComponent", "name": "Card" },
+            { "op": "addInstance", "element": "Card", "name": "Box", "type": "Container" },
+            { "op": "addInstance", "element": "Card", "name": "Front", "type": "Text" },
+            { "op": "addInstance", "element": "Card", "name": "Target", "type": "Text" },
+            { "op": "addInstance", "element": "Card", "name": "Own", "type": "Text" },
+            { "op": "setVariable", "element": "Card", "name": "Front.Parent", "value": "Box" },
+            { "op": "setVariable", "element": "Card", "name": "Target.Parent", "value": "Box" },
+            { "op": "setVariable", "element": "Card", "name": "Front.X", "value": 7 },
+            { "op": "setVariable", "element": "Card", "name": "Own.X", "value": 3 },
+            { "op": "setVariableReferences", "element": "Card", "instance": "Target", "lines": [ "LINE" ] },
+            { "op": "setVariableReferences", "element": "Card", "instance": "Own", "lines": [ "Height = Own.X + Front.X" ] }
+            """.Replace("LINE", line));
+
+        CliTestHelper result = EditOk(projectPath, """{ "op": "extractToComponent", "element": "Card", "instance": "Box", "name": "Part", "replace": true }""",
+            json ? ["--json"] : []);
+
+        string notes = json ? result.StandardError : result.StandardOutput;
+        if (json)
+        {
+            result.StandardOutput.ShouldBe("[]");
+        }
+        notes.ShouldContain($"Card (Default): Target.VariableReferences line \"{line}\", kept Target.Width = {kept}");
+        notes.ShouldContain("Card (Default): Own.VariableReferences line \"Height = Own.X + Front.X\", kept Own.Height = 10");
     }
 
     private static string Folder(string projectPath) => Path.GetDirectoryName(projectPath)!;

@@ -26,7 +26,12 @@ public interface IVariableDefinedByTypeLogic
     /// As <see cref="GetIfVariableIsDefinedByType(string, ElementSave)"/>, and the variable has the type of a value stored as
     /// <paramref name="storedType"/>. A category's selector counts by name, and so do units of any unit type.
     /// </summary>
-    bool GetIfVariableIsDefinedByType(string variableName, string? storedType, ElementSave typeElement);
+    /// <param name="variableName">The variable name without an instance prefix.</param>
+    /// <param name="storedType">The type of the stored value.</param>
+    /// <param name="typeElement">The element whose type is asked.</param>
+    /// <param name="leaving">Custom and exposed variables that are about to go, which define nothing.</param>
+    bool GetIfVariableIsDefinedByType(string variableName, string? storedType, ElementSave typeElement,
+        IReadOnlyCollection<VariableSave>? leaving = null);
 
     /// <summary>
     /// The variable list counterpart of <see cref="GetIfVariableIsDefinedByType(string, ElementSave)"/>.

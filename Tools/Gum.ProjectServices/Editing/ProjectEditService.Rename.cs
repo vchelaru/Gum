@@ -79,6 +79,7 @@ public partial class ProjectEditService
         {
             throw new EditException($"\"{name}\" is already named \"{newName}\".");
         }
+        RefuseLockedInstance(instance, $"\"{name}\" can't be renamed");
         if (!_nameValidator.IsInstanceNameValid(newName, instance, element, out string? whyNotValid))
         {
             throw new EditException(whyNotValid);

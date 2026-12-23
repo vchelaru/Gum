@@ -64,6 +64,37 @@ public class TextureCoordinateReferenceLockTests
         });
     }
 
+    // A double-click places a region and switches TextureAddress to Custom (#9534).
+    [Fact]
+    public void ATextureAddressSetByTheInstancesComponent_StaysTheSameThroughADoubleClick()
+    {
+        OnTab(tab =>
+        {
+            string atlas = tab.AddTextureFile("Atlas.png");
+            ComponentSave picture = tab.Project.AddComponent("Picture", "Sprite");
+            picture.DefaultState!.SetValue("SourceFile", atlas, "string");
+            picture.DefaultState.VariableLists.Add(new VariableListSave<string>
+            {
+                Name = "VariableReferences", Type = "string", Value = new List<string> { "TextureAddress = Model.TextureAddress" }
+            });
+            tab.Project.AddInstance(picture, "Model", "Sprite");
+            ComponentSave button = tab.Project.AddComponent("Button");
+            InstanceSave icon = tab.Project.AddInstance(button, "Icon", "Picture");
+            foreach ((string name, int value) in new[] { ("Left", 32), ("Top", 32), ("Width", 64), ("Height", 64) })
+            {
+                button.DefaultState!.SetValue("Icon.Texture" + name, value, "int");
+            }
+            button.DefaultState!.SetValue("Icon.TextureAddress", TextureAddress.DimensionsBased, nameof(TextureAddress));
+            tab.Tree.SaveAll();
+            tab.Select(icon);
+
+            TextureRegionScenarioTests.DoubleClick(tab, 200f, 150f);
+
+            button.DefaultState.GetValue("Icon.TextureLeft").ShouldBe(32);
+            Convert.ToInt32(button.DefaultState.GetValue("Icon.TextureAddress")).ShouldBe((int)TextureAddress.DimensionsBased, tab.Describe());
+        });
+    }
+
     [Fact]
     public void ALeftSetByAReference_MatchesWhatAnUnexposedLeftDoes()
     {

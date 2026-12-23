@@ -223,7 +223,33 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
             CheckLocalReferenceConflicts(element, state, errors);
             CheckInheritedCategorizedReferenceConflicts(element, state, errors);
         }
+        CheckInheritedReferenceConflicts(element, errors);
         return errors;
+    }
+
+    // A line of a base read with this element's values: the element stores another result, or inherits one.
+    private static void CheckInheritedReferenceConflicts(ElementSave element, List<ErrorResult> errors)
+    {
+        InheritedReferenceRows inheritedRows = new InheritedReferenceRows();
+        IReadOnlyList<ReferenceRow> rows = inheritedRows.GetRowsInEffect(element);
+        if (rows.Count == 0)
+        {
+            return;
+        }
+        StateSave state = element.DefaultState!;
+        foreach (InheritedReferenceRows.Result result in inheritedRows.Evaluate(element, rows, liveRoot: null).Where(item => item.IsInherited))
+        {
+            string name = result.Row.WrittenName;
+            object? stored = state.GetValue(name);
+            object? shown = stored ?? state.GetValueRecursive(name);
+            if (!ValuesEqual(shown, result.Value))
+            {
+                AddConflict(element, state, name, result.Row.SourceObject, result.Row.Line, shown, result.Value,
+                    stored == null ? "is inherited as" : "is set explicitly to", errors);
+            }
+        }
+        ElementSaveExtensions.RejectedCastValue = null;
+        ElementSaveExtensions.EvaluationFailure = null;
     }
 
     // A row in a loop is skipped, so it sets nothing and cannot disagree with a stored value (GUM0013
@@ -362,16 +388,22 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
 
         if (ValuesEqual(materialized.Value, evaluated)) return;
 
+        AddConflict(element, localState, qualifiedLeft, instanceName, referenceLine, materialized.Value, evaluated, "is set explicitly to", errors);
+    }
+
+    private static void AddConflict(ElementSave element, StateSave localState, string qualifiedLeft, string? instanceName,
+        string? referenceLine, object? current, object evaluated, string howSet, List<ErrorResult> errors)
+    {
         errors.Add(new ErrorResult
         {
             ElementName = element.Name,
             Code = "GUM0002",
             Severity = ErrorSeverity.Warning,
-            Message = $"{localState.Name}: \"{qualifiedLeft}\" is set explicitly to {FormatValue(materialized.Value)}, " +
+            Message = $"{localState.Name}: \"{qualifiedLeft}\" {howSet} {FormatValue(current)}, " +
                 $"but the active VariableReference would set it to {FormatValue(evaluated)}. " +
                 "The two values conflict, and which one applies depends on where it is read. Remove the local override or change the reference so they agree.",
             ReferenceConflict = new VariableReferenceConflict(
-                element, localState, qualifiedLeft, instanceName, materialized.Value, evaluated, referenceLine)
+                element, localState, qualifiedLeft, instanceName, current, evaluated, referenceLine)
         });
     }
 

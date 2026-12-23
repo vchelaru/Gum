@@ -1,9 +1,11 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Diagnostics;
 using Gum.Managers;
+using Gum.ProjectServices.Editing;
 using Gum.ToolStates;
 using Gum.Commands;
 using Gum.Plugins.InternalPlugins.VariableGrid;
@@ -90,6 +92,11 @@ public class CommonControlLogic
             {
                 continue;
             }
+            if (FindLockOf(instance, unqualified) is { } instanceLock)
+            {
+                Log($"skipped {unqualified} of {instance.ParentContainer?.Name}.{instance.Name}: {instanceLock.Describe()}", written: null);
+                continue;
+            }
             // The selection can hold instances of several elements; a behavior's instance has none, so no layout.
             if (_selectedState.GetOwnerOf(instance) is { } owner && _selectedState.GetStateFor(owner) is { } ownerState)
             {
@@ -107,9 +114,31 @@ public class CommonControlLogic
             // The Alignment tab is only shown while a state is selected.
             if (element != null && _selectedState.SelectedStateSave is { } state)
             {
+                if (FindLockOf(null, unqualified) is { } elementLock)
+                {
+                    Log($"skipped {unqualified} of {element.Name}: {elementLock.Describe()}", written: null);
+                    return;
+                }
                 Write(element, instance: null, state, unqualified, value, typeName);
             }
         }
+    }
+
+    // X, its units and its origin place the object together, so a lock on one leaves that axis alone, as a drag does. The
+    // same goes for a size and its units.
+    private static readonly string[][] VariablesWrittenTogether =
+    {
+        new[] { "X", "XUnits", "XOrigin" },
+        new[] { "Y", "YUnits", "YOrigin" },
+        new[] { "Width", "WidthUnits" },
+        new[] { "Height", "HeightUnits" },
+    };
+
+    private VariableLock? FindLockOf(InstanceSave? instance, string unqualified)
+    {
+        string[] names = VariablesWrittenTogether.FirstOrDefault(names => names.Contains(unqualified)) ?? new[] { unqualified };
+        VariableLocks? locks = _selectedState.GetVariableLocks(instance);
+        return names.Select(name => locks?.Find(name)).FirstOrDefault(found => found != null);
     }
 
     private void Write(ElementSave element, InstanceSave? instance, StateSave state, string unqualified, object value, string typeName)

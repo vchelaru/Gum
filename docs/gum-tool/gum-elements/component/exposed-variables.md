@@ -12,6 +12,6 @@ To expose a variable:
 
 The variable now appears on the component, and the original row shows **Exposed as** followed by the new name. Instances of the component set it like any other variable.
 
-To remove an exposed variable, right-click the original variable and select **Un-expose Variable**.
+To remove an exposed variable, right-click the original variable and select **Un-expose Variable**. If other elements set the variable, or expose it again under another name, Gum lists them and asks whether to clear them or keep them in the files.
 
 <figure><img src="../../../.gitbook/assets/14_05_38_20.png" alt=""><figcaption><p>Expose Variable in the right-click menu</p></figcaption></figure>

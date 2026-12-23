@@ -5,6 +5,8 @@ using System.Numerics;
 using Gum.Converters;
 using Gum.DataTypes;
 using Gum.Input;
+using Gum.ProjectServices.Editing;
+using Gum.ToolStates;
 using Gum.Wireframe.Editors.Visuals;
 using RenderingLibrary.Math.Geometry;
 
@@ -81,8 +83,9 @@ public class PolygonScaleInputHandler : InputHandlerBase
             return;
         }
 
+        VariableLocks? locks = Context.SelectedState.GetVariableLocks(Context.SelectedState.SelectedInstance);
         _drag = new PolygonScaleDrag(polygon, _handlesVisual.GetSideOver(worldX, worldY),
-            Context.SnapToGrid, Context.GridSize);
+            Context.SnapToGrid, Context.GridSize, isXLocked: locks?.IsLocked("X") == true, isYLocked: locks?.IsLocked("Y") == true);
     }
 
     protected override void OnDrag()

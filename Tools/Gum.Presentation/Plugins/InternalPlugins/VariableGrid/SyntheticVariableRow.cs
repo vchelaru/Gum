@@ -19,6 +19,9 @@ public class SyntheticVariableRow
     /// <summary>Writes a new value, or null when the row is read-only.</summary>
     public Action<object?>? Set { get; init; }
 
+    /// <summary>Whether the row is shown disabled.</summary>
+    public bool IsReadOnly { get; init; }
+
     public Type ValueType { get; init; } = typeof(string);
 
     /// <summary>Whether the row shows its default, so it gets no "set on this instance" marker. Null counts as not default.</summary>

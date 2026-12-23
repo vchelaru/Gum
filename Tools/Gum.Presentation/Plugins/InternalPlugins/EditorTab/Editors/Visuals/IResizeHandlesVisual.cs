@@ -31,4 +31,7 @@ public interface IResizeHandlesVisual
     /// Returns which resize handle (if any) is under the given world coordinates.
     /// </summary>
     ResizeSide GetSideOver(float worldX, float worldY);
+
+    /// <summary>Whether a handle that only a lock hides is under the given world coordinates.</summary>
+    bool IsOverLockedHandle(float worldX, float worldY);
 }

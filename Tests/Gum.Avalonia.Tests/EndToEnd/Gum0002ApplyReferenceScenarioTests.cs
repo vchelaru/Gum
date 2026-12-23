@@ -5,8 +5,10 @@ using Gum.Avalonia.Shell;
 using Gum.Avalonia.Tests.Harness;
 using Gum.Avalonia.Tests.VariableGrid;
 using Gum.DataTypes;
+using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.Plugins.Errors;
+using Gum.ProjectServices.Editing;
 using Gum.Services;
 using Gum.Services.Dialogs;
 using Microsoft.Extensions.DependencyInjection;
@@ -66,6 +68,50 @@ public class Gum0002ApplyReferenceScenarioTests
 
         VariableGridHarness.StoredValue(card, "Label.Width").ShouldBe(50f);
         errors.Errors.ShouldHaveSingleItem().Code.ShouldBe("GUM0002");
+    }
+
+    // Big inherits Card's line and sets the value it reads, but its file does not hold the result (#9608).
+    [AvaloniaFact]
+    public void ApplyReferenceButton_StoresTheMissingResultOfAnInheritedLine_AndUndoes()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave big = CreateBigWithoutItsLabelWidth(tree);
+        AllErrorsViewModel errors = ErrorsViewModel();
+        errors.Errors.ShouldHaveSingleItem().Code.ShouldBe("GUM0002");
+
+        using HeadlessWindowDriver errorsWindow = HostErrorsTab();
+        tree.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+        errorsWindow.Click(ApplyButton(errorsWindow));
+        tree.ThrowIfCrashed();
+
+        tree.Dialogs.Messages.Last().ShouldBe("Currently 60. The reference stays.");
+        VariableGridHarness.StoredValue(big, "Label.Width").ShouldBe(120f);
+        VariableGridHarness.StoredValue(tree.Grid.ReadSaved(big), "Label.Width").ShouldBe(120f);
+        errors.Errors.ShouldBeEmpty();
+
+        tree.Undo();
+        VariableGridHarness.StoredValue(big, "Label.Width").ShouldBeNull();
+        errors.Errors.ShouldHaveSingleItem().Code.ShouldBe("GUM0002");
+    }
+
+    private static ComponentSave CreateBigWithoutItsLabelWidth(ProjectTreeHarness tree)
+    {
+        ComponentSave card = tree.Project.AddComponent("Card");
+        InstanceSave leader = tree.Project.AddInstance(card, "Leader", "Container");
+        InstanceSave label = tree.Project.AddInstance(card, "Label", "Container");
+        tree.Click(tree.NodeFor(leader));
+        tree.Grid.TypeAndEnter("Width", "60");
+        tree.Click(tree.NodeFor(label));
+        tree.Grid.TypeLinesAndApply("VariableReferences", "Width = Leader.Width");
+        ComponentSave big = tree.Project.AddComponent("Big", "Card");
+        Services.GetRequiredService<IInheritanceSync>().ReplaceInheritedInstances(big);
+        big.GetDefaultStateOrThrow().SetValue("Leader.Width", 120f, big.GetInstance("Leader"), "float");
+        tree.Project.SaveAndReload();
+
+        ComponentSave reopened = tree.Project.Project.Components.Single(component => component.Name == "Big");
+        tree.Click(tree.NodeFor(reopened));
+        tree.ThrowIfCrashed();
+        return reopened;
     }
 
     /// <summary>

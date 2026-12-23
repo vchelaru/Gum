@@ -27,8 +27,13 @@ public class RotationInputHandler : InputHandlerBase
 
     public override bool HasCursorOver(float worldX, float worldY)
     {
-        return Context.IsRotationEnabled && _rotationHandleVisual.HandleVisible && _rotationHandleVisual.HandleHasCursorOver(worldX, worldY);
+        return (Context.IsRotationEnabled && _rotationHandleVisual.HandleVisible && _rotationHandleVisual.HandleHasCursorOver(worldX, worldY)) ||
+            IsOverLockedHandle(worldX, worldY);
     }
+
+    /// <inheritdoc/>
+    protected override bool IsOverLockedHandle(float worldX, float worldY) => Context.IsRotationLocked &&
+        Context.SelectedObjects.Count == 1 && _rotationHandleVisual.HandleHasCursorOver(worldX, worldY);
 
     public override GumCursorKind? GetCursorToShow(float worldX, float worldY)
     {

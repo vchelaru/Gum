@@ -43,9 +43,15 @@ public interface IStateRemovalLogic
     IReadOnlyList<RemovedVariable> RemoveState(StateSave state, IStateContainer container);
 
     /// <summary>
-    /// Removes <paramref name="category"/> from <paramref name="container"/>, and every variable that sets a state
-    /// of it: the container's own, those on elements deriving from it, and those on instances of either. Returns
-    /// those variables.
+    /// The variables <see cref="RemoveCategory"/> removes: every one that sets a state of <paramref name="category"/>
+    /// (the container's own, those on elements deriving from it, and those on instances of either), and the values set
+    /// through the ones that are exposed.
+    /// </summary>
+    CategoryReferences GetVariablesRemovedWithCategory(StateSaveCategory category, IStateContainer container);
+
+    /// <summary>
+    /// Removes <paramref name="category"/> from <paramref name="container"/>, and the variables
+    /// <see cref="GetVariablesRemovedWithCategory"/> lists. Returns those variables.
     /// </summary>
     IReadOnlyList<RemovedVariable> RemoveCategory(StateSaveCategory category, IStateContainer container);
 }
@@ -55,11 +61,13 @@ public class StateRemovalLogic : IStateRemovalLogic
 {
     private readonly IReferenceFinder _referenceFinder;
     private readonly IReferenceFinderProjectProvider _projectProvider;
+    private readonly LostVariableRemover _lostVariables;
 
     public StateRemovalLogic(IReferenceFinder referenceFinder, IReferenceFinderProjectProvider projectProvider)
     {
         _referenceFinder = referenceFinder;
         _projectProvider = projectProvider;
+        _lostVariables = new LostVariableRemover(referenceFinder, new VariableOverrideRemover(), new VariableDefinedByTypeLogic());
     }
 
     /// <inheritdoc/>
@@ -142,9 +150,17 @@ public class StateRemovalLogic : IStateRemovalLogic
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<RemovedVariable> RemoveCategory(StateSaveCategory category, IStateContainer container)
+    public CategoryReferences GetVariablesRemovedWithCategory(StateSaveCategory category, IStateContainer container)
     {
         CategoryReferences references = _referenceFinder.GetReferencesToStateCategory(container, category, category.Name);
+        references.VariableChanges.AddRange(_lostVariables.FindSetThrough(references.VariableChanges));
+        return references;
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<RemovedVariable> RemoveCategory(StateSaveCategory category, IStateContainer container)
+    {
+        CategoryReferences references = GetVariablesRemovedWithCategory(category, container);
 
         List<RemovedVariable> removed = new List<RemovedVariable>();
         foreach (VariableChange change in references.VariableChanges)

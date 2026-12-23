@@ -15,7 +15,6 @@ using Gum.Services;
 using Gum.ToolStates;
 using Gum.Undo;
 using Gum.Wireframe;
-using GumRuntime;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -397,7 +396,7 @@ public class VariableGridEntry
         _isBaseTypeThatMustKeepAValue = RootVariableName == "BaseType"
             && (instanceSave != null || stateListCategoryContainer is ComponentSave);
 
-        SupportsMakeDefault = variableName != "Name" && !IsAssignedByReference && !_isBaseTypeThatMustKeepAValue;
+        SupportsMakeDefault = variableName != "Name" && !IsAssignedByReference && !_isBaseTypeThatMustKeepAValue && !IsReadOnly;
 
         var alreadyHasSpaces = RootVariableName.Contains(' ');
         DisplayName = alreadyHasSpaces
@@ -926,7 +925,7 @@ public class VariableGridEntry
         // Clearing saves, and so does the reaction to it: one write per file once both are done.
         using IDisposable saveBatch = _fileCommands.BeginAutoSaveBatch();
 
-        if (_isBaseTypeThatMustKeepAValue)
+        if (_isBaseTypeThatMustKeepAValue || IsReadOnly)
         {
             // Reached by a multi-select, where the wrapper does not read SupportsMakeDefault.
             return;
@@ -994,13 +993,10 @@ public class VariableGridEntry
                 if (variableList != null)
                 {
                     state!.VariableLists.Remove(variableList);
+                    // The reaction removes what the lines stored.
+                    LastOldFullCommitValue = variableList.ValueAsIList;
                     wasChangeMade = true;
                 }
-            }
-
-            if (selectedElement != null && state != null)
-            {
-                ElementSaveExtensions.ApplyVariableReferences(selectedElement, state);
             }
         }
 

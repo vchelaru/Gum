@@ -90,6 +90,8 @@ Sets a variable the element already has. [describe](describe.md) lists the names
 
 A Forms control's behavior properties, such as a Slider's `Minimum`, `Maximum` and `Value` or a CheckBox's `IsChecked`, are the rows in the tool's **Behavior** category, and `setVariable` sets them the same way: `VolumeSlider.Maximum` with `10`, or `Maximum` on a component derived from the Slider. The value takes the property's type, such as a number, `true` or `false`, or an enum's name. A property the element's behaviors do not declare fails.
 
+A variable that is read-only in the tool's **Variables** tab fails, and the message names what sets it, such as the variable reference line. To set the value yourself, put a `setVariableReferences` without that line before the `setVariable` in the same file. A line in the default state also locks the value in the other states; to override it there, give that state its own line. On an instance whose `Locked` is on, `setVariable`, `clearVariable`, `setVariableReferences`, `setBaseType`, `renameInstance` and `IsSlot` fail until a `setInstanceProperty` sets `Locked` to false, which can be earlier in the same file.
+
 A variable that a component hides from its instances, such as `RadioButtonCategoryState` on a RadioButton, fails on an instance, and the message names the properties to set instead. Setting it in the default state of the RadioButton itself fails the same way. `"allowHidden": true` sets it anyway, but a later edit of that instance's properties can compute it again. A Forms control sets its look from its own properties when the game loads, so a stored `RadioButtonCategoryState` can show on the tool's canvas but not in the game.
 
 A variable that a tool plugin adds to a standard element is accepted once the standard's `.gutx` declares it. The tool writes it there when you open and save the project with the plugin installed, or you can add it to the `.gutx` by hand. The Skia standards, such as `Arc`, work without either step.
@@ -190,7 +192,7 @@ Each component that derives from `element` changes the same way.
 { "op": "removeCategory", "element": "Hud", "name": "Mood" }
 ```
 
-`category` is optional on `removeState`. Variables that set the removed state, in this element or others, are removed so they fall back to their inherited value. The default state, and a state or category a behavior needs, cannot be removed.
+`category` is optional on `removeState`. Variables that set the removed state, in this element or others, are removed so they fall back to their inherited value. When another component exposes the removed category's state variable again, `removeCategory` also removes the values set through that exposed name. The default state, and a state or category a behavior needs, cannot be removed.
 
 ### removeVariable
 
@@ -206,7 +208,7 @@ Removes a variable added with `addVariable`, and the values instances set for it
 { "op": "unexposeVariable", "element": "Hud", "name": "Counter1Text" }
 ```
 
-Un-exposes the variable `Hud` exposes as `Counter1Text`, like the tool's **Un-expose Variable** with **Un-expose and clear values**. Gum removes the values other elements set for `Counter1Text`, and `Counter1.Text` keeps its own value. The op fails if a variable reference uses `Counter1Text`.
+Un-exposes the variable `Hud` exposes as `Counter1Text`, like the tool's **Un-expose Variable** with **Un-expose and clear values**. Gum removes the values other elements set for `Counter1Text`, and `Counter1.Text` keeps its own value. If another component exposes `Counter1Text` again under its own name, that exposed variable and the values set for it are removed too. The op fails if a variable reference uses any of these names.
 
 ### clearVariable
 
@@ -216,7 +218,7 @@ Un-exposes the variable `Hud` exposes as `Counter1Text`, like the tool's **Un-ex
 { "op": "clearVariable", "element": "Hud", "category": "Size", "name": "Width" }
 ```
 
-Removes a set value so the variable falls back to its inherited value, like **Make Default** in the **Variables** tab. `name`, `state` and `category` work as in `setVariable`. An exposed variable stays exposed. A variable added with `addVariable` goes back to its type's zero value, such as `0` or `false`. In a category state the variable takes the default state's value instead, since every state in a category sets it. References that read the variable are updated like they are after `setVariable`.
+Removes a set value so the variable falls back to its inherited value, like **Make Default** in the **Variables** tab. `name`, `state` and `category` work as in `setVariable`. An exposed variable stays exposed. A variable that is read-only in the **Variables** tab fails, as in `setVariable`. A variable added with `addVariable` goes back to its type's zero value, such as `0` or `false`. In a category state the variable takes the default state's value instead, since every state in a category sets it. References that read the variable are updated like they are after `setVariable`.
 
 With `category` and no `state`, the variable is removed from every state in the category, like the X next to a variable when the category is selected in the tool. Other categories and the default state keep their values. The op fails if no state in the category sets the variable. References that read the variable are not updated, the same as in the tool.
 
@@ -248,9 +250,9 @@ The rename operations run the tool's rename, so everything that names the old na
 { "op": "extractToComponent", "element": "Hud", "instance": "Panel", "name": "Controls/PanelComponent", "replace": true }
 ```
 
-Makes a new component from `Panel`, like **Create Component** in the tool's right-click menu. The component's base type is `Panel`'s type, the instances attached to `Panel` become its instances, and the variables `Panel` sets, other than its position, become the component's. The attached instances keep their positions, which were already relative to `Panel`. The attached instances' events move to the component too.
+Makes a new component from `Panel`, like **Create Component** in the tool's right-click menu. The component's base type is `Panel`'s type, the instances attached to `Panel` become its instances, and the variables `Panel` sets, other than its position, become the component's. The attached instances keep their positions, which were already relative to `Panel`. The attached instances' events move to the component too. Variable references do not, except lines that read only design tokens. The values they last wrote do.
 
-`replace` is the tool's checkbox. With `true`, `Panel` and the instances attached to it leave `Hud`, and an instance of the new component named `Panel` takes its place, with the same position and draw order. An attached instance that `Hud` inherits from its base stays in `Hud`, inside the new `Panel`, and the new component does not get a copy. Values other states set on `Panel` stay on the new instance, and so do its events. The new component exposes the variables and events `Hud` exposed from the attached instances under the same names, and `Hud` exposes them from the new `Panel`, so values and variable references that use those names keep working. A variable reference that read or set an exposed variable through the attached instance, such as `Text = Label.Text` with `Label.Text` exposed as `LabelText`, becomes `Text = Panel.LabelText`, and a component derived from `Hud` that set `Label.Text` sets `Panel.LabelText` instead. Other values and variable references that named one of the attached instances are removed, and a removed variable reference leaves its last value behind. With `false`, `Hud` does not change.
+`replace` is the tool's checkbox. With `true`, `Panel` and the instances attached to it leave `Hud`, and an instance of the new component named `Panel` takes its place, with the same position and draw order. An attached instance that `Hud` inherits from its base stays in `Hud`, inside the new `Panel`, and the new component does not get a copy. Values other states set on `Panel` stay on the new instance, and so do its events. The new component exposes the variables and events `Hud` exposed from the attached instances under the same names, and `Hud` exposes them from the new `Panel`, so values and variable references that use those names keep working. A variable reference that read or set an exposed variable through the attached instance, such as `Text = Label.Text` with `Label.Text` exposed as `LabelText`, becomes `Text = Panel.LabelText`, and a component derived from `Hud` that set `Label.Text` sets `Panel.LabelText` instead. Other values and variable references that named one of the attached instances are removed, and a removed variable reference leaves its last value behind. The edit then lists the variable references and other values it removed, including the references of `Panel` and the attached instances that the component did not get. With `--json` the list goes to stderr. With `false`, `Hud` does not change.
 
 ## Variable References
 

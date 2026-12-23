@@ -45,6 +45,9 @@ public class CopyPasteLogicCreateComponentTests : BaseTestClass
         VariableListSave<string> captionReferences = new VariableListSave<string> { Name = "Caption.VariableReferences", Type = "string" };
         captionReferences.ValueAsIList.Add("X = ChildText.X");
         screenDefault.VariableLists.Add(captionReferences);
+        VariableListSave<string> childReferences = new VariableListSave<string> { Name = "ChildText.VariableReferences", Type = "string" };
+        childReferences.ValueAsIList.Add("Height = MyButton.Width");
+        screenDefault.VariableLists.Add(childReferences);
 
         mocker.GetMock<IReferenceFinderProjectProvider>().Setup(x => x.GumProjectSave).Returns(project);
         mocker.Use<IReferenceFinder>(mocker.CreateInstance<ReferenceFinder>());
@@ -85,6 +88,7 @@ public class CopyPasteLogicCreateComponentTests : BaseTestClass
         screenDefault.GetValue("Caption.X").ShouldBe(5f);
         mocker.GetMock<ISelectedState>().VerifySet(x => x.SelectedInstance = replacement);
         output.ShouldContain("X = ChildText.X");
+        output.ShouldContain("ChildText.VariableReferences line \"Height = MyButton.Width\"");
     }
 
     [Fact]
