@@ -1,9 +1,11 @@
 using Gum.Commands;
 using Gum.DataTypes;
+using Gum.Managers;
 using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.ProjectServices.Editing;
 using Gum.Services;
 using Gum.Undo;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -24,6 +26,9 @@ public class InheritanceLogic
     private readonly IInstanceRemovalLogic _instanceRemovalLogic;
     private readonly IInstanceOverrideRemover _instanceOverrideRemover;
 
+    // The rename the undo or redo in progress repeats, until the container's instance events arrive.
+    private (string From, string To)? _replayedRename;
+
     public InheritanceLogic(IFileCommands fileCommands, IGuiCommands guiCommands,
         IStandardElementsManagerGumTool standardElementsManagerGumTool,
         IBaseTypeVariablePruner baseTypeVariablePruner,
@@ -42,9 +47,26 @@ public class InheritanceLogic
         _inheritanceSync = inheritanceSync;
     }
 
+    // Undo and redo raise the container's instance events too, but restore the inheriting elements the step holds. Only the
+    // others follow the container then: those imported, or reloaded from disk, since the edit.
+    private Func<ElementSave, bool> NotRestored(ElementSave container, string instanceName) => element =>
+        _undoManager.ElementsBeingRestored?.Contains(element) != true && element.InheritsInstance(container, instanceName);
+
     public void HandleInstanceAdded(ElementSave container, InstanceSave instance)
     {
-        // Adding the instance again would not always find the same place in an element with its own order.
+        if (_undoManager.ElementsBeingRestored != null)
+        {
+            // Before the add, so the renamed instance keeps the values set on it.
+            if (_replayedRename is { } rename && rename.To == instance.Name)
+            {
+                Func<ElementSave, bool> follows = NotRestored(container, rename.From);
+                SaveAndRefresh(_inheritanceSync.RenameInstance(container, instance, rename.From,
+                    element => element.GetInstance(rename.To) == null && follows(element)));
+            }
+            SaveAndRefresh(_inheritanceSync.AddInstance(container, instance, NotRestored(container, instance.Name)));
+            return;
+        }
+
         _undoManager.IncludeInheritingElements(container);
         SaveAndRefresh(_inheritanceSync.AddInstance(container, instance));
     }
@@ -53,30 +75,25 @@ public class InheritanceLogic
     {
         if (container == null) return;
 
-        SaveAndRefresh(_inheritanceSync.RemoveInstance(container, instance));
+        _replayedRename = null;
+        SaveAndRefresh(_inheritanceSync.RemoveInstance(container, instance,
+            _undoManager.ElementsBeingRestored == null ? null : NotRestored(container, instance.Name)));
     }
 
     public void HandleInstanceRenamed(ElementSave? container, InstanceSave instance, string oldName)
     {
         if (container == null) return;
 
-        IReadOnlyList<ElementSave> renamedIn = _inheritanceSync.RenameInstance(container, instance, oldName);
-        SaveAndRefresh(renamedIn);
-
+        _undoManager.IncludeInheritingElements(container);
         // The plugins hear a rename once per state; only the first renames anything.
-        if (renamedIn.Count > 0)
-        {
-            // Undoing the container's rename removes one instance and adds another, which would leave the values the
-            // inheriting elements set on it under the undone name.
-            string newName = instance.Name;
-            _undoManager.RecordProjectChange(
-                undo: () => RenameInInheritingElements(container, newName, oldName),
-                redo: () => RenameInInheritingElements(container, oldName, newName));
-        }
-    }
+        SaveAndRefresh(_inheritanceSync.RenameInstance(container, instance, oldName));
 
-    private void RenameInInheritingElements(ElementSave container, string from, string to) =>
-        SaveAndRefresh(_inheritanceSync.RenameInstance(container, new InstanceSave { Name = to }, from));
+        // The restored container only tells that one instance went and another came.
+        string newName = instance.Name;
+        _undoManager.RecordProjectChange(
+            undo: () => _replayedRename = (newName, oldName),
+            redo: () => _replayedRename = (oldName, newName));
+    }
 
     public void HandleInstanceReordered(InstanceSave instance) =>
         SaveAndRefresh(_inheritanceSync.ReorderInstance(instance));
@@ -94,6 +111,26 @@ public class InheritanceLogic
         foreach (ElementSave inheritingElement in _inheritanceSync.SetInstanceBaseType(container, instance))
         {
             _fileCommands.TryAutoSaveElement(inheritingElement);
+        }
+
+        if (_undoManager.GetElementBeforeEdit(container)?.GetInstance(instance.Name)?.BaseType is { } oldType && oldType != instance.BaseType)
+        {
+            string containerName = container.Name;
+            string instanceName = instance.Name;
+            string newType = instance.BaseType;
+            _undoManager.RecordProjectChange(
+                undo: () => RetypeNotRestored(containerName, instanceName, oldType),
+                redo: () => RetypeNotRestored(containerName, instanceName, newType));
+        }
+    }
+
+    // By name: a project reload since the edit replaced the container.
+    private void RetypeNotRestored(string containerName, string instanceName, string type)
+    {
+        if (ObjectFinder.Self.GetElementSave(containerName) is { } container)
+        {
+            SaveAndRefresh(_inheritanceSync.SetInstanceBaseType(container, new InstanceSave { Name = instanceName, BaseType = type },
+                NotRestored(container, instanceName)));
         }
     }
 

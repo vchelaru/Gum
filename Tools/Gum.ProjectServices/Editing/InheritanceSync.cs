@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Gum.DataTypes;
@@ -9,7 +10,8 @@ namespace Gum.ProjectServices.Editing;
 /// <summary>
 /// Keeps the elements that derive from a component in sync with it: the data change behind the tool's
 /// inheritance reactions to an instance added, removed, renamed, reordered or retyped, and to an element's base
-/// type changing. Each method returns the elements it changed so the caller can save and refresh them.
+/// type changing. Each method returns the elements it changed so the caller can save and refresh them. A
+/// <c>follows</c> predicate leaves out the elements it is false for; bases are asked before what derives from them.
 /// </summary>
 public interface IInheritanceSync
 {
@@ -17,20 +19,20 @@ public interface IInheritanceSync
     /// Adds a <c>DefinedByBase</c> copy of <paramref name="instance"/> to every element inheriting from
     /// <paramref name="container"/> that lacks one, at the position that mirrors the base.
     /// </summary>
-    IReadOnlyList<ElementSave> AddInstance(ElementSave container, InstanceSave instance);
+    IReadOnlyList<ElementSave> AddInstance(ElementSave container, InstanceSave instance, Func<ElementSave, bool>? follows = null);
 
     /// <summary>
     /// Removes the instance named like <paramref name="instance"/> from every element inheriting from
     /// <paramref name="container"/>. An element with its own instance of that name, and what derives from it, keeps
     /// it. Returns the elements that had it.
     /// </summary>
-    IReadOnlyList<ElementSave> RemoveInstance(ElementSave container, InstanceSave instance);
+    IReadOnlyList<ElementSave> RemoveInstance(ElementSave container, InstanceSave instance, Func<ElementSave, bool>? follows = null);
 
     /// <summary>
     /// Renames the instance called <paramref name="oldName"/> in every element inheriting from
     /// <paramref name="container"/> to <paramref name="instance"/>'s name.
     /// </summary>
-    IReadOnlyList<ElementSave> RenameInstance(ElementSave container, InstanceSave instance, string oldName);
+    IReadOnlyList<ElementSave> RenameInstance(ElementSave container, InstanceSave instance, string oldName, Func<ElementSave, bool>? follows = null);
 
     /// <summary>
     /// Moves the instance in every element inheriting from its container so it keeps the base's relative order.
@@ -41,7 +43,7 @@ public interface IInheritanceSync
     /// Gives the instance named like <paramref name="instance"/> in every element inheriting from
     /// <paramref name="container"/> the same base type.
     /// </summary>
-    IReadOnlyList<ElementSave> SetInstanceBaseType(ElementSave container, InstanceSave instance);
+    IReadOnlyList<ElementSave> SetInstanceBaseType(ElementSave container, InstanceSave instance, Func<ElementSave, bool>? follows = null);
 
     /// <summary>
     /// Replaces the instances <paramref name="element"/> inherited with copies of the ones its current base type
@@ -60,12 +62,12 @@ public interface IInheritanceSync
 public class InheritanceSync : IInheritanceSync
 {
     /// <inheritdoc/>
-    public IReadOnlyList<ElementSave> AddInstance(ElementSave container, InstanceSave instance)
+    public IReadOnlyList<ElementSave> AddInstance(ElementSave container, InstanceSave instance, Func<ElementSave, bool>? follows = null)
     {
         List<ElementSave> changed = new List<ElementSave>();
         foreach (ElementSave inheritingElement in ObjectFinder.Self.GetElementsInheritingFrom(container))
         {
-            if (inheritingElement.GetInstance(instance.Name) != null)
+            if (follows?.Invoke(inheritingElement) == false || inheritingElement.GetInstance(instance.Name) != null)
             {
                 continue;
             }
@@ -84,21 +86,22 @@ public class InheritanceSync : IInheritanceSync
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<ElementSave> RemoveInstance(ElementSave container, InstanceSave instance)
+    public IReadOnlyList<ElementSave> RemoveInstance(ElementSave container, InstanceSave instance, Func<ElementSave, bool>? follows = null)
     {
         return ObjectFinder.Self.GetElementsInheritingFrom(container)
-            .Where(inheriting => inheriting.InheritsInstance(container, instance.Name)
+            .Where(inheriting => follows?.Invoke(inheriting) != false
+                && inheriting.InheritsInstance(container, instance.Name)
                 && inheriting.Instances.RemoveAll(item => item.Name == instance.Name) > 0)
             .ToList();
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<ElementSave> RenameInstance(ElementSave container, InstanceSave instance, string oldName)
+    public IReadOnlyList<ElementSave> RenameInstance(ElementSave container, InstanceSave instance, string oldName, Func<ElementSave, bool>? follows = null)
     {
         List<ElementSave> changed = new List<ElementSave>();
         foreach (ElementSave inheritingElement in ObjectFinder.Self.GetElementsInheritingFrom(container))
         {
-            if (inheritingElement.GetInstance(oldName) is { } toRename)
+            if (follows?.Invoke(inheritingElement) != false && inheritingElement.GetInstance(oldName) is { } toRename)
             {
                 toRename.Name = instance.Name;
                 // What the inheriting element set on the inherited instance is keyed by its name.
@@ -127,12 +130,12 @@ public class InheritanceSync : IInheritanceSync
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<ElementSave> SetInstanceBaseType(ElementSave container, InstanceSave instance)
+    public IReadOnlyList<ElementSave> SetInstanceBaseType(ElementSave container, InstanceSave instance, Func<ElementSave, bool>? follows = null)
     {
         List<ElementSave> changed = new List<ElementSave>();
         foreach (ElementSave inheritingElement in ObjectFinder.Self.GetElementsInheritingFrom(container))
         {
-            if (inheritingElement.GetInstance(instance.Name) is { } toChange)
+            if (follows?.Invoke(inheritingElement) != false && inheritingElement.GetInstance(instance.Name) is { } toChange)
             {
                 toChange.BaseType = instance.BaseType;
                 changed.Add(inheritingElement);

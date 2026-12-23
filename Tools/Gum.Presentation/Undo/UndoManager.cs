@@ -50,6 +50,10 @@ public class UndoManager : IUndoManager
     // project gets its file only when first saved.
     private GumProjectSave? _loadedProject;
 
+    // Elements a reload replaced that undo or redo then passed a step of. What they hold no longer fits the history's
+    // position, so a later reload with their contents does not take their steps over.
+    private readonly HashSet<ElementSave> _passedWhileReplaced = new HashSet<ElementSave>();
+
     public UndoSnapshot? RecordedSnapshot => _elementStrategy.RecordedSnapshot;
 
     /// <inheritdoc/>
@@ -132,7 +136,7 @@ public class UndoManager : IUndoManager
 
         _elementStrategy.CompleteEditedCategories();
         List<HistoryAction> steps = new List<HistoryAction>();
-        _elementStrategy.CollectSteps(steps);
+        IReadOnlyList<ElementSave> unchangedInheriting = _elementStrategy.CollectSteps(steps);
         _behaviorStrategy.CollectSteps(steps);
         AttachPending(steps);
         if (steps.Count == 0)
@@ -148,6 +152,7 @@ public class UndoManager : IUndoManager
         {
             primary.Parts = steps;
         }
+        primary.UnchangedInheritingElements = unchangedInheriting;
         _history.Append(primary);
         InvokeUndosChanged(UndoOperation.HistoryAppended);
     }
@@ -281,6 +286,9 @@ public class UndoManager : IUndoManager
     }
 
     /// <inheritdoc/>
+    public IReadOnlyCollection<ElementSave>? ElementsBeingRestored { get; private set; }
+
+    /// <inheritdoc/>
     public ElementSave? GetElementBeforeEdit(ElementSave element) => _isApplying ? null : _elementStrategy.GetBaseline(element);
 
     public bool CanUndo() => _history.UndoIndex > -1;
@@ -324,13 +332,25 @@ public class UndoManager : IUndoManager
             return;
         }
 
+        _passedWhileReplaced.UnionWith(step.SelfAndParts.SelectMany(ElementsHeldBy).Where(element => IsReplaced(element)));
+        // A step whose own element changed on disk has nothing left to restore: its snapshots predate the file.
+        if (step.SelfAndParts.FirstOrDefault(part => !part.FollowsBase && IsReplaced(part.Element)) is { } outdated)
+        {
+            _history.UndoIndex += isUndo ? -1 : 1;
+            _guiCommands.PrintOutput($"Skipped {(isUndo ? "undoing" : "redoing")} an edit because {outdated.TargetName} changed on disk since: {step.Description}");
+            InvokeUndosChanged(isUndo ? UndoOperation.Undo : UndoOperation.Redo);
+            return;
+        }
+
         _isApplying = true;
         try
         {
+            // Undo takes the parts back before the primary target; redo makes them after it. An inheriting element that was
+            // changed on disk follows its base instead (InheritanceLogic).
+            List<HistoryAction> parts = step.SelfAndParts.Where(part => !IsReplaced(part.Element)).ToList();
+            ElementsBeingRestored = parts.Select(part => part.Element).OfType<ElementSave>().Concat(step.UnchangedInheritingElements).ToHashSet();
             SelectTarget(step);
             _history.UndoIndex += isUndo ? -1 : 1;
-            // Undo takes the parts back before the primary target; redo makes them after it.
-            List<HistoryAction> parts = step.SelfAndParts.ToList();
             if (isUndo)
             {
                 parts.Reverse();
@@ -352,6 +372,7 @@ public class UndoManager : IUndoManager
         finally
         {
             _isApplying = false;
+            ElementsBeingRestored = null;
             _messenger.Send(new UndoStepRestoredMessage(ElementsIn(step)));
         }
     }
@@ -430,6 +451,7 @@ public class UndoManager : IUndoManager
     public void ClearAll()
     {
         _history.Clear();
+        _passedWhileReplaced.Clear();
         _elementStrategy.Clear();
         _behaviorStrategy.Clear();
     }
@@ -492,26 +514,60 @@ public class UndoManager : IUndoManager
         _history.RemoveAll(step => failing.Contains(step) ||
             step.SelfAndParts.Any(part => TargetOf(part) is { } target && droppedTargets.Contains(target)));
 
-        foreach (HistoryAction step in _history.Actions.SelectMany(action => action.SelfAndParts))
-        {
-            if (step.Element != null)
-            {
-                step.Element = ElementMatch(step.Element)!;
-            }
-            if (step.Behavior != null)
-            {
-                step.Behavior = BehaviorMatch(step.Behavior)!;
-            }
-            foreach (CrossElementVariableChange change in step.CrossElementVariableChanges ?? Enumerable.Empty<CrossElementVariableChange>())
-            {
-                // Instance and state are found again by name on replay.
-                change.Container = ElementMatch(change.Container)!;
-            }
-        }
+        MoveSteps(ElementMatch, BehaviorMatch);
+        _passedWhileReplaced.Clear();
 
         _elementStrategy.Clear();
         _behaviorStrategy.Clear();
     }
+
+    // Points every step at the element and behavior that take over its own.
+    private void MoveSteps(Func<ElementSave, ElementSave?> elementMatch, Func<BehaviorSave, BehaviorSave?> behaviorMatch)
+    {
+        foreach (HistoryAction step in _history.Actions.SelectMany(action => action.SelfAndParts))
+        {
+            if (step.Element != null)
+            {
+                step.Element = elementMatch(step.Element)!;
+            }
+            if (step.Behavior != null)
+            {
+                step.Behavior = behaviorMatch(step.Behavior)!;
+            }
+            // One the reload changed follows its base, like an element added since.
+            step.UnchangedInheritingElements = step.UnchangedInheritingElements.Select(elementMatch).OfType<ElementSave>().ToList();
+            foreach (CrossElementVariableChange change in step.CrossElementVariableChanges ?? Enumerable.Empty<CrossElementVariableChange>())
+            {
+                // Instance and state are found again by name on replay.
+                change.Container = elementMatch(change.Container)!;
+            }
+        }
+    }
+
+    /// <inheritdoc/>
+    public void HandleElementReloaded(ElementSave reloaded)
+    {
+        // The newest first: a file changed and changed back matches the object from before both reloads.
+        ElementSave? old = _history.IndexedParts().Select(item => item.Part)
+            .SelectMany(ElementsHeldBy)
+            .Reverse()
+            .FirstOrDefault(element => element.Name == reloaded.Name && IsReplaced(element) && !_passedWhileReplaced.Contains(element) &&
+                ElementUndoStrategy.AreEqual(element, reloaded) && _elementStrategy.DoAnimationsMatchHistory(element, reloaded));
+        if (old != null)
+        {
+            MoveSteps(element => element == old ? reloaded : element, behavior => behavior);
+        }
+    }
+
+    private static IEnumerable<ElementSave> ElementsHeldBy(HistoryAction part) =>
+        (part.CrossElementVariableChanges ?? Enumerable.Empty<CrossElementVariableChange>()).Select(change => change.Container)
+        .Concat(part.UnchangedInheritingElements)
+        .Concat(part.Element == null ? Enumerable.Empty<ElementSave>() : new[] { part.Element });
+
+    // Whether the project holds another object in place of element, as after a reload of its file.
+    private bool IsReplaced(ElementSave? element) =>
+        element != null && _loadedProject != null && !_loadedProject.AllElements.Contains(element) &&
+        _loadedProject.AllElements.Any(other => other.Name == element.Name && other.GetType() == element.GetType());
 
     private static bool IsSameFile(string? first, string? second) =>
         !string.IsNullOrEmpty(first) && !string.IsNullOrEmpty(second) && new FilePath(first) == new FilePath(second);

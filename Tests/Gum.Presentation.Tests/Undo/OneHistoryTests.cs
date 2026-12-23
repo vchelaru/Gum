@@ -222,4 +222,58 @@ public class OneHistoryTests : RealUndoManagerTestBase
             "Project: Modify project",
         });
     }
+
+    [Fact]
+    public void ReloadingOneElementWithItsContents_MovesItsCrossElementChanges()
+    {
+        ComponentSave a = AddComponent("A");
+        ComponentSave b = AddComponent("B");
+        UndoManager.HandleProjectLoaded(Project);
+        Select(a);
+        Edit(() =>
+        {
+            a.DefaultState!.SetValue("X", 1f, "float");
+            b.DefaultState!.SetValue("Y", 2f, "float");
+            UndoManager.RecordCrossElementVariableChanges(new[]
+            {
+                new CrossElementVariableChange { Container = b, State = b.DefaultState!, After = b.DefaultState!.GetVariableSave("Y")!.Clone() }
+            });
+        });
+        ComponentSave reloadedB = FileManager.CloneSaveObject(b);
+        Project.Components.Remove(b);
+        Project.Components.Add(reloadedB);
+
+        UndoManager.HandleElementReloaded(reloadedB);
+        UndoManager.PerformUndo();
+
+        ValueOf(reloadedB, "Y").ShouldBeNull();
+        UndoManager.PerformRedo();
+        ValueOf(reloadedB, "Y").ShouldBe(2f);
+    }
+
+    [Fact]
+    public void ReloadingAnElement_AfterUndoPassedItsStep_LeavesTheStepSkipped()
+    {
+        ComponentSave a = AddComponent("A");
+        UndoManager.HandleProjectLoaded(Project);
+        Select(a);
+        SetX(a, 1);
+        SetX(a, 2);
+        ComponentSave Reload(float x)
+        {
+            ComponentSave reloaded = FileManager.CloneSaveObject(a);
+            reloaded.DefaultState!.SetValue("X", x, "float");
+            Project.Components.Clear();
+            Project.Components.Add(reloaded);
+            UndoManager.HandleElementReloaded(reloaded);
+            return reloaded;
+        }
+        Reload(99);
+        UndoManager.PerformUndo();
+
+        ComponentSave back = Reload(2);
+        UndoManager.PerformUndo();
+
+        ValueOf(back, "X").ShouldBe(2f);
+    }
 }
