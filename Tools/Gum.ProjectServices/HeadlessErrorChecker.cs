@@ -263,7 +263,12 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                     }
                     if (TryParseReference(expandedReferenceString, sourceObject, out string qualifiedLeft, out string right))
                     {
-                        EmitConflictIfPresent(element, state, state, qualifiedLeft, right, sourceObject, expandedReferenceString, errors);
+                        right = ElementSaveExtensions.ResolveOwnerPrefix(right, sourceObject, ElementSaveExtensions.GetReferencableInstanceNames(element));
+                        right = ElementSaveExtensions.ResolveParentPaths(right, state, null, out bool readsParentObject);
+                        if (!readsParentObject)
+                        {
+                            EmitConflictIfPresent(element, state, state, qualifiedLeft, right, sourceObject, expandedReferenceString, errors);
+                        }
                     }
                 }
             }

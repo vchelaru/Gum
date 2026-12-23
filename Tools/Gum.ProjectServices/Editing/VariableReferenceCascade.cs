@@ -14,7 +14,7 @@ namespace Gum.ProjectServices.Editing;
 /// What <see cref="IVariableReferenceCascade.ApplyToElementsReading"/> changed.
 /// </summary>
 /// <param name="Changes">Every stored value the cascade changed.</param>
-/// <param name="ChangedElements">The elements whose states were re-applied, which the caller saves.</param>
+/// <param name="ChangedElements">The elements that store a changed value, which the caller saves.</param>
 /// <param name="ElementsScanned">How many elements were looked at, so a caller can count its work.</param>
 public record ReferenceCascadeResult(StoredValueChange[] Changes, IReadOnlyCollection<ElementSave> ChangedElements, int ElementsScanned);
 
@@ -68,7 +68,8 @@ public interface IVariableReferenceCascade
 
     /// <summary>
     /// Re-applies every state that reads <paramref name="element"/> or an element downstream of it, in dependency
-    /// order, including <paramref name="element"/>'s own states that read it through its qualified name.
+    /// order, including <paramref name="element"/>'s own states that read it through its qualified name. A state also
+    /// reads an element through the type of an instance (<c>Height = @Width</c>) or through inheritance.
     /// <paramref name="liveRootFor"/> returns an element's displayed tree, or null when nothing is displayed.
     /// </summary>
     ReferenceCascadeResult ApplyToElementsReading(ElementSave element, Func<ElementSave, GraphicalUiElement?> liveRootFor,
@@ -94,6 +95,14 @@ public class VariableReferenceCascade : IVariableReferenceCascade
         List<ReferenceRow> seedRows)
     {
         HashSet<string> names = new HashSet<string>(changedNames);
+        // Another state picked on an instance (Caption.SizeState) changes any variable read from that instance.
+        List<string> pickedOn = names.Where(name => name.IndexOf('.') > 0 && name.EndsWith("State", StringComparison.Ordinal))
+            .Select(name => name.Substring(0, name.IndexOf('.') + 1)).Distinct().ToList();
+        if (pickedOn.Count > 0)
+        {
+            seedRows = seedRows.Concat(graph.OrderedRows.Where(row =>
+                row.Reads.Any(read => pickedOn.Any(prefix => read.StartsWith(prefix, StringComparison.Ordinal))))).ToList();
+        }
         names.UnionWith(seedRows.Select(row => row.WrittenName));
         List<ReferenceRow> affected = new List<ReferenceRow>();
         graph.FindAffectedRows(names, affected, includeLiveLayoutRows: false);
@@ -344,41 +353,55 @@ public class VariableReferenceCascade : IVariableReferenceCascade
         allElements.AddRange(project.Components);
         allElements.AddRange(project.Screens);
 
-        HashSet<string> changedElementNames = new HashSet<string> { ObjectFinder.Self.GetQualifiedElementName(element) };
         HashSet<ElementSave> changedElements = new HashSet<ElementSave>();
         List<StoredValueChange> changes = new List<StoredValueChange>();
+        ValueReaders readers = new ValueReaders(allElements, element);
 
         // The edited element can read itself through its qualified name.
-        ApplyStatesReading(element, changedElementNames, changedElements, changes, liveRootFor, isFullCommit);
-        List<ElementSave> dependents = ReferenceDependencies.GetDependentsInOrder(allElements, element);
-        foreach (ElementSave dependent in dependents)
+        foreach (ElementSave reader in readers.InOrder.Prepend(element))
         {
-            ApplyStatesReading(dependent, changedElementNames, changedElements, changes, liveRootFor, isFullCommit);
-            changedElementNames.Add(ObjectFinder.Self.GetQualifiedElementName(dependent));
+            ApplyStatesReading(reader, readers, changedElements, changes, liveRootFor, isFullCommit);
         }
 
         return new ReferenceCascadeResult(changes.ToArray(), changedElements, allElements.Count);
     }
 
-    private static void ApplyStatesReading(ElementSave owner, HashSet<string> elementNames, HashSet<ElementSave> changedElements,
+    private static void ApplyStatesReading(ElementSave owner, ValueReaders readers, HashSet<ElementSave> changedElements,
         List<StoredValueChange> changes, Func<ElementSave, GraphicalUiElement?> liveRootFor, bool isFullCommit)
     {
+        // What changed in the owner so far. Its Default state comes first, and its other states can read that.
+        HashSet<string> changedNames = new HashSet<string>();
         foreach (StateSave state in owner.AllStates)
         {
-            if (ReferenceDependencies.StateReadsAny(state, elementNames))
+            if (!state.VariableLists.Any(list => list.GetRootName() == "VariableReferences"))
             {
-                Dictionary<string, object?> before = SnapshotValues(state);
+                continue;
+            }
 
-                ElementSaveExtensions.ApplyVariableReferences(owner, state, liveRootFor(owner), isFullCommit);
-                changedElements.Add(owner);
-
-                string? categoryName = owner.Categories.FirstOrDefault(item => item.States.Contains(state))?.Name;
-                foreach (VariableSave variable in state.Variables)
+            // Null applies every row.
+            HashSet<ReferenceRow>? onlyRows = null;
+            if (!readers.NamesReachedElement(owner, state))
+            {
+                VariableReferenceGraph graph = VariableReferenceGraph.GetForState(owner, state);
+                onlyRows = FindRowsToApply(graph, changedNames,
+                    graph.OrderedRows.Where(row => readers.ReadsThroughType(owner, row)).ToList());
+                if (onlyRows.Count == 0)
                 {
-                    if (!before.TryGetValue(variable.Name, out object? oldValue) || !Equals(oldValue, variable.Value))
-                    {
-                        changes.Add(new StoredValueChange(owner, categoryName, state.Name, variable.Name, variable.Type, variable.Value));
-                    }
+                    continue;
+                }
+            }
+
+            Dictionary<string, object?> before = SnapshotValues(state);
+            ElementSaveExtensions.ApplyVariableReferences(owner, state, liveRootFor(owner), isFullCommit, onlyRows: onlyRows);
+
+            string? categoryName = owner.Categories.FirstOrDefault(item => item.States.Contains(state))?.Name;
+            foreach (VariableSave variable in state.Variables)
+            {
+                if (!before.TryGetValue(variable.Name, out object? oldValue) || !Equals(oldValue, variable.Value))
+                {
+                    changes.Add(new StoredValueChange(owner, categoryName, state.Name, variable.Name, variable.Type, variable.Value));
+                    changedElements.Add(owner);
+                    changedNames.Add(variable.Name);
                 }
             }
         }
