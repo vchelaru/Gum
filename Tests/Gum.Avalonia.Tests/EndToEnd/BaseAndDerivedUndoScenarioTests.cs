@@ -411,11 +411,11 @@ public class BaseAndDerivedUndoScenarioTests
         cards.Card.GetDefaultStateOrThrow().SetValue("Back.Parent", "Front", "string");
         InstanceSave front = cards.Card.GetInstance("Front")!;
         cards.Card.Instances.Remove(front);
-        tree.TreeManager.RefreshUi(cards.Card);
+        tree.TreeManager.RefreshUi((IInstanceContainer)cards.Card);
         Rows(tree.NodeFor(cards.Card)).ShouldBe("(Back, Middle, Shared)");
 
         cards.Card.Instances.Add(front);
-        tree.TreeManager.RefreshUi(cards.Card);
+        tree.TreeManager.RefreshUi((IInstanceContainer)cards.Card);
 
         Rows(tree.NodeFor(cards.Card)).ShouldBe("(Middle, Shared, Front(Back))");
     }
