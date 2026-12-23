@@ -67,7 +67,6 @@ public partial class GraphicalUiElement
 
     void AnimateSelf(double secondDifference, bool isAncestorHidden)
     {
-        var asSprite = mContainedObjectAsIpso as ITextureCoordinate;
         var asAnimatable = mContainedObjectAsIpso as IAnimatable;
         //////////////////Early Out/////////////////////
         // A Screen has no contained IVisible, so IsHiddenForCaches is false for it and it is always walked.
@@ -97,7 +96,7 @@ public partial class GraphicalUiElement
 
         if (!isHidden)
         {
-            isSelfIdle &= AnimateChainAndActivity(secondDifference, asSprite, asAnimatable);
+            isSelfIdle &= AnimateChainAndActivity(secondDifference, asAnimatable);
         }
 
         bool areChildrenIdle;
@@ -132,31 +131,16 @@ public partial class GraphicalUiElement
     }
 
     // Advances this element's AnimationChain and Forms activity. Returns whether neither has work left.
-    bool AnimateChainAndActivity(double secondDifference, ITextureCoordinate? asSprite, IAnimatable? asAnimatable)
+    bool AnimateChainAndActivity(double secondDifference, IAnimatable? asAnimatable)
     {
         bool isSelfIdle = true;
 
-        var trimmedSource = asSprite as ITrimmedFrameSource;
-        bool wasTrimmed = false;
-        FrameTrim trimBefore = default;
-        if (trimmedSource != null)
+        if (asAnimatable != null)
         {
-            wasTrimmed = trimmedSource.TryGetFrameTrim(out trimBefore);
-        }
-
-        var didSpriteUpdate = asAnimatable?.AnimateSelf(secondDifference) ?? false;
-
-        if (didSpriteUpdate)
-        {
-            // update this texture coordinates:
-
-            UpdateTextureValuesFrom(asSprite!);
-
-            // Layout reads a trimmed frame's original size, which no texture setter reports when two frames share
-            // a packed region, so the next layout above must not place this subtree as clean.
-            if (trimmedSource != null && HasFrameTrimChanged(trimmedSource, wasTrimmed, trimBefore))
+            FrameMeasurement before = MeasureFrame();
+            if (asAnimatable.AnimateSelf(secondDifference))
             {
-                MarkLayoutInputChanged();
+                UpdateLayoutAfterFrameChange(before, didApplyFrame: true);
             }
         }
 
@@ -265,33 +249,52 @@ public partial class GraphicalUiElement
             (after.OriginalWidth != before.OriginalWidth || after.OriginalHeight != before.OriginalHeight);
     }
 
+    // What layout reads from the renderable's current animation frame.
+    readonly struct FrameMeasurement
+    {
+        public RenderableMeasurement Renderable { get; init; }
+        public bool IsTrimmed { get; init; }
+        public FrameTrim Trim { get; init; }
+    }
+
+    FrameMeasurement MeasureFrame()
+    {
+        FrameTrim trim = default;
+        bool isTrimmed = mContainedObjectAsIpso is ITrimmedFrameSource trimmedSource && trimmedSource.TryGetFrameTrim(out trim);
+        return new FrameMeasurement { Renderable = MeasureRenderable(), IsTrimmed = isTrimmed, Trim = trim };
+    }
+
     /// <summary>
-    /// Runs <paramref name="change"/>, which may show another animation frame on the contained renderable, copies
-    /// that frame's source rectangle to the texture values layout reads, and lays this out once if a size its units
-    /// read changed. Two frames can have the same source rectangle and still differ in texture or untrimmed size,
-    /// which no texture value reports.
+    /// Runs <paramref name="change"/>, which may show another animation frame on the contained renderable, then
+    /// lays this out as a playing animation does when its frame changes.
     /// </summary>
     /// <param name="state">Passed to <paramref name="change"/>, so a static lambda can be used.</param>
     /// <param name="change">Applies the change, and returns whether a frame was applied.</param>
-    protected internal void ChangeAnimationFrame<TState>(TState state, Func<TState, bool> change)
+    private protected void ChangeAnimationFrame<TState>(TState state, Func<TState, bool> change)
     {
-        ITrimmedFrameSource? trimmedSource = mContainedObjectAsIpso as ITrimmedFrameSource;
-        FrameTrim trimBefore = default;
-        bool wasTrimmed = trimmedSource != null && trimmedSource.TryGetFrameTrim(out trimBefore);
-        RenderableMeasurement before = MeasureRenderable();
+        FrameMeasurement before = MeasureFrame();
+        bool didApplyFrame = change(state);
+        UpdateLayoutAfterFrameChange(before, didApplyFrame);
+    }
 
+    // Copies the applied frame's source rectangle to the texture values layout reads, and lays this out once if those
+    // or a size its units read changed. Two frames can have the same source rectangle and still differ in texture or
+    // untrimmed size, which no texture value reports.
+    void UpdateLayoutAfterFrameChange(in FrameMeasurement before, bool didApplyFrame)
+    {
         // Suspended so the texture values and the size share one layout.
         bool wasSuspended = mIsLayoutSuspended;
         mIsLayoutSuspended = true;
         try
         {
-            if (change(state) && mContainedObjectAsIpso is ITextureCoordinate textureCoordinate)
+            if (didApplyFrame && mContainedObjectAsIpso is ITextureCoordinate textureCoordinate)
             {
                 UpdateTextureValuesFrom(textureCoordinate);
             }
 
-            bool didTrimChange = trimmedSource != null && HasFrameTrimChanged(trimmedSource, wasTrimmed, trimBefore);
-            if (DoesLayoutReadChangedMeasurement(before) || (didTrimChange && IsSizedOrPlacedFromTexture()))
+            bool didTrimChange = mContainedObjectAsIpso is ITrimmedFrameSource trimmedSource &&
+                HasFrameTrimChanged(trimmedSource, before.IsTrimmed, before.Trim);
+            if (DoesLayoutReadChangedMeasurement(before.Renderable) || (didTrimChange && IsSizedOrPlacedFromTexture()))
             {
                 UpdateLayout();
             }

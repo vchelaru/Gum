@@ -767,6 +767,14 @@ public partial class CustomSetPropertyOnRenderable
 
             handled = true;
         }
+#if !FRB
+        // Through the runtime, which copies the frame's region to the texture values the next layout applies.
+        else if (propertyName == "CurrentChainName" && nineSliceRuntime != null)
+        {
+            nineSliceRuntime.CurrentChainName = (string)value;
+            handled = true;
+        }
+#endif
         else if (propertyName == nameof(NineSlice.CustomFrameTextureCoordinateWidth))
         {
             var asFloat = value as float?;

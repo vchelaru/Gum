@@ -4,6 +4,7 @@ using Gum.Graphics.Animation;
 using Gum.GueDeriving;
 using Gum.Managers;
 using Gum.Wireframe;
+using RenderingLibrary.Graphics;
 using Shouldly;
 using Xunit;
 #if SKIA_LINKED_TESTS
@@ -114,6 +115,64 @@ public class RenderableSizeSetterLayoutTests : BaseTestClass
         sprite.AnimationChainFrameIndex = 1;
 
         LayoutsRunBy(() => sprite.AnimationChainFrameIndex = 1).ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void PlayingAnimation_ReachingAFrameOfAnotherSize_ResizesTheElementAndItsParent(bool isNineSlice, bool isTrimmed)
+    {
+        AnimationFrame small = Frame(20, 10, rightCoordinate: 1);
+        // The same 20x10 region, of a larger texture or trimmed from a larger frame.
+        AnimationFrame large = isTrimmed ? Frame(20, 10, rightCoordinate: 1) : Frame(40, 10, rightCoordinate: .5f);
+        GraphicalUiElement element = isNineSlice ? new NineSliceRuntime() : new SpriteRuntime();
+        if (isTrimmed)
+        {
+            large.OriginalWidth = 40;
+            large.OriginalHeight = 10;
+            large.TrimX = 0;
+            large.TrimY = 0;
+        }
+        else
+        {
+            element.TextureAddress = TextureAddress.DimensionsBased;
+        }
+        ContainerRuntime panel = AnimatedPanel(element, small, large);
+        SetDirectly(element, "Animate", true);
+        SizeOf(panel).ShouldBe((20, 10));
+
+        panel.AnimateSelf(1.5);
+
+        SizeOf(element).ShouldBe((40, 10));
+        SizeOf(panel).ShouldBe((40, 10));
+    }
+
+    [Fact]
+    public void PlayingAnimation_ReachingAFrameOfTheSameSizeAndRegion_RunsNoLayout()
+    {
+        SpriteRuntime sprite = new();
+        ContainerRuntime panel = AnimatedPanel(sprite, Frame(20, 10, rightCoordinate: 1), Frame(20, 10, rightCoordinate: 1));
+        sprite.Animate = true;
+
+        LayoutsRunBy(() => panel.AnimateSelf(1.5)).ShouldBe(0);
+
+        sprite.AnimationChainFrameIndex.ShouldBe(1);
+    }
+
+    [Fact]
+    public void NineSliceCurrentChainName_SetByAState_KeepsItsRegionInTheNextLayout()
+    {
+        AnimationFrame right = Frame(40, 10, rightCoordinate: 1);
+        right.LeftCoordinate = .5f;
+        NineSliceRuntime nineSlice = new();
+        ContainerRuntime panel = AnimatedPanel(nineSlice, Frame(40, 10, rightCoordinate: .5f), right);
+
+        Set(nineSlice, panel, "CurrentChainName", "Second", setByState: true);
+        panel.UpdateLayout();
+
+        nineSlice.TextureLeft.ShouldBe(20);
+        ((ITextureCoordinate)nineSlice.RenderableComponent!).SourceRectangle!.Value.Left.ShouldBe(20);
     }
 
     private static int LayoutsRunBy(System.Action action)
