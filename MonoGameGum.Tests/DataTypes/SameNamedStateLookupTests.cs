@@ -13,7 +13,7 @@ namespace MonoGameGum.Tests.DataTypes;
 /// <summary>
 /// Two categories of one component can hold a state of the same name. A lookup reads the one in the category the
 /// selector names, which is the one the runtime applies, so each value here is also read from the built visual (#9540).
-/// The component's own selectors can set its children too (#9557).
+/// The component's own selectors can set its children too (#9557), and so can an exposed selector of a child (#9575).
 /// </summary>
 public class SameNamedStateLookupTests : BaseTestClass
 {
@@ -392,7 +392,7 @@ public class SameNamedStateLookupTests : BaseTestClass
         ComponentSave card = AddHolder("Card", "One", AddIcon(otherCategoryFirst: true));
         Set(AddState(card, "Look", "Limited"), "One.MaxHeight", 252f);
         StateSave free = AddState(card, "Look", "Free");
-        free.Variables.Add(new VariableSave { Name = "One.MaxHeight", Type = "float?", Value = null, SetsValue = true });
+        Clear(free, "One.MaxHeight");
         Set(card.DefaultState!, "LookState", "Limited");
         GraphicalUiElement visual = card.ToGraphicalUiElement();
         GraphicalUiElement one = visual.GetGraphicalUiElementByName("One")!;
@@ -485,6 +485,145 @@ public class SameNamedStateLookupTests : BaseTestClass
         state.GetValueRecursive("One.Height").ShouldBe(inGame, setup);
         HeightFromInstance(shown, state).ShouldBe(inGame, setup);
     }
+
+    #endregion
+
+    #region Exposed selector
+
+    [Theory]
+    [InlineData("Default")]
+    [InlineData("CategoryState")]
+    [InlineData("BaseComponent")]
+    [InlineData("CategoryStateWithSelectorInDefault")]
+    public void Lookups_ExposedSelector_ReadTheStateOfTheInnerInstance(string selectorIn)
+    {
+        ComponentSave mid = AddMid();
+        Expose(mid.DefaultState!, "Inner.Height", "InnerHeight");
+        ComponentSave card = AddHolder("Card", "One", mid);
+        ComponentSave shown = selectorIn == "BaseComponent" ? AddDerivedHolder("DerivedCard", card) : card;
+        StateSave state = selectorIn.StartsWith("CategoryState") ? AddState(card, "Look", "Hovered") : shown.DefaultState!;
+        Set(selectorIn == "CategoryState" ? state : card.DefaultState!, "One.InnerStyle", "Big");
+
+        state.GetValueRecursive("One.InnerHeight").ShouldBe(44f);
+        (shown.GetInstance("One")!.GetVariableFromThisOrBase(new ElementWithState(shown) { StateSave = state }, "InnerHeight")?.Value).ShouldBe(44f);
+        HeightInGame(shown, "One.Inner", state == shown.DefaultState ? null : state).ShouldBe(44f);
+    }
+
+    [Theory]
+    [InlineData("InnerOther", "InnerStyle", 44f)]
+    [InlineData("InnerStyle", "InnerOther", 70f)]
+    public void GetValueRecursive_TwoExposedSelectorsThatSetTheSameVariable_ReadsTheOneAppliedLast(string first, string last, float height)
+    {
+        ComponentSave mid = AddMid();
+        Expose(mid.DefaultState!, "Inner.OtherState", "InnerOther");
+        Expose(mid.DefaultState!, "Inner.Height", "InnerHeight");
+        ComponentSave card = AddHolder("Card", "One", mid);
+        Set(card.DefaultState!, "One." + first, "Big");
+        Set(card.DefaultState!, "One." + last, "Big");
+
+        card.DefaultState!.GetValueRecursive("One.InnerHeight").ShouldBe(height);
+        HeightInGame(card, "One.Inner").ShouldBe(height);
+    }
+
+    [Fact]
+    public void GetValueRecursive_CategoryStateClearsAnExposedVariableWithoutRepeatingTheName_IsNull()
+    {
+        ComponentSave mid = AddMid();
+        mid.DefaultState!.Variables.Add(new VariableSave
+        {
+            Name = "Inner.MaxHeight", Type = "float?", Value = 252f, SetsValue = true, ExposedAsName = "InnerMax"
+        });
+        StateSave free = AddState(mid, "Size", "Free");
+        Clear(free, "Inner.MaxHeight");
+        GraphicalUiElement visual = mid.ToGraphicalUiElement();
+        visual.ApplyState(free);
+
+        free.GetValueRecursive("InnerMax").ShouldBeNull();
+        visual.GetGraphicalUiElementByName("Inner")!.MaxHeight.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void GetVariableFromThisOrBase_VariableClearedInTheBaseComponent_IsNull(bool onlyIfSetsValue)
+    {
+        ComponentSave icon = AddIcon(otherCategoryFirst: true);
+        Set(icon.DefaultState!, "MaxHeight", 252f);
+        ComponentSave card = AddHolder("Card", "One", icon);
+        Clear(card.DefaultState!, "One.MaxHeight");
+        ComponentSave derived = AddDerivedHolder("DerivedCard", card);
+        InstanceSave one = derived.GetInstance("One")!;
+        List<ElementWithState> stack = new List<ElementWithState> { new ElementWithState(derived) { StateSave = derived.DefaultState! } };
+
+        VariableSave? found = one.GetVariableFromThisOrBase(
+            stack, new RecursiveVariableFinder(one, stack), "MaxHeight", forceDefault: false, onlyIfSetsValue);
+
+        found.ShouldNotBeNull().Value.ShouldBeNull();
+        derived.ToGraphicalUiElement().GetGraphicalUiElementByName("One")!.MaxHeight.ShouldBeNull();
+    }
+
+    // Icon in Mid in Outer in Card: each exposes the selectors and the height of the one inside it.
+    [Fact]
+    public void GetValueRecursive_RandomExposedSelectorsAndValues_MatchTheVisual()
+    {
+        System.Random random = new System.Random(9575);
+        for (int i = 0; i < 150; i++)
+        {
+            _project.Components.Clear();
+            ComponentSave mid = AddHolder("Mid", "Inner", AddIcon(otherCategoryFirst: random.Next(2) == 0));
+            FillStates(random, mid, "SizeState", new[] { "Inner.StyleState", "Inner.OtherState", "Inner.Height" }, new[] { "MidStyle", "MidOther", "MidHeight" });
+            ComponentSave outer = AddHolder("Outer", "Middle", mid);
+            FillStates(random, outer, "LookState", new[] { "Middle.MidStyle", "Middle.MidOther", "Middle.MidHeight", "Middle.SizeState" },
+                new[] { "OuterStyle", "OuterOther", "OuterHeight", null });
+            ComponentSave card = AddHolder("Card", "One", outer);
+            string[] onOne = { "One.OuterStyle", "One.OuterOther", "One.OuterHeight", "One.LookState" };
+            FillStates(random, card, "HoverState", onOne, new string?[onOne.Length]);
+            ComponentSave derived = AddDerivedHolder("DerivedCard", card);
+            FillStates(random, derived, "ExtraState", onOne, new string?[onOne.Length]);
+
+            foreach ((ComponentSave shown, string name, string path) in new[]
+            {
+                (mid, "MidHeight", "Inner"), (outer, "OuterHeight", "Middle.Inner"),
+                (card, "One.OuterHeight", "One.Middle.Inner"), (derived, "One.OuterHeight", "One.Middle.Inner"),
+            })
+            {
+                foreach (StateSave state in shown.AllStates.ToArray())
+                {
+                    string setup = string.Join("; ", _project.Components.SelectMany(component => component.AllStates.Select(item =>
+                        component.Name + "." + item.Name + ": " + string.Join(", ", item.Variables.Select(variable => variable.Name + "=" + variable.Value)))));
+                    state.GetValueRecursive(name).ShouldBe(HeightInGame(shown, path, state == shown.DefaultState ? null : state), setup);
+                }
+            }
+        }
+    }
+
+    // Gives the component a category of one state, and sets a random part of the names in it and in Default, in random order.
+    private static void FillStates(System.Random random, ComponentSave component, string ownSelector, string[] names, string?[] exposedNames)
+    {
+        StateSave big = AddState(component, ownSelector.Substring(0, ownSelector.Length - "State".Length), "Big");
+        foreach (StateSave state in new[] { component.DefaultState!, big })
+        {
+            foreach (string name in names.Append(ownSelector).OrderBy(_ => random.Next()).ToArray())
+            {
+                int index = System.Array.IndexOf(names, name);
+                string? exposedName = state == big || index < 0 ? null : exposedNames[index];
+                if (random.Next(5) < 2)
+                {
+                    // An empty name selects nothing.
+                    object value = name.EndsWith("Height") ? 100f + random.Next(1000) : random.Next(4) == 0 ? "" : "Big";
+                    Set(state, name, value);
+                    state.Variables.Last().ExposedAsName = exposedName;
+                }
+                else if (exposedName != null)
+                {
+                    Expose(state, name, exposedName);
+                }
+            }
+        }
+    }
+
+    private static void Clear(StateSave state, string name) =>
+        state.Variables.Add(new VariableSave { Name = name, Type = "float?", Value = null, SetsValue = true });
 
     #endregion
 

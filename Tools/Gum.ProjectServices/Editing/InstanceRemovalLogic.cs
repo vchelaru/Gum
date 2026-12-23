@@ -36,17 +36,17 @@ public class InstanceRemovalLogic : IInstanceRemovalLogic
 {
     private readonly IReferenceFinder _referenceFinder;
     private readonly IVariableOverrideRemover _overrideRemover;
+    private readonly InstanceRemovalRule _removalRule;
 
     public InstanceRemovalLogic(IReferenceFinder referenceFinder, IVariableOverrideRemover overrideRemover)
     {
         _referenceFinder = referenceFinder;
         _overrideRemover = overrideRemover;
+        _removalRule = new InstanceRemovalRule();
     }
 
     /// <inheritdoc/>
-    public string? GetWhyCannotRemove(InstanceSave instance) => instance.DefinedByBase
-        ? $"The instance \"{instance.Name}\" cannot be deleted because it is defined in a base object."
-        : null;
+    public string? GetWhyCannotRemove(InstanceSave instance) => _removalRule.GetWhyCannotRemove(instance);
 
     /// <inheritdoc/>
     public IReadOnlyList<RemovedVariable> RemoveInstance(InstanceSave instance, ElementSave element)
