@@ -25,11 +25,11 @@ partial class TestScreen : global::Gum.Forms.Controls.FrameworkElement
             visual.HasEvents = false;
             var element = ObjectFinder.Self.GetRequiredElementSave("TestScreen");
             element.SetGraphicalUiElement(visual, global::RenderingLibrary.SystemManagers.Default);
-            if(createForms) visual.FormsControlAsObject = new TestScreen(visual);
             visual.Width = 0;
             visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
             visual.Height = 0;
             visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            if(createForms) visual.FormsControlAsObject = new TestScreen(visual);
             return visual;
         });
         global::Gum.Forms.Controls.FrameworkElement.DefaultFormsTemplates[typeof(TestScreen)] = template;

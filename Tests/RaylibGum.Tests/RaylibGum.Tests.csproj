@@ -16,6 +16,7 @@
 
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <DefineConstants>$(DefineConstants);RAYLIB_LINKED_TESTS</DefineConstants>
     <!-- xunit v3 builds the tests as an exe. The linked MainThreadTestHost.cs owns Main so every test
          runs on the process main thread, which macOS requires for a raylib window (#6987). -->
     <OutputType>Exe</OutputType>
@@ -97,19 +98,24 @@
     <Compile Include="..\..\MonoGameGum.Tests\Forms\V3TextStyleTests.cs" Link="Forms\Linked\V3TextStyleTests.cs" />
     <Compile Include="..\..\MonoGameGum.Tests\Forms\DefaultVisualTextConstructionTests.cs" Link="Forms\Linked\DefaultVisualTextConstructionTests.cs" />
     <Compile Include="..\..\MonoGameGum.Tests\Runtimes\PlainTextElementLayoutTests.cs" Link="Runtimes\Linked\PlainTextElementLayoutTests.cs" />
+    <Compile Include="..\..\MonoGameGum.Tests\Runtimes\RenderableSizeSetterLayoutTests.cs" Link="Runtimes\Linked\RenderableSizeSetterLayoutTests.cs" />
     <Compile Include="..\..\MonoGameGum.Tests\Runtimes\TextDrawnLineTopCostTests.cs" Link="Runtimes\Linked\TextDrawnLineTopCostTests.cs" />
     <Compile Include="..\MonoGameGum.TestsCommon\RuntimeEventRecorder.cs" Link="Shared\RuntimeEventRecorder.cs" />
     <Compile Include="..\TestOrdering\TestShuffle.cs" Link="TestOrdering\TestShuffle.cs" />
     <Compile Include="..\Shared\FontContainerTestWriter.cs" Link="Shared\FontContainerTestWriter.cs" />
+    <Compile Include="..\..\MonoGameGum.Tests\Runtimes\ReappliedAnimationChainFileTests.cs" Link="Runtimes\Linked\ReappliedAnimationChainFileTests.cs" />
     <Compile Include="..\Shared\CrossRuntime\NineSliceOutlineOracle.cs" Link="Shared\CrossRuntime\NineSliceOutlineOracle.cs" />
     <Compile Include="..\Shared\CrossRuntime\NineSliceSeamSweep.cs" Link="Shared\CrossRuntime\NineSliceSeamSweep.cs" />
     <Compile Include="..\Shared\CrossRuntime\OversampledTextBaselineTestsBase.cs" Link="Shared\CrossRuntime\OversampledTextBaselineTestsBase.cs" />
     <Compile Include="..\Shared\FileManagerState.cs" Link="Shared\FileManagerState.cs" />
     <Compile Include="..\Shared\FileManagerStateAssert.cs" Link="Shared\FileManagerStateAssert.cs" />
+    <Compile Include="..\Shared\FormsInputState.cs" Link="Shared\FormsInputState.cs" />
     <Compile Include="..\Shared\ObjectFinderState.cs" Link="Shared\ObjectFinderState.cs" />
     <Compile Include="..\Shared\ObjectFinderStateAssert.cs" Link="Shared\ObjectFinderStateAssert.cs" />
     <Compile Include="..\Shared\GraphicalUiElementState.cs" Link="Shared\GraphicalUiElementState.cs" />
     <Compile Include="..\Shared\GraphicalUiElementStateAssert.cs" Link="Shared\GraphicalUiElementStateAssert.cs" />
+    <Compile Include="..\MonoGameGum.TestsCommon\StaticRegistrationScopeAssert.cs" Link="Shared\StaticRegistrationScopeAssert.cs" />
+    <Compile Include="..\MonoGameGum.TestsCommon\StaticRegistrationScope.cs" Link="Shared\StaticRegistrationScope.cs" />
     <Compile Include="..\Shared\StandardDefaultDeltaEquivalence.cs" Link="Shared\StandardDefaultDeltaEquivalence.cs" />
   </ItemGroup>
 

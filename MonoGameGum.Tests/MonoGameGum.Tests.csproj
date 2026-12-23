@@ -75,6 +75,7 @@
     <!-- KniGum-only source (#6522); MonoGameGum does not reference StbImageSharp. -->
     <Compile Include="..\RenderingLibrary\Content\StbTextureDecoder.cs" Link="RenderingLibrary\StbTextureDecoder.cs" />
     <Compile Include="..\Tests\Shared\FileManagerStateAssert.cs" Link="Shared\FileManagerStateAssert.cs" />
+    <Compile Include="..\Tests\Shared\FormsInputState.cs" Link="Shared\FormsInputState.cs" />
     <Compile Include="..\Tests\Shared\ObjectFinderState.cs" Link="Shared\ObjectFinderState.cs" />
     <Compile Include="..\Tests\Shared\ObjectFinderStateAssert.cs" Link="Shared\ObjectFinderStateAssert.cs" />
     <Compile Include="..\Tests\Shared\LeftoverVariablesProject.cs" Link="Shared\LeftoverVariablesProject.cs" />

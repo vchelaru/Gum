@@ -53,6 +53,8 @@ A value to save is worked out inside `IWireframeObjectManager.LayoutWithoutSnapp
 
 The base class `HandlePush` automatically checks `Context.IsSelectionLocked()` and returns `false` if locked. Handlers that **override** `HandlePush` must replicate or explicitly call this check.
 
+A selected instance inside a selected parent moves with that parent, so a move must not write its X or Y. `ElementCommands.ShouldSkipDraggingMovementOn` answers this per axis, at any depth; a locked parent carries nothing. Every step of a move that writes a position (nudge, grid snap, rounding on release) asks it. A resize does not: `ResizeInputHandler.ApplyCarriedResize` gives such an instance its own share of the drag after its parents have changed, then puts its edge opposite the handle back where it was on the canvas at the push.
+
 ## Rectangle Selector (Marquee Selection)
 
 **File:** `Tools/Gum.Presentation/Plugins/InternalPlugins/EditorTab/RectangleSelector.cs`
@@ -84,7 +86,7 @@ Landmine: a test that locks through the instance's own line can pass with no che
 | `ElementCommands.MoveSelectedObjectsBy()` | `Tools/Gum.Presentation/ToolCommands/ElementCommands.cs` | Skips locked instances in multi-selection moves |
 | `ResizeInputHandler.ApplySizeChange()` | `ResizeInputHandler.cs` | Skips locked instances during resize |
 | `MoveInputHandler.ReturnAxisToGrabPosition()` | `MoveInputHandler.cs` | Skips locked instances when returning the axis-locked axis to its grab position |
-| `MoveInputHandler.SnapSelectedToUnitValues()` | `MoveInputHandler.cs` | Skips locked instances during snap-to-unit |
+| `InputHandlerBase.RoundInstancesToUnitValues()` | `InputHandlerBase.cs` | Skips locked instances when a move or resize release rounds to whole numbers |
 | `RectangleSelector.GetElementsInRectangle()` | `RectangleSelector.cs` | Excludes locked instances from marquee results |
 | `SelectionManager.ReverseLoopToFindIpso()` | `SelectionManager.cs` | Prevents click-selection of locked instances on canvas |
 | `AlignmentViewModel.ApplyToSelection()` / `CommonControlLogic.SetAndCallReact()` | `Tools/Gum.Presentation/Plugins/InternalPlugins/AlignmentButtons/` | Alignment tab skips locked instances and names them in Output; an axis with a locked variable is skipped as a whole (position, units, origin) |
@@ -143,7 +145,7 @@ User selects instance
 | `Tools/Gum.Presentation/Wireframe/SelectionManager.cs` | Main coordinator; manages `IsOverBody`, routes events to handlers, passes `isHandlerActive` to rectangle selector |
 | `Tools/Gum.Presentation/Plugins/InternalPlugins/EditorTab/RectangleSelector.cs` | Marquee selection; activation gated on `isHandlerActive` and `IsOverBody` |
 | `Tools/Gum.Presentation/Plugins/InternalPlugins/EditorTab/Editors/Handlers/InputHandlerBase.cs` | Base class; provides default `HandlePush` with lock check |
-| `Tools/Gum.Presentation/Plugins/InternalPlugins/EditorTab/Editors/Handlers/MoveInputHandler.cs` | Move gesture; also handles axis lock and snap-to-unit for multi-selection |
+| `Tools/Gum.Presentation/Plugins/InternalPlugins/EditorTab/Editors/Handlers/MoveInputHandler.cs` | Move gesture; also handles axis lock |
 | `Tools/Gum.Presentation/Plugins/InternalPlugins/EditorTab/Editors/Handlers/ResizeInputHandler.cs` | Resize handle gestures |
 | `Tool/EditorTabPlugin.Core/Editors/Handlers/PolygonPointInputHandler.cs` | Polygon vertex editing; overrides `HandlePush` (must manage lock manually) |
 | `Tools/Gum.Presentation/Plugins/InternalPlugins/EditorTab/Editors/EditorContext.cs` | Provides `IsSelectionLocked()` helper used throughout handlers |

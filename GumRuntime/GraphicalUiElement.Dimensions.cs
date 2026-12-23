@@ -193,6 +193,7 @@ public partial class GraphicalUiElement
         _effectiveSnapLayoutToWholePixels = resolved;
         // Layout rounds with it, so what this element's last layout found no longer holds.
         _subtreeLayoutClean = false;
+        _settledPlacementVersion = 0;
         var children = _childrenWrapper;
         for (int i = 0; i < children.Count; i++)
         {

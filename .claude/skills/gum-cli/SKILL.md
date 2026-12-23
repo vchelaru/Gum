@@ -111,7 +111,7 @@ The checked-in `Templates/FormsTemplate/GumProject.gumx` carries `BehaviorRefere
 
 ## Codegen Flow (non-obvious details)
 
-- `codegen` and the tool's Generate All both go through `HeadlessCodeGenerationService.GenerateCodeForElements`, the one batch orchestrator: it skips `NeverGenerate` elements, runs an optional gate (the CLI's per-element error check), generates the rest, and writes the fallback file only when `Elements` is null (whole project). New batch-level steps belong there, not in `CodegenCommand` or the tool handler. The tool passes its own `ElementGenerator` (popups, missing-file prompt) and an `ICodeFileWriter` that retries.
+- `codegen` and the tool's Generate All both go through `HeadlessCodeGenerationService.GenerateCodeForElements`, the one batch orchestrator: it skips `NeverGenerate` elements, runs an optional gate (the CLI's per-element error check), generates the rest, and writes the fallback file only when `Elements` is null (whole project). New batch-level steps belong there, not in `CodegenCommand` or the tool handler. The tool passes an `ElementGenerator` and an `ICodeFileWriter` that retries. Steps for one element belong in `ElementCodeFileGenerator`, which both sides use (see [gum-tool-codegen](../gum-tool-codegen/SKILL.md)).
 - Only Screens and Components are generated; StandardElements are intentionally excluded (the per-project `StandardElements.Generated.cs` fallback registration is the exception: written on a full run, skipped when `--element` is given)
 - `StandardElements.Generated.cs` embeds the standards as JSON read by `GumJsonFileSerializer` at syntax version 5 and later, whatever the project's file format, and as XML below that (`CodeGenerator.GenerateStandardElementsFallbackCode`). Keep XmlSerializer out of that `[ModuleInitializer]`: under NativeAOT it throws before `Main`.
 - Errors (`ErrorSeverity.Error`) block generation for that element; warnings print to stderr but do not block
@@ -121,7 +121,7 @@ The checked-in `Templates/FormsTemplate/GumProject.gumx` carries `BehaviorRefere
 - `ObjectFinder.Self` cache is managed at the CLI level (enabled before the loop, disabled in `finally`)
 - If `ProjectCodeSettings.codsj` is missing, `codegen` attempts `CodeGenerationAutoSetupService` auto-detection first and writes the settings file before continuing; exit code 2 only if auto-detection also fails. A `.codsj` that exists but cannot be parsed (including an empty file) is reported with the parser message, left untouched, and exits 2; it is never replaced by auto-detected defaults. A readable `.codsj` with a blank `CodeProjectRoot` gets only that key filled in and written back (other keys, unknown ones included, are kept)
 - `--element` also generates every element deriving from the named one (`GenerateCodeForDerivedElements`); a file whose content would not change is not rewritten
-- When `--element` is specified, `checkForMissing: true` is passed so `GenerateCodeForElement` auto-generates any referenced elements whose code files do not yet exist; full-run mode skips that check
+- When `--element` is specified, `checkForMissing: true` is passed so `GenerateCodeForElement` auto-generates any referenced elements whose code files do not yet exist, through the same gate as a named element and skipping `NeverGenerate`; full-run mode skips that check
 - `codegen-init` exits with code 2 (not 1) if settings already exist and `--force` is absent
 
 ## Key Files

@@ -9,6 +9,7 @@ using Shouldly;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace Gum.ProjectServices.Tests;
 
@@ -26,7 +27,7 @@ public class HeadlessCodeGenerationServiceOrchestrationTests : BaseTestClass
         Directory.CreateDirectory(_tempDirectory);
     }
 
-    private HeadlessCodeGenerationService CreateService(ICodeFileWriter? fileWriter = null)
+    private HeadlessCodeGenerationService CreateService(ICodeFileWriter? fileWriter = null, ICodeGenLogger? logger = null)
     {
         Mock<INameVerifier> mockNameVerifier = new Mock<INameVerifier>();
         string? whyNotValid = null;
@@ -45,7 +46,7 @@ public class HeadlessCodeGenerationServiceOrchestrationTests : BaseTestClass
 
         return new HeadlessCodeGenerationService(
             codeGenerator, customCodeGenerator, fileLocationsService, elementSettingsManager,
-            new NullCodeGenLogger(), fileWriter);
+            logger ?? new NullCodeGenLogger(), fileWriter);
     }
 
     private CodeOutputProjectSettings CreateProjectSettings() => new CodeOutputProjectSettings
@@ -394,6 +395,135 @@ public class HeadlessCodeGenerationServiceOrchestrationTests : BaseTestClass
             Directory.Delete(_tempDirectory, recursive: true);
         }
         base.Dispose();
+    }
+
+    [Fact]
+    public void GenerateCodeForElement_PrintsWhatItWrote_AndWhatWasAlreadyUpToDate()
+    {
+        ObjectFinder.Self.GumProjectSave = Project;
+        AddComponent("Card");
+        ScreenSave title = AddScreen("Title");
+        title.Instances.Add(new InstanceSave { Name = "Card1", BaseType = "Card", ParentContainer = title });
+        CodeOutputProjectSettings settings = CreateProjectSettings();
+        settings.OutputLibrary = OutputLibrary.GumForms;
+        settings.GeneratedCodeFolder = "Gen/";
+        settings.CustomCodeFolder = "Mine/";
+        settings.MarkGeneratedCodeFolder = true;
+        RecordingCodeGenLogger logger = new RecordingCodeGenLogger();
+        HeadlessCodeGenerationService service = CreateService(logger: logger);
+
+        service.GenerateCodeForElement(title, new CodeOutputElementSettings(), settings).ShouldBeTrue();
+        service.GenerateCodeForElement(title, new CodeOutputElementSettings(), settings).ShouldBeTrue();
+
+        logger.Lines.ShouldBe(new[]
+        {
+            "output: Generating missing referenced elements: Card",
+            "output: Generated code to Card.Generated.cs",
+            "output: Generated code to Title.Generated.cs",
+            "output: Title.Generated.cs is already up to date",
+        });
+        // Marking the folder is left to the end of a run.
+        File.Exists(Path.Combine(_tempDirectory, "Gen", ".editorconfig")).ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData("Button.Generated.cs", "")]
+    [InlineData("Button.cs", "output: Generated code to Button.Generated.cs")]
+    public void GenerateCodeForElement_WhenAFileCannotBeWritten_ReturnsFalse_AndStopsThere(string failingFile, string expectedOutput)
+    {
+        ComponentSave button = AddComponent("Button");
+        CodeOutputProjectSettings settings = CreateProjectSettings();
+        settings.OutputLibrary = OutputLibrary.GumForms;
+        List<string> attempts = new List<string>();
+        Mock<ICodeFileWriter> writer = new Mock<ICodeFileWriter>();
+        writer.Setup(x => x.TryWrite(It.IsAny<string>(), It.IsAny<string>())).Returns<string, string>((path, _) =>
+        {
+            attempts.Add(Path.GetFileName(path));
+            return Path.GetFileName(path) != failingFile;
+        });
+        RecordingCodeGenLogger logger = new RecordingCodeGenLogger();
+
+        CreateService(writer.Object, logger).GenerateCodeForElement(button, new CodeOutputElementSettings(), settings).ShouldBeFalse();
+
+        attempts[^1].ShouldBe(failingFile);
+        string.Join("\n", logger.Lines).ShouldBe(expectedOutput);
+    }
+
+    [Theory]
+    [InlineData(null, "", "error: Generated file name could not be determined for \"Button\"")]
+    [InlineData("", "", "error: Generated file name could not be determined for \"Button\"")]
+    [InlineData("", "Custom.Generated.cs", "error: Code project root must be specified before generating code")]
+    public void GenerateCodeForElement_WithNoCodeProjectRoot_PrintsAnError(string? codeProjectRoot, string generatedFileName, string expected)
+    {
+        ComponentSave button = AddComponent("Button");
+        CodeOutputProjectSettings settings = CreateProjectSettings();
+        settings.CodeProjectRoot = codeProjectRoot!;
+        RecordingCodeGenLogger logger = new RecordingCodeGenLogger();
+
+        CreateService(logger: logger).GenerateCodeForElement(
+            button, new CodeOutputElementSettings { GeneratedFileName = generatedFileName }, settings).ShouldBeFalse();
+
+        logger.Lines.ShouldBe(new[] { expected });
+    }
+
+    [Theory]
+    [InlineData("Title")]
+    [InlineData("Title", "Bad")]
+    [InlineData("Bad", "Title")]
+    public void GenerateCodeForElements_WhenGateRejectsAMissingReference_SkipsAndCountsItOnce(params string[] elements)
+    {
+        AddTitleReferencing("Good", "Bad");
+        List<string> gated = new List<string>();
+
+        CodeGenerationRunResult result = CreateService().GenerateCodeForElements(
+            Project, CreateProjectSettings(), new CodeGenerationRunOptions
+            {
+                Elements = elements.Select(name => ObjectFinder.Self.GetElementSave(name)!).ToList(),
+                Gate = element => { gated.Add(element.Name); return element.Name != "Bad"; }
+            });
+
+        gated.ShouldBe(new[] { "Title", "Good", "Bad" }, ignoreOrder: true);
+        GeneratedFiles().ShouldBe(new[] { "GoodRuntime.Generated.cs", "TitleRuntime.Generated.cs" });
+        result.GeneratedCount.ShouldBe(1);
+        result.BlockedCount.ShouldBe(1);
+    }
+
+    [Fact]
+    public void GenerateCodeForElements_WhenAMissingReferenceIsNeverGenerate_LeavesItOut()
+    {
+        AddTitleReferencing("Good", "Off");
+        SetBehavior("Off", GenerationBehavior.NeverGenerate);
+        List<string> gated = new List<string>();
+
+        CreateService().GenerateCodeForElements(Project, CreateProjectSettings(), new CodeGenerationRunOptions
+        {
+            Elements = new[] { ObjectFinder.Self.GetElementSave("Title")! },
+            Gate = element => { gated.Add(element.Name); return true; }
+        });
+
+        gated.ShouldBe(new[] { "Title", "Good" });
+        GeneratedFiles().ShouldBe(new[] { "GoodRuntime.Generated.cs", "TitleRuntime.Generated.cs" });
+    }
+
+    private void AddTitleReferencing(params string[] components)
+    {
+        ObjectFinder.Self.GumProjectSave = Project;
+        ScreenSave title = AddScreen("Title");
+        foreach (string component in components)
+        {
+            AddComponent(component);
+            title.Instances.Add(new InstanceSave { Name = component + "1", BaseType = component, ParentContainer = title });
+        }
+    }
+
+    private string[] GeneratedFiles() => Directory.GetFiles(_tempDirectory, "*.Generated.cs", SearchOption.AllDirectories)
+        .Select(path => Path.GetFileName(path)).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+
+    private class RecordingCodeGenLogger : ICodeGenLogger
+    {
+        public List<string> Lines { get; } = new List<string>();
+        public void PrintOutput(string message) => Lines.Add("output: " + message);
+        public void PrintError(string message) => Lines.Add("error: " + message);
     }
 
     private class NullCodeGenLogger : ICodeGenLogger

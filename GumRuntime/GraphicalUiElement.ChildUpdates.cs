@@ -363,6 +363,8 @@ public partial class GraphicalUiElement
             // https://github.com/vchelaru/Gum/issues/141
             var shouldFlagAsUpdated = this.ChildrenLayout == ChildrenLayout.Regular;
 
+            // Set by LayOutChild for a child from an earlier session that it only placed.
+            bool wasPlacedOnBothAxes = false;
             bool doesAnyChildUseRatio = doesAnyChildUseRatioWidth || doesAnyChildUseRatioHeight;
             long previousRatioPass = doesAnyChildUseRatio ? BeginRatioSiblingPass() : 0;
             try
@@ -415,11 +417,66 @@ public partial class GraphicalUiElement
 
             void VisitChildren(bool carryRowSize)
             {
+                // Children from before an append that are where placing them again would put them are skipped (#9639).
+                int placementVersion = doesAnyChildUseRatio ? 0 : GetPlacementInputsVersion();
+                // Whether every child so far is where a placement under this version puts it, and whether none of
+                // them changed since the children after it were placed.
+                bool isSettledSoFar = placementVersion != 0;
+                bool isUnchangedSoFar = isSettledSoFar;
+                XOrY stackingAxis = ChildrenLayout == ChildrenLayout.TopToBottomStack ? XOrY.Y : XOrY.X;
+                GraphicalUiElement? lastSkipped = null;
+
                 for (int i = 0; i < _childrenWrapper.Count; i++)
                 {
                     var child = _childrenWrapper[i];
                     child._cachedSiblingIndex = i;
-                    if (alreadyUpdated == null || !alreadyUpdated.Contains(child))
+                    // A suspended child is still visited, so that resuming it does the layout it missed.
+                    if (isUnchangedSoFar && i < _firstAppendedIndex &&
+                        child._settledPlacementVersion == placementVersion && !child.mIsLayoutSuspended)
+                    {
+                        lastSkipped = child;
+                        continue;
+                    }
+
+                    child._settledPlacementVersion = 0;
+                    if (lastSkipped != null)
+                    {
+                        if (carryRowSize)
+                        {
+                            RecordRowColumnPass(lastSkipped._cachedSiblingIndex, lastSkipped.StackedRowOrColumnIndex,
+                                lastSkipped._settledRowSize, lastSkipped.GetStackedLineDimension(this));
+                        }
+                        lastSkipped = null;
+                    }
+
+                    bool isAlreadyUpdated = alreadyUpdated?.Contains(child) == true;
+                    if (isSettledSoFar && i < _firstAppendedIndex && carryRowSize && !isAlreadyUpdated)
+                    {
+                        wasPlacedOnBothAxes = false;
+                        _rowColumnPassChild = child;
+                        UpdateChild(child, flagAsUpdated: shouldFlagAsUpdated);
+
+                        isSettledSoFar = wasPlacedOnBothAxes && child.IsPlacedFromCrossAxisOnly(ChildrenLayout) &&
+                            _rowColumnPassIndex == i;
+                        if (isSettledSoFar)
+                        {
+                            float stackedEnd = GetStackedEnd(child, stackingAxis);
+                            isUnchangedSoFar &= child._settledStackedEnd == stackedEnd &&
+                                child._settledRowSize == _rowColumnPassRowSize;
+                            child._settledPlacementVersion = placementVersion;
+                            child._settledStackedEnd = stackedEnd;
+                            child._settledRowSize = _rowColumnPassRowSize;
+                        }
+                        else
+                        {
+                            isUnchangedSoFar = false;
+                        }
+                        continue;
+                    }
+
+                    isSettledSoFar = false;
+                    isUnchangedSoFar = false;
+                    if (!isAlreadyUpdated)
                     {
                         if (carryRowSize)
                         {
@@ -450,6 +507,7 @@ public partial class GraphicalUiElement
                             {
                                 SubtreeReuseCount++;
                             }
+                            wasPlacedOnBothAxes = xOrY == null;
                             return;
                         }
                         child._settledSession = -1;

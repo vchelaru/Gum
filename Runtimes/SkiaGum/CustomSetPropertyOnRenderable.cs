@@ -1789,6 +1789,15 @@ public partial class CustomSetPropertyOnRenderable
                     asNineSlice.AnimationLogic.Animate = animate;
                 }
                 return true;
+            case nameof(NineSliceRuntime.CurrentChainName):
+                if (nineSliceRuntime != null) { nineSliceRuntime.CurrentChainName = (string)value; }
+                else
+                {
+                    asNineSlice.AnimationLogic.CurrentChainName = (string)value;
+                    graphicalUiElement.UpdateTextureValuesAfterChainChange(asNineSlice, asNineSlice.AnimationLogic.UpdateToCurrentAnimationFrame());
+                    graphicalUiElement.UpdateLayout();
+                }
+                return true;
             case nameof(NineSliceRuntime.ColorOperation):
                 if (!TryConvert(value, GraphicalUiElement.ToEnum<ColorOperation>, out ColorOperation nineSliceColorOperation))
                 {
@@ -1864,8 +1873,7 @@ public partial class CustomSetPropertyOnRenderable
             RaisePropertyAssignmentError(message + "\n" + ex);
         }
         animationLogic.RefreshCurrentChainToDesiredName();
-        animationLogic.UpdateToCurrentAnimationFrame();
-        graphicalUiElement.UpdateTextureValuesFrom(renderable);
+        graphicalUiElement.UpdateTextureValuesAfterChainChange(renderable, animationLogic.UpdateToCurrentAnimationFrame());
     }
 
     private static bool TrySetPropertyOnSprite(Sprite asSprite, GraphicalUiElement graphicalUiElement, string propertyName, object value)
@@ -1945,7 +1953,7 @@ public partial class CustomSetPropertyOnRenderable
             case "Animate": if (spriteRuntime != null) { spriteRuntime.Animate = (bool)value; } else { asSprite.AnimationLogic.Animate = (bool)value; } return true;
             case "CurrentChainName":
                 if (spriteRuntime != null) { spriteRuntime.CurrentChainName = (string)value; } else { asSprite.AnimationLogic.CurrentChainName = (string)value; }
-                graphicalUiElement.UpdateTextureValuesFrom(asSprite);
+                graphicalUiElement.UpdateTextureValuesAfterChainChange(asSprite, asSprite.AnimationLogic.UpdateToCurrentAnimationFrame());
                 graphicalUiElement.UpdateLayout();
                 return true;
             case nameof(SpriteRuntime.RenderTargetTextureSource):
@@ -2298,8 +2306,13 @@ public partial class CustomSetPropertyOnRenderable
             // ADR 0009 fixed in the core dispatcher's copy of this property), so every assignment
             // redundantly fell through to reflection afterward. Redispatched onto TextRuntime, which
             // already implements the identical enum-to-bool mapping this used to duplicate.
+            bool isEllipsis = (TextOverflowHorizontalMode)value == TextOverflowHorizontalMode.EllipsisLetter;
             if (gueAsTextRuntime != null) { gueAsTextRuntime.TextOverflowHorizontalMode = (TextOverflowHorizontalMode)value; }
-            else { text.IsTruncatingWithEllipsisOnLastLine = (TextOverflowHorizontalMode)value == TextOverflowHorizontalMode.EllipsisLetter; }
+            else if (text.IsTruncatingWithEllipsisOnLastLine != isEllipsis)
+            {
+                text.IsTruncatingWithEllipsisOnLastLine = isEllipsis;
+                gue.UpdateLayout();
+            }
             handled = true;
         }
         else if (propertyName == nameof(TextOverflowVerticalMode))

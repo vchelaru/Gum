@@ -95,6 +95,10 @@ itself is shared too (one per assembly), so a window, theme variant or focus a t
 changed for the next test unless its harness puts it back. When an end-to-end test passes alone
 but fails in a full run, it is usually state an earlier test left behind.
 
+`HeldInputGuardAttribute` starts every test with no modifier key held, and the tool itself lets go of
+modifiers and keys when a harness window closes. `Press(key, ..., RawInputModifiers.Alt)` still leaves
+Alt held for the rest of the same test, until the next key or pointer event.
+
 ## Hosting a singleton tab's view
 
 A tab whose view the head builds once (the Variables tab, the Project tree) outlives the test.
