@@ -139,6 +139,7 @@ public class ResizeRotatedCanvasScenarioTests
     /// one undo step, and Esc takes all of it back.
     /// </summary>
     [Theory]
+    [NeedsDisplay]
     [InlineData(false)]
     [InlineData(true)]
     public void ChangingTheKeysDuringADrag_IsStillOneUndoStep_AndEscTakesAllOfItBack(bool snapToGrid)
@@ -219,6 +220,7 @@ public class ResizeRotatedCanvasScenarioTests
     }
     /// <summary>Several objects share a drag by their sizes, also after a key change.</summary>
     [Fact]
+    [NeedsDisplay]
     public void ReleasingShift_WithSeveralObjects_GivesWhatADragWithoutItGives()
     {
         Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);

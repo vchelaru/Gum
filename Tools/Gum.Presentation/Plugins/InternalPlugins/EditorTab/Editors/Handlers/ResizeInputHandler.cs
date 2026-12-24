@@ -851,8 +851,6 @@ public class ResizeInputHandler : InputHandlerBase
         return toReturn.OrderBy(resize => GetDepth(resize.Visual)).ToList();
     }
 
-    private static int GetDepth(IRenderableIpso visual) => visual.Parent == null ? 0 : 1 + GetDepth(visual.Parent);
-
     /// <summary>Whether the object's units already give it its share when the drag resizes its parent.</summary>
     private bool FollowsParentSize(GraphicalUiElement visual, XOrY axis, List<ElementWithState> elementStack)
     {
@@ -921,9 +919,6 @@ public class ResizeInputHandler : InputHandlerBase
             }
         }
         return hasChange;
-
-        static bool IsSizedByChildren(DimensionUnitType units) =>
-            units is DimensionUnitType.RelativeToChildren or DimensionUnitType.RelativeToMaxParentOrChildren;
     }
 
     private bool ModifyCarried(InstanceSave instance, string name, float change)
