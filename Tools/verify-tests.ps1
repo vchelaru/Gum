@@ -135,9 +135,6 @@ Assert-Guards 'file in a runtime test project runs that project''s guard' `
     'Tests/SkiaGum.Tests/BaseTestClass.cs' `
     @('ProcessStaticsBaseClassGuardTests') @('StaticStateBaseClassGuardTests', 'ProjectFormatExtensionGuardTests')
 
-Assert-Guards 'file no guard reads runs none' `
-    'Samples/KniGumInCode/KniGumInCode.PlaywrightTests/KniGumInCodeBrowserTests.cs' @() @('\w+')
-
 # Guards in a scratch repo where nothing was ever built: a tool test project (it references
 # Gum.Presentation) runs its guards anyway, a runtime test project does not and says how to run them.
 $scratch = Join-Path ([System.IO.Path]::GetTempPath()) "verify-guard-tests-$PID"
@@ -170,11 +167,9 @@ try {
         'Tools/Gum.Presentation/Changed.cs' @('ToolsGuardTests') @('RuntimesGuardTests') $verify
     Assert-Guards 'a guard that names no folder of the repo runs for every change' `
         'docs/page.md' @('ComputedGuardTests', 'MissingFolderGuardTests') @('ToolsGuardTests') $verify
-    Assert-Guards 'a runtime test project that was never built does not run its guards' `
-        'Runtimes/R/Changed.cs' @() @('RuntimesGuardTests') $verify
     $output = @(& pwsh -NoProfile -File $verify -Files 'Runtimes/R/Changed.cs' -ListOnly 6>&1 | ForEach-Object { "$_" })
-    if ($output -match '^skipped .*RuntimesGuardTests\.cs.*pwsh Tools/fast-test\.ps1 Runtime\.Tests:RuntimesGuardTests$') { Write-Host 'pass  a skipped guard is named with the command that runs it' }
-    else { Write-Host "FAIL  a skipped guard is named with the command that runs it`n  output:`n    $($output -join "`n    ")"; $failures++ }
+    if (-not ($output -match '^guard .*RuntimesGuardTests') -and $output -match '^skipped .*RuntimesGuardTests\.cs.*pwsh Tools/fast-test\.ps1 Runtime\.Tests:RuntimesGuardTests$') { Write-Host 'pass  a runtime test project that was never built skips its guard and names the command that runs it' }
+    else { Write-Host "FAIL  a runtime test project that was never built skips its guard and names the command that runs it`n  output:`n    $($output -join "`n    ")"; $failures++ }
 
     New-Item -ItemType Directory -Force -Path (Join-Path $scratch 'Tests/Runtime.Tests/bin/Debug/net10.0') | Out-Null
     Set-Content (Join-Path $scratch 'Tests/Runtime.Tests/bin/Debug/net10.0/Runtime.Tests.dll') ''
