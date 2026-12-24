@@ -37,6 +37,7 @@
        the per-test state restore BaseTestClass shares with the other test projects. -->
   <ItemGroup>
     <Compile Include="..\Shared\ThirdPartyNoticesCoverage.cs" Link="Shared\ThirdPartyNoticesCoverage.cs" />
+    <Compile Include="..\Shared\GeneratedCodeCompiler.cs" Link="Shared\GeneratedCodeCompiler.cs" />
     <Compile Include="..\Shared\FileManagerState.cs" Link="Shared\FileManagerState.cs" />
     <Compile Include="..\Shared\FileManagerStateAssert.cs" Link="Shared\FileManagerStateAssert.cs" />
     <Compile Include="..\Shared\GraphicalUiElementState.cs" Link="Shared\GraphicalUiElementState.cs" />

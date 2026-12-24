@@ -2537,7 +2537,7 @@ namespace GumRuntime
                     }
                     mismatchReported = true;
                 }
-                else if (value == null && !IsPlainPath(right) && !hasConstant)
+                else if (value == null && !IsPlainPath(right) && !hasConstant && !NamesElementWithoutFolder(right))
                 {
                     // Arithmetic, a comparison or a literal: only Gum.Expressions evaluates it. Never silent.
                     if (IsFirstReport(liveRoot, stateSave, referenceString, leftVariableName))
@@ -2800,7 +2800,22 @@ namespace GumRuntime
                     return false;
                 }
             }
-            return true;
+            int lastSlash = right.LastIndexOf('/');
+            if (lastSlash < 0)
+            {
+                return true;
+            }
+            System.Text.RegularExpressions.Match elementPath = VariableReferenceGraph.ElementPath.Match(right);
+            return elementPath.Success && elementPath.Index == 0 && lastSlash < elementPath.Length;
+        }
+
+        // True for an existing element's name with its Components/, Screens/ or Standards/ left out (Folder/Button.Width). The
+        // package cannot read that either, so it stays silent like any missing variable.
+        private static bool NamesElementWithoutFolder(string right)
+        {
+            int slash = right.LastIndexOf('/');
+            int dot = slash < 0 ? -1 : right.IndexOf('.', slash);
+            return dot > 0 && ObjectFinder.Self.GetElementSave(right.Substring(0, dot)) != null;
         }
 
         // True when only Gum.Expressions can give the right side a value: after any leading negations it is not a plain
@@ -2846,7 +2861,7 @@ namespace GumRuntime
             read = string.Empty;
             arithmetic = default;
             int pathEnd = 0;
-            // A '/' followed by a name is an element path (Components/Styles.Width); followed by anything else it divides.
+            // A '/' followed by a name may be an element path (Components/Styles.Width), which IsPlainPath checks below.
             while (pathEnd < right.Length && (char.IsLetterOrDigit(right[pathEnd]) || right[pathEnd] == '_'
                 || right[pathEnd] == '.' || right[pathEnd] == ':'
                 || (right[pathEnd] == '/' && pathEnd + 1 < right.Length && (char.IsLetter(right[pathEnd + 1]) || right[pathEnd + 1] == '_'))))

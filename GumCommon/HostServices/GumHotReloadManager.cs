@@ -3467,7 +3467,7 @@ public class GumHotReloadManager : IGumHotReloadManager
         {
             if ((container.ElementGueContainingThis as InteractiveGue)?.FormsControlAsObject is ItemsControl items && items.InnerPanel == container)
             {
-                PlaceCreatedRows(container.Children, orderByInstance, container.ElementGueContainingThis == element || items.AdoptsRowsOfOtherElements, context);
+                PlaceCreatedRows(container.Children, orderByInstance, container.ElementGueContainingThis == element, context);
             }
             ReorderWithinContainer(container.Children, orderByInstance);
         }
@@ -3477,11 +3477,12 @@ public class GumHotReloadManager : IGumHotReloadManager
     private const int MovedLater = 1 << 20;
 
     // A new row goes next to the row before or after it in the project, so rows of items added in code stay after or
-    // before the authored ones as they were. With no other authored row, one that becomes an item comes first, as in a restart.
+    // before the authored ones as they were. With no other row of its element, one of the control's own comes first and one
+    // of a screen follows the last authored child, before what code added, as in a restart.
     private static void PlaceCreatedRows(
         ObservableCollection<GraphicalUiElement> children,
         Dictionary<InstanceSave, int> orderByInstance,
-        bool isFirst,
+        bool isControlsOwn,
         ReloadContext context)
     {
         List<GraphicalUiElement> authored = children
@@ -3511,7 +3512,10 @@ public class GumHotReloadManager : IGumHotReloadManager
             }
             else
             {
-                to = isFirst ? 0 : from;
+                int lastAuthored = isControlsOwn
+                    ? -1
+                    : children.ToList().FindLastIndex(child => child.Tag is InstanceSave && !authored.Contains(child));
+                to = lastAuthored < from ? lastAuthored + 1 : lastAuthored;
             }
             if (to != from)
             {

@@ -112,17 +112,15 @@ public class ProjectFormatExtensionGuardTests
     public void XmlSerializerUsesOnAnimationFiles_DoesNotExceedBaseline()
     {
         // Reading or writing an ElementAnimationsSave must go through ElementAnimationsSave
-        // .Load/.Save, which pick the serializer off the file's own extension. A direct
+        // .Load/.Save, which pick the serializer off the file's own extension, or .Load(Stream, bool)
+        // for contents whose format is already known. A direct
         // FileManager.XmlSerialize/XmlDeserialize call reintroduces the bug where the path says
         // .ganj and the bytes say XML.
         //
-        // Two remaining uses, both already holding a known-format payload rather than a path:
-        //   * GumAnimationLoader's .ganx branch — the file was selected by glob and is read from a
-        //     stream, so the runtime has no FilePath to dispatch on.
-        //   * GumxImportService — deserializes a known-XML source sidecar out of fetched bytes,
-        //     then re-saves it through ElementAnimationsSave.Save into the destination's format.
+        // One remaining use: GumAnimationLoader's .ganx branch. The file was selected by glob and is
+        // read from a stream, so the runtime has no FilePath to dispatch on.
         // ElementAnimationsSave itself is excluded: it is the dispatching implementation.
-        const int Baseline = 2;
+        const int Baseline = 1;
 
         var pattern = new Regex(@"Xml(Serialize|Deserialize)\w*<?\s*\(?\s*[^)]*ElementAnimationsSave");
 

@@ -1,9 +1,9 @@
 using Gum.Cli.Tests;
 using Gum.Forms.Controls;
+using Gum.Tests.Shared;
 using Gum.Wireframe;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.Emit;
 using Shouldly;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -107,16 +107,9 @@ public class GeneratedFormsAfterInitializeTests : BaseTestClass
         IEnumerable<string> files = new[] { "Components", "Screens" }
             .SelectMany(folder => Directory.GetFiles(Path.Combine(HarnessFolder, folder), "*.cs", SearchOption.AllDirectories))
             .Append(Path.Combine(HarnessFolder, "StandardElements.Generated.cs"));
-        CSharpCompilation compilation = CSharpCompilation.Create(
-            "GeneratedFormsAfterInitialize",
-            files.Select(file => CSharpSyntaxTree.ParseText(File.ReadAllText(file), path: file)),
-            GeneratedCodeReferences.MonoGame,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
-        using MemoryStream stream = new MemoryStream();
-        EmitResult result = compilation.Emit(stream);
-        result.Diagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
-            .Select(diagnostic => diagnostic.ToString()).Take(10).ShouldBeEmpty();
-        return stream.ToArray();
+        GeneratedCodeCompiler.CompileFiles(files, GeneratedCodeReferences.MonoGame,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary), out byte[] assembly).ShouldBeEmpty();
+        return assembly;
     }
 
     // Uninitialize clears what the module initializer registered, and it runs once per loaded assembly, so each game

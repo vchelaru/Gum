@@ -51,9 +51,10 @@ namespace StateAnimationPlugin.Managers
                 // to the new casing instead and skip the delete.
                 var isCasingOnly = oldFileName != null && newFileName != null &&
                     SidecarFileMover.IsSameFileWithDifferentCase(oldFileName, newFileName);
-                if (isCasingOnly && oldFileName!.Exists())
+                // Moved rather than written again, since a file that cannot be read is kept as it is.
+                if (oldFileName?.Exists() == true && newFileName != null && (isCasingOnly || !newFileName.Exists()))
                 {
-                    SidecarFileMover.Move(oldFileName, newFileName!);
+                    SidecarFileMover.Move(oldFileName, newFileName);
                 }
 
                 // save the new:
@@ -64,9 +65,8 @@ namespace StateAnimationPlugin.Managers
                     {
                         // Before the save, which lists the new sidecar, so the element keeps one reference, not two.
                         _animationCollectionViewModelManager.RetargetAnimationFileReference(elementSave, oldName);
-                        _animationCollectionViewModelManager.Save(viewModel);
+                        succeeded = _animationCollectionViewModelManager.Save(viewModel) == AnimationSaveResult.Saved;
                     }
-                    succeeded = true;
                 }
                 catch
                 {
@@ -180,7 +180,7 @@ namespace StateAnimationPlugin.Managers
         }
 
         public void HandleRename(AnimationViewModel animationViewModel, string oldAnimationName,
-            IEnumerable<AnimationViewModel> animations, ElementSave element)
+            IEnumerable<AnimationViewModel> animations)
         {
             foreach (var keyframe in animations.SelectMany(item => item.Keyframes))
             {
@@ -189,8 +189,6 @@ namespace StateAnimationPlugin.Managers
                     keyframe.AnimationName = animationViewModel.Name;
                 }
             }
-
-            RenameAnimationReferencesInOtherElements(element, oldAnimationName, animationViewModel.Name);
         }
 
         public void RenameAnimationReferencesInOtherElements(ElementSave element, string oldAnimationName, string newAnimationName)
@@ -203,16 +201,12 @@ namespace StateAnimationPlugin.Managers
 
             foreach (var elementReferencing in elementsReferencingThis)
             {
-                var fileName = _animationFilePathService.GetAbsoluteAnimationFileNameFor(elementReferencing);
-
                 bool didChange = false;
 
-                if (fileName?.Exists() == true)
+                if (_animationCollectionViewModelManager.GetElementAnimationsSave(elementReferencing) is { } animationSave)
                 {
                     try
                     {
-                        var animationSave = ElementAnimationsSave.Load(fileName.FullPath);
-
                         var potentialAnimations = animationSave.Animations
                             .SelectMany(item => item.Animations)
                             .Where(item =>!string.IsNullOrEmpty(item.SourceObject)
@@ -235,7 +229,13 @@ namespace StateAnimationPlugin.Managers
 
                         if(didChange)
                         {
-                            animationSave.Save(fileName.FullPath);
+                            AnimationSaveResult result = _animationCollectionViewModelManager.SaveElementAnimations(
+                                elementReferencing, animationSave, updateElement: false);
+                            if (result == AnimationSaveResult.CannotOpen)
+                            {
+                                _outputManager.AddError($"The animations of \"{elementReferencing.Name}\" still play \"{oldAnimationName}\" " +
+                                    "because their file cannot be written. It may be in use by another program");
+                            }
                         }
                     }
                     catch (Exception e)

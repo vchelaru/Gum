@@ -157,8 +157,23 @@ try {
     $actual = @($output | Where-Object { $_ -match '^(build|NOT BUILT)\s+' } | ForEach-Object { ($_ -replace '^build\s+', '') -replace '\\', '/' } | Sort-Object)
     if (($actual -join '; ') -ceq 'A/A.csproj; B/B.csproj') { Write-Host 'pass  an untracked file next to one committed change builds both projects' }
     else { Write-Host "FAIL  an untracked file next to one committed change builds both projects`n  expected: A/A.csproj; B/B.csproj`n  actual:   $($actual -join '; ')"; $failures++ }
+
+    # A step that fails without an error line or a test summary keeps its whole output in a log. The scratch
+    # copy's Invoke-Dotnet is swapped for a stub that prints 30 lines and exits 134.
+    Set-Content (Join-Path $scratch 'Tools/Invoke-Dotnet.ps1') 'function Invoke-Dotnet { param([string[]]$Command, [int]$TimeoutSeconds) @{ Output = @(1..30 | ForEach-Object { "output line $_." }); Exit = 134; TimedOut = $false } }'
+    $output = @(& pwsh -NoProfile -File (Join-Path $scratch 'Tools/verify.ps1') -Files 'A/OnBranch.cs' 6>&1 | ForEach-Object { "$_" })
+    $exit = $LASTEXITCODE
+    $log = @($output | Where-Object { $_ -match 'exit code 134, full log: (?<path>.+)$' } | ForEach-Object { [regex]::Match($_, 'full log: (.+)$').Groups[1].Value })
+    $logged = if ($log.Count -eq 1 -and (Test-Path -LiteralPath $log[0])) { @(Get-Content -LiteralPath $log[0]) } else { @() }
+    if ($exit -eq 1 -and ($output -match 'output line 30\.') -and $logged -contains 'output line 1.' -and $logged -contains 'output line 30.' -and $logged -contains 'exit code 134') {
+        Write-Host 'pass  a failed step prints its last lines and keeps its whole output and exit code in a log'
+    }
+    else { Write-Host "FAIL  a failed step prints its last lines and keeps its whole output and exit code in a log`n  exit: $exit`n  log: $($log -join '; ')`n  output:`n    $($output -join "`n    ")"; $failures++ }
+    $log | Remove-Item -ErrorAction SilentlyContinue
 }
 finally { Remove-Item -Recurse -Force $scratch -ErrorAction SilentlyContinue }
 
 if ($failures -gt 0) { Write-Host "`n$failures failed"; exit 1 }
 Write-Host "`nall passed"
+# Explicit, because the last case runs a step that fails and GitHub ends the step with $LASTEXITCODE.
+exit 0
