@@ -203,7 +203,7 @@ Some controls hold runtime values that *are* stored on the visual layer and woul
 * ProgressBar `Value` (width of the fill)
 * ColorPicker `SelectedColor` (indicator positions and textures)
 * ScrollViewer scroll offset (both vertical and horizontal)
-* The position and size a player gave a Window by dragging it, and the sizes a player gave by dragging a Splitter
+* The position and size a player gave a Window by dragging it, and the sizes a player gave by dragging a Splitter. If the project changes such a value, the project's value is used
 
 ### Text After RefreshStyles
 

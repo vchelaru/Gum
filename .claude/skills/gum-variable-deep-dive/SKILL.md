@@ -103,9 +103,12 @@ After calling `ApplyAllVariableReferences()` to propagate variable reference cha
 4. **Place** — after the layout, places again what a control measures from it (caret, open popup).
 
 A control that writes values on its own parts, or lets the player drag something, overrides
-`KeepOwnPartValues`, `PutBackOwnPartValues` and `PlaceOwnPartsAgain` (`FrameworkElement`). Passes 1, 3 and 4 call them;
-a hot reload does not. `RefreshStylesKeepsPartsTests` compares every part before and after a refresh, so add a
-state there for a new control. A part moved out of its owner (a ComboBox's drop-down) is visited with its owner.
+`KeepOwnPartValues` and `PutBackOwnPartValues` (`FrameworkElement`), called directly before and after pass 2, and
+`PlaceOwnPartsAgain`, called in pass 4. A hot reload calls none of them. Hold such a value in a `ValueOverProject<T>`: it
+is put back only while the project's value under it is unchanged, so a change in the project wins.
+`RefreshStylesKeepsPartsTests` compares every part before and after a refresh, so add a
+state there for a new control. A part a control keeps outside its visual (a ComboBox's drop-down) is visited with that
+control only when it returns it from `PartOutsideVisual`; a control the game took off the screen is not refreshed.
 
 The save must happen before ANY state re-application, and the restore must happen AFTER ALL
 state re-application. This prevents parent instance-qualified variables (e.g.,
