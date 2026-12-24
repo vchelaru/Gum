@@ -407,6 +407,7 @@ public class RenderTargetShaderResolverTests
     }
 
     [Fact]
+    [NeedsDisplay]
     public void KniLoadsTheHeadsBytecode_WithoutTheOlderVersionMessage()
     {
         Assert.SkipUnless(
