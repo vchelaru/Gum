@@ -258,13 +258,7 @@ function Start-Step([string]$Name, [int]$Minutes, [string]$Program, [string[]]$A
     $psi.CreateNoWindow = $true
     $psi.RedirectStandardOutput = $true
     $psi.RedirectStandardError = $true
-    $psi.Environment['MSBUILDTERMINALLOGGER'] = 'off'
-    # MSBuild nodes that stay alive would keep the output pipe open.
-    $psi.Environment['MSBUILDDISABLENODEREUSE'] = '1'
-    # As in CI: a GL test that finds no context fails instead of skipping, and allocation tests explain themselves.
-    $psi.Environment['GUM_REQUIRE_GL'] = '1'
-    $psi.Environment['GUM_ALLOCATION_EVENTS'] = '1'
-    foreach ($variable in 'GALLIUM_DRIVER', 'LIBGL_ALWAYS_SOFTWARE') { [void]$psi.Environment.Remove($variable) }
+    Set-StepEnvironment $psi
     # Not for builds: ending the step would also end the compiler server that other builds on this computer share.
     $process, $job = if ($Program -eq $bash) { Start-StepProcess $psi } else { [System.Diagnostics.Process]::Start($psi), [IntPtr]::Zero }
     return [pscustomobject]@{
@@ -326,7 +320,7 @@ function Invoke-Build([string]$Name, [int]$Minutes, [string[]]$Arguments, [strin
     $allSteps.Add($step)
     Wait-Steps @($step)
     if ($step.Status -eq 'ok') { return $true }
-    Select-String -Path $step.Log -Pattern ': error |^error: ' | ForEach-Object Line | Sort-Object -Unique | Select-Object -First 20 | Out-Host
+    Select-String -Path $step.Log -Pattern ': error |^::error::' | ForEach-Object Line | Sort-Object -Unique | Select-Object -First 20 | Out-Host
     return $false
 }
 

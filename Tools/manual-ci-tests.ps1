@@ -195,6 +195,13 @@ Assert-Equal 'a group keeps its own limit, logger and filter' (Get-GroupArgument
 
 Assert-Equal 'a time limit grows, with and without its own number' "$((Get-GroupArguments '15 --x' 2) -split ' ' | Select-Object -First 1) $((Get-GroupArguments '' 2) -split ' ' | Select-Object -First 1)" '30 20'
 
+$language = $env:DOTNET_CLI_UI_LANGUAGE
+$env:DOTNET_CLI_UI_LANGUAGE = 'de'
+$info = [System.Diagnostics.ProcessStartInfo]::new('dotnet')
+Set-StepEnvironment $info
+$env:DOTNET_CLI_UI_LANGUAGE = $language
+Assert-Equal 'dotnet writes the English output that the counting reads' $info.Environment['DOTNET_CLI_UI_LANGUAGE'] 'en'
+
 if ($IsWindows) {
     # Both ways test-concurrent.sh and test-sharded.sh start a process: from a function in the background, and directly.
     $bash = [System.IO.Path]::GetFullPath((Join-Path (git --exec-path) '../../../bin/bash.exe'))
