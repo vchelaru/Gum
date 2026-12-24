@@ -733,6 +733,7 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
         newClone._firstAppendedIndex = -1;
         newClone._appendWalk = AppendWalk.None;
         newClone._settledAppendWalk = AppendWalk.None;
+        newClone._lastResumeWalk = 0;
         newClone._settledPlacementVersion = 0;
         newClone._settledStackedEnd = 0;
         newClone._settledRowSize = 0;
