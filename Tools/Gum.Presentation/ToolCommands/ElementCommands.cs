@@ -623,33 +623,54 @@ public class ElementCommands : IElementCommands
     private static void ApplyReferencesAfterChange(ElementSave element, StateSave stateSave, GraphicalUiElement? rootGue,
         List<string> changedNames)
     {
-        if (!HasReferenceInvolving(element, stateSave, changedNames))
+        // Only the graph of the default state is cached.
+        VariableReferenceGraph graph = stateSave == element.DefaultState
+            ? VariableReferenceGraph.GetFor(element)
+            : VariableReferenceGraph.GetForState(element, stateSave);
+        if (!graph.HasRows || !HasReferenceInvolving(graph, element, changedNames))
         {
             return;
         }
-        ElementSaveExtensions.ApplyVariableReferences(element, stateSave, rootGue);
+        int passes = 1 + CountRowsReadingLaterResult(graph, element);
+        for (int i = 0; i < passes; i++)
+        {
+            ElementSaveExtensions.ApplyVariableReferences(element, stateSave, rootGue);
+        }
         rootGue?.ApplyVariableReferences(stateSave);
     }
 
     // This runs on every step of a drag, so the lines are evaluated only when one can give a new value: it reads a changed
     // variable or the layout, or it writes a changed variable and so replaces the dragged value.
-    private static bool HasReferenceInvolving(ElementSave element, StateSave stateSave, List<string> changedNames)
+    private static bool HasReferenceInvolving(VariableReferenceGraph graph, ElementSave element, List<string> changedNames)
     {
-        // Only the graph of the default state is cached.
-        VariableReferenceGraph graph = stateSave == element.DefaultState
-            ? VariableReferenceGraph.GetFor(element)
-            : VariableReferenceGraph.GetForState(element, stateSave);
-        if (!graph.HasRows)
-        {
-            return false;
-        }
-
         HashSet<string> names = VariableReferenceCascade.WithExposedNames(element, changedNames);
         List<ReferenceRow> affected = new List<ReferenceRow>();
         graph.FindAffectedRows(names, affected);
         string elementName = ElementReference.GetQualifiedName(element, element.Name);
         return affected.Count > 0 ||
             graph.OrderedRows.Any(row => names.Contains(row.WrittenName) || row.ElementReads.Contains(elementName));
+    }
+
+    // The graph does not order a line that reads an exposed name (PicWidth) after the line that writes the variable behind
+    // it (Pic.Width). Each such line needs one more pass to see the new value.
+    private static int CountRowsReadingLaterResult(VariableReferenceGraph graph, ElementSave element)
+    {
+        if (graph.OrderedRows.Count < 2 || element.DefaultState?.Variables.Any(item => !string.IsNullOrEmpty(item.ExposedAsName)) != true)
+        {
+            return 0;
+        }
+
+        int count = 0;
+        HashSet<string> writtenLater = new HashSet<string>();
+        foreach (ReferenceRow row in graph.OrderedRows.Reverse())
+        {
+            if (row.Reads.Any(writtenLater.Contains))
+            {
+                count++;
+            }
+            writtenLater.UnionWith(VariableReferenceCascade.WithExposedNames(element, new[] { row.WrittenName }));
+        }
+        return count;
     }
 
     // The selected category belongs to the selected element; another element is edited in its default state.

@@ -83,6 +83,80 @@ public class DragReferenceScenarioTests
         Stored(tree, "Follower.Height").ShouldBe(50f);
     }
 
+    /// <summary>End reads Middle, which reads the dragged variable, with the lines written in either order.</summary>
+    [AvaloniaTheory]
+    [InlineData("move", "X", false, false, false)]
+    [InlineData("move", "X", false, false, true)]
+    [InlineData("move", "X", false, true, false)]
+    [InlineData("move", "X", false, true, true)]
+    [InlineData("move", "X", true, false, false)]
+    [InlineData("move", "X", true, false, true)]
+    [InlineData("move", "X", true, true, false)]
+    [InlineData("move", "X", true, true, true)]
+    [InlineData("resize", "Width", false, false, false)]
+    [InlineData("resize", "Width", false, false, true)]
+    [InlineData("resize", "Width", false, true, false)]
+    [InlineData("resize", "Width", false, true, true)]
+    [InlineData("resize", "Width", true, false, false)]
+    [InlineData("resize", "Width", true, false, true)]
+    [InlineData("resize", "Width", true, true, false)]
+    [InlineData("resize", "Width", true, true, true)]
+    [InlineData("rotate", "Rotation", false, false, false)]
+    [InlineData("rotate", "Rotation", false, false, true)]
+    [InlineData("rotate", "Rotation", false, true, false)]
+    [InlineData("rotate", "Rotation", false, true, true)]
+    [InlineData("rotate", "Rotation", true, false, false)]
+    [InlineData("rotate", "Rotation", true, false, true)]
+    [InlineData("rotate", "Rotation", true, true, false)]
+    [InlineData("rotate", "Rotation", true, true, true)]
+    public void Drag_UpdatesEveryValueInAChain(string kind, string source, bool isElement, bool isEndFirst, bool isExposed)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave card = tree.Project.AddComponent("Card");
+        InstanceSave first = AddBox(tree, card, "First");
+        AddBox(tree, card, "Middle");
+        AddBox(tree, card, "End");
+        foreach (string name in new[] { "X", "Y", "Width", "Height", "Rotation" })
+        {
+            card.DefaultState!.SetValue(name, 50f, "float");
+        }
+        if (isExposed)
+        {
+            card.DefaultState!.Variables.Single(variable => variable.Name == "Middle.Height").ExposedAsName = "MiddleHeight";
+        }
+        (string Owner, string Line)[] lines =
+        {
+            ("Middle", $"Height = {(isElement ? "" : "First.")}{source}"),
+            ("End", $"Height = {(isExposed ? "MiddleHeight" : "Middle.Height")}"),
+        };
+        foreach ((string owner, string line) in isEndFirst ? lines.Reverse() : lines)
+        {
+            AddLine(card, owner, line);
+        }
+        tree.SaveAll();
+        if (isElement)
+        {
+            tree.Grid.Select(card);
+        }
+        else
+        {
+            tree.Grid.Select(first);
+        }
+        List<(object? Source, object? Middle, object? End, float DrawnMiddle, float DrawnEnd)> steps = new();
+
+        using (HandlerDrag drag = new HandlerDrag())
+        {
+            drag.AfterStep = () => steps.Add((Stored(tree, isElement ? source : $"First.{source}"), Stored(tree, "Middle.Height"),
+                Stored(tree, "End.Height"), drag.VisualOf("Middle").Height, drag.VisualOf("End").Height));
+            Run(drag, kind);
+        }
+
+        steps.Count.ShouldBe(2);
+        steps[0].Source.ShouldNotBe(steps[1].Source);
+        steps.ShouldAllBe(step => Equals(step.Middle, step.Source) && Equals(step.End, step.Source) &&
+            Equals(step.DrawnMiddle, step.Source) && Equals(step.DrawnEnd, step.Source));
+    }
+
     [AvaloniaTheory]
     [InlineData("move", "X")]
     [InlineData("resize", "Width")]
