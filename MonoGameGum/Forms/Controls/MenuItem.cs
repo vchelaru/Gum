@@ -1904,7 +1904,7 @@ public class MenuItem : ItemsControl
     internal override void PlaceOwnPartsAgain()
     {
         base.PlaceOwnPartsAgain();
-        if (_isOpenDuringRefresh && itemsPopup != null && IsPopupVisible)
+        if (_isOpenDuringRefresh && itemsPopup != null)
         {
             itemsPopup.PlaceOwnPartsAgain();
             if (isPopupSizedByItems)

@@ -1551,9 +1551,10 @@ public class ComboBox :
         if (_isOpenDuringRefresh && listBox.Visual.Parent != null)
         {
             listBox.IsVisible = true;
-            if (Visual.EffectiveManagers == null || !Visual.AbsoluteVisible)
+            if (_watchedAncestors.Count == 0)
             {
-                // Taken off the screen or hidden meanwhile, when the drop-down did not count as open.
+                // Told to close meanwhile (this ComboBox was hidden or taken off the screen), while the project's
+                // values hid the drop-down and it did not count as open.
                 HideListBox(restoreFocus: false);
                 return;
             }

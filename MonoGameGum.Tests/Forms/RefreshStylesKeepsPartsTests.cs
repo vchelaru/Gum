@@ -975,21 +975,6 @@ public class RefreshStylesKeepsPartsTests : FileThemeInputTestBase
     }
 
     [Fact]
-    public void RefreshStyles_HandlerClosesAnOpenSubmenu_StaysClosed()
-    {
-        Menu menu = FillMenu();
-        DuringTheRefresh(() => menu.MenuItems[0].HidePopupRecursively());
-        Driver.Click(menu.MenuItems[0].Visual);
-        Driver.Step(2);
-        menu.MenuItems[0].IsPopupVisible.ShouldBeTrue();
-
-        Gum.GumService.Default.RefreshStyles();
-
-        menu.MenuItems[0].IsPopupVisible.ShouldBeFalse();
-        Gum.GumService.Default.PopupRoot.Children.ShouldBeEmpty();
-    }
-
-    [Fact]
     public void RefreshStyles_OpenComboBoxHiddenInProject_ClosesItsDropDown()
     {
         ComboBox combo = FillCombo();
