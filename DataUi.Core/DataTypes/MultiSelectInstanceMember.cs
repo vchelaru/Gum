@@ -79,6 +79,7 @@ public class MultiSelectInstanceMember : InstanceMember
         {
             this.CustomOptions = instanceMembers[0].CustomOptions;
             this.PreferredDisplayer = instanceMembers[0].PreferredDisplayer;
+            this.PropertiesToSetOnDisplayer.Clear();
             foreach(var kvp in instanceMembers[0].PropertiesToSetOnDisplayer)
             {
                 this.PropertiesToSetOnDisplayer.Add(kvp.Key, kvp.Value);
@@ -100,6 +101,18 @@ public class MultiSelectInstanceMember : InstanceMember
         CustomGetTypeEvent += HandleCustomGetTypeEvent;
 
         SetValueError = HandleValueError;
+    }
+
+    /// <summary>
+    /// Takes what this row shows from <paramref name="other"/>, a fresh build of it, once the wrapped members are re-pointed,
+    /// so the row can stay on screen with its editor.
+    /// </summary>
+    public void CopyDisplayFrom(MultiSelectInstanceMember other)
+    {
+        ReactToInstanceMembersSet();
+        IsReadOnly = other.IsReadOnly;
+        SupportsMakeDefault = other.SupportsMakeDefault;
+        SimulateValueChanged();
     }
 
     private void HandleCustomSetEvent(object? owner, SetPropertyArgs value) =>

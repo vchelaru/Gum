@@ -102,6 +102,90 @@ public class OneFieldOfMixedRowScenarioTests
         grid.UndoManager.History.Actions.Count.ShouldBe(historyCount + 1);
     }
 
+    /// <summary>Opened fields stay open after an edit and show it. Tab and a click go on to another visible field.</summary>
+    [AvaloniaTheory]
+    [InlineData("CornerRadius", "Enter")]
+    [InlineData("CornerRadius", "Tab")]
+    [InlineData("CornerRadius", "Click")]
+    [InlineData("CornerRadius", "Drag")]
+    [InlineData("BorderScale", "Enter")]
+    [InlineData("BorderScale", "Tab")]
+    [InlineData("BorderScale", "Click")]
+    [InlineData("BorderScale", "Drag")]
+    [InlineData("CustomFrameTextureCoordinateWidth", "Enter")]
+    [InlineData("CustomFrameTextureCoordinateWidth", "Tab")]
+    [InlineData("CustomFrameTextureCoordinateWidth", "Click")]
+    [InlineData("CustomFrameTextureCoordinateWidth", "Drag")]
+    public void OpenedFields_StayOpenAfterAnEdit_AndShowIt(string row, string gesture)
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        (ComponentSave card, LinkedOverridesDisplay display) = SelectDifferent(grid, row);
+        grid.Input.Click(display.LinkButton);
+        grid.Settle();
+        TextBox edited = display.CornerTextBoxes[0];
+
+        if (gesture == "Drag")
+        {
+            Point start = grid.Input.CenterOf(display.FieldLabels[0]);
+            grid.Input.Drag(start, start + new Point(30, 0));
+        }
+        else
+        {
+            grid.Input.TypeInto(edited, "4");
+            if (gesture == "Enter")
+            {
+                grid.Input.Press(Key.Enter, PhysicalKey.Enter);
+            }
+            else if (gesture == "Tab")
+            {
+                grid.Input.Press(Key.Tab, PhysicalKey.Tab);
+            }
+            else
+            {
+                grid.Input.Click(display.CornerTextBoxes[2]);
+            }
+        }
+        grid.Settle();
+
+        LinkedOverridesDisplay shown = grid.Editor<LinkedOverridesDisplay>(row);
+        shown.IsLinked.ShouldBeFalse();
+        string stored = Stored(card)["First." + Channels[row][1]];
+        shown.CornerTextBoxes.Select(field => field.Text ?? "").ShouldBe(new[] { stored, "", "", "" });
+        TextBox? focused = gesture switch
+        {
+            "Enter" => shown.CornerTextBoxes[0],
+            "Tab" => shown.CornerTextBoxes[1],
+            "Click" => shown.CornerTextBoxes[2],
+            _ => null,
+        };
+        if (focused != null)
+        {
+            focused.IsFocused.ShouldBeTrue();
+            focused.IsEffectivelyVisible.ShouldBeTrue();
+        }
+
+        // The chain closes them.
+        grid.Input.Click(shown.LinkButton);
+        grid.Settle();
+        grid.Editor<LinkedOverridesDisplay>(row).IsLinked.ShouldBeTrue();
+    }
+
+    /// <summary>Another selection starts closed.</summary>
+    [AvaloniaFact]
+    public void OpenedFields_CloseWhenTheSelectionChanges()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        (ComponentSave card, LinkedOverridesDisplay display) = SelectDifferent(grid, "CornerRadius");
+        InstanceSave third = grid.Project.AddInstance(card, "Third", "Rectangle");
+        card.DefaultState!.SetValue("Third.CornerRadius", 30f, "float");
+        display.ToggleLinked();
+        grid.Settle();
+
+        grid.Select(card.Instances[0], third);
+
+        grid.Editor<LinkedOverridesDisplay>("CornerRadius").IsLinked.ShouldBeTrue();
+    }
+
     /// <summary>Linking again drops the overrides and leaves each object its own shared value.</summary>
     [AvaloniaTheory]
     [InlineData("CornerRadius")]
