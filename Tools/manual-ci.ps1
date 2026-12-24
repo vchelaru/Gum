@@ -24,7 +24,7 @@ Git ref to diff against. Default: the PR's base branch on origin.
 With -ListOnly: treat these repo-relative files as the changed set.
 
 .PARAMETER All
-Run everything on this OS's list at the current commit, whatever changed. Needs no PR.
+Run everything on this OS's list at the current commit, whatever changed. Needs no PR and no origin/main.
 
 .PARAMETER ListOnly
 Print the plan without building or testing. Needs neither a clean tree nor a PR.
@@ -84,7 +84,8 @@ if (-not $ListOnly -and -not $All) {
 }
 if (-not $Base) { $Base = 'origin/main' }
 
-if ($Files) {
+if ($All) { $changed = @() }
+elseif ($Files) {
     $changed = @($Files | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() -replace '\\', '/' } | Where-Object { $_ })
     $missingFiles = @($changed | Where-Object { -not (Test-Path -LiteralPath (Join-Path $repo $_)) })
     if ($missingFiles.Count -gt 0) { Write-Host "-Files path not found: $($missingFiles -join ', ')"; exit 1 }
@@ -181,10 +182,15 @@ while ($pending.Count -gt 0) {
 $avalonia = 'Tests/Gum.Avalonia.Tests'
 $otherOs, $otherOsName = if ($os -eq 'windows') { 'macos', 'macOS' } else { 'windows', 'Windows' }
 $otherFolders = @((Read-Groups $otherOs).Folder)
-$affectedTests = @($affected | Where-Object {
+$testProjects = @($projects | Where-Object {
     $name = [System.IO.Path]::GetFileNameWithoutExtension($_)
     $name -ne 'SokolGum.Tests' -and $frozenTestProjects -notcontains $name -and (Test-IsTestProject (Join-Path $repo $_))
-} | Sort-Object)
+})
+# A listed folder without a test project would otherwise be left out without a word.
+$testFolders = @($testProjects | ForEach-Object { Get-Folder $_ })
+$missing = @(@((Read-Groups $os).Folder) + $avalonia | Where-Object { $testFolders -notcontains $_ } | Select-Object -Unique)
+if ($missing.Count -gt 0) { Write-Host "Refused: CI runs these on $os, but they have no test project: $($missing -join ', ')"; exit 1 }
+$affectedTests = @($testProjects | Where-Object { $affected.Contains($_) } | Sort-Object)
 $affectedFolders = @($affectedTests | ForEach-Object { Get-Folder $_ })
 $groups = @(Read-Groups $os | Where-Object { $affectedFolders -contains $_.Folder })
 $groupFolders = @($groups | ForEach-Object Folder)
@@ -199,7 +205,7 @@ foreach ($folder in $affectedFolders) {
 # CI jobs that are not test projects.
 if ($affected.Contains('Tests/NativeAotSmoke.Harness/NativeAotSmoke.Harness.csproj')) { $notRun.Add('CI job Native-AOT-Smoke') }
 if ($runSweep -or ($affected | Where-Object { $_ -like 'Tests/CodeGen_*' })) { $notRun.Add('CI job Build-Generated-Code') }
-if ($changed | Where-Object { $_ -like 'Samples/*' }) { $notRun.Add('CI workflow Samples') }
+if ($All -or ($changed | Where-Object { $_ -like 'Samples/*' })) { $notRun.Add('CI workflow Samples') }
 if ($runAvalonia -and $os -eq 'macos') { $notRun.Add("The canvas device tests in $avalonia (they skip themselves on macOS)") }
 
 $warnings = [System.Collections.Generic.List[string]]::new()
@@ -221,7 +227,7 @@ $manifest = @(foreach ($group in $dealtGroups + @($groups | Where-Object { -not 
     "$stream $($group.Folder) $(Get-GroupArguments $group.Rest $size.LimitFactor)"
 })
 
-Write-Host "Commit $sha, $($changed.Count) changed files against $Base, $($affected.Count) affected projects."
+Write-Host $(if ($All) { "Commit $sha, everything on the $os list." } else { "Commit $sha, $($changed.Count) changed files against $Base, $($affected.Count) affected projects." })
 if ($everythingBecause.Count -gt 0) { Write-Host "Every project counts as affected, because of $($everythingBecause -join ', ')." }
 foreach ($line in $manifest) { $stream, $folder, $rest = $line -split ' ', 3; Write-Host "test         $folder  [$stream] $rest".TrimEnd() }
 if ($runAvalonia) { Write-Host "test         $avalonia  [$($size.Shards) shards]" }
@@ -366,12 +372,12 @@ $ok = -not $moved -and @($allSteps | Where-Object Status -ne 'ok').Count -eq 0 -
 # The computer's model, not its name: PR comments are public.
 $computer = if ($IsWindows) { "Windows $([Environment]::OSVersion.Version), $((Get-CimInstance Win32_Processor | Select-Object -First 1).Name.Trim()), $((Get-CimInstance Win32_VideoController | Select-Object -First 1).Name)" }
             else { "macOS $(sw_vers -productVersion), $(sysctl -n machdep.cpu.brand_string)" }
-$behind = [int](git rev-list --count "HEAD..$Base")
+$behind = if (-not $All) { [int](git rev-list --count "HEAD..$Base") }
 
 $comment = @(
     "**manual-ci: $(if ($ok) { 'passed' } else { 'FAILED' })** at $sha"
     ''
-    "$computer, $([Environment]::ProcessorCount) cores, $([int]$total.Elapsed.TotalMinutes) min. Compared with $Base$(if ($behind) { ", which has $behind newer commits" })."
+    "$computer, $([Environment]::ProcessorCount) cores, $([int]$total.Elapsed.TotalMinutes) min. $(if ($All) { "Everything on the $os list." } else { "Compared with $Base$(if ($behind) { ", which has $behind newer commits" })." })"
     ''
     if ($rows.Count -gt 0) {
         '| Project | Result | Passed | Failed | Skipped | Time |'

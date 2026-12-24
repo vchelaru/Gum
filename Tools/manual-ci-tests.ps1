@@ -55,6 +55,30 @@ Assert-Plan 'a workflow change is flagged' macos '.github/workflows/build-and-te
 
 Assert-Plan 'a docs-only change runs nothing' macos 'docs/README.md' @('Commit * 0 affected projects.') @('test *', 'NOT RUN *')
 
+# -All in a small repo of its own, which has no origin/main. $List: the lines of the macOS list.
+function Assert-All([string]$Name, [string[]]$List, [int]$ExitCode, [string]$Has) {
+    $repo = Join-Path ([System.IO.Path]::GetTempPath()) "manual-ci-tests-$([guid]::NewGuid().ToString('N'))"
+    $files = @{
+        '.github/scripts/macos-test-groups.txt' = $List; '.github/scripts/windows-test-groups.txt' = ''
+        'Tests/Gum.Avalonia.Tests/Gum.Avalonia.Tests.csproj' = '<Project><PackageReference Include="Microsoft.NET.Test.Sdk" /></Project>'
+        'Tests/Real.Tests/Real.Tests.csproj' = '<Project><PackageReference Include="Microsoft.NET.Test.Sdk" /></Project>'
+        'Tests/Library/Library.csproj' = '<Project />'
+    }
+    foreach ($file in $files.Keys) { New-Item -ItemType File -Force (Join-Path $repo $file) -Value ($files[$file] -join "`n") | Out-Null }
+    Copy-Item $PSScriptRoot (Join-Path $repo 'Tools') -Filter '*.ps1' -Recurse
+    git -C $repo init --quiet
+    git -C $repo -c user.name=test -c user.email=test@example.com commit --quiet --allow-empty -m test
+    $output = @(& pwsh -NoProfile -File (Join-Path $repo 'Tools/manual-ci.ps1') -All -ListOnly -ListOs macos 2>&1 6>&1 | ForEach-Object { "$_" -replace '\s+', ' ' })
+    $exit = $LASTEXITCODE
+    Remove-Item -Recurse -Force $repo
+    if ($exit -eq $ExitCode -and $output -like $Has) { Write-Host "pass  $Name" }
+    else { Write-Host "FAIL  $Name`n  exit code $exit, output:`n    $($output -join "`n    ")"; $script:failures++ }
+}
+
+Assert-All '-All plans the whole list without origin/main' 'macos-1 Tests/Real.Tests' 0 'test Tests/Real.Tests *'
+Assert-All 'a listed folder that does not exist stops the run' 'macos-1 Tests/Real.Tests', 'macos-1 Tests/Gone' 1 'Refused: * Tests/Gone'
+Assert-All 'a listed project that is no test project stops the run' 'macos-1 Tests/Real.Tests', 'macos-1 Tests/Library' 1 'Refused: * Tests/Library'
+
 . (Join-Path $PSScriptRoot 'manual-ci-lib.ps1')
 
 function Assert-Equal([string]$Name, $Actual, $Expected) {
@@ -136,6 +160,23 @@ Assert-Equal 'a project still running when its step was killed does not pass' (G
 Assert-Equal 'a split project with a part that never ran does not pass' (Get-Summary $rows[$cli]) 'NOT FINISHED 1/0/0 270 s []'
 $rows = Read-TestResults $folder ([ordered]@{ $cli = 1 })
 Assert-Equal 'a finished project passes' (Get-Summary $rows[$cli]) 'passed 1/0/0 270 s []'
+Remove-Item -Recurse $folder
+
+# A filter that matches nothing leaves exit code 0, and a trx with no tests or none at all.
+$folder = New-Results @{
+    'stream-tests-1.log' = @(
+        "=== $cli (stream tests-1, limit 10 min) ===", 'Results File: C:\repo\TestResults\cli.trx', "=== $cli finished in 270 s, exit 0 ==="
+        "=== $cli (stream tests-1, limit 10 min) ===", 'Results File: C:\repo\TestResults\cli-empty.trx', "=== $cli finished in 3 s, exit 0 ==="
+        "=== $bundle (stream tests-1, limit 10 min) ==="
+        'Test run for C:\repo\Tests\Gum.Bundle.Tests\bin\Release\net10.0\Gum.Bundle.Tests.dll (.NETCoreApp,Version=v10.0)'
+        'No test matches the given testcase filter `FullyQualifiedName~Gone` in C:\repo\Tests\Gum.Bundle.Tests\bin\Release\net10.0\Gum.Bundle.Tests.dll'
+        "=== $bundle finished in 3 s, exit 0 ===")
+    'cli.trx' = $trx -replace 'gum.avalonia.tests', 'gum.cli.tests' -replace 'total="3" executed="2"', 'total="1" executed="1"' -replace '<UnitTestResult[^>]*Failed[^>]*>', ''
+    'cli-empty.trx' = $trx -replace 'gum.avalonia.tests', 'gum.cli.tests' -replace 'total="3" executed="2" passed="\d+"', 'total="0" executed="0" passed="0"' -replace '<UnitTestResult[^>]*>', ''
+}
+$rows = Read-TestResults $folder ([ordered]@{ $cli = 2; $bundle = 1 })
+Assert-Equal 'a split project with a part that found no test does not pass' (Get-Summary $rows[$cli]) 'RAN NO TESTS 1/0/0 273 s []'
+Assert-Equal 'a filter that matches nothing does not pass without a trx either' (Get-Summary $rows[$bundle]) 'RAN NO TESTS 0/0/0 3 s []'
 Remove-Item -Recurse $folder
 
 function Get-SizeText([string]$Os, [int]$Threads) { $size = Get-RunSize $Os $Threads; "$($size.Streams) streams, $($size.Shards) shards, limits x$($size.LimitFactor)" }

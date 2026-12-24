@@ -47,12 +47,13 @@ function Get-NewFailures([string]$Results, [System.Collections.Generic.HashSet[s
 
 # One row per project folder, from the logs and trx files in $Results. $Expected: how many `dotnet test` runs of
 # test-concurrent.sh each folder has; 0 when the caller judges the project by its step's exit code. A process that
-# was killed wrote no trx, so its tests are counted from its log, and its project never passes.
+# was killed wrote no trx, so its tests are counted from its log, and its project never passes. Neither does one
+# where a `dotnet test` run found no test, such as a part of a split project whose filter matches nothing.
 function Read-TestResults([string]$Results, [System.Collections.Specialized.OrderedDictionary]$Expected) {
     $rows = [ordered]@{}
     foreach ($folder in $Expected.Keys) {
         $rows[$folder] = [pscustomobject]@{
-            Result = ''; Passed = 0; Failed = 0; Skipped = 0; Seconds = 0; Bad = $null; Counted = $false
+            Result = ''; Passed = 0; Failed = 0; Skipped = 0; Seconds = 0; Bad = $null; Counted = $false; Empty = $false
             Ended = 0; FromLog = $false; FailedTests = [System.Collections.Generic.List[string]]::new()
         }
     }
@@ -90,6 +91,7 @@ function Read-TestResults([string]$Results, [System.Collections.Specialized.Orde
                 # 124 is what `timeout` exits with.
                 if ($Matches[3] -ne '0') { $row.Bad = if ($Matches[3] -eq '124') { 'TIMED OUT' } else { 'FAILED' } }
             }
+            elseif ($run -and $run.Row -and $line -match '^No test (matches|is available)') { $run.Row.Empty = $true }
             elseif ($run -and $line -match '^Results File: .*?([^\\/]+\.trx)$') { $run.Trx = Join-Path $Results $Matches[1] }
         }
         foreach ($run in $runs) {
@@ -106,6 +108,7 @@ function Read-TestResults([string]$Results, [System.Collections.Specialized.Orde
         $row = & $findRow $Matches['p']
         if (-not $row -or $text -notmatch '<Counters total="(\d+)" executed="(\d+)" passed="(\d+)"') { continue }
         $row.Counted = $true
+        if ($Matches[1] -eq '0') { $row.Empty = $true }
         $row.Passed += [int]$Matches[3]; $row.Failed += [int]$Matches[2] - [int]$Matches[3]; $row.Skipped += [int]$Matches[1] - [int]$Matches[2]
         foreach ($m in [regex]::Matches($text, '<UnitTestResult [^>]*>')) {
             if ($m.Value -match 'outcome="Failed"' -and $m.Value -match 'testName="([^"]+)"') { $row.FailedTests.Add([System.Net.WebUtility]::HtmlDecode($Matches[1])) }
@@ -116,6 +119,7 @@ function Read-TestResults([string]$Results, [System.Collections.Specialized.Orde
         $row = $rows[$folder]
         $row.Result = if ($row.Bad) { $row.Bad }
         elseif ($row.Failed -gt 0) { 'FAILED' }
+        elseif ($row.Empty) { 'RAN NO TESTS' }
         elseif ($row.FromLog -or $row.Ended -lt $Expected[$folder]) { 'NOT FINISHED' }
         elseif (-not $row.Counted) { 'NO RESULT' }
         else { 'passed' }
