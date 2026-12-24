@@ -531,6 +531,7 @@ public class AnimationTabController
 
         if (AnimationTabRefreshLogic.ShouldReloadViewModel(currentlyReferencedElement, element, forceReload))
         {
+            ElementAnimationsViewModel? replaced = ViewModel;
             if (ViewModel != null)
             {
                 // The replaced view model owns a timer of its own; left playing, it would tick on
@@ -566,6 +567,10 @@ public class AnimationTabController
                         keyframe.PropertyChanged += HandleAnimatedKeyframePropertyChanged;
                     }
                 }
+            }
+            if (replaced != null && replaced.Element == element)
+            {
+                replaced.ReplacedBy = ViewModel;
             }
             _recordedAnimations = ViewModel?.ToSave();
             currentlyReferencedElement = element;

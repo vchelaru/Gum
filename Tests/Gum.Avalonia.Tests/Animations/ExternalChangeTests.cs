@@ -519,6 +519,95 @@ public class ExternalChangeTests
         editor.ReadSavedAnimations(button).ShouldNotBeNull().Animations.Single().States.Single().Time.ShouldBe(0);
     }
 
+    [AvaloniaTheory]
+    [InlineData("Add Animation", "Walk:Pressed, Run:Pressed, Jump:")]
+    [InlineData("Rename Animation", "Jump:Pressed, Run:Pressed")]
+    [InlineData("Squash/Stretch Frame Times", "Walk:Pressed, Run:Pressed")]
+    [InlineData("Delete Animation", "Run:Pressed")]
+    [InlineData("DeleteSelectedAnimation", "Run:Pressed")]
+    [InlineData("DeleteSelectedKeyframe", "Walk:, Run:Pressed")]
+    [InlineData("AddSubAnimation", "Walk:Pressed>Run, Run:Pressed")]
+    [InlineData("AddNamedEvent", "Walk:Pressed!Step, Run:Pressed")]
+    public void AnEditFromADialog_WhenTheTabReloadedMeanwhile_IsMadeAndSaved(string edit, string expected)
+    {
+        using AnimationEditorHarness editor = new AnimationEditorHarness();
+        ComponentSave button = ShowButtonWithWalk(editor);
+        AnimatedKeyframeViewModel pressed = editor.ViewModel.SelectedAnimation!.Keyframes.Single();
+        pressed.Time = 1;
+        editor.ViewModel.SelectedAnimation.SelectedKeyframe = pressed;
+        ElementAnimationsViewModel opened = editor.ViewModel;
+        void Reload()
+        {
+            AddRunOnDisk(editor, button);
+            LoadFromDisk(editor, button);
+            editor.ViewModel.ShouldNotBeSameAs(opened);
+        }
+
+        switch (edit)
+        {
+            case "Add Animation":
+                editor.Dialogs.AnswerNext<AddAnimationDialogViewModel>(dialog =>
+                {
+                    Reload();
+                    dialog.Name = "Run";
+                    dialog.Validator!("Run").ShouldNotBeNull("the reload brought a Run");
+                    dialog.Name = "Jump";
+                    return true;
+                });
+                opened.AddAnimation();
+                editor.ViewModel.SelectedAnimation.ShouldNotBeNull().Name.ShouldBe("Jump");
+                break;
+            case "Rename Animation":
+                editor.Dialogs.AnswerNextUserStringAfter(Reload, "Jump");
+                opened.AnimationRightClickItems.Single(item => item.Text == edit).Action!();
+                break;
+            case "Squash/Stretch Frame Times":
+                editor.Dialogs.AnswerNextUserStringAfter(Reload, "4");
+                opened.AnimationRightClickItems.Single(item => item.Text == edit).Action!();
+                editor.ViewModel.SelectedAnimation.ShouldNotBeNull().Keyframes.Single().Time.ShouldBe(4);
+                break;
+            case "AddNamedEvent":
+                editor.Dialogs.AnswerNextUserStringAfter(Reload, "Step");
+                opened.AddNamedEvent();
+                break;
+            case "AddSubAnimation":
+                editor.Dialogs.AnswerNext<SubAnimationSelectionDialogViewModel>(dialog =>
+                {
+                    Reload();
+                    dialog.SelectedAnimation = editor.ViewModel.Animations.Single(animation => animation.Name == "Run");
+                    return true;
+                });
+                opened.AddSubAnimation();
+                break;
+            default:
+                editor.Dialogs.AnswerNextMessageAfter(Reload, MessageDialogResult.Affirmative);
+                if (edit == "Delete Animation")
+                {
+                    opened.AnimationRightClickItems.Single(item => item.Text == edit).Action!();
+                }
+                else if (edit == "DeleteSelectedAnimation")
+                {
+                    opened.DeleteSelectedAnimation();
+                }
+                else
+                {
+                    opened.DeleteSelectedKeyframe();
+                }
+                break;
+        }
+        editor.Layout();
+        editor.ThrowIfPluginFailed();
+
+        Describe(editor.ReadSavedAnimations(button).ShouldNotBeNull()).ShouldBe(expected);
+        Describe(editor.ViewModel.ToSave()).ShouldBe(expected);
+        editor.Undo();
+        Describe(editor.ReadSavedAnimations(button).ShouldNotBeNull()).ShouldBe("Walk:Pressed, Run:Pressed");
+    }
+
+    private static string Describe(ElementAnimationsSave save) => string.Join(", ", save.Animations.Select(animation =>
+        $"{animation.Name}:{string.Concat(animation.States.Select(state => state.StateName.Split('/').Last()))}" +
+        string.Concat(animation.Animations.Select(played => $">{played.Name}")) + string.Concat(animation.Events.Select(named => $"!{named.Name}"))));
+
     private static ComponentSave ShowButtonWithIcon(AnimationEditorHarness editor, AnimationSave animation)
     {
         ComponentSave icon = editor.AddComponent("Icon", Category, "Dim");

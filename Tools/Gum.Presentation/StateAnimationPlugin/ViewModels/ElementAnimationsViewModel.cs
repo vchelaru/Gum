@@ -54,6 +54,14 @@ public partial class ElementAnimationsViewModel : ViewModel
 
     #region Properties
 
+    /// <summary>
+    /// The view model that took this one's place when the tab read the element's animations again, or null while this one is
+    /// shown. An edit made in a dialog goes there, since a dialog can be open during the reload.
+    /// </summary>
+    public ElementAnimationsViewModel? ReplacedBy { get; set; }
+
+    private ElementAnimationsViewModel Shown => ReplacedBy?.Shown ?? this;
+
     public bool ClampInterpolationVisuals
     {
         get => Get<bool>();
@@ -433,7 +441,7 @@ public partial class ElementAnimationsViewModel : ViewModel
             {
                 Text = "Delete Animation",
                 IconKey = ContextMenuIconKeys.Delete,
-                Action = HandleDeleteAnimation
+                Action = DeleteSelectedAnimation
             });
 
             AnimationRightClickItems.Add(new ContextMenuItemViewModel
@@ -546,10 +554,18 @@ public partial class ElementAnimationsViewModel : ViewModel
         {
             InitialValue = SelectedAnimation.Name,
             Validator = v =>
-                _nameValidator.IsAnimationNameValid(v, Element, Animations, out string? whyInvalid, SelectedAnimation) ? null : whyInvalid,
+                _nameValidator.IsAnimationNameValid(v, Shown.Element, Shown.Animations, out string? whyInvalid, Shown.SelectedAnimation) ? null : whyInvalid,
         };
 
-        if (_dialogService.GetUserString(message, null, options) is { } result && result != SelectedAnimation.Name)
+        if (_dialogService.GetUserString(message, null, options) is { } result)
+        {
+            Shown.RenameSelectedAnimation(result);
+        }
+    }
+
+    private void RenameSelectedAnimation(string result)
+    {
+        if (SelectedAnimation != null && result != SelectedAnimation.Name)
         {
             using UndoLock undoLock = _undoManager.RequestLock();
             using (CoalesceSaves())
@@ -593,6 +609,14 @@ public partial class ElementAnimationsViewModel : ViewModel
 
         if (_dialogService.GetUserString(message, null, options) is { } result)
         {
+            Shown.SetSelectedAnimationLength(result);
+        }
+    }
+
+    private void SetSelectedAnimationLength(string result)
+    {
+        if (SelectedAnimation != null)
+        {
             // We should use decimals until the very last operation to avoid floating point errors:
             var value = decimal.Parse(result);
             var animationLengthBeforeChange = (decimal)SelectedAnimation.Length;
@@ -615,18 +639,6 @@ public partial class ElementAnimationsViewModel : ViewModel
                 }
             }
 
-        }
-    }
-
-    private void HandleDeleteAnimation()
-    {
-        if(SelectedAnimation == null)
-        {
-            return;
-        }
-        if (_dialogService.ShowYesNoMessage("Delete animation \"" + SelectedAnimation.Name + "\"?", "Delete?"))
-        {
-            Animations.Remove(SelectedAnimation);
         }
     }
 
@@ -836,7 +848,7 @@ public partial class ElementAnimationsViewModel : ViewModel
             var dialogViewModel = new AddAnimationDialogViewModel
             {
                 Validator = x =>
-                    _nameValidator.IsAnimationNameValid(x, Element, Animations, out string? whyInvalid)
+                    _nameValidator.IsAnimationNameValid(x, Shown.Element, Shown.Animations, out string? whyInvalid)
                         ? null
                         : whyInvalid,
             };
@@ -848,8 +860,8 @@ public partial class ElementAnimationsViewModel : ViewModel
                     Name = dialogViewModel.Name,
                     Loops = dialogViewModel.Loops
                 };
-                Animations.Add(newAnimation);
-                SelectedAnimation = newAnimation;
+                Shown.Animations.Add(newAnimation);
+                Shown.SelectedAnimation = newAnimation;
             }
         }
     }
@@ -899,6 +911,14 @@ public partial class ElementAnimationsViewModel : ViewModel
 
         if (_dialogService.Show(window) && window.SelectedAnimation is { } selectedAnimation)
         {
+            Shown.AddKeyframePlaying(selectedAnimation);
+        }
+    }
+
+    private void AddKeyframePlaying(AnimationViewModel selectedAnimation)
+    {
+        if (SelectedAnimation != null)
+        {
             AnimatedKeyframeViewModel newVm = new AnimatedKeyframeViewModel();
             if (selectedAnimation.ContainingInstance != null)
             {
@@ -939,6 +959,14 @@ public partial class ElementAnimationsViewModel : ViewModel
         }
 
         if (_dialogService.GetUserString("Enter new event name", "New event") is { } result)
+        {
+            Shown.AddNamedEvent(result);
+        }
+    }
+
+    private void AddNamedEvent(string result)
+    {
+        if (SelectedAnimation != null)
         {
             AnimatedKeyframeViewModel newVm = new AnimatedKeyframeViewModel();
             newVm.EventName = result;
@@ -1003,8 +1031,11 @@ public partial class ElementAnimationsViewModel : ViewModel
             {
                 return;
             }
-            SelectedAnimation.Keyframes.Remove(SelectedAnimation.SelectedKeyframe);
-            SelectedAnimation.SelectedKeyframe = null;
+            if (Shown.SelectedAnimation is { SelectedKeyframe: { } keyframe } animation)
+            {
+                animation.Keyframes.Remove(keyframe);
+                animation.SelectedKeyframe = null;
+            }
         }
     }
 
@@ -1046,7 +1077,17 @@ public partial class ElementAnimationsViewModel : ViewModel
     public void DeleteSelectedAnimation()
     {
         if (SelectedAnimation == null) return;
-        if (_dialogService.ShowYesNoMessage($"Delete animation \"{SelectedAnimation.Name}\"?", "Delete?"))
+        string name = SelectedAnimation.Name;
+        if (_dialogService.ShowYesNoMessage($"Delete animation \"{name}\"?", "Delete?"))
+        {
+            Shown.RemoveSelectedAnimation(name);
+        }
+    }
+
+    // A reload can leave another animation selected than the one the user was asked about.
+    private void RemoveSelectedAnimation(string name)
+    {
+        if (SelectedAnimation?.Name == name)
         {
             Animations.Remove(SelectedAnimation);
             SelectedAnimation = null;
