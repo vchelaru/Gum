@@ -1,4 +1,5 @@
 ﻿using Gum.DataTypes;
+using Gum.DataTypes.Variables;
 using RenderingLibrary;
 using RenderingLibrary.Graphics;
 using System;
@@ -24,6 +25,11 @@ public interface IWireframeObjectManager
     /// states, the Forms-derived values), so a value pushed straight onto the canvas ends up as reselecting shows it.
     /// </summary>
     void ReapplySelectedStateLayers();
+
+    /// <summary>
+    /// Whether the canvas shows <paramref name="element"/> in <paramref name="state"/>, so that a layout result read from it is that state's.
+    /// </summary>
+    bool IsShowing(ElementSave element, StateSave state);
 
     GraphicalUiElement? GetSelectedRepresentation();
 

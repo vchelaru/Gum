@@ -86,6 +86,13 @@ public interface IVariableReferenceLogic
     void ReapplyTextureDependentReferences(ElementSave element);
 
     /// <summary>
+    /// Lays out <paramref name="element"/> again and brings the lines that read a layout result (<c>AbsoluteWidth</c>) up to date
+    /// in the state the canvas shows. Does nothing when it shows another element or the state has no such line. The caller
+    /// saves the element and updates what reads it. Returns the names of the values that changed.
+    /// </summary>
+    string[] SettleLayoutReferences(ElementSave element);
+
+    /// <summary>
     /// After <paramref name="behavior"/> was reloaded from disk, re-applies its tool-only references to the
     /// components that implement it and to every element holding an instance of one, the same pass an edit
     /// of those elements runs, then updates the elements whose variable references read what changed.
