@@ -89,6 +89,51 @@ public class DerivedLineDragScenarioTests
         derived.DefaultState!.GetValue("Other.Height").ShouldBe(label.DefaultState.GetValue("Width"));
     }
 
+    /// <summary>
+    /// The line gives what Derived inherits once the drag passes 50, so its stored result is removed during the drag. The
+    /// state Wide reads that result.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData("Move", "X")]
+    [InlineData("Resize", "Width")]
+    [InlineData("Rotate", "Rotation")]
+    [InlineData("ScalePolygon", "X")]
+    public void InheritedResultRemovedDuringTheDrag_IsFollowedByAnotherState(string gesture, string variable)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave derived = AddDerivedWithAStateReadingAnInheritedResult(tree, variable, start: 30,
+            firstType: gesture == "ScalePolygon" ? "Polygon" : "Rectangle");
+        StateSave wide = derived.Categories[0].States[0];
+        tree.SaveAll();
+        tree.Grid.Select(derived.Instances.Single(instance => instance.Name == "First"));
+        ProjectFileSnapshot before = tree.SnapshotFiles();
+
+        using (HandlerDrag drag = new HandlerDrag())
+        {
+            switch (gesture)
+            {
+                case "Move":
+                    drag.Move((20, 0), (35, 0));
+                    break;
+                case "Resize":
+                    drag.Resize(ResizeSide.Right, (20, 0), (35, 0));
+                    break;
+                case "Rotate":
+                    drag.Rotate((-50, -80), (-100, -100));
+                    break;
+                case "ScalePolygon":
+                    drag.ScalePolygon(ResizeSide.Left, (20, 0), (35, 0));
+                    break;
+            }
+        }
+
+        derived.DefaultState!.GetValue("First." + variable).ShouldBeOfType<float>().ShouldBeGreaterThan(50f);
+        derived.DefaultState.GetValue("Other.Height").ShouldBeNull();
+        wide.GetValue("Middle.Height").ShouldBe(50f);
+        tree.Grid.Undo();
+        tree.SnapshotFiles().ShouldMatch(before, "one undo takes the drag back");
+    }
+
     // Moves First in edited. Derived is only displayed, and so only follows each step, when it is the edited one.
     private static void DragFirst(ProjectTreeHarness tree, ComponentSave edited, ComponentSave derived, bool isDrawn = true)
     {
@@ -112,6 +157,31 @@ public class DerivedLineDragScenarioTests
         derived.DefaultState.GetValue("Other.Height").ShouldBe(steps[1].Source);
         tree.Grid.Undo();
         derived.DefaultState.GetValue("Other.Height").ShouldBe(before);
+    }
+
+    /// <summary>
+    /// Derived, whose Other.Height is First's <paramref name="variable"/> up to the inherited 50 by a line of its base, and
+    /// whose state Wide sets Middle.Height to Other.Height.
+    /// </summary>
+    internal static ComponentSave AddDerivedWithAStateReadingAnInheritedResult(ProjectTreeHarness tree, string variable, float start,
+        string firstType = "Rectangle")
+    {
+        ComponentSave baseCard = AddBaseCard(tree);
+        baseCard.Instances.Single(instance => instance.Name == "First").BaseType = firstType;
+        AddLine(baseCard, "Other", $"Height = Min(First.{variable}, 50)");
+        ComponentSave derived = AddDerived(tree, baseCard);
+        derived.DefaultState!.SetValue("First." + variable, start, "float");
+        derived.DefaultState.SetValue("Other.Height", start, "float");
+        StateSave wide = new StateSave { Name = "Wide", ParentContainer = derived };
+        wide.SetValue("Middle.Height", start, "float");
+        wide.VariableLists.Add(new VariableListSave<string>
+        {
+            Name = "Middle.VariableReferences", Type = "string", Value = new List<string> { "Height = Other.Height" }
+        });
+        StateSaveCategory sizes = new StateSaveCategory { Name = "Sizes" };
+        sizes.States.Add(wide);
+        derived.Categories.Add(sizes);
+        return derived;
     }
 
     private static ComponentSave AddBaseCard(ProjectTreeHarness tree)
