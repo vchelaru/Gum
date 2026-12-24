@@ -258,11 +258,13 @@ public static class SiblingDependentReferences
             ? new List<ElementSave>()
             : GetElementsWithInstanceOf(inheriting.Prepend(element).ToHashSet());
         List<string> ownNames = isDefault
-            ? namesInLines.Where(name => string.IsNullOrEmpty(VariableSave.GetSourceObject(name))).ToList()
+            ? namesInLines.Where(name => string.IsNullOrEmpty(VariableSave.GetSourceObject(name)) &&
+                BehaviorToolOnlyReferencesApplier.IsReadByAnyLine(name)).ToList()
             : new List<string>();
         List<ElementSave> holders = ownNames.Count == 0
             ? new List<ElementSave>()
-            : GetElementsWithInstanceOf(inheriting.Prepend(element).ToHashSet());
+            : GetElementsWithInstanceOf(inheriting.Prepend(element).ToHashSet())
+                .Where(item => item.Instances.Any(instance => BehaviorToolOnlyReferencesApplier.StoresValueOfALine(item, instance))).ToList();
         if (!isDefault && namesInLines.Count > 0)
         {
             string stateVariable = element.Categories.FirstOrDefault(category => category.States.Contains(state))?.Name + "State";
@@ -350,7 +352,7 @@ public static class SiblingDependentReferences
     private static ProjectBeforeReload GetProjectBeforeEdit(ElementSave element, IEnumerable<string> names,
         IReadOnlyDictionary<string, object?> valuesBeforeEdit)
     {
-        ComponentSave copy = CopyPlaces(element);
+        ElementSave copy = CopyPlaces(element);
         foreach (string name in names)
         {
             if (valuesBeforeEdit.GetValueOrDefault(name) is { } value)
@@ -458,13 +460,19 @@ public static class SiblingDependentReferences
     /// pass as <c>beforeEdit</c>. An element that only follows its base has none, because nothing is derived in it.
     /// </summary>
     public static IReadOnlyDictionary<ElementSave, ElementSave> CopyBeforeEdit(ElementSave element) =>
-        GetInheritingElements(element).Where(item => !FollowsBase(item)).Prepend(element).ToDictionary(item => item, item => (ElementSave)CopyPlaces(item));
+        GetInheritingElements(element).Where(item => !FollowsBase(item)).Prepend(element).ToDictionary(item => item, CopyPlaces);
 
     // What the places and the values of the lines are read from. ElementSave.Clone round trips through XML.
-    private static ComponentSave CopyPlaces(ElementSave element)
+    private static ElementSave CopyPlaces(ElementSave element)
     {
-        ComponentSave copy = new ComponentSave { Name = element.Name, BaseType = element.BaseType };
-        copy.Behaviors.AddRange((element as ComponentSave)?.Behaviors ?? Enumerable.Empty<ElementBehaviorReference>());
+        ElementSave copy = element switch
+        {
+            ComponentSave component => new ComponentSave { Behaviors = component.Behaviors.ToList() },
+            StandardElementSave => new StandardElementSave(),
+            _ => new ScreenSave(),
+        };
+        copy.Name = element.Name;
+        copy.BaseType = element.BaseType;
         copy.States.AddRange(element.States.Select(state => state.Clone()));
         copy.Categories.AddRange(element.Categories.Select(category => category.Clone()));
         copy.Instances.AddRange(element.Instances.Select(instance =>

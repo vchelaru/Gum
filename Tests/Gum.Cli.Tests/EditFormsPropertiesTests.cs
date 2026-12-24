@@ -109,6 +109,24 @@ public class EditFormsPropertiesTests : BaseTestClass, IClassFixture<PreparedPro
         GetVariable(projectPath, "Settings", "MuteCheck.CheckBoxCategoryState").Value.ShouldBe("DisabledOn");
     }
 
+    // Behavior lines write these names inside controls (IndicatorInstance.Width).
+    [Theory]
+    [InlineData("Sprite", "Width", "9")]
+    [InlineData("Text", "X", "9")]
+    [InlineData("NineSlice", "Visible", "false")]
+    [InlineData("Container", "StackSpacing", "9")]
+    [InlineData("Container", "ChildrenLayout", "\"LeftToRightStack\"")]
+    public void Edit_SetVariableOnAStandardElementInAFormsProject_StoresIt(string element, string name, string value)
+    {
+        string projectPath = CreateFormsProject();
+
+        CliTestHelper result = Edit(projectPath,
+            $$"""{ "version": 1, "operations": [ { "op": "setVariable", "element": "{{element}}", "name": "{{name}}", "value": {{value}} } ] }""");
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        GetVariable(projectPath, element, name).Value!.ToString()!.ShouldBe(value.Trim('"'), StringCompareShould.IgnoreCase);
+    }
+
     [Fact]
     public void Edit_SetFormsProperties_ResavesIdentically()
     {

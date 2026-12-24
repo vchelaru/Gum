@@ -790,7 +790,7 @@ public static class BehaviorToolOnlyReferencesApplier
     /// appears inside a string literal (e.g. <c>Foo == "Spacing"</c>) does not count as a read.
     /// </summary>
     private static bool RightSideReadsIdentifier(string right, string identifier) =>
-        ReadIdentifiers(right).Contains(identifier);
+        right.Contains(identifier, StringComparison.Ordinal) && ReadIdentifiers(right).Contains(identifier);
 
     /// <summary>
     /// The bare identifiers <paramref name="right"/> reads, parsed with Roslyn so a name that only appears
@@ -908,6 +908,25 @@ public static class BehaviorToolOnlyReferencesApplier
         stored.Value = null;
         stored.SetsValue = false;
         return hadValue;
+    }
+
+    /// <summary>Whether a line of any behavior in the project reads <paramref name="name"/> on its right side.</summary>
+    internal static bool IsReadByAnyLine(string name) =>
+        ObjectFinder.Self.GumProjectSave?.Behaviors.Any(behavior =>
+            GetReferenceLines(behavior).Any(line => RightSideReadsIdentifier(line.Right, name))) == true;
+
+    /// <summary>
+    /// Whether the default state of <paramref name="element"/> stores a value that a line of <paramref name="instance"/> reads
+    /// or writes. Without one, the instance shows what its component gives.
+    /// </summary>
+    internal static bool StoresValueOfALine(ElementSave element, InstanceSave instance)
+    {
+        string prefix = instance.Name + ".";
+        List<string> stored = element.DefaultState?.Variables
+            .Where(item => item.Value != null && item.Name.StartsWith(prefix, StringComparison.Ordinal))
+            .Select(item => item.Name.Substring(prefix.Length)).ToList() ?? new List<string>();
+        return stored.Count > 0 && ObjectFinder.Self.GetElementSave(instance) is ComponentSave component &&
+            GetReferenceLines(component).Any(line => stored.Any(name => name == line.Left || RightSideReadsIdentifier(line.Right, name)));
     }
 
     private static bool HasLineMatching(InstanceSave instance, System.Text.RegularExpressions.Regex pattern) =>

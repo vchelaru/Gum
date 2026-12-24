@@ -64,6 +64,52 @@ public class BaseFormsValueEditScenarioTests
         Stored(title).ShouldBe(new[] { "Checked=EnabledOn", "Enabled=EnabledOn", "Fancy=EnabledOn", "Picked=Highlighted" });
     }
 
+    // Every Forms project has a line that writes a Width.
+    [AvaloniaTheory]
+    [InlineData("Sprite")]
+    [InlineData("Container")]
+    public void EditingAStandardElement_InAFormsProject_KeepsTheStatesStoredInOtherElements(string standard)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ScreenSave title = AddScreenWithCheckedBox(tree, "Icon.Width = IsChecked ? 10 : 20");
+        tree.Project.AddInstance(title, "Other", standard);
+        tree.Grid.Select(tree.Project.Standard(standard));
+
+        tree.Grid.TypeAndEnter("Width", "9");
+
+        tree.ThrowIfCrashed();
+        tree.Project.Standard(standard).DefaultState!.GetValue("Width").ShouldBe(9f);
+        Stored(title).ShouldBe(new[] { "Checked=EnabledOn" });
+    }
+
+    [AvaloniaFact]
+    public void EditingAStandardElement_UpdatesTheStateOfALineThatReadsTheValue()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ScreenSave title = AddScreenWithCheckedBox(tree, State + " = Rotation > 5 ? (IsChecked ? \"DisabledOn\" : \"DisabledOff\") : (IsChecked ? \"EnabledOn\" : \"EnabledOff\")");
+        tree.Grid.Select(tree.Project.Standard("Container"));
+
+        tree.Grid.TypeAndEnter("Rotation", "9");
+
+        tree.ThrowIfCrashed();
+        Stored(title).ShouldBe(new[] { "Checked=DisabledOn" });
+    }
+
+    private static ScreenSave AddScreenWithCheckedBox(ProjectTreeHarness tree, string line)
+    {
+        AddCheckBox(tree);
+        List<string> lines = tree.Project.Project.Behaviors.Single(item => item.Name == "CheckBoxBehavior").ToolOnlyVariableReferences;
+        lines.RemoveAll(item => item.StartsWith(line.Split('=')[0], StringComparison.Ordinal));
+        lines.Add(line);
+        ScreenSave title = tree.Project.AddScreen("Title");
+        InstanceSave instance = tree.Project.AddInstance(title, "Checked", "CheckBox");
+        tree.TreeManager.RefreshUi();
+        tree.Click(tree.NodeFor(instance));
+        Toggle(tree, "IsChecked");
+        Stored(title).ShouldBe(new[] { "Checked=EnabledOn" });
+        return title;
+    }
+
     private static ComponentSave AddCheckBox(ProjectTreeHarness tree)
     {
         GumProjectSave project = tree.Project.Project;
