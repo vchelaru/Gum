@@ -253,3 +253,5 @@ finally { Remove-Item -Recurse -Force $scratch -ErrorAction SilentlyContinue }
 
 if ($failures -gt 0) { Write-Host "`n$failures failed"; exit 1 }
 Write-Host "`nall passed"
+# Explicit, because the last case runs a step that fails and GitHub ends the step with $LASTEXITCODE.
+exit 0
