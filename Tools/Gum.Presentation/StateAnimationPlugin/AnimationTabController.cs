@@ -570,6 +570,13 @@ public class AnimationTabController
             {
                 shouldSave = false;
             }
+
+            // The end of a looping animation shows its start, so a shown preview can change.
+            if (variableName == nameof(AnimationViewModel.Loops) && sender == ViewModel?.SelectedAnimation &&
+                _selectedState.CustomCurrentStateSave != null)
+            {
+                SetWireframeStateFromDisplayedAnimTime();
+            }
         }
 
         if (sender is AnimatedKeyframeViewModel)

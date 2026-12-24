@@ -310,6 +310,12 @@ The same `AnimationController` also exposes playback events such as `OnStarted`,
 
 For looping animations, `NamedEventOccurred` fires once each loop. An event fires when playback passes its time, so it does not fire if the animation is stopped or restarted before reaching it.
 
+If your animation plays other animations, `NamedEventOccurred` also fires for the events inside them. `Time` is always measured from the start of the animation you played.
+
+{% hint style="info" %}
+Events inside other animations, and events at time 0 on the first play, are available in January 2027, or now if building Gum from source.
+{% endhint %}
+
 To add a named event to an animation created in code, add a `KeyframeRuntime` with its `EventName` and `Time` set (leave `StateName` unset — an event keyframe carries no state):
 
 ```csharp

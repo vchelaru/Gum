@@ -64,7 +64,15 @@ public partial class AnimationViewModel : ViewModel
     public bool Loops
     {
         get => Get<bool>();
-        set => Set(value);
+        set
+        {
+            if (SetWithoutNotifying(value))
+            {
+                // Before the notification, which redraws a shown preview.
+                RefreshPreviewRuntime();
+                NotifyPropertyChanged();
+            }
+        }
     }
 
     /// <summary>
@@ -338,11 +346,16 @@ public partial class AnimationViewModel : ViewModel
         NotifyPropertyChanged(nameof(HasBrokenKeyframe));
         NotifyPropertyChanged(nameof(CategoryColorName));
 
+        RefreshPreviewRuntime();
+    }
+
+    // Rebuilds what the preview plays. Any edit that changes playback must call this.
+    private void RefreshPreviewRuntime()
+    {
         if (_selectedState.SelectedElement != null)
         {
             RefreshCumulativeStates(_selectedState.SelectedElement);
         }
-
     }
 
     /// <summary>
@@ -387,10 +400,7 @@ public partial class AnimationViewModel : ViewModel
 
                 NotifyPropertyChanged(nameof(Length));
 
-                if (_selectedState.SelectedElement != null)
-                {
-                    RefreshCumulativeStates(_selectedState.SelectedElement);
-                }
+                RefreshPreviewRuntime();
                 break;
             case nameof(AnimatedKeyframeViewModel.StateName):
                 RefreshTransitionTargets();
@@ -399,20 +409,18 @@ public partial class AnimationViewModel : ViewModel
                     // A rename or an external edit may name a state that does not exist; flag it now
                     // rather than on the next reload.
                     RefreshErrors(_selectedState.SelectedElement);
-                    RefreshCumulativeStates(_selectedState.SelectedElement);
                 }
+                RefreshPreviewRuntime();
                 break;
             case nameof(AnimatedKeyframeViewModel.InterpolationType):
             case nameof(AnimatedKeyframeViewModel.Easing):
-                if(_selectedState.SelectedElement != null)
-                {
-                    RefreshCumulativeStates(_selectedState.SelectedElement);
-                }
+                RefreshPreviewRuntime();
                 break;
             case nameof(AnimatedKeyframeViewModel.AnimationName):
                 // An edit (an instance rename follows into the reference), so it reaches
                 // FramePropertyChanged below and is saved; it used to be saved only through the
                 // HasBrokenKeyframe notification it also raised.
+                RefreshPreviewRuntime();
                 break;
             case nameof(AnimatedKeyframeViewModel.HasValidState):
             case nameof(AnimatedKeyframeViewModel.IsMissingReference):

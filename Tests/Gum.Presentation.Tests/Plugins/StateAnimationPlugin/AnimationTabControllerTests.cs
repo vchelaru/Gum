@@ -237,6 +237,38 @@ public class AnimationTabControllerTests
             It.Is<ElementAnimationsSave>(save => save.Animations.Single().Animations.Single().Name == "Caption.FadeIn")), Times.Once);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ToggleLoop_RedrawsThePreviewOnlyWhileOneIsShown(bool isPreviewShown)
+    {
+        ComponentSave button = new ComponentSave { Name = "Button" };
+        button.States.Add(new StateSave { Name = "Default", ParentContainer = button });
+        Mock<ISelectedState> selectedState = new Mock<ISelectedState>();
+        selectedState.SetupGet(state => state.SelectedElement).Returns(button);
+        selectedState.SetupProperty(state => state.CustomCurrentStateSave);
+        AnimationTabController controller = CreateController(selectedState.Object);
+        controller.CreateInitialViewModel();
+        AnimationViewModel walk = new AnimationViewModel(selectedState.Object, Mock.Of<IWireframeObjectManager>()) { Name = "Walk" };
+        controller.ViewModel!.Animations.Add(walk);
+        controller.ViewModel.SelectedAnimation = walk;
+        StateSave? shown = isPreviewShown ? new StateSave() : null;
+        selectedState.Object.CustomCurrentStateSave = shown;
+        walk.PropertyChanged += controller.HandleDataChange;
+
+        walk.ToggleLoop();
+
+        if (isPreviewShown)
+        {
+            selectedState.Object.CustomCurrentStateSave.ShouldNotBeNull();
+            selectedState.Object.CustomCurrentStateSave.ShouldNotBeSameAs(shown);
+        }
+        else
+        {
+            selectedState.Object.CustomCurrentStateSave.ShouldBeNull();
+        }
+    }
+
     private static AnimationTabController CreateController(ISelectedState selectedState) =>
         new AnimationTabController(
             selectedState,
