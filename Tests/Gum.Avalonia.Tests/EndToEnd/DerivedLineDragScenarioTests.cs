@@ -134,6 +134,59 @@ public class DerivedLineDragScenarioTests
         tree.SnapshotFiles().ShouldMatch(before, "one undo takes the drag back");
     }
 
+    /// <summary>The line's stored result is removed during the drag. Its reader is not a plain line in a state of Derived.</summary>
+    [AvaloniaTheory]
+    [InlineData("exposed result")]
+    [InlineData("chain in the state")]
+    [InlineData("derived again")]
+    [InlineData("screen line")]
+    public void InheritedResultRemovedDuringTheDrag_ReachesEveryReader(string reader)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave derived = AddDerivedWithAStateReadingAnInheritedResult(tree, "X", start: 30);
+        StateSave wide = derived.Categories[0].States[0];
+        (ElementSave Element, StateSave State, string Name) followed = (derived, wide, "Middle.Height");
+        switch (reader)
+        {
+            case "exposed result":
+                derived.DefaultState!.GetVariableSave("Other.Height")!.ExposedAsName = "Result";
+                ((VariableListSave<string>)wide.VariableLists[0]).Value[0] = "Height = Result";
+                break;
+            case "chain in the state":
+                wide.SetValue("End.Height", 30f, "float");
+                AddLine(wide, "End", "Height = Middle.Height");
+                followed.Name = "End.Height";
+                break;
+            case "derived again":
+                ComponentSave last = AddDerived(tree, derived, "Last");
+                last.DefaultState!.Variables.RemoveAll(variable => variable.Name == "Other.Height");
+                last.DefaultState.SetValue("Middle.Height", 30f, "float");
+                AddLine(last.DefaultState, "Middle", "Height = Other.Height");
+                followed = (last, last.DefaultState, "Middle.Height");
+                break;
+            case "screen line":
+                ScreenSave screen = tree.Project.AddScreen("Main");
+                screen.Instances.Add(new InstanceSave { Name = "Card", BaseType = derived.Name, ParentContainer = screen });
+                screen.Instances.Add(new InstanceSave { Name = "Target", BaseType = "Rectangle", ParentContainer = screen });
+                screen.DefaultState!.SetValue("Target.Height", 30f, "float");
+                AddLine(screen.DefaultState, "Target", "Height = Card.Other.Height");
+                followed = (screen, screen.DefaultState, "Target.Height");
+                break;
+        }
+        tree.SaveAll();
+        tree.Grid.Select(derived.Instances.Single(instance => instance.Name == "First"));
+
+        using (HandlerDrag drag = new HandlerDrag())
+        {
+            drag.Move((20, 0), (35, 0));
+        }
+
+        derived.DefaultState!.GetValue("Other.Height").ShouldBeNull();
+        followed.State.GetValue(followed.Name).ShouldBe(50f);
+        tree.Grid.Undo();
+        followed.Element.AllStates.Single(state => state.Name == followed.State.Name).GetValue(followed.Name).ShouldBe(30f);
+    }
+
     // Moves First in edited. Derived is only displayed, and so only follows each step, when it is the edited one.
     private static void DragFirst(ProjectTreeHarness tree, ComponentSave edited, ComponentSave derived, bool isDrawn = true)
     {
@@ -184,7 +237,7 @@ public class DerivedLineDragScenarioTests
         return derived;
     }
 
-    private static ComponentSave AddBaseCard(ProjectTreeHarness tree)
+    internal static ComponentSave AddBaseCard(ProjectTreeHarness tree)
     {
         ComponentSave baseCard = tree.Project.AddComponent("BaseCard");
         foreach (string name in new[] { "First", "Middle", "End", "Other" })
@@ -198,9 +251,9 @@ public class DerivedLineDragScenarioTests
         return baseCard;
     }
 
-    private static ComponentSave AddDerived(ProjectTreeHarness tree, ComponentSave baseCard)
+    internal static ComponentSave AddDerived(ProjectTreeHarness tree, ComponentSave baseCard, string name = "Derived")
     {
-        ComponentSave derived = tree.Project.AddComponent("Derived");
+        ComponentSave derived = tree.Project.AddComponent(name);
         derived.BaseType = baseCard.Name;
         foreach (InstanceSave instance in baseCard.Instances)
         {
@@ -214,8 +267,10 @@ public class DerivedLineDragScenarioTests
         return derived;
     }
 
-    private static void AddLine(ComponentSave component, string owner, string line) =>
-        component.DefaultState!.VariableLists.Add(new VariableListSave<string>
+    private static void AddLine(ComponentSave component, string owner, string line) => AddLine(component.DefaultState!, owner, line);
+
+    internal static void AddLine(StateSave state, string owner, string line) =>
+        state.VariableLists.Add(new VariableListSave<string>
         {
             Name = owner + ".VariableReferences", Type = "string", Value = new List<string> { line }
         });

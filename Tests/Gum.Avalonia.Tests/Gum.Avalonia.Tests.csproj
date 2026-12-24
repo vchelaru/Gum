@@ -43,6 +43,7 @@
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
+    <Compile Include="..\..\MonoGameGum.Tests\SweepScale.cs" Link="Harness/SweepScale.cs" />
     <Compile Include="..\MonoGameGum.IntegrationTests\MainThreadTestHost.cs" Link="Harness/MainThreadTestHost.cs" />
     <Compile Include="..\Gum.Presentation.Tests\CapturedToolLog.cs" Link="Harness/CapturedToolLog.cs" />
     <Compile Include="..\Gum.Presentation.Tests\StateSelectionCanvasHarness.cs" Link="Harness/StateSelectionCanvasHarness.cs" />
