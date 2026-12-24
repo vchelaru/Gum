@@ -21,13 +21,16 @@ public static class TestAppBuilder
     /// <summary>The container the headless app runs on; shared by every test in the assembly.</summary>
     public static IServiceProvider Services { get; } = HeadTestServices.Build();
 
+    /// <summary>The headless platform's options, read live, so a test can switch the units of screen coordinates.</summary>
+    public static AvaloniaHeadlessPlatformOptions HeadlessOptions { get; } = new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false };
+
     /// <summary>Called by the Avalonia xunit integration.</summary>
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure(() => new App(Services, new HeadOptions(null, null)))
             // Real Skia text rendering rather than the headless stub, which cannot load the icon
             // font (FluentIcons) the Variables tab and States tree use.
             .UseSkia()
-            .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+            .UseHeadless(HeadlessOptions)
             // The font the theme falls back to for characters the system font lacks, as Program registers it.
             .WithInterFont()
             // The tool's own startup steps, before any test body can raise a plugin event at a
