@@ -61,6 +61,23 @@ public class HeadlessErrorCheckerOrphanCodeFileTests : BaseTestClass
     }
 
     [Fact]
+    public void GetAllErrors_KeepsUnreadableCodeSettings_WhenTheOrphanCheckFails()
+    {
+        UnreadableCodeSettings unreadable = new UnreadableCodeSettings("Button", new FilePath("/game/Components/Button.codsj"), "cut off");
+        // The null makes the orphan check throw.
+        _provider.Setup(x => x.GetOrphans(It.IsAny<GumProjectSave>()))
+            .Returns(new OrphanCodeFileScanResult(new OrphanCodeFile[] { null! }, truncatedRoot: null, codeRoot: null)
+            {
+                UnreadableSettings = new[] { unreadable }
+            });
+
+        IReadOnlyList<ErrorResult> errors = CreateChecker().GetAllErrors(Project);
+
+        errors.ShouldContain(error => error.Code == "GUM0056" && error.CheckName == "Orphaned code files");
+        errors.ShouldContain(error => error.Code == "GUM0058" && error.ElementName == "Button");
+    }
+
+    [Fact]
     public void GetAllErrors_ReportsNothing_WhenNoProviderWasGiven()
     {
         CreateChecker(withProvider: false).GetAllErrors(Project).ShouldNotContain(e => e.Code == "GUM0005");

@@ -21,6 +21,8 @@ between named **States** over time. NOT the same as runtime AnimationChains (see
 - VMs (in Gum.Presentation): `ElementAnimationsViewModel` → `AnimationViewModel` →
   `AnimatedKeyframeViewModel`; the business logic is `AnimationTabController`.
 - Rules the tab shares with `gumcli edit` live in `Gum.ProjectServices/Editing/` (`AnimationNameRules`, `AnimationKeyframeOrder`, `AnimationTopLevelNames`, `ElementAnimationFiles`); change them there, not in the VMs.
+- A changed `.ganx` replaces the tab's `ElementAnimationsViewModel`, also while one of its dialogs is open. Code that
+  shows a dialog applies the result to `Shown` (the view model now in the tab), never to itself.
 
 ## Data model & serialization
 - Persisted as a **per-element `.ganx` sidecar**: `<ElementName>Animations.ganx` next to

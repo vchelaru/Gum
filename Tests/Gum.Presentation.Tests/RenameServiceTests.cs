@@ -153,7 +153,36 @@ public class RenameServiceTests : BaseTestClass
         File.Exists(Path.Combine(_codeProjectRoot, "Components", "NewName.cs")).ShouldBeFalse();
         // The element's own settings file follows the element.
         string settingsFile = unreadable == "OldName" ? "NewName.codsj" : "Used.codsj";
-        VerifyLeftAsTheyAre(settingsFile);
+        VerifyLeftAsTheyAre(settingsFile, "move this custom code file by hand",
+            new FilePath(Path.Combine(_codeProjectRoot, "Components", "OldName.cs")).FullPath,
+            new FilePath(Path.Combine(_codeProjectRoot, "Components", "NewName.cs")).FullPath);
+    }
+
+    /// <summary>Moving an element to another folder is a rename too.</summary>
+    [Fact]
+    public void HandleRename_ToAnotherFolderWithUnreadableCodeSettings_NamesBothCustomCodeFiles()
+    {
+        ComponentSave element = GivenComponentInProject("Menus/Button");
+        GivenFile("Components/Button.cs", "partial class Button\r\n{\r\n}\r\n");
+        GivenFile("Components/Menus/Button.codsj", "{");
+
+        _renameService.HandleRename(element, oldName: "Button", GivenProjectSettings("MyGame", appendFolderToNamespace: true), VisualApi.Gum);
+
+        VerifyLeftAsTheyAre("Button.codsj",
+            new FilePath(Path.Combine(_codeProjectRoot, "Components", "Button.cs")).FullPath,
+            new FilePath(Path.Combine(_codeProjectRoot, "Components", "Menus", "Button.cs")).FullPath);
+    }
+
+    /// <summary>The unreadable settings may put the custom code somewhere else, so the message can't name it.</summary>
+    [Fact]
+    public void HandleRename_WhenTheCustomCodeFileIsNotAtItsDefaultPath_SaysToRenameItByHand()
+    {
+        ComponentSave element = GivenComponentInProject("NewName");
+        GivenFile("Components/OldName.codsj", "{");
+
+        _renameService.HandleRename(element, oldName: "OldName", GivenProjectSettings("MyGame", appendFolderToNamespace: true), VisualApi.Gum);
+
+        VerifyLeftAsTheyAre("NewName.codsj", "rename the element's custom code file by hand if it has one");
     }
 
     [Theory]
@@ -173,7 +202,7 @@ public class RenameServiceTests : BaseTestClass
 
         File.ReadAllText(Path.Combine(_codeProjectRoot, "Components", "MyComponent.cs")).ShouldBe(customCode);
         element.BaseType.ShouldBe("Rectangle");
-        VerifyLeftAsTheyAre(unreadable + ".codsj");
+        VerifyLeftAsTheyAre(unreadable + ".codsj", "generate the code again", "names the old base class");
     }
 
     private ComponentSave GivenComponentUsingAnother(string name)
@@ -186,9 +215,11 @@ public class RenameServiceTests : BaseTestClass
         return element;
     }
 
-    private void VerifyLeftAsTheyAre(string settingsFile) =>
+    // Migrate Code Files finds nothing to do in any of these cases, or lists the custom code for deletion.
+    private void VerifyLeftAsTheyAre(string settingsFile, params string[] steps) =>
         _dialogService.Verify(x => x.ShowMessage(
-            It.Is<string>(message => message.Contains("its code files were left as they are") && message.Contains(settingsFile)),
+            It.Is<string>(message => message.Contains("its code files were left as they are") && message.Contains(settingsFile) &&
+                steps.All(step => message.Contains(step)) && !message.Contains("Migrate Code Files")),
             It.IsAny<string>(), It.IsAny<MessageDialogStyle?>()), Times.Once);
 
     [Fact]

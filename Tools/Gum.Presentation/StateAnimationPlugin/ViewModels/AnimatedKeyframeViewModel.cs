@@ -345,7 +345,7 @@ public class AnimatedKeyframeViewModel : ViewModel, IComparable
     {
         AnimatedKeyframeViewModel toReturn = new AnimatedKeyframeViewModel();
 
-        toReturn.StateName = save.StateName;
+        toReturn.StateName = save.StateName ?? string.Empty;
         toReturn.Time = save.Time;
         toReturn.CategoryColorName = CategoryColors.GetNameOfState(elementSave, save.StateName);
         toReturn.InterpolationType = save.InterpolationType;
@@ -358,7 +358,7 @@ public class AnimatedKeyframeViewModel : ViewModel, IComparable
     {
         AnimatedKeyframeViewModel toReturn = new AnimatedKeyframeViewModel();
 
-        toReturn.AnimationName = save.Name;
+        toReturn.AnimationName = save.Name ?? string.Empty;
         toReturn.Time = save.Time;
         // There's no easing/interpolation supported for animation references
 
@@ -378,11 +378,6 @@ public class AnimatedKeyframeViewModel : ViewModel, IComparable
     {
         AnimatedStateSave toReturn = new AnimatedStateSave();
 
-        if(string.IsNullOrEmpty(StateName))
-        {
-            throw new InvalidOperationException("Could not convert this to a AnimatedStateSave because it doesn't have a valid StateName");
-        }
-
         toReturn.StateName = this.StateName;
         toReturn.Time = this.Time;
         toReturn.InterpolationType = this.InterpolationType;
@@ -396,11 +391,6 @@ public class AnimatedKeyframeViewModel : ViewModel, IComparable
     {
         AnimationReferenceSave toReturn = new AnimationReferenceSave();
 
-        if(string.IsNullOrEmpty(AnimationName))
-        {
-            throw new InvalidOperationException("Could not convert this to an AnimationReference because it doesn't have a valid Animation name");
-        }
-
         toReturn.Name = this.AnimationName;
         toReturn.Time = this.Time;
 
@@ -410,11 +400,6 @@ public class AnimatedKeyframeViewModel : ViewModel, IComparable
     public NamedEventSave ToEventSave()
     {
         NamedEventSave toReturn = new NamedEventSave();
-
-        if(string.IsNullOrEmpty(EventName))
-        {
-            throw new InvalidOperationException("Could not convert this to a NamedEventSave because it doesn't have a valid EventName");
-        }
 
         toReturn.Name = this.EventName;
         toReturn.Time = this.Time;

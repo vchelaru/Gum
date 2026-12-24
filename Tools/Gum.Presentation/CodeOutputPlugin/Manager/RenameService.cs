@@ -57,7 +57,9 @@ public class RenameService
                 return;
             }
 
-            if (!CanMoveCodeFiles(element, "renamed", out CodeOutputElementSettings elementSettings))
+            if (!CanMoveCodeFiles(element, "renamed",
+                    settings => GetStepsAfterRename(element, oldName, settings, codeOutputProjectSettings, visualApi),
+                    out CodeOutputElementSettings elementSettings))
             {
                 return;
             }
@@ -83,7 +85,8 @@ public class RenameService
 
     // Moving code deletes and regenerates it, which needs the settings of the element and of every element its code
     // uses. Checked before any file is touched.
-    private bool CanMoveCodeFiles(ElementSave element, string change, out CodeOutputElementSettings elementSettings)
+    private bool CanMoveCodeFiles(ElementSave element, string change, Func<CodeOutputElementSettings, string> getSteps,
+        out CodeOutputElementSettings elementSettings)
     {
         elementSettings = new CodeOutputElementSettings();
         try
@@ -102,10 +105,23 @@ public class RenameService
         {
             _dialogService.ShowMessage(
                 $"\"{element.Name}\" was {change}, but its code files were left as they are. {exception.Message}\n\n" +
-                "Once the file is fixed, use Content > Migrate Code Files and generate the code again.",
+                $"Once the file is fixed, {getSteps(elementSettings)}",
                 $"Error moving code for \"{element}\"");
             return false;
         }
+    }
+
+    // Migrate Code Files can't help after a rename: it finds the element by the old name in the file, which no element
+    // has anymore. When the element's own settings are the unreadable ones, a path they set is unknown.
+    private string GetStepsAfterRename(ElementSave element, string oldName, CodeOutputElementSettings elementSettings,
+        CodeOutputProjectSettings projectSettings, VisualApi visualApi)
+    {
+        FilePath? oldFile = _codeGenerationFileLocationsService.GetCustomCodeFileName(element, elementSettings, projectSettings, visualApi, oldName);
+        FilePath? newFile = _codeGenerationFileLocationsService.GetCustomCodeFileName(element, elementSettings, projectSettings, visualApi);
+        const string last = "Then update its namespace and class name, and generate the code again.";
+        return oldFile?.Exists() == true && newFile != null
+            ? $"move this custom code file by hand:\n{oldFile.FullPath}\nto:\n{newFile.FullPath}\n{last}"
+            : $"rename the element's custom code file by hand if it has one. {last}";
     }
 
     /// <summary>
@@ -356,7 +372,9 @@ public class RenameService
 
         if (string.IsNullOrEmpty(codeOutputProjectSettings.CodeProjectRoot) ||
             _elementSettingsManager.TryLoadSettingsFor(element, out _)?.GenerationBehavior == GenerationBehavior.NeverGenerate ||
-            !CanMoveCodeFiles(element, "given another base type", out CodeOutputElementSettings elementSettings))
+            !CanMoveCodeFiles(element, "given another base type",
+                _ => "generate the code again. If its custom code names the old base class, change that by hand.",
+                out CodeOutputElementSettings elementSettings))
         {
             return;
         }

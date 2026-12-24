@@ -27,6 +27,9 @@ public class HeadlessCodegenRunner : IHeadlessCodegenRunner
         _toolVersion = toolVersion;
     }
 
+    /// <summary>Changes the loaded project before anything reads it, for a test that needs a check to fail.</summary>
+    internal Action<GumProjectSave>? ProjectLoaded { get; init; }
+
     /// <inheritdoc/>
     public int Run(string projectPath, IReadOnlyList<string>? elementNames, bool prune, TextWriter output, TextWriter error)
     {
@@ -58,6 +61,7 @@ public class HeadlessCodegenRunner : IHeadlessCodegenRunner
         }
 
         var project = loadResult.Project!;
+        ProjectLoaded?.Invoke(project);
         var projectDirectory = Path.GetDirectoryName(fullPath);
         if (projectDirectory != null && !projectDirectory.EndsWith(Path.DirectorySeparatorChar.ToString()))
         {
@@ -208,10 +212,26 @@ public class HeadlessCodegenRunner : IHeadlessCodegenRunner
             {
                 new FormsCodegenBaseTypeErrorSource(projectSettings, codeGenerator.AreBehaviorsDisabledByEngineProfile),
                 new CategoryNameCollisionErrorSource(codeGenerator, projectSettings),
-            });
+            })
+        {
+            LogFailedCheck = (description, exception) => error.WriteLine($"{description}: {exception}")
+        };
 
         // GUM0015 and GUM0023 are project-level rows, so the per-element gate adds the ones that name its element.
         IReadOnlyList<ErrorResult> projectErrors = errorChecker.GetProjectErrors(project);
+
+        List<ErrorResult> failedGatingChecks = projectErrors
+            .Where(e => e.Details is FailedCheckDetails details && HeadlessErrorChecker.CodegenGatingProjectChecks.Contains(details.CheckName))
+            .ToList();
+        if (failedGatingChecks.Count > 0)
+        {
+            foreach (ErrorResult failedCheck in failedGatingChecks)
+            {
+                error.WriteLine($"error: {failedCheck.Message}");
+            }
+            error.WriteLine("No code was generated, because that check decides which elements can be generated.");
+            return 1;
+        }
 
         // --element narrows the run to those elements (which also leaves the project-wide
         // Standard Elements fallback file alone, issue #6042); otherwise the whole project.
