@@ -51,6 +51,8 @@ internal class NpcBindingExpression : UntypedBindingExpression
     private bool _hasDeferredTargetUpdate;
     // The source changed while the target was being written, by a handler of the target's changed event for example.
     private bool _hasSourceChangedDuringTargetWrite;
+    // The open TargetWriteBatch has already written this target again.
+    private bool _isRepeatedInBatch;
     // Sets the target straight from a compiled getter. A binding with one keeps the last written value there,
     // unboxed, instead of in LastTargetValue; the LostFocus trigger, which reads that too, never gets a writer.
     private readonly CompiledTargetWriter? _directTargetWriter;
@@ -338,8 +340,9 @@ internal class NpcBindingExpression : UntypedBindingExpression
     /// </summary>
     private sealed class TargetWriteBatch
     {
-        // Handlers that change the source every time stop once the repeats cost this many times the largest pass,
-        // where a pass is the first write or one repeat, each with the writes its handlers cause.
+        // Every binding is repeated once. Repeats after that stop once all the writes reach this many times the
+        // largest pass on top of it, where a pass is the outermost write or a binding's first repeat, each with the
+        // writes its handlers cause. Later repeats do not raise the limit, so handlers that do more each time end.
         private const int MaxRepeats = 4;
         // Several controls correcting one value in turn may take more rounds than that to settle, and few writes each.
         private const int MinWriteLimitForSeveralWrites = 64;
@@ -370,15 +373,20 @@ internal class NpcBindingExpression : UntypedBindingExpression
         {
             int largestPass = WriteCount;
             // Grows while it runs, when a repeated write changes a source again.
-            for (int i = 0; i < Outdated.Count && WriteCount < GetWriteLimit(largestPass); i++)
+            for (int i = 0; i < Outdated.Count; i++)
             {
                 NpcBindingExpression binding = Outdated[i];
-                if (binding._hasSourceChangedDuringTargetWrite && binding.CurrentRoot is not null)
+                if (binding._hasSourceChangedDuringTargetWrite && binding.CurrentRoot is not null &&
+                    (!binding._isRepeatedInBatch || WriteCount < GetWriteLimit(largestPass)))
                 {
                     binding._hasSourceChangedDuringTargetWrite = false;
                     int writeCountBefore = WriteCount;
                     binding.WriteSourceToTarget(onlyIfChanged: true);
-                    largestPass = System.Math.Max(largestPass, WriteCount - writeCountBefore);
+                    if (!binding._isRepeatedInBatch)
+                    {
+                        binding._isRepeatedInBatch = true;
+                        largestPass = System.Math.Max(largestPass, WriteCount - writeCountBefore);
+                    }
                 }
             }
         }
@@ -394,6 +402,7 @@ internal class NpcBindingExpression : UntypedBindingExpression
             foreach (NpcBindingExpression binding in Outdated)
             {
                 binding._hasSourceChangedDuringTargetWrite = false;
+                binding._isRepeatedInBatch = false;
             }
             Outdated.Clear();
             IsOpen = false;

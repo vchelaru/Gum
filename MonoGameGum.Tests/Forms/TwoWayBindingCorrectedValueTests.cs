@@ -424,10 +424,12 @@ public class TwoWayBindingCorrectedValueTests : BaseTestClass
     }
 
     [Theory]
-    [InlineData(2)]
-    [InlineData(8)]
-    [InlineData(100)]
-    public void CorrectedControlsHandlerChangesOtherViewModels_TheirControlsCorrectIt_ShouldAllShowTheCorrection(int otherCount)
+    [InlineData("bad", 2)]
+    [InlineData("bad", 8)]
+    [InlineData("bad", 100)]
+    [InlineData("worse", 8)]
+    public void CorrectedControlsHandlerChangesOtherViewModels_TheirControlsCorrectIt_ShouldAllShowTheCorrection(
+        string startText, int otherCount)
     {
         CorrectingViewModel viewModel = new CorrectingViewModel();
         ProbeVisual sut = new ProbeVisual { BindingContext = viewModel };
@@ -445,9 +447,9 @@ public class TwoWayBindingCorrectedValueTests : BaseTestClass
         }
         sut.ShownChanged = () =>
         {
-            if (sut.Shown == "bad")
+            if (sut.Shown != "good")
             {
-                viewModel.Text = "good";
+                viewModel.Text = sut.Shown == "worse" ? "bad" : "good";
                 return;
             }
             foreach (CorrectingViewModel otherViewModel in otherViewModels)
@@ -456,7 +458,7 @@ public class TwoWayBindingCorrectedValueTests : BaseTestClass
             }
         };
 
-        viewModel.Text = "bad";
+        viewModel.Text = startText;
 
         sut.Shown.ShouldBe("good");
         foreach (ProbeVisual other in others)
@@ -497,6 +499,34 @@ public class TwoWayBindingCorrectedValueTests : BaseTestClass
 
         unrelated.Shown.ShouldBe("unrelated");
         sut.WriteCount.ShouldBe(1);
+    }
+
+    [Fact]
+    public void HandlerDoesTwiceTheWorkEachTimeAndAlwaysChangesTheValue_ShouldEnd()
+    {
+        CorrectingViewModel viewModel = new CorrectingViewModel();
+        ProbeVisual sut = new ProbeVisual { BindingContext = viewModel };
+        sut.SetBinding(nameof(ProbeVisual.Shown), nameof(CorrectingViewModel.Text));
+        Slider other = new Slider { Minimum = 0, Maximum = double.MaxValue, BindingContext = viewModel };
+        other.SetBinding(nameof(Slider.Value), nameof(CorrectingViewModel.Number));
+        int otherWriteCount = 0;
+        other.ValueChanged += (_, _) => otherWriteCount++;
+        int changeCount = 10;
+        sut.ShownChanged = () =>
+        {
+            for (int i = 0; i < changeCount; i++)
+            {
+                viewModel.Number++;
+            }
+            // Ends the test instead of hanging it.
+            otherWriteCount.ShouldBeLessThan(5000);
+            changeCount *= 2;
+            viewModel.Text += "x";
+        };
+
+        viewModel.Text = "a";
+
+        other.Value.ShouldBe(viewModel.Number);
     }
 
     [Theory]
