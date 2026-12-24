@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -720,7 +721,7 @@ public abstract class LinkedOverridesDisplay : DataUiDisplayBase
             }
             else
             {
-                ClearFields();
+                ClearFields(forceRefreshEvenIfFocused);
             }
         }
         _label.Text = InstanceMember.DisplayName;
@@ -729,15 +730,17 @@ public abstract class LinkedOverridesDisplay : DataUiDisplayBase
         RefreshBackgrounds();
     }
 
-    // Several objects with different values: blank, whether the row is linked or not.
-    private void ClearFields()
+    // Several objects with different values: blank, whether the row is linked or not. A field someone types in keeps its text.
+    private void ClearFields(bool clearEvenIfFocused)
     {
         _isSyncing = true;
         _currentUniform = null;
-        _uniformTextBox.Text = string.Empty;
-        foreach (TextBox corner in _cornerTextBoxes)
+        foreach (TextBox field in new[] { _uniformTextBox }.Concat(_cornerTextBoxes))
         {
-            corner.Text = string.Empty;
+            if (clearEvenIfFocused || !field.IsFocused)
+            {
+                field.Text = string.Empty;
+            }
         }
         _isSyncing = false;
     }

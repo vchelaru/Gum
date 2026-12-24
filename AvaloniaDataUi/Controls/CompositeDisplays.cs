@@ -157,7 +157,9 @@ public class AngleSelectorDisplay : DataUiDisplayBase
         }
 
         SuppressSettingProperty = true;
-        if (this.TryGetValueOnInstance(out object? valueOnInstance))
+        // A mixed value blanks the field, but not under someone typing in it.
+        if (this.TryGetValueOnInstance(out object? valueOnInstance)
+            && (valueOnInstance != null || forceRefreshEvenIfFocused || !_textBox.IsFocused))
         {
             TrySetValueOnUi(valueOnInstance);
         }
