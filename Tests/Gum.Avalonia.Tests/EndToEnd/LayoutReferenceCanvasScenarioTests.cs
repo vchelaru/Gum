@@ -245,10 +245,10 @@ public class LayoutReferenceCanvasScenarioTests
             OnCard((canvas, card) =>
             {
                 canvas.AddInstance(card, "A", "Container", x: 0, y: 40, width: 40, height: 40);
-                AddFollowers(canvas, card, lines);
+                AddFollowers(canvas, card, lines, "Width");
                 Select(canvas, "A");
                 evaluations = LayoutReferenceScenarioTests.CountEvaluations(_ => canvas.Tree.Grid.TypeAndEnter("Width", "62"));
-                Expect(canvas, ("F1.X", 62f), ($"F{lines}.X", 62f));
+                Expect(canvas, ("F1.Width", 62f), ($"F{lines}.Width", 62f));
             });
             return evaluations;
         }
@@ -287,13 +287,13 @@ public class LayoutReferenceCanvasScenarioTests
         TypeLines(canvas, isEndFirst ? "B" : "C", isEndFirst ? "X = A.AbsoluteRight + 4" : "X = B.AbsoluteRight + 4");
     }
 
-    // F1, F2 and so on start where A ends.
-    private static void AddFollowers(CanvasHarness canvas, ComponentSave card, int count)
+    // F1, F2 and so on start where A ends, or are as wide.
+    private static void AddFollowers(CanvasHarness canvas, ComponentSave card, int count, string member = "X")
     {
         for (int i = 1; i <= count; i++)
         {
             canvas.AddInstance(card, "F" + i, "Container", x: 40, y: 250, width: 5, height: 5);
-            LayoutReferenceScenarioTests.AddLine(card, "F" + i, "X = A.AbsoluteRight");
+            LayoutReferenceScenarioTests.AddLine(card, "F" + i, $"{member} = A.AbsoluteRight");
         }
     }
 
