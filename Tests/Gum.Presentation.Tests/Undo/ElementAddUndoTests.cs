@@ -474,7 +474,7 @@ public class ElementAddUndoTests : DeleteUndoTestBase
         using (UndoManager.RequestLock(main))
         {
             card = AddComponentThroughCommand("Card");
-            main.DefaultState.SetValue("Y", 2f, "float");
+            main.DefaultState!.SetValue("Y", 2f, "float");
         }
         SetX(card, 1);
         EditCommands.DeleteSelection();
@@ -483,7 +483,7 @@ public class ElementAddUndoTests : DeleteUndoTestBase
             UndoManager.PerformUndo();
         }
 
-        GumProjectSave reloaded = ReloadProject(copy => copy.Components.Single().DefaultState.SetValue("Y", 9f, "float"));
+        GumProjectSave reloaded = ReloadProject(copy => copy.Components.Single().DefaultState!.SetValue("Y", 9f, "float"));
 
         UndoManager.CanRedo().ShouldBeFalse("nothing can add Card again");
         UndoManager.CanUndo().ShouldBeFalse();
