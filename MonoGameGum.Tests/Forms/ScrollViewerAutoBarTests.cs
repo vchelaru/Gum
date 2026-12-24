@@ -1,4 +1,5 @@
 using Gum.DataTypes;
+using Gum.DataTypes.Variables;
 using Gum.Forms.Controls;
 using Gum.Forms.DefaultVisuals.V3;
 using Gum.GueDeriving;
@@ -836,46 +837,62 @@ public class ScrollViewerAutoBarTests : BaseTestClass
     private static bool FitsWithoutTheBar(ScrollViewerVisual visual, ContainerRuntime boxes, float innerHeight) =>
         (boxes.Children.Count + 1) / 2 * 10 + innerHeight <= visual.ClipContainerInstance.AbsoluteHeight;
 
-    [Theory]
-    [InlineData("remove")]
-    [InlineData("hide")]
-    [InlineData("reparent")]
-    public void VerticalScrollBar_ShouldHide_WhenAHandlerTakesContentAwayWhileTheBarIsPutBack(string edit)
+    // Stands for any visual whose bar states change something in the content, such as a themed button's hidden focus
+    // indicator. The change comes after the last layout, so its check stays queued.
+    [Fact]
+    public void Viewer_ShouldStopSettling_WhenEveryBarStateMarksItsContentAsChanged()
     {
         ScrollViewer viewer = CreateViewer(out ScrollViewerVisual visual);
-        ContainerRuntime root = new();
-        ContainerRuntime extra = new() { Width = 10, Height = 60 };
         ContainerRuntime boxes = CreateWrappingBoxes(visual.ClipContainerInstance.AbsoluteWidth / 2, 10);
         viewer.AddChild(boxes);
-        viewer.AddChild(extra);
-        int fits = 2 * (int)((visual.ClipContainerInstance.AbsoluteHeight - 60) / 10);
+        int fits = 2 * (int)(visual.ClipContainerInstance.AbsoluteHeight / 10);
         SetBoxCount(boxes, fits + 2);
-        int clipChanges = 0;
-        visual.ClipContainerInstance.SizeChanged += (_, _) =>
+        int passes = 0;
+        foreach (StateSave state in visual.Categories[ScrollViewer.ScrollBarVisibilityCategoryName].States)
         {
-            clipChanges++;
-            if (clipChanges != 2)
+            Action applyBarState = state.Apply;
+            bool isWithoutBars = state.Name == "NoScrollBar";
+            state.Apply = () =>
             {
-                return;
-            }
-            switch (edit)
-            {
-                case "remove":
-                    viewer.InnerPanel!.Children.Remove(extra);
-                    break;
-                case "hide":
-                    extra.Visible = false;
-                    break;
-                default:
-                    extra.Parent = root;
-                    break;
-            }
-        };
+                applyBarState();
+                passes += isWithoutBars ? 1 : 0;
+                // Ends a runaway, so the test fails instead of hanging.
+                if (passes < 200)
+                {
+                    boxes.MarkLayoutInputChanged();
+                }
+            };
+        }
 
         boxes.Children.RemoveAt(0);
 
-        clipChanges.ShouldBeGreaterThanOrEqualTo(2);
+        passes.ShouldBeInRange(1, 3);
+        visual.VerticalScrollBarInstance.Visible.ShouldBeTrue();
+        boxes.Children.RemoveAt(0);
         visual.VerticalScrollBarInstance.Visible.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ContentCheck_ShouldRunAFewTimes_WhenEachRunChangesTheContent()
+    {
+        ContainerRuntime panel = new();
+        ContainerRuntime content = new();
+        panel.AddChild(content);
+        int checks = 0;
+        panel.WatchContent(() =>
+        {
+            checks++;
+            if (checks < 200)
+            {
+                content.Width += 1;
+            }
+        });
+
+        content.Height += 1;
+        checks.ShouldBe(3);
+
+        content.Height += 1;
+        checks.ShouldBe(6);
     }
 
     [Fact]

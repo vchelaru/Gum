@@ -984,12 +984,12 @@ public partial class GraphicalUiElement
             {
                 owners.Clear();
                 s_isReapplyingLiveLayout = false;
-                RunQueuedContentWatches();
+                RunContentChecks();
             }
         }
-        else if (s_layoutDepth == 0 && !s_isReapplyingLiveLayout && s_queuedContentWatches is { Count: > 0 })
+        else if (s_queuedContentWatches is { Count: > 0 })
         {
-            RunQueuedContentWatches();
+            RunContentChecks();
         }
     }
 

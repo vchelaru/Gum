@@ -140,19 +140,10 @@ public class ScrollViewer :
 
     // Tells when to decide again whether the Auto bars that are showing are still needed (see SettleAutoBars).
     GraphicalUiElement.ContentWatch? _contentWatch;
-    bool _isSettlingAutoBars;
-    bool _isWaitingToSettle;
-    int _settlePassCount;
-    int _measuredContentVersion;
     // True while the bars are hidden to measure the content without them.
     bool _isTryingWithoutBars;
     AutoBarInputs? _settledAutoBarInputs;
     ClipWithoutAutoBars? _clipWithoutAutoBars;
-
-    const int MaxSettlePasses = 3;
-    // The viewer settling now on this thread, and every viewer that the settle it is part of has reached.
-    [ThreadStatic] static ScrollViewer? s_settlingViewer;
-    [ThreadStatic] static List<ScrollViewer>? s_viewersToSettle;
 
     protected ScrollBar? verticalScrollBar;
     protected ScrollBar? horizontalScrollBar;
@@ -1697,7 +1688,7 @@ public class ScrollViewer :
         RequestSettleAutoBars();
     }
 
-    // Never settles the Auto bars, so SettleAutoBars can use it.
+    // Does not ask for the Auto bars to be settled, so SettleAutoBars can use it.
     private void RefreshVerticalScrollBar()
     {
         if (_isTryingWithoutBars || verticalScrollBar is not { } scrollBar || innerPanel is not { } panel || clipContainer is not { } clip)
@@ -1791,8 +1782,6 @@ public class ScrollViewer :
             RecordClipWithoutAutoBars(clip);
         }
         isSetting = true;
-        ScrollViewer? measuring = s_settlingViewer is { } settling && settling != this && IsMeasuredBy(settling) ? settling : null;
-        int unmeasuredChanges = measuring?.UnmeasuredChangeCount ?? 0;
         try
         {
             // A nested update runs in the middle of showing or hiding this bar, so it can only show it. Otherwise
@@ -1812,10 +1801,6 @@ public class ScrollViewer :
         finally
         {
             isSetting = isNested;
-            if (measuring != null)
-            {
-                measuring.UnmeasuredChangeCount = unmeasuredChanges;
-            }
         }
     }
 
@@ -1825,10 +1810,8 @@ public class ScrollViewer :
         ScrollBarVisibility VerticalVisibility, ScrollBarVisibility HorizontalVisibility,
         bool IsVerticalVisible, bool IsHorizontalVisible);
 
-    private int ContentVersion => _contentWatch?.ContentVersion ?? 0;
-
     private AutoBarInputs GetAutoBarInputs(GraphicalUiElement panel, GraphicalUiElement clip) => new(
-        ContentVersion, Visual.AbsoluteWidth, Visual.AbsoluteHeight,
+        _contentWatch?.ContentVersion ?? 0, Visual.AbsoluteWidth, Visual.AbsoluteHeight,
         clip.AbsoluteWidth, clip.AbsoluteHeight, panel.AbsoluteWidth, panel.AbsoluteHeight,
         verticalScrollBarVisibility, horizontalScrollBarVisibility,
         verticalScrollBar?.IsVisible == true, horizontalScrollBar?.IsVisible == true);
@@ -1841,14 +1824,8 @@ public class ScrollViewer :
 
     private void RequestSettleAutoBars()
     {
-        if (GraphicalUiElement.IsLayoutRunning)
-        {
-            _contentWatch?.QueueCheck();
-        }
-        else
-        {
-            SettleAutoBars();
-        }
+        _contentWatch?.QueueCheck();
+        GraphicalUiElement.RunContentChecks();
     }
 
     // The clip container's size while no Auto bar shows, for a viewer of this size.
@@ -1882,131 +1859,11 @@ public class ScrollViewer :
 
     // Content can overflow beside a bar and fit without it, such as text that wraps to fewer lines. So an Auto bar
     // that is showing is hidden to measure the content without it, and shown again only if the content overflows.
-    //
-    // One settle runs at a time on a thread. The viewers it affects (one inside it, or one that an event handler
-    // edits) wait, and the first settle runs them all from one loop. Each gets a few passes in that loop, so viewers
-    // that keep changing each other's answer end up in some state, and the next edit starts over.
-    private void SettleAutoBars()
-    {
-        if (s_settlingViewer is not { } settling)
-        {
-            SettleWithWaitingViewers();
-        }
-        else if (!_isSettlingAutoBars && IsMeasuredBy(settling))
-        {
-            // The viewer being tried is measuring this one, so it needs the answer now. This only goes inward, so it
-            // is at most as deep as the viewers are nested.
-            int unmeasuredChanges = settling.UnmeasuredChangeCount;
-            for (int i = 0; i < MaxSettlePasses; i++)
-            {
-                _isWaitingToSettle = false;
-                SettleAutoBarsOnce();
-                if (!_isWaitingToSettle)
-                {
-                    break;
-                }
-            }
-            settling.UnmeasuredChangeCount = unmeasuredChanges;
-        }
-        else
-        {
-            WaitToSettle();
-        }
-    }
-
-    // Whether that viewer is being tried without its bars and its answer depends on this one's size.
-    private bool IsMeasuredBy(ScrollViewer settling) =>
-        settling._isTryingWithoutBars && settling.innerPanel is { } panel &&
-        Visual is { IsSizedFromChildren: true } visual && visual.CanChangeSizeOf(panel);
-
-    // Changes of the content since it was measured. A viewer in it that moves its own bars puts this back, since that
-    // is part of what is measured and not an edit to measure again.
-    private int UnmeasuredChangeCount
-    {
-        get => ContentVersion - _measuredContentVersion;
-        set => _measuredContentVersion = ContentVersion - value;
-    }
-
-    private void WaitToSettle()
-    {
-        if (_isWaitingToSettle || _settlePassCount >= MaxSettlePasses)
-        {
-            return;
-        }
-        _isWaitingToSettle = true;
-        s_viewersToSettle ??= new List<ScrollViewer>();
-        if (!s_viewersToSettle.Contains(this))
-        {
-            s_viewersToSettle.Add(this);
-        }
-    }
-
-    private void SettleWithWaitingViewers()
-    {
-        System.Runtime.ExceptionServices.ExceptionDispatchInfo? firstException = null;
-        WaitToSettle();
-        List<ScrollViewer> viewers = s_viewersToSettle!;
-        while (GetOutermostWaiting(viewers) is { } viewer)
-        {
-            viewer._isWaitingToSettle = false;
-            viewer._settlePassCount++;
-            try
-            {
-                viewer.SettleAutoBarsOnce();
-            }
-            catch (Exception exception)
-            {
-                // From an event handler. The other viewers still settle.
-                firstException ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
-            }
-        }
-        for (int i = 0; i < viewers.Count; i++)
-        {
-            viewers[i]._settlePassCount = 0;
-        }
-        viewers.Clear();
-        firstException?.Throw();
-    }
-
-    // An outer viewer can resize one inside it, so the inner one goes after it.
-    private static ScrollViewer? GetOutermostWaiting(List<ScrollViewer> viewers)
-    {
-        ScrollViewer? outermost = null;
-        int leastDepth = int.MaxValue;
-        for (int i = 0; i < viewers.Count; i++)
-        {
-            if (viewers[i]._isWaitingToSettle)
-            {
-                int depth = viewers.Count == 1 ? 0 : viewers[i]._contentWatch?.GetDepth() ?? 0;
-                if (depth < leastDepth)
-                {
-                    leastDepth = depth;
-                    outermost = viewers[i];
-                }
-            }
-        }
-        return outermost;
-    }
-
-    private void SettleAutoBarsOnce()
-    {
-        ScrollViewer? outer = s_settlingViewer;
-        s_settlingViewer = this;
-        _isSettlingAutoBars = true;
-        try
-        {
-            HideAutoBarsIfContentFits();
-        }
-        finally
-        {
-            _isSettlingAutoBars = false;
-            s_settlingViewer = outer;
-        }
-    }
-
     // Both bars are hidden together, since each can be the only reason for the other. This lays out the content, so
     // it is skipped when nothing changed or when the content is too large to fit either way.
-    private void HideAutoBarsIfContentFits()
+    //
+    // Runs only as the content watch's check, which limits how often it runs for one edit.
+    private void SettleAutoBars()
     {
         // While SetScrollBarVisibility runs, the clip container does not match the bar yet; the update it is part of
         // settles at its end.
@@ -2031,8 +1888,7 @@ public class ScrollViewer :
                 TryWithoutBars();
                 RefreshHorizontalScrollBar();
                 RefreshVerticalScrollBar();
-                // A handler can edit the content while a bar is put back, after it was measured.
-                _settledAutoBarInputs = GetAutoBarInputs(panel, clip) with { ContentVersion = _measuredContentVersion };
+                _settledAutoBarInputs = GetAutoBarInputs(panel, clip);
             }
             finally
             {
@@ -2068,7 +1924,6 @@ public class ScrollViewer :
                 }
                 SetScrollBarState();
                 RecordClipWithoutAutoBars(clip);
-                _measuredContentVersion = ContentVersion;
 
                 ShowIfOverflowing(vertical, isVertical: true);
                 if (ShowIfOverflowing(horizontal, isVertical: false))

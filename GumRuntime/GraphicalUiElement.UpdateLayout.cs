@@ -424,10 +424,10 @@ public partial class GraphicalUiElement
     // edit that leaves the element's own size as it was and so raises no SizeChanged. Null on almost every element.
     private ContentWatch? _contentWatch;
 
+    private const int MaxChecksPerRun = 3;
     [ThreadStatic] private static List<ContentWatch>? s_queuedContentWatches;
-
-    /// <summary>Whether a layout is running, so sizes read now may still change.</summary>
-    internal static bool IsLayoutRunning => s_layoutDepth > 0;
+    [ThreadStatic] private static ContentWatch? s_runningContentWatch;
+    private static int s_lastContentCheckRun;
 
     /// <summary>
     /// Calls <paramref name="check"/> when the outermost layout ends if anything inside this element changed,
@@ -439,9 +439,9 @@ public partial class GraphicalUiElement
     /// <summary>Ends <see cref="WatchContent"/>.</summary>
     internal void StopWatchingContent() => _contentWatch = null;
 
-    // Whether this element is inside ancestor and a change of it can reach the size of what is there. It cannot get past an element
-    // in between whose own size does not come from its children, such as a viewer nested in another one.
-    internal bool CanChangeSizeOf(GraphicalUiElement ancestor)
+    // Whether this element is inside ancestor and a change of it can reach the size of what is there. It cannot get
+    // past an element in between whose own size does not come from its children, such as a viewer nested in another one.
+    private bool CanChangeSizeOf(GraphicalUiElement ancestor)
     {
         if (this == ancestor)
         {
@@ -476,66 +476,96 @@ public partial class GraphicalUiElement
         }
     }
 
-    private static void RunQueuedContentWatches()
+    /// <summary>
+    /// Runs the queued checks, unless a layout is running; they run when it ends. A check can lay out and event
+    /// handlers can edit, which queues more checks. The outermost call runs those too, each watch's at most
+    /// <see cref="MaxChecksPerRun"/> times, and drops what is still queued then, so no check starts itself again.
+    /// </summary>
+    internal static void RunContentChecks()
     {
-        // A check can run layouts, which end here again and run the checks they queued. One that throws (from an event
-        // handler) does not keep the others from running.
-        System.Runtime.ExceptionServices.ExceptionDispatchInfo? firstException = null;
-        while (s_queuedContentWatches is { Count: > 0 } queued)
+        if (s_layoutDepth > 0 || s_isReapplyingLiveLayout || s_queuedContentWatches is not { Count: > 0 } queued)
         {
-            int next = GetOutermostWatchIndex(queued);
-            ContentWatch watch = queued[next];
-            queued.RemoveAt(next);
+            return;
+        }
+        ContentWatch? running = s_runningContentWatch;
+        int run = System.Threading.Interlocked.Increment(ref s_lastContentCheckRun);
+        System.Runtime.ExceptionServices.ExceptionDispatchInfo? firstException = null;
+        while (GetNextWatch(queued, running, run) is { } watch)
+        {
+            queued.Remove(watch);
+            s_runningContentWatch = watch;
             try
             {
-                watch.RunCheck();
+                watch.RunCheck(run);
             }
             catch (Exception exception)
             {
+                // From an event handler. The other checks still run.
                 firstException ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
             }
+            finally
+            {
+                s_runningContentWatch = running;
+            }
+        }
+        if (running == null)
+        {
+            for (int i = 0; i < queued.Count; i++)
+            {
+                queued[i].IsQueued = false;
+            }
+            queued.Clear();
         }
         firstException?.Throw();
     }
 
-    // An outer check can change the size of what an inner one looks at, so the inner one runs after it.
-    private static int GetOutermostWatchIndex(List<ContentWatch> queued)
+    // The outermost first, since its check can change the size of what an inner one looks at. While a check runs, only
+    // the watches whose answer it is measuring run, once per layout. The others wait for the outermost call.
+    private static ContentWatch? GetNextWatch(List<ContentWatch> queued, ContentWatch? running, int run)
     {
-        int outermost = 0;
+        ContentWatch? next = null;
         int leastDepth = int.MaxValue;
-        for (int i = 0; i < queued.Count && queued.Count > 1; i++)
+        for (int i = 0; i < queued.Count; i++)
         {
-            int depth = queued[i].GetDepth();
+            ContentWatch watch = queued[i];
+            bool canRun = running == null
+                ? watch.GetCheckCount(run) < MaxChecksPerRun
+                : watch != running && watch.GetCheckCount(run) == 0 && watch.Element.CanChangeSizeOf(running.Element);
+            int depth = canRun ? watch.GetDepth() : int.MaxValue;
             if (depth < leastDepth)
             {
                 leastDepth = depth;
-                outermost = i;
+                next = watch;
             }
         }
-        return outermost;
+        return next;
     }
 
     internal sealed class ContentWatch
     {
-        private readonly GraphicalUiElement _element;
         private readonly System.Action _check;
-        private bool _isQueued;
+        private int _run;
+        private int _checkCount;
 
         public ContentWatch(GraphicalUiElement element, System.Action check)
         {
-            _element = element;
+            Element = element;
             _check = check;
         }
+
+        public GraphicalUiElement Element { get; }
 
         /// <summary>Changes whenever something inside the watched element does.</summary>
         public int ContentVersion { get; internal set; }
 
+        internal bool IsQueued { get; set; }
+
         /// <summary>Runs the check when the layout running now ends, or when the next one does.</summary>
         public void QueueCheck()
         {
-            if (!_isQueued)
+            if (!IsQueued)
             {
-                _isQueued = true;
+                IsQueued = true;
                 (s_queuedContentWatches ??= new List<ContentWatch>()).Add(this);
             }
         }
@@ -543,16 +573,20 @@ public partial class GraphicalUiElement
         internal int GetDepth()
         {
             int depth = 0;
-            for (GraphicalUiElement? element = _element.EffectiveParentGue; element != null; element = element.EffectiveParentGue)
+            for (GraphicalUiElement? element = Element.EffectiveParentGue; element != null; element = element.EffectiveParentGue)
             {
                 depth++;
             }
             return depth;
         }
 
-        internal void RunCheck()
+        internal int GetCheckCount(int run) => _run == run ? _checkCount : 0;
+
+        internal void RunCheck(int run)
         {
-            _isQueued = false;
+            IsQueued = false;
+            _checkCount = GetCheckCount(run) + 1;
+            _run = run;
             _check();
         }
     }
