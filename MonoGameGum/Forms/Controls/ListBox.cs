@@ -1662,12 +1662,19 @@ public class ListBox : ItemsControl, IInputReceiver
 
     protected override void HandleInnerPanelChildMovedExternally(int newPanelIndex)
     {
-        // Only a row that is its own backing object (issue #556) is synced: it exists in Items
-        // only to mirror the panel. A row backed by other data follows Items, which the caller
-        // owns, so a direct panel move leaves both collections as they were.
+#if !FRB
+        if (GraphicalUiElement.IsReapplyingStyles)
+        {
+            // SyncAuthoredItemsAfterReload puts Items in this order once every row is in its place.
+            RefreshRowsFromPanel(ListBoxItemsInternal);
+            return;
+        }
+#endif
+        // Only a row that is itself in Items (issue #556) is synced. A row backed by other data
+        // follows Items, which the caller owns, so a direct panel move leaves both collections as
+        // they were.
         if ((InnerPanel?.Children[newPanelIndex] as InteractiveGue)?.FormsControlAsObject
                 is not ListBoxItem moved
-            || !ReferenceEquals(moved.DataObject, moved)
             || !Items.Contains(moved))
         {
             return;
@@ -1685,11 +1692,11 @@ public class ListBox : ItemsControl, IInputReceiver
             int newItemsIndex = oldItemsIndex;
             if (newRow > 0)
             {
-                newItemsIndex = Items.IndexOf(ListBoxItemsInternal[newRow - 1].DataObject) + 1;
+                newItemsIndex = GetItemsIndexOfRow(ListBoxItemsInternal[newRow - 1]) + 1;
             }
             else if (ListBoxItemsInternal.Count > 1)
             {
-                newItemsIndex = System.Math.Max(0, Items.IndexOf(ListBoxItemsInternal[1].DataObject));
+                newItemsIndex = System.Math.Max(0, GetItemsIndexOfRow(ListBoxItemsInternal[1]));
             }
             Items.Insert(newItemsIndex, moved);
         }
@@ -1698,6 +1705,10 @@ public class ListBox : ItemsControl, IInputReceiver
             _suppressCollectionChangedToBase = false;
         }
     }
+
+    // A ListBoxItem added through Items is in Items itself and has no DataObject.
+    private int GetItemsIndexOfRow(ListBoxItem row) =>
+        Items.Contains(row) ? Items.IndexOf(row) : Items.IndexOf(row.DataObject);
 
     protected override void HandleCollectionNewItemCreated(FrameworkElement newItem, int newItemIndex)
     {
@@ -1720,16 +1731,19 @@ public class ListBox : ItemsControl, IInputReceiver
                 newItem.UpdateState();
             }
 
-            bool isReloadIntoAssignedItems = false;
+            bool isAuthoredByReload = false;
 #if !FRB
-            // SyncAuthoredItemsAfterReload takes the row out again.
-            isReloadIntoAssignedItems = GraphicalUiElement.IsReapplyingStyles && !CanAdoptVisualAuthoredItems;
+            // SyncAuthoredItemsAfterReload adds the row to Items in its place, or takes it out of an assigned Items' panel.
+            isAuthoredByReload = GraphicalUiElement.IsReapplyingStyles && newItem.Visual.Tag is global::Gum.DataTypes.InstanceSave;
 #endif
-            if (!_isAddingFromItemsCollection && !isReloadIntoAssignedItems && !Items.Contains(listBoxItem))
+            if (!_isAddingFromItemsCollection && !Items.Contains(listBoxItem) && (!isAuthoredByReload || CanAdoptVisualAuthoredItems))
             {
                 // Directly-added ListBoxItem is its own backing object in Items (issue #556).
                 listBoxItem.DataObject = listBoxItem;
-                Items.Insert(newItemIndex, listBoxItem);
+                if (!isAuthoredByReload)
+                {
+                    Items.Insert(newItemIndex, listBoxItem);
+                }
             }
         }
     }

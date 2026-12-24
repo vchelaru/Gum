@@ -500,6 +500,24 @@ public class ListBoxTests : BaseTestClass
     }
 
     [Fact]
+    public void InnerPanel_MoveVisualOfListBoxItemAddedThroughItems_ShouldReorderItemsAndListBoxItems()
+    {
+        ListBox listBox = new();
+        ListBoxItem item0 = new();
+        ListBoxItem item1 = new();
+        ListBoxItem item2 = new();
+        listBox.Items!.Add(item0);
+        listBox.Items.Add(item1);
+        listBox.Items.Add(item2);
+
+        listBox.InnerPanel.Children.Move(0, 1);
+
+        ListBoxItem[] expected = new[] { item1, item0, item2 };
+        listBox.ListBoxItems.ShouldBe(expected);
+        listBox.Items.Cast<ListBoxItem>().ShouldBe(expected);
+    }
+
+    [Fact]
     public void Items_MoveSelfBackedListBoxItem_ShouldMoveEachCollectionOnce()
     {
         ListBox listBox = new();
