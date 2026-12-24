@@ -914,13 +914,12 @@ public class RenameServiceTests : BaseTestClass
                 $"namespace MyGame.Components;\npartial class NewName {expectedHeader} // mine\n}}")).ToArray());
     }
 
-    // The class named like the element is rewritten wherever it is; one of another name never is.
+    // The class named like the element is rewritten wherever it is, and no other one.
     [Theory]
-    [InlineData("partial class Helper { }\npartial class {0} { }", true)]
-    [InlineData("partial class Y : Card { }\npartial class {0} { }", true)]
-    [InlineData("partial class {0} { }\npartial class Y : Card { }", true)]
-    [InlineData("partial class Helper : Card { }", false)]
-    public void HandleRename_WhenAFileHasOtherPartialClasses_ChangesOnlyTheElementsOwn(string template, bool hasClass)
+    [InlineData("partial class Helper { }\npartial class {0} { }")]
+    [InlineData("partial class Y : Card { }\npartial class {0} { }")]
+    [InlineData("partial class {0} { }\npartial class Y : Card { }")]
+    public void HandleRename_WhenAFileHasOtherPartialClasses_ChangesOnlyTheElementsOwn(string template)
     {
         string Code(string declaration) => "namespace MyGame.Components;\n" + template.Replace("{0} ", declaration);
         GivenFile("Components/Card.cs", Code("Card : Old "));
@@ -935,9 +934,87 @@ public class RenameServiceTests : BaseTestClass
 
         File.ReadAllText(Path.Combine(_codeProjectRoot, "Components", "Panel.cs")).ShouldBe(Code("Panel : global::Gum.Forms.Controls.FrameworkElement "));
         File.ReadAllText(Path.Combine(_codeProjectRoot, "Components", "Derived.cs")).ShouldBe(Code("Derived : global::MyGame.Components.Panel "));
-        string expectedLog = hasClass ? "updated" : "has no class of its name";
-        log.Lines("codegen.customHeader").ShouldHaveSingleItem().ShouldContain(expectedLog);
-        log.Lines("codegen.renameBase").ShouldHaveSingleItem().ShouldContain(expectedLog);
+        log.Lines("codegen.customHeader").ShouldHaveSingleItem().ShouldContain("updated");
+        log.Lines("codegen.renameBase").ShouldHaveSingleItem().ShouldContain("updated");
+    }
+
+    // {0} is the element's own class, with its old or new name and base. Card is renamed to Moved/Panel.
+    [Theory]
+    [InlineData("namespace MyGame.Components;\npartial class {0} { }\npartial class {0} { }")]
+    [InlineData("namespace MyGame.Components { partial class {0} { } }\nnamespace MyGame.Components { partial class {0} { } }")]
+    [InlineData("namespace MyGame.Components;\npartial class {0} { }\npartial class {1} : IMine { }")]
+    [InlineData("namespace MyGame.Components;\npartial class {1} { }\npartial class {0} { }")]
+    [InlineData("namespace MyGame.Components;\npartial class {1} : IMine { }\npartial class {0} { }")]
+    [InlineData("namespace MyGame.Components;\npartial class Outer { partial class {2} : Old { } }\npartial class {0} { }")]
+    [InlineData("namespace Other { partial class {2} : Old { } }\nnamespace MyGame.Components { partial class {0} { } }")]
+    [InlineData("namespace MyGame.Components;\npartial class {2}<T> { }\npartial class {0} { }")]
+    [InlineData("namespace MyGame.Components;\n#if A\npartial class {0} {\n#else\npartial class {0} {\n#endif\n}")]
+    public void HandleRename_FindsEveryDeclarationOfTheRightClass(string template)
+    {
+        string Code(string name, string baseList, string originalName) => template
+            .Replace("{0}", $"{name} : {baseList}").Replace("{1}", name).Replace("{2}", originalName);
+        GivenFile("Components/Card.cs", Code("Card", "Old", "Card"));
+        GivenFile("Components/Derived.cs", Code("Derived", "Card", "Derived"));
+        ComponentSave card = GivenComponentInProject("Moved/Panel");
+        AddDerived(new ComponentSave { Name = "Derived", BaseType = "Moved/Panel" });
+        CodeOutputProjectSettings settings = GivenProjectSettings("MyGame", appendFolderToNamespace: true);
+        settings.InheritanceLocation = InheritanceLocation.InCustomCode;
+        List<string> messages = RecordMessages();
+
+        _renameService.HandleRename(card, oldName: "Card", settings, VisualApi.Gum);
+
+        messages.ShouldBeEmpty();
+        File.ReadAllText(Path.Combine(_codeProjectRoot, "Components", "Moved", "Panel.cs")).ShouldBe(
+            Code("Panel", "global::Gum.Forms.Controls.FrameworkElement", "Card").Replace("namespace MyGame.Components", "namespace MyGame.Components.Moved"));
+        File.ReadAllText(Path.Combine(_codeProjectRoot, "Components", "Derived.cs")).ShouldBe(
+            Code("Derived", "global::MyGame.Components.Moved.Panel", "Derived"));
+    }
+
+    // The user renamed the class, or an earlier rename left it stale, so the file's only class is the element's.
+    [Theory]
+    [InlineData("Panel")]
+    [InlineData("Moved/Card")]
+    public void HandleRename_WhenTheOnlyClassHasAnotherName_UsesIt(string newName)
+    {
+        GivenFile("Components/Card.cs", "namespace Stale;\npartial class HandRenamed : Old { }\npartial class HandRenamed { }");
+        GivenFile("Components/Derived.cs", "namespace MyGame.Components;\npartial class OtherName : Card { }");
+        ComponentSave card = GivenComponentInProject(newName);
+        AddDerived(new ComponentSave { Name = "Derived", BaseType = newName });
+        CodeOutputProjectSettings settings = GivenProjectSettings("MyGame", appendFolderToNamespace: true);
+        settings.InheritanceLocation = InheritanceLocation.InCustomCode;
+
+        _renameService.HandleRename(card, oldName: "Card", settings, VisualApi.Gum);
+
+        string className = newName.Split('/').Last();
+        string qualified = "MyGame.Components." + newName.Replace('/', '.');
+        File.ReadAllText(Path.Combine(_codeProjectRoot, "Components", newName + ".cs")).ShouldBe(
+            $"namespace {qualified.Substring(0, qualified.LastIndexOf('.'))};\npartial class {className} : global::Gum.Forms.Controls.FrameworkElement {{ }}\npartial class {className} {{ }}");
+        File.ReadAllText(Path.Combine(_codeProjectRoot, "Components", "Derived.cs")).ShouldBe(
+            $"namespace MyGame.Components;\npartial class OtherName : global::{qualified} {{ }}");
+    }
+
+    [Theory]
+    [InlineData("namespace MyGame.Components;\npartial class First : Card { }\npartial class Second { }")]
+    [InlineData("namespace A { partial class {0} : Card { } }\nnamespace B { partial class {0} { } }")]
+    public void HandleRename_WhenTheElementsClassCannotBeToldApart_LeavesTheFile_AndSaysWhatToChange(string template)
+    {
+        string own = template.Replace("{0}", "Card");
+        string derived = template.Replace("{0}", "Derived");
+        GivenFile("Components/Card.cs", own);
+        GivenFile("Components/Derived.cs", derived);
+        ComponentSave card = GivenComponentInProject("Panel");
+        AddDerived(new ComponentSave { Name = "Derived", BaseType = "Panel" });
+        CodeOutputProjectSettings settings = GivenProjectSettings("MyGame", appendFolderToNamespace: true);
+        settings.InheritanceLocation = InheritanceLocation.InCustomCode;
+        List<string> messages = RecordMessages();
+
+        _renameService.HandleRename(card, oldName: "Card", settings, VisualApi.Gum);
+
+        File.ReadAllText(Path.Combine(_codeProjectRoot, "Components", "Panel.cs")).ShouldBe(own);
+        File.ReadAllText(Path.Combine(_codeProjectRoot, "Components", "Derived.cs")).ShouldBe(derived);
+        messages.Count.ShouldBe(2);
+        messages[0].ShouldContain("Declare the element's class as \"partial class Panel : global::Gum.Forms.Controls.FrameworkElement\" in \"namespace MyGame.Components\".");
+        messages[1].ShouldContain("change the base \"Card\" to \"global::MyGame.Components.Panel\".");
     }
 
     [Fact]

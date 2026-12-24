@@ -49,7 +49,7 @@ public sealed class CustomCodeClassHeader
             nameStart++;
         }
         _nameEnd = nameStart;
-        while (_nameEnd < contents.Length && (char.IsLetterOrDigit(contents[_nameEnd]) || contents[_nameEnd] == '_' || contents[_nameEnd] == '@'))
+        while (_nameEnd < contents.Length && !char.IsWhiteSpace(contents[_nameEnd]) && !":{(<;,/#".Contains(contents[_nameEnd]))
         {
             _nameEnd++;
         }
@@ -104,14 +104,11 @@ public sealed class CustomCodeClassHeader
     }
 
     /// <summary>
-    /// Reads the partial class named <paramref name="className"/> in <paramref name="contents"/>, or null when it
-    /// has none. The file may declare others.
+    /// Reads the partial class at position <paramref name="declaration"/> in the file; <see cref="CustomCodeClassLocator"/>
+    /// says which positions are an element's class.
     /// </summary>
-    public static CustomCodeClassHeader? Find(string contents, string className)
-    {
-        int start = CustomCodeNamespace.FindPartialClass(contents, className);
-        return start < 0 ? null : new CustomCodeClassHeader(contents, start);
-    }
+    public static CustomCodeClassHeader At(string contents, int declaration) =>
+        new CustomCodeClassHeader(contents, CustomCodeNamespace.GetPartialClasses(contents)[declaration].Index);
 
     private static int DepthChange(char c) => c == '<' || c == '(' ? 1 : c == '>' || c == ')' ? -1 : 0;
 

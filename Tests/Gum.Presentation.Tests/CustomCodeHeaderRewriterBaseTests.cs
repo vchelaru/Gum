@@ -62,7 +62,7 @@ public class CustomCodeHeaderRewriterBaseTests : BaseTestClass
     {
         string contents = $"class Tile2 : Tile {{ }}\r\npartial class BigCard {baseList}\r\n{{\r\n    Tile tile;\r\n}}";
 
-        string result = CreateRewriter().RewriteRenamedBase(contents, _project.Components[1], "global::MyGame.Components.Tile", Settings(InheritanceLocation.InCustomCode)).Contents;
+        string result = CreateRewriter().RewriteRenamedBase(contents, _project.Components[1], elementSettings: null, "global::MyGame.Components.Tile", Settings(InheritanceLocation.InCustomCode)).Contents;
 
         string expectedList = replaced
             ? new System.Text.RegularExpressions.Regex(@": \S*Tile").Replace(baseList, ": global::MyGame.Components.Cards.Card", 1)
@@ -77,9 +77,9 @@ public class CustomCodeHeaderRewriterBaseTests : BaseTestClass
     {
         string contents = $"{alias}\npartial class BigCard {baseList} {{ }}";
 
-        CreateRewriter().RewriteRenamedBase(contents, _project.Components[1], "global::MyGame.Components.Tile", Settings(InheritanceLocation.InCustomCode))
+        CreateRewriter().RewriteRenamedBase(contents, _project.Components[1], elementSettings: null, "global::MyGame.Components.Tile", Settings(InheritanceLocation.InCustomCode))
             .Contents.ShouldBe(contents);
-        CreateRewriter().RewriteRenamedBase("// " + contents, _project.Components[1], "global::MyGame.Components.Tile", Settings(InheritanceLocation.InCustomCode))
+        CreateRewriter().RewriteRenamedBase("// " + contents, _project.Components[1], elementSettings: null, "global::MyGame.Components.Tile", Settings(InheritanceLocation.InCustomCode))
             .Contents.ShouldNotBe("// " + contents);
     }
 
@@ -144,7 +144,7 @@ public class CustomCodeHeaderRewriterBaseTests : BaseTestClass
     }
 
     private string Rewrite(string contents, InheritanceLocation inheritanceLocation, InheritanceLocation? previousInheritanceLocation = null) =>
-        CreateRewriter().Rewrite(contents, _project.Components[1], elementSettings: null, Settings(inheritanceLocation), previousInheritanceLocation);
+        CreateRewriter().Rewrite(contents, _project.Components[1], elementSettings: null, Settings(inheritanceLocation), previousInheritanceLocation).Contents;
 
     private CustomCodeHeaderRewriter CreateRewriter()
     {

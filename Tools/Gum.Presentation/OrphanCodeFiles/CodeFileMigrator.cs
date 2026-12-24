@@ -94,9 +94,15 @@ public class CodeFileMigrator
             $"A copy of every file it changed is in:\n{result.Backup?.Folder}\n\n" +
             (changeDescription == null
                 ? $"To undo it, use {RestoreMenuPath}."
-                : GetSettingsChangeUndoInstructions(changeDescription, "migrate")),
+                : GetSettingsChangeUndoInstructions(changeDescription, "migrate")) +
+            (result.ByHand.Count == 0 ? "" : "\n\n" + DescribeByHand(result.ByHand)),
             MigrateTitle);
     }
+
+    /// <summary>Tells the user which custom code files Gum could not update, and the edits to make.</summary>
+    internal static string DescribeByHand(IReadOnlyList<string> files) =>
+        "Could not update the namespace and class name in these custom code files. Edit them by hand so they match " +
+        "the generated code.\n\n" + string.Join("\n\n", files);
 
     /// <summary>
     /// How to undo a code file change a settings edit raised: change the setting back, since restoring

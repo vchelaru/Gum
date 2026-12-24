@@ -142,6 +142,20 @@ namespace Gum.ProjectServices.CodeGeneration
                 _codeGenerator.GetVisualApiForElement(element), CreateContext(element, projectSettings), out _) ?? string.Empty;
 
         /// <summary>
+        /// The class names <paramref name="element"/> has in each output library, for a caller that doesn't know which
+        /// one a file was generated for.
+        /// </summary>
+        public IReadOnlyList<string> GetClassNamesInEveryLibrary(ElementSave element) =>
+            Enum.GetValues(typeof(OutputLibrary)).Cast<OutputLibrary>()
+                .Select(library => _codeGenerator.GetClassNameForType(element.Name, element.GetType(),
+                    _codeGenerator.GetVisualApiForElement(element),
+                    new CodeGenerationContext(_nameVerifier, element)
+                    {
+                        CodeOutputProjectSettings = new CodeOutputProjectSettings { OutputLibrary = library }
+                    }, out _) ?? string.Empty)
+                .Distinct().ToList();
+
+        /// <summary>
         /// The qualified class name <paramref name="element"/> has, or had, when named <paramref name="elementName"/>
         /// (folder included), in the form <see cref="GetBaseClass"/> writes for the elements deriving from it.
         /// </summary>

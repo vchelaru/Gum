@@ -60,7 +60,11 @@ public class CustomCodeHeaderUpdater : ICustomCodeHeaderUpdater
     public IReadOnlyList<string> Update(GumProjectSave project, FilePath projectFile, CodeOutputProjectSettings projectSettings, string changeDescription,
         CodeOutputProjectSettings? previousSettings = null)
     {
-        List<Rewrite> rewrites = PlanRewrites(project, projectSettings, previousSettings?.InheritanceLocation);
+        List<Rewrite> rewrites = PlanRewrites(project, projectSettings, previousSettings, out List<string> byHand);
+        if (byHand.Count > 0)
+        {
+            _dialogService.ShowMessage($"You changed {changeDescription}.\n\n{CodeFileMigrator.DescribeByHand(byHand)}", Title);
+        }
 
         ///////////////////Early Out///////////////////
         if (rewrites.Count == 0)
@@ -107,8 +111,9 @@ public class CustomCodeHeaderUpdater : ICustomCodeHeaderUpdater
 
     // Elements that never generate keep their custom code as it is: their generated half would not follow.
     private List<Rewrite> PlanRewrites(GumProjectSave project, CodeOutputProjectSettings projectSettings,
-        InheritanceLocation? previousInheritanceLocation)
+        CodeOutputProjectSettings? previousSettings, out List<string> byHand)
     {
+        byHand = new List<string>();
         List<Rewrite> rewrites = new List<Rewrite>();
         foreach (ElementSave element in project.Screens.Cast<ElementSave>().Concat(project.Components))
         {
@@ -135,10 +140,17 @@ public class CustomCodeHeaderUpdater : ICustomCodeHeaderUpdater
                 continue;
             }
 
-            string updated = _headerRewriter.Rewrite(original.Contents, element, elementSettings, projectSettings, previousInheritanceLocation);
-            if (updated != original.Contents)
+            string fullPath = Path.GetFullPath(file.FullPath);
+            HeaderRewrite rewrite = _headerRewriter.Rewrite(original.Contents, element, elementSettings, projectSettings,
+                previousSettings?.InheritanceLocation,
+                oldNamespace: previousSettings == null ? null : _codeGenerator.GetElementNamespace(element, elementSettings, previousSettings));
+            if (rewrite.WhyByHand != null)
             {
-                rewrites.Add(new Rewrite(element.Name, new FilePath(Path.GetFullPath(file.FullPath)), original.GetBytes(updated)));
+                byHand.Add($"{fullPath}{rewrite.Edits}\n\nDetails: {rewrite.WhyByHand}");
+            }
+            else if (rewrite.Contents != original.Contents)
+            {
+                rewrites.Add(new Rewrite(element.Name, new FilePath(fullPath), original.GetBytes(rewrite.Contents)));
             }
         }
         return rewrites;

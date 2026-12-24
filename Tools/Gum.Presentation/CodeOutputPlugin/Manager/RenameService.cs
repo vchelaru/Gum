@@ -63,7 +63,7 @@ public class RenameService
             var oldCustomFileName = _codeGenerationFileLocationsService.GetCustomCodeFileName(element, elementSettings, codeOutputProjectSettings, visualApi, oldName);
             var newCustomFileName = _codeGenerationFileLocationsService.GetCustomCodeFileName(element, elementSettings, codeOutputProjectSettings, visualApi);
             RegenerateAndMoveCode(element, elementSettings, codeOutputProjectSettings, oldGeneratedFileName, oldCustomFileName, newCustomFileName,
-                _customCodeGenerator.GetClassName(element, oldName, codeOutputProjectSettings));
+                oldName);
             UpdateBaseInDerivedCustomFiles(element,
                 _customCodeGenerator.GetQualifiedClassName(element, oldName, elementSettings, codeOutputProjectSettings),
                 codeOutputProjectSettings);
@@ -109,7 +109,7 @@ public class RenameService
     private void RegenerateAndMoveCode(ElementSave element,
         CodeOutputElementSettings? elementSettings,
         CodeOutputProjectSettings codeOutputProjectSettings, FilePath? oldGeneratedFileName,
-        FilePath? oldCustomFileName, FilePath? newCustomFileName, string? oldClassName = null)
+        FilePath? oldCustomFileName, FilePath? newCustomFileName, string? oldName = null)
     {
         // 1. Delete the old generated file. Generated code is derived data - step 5 recreates it
         // byte-identical at the new name - so deleting it outright is lossless.
@@ -163,7 +163,7 @@ public class RenameService
         // 3. Update the namespace and class name inside the custom code file
         if (newCustomFileName != null)
         {
-            UpdateCustomFileHeaders(newCustomFileName, element, elementSettings, codeOutputProjectSettings, oldClassName);
+            UpdateCustomFileHeaders(newCustomFileName, element, elementSettings, codeOutputProjectSettings, oldName);
         }
 
         // 4. Regenerate everything referencing this
@@ -185,7 +185,7 @@ public class RenameService
 
     // A file that can't be updated is reported and left alone, so the elements' code still regenerates.
     private void UpdateCustomFileHeaders(FilePath customFile, ElementSave element,
-        CodeOutputElementSettings? elementSettings, CodeOutputProjectSettings codeOutputProjectSettings, string? oldClassName = null)
+        CodeOutputElementSettings? elementSettings, CodeOutputProjectSettings codeOutputProjectSettings, string? oldName = null)
     {
         if (!customFile.Exists())
         {
@@ -193,7 +193,9 @@ public class RenameService
         }
 
         RewriteResult result = RewriteCustomFile(customFile,
-            contents => _headerRewriter.RewriteHeader(contents, element, elementSettings, codeOutputProjectSettings, oldClassName: oldClassName));
+            contents => _headerRewriter.Rewrite(contents, element, elementSettings, codeOutputProjectSettings,
+                oldClassNames: oldName == null ? null : new[] { _customCodeGenerator.GetClassName(element, oldName, codeOutputProjectSettings) },
+                oldNamespace: oldName == null ? null : _codeGenerator.GetElementNamespace(oldName, element.GetType(), elementSettings, codeOutputProjectSettings)));
         ToolLog.Write("codegen.customHeader", detail: $"{element.Name}: " + result.Describe("the header already matches"));
         if (result.Failure != null)
         {
@@ -229,7 +231,7 @@ public class RenameService
             }
 
             RewriteResult result = RewriteCustomFile(customFile,
-                contents => _headerRewriter.RewriteRenamedBase(contents, derived, oldBaseClass, codeOutputProjectSettings));
+                contents => _headerRewriter.RewriteRenamedBase(contents, derived, settings, oldBaseClass, codeOutputProjectSettings));
             if (result.Failure != null)
             {
                 failures.Add($"{customFile.FullPath}{result.Edits}\n\nDetails: {result.Failure}");
@@ -256,7 +258,7 @@ public class RenameService
     {
         public string Describe(string whyUnchanged) =>
             Failure != null ? $"failed, {Failure}"
-            : !HasClass ? "unchanged, its custom code has no class of its name"
+            : !HasClass ? "unchanged, its custom code has no partial class"
             : Edits.Length > 0 ? "updated"
             : $"unchanged, {whyUnchanged}";
     }
@@ -269,58 +271,22 @@ public class RenameService
         {
             SourceFileText original = SourceFileText.Read(customFile.FullPath);
             HeaderRewrite result = rewrite(original.Contents);
-            if (result.OldClassName == null)
+            edits = result.Edits;
+            if (result.WhyByHand != null)
             {
-                return new RewriteResult("", HasClass: false);
-            }
-
-            edits = DescribeHeaderEdits(original.Contents, result);
-            if (result.ByHand != null)
-            {
-                return new RewriteResult(edits, "The class is generic or has #if in its base list, which Gum does not edit.", IsByHand: true);
+                return new RewriteResult(edits, result.WhyByHand, IsByHand: true);
             }
             if (result.Contents != original.Contents)
             {
                 System.IO.File.WriteAllBytes(customFile.FullPath, original.GetBytes(result.Contents));
             }
-            return new RewriteResult(edits);
+            return new RewriteResult(edits, HasClass: result.HasClass);
         }
         catch (Exception e) when (FileOperationFailure.IsAccessFailure(e))
         {
             return new RewriteResult(edits, e.Message);
         }
     }
-
-    private static string DescribeHeaderEdits(string contents, HeaderRewrite rewrite)
-    {
-        string edits = "";
-        string oldNamespace = NamespaceLine(contents, rewrite.OldClassName);
-        string newNamespace = NamespaceLine(rewrite.Contents, rewrite.NewClassName);
-        if (oldNamespace != newNamespace)
-        {
-            edits += oldNamespace.Length == 0 ? $"\nAdd \"{newNamespace}\"."
-                : newNamespace.Length == 0 ? $"\nRemove \"{oldNamespace}\"."
-                : $"\nChange \"{oldNamespace}\" to \"{newNamespace}\".";
-        }
-
-        string oldClass = ClassLine(contents, rewrite.OldClassName);
-        string newClass = ClassLine(rewrite.Contents, rewrite.NewClassName);
-        if (oldClass != newClass)
-        {
-            edits += $"\nChange \"{oldClass}\" to \"{newClass}\".";
-        }
-        edits += rewrite.ByHand;
-        return edits.Length == 0 ? "" : "\n" + edits;
-    }
-
-    private static string NamespaceLine(string contents, string? className)
-    {
-        string? name = CustomCodeNamespace.GetDeclaredNamespace(contents, className);
-        return string.IsNullOrEmpty(name) ? "" : "namespace " + name;
-    }
-
-    private static string ClassLine(string contents, string? className) =>
-        className == null ? "" : CustomCodeClassHeader.Find(contents, className)?.Text ?? "";
 
     /// <summary>
     /// Sends a file to the recycle bin, translating file-access failures into a message the user
@@ -411,5 +377,5 @@ public class RenameService
     /// <returns>The updated file contents.</returns>
     public string UpdateHeadersInCustomCode(string contents, ElementSave element,
         CodeOutputElementSettings? elementSettings, CodeOutputProjectSettings codeOutputProjectSettings) =>
-        _headerRewriter.Rewrite(contents, element, elementSettings, codeOutputProjectSettings);
+        _headerRewriter.Rewrite(contents, element, elementSettings, codeOutputProjectSettings).Contents;
 }

@@ -21,8 +21,12 @@ public class CodeFileMigrationResult
     /// <summary>Why the migration stopped, or null when it finished. A stopped migration has been undone.</summary>
     public string? Error { get; }
 
-    public CodeFileMigrationResult(CodeFileBackup? backup, string? error)
+    /// <summary>The moved files whose header the user has to edit, each with its path and the edits.</summary>
+    public IReadOnlyList<string> ByHand { get; }
+
+    public CodeFileMigrationResult(CodeFileBackup? backup, string? error, IReadOnlyList<string>? byHand = null)
     {
+        ByHand = byHand ?? Array.Empty<string>();
         Backup = backup;
         Error = error;
     }
@@ -97,6 +101,7 @@ public class CodeFileMigrationApplier : ICodeFileMigrationApplier
             return new CodeFileMigrationResult(null, "Could not back up the files, so nothing was changed: " + exception.Message);
         }
 
+        List<string> byHand = new List<string>();
         try
         {
             foreach (CodeFileMigrationStep step in removeGenerated)
@@ -114,7 +119,7 @@ public class CodeFileMigrationApplier : ICodeFileMigrationApplier
 
             foreach (CodeFileMigrationStep move in moves)
             {
-                Move(move, projectSettings, backup);
+                Move(move, projectSettings, backup, byHand);
             }
         }
         catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
@@ -124,7 +129,7 @@ public class CodeFileMigrationApplier : ICodeFileMigrationApplier
         }
 
         RemoveEmptiedFolders(projectFile, projectSettings, toBackUp.Where(source => !File.Exists(source.FullPath)));
-        return new CodeFileMigrationResult(backup, null);
+        return new CodeFileMigrationResult(backup, null, byHand);
     }
 
     // Moving code to a new location (a prefix, say) leaves the old Screens/Components folders behind
@@ -160,7 +165,7 @@ public class CodeFileMigrationApplier : ICodeFileMigrationApplier
     private static bool IsUnder(string folder, string root) =>
         folder.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
-    private void Move(CodeFileMigrationStep move, CodeOutputProjectSettings projectSettings, CodeFileBackup backup)
+    private void Move(CodeFileMigrationStep move, CodeOutputProjectSettings projectSettings, CodeFileBackup backup, List<string> byHand)
     {
         FilePath destination = move.Destination!;
         string contents = File.ReadAllText(move.Source.FullPath);
@@ -168,9 +173,14 @@ public class CodeFileMigrationApplier : ICodeFileMigrationApplier
         ElementSave? element = ObjectFinder.Self.GetElementSave(move.ElementName);
         if (element != null)
         {
-            // A file is named after its class, which an output library change renames.
-            contents = _headerRewriter.Rewrite(contents, element, _elementSettingsManager.LoadOrCreateSettingsFor(element), projectSettings,
-                oldClassName: Path.GetFileNameWithoutExtension(move.Source.FullPath));
+            // The migration may follow an output library change, which renames the class.
+            HeaderRewrite rewrite = _headerRewriter.Rewrite(contents, element, _elementSettingsManager.LoadOrCreateSettingsFor(element),
+                projectSettings, oldClassNames: _headerRewriter.GetClassNamesInFile(element, move.Source));
+            contents = rewrite.Contents;
+            if (rewrite.WhyByHand != null)
+            {
+                byHand.Add($"{destination.FullPath}{rewrite.Edits}\n\nDetails: {rewrite.WhyByHand}");
+            }
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(destination.FullPath)!);
