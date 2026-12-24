@@ -93,6 +93,23 @@ public class EditFormsPropertiesTests : BaseTestClass, IClassFixture<PreparedPro
     }
 
     [Fact]
+    public void Edit_SetFormsPropertyOnAControl_UpdatesTheStateItsInstancesStoreInOtherElements()
+    {
+        string projectPath = CreateFormsProject();
+        Edit(projectPath, """
+            { "version": 1, "operations": [ { "op": "setVariable", "element": "Settings", "name": "MuteCheck.IsChecked", "value": true } ] }
+            """).ExitCode.ShouldBe(0);
+        GetVariable(projectPath, "Settings", "MuteCheck.CheckBoxCategoryState").Value.ShouldBe("EnabledOn");
+
+        CliTestHelper result = Edit(projectPath, """
+            { "version": 1, "operations": [ { "op": "setVariable", "element": "Controls/CheckBox", "name": "IsEnabled", "value": false } ] }
+            """);
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        GetVariable(projectPath, "Settings", "MuteCheck.CheckBoxCategoryState").Value.ShouldBe("DisabledOn");
+    }
+
+    [Fact]
     public void Edit_SetFormsProperties_ResavesIdentically()
     {
         string projectPath = CreateFormsProject();

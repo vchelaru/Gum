@@ -181,6 +181,15 @@ public static class BehaviorToolOnlyReferencesApplier
     public static void ApplyToInstance(ElementSave element, InstanceSave instance, StateSave stateSave) =>
         ApplyTo(element, stateSave, includeElement: false, includeInstance: item => item == instance, written: null);
 
+    /// <summary>
+    /// <see cref="Apply"/> for the instances <paramref name="includeInstance"/> accepts, leaving the state as it is where it
+    /// already gives the value and where <paramref name="storedValues"/> keeps it.
+    /// </summary>
+    public static void ApplyToInstances(ElementSave element, StateSave stateSave, Func<InstanceSave, bool> includeInstance,
+        StoredValuesToKeep storedValues) =>
+        ApplyTo(element, stateSave, includeElement: false, includeInstance, written: null, skipsInherited: true,
+            getStoredValuesToKeep: _ => storedValues);
+
     /// <summary>Whether the instance or anything it is inside, by <c>Parent</c>, is in <paramref name="touched"/>.</summary>
     internal static bool IsOrIsInside(string instanceName, ISet<string> touched, StateSave stateSave)
     {
