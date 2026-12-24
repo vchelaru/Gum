@@ -266,18 +266,11 @@ public class ResizeRotatedTests : ResizeDragTestBase
                     {
                         continue;
                     }
-                    // Every object measures the cursor from its own corner, so this step can be toward one the cursor is not past yet.
-                    Vector2 stays = mode.HasFlag(DragMode.FromCenter) ? before[box].GetCorner(0, 0) : before[box].GetCorner(-sideX, -sideY);
-                    Vector2 past = before[box].ToAxes(start + new Vector2(path[count - 1].X, path[count - 1].Y) - stays) * new Vector2(sideX, sideY);
-                    if (past.X < 0 || past.Y < 0)
-                    {
-                        continue;
-                    }
                     Vector2 grown = now[box].Size - last[box].Size;
                     // Between grid crossings that are not along the edges, one side can give way to the other. The corner still goes outward,
-                    // along the diagonal of the first object, whose ratio they all take.
+                    // along the diagonal of the object.
                     float smallest = MathF.Abs(before[box].Rotation % 90) < .001f
-                        ? MathF.Min(grown.X, grown.Y) : Vector2.Dot(grown, Vector2.Normalize(before[0].Size));
+                        ? MathF.Min(grown.X, grown.Y) : Vector2.Dot(grown, Vector2.Normalize(before[box].Size));
                     if (smallest < -.01f)
                     {
                         wrong.Add($"{side} box {box}, step {count} to {path[count]}: {last[box].Size} to {now[box].Size}");

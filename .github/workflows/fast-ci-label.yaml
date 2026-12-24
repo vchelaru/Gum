@@ -6,6 +6,8 @@ name: CI labels
 # build-and-test.yaml itself would create a new run on the same commit for EVERY label, and that newest
 # run (with no Build-and-Test (windows-latest) / (macos-15) reports) makes the required checks "expected"
 # again, blocking merge. Here those events only start this workflow, which is not a required check.
+# A label changed on a draft needs no re-run: nothing ran, and the run that starts when the PR is marked
+# ready reads the labels itself.
 on:
   pull_request:
     types: [labeled, unlabeled]
@@ -25,7 +27,7 @@ concurrency:
 
 jobs:
   Rerun:
-    if: github.event.label.name == 'fast-ci' || github.event.label.name == 'manual-ci'
+    if: ${{ !github.event.pull_request.draft && (github.event.label.name == 'fast-ci' || github.event.label.name == 'manual-ci') }}
     runs-on: ubuntu-latest
     steps:
       - name: Re-run the PR's runs on its head commit
@@ -78,6 +80,8 @@ jobs:
             if [ -z "$run" ]; then echo "$workflow: no run on $SHA; a later one reads the labels itself."; continue; fi
             read -r id status conclusion <<< "$run"
             if [ "$manual" = "true" ] && [ "$conclusion" = "success" ]; then echo "$workflow: run $id already passed."; continue; fi
+            # Re-running a draft's run would skip everything again and cancel the run that marking it ready starts.
+            if [ "$conclusion" = "skipped" ]; then echo "$workflow: run $id is from when the PR was a draft; the next one reads the labels itself."; continue; fi
             # The run reads the labels live in its Scope step. If that step started after the last change, or
             # has yet to start, the run already has the current labels.
             read_at="$(retry gh run view "$id" --json jobs --jq '[.jobs[].steps[] | select(.name | startswith("Scope (")) | .startedAt // "" | select(startswith("0001") | not)] | first // ""')"
