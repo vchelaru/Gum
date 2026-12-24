@@ -85,6 +85,9 @@ public sealed class LayoutReferences
         return new LayoutReferences(element, state, rows);
     }
 
+    /// <summary>Whether one of the rows writes the variable.</summary>
+    public bool Writes(string variableName) => _lines.Any(line => line.Row.Writes(variableName));
+
     /// <summary>
     /// Call it right before every row is evaluated on <paramref name="root"/>: <see cref="Settle"/> then evaluates again only
     /// the rows whose layout results changed since.
