@@ -33,7 +33,8 @@ internal static class EditorContextTestHelper
         Camera? camera = null,
         IElementCommands? elementCommands = null,
         ICanvasDisplayScale? displayScale = null,
-        IFileCommands? fileCommands = null)
+        IFileCommands? fileCommands = null,
+        IPluginManager? pluginManager = null)
     {
         return new EditorContext(
             selectedState ?? Mock.Of<ISelectedState>(),
@@ -52,7 +53,7 @@ internal static class EditorContextTestHelper
             System.Drawing.Color.White,
             camera ?? new Camera(),
             cursor ?? Mock.Of<IGumCursorState>(),
-            Mock.Of<IPluginManager>(),
+            pluginManager ?? Mock.Of<IPluginManager>(),
             displayScale ?? new CanvasDisplayScale());
     }
 }

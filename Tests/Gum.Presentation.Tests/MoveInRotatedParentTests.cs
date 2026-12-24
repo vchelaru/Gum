@@ -53,7 +53,7 @@ public class MoveInRotatedParentTests : BaseTestClass
         ObjectFinder.Self.GumProjectSave = _project;
 
         _wireframe.SetupGet(wireframe => wireframe.RootGue).Returns(_root);
-        _pluginManager.Setup(plugins => plugins.CreateGraphicalUiElement(_screen)).Returns(_root);
+        _pluginManager.Setup(plugins => plugins.CreateGraphicalUiElement(_screen)).Returns(CreateScreenVisual);
         _selectedState.SetupGet(selected => selected.SelectedElement).Returns(_screen);
         _selectedState.SetupGet(selected => selected.SelectedStateSave).Returns(_state);
         _selectedState.SetupGet(selected => selected.CustomCurrentStateSave).Returns((StateSave?)null);
@@ -347,6 +347,34 @@ public class MoveInRotatedParentTests : BaseTestClass
         ShouldBeAt("Kid", new Vector2(GridSnapper.Snap(unsnapped.X, 16), GridSnapper.Snap(unsnapped.Y, 16)));
     }
 
+    // Building an element to measure it is too slow for every step of a drag.
+    [Fact]
+    public void Drag_WithSnapToGridInAnElementTheCanvasDoesNotShow_LandsOnTheGridAndBuildsItOnlyAtTheEnd()
+    {
+        AddPanelAndKid(rotation: 90);
+        _state.SetValue("Kid.Parent", "Panel", "string");
+        ScreenSave shown = new ScreenSave { Name = "Shown" };
+        StateSave shownState = new StateSave { Name = "Default", ParentContainer = shown };
+        shown.States.Add(shownState);
+        InstanceSave top = new InstanceSave { Name = "Top", BaseType = "Container", ParentContainer = shown };
+        shown.Instances.Add(top);
+        shownState.SetValue("Top.X", 0f, "float");
+        shownState.SetValue("Top.Y", 0f, "float");
+        GraphicalUiElement topVisual = new GraphicalUiElement(new InvisibleRenderable()) { Name = "Top", Tag = top };
+        _visuals["Top"] = topVisual;
+        _wireframe.Setup(wireframe => wireframe.GetRepresentation(top, It.IsAny<List<ElementWithState>?>())).Returns(topVisual);
+        _selectedState.SetupGet(selected => selected.SelectedInstances).Returns(new List<InstanceSave> { top, _screen.GetInstance("Kid")! });
+        _selectedState.SetupGet(selected => selected.SelectedInstance).Returns(top);
+        _selectedState.SetupGet(selected => selected.SelectedElement).Returns(shown);
+        _selectedState.SetupGet(selected => selected.SelectedStateSave).Returns(shownState);
+
+        Drag(context => context.SnapToGrid = true, Enumerable.Range(1, 40).Select(step => new Vector2(step * 2, step)).ToArray());
+
+        // From 320, 190 to 400, 230, next to the lines at 400 and 224: 80 right and 34 down.
+        (Stored("Kid.X"), Stored("Kid.Y")).ShouldBe((-24, 100));
+        _pluginManager.Verify(plugins => plugins.CreateGraphicalUiElement(_screen), Times.AtMost(10));
+    }
+
     [Theory]
     [InlineData(90, "Kid", "Screen/Default: Kid (rotated parent: 1 right adds X 0, Y 1; 1 down adds X -1, Y 0)")]
     [InlineData(0, "Kid", "Screen/Default: Kid")]
@@ -423,6 +451,25 @@ public class MoveInRotatedParentTests : BaseTestClass
         _wireframe.Setup(wireframe => wireframe.GetRepresentation(instance, It.IsAny<List<ElementWithState>?>())).Returns(visual);
     }
 
+    /// <summary>A new visual of the screen with the stored values, as the canvas does not show it.</summary>
+    private GraphicalUiElement CreateScreenVisual()
+    {
+        GraphicalUiElement root = new GraphicalUiElement(new InvisibleRenderable()) { Width = 800, Height = 600 };
+        Dictionary<string, GraphicalUiElement> visuals = new Dictionary<string, GraphicalUiElement>();
+        foreach (InstanceSave instance in _screen.Instances)
+        {
+            string name = instance.Name;
+            GraphicalUiElement visual = new GraphicalUiElement(new InvisibleRenderable())
+            {
+                Name = name, Tag = instance, X = Stored($"{name}.X"), Y = Stored($"{name}.Y"), Width = Stored($"{name}.Width"),
+                Height = Stored($"{name}.Height"), Rotation = Stored($"{name}.Rotation"), ElementGueContainingThis = root,
+            };
+            (_state.GetValue($"{name}.Parent") is string parent ? visuals[parent] : root).Children.Add(visual);
+            visuals[name] = visual;
+        }
+        return root;
+    }
+
     private void Select(params string[] names)
     {
         List<InstanceSave> instances = names.Select(name => _screen.GetInstance(name)!).ToList();
@@ -440,7 +487,7 @@ public class MoveInRotatedParentTests : BaseTestClass
         selection.SetupGet(manager => manager.HasSelection).Returns(true);
         selection.SetupGet(manager => manager.IsOverBody).Returns(true);
         selection.SetupGet(manager => manager.SelectedGues)
-            .Returns(_selectedState.Object.SelectedInstances.Select(instance => _visuals[instance.Name]).ToList());
+            .Returns(_selectedState.Object.SelectedInstances.Except(_selectedState.Object.GetSelectedInstancesOffCanvas()).Select(instance => _visuals[instance.Name]).ToList());
         Vector2 position = Vector2.Zero;
         Vector2 change = Vector2.Zero;
         Mock<IGumCursorState> cursor = new Mock<IGumCursorState>();
@@ -451,7 +498,7 @@ public class MoveInRotatedParentTests : BaseTestClass
         cursor.SetupGet(state => state.PrimaryDown).Returns(true);
         EditorContext context = EditorContextTestHelper.Create(selectedState: _selectedState.Object, selectionManager: selection.Object,
             wireframeObjectManager: _wireframe.Object, hotkeyManager: _heldKeys.Object, cursor: cursor.Object, camera: _camera,
-            elementCommands: _elementCommands);
+            elementCommands: _elementCommands, pluginManager: _pluginManager.Object);
         context.GridSize = 16;
         configure(context);
         MoveInputHandler handler = new MoveInputHandler(context);

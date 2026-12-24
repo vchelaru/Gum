@@ -105,6 +105,9 @@ public class GrabbedState
     /// or the per-instance grab position/size to get the "true" value) and are never touched by
     /// the snap correction itself.
     /// </summary>
+    /// <remarks>
+    /// The position offset is the movement on the canvas, kept for every selection. An instance's is along its parent's axes.
+    /// </remarks>
     public Vector2 TrueComponentPositionOffset { get; set; }
     public Vector2 TrueComponentSizeOffset { get; set; }
     public Dictionary<InstanceSave, Vector2> TrueInstancePositionOffsets { get; } = new Dictionary<InstanceSave, Vector2>();

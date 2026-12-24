@@ -145,6 +145,11 @@ public class MoveInputHandler : InputHandlerBase
                 Context.GrabbedState.InstancePositions[(InstanceSave)gue.Tag!] =
                     new StateAndAbsoluteVector2 { AbsoluteX = gue.X, AbsoluteY = gue.Y };
             }
+            Vector2 movement = Context.GrabbedState.TrueComponentPositionOffset;
+            foreach (InstanceSave instance in instances)
+            {
+                AccumulateTrueOffset(instance, movement.X, movement.Y);
+            }
         }
 
         XOrY? heldAxis = GetAxisHeldAtGrab();
@@ -272,19 +277,19 @@ public class MoveInputHandler : InputHandlerBase
 
     private void AccumulateTrueOffsetForGridSnap(float deltaX, float deltaY)
     {
-        if (Context.SelectedState.SelectedInstances.Count() == 0 &&
-            (Context.SelectedState.SelectedComponent != null || Context.SelectedState.SelectedStandardElement != null))
+        // The movement on the canvas, which is also the change of a selected element's own position.
+        Context.GrabbedState.AccumulateTruePositionOffset(instance: null, deltaX, deltaY);
+        // MoveInstancesOffCanvas does the others when the drag ends, because it has to build their elements.
+        foreach (InstanceSave instance in Context.SelectedState.SelectedInstances.Except(Context.SelectedState.GetSelectedInstancesOffCanvas()))
         {
-            Context.GrabbedState.AccumulateTruePositionOffset(instance: null, deltaX, deltaY);
+            AccumulateTrueOffset(instance, deltaX, deltaY);
         }
-        else
-        {
-            foreach (var instance in Context.SelectedState.SelectedInstances)
-            {
-                Vector2 change = Context.ElementCommands.GetPositionChange(instance, deltaX, deltaY);
-                Context.GrabbedState.AccumulateTruePositionOffset(instance, change.X, change.Y);
-            }
-        }
+    }
+
+    private void AccumulateTrueOffset(InstanceSave instance, float deltaX, float deltaY)
+    {
+        Vector2 change = Context.ElementCommands.GetPositionChange(instance, deltaX, deltaY);
+        Context.GrabbedState.AccumulateTruePositionOffset(instance, change.X, change.Y);
     }
 
     /// <summary>
