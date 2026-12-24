@@ -1,3 +1,4 @@
+using System;
 using Microsoft.Xna.Framework.Input;
 
 namespace InputLibrary
@@ -35,9 +36,25 @@ namespace InputLibrary
 
         /// <summary>
         /// Samples the pointer: its position relative to the host's top-left corner, in the same
-        /// units as <see cref="Width"/>, and the buttons currently held.
+        /// units as <see cref="Width"/>, and the buttons held. Inside
+        /// <see cref="HandlePointerSamples"/> this is the sample being handled, otherwise the current state.
         /// </summary>
         HostPointerState GetPointerState();
+
+        /// <summary>
+        /// Calls <paramref name="handleSample"/> once for each press and release since the last call, in
+        /// order, and at least once. A canvas calls this every frame, so a click shorter than a frame is
+        /// still a press and a release. A host that keeps only the current state calls it once.
+        /// </summary>
+        void HandlePointerSamples(Action handleSample) => handleSample();
+
+        /// <summary>
+        /// Handles the presses and releases that wait for the next frame now, because something is about
+        /// to happen that the user did after them. Does nothing when none are waiting.
+        /// </summary>
+        void HandleWaitingPointerSamples()
+        {
+        }
 
         /// <summary>
         /// Samples the keys currently held, as the host sees them.

@@ -97,7 +97,8 @@ public sealed class ReferenceRow
     internal bool Writes(string variableName) =>
         WrittenName == variableName || Array.IndexOf(WrittenAliases, variableName) >= 0;
 
-    internal void AddWrittenNamesTo(HashSet<string> names)
+    /// <summary>Adds every name of the variable the row writes: its own, and the names that expose it.</summary>
+    public void AddWrittenNamesTo(HashSet<string> names)
     {
         names.Add(WrittenName);
         foreach (string alias in WrittenAliases)
