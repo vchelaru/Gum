@@ -4,7 +4,6 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Gum.Avalonia.Canvas;
 using Gum.Avalonia.Plugins.VariableGrid;
 using Gum.Avalonia.Shell;
 using Gum.Avalonia.Tests.EndToEnd;
@@ -55,10 +54,7 @@ public class ColorPickerScreenshotTests
         window.Width = 1000;
         window.Height = 1100;
         window.Show();
-        foreach (AvaloniaGraphicsDeviceControl canvas in window.GetVisualDescendants().OfType<AvaloniaGraphicsDeviceControl>())
-        {
-            canvas.IsVisible = false;
-        }
+        HiddenCanvases.HideUntilDetached(window);
         Dispatcher.UIThread.RunJobs();
         ScreenshotWindow.Pump(window);
         ColorDisplay display = window.GetVisualDescendants().OfType<ColorDisplay>().First();

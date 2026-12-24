@@ -88,6 +88,9 @@ internal sealed class HandlerDrag : IDisposable
         _context.SelectedObjects.AddRange(selected);
     }
 
+    /// <summary>Runs after each step of a drag, before the release.</summary>
+    public Action? AfterStep { get; init; }
+
     /// <inheritdoc/>
     public void Dispose() => SystemManagers.Default = _previousManagers!;
 
@@ -156,6 +159,7 @@ internal sealed class HandlerDrag : IDisposable
             _cursor.SetupGet(cursor => cursor.XChange).Returns(changeX);
             _cursor.SetupGet(cursor => cursor.YChange).Returns(changeY);
             handler.HandleDrag();
+            AfterStep?.Invoke();
         }
         handler.HandleRelease();
         _undoManager.RecordUndo();

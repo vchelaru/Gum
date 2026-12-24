@@ -89,6 +89,9 @@ public class GuiCommands : IGuiCommands
         _lazyPropertyGridManager.Value.RefreshVariablesDataGridValues();
     }
 
+    /// <inheritdoc/>
+    public void RefreshChangedVariableValues() => _lazyPropertyGridManager.Value.RefreshChangedVariableValues();
+
     public void RefreshElementTreeView()
     {
         _pluginManager.RefreshElementTreeView();

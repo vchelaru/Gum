@@ -854,6 +854,9 @@ jobs:
       # Bucket A — RUN IN CI (headless: pure data, IO, codegen, analyzers, or
       # MonoGame's headless TestGame harness):
       #   - MonoGameGum.Tests              (headless TestGame harness)
+      #   - MonoGameGum.Tests.V3           (V3 default visuals; same harness)
+      #   - Gum.Themes.Tests               (the code themes; same harness)
+      #   - GumExpressions.Tests           (expression evaluation; pure logic)
       #   - Gum.Bundle.Tests               (bundle format; pure IO)
       #   - Gum.ProjectServices.Tests      (headless project loading, codegen)
       #   - Gum.Presentation.Tests         (headless undo/redo + relocated tool
@@ -931,11 +934,7 @@ jobs:
       #                                     verified with a real Mesa llvmpipe run
       #                                     before promotion per the linked issue.)
       #
-      # Bucket B — DEFERRED, NEEDS INVESTIGATION (likely safe in part, but may
-      # mix headless and graphics-using tests in the same project; would need
-      # xUnit traits or filter-by-class to split):
-      #   - MonoGameGum.Tests.V3           (V1 is headless; V3 likely is too —
-      #                                     verify before enabling)
+      # Bucket B — (empty) MonoGameGum.Tests.V3 graduated to Bucket A: it is headless.
       #
       # Bucket C — (empty) RaylibGum.Tests used to live here as "cannot run in CI
       # yet". It graduated to Bucket A in #3250: the macOS probe hung at GLFW/Cocoa
@@ -948,7 +947,8 @@ jobs:
       # fully headless (no GraphicsDevice at all), so the original "requires a real
       # graphics device" rationale never applied to it.
       #
-      # Not run: GumToolUnitTests, the frozen WPF head's tests (ADR-0017).
+      # Not run: the projects in $leftOut in Tools/ci-test-list-tests.ps1, which fails when a test
+      # project is neither there nor on a list.
       #
       # MonoGameGum.IntegrationTests graduated from Bucket D to Bucket A in #4190. Its
       # "needs a real GraphicsDevice" exclusion predated Mesa llvmpipe (#3250) and was

@@ -3,7 +3,6 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using AvaloniaDataUi.Controls;
-using Gum.Avalonia.Canvas;
 using Gum.Avalonia.Shell;
 using Gum.Avalonia.Tests.EndToEnd;
 using Gum.Avalonia.Tests.Harness;
@@ -140,10 +139,7 @@ public class PairedRowsScreenshotTests
         window.Width = 1200;
         window.Height = 600;
         window.Show();
-        foreach (AvaloniaGraphicsDeviceControl canvas in window.GetVisualDescendants().OfType<AvaloniaGraphicsDeviceControl>())
-        {
-            canvas.IsVisible = false;
-        }
+        HiddenCanvases.HideUntilDetached(window);
         // The harness emptied the tab's content host when it took the view; switching tabs away and
         // back makes the host present it again.
         TabControl tabs = window.GetVisualDescendants().OfType<TabControl>()

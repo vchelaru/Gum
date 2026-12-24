@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using Gum.Converters;
 using Gum.DataTypes;
 using Gum.Input;
+using RenderingLibrary.Graphics;
 using RenderingLibrary.Math;
 
 namespace Gum.Wireframe.Editors.Handlers;
@@ -155,30 +157,42 @@ public abstract class InputHandlerBase : IInputHandler
         }
     }
 
-    /// <summary>Rounds each unlocked instance in <paramref name="gues"/>. Returns whether anything changed.</summary>
+    /// <summary>
+    /// Rounds each unlocked instance in <paramref name="gues"/>. Returns whether anything changed. After a resize, an object
+    /// sized by its children keeps the size the drag gave it when what is inside it is rounded too.
+    /// </summary>
     protected bool RoundInstancesToUnitValues(IReadOnlyCollection<GraphicalUiElement> gues, bool isMove)
     {
         bool wasAnythingModified = false;
-        foreach (GraphicalUiElement gue in gues)
+        List<(GraphicalUiElement Visual, Vector2 Size)> sized =
+            gues.Select(gue => (gue, new Vector2(gue.AbsoluteWidth, gue.AbsoluteHeight))).ToList();
+        // Innermost first: the size of an object sized by its children depends on theirs.
+        foreach ((GraphicalUiElement gue, Vector2 size) in sized.OrderByDescending(item => GetDepth(item.Visual)))
         {
             if (gue.Tag is InstanceSave { Locked: false } instance)
             {
                 bool roundsX = !isMove || !Context.ElementCommands.ShouldSkipDraggingMovementOn(instance, "X");
                 bool roundsY = !isMove || !Context.ElementCommands.ShouldSkipDraggingMovementOn(instance, "Y");
                 wasAnythingModified |= RoundToUnitValues(gue,
-                    (name, difference) => Context.ElementCommands.AddToVariable(name, difference, instance), roundsX, roundsY);
+                    (name, difference) => Context.ElementCommands.AddToVariable(name, difference, instance), roundsX, roundsY,
+                    isMove ? null : size);
             }
         }
         return wasAnythingModified;
     }
 
+    protected static int GetDepth(IRenderableIpso visual) => visual.Parent == null ? 0 : 1 + GetDepth(visual.Parent);
+
+    // An object sized by its children is rounded to stay at sizeToKeep.
     private static bool RoundToUnitValues(GraphicalUiElement gue, Func<string, float, float> addToVariable,
-        bool roundsX = true, bool roundsY = true)
+        bool roundsX = true, bool roundsY = true, Vector2? sizeToKeep = null)
     {
         float differenceX = GetDifferenceToUnit(gue.X, roundsX && gue.XUnits.GetIsPixelBased());
         float differenceY = GetDifferenceToUnit(gue.Y, roundsY && gue.YUnits.GetIsPixelBased());
-        float differenceWidth = GetDifferenceToUnit(gue.Width, roundsX && gue.WidthUnits.GetIsPixelBased());
-        float differenceHeight = GetDifferenceToUnit(gue.Height, roundsY && gue.HeightUnits.GetIsPixelBased());
+        float differenceWidth = GetDifferenceToUnit(gue.Width, roundsX && gue.WidthUnits.GetIsPixelBased(),
+            IsSizedByChildren(gue.WidthUnits) ? sizeToKeep?.X - gue.AbsoluteWidth : null);
+        float differenceHeight = GetDifferenceToUnit(gue.Height, roundsY && gue.HeightUnits.GetIsPixelBased(),
+            IsSizedByChildren(gue.HeightUnits) ? sizeToKeep?.Y - gue.AbsoluteHeight : null);
 
         if (differenceX != 0)
         {
@@ -200,8 +214,12 @@ public abstract class InputHandlerBase : IInputHandler
         return differenceX != 0 || differenceY != 0 || differenceWidth != 0 || differenceHeight != 0;
     }
 
-    private static float GetDifferenceToUnit(float value, bool isPixelBased) =>
-        isPixelBased ? MathFunctions.RoundToInt(value) - value : 0;
+    // A whole value stays as it is. Another one goes to the whole number nearest to where the correction puts it.
+    private static float GetDifferenceToUnit(float value, bool isPixelBased, float? correction = null) =>
+        isPixelBased && value != MathFunctions.RoundToInt(value) ? MathFunctions.RoundToInt(value + (correction ?? 0)) - value : 0;
+
+    protected static bool IsSizedByChildren(DimensionUnitType units) =>
+        units is DimensionUnitType.RelativeToChildren or DimensionUnitType.RelativeToMaxParentOrChildren;
 
     #endregion
 }

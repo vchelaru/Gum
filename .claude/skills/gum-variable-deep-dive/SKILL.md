@@ -109,8 +109,8 @@ state re-application. This prevents parent instance-qualified variables (e.g.,
 
 | Control | SaveRuntimeProperties | ApplyRuntimeProperties |
 |---------|----------------------|----------------------|
-| **Slider** | — | `UpdateThumbPositionAccordingToValue()` |
-| **ScrollBar** | — | `UpdateThumbPositionAccordingToValue()` |
+| **RangeBase** (Slider, ScrollBar, ProgressBar) | — | `UpdateVisualToRange()`. A new range control overrides `UpdateVisualToValue()` and needs nothing else to survive a refresh |
+| **ColorPicker** | — | Repaints both displays and places the indicators |
 | **ScrollViewer** | — | Re-syncs `innerPanel.Y/X` from ScrollBar values |
 | **TextBoxBase** | Saves text, caret index, selection length | Restores text, caret, selection; calls `UpdatePlaceholderVisibility`, `UpdateToSelection`, `UpdateToIsFocused` |
 | **ComboBox** | Saves displayed text | Restores displayed text |

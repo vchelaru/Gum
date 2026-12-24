@@ -171,6 +171,126 @@ public class HotReloadAuthoredItemsTests : BaseTestClass
         control.Items.Cast<object>().Select(NameOf).ShouldBe(new[] { "A", "code", "B", "C" });
     }
 
+    // Every order of every non-empty set of A, B and C.
+    private static List<string[]> AuthoredOrders()
+    {
+        string[] names = { "A", "B", "C" };
+        List<string[]> orders = names.Select(name => new[] { name }).ToList();
+        for (int i = 0; i < orders.Count; i++)
+        {
+            string[] order = orders[i];
+            orders.AddRange(names.Where(name => !order.Contains(name)).Select(name => order.Append(name).ToArray()).ToList());
+        }
+        return orders;
+    }
+
+    private static object CodeItem(string kind, bool isControl) => !isControl ? "code" : kind switch
+    {
+        "ListBox" => new ListBoxItem(),
+        "TabControl" => new TabItem(),
+        _ => new MenuItem()
+    };
+
+    // The authored items by name, and the one added in code as "code".
+    private static string[] Order(IEnumerable<object> itemsOrRows) => itemsOrRows.Select(item =>
+        item is FrameworkElement { Visual.Tag: InstanceSave instance } ? instance.Name : "code").ToArray();
+
+    [Theory]
+    [InlineData("Menu", false)]
+    [InlineData("Menu", true)]
+    [InlineData("MenuItem", false)]
+    [InlineData("MenuItem", true)]
+    [InlineData("ListBox", false)]
+    [InlineData("ListBox", true)]
+    [InlineData("TabControl", false)]
+    [InlineData("TabControl", true)]
+    public void CodeItemAtAnyPlace_ItemsRowsPanelAndSelectionAgreeAfterEveryNewOrder(string kind, bool isCodeItemControl)
+    {
+        // Only a ListBox and a MenuItem take the rows a screen puts in them as items.
+        bool[] owners = kind is "ListBox" or "MenuItem" ? new[] { false, true } : new[] { false };
+        List<string> failures = new List<string>();
+        foreach (bool isInScreen in owners)
+        {
+            foreach (string[] before in new[] { new[] { "A" }, new[] { "A", "B" }, new[] { "A", "B", "C" } })
+            {
+                foreach (string[] after in AuthoredOrders())
+                {
+                    for (int place = 0; place <= before.Length; place++)
+                    {
+                        string? failure = ReloadThereAndBack(kind, isInScreen, isCodeItemControl, before, after, place);
+                        if (failure != null)
+                        {
+                            failures.Add($"in screen {isInScreen}, {string.Join(",", before)} -> {string.Join(",", after)}, code at {place}: {failure}");
+                        }
+                    }
+                }
+            }
+        }
+
+        failures.Count.ShouldBe(0, string.Join("\n", failures.Take(20)));
+    }
+
+    // Null when everything agrees after both reloads.
+    private static string? ReloadThereAndBack(string kind, bool isInScreen, bool isCodeItemControl, string[] before, string[] after, int place)
+    {
+        (GraphicalUiElement screen, ItemsControl control) = Load(Project(kind, isInScreen, before));
+        object codeItem = CodeItem(kind, isCodeItemControl);
+        control.Items.Insert(place, codeItem);
+        if (control is ListBox selectingList)
+        {
+            selectingList.SelectedIndex = place;
+        }
+        else if (control is TabControl selectingTabs)
+        {
+            selectingTabs.SelectedIndex = place;
+        }
+
+        foreach (string[] authored in new[] { after, before })
+        {
+            try
+            {
+                Reload(screen, Project(kind, isInScreen, authored));
+            }
+            catch (Exception exception)
+            {
+                return "threw " + exception.Message;
+            }
+
+            string[] items = Order(control.Items.Cast<object>());
+            string shown = string.Join(",", items);
+            if (!items.Where(name => name != "code").SequenceEqual(authored) || items.Length != authored.Length + 1)
+            {
+                return "Items " + shown;
+            }
+            if (authored == after && before.OrderBy(name => name).SequenceEqual(after.OrderBy(name => name)) && items[place] != "code")
+            {
+                return "the code item moved: " + shown;
+            }
+
+            (control as MenuItem)?.TryShowPopup();
+            string[] rows = Order(control switch
+            {
+                Menu menu => menu.MenuItems,
+                ListBox listBox => listBox.ListBoxItems,
+                TabControl tabControl => tabControl.TabItems,
+                _ => ((MenuItem)control).OpenSubItems
+            });
+            string[] panel = control.InnerPanel == null ? rows : Order(control.InnerPanel.Children
+                .Select(child => ((InteractiveGue)child).FormsControlAsObject!));
+            if (!rows.SequenceEqual(items) || !panel.SequenceEqual(items))
+            {
+                return $"Items {shown}, rows {string.Join(",", rows)}, panel {string.Join(",", panel)}";
+            }
+
+            int? selectedIndex = (control as ListBox)?.SelectedIndex ?? (control as TabControl)?.SelectedIndex;
+            if (selectedIndex != null && selectedIndex != control.Items.IndexOf(codeItem))
+            {
+                return $"SelectedIndex {selectedIndex}, Items {shown}";
+            }
+        }
+        return null;
+    }
+
     [Theory]
     [InlineData("Menu")]
     [InlineData("MenuItem")]
@@ -206,6 +326,46 @@ public class HotReloadAuthoredItemsTests : BaseTestClass
         Reload(screen, Project(kind, false, "A", "B"));
 
         changes.ShouldBe(0);
+    }
+
+    [Fact]
+    public void ListBox_WithAChildThatIsNotARow_TakesARowAddedAfterIt()
+    {
+        (GraphicalUiElement screen, ItemsControl control) = Load(Project("ListBox", true, "Line:ColoredRectangle"));
+
+        Reload(screen, Project("ListBox", true, "Line:ColoredRectangle", "A"));
+
+        control.Items.Cast<object>().Select(NameOf).ShouldBe(new[] { "A" });
+        ((ListBox)control).ListBoxItems.Select(NameOf).ShouldBe(new[] { "A" });
+    }
+
+    [Fact]
+    public void ListBox_RowAScreenAddedInAReload_StaysWhenTheVisualIsReplaced()
+    {
+        (GraphicalUiElement screen, ItemsControl control) = Load(Project("ListBox", true, "A"));
+        Reload(screen, Project("ListBox", true, "A", "B"));
+
+        control.Visual = new Gum.Forms.DefaultVisuals.V3.ListBoxVisual(tryCreateFormsObject: false);
+
+        control.Items.Cast<object>().Select(NameOf).ShouldBe(new[] { "A", "B" });
+    }
+
+    [Fact]
+    public void ListBox_RowCodeAddsToThePanelDuringAReload_BecomesAnItem()
+    {
+        ListBox listBox = new ListBox();
+        ListBoxItem row = new ListBoxItem();
+        GraphicalUiElement.IsReapplyingStyles = true;
+        try
+        {
+            listBox.InnerPanel.Children.Add(row.Visual);
+        }
+        finally
+        {
+            GraphicalUiElement.IsReapplyingStyles = false;
+        }
+
+        listBox.Items.Cast<object>().ShouldBe(new object[] { row });
     }
 
     [Fact]

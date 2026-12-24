@@ -683,7 +683,7 @@ public partial class ProjectEditService : IProjectEditService
     {
         EditReaction reaction = _referenceCascade.ReactToEdit(element, state, valuesBefore, new[] { edit }, _ => null);
         SiblingDependentReferences.ApplyEditToDependentElements(element, state, new[] { edit }, reaction.ChangedNames,
-            _referenceCascade, _ => null);
+            valuesBefore, _referenceCascade, _ => null);
     }
 
     private Action<GumProjectSave, JsonElement> DerivingMovedInstances(Action<GumProjectSave, JsonElement> apply) =>

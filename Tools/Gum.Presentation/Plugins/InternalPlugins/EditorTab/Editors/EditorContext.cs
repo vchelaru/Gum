@@ -124,7 +124,7 @@ public class EditorContext
     public bool HasChangedAnythingSinceLastPush { get; set; }
 
     /// <summary>
-    /// The aspect ratio of the selected object when grabbed.
+    /// The aspect ratio of the selected object when grabbed, or 0 when it had no width or no height and so no ratio.
     /// Used for aspect-ratio-locked resizing.
     /// </summary>
     public float AspectRatioOnGrab { get; set; }
@@ -205,10 +205,7 @@ public class EditorContext
             float width = ipso.AbsoluteWidth;
             float height = ipso.AbsoluteHeight;
 
-            if (height != 0)
-            {
-                AspectRatioOnGrab = width / height;
-            }
+            AspectRatioOnGrab = height != 0 ? width / height : 0;
         }
     }
 

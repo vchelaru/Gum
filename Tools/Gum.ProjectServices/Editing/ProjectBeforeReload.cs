@@ -10,7 +10,7 @@ using GumRuntime;
 namespace Gum.ProjectServices.Editing;
 
 /// <summary>
-/// The open project as it was before a batch of its files was reloaded: every replaced copy in its place. Answers what the
+/// The open project as it was before a batch of its files was reloaded, or before an edit: every replaced copy in its place. Answers what the
 /// behaviors' tool-only lines gave then, evaluating each element once.
 /// </summary>
 public sealed class ProjectBeforeReload
