@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
-using Gum.Avalonia.Canvas;
 using Gum.Avalonia.Shell;
 using Gum.Avalonia.Tests.EndToEnd;
 using Gum.Avalonia.Tests.Harness;
@@ -34,10 +33,7 @@ public class ProjectUpgradeScreenshotTests
         window.Width = 900;
         window.Height = 560;
         window.Show();
-        foreach (AvaloniaGraphicsDeviceControl canvas in window.GetVisualDescendants().OfType<AvaloniaGraphicsDeviceControl>())
-        {
-            canvas.IsVisible = false;
-        }
+        HiddenCanvases.HideUntilDetached(window);
         ScreenshotWindow.Pump(window);
         MenuItem content = window.GetVisualDescendants().OfType<Menu>().First().Items.OfType<MenuItem>()
             .Single(item => (item.Header as string)?.TrimStart('_') == "Content");

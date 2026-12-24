@@ -25,8 +25,9 @@ public record ReferenceCascadeResult(StoredValueChange[] Changes, IReadOnlyColle
 /// <param name="OldReferenceRows">For an edit of a <c>VariableReferences</c> list, its rows before the edit, so the
 /// values that removed rows wrote on an instance inside a component instance can be removed too.</param>
 /// <param name="KeepsValue">Whether the set value stays even when a behavior's tool-only line derives another one.</param>
+/// <param name="OldValue">The member's value before the edit, for a caller whose snapshot of the state is taken after it.</param>
 public record EditedMember(InstanceSave? Instance, string UnqualifiedMember, string QualifiedName,
-    IEnumerable<string>? OldReferenceRows = null, bool KeepsValue = false);
+    IEnumerable<string>? OldReferenceRows = null, bool KeepsValue = false, object? OldValue = null);
 
 /// <summary>What <see cref="IVariableReferenceCascade.ReactToEdit"/> did.</summary>
 /// <param name="Cascade">The elements that read the edited element, which the caller saves.</param>
@@ -117,7 +118,10 @@ public class VariableReferenceCascade : IVariableReferenceCascade
         {
             seedRows = graph.OrderedRows.ToList();
         }
-        names.UnionWith(seedRows.Select(row => row.WrittenName));
+        foreach (ReferenceRow row in seedRows)
+        {
+            row.AddWrittenNamesTo(names);
+        }
         List<ReferenceRow> affected = new List<ReferenceRow>();
         graph.FindAffectedRows(names, affected, includeLiveLayoutRows: false);
         return new HashSet<ReferenceRow>(seedRows.Concat(affected));
@@ -325,11 +329,15 @@ public class VariableReferenceCascade : IVariableReferenceCascade
         }
     }
 
-    // A row reads PicWidth or the Pic.Width it exposes; both are the same value.
-    private static HashSet<string> WithExposedNames(ElementSave element, IEnumerable<string> changedNames)
+    /// <summary>
+    /// The changed names with their exposed or underlying counterparts: a row reads <c>PicWidth</c> or the
+    /// <c>Pic.Width</c> it exposes, and both are the same value. A base can be the one that exposes it.
+    /// </summary>
+    public static HashSet<string> WithExposedNames(ElementSave element, IEnumerable<string> changedNames)
     {
         HashSet<string> names = new HashSet<string>(changedNames);
-        foreach (VariableSave variable in element.DefaultState?.Variables ?? Enumerable.Empty<VariableSave>())
+        foreach (VariableSave variable in ObjectFinder.Self.GetBaseElements(element).Prepend(element)
+            .SelectMany(item => item.DefaultState?.Variables ?? Enumerable.Empty<VariableSave>()))
         {
             if (!string.IsNullOrEmpty(variable.ExposedAsName) && (names.Contains(variable.Name) || names.Contains(variable.ExposedAsName)))
             {

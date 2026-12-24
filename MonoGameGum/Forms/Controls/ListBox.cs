@@ -838,6 +838,8 @@ public class ListBox : ItemsControl, IInputReceiver
     /// <inheritdoc/>
     protected override bool IsAuthoredRow(FrameworkElement control) => control is ListBoxItem;
 
+    private protected override IEnumerable<FrameworkElement> Rows => ListBoxItemsInternal;
+
     internal override bool AdoptsRowsOfOtherElements => true;
 
     /// <inheritdoc/>
@@ -1280,8 +1282,8 @@ public class ListBox : ItemsControl, IInputReceiver
                     {
                         // Row-space positions for ListBoxItemsInternal, computed against the
                         // pre-move panel (decorations excluded). See issue #3305.
-                        int rowOld = CountRowsBefore<ListBoxItem>(oldIndex);
-                        int rowNew = CountRowsBefore<ListBoxItem>(newIndex);
+                        int rowOld = GetRowPlace(ListBoxItemsInternal, oldIndex);
+                        int rowNew = GetRowPlace(ListBoxItemsInternal, newIndex);
 
                         // The panel move stays in panel space - both indices are panel indices.
                         IsMovingInnerPanelChildInternally = true;
@@ -1615,7 +1617,7 @@ public class ListBox : ItemsControl, IInputReceiver
 
     protected override void HandleCollectionItemMoved(int oldIndex, int newIndex)
     {
-        RefreshRowsFromPanel(ListBoxItemsInternal);
+        MoveRowOfItem(ListBoxItemsInternal, newIndex);
 
         // Selection is tracked by row reference (_selection), not by index, so a row
         // being moved never needs its selected-ness reassigned here - it's still the same row
@@ -1646,7 +1648,7 @@ public class ListBox : ItemsControl, IInputReceiver
         }
 
         ListBoxItemsInternal.Remove(moved);
-        ListBoxItemsInternal.Insert(CountRowsBefore<ListBoxItem>(newPanelIndex), moved);
+        ListBoxItemsInternal.Insert(GetRowPlace(ListBoxItemsInternal, newPanelIndex), moved);
 
         _suppressCollectionChangedToBase = true;
         try
@@ -1667,7 +1669,7 @@ public class ListBox : ItemsControl, IInputReceiver
             // newItemIndex is the InnerPanel.Children index, which may include non-ListBoxItem
             // visuals (issue #556). Translate it to the matching ListBoxItemsInternal position so a
             // ListBoxItem added after a non-ListBoxItem doesn't insert at an out-of-range index.
-            var internalIndex = CountRowsBefore<ListBoxItem>(newItemIndex);
+            var internalIndex = GetRowPlace(ListBoxItemsInternal, newItemIndex);
             ListBoxItemsInternal.Insert(internalIndex, listBoxItem);
             // Selection resolves rows by DataObject. Set here so it is the entry in Items however the row was made.
             if (TryGetItemShownBy(listBoxItem.Visual, out object? item))

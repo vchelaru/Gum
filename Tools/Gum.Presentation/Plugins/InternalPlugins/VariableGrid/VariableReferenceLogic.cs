@@ -229,7 +229,7 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         Dictionary<string, object?> valuesBefore = VariableReferenceCascade.SnapshotValues(stateSave);
 
         IEnumerable<string>? oldRows = unqualifiedMember == "VariableReferences" ? (oldValue as IEnumerable<object>)?.OfType<string>().ToList() : null;
-        EditedMember edit = new EditedMember(leftSideInstance, unqualifiedMember, qualifiedName, oldRows);
+        EditedMember edit = new EditedMember(leftSideInstance, unqualifiedMember, qualifiedName, oldRows, OldValue: oldValue);
 
         // In a multi-select commit every selected instance would re-apply all references of the state (and
         // cascade into the other elements) for a result that only the last edit settles, so it runs once when
@@ -286,6 +286,13 @@ public class VariableReferenceLogic : IVariableReferenceLogic
             return;
         }
 
+        Dictionary<string, object?> valuesBeforeEdit = new Dictionary<string, object?>(valuesBefore);
+        // The snapshot already has the first edit in it. A member edited twice in a batch had its first edit's old value.
+        foreach (EditedMember edit in edits.Reverse())
+        {
+            valuesBeforeEdit[edit.QualifiedName] = edit.OldValue;
+        }
+
         // The same reaction gumcli edit runs: this state's references, the behaviors' tool-only lines (so the
         // wireframe reflects FormsProperty values), the other states, the elements that read this one, and
         // references inside the edited instances' types.
@@ -298,7 +305,7 @@ public class VariableReferenceLogic : IVariableReferenceLogic
                 _wireframeObjectManager.GetRepresentation, isFullCommit,
                 inheriting => _undoManager?.Value.IncludeDependentElements(inheriting));
             changedDependents = SiblingDependentReferences.ApplyEditToDependentElements(parentElement, stateSave, edits,
-                reaction.ChangedNames, _cascade, _wireframeObjectManager.GetRepresentation,
+                reaction.ChangedNames, valuesBeforeEdit, _cascade, _wireframeObjectManager.GetRepresentation,
                 dependents => _undoManager?.Value.IncludeDependentElements(dependents));
         }
         ScanCount += reaction.BehaviorLinesScanned + reaction.Cascade.ElementsScanned;

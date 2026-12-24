@@ -101,6 +101,7 @@ public class AddInCategoryStateScenarioTests
     }
 
     [Fact]
+    [NeedsDisplay]
     public void TreeRowDroppedOnTheCanvas_WithACategoryStateSelected_WritesThePositionToDefault()
     {
         Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);
@@ -132,6 +133,7 @@ public class AddInCategoryStateScenarioTests
     }
 
     [Fact]
+    [NeedsDisplay]
     public void FileDroppedOnTheCanvas_WithACategoryStateSelected_WritesTheNewSpritesValuesToDefault()
     {
         Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);

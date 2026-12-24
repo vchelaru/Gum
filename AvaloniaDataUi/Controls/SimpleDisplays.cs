@@ -723,7 +723,12 @@ public class SliderDisplay : DataUiDisplayBase, ISetDefaultable
     {
         if (valueOnInstance == null)
         {
-            return ApplyValueResult.NotSupported;
+            // Several objects with different values: blank, as a new row is.
+            _textBox.Text = null;
+            _isSettingSliderValueProgrammatically = true;
+            _slider.Value = _slider.Minimum;
+            _isSettingSliderValueProgrammatically = false;
+            return ApplyValueResult.Success;
         }
 
         object displayed = _sliderLogic.ToDisplayedValue(valueOnInstance);

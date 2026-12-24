@@ -24,7 +24,7 @@ namespace MonoGameGum.Tests.Hot;
 public class HotReloadEventsTests : BaseTestClass
 {
     // Every control of the Forms template in one screen. A changed project has another authored value everywhere.
-    private static GumProjectSave Project(bool isChanged)
+    internal static GumProjectSave Project(bool isChanged)
     {
         DirectoryInfo directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (!File.Exists(Path.Combine(directory.FullName, "GumFull.sln")))
@@ -55,7 +55,7 @@ public class HotReloadEventsTests : BaseTestClass
         return project;
     }
 
-    private static GraphicalUiElement Load(GumProjectSave project)
+    internal static GraphicalUiElement Load(GumProjectSave project)
     {
         ObjectFinder.Self.GumProjectSave = project;
         Gum.Forms.FormsUtilities.RegisterFromFileFormRuntimeDefaults();
@@ -67,10 +67,10 @@ public class HotReloadEventsTests : BaseTestClass
             .ToGraphicalUiElement(SystemManagers.Default, addToManagers: false);
     }
 
-    private static List<FrameworkElement> Controls(GraphicalUiElement screen) => screen.ContainedElements
+    internal static List<FrameworkElement> Controls(GraphicalUiElement screen) => screen.ContainedElements
         .Select(element => (element as InteractiveGue)?.FormsControlAsObject).OfType<FrameworkElement>().ToList();
 
-    private static void SetInCode(FrameworkElement control)
+    internal static void SetInCode(FrameworkElement control)
     {
         switch (control)
         {
@@ -101,6 +101,9 @@ public class HotReloadEventsTests : BaseTestClass
                 break;
             case Gum.Forms.Controls.Primitives.RangeBase range:
                 range.Value = (range.Minimum + range.Maximum) / 2;
+                break;
+            case ColorPicker colorPicker:
+                colorPicker.SelectedColor = System.Drawing.Color.FromArgb(40, 90, 160);
                 break;
         }
     }

@@ -26,6 +26,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// drawn from: nothing moves, wraps differently or changes size, and the project's FontCache stays as it was.
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class ZoomedTextScenarioTests
 {
     private static readonly string[] TextNames = { "Wrapped", "Centered", "Right", "AutoSized", "Tagged", "Shadowed" };
@@ -114,6 +115,7 @@ public class ZoomedTextScenarioTests
         WaitForZoomFonts(canvas);
 
         SetText(edited);
+        // No frame since the edit: a frame is what starts and takes in fonts, so the sharp letters cannot be there yet.
         List<Letter> before = LettersOf(canvas, screen, "Wrapped");
         before.Where(letter => "ÄÖ#942".Contains(letter.Character)).ShouldAllBe(letter => letter.FontPixelsPerScreenPixel < 0.5f);
         before.Where(letter => "Thequick".Contains(letter.Character)).ShouldAllBe(letter => Math.Abs(letter.FontPixelsPerScreenPixel - 1) < 0.01f);
@@ -135,7 +137,6 @@ public class ZoomedTextScenarioTests
         {
             screen.DefaultState!.SetValue("Wrapped.Text", text, "string");
             canvas.Wireframe.RefreshAll(forceLayout: true);
-            canvas.Frame();
         }
     });
 
@@ -164,9 +165,8 @@ public class ZoomedTextScenarioTests
         WaitForZoomFonts(canvas);
 
         // Twice the text's own size is there, so at 400% each of its pixels covers two on screen, not four.
+        // Looked at before the next frame, which could already bring the font for 400%.
         canvas.Editor.PercentZoom = 400;
-        canvas.Frame();
-        canvas.Frame();
 
         foreach (string name in TextNames.Where(name => name != "Tagged"))
         {
@@ -186,7 +186,7 @@ public class ZoomedTextScenarioTests
 
         canvas.Plugin.CallProjectLoad(canvas.Project.Project);
         canvas.Editor.PercentZoom = 300;
-        canvas.Frame();
+        // Looked at before the next frame, which could already bring the new fonts.
         LettersOf(canvas, screen, "Wrapped").ShouldAllBe(letter => letter.FontPixelsPerScreenPixel < 0.5f);
 
         WaitForZoomFonts(canvas);

@@ -136,6 +136,13 @@ same edit; whatever is queued after that is dropped, so a check cannot keep itse
 The queue is per thread and empty between layouts: content marked with no layout running, or while all layout is
 suspended, is checked by the next layout that reaches the watched element, on whichever thread runs it.
 
+### Exceptions from event handlers
+
+A handler of an event raised during a layout can throw, and the layout still finishes. Raise such an event with
+`RaiseLayoutEvent`, never `?.Invoke`: it keeps the first exception, and `EndLayoutWork` returns it for the outermost
+layout, resume or flush to throw. Code that runs several layouts as one operation (a resume walk, the `Visible`
+setter) goes between `BeginLayoutWork` and `EndLayoutWork`, or a throw in the first layout skips the others.
+
 ## Circular Input Is Undefined
 
 The engine rejects only the cycles between a parent and its child (`IsSizeFollowingParentContentSize`, `GetChildLayoutType`). A cycle through an intermediate element, a convergent cycle, or a wrapped text whose height follows its width has no defined result: it may need several layouts to settle, may never settle, and is not worth a rule per shape or a dependency-graph cycle detector. `LayoutRandomTreeSweepTests.IllFormedSeedsNotHeld` lists the sweep seeds that do this. The one guard is `ToFiniteSize` in `.Dimensions.cs`, which writes an infinite size as 0 so a divergent cycle cannot spread infinity into positions; it is a safety net, not a fix.
@@ -191,6 +198,9 @@ Finds the previous visible sibling and computes the offset to stack after it.
 
 4. **Compute offset** — for non-wrapping: previous sibling's position + size +
    `StackSpacing`. For wrapping: row/column dimension sum.
+
+A sibling the pass has not placed yet can hold the line number of an earlier order or another stack, so read line
+sizes through `GetStackedLineOffset`, never by indexing `StackedRowOrColumnDimensions` with it.
 
 ### Children the stack or grid skips
 

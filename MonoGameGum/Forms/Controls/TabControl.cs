@@ -417,6 +417,8 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
     /// <inheritdoc/>
     protected override bool IsAuthoredRow(FrameworkElement control) => control is TabItem;
 
+    private protected override IEnumerable<FrameworkElement> Rows => _tabItems;
+
     /// <inheritdoc/>
     protected override void AdoptAuthoredRow(FrameworkElement row, int rowIndex)
     {
@@ -553,7 +555,7 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
             // pages into the content panel too, so it gets no placeholder until the control is read.
             bool isParentedByVisualOwner = tab.DataObject == null && !Items.Contains(tab);
             tab.DataObject ??= tab;
-            InsertTab(tab, CountRowsBefore<TabItem>(newItemIndex), createPage: !isParentedByVisualOwner);
+            InsertTab(tab, GetRowPlace(_tabItems, newItemIndex), createPage: !isParentedByVisualOwner);
             // A tab with no page of its own takes a page the content panel already holds.
             PairPagesFromContentPanel();
         }

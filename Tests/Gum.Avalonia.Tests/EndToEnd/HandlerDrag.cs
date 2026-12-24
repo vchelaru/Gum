@@ -39,7 +39,7 @@ internal sealed class HandlerDrag : IDisposable
     private readonly IUndoManager _undoManager;
     private readonly SystemManagers? _previousManagers = SystemManagers.Default;
 
-    /// <summary>Takes the currently selected instances, drawn inside a horizontally flipped parent when asked.</summary>
+    /// <summary>Takes the currently selected instances, or the selected element when there are none, drawn inside a horizontally flipped parent when asked.</summary>
     public HandlerDrag(bool restrictToUnitValues = false, bool isParentFlipped = false)
     {
         // A polygon's outline needs managers to be created and to change its points.
@@ -55,11 +55,23 @@ internal sealed class HandlerDrag : IDisposable
         GraphicalUiElement root = new GraphicalUiElement(new InvisibleRenderable { FlipHorizontal = isParentFlipped }) { Width = 800, Height = 600 };
         wireframe.SetupGet(manager => manager.RootGue).Returns(root);
         List<GraphicalUiElement> selected = new List<GraphicalUiElement>();
-        foreach (InstanceSave instance in selectedState.SelectedInstances)
+        List<InstanceSave> selectedInstances = selectedState.SelectedInstances.ToList();
+        if (selectedInstances.Count == 0)
+        {
+            root.Tag = selectedState.SelectedElement;
+            SetVariables(root, "", selectedState.SelectedStateSave!);
+            selected.Add(root);
+            wireframe.Setup(manager => manager.GetRepresentation(selectedState.SelectedElement!)).Returns(root);
+        }
+        IEnumerable<InstanceSave> others = selectedState.SelectedElement?.Instances.Except(selectedInstances) ?? Enumerable.Empty<InstanceSave>();
+        foreach (InstanceSave instance in selectedInstances.Concat(others))
         {
             GraphicalUiElement visual = CreateVisual(instance, selectedState.SelectedStateSave!);
             root.Children.Add(visual);
-            selected.Add(visual);
+            if (selectedInstances.Contains(instance))
+            {
+                selected.Add(visual);
+            }
             wireframe.Setup(manager => manager.GetRepresentation(instance, It.IsAny<List<ElementWithState>?>())).Returns(visual);
         }
 
@@ -87,6 +99,19 @@ internal sealed class HandlerDrag : IDisposable
         };
         _context.SelectedObjects.AddRange(selected);
     }
+
+    /// <summary>Runs after the push, before the first step of a drag.</summary>
+    public Action? BeforeSteps { get; set; }
+
+    /// <summary>Runs after each step of a drag, before the release.</summary>
+    public Action? AfterStep { get; set; }
+
+    /// <summary>Whether the drag ends by putting back the state from the push, as Esc does, and not by a release.</summary>
+    public bool IsCanceled { get; init; }
+
+    /// <summary>The drawn stand-in of an instance of the selected element.</summary>
+    public GraphicalUiElement VisualOf(string instanceName) =>
+        _context.WireframeObjectManager.RootGue!.Children!.OfType<GraphicalUiElement>().Single(visual => visual.Name == instanceName);
 
     /// <inheritdoc/>
     public void Dispose() => SystemManagers.Default = _previousManagers!;
@@ -125,15 +150,20 @@ internal sealed class HandlerDrag : IDisposable
             renderable = polygon;
         }
         GraphicalUiElement visual = new GraphicalUiElement(renderable) { Tag = instance, Name = instance.Name };
+        SetVariables(visual, instance.Name + ".", state);
+        return visual;
+    }
+
+    private static void SetVariables(GraphicalUiElement visual, string prefix, StateSave state)
+    {
         foreach (string name in new[] { "X", "Y", "Width", "Height", "Rotation", "XUnits", "YUnits", "WidthUnits", "HeightUnits" })
         {
             // A polygon has no size.
-            if (state.GetValueRecursive($"{instance.Name}.{name}") is { } value)
+            if (state.GetValueRecursive(prefix + name) is { } value)
             {
                 visual.SetProperty(name, value);
             }
         }
-        return visual;
     }
 
     private void SetSide(ResizeSide side) =>
@@ -149,6 +179,7 @@ internal sealed class HandlerDrag : IDisposable
         _context.GrabbedState.HandlePush();
         handler.HandlePush(x, y).ShouldBeTrue();
         _cursor.SetupGet(cursor => cursor.PrimaryPush).Returns(false);
+        BeforeSteps?.Invoke();
         foreach ((float offsetX, float offsetY) in offsets)
         {
             (float changeX, float changeY) = (startX + offsetX - x, startY + offsetY - y);
@@ -156,6 +187,12 @@ internal sealed class HandlerDrag : IDisposable
             _cursor.SetupGet(cursor => cursor.XChange).Returns(changeX);
             _cursor.SetupGet(cursor => cursor.YChange).Returns(changeY);
             handler.HandleDrag();
+            AfterStep?.Invoke();
+        }
+        if (IsCanceled)
+        {
+            _context.GrabbedState.RestoreStates();
+            return;
         }
         handler.HandleRelease();
         _undoManager.RecordUndo();

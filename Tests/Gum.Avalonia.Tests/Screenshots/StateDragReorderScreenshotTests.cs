@@ -4,7 +4,6 @@ using Avalonia.Input;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Gum.Avalonia.Canvas;
 using Gum.Avalonia.Plugins.States;
 using Gum.Avalonia.Plugins.TreeView;
 using Gum.Avalonia.Shell;
@@ -48,10 +47,7 @@ public class StateDragReorderScreenshotTests
         window.Width = 1000;
         window.Height = 1000;
         window.Show();
-        foreach (AvaloniaGraphicsDeviceControl canvas in window.GetVisualDescendants().OfType<AvaloniaGraphicsDeviceControl>())
-        {
-            canvas.IsVisible = false;
-        }
+        HiddenCanvases.HideUntilDetached(window);
         Dispatcher.UIThread.RunJobs();
 
         AvaloniaStateTreeView statesTab = window.GetVisualDescendants().OfType<AvaloniaStateTreeView>().Single();

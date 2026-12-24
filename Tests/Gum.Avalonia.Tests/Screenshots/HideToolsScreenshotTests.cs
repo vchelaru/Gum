@@ -1,7 +1,5 @@
 using Avalonia.Styling;
 using Avalonia.Threading;
-using Avalonia.VisualTree;
-using Gum.Avalonia.Canvas;
 using Gum.Avalonia.Shell;
 using Gum.Avalonia.Tests.EndToEnd;
 using Gum.Avalonia.Tests.Harness;
@@ -33,10 +31,7 @@ public class HideToolsScreenshotTests
         window.Height = 700;
         window.RequestedThemeVariant = ThemeVariant.Dark;
         window.Show();
-        foreach (AvaloniaGraphicsDeviceControl canvas in window.GetVisualDescendants().OfType<AvaloniaGraphicsDeviceControl>())
-        {
-            canvas.IsVisible = false;
-        }
+        HiddenCanvases.HideUntilDetached(window);
         Dispatcher.UIThread.RunJobs();
         // Screenshot runs only; the singleton window cannot be closed and shown again, so hide it.
         try

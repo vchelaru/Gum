@@ -630,7 +630,7 @@ public class AnimationRuntime
             {
                 variable.Name = source.Name;
             }
-            variable.ExposedAsName = source.ExposedAsName;
+            variable.SetExposedNameOfScratch(source.ExposedAsName);
             variable.Type = source.Type;
             variable.SetsValue = source.SetsValue;
             variable.Value = source.Value;

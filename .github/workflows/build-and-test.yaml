@@ -11,6 +11,10 @@ name: Test Runtimes
 # does no work. Required contexts must always report.
 # push is safe to filter: pushes to main are not gated on required checks.
 #
+# A draft PR runs nothing: every job skips itself. Its required checks are then never reported, which
+# blocks nothing because a draft cannot be merged. Marking it ready (ready_for_review) starts a new run
+# on the same commit, and that run reports them.
+#
 # pull_request runs only for a PR into main or release/**. One stacked on another
 # PR's branch needs a new run anyway once that merges. Pointing it at main starts
 # nothing by itself; the push that merges main in does. A long-lived integration
@@ -23,6 +27,7 @@ on:
     branches: [main, 'release/**']
     paths-ignore: ['docs/**', '**/*.md', '.gitbook/**']
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches: [main, 'release/**']
   # The nightly run covers what pull requests skip to save runner time: the Avalonia head on
   # macOS (see Build-Avalonia-Head) and the macOS Build-and-Test leg, which never runs on a PR
@@ -32,10 +37,11 @@ on:
     - cron: '17 3 * * *'
   workflow_dispatch:
 
-# A new push to a PR cancels the run it supersedes. Pushes to main, the nightly run and manual
-# dispatches each get their own group so they are never cancelled.
+# A new push to a PR cancels the run it supersedes. Pushes to main share one group: the running one
+# finishes, and of those waiting only the newest is kept. A push to a release branch, the nightly run and
+# manual dispatches each get their own group so they are never cancelled.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  group: ${{ github.workflow }}-${{ (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -52,6 +58,7 @@ jobs:
   # rather than the stale event payload. Adding or removing either label reruns the PR's run through
   # .github/workflows/fast-ci-label.yaml, so no extra pull_request run exists to mask the required contexts.
   Changes:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     outputs:
       non-docs: ${{ github.event_name != 'pull_request' || (steps.paths.outputs.non-docs == 'true' && steps.scope.outputs.scope != 'none') }}
@@ -295,9 +302,8 @@ jobs:
       - name: Revoke Apple Events consent (macOS)
         if: runner.os == 'macOS'
         run: tccutil reset AppleEvents
-      # The runners have no GPU, so the KNI device tests (CanvasHostTests, TextureCoordinateTab*, TextureRegionScenarioTests,
-      # CanvasScenarioTests, ExportAsImageAlphaTests) skip themselves here
-      # unless GUM_RUN_CANVAS_DEVICE_TESTS=1 opts in; they run in the Xvfb step below instead.
+      # The runners have no GPU, so the tests marked [NeedsDisplay] skip themselves here; they run in the Xvfb step
+      # below instead. A test that skips for lack of a display without that mark fails here (TestEnvironment).
       # --no-build runs against the Release build above; a rebuild here can hit a parallel-build
       # file lock (MSB3248). --blame names the test that was running if the test host crashes.
       # The suite runs one test at a time inside a process (DisableTestParallelization), so the script
@@ -315,7 +321,8 @@ jobs:
       # The full-startup layer (phase 100): the real head executable on a fixture project, plus the
       # KNI device tests and the canvas end-to-end scenarios. Only Linux has a cheap virtual display
       # plus software GL on the runner (Xvfb + Mesa llvmpipe), so it is the one OS where CI proves
-      # the startup sequence and the device path; the other two run them locally.
+      # the startup sequence and the device path; the other two run them locally. Every test marked
+      # [NeedsDisplay] runs, split across 3 concurrent processes like the step above.
       - name: Gum.Avalonia head and device tests under Xvfb (Linux)
         if: matrix.part == '1 of 2'
         # A hang here once ran 74 minutes with no output; fail fast and dump the stuck test host.
@@ -324,8 +331,8 @@ jobs:
           GUM_RUN_HEAD_PROCESS_TEST: "1"
           GUM_RUN_CANVAS_DEVICE_TESTS: "1"
           LIBGL_ALWAYS_SOFTWARE: "1"
-        run: |
-          xvfb-run -a -s "-screen 0 1600x1000x24" dotnet test Tests/Gum.Avalonia.Tests/Gum.Avalonia.Tests.csproj --configuration Release --no-build --blame --blame-hang-timeout 8m --blame-hang-dump-type mini --logger "trx;LogFileName=head-process.trx" --results-directory TestResults --filter "FullyQualifiedName~HeadProcessTests|FullyQualifiedName~CanvasHostTests|FullyQualifiedName~TextureCoordinateTab|FullyQualifiedName~TextureRegionScenarioTests|FullyQualifiedName~CanvasScenarioTests|FullyQualifiedName~CanvasMenuAndToolbarScenarioTests|FullyQualifiedName~DragDropScenarioTests|FullyQualifiedName~ExportAsImageAlphaTests"
+          TEST_FILTER: "Category=Display"
+        run: xvfb-run -a -s "-screen 0 1600x1000x24" bash .github/scripts/test-sharded.sh Tests/Gum.Avalonia.Tests/Gum.Avalonia.Tests.csproj 3 display --blame --blame-hang-timeout 8m --blame-hang-dump-type mini
       # The logic shared by both heads (Gum.Presentation.Tests) is what the Avalonia head runs on
       # macOS and Linux, so it must pass there, not only on the Windows runner in the main job.
       # Windows already runs it in Build-and-Test, so it is not repeated here.
@@ -550,8 +557,8 @@ jobs:
         run: dotnet restore "Tests/CiTestProjects.slnf" --verbosity quiet
 
   # The required contexts are `Build-and-Test (windows-latest)` and `Build-and-Test (macos-15)`, so the
-  # name is pinned here and the legs always run; a leg with nothing to do (docs-only or `manual-ci` PR, the Windows
-  # leg on any push or the nightly run, the macOS leg on every PR and every push to main) runs on
+  # name is pinned here and the legs always run (except on a draft); a leg with nothing to do
+  # (docs-only or `manual-ci` PR, the Windows leg on any push or the nightly run, the macOS leg on every PR and every push to main) runs on
   # ubuntu-latest and goes green in seconds instead of waiting for a Windows or macOS runner (#6282).
   # macOS runs only on the nightly run, workflow_dispatch and a push to release/** (#8164): hosted macOS
   # runners took 15-30 minutes to acquire, holding up PRs, and a push to main went red when none came.
@@ -560,7 +567,7 @@ jobs:
   # `steps.plan.outputs.active`, never on runner.os alone.
   Build-and-Test:
     needs: Changes
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
     name: Build-and-Test (${{ matrix.leg }})
     strategy:
       # A red leg must not cancel the others: macOS results are lost whenever Windows fails (#8169).
@@ -569,15 +576,9 @@ jobs:
       # We used to have ubuntu-latest here, but it can't build iOS, and it's easier to just use macos.
       # Windows has two legs (#8169): the headless test stream, and the Mesa streams on a second runner,
       # because the three streams together saturate one 4-core runner. The `leg` values keep the
-      # required check names Build-and-Test (windows-latest) and (macos-15).
-        include:
-          - os: windows-latest
-            leg: windows-latest
-          - os: windows-latest
-            leg: windows-latest-mesa
-            mesa: true
-          - os: macos-15
-            leg: macos-15
+      # required check names Build-and-Test (windows-latest) and (macos-15). A docs-only or `manual-ci` PR
+      # gets just those two; the Mesa leg is not required and would only occupy a runner.
+        include: ${{ fromJSON(needs.Changes.outputs.non-docs == 'false' && '[{"os":"windows-latest","leg":"windows-latest"},{"os":"macos-15","leg":"macos-15"}]' || '[{"os":"windows-latest","leg":"windows-latest"},{"os":"windows-latest","leg":"windows-latest-mesa","mesa":true},{"os":"macos-15","leg":"macos-15"}]') }}
     runs-on: ${{ ((github.event_name == 'pull_request' && needs.Changes.outputs.non-docs == 'false') || (matrix.mesa && needs.Changes.outputs.scope == 'fast') || ((github.event_name == 'push' || github.event_name == 'schedule') && matrix.os == 'windows-latest') || ((github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && matrix.os == 'macos-15')) && 'ubuntu-latest' || matrix.os }}
     # Final net; slowest normal run is about 19.5 minutes.
     timeout-minutes: 60
@@ -854,6 +855,9 @@ jobs:
       # Bucket A — RUN IN CI (headless: pure data, IO, codegen, analyzers, or
       # MonoGame's headless TestGame harness):
       #   - MonoGameGum.Tests              (headless TestGame harness)
+      #   - MonoGameGum.Tests.V3           (V3 default visuals; same harness)
+      #   - Gum.Themes.Tests               (the code themes; same harness)
+      #   - GumExpressions.Tests           (expression evaluation; pure logic)
       #   - Gum.Bundle.Tests               (bundle format; pure IO)
       #   - Gum.ProjectServices.Tests      (headless project loading, codegen)
       #   - Gum.Presentation.Tests         (headless undo/redo + relocated tool
@@ -931,11 +935,7 @@ jobs:
       #                                     verified with a real Mesa llvmpipe run
       #                                     before promotion per the linked issue.)
       #
-      # Bucket B — DEFERRED, NEEDS INVESTIGATION (likely safe in part, but may
-      # mix headless and graphics-using tests in the same project; would need
-      # xUnit traits or filter-by-class to split):
-      #   - MonoGameGum.Tests.V3           (V1 is headless; V3 likely is too —
-      #                                     verify before enabling)
+      # Bucket B — (empty) MonoGameGum.Tests.V3 graduated to Bucket A: it is headless.
       #
       # Bucket C — (empty) RaylibGum.Tests used to live here as "cannot run in CI
       # yet". It graduated to Bucket A in #3250: the macOS probe hung at GLFW/Cocoa
@@ -948,7 +948,8 @@ jobs:
       # fully headless (no GraphicsDevice at all), so the original "requires a real
       # graphics device" rationale never applied to it.
       #
-      # Not run: GumToolUnitTests, the frozen WPF head's tests (ADR-0017).
+      # Not run: the projects in $leftOut in Tools/ci-test-list-tests.ps1, which fails when a test
+      # project is neither there nor on a list.
       #
       # MonoGameGum.IntegrationTests graduated from Bucket D to Bucket A in #4190. Its
       # "needs a real GraphicsDevice" exclusion predated Mesa llvmpipe (#3250) and was

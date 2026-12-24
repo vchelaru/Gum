@@ -45,11 +45,6 @@ public class RotationInputHandler : InputHandlerBase
         _isHighlighted = Context.IsRotationEnabled && _rotationHandleVisual.HandleVisible && _rotationHandleVisual.HandleHasCursorOver(worldX, worldY);
     }
 
-    protected override void OnPush(float worldX, float worldY)
-    {
-        Context.UpdateAspectRatioForGrabbedIpso();
-    }
-
     protected override void OnDrag()
     {
         if (Context.SelectedObjects.Count == 0) return;
@@ -95,13 +90,14 @@ public class RotationInputHandler : InputHandlerBase
             rotationValueDegrees - parentRotation,
             Context.SelectedState.SelectedInstance,
             "float");
+        Context.ElementCommands.ApplyReferencesAfterChange("Rotation", Context.SelectedState.SelectedInstance);
 
         Context.VariablePropagationLogic.PropagateVariablesInCategory(
             nameWithInstance,
             Context.SelectedState.SelectedElement,
             Context.SelectedState.SelectedStateCategorySave);
 
-        Context.GuiCommands.RefreshVariableValues();
+        Context.GuiCommands.RefreshChangedVariableValues();
         MarkAsChanged();
     }
 

@@ -16,6 +16,7 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 using System.ComponentModel;
 using ToolsUtilitiesStandard.Helpers;
 using MathHelper = ToolsUtilitiesStandard.Helpers.MathHelper;
@@ -507,7 +508,7 @@ public partial class GraphicalUiElement
         }
         ContentWatch? running = s_runningContentWatch;
         int run = System.Threading.Interlocked.Increment(ref s_lastContentCheckRun);
-        System.Runtime.ExceptionServices.ExceptionDispatchInfo? firstException = null;
+        ExceptionDispatchInfo? firstException = null;
         while (GetNextWatch(queued, running, run) is { } watch)
         {
             queued.Remove(watch);
@@ -519,7 +520,7 @@ public partial class GraphicalUiElement
             catch (Exception exception)
             {
                 // From an event handler. The other checks still run.
-                firstException ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
+                firstException ??= ExceptionDispatchInfo.Capture(exception);
             }
             finally
             {
@@ -533,6 +534,12 @@ public partial class GraphicalUiElement
                 queued[i].IsQueued = false;
             }
             queued.Clear();
+        }
+        if (s_layoutWorkDepth > 0)
+        {
+            // Thrown when the layout work is done, like the exceptions of its events.
+            s_layoutEventException ??= firstException;
+            return;
         }
         firstException?.Throw();
     }
@@ -672,6 +679,51 @@ public partial class GraphicalUiElement
 
     #endregion
 
+    #region Exceptions from event handlers
+
+    // An event handler that throws must not stop the layout that raised the event, which would leave the elements
+    // not reached yet with old sizes and positions (#9814). The first exception is kept, and thrown when the
+    // outermost layout work (a layout, a resume, a flush of deferred layout) is done.
+    [ThreadStatic] private static int s_layoutWorkDepth;
+    [ThreadStatic] private static ExceptionDispatchInfo? s_layoutEventException;
+
+    private static void BeginLayoutWork() => s_layoutWorkDepth++;
+
+    /// <summary>Returns the exception the caller has to throw, if this ends the outermost work.</summary>
+    private static ExceptionDispatchInfo? EndLayoutWork()
+    {
+        s_layoutWorkDepth--;
+        if (s_layoutWorkDepth > 0)
+        {
+            return null;
+        }
+        ExceptionDispatchInfo? exception = s_layoutEventException;
+        s_layoutEventException = null;
+        return exception;
+    }
+
+    // Call only between BeginLayoutWork and EndLayoutWork. Layout work the handler starts is an outermost one of
+    // its own, so what that throws reaches the handler.
+    private void RaiseLayoutEvent(EventHandler handler)
+    {
+        int outerDepth = s_layoutWorkDepth;
+        ExceptionDispatchInfo? firstException = s_layoutEventException;
+        s_layoutWorkDepth = 0;
+        s_layoutEventException = null;
+        try
+        {
+            handler(this, EventArgs.Empty);
+        }
+        catch (Exception exception)
+        {
+            firstException ??= ExceptionDispatchInfo.Capture(exception);
+        }
+        s_layoutWorkDepth = outerDepth;
+        s_layoutEventException = firstException;
+    }
+
+    #endregion
+
     /// <summary>
     /// Performs an update to this, and optionally to its parent and children depending on the parameters.
     /// </summary>
@@ -692,8 +744,18 @@ public partial class GraphicalUiElement
         {
             _pendingSubtreeInvalidationDepth = Math.Max(_pendingSubtreeInvalidationDepth, childrenUpdateDepth);
         }
-        UpdateLayoutInNewSession(parentUpdateType, childrenUpdateDepth, xOrY, gateClimbOnSizeChange,
-            originatingRequest: true);
+        ExceptionDispatchInfo? eventException;
+        BeginLayoutWork();
+        try
+        {
+            UpdateLayoutInNewSession(parentUpdateType, childrenUpdateDepth, xOrY, gateClimbOnSizeChange,
+                originatingRequest: true);
+        }
+        finally
+        {
+            eventException = EndLayoutWork();
+        }
+        eventException?.Throw();
     }
 
     // A parent with no renderable also uses a new session for its children, without changing their inputs.
@@ -1267,17 +1329,11 @@ public partial class GraphicalUiElement
             {
                 s_layoutChangeCount++;
                 NoteSizeChangeForRatioSiblings(widthBeforeLayout, heightBeforeLayout);
-                if (!isInSizeChange)
+                if (!isInSizeChange && SizeChanged != null)
                 {
                     isInSizeChange = true;
-                    try
-                    {
-                        SizeChanged?.Invoke(this, EventArgs.Empty);
-                    }
-                    finally
-                    {
-                        isInSizeChange = false;
-                    }
+                    RaiseLayoutEvent(SizeChanged);
+                    isInSizeChange = false;
                 }
             }
 
@@ -1285,7 +1341,10 @@ public partial class GraphicalUiElement
                     yBeforeLayout != mContainedObjectAsIpso.Y)
             {
                 s_layoutChangeCount++;
-                PositionChanged?.Invoke(this, EventArgs.Empty);
+                if (PositionChanged != null)
+                {
+                    RaiseLayoutEvent(PositionChanged);
+                }
             }
         }
         _lastLayoutChangedNothing = s_layoutChangeCount == changesAtLayoutStart;

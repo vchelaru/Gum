@@ -335,14 +335,15 @@ public class ItemsControl : ScrollViewer
         }
     }
 
-    // The reload already put the rows the Visual authored in the new panel, which the control did not see.
+    // The reload already put the rows of this control's component and of the screen in the new panel, which the control did not see.
     private void TakeAuthoredRowsOfReplacedPanel()
     {
         List<(GraphicalUiElement Visual, FrameworkElement Row)> authoredRows = new();
         foreach (GraphicalUiElement child in InnerPanel.Children)
         {
-            if (child.ElementGueContainingThis == Visual &&
-                (child as InteractiveGue)?.FormsControlAsObject is FrameworkElement control && IsAuthoredRow(control))
+            if (child.ElementGueContainingThis != null &&
+                (child as InteractiveGue)?.FormsControlAsObject is FrameworkElement control && IsAuthoredRow(control) &&
+                !Rows.Contains(control))
             {
                 authoredRows.Add((child, control));
             }
@@ -491,6 +492,9 @@ public class ItemsControl : ScrollViewer
     /// <see cref="Items"/> are adopted with <see cref="AdoptAuthoredRow"/>.
     /// </summary>
     protected virtual bool IsAuthoredRow(FrameworkElement control) => false;
+
+    /// <summary>The rows a derived control lists, in panel order. Empty for a control that lists none.</summary>
+    private protected virtual IEnumerable<FrameworkElement> Rows => Array.Empty<FrameworkElement>();
 
     /// <summary>
     /// Brings a row the Visual authored into <see cref="Items"/> and the derived control's row list.
@@ -877,19 +881,32 @@ public class ItemsControl : ScrollViewer
         ? panelIndex
         : InnerPanel.Children.Take(panelIndex).Count(_itemsByVisual.ContainsKey);
 
-    /// <summary>Counts the rows of a derived control before the panel index, which is the place of a row there in its row list.</summary>
-    private protected int CountRowsBefore<T>(int panelIndex) where T : FrameworkElement
+    /// <summary>Returns the place in a derived control's row list of a row at the panel index: after the row before it in the panel.</summary>
+    private protected int GetRowPlace<T>(List<T> rows, int panelIndex) where T : FrameworkElement
     {
-        int count = 0;
-        // Not LINQ: this runs for every row added.
-        for (int i = 0; InnerPanel != null && i < panelIndex && i < InnerPanel.Children.Count; i++)
+        if (InnerPanel != null)
         {
-            if ((InnerPanel.Children[i] as InteractiveGue)?.FormsControlAsObject is T)
+            for (int i = global::System.Math.Min(panelIndex, InnerPanel.Children.Count) - 1; i > -1; i--)
             {
-                count++;
+                // From the end, so a row added last does not search the whole list.
+                if ((InnerPanel.Children[i] as InteractiveGue)?.FormsControlAsObject is T row && rows.LastIndexOf(row) is int place and > -1)
+                {
+                    return place + 1;
+                }
             }
         }
-        return count;
+        return 0;
+    }
+
+    /// <summary>Puts the row of the item now at the <see cref="Items"/> index in its place in a derived control's row list.</summary>
+    private protected void MoveRowOfItem<T>(List<T> rows, int itemIndex) where T : FrameworkElement
+    {
+        int panelIndex = GetPanelIndexForItemIndex(itemIndex);
+        if (InnerPanel != null && panelIndex < InnerPanel.Children.Count &&
+            (InnerPanel.Children[panelIndex] as InteractiveGue)?.FormsControlAsObject is T row && rows.Remove(row))
+        {
+            rows.Insert(GetRowPlace(rows, panelIndex), row);
+        }
     }
 
     /// <summary>Whether the panel child shows an item, and which one: the entry in <see cref="Items"/>.</summary>
@@ -1127,7 +1144,7 @@ public class ItemsControl : ScrollViewer
         switch (e.Action)
         {
             case NotifyCollectionChangedAction.Add when e.NewItems != null:
-                InsertItemVisuals(e.NewItems, e.NewStartingIndex);
+                InsertItemVisuals(e.NewItems, GetPanelIndexForItemIndex(e.NewStartingIndex));
                 break;
             case NotifyCollectionChangedAction.Move when _isSyncingVisualAuthoredItems:
                 // The rows are already in this order.
@@ -1163,10 +1180,12 @@ public class ItemsControl : ScrollViewer
                 // The old items' rows go and rows for the new items take their place.
                 RunWithAllLayoutSuspended(() =>
                 {
+                    // Read before the removal: afterwards the item's place among children that show no item is lost.
+                    int panelIndex = GetPanelIndexForItemIndex(e.OldStartingIndex);
                     RemoveItemVisuals(e.OldItems, e.OldStartingIndex);
                     if (e.NewItems != null)
                     {
-                        InsertItemVisuals(e.NewItems, e.NewStartingIndex);
+                        InsertItemVisuals(e.NewItems, panelIndex);
                     }
                 }, InnerPanel);
                 break;
@@ -1198,10 +1217,8 @@ public class ItemsControl : ScrollViewer
         Justification = "Automatic per-item BindingContext assignment when populating from a bound " +
             "collection. Any by-name VM member resolution happens in the item template's own bindings, " +
             "which already carry this warning at the SetBinding call that created them.")]
-    private void InsertItemVisuals(IList newItems, int itemIndex)
+    private void InsertItemVisuals(IList newItems, int index)
     {
-        int index = GetPanelIndexForItemIndex(itemIndex);
-
         var shouldSuppressLayout = newItems.Count > 0 && InnerPanel != null;
         var wasSuppressed = GraphicalUiElement.IsAllLayoutSuspended;
         // Items added at the end leave the rows before them as they are (#6702).

@@ -123,12 +123,6 @@ public class EditorContext
     /// </summary>
     public bool HasChangedAnythingSinceLastPush { get; set; }
 
-    /// <summary>
-    /// The aspect ratio of the selected object when grabbed.
-    /// Used for aspect-ratio-locked resizing.
-    /// </summary>
-    public float AspectRatioOnGrab { get; set; }
-
     #endregion
 
     public EditorContext(
@@ -190,27 +184,6 @@ public class EditorContext
     /// Whether the first selected instance is locked. Polygon points and rotation belong to that one only.
     /// </summary>
     public bool IsFirstSelectedLocked() => SelectedState.SelectedInstance?.Locked == true;
-
-    /// <summary>
-    /// Updates the aspect ratio based on the currently selected object.
-    /// Call this on push when resizing might occur.
-    /// </summary>
-    public void UpdateAspectRatioForGrabbedIpso()
-    {
-        if (SelectedState.SelectedInstance != null &&
-            SelectedState.SelectedIpso != null)
-        {
-            using IDisposable unsnapped = WireframeObjectManager.LayoutWithoutSnapping();
-            var ipso = (GraphicalUiElement)SelectedState.SelectedIpso;
-            float width = ipso.AbsoluteWidth;
-            float height = ipso.AbsoluteHeight;
-
-            if (height != 0)
-            {
-                AspectRatioOnGrab = width / height;
-            }
-        }
-    }
 
     /// <summary>
     /// Performs end-of-editing logic: saves the element, refreshes UI, and notifies plugins of changes.

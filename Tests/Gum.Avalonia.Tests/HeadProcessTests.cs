@@ -17,6 +17,7 @@ namespace Gum.Avalonia.Tests;
 /// runners unless <c>GUM_RUN_HEAD_PROCESS_TEST=1</c> opts in (the Linux CI job does, under Xvfb with
 /// Mesa's software GL).
 /// </remarks>
+[NeedsDisplay]
 public class HeadProcessTests
 {
     private const string SkipReason = "needs a display and a GL driver; set GUM_RUN_HEAD_PROCESS_TEST=1 to run it on CI";
@@ -79,6 +80,61 @@ public class HeadProcessTests
         run.ExitCode.ShouldBe(0, run.Diagnosis);
         run.Errors.ShouldContain("NewProjectDialogViewModel");
         File.Exists(scratch.Screenshot).ShouldBeTrue();
+    }
+
+    // macOS brings a launched app that shows a window to the front unless its activation policy forbids it (#9798).
+    // It was only seen doing so while the app that launched it was in front, so anything else in front skips the test.
+    [Fact]
+    public async Task UnattendedRun_NeverBecomesTheFrontApp()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "the front app is read with macOS's lsappinfo");
+        Assert.SkipUnless(CanRunTheHead, SkipReason);
+        int? frontBefore = await ReadFrontAppPid();
+        Assert.SkipUnless(await IsThisProcessOrAnAncestor(frontBefore), $"the app in front (pid {frontBefore}) is not the one running the tests");
+        using ScratchProject scratch = ScratchProject.Create();
+
+        using Process process = Process.Start(HeadStartInfo(scratch.Project, "--exit-after", "90", "--capture-delay", "1",
+            "--screenshot", scratch.Screenshot, "--user-data", scratch.UserData))!;
+        Task<string> output = process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
+        Task<string> errors = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
+        HashSet<int?> inFront = new HashSet<int?>();
+        while (!process.HasExited)
+        {
+            inFront.Add(await ReadFrontAppPid());
+            await Task.Delay(100, TestContext.Current.CancellationToken);
+        }
+
+        process.ExitCode.ShouldBe(0, await errors);
+        await output;
+        File.Exists(scratch.Screenshot).ShouldBeTrue();
+        inFront.ShouldNotContain(process.Id);
+        inFront.Remove(frontBefore);
+        Assert.SkipWhen(inFront.Count > 0, $"another app (pid {string.Join(", ", inFront)}) came to the front during the run");
+    }
+
+    // Null when no app is in front.
+    private static async Task<int?> ReadFrontAppPid()
+    {
+        string front = await ReadCommandOutput("lsappinfo", "front");
+        Match pid = Regex.Match(await ReadCommandOutput("lsappinfo", "info", "-only", "pid", front), @"\bpid\s*=\s*(\d+)");
+        return pid.Success ? int.Parse(pid.Groups[1].Value, CultureInfo.InvariantCulture) : null;
+    }
+
+    private static async Task<bool> IsThisProcessOrAnAncestor(int? pid)
+    {
+        int current = Environment.ProcessId;
+        while (current > 1 && current != pid)
+        {
+            string parent = await ReadCommandOutput("ps", "-o", "ppid=", "-p", current.ToString(CultureInfo.InvariantCulture));
+            current = int.Parse(parent, CultureInfo.InvariantCulture);
+        }
+        return current == pid;
+    }
+
+    private static async Task<string> ReadCommandOutput(string command, params string[] arguments)
+    {
+        using Process process = Process.Start(new ProcessStartInfo(command, arguments) { RedirectStandardOutput = true })!;
+        return (await process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken)).Trim();
     }
 
     [Fact]
@@ -228,6 +284,47 @@ public class HeadProcessTests
                 process.Kill(entireProcessTree: true);
             }
             await output;
+        }
+    }
+
+    // The generic host catches the signal and cancels its default exit, so the head has to close itself.
+    // --capture-delay keeps the background run alive until the signal arrives.
+    [Fact]
+    public async Task Run_Terminated_Exits()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no SIGTERM");
+        Assert.SkipUnless(CanRunTheHead, SkipReason);
+        using ScratchProject scratch = ScratchProject.Create();
+        string logPath = Path.Combine(Path.GetTempPath(), "GumHeadLog_" + Guid.NewGuid().ToString("N") + ".log");
+        ProcessStartInfo startInfo = HeadStartInfo(scratch.Project, "--exit-after", "120", "--capture-delay", "100", "--user-data", scratch.UserData);
+        startInfo.Environment["GUM_TOOL_LOG"] = logPath;
+        using Process process = Process.Start(startInfo)!;
+        Task<string> output = process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
+        Task<string> errors = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
+        try
+        {
+            Stopwatch startup = Stopwatch.StartNew();
+            while (CountLogLines(logPath, "device.ready") == 0)
+            {
+                process.HasExited.ShouldBeFalse("the head exited before its canvas was ready");
+                startup.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(90), ReadLogTail(logPath));
+                await Task.Delay(250, TestContext.Current.CancellationToken);
+            }
+
+            using Process kill = Process.Start("kill", new[] { "-TERM", process.Id.ToString(CultureInfo.InvariantCulture) });
+
+            using CancellationTokenSource timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            await process.WaitForExitAsync(timeout.Token);
+            process.ExitCode.ShouldBe(1, await errors);
+        }
+        finally
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+            }
+            await output;
+            File.Delete(logPath);
         }
     }
 

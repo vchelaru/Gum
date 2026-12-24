@@ -1,7 +1,5 @@
 using Avalonia.Controls;
 using Avalonia.Threading;
-using Avalonia.VisualTree;
-using Gum.Avalonia.Canvas;
 using Gum.Avalonia.Shell;
 using Gum.Avalonia.Tests.Harness;
 using Microsoft.Extensions.DependencyInjection;
@@ -24,10 +22,7 @@ public class MainTitleRowScreenshotTests
         window.Height = 160;
         window.Show();
         // A shown canvas creates the process-wide graphics device; this window only needs its chrome.
-        foreach (AvaloniaGraphicsDeviceControl canvas in window.GetVisualDescendants().OfType<AvaloniaGraphicsDeviceControl>())
-        {
-            canvas.IsVisible = false;
-        }
+        HiddenCanvases.HideUntilDetached(window);
         Dispatcher.UIThread.RunJobs();
 
         PrScreenshot.SaveWindowAtZoomLevels(window, "main-title-row");

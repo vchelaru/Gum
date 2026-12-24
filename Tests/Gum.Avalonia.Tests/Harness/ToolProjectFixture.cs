@@ -214,6 +214,10 @@ internal sealed class ToolProjectFixture : IDisposable
     {
         IProjectManager projectManager = Services.GetRequiredService<IProjectManager>();
         GumProjectSave before = Project;
+        // As FileCommands does before every load. A selection still there during the load is dropped without
+        // telling the plugins, and the editor tab would keep it for the rest of the run.
+        SelectedState.SelectedInstance = null;
+        SelectedState.SelectedElement = null;
         Task load = projectManager.LoadProjectAsync(new FilePath(projectFilePath));
         // [AvaloniaFact] tests stay synchronous; the load posts work to the UI thread it waits on.
         Stopwatch waited = Stopwatch.StartNew();

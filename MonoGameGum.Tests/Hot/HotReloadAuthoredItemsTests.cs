@@ -380,6 +380,36 @@ public class HotReloadAuthoredItemsTests : BaseTestClass
         }
     }
 
+    // The panel is of another type, so a reload replaces it.
+    private static GumProjectSave WithAnotherPanel(GumProjectSave project)
+    {
+        project.Components.Single(component => component.Name == "Controls/Host").Instances
+            .Single(instance => instance.Name is "InnerPanelInstance" or "SubItemContainerInstance").BaseType = "ColoredRectangle";
+        return project;
+    }
+
+    [Theory]
+    [InlineData("Menu", "^S")]
+    [InlineData("Menu", "A,^S")]
+    [InlineData("MenuItem", "^S")]
+    [InlineData("MenuItem", "A,^S")]
+    [InlineData("ListBox", "^S")]
+    [InlineData("ListBox", "A,^S")]
+    [InlineData("TabControl", "^S")]
+    [InlineData("TabControl", "A,^S")]
+    public void PanelReplacedByAReload_KeepsTheRowsOfTheScreen(string kind, string authored)
+    {
+        (GraphicalUiElement screen, ItemsControl control) = Load(Project(kind, false, authored.Split(',')));
+        string[] rows = authored.Replace("^", "").Split(',');
+        RowNames(control).ShouldBe(rows);
+
+        Reload(screen, WithAnotherPanel(Project(kind, false, authored.Split(','))));
+
+        RowNames(control).ShouldBe(rows);
+        control.Items.Add("code");
+        RowNames(control).ShouldBe(rows.Append("code"));
+    }
+
     [Fact]
     public void ListBox_PanelReplacedByAReload_SelectsByItemsIndexPastOtherChildren()
     {
@@ -387,11 +417,8 @@ public class HotReloadAuthoredItemsTests : BaseTestClass
         ListBox listBox = (ListBox)control;
         listBox.Items.Add("code");
         GraphicalUiElement oldPanel = listBox.InnerPanel;
-        GumProjectSave project = Project("ListBox", false, "Line:ColoredRectangle", "A");
-        project.Components.Single(component => component.Name == "Controls/Host")
-            .Instances.Single(instance => instance.Name == "InnerPanelInstance").BaseType = "ColoredRectangle";
 
-        Reload(screen, project);
+        Reload(screen, WithAnotherPanel(Project("ListBox", false, "Line:ColoredRectangle", "A")));
         listBox.SelectedIndex = 1;
 
         listBox.InnerPanel.ShouldNotBe(oldPanel);

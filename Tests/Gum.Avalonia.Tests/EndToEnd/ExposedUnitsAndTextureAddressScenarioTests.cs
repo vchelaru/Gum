@@ -15,6 +15,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// changing the variable behind it, and stores what follows from it under the exposed names on that instance (#9552).
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class ExposedUnitsAndTextureAddressScenarioTests
 {
     private static readonly string[] Values = { "X", "Y", "Width", "Height" };

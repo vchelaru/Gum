@@ -77,7 +77,6 @@ public class MoveInputHandler : InputHandlerBase
 
         if (_hasGrabbed)
         {
-            Context.UpdateAspectRatioForGrabbedIpso();
             foreach (InstanceSave instance in Context.SelectedState.SelectedInstances)
             {
                 if (Context.WireframeObjectManager.GetRepresentation(instance) is { } gue)
@@ -238,7 +237,7 @@ public class MoveInputHandler : InputHandlerBase
         if (axisHeldAtGrab is { } heldAxis && ReturnAxisToGrabPosition(heldAxis))
         {
             didMove = true;
-            Context.GuiCommands.RefreshVariableValues();
+            Context.GuiCommands.RefreshChangedVariableValues();
         }
 
         if (didMove)
@@ -355,7 +354,7 @@ public class MoveInputHandler : InputHandlerBase
                 float grabbedValue = axis == XOrY.X
                     ? Context.GrabbedState.ComponentPosition.X
                     : Context.GrabbedState.ComponentPosition.Y;
-                didChange = SetAxisValue(gue, axis, stateSave, axis == XOrY.X ? "X" : "Y", grabbedValue, grabbedValue);
+                didChange = SetAxisValue(gue, axis, stateSave, null, grabbedValue, grabbedValue);
             }
         }
         else
@@ -378,8 +377,8 @@ public class MoveInputHandler : InputHandlerBase
 
                 // Despite the field names, AbsoluteX/Y are the local X/Y at grab.
                 didChange |= changesX
-                    ? SetAxisValue(gue, XOrY.X, stateSave, instance.Name + ".X", grabbed.AbsoluteX, grabbed.StateX)
-                    : SetAxisValue(gue, XOrY.Y, stateSave, instance.Name + ".Y", grabbed.AbsoluteY, grabbed.StateY);
+                    ? SetAxisValue(gue, XOrY.X, stateSave, instance, grabbed.AbsoluteX, grabbed.StateX)
+                    : SetAxisValue(gue, XOrY.Y, stateSave, instance, grabbed.AbsoluteY, grabbed.StateY);
             }
         }
 
@@ -412,9 +411,11 @@ public class MoveInputHandler : InputHandlerBase
         return change != Vector2.Zero;
     }
 
-    private static bool SetAxisValue(GraphicalUiElement gue, XOrY axis, StateSave stateSave,
-        string variableName, float visualValue, float? stateValue)
+    private bool SetAxisValue(GraphicalUiElement gue, XOrY axis, StateSave stateSave,
+        InstanceSave? instance, float visualValue, float? stateValue)
     {
+        string baseVariableName = axis == XOrY.X ? "X" : "Y";
+        string variableName = instance == null ? baseVariableName : instance.Name + "." + baseVariableName;
         float currentVisualValue = axis == XOrY.X ? gue.X : gue.Y;
         if (currentVisualValue == visualValue && stateSave.GetValue(variableName) as float? == stateValue)
         {
@@ -430,6 +431,7 @@ public class MoveInputHandler : InputHandlerBase
         {
             gue.Y = visualValue;
         }
+        Context.ElementCommands.ApplyReferencesAfterChange(baseVariableName, instance);
         return true;
     }
 
@@ -467,9 +469,7 @@ public class MoveInputHandler : InputHandlerBase
 
         if (wasAnythingModified)
         {
-            // Not forced (true) - this runs on every drag tick, not just once at release, so a
-            // full grid rebuild here would be needlessly expensive.
-            Context.GuiCommands.RefreshVariables();
+            Context.GuiCommands.RefreshChangedVariableValues();
         }
     }
 

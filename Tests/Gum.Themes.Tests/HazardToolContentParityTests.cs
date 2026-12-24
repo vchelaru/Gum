@@ -59,7 +59,9 @@ public class HazardToolContentParityTests
         ["PasswordBox"] = new("PasswordBox", "PasswordBoxCategory", () => new PasswordBox().Visual, TextInputNames(),
             StateAlias: new() { ["Selected"] = "Focused" },
             // A one-line placeholder looks the same sized to its text (code) or to the box (content).
-            SizeSkips: new[] { "PlaceholderTextInstance.Width", "PlaceholderTextInstance.WidthUnits" }),
+            // The content's placeholder uses TruncateLine, so it must be a full font line tall; the code's spills over.
+            SizeSkips: new[] { "PlaceholderTextInstance.Width", "PlaceholderTextInstance.WidthUnits",
+                "PlaceholderTextInstance.Height" }),
         ["ComboBox"] = new("ComboBox", "ComboBoxCategory", () => new ComboBox().Visual, new()
         {
             ["Background"] = "Fill",
