@@ -1047,14 +1047,11 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
                     if (!pushFailed)
                     {
                         // A state layered on the edited one (a forced category state, #9222) may set the same variable.
-                        if (didPush)
-                        {
-                            _wireframeObjectManager.ReapplySelectedStateLayers();
-                        }
+                        bool needsRebuild = didPush && _wireframeObjectManager.ReapplySelectedStateLayers();
                         _wireframeObjectManager.RootGue?.ApplyVariableReferences(state);
                         _wireframeObjectManager.ResetRestrictedVariables();
 
-                        handledByDirectSet = didPush && !disposedFile;
+                        handledByDirectSet = didPush && !disposedFile && !needsRebuild;
 
                         if (unqualifiedMember == "SourceFile")
                         {
