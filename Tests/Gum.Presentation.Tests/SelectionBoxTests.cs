@@ -32,6 +32,24 @@ public class SelectionBoxTests : BaseTestClass
         box.Height.ShouldBe(60, .001f);
     }
 
+    [Theory]
+    [InlineData(180, -180)]
+    [InlineData(30, 390)]
+    [InlineData(-90, 270)]
+    [InlineData(30, 30.0001f)]
+    [InlineData(0, 720)]
+    public void ObjectsAWholeTurnApart_GetABoxTurnedWithThem(float first, float second)
+    {
+        SelectionBox expected = SelectionBox.Of(new[] { Create(100, 200, first), Create(130, 190, first) });
+
+        SelectionBox box = SelectionBox.Of(new[] { Create(100, 200, first), Create(130, 190, second) });
+
+        box.Rotation.ShouldBe(first);
+        Vector2.Distance(box.TopLeft, expected.TopLeft).ShouldBeLessThan(.01f);
+        box.Width.ShouldBe(expected.Width, .01f);
+        box.Height.ShouldBe(expected.Height, .01f);
+    }
+
     private static GraphicalUiElement Create(float x, float y, float rotation) =>
         new GraphicalUiElement(new InvisibleRenderable()) { X = x, Y = y, Width = 50, Height = 20, Rotation = rotation };
 }

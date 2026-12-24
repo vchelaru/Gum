@@ -202,6 +202,8 @@ public class ResizeInputHandler : InputHandlerBase
         }
     }
 
+    private bool IsResizeFromCenter => Context.HotkeyManager.IsPressedInControl(Context.HotkeyManager.ResizeFromCenter);
+
     private IEnumerable<GraphicalUiElement> GetSelectedVisuals()
     {
         if (!Context.SelectedState.SelectedInstances.Any())
@@ -269,16 +271,18 @@ public class ResizeInputHandler : InputHandlerBase
             Vector2 grabStartPosition = Context.GrabbedState.InstancePositions.TryGetValue(save, out var grabbedPosition)
                 ? new Vector2(grabbedPosition.AbsoluteX, grabbedPosition.AbsoluteY) // despite the field name, these are local X/Y at grab
                 : new Vector2(gue.X, gue.Y);
-            Vector2 grabStartSize = Context.GrabbedState.InstanceSizes.TryGetValue(save, out var grabbedSize)
-                ? grabbedSize
-                : new Vector2(gue.AbsoluteWidth, gue.AbsoluteHeight);
 
             SnapInstanceToGrid(gue, save, gridSize,
-                grabStartPosition, grabStartSize,
+                grabStartPosition, GetGrabStartSize(save, gue),
                 Context.GrabbedState.GetTrueSizeOffset(save),
                 elementStack);
         }
     }
+
+    private Vector2 GetGrabStartSize(InstanceSave instance, IRenderableIpso visual) =>
+        Context.GrabbedState.InstanceSizes.TryGetValue(instance, out Vector2 grabbedSize)
+            ? grabbedSize
+            : new Vector2(visual.Width, visual.Height);
 
     private void SnapInstanceToGrid(GraphicalUiElement? gue, InstanceSave? instanceSave, float gridSize,
         Vector2 grabStartPosition, Vector2 grabStartSize, Vector2 trueSizeOffset,
@@ -306,6 +310,7 @@ public class ResizeInputHandler : InputHandlerBase
         Vector2 liveTopLeft = Vector2.TransformNormal(new Vector2(gue.AbsoluteLeft, gue.AbsoluteTop), toObject);
         (bool isXInPixels, bool isYInPixels) = IsTrueForPositionAlong(toParent, gue.XUnits.GetIsPixelBased(), gue.YUnits.GetIsPixelBased());
 
+        bool isFromCenter = IsResizeFromCenter;
         Vector2? snappedCorner = null;
         if (!IsRightAngle(toObject))
         {
@@ -316,9 +321,9 @@ public class ResizeInputHandler : InputHandlerBase
                 return;
             }
             snappedCorner = SnapToGrid(new Vector2(
-                GetDraggedEdge(grabStartPosition.X, grabStartSize.X, trueSizeOffset.X, widthMultiplier, xOriginRatio,
+                GetDraggedEdge(grabStartPosition.X, grabStartSize.X, trueSizeOffset.X, widthMultiplier, xOriginRatio, isFromCenter,
                     liveTopLeft.X, livePosition.X, gue.AbsoluteWidth),
-                GetDraggedEdge(grabStartPosition.Y, grabStartSize.Y, trueSizeOffset.Y, heightMultiplier, yOriginRatio,
+                GetDraggedEdge(grabStartPosition.Y, grabStartSize.Y, trueSizeOffset.Y, heightMultiplier, yOriginRatio, isFromCenter,
                     liveTopLeft.Y, livePosition.Y, gue.AbsoluteHeight)), toObject, gridSize);
         }
 
@@ -330,14 +335,14 @@ public class ResizeInputHandler : InputHandlerBase
             isXInPixels, gue.WidthUnits.GetIsPixelBased(),
             liveTopLeft.X, livePosition.X, gue.AbsoluteWidth,
             GetSizeFromStoredValue(gue.WidthUnits, gue.Width, grabStartSize.X + trueSizeOffset.X, addedBySnap.X),
-            out float differenceToGridX, out float differenceToGridWidth, snappedCorner?.X);
+            out float differenceToGridX, out float differenceToGridWidth, snappedCorner?.X, isFromCenter);
 
         GetDifferenceToGridForResizeAxis(gridSize,
             grabStartPosition.Y, grabStartSize.Y, trueSizeOffset.Y, heightMultiplier, yOriginRatio,
             isYInPixels, gue.HeightUnits.GetIsPixelBased(),
             liveTopLeft.Y, livePosition.Y, gue.AbsoluteHeight,
             GetSizeFromStoredValue(gue.HeightUnits, gue.Height, grabStartSize.Y + trueSizeOffset.Y, addedBySnap.Y),
-            out float differenceToGridY, out float differenceToGridHeight, snappedCorner?.Y);
+            out float differenceToGridY, out float differenceToGridHeight, snappedCorner?.Y, isFromCenter);
 
         Vector2 reposition = Vector2.TransformNormal(new Vector2(differenceToGridX, differenceToGridY), toParent);
         _sizeAddedBySnap[key] = addedBySnap + new Vector2(differenceToGridWidth, differenceToGridHeight);
@@ -442,14 +447,17 @@ public class ResizeInputHandler : InputHandlerBase
     /// <paramref name="sizeFromStoredValueAxis"/> the size the stored value stands for
     /// (<see cref="GetSizeFromStoredValue"/>), which the size difference is measured from. Positions, and the position
     /// difference, are positive to the right and down (<see cref="ParentRotationExtensions.GetPositionDirection"/>).
-    /// <paramref name="snappedDraggedEdge"/> is where the dragged edge goes when the grid is not along this axis.
+    /// <paramref name="snappedDraggedEdge"/> is where the dragged edge goes when the grid is not along this axis. With
+    /// <paramref name="isFromCenter"/> the center stays where it was at the grab, so the other edge mirrors the snapped one
+    /// and may be off the grid.
     /// </summary>
     internal static void GetDifferenceToGridForResizeAxis(float gridSize,
         float grabStartPositionAxis, float grabStartSizeAxis, float trueSizeOffsetSinceGrabAxis,
         float sizeMultiplier, float originRatio,
         bool positionIsPixelBased, bool sizeIsPixelBased,
         float liveAbsoluteMin, float livePositionAxis, float liveSizeAxis, float sizeFromStoredValueAxis,
-        out float differenceToGridPosition, out float differenceToGridSize, float? snappedDraggedEdge = null)
+        out float differenceToGridPosition, out float differenceToGridSize, float? snappedDraggedEdge = null,
+        bool isFromCenter = false)
     {
         differenceToGridPosition = 0;
         differenceToGridSize = 0;
@@ -462,10 +470,14 @@ public class ResizeInputHandler : InputHandlerBase
         float parentOffset = GetParentOffset(liveAbsoluteMin, livePositionAxis, liveSizeAxis, originRatio);
 
         GetAnchorAndDraggedLocal(grabStartPositionAxis, grabStartSizeAxis, trueSizeOffsetSinceGrabAxis,
-            sizeMultiplier, originRatio, out float anchorLocal, out float trueDraggedLocal);
+            sizeMultiplier, originRatio, out float anchorLocal, out float trueDraggedLocal, isFromCenter);
 
         float snappedDraggedWorld = snappedDraggedEdge ?? GridSnapper.SnapRound(parentOffset + trueDraggedLocal, gridSize);
         float snappedDraggedLocal = snappedDraggedWorld - parentOffset;
+        if (isFromCenter)
+        {
+            anchorLocal -= snappedDraggedLocal - trueDraggedLocal;
+        }
 
         ResolveEdgesToPositionAndSize(anchorLocal, snappedDraggedLocal, originRatio,
             out float newPositionLocal, out float newSize);
@@ -483,10 +495,10 @@ public class ResizeInputHandler : InputHandlerBase
 
     /// <summary>Where the dragged edge is with no snapping, in the space of <paramref name="liveAbsoluteMin"/>.</summary>
     private static float GetDraggedEdge(float grabStartPositionAxis, float grabStartSizeAxis, float trueSizeOffsetSinceGrabAxis,
-        float sizeMultiplier, float originRatio, float liveAbsoluteMin, float livePositionAxis, float liveSizeAxis)
+        float sizeMultiplier, float originRatio, bool isFromCenter, float liveAbsoluteMin, float livePositionAxis, float liveSizeAxis)
     {
         GetAnchorAndDraggedLocal(grabStartPositionAxis, grabStartSizeAxis, trueSizeOffsetSinceGrabAxis,
-            sizeMultiplier, originRatio, out _, out float draggedLocal);
+            sizeMultiplier, originRatio, out _, out float draggedLocal, isFromCenter);
         return GetParentOffset(liveAbsoluteMin, livePositionAxis, liveSizeAxis, originRatio) + draggedLocal;
     }
 
@@ -570,12 +582,13 @@ public class ResizeInputHandler : InputHandlerBase
     /// the whole gesture) and the DRAGGED edge's raw, never-clamped local position (anchor plus or
     /// minus the true, unclamped size accumulated since grab). The dragged edge is free to cross
     /// past the anchor; see <see cref="ResolveEdgesToPositionAndSize"/> for how that's turned into
-    /// a flip instead of a negative size.
+    /// a flip instead of a negative size. With <paramref name="isFromCenter"/> the two edges are the same distance from
+    /// the grab-time center.
     /// </summary>
     private static void GetAnchorAndDraggedLocal(
         float grabStartPositionAxis, float grabStartSizeAxis, float trueSizeOffsetSinceGrabAxis,
         float sizeMultiplier, float originRatio,
-        out float anchorLocal, out float draggedLocal)
+        out float anchorLocal, out float draggedLocal, bool isFromCenter = false)
     {
         float grabStartMinLocal = grabStartPositionAxis - originRatio * grabStartSizeAxis;
         float grabStartMaxLocal = grabStartMinLocal + grabStartSizeAxis;
@@ -585,6 +598,12 @@ public class ResizeInputHandler : InputHandlerBase
 
         float trueSize = grabStartSizeAxis + trueSizeOffsetSinceGrabAxis;
         draggedLocal = draggedIsMin ? anchorLocal - trueSize : anchorLocal + trueSize;
+        if (isFromCenter)
+        {
+            float shift = (draggedIsMin ? 1 : -1) * trueSizeOffsetSinceGrabAxis / 2;
+            anchorLocal += shift;
+            draggedLocal += shift;
+        }
     }
 
     /// <summary>
@@ -794,16 +813,16 @@ public class ResizeInputHandler : InputHandlerBase
     {
         (InstanceSave instance, GraphicalUiElement visual) = (resize.Instance, resize.Visual);
         CanvasBox atPush = _carriedAtPush[instance];
-        bool isFromCenter = Context.HotkeyManager.IsPressedInControl(Context.HotkeyManager.ResizeFromCenter);
+        bool isFromCenter = IsResizeFromCenter;
 
-        Vector2 signedSize = SnapCarriedSize(resize, atPush, out bool isWidthSnapped, out bool isHeightSnapped);
+        Vector2 signedSize = SnapCarriedSize(resize, atPush, isFromCenter);
         (float anchorRatioX, float anchorRatioNowX, float widthChange) = GetCarriedAxisChange(resize.WidthMultiplier,
-            isFromCenter && !isWidthSnapped, signedSize.X, atPush.Size.X, resize.OffsetBefore.X, resize.SizeBefore.X, visual.AbsoluteWidth,
+            isFromCenter, signedSize.X, atPush.Size.X, resize.OffsetBefore.X, resize.SizeBefore.X, visual.AbsoluteWidth,
             visual.Width, visual.WidthUnits, resize.FollowsWidth);
         // Before the height is read, which can depend on it.
         bool hasChange = ModifyCarried(instance, "Width", widthChange);
         (float anchorRatioY, float anchorRatioNowY, float heightChange) = GetCarriedAxisChange(resize.HeightMultiplier,
-            isFromCenter && !isHeightSnapped, signedSize.Y, atPush.Size.Y, resize.OffsetBefore.Y, resize.SizeBefore.Y, visual.AbsoluteHeight,
+            isFromCenter, signedSize.Y, atPush.Size.Y, resize.OffsetBefore.Y, resize.SizeBefore.Y, visual.AbsoluteHeight,
             visual.Height, visual.HeightUnits, resize.FollowsHeight);
 
         hasChange |= ModifyCarried(instance, "Height", heightChange);
@@ -833,14 +852,14 @@ public class ResizeInputHandler : InputHandlerBase
     /// The size the drag has given a carried instance, negative past zero, with its dragged edges on the grid when snap to
     /// grid is on and its units allow it.
     /// </summary>
-    private Vector2 SnapCarriedSize(CarriedResize resize, CanvasBox atPush, out bool isWidthSnapped, out bool isHeightSnapped)
+    private Vector2 SnapCarriedSize(CarriedResize resize, CanvasBox atPush, bool isFromCenter)
     {
         GraphicalUiElement visual = resize.Visual;
         Vector2 signedSize = atPush.Size + resize.OffsetAfter;
         (bool isXInPixels, bool isYInPixels) = IsTrueForPositionAlong(
             visual.GetObjectToParentRotation(), visual.XUnits.GetIsPixelBased(), visual.YUnits.GetIsPixelBased());
-        isWidthSnapped = Context.SnapToGrid && resize.WidthMultiplier != 0 && visual.WidthUnits == DimensionUnitType.Absolute && isXInPixels;
-        isHeightSnapped = Context.SnapToGrid && resize.HeightMultiplier != 0 && visual.HeightUnits == DimensionUnitType.Absolute && isYInPixels;
+        bool isWidthSnapped = Context.SnapToGrid && resize.WidthMultiplier != 0 && visual.WidthUnits == DimensionUnitType.Absolute && isXInPixels;
+        bool isHeightSnapped = Context.SnapToGrid && resize.HeightMultiplier != 0 && visual.HeightUnits == DimensionUnitType.Absolute && isYInPixels;
 
         Matrix3x2 toObject = Matrix3x2.CreateRotation(atPush.Radians);
         if (!IsRightAngle(toObject))
@@ -849,11 +868,15 @@ public class ResizeInputHandler : InputHandlerBase
         }
 
         Vector2 direction = new Vector2(resize.WidthMultiplier < 0 ? -1 : 1, resize.HeightMultiplier < 0 ? -1 : 1);
-        Vector2 anchor = Vector2.TransformNormal(atPush.TopLeft, toObject) +
-            new Vector2(direction.X < 0 ? atPush.Size.X : 0, direction.Y < 0 ? atPush.Size.Y : 0);
-        Vector2 snapped = direction * (SnapToGrid(anchor + direction * signedSize, toObject, Context.GridSize) - anchor);
+        // The part of the size between the point that stays and the dragged edge.
+        float share = isFromCenter ? .5f : 1;
+        Vector2 anchor = Vector2.TransformNormal(atPush.TopLeft, toObject) + atPush.Size *
+            new Vector2(GetAnchorRatio(resize.WidthMultiplier, isFromCenter), GetAnchorRatio(resize.HeightMultiplier, isFromCenter));
+        Vector2 snapped = direction * (SnapToGrid(anchor + direction * signedSize * share, toObject, Context.GridSize) - anchor) / share;
         return new Vector2(isWidthSnapped ? snapped.X : signedSize.X, isHeightSnapped ? snapped.Y : signedSize.Y);
     }
+
+    private static float GetAnchorRatio(float sizeMultiplier, bool isFromCenter) => isFromCenter ? .5f : sizeMultiplier < 0 ? 1 : 0;
 
     /// <summary>
     /// For one axis: the edge that stays (0 is left or top, 1 is right or bottom) at the push and now, which differ once
@@ -868,7 +891,7 @@ public class ResizeInputHandler : InputHandlerBase
             return (0, 0, 0);
         }
 
-        float anchorRatio = isFromCenter ? .5f : sizeMultiplier < 0 ? 1 : 0;
+        float anchorRatio = GetAnchorRatio(sizeMultiplier, isFromCenter);
         float sizeChange = followsParent ? 0
             : units == DimensionUnitType.Absolute ? Math.Abs(signedSize) - storedSize
             // The parent may have changed part of the size already.
@@ -922,7 +945,7 @@ public class ResizeInputHandler : InputHandlerBase
             cursorXChange * widthMultiplier, cursorYChange * heightMultiplier);
         Vector2 trueSizeOffsetAfter = Context.GrabbedState.GetTrueSizeOffset(instanceSave);
 
-        bool isResizeFromCenter = Context.HotkeyManager.IsPressedInControl(Context.HotkeyManager.ResizeFromCenter);
+        bool isResizeFromCenter = IsResizeFromCenter;
 
         float xOriginRatio = GetRatioXOverInSelection(representation, GetCurrentXOrigin(instanceSave));
         float yOriginRatio = GetRatioYDownInSelection(representation, GetCurrentYOrigin(instanceSave));
@@ -934,9 +957,7 @@ public class ResizeInputHandler : InputHandlerBase
                 : new Vector2(representation.X, representation.Y);
         Vector2 grabStartSize = instanceSave == null
             ? Context.GrabbedState.ComponentSize
-            : Context.GrabbedState.InstanceSizes.TryGetValue(instanceSave, out var grabbedSize)
-                ? grabbedSize
-                : new Vector2(representation.AbsoluteWidth, representation.AbsoluteHeight);
+            : GetGrabStartSize(instanceSave, representation);
 
         float positionDeltaX, sizeDeltaX;
         if (isResizeFromCenter && widthMultiplier != 0)
@@ -1296,6 +1317,13 @@ public class ResizeInputHandler : InputHandlerBase
             float bottom = top + ipso.Height;
             float left = topLeft.X;
             float right = left + ipso.Width;
+            if (Context.SnapToGrid && IsResizeFromCenter)
+            {
+                // The drag goes on from where it left the edges, which the snap has moved since.
+                Vector2 draggedSize = Vector2.Abs(GetGrabStartSize(instanceSave, ipso) + Context.GrabbedState.GetTrueSizeOffset(instanceSave));
+                (left, right) = ((left + right - draggedSize.X) / 2, (left + right + draggedSize.X) / 2);
+                (top, bottom) = ((top + bottom - draggedSize.Y) / 2, (top + bottom + draggedSize.Y) / 2);
+            }
 
             float absoluteXDifference = 1;
             float absoluteYDifference = 1;
