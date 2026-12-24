@@ -182,6 +182,7 @@ public class TextureCoordinateDisplayController : ITextureCoordinateDisplayContr
 
         _cameraController.Initialize(SystemManagers.Renderer.Camera, new CanvasZoomController(innerControl), _hotkeyManager);
         _cameraController.CameraChanged += HandleCameraChanged;
+        _cameraController.CameraChanging += innerControl.HandleWaitingPointerSamples;
 
         InitializeScrollBarLogic();
 
