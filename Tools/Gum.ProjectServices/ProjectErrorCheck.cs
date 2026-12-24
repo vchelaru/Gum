@@ -14,6 +14,8 @@ namespace Gum.ProjectServices;
 /// </summary>
 public sealed class ProjectErrorCheck
 {
+    private const string TokenFilesCheck = "Design token files";
+
     private readonly HeadlessErrorChecker _checker;
     private readonly GumProjectSave _project;
     private readonly FontReferenceCache _fontReferences;
@@ -60,22 +62,19 @@ public sealed class ProjectErrorCheck
             if (_next < _elements.Count)
             {
                 ElementSave element = _elements[_next++];
-                _preparedElements.Add(new PreparedElement(element.Name, HeadlessErrorChecker.GetExpectedRelativePath(element, _project),
-                    HeadlessErrorChecker.PrepareExternalFiles(element, _project, _fontReferences)));
+                RunForElement(element.Name, () => _preparedElements.Add(new PreparedElement(element.Name, HeadlessErrorChecker.GetExpectedRelativePath(element, _project),
+                    HeadlessErrorChecker.PrepareExternalFiles(element, _project, _fontReferences))));
                 return;
             }
 
-            _projectFiles = HeadlessErrorChecker.PrepareProjectFiles(_project, _fontReferences);
+            // Rows of a check that failed here stand in for the ones its disk half would give.
             _rowsBeforeBehaviors = new List<ErrorResult>();
-            _rowsBeforeBehaviors.AddRange(_checker.GetFontRangeEntryErrorsFor(_project));
-            _rowsBeforeBehaviors.AddRange(_checker.GetMissingComponentBaseTypeErrorsFor(_project));
-            _missingBehaviors = HeadlessErrorChecker.GetMissingBehaviorFiles(_project);
+            Prepare(HeadlessErrorChecker.ProjectFileNamesCheck, () => _projectFiles = HeadlessErrorChecker.PrepareProjectFiles(_project, _fontReferences));
+            _checker.AddFontRangeAndBaseTypeErrors(_rowsBeforeBehaviors, _project);
+            Prepare(HeadlessErrorChecker.BehaviorFilesCheck, () => _missingBehaviors = HeadlessErrorChecker.GetMissingBehaviorFiles(_project));
             _rowsAfterBehaviors = new List<ErrorResult>();
-            _rowsAfterBehaviors.AddRange(_checker.GetDuplicateReferenceErrorsFor(_project));
-            _rowsAfterBehaviors.AddRange(HeadlessErrorChecker.GetConflictingBehaviorVariableErrors(_project));
-            _rowsAfterBehaviors.AddRange(HeadlessErrorChecker.GetMissingDefaultImplementationErrors(_project));
-            _rowsAfterBehaviors.AddRange(_checker.GetOrphanCodeFileErrorsFor(_project));
-            _tokenFiles = DesignTokenFileErrors.Prepare(_project);
+            _checker.AddReferenceErrors(_rowsAfterBehaviors, _project);
+            Prepare(TokenFilesCheck, () => _tokenFiles = DesignTokenFileErrors.Prepare(_project));
             IsPrepared = true;
         }
         finally
@@ -101,24 +100,52 @@ public sealed class ProjectErrorCheck
         string? fullFileName = _projectFullFileName;
         foreach (PreparedElement element in _preparedElements)
         {
-            HeadlessErrorChecker.TryGetCaseMismatchError(element.Name, fullFileName, _caseChecker, element.Name,
-                element.ExpectedRelativePath, caseMismatchPaths, out _);
-            if (element.ExternalFiles != null)
+            RunForElement(element.Name, () =>
             {
-                _checker.CheckExternalFiles(element.Name, fullFileName!, element.ExternalFiles.Run(), caseMismatchPaths, _caseChecker);
-            }
+                HeadlessErrorChecker.TryGetCaseMismatchError(element.Name, fullFileName, _caseChecker, element.Name,
+                    element.ExpectedRelativePath, caseMismatchPaths, out _);
+                if (element.ExternalFiles != null)
+                {
+                    _checker.CheckExternalFiles(element.Name, fullFileName!, element.ExternalFiles.Run(), caseMismatchPaths, _caseChecker);
+                }
+            });
         }
 
-        List<ErrorResult> errors = _projectFiles == null
-            ? new List<ErrorResult>()
-            : HeadlessErrorChecker.CheckProjectFiles(_projectFiles, caseMismatchPaths, _caseChecker);
+        List<ErrorResult> errors = new List<ErrorResult>();
+        if (_projectFiles != null)
+        {
+            Run(errors, HeadlessErrorChecker.ProjectFileNamesCheck, () => HeadlessErrorChecker.CheckProjectFiles(_projectFiles, caseMismatchPaths, _caseChecker));
+        }
         // Same order as GetProjectErrors: font ranges and base types, then behaviors, duplicates, orphans and token files.
         errors.AddRange(_rowsBeforeBehaviors!);
-        errors.AddRange(HeadlessErrorChecker.GetMissingBehaviorFileErrors(_missingBehaviors!, caseMismatchPaths));
+        if (_missingBehaviors != null)
+        {
+            Run(errors, HeadlessErrorChecker.BehaviorFilesCheck, () => HeadlessErrorChecker.GetMissingBehaviorFileErrors(_missingBehaviors, caseMismatchPaths));
+        }
         errors.AddRange(_rowsAfterBehaviors!);
-        errors.AddRange(DesignTokenFileErrors.Check(_tokenFiles!));
+        if (_tokenFiles != null)
+        {
+            Run(errors, TokenFilesCheck, () => DesignTokenFileErrors.Check(_tokenFiles));
+        }
         return errors;
     }
+
+    private void Run(List<ErrorResult> errors, string checkName, Func<IEnumerable<ErrorResult>> check) =>
+        _checker.RunCheck(errors, checkName, HeadlessErrorChecker.ProjectRowName, check);
+
+    private void Prepare(string checkName, Action prepare) =>
+        RunHalf(_rowsBeforeBehaviors!, checkName, HeadlessErrorChecker.ProjectRowName, prepare);
+
+    // The element's own check gives the row when its files cannot be checked, so this one is not listed again.
+    private void RunForElement(string elementName, Action action) =>
+        RunHalf(new List<ErrorResult>(), HeadlessErrorChecker.ReferencedFilesCheck, elementName, action);
+
+    private void RunHalf(List<ErrorResult> errors, string checkName, string rowName, Action action) =>
+        _checker.RunCheck(errors, checkName, rowName, () =>
+        {
+            action();
+            return Array.Empty<ErrorResult>();
+        }, isPartial: true);
 
     private sealed class PreparedElement
     {

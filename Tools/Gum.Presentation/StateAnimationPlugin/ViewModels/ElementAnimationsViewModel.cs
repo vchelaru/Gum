@@ -54,6 +54,45 @@ public partial class ElementAnimationsViewModel : ViewModel
 
     #region Properties
 
+    /// <summary>
+    /// The view model that took this one's place when the tab read the element's animations again, or null while this one is
+    /// shown. An edit made in a dialog goes there, since a dialog can be open during the reload.
+    /// </summary>
+    public ElementAnimationsViewModel? ReplacedBy { get; set; }
+
+    private ElementAnimationsViewModel Shown => ReplacedBy?.Shown ?? this;
+
+    private AnimationViewModel? FindShown(AnimationViewModel opened) =>
+        Shown == this ? opened : AnimationTabRefreshLogic.FindAnimation(Animations, Shown.Animations, opened);
+
+    /// <summary>
+    /// Makes the edit of a dialog that was opened for <paramref name="animation"/> and <paramref name="keyframe"/>, with
+    /// both selected. When the tab reloaded meanwhile and they are gone, says so instead.
+    /// </summary>
+    private void EditOpened(AnimationViewModel animation, AnimatedKeyframeViewModel? keyframe, Action<ElementAnimationsViewModel> edit)
+    {
+        ElementAnimationsViewModel shown = Shown;
+        if (shown != this)
+        {
+            AnimationViewModel? shownAnimation = FindShown(animation);
+            AnimatedKeyframeViewModel? shownKeyframe = keyframe == null || shownAnimation == null
+                ? null
+                : AnimationTabRefreshLogic.FindKeyframe(animation.Keyframes, shownAnimation.Keyframes, keyframe);
+            if (shownAnimation == null || (keyframe != null && shownKeyframe == null))
+            {
+                string gone = shownAnimation == null ? $"animation \"{animation.Name}\"" : $"keyframe \"{keyframe!.DisplayString}\"";
+                _dialogService.ShowMessage($"Nothing was changed. The {gone} was changed or removed on disk while the dialog was open.");
+                return;
+            }
+            if (shownKeyframe != null)
+            {
+                shownAnimation.SelectedKeyframe = shownKeyframe;
+            }
+            shown.SelectedAnimation = shownAnimation;
+        }
+        edit(shown);
+    }
+
     public bool ClampInterpolationVisuals
     {
         get => Get<bool>();
@@ -433,7 +472,7 @@ public partial class ElementAnimationsViewModel : ViewModel
             {
                 Text = "Delete Animation",
                 IconKey = ContextMenuIconKeys.Delete,
-                Action = HandleDeleteAnimation
+                Action = DeleteSelectedAnimation
             });
 
             AnimationRightClickItems.Add(new ContextMenuItemViewModel
@@ -541,15 +580,24 @@ public partial class ElementAnimationsViewModel : ViewModel
         }
         ///////////////End Early Out///////////////
         string message = "Enter new animation name:";
+        AnimationViewModel animation = SelectedAnimation;
 
         GetUserStringOptions options = new()
         {
-            InitialValue = SelectedAnimation.Name,
+            InitialValue = animation.Name,
             Validator = v =>
-                _nameValidator.IsAnimationNameValid(v, Element, Animations, out string? whyInvalid, SelectedAnimation) ? null : whyInvalid,
+                _nameValidator.IsAnimationNameValid(v, Shown.Element, Shown.Animations, out string? whyInvalid, FindShown(animation)) ? null : whyInvalid,
         };
 
-        if (_dialogService.GetUserString(message, null, options) is { } result && result != SelectedAnimation.Name)
+        if (_dialogService.GetUserString(message, null, options) is { } result)
+        {
+            EditOpened(animation, null, shown => shown.RenameSelectedAnimation(result));
+        }
+    }
+
+    private void RenameSelectedAnimation(string result)
+    {
+        if (SelectedAnimation != null && result != SelectedAnimation.Name)
         {
             using UndoLock undoLock = _undoManager.RequestLock();
             using (CoalesceSaves())
@@ -585,10 +633,11 @@ public partial class ElementAnimationsViewModel : ViewModel
             return;
         }
 
+        AnimationViewModel animation = SelectedAnimation;
         string message = "Set desired animation length (in seconds):";
         GetUserStringOptions options = new()
         {
-            InitialValue = SelectedAnimation.Length.ToString(CultureInfo.InvariantCulture),
+            InitialValue = animation.Length.ToString(CultureInfo.InvariantCulture),
             Validator = v =>
                 float.TryParse(v, out float value) && value > 0
                     ? null
@@ -596,6 +645,14 @@ public partial class ElementAnimationsViewModel : ViewModel
         };
 
         if (_dialogService.GetUserString(message, null, options) is { } result)
+        {
+            EditOpened(animation, null, shown => shown.SetSelectedAnimationLength(result));
+        }
+    }
+
+    private void SetSelectedAnimationLength(string result)
+    {
+        if (SelectedAnimation != null)
         {
             // We should use decimals until the very last operation to avoid floating point errors:
             var value = decimal.Parse(result);
@@ -619,18 +676,6 @@ public partial class ElementAnimationsViewModel : ViewModel
                 }
             }
 
-        }
-    }
-
-    private void HandleDeleteAnimation()
-    {
-        if(SelectedAnimation == null)
-        {
-            return;
-        }
-        if (_dialogService.ShowYesNoMessage("Delete animation \"" + SelectedAnimation.Name + "\"?", "Delete?"))
-        {
-            Animations.Remove(SelectedAnimation);
         }
     }
 
@@ -840,7 +885,7 @@ public partial class ElementAnimationsViewModel : ViewModel
             var dialogViewModel = new AddAnimationDialogViewModel
             {
                 Validator = x =>
-                    _nameValidator.IsAnimationNameValid(x, Element, Animations, out string? whyInvalid)
+                    _nameValidator.IsAnimationNameValid(x, Shown.Element, Shown.Animations, out string? whyInvalid)
                         ? null
                         : whyInvalid,
             };
@@ -852,8 +897,10 @@ public partial class ElementAnimationsViewModel : ViewModel
                     Name = dialogViewModel.Name,
                     Loops = dialogViewModel.Loops
                 };
-                Animations.Add(newAnimation);
-                SelectedAnimation = newAnimation;
+                // Adding it replaces what is shown when the animation file cannot be read.
+                ElementAnimationsViewModel shown = Shown;
+                shown.Animations.Add(newAnimation);
+                shown.SelectedAnimation = newAnimation;
             }
         }
     }
@@ -895,13 +942,23 @@ public partial class ElementAnimationsViewModel : ViewModel
             return;
         }
 
+        AnimationViewModel animation = SelectedAnimation;
+        AnimatedKeyframeViewModel? keyframe = animation.SelectedKeyframe;
         SubAnimationSelectionDialogViewModel window = new(
             _animationCollectionViewModelManager, _outputManager, _selectedState, _wireframeObjectManager,
             _animationFilePathService);
-        window.AnimationToExclude = SelectedAnimation;
+        window.AnimationToExclude = animation;
         window.AnimationContainers = CreateAnimationContainers();
 
         if (_dialogService.Show(window) && window.SelectedAnimation is { } selectedAnimation)
+        {
+            EditOpened(animation, keyframe, shown => shown.AddKeyframePlaying(selectedAnimation));
+        }
+    }
+
+    private void AddKeyframePlaying(AnimationViewModel selectedAnimation)
+    {
+        if (SelectedAnimation != null)
         {
             AnimatedKeyframeViewModel newVm = new AnimatedKeyframeViewModel();
             if (selectedAnimation.ContainingInstance != null)
@@ -942,7 +999,17 @@ public partial class ElementAnimationsViewModel : ViewModel
             return;
         }
 
+        AnimationViewModel animation = SelectedAnimation;
+        AnimatedKeyframeViewModel? keyframe = animation.SelectedKeyframe;
         if (_dialogService.GetUserString("Enter new event name", "New event") is { } result)
+        {
+            EditOpened(animation, keyframe, shown => shown.AddNamedEvent(result));
+        }
+    }
+
+    private void AddNamedEvent(string result)
+    {
+        if (SelectedAnimation != null)
         {
             AnimatedKeyframeViewModel newVm = new AnimatedKeyframeViewModel();
             newVm.EventName = result;
@@ -1001,14 +1068,19 @@ public partial class ElementAnimationsViewModel : ViewModel
 
     public void DeleteSelectedKeyframe()
     {
-        if (SelectedAnimation?.SelectedKeyframe != null)
+        if (SelectedAnimation is { SelectedKeyframe: { } keyframe } animation &&
+            _dialogService.ShowYesNoMessage("Delete the selected keyframe?", "Delete?"))
         {
-            if (!_dialogService.ShowYesNoMessage("Delete the selected keyframe?", "Delete?"))
-            {
-                return;
-            }
-            SelectedAnimation.Keyframes.Remove(SelectedAnimation.SelectedKeyframe);
-            SelectedAnimation.SelectedKeyframe = null;
+            EditOpened(animation, keyframe, shown => shown.RemoveSelectedKeyframe());
+        }
+    }
+
+    private void RemoveSelectedKeyframe()
+    {
+        if (SelectedAnimation is { SelectedKeyframe: { } keyframe } animation)
+        {
+            animation.Keyframes.Remove(keyframe);
+            animation.SelectedKeyframe = null;
         }
     }
 
@@ -1049,8 +1121,15 @@ public partial class ElementAnimationsViewModel : ViewModel
 
     public void DeleteSelectedAnimation()
     {
-        if (SelectedAnimation == null) return;
-        if (_dialogService.ShowYesNoMessage($"Delete animation \"{SelectedAnimation.Name}\"?", "Delete?"))
+        if (SelectedAnimation is { } animation && _dialogService.ShowYesNoMessage($"Delete animation \"{animation.Name}\"?", "Delete?"))
+        {
+            EditOpened(animation, null, shown => shown.RemoveSelectedAnimation());
+        }
+    }
+
+    private void RemoveSelectedAnimation()
+    {
+        if (SelectedAnimation != null)
         {
             Animations.Remove(SelectedAnimation);
             SelectedAnimation = null;

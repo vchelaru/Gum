@@ -369,3 +369,13 @@ public class DesignTokenFileDetails : ErrorDetails
     /// <summary>The line of the problem in the file; null when the file is missing.</summary>
     public int? Line { get; set; }
 }
+
+/// <summary>GUM0056: a check stopped on an unexpected exception, so its results are missing.</summary>
+public class FailedCheckDetails : ErrorDetails
+{
+    /// <summary>The check that failed, such as <c>Parents</c>.</summary>
+    public string CheckName { get; set; } = "";
+
+    /// <summary>The type of the exception, such as <c>NullReferenceException</c>.</summary>
+    public string ExceptionType { get; set; } = "";
+}
