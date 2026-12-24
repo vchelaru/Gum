@@ -32,6 +32,10 @@ public static class BehaviorToolOnlyReferencesApplier
 {
     private static readonly BehaviorAncestorFinder AncestorFinder = new BehaviorAncestorFinder();
 
+    // A control applies its category states after an instance's stored values, except these: only a property setter
+    // applies them (TextBox.TextWrapping and AcceptsReturn, ScrollBar.Orientation), so in a game a stored one stays.
+    private static readonly HashSet<string> CategoriesAppliedOnlyBySetter = new HashSet<string> { "LineModeCategory", "OrientationCategory" };
+
     /// <param name="element">The element whose lines apply.</param>
     /// <param name="stateSave">The state the lines read from and write into.</param>
     /// <param name="skipsInherited">Whether the state is left as it is where it already gives the value: stored, inherited or resting.</param>
@@ -325,8 +329,10 @@ public static class BehaviorToolOnlyReferencesApplier
     /// instances, at any depth. A category state set explicitly for the instance by any state in effect wins and is
     /// left out: the element's Default and bases with <paramref name="selectedState"/> on top, the Default and bases of
     /// each component on the way down, the category states those select, and what an owner sets for a nested instance.
-    /// The exception is a tab or page: its tab control always decides, so it shows what a game does. The tabs inside a tab
-    /// control's own component are covered too.
+    /// There are two exceptions, where the canvas shows what a game does. A Forms value other than the declared default
+    /// (<c>IsEnabled = false</c> on the base component) wins over the stored state, as the control applies its own state
+    /// last (#9717). For a tab or page, its tab control always decides; the tabs inside a tab control's own component are
+    /// covered too.
     /// For the in-memory canvas only; the project data is not touched.
     /// </summary>
     public static StateSave GetFormsDefaultCategoryStates(ElementSave element, StateSave? selectedState) =>
@@ -447,12 +453,14 @@ public static class BehaviorToolOnlyReferencesApplier
                     // The stored state of a tab is the one of the default state, saved by an older version perhaps.
                     bool isStored = ownerState.Variables.Any(item => item.Name == ownerName)
                         && AncestorFinder.ReplaceTabIndexes(right, instance, tabs) == null;
-                    if (isStored || !GetCategoryStatesWrittenBy(component, left, componentDefault).Any())
+                    StateSaveCategory? category = GetCategoryWrittenBy(component, left, componentDefault);
+                    if (category == null || category.States.Count == 0 || (isStored && CategoriesAppliedOnlyBySetter.Contains(category.Name)))
                     {
                         continue;
                     }
 
-                    if (EvaluateLine(left, right, instance, ownerState, fallback, tabs)?.Value is string stateName)
+                    if (EvaluateLine(left, right, instance, ownerState, fallback, tabs)?.Value is string stateName &&
+                        !(isStored && stateName == GetDeclaredDefault(component, right)))
                     {
                         result.Variables.Add(new VariableSave
                         {
@@ -488,9 +496,10 @@ public static class BehaviorToolOnlyReferencesApplier
         }
     }
 
-    /// <summary>The states of the category whose state variable <paramref name="left"/> names; empty when it names no category.</summary>
-    private static IEnumerable<StateSave> GetCategoryStatesWrittenBy(ComponentSave component, string left, StateSave componentDefault) =>
-        GetCategoryWrittenBy(component, left, componentDefault)?.States ?? Enumerable.Empty<StateSave>();
+    /// <summary>What <paramref name="right"/> gives with every Forms property at the default its behavior declares, ignoring what the component sets.</summary>
+    private static object? GetDeclaredDefault(ComponentSave component, string right) =>
+        EvaluatedSyntax.FromSyntaxNodeUsingDefaultsOnly(SyntaxFactory.ParseExpression(EvaluatedSyntax.ConvertToCSharpSyntax(right)),
+            FormsBehaviorChain.BuildFormsPropertyDefaultsFallback(component, instance: null))?.Value;
 
     /// <summary>The category whose state variable <paramref name="left"/> names, or null when it names none.</summary>
     private static StateSaveCategory? GetCategoryWrittenBy(ComponentSave component, string left, StateSave componentDefault)

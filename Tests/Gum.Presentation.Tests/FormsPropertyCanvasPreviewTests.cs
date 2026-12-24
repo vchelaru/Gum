@@ -189,6 +189,36 @@ public class FormsPropertyCanvasPreviewTests : BaseTestClass
     }
 
     /// <summary>
+    /// The base component sets the property and the instance stores another state: the canvas picks what a game shows
+    /// (StoredCategoryStateOnInstanceTests in MonoGameGum.Tests has the same cases). Null keeps the stored state.
+    /// </summary>
+    [Theory]
+    [InlineData("CheckBox", "IsChecked", "bool", true, "CheckBoxCategory", "EnabledOff", "EnabledOn")]
+    [InlineData("ToggleButton", "IsChecked", "bool", true, "ToggleCategory", "EnabledOff", "EnabledOn")]
+    [InlineData("TextBox", "IsEnabled", "bool", false, "TextBoxCategory", "Enabled", "Disabled")]
+    [InlineData("ScrollViewer", "VerticalScrollBarVisibility", "ScrollBarVisibility", "Visible", "ScrollBarVisibility", "NoScrollBar", "VerticalScrollVisible")]
+    [InlineData("TextBox", "AcceptsReturn", "bool", true, "LineModeCategory", "Single", null)]
+    [InlineData("ScrollBar", "Orientation", "Orientation", "Horizontal", "OrientationCategory", "Vertical", null)]
+    public void Canvas_BaseSetsThePropertyAndInstanceStoresAnotherState_PicksWhatAGameShows(string component, string property,
+        string type, object value, string category, string stored, string? expected)
+    {
+        GumProjectSave project = LoadStandard();
+        project.Components.Single(item => item.Name == "Controls/" + component).DefaultState!.Variables
+            .Add(new VariableSave { Type = type, Name = property, Value = value, SetsValue = true });
+        ScreenSave screen = new ScreenSave { Name = "PreviewScreen" };
+        StateSave state = new StateSave { Name = "Default", ParentContainer = screen };
+        screen.States.Add(state);
+        screen.Instances.Add(new InstanceSave { Name = "Ctrl", BaseType = "Controls/" + component, ParentContainer = screen });
+        state.Variables.Add(new VariableSave { Type = category, Name = $"Ctrl.{category}State", Value = stored, SetsValue = true });
+        project.Screens.Add(screen);
+
+        StateSave picked = BehaviorToolOnlyReferencesApplier.GetFormsDefaultCategoryStates(screen, selectedState: null);
+
+        picked.Variables.SingleOrDefault(item => item.Name == $"Ctrl.{category}State")?.Value.ShouldBe(expected);
+        picked.Variables.Any(item => item.Name == $"Ctrl.{category}State").ShouldBe(expected != null);
+    }
+
+    /// <summary>
     /// An Auto bar shows at runtime only when the content overflows, which the canvas does not measure, so it
     /// previews the content that fits: no bar, and the content area gets the bar's space.
     /// </summary>
