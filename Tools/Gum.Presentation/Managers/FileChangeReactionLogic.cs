@@ -1,4 +1,5 @@
-﻿using Gum.Services.Fonts;
+﻿using Gum.ProjectServices.Editing;
+using Gum.Services.Fonts;
 using RenderingLibrary.Graphics.Fonts;
 using Gum.Commands;
 using Gum.DataTypes;
@@ -263,14 +264,19 @@ namespace Gum.Managers
                     changes.AddRange(_variableReferenceLogic.ReapplyToolOnlyReferences(behavior, pair.Value, trySave: true));
                 }
             }
+            Dictionary<ElementSave, ElementSave> previousElements = new Dictionary<ElementSave, ElementSave>();
             foreach (KeyValuePair<string, ElementSave> pair in reloaded)
             {
-                ElementSave? element = ObjectFinder.Self.GetElementSave(pair.Key);
-                if (element != null)
+                if (ObjectFinder.Self.GetElementSave(pair.Key) is { } element)
                 {
-                    changes.AddRange(_variableReferenceLogic.ReapplyToolOnlyReferences(element, pair.Value, trySave: true));
-                    changes.AddRange(_variableReferenceLogic.ApplyReferencesToElement(element, trySave: true));
+                    previousElements.TryAdd(element, pair.Value);
                 }
+            }
+            // An element compares its values with the ones it inherits, so those are updated first.
+            foreach (ElementSave element in ElementOrder.SourcesFirst(previousElements.Keys))
+            {
+                changes.AddRange(_variableReferenceLogic.ReapplyToolOnlyReferences(element, previousElements[element], trySave: true));
+                changes.AddRange(_variableReferenceLogic.ApplyReferencesToElement(element, trySave: true));
             }
 
             // The readers keep their undo history, whose snapshots hold the values just replaced.

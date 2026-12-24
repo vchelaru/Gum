@@ -39,12 +39,64 @@ public static class BehaviorToolOnlyReferencesApplier
     /// <param name="element">The element whose lines apply.</param>
     /// <param name="stateSave">The state the lines read from and write into.</param>
     /// <param name="skipsInherited">Whether the state is left as it is where it already gives the value: stored, inherited or resting.</param>
+    /// <param name="storedValues">Which stored values the lines may replace; null for all.</param>
     /// <returns>How many components' behavior lines were evaluated, so a caller can count its work.</returns>
-    public static int Apply(ElementSave element, StateSave stateSave, bool skipsInherited = false) =>
-        ApplyTo(element, stateSave, includeElement: true, includeInstance: _ => true, written: null, skipsInherited: skipsInherited);
+    public static int Apply(ElementSave element, StateSave stateSave, bool skipsInherited = false, StoredValuesToKeep? storedValues = null) =>
+        ApplyTo(element, stateSave, includeElement: true, includeInstance: _ => true, written: null, skipsInherited: skipsInherited,
+            getStoredValuesToKeep: _ => storedValues);
+
+    /// <summary>
+    /// The values <paramref name="element"/>'s lines give now that the tool writes into its default state itself: for the
+    /// element, every line; for an instance, only a line that reads a value the element sets or the instance's place,
+    /// since the rest resolve to what the instance shows without a stored value.
+    /// </summary>
+    public static IReadOnlyList<(string Name, object Value)> GetValuesTheLinesStore(ElementSave element)
+    {
+        List<(string Name, object Value)> values = new List<(string Name, object Value)>();
+        if (element.DefaultState is not { } state)
+        {
+            return values;
+        }
+
+        TabPlaces tabs = new TabPlaces(InstancePlaces.GetChainBaseFirst(element));
+        foreach (InstanceSave? instance in element.Instances.Prepend<InstanceSave?>(null))
+        {
+            if ((instance == null ? element : ObjectFinder.Self.GetElementSave(instance)) is not ComponentSave component)
+            {
+                continue;
+            }
+            Func<string, object?> fallback = FormsBehaviorChain.BuildFormsPropertyDefaultsFallback(component, instance);
+            foreach ((string left, string right) in GetReferenceLines(component))
+            {
+                if (EvaluateLine(left, right, instance, state, fallback, tabs) is { } line &&
+                    (instance == null || GetLineUse(right, instance, state, line.IsResting).ReadsSetValue))
+                {
+                    values.Add((line.EffectiveLeft, line.Value));
+                }
+            }
+        }
+        return values;
+    }
+
+    /// <summary>
+    /// How the line <paramref name="right"/> applies in <paramref name="stateSave"/>. A set value is a Forms value the state
+    /// sets or, for an instance, a base of the element, or the instance's place.
+    /// </summary>
+    private static BehaviorLineUse GetLineUse(string right, InstanceSave? instance, StateSave stateSave, bool isResting)
+    {
+        HashSet<string> names = ReadIdentifiers(right).Select(name => instance == null ? name : $"{instance.Name}.{name}").ToHashSet();
+        IEnumerable<StateSave?> states = instance != null && stateSave.ParentContainer is { } container
+            ? ObjectFinder.Self.GetBaseElements(container).Select(item => item.DefaultState).Prepend(stateSave)
+            : new[] { stateSave };
+        bool readsPlace = instance != null && (right.Contains('@') || SiblingDependentReferences.PlaceInBehaviorLine.IsMatch(right));
+        bool readsSetValue = readsPlace ||
+            states.Any(state => state?.Variables.Any(item => item.SetsValue && item.Value != null && names.Contains(item.Name)) == true);
+        return new BehaviorLineUse(instance != null, isResting, readsPlace, readsSetValue, names);
+    }
 
     private static int ApplyTo(ElementSave element, StateSave stateSave, bool includeElement, Func<InstanceSave, bool> includeInstance,
-        ISet<string>? written, ICollection<string>? keptNames = null, bool skipsInherited = false)
+        ISet<string>? written, ICollection<string>? keptNames = null, bool skipsInherited = false,
+        Func<InstanceSave?, StoredValuesToKeep?>? getStoredValuesToKeep = null)
     {
         // Tool-only references exist solely to drive the element's resting design-time
         // wireframe preview from FormsProperty values, and that resting preview is the
@@ -65,7 +117,8 @@ public static class BehaviorToolOnlyReferencesApplier
         int passes = 0;
         if (includeElement && element is ComponentSave component)
         {
-            ApplyBehaviorsOf(component, instance: null, stateSave, written, keptNames, skipsInherited);
+            ApplyBehaviorsOf(component, instance: null, stateSave, written, keptNames, skipsInherited,
+                storedValues: getStoredValuesToKeep?.Invoke(null));
             passes++;
         }
 
@@ -73,7 +126,8 @@ public static class BehaviorToolOnlyReferencesApplier
         {
             if (includeInstance(instance) && ObjectFinder.Self.GetElementSave(instance) is ComponentSave instanceComponent)
             {
-                ApplyBehaviorsOf(instanceComponent, instance, stateSave, written, keptNames, skipsInherited, tabs);
+                ApplyBehaviorsOf(instanceComponent, instance, stateSave, written, keptNames, skipsInherited, tabs,
+                    getStoredValuesToKeep?.Invoke(instance));
                 passes++;
             }
         }
@@ -115,7 +169,10 @@ public static class BehaviorToolOnlyReferencesApplier
 
         return ApplyTo(element, stateSave, includeElement: elementChanged,
             includeInstance: instance => (elementChanged && !skipsInherited) || IsOrIsInside(instance.Name, touched, stateSave),
-            written: changedNames, keptNames, skipsInherited);
+            written: changedNames, keptNames, skipsInherited,
+            // Without skipsInherited, an instance the edit does not name is reached by the element's own value only.
+            getStoredValuesToKeep: instance => instance == null || IsOrIsInside(instance.Name, touched, stateSave)
+                ? null : StoredValuesToKeep.AfterChangeOf(changedNames.ToList()));
     }
 
     /// <summary>
@@ -881,8 +938,10 @@ public static class BehaviorToolOnlyReferencesApplier
     /// <param name="keptNames">Names (qualified) whose stored value the lines leave alone.</param>
     /// <param name="skipsInherited">Whether the state is left as it is where it already gives the value: stored, inherited or resting.</param>
     /// <param name="tabs">Where the tabs of the instance's element are; null to compute it when a line reads it.</param>
+    /// <param name="storedValues">Which stored values the lines may replace; null for all.</param>
     private static void ApplyBehaviorsOf(ComponentSave component, InstanceSave? instance, StateSave stateSave, ISet<string>? written,
-        ICollection<string>? keptNames = null, bool skipsInherited = false, TabPlaces? tabs = null)
+        ICollection<string>? keptNames = null, bool skipsInherited = false, TabPlaces? tabs = null,
+        StoredValuesToKeep? storedValues = null)
     {
         Func<string, object?> fallback = FormsBehaviorChain.BuildFormsPropertyDefaultsFallback(component, instance);
 
@@ -921,6 +980,13 @@ public static class BehaviorToolOnlyReferencesApplier
                 {
                     writtenThisPass.Add(line.EffectiveLeft);
                 }
+                continue;
+            }
+
+            if (storedValues != null
+                && stateSave.Variables.FirstOrDefault(item => item.Name == line.EffectiveLeft && item.SetsValue)?.Value is { } stored
+                && storedValues.Keeps(line.EffectiveLeft, stored, GetLineUse(right, instance, stateSave, line.IsResting)))
+            {
                 continue;
             }
 
