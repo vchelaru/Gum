@@ -23,8 +23,8 @@ public sealed class WireframeCanvasControl : AvaloniaGraphicsDeviceControl
 
     /// <summary>Creates the control and its core.</summary>
     public WireframeCanvasControl(IDialogService dialogService, IOutputManager outputManager, IPluginManager pluginManager,
-        ICanvasRedrawScheduler redrawScheduler)
-        : base(redrawScheduler)
+        ICanvasRedrawScheduler redrawScheduler, AvaloniaModifierKeyState modifierKeyState)
+        : base(redrawScheduler, modifierKeyState)
     {
         // Ctrl+= / Ctrl+- zoom this canvas's camera, not the app-wide font size.
         CameraZoomScope.SetOwnsCameraZoom(this, true);
