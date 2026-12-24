@@ -1813,7 +1813,10 @@ public class ScrollViewer :
     // it is skipped when nothing changed or when the content is too large to fit either way.
     private void SettleAutoBars()
     {
-        if (_isSettlingAutoBars || innerPanel is not { } panel || clipContainer is not { } clip || !CanSettleAutoBars())
+        // While SetScrollBarVisibility runs, the clip container does not match the bar yet; the update it is part of
+        // settles at its end.
+        if (_isSettlingAutoBars || _isSettingVerticalBarVisibility || _isSettingHorizontalBarVisibility ||
+            innerPanel is not { } panel || clipContainer is not { } clip || !CanSettleAutoBars())
         {
             return;
         }
@@ -1830,6 +1833,33 @@ public class ScrollViewer :
         bool hidesHorizontal = horizontal?.IsVisible == true && !OverflowsWithoutBars(panel, clip, isVertical: false);
         if (hidesVertical || hidesHorizontal)
         {
+            // Nobody hears about a bar that is only hidden to measure, so it keeps the focus.
+            vertical?.Visual.HoldVisibleChanged();
+            horizontal?.Visual.HoldVisibleChanged();
+            try
+            {
+                TryWithoutBars();
+                // Recorded first so the updates below do not settle again.
+                _settledAutoBarInputs = GetAutoBarInputs(panel, clip);
+                UpdateHorizontalScrollBarValues();
+                UpdateVerticalScrollBarValues();
+                _settledAutoBarInputs = GetAutoBarInputs(panel, clip);
+            }
+            finally
+            {
+                // A handler of this can edit the content, which settles again.
+                vertical?.Visual.ReleaseVisibleChanged();
+                horizontal?.Visual.ReleaseVisibleChanged();
+            }
+        }
+        else
+        {
+            _settledAutoBarInputs = GetAutoBarInputs(panel, clip);
+        }
+
+        void TryWithoutBars()
+        {
+            bool isDone = false;
             // Keeps the updates raised by these layouts from clamping the scroll position to a size being tried out.
             _isSettlingAutoBars = true;
             try
@@ -1849,18 +1879,32 @@ public class ScrollViewer :
                 {
                     ShowIfOverflowing(vertical, isVertical: true);
                 }
+                isDone = true;
             }
             finally
             {
-                _isSettlingAutoBars = false;
+                try
+                {
+                    // An event handler threw partway, so nothing was decided.
+                    if (!isDone)
+                    {
+                        if (hidesVertical)
+                        {
+                            vertical!.IsVisible = true;
+                        }
+                        if (hidesHorizontal)
+                        {
+                            horizontal!.IsVisible = true;
+                        }
+                        SetScrollBarState();
+                    }
+                }
+                finally
+                {
+                    _isSettlingAutoBars = false;
+                }
             }
-
-            // Recorded first so the updates below do not settle again.
-            _settledAutoBarInputs = GetAutoBarInputs(panel, clip);
-            UpdateHorizontalScrollBarValues();
-            UpdateVerticalScrollBarValues();
         }
-        _settledAutoBarInputs = GetAutoBarInputs(panel, clip);
 
         bool ShowIfOverflowing(ScrollBar? scrollBar, bool isVertical)
         {
@@ -1879,14 +1923,16 @@ public class ScrollViewer :
     private bool OverflowsWithoutBars(GraphicalUiElement panel, GraphicalUiElement clip, bool isVertical)
     {
         float limit = isVertical ? Visual.AbsoluteHeight : Visual.AbsoluteWidth;
-        float widthGrowth = System.Math.Max(0, Visual.AbsoluteWidth - clip.AbsoluteWidth);
-        return GetLeastLength(panel, isVertical, limit, widthGrowth) > limit;
+        float crossGrowth = System.Math.Max(0, isVertical
+            ? Visual.AbsoluteWidth - clip.AbsoluteWidth
+            : Visual.AbsoluteHeight - clip.AbsoluteHeight);
+        return GetLeastLength(panel, isVertical, limit, crossGrowth) > limit;
     }
 
-    // A height (or width) this element keeps at least when the viewport gets wider by up to widthGrowth, or taller.
-    // 0 when its size follows the viewport in a way not worth working out. Children are only read until they pass
-    // the limit, so a long list costs about one viewport of rows.
-    private static float GetLeastLength(GraphicalUiElement element, bool isVertical, float limit, float widthGrowth)
+    // A height (or width) this element keeps at least when the viewport grows by up to crossGrowth on the other axis.
+    // 0 when its size follows the viewport in a way not worth working out. Children are only read until they pass the
+    // limit, so a long list costs about one viewport of rows.
+    private static float GetLeastLength(GraphicalUiElement element, bool isVertical, float limit, float crossGrowth)
     {
         if (!element.Visible || element.Rotation != 0)
         {
@@ -1894,51 +1940,129 @@ public class ScrollViewer :
         }
 
         float length = isVertical ? element.AbsoluteHeight : element.AbsoluteWidth;
-        switch (isVertical ? element.HeightUnits : element.WidthUnits)
+        global::Gum.DataTypes.DimensionUnitType units = isVertical ? element.HeightUnits : element.WidthUnits;
+        if (IsIndependentOfViewport(units))
         {
-            case global::Gum.DataTypes.DimensionUnitType.Absolute:
-            case global::Gum.DataTypes.DimensionUnitType.AbsoluteMultipliedByFontScale:
-            case global::Gum.DataTypes.DimensionUnitType.PercentageOfSourceFile:
-            case global::Gum.DataTypes.DimensionUnitType.ScreenPixel:
-                return length;
-            case global::Gum.DataTypes.DimensionUnitType.RelativeToChildren:
-                break;
-            default:
-                return 0;
+            return length;
+        }
+        if (units != global::Gum.DataTypes.DimensionUnitType.RelativeToChildren)
+        {
+            return 0;
         }
 
-        if (element.RenderableComponent is IText)
+        // The most this element can span on the other axis.
+        global::Gum.DataTypes.DimensionUnitType crossUnits = isVertical ? element.WidthUnits : element.HeightUnits;
+        if (crossUnits == global::Gum.DataTypes.DimensionUnitType.PercentageOfParent)
         {
-            if (!isVertical ||
-                element.WidthUnits == global::Gum.DataTypes.DimensionUnitType.Absolute ||
-                element.WidthUnits == global::Gum.DataTypes.DimensionUnitType.RelativeToChildren)
-            {
-                return length;
-            }
-            // Two wrapped lines in a row hold more than one full width together, so n lines stay at least n/3 lines
-            // at the same width, and fewer in proportion to the added width.
-            float leastWrapped = length / 3 * element.AbsoluteWidth / System.Math.Max(1, element.AbsoluteWidth + widthGrowth);
-            int lineCount = (element.RenderableComponent as IFormsText)?.WrappedText.Count ?? 0;
-            return lineCount > 0 ? System.Math.Max(length / lineCount, leastWrapped) : leastWrapped;
+            crossGrowth *= System.Math.Max(1, (isVertical ? element.Width : element.Height) / 100);
+        }
+        float crossLength = System.Math.Max(1, (isVertical ? element.AbsoluteWidth : element.AbsoluteHeight) + crossGrowth);
+
+        if (element.RenderableComponent is IText text)
+        {
+            bool canRewrap = isVertical && !IsIndependentOfViewport(crossUnits) &&
+                crossUnits != global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+            return canRewrap
+                ? GetLeastWrappedHeight(text, length - element.Height, limit, element.AbsoluteWidth, crossLength) + element.Height
+                : length;
         }
 
-        bool isStack = !element.WrapsChildren && element.ChildrenLayout == (isVertical
+        bool isStack = element.ChildrenLayout == (isVertical
             ? global::Gum.Managers.ChildrenLayout.TopToBottomStack
             : global::Gum.Managers.ChildrenLayout.LeftToRightStack);
+        bool isWrappedInLines = element.WrapsChildren && element.StackSpacing >= 0 && element.ChildrenLayout == (isVertical
+            ? global::Gum.Managers.ChildrenLayout.LeftToRightStack
+            : global::Gum.Managers.ChildrenLayout.TopToBottomStack);
+        isStack &= !element.WrapsChildren;
         float padding = isVertical ? element.Height : element.Width;
-        float content = 0;
-        for (int i = 0; i < element.Children.Count && content + padding <= limit; i++)
+        float stacked = 0;
+        float longest = 0;
+        float area = 0;
+        bool hasPrevious = false;
+        // Overlapping children can take back what earlier ones added, so all of them are read then.
+        bool canStopEarly = !isStack || element.StackSpacing >= 0;
+        for (int i = 0; i < element.Children.Count; i++)
         {
             GraphicalUiElement child = element.Children[i];
-            if (child.IgnoredByParentSize || child.IgnoredByParentLayout)
+            if (!child.Visible || child.IgnoredByParentSize || child.IgnoredByParentLayout)
             {
                 continue;
             }
-            float childLength = GetLeastLength(child, isVertical, limit, widthGrowth);
-            content = isStack ? content + childLength : System.Math.Max(content, childLength);
+            float childLength = GetLeastLength(child, isVertical, limit, crossGrowth) + GetOffsetOutOfParent(child, isVertical, isStack);
+            if (isStack)
+            {
+                stacked += childLength + (hasPrevious ? element.StackSpacing : 0);
+                hasPrevious = true;
+            }
+            else
+            {
+                longest = System.Math.Max(longest, childLength);
+                // Every line is as tall as its tallest child and no wider than the element, so the lines together
+                // cover at least the area of the children.
+                if (isWrappedInLines && childLength > 0 && IsIndependentOfViewport(isVertical ? child.WidthUnits : child.HeightUnits))
+                {
+                    area += childLength * System.Math.Min(crossLength, isVertical ? child.AbsoluteWidth : child.AbsoluteHeight);
+                }
+            }
+            if (canStopEarly && System.Math.Max(System.Math.Max(stacked, longest), area / crossLength) + padding > limit)
+            {
+                break;
+            }
         }
-        // A maximum size, or a child placed partly outside, can make the element smaller than its children.
-        return System.Math.Min(length, content + padding);
+        // A maximum size can make the element smaller than its children.
+        return System.Math.Min(length, System.Math.Max(System.Math.Max(stacked, longest), area / crossLength) + padding);
+    }
+
+    private static bool IsIndependentOfViewport(global::Gum.DataTypes.DimensionUnitType units) => units
+        is global::Gum.DataTypes.DimensionUnitType.Absolute
+        or global::Gum.DataTypes.DimensionUnitType.AbsoluteMultipliedByFontScale
+        or global::Gum.DataTypes.DimensionUnitType.PercentageOfSourceFile
+        or global::Gum.DataTypes.DimensionUnitType.ScreenPixel;
+
+    // 0 or less: the part of the child its position puts before the parent's start, which the parent does not count.
+    private static float GetOffsetOutOfParent(GraphicalUiElement child, bool isVertical, bool isStack)
+    {
+        float length = isVertical ? child.AbsoluteHeight : child.AbsoluteWidth;
+        bool isCentered = isVertical ? child.YOrigin == VerticalAlignment.Center : child.XOrigin == HorizontalAlignment.Center;
+        switch (isVertical ? child.YUnits : child.XUnits)
+        {
+            case global::Gum.Converters.GeneralUnitType.PixelsFromSmall:
+                bool isAtStart = isVertical ? child.YOrigin == VerticalAlignment.Top : child.XOrigin == HorizontalAlignment.Left;
+                float beforePosition = isAtStart ? 0 : isCentered ? length / 2 : length;
+                return System.Math.Min(0, (isVertical ? child.Y : child.X) - beforePosition);
+            case global::Gum.Converters.GeneralUnitType.PixelsFromMiddle when isCentered:
+                return 0;
+            default:
+                return isStack ? 0 : -length;
+        }
+    }
+
+    // The least height of a text whose lines are height tall wrapped at width, if it wrapped at widerWidth.
+    private static float GetLeastWrappedHeight(IText text, float height, float limit, float width, float widerWidth)
+    {
+        // Two wrapped lines in a row hold more than one full width together, so n lines stay at least n/3 lines
+        // at the same width, and fewer in proportion to the added width.
+        float least = height / 3 * width / widerWidth;
+        if (text is not IFormsText formsText || formsText.WrappedText.Count == 0)
+        {
+            return least;
+        }
+
+        float lineHeight = height / formsText.WrappedText.Count;
+        least = System.Math.Max(least, lineHeight);
+        if (formsText.WrappedText.Count > 1 && !formsText.HasSizeRun && least <= limit)
+        {
+            // The lines' own widths are a tighter bound: together they need at least that many wider lines. A little
+            // is taken off for kerning across the places where they join.
+            float lines = 0;
+            for (int i = 0; i < formsText.WrappedText.Count && lines * lineHeight <= limit; i++)
+            {
+                float lineWidth = formsText.MeasureString(formsText.WrappedText[i].AsSpan().TrimEnd()) * formsText.WordWrapFontScale;
+                lines += .95f * System.Math.Min(1, lineWidth / (widerWidth + 1));
+            }
+            least = System.Math.Max(least, lines * lineHeight);
+        }
+        return least;
     }
 
     private static bool IsOverflowing(GraphicalUiElement panel, GraphicalUiElement clip, bool isVertical) => isVertical

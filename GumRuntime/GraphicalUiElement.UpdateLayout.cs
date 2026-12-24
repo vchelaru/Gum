@@ -461,13 +461,23 @@ public partial class GraphicalUiElement
 
     private static void RunQueuedContentWatches()
     {
-        // A check can run layouts, which end here again and run the checks they queued.
+        // A check can run layouts, which end here again and run the checks they queued. One that throws (from an event
+        // handler) does not keep the others from running.
+        System.Runtime.ExceptionServices.ExceptionDispatchInfo? firstException = null;
         while (s_queuedContentWatches is { Count: > 0 } queued)
         {
             ContentWatch watch = queued[0];
             queued.RemoveAt(0);
-            watch.RunCheck();
+            try
+            {
+                watch.RunCheck();
+            }
+            catch (Exception exception)
+            {
+                firstException ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
+            }
         }
+        firstException?.Throw();
     }
 
     internal sealed class ContentWatch

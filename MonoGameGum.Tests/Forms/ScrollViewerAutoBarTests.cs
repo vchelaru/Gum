@@ -7,6 +7,7 @@ using Gum.Wireframe;
 using RenderingLibrary.Graphics;
 using Shouldly;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -332,6 +333,190 @@ public class ScrollViewerAutoBarTests : BaseTestClass
         text.AbsoluteHeight.ShouldBeLessThan(panelHeight);
     }
 
+    // Showing the bar raises events before the clip container has made room for it.
+    [Fact]
+    public void ClipContainer_ShouldMakeRoomForTheBar_WhenVisibilityChangesFromHiddenToAuto()
+    {
+        ScrollViewer viewer = CreateViewer(out ScrollViewerVisual visual);
+        viewer.VerticalScrollBarVisibility = ScrollBarVisibility.Hidden;
+        visual.Width = 166;
+        visual.Height = 126;
+        float widthWithoutBar = visual.ClipContainerInstance.AbsoluteWidth;
+        ContainerRuntime row = new()
+        {
+            Width = 0,
+            WidthUnits = DimensionUnitType.RelativeToParent,
+            Height = 0,
+            HeightUnits = DimensionUnitType.RelativeToChildren,
+            ChildrenLayout = ChildrenLayout.LeftToRightStack,
+        };
+        for (int i = 1; i <= 2; i++)
+        {
+            row.AddChild(new TextRuntime
+            {
+                Width = i,
+                WidthUnits = DimensionUnitType.Ratio,
+                Text = "aa aaaaaaaa aaaaa aa aaaaaa a aa a aaaaaaa",
+            });
+        }
+        viewer.AddChild(row);
+
+        viewer.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+
+        bool isVisible = visual.VerticalScrollBarInstance.Visible;
+        visual.ClipContainerInstance.AbsoluteWidth.ShouldBe(
+            isVisible ? widthWithoutBar - visual.VerticalScrollBarInstance.AbsoluteWidth : widthWithoutBar);
+        isVisible.ShouldBe(visual.InnerPanelInstance.AbsoluteHeight > visual.ClipContainerInstance.AbsoluteHeight);
+    }
+
+    [Fact]
+    public void VerticalScrollBar_ShouldHide_WhenOverlappingRowsFitWithoutIt()
+    {
+        ScrollViewer viewer = CreateViewer(out ScrollViewerVisual visual);
+        float clipHeight = visual.ClipContainerInstance.AbsoluteHeight;
+        ContainerRuntime rows = new()
+        {
+            Height = 0,
+            HeightUnits = DimensionUnitType.RelativeToChildren,
+            ChildrenLayout = ChildrenLayout.TopToBottomStack,
+            StackSpacing = -10,
+        };
+        for (int i = 0; i < 10; i++)
+        {
+            rows.AddChild(new ContainerRuntime { Width = 10, Height = 20 });
+        }
+        viewer.AddChild(rows);
+        rows.AbsoluteHeight.ShouldBe(110);
+        ContainerRuntime boxes = CreateWrappingBoxes(visual.ClipContainerInstance.AbsoluteWidth / 2, 10);
+        viewer.AddChild(boxes);
+        int fits = 2 * (int)((clipHeight - 110) / 10);
+        SetBoxCount(boxes, fits + 1);
+        visual.VerticalScrollBarInstance.Visible.ShouldBeTrue();
+
+        SetBoxCount(boxes, fits);
+
+        visual.VerticalScrollBarInstance.Visible.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ScrollBars_ShouldBeRight_AfterAHandlerThrowsWhileMeasuringWithoutTheBar()
+    {
+        ContainerRuntime root = new() { Width = 500, Height = 500 };
+        ScrollViewer throwing = CreateViewer(out ScrollViewerVisual throwingVisual);
+        ScrollViewer other = CreateViewer(out ScrollViewerVisual otherVisual);
+        root.AddChild(throwingVisual);
+        root.AddChild(otherVisual);
+        GraphicalUiElement clip = throwingVisual.ClipContainerInstance;
+        int fits = 2 * (int)(clip.AbsoluteHeight / 10);
+        ContainerRuntime needed = CreateWrappingBoxes(clip.AbsoluteWidth / 2, 10);
+        ContainerRuntime fitting = CreateWrappingBoxes(clip.AbsoluteWidth / 2, 10);
+        throwing.AddChild(needed);
+        other.AddChild(fitting);
+        SetBoxCount(needed, fits + 2);
+        SetBoxCount(fitting, fits + 1);
+        float widthWithBar = clip.AbsoluteWidth;
+        clip.SizeChanged += (_, _) =>
+        {
+            if (clip.AbsoluteWidth > widthWithBar)
+            {
+                throw new InvalidOperationException("from the handler");
+            }
+        };
+
+        root.SuspendLayout(recursive: true);
+        needed.Children.RemoveAt(0);
+        fitting.Children.RemoveAt(0);
+        Should.Throw<InvalidOperationException>(() => root.ResumeLayout(recursive: true)).Message.ShouldBe("from the handler");
+        // The exception ended the resume early, so the rest of it is done here.
+        root.ResumeLayout(recursive: true);
+
+        throwingVisual.VerticalScrollBarInstance.Visible.ShouldBeTrue();
+        clip.AbsoluteWidth.ShouldBe(widthWithBar);
+        otherVisual.VerticalScrollBarInstance.Visible.ShouldBeFalse();
+    }
+
+    // One check throwing does not keep the ones queued with it from running.
+    [Fact]
+    public void ContentWatches_ShouldAllRun_WhenOneThrows()
+    {
+        ContainerRuntime outer = new();
+        ContainerRuntime inner = new();
+        ContainerRuntime content = new();
+        outer.AddChild(inner);
+        inner.AddChild(content);
+        int outerChecks = 0;
+        inner.WatchContent(() => throw new InvalidOperationException("from the check"));
+        outer.WatchContent(() => outerChecks++);
+
+        Should.Throw<InvalidOperationException>(() => content.Width += 1);
+
+        outerChecks.ShouldBe(1);
+    }
+
+    [Fact]
+    public void VerticalScrollBar_ShouldRaiseVisibleChangedOnlyWhenItEndsUpDifferent()
+    {
+        ScrollViewer viewer = CreateViewer(out ScrollViewerVisual visual);
+        ContainerRuntime boxes = CreateWrappingBoxes(visual.ClipContainerInstance.AbsoluteWidth / 2, 10);
+        viewer.AddChild(boxes);
+        int fits = 2 * (int)(visual.ClipContainerInstance.AbsoluteHeight / 10);
+        SetBoxCount(boxes, fits + 2);
+        viewer.VerticalScrollBar!.IsFocused = true;
+        List<bool> changes = new();
+        int clipChanges = 0;
+        visual.VerticalScrollBarInstance.VisibleChanged += (_, _) => changes.Add(visual.VerticalScrollBarInstance.Visible);
+        visual.ClipContainerInstance.SizeChanged += (_, _) => clipChanges++;
+
+        SetBoxCount(boxes, fits + 1);
+        clipChanges.ShouldBe(2, "the content was measured without the bar");
+        changes.ShouldBeEmpty();
+        viewer.VerticalScrollBar.IsFocused.ShouldBeTrue();
+
+        SetBoxCount(boxes, fits);
+        changes.ShouldBe(new[] { false });
+        viewer.VerticalScrollBar.IsFocused.ShouldBeFalse();
+    }
+
+    // Both are taller than the viewer at any width the bar could leave, which their own sizes show.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AutoScrollBar_ShouldAddNoLayouts_WhenWrappedContentIsClearlyTallerAtFullWidth(bool isText)
+    {
+        ScrollViewer viewer = CreateViewer(out ScrollViewerVisual visual);
+        visual.Width = 300;
+        float viewerHeight = visual.Height;
+        TextRuntime text = new() { Width = 0, WidthUnits = DimensionUnitType.RelativeToParent };
+        ContainerRuntime boxes = CreateWrappingBoxes(30, 10);
+        viewer.AddChild(isText ? text : boxes);
+        text.Text = "bbbbb";
+        while (visual.InnerPanelInstance.AbsoluteHeight < viewerHeight * 1.5f)
+        {
+            Append();
+        }
+        int clipChanges = 0;
+        visual.ClipContainerInstance.SizeChanged += (_, _) => clipChanges++;
+
+        for (int i = 0; i < 20; i++)
+        {
+            Append();
+        }
+
+        clipChanges.ShouldBe(0);
+
+        void Append()
+        {
+            if (isText)
+            {
+                text.Text += " bbbbb";
+            }
+            else
+            {
+                boxes.AddChild(new ContainerRuntime { Width = 30, Height = 10 });
+            }
+        }
+    }
+
     [Fact]
     public void RemovedVisual_ShouldNotThrow_WhenItsContentChangesOrItIsShown()
     {
@@ -429,12 +614,16 @@ public class ScrollViewerAutoBarTests : BaseTestClass
         {
             ScrollViewer viewer = CreateViewer(out ScrollViewerVisual visual);
             viewer.VerticalScrollBarVisibility = visibility;
-            float boxWidth = visual.Width;
+            float boxWidth = visual.ClipContainerInstance.AbsoluteWidth / 2;
+            if (visibility == ScrollBarVisibility.Visible)
+            {
+                boxWidth += visual.VerticalScrollBarInstance.AbsoluteWidth / 2;
+            }
             ContainerRuntime boxes = CreateWrappingBoxes(boxWidth, 10);
             viewer.AddChild(boxes);
             if (height == null)
             {
-                SetBoxCount(boxes, (int)(visual.Height / 10) + 5);
+                SetBoxCount(boxes, 2 * (int)(visual.ClipContainerInstance.AbsoluteHeight / 10) + 1);
             }
             else
             {

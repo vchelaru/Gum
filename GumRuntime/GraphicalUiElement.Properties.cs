@@ -227,8 +227,11 @@ public partial class GraphicalUiElement
                 {
                     Parent?.UpdateLayout(ParentUpdateType.IfParentStacks | ParentUpdateType.IfParentWidthHeightDependOnChildren | ParentUpdateType.IfParentIsAutoGrid, int.MaxValue / 2, null, gateClimbOnSizeChange: true);
                 }
-                VisibleChanged?.Invoke(this, EventArgs.Empty);
-                ReportTypedPropertyChanged("Visible", value);
+                if (_visibleChangeHold == VisibleChangeHold.None)
+                {
+                    VisibleChanged?.Invoke(this, EventArgs.Empty);
+                    ReportTypedPropertyChanged("Visible", value);
+                }
             }
 
             bool ShouldUpdateChildren()
@@ -251,6 +254,39 @@ public partial class GraphicalUiElement
                 }
                 return false;
             }
+        }
+    }
+
+    private enum VisibleChangeHold : byte
+    {
+        None,
+        WasHidden,
+        WasVisible,
+    }
+
+    private VisibleChangeHold _visibleChangeHold;
+
+    /// <summary>
+    /// Holds back <see cref="VisibleChanged"/> until <see cref="ReleaseVisibleChanged"/>, so this element can be
+    /// hidden or shown to measure what surrounds it without anyone reacting.
+    /// </summary>
+    internal void HoldVisibleChanged()
+    {
+        if (_visibleChangeHold == VisibleChangeHold.None)
+        {
+            _visibleChangeHold = Visible ? VisibleChangeHold.WasVisible : VisibleChangeHold.WasHidden;
+        }
+    }
+
+    /// <summary>Raises <see cref="VisibleChanged"/> once if <see cref="Visible"/> is not what it was at the hold.</summary>
+    internal void ReleaseVisibleChanged()
+    {
+        VisibleChangeHold hold = _visibleChangeHold;
+        _visibleChangeHold = VisibleChangeHold.None;
+        if (hold != VisibleChangeHold.None && Visible != (hold == VisibleChangeHold.WasVisible))
+        {
+            VisibleChanged?.Invoke(this, EventArgs.Empty);
+            ReportTypedPropertyChanged("Visible", Visible);
         }
     }
 
