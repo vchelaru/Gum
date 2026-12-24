@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Wireframe;
 
 namespace Gum.Tests.Shared;
 
@@ -19,9 +20,12 @@ namespace Gum.Tests.Shared;
 /// <param name="RowState">The category state a state of Row1's component stores, which the screen puts Row1 in.</param>
 /// <param name="IsSelected">Whether a state of the screen, and not its Default, sets <paramref name="Exposed"/> and picks <paramref name="RowState"/>.</param>
 /// <param name="PickedByRow">What a state sets for the property that the Default of Row1's component picks.</param>
+/// <param name="IsThroughMiddle">Whether Row1 is in a component between, which exposes its state for the screen to pick <paramref name="RowState"/>.</param>
+/// <param name="StoredInDerivedRow">The category state a component derived from the row's stores for Box; Row1 is an instance of that one.</param>
 public sealed record StoredCategoryStateCase(string Control, string Category, string Property, string Expected,
     object? Base = null, object? Instance = null, string? Stored = null, bool IsNested = false, object? Exposed = null,
-    (string Name, object Value)? Other = null, string? RowState = null, bool IsSelected = false, object? PickedByRow = null)
+    (string Name, object Value)? Other = null, string? RowState = null, bool IsSelected = false, object? PickedByRow = null,
+    bool IsThroughMiddle = false, string? StoredInDerivedRow = null)
 {
     public static readonly StoredCategoryStateCase[] All =
     {
@@ -52,6 +56,15 @@ public sealed record StoredCategoryStateCase(string Control, string Category, st
         new("ScrollViewer", "ScrollViewerCategory", "IsEnabled", "Focused", Instance: true, IsNested: true, Exposed: false, RowState: "Focused"),
         // The row's Default and a state it picks disagree: the Default's own value wins.
         new("Button", "ButtonCategory", "IsEnabled", "Disabled", Instance: false, Stored: "Disabled", IsNested: true, PickedByRow: true),
+        // The same with the row's state picked through two components.
+        new("TextBox", "LineModeCategory", "TextWrapping", "Single", Instance: "Wrap", Stored: "Multi", IsNested: true, RowState: "Single", IsThroughMiddle: true),
+        new("ScrollBar", "OrientationCategory", "Orientation", "Vertical", Instance: "Horizontal", Stored: "Horizontal", IsNested: true,
+            RowState: "Vertical", IsThroughMiddle: true),
+        new("Button", "ButtonCategory", "IsEnabled", "Highlighted", Instance: true, Stored: "Enabled", IsNested: true,
+            RowState: "Highlighted", IsSelected: true, IsThroughMiddle: true),
+        // A component derived from the row stores the state after the row's own value.
+        new("TextBox", "LineModeCategory", "TextWrapping", "Single", Instance: "Wrap", IsNested: true, StoredInDerivedRow: "Single"),
+        new("ScrollBar", "OrientationCategory", "Orientation", "Vertical", Instance: "Horizontal", IsNested: true, StoredInDerivedRow: "Vertical"),
     };
 
     public static IEnumerable<object[]> Indexes() => Enumerable.Range(0, All.Length).Select(index => new object[] { index });
@@ -70,13 +83,28 @@ public sealed record StoredCategoryStateCase(string Control, string Category, st
         ElementSave owner = screen;
         if (IsNested)
         {
-            ComponentSave row = new ComponentSave { Name = "StoredStateRow" + nameSuffix, BaseType = "Container" };
-            row.States.Add(new StateSave { Name = "Default", ParentContainer = row });
-            project.Components.Add(row);
-            screen.Instances.Add(new InstanceSave { Name = "Row1", BaseType = row.Name, ParentContainer = screen });
-            owner = row;
+            owner = AddComponent(project, "StoredStateRow" + nameSuffix, "Container");
         }
         owner.Instances.Add(new InstanceSave { Name = "Box", BaseType = control.Name, ParentContainer = owner });
+        ElementSave rowHolder = screen;
+        if (IsThroughMiddle)
+        {
+            rowHolder = AddComponent(project, "StoredStateMiddle" + nameSuffix, "Container");
+            screen.Instances.Add(new InstanceSave { Name = "Middle1", BaseType = rowHolder.Name, ParentContainer = screen });
+            rowHolder.DefaultState!.Variables.Add(new VariableSave { Name = "Row1.RowCategoryState", Type = "RowCategory", ExposedAsName = "MiddleRowState" });
+        }
+        if (IsNested)
+        {
+            string rowType = owner.Name;
+            if (StoredInDerivedRow != null)
+            {
+                ComponentSave derived = AddComponent(project, "StoredStateDerivedRow" + nameSuffix, owner.Name);
+                derived.Instances.Add(new InstanceSave { Name = "Box", BaseType = control.Name, DefinedByBase = true, ParentContainer = derived });
+                Set(derived, $"Box.{Category}State", StoredInDerivedRow);
+                rowType = derived.Name;
+            }
+            rowHolder.Instances.Add(new InstanceSave { Name = "Row1", BaseType = rowType, ParentContainer = rowHolder });
+        }
         StateSave shown = screen.DefaultState!;
         if (IsSelected)
         {
@@ -86,7 +114,8 @@ public sealed record StoredCategoryStateCase(string Control, string Category, st
         {
             StateSave rowState = AddState(owner, "RowCategory");
             rowState.Variables.Add(new VariableSave { Name = $"Box.{Category}State", Type = Category, Value = RowState, SetsValue = true });
-            shown.Variables.Add(new VariableSave { Name = "Row1.RowCategoryState", Type = "RowCategory", Value = rowState.Name, SetsValue = true });
+            string picker = IsThroughMiddle ? "Middle1.MiddleRowState" : "Row1.RowCategoryState";
+            shown.Variables.Add(new VariableSave { Name = picker, Type = "RowCategory", Value = rowState.Name, SetsValue = true });
         }
         if (PickedByRow != null)
         {
@@ -116,6 +145,22 @@ public sealed record StoredCategoryStateCase(string Control, string Category, st
 
     /// <summary>The state of <paramref name="screen"/> to show.</summary>
     public StateSave GetShownState(ScreenSave screen) => IsSelected ? screen.Categories.Single().States.Single() : screen.DefaultState!;
+
+    /// <summary>The visual of the control in <paramref name="root"/>, the screen's.</summary>
+    public GraphicalUiElement GetBox(GraphicalUiElement root)
+    {
+        GraphicalUiElement holder = IsThroughMiddle ? root.GetGraphicalUiElementByName("Middle1")! : root;
+        GraphicalUiElement owner = IsNested ? holder.GetGraphicalUiElementByName("Row1")! : holder;
+        return owner.GetGraphicalUiElementByName("Box")!;
+    }
+
+    private static ComponentSave AddComponent(GumProjectSave project, string name, string baseType)
+    {
+        ComponentSave component = new ComponentSave { Name = name, BaseType = baseType };
+        component.States.Add(new StateSave { Name = "Default", ParentContainer = component });
+        project.Components.Add(component);
+        return component;
+    }
 
     private static StateSave AddState(ElementSave element, string categoryName)
     {

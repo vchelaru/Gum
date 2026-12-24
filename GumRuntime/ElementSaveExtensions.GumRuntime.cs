@@ -3532,6 +3532,7 @@ namespace GumRuntime
                 // directly (not as an instance in a parent) still gets its own FormsProperty
                 // defaults applied.
                 InitialFormsPropertiesNotifier?.Invoke(toReturn, true);
+                GraphicalUiElement.FormsPropertyObserver?.HandleBuilt(toReturn);
                 InitialStateAppliedNotifier?.Invoke(toReturn);
                 NotifyFormsControlsOfInitialStateApplied(toReturn, toReturn);
             }
@@ -3578,7 +3579,8 @@ namespace GumRuntime
         {
             var notifier = InitialStateAppliedNotifier;
             var propertiesNotifier = InitialFormsPropertiesNotifier;
-            if (notifier == null && propertiesNotifier == null) return;
+            IFormsPropertyObserver? observer = GraphicalUiElement.FormsPropertyObserver;
+            if (notifier == null && propertiesNotifier == null && observer == null) return;
 
             if (element.Children != null)
             {
@@ -3589,6 +3591,7 @@ namespace GumRuntime
                         if (gueChild.ElementGueContainingThis == builtElement)
                         {
                             propertiesNotifier?.Invoke(gueChild, false);
+                            observer?.HandleContainerBuilt(gueChild);
                         }
                         notifier?.Invoke(gueChild);
                         NotifyFormsControlsOfInitialStateApplied(builtElement, gueChild);

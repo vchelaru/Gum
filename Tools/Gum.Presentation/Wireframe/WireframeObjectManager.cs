@@ -56,6 +56,7 @@ public partial class WireframeObjectManager : IWireframeObjectManager
     private readonly IPluginManager _pluginManager;
     private readonly IProjectState _projectState;
     private readonly IRestrictedVariableResetter? _restrictedVariableResetter;
+    private FormsSetterStates _setterStates = new FormsSetterStates();
 
     public WireframeObjectManager(IFontManager fontManager,
         ISelectedState selectedState,
@@ -250,7 +251,8 @@ public partial class WireframeObjectManager : IWireframeObjectManager
 
                     try
                     {
-                        RootGue = _pluginManager.CreateGraphicalUiElement(elementSave);
+                        _setterStates = new FormsSetterStates();
+                        _setterStates.Follow(() => RootGue = _pluginManager.CreateGraphicalUiElement(elementSave));
 
                         if(RootGue != null)
                         {
@@ -412,7 +414,7 @@ public partial class WireframeObjectManager : IWireframeObjectManager
     {
         if (RootGue != null && ElementShowing != null)
         {
-            ApplySelectedStateAfterCreation(RootGue, ElementShowing);
+            ApplySelectedStateAfterCreation(RootGue, ElementShowing, isNewBuild: false);
         }
     }
 
@@ -421,7 +423,7 @@ public partial class WireframeObjectManager : IWireframeObjectManager
     /// by <c>ToGraphicalUiElement</c> (SetInitialState) inside CreateGraphicalUiElement, so it must not be
     /// applied a second time here.
     /// </summary>
-    internal void ApplySelectedStateAfterCreation(GraphicalUiElement rootGue, ElementSave elementSave)
+    internal void ApplySelectedStateAfterCreation(GraphicalUiElement rootGue, ElementSave elementSave, bool isNewBuild = true)
     {
         // Re-applying the default state applied every default-state variable twice per rebuild (issue #3212).
         StateSave? selected = _selectedState.ShownStateSave;
@@ -437,21 +439,31 @@ public partial class WireframeObjectManager : IWireframeObjectManager
             // override it where an instance's Forms values say otherwise.
             rootGue.ApplyState(BehaviorToolOnlyReferencesApplier.GetFormsDefaultCategoryStates(elementSave, selected));
             rootGue.ApplyState(BehaviorToolOnlyReferencesApplier.GetValuesThroughExposedVariables(elementSave, selected));
+            _setterStates.Reapply(rootGue);
             // The saved data may lack what an instance's Forms values derive (a project saved before its behavior had the line, #8735).
-            rootGue.ApplyState(BehaviorToolOnlyReferencesApplier.GetInstanceFormsDerivedValues(elementSave, selected));
+            rootGue.ApplyState(BehaviorToolOnlyReferencesApplier.GetInstanceFormsDerivedValues(elementSave, selected, _setterStates));
             return;
         }
 
-        rootGue.ApplyState(selected);
+        if (isNewBuild)
+        {
+            _setterStates.Follow(() => rootGue.ApplyState(selected));
+        }
+        else
+        {
+            rootGue.ApplyState(selected);
+        }
         rootGue.ApplyState(BehaviorToolOnlyReferencesApplier.GetFormsDefaultCategoryStates(elementSave, selected));
         // An instance's Forms value reaches the control nested inside it through the component's exposed
         // variable; the canvas object gets what that control's behavior derives, the saved data does not (#7641).
         rootGue.ApplyState(BehaviorToolOnlyReferencesApplier.GetValuesThroughExposedVariables(elementSave, selected));
+        // The passes above don't know in which order a game sets a property and a stored state that only its setter applies (#9747).
+        _setterStates.Reapply(rootGue);
 
         // An instance's Forms values win over visual state values: a state of this element that sets an
         // instance's category state (or the Forms property it derives from) must not beat them (#6860).
         // Viewed on its own, the clicked state wins, which is why only instances are reasserted.
-        rootGue.ApplyState(BehaviorToolOnlyReferencesApplier.GetInstanceFormsDerivedValues(elementSave, selected));
+        rootGue.ApplyState(BehaviorToolOnlyReferencesApplier.GetInstanceFormsDerivedValues(elementSave, selected, _setterStates));
     }
 
 

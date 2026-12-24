@@ -75,8 +75,7 @@ public class StoredCategoryStateToolLoadTests : IDisposable
             StoredCategoryStateCase stateCase = StoredCategoryStateCase.All[i];
             ScreenSave screen = fixture.Project.Screens.Single(item => item.Name == screenNames[i]);
             GraphicalUiElement root = StateSelectionCanvasHarness.Show(screen, stateCase.GetShownState(screen));
-            GraphicalUiElement owner = stateCase.IsNested ? root.GetGraphicalUiElementByName("Row1")! : root;
-            string? shown = owner.GetGraphicalUiElementByName("Box")!.GetAppliedState(stateCase.Category);
+            string? shown = stateCase.GetBox(root).GetAppliedState(stateCase.Category);
             if (shown != stateCase.Expected)
             {
                 differences.Add($"{stateCase} shows {shown}");

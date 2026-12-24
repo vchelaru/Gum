@@ -1,3 +1,5 @@
+using Gum.ProjectServices.Editing;
+using System;
 using Gum.DataTypes;
 using Gum.Expressions;
 using Gum.Managers;
@@ -50,7 +52,20 @@ public class StoredCategoryStateCanvasTests : BaseTestClass
 
         GraphicalUiElement root = StateSelectionCanvasHarness.Show(screen, stateCase.GetShownState(screen));
 
-        GraphicalUiElement owner = stateCase.IsNested ? root.GetGraphicalUiElementByName("Row1")! : root;
-        owner.GetGraphicalUiElementByName("Box")!.GetAppliedState(stateCase.Category).ShouldBe(stateCase.Expected, stateCase.ToString());
+        stateCase.GetBox(root).GetAppliedState(stateCase.Category).ShouldBe(stateCase.Expected, stateCase.ToString());
+    }
+
+    [Fact]
+    public void Follow_BuildThrows_LeavesNoObserver()
+    {
+        FormsSetterStates sut = new FormsSetterStates();
+
+        Should.Throw<InvalidOperationException>(() => sut.Follow(() =>
+        {
+            GraphicalUiElement.FormsPropertyObserver.ShouldBeSameAs(sut);
+            throw new InvalidOperationException();
+        }));
+
+        GraphicalUiElement.FormsPropertyObserver.ShouldBeNull();
     }
 }
