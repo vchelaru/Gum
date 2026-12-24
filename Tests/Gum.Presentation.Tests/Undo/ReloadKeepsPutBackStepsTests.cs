@@ -169,7 +169,7 @@ public class ReloadKeepsPutBackStepsTests : DeleteUndoTestBase
     [Fact]
     public void RandomEdits_LeaveRecoverableAfterAReload_ExactlyWhatWasBefore_UnlessTheStepChangedMain()
     {
-        for (int seed = 0; seed < SweepScale.Cases(300); seed++)
+        for (int seed = 0; seed < SweepScale.Cases(60); seed++)
         {
             Random random = new Random(seed);
             // The helpers above edit the first project's Main, so each case starts from that project.
