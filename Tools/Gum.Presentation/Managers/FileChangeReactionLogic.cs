@@ -243,8 +243,8 @@ namespace Gum.Managers
         /// and are saved when Auto Save is on. Elements are looked up by name because a reload replaces the object.
         /// The reloaded elements themselves are not saved, so the watcher has nothing new to see.
         /// The tool-only references of the behaviors involved are re-applied first, to the reloaded elements, the
-        /// elements inheriting from them, the components implementing a reloaded behavior, and the elements holding instances of them, so the
-        /// values the references materialize follow the outside edit.
+        /// elements inheriting from them, the components implementing a reloaded behavior, and the
+        /// elements holding instances of them, so the values the references materialize follow the outside edit.
         /// Files that were rewritten with the contents they had (a git checkout and back) update nothing.
         /// </summary>
         /// <returns>True when some stored value changed.</returns>
