@@ -870,7 +870,7 @@ public class GumxImportService : IGumxImportService
 
             byte[] bytes = await _sourceService.FetchBinaryAsync(relativeSourcePath, sourceBase)
                 ?? throw new IOException($"{relativeSourcePath} was not found");
-            ElementAnimationsSave animations = DeserializeAnimations(bytes, relativeSourcePath.EndsWith(
+            ElementAnimationsSave animations = ElementAnimationsSave.Load(new MemoryStream(bytes), relativeSourcePath.EndsWith(
                 "." + ElementAnimationsSave.JsonFileExtension, StringComparison.OrdinalIgnoreCase));
             if (merged == null)
             {
@@ -883,9 +883,6 @@ public class GumxImportService : IGumxImportService
         }
         return merged;
     }
-
-    private static ElementAnimationsSave DeserializeAnimations(byte[] bytes, bool isJson) =>
-        ElementAnimationsSave.Load(new MemoryStream(bytes), isJson);
 
     /// <summary>
     /// Loads {elementName}Animations from the source's .ganx or .ganj, whichever exists, or null
@@ -908,7 +905,7 @@ public class GumxImportService : IGumxImportService
                 continue;
             }
 
-            return DeserializeAnimations(bytes, isSourceJson);
+            return ElementAnimationsSave.Load(new MemoryStream(bytes), isSourceJson);
         }
         return null;
     }

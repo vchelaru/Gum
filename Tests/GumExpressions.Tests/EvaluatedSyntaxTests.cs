@@ -651,6 +651,37 @@ public class EvaluatedSyntaxTests : BaseTestClass
         result.ShouldBe("SomeVar / AnotherVar");
     }
 
+    // Only Components/, Screens/ and Standards/ start an element path, which ends at the dot after the element name.
+    [Theory]
+    [InlineData("N1/N2")]
+    [InlineData("N1 /N2")]
+    [InlineData("N1/ N2")]
+    [InlineData("CustomVariable/OtherComponent.X")]
+    [InlineData("MyComponents/N2")]
+    public void ConvertToCSharpSyntax_SlashOutsideAnElementPath_IsADivision(string expression)
+    {
+        EvaluatedSyntax.ConvertToCSharpSyntax(expression).ShouldBe(expression);
+    }
+
+    [Theory]
+    [InlineData("Components/A.X", "global::Components.A.X")]
+    [InlineData("global::Components/A.X", "global::Components.A.X")]
+    [InlineData("IsA?Components/A.X:Components/B.X", "IsA?global::Components.A.X:global::Components.B.X")]
+    [InlineData("IsA ? Components/A.X : Components/B.X", "IsA ? global::Components.A.X : global::Components.B.X")]
+    [InlineData("Max(Components/A.X,Components/B.X)", "Max(global::Components.A.X,global::Components.B.X)")]
+    [InlineData("Max( Components/A.X, Components/B.X )", "Max( global::Components.A.X, global::Components.B.X )")]
+    [InlineData("!Components/A.Visible", "!global::Components.A.Visible")]
+    [InlineData("! Components/A.Visible", "! global::Components.A.Visible")]
+    [InlineData("N1-Components/A.X", "N1-global::Components.A.X")]
+    [InlineData("N1 - Components/A.X", "N1 - global::Components.A.X")]
+    [InlineData("Components/Button.Width/N2", "global::Components.Button.Width/N2")]
+    [InlineData("N1/Components/Folder/Button.Width", "N1/global::Components.Folder\u1234Button.Width")]
+    [InlineData("Components/Folder/2nd/Button.Width", "global::Components.Folder\u12342nd\u1234Button.Width")]
+    public void ConvertToCSharpSyntax_ElementPathNextToAnOperator_ConvertsOnlyThePath(string expression, string expected)
+    {
+        EvaluatedSyntax.ConvertToCSharpSyntax(expression).ShouldBe(expected);
+    }
+
     [Fact]
     public void ConvertToCSharpSyntax_MixedPathAndDivision_ConvertsBoth()
     {

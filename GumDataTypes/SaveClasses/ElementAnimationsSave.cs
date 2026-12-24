@@ -87,7 +87,10 @@ public class ElementAnimationsSave
             : RequireNoNullEntries(FileManager.XmlDeserialize<ElementAnimationsSave>(fileName));
     }
 
-    /// <summary>Reads an animation file's content from a stream, for a caller that has no file on disk.</summary>
+    /// <summary>
+    /// Reads an <see cref="ElementAnimationsSave"/> from the contents of an animation file whose format is
+    /// already known, and leaves <paramref name="stream"/> open. To read from a path, use <see cref="Load(string)"/>.
+    /// </summary>
 #if NET5_0_OR_GREATER
     [UnconditionalSuppressMessage("Trimming", "IL2026",
         Justification = "Deserializes ElementAnimationsSave, which GumCommon's ILLink.Descriptors.xml preserves in full (Gum.StateAnimation.SaveClasses.*, preserve=\"all\").")]
@@ -98,7 +101,9 @@ public class ElementAnimationsSave
     {
         if (isJsonFormat)
         {
-            using StreamReader reader = new StreamReader(stream);
+            // The JSON parser rejects a byte order mark; the reader consumes it.
+            using StreamReader reader = new StreamReader(
+                stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, bufferSize: 1024, leaveOpen: true);
             return GumAnimationJsonFileSerializer.DeserializeElementAnimations(reader.ReadToEnd());
         }
         return RequireNoNullEntries(FileManager.XmlDeserializeFromStream<ElementAnimationsSave>(stream));

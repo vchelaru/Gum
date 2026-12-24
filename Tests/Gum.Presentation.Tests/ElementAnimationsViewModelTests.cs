@@ -228,7 +228,7 @@ public class ElementAnimationsViewModelTests
         viewModel.Animations.Add(blink);
         viewModel.Animations.Add(walk);
         viewModel.SelectedAnimation = blink;
-        renameManager.Setup(r => r.HandleRename(blink, "Blink", It.IsAny<IEnumerable<AnimationViewModel>>(), It.IsAny<ElementSave>()))
+        renameManager.Setup(r => r.HandleRename(blink, "Blink", It.IsAny<IEnumerable<AnimationViewModel>>()))
             .Callback(() => playsBlink.AnimationName = "Wink");
         List<(string Name, string Reference)> reported = new List<(string, string)>();
         viewModel.AnyChange += (_, _) => reported.Add((blink.Name, playsBlink.AnimationName));
@@ -236,6 +236,30 @@ public class ElementAnimationsViewModelTests
         viewModel.AnimationRightClickItems.Single(item => item.Text == "Rename Animation").Action!();
 
         reported.ShouldBe(new[] { ("Wink", "Wink") });
+    }
+
+    [Theory]
+    [InlineData(AnimationSaveResult.Saved, 1)]
+    [InlineData(AnimationSaveResult.CannotRead, 0)]
+    [InlineData(AnimationSaveResult.CannotOpen, 0)]
+    [InlineData(AnimationSaveResult.ReadableSinceLoad, 0)]
+    public void RenamingAnAnimation_ReachesTheOtherElements_OnlyWhenItIsSaved(AnimationSaveResult result, int times)
+    {
+        Mock<IDialogService> dialogs = new Mock<IDialogService>();
+        dialogs.Setup(d => d.GetUserString(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<GetUserStringOptions?>())).Returns("Wink");
+        Mock<IRenameManager> renameManager = new Mock<IRenameManager>();
+        Mock<Gum.Undo.IUndoManager> undoManager = new Mock<Gum.Undo.IUndoManager>();
+        Mock<IAnimationCollectionViewModelManager> files = new Mock<IAnimationCollectionViewModelManager>();
+        files.Setup(manager => manager.Save(It.IsAny<ElementAnimationsViewModel>())).Returns(result);
+        ElementAnimationsViewModel viewModel = CreateViewModel(Mock.Of<IUiTimer>(), dialogs: dialogs.Object,
+            renameManager: renameManager.Object, undoManager: undoManager.Object, files: files.Object);
+        viewModel.Animations.Add(new AnimationViewModel(Mock.Of<ISelectedState>(), Mock.Of<IWireframeObjectManager>()) { Name = "Blink" });
+        viewModel.SelectedAnimation = viewModel.Animations[0];
+
+        viewModel.AnimationRightClickItems.Single(item => item.Text == "Rename Animation").Action!();
+
+        renameManager.Verify(manager => manager.RenameAnimationReferencesInOtherElements(It.IsAny<ElementSave>(), "Blink", "Wink"), Times.Exactly(times));
+        undoManager.Verify(manager => manager.RecordAnimationRename("Blink", "Wink"), Times.Exactly(times));
     }
 
     [Fact]
@@ -364,7 +388,7 @@ public class ElementAnimationsViewModelTests
 
         viewModel.Animations.Select(animation => animation.Name).ShouldBe(new[] { "Blink", "Walk", "Copy of Blink" });
         playsBlink.AnimationName.ShouldBe("Blink");
-        renameManager.Verify(r => r.HandleRename(It.IsAny<AnimationViewModel>(), It.IsAny<string>(), It.IsAny<IEnumerable<AnimationViewModel>>(), It.IsAny<ElementSave>()), Times.Never);
+        renameManager.Verify(r => r.HandleRename(It.IsAny<AnimationViewModel>(), It.IsAny<string>(), It.IsAny<IEnumerable<AnimationViewModel>>()), Times.Never);
     }
 
     private sealed class ManualTimeProvider : TimeProvider
@@ -378,7 +402,8 @@ public class ElementAnimationsViewModelTests
         public void Advance(TimeSpan amount) => _timestamp += amount.Ticks;
     }
 
-    private static ElementAnimationsViewModel CreateViewModel(IUiTimer uiTimer, IKeyframeClipboard? clipboard = null, IDialogService? dialogs = null, IRenameManager? renameManager = null, TimeProvider? playbackClock = null, Gum.Undo.IUndoManager? undoManager = null)
+    private static ElementAnimationsViewModel CreateViewModel(IUiTimer uiTimer, IKeyframeClipboard? clipboard = null, IDialogService? dialogs = null, IRenameManager? renameManager = null, TimeProvider? playbackClock = null, Gum.Undo.IUndoManager? undoManager = null,
+        IAnimationCollectionViewModelManager? files = null)
     {
         ComponentSave element = new() { Name = "Foo" };
         ISelectedState selectedState = Mock.Of<ISelectedState>(s => s.SelectedElement == element);
@@ -386,7 +411,7 @@ public class ElementAnimationsViewModelTests
         return new ElementAnimationsViewModel(
             Mock.Of<INameVerifier>(),
             dialogs ?? Mock.Of<IDialogService>(),
-            Mock.Of<IAnimationCollectionViewModelManager>(),
+            files ?? Mock.Of<IAnimationCollectionViewModelManager>(),
             renameManager ?? Mock.Of<IRenameManager>(),
             selectedState,
             Mock.Of<IWireframeObjectManager>(),

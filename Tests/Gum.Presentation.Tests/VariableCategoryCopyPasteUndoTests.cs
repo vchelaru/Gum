@@ -57,9 +57,13 @@ public class VariableCategoryCopyPasteUndoTests : BaseTestClass
     {
         public ElementAnimationsSave? GetCurrentAnimations(ElementSave element) => null;
 
-        public void ApplyAnimations(ElementSave element, ElementAnimationsSave animations)
+        public bool ApplyAnimations(ElementSave element, ElementAnimationsSave animations) => true;
+
+        public void ReadAnimationsChangedOnDisk(ElementSave element)
         {
         }
+
+        public bool IsAnimationFileUnreadable(ElementSave element) => false;
 
         public void RemoveKeyframesPlaying(ElementSave element, string instanceName)
         {

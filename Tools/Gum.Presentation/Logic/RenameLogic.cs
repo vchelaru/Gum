@@ -442,8 +442,9 @@ public class RenameLogic : IRenameLogic, IUndoRenameLogic
             {
                 foreach (StateSave stateSave in _selectedState.SelectedElement.AllStates)
                 {
-                    stateSave.ReactToInstanceNameChange(instance, oldName, newName, _renamePluginNotifier);
+                    _applier.RenameInstanceInState(stateSave, oldName, newName);
                 }
+                _renamePluginNotifier.InstanceRename(instance.ParentContainer, instance, oldName);
 
                 // Events and DefaultChildContainer; the variables were renamed state by state above.
                 _applier.RenameInstanceEventsAndChildContainer(_selectedState.SelectedElement, instance, oldName);

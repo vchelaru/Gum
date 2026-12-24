@@ -4,10 +4,10 @@ using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.ProjectServices;
 using Gum.ProjectServices.CodeGeneration;
+using Gum.Tests.Shared;
 using Gum.Wireframe;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.Emit;
 using Shouldly;
 using System;
 using System.Collections;
@@ -327,30 +327,17 @@ public abstract class GeneratedFormsConstructionHarness : BaseTestClass
 
     protected static Assembly Compile(IEnumerable<string> paths, bool obsoleteUseIsError)
     {
-        CSharpParseOptions parseOptions = new CSharpParseOptions(LanguageVersion.Latest);
-        List<SyntaxTree> trees = paths
-            .Select(path => CSharpSyntaxTree.ParseText(File.ReadAllText(path), parseOptions, path))
-            .ToList();
-
-        CSharpCompilation compilation = CSharpCompilation.Create(
-            "FullyInCodeGenerated_" + Guid.NewGuid().ToString("N"),
-            trees,
+        GeneratedCodeCompiler.CompileFiles(
+            paths,
             GeneratedCodeReferences.MonoGame,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
                 nullableContextOptions: NullableContextOptions.Annotations,
                 specificDiagnosticOptions: obsoleteUseIsError
                     ? new Dictionary<string, ReportDiagnostic> { ["CS0618"] = ReportDiagnostic.Error }
-                    : null));
+                    : null),
+            out byte[] assembly).ShouldBeEmpty();
 
-        using MemoryStream stream = new MemoryStream();
-        EmitResult result = compilation.Emit(stream);
-        result.Diagnostics
-            .Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
-            .Select(diagnostic => diagnostic.ToString())
-            .Take(10)
-            .ShouldBeEmpty();
-
-        return Assembly.Load(stream.ToArray());
+        return Assembly.Load(assembly);
     }
 
     protected static void Install(Type owner, string memberName, Type source, string methodName)
