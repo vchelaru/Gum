@@ -161,6 +161,12 @@ public class CompactColorPicker : UserControl
     /// <summary>Raised when the user changes the color, with the new color.</summary>
     public event EventHandler<Color>? ColorChanged;
 
+    /// <summary>
+    /// While <see cref="ColorChanged"/> is raised, the channel (0 to 2) whose slider or field was edited, or null when
+    /// the whole color was picked.
+    /// </summary>
+    internal int? EditedChannel { get; private set; }
+
     /// <summary>The picked color. Setting it updates the picker without raising <see cref="ColorChanged"/>.</summary>
     public Color Color
     {
@@ -203,7 +209,7 @@ public class CompactColorPicker : UserControl
             };
             if (newColor != _color)
             {
-                SetRgb(newColor, isUserEdit: true);
+                SetRgb(newColor, isUserEdit: true, channel);
             }
         }
         _channelTextBoxes[channel].Text = GetChannel(_color, channel).ToString();
@@ -402,7 +408,7 @@ public class CompactColorPicker : UserControl
         {
             if (!_isSyncing)
             {
-                SetRgb(e.NewColor, isUserEdit: true);
+                SetRgb(e.NewColor, isUserEdit: true, channel);
             }
         };
         AvaloniaTreeIcons.FollowBaseFontSize(slider, Layoutable.HeightProperty, 14);
@@ -441,14 +447,14 @@ public class CompactColorPicker : UserControl
         return row;
     }
 
-    private void SetRgb(Color color, bool isUserEdit)
+    private void SetRgb(Color color, bool isUserEdit, int? editedChannel = null)
     {
         HsvColor hsv = color.ToHsv();
         // Gray and black carry no hue (or saturation); keep the current ones so the square and hue
         // ring do not jump while the user drags through them.
         double hue = hsv.S == 0 || hsv.V == 0 ? _hsv.H : hsv.H;
         double saturation = hsv.V == 0 ? _hsv.S : hsv.S;
-        Apply(HsvColor.FromHsv(hue, saturation, hsv.V), Color.FromRgb(color.R, color.G, color.B), isUserEdit);
+        Apply(HsvColor.FromHsv(hue, saturation, hsv.V), Color.FromRgb(color.R, color.G, color.B), isUserEdit, editedChannel);
     }
 
     private void SetHsv(HsvColor hsv, bool isUserEdit)
@@ -457,7 +463,7 @@ public class CompactColorPicker : UserControl
         Apply(opaque, opaque.ToRgb(), isUserEdit);
     }
 
-    private void Apply(HsvColor hsv, Color color, bool isUserEdit)
+    private void Apply(HsvColor hsv, Color color, bool isUserEdit, int? editedChannel = null)
     {
         _hsv = hsv;
         _color = color;
@@ -484,7 +490,9 @@ public class CompactColorPicker : UserControl
 
         if (isUserEdit)
         {
+            EditedChannel = editedChannel;
             ColorChanged?.Invoke(this, color);
+            EditedChannel = null;
         }
     }
 

@@ -197,6 +197,9 @@ public class ColorDisplay : DataUiDisplayBase
     private bool _isSyncing;
     private bool _needsFullCommit;
 
+    // Which of R, G and B the pending edit changed.
+    private readonly bool[] _editedChannels = new bool[3];
+
     /// <summary>Builds the editor.</summary>
     public ColorDisplay()
     {
@@ -205,7 +208,7 @@ public class ColorDisplay : DataUiDisplayBase
         AvaloniaTreeIcons.FollowBaseFontSize(_swatch, Layoutable.HeightProperty, 18);
 
         _colorPicker = new CompactColorPicker();
-        _colorPicker.ColorChanged += (_, color) => HandleColorPicked(color);
+        _colorPicker.ColorChanged += (_, color) => HandleColorPicked(color, _colorPicker.EditedChannel);
         _colorPicker.AddHandler(PointerReleasedEvent, (_, _) => CommitPendingFull(), RoutingStrategies.Bubble, handledEventsToo: true);
         // A drag that loses the pointer never releases it; the cascade waits for the full commit.
         // Avalonia raises the capture loss on the capturing control and each of its ancestors.
@@ -329,7 +332,8 @@ public class ColorDisplay : DataUiDisplayBase
                 _current = color;
                 SyncUiFromCurrent(updateHex);
             }
-            else if (InstanceMember.IsIndeterminate)
+            // The full commit still needs the color of a pending edit.
+            else if (InstanceMember.IsIndeterminate && !_needsFullCommit)
             {
                 ShowNoColor(updateHex);
             }
@@ -442,7 +446,9 @@ public class ColorDisplay : DataUiDisplayBase
     }
 
     /// <summary>Takes the picker's color, keeping alpha, as an intermediate write, as dragging does.</summary>
-    internal void HandleColorPicked(Color picked)
+    /// <param name="picked">The picker's color.</param>
+    /// <param name="channel">The channel (0 to 2) that was edited, or null for the whole color.</param>
+    internal void HandleColorPicked(Color picked, int? channel = null)
     {
         // Only a change is a write, or the value would be written and an undo recorded for nothing.
         if (picked.R == _current.R && picked.G == _current.G && picked.B == _current.B)
@@ -451,7 +457,11 @@ public class ColorDisplay : DataUiDisplayBase
         }
         _current = DrawingColor.FromArgb(_current.A, picked.R, picked.G, picked.B);
         SyncUiFromCurrent(updateHex: true, updatePicker: false);
-        Commit(SetPropertyCommitType.Intermediate);
+        for (int i = 0; i < _editedChannels.Length; i++)
+        {
+            _editedChannels[i] |= channel == null || channel == i;
+        }
+        CommitEditedChannels(SetPropertyCommitType.Intermediate);
         _needsFullCommit = true;
     }
 
@@ -461,9 +471,30 @@ public class ColorDisplay : DataUiDisplayBase
         if (_needsFullCommit)
         {
             _needsFullCommit = false;
-            Commit(SetPropertyCommitType.Full);
+            CommitEditedChannels(SetPropertyCommitType.Full);
+            Array.Clear(_editedChannels);
         }
     }
+
+    // Selected objects keep their own value of a channel that was not edited.
+    private void CommitEditedChannels(SetPropertyCommitType commitType)
+    {
+        if (InstanceMember is MultiSelectInstanceMember && _editedChannels.Contains(false))
+        {
+            Commit(commitType, new MemberValueEdit(WithEditedChannels));
+        }
+        else
+        {
+            Commit(commitType);
+        }
+    }
+
+    private object? WithEditedChannels(object? current) => current is DrawingColor own
+        ? DrawingColor.FromArgb(own.A,
+            _editedChannels[0] ? _current.R : own.R,
+            _editedChannels[1] ? _current.G : own.G,
+            _editedChannels[2] ? _current.B : own.B)
+        : _current;
 
     /// <summary>Applies the hex field, keeping alpha, as Enter does; invalid text reverts.</summary>
     internal void CommitHexText()
@@ -482,7 +513,7 @@ public class ColorDisplay : DataUiDisplayBase
         SetHexText(HexColorParser.ToHexRgb(_current.R, _current.G, _current.B));
     }
 
-    private void Commit(SetPropertyCommitType commitType)
+    private void Commit(SetPropertyCommitType commitType, MemberValueEdit? edit = null)
     {
         if (SuppressSettingProperty)
         {
@@ -491,7 +522,7 @@ public class ColorDisplay : DataUiDisplayBase
 
         _isSetting = true;
         if (TryGetValueOnUi(out object? value) == ApplyValueResult.Success &&
-            this.TrySetValueOnInstance(value, commitType) == ApplyValueResult.NotSupported)
+            this.TrySetValueOnInstance(edit ?? value, commitType) == ApplyValueResult.NotSupported)
         {
             SetIsEditable(false);
         }
