@@ -635,9 +635,9 @@ public static class BehaviorToolOnlyReferencesApplier
     /// <summary>
     /// Whether a game's control replaces the category state stored for an instance of <paramref name="component"/>. It does not
     /// when no Forms property the line reads is set (the stored state is then the author choosing that look), or when only a
-    /// setter applies the category and the instance sets the value its component already has.
+    /// setter applies the category and the instance sets the value its component already has. What the owner sets for the
+    /// instance is in <paramref name="ownerState"/>, with names starting with <paramref name="prefix"/>.
     /// </summary>
-    /// <param name="ownerState">Holds what the owner sets for the instance, with names starting with <paramref name="prefix"/>.</param>
     private static bool ReplacesStoredState(ComponentSave component, string left, string right,
         StateSaveCategory category, StateSave ownerState, string prefix, Func<string, object?> fallback)
     {
@@ -662,8 +662,10 @@ public static class BehaviorToolOnlyReferencesApplier
             .Select(element => element.DefaultState?.Variables.FirstOrDefault(item => item.Name == name && item.SetsValue)?.Value)
             .FirstOrDefault(value => value != null);
 
-    /// <summary><paramref name="value"/>, or what <see cref="GetStateInGame"/> gives when the line picks a state of <paramref name="category"/>.</summary>
-    /// <param name="state">What the owner sets for the control, with names starting with <paramref name="prefix"/>.</param>
+    /// <summary>
+    /// <paramref name="value"/>, or what <see cref="GetStateInGame"/> gives when the line picks a state of <paramref name="category"/>.
+    /// What the owner sets for the control is in <paramref name="state"/>, with names starting with <paramref name="prefix"/>.
+    /// </summary>
     private static object GetValueInGame(object value, ComponentSave component, StateSaveCategory? category, string left, string right,
         StateSave state, string prefix, Func<string, object?> fallback, bool isStoredBySelected)
     {
