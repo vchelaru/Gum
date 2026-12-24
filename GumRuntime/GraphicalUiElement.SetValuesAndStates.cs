@@ -232,6 +232,12 @@ public partial class GraphicalUiElement
             return false;
         }
 
+        // The Forms control keeps its IsEnabled here.
+        if (propertyName == nameof(InteractiveGue.IsEnabled) && HoldProjectWriteToForms(propertyName, value))
+        {
+            return true;
+        }
+
         return TrySetPropertyThroughReflection(this.GetType(), this, propertyName, value);
     }
 
@@ -250,6 +256,10 @@ public partial class GraphicalUiElement
         }
 
         object? formsControl = interactiveGue.FormsControlAsObject;
+        if (HoldProjectWriteToForms(propertyName, value))
+        {
+            return true;
+        }
         if (formsControl != null)
         {
             return TrySetPropertyThroughReflection(GetFormsControlType(formsControl), formsControl, propertyName, value);
@@ -261,6 +271,75 @@ public partial class GraphicalUiElement
         }
         _pendingCustomVariables[propertyName] = value;
         return false;
+    }
+
+    // The elements whose default state is being applied, innermost last.
+    [ThreadStatic]
+    private static Stack<GraphicalUiElement>? _loadingElements;
+
+    // While RefreshStyles applies the default states, the last value each Forms property gets and the element that
+    // gives it; otherwise null. The outermost element comes last, so it wins as it does on a build.
+    [ThreadStatic]
+    private static Dictionary<(GraphicalUiElement Visual, string Property), (string Source, object? Value)>? _heldFormsWrites;
+
+    // What each element's default state last gave a property of this visual's Forms control. The element is named by its
+    // ElementSave, or "" for this visual's own.
+    private Dictionary<(string Property, string Source), object?>? _projectFormsValues;
+
+    /// <summary>
+    /// Records a value the project's default states give a property of the Forms control. Returns true if the write waits
+    /// for <see cref="ApplyChangedFormsWrites"/>.
+    /// </summary>
+    private bool HoldProjectWriteToForms(string propertyName, object? value)
+    {
+        if (_loadingElements == null || _loadingElements.Count == 0)
+        {
+            return false;
+        }
+
+        GraphicalUiElement loading = _loadingElements.Peek();
+        string source = loading == this ? "" : loading.ElementSave?.Name ?? "";
+        if (_heldFormsWrites != null)
+        {
+            object? formsControl = (this as InteractiveGue)?.FormsControlAsObject;
+            if (formsControl != null && GetFormsControlType(formsControl).GetProperty(propertyName) != null)
+            {
+                _heldFormsWrites[(this, propertyName)] = (source, value);
+                return true;
+            }
+        }
+
+        RecordProjectFormsValue(propertyName, source, value);
+        return false;
+    }
+
+    private void RecordProjectFormsValue(string propertyName, string source, object? value) =>
+        (_projectFormsValues ??= new Dictionary<(string Property, string Source), object?>())[(propertyName, source)] = value;
+
+    /// <summary>
+    /// Writes each held value that differs from the one the project gave before. The others are left out, so a value code or
+    /// the player gave the control stays, the rule a hot reload follows by comparing the old and new files.
+    /// </summary>
+    private static void ApplyChangedFormsWrites(
+        Dictionary<(GraphicalUiElement Visual, string Property), (string Source, object? Value)> held)
+    {
+        foreach (KeyValuePair<(GraphicalUiElement Visual, string Property), (string Source, object? Value)> write in held)
+        {
+            (GraphicalUiElement visual, string property) = write.Key;
+            (string source, object? value) = write.Value;
+            if (visual._projectFormsValues != null &&
+                visual._projectFormsValues.TryGetValue((property, source), out object? previous) && Equals(previous, value))
+            {
+#if !FRB
+                // Applying the default state reported the project's value to the references that read this one.
+                visual.ReportFormsPropertyChanged(property);
+#endif
+                continue;
+            }
+
+            visual.RecordProjectFormsValue(property, source, value);
+            visual.SetProperty(property, value);
+        }
     }
 
     // FormsControlAsObject is typed object because this file also compiles into FlatRedBall, which
@@ -569,9 +648,17 @@ public partial class GraphicalUiElement
     // when the child was created, against its defaults, and need the values the parent overrides.
     private int _referenceLoadDepth;
 
-    internal void BeginReferenceLoad() => _referenceLoadDepth++;
+    internal void BeginReferenceLoad()
+    {
+        _referenceLoadDepth++;
+        (_loadingElements ??= new Stack<GraphicalUiElement>()).Push(this);
+    }
 
-    internal void EndReferenceLoad() => _referenceLoadDepth--;
+    internal void EndReferenceLoad()
+    {
+        _referenceLoadDepth--;
+        _loadingElements!.Pop();
+    }
 
     [ThreadStatic]
     private static List<ReferenceRow>? _affectedRowsScratch;

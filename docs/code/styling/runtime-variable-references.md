@@ -189,7 +189,7 @@ All Forms controls automatically re-apply their current categorical state after 
 * MenuItem `IsSelected` and `IsHighlighted`
 * Button, Label, and all controls' `IsEnabled` / `IsFocused` interaction states
 
-These properties are Forms-level backing fields that are not overwritten by Gum state re-application, so they survive `RefreshStyles` naturally.
+This also holds when the project gives the property a value, such as a CheckBox whose `IsChecked` is set in the Gum tool. If you change that value in the project before calling `RefreshStyles`, the new value replaces the one set in code, as it does in a [hot reload](../debugging/hot-reload.md).
 
 ### Explicit Value Preservation
 

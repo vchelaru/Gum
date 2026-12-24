@@ -115,7 +115,7 @@ public partial class GraphicalUiElement
             // 1. Save runtime properties (text, caret, scroll position, etc.)
             SaveFormsRuntimePropertiesRecursive();
             // 2. Re-apply all states (default + categorical)
-            RefreshStylesRecursive();
+            ReapplyDefaultStates();
             // 3. Restore runtime properties on top
             RestoreFormsRuntimePropertiesRecursive();
         }
@@ -167,6 +167,22 @@ public partial class GraphicalUiElement
         {
             Children[i].RestoreFormsRuntimePropertiesRecursive();
         }
+    }
+
+    private void ReapplyDefaultStates()
+    {
+        var outerHeld = _heldFormsWrites;
+        var held = new Dictionary<(GraphicalUiElement Visual, string Property), (string Source, object? Value)>();
+        _heldFormsWrites = held;
+        try
+        {
+            RefreshStylesRecursive();
+        }
+        finally
+        {
+            _heldFormsWrites = outerHeld;
+        }
+        ApplyChangedFormsWrites(held);
     }
 
     private void RefreshStylesRecursive()

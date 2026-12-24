@@ -105,6 +105,10 @@ The save must happen before ANY state re-application, and the restore must happe
 state re-application. This prevents parent instance-qualified variables (e.g.,
 `"TextBoxInstance.Text" = ""`) from overwriting restored values.
 
+### Forms properties the project authors
+
+`IsChecked`, `Value`, `SelectedIndex` and the like are written to the control by the default states too. During pass 2 `HoldProjectWriteToForms` holds these writes, and `ApplyChangedFormsWrites` then writes only a value that differs from the one the project last gave (`_projectFormsValues`, per element that gives it). So a code or player value stays, and a changed project value wins, the same rule as a hot reload. Text follows its own rule: code-assigned text always wins. Tests: `RefreshStylesValueTests`.
+
 ### Controls with runtime state preservation
 
 | Control | SaveRuntimeProperties | ApplyRuntimeProperties |

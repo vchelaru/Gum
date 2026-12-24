@@ -2189,6 +2189,11 @@ public class GumHotReloadManager : IGumHotReloadManager
 
             ElementSave? oldEs = element.ElementSave;
             element.ElementSave = newEs;
+            if (element.Tag is ElementSave)
+            {
+                // A root's Tag is its element too, and RefreshStyles reads it first.
+                element.Tag = newEs;
+            }
             RefreshStatesAndCategories(element, newEs, byName);
 
             DiffDesignTimeChildren(element, newEs, systemManagers, context);
