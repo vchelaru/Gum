@@ -439,22 +439,20 @@ public partial class GraphicalUiElement
     /// <summary>Ends <see cref="WatchContent"/>.</summary>
     internal void StopWatchingContent() => _contentWatch = null;
 
-    // Whether a change of this element can reach the size of what is inside ancestor. It cannot get past an element
+    // Whether this element is inside ancestor and a change of it can reach the size of what is there. It cannot get past an element
     // in between whose own size does not come from its children, such as a viewer nested in another one.
-    private bool CanChangeSizeOf(GraphicalUiElement ancestor)
+    internal bool CanChangeSizeOf(GraphicalUiElement ancestor)
     {
         if (this == ancestor)
         {
             return true;
         }
-        for (GraphicalUiElement? element = EffectiveParentGue; element != null && element != ancestor; element = element.EffectiveParentGue)
+        GraphicalUiElement? element = EffectiveParentGue;
+        while (element != null && element != ancestor && element.IsSizedFromChildren)
         {
-            if (!element.IsSizedFromChildren)
-            {
-                return false;
-            }
+            element = element.EffectiveParentGue;
         }
-        return true;
+        return element == ancestor;
     }
 
     // For a change that no layout follows, because what this element measures now is the same.
@@ -515,15 +513,6 @@ public partial class GraphicalUiElement
             }
         }
         return outermost;
-    }
-
-    /// <summary>Runs the checks that are queued, unless a layout is running; they run when it ends.</summary>
-    internal static void RunContentChecks()
-    {
-        if (!IsLayoutRunning)
-        {
-            RunQueuedContentWatches();
-        }
     }
 
     internal sealed class ContentWatch

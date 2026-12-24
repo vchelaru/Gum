@@ -767,6 +767,147 @@ public class ScrollViewerAutoBarTests : BaseTestClass
         clipChanges.ShouldBe(0);
     }
 
+    [Theory]
+    [InlineData(2, true)]
+    [InlineData(3, true)]
+    [InlineData(2, false)]
+    [InlineData(3, false)]
+    public void Viewers_ShouldStopSettling_WhenTheirHandlersKeepEditingEachOther(int count, bool isNested)
+    {
+        ContainerRuntime root = new() { Width = 900, Height = 900 };
+        List<ScrollViewerVisual> visuals = new();
+        List<ContainerRuntime> boxes = new();
+        for (int i = 0; i < count; i++)
+        {
+            ScrollViewer viewer = CreateViewer(out ScrollViewerVisual visual);
+            visual.Height = 80 + 60 * (count - i);
+            bool hasInner = isNested && i < count - 1;
+            if (isNested && i > 0)
+            {
+                visual.Width = 0;
+                visual.WidthUnits = DimensionUnitType.RelativeToParent;
+                visuals[i - 1].InnerPanelInstance.AddChild(visual);
+            }
+            else
+            {
+                root.AddChild(visual);
+            }
+            float left = visual.ClipContainerInstance.AbsoluteHeight - (hasInner ? visual.Height - 60 : 0);
+            ContainerRuntime content = CreateWrappingBoxes(visual.ClipContainerInstance.AbsoluteWidth / 2, 10);
+            viewer.AddChild(content);
+            // One box over fitting, so each viewer has to try without its bar to know.
+            SetBoxCount(content, 2 * (int)(left / 10) + (i == 0 ? 2 : 1));
+            visuals.Add(visual);
+            boxes.Add(content);
+        }
+        int handlerCalls = 0;
+        bool isEditing = true;
+        for (int i = 0; i < count; i++)
+        {
+            ContainerRuntime next = boxes[(i + 1) % count];
+            visuals[i].ClipContainerInstance.SizeChanged += (_, _) =>
+            {
+                handlerCalls++;
+                // Ends a runaway before it overflows the stack, so the test fails instead of the test run.
+                if (isEditing && handlerCalls < 200)
+                {
+                    GraphicalUiElement box = next.Children[0];
+                    box.Height = box.Height == 10 ? 9 : 10;
+                }
+            };
+        }
+
+        boxes[0].Children.RemoveAt(0);
+
+        handlerCalls.ShouldBeInRange(1, 50);
+        isEditing = false;
+        for (int i = 0; i < count; i++)
+        {
+            boxes[i].Children[0].Height = 11;
+            boxes[i].Children[0].Height = 10;
+        }
+        for (int i = 0; i < count; i++)
+        {
+            bool fitsWithoutTheBar = FitsWithoutTheBar(visuals[i], boxes[i], isNested && i < count - 1 ? visuals[i + 1].AbsoluteHeight : 0);
+            visuals[i].VerticalScrollBarInstance.Visible.ShouldBe(!fitsWithoutTheBar);
+        }
+    }
+
+    private static bool FitsWithoutTheBar(ScrollViewerVisual visual, ContainerRuntime boxes, float innerHeight) =>
+        (boxes.Children.Count + 1) / 2 * 10 + innerHeight <= visual.ClipContainerInstance.AbsoluteHeight;
+
+    [Theory]
+    [InlineData("remove")]
+    [InlineData("hide")]
+    [InlineData("reparent")]
+    public void VerticalScrollBar_ShouldHide_WhenAHandlerTakesContentAwayWhileTheBarIsPutBack(string edit)
+    {
+        ScrollViewer viewer = CreateViewer(out ScrollViewerVisual visual);
+        ContainerRuntime root = new();
+        ContainerRuntime extra = new() { Width = 10, Height = 60 };
+        ContainerRuntime boxes = CreateWrappingBoxes(visual.ClipContainerInstance.AbsoluteWidth / 2, 10);
+        viewer.AddChild(boxes);
+        viewer.AddChild(extra);
+        int fits = 2 * (int)((visual.ClipContainerInstance.AbsoluteHeight - 60) / 10);
+        SetBoxCount(boxes, fits + 2);
+        int clipChanges = 0;
+        visual.ClipContainerInstance.SizeChanged += (_, _) =>
+        {
+            clipChanges++;
+            if (clipChanges != 2)
+            {
+                return;
+            }
+            switch (edit)
+            {
+                case "remove":
+                    viewer.InnerPanel!.Children.Remove(extra);
+                    break;
+                case "hide":
+                    extra.Visible = false;
+                    break;
+                default:
+                    extra.Parent = root;
+                    break;
+            }
+        };
+
+        boxes.Children.RemoveAt(0);
+
+        clipChanges.ShouldBeGreaterThanOrEqualTo(2);
+        visual.VerticalScrollBarInstance.Visible.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void InnerViewer_ShouldBeSkipped_WhenItsVisualIsTakenAwayWhileTheOuterOneSettles()
+    {
+        ScrollViewer outer = CreateViewer(out ScrollViewerVisual outerVisual);
+        ScrollViewer inner = CreateViewer(out ScrollViewerVisual innerVisual);
+        innerVisual.Width = 0;
+        innerVisual.WidthUnits = DimensionUnitType.RelativeToParent;
+        innerVisual.Height = 60;
+        inner.AddChild(new ContainerRuntime { Width = 10, Height = 100 });
+        ContainerRuntime boxes = CreateWrappingBoxes(outerVisual.ClipContainerInstance.AbsoluteWidth / 2, 10);
+        outer.AddChild(boxes);
+        outer.AddChild(inner);
+        int fits = 2 * (int)((outerVisual.ClipContainerInstance.AbsoluteHeight - 60) / 10);
+        SetBoxCount(boxes, fits + 2);
+        int clipChanges = 0;
+        outerVisual.ClipContainerInstance.SizeChanged += (_, _) =>
+        {
+            clipChanges++;
+            if (clipChanges == 1)
+            {
+                inner.Visual = null!;
+            }
+        };
+
+        Should.NotThrow(() => boxes.Children.RemoveAt(0));
+
+        clipChanges.ShouldBeGreaterThan(0);
+        outerVisual.VerticalScrollBarInstance.Visible.ShouldBeTrue();
+    }
+
     [Fact]
     public void Clone_ShouldNotRunTheSourcesContentCheck()
     {
