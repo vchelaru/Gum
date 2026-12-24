@@ -591,11 +591,12 @@ public class VariableReferenceLogic : IVariableReferenceLogic
             project => new ProjectBeforeReload(project, previousElements, previousBehaviors), trySave);
 
     /// <summary>
-    /// Re-applies the tool-only references to each reloaded element, each component implementing a reloaded behavior and
-    /// every element with an instance of one of those, which is where <see cref="BehaviorToolOnlyReferencesApplier.Apply"/>
-    /// materializes a component's references. First, the variables a component's removed references wrote are removed from
-    /// it and from those instances. Elements whose stored values changed are saved and their readers updated. A value the
-    /// lines did not write stays (<see cref="StoredValuesToKeep"/>), unless there is no project before the reload to tell.
+    /// Re-applies the tool-only references to each reloaded element, each element that inherits from one, each component
+    /// implementing a reloaded behavior and every element with an instance of one of those, which is where
+    /// <see cref="BehaviorToolOnlyReferencesApplier.Apply"/> materializes a component's references. First, the variables a
+    /// component's removed references wrote are removed from it and from those instances. Elements whose stored values
+    /// changed are saved and their readers updated. A value the lines did not write stays
+    /// (<see cref="StoredValuesToKeep"/>), unless there is no project before the reload to tell.
     /// </summary>
     private StoredValueChange[] ReapplyToolOnlyReferences(IEnumerable<ElementSave> reloadedElements, IEnumerable<BehaviorSave> reloadedBehaviors,
         Func<GumProjectSave, ProjectBeforeReload?> getProjectBefore, bool trySave)
@@ -605,9 +606,31 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         {
             return Array.Empty<StoredValueChange>();
         }
-        ProjectBeforeReload? projectBefore = getProjectBefore(project);
+        // Each element looks up its bases and instance types several times.
+        ObjectFinder.Self.EnableCache();
+        try
+        {
+            return ReapplyToolOnlyReferencesWithCache(project, reloadedElements, reloadedBehaviors, getProjectBefore(project), trySave);
+        }
+        finally
+        {
+            ObjectFinder.Self.DisableCache();
+        }
+    }
 
-        HashSet<ElementSave> affected = new HashSet<ElementSave>(reloadedElements);
+    private StoredValueChange[] ReapplyToolOnlyReferencesWithCache(GumProjectSave project, IEnumerable<ElementSave> reloadedElements,
+        IEnumerable<BehaviorSave> reloadedBehaviors, ProjectBeforeReload? projectBefore, bool trySave)
+    {
+        HashSet<ElementSave> reloaded = new HashSet<ElementSave>(reloadedElements);
+        // A standard element holds no Forms value, and most components inherit from one.
+        bool InheritsFromReloaded(ElementSave element) =>
+            ObjectFinder.Self.GetBaseElements(element).Any(item => item is not StandardElementSave && reloaded.Contains(item));
+        HashSet<ElementSave> affected = new HashSet<ElementSave>(reloaded);
+        if (reloaded.Any(item => item is not StandardElementSave))
+        {
+            affected.UnionWith(project.Components.Where(InheritsFromReloaded));
+            affected.UnionWith(project.Screens.Where(InheritsFromReloaded));
+        }
         HashSet<string> behaviorNames = reloadedBehaviors.Select(behavior => behavior.Name).ToHashSet();
         // For each component whose lines may have changed, the names no line of it writes any more.
         Dictionary<ComponentSave, ISet<string>> staleNames = new Dictionary<ComponentSave, ISet<string>>();
