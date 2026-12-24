@@ -885,7 +885,7 @@ public partial class GraphicalUiElement
         }
         for (int i = rowIndex - 1; i >= 0; i--)
         {
-            if (rows[i].WrittenName == name && values[i] != KeepsItsValue)
+            if (rows[i].Writes(name) && values[i] != KeepsItsValue)
             {
                 return values[i];
             }
@@ -1276,7 +1276,7 @@ public partial class GraphicalUiElement
     {
         for (int i = 0; i < rows.Count; i++)
         {
-            if (rows[i].WrittenName == name)
+            if (rows[i].Writes(name))
             {
                 return true;
             }
