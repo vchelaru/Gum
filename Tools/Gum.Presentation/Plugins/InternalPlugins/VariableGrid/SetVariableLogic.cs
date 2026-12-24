@@ -6,6 +6,7 @@ using Gum.Managers;
 using Gum.Plugins;
 using Gum.ToolStates;
 using Gum.Wireframe;
+using Gum.Wireframe.Editors;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -194,6 +195,24 @@ public class SetVariableLogic : ISetVariableLogic
 
         var response = ReactToPropertyValueChanged(unqualifiedMemberName, oldValue, instanceContainer, instance, stateContainingVariable, refresh, recordUndo: recordUndo, trySave: trySave, isFullCommit: isFullCommit);
         return response;
+    }
+
+    /// <inheritdoc/>
+    public void ReactToChangedVariables(ElementSave element, StateSave state, StateSave before, bool refresh)
+    {
+        using IDisposable referenceBatch = _variableReferenceLogic.BeginReferenceBatch();
+        // An inherited line removes its stored result when that equals the inherited value.
+        List<VariableSave> removed = before.Variables.Where(variable => state.GetVariableSave(variable.Name) == null).ToList();
+        foreach (VariableSave variable in state.Variables.Concat(removed).ToList())
+        {
+            // The stored values: GetValue gives null for one that is stored but not set.
+            object? oldValue = before.GetVariableSave(variable.Name)?.Value;
+            if (StateValueComparer.DoValuesDiffer(oldValue, state.GetVariableSave(variable.Name)?.Value))
+            {
+                PropertyValueChanged(variable.GetRootName(), oldValue, element.GetInstance(variable.SourceObject), state, refresh,
+                    recordUndo: false, trySave: true);
+            }
+        }
     }
 
     /// <summary>

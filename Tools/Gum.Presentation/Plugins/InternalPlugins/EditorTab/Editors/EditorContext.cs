@@ -207,37 +207,16 @@ public class EditorContext
 
         RemoveVariablesAddedWithoutChange(stateSave);
 
-        // Copied before the save, which sets the category's missing variables: the gesture did not change those.
-        List<VariableSave> editedVariables = stateSave.Variables.ToList();
+        // Copied before the first save, which sets the category's missing lists: the gesture did not change those.
         List<VariableListSave> editedVariableLists = stateSave.VariableLists.ToList();
 
         // One undo step and one write per file, for this element and every other one whose lines read what changed. The
         // files are written before the lock is released.
         using var undoLock = UndoManager.RequestLock();
         using IDisposable saveBatch = FileCommands.BeginAutoSaveBatch();
+        SetVariableLogic.ReactToChangedVariables(selectedElement, stateSave, grabbedStateSave, refresh: true);
         FileCommands.TryAutoSaveElement(selectedElement);
-
         GuiCommands.RefreshVariableValues();
-
-        var element = selectedElement;
-
-        foreach (var possiblyChangedVariable in editedVariables)
-        {
-            var oldValue = grabbedStateSave.GetValue(possiblyChangedVariable.Name);
-
-            if (StateValueComparer.DoValuesDiffer(oldValue, stateSave.GetValue(possiblyChangedVariable.Name)))
-            {
-                var instance = element.GetInstance(possiblyChangedVariable.SourceObject);
-
-                SetVariableLogic.PropertyValueChanged(possiblyChangedVariable.GetRootName(),
-                   oldValue,
-                   instance,
-                   element.DefaultState,
-                   refresh: true,
-                   recordUndo: false,
-                   trySave: true);
-            }
-        }
 
         foreach (var possiblyChangedVariableList in editedVariableLists)
         {
@@ -245,8 +224,8 @@ public class EditorContext
 
             if (StateValueComparer.DoValuesDiffer(oldValue?.ValueAsIList, possiblyChangedVariableList.ValueAsIList))
             {
-                var instance = element.GetInstance(possiblyChangedVariableList.SourceObject);
-                PluginManager.VariableSet(element, instance, possiblyChangedVariableList.GetRootName(), oldValue);
+                var instance = selectedElement.GetInstance(possiblyChangedVariableList.SourceObject);
+                PluginManager.VariableSet(selectedElement, instance, possiblyChangedVariableList.GetRootName(), oldValue);
             }
         }
 

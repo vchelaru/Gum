@@ -336,15 +336,9 @@ public class VariableReferenceCascade : IVariableReferenceCascade
     public static HashSet<string> WithExposedNames(ElementSave element, IEnumerable<string> changedNames)
     {
         HashSet<string> names = new HashSet<string>(changedNames);
-        foreach (VariableSave variable in ObjectFinder.Self.GetBaseElements(element).Prepend(element)
-            .SelectMany(item => item.DefaultState?.Variables ?? Enumerable.Empty<VariableSave>()))
-        {
-            if (!string.IsNullOrEmpty(variable.ExposedAsName) && (names.Contains(variable.Name) || names.Contains(variable.ExposedAsName)))
-            {
-                names.Add(variable.Name);
-                names.Add(variable.ExposedAsName);
-            }
-        }
+        Dictionary<string, string> exposedVariables = VariableReferenceGraph.GetFor(element).ExposedVariables;
+        names.UnionWith(exposedVariables.Where(exposed => names.Contains(exposed.Key)).Select(exposed => exposed.Value).ToList());
+        names.UnionWith(exposedVariables.Where(exposed => names.Contains(exposed.Value)).Select(exposed => exposed.Key).ToList());
         return names;
     }
 
@@ -494,7 +488,11 @@ public class VariableReferenceCascade : IVariableReferenceCascade
             else
             {
                 VariableReferenceGraph graph = VariableReferenceGraph.GetForState(owner, state);
-                onlyRows = FindRowsToApply(graph, WithExposedNames(owner, changedNames),
+                // The inherited rows are applied in the same go, and an own row can read what they write.
+                IEnumerable<string> written = appliesInherited
+                    ? rows.Where(row => InheritedReferenceRows.IsInherited(owner, row)).Select(row => row.WrittenName)
+                    : Enumerable.Empty<string>();
+                onlyRows = FindRowsToApply(graph, WithExposedNames(owner, changedNames.Concat(written)),
                     graph.OrderedRows.Where(row => readers.ReadsThroughType(owner, row, changedInBase)).ToList());
                 onlyRows = new HashSet<ReferenceRow>(readers.WithoutLoops(owner, state, onlyRows));
             }
