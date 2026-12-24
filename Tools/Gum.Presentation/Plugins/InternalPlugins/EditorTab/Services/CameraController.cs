@@ -35,6 +35,14 @@ public class CameraController
     bool _isSpacePanning;
 
     public event Action? CameraChanged;
+
+    /// <summary>
+    /// Raised before a middle-button pan starts and before any pan ends. A canvas ignores its clicks while
+    /// <see cref="IsPanning"/>, so it handles the ones still waiting for a frame here. The press that starts
+    /// a Space pan is part of the pan, so that start does not raise this.
+    /// </summary>
+    public event Action? PanChanging;
+
     IHotkeyManager _hotkeyManager = null!;
 
     /// <summary>Whether a middle-button or Space+left-button drag is currently panning the camera.</summary>
@@ -212,6 +220,10 @@ public class CameraController
     {
         if (e.Button == GumMouseButton.Middle || (e.Button == GumMouseButton.Left && _isSpaceDown))
         {
+            if (e.Button == GumMouseButton.Middle)
+            {
+                PanChanging?.Invoke();
+            }
             _isPanning = true;
             _isSpacePanning = e.Button == GumMouseButton.Left;
             _lastMouseX = e.X;
@@ -232,6 +244,10 @@ public class CameraController
 
     private void EndPan()
     {
+        if (_isPanning)
+        {
+            PanChanging?.Invoke();
+        }
         _isPanning = false;
         _isSpacePanning = false;
     }

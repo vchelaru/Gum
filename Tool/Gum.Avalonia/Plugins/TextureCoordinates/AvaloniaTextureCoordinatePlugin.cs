@@ -1,6 +1,7 @@
 using System.ComponentModel.Composition;
 using CommunityToolkit.Mvvm.Messaging;
 using Gum.Avalonia.Canvas;
+using Gum.Avalonia.Services;
 using Gum.Commands;
 using Gum.Diagnostics;
 using Gum.Dialogs;
@@ -26,6 +27,7 @@ public class AvaloniaTextureCoordinatePlugin : TextureCoordinatePluginBase
 {
     private readonly ICanvasRedrawScheduler _canvasRedrawScheduler;
     private readonly CanvasRenderErrorReporter _canvasRenderErrorReporter;
+    private readonly AvaloniaModifierKeyState _modifierKeyState;
 
     [ImportingConstructor]
     public AvaloniaTextureCoordinatePlugin(
@@ -44,18 +46,20 @@ public class AvaloniaTextureCoordinatePlugin : TextureCoordinatePluginBase
         ICanvasRedrawScheduler canvasRedrawScheduler,
         IPluginManager pluginManager,
         IWireframeObjectManager wireframeObjectManager,
-        CanvasRenderErrorReporter canvasRenderErrorReporter)
+        CanvasRenderErrorReporter canvasRenderErrorReporter,
+        AvaloniaModifierKeyState modifierKeyState)
         : base(selectedState, wireframeCommands, undoManager, guiCommands, fileCommands, setVariableLogic,
             tabManager, hotkeyManager, projectManager, fileWatchManager, messenger, themingService, pluginManager, wireframeObjectManager)
     {
         _canvasRedrawScheduler = canvasRedrawScheduler;
         _canvasRenderErrorReporter = canvasRenderErrorReporter;
+        _modifierKeyState = modifierKeyState;
     }
 
     /// <inheritdoc/>
     protected override ITextureCoordinateView CreateView()
     {
-        TextureCoordinateView view = new TextureCoordinateView(_canvasRedrawScheduler);
+        TextureCoordinateView view = new TextureCoordinateView(_canvasRedrawScheduler, _modifierKeyState);
         view.CanvasErrorOccurred += _canvasRenderErrorReporter.Report;
         return view;
     }

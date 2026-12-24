@@ -7,6 +7,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using Gum.Avalonia.Services;
 using InputLibrary;
 using Microsoft.Xna.Framework.Graphics;
 using XnaAndWinforms;
@@ -48,6 +49,7 @@ public class AvaloniaGraphicsDeviceControl : Grid, IDisposable, IRenderTargetFra
     private RenderTargetFrameLoop? _frameLoop;
     private AvaloniaInputHostAdapter? _inputHost;
     private readonly ICanvasRedrawScheduler _redrawScheduler;
+    private readonly AvaloniaModifierKeyState? _modifierKeyState;
     private readonly Func<ISharedRenderDeviceHost> _createDeviceHost;
     private readonly Func<bool> _isSharedDeviceReady;
     private readonly CanvasFrameGate _frameGate;
@@ -61,10 +63,11 @@ public class AvaloniaGraphicsDeviceControl : Grid, IDisposable, IRenderTargetFra
 
     /// <summary>
     /// Creates the control, drawing only when <paramref name="redrawScheduler"/> or its own surface
-    /// says something changed. The shared device is taken on first use, not here.
+    /// says something changed. The shared device is taken on first use, not here. A press or release is
+    /// handled with the modifier keys it was made with when <paramref name="modifierKeyState"/> is given.
     /// </summary>
-    public AvaloniaGraphicsDeviceControl(ICanvasRedrawScheduler redrawScheduler)
-        : this(redrawScheduler, () => new GameRenderDeviceHost(), () => GameRenderDeviceHost.IsSharedDeviceReady)
+    public AvaloniaGraphicsDeviceControl(ICanvasRedrawScheduler redrawScheduler, AvaloniaModifierKeyState? modifierKeyState = null)
+        : this(redrawScheduler, () => new GameRenderDeviceHost(), () => GameRenderDeviceHost.IsSharedDeviceReady, modifierKeyState)
     {
     }
 
@@ -72,8 +75,10 @@ public class AvaloniaGraphicsDeviceControl : Grid, IDisposable, IRenderTargetFra
     internal AvaloniaGraphicsDeviceControl(
         ICanvasRedrawScheduler redrawScheduler,
         Func<ISharedRenderDeviceHost> createDeviceHost,
-        Func<bool> isSharedDeviceReady)
+        Func<bool> isSharedDeviceReady,
+        AvaloniaModifierKeyState? modifierKeyState = null)
     {
+        _modifierKeyState = modifierKeyState;
         _redrawScheduler = redrawScheduler;
         _createDeviceHost = createDeviceHost;
         _isSharedDeviceReady = isSharedDeviceReady;
@@ -163,7 +168,7 @@ public class AvaloniaGraphicsDeviceControl : Grid, IDisposable, IRenderTargetFra
     /// <inheritdoc/>
     public IInputHostControl InputHost => InputAdapter;
 
-    private AvaloniaInputHostAdapter InputAdapter => _inputHost ??= new AvaloniaInputHostAdapter(this);
+    private AvaloniaInputHostAdapter InputAdapter => _inputHost ??= new AvaloniaInputHostAdapter(this, _modifierKeyState);
 
     /// <summary>
     /// Raised when the canvas loses keyboard focus or its window deactivates. A key released after
