@@ -1541,14 +1541,14 @@ public abstract class TextBoxBase :
     private float _keptTextX;
     private float _keptTextY;
 
-    internal override void KeepOwnPartValues()
+    private protected override void KeepOwnPartValues()
     {
         base.KeepOwnPartValues();
         _keptTextX = textComponent.X;
         _keptTextY = textComponent.Y;
     }
 
-    internal override void PutBackOwnPartValues()
+    private protected override void PutBackOwnPartValues()
     {
         // The project's resting place, unless this visual has none and still holds the scrolled one.
         float restingX = textComponent.X == _keptTextX ? _textRestingX : textComponent.X;

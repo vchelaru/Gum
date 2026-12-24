@@ -1884,7 +1884,7 @@ public class MenuItem : ItemsControl
     private bool _isOpenDuringRefresh;
     private double _scrollBeforeRefresh;
 
-    internal override void KeepOwnPartValues()
+    private protected override void KeepOwnPartValues()
     {
         base.KeepOwnPartValues();
         _isOpenDuringRefresh = IsPopupVisible;
@@ -1912,7 +1912,7 @@ public class MenuItem : ItemsControl
                 SizePopupToItems();
                 FitPopupToCanvas();
             }
-            PlaceItemsPopup();
+            PlacePopupAgain(itemsPopup.Visual, PlaceItemsPopup);
             itemsPopup.VerticalScrollBarValue = _scrollBeforeRefresh;
         }
         _isOpenDuringRefresh = false;

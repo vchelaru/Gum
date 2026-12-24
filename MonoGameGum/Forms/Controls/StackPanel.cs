@@ -64,19 +64,18 @@ public class StackPanel : Panel
     }
 
 
-    private bool _isStackedByOrientation;
+    private ValueOverProject<global::Gum.Managers.ChildrenLayout> _layoutByOrientation;
 
-    internal override void KeepOwnPartValues()
+    private protected override void KeepOwnPartValues()
     {
         base.KeepOwnPartValues();
-        _isStackedByOrientation = Visual.ChildrenLayout == LayoutOfOrientation;
+        _layoutByOrientation.Keep(Visual.ChildrenLayout);
     }
 
-    internal override void PutBackOwnPartValues()
+    private protected override void PutBackOwnPartValues()
     {
         base.PutBackOwnPartValues();
-        // A layout the project gave the panel itself stays.
-        if (_isStackedByOrientation)
+        if (_layoutByOrientation.IsPutBackOver(Visual.ChildrenLayout))
         {
             UpdateToOrientation();
         }
@@ -90,6 +89,7 @@ public class StackPanel : Panel
     {
         if(Visual != null)
         {
+            _layoutByOrientation.Written(Visual.ChildrenLayout, LayoutOfOrientation, Visual, nameof(Visual.ChildrenLayout));
             Visual.ChildrenLayout = LayoutOfOrientation;
         }
     }

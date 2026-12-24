@@ -347,7 +347,7 @@ public abstract class ThumbRangeBase : RangeBase
         }
     }
 
-    internal override void PutBackOwnPartValues()
+    private protected override void PutBackOwnPartValues()
     {
         base.PutBackOwnPartValues();
         LetThumbTakeEventsOutsideTrack();

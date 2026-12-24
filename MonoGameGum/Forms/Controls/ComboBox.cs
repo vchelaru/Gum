@@ -1513,15 +1513,16 @@ public class ComboBox :
 
     private void LetDropDownTakeEventsOutside() => Visual.RaiseChildrenEventsOutsideOfBounds = true;
 
+    internal override GraphicalUiElement? PartOutsideVisual => listBox?.Visual;
+
     private bool _letsDropDownTakeEventsOutside;
 #if !FRB
     // Set while a refresh runs with the drop-down open.
     private bool _isOpenDuringRefresh;
-    private ListBox.PopupFocusSnapshot _focusBeforeRefresh;
     private double _scrollBeforeRefresh;
 #endif
 
-    internal override void KeepOwnPartValues()
+    private protected override void KeepOwnPartValues()
     {
         base.KeepOwnPartValues();
         _letsDropDownTakeEventsOutside = Visual.RaiseChildrenEventsOutsideOfBounds;
@@ -1529,7 +1530,7 @@ public class ComboBox :
         _isOpenDuringRefresh = IsDropDownOpen;
         if (_isOpenDuringRefresh)
         {
-            _focusBeforeRefresh = ListBox.PopupFocusSnapshot.Capture(listBox);
+            HoldVisibility(listBox.Visual);
             _scrollBeforeRefresh = listBox.VerticalScrollBarValue;
             // The values it has while attached, for the project's to go over.
             RestoreListBoxLayoutValues();
@@ -1538,7 +1539,7 @@ public class ComboBox :
 #endif
     }
 
-    internal override void PutBackOwnPartValues()
+    private protected override void PutBackOwnPartValues()
     {
         base.PutBackOwnPartValues();
         if (_letsDropDownTakeEventsOutside)
@@ -1549,8 +1550,17 @@ public class ComboBox :
         if (_isOpenDuringRefresh)
         {
             listBox.IsVisible = true;
-            _focusBeforeRefresh.Restore(listBox);
-            SaveListBoxLayoutValues();
+            ReleaseVisibility(listBox.Visual);
+            if (listBox.Visual.ElementGueContainingThis == Visual)
+            {
+                SaveListBoxLayoutValues();
+            }
+            else
+            {
+                // Placed by this ComboBox or the game, not by the project, which gives it only its height.
+                listBoxHeightUnits = listBox.Visual.HeightUnits;
+                listBoxHeight = listBox.Visual.Height;
+            }
         }
 #endif
     }
@@ -1561,7 +1571,7 @@ public class ComboBox :
         base.PlaceOwnPartsAgain();
         if (_isOpenDuringRefresh && IsDropDownOpen)
         {
-            PlaceListBoxRelativeToComboBox();
+            PlacePopupAgain(listBox.Visual, PlaceListBoxRelativeToComboBox);
             listBox.VerticalScrollBarValue = _scrollBeforeRefresh;
         }
         _isOpenDuringRefresh = false;

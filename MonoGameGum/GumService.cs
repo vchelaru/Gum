@@ -1000,6 +1000,9 @@ public partial class GumService : IGumService
             GraphicalUiElement.UpdateFontFromProperties = null;
             GraphicalUiElement.SaveFormsRuntimePropertiesAction = null;
             GraphicalUiElement.UpdateFormsStateAction = null;
+            GraphicalUiElement.KeepFormsPartsAction = null;
+            GraphicalUiElement.PutBackFormsPartsAction = null;
+            GraphicalUiElement.GetFormsPartOutsideFunc = null;
             GraphicalUiElement.PlaceFormsPartsAction = null;
             GraphicalUiElement.AddRenderableToManagers = null;
             GraphicalUiElement.RemoveRenderableFromManagers = null;

@@ -245,6 +245,18 @@ public class RefreshStylesKeepsPartsTests : FileThemeInputTestBase
             Driver.Step(2);
             Gum.GumService.Default.PopupRoot.Children.Count.ShouldBe(1);
         },
+        ["ComboBox without a list in its component, open"] = () =>
+        {
+            ComponentSave component = LoadTheme("").Components.Single(item => item.Name == "Controls/ComboBox");
+            InstanceSave list = component.Instances.Single(item => item.Name == "ListBoxInstance");
+            component.Instances.Remove(list);
+            ComboBox combo;
+            try { combo = FillCombo(); }
+            finally { component.Instances.Add(list); }
+            combo.IsDropDownOpen = true;
+            Driver.Step(2);
+            combo.ListBox.Visual.ElementGueContainingThis.ShouldBeNull();
+        },
         ["ToolTip from the project"] = () =>
         {
             GumProjectSave project = LoadTheme("");
@@ -524,6 +536,347 @@ public class RefreshStylesKeepsPartsTests : FileThemeInputTestBase
         Gum.GumService.Default.RefreshStyles();
 
         dialog.Visible.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void RefreshStyles_ControlTheGameTookOffTheScreen_IsLeftAlone()
+    {
+        CheckBox box = Control<CheckBox>("CheckBox");
+        box.IsChecked = true;
+        box.X = 40;
+        int uncheckedCount = 0;
+        box.Unchecked += (_, _) => uncheckedCount++;
+        box.Visual.Parent = null;
+
+        Gum.GumService.Default.RefreshStyles();
+
+        box.IsChecked.ShouldBe(true);
+        box.X.ShouldBe(40);
+        uncheckedCount.ShouldBe(0);
+    }
+
+    [Fact]
+    public void RefreshStyles_ListBoxTheGameReplacedInAComboBox_IsLeftAlone()
+    {
+        ComboBox combo = FillCombo();
+        ListBox replaced = combo.ListBox;
+        combo.ListBox = new ListBox();
+        replaced.X = 40;
+
+        Gum.GumService.Default.RefreshStyles();
+
+        replaced.X.ShouldBe(40);
+    }
+
+    [Theory]
+    [InlineData("ScrollBar", "OrientationCategory", "Horizontal")]
+    [InlineData("TextBox", "LineModeCategory", "Multi")]
+    [InlineData("TextBox", "LineModeCategory", "MultiNoWrap")]
+    public void RefreshStyles_CategoryStateChangedInProject_ReachesTheControl(string control, string category, string state)
+    {
+        GraphicalUiElement visual = control == "ScrollBar" ? Control<ScrollBar>(control).Visual : Control<TextBox>(control).Visual;
+        visual.GetAppliedState(category).ShouldNotBe(state);
+
+        RefreshWith(control, category + "State", state, () => visual.GetAppliedState(category).ShouldBe(state));
+    }
+
+    [Fact]
+    public void RefreshStyles_LayoutChangedInProject_ReachesAStackPanel()
+    {
+        StackPanel panel = Control<StackPanel>("StackPanel");
+        panel.Orientation = Orientation.Horizontal;
+
+        RefreshWith("StackPanel", "ChildrenLayout", ChildrenLayout.AutoGridHorizontal, () =>
+            panel.Visual.ChildrenLayout.ShouldBe(ChildrenLayout.AutoGridHorizontal));
+    }
+
+    [Fact]
+    public void RefreshStyles_DraggedPlaceChangedInProject_ProjectWins()
+    {
+        States()["Window moved"]();
+        GraphicalUiElement window = Gum.GumService.Default.Root.FindByName("Box")!;
+        float draggedY = window.Y;
+        draggedY.ShouldNotBe(0);
+
+        RefreshWith("Window", "X", 90f, () =>
+        {
+            window.X.ShouldBe(90);
+            window.Y.ShouldBe(draggedY);
+        });
+    }
+
+    [Fact]
+    public void RefreshStyles_OtherVariableOfADraggedWindowChangedInProject_WindowStays()
+    {
+        States()["Window moved"]();
+        GraphicalUiElement window = Gum.GumService.Default.Root.FindByName("Box")!;
+        float draggedX = window.X;
+
+        RefreshWith("Window", "Height", 333f, () =>
+        {
+            window.Height.ShouldBe(333);
+            window.X.ShouldBe(draggedX);
+        });
+    }
+
+    [Fact]
+    public void RefreshStyles_WindowPlacedByCodeThenDragged_StaysWhereThePlayerPutIt()
+    {
+        Window control = Control<Window>("Window");
+        control.X = 77;
+        Driver.Step(2);
+        GraphicalUiElement title = Part(control, "TitleBarInstance");
+        (int X, int Y) center = Driver.CenterOf(title);
+        Driver.Drag(title, center.X + 40, center.Y + 30);
+        Driver.Step(2);
+        float dragged = control.Visual.X;
+        dragged.ShouldBeGreaterThan(77);
+
+        Gum.GumService.Default.RefreshStyles();
+        Gum.GumService.Default.RefreshStyles();
+
+        control.Visual.X.ShouldBe(dragged);
+    }
+
+    [Fact]
+    public void RefreshStyles_DialogHiddenByCodeThenShownAndDismissed_StaysHidden()
+    {
+        DialogBox dialog = Control<DialogBox>("DialogBox");
+        dialog.IsVisible = false;
+        dialog.LettersPerSecond = 0;
+        dialog.Show("Hello there");
+        Driver.Step(2);
+        dialog.Dismiss();
+        Driver.Step(2);
+
+        Gum.GumService.Default.RefreshStyles();
+
+        dialog.IsVisible.ShouldBeFalse();
+    }
+
+    // Two menus and a ComboBox open at once, with a tooltip, all in the popup root.
+    private ComboBox OpenSeveralPopups()
+    {
+        Menu menu = FillMenu();
+        Driver.Click(menu.MenuItems[0].Visual);
+        Driver.Step(2);
+        Driver.Click(((MenuItem)menu.MenuItems[0].Items![1]!).Visual);
+        Driver.Step(2);
+        ComboBox combo = FillCombo();
+        combo.IsDropDownOpen = true;
+        Driver.Step(1);
+        return combo;
+    }
+
+    [Fact]
+    public void RefreshStyles_SeveralPopupsOpen_KeepsTheirOrder()
+    {
+        ComboBox combo = OpenSeveralPopups();
+        GraphicalUiElement popupRoot = Gum.GumService.Default.PopupRoot;
+        // The drop-down below the menus, as when the menus opened last.
+        popupRoot.Children.Move(popupRoot.Children.IndexOf(combo.ListBox.Visual), 0);
+        List<GraphicalUiElement> order = popupRoot.Children.ToList();
+        order.Count.ShouldBeGreaterThan(1);
+
+        Gum.GumService.Default.RefreshStyles();
+
+        popupRoot.Children.ShouldBe(order);
+    }
+
+    private static List<string> RecordEvents(params FrameworkElement[] controls)
+    {
+        List<string> raised = new List<string>();
+        foreach (FrameworkElement control in controls)
+        {
+            foreach (EventInfo info in control.GetType().GetEvents(BindingFlags.Instance | BindingFlags.Public))
+            {
+                ParameterInfo[] parameters = info.EventHandlerType!.GetMethod("Invoke")!.GetParameters();
+                if (info.Name is "BeforeRefreshStyles" or "AfterRefreshStyles" || info.GetAddMethod() == null) { continue; }
+                System.Linq.Expressions.ParameterExpression[] arguments =
+                    parameters.Select(item => System.Linq.Expressions.Expression.Parameter(item.ParameterType)).ToArray();
+                Action record = () => raised.Add(control.GetType().Name + "." + info.Name);
+                info.AddEventHandler(control, System.Linq.Expressions.Expression.Lambda(info.EventHandlerType,
+                    System.Linq.Expressions.Expression.Invoke(System.Linq.Expressions.Expression.Constant(record)), arguments).Compile());
+            }
+        }
+        return raised;
+    }
+
+    [Theory]
+    [InlineData(5)]
+    [InlineData(60)]
+    public void RefreshStyles_OpenDropDown_RaisesNoEvents(int rows)
+    {
+        ComboBox combo = FillCombo(rows);
+        combo.IsDropDownOpen = true;
+        Driver.Step(2);
+        if (rows == 60) { combo.ListBox.VerticalScrollBarValue = 200; }
+        Driver.Step(2);
+        combo.ListBox.IsFocused.ShouldBeTrue();
+        FrameworkElement bar = (FrameworkElement)((InteractiveGue)Part(combo.ListBox, "VerticalScrollBarInstance")).FormsControlAsObject!;
+        List<string> raised = RecordEvents(combo, combo.ListBox, bar, combo.ListBox.ListBoxItems[0]);
+
+        Gum.GumService.Default.RefreshStyles();
+
+        raised.ShouldBeEmpty();
+        combo.ListBox.IsFocused.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RefreshStyles_RefreshedAgainFromAHandler_LeavesOpenDropDownAndDraggedWindow(bool before)
+    {
+        States()["Window moved"]();
+        ComboBox combo = FillCombo();
+        combo.IsDropDownOpen = true;
+        Driver.Step(2);
+        Button button = Control<Button>("Button");
+        Driver.Step(2);
+        bool isNested = false;
+        EventHandler refreshAgain = (_, _) =>
+        {
+            if (isNested) { return; }
+            isNested = true;
+            Gum.GumService.Default.RefreshStyles();
+            combo.IsDropDownOpen.ShouldBeTrue();
+        };
+        if (before) { button.BeforeRefreshStyles += refreshAgain; }
+        else { button.AfterRefreshStyles += refreshAgain; }
+
+        ChangesOfRefresh().ShouldBeEmpty();
+
+        isNested.ShouldBeTrue();
+        combo.IsDropDownOpen.ShouldBeTrue();
+        combo.ListBox.IsFocused.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RefreshStyles_NestedRefreshThrew_LaterRefreshStillKeepsTheParts(bool before)
+    {
+        States()["Window moved"]();
+        ComboBox combo = FillCombo();
+        combo.IsDropDownOpen = true;
+        Driver.Step(2);
+        Button button = Control<Button>("Button");
+        Driver.Step(2);
+        int calls = 0;
+        EventHandler refreshAndThrow = (_, _) =>
+        {
+            calls++;
+            if (calls == 1) { Gum.GumService.Default.RefreshStyles(); }
+            if (calls == 2) { throw new InvalidOperationException("From the handler"); }
+        };
+        if (before) { button.BeforeRefreshStyles += refreshAndThrow; }
+        else { button.AfterRefreshStyles += refreshAndThrow; }
+        Dictionary<string, object?> parts = ReadParts();
+
+        Should.Throw<InvalidOperationException>(() => Gum.GumService.Default.RefreshStyles());
+        Gum.GumService.Default.RefreshStyles();
+
+        calls.ShouldBe(3);
+        Dictionary<string, object?> after = ReadParts();
+        parts.Where(pair => !Equals(pair.Value, after.GetValueOrDefault(pair.Key))).Select(pair => pair.Key).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("ListBox", "ListBoxCategory")]
+    [InlineData("ItemsControl", "ItemsControlCategory")]
+    public void CursorOverList_CategoryWithoutHighlighted_ShowsWhetherItHasFocus(string component, string category)
+    {
+        FrameworkElement list = component == "ListBox" ? FillList() : Control<ItemsControl>(component);
+        Driver.MoveTo(list.Visual);
+        Driver.Step(2);
+        list.IsFocused = true;
+        list.UpdateState();
+        list.Visual.GetAppliedState(category).ShouldBe("Focused");
+
+        Gum.GumService.Default.RefreshStyles();
+        list.Visual.GetAppliedState(category).ShouldBe("Focused");
+
+        list.IsFocused = false;
+        list.UpdateState();
+        list.Visual.GetAppliedState(category).ShouldBe("Enabled");
+    }
+
+    [Fact]
+    public void CursorOverList_StateTheGameAdded_Stays()
+    {
+        ListBox list = FillList();
+        Driver.MoveTo(list.Visual);
+        Driver.Step(2);
+        StateSaveCategory category = LoadTheme("").Components.Single(item => item.Name == "Controls/ListBox").Categories
+            .Single(item => item.Name == "ListBoxCategory");
+        StateSave added = new StateSave { Name = "Glowing", ParentContainer = category.States[0].ParentContainer };
+        category.States.Add(added);
+        try
+        {
+            list.Visual.ApplyState("ListBoxCategory", "Glowing");
+            list.UpdateState();
+            list.Visual.GetAppliedState("ListBoxCategory").ShouldBe("Glowing");
+        }
+        finally
+        {
+            category.States.Remove(added);
+        }
+    }
+
+    [Fact]
+    public void CursorOverList_CategoryWithHighlighted_ShowsIt()
+    {
+        ListBox list = FillList();
+        StateSaveCategory category = LoadTheme("").Components.Single(item => item.Name == "Controls/ListBox").Categories
+            .Single(item => item.Name == "ListBoxCategory");
+        StateSave added = new StateSave { Name = "Highlighted", ParentContainer = category.States[0].ParentContainer };
+        category.States.Add(added);
+        try
+        {
+            Driver.MoveTo(list.Visual);
+            Driver.Step(2);
+            list.IsFocused = true;
+            list.UpdateState();
+            list.Visual.GetAppliedState("ListBoxCategory").ShouldBe("Highlighted");
+        }
+        finally
+        {
+            category.States.Remove(added);
+        }
+    }
+
+    [Fact]
+    public void DragSplitter_NeighborsRemovedLater_AreNotKeptAlive()
+    {
+        StackPanel host = Control<StackPanel>("StackPanel");
+        host.Orientation = Orientation.Horizontal;
+        Splitter splitter = new Splitter { Width = 12, Height = 100 };
+        host.AddChild(splitter);
+        List<WeakReference> removed = Enumerable.Range(0, 5).Select(_ => DragBesideNeighbor(host, splitter)).ToList();
+        Driver.MoveTo(700, 500);
+        Driver.Step(3);
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        removed.Count(item => item.IsAlive).ShouldBe(0);
+        GC.KeepAlive(splitter);
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private WeakReference DragBesideNeighbor(StackPanel host, Splitter splitter)
+    {
+        Panel neighbor = new Panel { Width = 100, Height = 100 };
+        host.Visual.Children.Insert(0, neighbor.Visual);
+        Driver.Step(2);
+        (int x, int y) = Driver.CenterOf(splitter.Visual);
+        Driver.Drag(splitter.Visual, x + 30, y);
+        neighbor.Visual.Width.ShouldNotBe(100);
+        Gum.GumService.Default.RefreshStyles();
+        neighbor.Visual.Parent = null;
+        Driver.Step();
+        return new WeakReference(neighbor.Visual);
     }
 
     [Fact]

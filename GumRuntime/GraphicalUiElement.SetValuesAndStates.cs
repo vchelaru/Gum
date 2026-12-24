@@ -2865,6 +2865,34 @@ public partial class GraphicalUiElement
         }
     }
 
+    /// <summary>
+    /// The value the project gives this visual's variable: the outermost element that sets it wins. States picked by
+    /// a category and values set through an exposed name are not looked at.
+    /// </summary>
+    internal object? FindProjectValue(string variableName)
+    {
+        object? value = ElementSave?.DefaultState?.GetValueRecursive(variableName);
+        if (Tag is not InstanceSave instance)
+        {
+            return value;
+        }
+        string path = instance.Name;
+        GraphicalUiElement? container = ElementGueContainingThis;
+        ElementSave? containerElement = container?.ElementSave ?? instance.ParentContainer;
+        while (containerElement != null)
+        {
+            value = FindExplicitVariable(containerElement, path + "." + variableName)?.Value ?? value;
+            if (container?.Tag is not InstanceSave containerInstance)
+            {
+                break;
+            }
+            path = containerInstance.Name + "." + path;
+            container = container.ElementGueContainingThis;
+            containerElement = container?.ElementSave ?? containerInstance.ParentContainer;
+        }
+        return value;
+    }
+
     private static bool IsStateAssignedBy(ElementSave element, string name, string stateName) =>
         FindExplicitVariable(element, name)?.Value as string == stateName;
 

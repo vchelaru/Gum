@@ -624,7 +624,7 @@ public class ScrollBar : ThumbRangeBase
     private protected override (string Category, string State)? StateOfOwnValue =>
         ("OrientationCategory", Orientation == Orientation.Horizontal ? "Horizontal" : "Vertical");
 
-    internal override void PutBackOwnPartValues()
+    private protected override void PutBackOwnPartValues()
     {
         base.PutBackOwnPartValues();
         UpdateThumbSize();

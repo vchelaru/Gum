@@ -508,49 +508,45 @@ public class DialogBox : FrameworkElement, IInputReceiver
     private void SetPageText() =>
         TextComponent.SetProperty(_isCurrentPageTranslated ? "TextNoTranslate" : "Text", currentPageText);
 
-    // Whether the pages last showed or hid this dialog. Null until one did.
-    bool? _isVisibleFromPages;
-    bool _keepsVisible;
-    bool _keptFocus;
-    bool? _keptIndicatorVisible;
+    // Whether the pages showed or hid this dialog.
+    ValueOverProject<bool> _visibleFromPages;
+    bool _hasShownPage;
+    bool _keptIndicatorVisible;
     int? _keptLettersToShow;
 
     private void SetVisibleFromPages(bool isVisible)
     {
+        _visibleFromPages.Written(IsVisible, isVisible, Visual, nameof(Visual.Visible));
+        _hasShownPage = true;
         IsVisible = isVisible;
-        _isVisibleFromPages = isVisible;
     }
 
-    internal override void KeepOwnPartValues()
+    private protected override void KeepOwnPartValues()
     {
         base.KeepOwnPartValues();
-        _keepsVisible = _isVisibleFromPages == IsVisible;
-        _keptFocus = IsFocused;
-        _keptIndicatorVisible = _isVisibleFromPages == null ? null : continueIndicatorInstance?.Visible;
+        HoldVisibility(Visual);
+        _visibleFromPages.Keep(IsVisible);
+        _keptIndicatorVisible = continueIndicatorInstance?.Visible == true;
         _keptLettersToShow = coreTextObject?.MaxLettersToShow;
     }
 
-    internal override void PutBackOwnPartValues()
+    private protected override void PutBackOwnPartValues()
     {
         base.PutBackOwnPartValues();
-        if (_isVisibleFromPages != null && textComponent != null && coreTextObject != null)
+        if (_hasShownPage && textComponent != null && coreTextObject != null)
         {
             SetPageText();
             coreTextObject.MaxLettersToShow = _keptLettersToShow;
         }
-        if (_keptIndicatorVisible is { } isIndicatorVisible && continueIndicatorInstance != null)
+        if (_hasShownPage && continueIndicatorInstance != null)
         {
-            continueIndicatorInstance.Visible = isIndicatorVisible;
+            continueIndicatorInstance.Visible = _keptIndicatorVisible;
         }
-        if (_keepsVisible)
+        if (_visibleFromPages.IsPutBackOver(IsVisible))
         {
-            IsVisible = _isVisibleFromPages == true;
+            IsVisible = _visibleFromPages.Own;
         }
-        // Lost when the project's values hid the dialog for a moment.
-        if (_keptFocus && !IsFocused && IsVisible)
-        {
-            IsFocused = true;
-        }
+        ReleaseVisibility(Visual);
     }
 
     private void ShowInternal(string text, bool forceImmediatePrint, bool isTranslated)

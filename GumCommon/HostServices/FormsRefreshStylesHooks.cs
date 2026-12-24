@@ -21,10 +21,6 @@ public static class FormsRefreshStylesHooks
             if (formsObject is FrameworkElement frameworkElement)
             {
                 frameworkElement.SaveRuntimeProperties();
-                if (GraphicalUiElement.IsRefreshingStyles)
-                {
-                    frameworkElement.KeepOwnPartValues();
-                }
             }
         };
         GraphicalUiElement.UpdateFormsStateAction = formsObject =>
@@ -32,13 +28,12 @@ public static class FormsRefreshStylesHooks
             if (formsObject is FrameworkElement frameworkElement)
             {
                 frameworkElement.UpdateState();
-                if (GraphicalUiElement.IsRefreshingStyles)
-                {
-                    frameworkElement.PutBackOwnPartValues();
-                }
                 frameworkElement.ApplyRuntimeProperties();
             }
         };
+        GraphicalUiElement.KeepFormsPartsAction = formsObject => (formsObject as FrameworkElement)?.KeepOwnParts();
+        GraphicalUiElement.PutBackFormsPartsAction = formsObject => (formsObject as FrameworkElement)?.PutBackOwnParts();
+        GraphicalUiElement.GetFormsPartOutsideFunc = formsObject => (formsObject as FrameworkElement)?.PartOutsideVisual;
         GraphicalUiElement.PlaceFormsPartsAction = formsObject => (formsObject as FrameworkElement)?.PlaceOwnPartsAgain();
     }
 }

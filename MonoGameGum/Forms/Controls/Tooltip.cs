@@ -146,7 +146,7 @@ public class Tooltip : FrameworkElement
         Visual.Y = _shownAtCursorY + ToolTipService.VerticalOffset;
     }
 
-    internal override void PutBackOwnPartValues()
+    private protected override void PutBackOwnPartValues()
     {
         base.PutBackOwnPartValues();
         ApplyContentToText();
