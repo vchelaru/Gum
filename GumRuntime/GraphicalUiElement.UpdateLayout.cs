@@ -376,13 +376,14 @@ public partial class GraphicalUiElement
                 if (element._contentWatch != null && !(isMoveOnly && element == this) && CanChangeSizeOf(element))
                 {
                     element._contentWatch.ContentVersion++;
-                    if (s_layoutDepth > 0)
+                    if (s_layoutDepth > 0 && !IsAllLayoutSuspended)
                     {
                         element._contentWatch.QueueCheck();
                     }
                     else
                     {
-                        // The queue is per thread, and this thread may never lay this element out again.
+                        // A check does nothing while all layout is suspended. With no layout running, this thread may
+                        // never lay this element out again, and the queue is per thread.
                         element._contentWatch.IsQueuedByNextLayout = true;
                     }
                 }
@@ -474,7 +475,16 @@ public partial class GraphicalUiElement
                 if (element._contentWatch != null && CanChangeSizeOf(element))
                 {
                     element._contentWatch.ContentVersion++;
-                    element._contentWatch.QueueCheck();
+                    if (IsAllLayoutSuspended)
+                    {
+                        // Nothing else is deferred that would lay the element out once layout resumes.
+                        element._contentWatch.IsQueuedByNextLayout = true;
+                        element.MakeDirty(ParentUpdateType.None, childrenUpdateDepth: 0, xOrY: null);
+                    }
+                    else
+                    {
+                        element._contentWatch.QueueCheck();
+                    }
                 }
             }
         }
@@ -568,7 +578,10 @@ public partial class GraphicalUiElement
 
         internal bool IsQueued { get; set; }
 
-        /// <summary>Whether the content changed while no layout was running, so the next layout of the element checks it.</summary>
+        /// <summary>
+        /// Whether the content changed while no layout was running or all layout was suspended, so the next layout
+        /// of the element checks it.
+        /// </summary>
         internal bool IsQueuedByNextLayout { get; set; }
 
         /// <summary>

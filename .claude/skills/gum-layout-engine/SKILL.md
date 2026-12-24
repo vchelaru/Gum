@@ -133,8 +133,8 @@ uses it to decide whether an Auto bar is still needed. A path that changes conte
 `NotifyContentWatches`. An edit behind an element whose own size does not come from its children is not reported,
 and queued checks run outermost first. A check that changes the content it watches is run again at most twice for the
 same edit; whatever is queued after that is dropped, so a check cannot keep itself going.
-The queue is per thread and empty between layouts: content marked with no layout running is checked by the next layout
-that reaches the watched element, on whichever thread runs it.
+The queue is per thread and empty between layouts: content marked with no layout running, or while all layout is
+suspended, is checked by the next layout that reaches the watched element, on whichever thread runs it.
 
 ## Circular Input Is Undefined
 

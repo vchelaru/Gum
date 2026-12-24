@@ -20,6 +20,14 @@ namespace MonoGameGum.Tests.Forms;
 // Linked into the raylib and Skia test projects.
 public class ScrollViewerAutoBarTests : BaseTestClass
 {
+    public enum Suspension
+    {
+        FlagThenRootLayout,
+        AllLayout,
+        InnerPanel,
+        ClipContainer,
+    }
+
     public enum PanelPlacement
     {
         Default,
@@ -1128,6 +1136,79 @@ public class ScrollViewerAutoBarTests : BaseTestClass
 
         outerVisual.VerticalScrollBarInstance.Visible.ShouldBeFalse();
         innerVisual.VerticalScrollBarInstance.Visible.ShouldBeFalse();
+    }
+
+    // Neither edit changes the content's size beside the bar.
+    [Theory]
+    [InlineData(Suspension.FlagThenRootLayout, false)]
+    [InlineData(Suspension.FlagThenRootLayout, true)]
+    [InlineData(Suspension.AllLayout, true)]
+    [InlineData(Suspension.InnerPanel, false)]
+    [InlineData(Suspension.InnerPanel, true)]
+    [InlineData(Suspension.ClipContainer, false)]
+    [InlineData(Suspension.ClipContainer, true)]
+    public void VerticalScrollBar_ShouldHide_WhenLayoutWasSuspendedForAnEditOfTheSameSize(Suspension suspension, bool isText)
+    {
+        ContainerRuntime root = new() { Width = 1000, Height = 1000 };
+        ScrollViewer viewer = CreateViewer(out ScrollViewerVisual visual);
+        root.AddChild(visual);
+        GraphicalUiElement clip = visual.ClipContainerInstance;
+        Action edit;
+        if (isText)
+        {
+            string longWord = new('a', 12);
+            string shortWord = new('a', 11);
+            TextRuntime text = new() { Text = shortWord + " " + shortWord, Width = 0, WidthUnits = DimensionUnitType.RelativeToChildren };
+            viewer.AddChild(text);
+            visual.Width += text.AbsoluteWidth + 1 - clip.AbsoluteWidth;
+            text.WidthUnits = DimensionUnitType.RelativeToParent;
+            int lines = (int)(clip.AbsoluteHeight / text.AbsoluteHeight) + 2;
+            text.Text = string.Join(" ", Enumerable.Repeat(longWord, lines));
+            edit = () => text.Text = longWord + " " + string.Join(" ", Enumerable.Repeat(shortWord, lines - 1));
+        }
+        else
+        {
+            float halfWidth = clip.AbsoluteWidth / 2;
+            ContainerRuntime boxes = CreateWrappingBoxes(halfWidth + 10, 10);
+            viewer.AddChild(boxes);
+            SetBoxCount(boxes, (int)(clip.AbsoluteHeight / 10) + 1);
+            edit = () =>
+            {
+                foreach (GraphicalUiElement box in boxes.Children)
+                {
+                    box.Width = halfWidth;
+                }
+            };
+        }
+        visual.VerticalScrollBarInstance.Visible.ShouldBeTrue();
+
+        switch (suspension)
+        {
+            case Suspension.FlagThenRootLayout:
+                GraphicalUiElement.IsAllLayoutSuspended = true;
+                edit();
+                GraphicalUiElement.IsAllLayoutSuspended = false;
+                root.UpdateLayout();
+                break;
+            case Suspension.AllLayout:
+                // What GumService.SuspendLayout and ResumeLayout do; the Skia service has neither.
+                GraphicalUiElement.SuspendAllLayout();
+                edit();
+                GraphicalUiElement.ResumeAllLayout();
+                break;
+            case Suspension.InnerPanel:
+                visual.InnerPanelInstance.SuspendLayout();
+                edit();
+                visual.InnerPanelInstance.ResumeLayout();
+                break;
+            case Suspension.ClipContainer:
+                clip.SuspendLayout();
+                edit();
+                clip.ResumeLayout();
+                break;
+        }
+
+        visual.VerticalScrollBarInstance.Visible.ShouldBeFalse();
     }
 
     [Theory]
