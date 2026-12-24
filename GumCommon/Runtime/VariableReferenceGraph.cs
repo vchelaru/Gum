@@ -89,6 +89,23 @@ public sealed class ReferenceRow
 
     internal string[] ReadNames { get; }
 
+    // The other names of the variable the row writes: the names that expose it (PicWidth for Pic.Width), and the variable
+    // behind the name when the row writes an exposed one.
+    internal string[] WrittenAliases { get; set; } = Array.Empty<string>();
+
+    // Whether the row writes the variable, under any of its names.
+    internal bool Writes(string variableName) =>
+        WrittenName == variableName || Array.IndexOf(WrittenAliases, variableName) >= 0;
+
+    internal void AddWrittenNamesTo(HashSet<string> names)
+    {
+        names.Add(WrittenName);
+        foreach (string alias in WrittenAliases)
+        {
+            names.Add(alias);
+        }
+    }
+
     // What the row reads through Instance.Parent (X for InTxt.Parent.X). The parent can change at runtime, so a change
     // of that member on any instance re-runs the row. Kept out of ReadNames, which order rows and find loops.
     internal string[] ParentMembers { get; set; } = Array.Empty<string>();
@@ -491,7 +508,7 @@ public sealed class VariableReferenceGraph
         }
         results.Add(first);
         _scratch.Clear();
-        _scratch.Add(first.WrittenName);
+        first.AddWrittenNamesTo(_scratch);
         for (int i = Array.IndexOf(_liveRows, first) + 1; i < _liveRows.Length; i++)
         {
             ReferenceRow row = _liveRows[i];
@@ -499,7 +516,7 @@ public sealed class VariableReferenceGraph
                 && !liveRoot.IsWrittenFromOutside(row.SourceObject, row.Left))
             {
                 results.Add(row);
-                _scratch.Add(row.WrittenName);
+                row.AddWrittenNamesTo(_scratch);
             }
         }
     }
@@ -595,6 +612,39 @@ public sealed class VariableReferenceGraph
             }
         }
         return exposedNames;
+    }
+
+    private static void FindWrittenAliases(ElementSave element, List<ReferenceRow> rows)
+    {
+        if (rows.Count == 0)
+        {
+            return;
+        }
+        // Names are exposed in default states, also for the rows of another state.
+        Dictionary<string, VariableSave> exposedNames = GetExposedNames(GetDefaultStates(element));
+        if (exposedNames.Count == 0)
+        {
+            return;
+        }
+
+        Dictionary<string, List<string>> namesByVariable = new Dictionary<string, List<string>>();
+        foreach (KeyValuePair<string, VariableSave> exposed in exposedNames)
+        {
+            if (!namesByVariable.TryGetValue(exposed.Value.Name, out List<string>? names))
+            {
+                names = new List<string> { exposed.Value.Name };
+                namesByVariable[exposed.Value.Name] = names;
+            }
+            names.Add(exposed.Key);
+        }
+        foreach (ReferenceRow row in rows)
+        {
+            string variable = exposedNames.TryGetValue(row.WrittenName, out VariableSave? behind) ? behind.Name : row.WrittenName;
+            if (namesByVariable.TryGetValue(variable, out List<string>? allNames))
+            {
+                row.WrittenAliases = allNames.FindAll(name => name != row.WrittenName).ToArray();
+            }
+        }
     }
 
     // A variable a line writes and the state (as an index in the states given to Create) that holds the line.
@@ -854,6 +904,7 @@ public sealed class VariableReferenceGraph
             RemoveOverriddenRows(element, rows, rowTargets, targets, defaultStateIndex);
         }
 
+        FindWrittenAliases(element, rows);
         Order(rows, out ReferenceRow[] ordered, out ReferenceRow[] cyclic, out bool hasChains);
 
         bool hasElementReads = rows.Exists(row => row.ElementReads.Count > 0);
@@ -963,7 +1014,7 @@ public sealed class VariableReferenceGraph
                 && liveRoot?.IsWrittenFromOutside(row.SourceObject, row.Left) != true)
             {
                 results.Add(row);
-                _scratch.Add(row.WrittenName);
+                row.AddWrittenNamesTo(_scratch);
             }
         }
     }
@@ -1174,7 +1225,7 @@ public sealed class VariableReferenceGraph
                 && liveRoot?.IsWrittenFromOutside(row.SourceObject, row.Left) != true)
             {
                 results.Add(row);
-                _scratch.Add(row.WrittenName);
+                row.AddWrittenNamesTo(_scratch);
             }
         }
     }
@@ -1271,12 +1322,7 @@ public sealed class VariableReferenceGraph
         Dictionary<string, List<int>> writersByName = new Dictionary<string, List<int>>();
         for (int i = 0; i < count; i++)
         {
-            if (!writersByName.TryGetValue(rows[i].WrittenName, out List<int>? writers))
-            {
-                writers = new List<int>();
-                writersByName[rows[i].WrittenName] = writers;
-            }
-            writers.Add(i);
+            AddWriter(writersByName, rows[i], i);
         }
 
         // dependents[w] = rows that must run after row w
@@ -1376,6 +1422,26 @@ public sealed class VariableReferenceGraph
 
         ordered = orderedList.ToArray();
         cyclic = cyclicList.ToArray();
+    }
+
+    // Lists the writer under every name of the variable it writes.
+    private static void AddWriter(Dictionary<string, List<int>> writersByName, ReferenceRow row, int writer)
+    {
+        Add(row.WrittenName);
+        foreach (string alias in row.WrittenAliases)
+        {
+            Add(alias);
+        }
+
+        void Add(string name)
+        {
+            if (!writersByName.TryGetValue(name, out List<int>? writers))
+            {
+                writers = new List<int>();
+                writersByName[name] = writers;
+            }
+            writers.Add(writer);
+        }
     }
 
     // A variable path read from another element, such as "Components/Other.B.Width": group 1 the element,
@@ -1585,12 +1651,7 @@ public sealed class VariableReferenceGraph
                     nodeElement.Add(e);
                     nodeKey.Add(key);
                     nodeRows.Add(row);
-                    if (!writersOfElement.TryGetValue(row.WrittenName, out List<int>? list))
-                    {
-                        list = new List<int>();
-                        writersOfElement[row.WrittenName] = list;
-                    }
-                    list.Add(node);
+                    AddWriter(writersOfElement, row, node);
                 }
             }
         }
@@ -1789,7 +1850,7 @@ public sealed class VariableReferenceGraph
 
             foreach (ReferenceRow next in rows)
             {
-                if (next.WrittenName != read.Value)
+                if (!next.Writes(read.Value))
                 {
                     continue;
                 }
