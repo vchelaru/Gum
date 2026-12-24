@@ -27,7 +27,8 @@ public class NewProjectOpenProjectScenarioTests
             Dispatcher.UIThread.RunJobs();
             window.Layout();
         }
-        condition().ShouldBeTrue($"timed out waiting for {what}");
+        NewProjectDialogViewModel viewModel = (NewProjectDialogViewModel)window.Window.DataContext!;
+        condition().ShouldBeTrue($"timed out waiting for {what}. Platform: \"{viewModel.PlatformName}\", validation: \"{viewModel.ValidationMessage}\", refusal: \"{viewModel.RefusalText}\", error: \"{viewModel.ErrorMessage}\", busy: {viewModel.IsBusy}");
     }
 
     private static void Configure(NewProjectDialogViewModel viewModel, string location)
@@ -44,6 +45,7 @@ public class NewProjectOpenProjectScenarioTests
         SwitchableNewProjectService service = Services.GetRequiredService<SwitchableNewProjectService>();
         using ProjectTreeHarness tree = new ProjectTreeHarness();
         tree.Project.AddComponent("Card");
+        tree.Project.TakeDefaultNewProjectName();
         IProjectManager projectManager = Services.GetRequiredService<IProjectManager>();
         GumProjectSave openProject = projectManager.GumProjectSave.ShouldNotBeNull();
         service.CreateFiles = async (_, token) =>
@@ -63,8 +65,11 @@ public class NewProjectOpenProjectScenarioTests
             tree.Dialogs.AnswerNextInWindow<NewProjectDialogViewModel>(window =>
             {
                 NewProjectDialogViewModel viewModel = (NewProjectDialogViewModel)window.Window.DataContext!;
+                NewProjectDialogDriver dialog = new NewProjectDialogDriver(window);
+                dialog.Settle();
+                viewModel.IsRefused.ShouldBeTrue("the dialog opens on a name that is taken");
                 Configure(viewModel, Path.Combine(tree.Project.ProjectFolder, "Out"));
-                viewModel.AffirmativeCommand.Execute(null);
+                dialog.ClickOkWithoutWaitingForClose();
                 WaitFor(window, () => viewModel.IsBusy, "the busy state");
 
                 window.Press(global::Avalonia.Input.Key.Escape, global::Avalonia.Input.PhysicalKey.Escape);
@@ -135,6 +140,7 @@ public class NewProjectOpenProjectScenarioTests
         SwitchableNewProjectService service = Services.GetRequiredService<SwitchableNewProjectService>();
         using ProjectTreeHarness tree = new ProjectTreeHarness();
         tree.Project.AddComponent("Card");
+        tree.Project.TakeDefaultNewProjectName();
         IProjectManager projectManager = Services.GetRequiredService<IProjectManager>();
         GumProjectSave openProject = projectManager.GumProjectSave.ShouldNotBeNull();
         service.CreateFiles = (_, _) => Task.FromResult(new NewProjectFilesResult { Success = false, ErrorMessage = "The disk is full." });
@@ -144,8 +150,11 @@ public class NewProjectOpenProjectScenarioTests
             tree.Dialogs.AnswerNextInWindow<NewProjectDialogViewModel>(window =>
             {
                 NewProjectDialogViewModel viewModel = (NewProjectDialogViewModel)window.Window.DataContext!;
+                NewProjectDialogDriver dialog = new NewProjectDialogDriver(window);
+                dialog.Settle();
+                viewModel.IsRefused.ShouldBeTrue("the dialog opens on a name that is taken");
                 Configure(viewModel, Path.Combine(tree.Project.ProjectFolder, "Out"));
-                viewModel.AffirmativeCommand.Execute(null);
+                dialog.ClickOkWithoutWaitingForClose();
                 WaitFor(window, () => viewModel.HasError, "the error");
 
                 viewModel.ErrorMessage.ShouldBe("The disk is full.");
