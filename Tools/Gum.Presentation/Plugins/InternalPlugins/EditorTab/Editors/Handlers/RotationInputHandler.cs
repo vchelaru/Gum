@@ -101,7 +101,7 @@ public class RotationInputHandler : InputHandlerBase
             Context.SelectedState.SelectedElement,
             Context.SelectedState.SelectedStateCategorySave);
 
-        Context.GuiCommands.RefreshVariableValues();
+        Context.GuiCommands.RefreshChangedVariableValues();
         MarkAsChanged();
     }
 

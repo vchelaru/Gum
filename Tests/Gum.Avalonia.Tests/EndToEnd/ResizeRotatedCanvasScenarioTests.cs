@@ -134,4 +134,136 @@ public class ResizeRotatedCanvasScenarioTests
             canvas.AssertOracles();
         });
     }
+    /// <summary>
+    /// Letting go of Alt or Shift during a drag, with the cursor at rest, gives the size a drag without it gives (#9779). It stays
+    /// one undo step, and Esc takes all of it back.
+    /// </summary>
+    [Theory]
+    [NeedsDisplay]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ChangingTheKeysDuringADrag_IsStillOneUndoStep_AndEscTakesAllOfItBack(bool snapToGrid)
+    {
+        Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);
+        CanvasHarness.OnUiThread(() =>
+        {
+            using CanvasHarness canvas = new CanvasHarness();
+            ComponentSave card = canvas.Project.AddComponent("Card");
+            InstanceSave box = canvas.AddInstance(card, "Box", "Container", x: 50, y: 50, width: 100, height: 60);
+            canvas.Tree.SaveAll();
+            canvas.Tree.Click(canvas.Tree.NodeFor(box));
+            canvas.Frame();
+            int steps = canvas.Tree.UndoManager.History.Actions.Count;
+            (bool snap, int gridSize) = (canvas.Editor.SnapToGrid, canvas.Editor.GridSize);
+            try
+            {
+                canvas.Editor.SnapToGrid = snapToGrid;
+                canvas.Editor.GridSize = 16;
+                // The project file holds the grid settings.
+                canvas.Tree.SaveAll();
+                ProjectFileSnapshot files = canvas.Tree.SnapshotFiles();
+                float[] before = { 50, 50, 100, 60 };
+                // The corner goes from 150, 110 to 174, 128, next to 176, 128 on the grid.
+                float[] plain = snapToGrid ? new[] { 50f, 50, 126, 78 } : new[] { 50f, 50, 124, 78 };
+                float[] fromCenter = snapToGrid ? new[] { 24f, 32, 152, 96 } : new[] { 26f, 32, 148, 96 };
+
+                DragWithKeyChanges();
+                canvas.Press(Key.Escape, PhysicalKey.Escape);
+                Shown().ShouldBe(before);
+                canvas.ReleaseButton();
+                canvas.Frame();
+                Shown().ShouldBe(before);
+                canvas.Tree.SnapshotFiles().ShouldMatch(files, "after Esc");
+                canvas.Tree.UndoManager.History.Actions.Count.ShouldBe(steps);
+
+                DragWithKeyChanges();
+                canvas.ReleaseButton();
+                canvas.Frame();
+                Shown().ShouldBe(plain);
+                canvas.Tree.UndoManager.History.Actions.Count.ShouldBe(steps + 1);
+                canvas.Undo();
+                Shown().ShouldBe(before);
+                canvas.Tree.SnapshotFiles().ShouldMatch(files, "after the undo");
+
+                void DragWithKeyChanges()
+                {
+                    // The handles sit 6 pixels outside of the box.
+                    Point from = canvas.WindowPointOf(156, 116);
+                    canvas.HoldKey(Key.LeftAlt, PhysicalKey.AltLeft, RawInputModifiers.Alt);
+                    canvas.PressButton(from, RawInputModifiers.Alt);
+                    canvas.DragTo(from + new Vector(24, 18), RawInputModifiers.Alt, steps: 4);
+                    Shown().ShouldBe(fromCenter);
+                    canvas.ReleaseKey(Key.LeftAlt, PhysicalKey.AltLeft);
+                    canvas.Frame();
+                    Shown().ShouldBe(plain);
+                    canvas.HoldKey(Key.LeftShift, PhysicalKey.ShiftLeft, RawInputModifiers.Shift);
+                    canvas.Frame();
+                    Shown().ShouldNotBe(plain);
+                    canvas.ReleaseKey(Key.LeftShift, PhysicalKey.ShiftLeft);
+                    canvas.Frame();
+                    Shown().ShouldBe(plain);
+                }
+            }
+            finally
+            {
+                canvas.Editor.SnapToGrid = snap;
+                canvas.Editor.GridSize = gridSize;
+            }
+            canvas.AssertOracles();
+
+            float[] Shown()
+            {
+                GraphicalUiElement visual = canvas.Wireframe.GetRepresentation(card.GetInstance("Box")!)!;
+                return new[] { visual.AbsoluteLeft, visual.AbsoluteTop, visual.AbsoluteWidth, visual.AbsoluteHeight };
+            }
+        });
+    }
+    /// <summary>Several objects share a drag by their sizes, also after a key change.</summary>
+    [Fact]
+    [NeedsDisplay]
+    public void ReleasingShift_WithSeveralObjects_GivesWhatADragWithoutItGives()
+    {
+        Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);
+        CanvasHarness.OnUiThread(() =>
+        {
+            using CanvasHarness canvas = new CanvasHarness();
+            ComponentSave card = canvas.Project.AddComponent("Card");
+            InstanceSave wide = canvas.AddInstance(card, "Wide", "Container", x: 50, y: 50, width: 100, height: 60);
+            InstanceSave tall = canvas.AddInstance(card, "Tall", "Container", x: 170, y: 70, width: 60, height: 80);
+            canvas.Tree.SaveAll();
+            canvas.Tree.Click(canvas.Tree.NodeFor(wide));
+            canvas.Tree.Click(canvas.Tree.NodeFor(tall), RawInputModifiers.Control);
+            canvas.Frame();
+
+            float[] without = Drag(holdsShiftAtFirst: false);
+            canvas.Undo();
+            float[] withKeyChange = Drag(holdsShiftAtFirst: true);
+
+            withKeyChange.ShouldBe(without);
+            canvas.AssertOracles();
+
+            float[] Drag(bool holdsShiftAtFirst)
+            {
+                // The handles sit 6 pixels outside of the box around both.
+                Point from = canvas.WindowPointOf(236, 156);
+                RawInputModifiers modifiers = RawInputModifiers.None;
+                if (holdsShiftAtFirst)
+                {
+                    modifiers = RawInputModifiers.Shift;
+                    canvas.HoldKey(Key.LeftShift, PhysicalKey.ShiftLeft, modifiers);
+                }
+                canvas.PressButton(from, modifiers);
+                canvas.DragTo(from + new Vector(40, 30), modifiers, steps: 8);
+                if (holdsShiftAtFirst)
+                {
+                    canvas.ReleaseKey(Key.LeftShift, PhysicalKey.ShiftLeft);
+                }
+                canvas.DragTo(from + new Vector(60, 44), steps: 4);
+                canvas.ReleaseButton();
+                canvas.Frame();
+                return new[] { wide, tall }.Select(instance => canvas.Wireframe.GetRepresentation(instance)!)
+                    .SelectMany(visual => new[] { visual.AbsoluteLeft, visual.AbsoluteTop, visual.AbsoluteWidth, visual.AbsoluteHeight }).ToArray();
+            }
+        });
+    }
 }

@@ -54,6 +54,14 @@ public class HeadCompositionTests
         loaded.ShouldBeEmpty(string.Join(", ", loaded));
     }
 
+    [Fact]
+    public void CreateMacOSOptions_DropsTheActivatingAppDelegate_OnlyForAnUnattendedRun()
+    {
+        Program.CreateMacOSOptions(HeadOptions.Parse(new[] { "--exit-after", "60" })).DisableAvaloniaAppDelegate.ShouldBeTrue();
+        // A normal launch needs it: Finder's opened files and the unsaved-changes prompt on Quit come through it.
+        Program.CreateMacOSOptions(HeadOptions.Parse(new string[0])).DisableAvaloniaAppDelegate.ShouldBeFalse();
+    }
+
     [AvaloniaFact]
     public void MainWindow_ShownInBackground_OpensOffScreenUnactivated()
     {

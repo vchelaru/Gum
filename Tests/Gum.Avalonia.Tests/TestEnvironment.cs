@@ -26,15 +26,6 @@ internal static class TestEnvironment
         return Environment.GetEnvironmentVariable(optInVariable) == "1" || (!IsCi && HasDisplay);
     }
 
-    /// <summary>
-    /// True when a test may create the graphics device inside the test host. Never on macOS:
-    /// AppKit requires the process main thread, which xunit owns, and the refusal is an uncaught
-    /// NSException that aborts the whole run. A child process owns its main thread, so tests that
-    /// launch one use <see cref="CanUseDisplay"/> instead.
-    /// </summary>
-    public static bool CanCreateDeviceInProcess(string optInVariable) =>
-        CanUseDisplay(optInVariable) && !RuntimeInformation.IsOSPlatform(OSPlatform.OSX);
-
     // A screenshot test runs only on request, with an output folder, so CI has nothing to select it for.
     private static void ThrowIfCiWouldNeverRunTheTest()
     {

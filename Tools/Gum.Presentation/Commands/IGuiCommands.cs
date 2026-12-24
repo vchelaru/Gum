@@ -7,6 +7,13 @@ public interface IGuiCommands
     void RefreshStateTreeView();
     void RefreshVariables(bool force = false);
     void RefreshVariableValues();
+
+    /// <summary>
+    /// Refreshes only the Variables tab's rows whose variables changed in the selected state since the tab last
+    /// refreshed. For an edit that writes nowhere else, such as a step of a canvas drag; after any other edit, call
+    /// <see cref="RefreshVariableValues"/>.
+    /// </summary>
+    void RefreshChangedVariableValues();
     void RefreshElementTreeView();
     void RefreshElementTreeView(IInstanceContainer? instanceContainer);
     void PrintOutput(string output);
