@@ -616,6 +616,7 @@ internal sealed class CanvasHarness : IDisposable
             if (Canvas != null)
             {
                 Canvas.ErrorOccurred -= HandleFrameError;
+                Canvas.InputClockOverride = null;
                 _stateAtDispose = DescribeCanvas();
             }
             // The plugin and its menu outlive the test: a menu left open, or one still pending

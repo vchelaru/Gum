@@ -133,6 +133,45 @@ public class OrphanCodeFileReporterTests : BaseTestClass
     }
 
     [Fact]
+    public async Task RefreshAsync_ShouldWriteNoError_WhenTheScanFailsAfterAnotherProjectLoaded()
+    {
+        using ManualResetEventSlim scanStarted = new ManualResetEventSlim();
+        using ManualResetEventSlim projectReplaced = new ManualResetEventSlim();
+        TimeSpan hangLimit = TimeSpan.FromSeconds(30);
+        _scanService
+            .Setup(x => x.Execute(It.IsAny<OrphanCodeFileScanPlan>(), It.IsAny<CancellationToken>()))
+            .Returns(() =>
+            {
+                scanStarted.Set();
+                projectReplaced.Wait(hangLimit);
+                throw new DirectoryNotFoundException("the old project's folder is gone");
+            });
+        Task scan = _sut.RefreshAsync(new GumProjectSave(), new CodeOutputProjectSettings());
+        scanStarted.Wait(hangLimit).ShouldBeTrue();
+
+        _sut.ForgetOtherProject(new GumProjectSave());
+        projectReplaced.Set();
+        await scan;
+        _dispatcher.RunPending();
+
+        _outputManager.Verify(x => x.AddError(It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task RefreshAsync_ShouldWriteNoError_WhenAnotherProjectLoadsBeforeTheFailureIsReported()
+    {
+        _scanService
+            .Setup(x => x.Execute(It.IsAny<OrphanCodeFileScanPlan>(), It.IsAny<CancellationToken>()))
+            .Throws(new DirectoryNotFoundException("the old project's folder is gone"));
+        await _sut.RefreshAsync(new GumProjectSave(), new CodeOutputProjectSettings());
+
+        _sut.ForgetOtherProject(new GumProjectSave());
+        _dispatcher.RunPending();
+
+        _outputManager.Verify(x => x.AddError(It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
     public async Task RefreshAsync_ShouldWarnInOutput_WhenScanWasTruncated()
     {
         _scanService

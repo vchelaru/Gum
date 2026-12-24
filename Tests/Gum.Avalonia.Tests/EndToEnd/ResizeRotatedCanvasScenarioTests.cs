@@ -218,10 +218,11 @@ public class ResizeRotatedCanvasScenarioTests
             }
         });
     }
-    /// <summary>Several objects share a drag by their sizes, also after a key change.</summary>
+
+    /// <summary>Several objects share a drag by their sizes, also with Shift (#9832) and after a key change.</summary>
     [Fact]
     [NeedsDisplay]
-    public void ReleasingShift_WithSeveralObjects_GivesWhatADragWithoutItGives()
+    public void Shift_WithSeveralObjects_KeepsEachRatio_AndReleasingItGivesWhatADragWithoutItGives()
     {
         Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);
         CanvasHarness.OnUiThread(() =>
@@ -240,9 +241,16 @@ public class ResizeRotatedCanvasScenarioTests
             float[] withKeyChange = Drag(holdsShiftAtFirst: true);
 
             withKeyChange.ShouldBe(without);
+            canvas.Undo();
+            float[] held = Drag(holdsShiftAtFirst: true, releasesShift: false);
+            // The box around both is 180 by 100, so 44 pixels down is the larger part. The release rounds to whole numbers.
+            foreach ((int index, float expected) in new[] { (2, 144f), (3, 86.4f), (6, 86.4f), (7, 115.2f) })
+            {
+                held[index].ShouldBe(expected, 1.01f);
+            }
             canvas.AssertOracles();
 
-            float[] Drag(bool holdsShiftAtFirst)
+            float[] Drag(bool holdsShiftAtFirst, bool releasesShift = true)
             {
                 // The handles sit 6 pixels outside of the box around both.
                 Point from = canvas.WindowPointOf(236, 156);
@@ -254,13 +262,18 @@ public class ResizeRotatedCanvasScenarioTests
                 }
                 canvas.PressButton(from, modifiers);
                 canvas.DragTo(from + new Vector(40, 30), modifiers, steps: 8);
-                if (holdsShiftAtFirst)
+                if (holdsShiftAtFirst && releasesShift)
+                {
+                    canvas.ReleaseKey(Key.LeftShift, PhysicalKey.ShiftLeft);
+                    modifiers = RawInputModifiers.None;
+                }
+                canvas.DragTo(from + new Vector(60, 44), modifiers, steps: 4);
+                canvas.ReleaseButton();
+                canvas.Frame();
+                if (holdsShiftAtFirst && !releasesShift)
                 {
                     canvas.ReleaseKey(Key.LeftShift, PhysicalKey.ShiftLeft);
                 }
-                canvas.DragTo(from + new Vector(60, 44), steps: 4);
-                canvas.ReleaseButton();
-                canvas.Frame();
                 return new[] { wide, tall }.Select(instance => canvas.Wireframe.GetRepresentation(instance)!)
                     .SelectMany(visual => new[] { visual.AbsoluteLeft, visual.AbsoluteTop, visual.AbsoluteWidth, visual.AbsoluteHeight }).ToArray();
             }
