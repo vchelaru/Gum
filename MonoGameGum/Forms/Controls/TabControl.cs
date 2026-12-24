@@ -553,7 +553,7 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
             // pages into the content panel too, so it gets no placeholder until the control is read.
             bool isParentedByVisualOwner = tab.DataObject == null && !Items.Contains(tab);
             tab.DataObject ??= tab;
-            InsertTab(tab, CountTabItemsInPanelBefore(newItemIndex), createPage: !isParentedByVisualOwner);
+            InsertTab(tab, CountRowsBefore<TabItem>(newItemIndex), createPage: !isParentedByVisualOwner);
             // A tab with no page of its own takes a page the content panel already holds.
             PairPagesFromContentPanel();
         }
@@ -640,23 +640,6 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
         {
             _isEditingContentPanel = wasEditing;
         }
-    }
-
-    private int CountTabItemsInPanelBefore(int panelIndex)
-    {
-        int count = 0;
-        if (InnerPanel == null)
-        {
-            return count;
-        }
-        for (int i = 0; i < panelIndex && i < InnerPanel.Children.Count; i++)
-        {
-            if (InnerPanel.Children[i] is InteractiveGue { FormsControlAsObject: TabItem })
-            {
-                count++;
-            }
-        }
-        return count;
     }
 
     protected override void HandleCollectionItemRemoved(int indexToRemoveFrom, FrameworkElement removedItem)

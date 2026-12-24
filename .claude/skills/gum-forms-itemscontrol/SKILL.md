@@ -76,9 +76,11 @@ There are two template types with different roles:
 
 When a `Button`, `CheckBox`, or other `FrameworkElement` is added to `Items`, its Visual is inserted into InnerPanel. `HandleInnerPanelCollectionChanged` fires, but `asGue.FormsControlAsObject` is the `Button` (not a `ListBoxItem`), so `HandleCollectionNewItemCreated` is called with a `Button`. ListBox's override only inserts into `ListBoxItemsInternal` if the item `is ListBoxItem`, so the `Button` is silently skipped. **`Items.Count` increases but `ListBoxItems.Count` does not.**
 
-### 2. Adding directly to InnerPanel.Children
+### 2. Panel children that are not in Items
 
-`HandleInnerPanelCollectionChanged` fires and can populate `ListBoxItemsInternal` if the child's `FormsControlAsObject` is a `ListBoxItem`. But **`Items` is never updated** — it stays at 0 (or whatever it was). This is the case when a ListBox's visual is constructed by the Gum tool with pre-filled children.
+`InnerPanel.Children` can hold children with no place in `Items`: a decoration, or anything a project or code puts straight into the panel (a rectangle, a Button). A `ListBoxItem` put straight into a ListBox's panel becomes an item. A `MenuItem` or `TabItem` a screen puts in a Menu or TabControl becomes a row but not an item.
+
+So an `Items` index is not a panel index. `ItemsControl._itemsByVisual` records which child shows which item; convert with `GetPanelIndexForItemIndex`, `GetItemIndexForPanelIndex` or `CountItemVisualsBefore`, and use `CountRowsBefore<T>` for a place in a row list. An item appended to `Items` goes at the end of the panel. Tests: `PanelChildrenThatAreNotRowsTests`.
 
 ### 3. Gum tool pre-filled ListBox and Menu (IsAuthoredRow / AdoptAuthoredRow)
 
@@ -88,11 +90,11 @@ Adoption happens only while `Items` is the control's own default collection. Onc
 
 On a Visual swap, the old Visual's adopted items are dropped from `Items` and items added in code are re-added after the new Visual's own children. Rows for data objects are recreated, and a ListBox keeps its selection by data object.
 
-A direct `InnerPanel.Children.Move` reaches `HandleInnerPanelChildMovedExternally`. ListBox syncs `Items`/`ListBoxItems` for a row that is itself in `Items`, including an `Items` the caller assigned. A data-backed row's move, or an `Items` that is read-only or fixed-size (an array), leaves both collections untouched. During a hot reload a move only refreshes `ListBoxItems` from the panel; `ItemsControl.SyncAuthoredItemsAfterReload` orders `Items` afterwards. Code that moves the panel and syncs itself sets `IsMovingInnerPanelChildInternally` around the move so the sync doesn't run twice.
+A direct `InnerPanel.Children.Move` reaches `HandleInnerPanelChildMovedExternally`. ListBox syncs `Items`/`ListBoxItems` for a row that is itself in `Items`, including an `Items` the caller assigned. A data-backed row's move, or an `Items` that is read-only or fixed-size (an array), leaves both collections untouched. During a hot reload a move only refreshes `ListBoxItems` from the panel; `ItemsControl.SyncAuthoredItemsAfterReload` puts `Items` in the panel's order afterwards. Code that moves the panel and syncs itself sets `IsMovingInnerPanelChildInternally` around the move so the sync doesn't run twice.
 
-### 4. Index alignment assumption
+### 4. Row places and Items indexes differ
 
-`HandleItemSelected` resolves the data object via `Items[ListBoxItemsInternal.IndexOf(listBoxItem)]`. If `Items` and `ListBoxItems` have drifted (any of the above cases), **selection silently fails or selects the wrong item** — the check `clickedIndex >= Items.Count` causes an early return.
+`Items` can hold controls that are not rows, so `ListBoxItems[SelectedIndex]` can be the wrong row. `HandleItemSelected` uses the clicked row's `DataObject`; from an `Items` index, use `ListBox.GetRowForItemsIndex`.
 
 ### 5. AssignListBoxEvents idempotency
 
