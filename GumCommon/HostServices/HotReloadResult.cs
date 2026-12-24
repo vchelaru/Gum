@@ -37,8 +37,8 @@ public enum HotReloadIssueKind
     InstanceRebuilt,
 
     /// <summary>
-    /// A screen or component changed its base type. The visuals already on screen keep what they
-    /// inherited from the old base until a restart.
+    /// A screen or component changed its base type. Visuals already on screen get the values of the new
+    /// base, but keep the visual type, Forms control and exposed variables they were built with until a restart.
     /// </summary>
     ComponentBaseTypeChanged,
 

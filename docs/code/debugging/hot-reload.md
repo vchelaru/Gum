@@ -176,7 +176,7 @@ Every reload's result lists every issue that reload had, including one an earlie
 | `InstanceRemoved`     | An instance of a deleted component was removed, as a restart would.                                 | `true`           |
 | `InstanceRebuilt`     | An instance's component changed or was renamed, so its visual was rebuilt. References and handlers on it are stale. | `true` |
 | `InstanceLoop`        | An instance is of a component that contains it, directly or through other components. It was not created, as a restart would not create it. | `true` |
-| `ComponentBaseTypeChanged` | A screen or component changed its base type. Visuals already on screen get the values of the new base, but keep the exposed variables and Forms control they were built with. | `false` |
+| `ComponentBaseTypeChanged` | A screen or component changed its base type. Visuals already on screen get the values of the new base, but keep the visual type, Forms control and exposed variables they were built with. | `false` |
 | `BaseElementMissing` | A screen or component derives from an element that is not in the project. Visuals already on screen keep what they inherited from it. | `false` |
 | `ExposedVariableChanged` | A component changed which variables it exposes. Instances already on screen keep the exposure they were built with. | `false` |
 | `StandardElementChanged` | The default state of a standard element changed. Instances already on screen keep their old values. | `false` |
