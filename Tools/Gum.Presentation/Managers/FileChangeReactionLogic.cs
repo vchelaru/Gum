@@ -17,6 +17,7 @@ using RenderingLibrary.Graphics;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using ToolsUtilities;
 
@@ -44,6 +45,8 @@ namespace Gum.Managers
         /// Names of the elements reloaded while a <see cref="DeferDependentUpdates"/> scope is open;
         /// null when no scope is open.
         /// </summary>
+        // A reload of a file that is gone gives an empty element: the last loaded copy, by that element.
+        private readonly ConditionalWeakTable<ElementSave, ElementSave> _copiesOfMissingElements = new();
         private Dictionary<string, ElementSave>? _reloadedWhileDeferring;
 
         /// <summary>
@@ -255,13 +258,12 @@ namespace Gum.Managers
                 return false;
             }
 
-            List<StoredValueChange> changes = new List<StoredValueChange>();
+            Dictionary<BehaviorSave, BehaviorSave> previousBehaviors = new Dictionary<BehaviorSave, BehaviorSave>();
             foreach (KeyValuePair<string, BehaviorSave> pair in reloadedBehaviors)
             {
-                BehaviorSave? behavior = FindBehavior(pair.Key);
-                if (behavior != null)
+                if (FindBehavior(pair.Key) is { } behavior)
                 {
-                    changes.AddRange(_variableReferenceLogic.ReapplyToolOnlyReferences(behavior, pair.Value, trySave: true));
+                    previousBehaviors.TryAdd(behavior, pair.Value);
                 }
             }
             Dictionary<ElementSave, ElementSave> previousElements = new Dictionary<ElementSave, ElementSave>();
@@ -269,13 +271,14 @@ namespace Gum.Managers
             {
                 if (ObjectFinder.Self.GetElementSave(pair.Key) is { } element)
                 {
-                    previousElements.TryAdd(element, pair.Value);
+                    // The lines wrote their values with the copy from before the file went missing.
+                    previousElements.TryAdd(element, _copiesOfMissingElements.TryGetValue(pair.Value, out ElementSave? copy) ? copy : pair.Value);
                 }
             }
-            // An element compares its values with the ones it inherits, so those are updated first.
+            List<StoredValueChange> changes = new List<StoredValueChange>(
+                _variableReferenceLogic.ReapplyToolOnlyReferences(previousElements, previousBehaviors, trySave: true));
             foreach (ElementSave element in ElementOrder.SourcesFirst(previousElements.Keys))
             {
-                changes.AddRange(_variableReferenceLogic.ReapplyToolOnlyReferences(element, previousElements[element], trySave: true));
                 changes.AddRange(_variableReferenceLogic.ApplyReferencesToElement(element, trySave: true));
             }
 
@@ -1195,6 +1198,11 @@ namespace Gum.Managers
                 {
                     _selectedState.SelectedElement = element;
                     ReselectInstancesByName(element, selectedInstanceNames);
+                }
+                if (element is { IsSourceFileMissing: true })
+                {
+                    _copiesOfMissingElements.AddOrUpdate(element,
+                        _copiesOfMissingElements.TryGetValue(previousElement, out ElementSave? copy) ? copy : previousElement);
                 }
                 // The reloaded file can hold an element under another name.
                 if (element != null)

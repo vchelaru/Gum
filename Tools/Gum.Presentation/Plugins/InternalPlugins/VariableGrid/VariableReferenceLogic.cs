@@ -578,66 +578,50 @@ public class VariableReferenceLogic : IVariableReferenceLogic
     /// <inheritdoc/>
     public StoredValueChange[] ReapplyToolOnlyReferences(BehaviorSave behavior, BehaviorSave? previous, bool trySave)
     {
-        GumProjectSave? project = ObjectFinder.Self.GumProjectSave;
-        if (project == null)
-        {
-            return Array.Empty<StoredValueChange>();
-        }
-
-        ISet<string> previousNames = previous == null
-            ? new HashSet<string>()
-            : BehaviorToolOnlyReferencesApplier.GetDrivenVariableNames(previous);
-        Dictionary<ComponentSave, ISet<string>> stale = new Dictionary<ComponentSave, ISet<string>>();
-        foreach (ComponentSave component in project.Components)
-        {
-            if (FormsBehaviorChain.GetBehaviors(component).Any(item => item.Name == behavior.Name))
-            {
-                HashSet<string> removed = new HashSet<string>(previousNames);
-                removed.ExceptWith(BehaviorToolOnlyReferencesApplier.GetDrivenVariableNames(component));
-                stale[component] = removed;
-            }
-        }
-        return ReapplyToolOnlyReferencesAround(project, stale, trySave, behavior, previous);
+        return previous == null
+            ? ReapplyToolOnlyReferences(Array.Empty<ElementSave>(), new[] { behavior }, _ => null, trySave)
+            : ReapplyToolOnlyReferences(new Dictionary<ElementSave, ElementSave>(),
+                new Dictionary<BehaviorSave, BehaviorSave> { [behavior] = previous }, trySave);
     }
 
     /// <inheritdoc/>
-    public StoredValueChange[] ReapplyToolOnlyReferences(ElementSave element, ElementSave? previous, bool trySave)
+    public StoredValueChange[] ReapplyToolOnlyReferences(IReadOnlyDictionary<ElementSave, ElementSave> previousElements,
+        IReadOnlyDictionary<BehaviorSave, BehaviorSave> previousBehaviors, bool trySave) =>
+        ReapplyToolOnlyReferences(previousElements.Keys, previousBehaviors.Keys,
+            project => new ProjectBeforeReload(project, previousElements, previousBehaviors), trySave);
+
+    /// <summary>
+    /// Re-applies the tool-only references to each reloaded element, each component implementing a reloaded behavior and
+    /// every element with an instance of one of those, which is where <see cref="BehaviorToolOnlyReferencesApplier.Apply"/>
+    /// materializes a component's references. First, the variables a component's removed references wrote are removed from
+    /// it and from those instances. Elements whose stored values changed are saved and their readers updated. A value the
+    /// lines did not write stays (<see cref="StoredValuesToKeep"/>), unless there is no project before the reload to tell.
+    /// </summary>
+    private StoredValueChange[] ReapplyToolOnlyReferences(IEnumerable<ElementSave> reloadedElements, IEnumerable<BehaviorSave> reloadedBehaviors,
+        Func<GumProjectSave, ProjectBeforeReload?> getProjectBefore, bool trySave)
     {
         GumProjectSave? project = ObjectFinder.Self.GumProjectSave;
         if (project == null)
         {
             return Array.Empty<StoredValueChange>();
         }
+        ProjectBeforeReload? projectBefore = getProjectBefore(project);
 
-        // Only a component carries behaviors, but a screen's own instances are re-applied the same way.
-        Dictionary<ComponentSave, ISet<string>> stale = new Dictionary<ComponentSave, ISet<string>>();
-        if (element is ComponentSave component)
+        HashSet<ElementSave> affected = new HashSet<ElementSave>(reloadedElements);
+        HashSet<string> behaviorNames = reloadedBehaviors.Select(behavior => behavior.Name).ToHashSet();
+        // For each component whose lines may have changed, the names no line of it writes any more.
+        Dictionary<ComponentSave, ISet<string>> staleNames = new Dictionary<ComponentSave, ISet<string>>();
+        foreach (ComponentSave component in project.Components)
         {
-            HashSet<string> removed = previous is ComponentSave previousComponent
-                ? new HashSet<string>(BehaviorToolOnlyReferencesApplier.GetDrivenVariableNames(previousComponent))
-                : new HashSet<string>();
-            removed.ExceptWith(BehaviorToolOnlyReferencesApplier.GetDrivenVariableNames(component));
-            stale[component] = removed;
+            if (affected.Contains(component) ||
+                (behaviorNames.Count > 0 && FormsBehaviorChain.GetBehaviors(component).Any(item => behaviorNames.Contains(item.Name))))
+            {
+                ISet<string> removed = projectBefore?.GetDrivenVariableNames(component) ?? new HashSet<string>();
+                removed.ExceptWith(BehaviorToolOnlyReferencesApplier.GetDrivenVariableNames(component));
+                staleNames[component] = removed;
+            }
         }
-        return ReapplyToolOnlyReferencesAround(project, stale, trySave, element, previous, extraTargets: new[] { element });
-    }
-
-    /// <summary>
-    /// Re-applies the tool-only references to each component of <paramref name="staleNames"/> and to every
-    /// element with an instance of one, which is where <see cref="BehaviorToolOnlyReferencesApplier.Apply"/>
-    /// materializes a component's references. First, the variables a component's removed references wrote
-    /// (its value in <paramref name="staleNames"/>) are removed from it and from those instances. Elements
-    /// whose stored values changed are saved and their readers updated. A value the lines did not write, judged with
-    /// <paramref name="previous"/> in place of <paramref name="reloaded"/>, stays (<see cref="StoredValuesToKeep"/>).
-    /// </summary>
-    private StoredValueChange[] ReapplyToolOnlyReferencesAround(GumProjectSave project, Dictionary<ComponentSave, ISet<string>> staleNames,
-        bool trySave, object reloaded, object? previous, IEnumerable<ElementSave>? extraTargets = null)
-    {
-        HashSet<ElementSave> affected = new HashSet<ElementSave>(staleNames.Keys);
-        if (extraTargets != null)
-        {
-            affected.UnionWith(extraTargets);
-        }
+        affected.UnionWith(staleNames.Keys);
         if (staleNames.Count > 0)
         {
             foreach (ElementSave container in project.Components.Cast<ElementSave>().Concat(project.Screens))
@@ -649,7 +633,6 @@ public class VariableReferenceLogic : IVariableReferenceLogic
             }
         }
 
-        Dictionary<ElementSave, StoredValuesToKeep>? toKeep = previous == null ? null : FindValuesToKeep(project, affected, reloaded, previous);
         List<StoredValueChange> changes = new List<StoredValueChange>();
         List<ElementSave> changedElements = new List<ElementSave>();
         // A value an element inherits is not stored again, so what it inherits has to be up to date first.
@@ -662,7 +645,7 @@ public class VariableReferenceLogic : IVariableReferenceLogic
             }
 
             Dictionary<string, object?> before = VariableReferenceCascade.SnapshotValues(state);
-            StoredValuesToKeep? storedValues = toKeep?[element];
+            StoredValuesToKeep? storedValues = projectBefore == null ? null : StoredValuesToKeep.AfterReload(projectBefore, element);
             RemoveStaleValues(element, state, staleNames, storedValues);
             BehaviorToolOnlyReferencesApplier.Apply(element, state, skipsInherited: true, storedValues);
 
@@ -695,40 +678,6 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         }
 
         return changes.ToArray();
-    }
-
-    /// <summary>
-    /// For each element of <paramref name="affected"/>, the values the lines had written before the reload, found by
-    /// evaluating the lines in the project as it was: <paramref name="previous"/> in place of <paramref name="reloaded"/>.
-    /// </summary>
-    private static Dictionary<ElementSave, StoredValuesToKeep> FindValuesToKeep(GumProjectSave project, IEnumerable<ElementSave> affected,
-        object reloaded, object previous)
-    {
-        List<T> WithPrevious<T>(IEnumerable<T> items) where T : class =>
-            items.Select(item => ReferenceEquals(item, reloaded) ? (T)previous : item).ToList();
-
-        GumProjectSave before = new GumProjectSave
-        {
-            FullFileName = project.FullFileName,
-            Screens = WithPrevious(project.Screens),
-            Components = WithPrevious(project.Components),
-            StandardElements = WithPrevious(project.StandardElements),
-            Behaviors = WithPrevious(project.Behaviors),
-        };
-        ObjectFinder.Self.GumProjectSave = before;
-        try
-        {
-            return affected.ToDictionary(element => element, element =>
-            {
-                ElementSave? replaced = ReferenceEquals(element, reloaded) ? (ElementSave)previous : null;
-                return StoredValuesToKeep.AfterReload(
-                    BehaviorToolOnlyReferencesApplier.GetValuesTheLinesStore(replaced ?? element), replaced?.DefaultState);
-            });
-        }
-        finally
-        {
-            ObjectFinder.Self.GumProjectSave = project;
-        }
     }
 
     /// <summary>

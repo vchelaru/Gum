@@ -983,9 +983,7 @@ public static class BehaviorToolOnlyReferencesApplier
                 continue;
             }
 
-            if (storedValues != null
-                && stateSave.Variables.FirstOrDefault(item => item.Name == line.EffectiveLeft && item.SetsValue)?.Value is { } stored
-                && storedValues.Keeps(line.EffectiveLeft, stored, GetLineUse(right, instance, stateSave, line.IsResting)))
+            if (storedValues != null && KeepsValueInEffect(storedValues, line, GetLineUse(right, instance, stateSave, line.IsResting), stateSave))
             {
                 continue;
             }
@@ -1026,6 +1024,33 @@ public static class BehaviorToolOnlyReferencesApplier
             writtenThisPass.Add(line.EffectiveLeft);
         }
     }
+
+    /// <summary>
+    /// Whether <paramref name="storedValues"/> keeps the value the state stores for <paramref name="line"/> or, where it stores
+    /// none and sets no Forms value the line reads, the one a base of the element stores.
+    /// </summary>
+    private static bool KeepsValueInEffect(StoredValuesToKeep storedValues, EvaluatedLine line, BehaviorLineUse use, StateSave stateSave)
+    {
+        if (FindSetValue(stateSave, line.EffectiveLeft) is { } stored)
+        {
+            return storedValues.Keeps(line.EffectiveLeft, stored, use);
+        }
+        if (stateSave.ParentContainer is not { } container || use.ReadNames.Any(name => FindSetValue(stateSave, name) != null))
+        {
+            return false;
+        }
+        foreach (ElementSave owner in ObjectFinder.Self.GetBaseElements(container))
+        {
+            if (FindSetValue(owner.DefaultState, line.EffectiveLeft) is { } inherited)
+            {
+                return storedValues.KeepsInherited(line.EffectiveLeft, inherited, owner, use);
+            }
+        }
+        return false;
+    }
+
+    private static object? FindSetValue(StateSave? state, string name) =>
+        state?.Variables.FirstOrDefault(item => item.Name == name && item.SetsValue)?.Value;
 
     /// <summary>
     /// Whether the variable of <paramref name="line"/> already has the line's value with <paramref name="stateSave"/> as

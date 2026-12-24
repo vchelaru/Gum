@@ -156,19 +156,22 @@ public class UnchangedFileReloadScenarioTests : IDisposable
         string[] others = OtherFiles(tree, file);
         string[] before = others.Select(File.ReadAllText).ToArray();
 
-        File.WriteAllText(file, Disable(enabled));
-        Reload(tree, isEveryFileWritten ? null : file);
-
-        Stored(tree, "Controls/ButtonStandard", "IsEnabled").ShouldBe(false);
-        for (int i = 0; i < others.Length; i++)
+        for (int round = 0; round < 2; round++)
         {
-            File.ReadAllText(others[i]).ShouldBe(before[i], others[i]);
+            File.WriteAllText(file, Disable(enabled));
+            Reload(tree, isEveryFileWritten ? null : file);
+
+            Stored(tree, "Controls/ButtonStandard", "IsEnabled").ShouldBe(false);
+            for (int i = 0; i < others.Length; i++)
+            {
+                File.ReadAllText(others[i]).ShouldBe(before[i], others[i]);
+            }
+
+            File.WriteAllText(file, enabled);
+            Reload(tree, isEveryFileWritten ? null : file);
+
+            tree.SnapshotFiles().ShouldMatch(start, "the base is as it was");
         }
-
-        File.WriteAllText(file, enabled);
-        Reload(tree, isEveryFileWritten ? null : file);
-
-        tree.SnapshotFiles().ShouldMatch(start, "the base is as it was");
         tree.UndoManager.History.Actions.Count().ShouldBe(steps);
     }
 
@@ -196,7 +199,7 @@ public class UnchangedFileReloadScenarioTests : IDisposable
     }
 
     /// <summary>
-    /// A Menu screen, a Row component with a button, and a Later screen with a Row, whose buttons store category states:
+    /// A Menu screen, a Row component with two buttons, a component derived from it that stores nothing, and a Later screen with a Row, whose buttons store category states:
     /// the one IsEnabled gives by default, others, and one beside an IsEnabled of its own.
     /// </summary>
     private static ScreenSave AddUsersOfTheButtons(ProjectTreeHarness tree)
@@ -206,6 +209,10 @@ public class UnchangedFileReloadScenarioTests : IDisposable
         ComponentSave row = tree.Project.AddComponent("Row");
         tree.Project.AddInstance(row, "Play", "Controls/ButtonStandard");
         Store(row, "Play", "Highlighted");
+        tree.Project.AddInstance(row, "PlayOwn", "Controls/ButtonStandard");
+        row.DefaultState!.SetValue("PlayOwn.IsEnabled", true, "bool");
+        Store(row, "PlayOwn", "Highlighted");
+        tree.Project.AddComponent("DerivedRow", "Row");
         ScreenSave later = tree.Project.AddScreen("Later");
         tree.Project.AddInstance(later, "Row1", "Row");
         Store(later, "Row1.Play", "Pushed");

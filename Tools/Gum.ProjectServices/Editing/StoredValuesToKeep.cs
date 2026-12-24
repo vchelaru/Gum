@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
-using Gum.DataTypes.Variables;
+using Gum.DataTypes;
 using GumRuntime;
 
 namespace Gum.ProjectServices.Editing;
@@ -12,13 +12,11 @@ namespace Gum.ProjectServices.Editing;
 public abstract class StoredValuesToKeep
 {
     /// <summary>
-    /// After a reload, a line replaces only a value it wrote itself: the one it gave before the reload.
+    /// After a reload, a line replaces only a value it wrote itself: one it gave for <paramref name="element"/> in the project
+    /// <paramref name="before"/> the reload. In a reloaded element, a value the file changed is replaced too, if a Forms
+    /// value set in the element decides it.
     /// </summary>
-    /// <param name="writtenByLines">What the lines gave before the reload (<see cref="BehaviorToolOnlyReferencesApplier.GetValuesTheLinesStore"/>).</param>
-    /// <param name="replacedState">The default state the reload replaced, when the element itself was reloaded. A value the
-    /// file changed is replaced too, if a Forms value set in the element decides it.</param>
-    public static StoredValuesToKeep AfterReload(IReadOnlyList<(string Name, object Value)> writtenByLines, StateSave? replacedState) =>
-        new Reload(writtenByLines, replacedState);
+    public static StoredValuesToKeep AfterReload(ProjectBeforeReload before, ElementSave element) => new Reload(before, element);
 
     /// <summary>
     /// After an undo, or an edit of something else, that changed <paramref name="changedNames"/>: an instance's value stays,
@@ -29,18 +27,24 @@ public abstract class StoredValuesToKeep
     /// <summary>Whether the pass has to leave <paramref name="stored"/>, the value of <paramref name="name"/>, as it is.</summary>
     internal abstract bool Keeps(string name, object stored, BehaviorLineUse line);
 
+    /// <summary>
+    /// Whether the pass has to write nothing over <paramref name="inherited"/>, which <paramref name="owner"/>, a base of the
+    /// element, stores for <paramref name="name"/>. The element sets no Forms value the line reads.
+    /// </summary>
+    internal abstract bool KeepsInherited(string name, object inherited, ElementSave owner, BehaviorLineUse line);
+
     /// <summary>Whether <paramref name="stored"/> is a value a line, since removed, wrote.</summary>
     public abstract bool IsWrittenByLine(string name, object? stored);
 
     private sealed class Reload : StoredValuesToKeep
     {
-        private readonly IReadOnlyList<(string Name, object Value)> _writtenByLines;
-        private readonly StateSave? _replacedState;
+        private readonly ProjectBeforeReload _before;
+        private readonly ElementSave _element;
 
-        public Reload(IReadOnlyList<(string Name, object Value)> writtenByLines, StateSave? replacedState)
+        public Reload(ProjectBeforeReload before, ElementSave element)
         {
-            _writtenByLines = writtenByLines;
-            _replacedState = replacedState;
+            _before = before;
+            _element = element;
         }
 
         internal override bool Keeps(string name, object stored, BehaviorLineUse line)
@@ -49,13 +53,15 @@ public abstract class StoredValuesToKeep
             {
                 return false;
             }
-            bool isChangedByTheFile = _replacedState != null &&
-                !ElementSaveExtensions.ValueEquality(_replacedState.Variables.FirstOrDefault(item => item.Name == name)?.Value, stored);
+            bool isChangedByTheFile = _before.GetReplacedState(_element) is { } replaced &&
+                !ElementSaveExtensions.ValueEquality(replaced.Variables.FirstOrDefault(item => item.Name == name)?.Value, stored);
             return !isChangedByTheFile || line.IsResting || !line.ReadsSetValue;
         }
 
-        public override bool IsWrittenByLine(string name, object? stored) =>
-            _writtenByLines.Any(item => item.Name == name && ElementSaveExtensions.ValueEquality(item.Value, stored));
+        internal override bool KeepsInherited(string name, object inherited, ElementSave owner, BehaviorLineUse line) =>
+            !_before.IsOrWasWrittenByLine(owner, name, inherited);
+
+        public override bool IsWrittenByLine(string name, object? stored) => _before.IsWrittenByLine(_element, name, stored);
     }
 
     private sealed class Change : StoredValuesToKeep
@@ -67,6 +73,9 @@ public abstract class StoredValuesToKeep
         internal override bool Keeps(string name, object stored, BehaviorLineUse line) =>
             line.IsOfInstance && !line.ReadsPlace &&
             (!line.ReadsSetValue || (!_changedNames.Contains(name) && !line.ReadNames.Any(_changedNames.Contains)));
+
+        internal override bool KeepsInherited(string name, object inherited, ElementSave owner, BehaviorLineUse line) =>
+            line.IsOfInstance && !line.ReadsPlace;
 
         public override bool IsWrittenByLine(string name, object? stored) => true;
     }

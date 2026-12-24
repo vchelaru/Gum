@@ -89,6 +89,7 @@ public interface IVariableReferenceLogic
     /// After <paramref name="behavior"/> was reloaded from disk, re-applies its tool-only references to the
     /// components that implement it and to every element holding an instance of one, the same pass an edit
     /// of those elements runs, then updates the elements whose variable references read what changed.
+    /// Files reloaded together go through the other overload.
     /// </summary>
     /// <param name="behavior">The behavior as it is now loaded.</param>
     /// <param name="previous">The copy the reload replaced. A variable only its lines wrote, and no remaining line of
@@ -99,16 +100,17 @@ public interface IVariableReferenceLogic
     StoredValueChange[] ReapplyToolOnlyReferences(BehaviorSave behavior, BehaviorSave? previous, bool trySave);
 
     /// <summary>
-    /// After <paramref name="element"/> was reloaded from disk, re-applies the tool-only references of its
-    /// behaviors (and of its instances' components) to it and to every element holding an instance of it,
-    /// because an outside edit may have changed a Forms value they read or the behaviors it implements.
+    /// After a batch of element and behavior files was reloaded from disk, re-applies the tool-only references of the
+    /// behaviors involved to the reloaded elements, the components implementing a reloaded behavior and every element
+    /// holding an instance of one, because an outside edit may have changed a line, a Forms value it reads or the
+    /// behaviors a component implements. A line replaces only a value it gave in the project before the whole batch.
     /// </summary>
-    /// <param name="element">The element as it is now loaded.</param>
-    /// <param name="previous">The copy the reload replaced. A variable a behavior it no longer implements wrote is
-    /// removed from it and from instances of it; null when unknown.</param>
+    /// <param name="previousElements">The copy the reload replaced, by the element as it is now loaded.</param>
+    /// <param name="previousBehaviors">The copy the reload replaced, by the behavior as it is now loaded.</param>
     /// <param name="trySave">True to auto-save each element whose stored values changed.</param>
     /// <returns>See <see cref="ReapplyToolOnlyReferences(BehaviorSave, BehaviorSave?, bool)"/>.</returns>
-    StoredValueChange[] ReapplyToolOnlyReferences(ElementSave element, ElementSave? previous, bool trySave);
+    StoredValueChange[] ReapplyToolOnlyReferences(IReadOnlyDictionary<ElementSave, ElementSave> previousElements,
+        IReadOnlyDictionary<BehaviorSave, BehaviorSave> previousBehaviors, bool trySave);
 
     void ReactIfChangedMemberIsVariableReference(InstanceSave? instance, StateSave stateSave, string changedMember, object? oldValue);
 
