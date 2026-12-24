@@ -22,8 +22,8 @@ using Shouldly;
 namespace Gum.Presentation.Tests;
 
 /// <summary>
-/// Drags a resize handle with snap to grid on, through the real layout, for size units whose stored value is not the
-/// size on the canvas (#9706).
+/// Drags a resize handle through the real layout, mostly with snap to grid on, for size units whose stored value is not
+/// the size on the canvas (#9706).
 /// </summary>
 public class ResizeInputHandlerGridSnapUnitsTests : BaseTestClass
 {
@@ -31,6 +31,8 @@ public class ResizeInputHandlerGridSnapUnitsTests : BaseTestClass
     private static readonly (float X, float Y)[] Steps = { (9, 7), (-31, -23), (190, 170), (-190, -170), (43, 37) };
 
     private readonly float _fontScale = GraphicalUiElement.GlobalFontScale;
+    private readonly ISystemManagers? _systemManagers = ISystemManagers.Default;
+    private readonly Camera _camera = new Camera();
     private readonly ScreenSave _screen = new ScreenSave { Name = "Screen" };
     private readonly StateSave _state;
     private readonly GraphicalUiElement _root = new GraphicalUiElement(new InvisibleRenderable()) { Width = 200, Height = 150 };
@@ -50,11 +52,14 @@ public class ResizeInputHandlerGridSnapUnitsTests : BaseTestClass
         project.Screens.Add(_screen);
         ObjectFinder.Self.GumProjectSave = project;
         _wireframe.SetupGet(wireframe => wireframe.RootGue).Returns(_root);
+        // The layout reads the zoom for ScreenPixel here.
+        ISystemManagers.Default = Mock.Of<ISystemManagers>(managers => managers.Renderer == Mock.Of<IRenderer>(renderer => renderer.Camera == _camera));
     }
 
     public override void Dispose()
     {
         GraphicalUiElement.GlobalFontScale = _fontScale;
+        ISystemManagers.Default = _systemManagers!;
         base.Dispose();
     }
 
@@ -77,10 +82,17 @@ public class ResizeInputHandlerGridSnapUnitsTests : BaseTestClass
     [InlineData(DimensionUnitType.RelativeToChildren, 20, 16)]
     [InlineData(DimensionUnitType.RelativeToParent, -40, -54)]
     [InlineData(DimensionUnitType.AbsoluteMultipliedByFontScale, 80, 48)]
+    [InlineData(DimensionUnitType.ScreenPixel, 320, 192)]
     public void EveryHandleAndOrigin_LandsWhereAnObjectInPixelsDoes(DimensionUnitType units, float width, float height)
     {
         GraphicalUiElement.GlobalFontScale = 2;
-        float unitsPerPixel = units == DimensionUnitType.AbsoluteMultipliedByFontScale ? .5f : 1;
+        _camera.Zoom = units == DimensionUnitType.ScreenPixel ? 2 : 1;
+        float unitsPerPixel = units switch
+        {
+            DimensionUnitType.AbsoluteMultipliedByFontScale => .5f,
+            DimensionUnitType.ScreenPixel => 2,
+            _ => 1,
+        };
         foreach (ResizeSide side in Enum.GetValues<ResizeSide>())
         {
             if (side == ResizeSide.None)
@@ -115,6 +127,21 @@ public class ResizeInputHandlerGridSnapUnitsTests : BaseTestClass
                 storedHeight.ShouldBe(height + (expected[^1][3] - 96) * unitsPerPixel, tolerance: .01, context);
             }
         }
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(1)]
+    [InlineData(.5f)]
+    public void ScreenPixel_WithoutSnap_ChangesTheSizeByTheDragInScreenPixels(float zoom)
+    {
+        _camera.Zoom = zoom;
+        Add("Box", DimensionUnitType.ScreenPixel, x: 0, y: 0, width: 100, height: 80, contentWidth: 10, contentHeight: 10);
+
+        Drag(snapToGrid: false, ResizeSide.BottomRight, (20, 10), (40, 24));
+
+        (Stored("Box.Width"), Stored("Box.Height")).ShouldBe((140, 104));
+        (_visuals[0].AbsoluteWidth, _visuals[0].AbsoluteHeight).ShouldBe((140 / zoom, 104 / zoom));
     }
 
     // The parent is 200 wide and the content with its padding 160, so the drag changes the padding and not the width.
@@ -248,7 +275,7 @@ public class ResizeInputHandlerGridSnapUnitsTests : BaseTestClass
             Mock.Of<IVariableInCategoryPropagationLogic>(), _wireframe.Object, Mock.Of<IPluginManager>(), Mock.Of<IProjectManager>(),
             Mock.Of<IProjectState>(), new InstanceCreationLogic(), new StateCreationLogic(), new ExposedNameSync(), new CategoryVariablePropagator());
         EditorContext context = EditorContextTestHelper.Create(selectedState: selectedState.Object, selectionManager: selection.Object,
-            wireframeObjectManager: _wireframe.Object, cursor: _cursor.Object, elementCommands: elementCommands);
+            wireframeObjectManager: _wireframe.Object, cursor: _cursor.Object, camera: _camera, elementCommands: elementCommands);
         context.SnapToGrid = snapToGrid;
         context.GridSize = 16;
         ResizeInputHandler handler = new ResizeInputHandler(context, handles.Object);

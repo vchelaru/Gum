@@ -714,6 +714,12 @@ public class ElementCommands : IElementCommands
             return GraphicalUiElement.GlobalFontScale == 0 ? 0 : amount / GraphicalUiElement.GlobalFontScale;
         }
 
+        if (unitsVariableAsObject is DimensionUnitType.ScreenPixel)
+        {
+            // Size on the canvas = raw Width/Height / camera zoom, read from the same camera as the layout reads it.
+            return amount * ((ipso?.EffectiveManagers ?? ISystemManagers.Default)?.Renderer.Camera.Zoom ?? 1);
+        }
+
         GeneralUnitType generalUnitType = UnitConverter.ConvertToGeneralUnit(unitsVariableAsObject);
 
         float xAmount;
