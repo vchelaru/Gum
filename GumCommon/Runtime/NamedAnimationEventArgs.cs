@@ -14,7 +14,8 @@ public class NamedAnimationEventArgs
     public string Name { get; }
 
     /// <summary>
-    /// The time, in seconds from the start of the animation, at which the event is authored.
+    /// The time of the event, in seconds from the start of the animation that is playing. For an event of an
+    /// animation which that one plays, this includes the time at which it starts.
     /// </summary>
     public float Time { get; }
 

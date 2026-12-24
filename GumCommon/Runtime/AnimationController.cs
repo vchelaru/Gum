@@ -1,5 +1,6 @@
 using Gum.Wireframe;
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -13,6 +14,9 @@ public class AnimationController
     private AnimationState _state = AnimationState.Stopped;
     private TaskCompletionSource<bool>? _asyncCompletionSource;
     private readonly GraphicalUiElement? _owner;
+
+    // True until the first update after playback starts, which also raises the events at time 0.
+    private bool _isAtStart;
 
     /// <summary>
     /// Creates a controller that is not tied to an element. <see cref="GraphicalUiElement.AnimationController"/>
@@ -80,7 +84,8 @@ public class AnimationController
     /// <summary>
     /// Raised when playback crosses the time of a named event authored on the animation timeline.
     /// Games typically switch on <see cref="NamedAnimationEventArgs.Name"/> to trigger sound effects,
-    /// hitboxes, and similar. For looping animations the event fires once per loop.
+    /// hitboxes, and similar. For looping animations the event fires once per loop. The events of
+    /// animations played by the animation are raised too.
     /// </summary>
     public event Action<NamedAnimationEventArgs>? NamedEventOccurred;
 
@@ -100,6 +105,7 @@ public class AnimationController
 
         CurrentAnimation = animation;
         CurrentTime = 0;
+        _isAtStart = true;
         _state = AnimationState.Playing;
         _owner?.InvalidateSubtreeCaches();
         OnStarted?.Invoke();
@@ -205,6 +211,7 @@ public class AnimationController
         if (CurrentAnimation != null)
         {
             CurrentTime = 0;
+            _isAtStart = true;
             if (_state != AnimationState.Playing)
             {
                 _state = AnimationState.Playing;
@@ -225,7 +232,8 @@ public class AnimationController
         if (_state == AnimationState.Playing && CurrentAnimation != null)
         {
             AnimationRuntime animation = CurrentAnimation;
-            double previousTime = CurrentTime;
+            double previousTime = _isAtStart ? double.NegativeInfinity : CurrentTime;
+            _isAtStart = false;
             CurrentTime += secondDifference;
             animation.ApplyAtTimeTo(CurrentTime, target);
 
@@ -242,9 +250,12 @@ public class AnimationController
         }
     }
 
-    // Fires NamedEventOccurred for every named event whose time falls within (previousTime, currentTime].
-    // For looping animations each authored event recurs every Length seconds, so all occurrences in the
-    // interval are raised. Skipped entirely when nothing is subscribed to avoid per-frame work.
+    // Two times on the timeline closer than this are the same time: a sub-animation's times are sums of floats, which
+    // can miss the length of the animation it ends by a rounding error.
+    private const double TimeTolerance = 0.0001;
+
+    // Fires NamedEventOccurred for every named event in (previousTime, currentTime], in time order, including the events
+    // of the animations this one plays. A looping animation raises each event once per loop.
     private void RaiseNamedEvents(AnimationRuntime animation, double previousTime, double currentTime)
     {
         if (NamedEventOccurred == null)
@@ -255,37 +266,93 @@ public class AnimationController
         double length = animation.Length;
         bool loops = animation.Loops && length > 0;
 
-        // Plain loop rather than LINQ: this runs per frame for every playing animation.
-        for (int i = 0; i < animation.Keyframes.Count; i++)
+        // Taken out of the field while in use, since a handler can update this controller. Created on the first event.
+        List<PendingEvent>? pending = _pendingEvents;
+        _pendingEvents = null;
+
+        for (double loop = loops ? GetFirstLoop(previousTime, 0, length) : 0; loop == 0 || (loops && loop * length <= currentTime); loop++)
         {
-            KeyframeRuntime keyframe = animation.Keyframes[i];
-            if (string.IsNullOrEmpty(keyframe.EventName))
+            double loopStart = loop * length;
+            AddEvents(animation, 0, length, previousTime - loopStart, currentTime - loopStart, ref pending);
+            if (pending == null)
             {
                 continue;
             }
-
-            float eventTime = keyframe.Time;
-
-            if (loops)
+            for (int i = 0; i < pending.Count; i++)
             {
-                // Advance to the first occurrence strictly after previousTime, then fire each up to currentTime.
-                double occurrence = eventTime;
-                if (occurrence <= previousTime)
-                {
-                    double loopsToSkip = Math.Floor((previousTime - eventTime) / length) + 1;
-                    occurrence = eventTime + loopsToSkip * length;
-                }
-                while (occurrence <= currentTime)
-                {
-                    NamedEventOccurred?.Invoke(new NamedAnimationEventArgs(keyframe.EventName!, eventTime));
-                    occurrence += length;
-                }
+                NamedEventOccurred?.Invoke(new NamedAnimationEventArgs(pending[i].Name, (float)pending[i].Time));
             }
-            else if (eventTime > previousTime && eventTime <= currentTime)
+            pending.Clear();
+        }
+
+        _pendingEvents = pending;
+    }
+
+    // Adds the events in (from, to] of one pass through the animation. All times are on the timeline of the played
+    // animation; the pass begins at start and is cut at end, where a loop around it restarts or playback completes.
+    private static void AddEvents(AnimationRuntime animation, double start, double end, double from, double to, ref List<PendingEvent>? pending)
+    {
+        // Plain loops rather than LINQ: this runs per frame for every playing animation.
+        for (int i = 0; i < animation.Keyframes.Count; i++)
+        {
+            KeyframeRuntime keyframe = animation.Keyframes[i];
+            double time = start + keyframe.Time;
+            if (time > end + TimeTolerance)
             {
-                NamedEventOccurred?.Invoke(new NamedAnimationEventArgs(keyframe.EventName!, eventTime));
+                continue;
+            }
+            time = Math.Min(time, end);
+
+            if (!string.IsNullOrEmpty(keyframe.EventName) && time > from && time <= to)
+            {
+                pending ??= new List<PendingEvent>();
+                int index = pending.Count;
+                while (index > 0 && pending[index - 1].Time > time)
+                {
+                    index--;
+                }
+                pending.Insert(index, new PendingEvent(keyframe.EventName!, time));
+            }
+
+            AnimationRuntime? subAnimation = keyframe.SubAnimation;
+            if (subAnimation == null || time > to)
+            {
+                continue;
+            }
+            double subLength = subAnimation.Length;
+            if (!subAnimation.Loops || subLength <= 0)
+            {
+                AddEvents(subAnimation, time, end, from, to, ref pending);
+                continue;
+            }
+            for (double loop = GetFirstLoop(from, time, subLength); ; loop++)
+            {
+                double loopStart = time + loop * subLength;
+                if (loopStart > to || (loop > 0 && loopStart >= end - TimeTolerance))
+                {
+                    break;
+                }
+                AddEvents(subAnimation, loopStart, Math.Min(end, loopStart + subLength), from, to, ref pending);
             }
         }
+    }
+
+    // A loop that begins at or before the time, with one to spare for an event exactly at the end of a loop.
+    private static double GetFirstLoop(double time, double start, double length) =>
+        Math.Max(0, Math.Floor((time - start) / length) - 1);
+
+    private List<PendingEvent>? _pendingEvents;
+
+    private readonly struct PendingEvent
+    {
+        public PendingEvent(string name, double time)
+        {
+            Name = name;
+            Time = time;
+        }
+
+        public string Name { get; }
+        public double Time { get; }
     }
 }
 

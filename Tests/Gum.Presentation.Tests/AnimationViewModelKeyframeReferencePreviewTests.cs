@@ -94,6 +94,42 @@ public class AnimationViewModelKeyframeReferencePreviewTests : BaseTestClass
         selectedState.Object.CustomCurrentStateSave!.GetValue("X").ShouldBe(expectedX);
     }
 
+    [Fact]
+    public void SetStateAtTime_AfterLoopIsToggled_ShowsTheEndOfTheAnimation()
+    {
+        ComponentSave element = CreateElement(offsetX: 10f, offsetEnd: 110f);
+        (AnimationViewModel animation, Mock<ISelectedState> selectedState) = CreateAnimation(element, offsetX: 10f, offsetEnd: 110f, "X = OffsetX", "X = OffsetEnd");
+
+        foreach (float expected in new[] { 10f, 110f })
+        {
+            animation.ToggleLoop();
+            animation.SetStateAtTime(1, element, defaultIfNull: true);
+            selectedState.Object.CustomCurrentStateSave!.GetValue("X").ShouldBe(expected);
+        }
+    }
+
+    [Fact]
+    public void SetStateAtTime_AfterTheInstanceOfASubAnimationIsRenamed_StillPlaysOnThatInstance()
+    {
+        ComponentSave wave = CreateElement(offsetX: 10f, offsetEnd: 110f);
+        (AnimationViewModel inner, Mock<ISelectedState> selectedState) = CreateAnimation(wave, offsetX: 10f, offsetEnd: 110f, "X = Missing", "X = Missing");
+        ComponentSave panel = new ComponentSave { Name = "Panel", BaseType = "Container" };
+        panel.States.Add(new StateSave { Name = "Default", ParentContainer = panel });
+        InstanceSave icon = new InstanceSave { Name = "Icon", BaseType = "Wave", ParentContainer = panel };
+        panel.Instances.Add(icon);
+        ObjectFinder.Self.GumProjectSave!.Components.Add(panel);
+        selectedState.SetupGet(state => state.SelectedElement).Returns(panel);
+        AnimationViewModel outer = new AnimationViewModel(selectedState.Object, _wireframe.Object) { Name = "Outer" };
+        AnimatedKeyframeViewModel keyframe = new AnimatedKeyframeViewModel { AnimationName = "Icon.Anim", SubAnimationViewModel = inner, Time = 0 };
+        outer.Keyframes.Add(keyframe);
+
+        icon.Name = "Badge";
+        keyframe.AnimationName = "Badge.Anim";
+        outer.SetStateAtTime(0.5, panel, defaultIfNull: true);
+
+        selectedState.Object.CustomCurrentStateSave!.GetValue("Badge.X").ShouldBe(100f);
+    }
+
     private static ComponentSave CreateElement(float offsetX, float offsetEnd)
     {
         ComponentSave element = new ComponentSave { Name = "Wave", BaseType = "Container" };
