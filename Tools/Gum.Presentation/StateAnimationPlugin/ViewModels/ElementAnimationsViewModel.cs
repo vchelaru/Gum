@@ -47,6 +47,7 @@ public partial class ElementAnimationsViewModel : ViewModel
 
     private int _batchDepth;
     private bool _batchHasChange;
+    private bool _isLoading;
 
     #endregion
 
@@ -238,11 +239,54 @@ public partial class ElementAnimationsViewModel : ViewModel
     {
         BackingData = save;
 
+        _isLoading = true;
         foreach (var animation in save.Animations)
         {
             var vm = AnimationViewModel.FromSave(animation, element, _animationCollectionViewModelManager, _selectedState, _wireframeObjectManager);
             Animations.Add(vm);
         }
+        _isLoading = false;
+        LinkPlayedAnimations();
+    }
+
+    private void LinkPlayedAnimations()
+    {
+        foreach (AnimationViewModel animation in Animations)
+        {
+            foreach (AnimatedKeyframeViewModel keyframe in animation.Keyframes)
+            {
+                LinkPlayedAnimation(keyframe, animation);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Points <paramref name="keyframe"/>, a keyframe of <paramref name="owner"/> or about to become one,
+    /// at the animation in <see cref="Animations"/> it plays, so an edit to that animation reaches it.
+    /// It is flagged when there is none, or when playing it would loop. A loop written into the file
+    /// by hand keeps the copy it was loaded with, which ends where the loop closes. An instance's
+    /// animation belongs to another element, so its loaded copy stays.
+    /// </summary>
+    private void LinkPlayedAnimation(AnimatedKeyframeViewModel keyframe, AnimationViewModel owner)
+    {
+        if (!keyframe.PlaysOwnElementsAnimation)
+        {
+            return;
+        }
+
+        AnimationViewModel? played = Animations.FirstOrDefault(animation => animation.Name == keyframe.AnimationName);
+        if (played != null && (played.Name == owner.Name || played.PlaysOwnAnimation(owner.Name)))
+        {
+            bool hasLoadedCopy = keyframe.SubAnimationViewModel is { } current && !Animations.Contains(current);
+            if (hasLoadedCopy)
+            {
+                return;
+            }
+            played = null;
+        }
+
+        keyframe.SubAnimationViewModel = played;
+        keyframe.HasValidState = played != null;
     }
 
     public ElementAnimationsSave ToSave()
@@ -462,6 +506,9 @@ public partial class ElementAnimationsViewModel : ViewModel
                     SelectedAnimation,
                     oldAnimationName, Animations, Element);
 
+                // A keyframe left broken may name the animation's new name.
+                LinkPlayedAnimations();
+
                 _undoManager.RecordAnimationRename(oldAnimationName, result);
             }
         }
@@ -563,38 +610,13 @@ public partial class ElementAnimationsViewModel : ViewModel
                 }
             }
         }
-        if (eventArgs.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Remove && eventArgs.OldItems != null)
+        if (!_isLoading)
         {
-            foreach (AnimationViewModel removed in eventArgs.OldItems)
-            {
-                BreakKeyframesPlaying(removed);
-            }
+            LinkPlayedAnimations();
         }
         NotifyPropertyChanged(nameof(OverLengthTime));
 
         OnAnyChange(this, "Animations");
-    }
-
-    /// <summary>
-    /// Marks every keyframe that plays <paramref name="removed"/> (a sub-animation of this element)
-    /// as broken now, rather than on the next reload when the reference fails to resolve.
-    /// </summary>
-    private void BreakKeyframesPlaying(AnimationViewModel removed)
-    {
-        foreach (var animation in Animations)
-        {
-            foreach (var keyframe in animation.Keyframes)
-            {
-                // The keyframe's copy of the animation was loaded separately, so match by name: a
-                // sub-animation of this element is named without an instance prefix.
-                bool playsRemoved = keyframe.SubAnimationViewModel == removed || keyframe.AnimationName == removed.Name;
-                if (playsRemoved)
-                {
-                    keyframe.SubAnimationViewModel = null;
-                    keyframe.HasValidState = false;
-                }
-            }
-        }
     }
 
     private void HandleFrameItemChanged(object? sender, PropertyChangedEventArgs e)
@@ -795,6 +817,7 @@ public partial class ElementAnimationsViewModel : ViewModel
 
             newVm.SubAnimationViewModel = selectedAnimation;
             newVm.HasValidState = true;
+            LinkPlayedAnimation(newVm, SelectedAnimation);
 
             if (SelectedAnimation.SelectedKeyframe != null)
             {
@@ -858,6 +881,7 @@ public partial class ElementAnimationsViewModel : ViewModel
             using IDisposable coalesce = CoalesceSaves();
             var copiedKeyframe = copied.Clone();
             copiedKeyframe.Time += .1f;
+            LinkPlayedAnimation(copiedKeyframe, SelectedAnimation);
             SelectedAnimation.AddKeyframe(copiedKeyframe);
             // Copied from another element, the keyframe may name a state this one lacks.
             if (_selectedState.SelectedElement is { } element)

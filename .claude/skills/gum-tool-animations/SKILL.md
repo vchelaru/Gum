@@ -96,6 +96,12 @@ state animation preview, an animated text effect) animates in the editor with no
   the lock before `CoalesceSaves()` (the private scope that makes a gesture report `AnyChange`, and
   so save the .ganx, once) so it is released after the final save. `AddKeyframe` inserts in time
   order so a list is never reported mid-sort.
+- **A keyframe that plays an animation of its own element shares that animation's view model.**
+  `ElementAnimationsViewModel.LinkPlayedAnimation` sets `SubAnimationViewModel` to the entry in
+  `Animations`, and `AnimationViewModel.PlaybackChanged` carries an edit up to every animation that
+  plays it. Link a keyframe before adding it to an animation: one that would play its own owner recurses
+  forever. An instance's animation is a copy loaded from the other element's `.ganx`; the tab reloads when
+  that file changes on disk.
 - **A preview leaves no state to edit.** While the tab shows a time, `CustomCurrentStateSave` holds the default with
   keyframes merged in and `ISelectedState.SelectedStateSave` is null, so a writer finds nothing to write to, as with no
   state selected. Code that draws the canvas reads `ShownStateSave` (the preview, else the selected state). Writes that

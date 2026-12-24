@@ -48,6 +48,12 @@ public class AnimatedKeyframeViewModel : ViewModel, IComparable
         set => Set(value);
     }
 
+    /// <summary>
+    /// True when this keyframe plays an animation of the element that owns it, rather than an instance's
+    /// ("Instance.Animation").
+    /// </summary>
+    internal bool PlaysOwnElementsAnimation => !string.IsNullOrEmpty(AnimationName) && !AnimationName.Contains('.');
+
     public ObservableCollection<string>? AvailableStates
     {
         get => Get<ObservableCollection<string>?>();
@@ -66,11 +72,35 @@ public class AnimatedKeyframeViewModel : ViewModel, IComparable
         set => Set(value);
     }
 
+    /// <summary>
+    /// The animation this keyframe plays, or null. For an animation of the same element this is the one
+    /// in the tab's list, so an edit to it reaches every keyframe that plays it. A change notification
+    /// means it was replaced or that something it plays was edited; the reference itself is saved
+    /// through <see cref="AnimationName"/>.
+    /// </summary>
     public AnimationViewModel? SubAnimationViewModel
     {
         get { return mSubAnimationViewModel; }
-        set { mSubAnimationViewModel = value; }
+        set
+        {
+            if (mSubAnimationViewModel == value)
+            {
+                return;
+            }
+            if (mSubAnimationViewModel != null)
+            {
+                mSubAnimationViewModel.PlaybackChanged -= HandleSubAnimationPlaybackChanged;
+            }
+            mSubAnimationViewModel = value;
+            if (mSubAnimationViewModel != null)
+            {
+                mSubAnimationViewModel.PlaybackChanged += HandleSubAnimationPlaybackChanged;
+            }
+            NotifyPropertyChanged();
+        }
     }
+
+    private void HandleSubAnimationPlaybackChanged() => NotifyPropertyChanged(nameof(SubAnimationViewModel));
 
 
     public float Time
@@ -94,6 +124,7 @@ public class AnimatedKeyframeViewModel : ViewModel, IComparable
         return false;
     }
 
+    [DependsOn(nameof(SubAnimationViewModel))]
     public float Length
     {
         get

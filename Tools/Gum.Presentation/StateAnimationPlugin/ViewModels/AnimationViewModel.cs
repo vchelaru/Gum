@@ -91,6 +91,12 @@ public partial class AnimationViewModel : ViewModel
 
     public event PropertyChangedEventHandler? FramePropertyChanged;
 
+    /// <summary>
+    /// Raised after an edit that changes what this animation plays, including one to an animation it plays.
+    /// The keyframes that play this animation listen to it.
+    /// </summary>
+    internal event Action? PlaybackChanged;
+
     public AnimatedKeyframeViewModel? SelectedKeyframe
     {
         get => Get<AnimatedKeyframeViewModel?>();
@@ -155,12 +161,18 @@ public partial class AnimationViewModel : ViewModel
         clone.Keyframes = new ObservableCollection<AnimatedKeyframeViewModel>();
 
         clone.FramePropertyChanged = null;
+        clone.PlaybackChanged = null;
         clone.ContainingInstance = this.ContainingInstance;
 
         foreach(var item in this.Keyframes)
         {
-            clone.Keyframes.Add(item.Clone());
+            AnimatedKeyframeViewModel keyframe = item.Clone();
+            keyframe.PropertyChanged += clone.HandleAnimatedKeyframePropertyChange;
+            clone.Keyframes.Add(keyframe);
         }
+        // After the copies are in, so making the clone is not reported as an edit.
+        clone.Keyframes.CollectionChanged += clone.HandleKeyframeCollectionChanged;
+        clone.RefreshTransitionTargets();
 
         return clone;
     }
@@ -268,7 +280,7 @@ public partial class AnimationViewModel : ViewModel
     {
         foreach (var keyframe in Keyframes)
         {
-            if (string.IsNullOrEmpty(keyframe.AnimationName) || keyframe.AnimationName.Contains('.'))
+            if (!keyframe.PlaysOwnElementsAnimation)
             {
                 continue;
             }
@@ -279,6 +291,10 @@ public partial class AnimationViewModel : ViewModel
         }
         return false;
     }
+
+    /// <summary>True when <paramref name="animation"/> is this animation or one it plays, at any depth.</summary>
+    public bool IsOrPlays(AnimationViewModel animation) => animation == this ||
+        Keyframes.Any(keyframe => keyframe.SubAnimationViewModel?.IsOrPlays(animation) == true);
 
     public AnimationSave ToSave()
     {
@@ -356,6 +372,7 @@ public partial class AnimationViewModel : ViewModel
         {
             RefreshCumulativeStates(_selectedState.SelectedElement);
         }
+        PlaybackChanged?.Invoke();
     }
 
     /// <summary>
@@ -422,6 +439,11 @@ public partial class AnimationViewModel : ViewModel
                 // HasBrokenKeyframe notification it also raised.
                 RefreshPreviewRuntime();
                 break;
+            case nameof(AnimatedKeyframeViewModel.SubAnimationViewModel):
+                // The played animation's own edit is what gets saved, so this is not reported as one.
+                NotifyPropertyChanged(nameof(Length));
+                RefreshPreviewRuntime();
+                return;
             case nameof(AnimatedKeyframeViewModel.HasValidState):
             case nameof(AnimatedKeyframeViewModel.IsMissingReference):
                 NotifyPropertyChanged(nameof(HasBrokenKeyframe));
