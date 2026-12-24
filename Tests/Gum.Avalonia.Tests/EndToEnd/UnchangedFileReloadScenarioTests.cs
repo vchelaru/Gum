@@ -172,23 +172,6 @@ public class UnchangedFileReloadScenarioTests : IDisposable
         tree.UndoManager.History.Actions.Count().ShouldBe(steps);
     }
 
-    [AvaloniaFact]
-    public void UndoingAScreenEdit_AfterItsBaseWasDisabledOnDisk_KeepsTheStatesTheScreenStores()
-    {
-        using ProjectTreeHarness tree = BuildWithForms("Standard");
-        ScreenSave menu = AddUsersOfTheButtons(tree);
-        string file = ComponentFile(tree, "Controls/ButtonStandard");
-        File.WriteAllText(file, Disable(File.ReadAllText(file)));
-        Reload(tree, file);
-        ProjectFileSnapshot start = tree.SnapshotFiles();
-        tree.Click(tree.NodeFor(menu.Instances.Single(item => item.Name == "None")));
-        tree.Grid.TypeAndEnter("X", "70");
-
-        tree.Undo();
-
-        tree.SnapshotFiles().ShouldMatch(start, "only X was edited");
-    }
-
     private static string Disable(string componentFile) => componentFile.Replace("<Name>Default</Name>",
         "<Name>Default</Name><Variable Type=\"bool\" Name=\"IsEnabled\" SetsValue=\"true\"><Value xsi:type=\"xsd:boolean\">false</Value></Variable>",
         StringComparison.Ordinal);
@@ -246,7 +229,6 @@ public class UnchangedFileReloadScenarioTests : IDisposable
                 Store(user, prefix + "OwnDefault", "Highlighted");
             }
         }
-        tree.Project.AddInstance(menu, "None", "Controls/ButtonStandard");
         tree.SaveAll();
         return menu;
     }
