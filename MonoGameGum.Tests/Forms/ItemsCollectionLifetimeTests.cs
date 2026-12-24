@@ -30,12 +30,6 @@ public class ItemsCollectionLifetimeTests : BaseTestClass
         public ItemViewModel? Selected { get => Get<ItemViewModel?>(); set => Set(value); }
     }
 
-    public override void Dispose()
-    {
-        ComboBox.FromFileDropDownTemplate = null;
-        base.Dispose();
-    }
-
     [Theory]
     [InlineData(typeof(ListBox))]
     [InlineData(typeof(ComboBox))]

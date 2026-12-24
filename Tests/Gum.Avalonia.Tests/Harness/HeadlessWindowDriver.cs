@@ -123,6 +123,23 @@ internal sealed class HeadlessWindowDriver : IDisposable
         Layout();
     }
 
+    /// <summary>
+    /// Clicks the bottom right corner of <paramref name="canvas"/>, where no scenario aims, with <paramref name="frame"/>
+    /// after every event. A canvas's cursor outlives each test, so a harness does this first: an earlier test's last
+    /// click can then not pair with the new test's first one into a double click.
+    /// </summary>
+    public void ClickUnusedCorner(Control canvas, Action frame)
+    {
+        Point corner = canvas.TranslatePoint(new Point(canvas.Bounds.Width - 1, canvas.Bounds.Height - 1), Window)
+            ?? throw new InvalidOperationException("The canvas is not in the window.");
+        Window.MouseMove(corner, RawInputModifiers.None);
+        frame();
+        Window.MouseDown(corner, MouseButton.Left, RawInputModifiers.None);
+        frame();
+        Window.MouseUp(corner, MouseButton.Left, RawInputModifiers.None);
+        frame();
+    }
+
     /// <summary>How long <see cref="RightClick"/> waits for a menu a context request claimed, or repeats a right-click that never became one.</summary>
     private static readonly TimeSpan MenuTimeout = TimeSpan.FromSeconds(5);
 

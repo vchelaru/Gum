@@ -23,13 +23,6 @@ public class ComboBoxLazyDropDownTests : BaseTestClass
 {
     private int _templateCalls;
 
-    public override void Dispose()
-    {
-        ComboBox.FromFileDropDownTemplate = null;
-        ObjectFinder.Self.GumProjectSave = null;
-        base.Dispose();
-    }
-
     private void RegisterCountingTemplate()
     {
         ComboBox.FromFileDropDownTemplate = new VisualTemplate((_, _) =>

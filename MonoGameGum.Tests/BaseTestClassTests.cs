@@ -1,5 +1,11 @@
+using Gum.DataTypes;
+using Gum.Forms;
+using Gum.Forms.Controls;
+using ListBoxVisual = Gum.Forms.DefaultVisuals.V3.ListBoxVisual;
 using Gum.GueDeriving;
+using Gum.Managers;
 using Gum.Wireframe;
+using GumRuntime;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using RenderingLibrary;
@@ -156,6 +162,25 @@ public class BaseTestClassTests
         // Dispose resets the canvas to fixed values (ResetCanvasAndRoots), so only MissingFileBehavior
         // here depends on the restore.
         GraphicalUiElementStateAssert.DisposeRestores(() => new BaseTestClass(), checkCanvas: false);
+    }
+
+    // Registering a loaded project's Forms defaults leaves templates and notifiers behind. A later test's ComboBox with
+    // no ListBoxInstance would then take its drop-down from that project instead of throwing (#9714).
+    [Fact]
+    public void Dispose_ClearsTheFromFileFormsDefaults_WhenATestRegisteredThem()
+    {
+        BaseTestClass test = new BaseTestClass();
+        ObjectFinder.Self.GumProjectSave = new GumProjectSave();
+        FormsUtilities.RegisterFromFileFormRuntimeDefaults();
+        ComboBox.FromFileDropDownTemplate = new VisualTemplate((_, _) => new ListBoxVisual(tryCreateFormsObject: false));
+        MenuItem.FromFileSubmenuPopupTemplate = new VisualTemplate((_, _) => new ListBoxVisual(tryCreateFormsObject: false));
+
+        test.Dispose();
+
+        ComboBox.FromFileDropDownTemplate.ShouldBeNull();
+        MenuItem.FromFileSubmenuPopupTemplate.ShouldBeNull();
+        ElementSaveExtensions.InitialStateAppliedNotifier.ShouldBeNull();
+        ElementSaveExtensions.InitialFormsPropertiesNotifier.ShouldBeNull();
     }
 
     // Tests replace the renderable hooks, the default font, the content loader and the element-type
