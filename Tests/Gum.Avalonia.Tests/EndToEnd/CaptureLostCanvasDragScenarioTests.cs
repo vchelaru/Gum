@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Input;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Presentation.Tests;
 using Gum.Wireframe;
 using RenderingLibrary.Math.Geometry;
 using Shouldly;
@@ -23,8 +24,11 @@ public class CaptureLostCanvasDragScenarioTests
     {
         InstanceSave box = canvas.AddInstance(card, "Box", "Container", x: 40, y: 40, width: 80, height: 60);
         Select(canvas, box);
+        using CapturedToolLog log = new CapturedToolLog();
 
         ShouldEndAsOneUndoStep(canvas, canvas.WindowPointOf(80, 70), new Vector(37, 21), keepsFocus);
+
+        log.Lines("gesture.captureLost").ShouldHaveSingleItem().ShouldContain("left True");
 
         canvas.SavedValue(card, "Box.X").ShouldBe(77f);
         canvas.SavedValue(card, "Box.Y").ShouldBe(61f);

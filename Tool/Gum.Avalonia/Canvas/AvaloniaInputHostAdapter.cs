@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Gum.Avalonia.Services;
+using Gum.Diagnostics;
 using Gum.Services;
 using InputLibrary;
 using Microsoft.Xna.Framework.Input;
@@ -203,6 +204,10 @@ public sealed class AvaloniaInputHostAdapter : IInputHostControl
     // move over the canvas would read as a new press.
     private void HandleCaptureLost(object? sender, PointerCaptureLostEventArgs e)
     {
+        if (ToolLog.IsEnabled && (_isLeftDown || _isRightDown || _isMiddleDown))
+        {
+            ToolLog.Write("gesture.captureLost", detail: $"let go of held buttons: left {_isLeftDown}, right {_isRightDown}, middle {_isMiddleDown}");
+        }
         _isIgnoringHeldButtons = true;
         _isLeftDown = false;
         _isRightDown = false;
