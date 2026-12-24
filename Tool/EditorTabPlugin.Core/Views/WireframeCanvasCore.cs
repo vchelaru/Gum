@@ -204,6 +204,9 @@ public sealed class WireframeCanvasCore
 
     public void HandleMouseUp(GumMouseEventArgs e) => _cameraController?.HandleMouseUp(e);
 
+    /// <summary>The host calls this when it loses the mouse capture, after which no release arrives.</summary>
+    public void HandleMouseCaptureLost() => _cameraController?.HandleMouseCaptureLost();
+
     /// <summary>
     /// Handles the wheel. The host reads <see cref="GumMouseEventArgs.Handled"/> back to suppress
     /// a containing scroll viewer's default scroll.

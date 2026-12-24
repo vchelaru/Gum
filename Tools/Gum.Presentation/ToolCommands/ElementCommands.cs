@@ -527,9 +527,9 @@ public class ElementCommands : IElementCommands
                 throw new InvalidOperationException("Cannot be infinite");
             }
 
-            if (isCanvasMovement && graphicalUiElement?.Parent?.GetAbsoluteFlipHorizontal() == true && baseVariableName == "X")
+            if (isCanvasMovement && baseVariableName == "X")
             {
-                modificationAmount *= -1;
+                modificationAmount *= graphicalUiElement.GetXDirection();
             }
 
             float newValue = currentValue + modificationAmount;
@@ -736,16 +736,11 @@ public class ElementCommands : IElementCommands
             yAmount = amount;
         }
 
-#pragma warning disable CS0618 // PixelsFromMiddleInverted is obsolete but still loads from older projects
-        if (generalUnitType == GeneralUnitType.PixelsFromMiddleInverted)
-#pragma warning restore CS0618
+        if (generalUnitType.GetIsPixelBased())
         {
-            return amount * -1;
+            return amount * generalUnitType.GetYDirection();
         }
-        else if (generalUnitType != GeneralUnitType.PixelsFromLarge &&
-            generalUnitType != GeneralUnitType.PixelsFromMiddle &&
-            generalUnitType != GeneralUnitType.PixelsFromSmall &&
-            generalUnitType != GeneralUnitType.PixelsFromBaseline)
+        else
         {
 
             float parentWidth;
@@ -817,10 +812,6 @@ public class ElementCommands : IElementCommands
             {
                 return outY;
             }
-        }
-        else
-        {
-            return amount;
         }
     }
 

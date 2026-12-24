@@ -156,6 +156,7 @@ public class TextureCoordinateDisplayController : ITextureCoordinateDisplayContr
         _view.KeyDown += HandleKeyDown;
         _view.KeyUp += HandleKeyUp;
         _view.KeyboardFocusLost += HandleKeyboardFocusLost;
+        _view.MouseCaptureLost += HandleMouseCaptureLost;
         _view.MouseDown += HandleMouseDown;
         _view.MouseMove += HandleMouseMove;
         _view.MouseUp += HandleMouseUp;
@@ -253,6 +254,12 @@ public class TextureCoordinateDisplayController : ITextureCoordinateDisplayContr
     private void HandleKeyboardFocusLost()
     {
         _cameraController.HandleFocusLost();
+        SyncCameraPanning();
+    }
+
+    private void HandleMouseCaptureLost()
+    {
+        _cameraController.HandleMouseCaptureLost();
         SyncCameraPanning();
     }
 

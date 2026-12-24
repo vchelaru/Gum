@@ -41,6 +41,7 @@ public sealed class TextureCoordinateView : DockPanel, ITextureCoordinateView
             MouseMove?.Invoke(e.ToGumMouseEventArgs(_canvasControl, PointerUpdateKind.Other));
         _canvasControl.PointerReleased += (_, e) =>
             MouseUp?.Invoke(e.ToGumMouseEventArgs(_canvasControl, e.GetCurrentPoint(_canvasControl).Properties.PointerUpdateKind));
+        _canvasControl.PointerCaptureLost += (_, _) => MouseCaptureLost?.Invoke();
         _canvasControl.PointerWheelChanged += HandleCanvasPointerWheelChanged;
         _canvasControl.AttachedToVisualTree += (_, _) => AvaloniaMouseMapping.EnableTouchpadDetection(_canvasControl);
         _canvasControl.AddHandler(InputElement.PointerTouchPadGestureMagnifyEvent, HandleCanvasPinch);
@@ -145,6 +146,9 @@ public sealed class TextureCoordinateView : DockPanel, ITextureCoordinateView
 
     /// <inheritdoc/>
     public event Action? KeyboardFocusLost;
+
+    /// <inheritdoc/>
+    public event Action? MouseCaptureLost;
 
     /// <summary>Raised when a canvas frame throws; the canvas also shows the error.</summary>
     public event Action<Exception>? CanvasErrorOccurred

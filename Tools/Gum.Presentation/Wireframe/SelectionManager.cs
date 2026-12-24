@@ -975,17 +975,6 @@ public class SelectionManager : ISelectionManager
 
                 // PHASE 4: EXECUTE - Additional selection logic if no handler claimed it
                 ExecuteInputDecision(decision, inputContext, cursor, worldX, worldY);
-
-                // PHASE 5: Always give rectangle selector a chance to clean up on release.
-                // The decision logic may route to NormalClickSelection (e.g., when the
-                // cursor ends over an instance body), but the rectangle selector may still
-                // be active from the initial push. We must release it so the visual clears.
-                if (cursor.PrimaryClick
-                    && decision != InputDecision.RectangleSelection
-                    && _rectangleSelector?.IsActive == true)
-                {
-                    _rectangleSelector.HandleRelease();
-                }
             }
         }
         else
@@ -995,23 +984,19 @@ public class SelectionManager : ISelectionManager
             ProcessHandleInput(cursor, worldX, worldY);
         }
 
-        ResolvePendingPick(cursor);
-
-        // Handle off-canvas drag/release while a rectangle selection is in progress.
-        // cursor.PrimaryDown and PrimaryClick both require IsInWindow, so neither fires
-        // once the cursor leaves the canvas. Detect that state here and either continue
-        // updating the rectangle bounds or finalise the selection.
-        if (_rectangleSelector?.IsActive == true && !cursor.IsInWindow)
+        // No marquee outlives the button. A release over an instance's body, off the canvas, or while another window
+        // is active does not reach the selector above.
+        if (!cursor.PrimaryDownIgnoringIsInWindow)
         {
-            if (cursor.PrimaryDownIgnoringIsInWindow)
-            {
-                _rectangleSelector.HandleDrag(isHandlerActive: false);
-            }
-            else
-            {
-                _rectangleSelector.HandleRelease();
-            }
+            _rectangleSelector?.HandleRelease();
         }
+        // PrimaryDown requires IsInWindow, so off the canvas the marquee is dragged from here.
+        else if (_rectangleSelector?.IsActive == true && !cursor.IsInWindow)
+        {
+            _rectangleSelector.HandleDrag(isHandlerActive: false);
+        }
+
+        ResolvePendingPick(cursor);
     }
 
     // The rest of a press whose drag something else finished: it moves, selects and marquees nothing until released.

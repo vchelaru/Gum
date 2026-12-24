@@ -223,9 +223,17 @@ public class CameraController
     {
         if (e.Button == GumMouseButton.Middle || (e.Button == GumMouseButton.Left && _isSpacePanning))
         {
-            _isPanning = false;
-            _isSpacePanning = false;
+            EndPan();
         }
+    }
+
+    /// <summary>Ends a pan in progress when the canvas loses the mouse capture, as releasing the button does.</summary>
+    public void HandleMouseCaptureLost() => EndPan();
+
+    private void EndPan()
+    {
+        _isPanning = false;
+        _isSpacePanning = false;
     }
 
     public void HandleMouseMove(GumMouseEventArgs e)
@@ -259,8 +267,7 @@ public class CameraController
         {
             // The release happened off the canvas and never reached HandleMouseUp (no mouse
             // capture on WPF), so a move with nothing held is the only signal the drag is over.
-            _isPanning = false;
-            _isSpacePanning = false;
+            EndPan();
         }
     }
 
@@ -272,8 +279,7 @@ public class CameraController
             _isSpaceDown = false;
             if (_isSpacePanning)
             {
-                _isPanning = false;
-                _isSpacePanning = false;
+                EndPan();
             }
         }
     }
@@ -287,8 +293,7 @@ public class CameraController
         _isSpaceDown = false;
         if (_isSpacePanning)
         {
-            _isPanning = false;
-            _isSpacePanning = false;
+            EndPan();
         }
     }
 

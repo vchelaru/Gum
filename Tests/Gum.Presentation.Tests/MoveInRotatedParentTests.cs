@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Gum.Commands;
+using Gum.Converters;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Input;
@@ -347,6 +348,46 @@ public class MoveInRotatedParentTests : BaseTestClass
         ShouldBeAt("Kid", new Vector2(GridSnapper.Snap(unsnapped.X, 16), GridSnapper.Snap(unsnapped.Y, 16)));
     }
 
+    /// <summary>
+    /// A larger Y moves an object up with the inverted center unit, and a larger X moves it left in a flipped parent (#9737).
+    /// </summary>
+    [Theory]
+    [InlineData(PositionUnitType.PixelsFromLeft, PositionUnitType.PixelsFromTop)]
+    [InlineData(PositionUnitType.PixelsFromCenterX, PositionUnitType.PixelsFromCenterY)]
+    [InlineData(PositionUnitType.PixelsFromRight, PositionUnitType.PixelsFromBottom)]
+    [InlineData(PositionUnitType.PixelsFromCenterX, PositionUnitType.PixelsFromCenterYInverted)]
+    [InlineData(PositionUnitType.PixelsFromLeft, PositionUnitType.PixelsFromBaseline)]
+    public void Drag_WithSnapToGrid_InEveryPixelUnit_LandsOnTheGrid(PositionUnitType xUnits, PositionUnitType yUnits)
+    {
+        foreach (float rotation in new[] { 0f, 90, 30 })
+        {
+            foreach (bool isPanelFlipped in new[] { false, true })
+            {
+                foreach (float zoom in new[] { 1f, 2 })
+                {
+                    foreach (int steps in new[] { 1, 7 })
+                    {
+                        string context = $"rotation {rotation}, flipped {isPanelFlipped}, zoom {zoom}, {steps} steps";
+                        Clear();
+                        _camera.Zoom = zoom;
+                        AddPanelAndKid(rotation, x: -11.6f, y: 8.4f);
+                        SetUnits("Kid", xUnits, yUnits);
+                        _visuals["Panel"].FlipHorizontal = isPanelFlipped;
+                        Select("Kid");
+                        Vector2 start = OnCanvas("Kid");
+
+                        Drag(editor => editor.SnapToGrid = true,
+                            Enumerable.Range(1, steps).Select(step => new Vector2(56, -77) * zoom * step / steps).ToArray());
+
+                        Vector2 unsnapped = start + new Vector2(56, -77);
+                        ShouldBeAt("Kid", new Vector2(GridSnapper.Snap(unsnapped.X, 16), GridSnapper.Snap(unsnapped.Y, 16)), context);
+                        (_visuals["Kid"].X, _visuals["Kid"].Y).ShouldBe((Stored("Kid.X"), Stored("Kid.Y")), context);
+                    }
+                }
+            }
+        }
+    }
+
     // Building an element to measure it is too slow for every step of a drag.
     [Fact]
     public void Drag_WithSnapToGridInAnElementTheCanvasDoesNotShow_LandsOnTheGridAndBuildsItOnlyAtTheEnd()
@@ -405,10 +446,18 @@ public class MoveInRotatedParentTests : BaseTestClass
 
     private Vector2 OnCanvas(string name) => new Vector2(_visuals[name].AbsoluteX, _visuals[name].AbsoluteY);
 
-    private void ShouldBeAt(string name, Vector2 expected)
+    private void ShouldBeAt(string name, Vector2 expected, string context = "")
     {
-        OnCanvas(name).X.ShouldBe(expected.X, tolerance: .002, $"{name}'s X on the canvas");
-        OnCanvas(name).Y.ShouldBe(expected.Y, tolerance: .002, $"{name}'s Y on the canvas");
+        OnCanvas(name).X.ShouldBe(expected.X, tolerance: .002, $"{name}'s X on the canvas {context}");
+        OnCanvas(name).Y.ShouldBe(expected.Y, tolerance: .002, $"{name}'s Y on the canvas {context}");
+    }
+
+    private void SetUnits(string name, PositionUnitType xUnits, PositionUnitType yUnits)
+    {
+        _state.SetValue($"{name}.XUnits", xUnits, nameof(PositionUnitType));
+        _state.SetValue($"{name}.YUnits", yUnits, nameof(PositionUnitType));
+        _visuals[name].XUnits = UnitConverter.ConvertToGeneralUnit(xUnits);
+        _visuals[name].YUnits = UnitConverter.ConvertToGeneralUnit(yUnits);
     }
 
     private void Clear()
