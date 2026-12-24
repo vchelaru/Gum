@@ -314,6 +314,12 @@ Code generation creates an enum and a state property for each category, named af
 
 With Forms code generation, a component must inherit from `Container` or have a Forms behavior. `gumcli codegen` reports **GUM0046** as an error for a component that does neither. To resolve it, change its base type to `Container` or add a Forms behavior.
 
+## Check That Failed (GUM0056)
+
+One of Gum's own error checks stopped unexpectedly on an element or on the project. The row names the check. Any errors that check would have found are missing from the list, and all other checks still ran.
+
+This is a problem in Gum rather than in your project, though a damaged file can cause it. Please [report it](https://github.com/vchelaru/Gum/issues) with the text of the row. If you use `gumcli check`, include the full error it prints.
+
 ## Version Control (.gitignore)
 
 The following `.gitignore` entries are recommended for Gum projects:

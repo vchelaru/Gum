@@ -25,6 +25,10 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+		<InternalsVisibleTo Include="Gum.Cli.Tests" />
+	</ItemGroup>
+
+	<ItemGroup>
 		<Content Include="gumcli.md" CopyToOutputDirectory="PreserveNewest" />
 		<None Include="gumcli.md" Pack="true" PackagePath="\" />
 		<!-- The tool package redistributes third-party binaries (bmfont.exe inside Gum.ProjectServices.dll, raylib, ...) (#7961). -->

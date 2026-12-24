@@ -232,7 +232,10 @@ public static class GumCoreServiceCollectionExtensions
                 provider.GetRequiredService<ProjectServices.ITypeResolver>(),
                 provider.GetServices<ProjectServices.IAdditionalErrorSource>(),
                 orphanCodeFileProvider: null,
-                provider.GetRequiredService<ProjectServices.IFontReferenceCacheSource>()));
+                provider.GetRequiredService<ProjectServices.IFontReferenceCacheSource>())
+            {
+                LogFailedCheck = Diagnostics.ToolLog.WriteException
+            });
         services.AddSingleton<ProjectServices.IErrorDocsRegistry, ProjectServices.ErrorDocsRegistry>();
         services.AddSingleton<ErrorChecker>();
         services.AddSingleton<IErrorChecker>(provider => provider.GetRequiredService<ErrorChecker>());

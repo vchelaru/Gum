@@ -208,7 +208,10 @@ public class HeadlessCodegenRunner : IHeadlessCodegenRunner
             {
                 new FormsCodegenBaseTypeErrorSource(projectSettings, codeGenerator.AreBehaviorsDisabledByEngineProfile),
                 new CategoryNameCollisionErrorSource(codeGenerator, projectSettings),
-            });
+            })
+        {
+            LogFailedCheck = (description, exception) => error.WriteLine($"{description}: {exception}")
+        };
 
         // GUM0015 and GUM0023 are project-level rows, so the per-element gate adds the ones that name its element.
         IReadOnlyList<ErrorResult> projectErrors = errorChecker.GetProjectErrors(project);
