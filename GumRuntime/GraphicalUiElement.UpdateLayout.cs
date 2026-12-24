@@ -931,12 +931,6 @@ public partial class GraphicalUiElement
             {
                 UpdateToFontValues();
             }
-            catch (global::RenderingLibrary.MissingGraphicsContextException)
-            {
-                // Still due, for the thread that can load it.
-                isFontDirty = true;
-                throw;
-            }
             finally
             {
                 SuppressLayoutFromFontChange = wasSuppressingLayoutFromFontChange;

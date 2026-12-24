@@ -143,12 +143,6 @@ internal static class TextWrapSettings
 /// <summary>A text that can wrap and measure itself again, for <see cref="TextWrapInput"/>.</summary>
 internal interface IRewrappableText : IWrappedText
 {
-    /// <summary>
-    /// Whether the last wrap threw, so the lines are older than the values set since. A setter then wraps even when
-    /// its value did not change, or setting the same value again would leave the old lines.
-    /// </summary>
-    bool IsWrapPending { get; }
-
     /// <summary>Rebuilds the wrapped lines.</summary>
     void UpdateWrappedText();
 
@@ -165,7 +159,7 @@ internal static class TextWrapInput
     /// <summary>Stores a changed value, then wraps and measures again, or only measures when no line depends on it.</summary>
     public static void Set<T>(IRewrappableText text, ref T field, T value, bool affectsLines = true, bool affectsSize = true)
     {
-        if (!text.IsWrapPending && EqualityComparer<T>.Default.Equals(field, value))
+        if (EqualityComparer<T>.Default.Equals(field, value))
         {
             return;
         }

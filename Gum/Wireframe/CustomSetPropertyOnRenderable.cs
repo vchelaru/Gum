@@ -1413,17 +1413,8 @@ public partial class CustomSetPropertyOnRenderable
         // The markup as assigned: kept in StoredMarkupText while parsed, in RawText while literal.
         string? assignedText = textRenderable.StoredMarkupText ?? textRenderable.RawText;
         textRenderable.IsBbCodeEnabled = value;
-        try
-        {
-            graphicalUiElement.AssignTextAndUpdateLayout(textRenderable, (textRenderable, graphicalUiElement, assignedText),
-                static state => ApplyDisplayText(state.textRenderable, state.graphicalUiElement, state.assignedText));
-        }
-        catch (global::RenderingLibrary.MissingGraphicsContextException)
-        {
-            // Setting the same value again on the thread that can load the runs' fonts has to be a change.
-            textRenderable.IsBbCodeEnabled = !value;
-            throw;
-        }
+        graphicalUiElement.AssignTextAndUpdateLayout(textRenderable, (textRenderable, graphicalUiElement, assignedText),
+            static state => ApplyDisplayText(state.textRenderable, state.graphicalUiElement, state.assignedText));
     }
 
     // Public (not private) is deliberate: FlatRedBall's Glue tool generates FRB game projects'
@@ -3269,7 +3260,7 @@ public partial class CustomSetPropertyOnRenderable
     // Raylib_cs.Font is a struct, so font identity is compared via the loaded atlas texture id.
     private static void AssignFontIfChanged(Text asText, Raylib_cs.Font font)
     {
-        if (asText.Font.Texture.Id != font.Texture.Id || asText.IsWrapPending)
+        if (asText.Font.Texture.Id != font.Texture.Id)
         {
             asText.Font = font;
         }

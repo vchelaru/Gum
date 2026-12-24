@@ -1252,9 +1252,6 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IRewra
     // Calls to UpdateWrappedText that went on to wrap. Tests and benchmarks read it to count wrap passes.
     internal static int UpdateWrappedTextCount;
 
-    // Only raylib's font growth throws on purpose after a setter stored its value.
-    bool IRewrappableText.IsWrapPending => false;
-
     /// <summary>
     /// Re-runs line wrapping and rebuilds <see cref="WrappedText"/>. Normally invoked by the property
     /// setters that affect wrapping (RawText, Width, FontScale, ...), and by the BBCode assignment path once

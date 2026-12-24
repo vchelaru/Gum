@@ -181,7 +181,6 @@
 		<Compile Include="..\RenderingLibrary\Graphics\RenderTargetUsageHandle.cs" Link="RenderingLibrary\RenderTargetUsageHandle.cs" />
 		<Compile Include="..\RenderingLibrary\Graphics\RendererSettings.cs" Link="RenderingLibrary\RendererSettings.cs" />
 		<Compile Include="..\RenderingLibrary\IGumClipboard.cs" Link="RenderingLibrary\IGumClipboard.cs" />
-		<Compile Include="..\RenderingLibrary\MissingGraphicsContextException.cs" Link="RenderingLibrary\MissingGraphicsContextException.cs" />
 		<Compile Include="..\RenderingLibrary\IGumService.cs" Link="RenderingLibrary\IGumService.cs" />
 		<Compile Include="..\RenderingLibrary\INativeTextInput.cs" Link="RenderingLibrary\INativeTextInput.cs" />
 		<Compile Include="..\RenderingLibrary\ISystemManagers.cs" Link="RenderingLibrary\ISystemManagers.cs" />
