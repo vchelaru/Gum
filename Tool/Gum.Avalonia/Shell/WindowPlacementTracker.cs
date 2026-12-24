@@ -47,13 +47,9 @@ public sealed class WindowPlacementTracker
                 _shell.Top = window.Position.Y;
             }
         };
-        window.SizeChanged += (_, _) =>
-        {
-            if (IsTracking)
-            {
-                _shell.RecordSize(window.Bounds.Width, window.Bounds.Height, window.RenderScaling);
-            }
-        };
+        window.SizeChanged += (_, _) => RecordSize();
+        // Moving to a display with another scale changes the size in pixels but not in device-independent units.
+        window.ScalingChanged += (_, _) => RecordSize();
         window.PropertyChanged += (_, e) =>
         {
             if (e.Property == Window.WindowStateProperty)
@@ -64,6 +60,15 @@ public sealed class WindowPlacementTracker
     }
 
     private bool IsTracking => _window.WindowState == WindowState.Normal && !_isSuspended();
+
+    // DesktopScaling, not RenderScaling: macOS positions windows in points, so its desktop scaling is 1 on a Retina display.
+    private void RecordSize()
+    {
+        if (IsTracking)
+        {
+            _shell.RecordSize(_window.Bounds.Width, _window.Bounds.Height, _window.DesktopScaling);
+        }
+    }
 
     /// <summary>
     /// Moves and sizes the window to the saved placement, clamped onto the screen it lands on, or
@@ -85,9 +90,9 @@ public sealed class WindowPlacementTracker
             return;
         }
 
+        // Read the size before moving: the move can change the scale, which records the size the window has now.
+        (double width, double height) = _shell.SizeInDips(screen?.Scaling ?? 1);
         _window.Position = new PixelPoint((int)_shell.Left, (int)_shell.Top);
-        double scaling = screen?.Scaling ?? 1;
-        (double width, double height) = _shell.SizeInDips(scaling);
         _window.Width = width;
         _window.Height = height;
         if (_shell.WindowState == GumWindowState.Maximized)
