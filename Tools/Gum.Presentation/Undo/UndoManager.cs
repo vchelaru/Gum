@@ -371,12 +371,14 @@ public class UndoManager : IUndoManager
         {
             return;
         }
-        // A project change the project no longer allows (a deleted element's name taken since) refuses the whole step,
+        // A project change or behavior rename the project no longer allows (a name taken since) refuses the whole step,
         // which stays where it is.
         List<ElementSave> elementsOfTheStep = step.SelfAndParts.Select(part => part.Element).OfType<ElementSave>().ToList();
         string? whyNot = step.SelfAndParts
             .SelectMany(part => part.ProjectChanges ?? new List<ProjectUndoChange>())
             .Select(change => change.WhyCannotApply?.Invoke(isUndo, elementsOfTheStep))
+            .Concat(step.SelfAndParts.Where(part => _loadedProject != null && !IsReplaced(part.Behavior))
+                .Select(part => BehaviorUndoStrategy.WhyCannotRestore(part, isUndo, _loadedProject!)))
             .FirstOrDefault(reason => reason != null);
         if (whyNot != null)
         {
@@ -628,7 +630,7 @@ public class UndoManager : IUndoManager
     /// <inheritdoc/>
     public void HandleElementReloaded(ElementSave reloaded)
     {
-        ElementSave? old = FindReplacedBy<ElementSave>(reloaded.Name, element => element.Name == reloaded.Name &&
+        ElementSave? old = FindReplacedBy<ElementSave>(reloaded.Name, element => element.Name, element =>
             ElementUndoStrategy.AreEqual(element, reloaded) && _elementStrategy.DoAnimationsMatchHistory(element, reloaded));
         if (old != null)
         {
@@ -639,7 +641,7 @@ public class UndoManager : IUndoManager
     /// <inheritdoc/>
     public void HandleBehaviorReloaded(BehaviorSave reloaded)
     {
-        BehaviorSave? old = FindReplacedBy<BehaviorSave>(reloaded.Name, behavior => behavior.Name == reloaded.Name &&
+        BehaviorSave? old = FindReplacedBy<BehaviorSave>(reloaded.Name, behavior => behavior.Name, behavior =>
             BehaviorUndoStrategy.AreEqual(behavior, reloaded));
         if (old != null)
         {
@@ -649,10 +651,10 @@ public class UndoManager : IUndoManager
 
     // The object in the history that a reload replaced with the same contents. The newest first: a file changed and changed
     // back matches the object from before both reloads.
-    private T? FindReplacedBy<T>(string name, Func<T, bool> isUnchanged) where T : class
+    private T? FindReplacedBy<T>(string name, Func<T, string> getName, Func<T, bool> isUnchanged) where T : class
     {
         List<T> replaced = _history.IndexedParts().SelectMany(item => ObjectsHeldBy(item.Part)).OfType<T>()
-            .Reverse().Where(IsReplaced).ToList();
+            .Where(item => getName(item) == name && IsReplaced(item)).Reverse().ToList();
         T? old = replaced.FirstOrDefault(item => !_passedWhileReplaced.Contains(item) && isUnchanged(item));
         if (replaced.Count > 0)
         {

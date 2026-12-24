@@ -436,6 +436,33 @@ public class ElementAddUndoTests : DeleteUndoTestBase
     }
 
     [Fact]
+    public void RedoOfABehaviorRename_ChangesNothing_AndSaysWhy_WhenAReloadBroughtInABehaviorWithThatName()
+    {
+        Project.FullFileName = "/game/Project.gumx";
+        UndoManager.HandleProjectLoaded(Project);
+        Mock<IUndoRenameLogic> renameLogic = Mocker.GetMock<IUndoRenameLogic>();
+        renameLogic.Setup(x => x.RenameBehavior(It.IsAny<BehaviorSave>(), It.IsAny<string>()))
+            .Callback<BehaviorSave, string>((behavior, name) => behavior.Name = name);
+        _nameTyped = "Clickable";
+        _editCommands.AddBehavior();
+        using (UndoManager.RequestLock())
+        {
+            Project.Behaviors.Single().Name = "Pressable";
+        }
+        UndoManager.PerformUndo();
+        renameLogic.Invocations.Clear();
+
+        GumProjectSave reloaded = ReloadProject(copy => copy.Behaviors.Add(new BehaviorSave { Name = "pressable" }));
+        UndoManager.PerformRedo();
+
+        reloaded.Behaviors.Select(item => item.Name).ShouldBe(new[] { "Clickable", "pressable" });
+        renameLogic.Verify(x => x.RenameBehavior(It.IsAny<BehaviorSave>(), It.IsAny<string>()), Times.Never);
+        UndoManager.CanRedo().ShouldBeTrue();
+        Mocker.GetMock<IGuiCommands>().Verify(x => x.PrintOutput(
+            "Can't redo the rename: a behavior named pressable exists. Rename or delete it, then redo again."), Times.Once);
+    }
+
+    [Fact]
     public void Redo_NeverTouchesAnUndoneAdd_WhoseStepAReloadDropped()
     {
         Project.FullFileName = "/game/Project.gumx";
