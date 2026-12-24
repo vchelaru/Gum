@@ -373,7 +373,7 @@ public partial class GraphicalUiElement
                 element._subtreeLayoutClean = false;
                 element._settledPlacementVersion = 0;
                 element._settledAppendWalk = AppendWalk.None;
-                if (element._contentWatch != null && !(isMoveOnly && element == this))
+                if (element._contentWatch != null && !(isMoveOnly && element == this) && CanChangeSizeOf(element))
                 {
                     element._contentWatch.ContentVersion++;
                     element._contentWatch.QueueCheck();
@@ -433,10 +433,28 @@ public partial class GraphicalUiElement
     /// Calls <paramref name="check"/> when the outermost layout ends if anything inside this element changed.
     /// Replaces an earlier watch.
     /// </summary>
-    internal ContentWatch WatchContent(System.Action check) => _contentWatch = new ContentWatch(check);
+    internal ContentWatch WatchContent(System.Action check) => _contentWatch = new ContentWatch(this, check);
 
     /// <summary>Ends <see cref="WatchContent"/>.</summary>
     internal void StopWatchingContent() => _contentWatch = null;
+
+    // Whether a change of this element can reach the size of what is inside ancestor. It cannot get past an element
+    // in between whose own size does not come from its children, such as a viewer nested in another one.
+    private bool CanChangeSizeOf(GraphicalUiElement ancestor)
+    {
+        if (this == ancestor)
+        {
+            return true;
+        }
+        for (GraphicalUiElement? element = EffectiveParentGue; element != null && element != ancestor; element = element.EffectiveParentGue)
+        {
+            if (!element.IsSizedFromChildren)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
 
     // For a change that no layout follows, because what this element measures now is the same.
     internal void NotifyContentWatches()
@@ -446,7 +464,7 @@ public partial class GraphicalUiElement
         {
             for (GraphicalUiElement? element = this; element != null; element = element.EffectiveParentGue)
             {
-                if (element._contentWatch != null)
+                if (element._contentWatch != null && CanChangeSizeOf(element))
                 {
                     element._contentWatch.ContentVersion++;
                     element._contentWatch.QueueCheck();
@@ -466,8 +484,9 @@ public partial class GraphicalUiElement
         System.Runtime.ExceptionServices.ExceptionDispatchInfo? firstException = null;
         while (s_queuedContentWatches is { Count: > 0 } queued)
         {
-            ContentWatch watch = queued[0];
-            queued.RemoveAt(0);
+            int next = GetOutermostWatchIndex(queued);
+            ContentWatch watch = queued[next];
+            queued.RemoveAt(next);
             try
             {
                 watch.RunCheck();
@@ -480,13 +499,41 @@ public partial class GraphicalUiElement
         firstException?.Throw();
     }
 
+    // An outer check can change the size of what an inner one looks at, so the inner one runs after it.
+    private static int GetOutermostWatchIndex(List<ContentWatch> queued)
+    {
+        int outermost = 0;
+        int leastDepth = int.MaxValue;
+        for (int i = 0; i < queued.Count && queued.Count > 1; i++)
+        {
+            int depth = queued[i].GetDepth();
+            if (depth < leastDepth)
+            {
+                leastDepth = depth;
+                outermost = i;
+            }
+        }
+        return outermost;
+    }
+
+    /// <summary>Runs the checks that are queued, unless a layout is running; they run when it ends.</summary>
+    internal static void RunContentChecks()
+    {
+        if (!IsLayoutRunning)
+        {
+            RunQueuedContentWatches();
+        }
+    }
+
     internal sealed class ContentWatch
     {
+        private readonly GraphicalUiElement _element;
         private readonly System.Action _check;
         private bool _isQueued;
 
-        public ContentWatch(System.Action check)
+        public ContentWatch(GraphicalUiElement element, System.Action check)
         {
+            _element = element;
             _check = check;
         }
 
@@ -501,6 +548,16 @@ public partial class GraphicalUiElement
                 _isQueued = true;
                 (s_queuedContentWatches ??= new List<ContentWatch>()).Add(this);
             }
+        }
+
+        internal int GetDepth()
+        {
+            int depth = 0;
+            for (GraphicalUiElement? element = _element.EffectiveParentGue; element != null; element = element.EffectiveParentGue)
+            {
+                depth++;
+            }
+            return depth;
         }
 
         internal void RunCheck()

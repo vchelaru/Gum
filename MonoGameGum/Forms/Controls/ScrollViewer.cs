@@ -147,6 +147,10 @@ public class ScrollViewer :
     AutoBarInputs? _settledAutoBarInputs;
     ClipWithoutAutoBars? _clipWithoutAutoBars;
 
+    // How many viewers on this thread are measuring without their bars, and the viewers inside them that settle after.
+    [ThreadStatic] static int s_tryingWithoutBarsCount;
+    [ThreadStatic] static List<ScrollViewer>? s_settlingAfterOuter;
+
     protected ScrollBar? verticalScrollBar;
     protected ScrollBar? horizontalScrollBar;
 
@@ -1876,6 +1880,18 @@ public class ScrollViewer :
             _isSettleRequestedAgain = true;
             return;
         }
+        // Settling inside every layout an outer viewer tries would multiply the layouts by each level of nesting. The
+        // outer viewer needs the answer only when it changes this viewer's size.
+        if (s_tryingWithoutBarsCount > 0 && Visual is { } visual &&
+            !visual.IsSizedFromChildren)
+        {
+            s_settlingAfterOuter ??= new List<ScrollViewer>();
+            if (!s_settlingAfterOuter.Contains(this))
+            {
+                s_settlingAfterOuter.Add(this);
+            }
+            return;
+        }
 
         _isSettlingAutoBars = true;
         try
@@ -1894,7 +1910,22 @@ public class ScrollViewer :
         finally
         {
             _isSettlingAutoBars = false;
+            SettleInnerViewers();
         }
+    }
+
+    private static void SettleInnerViewers()
+    {
+        if (s_tryingWithoutBarsCount > 0 || s_settlingAfterOuter is not { Count: > 0 } waiting)
+        {
+            return;
+        }
+        for (int i = 0; i < waiting.Count; i++)
+        {
+            waiting[i]._contentWatch?.QueueCheck();
+        }
+        waiting.Clear();
+        GraphicalUiElement.RunContentChecks();
     }
 
     // Both bars are hidden together, since each can be the only reason for the other. This lays out the content, so
@@ -1948,6 +1979,7 @@ public class ScrollViewer :
             bool isDone = false;
             // Keeps the updates raised by these layouts from clamping the scroll position to a size being tried out.
             _isTryingWithoutBars = true;
+            s_tryingWithoutBarsCount++;
             try
             {
                 if (hidesVertical)
@@ -1989,6 +2021,7 @@ public class ScrollViewer :
                 finally
                 {
                     _isTryingWithoutBars = false;
+                    s_tryingWithoutBarsCount--;
                 }
             }
         }

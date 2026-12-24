@@ -436,17 +436,17 @@ public class ScrollViewerAutoBarTests : BaseTestClass
     public void ContentWatches_ShouldAllRun_WhenOneThrows()
     {
         ContainerRuntime outer = new();
-        ContainerRuntime inner = new();
+        ContainerRuntime inner = new() { HeightUnits = DimensionUnitType.RelativeToChildren, WidthUnits = DimensionUnitType.RelativeToChildren };
         ContainerRuntime content = new();
         outer.AddChild(inner);
         inner.AddChild(content);
-        int outerChecks = 0;
-        inner.WatchContent(() => throw new InvalidOperationException("from the check"));
-        outer.WatchContent(() => outerChecks++);
+        int innerChecks = 0;
+        outer.WatchContent(() => throw new InvalidOperationException("from the check"));
+        inner.WatchContent(() => innerChecks++);
 
         Should.Throw<InvalidOperationException>(() => content.Width += 1);
 
-        outerChecks.ShouldBe(1);
+        innerChecks.ShouldBe(1);
     }
 
     [Fact]
@@ -688,6 +688,83 @@ public class ScrollViewerAutoBarTests : BaseTestClass
 
         visual.HorizontalScrollBarInstance.Visible.ShouldBeFalse();
         visual.VerticalScrollBarInstance.Visible.ShouldBeFalse();
+    }
+
+    // The layouts an outer viewer tries do not each settle the viewers inside it, so nesting adds to the cost.
+    [Fact]
+    public void NestedViewers_ShouldNotMultiplyLayouts_WhenOneIsEdited()
+    {
+        const int levels = 3;
+        int mostLayouts = 0;
+        for (int seed = 0; seed < 12; seed++)
+        {
+            Random random = new(seed);
+            List<ScrollViewerVisual> visuals = new();
+            List<ContainerRuntime> boxes = new();
+            for (int i = 0; i < levels; i++)
+            {
+                ScrollViewer viewer = CreateViewer(out ScrollViewerVisual visual);
+                visual.Height = 100 + 20 * (levels - i);
+                visual.Width = 260;
+                if (i > 0)
+                {
+                    visual.Width = 0;
+                    visual.WidthUnits = DimensionUnitType.RelativeToParent;
+                    visuals[i - 1].InnerPanelInstance.AddChild(visual);
+                }
+                ContainerRuntime content = CreateWrappingBoxes(40, 10);
+                SetBoxCount(content, 8);
+                viewer.AddChild(content);
+                visuals.Add(visual);
+                boxes.Add(content);
+            }
+
+            for (int step = 0; step < 15; step++)
+            {
+                ContainerRuntime edited = boxes[random.Next(levels)];
+                int start = GraphicalUiElement.UpdateLayoutCallCount;
+                if (random.Next(5) == 0)
+                {
+                    visuals[0].Width = random.Next(180, 300);
+                }
+                else if (random.Next(2) == 0 && edited.Children.Count > 1)
+                {
+                    edited.Children.RemoveAt(0);
+                }
+                else
+                {
+                    SetBoxCount(edited, edited.Children.Count + 4);
+                }
+                mostLayouts = System.Math.Max(mostLayouts, GraphicalUiElement.UpdateLayoutCallCount - start);
+            }
+        }
+
+        mostLayouts.ShouldBeLessThan(1000);
+    }
+
+    [Fact]
+    public void OuterClipContainer_ShouldKeepItsSize_WhenOnlyAFixedSizeInnerViewersContentChanges()
+    {
+        ScrollViewer outer = CreateViewer(out ScrollViewerVisual outerVisual);
+        ScrollViewer inner = CreateViewer(out ScrollViewerVisual innerVisual);
+        innerVisual.Height = 50;
+        ContainerRuntime outerBoxes = CreateWrappingBoxes(outerVisual.ClipContainerInstance.AbsoluteWidth / 2, 10);
+        outer.AddChild(outerBoxes);
+        outer.AddChild(inner);
+        int fits = 2 * (int)((outerVisual.ClipContainerInstance.AbsoluteHeight - 50) / 10);
+        SetBoxCount(outerBoxes, fits + 1);
+        outerVisual.VerticalScrollBarInstance.Visible.ShouldBeTrue();
+        ContainerRuntime content = new() { Width = 10, Height = 10 };
+        inner.AddChild(content);
+        int clipChanges = 0;
+        outerVisual.ClipContainerInstance.SizeChanged += (_, _) => clipChanges++;
+
+        content.Height = 100;
+        innerVisual.VerticalScrollBarInstance.Visible.ShouldBeTrue();
+        content.Height = 10;
+        innerVisual.VerticalScrollBarInstance.Visible.ShouldBeFalse();
+
+        clipChanges.ShouldBe(0);
     }
 
     [Fact]
