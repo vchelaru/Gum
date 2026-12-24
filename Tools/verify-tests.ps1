@@ -135,6 +135,9 @@ Assert-Guards 'file in a runtime test project runs that project''s guard' `
     'Tests/SkiaGum.Tests/BaseTestClass.cs' `
     @('ProcessStaticsBaseClassGuardTests') @('StaticStateBaseClassGuardTests', 'ProjectFormatExtensionGuardTests')
 
+Assert-Guards 'a changed csproj runs the guard that reads csprojs' `
+    'Tool/Gum.Avalonia/Gum.Avalonia.csproj' @('ToolUserDataFolderGuardTests') @()
+
 # Guards in a scratch repo where nothing was ever built: a tool test project (it references
 # Gum.Presentation) runs its guards anyway, a runtime test project does not and says how to run them.
 $scratch = Join-Path ([System.IO.Path]::GetTempPath()) "verify-guard-tests-$PID"
@@ -147,6 +150,7 @@ try {
         'docs/page.md' = 'text'
         'Tests/Tool.Tests/Tool.Tests.csproj' = '<Project><IsTestProject>true</IsTestProject><ProjectReference Include="..\..\Tools\Gum.Presentation\Gum.Presentation.csproj" /></Project>'
         'Tests/Tool.Tests/Architecture/ToolsGuardTests.cs' = "namespace T;`npublic class ToolsGuardTests { string root = `"Tools`"; }"
+        'Tests/Tool.Tests/FooTests.cs' = "namespace T;`npublic class FooTests { }"
         # The folder only appears in the line that finds the repo root and in a comment.
         'Tests/Tool.Tests/Architecture/ComputedGuardTests.cs' = "namespace T;`npublic class ComputedGuardTests {`n// reads `"Tools`"`nbool IsRoot(string p) => Exists(p, `"Tools`") && Exists(p, `"Gum.slnx`");`n}"
         'Tests/Tool.Tests/Architecture/MissingFolderGuardTests.cs' = "namespace T;`npublic class MissingFolderGuardTests { string root = `"NoSuchFolder`"; }"
@@ -181,6 +185,11 @@ try {
     $output = @(& pwsh -NoProfile -File $verify -Files 'Tools/Gum.Presentation/Changed.cs' 6>&1 | ForEach-Object { "$_" })
     if ($output -match '^ran test .*Tool\.Tests\.csproj .*FullyQualifiedName~T\.ToolsGuardTests\.') { Write-Host 'pass  the guards are run, not only listed' }
     else { Write-Host "FAIL  the guards are run, not only listed`n  output:`n    $($output -join "`n    ")"; $failures++ }
+
+    $output = @(& pwsh -NoProfile -File $verify -Files 'Tools/Gum.Presentation/Changed.cs,Tests/Tool.Tests/FooTests.cs' 6>&1 | ForEach-Object { "$_" })
+    $runs = @($output | Where-Object { $_ -match '^ran test .*Tool\.Tests\.csproj' })
+    if ($runs.Count -eq 1 -and $runs[0] -match '~T\.FooTests\.' -and $runs[0] -match '~T\.ToolsGuardTests\.') { Write-Host 'pass  a changed test class and a guard of the same project run together' }
+    else { Write-Host "FAIL  a changed test class and a guard of the same project run together`n  output:`n    $($output -join "`n    ")"; $failures++ }
 }
 finally { Remove-Item -Recurse -Force $scratch -ErrorAction SilentlyContinue }
 
