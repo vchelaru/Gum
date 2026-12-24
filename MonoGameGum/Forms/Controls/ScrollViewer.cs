@@ -1908,14 +1908,17 @@ public class ScrollViewer :
 
         if (element.RenderableComponent is IText)
         {
-            bool isWrappedAtViewportWidth = isVertical &&
-                element.WidthUnits != global::Gum.DataTypes.DimensionUnitType.Absolute &&
-                element.WidthUnits != global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+            if (!isVertical ||
+                element.WidthUnits == global::Gum.DataTypes.DimensionUnitType.Absolute ||
+                element.WidthUnits == global::Gum.DataTypes.DimensionUnitType.RelativeToChildren)
+            {
+                return length;
+            }
             // Two wrapped lines in a row hold more than one full width together, so n lines stay at least n/3 lines
             // at the same width, and fewer in proportion to the added width.
-            return isWrappedAtViewportWidth
-                ? length / 3 * element.AbsoluteWidth / System.Math.Max(1, element.AbsoluteWidth + widthGrowth)
-                : length;
+            float leastWrapped = length / 3 * element.AbsoluteWidth / System.Math.Max(1, element.AbsoluteWidth + widthGrowth);
+            int lineCount = (element.RenderableComponent as IFormsText)?.WrappedText.Count ?? 0;
+            return lineCount > 0 ? System.Math.Max(length / lineCount, leastWrapped) : leastWrapped;
         }
 
         bool isStack = !element.WrapsChildren && element.ChildrenLayout == (isVertical
