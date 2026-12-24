@@ -56,7 +56,7 @@ public class LayoutReferenceScenarioTests
             }
             for (int i = lines; i > 0; i--)
             {
-                AddLine(card, "I" + i, $"X = I{i - 1}.AbsoluteLeft + 1");
+                DerivedLineDragScenarioTests.AddLine(card.DefaultState!, "I" + i, $"X = I{i - 1}.AbsoluteLeft + 1");
             }
             tree.SaveAll();
             tree.Grid.Select(card.GetInstance("I0")!);
@@ -95,14 +95,6 @@ public class LayoutReferenceScenarioTests
         return count;
     }
 
-    internal static void AddLine(ComponentSave card, string owner, string line) =>
-        card.DefaultState!.VariableLists.Add(new VariableListSave<string>
-        {
-            Name = $"{owner}.VariableReferences",
-            Type = "string",
-            Value = new List<string> { line },
-        });
-
     private static (float B, float C) Stored(ProjectTreeHarness tree)
     {
         StateSave state = tree.SelectedState.SelectedElement!.DefaultState!;
@@ -122,7 +114,7 @@ public class LayoutReferenceScenarioTests
         (string Owner, string Line)[] lines = { ("B", "X = A.AbsoluteRight + 4"), ("C", "X = B.AbsoluteRight + 4") };
         foreach ((string owner, string line) in isEndFirst ? lines.Reverse() : lines)
         {
-            AddLine(card, owner, line);
+            DerivedLineDragScenarioTests.AddLine(card.DefaultState!, owner, line);
         }
         tree.SaveAll();
         return card;

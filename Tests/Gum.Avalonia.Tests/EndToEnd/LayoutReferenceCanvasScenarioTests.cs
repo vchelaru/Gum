@@ -111,7 +111,7 @@ public class LayoutReferenceCanvasScenarioTests
     [Fact]
     public void Delete_UndoAndRedo_GiveTheFinishedLayout() => OnCard((canvas, card) =>
     {
-        card.DefaultState!.SetValue("ChildrenLayout", Gum.Managers.ChildrenLayout.LeftToRightStack, "ChildrenLayout");
+        card.DefaultState!.SetValue("ChildrenLayout", ChildrenLayout.LeftToRightStack, "ChildrenLayout");
         canvas.AddInstance(card, "First", "Container", x: 0, y: 0, width: 30, height: 30);
         canvas.AddInstance(card, "Second", "Container", x: 0, y: 0, width: 30, height: 30);
         canvas.AddInstance(card, "F", "Container", x: 0, y: 0, width: 10, height: 10);
@@ -122,6 +122,51 @@ public class LayoutReferenceCanvasScenarioTests
         canvas.Tree.Dialogs.AnswerNext<DeleteOptionsDialogViewModel>(_ => true);
         EditUndoRedo(canvas, () => canvas.Tree.Press(Key.Delete, PhysicalKey.Delete),
             before: [("F.Width", 60f)], after: [("F.Width", 30f)]);
+    });
+
+    [Fact]
+    public void Reorder_UndoAndRedo_GiveTheFinishedLayout() => OnCard((canvas, card) =>
+    {
+        card.DefaultState!.SetValue("ChildrenLayout", ChildrenLayout.LeftToRightStack, "ChildrenLayout");
+        canvas.AddInstance(card, "First", "Container", x: 0, y: 0, width: 30, height: 30);
+        canvas.AddInstance(card, "Second", "Container", x: 0, y: 0, width: 50, height: 30);
+        canvas.AddInstance(card, "F", "Container", x: 0, y: 0, width: 10, height: 10);
+        TypeLines(canvas, "F", "Width = Second.AbsoluteRight");
+
+        Select(canvas, "Second");
+        EditUndoRedo(canvas, () => canvas.Tree.Press(Key.Up, PhysicalKey.ArrowUp, RawInputModifiers.Alt),
+            before: [("F.Width", 80f)], after: [("F.Width", 50f)]);
+    });
+
+    /// <summary>Stack is as wide as its children, so another child makes it wider.</summary>
+    [Fact]
+    public void AddToAStack_UndoAndRedo_GiveTheFinishedLayout() => OnCard((canvas, card) =>
+    {
+        canvas.AddInstance(card, "Stack", "Container", x: 10, y: 0, width: 0, height: 40);
+        card.DefaultState!.SetValue("Stack.ChildrenLayout", ChildrenLayout.LeftToRightStack, "ChildrenLayout");
+        card.DefaultState.SetValue("Stack.WidthUnits", DimensionUnitType.RelativeToChildren, "DimensionUnitType");
+        canvas.Project.ElementCommands.AddInstance(card, "First", "Container", "Stack");
+        canvas.AddInstance(card, "F", "Container", x: 0, y: 100, width: 10, height: 10);
+        TypeLines(canvas, "F", "Width = Stack.AbsoluteRight");
+        float childWidth = Drawn(canvas, "First.Width");
+
+        EditUndoRedo(canvas, () => canvas.Project.ElementCommands.AddInstance(card, "Second", "Container", "Stack"),
+            before: [("F.Width", 10 + childWidth)], after: [("F.Width", 10 + childWidth * 2)]);
+    });
+
+    /// <summary>The canvas cannot show this edit without being built again.</summary>
+    [Fact]
+    public void TypedChildrenLayout_UndoAndRedo_GiveTheFinishedLayout() => OnCard((canvas, card) =>
+    {
+        canvas.AddInstance(card, "A", "Container", x: 0, y: 0, width: 40, height: 30);
+        canvas.AddInstance(card, "B", "Container", x: 0, y: 0, width: 20, height: 30);
+        canvas.AddInstance(card, "F", "Container", x: 0, y: 0, width: 10, height: 10);
+        TypeLines(canvas, "F", "Width = B.AbsoluteRight");
+        canvas.Tree.Click(canvas.Tree.NodeFor(Card));
+        canvas.Frame();
+
+        EditUndoRedo(canvas, () => canvas.Tree.Grid.PressToggle("ChildrenLayout", ChildrenLayout.LeftToRightStack),
+            before: [("F.Width", 20f)], after: [("F.Width", 60f)]);
     });
 
     [Fact]
@@ -162,6 +207,33 @@ public class LayoutReferenceCanvasScenarioTests
         big.GetValue("F.X").ShouldBe(62f);
         Drawn(canvas, "F.X").ShouldBe(62f);
         Stored("F.X").ShouldBe(100f);
+    });
+
+    [Fact]
+    public void Drag_InACategoryState_GivesThatStatesLayout_InOneUndoStep() => OnCard((canvas, card) =>
+    {
+        canvas.AddInstance(card, "A", "Container", x: 0, y: 40, width: 40, height: 40);
+        canvas.AddInstance(card, "F", "Container", x: 100, y: 100, width: 10, height: 10);
+        StateSave big = canvas.Project.AddState(card, canvas.Project.AddCategory(card, "Size"), "Big");
+        Select(canvas, "F");
+        canvas.Tree.Grid.Select(big);
+        canvas.Tree.Grid.TypeLinesAndApply("VariableReferences", "X = A.AbsoluteRight");
+        Select(canvas, "A");
+        canvas.Tree.Grid.Select(big);
+        canvas.Frame();
+        ProjectFileSnapshot before = canvas.Tree.SnapshotFiles();
+        int steps = canvas.Tree.UndoManager.History.Actions.Count;
+
+        canvas.Drag(canvas.WindowPointOf(20, 60), canvas.WindowPointOf(50, 60));
+
+        float x = big.GetValue("A.X").ShouldBeOfType<float>();
+        x.ShouldBeGreaterThan(0f);
+        big.GetValue("F.X").ShouldBe(x + 40);
+        Drawn(canvas, "F.X").ShouldBe(x + 40);
+        (Stored("A.X"), Stored("F.X")).ShouldBe((0f, 100f));
+        canvas.Tree.UndoManager.History.Actions.Count.ShouldBe(steps + 1);
+        canvas.Undo();
+        canvas.Tree.SnapshotFiles().ShouldMatch(before, "one undo takes the drag back");
     });
 
     [Fact]
@@ -293,7 +365,7 @@ public class LayoutReferenceCanvasScenarioTests
         for (int i = 1; i <= count; i++)
         {
             canvas.AddInstance(card, "F" + i, "Container", x: 40, y: 250, width: 5, height: 5);
-            LayoutReferenceScenarioTests.AddLine(card, "F" + i, $"{member} = A.AbsoluteRight");
+            DerivedLineDragScenarioTests.AddLine(card.DefaultState!, "F" + i, $"{member} = A.AbsoluteRight");
         }
     }
 
