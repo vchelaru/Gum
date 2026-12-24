@@ -15,7 +15,7 @@ internal sealed class ElementAnimationsSaveJson
 {
     public string ElementName { get; set; } = "";
     private List<AnimationSaveJson> _animations = new List<AnimationSaveJson>();
-    public List<AnimationSaveJson> Animations { get => _animations; set => _animations = value ?? throw JsonNullCollection.For(nameof(Animations)); }
+    public List<AnimationSaveJson> Animations { get => _animations; set => _animations = JsonNull.RequireListOfObjects(value, nameof(Animations)); }
 }
 
 internal sealed class AnimationSaveJson
@@ -23,11 +23,11 @@ internal sealed class AnimationSaveJson
     public string Name { get; set; } = "";
     public bool Loops { get; set; }
     private List<AnimatedStateSaveJson> _states = new List<AnimatedStateSaveJson>();
-    public List<AnimatedStateSaveJson> States { get => _states; set => _states = value ?? throw JsonNullCollection.For(nameof(States)); }
+    public List<AnimatedStateSaveJson> States { get => _states; set => _states = JsonNull.RequireListOfObjects(value, nameof(States)); }
     private List<AnimationReferenceSaveJson> _animations = new List<AnimationReferenceSaveJson>();
-    public List<AnimationReferenceSaveJson> Animations { get => _animations; set => _animations = value ?? throw JsonNullCollection.For(nameof(Animations)); }
+    public List<AnimationReferenceSaveJson> Animations { get => _animations; set => _animations = JsonNull.RequireListOfObjects(value, nameof(Animations)); }
     private List<NamedEventSaveJson> _events = new List<NamedEventSaveJson>();
-    public List<NamedEventSaveJson> Events { get => _events; set => _events = value ?? throw JsonNullCollection.For(nameof(Events)); }
+    public List<NamedEventSaveJson> Events { get => _events; set => _events = JsonNull.RequireListOfObjects(value, nameof(Events)); }
 }
 
 internal sealed class AnimatedStateSaveJson

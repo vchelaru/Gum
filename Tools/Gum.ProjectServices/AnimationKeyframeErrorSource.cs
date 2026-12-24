@@ -3,9 +3,7 @@ using Gum.ProjectServices.Editing;
 using Gum.StateAnimation.SaveClasses;
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Text.Json;
 
 namespace Gum.ProjectServices;
 
@@ -36,9 +34,9 @@ public class AnimationKeyframeErrorSource : IAdditionalErrorSource
         {
             animations = _animationsProvider.GetAnimationsFor(element, project);
         }
-        catch (Exception exception) when (IsUnreadableFile(exception))
+        catch (Exception exception)
         {
-            // A corrupt sidecar is an error to show, not an exception that disables the Errors tab.
+            // Whatever the reader threw, it is an error to show, not an exception that disables the Errors tab.
             return
             [
                 new ErrorResult
@@ -125,7 +123,7 @@ public class AnimationKeyframeErrorSource : IAdditionalErrorSource
         {
             instanceAnimations = _animationsProvider.GetAnimationsFor(instanceElement, project);
         }
-        catch (Exception exception) when (IsUnreadableFile(exception))
+        catch (Exception)
         {
             // The instance element's own check reports its unreadable file; a keyframe into it
             // cannot be judged, so it is not also reported as missing.
@@ -133,7 +131,4 @@ public class AnimationKeyframeErrorSource : IAdditionalErrorSource
         }
         return instanceAnimations?.Animations.Any(item => item.Name == keyframe.RootName) == true;
     }
-
-    private static bool IsUnreadableFile(Exception exception) =>
-        exception is IOException or UnauthorizedAccessException or JsonException;
 }
