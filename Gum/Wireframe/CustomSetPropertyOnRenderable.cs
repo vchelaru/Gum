@@ -975,7 +975,7 @@ public partial class CustomSetPropertyOnRenderable
                     texture =
                         loaderManager.LoadContent<Texture2D>(value);
                 }
-                catch (Exception)
+                catch (Exception ex) when (ex is not global::RenderingLibrary.MissingGraphicsContextException)
                 {
                     if (GraphicalUiElement.MissingFileBehavior == MissingFileBehavior.ThrowException)
                     {
@@ -2484,7 +2484,7 @@ public partial class CustomSetPropertyOnRenderable
                     return createdFont.Value;
                 }
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not global::RenderingLibrary.MissingGraphicsContextException)
             {
                 // Fall through to null - the caller uses the base font / base-atlas scale fallback -
                 // but surface the failure instead of leaving it completely silent.
@@ -2932,7 +2932,7 @@ public partial class CustomSetPropertyOnRenderable
                     return createdFont.Value;
                 }
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not global::RenderingLibrary.MissingGraphicsContextException)
             {
                 // Fall through to the disk / system-font path, but surface the failure - previously
                 // silent, leaving Raylib's default font on screen with no indication the in-memory
@@ -3599,6 +3599,13 @@ public partial class CustomSetPropertyOnRenderable
                 animationChainList = AnimationChainListFileLoader.Load(ref value, loaderManager);
                 sprite.AnimationChains = animationChainList;
             }
+#if RAYLIB
+            // No OpenGL context on this thread is not a missing file.
+            catch (global::RenderingLibrary.MissingGraphicsContextException)
+            {
+                throw;
+            }
+#endif
             catch(Exception ex)
             {
                 string message = $"Error setting SourceFile to on Sprite";
@@ -3648,6 +3655,13 @@ public partial class CustomSetPropertyOnRenderable
             {
                 texture = loaderManager.LoadContent<Texture2D>(value);
             }
+#if RAYLIB
+            // No OpenGL context on this thread is not a missing file.
+            catch (global::RenderingLibrary.MissingGraphicsContextException)
+            {
+                throw;
+            }
+#endif
             catch (Exception ex)
             // Jan 1, 2025 - we used to only catch certain types of exceptions, but this list keeps growing as there
             // are a variety of types of crashes that can occur. NineSlice catches all exceptions, so let's just do that!
