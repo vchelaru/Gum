@@ -202,6 +202,28 @@ public class MyTabItemVisual : Gum.Forms.DefaultVisuals.V3.TabItemVisual
 
 Every tab state, including hover, pressed and disabled, derives its colors from these properties.
 
+### Items Added to a Menu or TabControl Go Last
+
+When a screen puts `MenuItem` instances in a `Menu`, or `TabItem` instances in a `TabControl`, items added in code with `Items.Add` now go after them. Before, they went before them.
+
+If an item must stay first, insert its visual at the start of the panel instead. The control shows it, but it is not in `Items`.
+
+❌ Old:
+
+```csharp
+// Initialize
+menu.Items.Add(helpItem);
+```
+
+✅ New:
+
+```csharp
+// Initialize
+menu.InnerPanel.Children.Insert(0, helpItem.Visual);
+```
+
+Every items control now adds an item in the same place.
+
 ## Layout
 
 ### Whole-Pixel Layout Rounds the Canvas Up

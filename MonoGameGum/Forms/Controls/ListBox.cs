@@ -838,6 +838,8 @@ public class ListBox : ItemsControl, IInputReceiver
     /// <inheritdoc/>
     protected override bool IsAuthoredRow(FrameworkElement control) => control is ListBoxItem;
 
+    private protected override IEnumerable<FrameworkElement> Rows => ListBoxItemsInternal;
+
     internal override bool AdoptsRowsOfOtherElements => true;
 
     /// <inheritdoc/>
@@ -1290,8 +1292,8 @@ public class ListBox : ItemsControl, IInputReceiver
                     {
                         // Row-space positions for ListBoxItemsInternal, computed against the
                         // pre-move panel (decorations excluded). See issue #3305.
-                        int rowOld = CountListBoxItemsInPanelBefore(oldIndex);
-                        int rowNew = CountListBoxItemsInPanelBefore(newIndex);
+                        int rowOld = GetRowPlace(ListBoxItemsInternal, oldIndex);
+                        int rowNew = GetRowPlace(ListBoxItemsInternal, newIndex);
 
                         // The panel move stays in panel space - both indices are panel indices.
                         IsMovingInnerPanelChildInternally = true;
@@ -1349,30 +1351,6 @@ public class ListBox : ItemsControl, IInputReceiver
         return row >= 0 ? ListBoxItemsInternal[row] : null;
     }
 
-    /// <summary>
-    /// Counts the ListBoxItems among InnerPanel.Children before <paramref name="panelIndex"/>.
-    /// Translates an InnerPanel index (which may include non-ListBoxItem visuals) into the matching
-    /// ListBoxItemsInternal insert position.
-    /// </summary>
-    private int CountListBoxItemsInPanelBefore(int panelIndex)
-    {
-        var children = InnerPanel?.Children;
-        if (children == null)
-        {
-            return 0;
-        }
-        int limit = System.Math.Min(panelIndex, children.Count);
-        int count = 0;
-        for (int i = 0; i < limit; i++)
-        {
-            if ((children[i] as InteractiveGue)?.FormsControlAsObject is ListBoxItem)
-            {
-                count++;
-            }
-        }
-        return count;
-    }
-
     #endregion
 
     #region Row-identity selection helpers (issue #3509)
@@ -1387,7 +1365,7 @@ public class ListBox : ItemsControl, IInputReceiver
     /// Returns the ListBoxItem row at the given Items-space index, or null if there is no row there
     /// (for example the index refers to a non-ListBoxItem visual, issue #556).
     /// </summary>
-    private ListBoxItem? GetRowForItemsIndex(int itemsIndex)
+    internal ListBoxItem? GetRowForItemsIndex(int itemsIndex)
     {
         if (itemsIndex < 0 || InnerPanel == null)
         {
@@ -1649,10 +1627,7 @@ public class ListBox : ItemsControl, IInputReceiver
 
     protected override void HandleCollectionItemMoved(int oldIndex, int newIndex)
     {
-        var itemToMove = ListBoxItemsInternal[oldIndex];
-
-        ListBoxItemsInternal.RemoveAt(oldIndex);
-        ListBoxItemsInternal.Insert(newIndex, itemToMove);
+        MoveRowOfItem(ListBoxItemsInternal, newIndex);
 
         // Selection is tracked by row reference (_selection), not by index, so a row
         // being moved never needs its selected-ness reassigned here - it's still the same row
@@ -1683,34 +1658,19 @@ public class ListBox : ItemsControl, IInputReceiver
         }
 
         ListBoxItemsInternal.Remove(moved);
-        int newRow = CountListBoxItemsInPanelBefore(newPanelIndex);
-        ListBoxItemsInternal.Insert(newRow, moved);
+        ListBoxItemsInternal.Insert(GetRowPlace(ListBoxItemsInternal, newPanelIndex), moved);
 
         _suppressCollectionChangedToBase = true;
         try
         {
-            int oldItemsIndex = Items.IndexOf(moved);
-            Items.RemoveAt(oldItemsIndex);
-            int newItemsIndex = oldItemsIndex;
-            if (newRow > 0)
-            {
-                newItemsIndex = GetItemsIndexOfRow(ListBoxItemsInternal[newRow - 1]) + 1;
-            }
-            else if (ListBoxItemsInternal.Count > 1)
-            {
-                newItemsIndex = System.Math.Max(0, GetItemsIndexOfRow(ListBoxItemsInternal[1]));
-            }
-            Items.Insert(newItemsIndex, moved);
+            Items.Remove(moved);
+            Items.Insert(CountItemVisualsBefore(newPanelIndex), moved);
         }
         finally
         {
             _suppressCollectionChangedToBase = false;
         }
     }
-
-    // A ListBoxItem added through Items is in Items itself and has no DataObject.
-    private int GetItemsIndexOfRow(ListBoxItem row) =>
-        Items.Contains(row) ? Items.IndexOf(row) : Items.IndexOf(row.DataObject);
 
     protected override void HandleCollectionNewItemCreated(FrameworkElement newItem, int newItemIndex)
     {
@@ -1719,7 +1679,7 @@ public class ListBox : ItemsControl, IInputReceiver
             // newItemIndex is the InnerPanel.Children index, which may include non-ListBoxItem
             // visuals (issue #556). Translate it to the matching ListBoxItemsInternal position so a
             // ListBoxItem added after a non-ListBoxItem doesn't insert at an out-of-range index.
-            var internalIndex = CountListBoxItemsInPanelBefore(newItemIndex);
+            var internalIndex = GetRowPlace(ListBoxItemsInternal, newItemIndex);
             ListBoxItemsInternal.Insert(internalIndex, listBoxItem);
             listBoxItem.AssignListBoxEvents(
                 HandleItemSelected,
@@ -1744,7 +1704,7 @@ public class ListBox : ItemsControl, IInputReceiver
                 listBoxItem.DataObject = listBoxItem;
                 if (!isAuthoredByReload)
                 {
-                    Items.Insert(newItemIndex, listBoxItem);
+                    InsertItemOfPanelChild(listBoxItem, newItemIndex);
                 }
             }
         }
@@ -1801,9 +1761,8 @@ public class ListBox : ItemsControl, IInputReceiver
 
     protected override void HandleCollectionReplace(int index)
     {
-        // index is an InnerPanel.Children index that may include non-ListBoxItem visuals (issue
-        // #556). This path is only reached when InnerPanel.Children is replaced directly; guard the
-        // bounds so a mismatch between the collections can't throw.
+        // Only reached when an InnerPanel child is replaced directly. Items can hold entries that are not
+        // rows (issue #556); guard the bounds so a mismatch between the collections can't throw.
         if (Items != null && index >= 0 && index < ListBoxItemsInternal.Count && index < Items.Count)
         {
             ListBoxItemsInternal[index].UpdateToObject(Items[index]);
