@@ -54,6 +54,9 @@ public class AnimationTabController
     // Guards HandleDataChange from flushing a *new* undo for the change the undo itself just made.
     private bool _isApplyingUndo;
 
+    // The tab's animations as loaded or last reported to undo, so without an edit still in progress.
+    private ElementAnimationsSave? _recordedAnimations;
+
     /// <summary>
     /// The Animations tab's current view model, or null before it has ever been created. Pushed onto
     /// the WPF window's DataContext by the plugin whenever <see cref="ViewModelRefreshed"/> fires.
@@ -107,23 +110,30 @@ public class AnimationTabController
     }
 
     /// <summary>
-    /// Adds one <see cref="TopLevelName"/> per persisted animation on <paramref name="element"/>, for
-    /// the tool's element-navigation search. Mirrors <c>PluginBase.FillTopLevelNames</c>.
+    /// Implements <c>PluginBase.FillTopLevelNames</c>: adds one <see cref="TopLevelName"/> per animation of
+    /// <paramref name="element"/>. The tab's animations stand for themselves, so the name check can leave out
+    /// the one being renamed (#9774); another element's come from its file.
     /// </summary>
     public void FillTopLevelNames(ElementSave element, List<TopLevelName> names)
     {
+        if (ViewModel is { } viewModel && viewModel.Element == element)
+        {
+            names.AddRange(viewModel.Animations.Select(animation => new TopLevelName(animation.Name, "Animation", animation)));
+            return;
+        }
         AnimationTopLevelNames.Add(_animationCollectionViewModelManager.GetElementAnimationsSave(element), names);
     }
 
     /// <summary>
     /// Implements <c>IAnimationUndoProvider.GetCurrentAnimations</c>: the element-undo snapshot source
-    /// for this element's animations (live tab contents when loaded, else the persisted .ganx).
+    /// for this element's animations (the tab's when loaded, else the persisted .ganx). The tab's are the
+    /// recorded ones, not the live view model: an edit can move the shown time or the selection before it
+    /// is recorded, and undo then takes a new baseline, which must not contain that edit (#9765).
     /// </summary>
     public ElementAnimationsSave? GetCurrentAnimations(ElementSave element)
     {
-        // Prefer the live tab contents when this element is the one loaded; otherwise read the .ganx.
         ElementAnimationsSave? save = ViewModel?.Element == element
-            ? ViewModel!.ToSave()
+            ? _recordedAnimations
             : _animationCollectionViewModelManager.GetElementAnimationsSave(element);
 
         // Normalize "no animations" to null so a null-vs-null diff compares equal (no spurious undo).
@@ -519,6 +529,7 @@ public class AnimationTabController
                     }
                 }
             }
+            _recordedAnimations = ViewModel?.ToSave();
             currentlyReferencedElement = element;
         }
 
@@ -639,6 +650,8 @@ public class AnimationTabController
             {
                 _guiCommands.PrintOutput($"Could not save animations for \"{ViewModel?.Element}\":\n{exc}");
             }
+
+            _recordedAnimations = ViewModel!.ToSave();
 
             // Fold this animation edit into the selected element's undo timeline. Opening and disposing
             // an undo lock fires the element strategy's TryRecord, whose baseline (captured on selection

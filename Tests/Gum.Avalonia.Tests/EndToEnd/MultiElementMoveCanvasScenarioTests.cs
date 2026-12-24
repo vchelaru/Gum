@@ -13,6 +13,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// Card; Panel's instance moves by the same amount, in Panel.
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class MultiElementMoveCanvasScenarioTests
 {
     [Fact]

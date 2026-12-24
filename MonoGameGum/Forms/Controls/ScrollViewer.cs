@@ -138,6 +138,13 @@ public class ScrollViewer :
     bool _isSettingVerticalBarVisibility;
     bool _isSettingHorizontalBarVisibility;
 
+    // Tells when to decide again whether the Auto bars that are showing are still needed (see SettleAutoBars).
+    GraphicalUiElement.ContentWatch? _contentWatch;
+    // True while the bars are hidden to measure the content without them.
+    bool _isTryingWithoutBars;
+    AutoBarInputs? _settledAutoBarInputs;
+    ClipWithoutAutoBars? _clipWithoutAutoBars;
+
     protected ScrollBar? verticalScrollBar;
     protected ScrollBar? horizontalScrollBar;
 
@@ -195,6 +202,7 @@ public class ScrollViewer :
             if (value != verticalScrollBarVisibility)
             {
                 verticalScrollBarVisibility = value;
+                _clipWithoutAutoBars = null;
                 UpdateVerticalScrollBarValues();
                 ReportFormsPropertyChanged();
             }
@@ -210,6 +218,7 @@ public class ScrollViewer :
             if (value != horizontalScrollBarVisibility)
             {
                 horizontalScrollBarVisibility = value;
+                _clipWithoutAutoBars = null;
                 UpdateHorizontalScrollBarValues();
                 ReportFormsPropertyChanged();
             }
@@ -470,122 +479,9 @@ public class ScrollViewer :
 
     protected override void ReactToVisualChanged()
     {
-        var verticalScrollBarVisualAsGue = Visual.GetGraphicalUiElementByName(VerticalScrollBarInstanceName);
-        var horizontalScrollBarVisualAsGue = Visual.GetGraphicalUiElementByName(HorizontalScrollBarInstanceName);
-#if FULL_DIAGNOSTICS
-        // Since ScrollViewer is the base for ItemsControl, and since ItemsControl is the base for Menu, we have to make
-        // scrollbars optional
-        //if (scrollBarVisualAsGue == null)
-        //{
-        //    throw new InvalidOperationException($"Could not find a child with the name {VerticalScrollBarInstanceName}");
-        //}
-#endif
-
         RefreshInternalVisualReferences();
-
-        var vericalScrollBarVisual = verticalScrollBarVisualAsGue as InteractiveGue;
-        var horizontalScrollBarVisual = horizontalScrollBarVisualAsGue as InteractiveGue;
-#if FULL_DIAGNOSTICS
-        //if (scrollBarVisual == null)
-        //{
-        //    throw new InvalidOperationException($"The child with the name {VerticalScrollBarInstanceName} was found, but is not an InteractiveGue." +
-        //        $" Did you forget to set forms associations for this type?");
-        //}
-#endif
-
-        if (vericalScrollBarVisual != null)
-        {
-            if (vericalScrollBarVisual.FormsControlAsObject == null)
-            {
-                verticalScrollBar = new ScrollBar(vericalScrollBarVisual);
-            }
-            else
-            {
-                verticalScrollBar = vericalScrollBarVisual.FormsControlAsObject as ScrollBar;
-            }
-
-            if (verticalScrollBar != null)
-            {
-                verticalScrollBar.ValueChanged += HandleVerticalScrollBarValueChanged;
-                verticalScrollBar.ComputedChangeReported = _computedChangeHandler ??= HandleScrollBarComputedChange;
-
-                // Not sure if we want to set these here. This was moved out of 
-                // UpdateVerticalScrollBarValues so that it's only set once before
-                // CustomInitialize for UI, so usually this is okay. But eventually 
-                // the user may want to swap out controls and doing so might reset this
-                // value causing confusion? If so, we'd need to store off a temp value.
-                if (_isSmallChangeSet)
-                {
-                    verticalScrollBar.SmallChange = _smallChange;
-                }
-                else
-                {
-                    verticalScrollBar.SetComputedSmallChange(10);
-                }
-                if (_isLargeChangeSet)
-                {
-                    verticalScrollBar.LargeChange = _largeChange;
-                }
-                else if(verticalScrollBar.ViewportSize > 0)
-                {
-                    // May 14, 2025 - The ViewportSize can be negative or 0 if the
-                    // visual for the ScrollViewer hasn't yet been given a height value.
-                    // This may be given a valid height value after the visual is assigned,
-                    // but in the meantime the large change should not be set to a negative value.
-                    verticalScrollBar.SetComputedLargeChange(verticalScrollBar.ViewportSize);
-                }
-
-
-                // Depending on the height and width units, the scroll bar may get its update
-                // called before or after this. We can't bet on the order, so we have to handle
-                // both this and the scroll bar's height value changes, and adjust according to both:
-                verticalScrollBar.Visual.SizeChanged += HandleVerticalScrollBarThumbSizeChanged;
-            }
-        }
-
-        if (horizontalScrollBarVisual != null)
-        {
-            if (horizontalScrollBarVisual.FormsControlAsObject == null)
-            {
-                horizontalScrollBar = new ScrollBar(horizontalScrollBarVisual);
-            }
-            else
-            {
-                horizontalScrollBar = horizontalScrollBarVisual.FormsControlAsObject as ScrollBar;
-            }
-
-            if (horizontalScrollBar != null)
-            {
-                horizontalScrollBar.Orientation = Orientation.Horizontal;
-                horizontalScrollBar.ValueChanged += HandleHorizontalScrollBarValueChanged;
-                horizontalScrollBar.ComputedChangeReported = _computedChangeHandler ??= HandleScrollBarComputedChange;
-
-                if (_isSmallChangeSet)
-                {
-                    horizontalScrollBar.SmallChange = _smallChange;
-                }
-                else
-                {
-                    horizontalScrollBar.SetComputedSmallChange(10);
-                }
-                if (_isLargeChangeSet)
-                {
-                    horizontalScrollBar.LargeChange = _largeChange;
-                }
-                else if (horizontalScrollBar.ViewportSize > 0)
-                {
-                    horizontalScrollBar.SetComputedLargeChange(horizontalScrollBar.ViewportSize);
-                }
-
-                horizontalScrollBar.Visual.SizeChanged += HandleHorizontalScrollBarThumbSizeChanged;
-            }
-        }
-
-        if (innerPanel != null)
-        {
-            innerPanel.SizeChanged += HandleInnerPanelSizeChanged;
-            innerPanel.PositionChanged += HandleInnerPanelPositionChanged;
-        }
+        // Again here, for a subclass that overrides RefreshInternalVisualReferences without calling base.
+        RefreshScrollBars();
 
         Visual.MouseWheelScroll += HandleMouseWheelScroll;
         Visual.RollOverBubbling += HandleRollOver;
@@ -608,11 +504,166 @@ public class ScrollViewer :
         UpdateState();
     }
 
-    protected override void RefreshInternalVisualReferences()
+    protected override void RefreshInternalVisualReferences() => RefreshNamedChildren();
+
+    internal override void RefreshNamedChildren()
     {
-        innerPanel = Visual.GetGraphicalUiElementByName("InnerPanelInstance");
-        clipContainer = Visual.GetGraphicalUiElementByName("ClipContainerInstance");
+        UnhookInnerPanel();
+        innerPanel = FindContentPanel("InnerPanelInstance", innerPanel);
+        if (innerPanel != null)
+        {
+            innerPanel.SizeChanged += HandleInnerPanelSizeChanged;
+            innerPanel.PositionChanged += HandleInnerPanelPositionChanged;
+            innerPanel.LayoutResumed += HandleContentLayoutResumed;
+            _contentWatch = innerPanel.WatchContent(SettleAutoBars);
+        }
+
+        UnhookClipContainer();
+        // The panel of a clip that is gone too stays with that clip.
+        bool isPanelMissing = innerPanel != Visual.GetGraphicalUiElementByName("InnerPanelInstance");
+        clipContainer = isPanelMissing
+            ? FindNamedChild("ClipContainerInstance", clipContainer)
+            : Visual.GetGraphicalUiElementByName("ClipContainerInstance");
+        if (clipContainer != null)
+        {
+            clipContainer.SizeChanged += HandleClipContainerSizeChanged;
+            clipContainer.LayoutResumed += HandleContentLayoutResumed;
+        }
+
+        GraphicalUiElement? previousOverlay = _stickyHeaderOverlay;
         _stickyHeaderOverlay = Visual.GetGraphicalUiElementByName(StickyHeaderOverlayInstanceName);
+        MoveContent(previousOverlay, _stickyHeaderOverlay);
+        if (previousOverlay != null && _stickyHeaderOverlay == null)
+        {
+            // Nothing pins without an overlay, so the headers scroll with the rest of the content.
+            ClearStickyHeaders();
+        }
+
+        RefreshScrollBars();
+    }
+
+    private void UnhookInnerPanel()
+    {
+        if (innerPanel != null)
+        {
+            innerPanel.SizeChanged -= HandleInnerPanelSizeChanged;
+            innerPanel.PositionChanged -= HandleInnerPanelPositionChanged;
+            innerPanel.LayoutResumed -= HandleContentLayoutResumed;
+            innerPanel.StopWatchingContent();
+            _contentWatch = null;
+            _settledAutoBarInputs = null;
+        }
+    }
+
+    private void UnhookClipContainer()
+    {
+        if (clipContainer != null)
+        {
+            clipContainer.SizeChanged -= HandleClipContainerSizeChanged;
+            clipContainer.LayoutResumed -= HandleContentLayoutResumed;
+            _clipWithoutAutoBars = null;
+        }
+    }
+
+    // Scroll bars are optional: ItemsControl and Menu derive from this class.
+    private protected void RefreshScrollBars()
+    {
+        bool hadVerticalBar = verticalScrollBar != null;
+        bool hadHorizontalBar = horizontalScrollBar != null;
+
+        RefreshScrollBar(ref verticalScrollBar, VerticalScrollBarInstanceName, isHorizontal: false,
+            HandleVerticalScrollBarValueChanged, HandleVerticalScrollBarThumbSizeChanged);
+        RefreshScrollBar(ref horizontalScrollBar, HorizontalScrollBarInstanceName, isHorizontal: true,
+            HandleHorizontalScrollBarValueChanged, HandleHorizontalScrollBarThumbSizeChanged);
+
+        if (!IsRefreshingAfterReload)
+        {
+            return;
+        }
+
+        // Without its bar the content could never be scrolled back.
+        if (hadVerticalBar && verticalScrollBar == null && innerPanel != null)
+        {
+            innerPanel.Y = 0;
+        }
+        if (hadHorizontalBar && horizontalScrollBar == null && innerPanel != null)
+        {
+            innerPanel.X = 0;
+        }
+        UpdateVerticalScrollBarValues();
+        UpdateHorizontalScrollBarValues();
+    }
+
+    private void RefreshScrollBar(ref ScrollBar? bar, string instanceName, bool isHorizontal,
+        EventHandler valueChanged, EventHandler sizeChanged)
+    {
+        InteractiveGue? barVisual = Visual.GetGraphicalUiElementByName(instanceName) as InteractiveGue;
+        if (barVisual != null && barVisual == bar?.Visual)
+        {
+            return;
+        }
+
+        ScrollBar? previous = bar;
+        UnhookScrollBar(previous, valueChanged, sizeChanged);
+        bar = barVisual == null ? null
+            : barVisual.FormsControlAsObject == null ? new ScrollBar(barVisual)
+            : barVisual.FormsControlAsObject as ScrollBar;
+        if (bar == null)
+        {
+            return;
+        }
+
+        if (isHorizontal)
+        {
+            bar.Orientation = Orientation.Horizontal;
+        }
+
+        if (previous != null)
+        {
+            // Before subscribing, so carrying the scroll position over is not reported as a scroll.
+            bar.Minimum = previous.Minimum;
+            bar.Maximum = previous.Maximum;
+            bar.Value = previous.Value;
+        }
+
+        bar.ValueChanged += valueChanged;
+        bar.ComputedChangeReported = _computedChangeHandler ??= HandleScrollBarComputedChange;
+
+        // Set once here, before CustomInitialize, rather than each time the bar's values are updated.
+        if (_isSmallChangeSet)
+        {
+            bar.SmallChange = _smallChange;
+        }
+        else
+        {
+            bar.SetComputedSmallChange(10);
+        }
+        if (_isLargeChangeSet)
+        {
+            bar.LargeChange = _largeChange;
+        }
+        else if (bar.ViewportSize > 0)
+        {
+            // The ViewportSize can be negative or 0 if the visual for the ScrollViewer hasn't yet been given a
+            // size. It may be given a valid one after the visual is assigned, but in the meantime the large
+            // change should not be set to a negative value.
+            bar.SetComputedLargeChange(bar.ViewportSize);
+        }
+
+        // Depending on the height and width units, the scroll bar may get its update
+        // called before or after this. We can't bet on the order, so we have to handle
+        // both this and the scroll bar's size changes, and adjust according to both:
+        bar.Visual.SizeChanged += sizeChanged;
+    }
+
+    private static void UnhookScrollBar(ScrollBar? bar, EventHandler valueChanged, EventHandler sizeChanged)
+    {
+        if (bar != null)
+        {
+            bar.Visual.SizeChanged -= sizeChanged;
+            bar.ValueChanged -= valueChanged;
+            bar.ComputedChangeReported = null;
+        }
     }
 
     /// <inheritdoc/>
@@ -624,26 +675,10 @@ public class ScrollViewer :
             Visual.RollOverBubbling -= HandleRollOver;
             Visual.SizeChanged -= HandleVisualSizeChanged;
 
-            if(innerPanel != null)
-            {
-                innerPanel.SizeChanged -= HandleInnerPanelSizeChanged;
-                innerPanel.PositionChanged -= HandleInnerPanelPositionChanged;
-            }
-
-            if(verticalScrollBar != null)
-            {
-                verticalScrollBar.Visual.SizeChanged -= HandleVerticalScrollBarThumbSizeChanged;
-                verticalScrollBar.ValueChanged -= HandleVerticalScrollBarValueChanged;
-                verticalScrollBar.ComputedChangeReported = null;
-            }
-
-            if(horizontalScrollBar != null)
-            {
-                horizontalScrollBar.Visual.SizeChanged -= HandleHorizontalScrollBarThumbSizeChanged;
-                horizontalScrollBar.ValueChanged -= HandleHorizontalScrollBarValueChanged;
-                horizontalScrollBar.ComputedChangeReported = null;
-            }
-
+            UnhookInnerPanel();
+            UnhookClipContainer();
+            UnhookScrollBar(verticalScrollBar, HandleVerticalScrollBarValueChanged, HandleVerticalScrollBarThumbSizeChanged);
+            UnhookScrollBar(horizontalScrollBar, HandleHorizontalScrollBarValueChanged, HandleHorizontalScrollBarThumbSizeChanged);
         }
 
         // The removed Visual's bars no longer belong to this control. The next Visual assigns them
@@ -724,9 +759,10 @@ public class ScrollViewer :
 
     public override void RemoveChild(FrameworkElement child)
     {
-        if (InnerPanel != null)
+        // A child added before a hot reload brought the panel is still on the Visual.
+        if (InnerPanel != null && (Visual == null || child.Visual?.Parent != Visual))
         {
-            RemoveChildVisual(child.Visual);
+            RemoveChildVisual(child.Visual!);
         }
         else
         {
@@ -748,9 +784,9 @@ public class ScrollViewer :
 
     public override void RemoveChild(GraphicalUiElement child)
     {
-        if (InnerPanel != null)
+        if (InnerPanel != null && (Visual == null || child?.Parent != Visual))
         {
-            RemoveChildVisual(child);
+            RemoveChildVisual(child!);
         }
         else
         {
@@ -891,7 +927,13 @@ public class ScrollViewer :
         ScrollIntoView(element, _pendingScrollStyle);
     }
 
-    private void HandleVisualLayoutResumed(object? sender, EventArgs e) => ApplyPendingScrollIntoView();
+    private void HandleVisualLayoutResumed(object? sender, EventArgs e)
+    {
+        RequestSettleAutoBars();
+        ApplyPendingScrollIntoView();
+    }
+
+    private void HandleContentLayoutResumed(object? sender, EventArgs e) => RequestSettleAutoBars();
 
     // Reparenting under a visible parent lays the viewer out without resuming anything.
     private void HandleVisualParentChanged(object? sender, GraphicalUiElement.ParentChangedEventArgs e) =>
@@ -1652,7 +1694,20 @@ public class ScrollViewer :
     // handled internally and this can be made private.
     public void UpdateVerticalScrollBarValues()
     {
-        if (verticalScrollBar is not { } scrollBar || innerPanel is not { } panel || clipContainer is not { } clip)
+        RefreshVerticalScrollBar();
+        RequestSettleAutoBars();
+    }
+
+    private void UpdateHorizontalScrollBarValues()
+    {
+        RefreshHorizontalScrollBar();
+        RequestSettleAutoBars();
+    }
+
+    // Does not ask for the Auto bars to be settled, so SettleAutoBars can use it.
+    private void RefreshVerticalScrollBar()
+    {
+        if (_isTryingWithoutBars || verticalScrollBar is not { } scrollBar || innerPanel is not { } panel || clipContainer is not { } clip)
         {
             return;
         }
@@ -1714,11 +1769,11 @@ public class ScrollViewer :
             {
                 if (verticalScrollBar != null && clip.AbsoluteHeight != _verticalViewportMeasuredFrom)
                 {
-                    UpdateVerticalScrollBarValues();
+                    RefreshVerticalScrollBar();
                 }
                 else if (horizontalScrollBar != null && clip.AbsoluteWidth != _horizontalViewportMeasuredFrom)
                 {
-                    UpdateHorizontalScrollBarValues();
+                    RefreshHorizontalScrollBar();
                 }
                 else
                 {
@@ -1738,22 +1793,25 @@ public class ScrollViewer :
         GraphicalUiElement clip, bool isVertical, ref bool isSetting)
     {
         bool isNested = isSetting;
+        if (!_isSettingVerticalBarVisibility && !_isSettingHorizontalBarVisibility)
+        {
+            RecordClipWithoutAutoBars(clip);
+        }
         isSetting = true;
         try
         {
-            // A nested update runs in the middle of showing or hiding this bar, so it can only show it.
-            scrollBar.IsVisible = visibility switch
+            // A nested update runs in the middle of showing or hiding this bar, so it can only show it. Otherwise
+            // SettleAutoBars hides it, unless layout is deferred and there is nothing to measure without the bar.
+            SetBarVisible(scrollBar, visibility switch
             {
                 ScrollBarVisibility.Hidden => false,
                 ScrollBarVisibility.Visible => true,
-                _ => IsOverflowing(panel, clip, isVertical) || (isNested && scrollBar.IsVisible),
-            };
-            SetScrollBarState();
+                _ => IsOverflowing(panel, clip, isVertical) || (scrollBar.IsVisible && (isNested || CanSettleAutoBars())),
+            });
 
             if (visibility == ScrollBarVisibility.Auto && !scrollBar.IsVisible && IsOverflowing(panel, clip, isVertical))
             {
-                scrollBar.IsVisible = true;
-                SetScrollBarState();
+                SetBarVisible(scrollBar, true);
             }
         }
         finally
@@ -1762,9 +1820,341 @@ public class ScrollViewer :
         }
     }
 
+    // Everything the last SettleAutoBars decided from. While it is the same, so is the answer.
+    private readonly record struct AutoBarInputs(int ContentVersion, float ViewerWidth, float ViewerHeight,
+        float ClipWidth, float ClipHeight, float PanelWidth, float PanelHeight,
+        ScrollBarVisibility VerticalVisibility, ScrollBarVisibility HorizontalVisibility,
+        bool IsVerticalVisible, bool IsHorizontalVisible);
+
+    private AutoBarInputs GetAutoBarInputs(GraphicalUiElement panel, GraphicalUiElement clip) => new(
+        _contentWatch?.ContentVersion ?? 0, Visual.AbsoluteWidth, Visual.AbsoluteHeight,
+        clip.AbsoluteWidth, clip.AbsoluteHeight, panel.AbsoluteWidth, panel.AbsoluteHeight,
+        verticalScrollBarVisibility, horizontalScrollBarVisibility,
+        verticalScrollBar?.IsVisible == true, horizontalScrollBar?.IsVisible == true);
+
+    // Sizes measured with a bar hidden mean something only if hiding it lays out the content. There is no watch once
+    // the Visual is removed.
+    private bool CanSettleAutoBars() =>
+        _contentWatch != null && !GraphicalUiElement.IsAllLayoutSuspended && innerPanel is { IsLayoutSuspended: false } panel &&
+        clipContainer?.IsLayoutSuspended != true &&
+        !Visual.IsLayoutSuspended && !panel.IsHiddenWithinRenderTarget();
+
+    private void RequestSettleAutoBars()
+    {
+        _contentWatch?.QueueCheck();
+        GraphicalUiElement.RunContentChecks();
+    }
+
+    // The clip container's size while no Auto bar shows, for a viewer of this size.
+    private readonly record struct ClipWithoutAutoBars(float ViewerWidth, float ViewerHeight, float ClipWidth, float ClipHeight);
+
+    private bool IsAnyAutoBarVisible() =>
+        (verticalScrollBarVisibility == ScrollBarVisibility.Auto && verticalScrollBar?.IsVisible == true) ||
+        (horizontalScrollBarVisibility == ScrollBarVisibility.Auto && horizontalScrollBar?.IsVisible == true);
+
+    private void RecordClipWithoutAutoBars(GraphicalUiElement clip)
+    {
+        // A bar just switched to Visible or Hidden can still show what it did before.
+        if (IsShownOnlyIfAlwaysVisible(verticalScrollBar, verticalScrollBarVisibility) &&
+            IsShownOnlyIfAlwaysVisible(horizontalScrollBar, horizontalScrollBarVisibility) && CanSettleAutoBars())
+        {
+            _clipWithoutAutoBars = new(Visual.AbsoluteWidth, Visual.AbsoluteHeight, clip.AbsoluteWidth, clip.AbsoluteHeight);
+        }
+    }
+
+    private static bool IsShownOnlyIfAlwaysVisible(ScrollBar? scrollBar, ScrollBarVisibility visibility) =>
+        scrollBar == null || scrollBar.IsVisible == (visibility == ScrollBarVisibility.Visible);
+
+    // Anything but a bar that resizes the clip container also changes its size without the bars.
+    private void HandleClipContainerSizeChanged(object? sender, EventArgs e)
+    {
+        if (!_isTryingWithoutBars && !_isSettingVerticalBarVisibility && !_isSettingHorizontalBarVisibility)
+        {
+            _clipWithoutAutoBars = null;
+        }
+    }
+
+    // Content can overflow beside a bar and fit without it, such as text that wraps to fewer lines. So an Auto bar
+    // that is showing is hidden to measure the content without it, and shown again only if the content overflows.
+    // Both bars are hidden together, since each can be the only reason for the other. This lays out the content, so
+    // it is skipped when nothing changed or when the content is too large to fit either way.
+    //
+    // Runs only as the content watch's check, which limits how often it runs for one edit.
+    private void SettleAutoBars()
+    {
+        // While SetScrollBarVisibility runs, the clip container does not match the bar yet; the update it is part of
+        // settles at its end.
+        if (_isSettingVerticalBarVisibility || _isSettingHorizontalBarVisibility ||
+            innerPanel is not { } panel || clipContainer is not { } clip || !CanSettleAutoBars() ||
+            !IsAnyAutoBarVisible() || _settledAutoBarInputs == GetAutoBarInputs(panel, clip))
+        {
+            return;
+        }
+
+        ScrollBar? vertical = verticalScrollBarVisibility == ScrollBarVisibility.Auto ? verticalScrollBar : null;
+        ScrollBar? horizontal = horizontalScrollBarVisibility == ScrollBarVisibility.Auto ? horizontalScrollBar : null;
+        bool hidesVertical = vertical?.IsVisible == true && !OverflowsWithoutBars(panel, clip, isVertical: true);
+        bool hidesHorizontal = horizontal?.IsVisible == true && !OverflowsWithoutBars(panel, clip, isVertical: false);
+        if (hidesVertical || hidesHorizontal)
+        {
+            // Nobody hears about a bar that is only hidden to measure, so it keeps the focus.
+            vertical?.Visual.HoldVisibleChanged();
+            horizontal?.Visual.HoldVisibleChanged();
+            try
+            {
+                TryWithoutBars();
+                RefreshHorizontalScrollBar();
+                RefreshVerticalScrollBar();
+                _settledAutoBarInputs = GetAutoBarInputs(panel, clip);
+            }
+            finally
+            {
+                try
+                {
+                    vertical?.Visual.ReleaseVisibleChanged();
+                }
+                finally
+                {
+                    horizontal?.Visual.ReleaseVisibleChanged();
+                }
+            }
+        }
+        else
+        {
+            _settledAutoBarInputs = GetAutoBarInputs(panel, clip);
+        }
+
+        void TryWithoutBars()
+        {
+            bool isDone = false;
+            // Keeps the updates raised by these layouts from clamping the scroll position to a size being tried out.
+            _isTryingWithoutBars = true;
+            try
+            {
+                if (hidesVertical)
+                {
+                    vertical!.IsVisible = false;
+                }
+                if (hidesHorizontal)
+                {
+                    horizontal!.IsVisible = false;
+                }
+                SetScrollBarState();
+                RecordClipWithoutAutoBars(clip);
+
+                ShowIfOverflowing(vertical, isVertical: true);
+                if (ShowIfOverflowing(horizontal, isVertical: false))
+                {
+                    ShowIfOverflowing(vertical, isVertical: true);
+                }
+                isDone = true;
+            }
+            finally
+            {
+                try
+                {
+                    // An event handler threw partway, so nothing was decided.
+                    if (!isDone)
+                    {
+                        if (hidesVertical)
+                        {
+                            vertical!.IsVisible = true;
+                        }
+                        if (hidesHorizontal)
+                        {
+                            horizontal!.IsVisible = true;
+                        }
+                        SetScrollBarState();
+                    }
+                }
+                finally
+                {
+                    _isTryingWithoutBars = false;
+                }
+            }
+        }
+
+        bool ShowIfOverflowing(ScrollBar? scrollBar, bool isVertical)
+        {
+            if (scrollBar == null || scrollBar.IsVisible || !IsOverflowing(panel, clip, isVertical))
+            {
+                return false;
+            }
+            SetBarVisible(scrollBar, true);
+            return true;
+        }
+    }
+
+    // Whether the content is sure to overflow with every Auto bar hidden, found without a layout.
+    private bool OverflowsWithoutBars(GraphicalUiElement panel, GraphicalUiElement clip, bool isVertical)
+    {
+        // Until the clip container has been seen without the bars at this size, it is only known to fit in the viewer.
+        float clipWidth = Visual.AbsoluteWidth;
+        float clipHeight = Visual.AbsoluteHeight;
+        if (_clipWithoutAutoBars is { } seen && seen.ViewerWidth == clipWidth && seen.ViewerHeight == clipHeight)
+        {
+            clipWidth = seen.ClipWidth;
+            clipHeight = seen.ClipHeight;
+        }
+
+        // Absorbs float error, so content that exactly fits is still tried.
+        const float tolerance = .01f;
+        float limit = (isVertical ? clipHeight : clipWidth) + tolerance;
+        float crossGrowth = System.Math.Max(0, isVertical ? clipWidth - clip.AbsoluteWidth : clipHeight - clip.AbsoluteHeight);
+        return GetLeastLength(panel, isVertical, limit, crossGrowth) > limit;
+    }
+
+    // A height (or width) this element keeps at least when the viewport grows by up to crossGrowth on the other axis.
+    // 0 when its size follows the viewport in a way not worth working out. Children are only read until they pass the
+    // limit, so a long list costs about one viewport of rows.
+    private static float GetLeastLength(GraphicalUiElement element, bool isVertical, float limit, float crossGrowth)
+    {
+        if (!element.Visible || element.Rotation != 0)
+        {
+            return 0;
+        }
+
+        float length = isVertical ? element.AbsoluteHeight : element.AbsoluteWidth;
+        global::Gum.DataTypes.DimensionUnitType units = isVertical ? element.HeightUnits : element.WidthUnits;
+        if (IsIndependentOfViewport(units))
+        {
+            return length;
+        }
+        // A viewer in here can lose its own bar too, which gives its content more room than crossGrowth.
+        if (units != global::Gum.DataTypes.DimensionUnitType.RelativeToChildren || element is InteractiveGue { FormsControlAsObject: ScrollViewer })
+        {
+            return 0;
+        }
+
+        // The most this element can span on the other axis.
+        global::Gum.DataTypes.DimensionUnitType crossUnits = isVertical ? element.WidthUnits : element.HeightUnits;
+        if (crossUnits == global::Gum.DataTypes.DimensionUnitType.PercentageOfParent)
+        {
+            crossGrowth *= System.Math.Max(1, (isVertical ? element.Width : element.Height) / 100);
+        }
+        float crossLength = System.Math.Max(1, (isVertical ? element.AbsoluteWidth : element.AbsoluteHeight) + crossGrowth);
+
+        if (element.RenderableComponent is IText text)
+        {
+            bool canRewrap = isVertical && !IsIndependentOfViewport(crossUnits) &&
+                crossUnits != global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+            return canRewrap
+                ? System.Math.Min(length, GetLeastWrappedHeight(text, limit - element.Height, element.AbsoluteWidth, crossLength) + element.Height)
+                : length;
+        }
+
+        bool isStack = element.ChildrenLayout == (isVertical
+            ? global::Gum.Managers.ChildrenLayout.TopToBottomStack
+            : global::Gum.Managers.ChildrenLayout.LeftToRightStack);
+        bool isWrappedInLines = element.WrapsChildren && element.StackSpacing >= 0 && element.ChildrenLayout == (isVertical
+            ? global::Gum.Managers.ChildrenLayout.LeftToRightStack
+            : global::Gum.Managers.ChildrenLayout.TopToBottomStack);
+        isStack &= !element.WrapsChildren;
+        float padding = isVertical ? element.Height : element.Width;
+        float stacked = 0;
+        float longest = 0;
+        float area = 0;
+        bool hasPrevious = false;
+        // Overlapping children can take back what earlier ones added, so all of them are read then.
+        bool canStopEarly = !isStack || element.StackSpacing >= 0;
+        for (int i = 0; i < element.Children.Count; i++)
+        {
+            GraphicalUiElement child = element.Children[i];
+            if (!child.Visible || child.IgnoredByParentSize || child.IgnoredByParentLayout)
+            {
+                continue;
+            }
+            float childLength = GetLeastLength(child, isVertical, limit, crossGrowth) + GetOffsetOutOfParent(child, isVertical, isStack);
+            if (isStack)
+            {
+                stacked += childLength + (hasPrevious ? element.StackSpacing : 0);
+                hasPrevious = true;
+            }
+            else
+            {
+                longest = System.Math.Max(longest, childLength);
+                // Every line is as tall as its tallest child and no wider than the element, so the lines together
+                // cover at least the area of the children.
+                // A child moved back along its line overlaps the one before it and takes less.
+                if (isWrappedInLines && childLength > 0 && (isVertical ? child.X : child.Y) >= 0 &&
+                    IsIndependentOfViewport(isVertical ? child.WidthUnits : child.HeightUnits))
+                {
+                    area += childLength * System.Math.Min(crossLength, isVertical ? child.AbsoluteWidth : child.AbsoluteHeight);
+                }
+            }
+            if (canStopEarly && System.Math.Max(System.Math.Max(stacked, longest), area / crossLength) + padding > limit)
+            {
+                break;
+            }
+        }
+        // A maximum size can make the element smaller than its children.
+        return System.Math.Min(length, System.Math.Max(System.Math.Max(stacked, longest), area / crossLength) + padding);
+    }
+
+    private static bool IsIndependentOfViewport(global::Gum.DataTypes.DimensionUnitType units) => units
+        is global::Gum.DataTypes.DimensionUnitType.Absolute
+        or global::Gum.DataTypes.DimensionUnitType.AbsoluteMultipliedByFontScale
+        or global::Gum.DataTypes.DimensionUnitType.PercentageOfSourceFile
+        or global::Gum.DataTypes.DimensionUnitType.ScreenPixel;
+
+    // 0 or less: the part of the child its position puts before the parent's start, which the parent does not count.
+    private static float GetOffsetOutOfParent(GraphicalUiElement child, bool isVertical, bool isStack)
+    {
+        float length = isVertical ? child.AbsoluteHeight : child.AbsoluteWidth;
+        bool isCentered = isVertical ? child.YOrigin == VerticalAlignment.Center : child.XOrigin == HorizontalAlignment.Center;
+        switch (isVertical ? child.YUnits : child.XUnits)
+        {
+            case global::Gum.Converters.GeneralUnitType.PixelsFromSmall:
+                bool isAtStart = isVertical ? child.YOrigin == VerticalAlignment.Top : child.XOrigin == HorizontalAlignment.Left;
+                float beforePosition = isAtStart ? 0 : isCentered ? length / 2 : length;
+                return System.Math.Min(0, (isVertical ? child.Y : child.X) - beforePosition);
+            case global::Gum.Converters.GeneralUnitType.PixelsFromMiddle when isCentered:
+                return 0;
+            default:
+                return isStack ? 0 : -length;
+        }
+    }
+
+    // The least height of a text wrapped at width, if it wrapped at widerWidth.
+    private static float GetLeastWrappedHeight(IText text, float limit, float width, float widerWidth)
+    {
+        // Two wrapped lines in a row hold more than one full width together, so n lines stay at least n/3 lines
+        // at the same width, and fewer in proportion to the added width. This spares a long text the wrapping below.
+        float least = text is IWrappedText { HasSizeRun: false } ? text.WrappedTextHeight / 3 * width / widerWidth : 0;
+        if (least > limit)
+        {
+            return least;
+        }
+
+        // Wrapping it and back is far less than laying out the viewer twice.
+        float? wrapWidth = text.Width;
+        try
+        {
+            text.Width = widerWidth;
+            return text.WrappedTextHeight;
+        }
+        finally
+        {
+            text.Width = wrapWidth;
+        }
+    }
+
     private static bool IsOverflowing(GraphicalUiElement panel, GraphicalUiElement clip, bool isVertical) => isVertical
         ? panel.AbsoluteHeight > clip.AbsoluteHeight
         : panel.AbsoluteWidth > clip.AbsoluteWidth;
+
+    // The clip container follows the bar even when a handler of its VisibleChanged throws.
+    private void SetBarVisible(ScrollBar scrollBar, bool isVisible)
+    {
+        try
+        {
+            scrollBar.IsVisible = isVisible;
+        }
+        finally
+        {
+            SetScrollBarState();
+        }
+    }
 
     private void SetScrollBarState()
     {
@@ -1782,9 +2172,9 @@ public class ScrollViewer :
         Visual.SetProperty(category, state);
     }
 
-    private void UpdateHorizontalScrollBarValues()
+    private void RefreshHorizontalScrollBar()
     {
-        if (horizontalScrollBar is not { } scrollBar || innerPanel is not { } panel || clipContainer is not { } clip)
+        if (_isTryingWithoutBars || horizontalScrollBar is not { } scrollBar || innerPanel is not { } panel || clipContainer is not { } clip)
         {
             return;
         }

@@ -147,6 +147,11 @@ public partial class GraphicalUiElement
             // No layout follows, and nothing else puts the renderable's laid-out width back.
             text.Width = renderableWidthBefore;
         }
+        else
+        {
+            // The same wrapped size at this width can be another size at another one.
+            NotifyContentWatches();
+        }
     }
 
     void UpdateLayoutIfRenderableMeasurementChanged(in RenderableMeasurement before)

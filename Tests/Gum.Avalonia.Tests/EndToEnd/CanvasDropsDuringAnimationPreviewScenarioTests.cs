@@ -13,6 +13,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// preview rather than a state and is not edited while it does, so every drop is refused and nothing is written.
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class CanvasDropsDuringAnimationPreviewScenarioTests
 {
     // Button: Default sets Width 64, Looks/Left Width 50 and Looks/Right Width 150, previewed 40% toward Right.

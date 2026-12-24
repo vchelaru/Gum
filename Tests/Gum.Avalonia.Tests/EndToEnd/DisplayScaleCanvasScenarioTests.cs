@@ -17,6 +17,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// a 200% monitor.
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class DisplayScaleCanvasScenarioTests
 {
     [Fact]

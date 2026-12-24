@@ -323,29 +323,12 @@ namespace Gum.Wireframe
             }
             else if (ipsoList.Count() != 0)
             {
-                var first = ipsoList.First();
-
-                var firstBounds = first.GetBounds();
-                float minX = firstBounds.left;
-                float minY = firstBounds.top;
-                float maxX = firstBounds.right;
-                float maxY = firstBounds.bottom;
-
-                foreach(var item in ipsoList)
-                {
-                    var itemBounds = item.GetBounds();
-
-                    minX = Math.Min(minX, itemBounds.left);
-                    minY = Math.Min(minY, itemBounds.top);
-
-                    maxX = Math.Max(maxX, itemBounds.right);
-                    maxY = Math.Max(maxY, itemBounds.bottom);
-                }
-
-                mX = minX;
-                mY = minY;
-                mWidth = maxX - minX;
-                mHeight = maxY - minY;
+                SelectionBox box = SelectionBox.Of(ipsoList.ToList());
+                mX = box.TopLeft.X;
+                mY = box.TopLeft.Y;
+                mWidth = box.Width;
+                mHeight = box.Height;
+                mRotation = box.Rotation;
 
                 var gues = ipsoList.OfType<GraphicalUiElement>().ToList();
                 AdjustOriginDisplayCount(gues.Count);

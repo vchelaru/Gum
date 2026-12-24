@@ -211,6 +211,7 @@ public class IncompleteCategoryScenarioTests
     // gumcli edit does the same (EditIncompleteCategoryTests.FilledReferenceLines_StoreTheValuesTheyGive_InEveryState).
     // With no state setting Height, the default state's line stays there and no state stores a Height.
     [AvaloniaTheory]
+    [NeedsDisplay]
     [InlineData("Height = Width * 1", false, true, false)]
     [InlineData("Height = Width * 1", false, true, true)]
     [InlineData("Y = X", true, true, false)]
@@ -278,6 +279,7 @@ public class IncompleteCategoryScenarioTests
     // The new state keeps following the style: a copied value alone would freeze it.
     // gumcli edit does the same (EditIncompleteCategoryTests.AStateGivenAValueByAFill_KeepsFollowingTheDefaultStatesLine).
     [AvaloniaTheory]
+    [NeedsDisplay]
     [InlineData(true, false)]
     [InlineData(true, true)]
     [InlineData(false, false)]
@@ -356,6 +358,7 @@ public class IncompleteCategoryScenarioTests
 
     // gumcli edit does the same (EditIncompleteCategoryTests.AStateThatFollowsALineOfTheInstancesType_IsFilledOnlyForAPlainValue).
     [AvaloniaTheory]
+    [NeedsDisplay]
     [InlineData("Components/Styles.Strong.Height", false)]
     [InlineData("Components/Styles.Strong.Height", true)]
     [InlineData("Width", false)]
@@ -405,6 +408,7 @@ public class IncompleteCategoryScenarioTests
 
     // gumcli edit does the same (EditIncompleteCategoryTests.AStateThatSelectsAStateOfTheInstancesType_IsFilledWithTheValueItShows).
     [AvaloniaTheory]
+    [NeedsDisplay]
     [InlineData("value", false)]
     [InlineData("value", true)]
     [InlineData("value, and the Default state has one", false)]
@@ -467,6 +471,7 @@ public class IncompleteCategoryScenarioTests
 
     // Without a Height in the category the line is not copied, and the state follows the default state's line.
     [AvaloniaTheory]
+    [NeedsDisplay]
     [InlineData("Height = Components/Styles.Dark.Height", 77f, 30f, false)]
     [InlineData("Height = Components/Styles.Dark.Height", 77f, 30f, true)]
     [InlineData("Y = X", null, 77f, false)]
@@ -510,6 +515,7 @@ public class IncompleteCategoryScenarioTests
     // The canvas needs a graphics device, which CI's Linux job lacks, so each case also runs without one.
     // gumcli edit does the same (EditIncompleteCategoryTests.AddState_FillsEveryUnsetSelectorOfAnInstance).
     [AvaloniaTheory]
+    [NeedsDisplay]
     [InlineData(false)]
     [InlineData(true)]
     public void AddingAState_FillsEveryUnsetSelectorOfAnInstance(bool onCanvas)
@@ -553,6 +559,7 @@ public class IncompleteCategoryScenarioTests
 
     // gumcli edit does the same (EditIncompleteCategoryTests.ASelectorSetByAnEdit_ShowsItsInnerValue_WhenASiblingSetsTheVariable).
     [AvaloniaTheory]
+    [NeedsDisplay]
     [InlineData("A", "B", false)]
     [InlineData("A", "B", true)]
     [InlineData("B", "A", false)]
@@ -598,6 +605,7 @@ public class IncompleteCategoryScenarioTests
 
     // gumcli edit does the same (EditIncompleteCategoryTests.AFilledSelector_KeepsTheValuesTheStateShows).
     [AvaloniaTheory]
+    [NeedsDisplay]
     [InlineData("A", "Width", false)]
     [InlineData("A", "Width", true)]
     [InlineData("B", "Width", false)]
@@ -761,6 +769,7 @@ public class IncompleteCategoryScenarioTests
     }
 
     [Fact]
+    [NeedsDisplay]
     public void CanvasDragAndNudge_SetEveryMissingVariableAndList_InOneUndoStepEach()
     {
         Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);
@@ -792,6 +801,7 @@ public class IncompleteCategoryScenarioTests
     }
 
     [Fact]
+    [NeedsDisplay]
     public void DraggingAPolygonPoint_FillsTheOtherPolygonsPoints_ButAnnouncesOnlyTheDraggedOne()
     {
         Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);

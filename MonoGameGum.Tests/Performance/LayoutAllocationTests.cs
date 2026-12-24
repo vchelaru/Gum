@@ -69,6 +69,20 @@ public class LayoutAllocationTests : BaseTestClass
         return (stack, firstItem);
     }
 
+    // Runs for a text set to a string that measures the same, in a ScrollViewer or not.
+    [Fact]
+    public void NotifyContentWatches_IsZeroAllocationAndLaysOutNothing()
+    {
+        (ContainerRuntime _, ContainerRuntime firstItem) = BuildContentSizedStack(itemCount: 1);
+        int layoutsBefore = GraphicalUiElement.UpdateLayoutCallCount;
+
+        AllocationResult result = AllocationMeasurer.Measure(
+            () => firstItem.NotifyContentWatches(), warmupIterations: 100, measuredIterations: 500);
+
+        result.BytesPerIteration.ShouldBe(0);
+        GraphicalUiElement.UpdateLayoutCallCount.ShouldBe(layoutsBefore);
+    }
+
     [Fact]
     public void PropertyChange_TriggeringRelayout_IsZeroAllocation()
     {

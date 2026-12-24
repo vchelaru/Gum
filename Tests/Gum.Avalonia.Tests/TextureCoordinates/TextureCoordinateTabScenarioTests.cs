@@ -21,6 +21,7 @@ namespace Gum.Avalonia.Tests.TextureCoordinates;
 /// plugin events it gets in the tool.
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class TextureCoordinateTabScenarioTests
 {
     [Fact]

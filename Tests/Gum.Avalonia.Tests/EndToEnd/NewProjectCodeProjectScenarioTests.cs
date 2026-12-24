@@ -48,6 +48,7 @@ public class NewProjectCodeProjectScenarioTests
         using ProjectTreeHarness tree = new ProjectTreeHarness();
         string location = Path.Combine(tree.Project.ProjectFolder, "Out");
         Directory.CreateDirectory(location);
+        tree.Project.TakeDefaultNewProjectName();
         List<string> shownFolders = new List<string>();
         List<string> shownMainFiles = new List<string>();
         tree.Dialogs.AnswerNextInWindow<NewProjectDialogViewModel>(window =>
@@ -62,17 +63,7 @@ public class NewProjectCodeProjectScenarioTests
             viewModel.ThemeSelection.SelectedTheme = theme;
             Dispatcher.UIThread.RunJobs();
             Collect(viewModel.FolderTree.Single(), string.Empty, shownFolders, shownMainFiles);
-            viewModel.AffirmativeCommand.Execute(null);
-            for (int i = 0; i < 1500 && window.Result == null; i++)
-            {
-                Thread.Sleep(20);
-                Dispatcher.UIThread.RunJobs();
-                window.Layout();
-            }
-            if (window.Result == null)
-            {
-                throw new InvalidOperationException($"The dialog did not close. Busy: {viewModel.IsBusy}. Error: {viewModel.ErrorMessage}. Restore failure: {viewModel.RestoreFailureText}. Validation: {viewModel.ValidationMessage}. Refusal: {viewModel.RefusalText}.");
-            }
+            new NewProjectDialogDriver(window).ClickOk();
         });
 
         tree.PickMainMenu("File", "New Project");

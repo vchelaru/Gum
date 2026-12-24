@@ -64,6 +64,9 @@ The undo system records changes to:
   reference desyncs. `ElementUndoStrategy` captures/diffs/applies animations through the headless
   `IAnimationUndoProvider` seam; the animation plugin implements it (reading the live tab or the
   `.ganx`) and flushes a record from its `HandleDataChange` choke point via an empty `RequestLock`.
+  `GetCurrentAnimations` returns the animations as of the last `HandleDataChange`, never the live view
+  model: an animation edit can change the selection before it is recorded, and the new baseline would
+  then already contain the edit.
 
 ## How Recording Works
 

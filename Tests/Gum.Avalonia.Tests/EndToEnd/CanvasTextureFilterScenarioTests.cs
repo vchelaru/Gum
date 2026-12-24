@@ -11,6 +11,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// load and after the setting changes in the Project Properties tab.
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class CanvasTextureFilterScenarioTests
 {
     [Theory]

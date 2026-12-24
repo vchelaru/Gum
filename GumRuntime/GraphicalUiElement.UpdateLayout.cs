@@ -357,7 +357,8 @@ public partial class GraphicalUiElement
     /// </summary>
     internal void MarkLayoutInputChanged() => InvalidateLayoutPath(markInput: true, flushPending: false);
 
-    private void InvalidateLayoutPath(bool markInput, bool flushPending)
+    // isMoveOnly: this element was asked to place itself without laying out its children, so what it holds is the same.
+    private void InvalidateLayoutPath(bool markInput, bool flushPending, bool isMoveOnly = false)
     {
         if (markInput)
         {
@@ -372,6 +373,20 @@ public partial class GraphicalUiElement
                 element._subtreeLayoutClean = false;
                 element._settledPlacementVersion = 0;
                 element._settledAppendWalk = AppendWalk.None;
+                if (element._contentWatch != null && !(isMoveOnly && element == this) && CanChangeSizeOf(element))
+                {
+                    element._contentWatch.ContentVersion++;
+                    if (s_layoutDepth > 0 && !IsAllLayoutSuspended)
+                    {
+                        element._contentWatch.QueueCheck();
+                    }
+                    else
+                    {
+                        // A check does nothing while all layout is suspended. With no layout running, this thread may
+                        // never lay this element out again, and the queue is per thread.
+                        element._contentWatch.IsQueuedByNextLayout = true;
+                    }
+                }
             }
             if (flushPending && element._pendingSubtreeInvalidationDepth > 0)
             {
@@ -411,6 +426,199 @@ public partial class GraphicalUiElement
             }
         }
     }
+
+    #region Content watch
+
+    // Lets a control decide something from the content of an element once per outermost layout, including after an
+    // edit that leaves the element's own size as it was and so raises no SizeChanged. Null on almost every element.
+    private ContentWatch? _contentWatch;
+
+    private const int MaxChecksPerRun = 3;
+    [ThreadStatic] private static List<ContentWatch>? s_queuedContentWatches;
+    [ThreadStatic] private static ContentWatch? s_runningContentWatch;
+    private static int s_lastContentCheckRun;
+
+    /// <summary>
+    /// Calls <paramref name="check"/> when the outermost layout ends if anything inside this element changed,
+    /// except behind an element whose own size does not come from its children.
+    /// Replaces an earlier watch.
+    /// </summary>
+    internal ContentWatch WatchContent(System.Action check) => _contentWatch = new ContentWatch(this, check);
+
+    /// <summary>Ends <see cref="WatchContent"/>.</summary>
+    internal void StopWatchingContent() => _contentWatch = null;
+
+    // Whether this element is inside ancestor and a change of it can reach the size of what is there. It cannot get
+    // past an element in between whose own size does not come from its children, such as a viewer nested in another one.
+    private bool CanChangeSizeOf(GraphicalUiElement ancestor)
+    {
+        if (this == ancestor)
+        {
+            return true;
+        }
+        GraphicalUiElement? element = EffectiveParentGue;
+        while (element != null && element != ancestor && element.IsSizedFromChildren)
+        {
+            element = element.EffectiveParentGue;
+        }
+        return element == ancestor;
+    }
+
+    // For a change that no layout follows, because what this element measures now is the same.
+    internal void NotifyContentWatches()
+    {
+        BeginOutermostLayoutIfNeeded();
+        try
+        {
+            for (GraphicalUiElement? element = this; element != null; element = element.EffectiveParentGue)
+            {
+                if (element._contentWatch != null && CanChangeSizeOf(element))
+                {
+                    element._contentWatch.ContentVersion++;
+                    if (IsAllLayoutSuspended)
+                    {
+                        // Nothing else is deferred that would lay the element out once layout resumes.
+                        element._contentWatch.IsQueuedByNextLayout = true;
+                        element.MakeDirty(ParentUpdateType.None, childrenUpdateDepth: 0, xOrY: null);
+                    }
+                    else
+                    {
+                        element._contentWatch.QueueCheck();
+                    }
+                }
+            }
+        }
+        finally
+        {
+            EndLayout();
+        }
+    }
+
+    /// <summary>
+    /// Runs the queued checks, unless a layout is running; they run when it ends. A check can lay out and event
+    /// handlers can edit, which queues more checks. The outermost call runs those too, each watch's at most
+    /// <see cref="MaxChecksPerRun"/> times, and drops what is still queued then, so no check starts itself again.
+    /// </summary>
+    internal static void RunContentChecks()
+    {
+        if (s_layoutDepth > 0 || s_isReapplyingLiveLayout || s_queuedContentWatches is not { Count: > 0 } queued)
+        {
+            return;
+        }
+        ContentWatch? running = s_runningContentWatch;
+        int run = System.Threading.Interlocked.Increment(ref s_lastContentCheckRun);
+        System.Runtime.ExceptionServices.ExceptionDispatchInfo? firstException = null;
+        while (GetNextWatch(queued, running, run) is { } watch)
+        {
+            queued.Remove(watch);
+            s_runningContentWatch = watch;
+            try
+            {
+                watch.RunCheck(run);
+            }
+            catch (Exception exception)
+            {
+                // From an event handler. The other checks still run.
+                firstException ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
+            }
+            finally
+            {
+                s_runningContentWatch = running;
+            }
+        }
+        if (running == null)
+        {
+            for (int i = 0; i < queued.Count; i++)
+            {
+                queued[i].IsQueued = false;
+            }
+            queued.Clear();
+        }
+        firstException?.Throw();
+    }
+
+    // The outermost first, since its check can change the size of what an inner one looks at. While a check runs, only
+    // the watches whose answer it is measuring run, once per layout. The others wait for the outermost call.
+    private static ContentWatch? GetNextWatch(List<ContentWatch> queued, ContentWatch? running, int run)
+    {
+        ContentWatch? next = null;
+        int leastDepth = int.MaxValue;
+        for (int i = 0; i < queued.Count; i++)
+        {
+            ContentWatch watch = queued[i];
+            bool canRun = running == null
+                ? watch.GetCheckCount(run) < MaxChecksPerRun
+                : watch != running && watch.GetCheckCount(run) == 0 && watch.Element.CanChangeSizeOf(running.Element);
+            int depth = canRun ? watch.GetDepth() : int.MaxValue;
+            if (depth < leastDepth)
+            {
+                leastDepth = depth;
+                next = watch;
+            }
+        }
+        return next;
+    }
+
+    internal sealed class ContentWatch
+    {
+        private readonly System.Action _check;
+        private int _run;
+        private int _checkCount;
+
+        public ContentWatch(GraphicalUiElement element, System.Action check)
+        {
+            Element = element;
+            _check = check;
+        }
+
+        public GraphicalUiElement Element { get; }
+
+        /// <summary>Changes whenever something inside the watched element does.</summary>
+        public int ContentVersion { get; internal set; }
+
+        internal bool IsQueued { get; set; }
+
+        /// <summary>
+        /// Whether the content changed while no layout was running or all layout was suspended, so the next layout
+        /// of the element checks it.
+        /// </summary>
+        internal bool IsQueuedByNextLayout { get; set; }
+
+        /// <summary>
+        /// Runs the check when the layout running now ends. When none is running, call <see cref="RunContentChecks"/> next.
+        /// </summary>
+        public void QueueCheck()
+        {
+            IsQueuedByNextLayout = false;
+            if (!IsQueued)
+            {
+                IsQueued = true;
+                (s_queuedContentWatches ??= new List<ContentWatch>()).Add(this);
+            }
+        }
+
+        internal int GetDepth()
+        {
+            int depth = 0;
+            for (GraphicalUiElement? element = Element.EffectiveParentGue; element != null; element = element.EffectiveParentGue)
+            {
+                depth++;
+            }
+            return depth;
+        }
+
+        internal int GetCheckCount(int run) => _run == run ? _checkCount : 0;
+
+        internal void RunCheck(int run)
+        {
+            IsQueued = false;
+            _checkCount = GetCheckCount(run) + 1;
+            _run = run;
+            _check();
+        }
+    }
+
+    #endregion
 
     // Whether the parent's layout skips this child, so the parent's convergence does not depend on it. It is laid
     // out when shown.
@@ -560,12 +768,17 @@ public partial class GraphicalUiElement
 
         #endregion
 
+        if (_contentWatch is { IsQueuedByNextLayout: true })
+        {
+            _contentWatch.QueueCheck();
+        }
+
         #region Originating-call parent climb (early-out; see #3066)
 
         if (originatingRequest)
         {
             // A non-recursively suspended ancestor may still have children laying out independently.
-            InvalidateLayoutPath(markInput: invalidateLayout, flushPending: true);
+            InvalidateLayoutPath(markInput: invalidateLayout, flushPending: true, isMoveOnly: childrenUpdateDepth <= 0);
         }
         else if (_pendingSubtreeInvalidationDepth > 0)
         {

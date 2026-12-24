@@ -41,16 +41,16 @@ public class ShellViewModel : ViewModel, IRecipient<ApplicationTeardownMessage>
     /// <summary>Text for the status bar's progress slot; empty when idle.</summary>
     public string ProgressText { get => Get<string>(); set => Set(value); }
 
-    /// <summary>Window left edge in screen pixels.</summary>
+    /// <summary>Window left edge in screen coordinates: pixels on Windows and Linux, points on macOS.</summary>
     public double Left { get => Get<double>(); set => Set(value); }
 
-    /// <summary>Window top edge in screen pixels.</summary>
+    /// <summary>Window top edge, in the units of <see cref="Left"/>.</summary>
     public double Top { get => Get<double>(); set => Set(value); }
 
-    /// <summary>Window width in whole screen pixels, the units of <see cref="Left"/>.</summary>
+    /// <summary>Window width in whole units of <see cref="Left"/>.</summary>
     public double Width { get => Get<double>(); set => Set(value); }
 
-    /// <summary>Window height in whole screen pixels, the units of <see cref="Top"/>.</summary>
+    /// <summary>Window height in whole units of <see cref="Top"/>.</summary>
     public double Height { get => Get<double>(); set => Set(value); }
 
     /// <summary>Normal or maximized.</summary>
@@ -86,7 +86,7 @@ public class ShellViewModel : ViewModel, IRecipient<ApplicationTeardownMessage>
 
     /// <summary>
     /// Records the window's size, given in device-independent units at <paramref name="scaling"/>,
-    /// as whole pixels.
+    /// in whole units of <see cref="Left"/>.
     /// </summary>
     public void RecordSize(double width, double height, double scaling)
     {
@@ -94,7 +94,7 @@ public class ShellViewModel : ViewModel, IRecipient<ApplicationTeardownMessage>
         Height = System.Math.Round(height * scaling);
     }
 
-    /// <summary>The saved pixel size in device-independent units at <paramref name="scaling"/>.</summary>
+    /// <summary>The saved size in device-independent units at <paramref name="scaling"/>.</summary>
     public (double Width, double Height) SizeInDips(double scaling) => (Width / scaling, Height / scaling);
 
     /// <summary>The placement to persist, from the current values.</summary>
