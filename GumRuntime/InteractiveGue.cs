@@ -343,7 +343,7 @@ public partial class InteractiveGue : GraphicalUiElement
             {
                 // A custom variable whose generated property lives on the Forms class was held
                 // until now, because the element's state is applied before this is assigned.
-                ApplyPendingCustomVariables(value);
+                AssignProjectFormsValues(value);
             }
         }
     }

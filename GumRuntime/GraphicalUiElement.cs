@@ -750,9 +750,7 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
         newClone._pendingCustomVariables = _pendingCustomVariables == null
             ? null
             : new Dictionary<string, object?>(_pendingCustomVariables);
-        newClone._projectFormsValues = _projectFormsValues == null
-            ? null
-            : new Dictionary<(string Property, string Source), object?>(_projectFormsValues);
+        newClone._projectFormsValues = _projectFormsValues?.Clone();
         newClone._referenceInputs = _referenceInputs == null
             ? null
             : new Dictionary<string, object?>(_referenceInputs);

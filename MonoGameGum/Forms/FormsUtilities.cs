@@ -808,7 +808,10 @@ public class FormsUtilities
         {
             if (formsObject is FrameworkElement frameworkElement)
             {
-                BehaviorFormsPropertyApplier.ReapplyChanged(frameworkElement, visual, oldElement);
+                using (visual.BeginProjectFormsChange())
+                {
+                    BehaviorFormsPropertyApplier.ReapplyChanged(frameworkElement, visual, oldElement);
+                }
             }
         };
 
@@ -816,13 +819,16 @@ public class FormsUtilities
         {
             if (gue is InteractiveGue igue && igue.FormsControlAsObject is FrameworkElement fe)
             {
-                if (isBuiltElement)
+                using (igue.BeginProjectFormsChange())
                 {
-                    BehaviorFormsPropertyApplier.ApplyOnceAtBuild(fe, igue);
-                }
-                else
-                {
-                    BehaviorFormsPropertyApplier.Apply(fe, igue, authoredOverridesOnly: true);
+                    if (isBuiltElement)
+                    {
+                        BehaviorFormsPropertyApplier.ApplyOnceAtBuild(fe, igue);
+                    }
+                    else
+                    {
+                        BehaviorFormsPropertyApplier.Apply(fe, igue, authoredOverridesOnly: true);
+                    }
                 }
             }
         };

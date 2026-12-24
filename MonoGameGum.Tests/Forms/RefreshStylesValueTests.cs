@@ -34,7 +34,7 @@ public class RefreshStylesValueTests : BaseTestClass
     }
 
     // The Forms template and a screen that shows one of its controls as Control1.
-    private static GumProjectSave Project(string controlType, Action<ComponentSave, ScreenSave>? edit = null)
+    internal static GumProjectSave Project(string controlType, Action<ComponentSave, ScreenSave>? edit = null)
     {
         DirectoryInfo directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (!File.Exists(Path.Combine(directory.FullName, "GumFull.sln")))
@@ -52,7 +52,7 @@ public class RefreshStylesValueTests : BaseTestClass
         return project;
     }
 
-    private static void Author(StateSave state, string name, object value) => state.SetValue(name, value, value switch
+    internal static void Author(StateSave state, string name, object value) => state.SetValue(name, value, value switch
     {
         bool => "bool",
         int => "int",
@@ -61,7 +61,7 @@ public class RefreshStylesValueTests : BaseTestClass
         _ => "string",
     });
 
-    private static (GraphicalUiElement Screen, T Control) Show<T>(GumProjectSave project) where T : FrameworkElement
+    internal static (GraphicalUiElement Screen, T Control) Show<T>(GumProjectSave project) where T : FrameworkElement
     {
         ObjectFinder.Self.GumProjectSave = project;
         Gum.Forms.FormsUtilities.RegisterFromFileFormRuntimeDefaults();

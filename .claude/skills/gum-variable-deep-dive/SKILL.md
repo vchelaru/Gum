@@ -107,7 +107,9 @@ state re-application. This prevents parent instance-qualified variables (e.g.,
 
 ### Forms properties the project authors
 
-`IsChecked`, `Value`, `SelectedIndex` and the like are written to the control by the default states too. During pass 2 `HoldProjectWriteToForms` holds these writes, and `ApplyChangedFormsWrites` then writes only a value that differs from the one the project last gave (`_projectFormsValues`, per element that gives it). So a code or player value stays, and a changed project value wins, the same rule as a hot reload. Text follows its own rule: code-assigned text always wins. Tests: `RefreshStylesValueTests`.
+`IsChecked`, `Value`, `SelectedIndex` and the like are written to the control by the default states too. During pass 2 `HoldProjectWriteToForms` collects these writes in a `ProjectFormsRefresh`, which then writes them in order, except a code or player value that stays because the project still gives the same value. What the project gives is the value of the outermost element that gives one.
+
+`ProjectFormsValues` (one per visual) tells the two apart: a property holds a code value when it differs from what it held right after the last project change. So a change the project or the control itself makes (a `Maximum` that limits `Value`, a default selection for new items, a radio button unchecking its siblings) runs inside `using (visual.BeginProjectFormsChange())`; otherwise its result looks like a code value and survives a refresh. Without a code value, a refresh must end where applying every state in order ends (`RefreshStylesProjectValueTests` generates cases). Text follows its own rule: code-assigned text always wins.
 
 ### Controls with runtime state preservation
 

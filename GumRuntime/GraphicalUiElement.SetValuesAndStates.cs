@@ -238,7 +238,10 @@ public partial class GraphicalUiElement
             return true;
         }
 
-        return TrySetPropertyThroughReflection(this.GetType(), this, propertyName, value);
+        using (BeginChangeIfLoading())
+        {
+            return TrySetPropertyThroughReflection(this.GetType(), this, propertyName, value);
+        }
     }
 
     /// <summary>
@@ -262,7 +265,10 @@ public partial class GraphicalUiElement
         }
         if (formsControl != null)
         {
-            return TrySetPropertyThroughReflection(GetFormsControlType(formsControl), formsControl, propertyName, value);
+            using (BeginChangeIfLoading())
+            {
+                return TrySetPropertyThroughReflection(GetFormsControlType(formsControl), formsControl, propertyName, value);
+            }
         }
 
         if (_pendingCustomVariables == null)
@@ -277,18 +283,28 @@ public partial class GraphicalUiElement
     [ThreadStatic]
     private static Stack<GraphicalUiElement>? _loadingElements;
 
-    // While RefreshStyles applies the default states, the last value each Forms property gets and the element that
-    // gives it; otherwise null. The outermost element comes last, so it wins as it does on a build.
+    // Collects the Forms properties while RefreshStyles applies the default states; otherwise null.
     [ThreadStatic]
-    private static Dictionary<(GraphicalUiElement Visual, string Property), (string Source, object? Value)>? _heldFormsWrites;
+    private static ProjectFormsRefresh? _formsRefresh;
 
-    // What each element's default state last gave a property of this visual's Forms control. The element is named by its
-    // ElementSave, or "" for this visual's own.
-    private Dictionary<(string Property, string Source), object?>? _projectFormsValues;
+    private ProjectFormsValues? _projectFormsValues;
+
+    internal ProjectFormsValues GetOrCreateProjectFormsValues() => _projectFormsValues ??= new ProjectFormsValues();
+
+    // Outside a load, code is the one setting the property.
+    private ProjectFormsChange BeginChangeIfLoading() => _loadingElements?.Count > 0 ? BeginProjectFormsChange() : default;
+
+    internal bool IsProjectFormsChangeRunning => _projectFormsValues?.IsChangeRunning == true;
+
+    internal static object? ReadFormsProperty(object formsControl, string propertyName)
+    {
+        System.Reflection.PropertyInfo? propertyInfo = GetFormsControlType(formsControl).GetProperty(propertyName);
+        return propertyInfo?.CanRead == true ? propertyInfo.GetValue(formsControl, null) : null;
+    }
 
     /// <summary>
-    /// Records a value the project's default states give a property of the Forms control. Returns true if the write waits
-    /// for <see cref="ApplyChangedFormsWrites"/>.
+    /// Records a value the project's default states give a property of the Forms control. Returns true if RefreshStyles
+    /// writes it later.
     /// </summary>
     private bool HoldProjectWriteToForms(string propertyName, object? value)
     {
@@ -299,46 +315,40 @@ public partial class GraphicalUiElement
 
         GraphicalUiElement loading = _loadingElements.Peek();
         string source = loading == this ? "" : loading.ElementSave?.Name ?? "";
-        if (_heldFormsWrites != null)
+        if (_formsRefresh != null && this is InteractiveGue { FormsControlAsObject: object formsControl } visual &&
+            GetFormsControlType(formsControl).GetProperty(propertyName) != null)
         {
-            object? formsControl = (this as InteractiveGue)?.FormsControlAsObject;
-            if (formsControl != null && GetFormsControlType(formsControl).GetProperty(propertyName) != null)
-            {
-                _heldFormsWrites[(this, propertyName)] = (source, value);
-                return true;
-            }
+            _formsRefresh.Add(visual, propertyName, source, value);
+            return true;
         }
 
-        RecordProjectFormsValue(propertyName, source, value);
+        GetOrCreateProjectFormsValues().Record(propertyName, source, value);
         return false;
     }
 
-    private void RecordProjectFormsValue(string propertyName, string source, object? value) =>
-        (_projectFormsValues ??= new Dictionary<(string Property, string Source), object?>())[(propertyName, source)] = value;
-
     /// <summary>
-    /// Writes each held value that differs from the one the project gave before. The others are left out, so a value code or
-    /// the player gave the control stays, the rule a hot reload follows by comparing the old and new files.
+    /// Starts a change that the project or the Forms control itself makes, so a value it moves (a Value limited by a new
+    /// Maximum, the first tab a TabControl selects) is not taken for one that code set. Disposing the result ends it.
     /// </summary>
-    private static void ApplyChangedFormsWrites(
-        Dictionary<(GraphicalUiElement Visual, string Property), (string Source, object? Value)> held)
-    {
-        foreach (KeyValuePair<(GraphicalUiElement Visual, string Property), (string Source, object? Value)> write in held)
-        {
-            (GraphicalUiElement visual, string property) = write.Key;
-            (string source, object? value) = write.Value;
-            if (visual._projectFormsValues != null &&
-                visual._projectFormsValues.TryGetValue((property, source), out object? previous) && Equals(previous, value))
-            {
-#if !FRB
-                // Applying the default state reported the project's value to the references that read this one.
-                visual.ReportFormsPropertyChanged(property);
-#endif
-                continue;
-            }
+    internal ProjectFormsChange BeginProjectFormsChange() => new ProjectFormsChange(this, _projectFormsValues);
 
-            visual.RecordProjectFormsValue(property, source, value);
-            visual.SetProperty(property, value);
+    private void ReapplyDefaultStates()
+    {
+        ProjectFormsRefresh? outerRefresh = _formsRefresh;
+        Stack<GraphicalUiElement>? outerLoading = _loadingElements;
+        ProjectFormsRefresh refresh = new ProjectFormsRefresh();
+        _formsRefresh = refresh;
+        _loadingElements = null;
+        try
+        {
+            RefreshStylesRecursive();
+            _formsRefresh = null;
+            refresh.Apply();
+        }
+        finally
+        {
+            _formsRefresh = outerRefresh;
+            _loadingElements = outerLoading;
         }
     }
 
@@ -352,11 +362,23 @@ public partial class GraphicalUiElement
     private static Type GetFormsControlType(object formsControl) => formsControl.GetType();
 
     /// <summary>
-    /// Applies the custom variables that arrived before a Forms control existed, then discards
-    /// them so a later Forms control does not inherit stale values. Called by
+    /// Gives a newly assigned Forms control the values the project set before it existed. Called by
     /// <see cref="InteractiveGue.FormsControlAsObject"/>'s setter.
     /// </summary>
-    private protected void ApplyPendingCustomVariables(object formsControl)
+    private protected void AssignProjectFormsValues(object formsControl)
+    {
+        _projectFormsValues?.ForgetSettled();
+        using (BeginProjectFormsChange())
+        {
+            ApplyPendingCustomVariables(formsControl);
+        }
+    }
+
+    /// <summary>
+    /// Applies the custom variables that arrived before a Forms control existed, then discards
+    /// them so a later Forms control does not inherit stale values.
+    /// </summary>
+    private void ApplyPendingCustomVariables(object formsControl)
     {
         if (_pendingCustomVariables == null)
         {
@@ -652,6 +674,7 @@ public partial class GraphicalUiElement
     {
         _referenceLoadDepth++;
         (_loadingElements ??= new Stack<GraphicalUiElement>()).Push(this);
+        _formsRefresh?.MarkApplied(this);
     }
 
     internal void EndReferenceLoad()

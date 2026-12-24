@@ -175,22 +175,6 @@ public partial class GraphicalUiElement
         }
     }
 
-    private void ReapplyDefaultStates()
-    {
-        var outerHeld = _heldFormsWrites;
-        var held = new Dictionary<(GraphicalUiElement Visual, string Property), (string Source, object? Value)>();
-        _heldFormsWrites = held;
-        try
-        {
-            RefreshStylesRecursive();
-        }
-        finally
-        {
-            _heldFormsWrites = outerHeld;
-        }
-        ApplyChangedFormsWrites(held);
-    }
-
     private void RefreshStylesRecursive()
     {
         // Children first — each child re-applies its own component defaults

@@ -2327,6 +2327,7 @@ public class GraphicalUiElementTests : BaseTestClass
         "fullyUpdatedChildren",
         "statesInStack",
         "_pendingCustomVariables",
+        "_projectFormsValues",
         "_referenceInputs",
         "mExposedVariables",
         "mStates",

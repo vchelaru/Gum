@@ -104,6 +104,17 @@ public class RadioButton : ToggleButton
                     && radio != this
                     && radio.GroupName == GroupName)
                 {
+#if !FRB
+                    if (Visual!.IsProjectFormsChangeRunning)
+                    {
+                        // The project checked this one, so it also unchecks the other. Code did not.
+                        using (radio.Visual!.BeginProjectFormsChange())
+                        {
+                            radio.IsChecked = false;
+                        }
+                        continue;
+                    }
+#endif
                     radio.IsChecked = false;
                 }
             }

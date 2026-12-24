@@ -131,12 +131,28 @@ public class ItemsControl : ScrollViewer
     // Weak, so a long-lived collection (such as a view model's) never keeps this control alive.
     private WeakCollectionChangedListener<ItemsControl>? _itemsListener;
 
+    // A selection the control makes for its new items is not one that code made.
+    private void HandleItemsChangedByCollection(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+#if !FRB
+        if (Visual != null)
+        {
+            using (Visual.BeginProjectFormsChange())
+            {
+                HandleItemsCollectionChanged(sender, e);
+            }
+            return;
+        }
+#endif
+        HandleItemsCollectionChanged(sender, e);
+    }
+
     private void ForceUpdateToItems()
     {
         if (items is INotifyCollectionChanged newNotifyCollectionChanged)
         {
             _itemsListener = new(newNotifyCollectionChanged, this,
-                static (owner, sender, e) => owner.HandleItemsCollectionChanged(sender, e));
+                static (owner, sender, e) => owner.HandleItemsChangedByCollection(sender, e));
         }
 
         if (items.Count > 0)
