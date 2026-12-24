@@ -30,8 +30,8 @@ Assert-Plan 'a core change reaches the projects that reference it only through o
 Assert-Plan 'an affected project on the other OS list is named' macos 'Runtimes/RaylibGum/RaylibGum.csproj' `
     @("NOT RUN Tests/RaylibGum.Tests (only on CI's Windows list)") @('test Tests/RaylibGum.Tests *')
 
-Assert-Plan 'an affected project on no CI list is named' macos 'Runtimes/GumExpressions/GumExpressions.csproj' `
-    @('NOT RUN Tests/GumExpressions.Tests (on no CI list)')
+Assert-Plan 'an affected project on no CI list is named' macos 'Tests/Gum.Layout.Benchmarks/LayoutBenchmarkRunner.cs' `
+    @('NOT RUN Tests/Gum.Layout.Benchmarks (on no CI list)')
 
 Assert-Plan 'GPU projects never get a stream name that forces software rendering' windows 'Runtimes/RaylibGum/RaylibGum.csproj' `
     @('test Tests/RaylibGum.Tests `[gpu-2`] *') @('*`[mesa*')
