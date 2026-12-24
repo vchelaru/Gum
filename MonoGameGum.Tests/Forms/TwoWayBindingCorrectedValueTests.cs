@@ -1,5 +1,6 @@
 using System;
 using System.ComponentModel;
+using System.Threading;
 using Gum.Forms.Controls;
 using Gum.Forms.Data;
 using Gum.GueDeriving;
@@ -420,6 +421,82 @@ public class TwoWayBindingCorrectedValueTests : BaseTestClass
 
         // Every control's handler notifies the other three, 64 writes in all before any is repeated.
         writeCount.ShouldBeLessThanOrEqualTo(64 * 6);
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(8)]
+    [InlineData(100)]
+    public void CorrectedControlsHandlerChangesOtherViewModels_TheirControlsCorrectIt_ShouldAllShowTheCorrection(int otherCount)
+    {
+        CorrectingViewModel viewModel = new CorrectingViewModel();
+        ProbeVisual sut = new ProbeVisual { BindingContext = viewModel };
+        sut.SetBinding(nameof(ProbeVisual.Shown), nameof(CorrectingViewModel.Text));
+        CorrectingViewModel[] otherViewModels = new CorrectingViewModel[otherCount];
+        ProbeVisual[] others = new ProbeVisual[otherCount];
+        for (int i = 0; i < otherCount; i++)
+        {
+            CorrectingViewModel otherViewModel = new CorrectingViewModel();
+            ProbeVisual other = new ProbeVisual { BindingContext = otherViewModel };
+            other.SetBinding(nameof(ProbeVisual.Shown), nameof(CorrectingViewModel.Text));
+            other.ShownChanged = () => otherViewModel.Text = "y";
+            otherViewModels[i] = otherViewModel;
+            others[i] = other;
+        }
+        sut.ShownChanged = () =>
+        {
+            if (sut.Shown == "bad")
+            {
+                viewModel.Text = "good";
+                return;
+            }
+            foreach (CorrectingViewModel otherViewModel in otherViewModels)
+            {
+                otherViewModel.Text = "x";
+            }
+        };
+
+        viewModel.Text = "bad";
+
+        sut.Shown.ShouldBe("good");
+        foreach (ProbeVisual other in others)
+        {
+            other.Shown.ShouldBe("y");
+        }
+    }
+
+    [Fact]
+    public void ViewModelChangesOnAnotherThreadDuringTheWrite_ShouldNotWriteTheControlFromThatThreadLater()
+    {
+        CorrectingViewModel viewModel = new CorrectingViewModel();
+        ProbeVisual sut = new ProbeVisual { BindingContext = viewModel };
+        sut.SetBinding(nameof(ProbeVisual.Shown), nameof(CorrectingViewModel.Text));
+        CorrectingViewModel unrelatedViewModel = new CorrectingViewModel();
+        ProbeVisual unrelated = new ProbeVisual { BindingContext = unrelatedViewModel };
+        unrelated.SetBinding(nameof(ProbeVisual.Shown), nameof(CorrectingViewModel.Text));
+        using ManualResetEventSlim hasChanged = new ManualResetEventSlim();
+        using ManualResetEventSlim isWriteDone = new ManualResetEventSlim();
+        Thread worker = new Thread(() =>
+        {
+            viewModel.Text = "worker";
+            hasChanged.Set();
+            isWriteDone.Wait();
+            unrelatedViewModel.Text = "unrelated";
+        });
+        sut.ShownChanged = () =>
+        {
+            sut.ShownChanged = null;
+            worker.Start();
+            hasChanged.Wait();
+        };
+        sut.WriteCount = 0;
+
+        viewModel.Text = "new";
+        isWriteDone.Set();
+        worker.Join();
+
+        unrelated.Shown.ShouldBe("unrelated");
+        sut.WriteCount.ShouldBe(1);
     }
 
     [Theory]

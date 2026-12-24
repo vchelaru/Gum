@@ -294,10 +294,12 @@ internal class NpcBindingExpression : UntypedBindingExpression
                     EndNestedTargetWrite();
                 }
             }
-            else if (!IsBindingContextTarget && !_hasSourceChangedDuringTargetWrite)
+            else if (!IsBindingContextTarget && !_hasSourceChangedDuringTargetWrite &&
+                TargetWriteBatch.ForThisThread is { IsOpen: true } openBatch)
             {
+                // A change from another thread finds no open batch there, and nothing would write it later.
                 _hasSourceChangedDuringTargetWrite = true;
-                TargetWriteBatch.ForThisThread.Outdated.Add(this);
+                openBatch.Outdated.Add(this);
             }
             return;
         }
@@ -336,7 +338,8 @@ internal class NpcBindingExpression : UntypedBindingExpression
     /// </summary>
     private sealed class TargetWriteBatch
     {
-        // Handlers that change the source every time stop once the repeats cost this many times the first pass.
+        // Handlers that change the source every time stop once the repeats cost this many times the largest pass,
+        // where a pass is the first write or one repeat, each with the writes its handlers cause.
         private const int MaxRepeats = 4;
         // Several controls correcting one value in turn may take more rounds than that to settle, and few writes each.
         private const int MinWriteLimitForSeveralWrites = 64;
@@ -350,36 +353,40 @@ internal class NpcBindingExpression : UntypedBindingExpression
 
         public int WriteCount { get; set; }
 
-        private bool _isOpen;
+        public bool IsOpen { get; private set; }
 
         public bool TryOpen()
         {
-            if (_isOpen)
+            if (IsOpen)
             {
                 return false;
             }
-            _isOpen = true;
+            IsOpen = true;
             WriteCount = 0;
             return true;
         }
 
         public void WriteOutdatedTargets()
         {
-            int maxWriteCount = WriteCount * (1 + MaxRepeats);
-            if (WriteCount > 1)
-            {
-                maxWriteCount = System.Math.Max(maxWriteCount, MinWriteLimitForSeveralWrites);
-            }
+            int largestPass = WriteCount;
             // Grows while it runs, when a repeated write changes a source again.
-            for (int i = 0; i < Outdated.Count && WriteCount < maxWriteCount; i++)
+            for (int i = 0; i < Outdated.Count && WriteCount < GetWriteLimit(largestPass); i++)
             {
                 NpcBindingExpression binding = Outdated[i];
                 if (binding._hasSourceChangedDuringTargetWrite && binding.CurrentRoot is not null)
                 {
                     binding._hasSourceChangedDuringTargetWrite = false;
+                    int writeCountBefore = WriteCount;
                     binding.WriteSourceToTarget(onlyIfChanged: true);
+                    largestPass = System.Math.Max(largestPass, WriteCount - writeCountBefore);
                 }
             }
+        }
+
+        private static int GetWriteLimit(int largestPass)
+        {
+            int limit = largestPass * (1 + MaxRepeats);
+            return largestPass > 1 ? System.Math.Max(limit, MinWriteLimitForSeveralWrites) : limit;
         }
 
         public void Close()
@@ -389,7 +396,7 @@ internal class NpcBindingExpression : UntypedBindingExpression
                 binding._hasSourceChangedDuringTargetWrite = false;
             }
             Outdated.Clear();
-            _isOpen = false;
+            IsOpen = false;
         }
     }
 
