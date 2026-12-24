@@ -562,10 +562,14 @@ public partial class ElementAnimationsViewModel : ViewModel
 
                 if (isPlayedByName)
                 {
-                    _renameManager.HandleRename(
-                        SelectedAnimation,
-                        oldAnimationName, Animations, Element);
-                    _undoManager.RecordAnimationRename(oldAnimationName, result);
+                    _renameManager.HandleRename(SelectedAnimation, oldAnimationName, Animations);
+                    // The other elements follow only a rename that reached the file. The save at the end of this scope tells
+                    // the user about one that did not.
+                    if (_animationCollectionViewModelManager.Save(this) == AnimationSaveResult.Saved)
+                    {
+                        _renameManager.RenameAnimationReferencesInOtherElements(Element, oldAnimationName, result);
+                        _undoManager.RecordAnimationRename(oldAnimationName, result);
+                    }
                 }
 
                 // A keyframe left broken may name the animation's new name.

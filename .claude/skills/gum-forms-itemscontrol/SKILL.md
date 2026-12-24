@@ -116,7 +116,7 @@ Items placed in a ListBox, ComboBox or any container instance in the tool are pa
 
 `SelectionMode` controls click behavior: `Single` (default), `Multiple` (each click toggles), `Extended` (Ctrl/Shift modifier keys). Gamepad/keyboard input always uses single-selection behavior regardless of mode.
 
-Selection resolves rows through `ListBoxItem.DataObject`, so every row-creation path must set it: `CreateNewItemFrameworkElement` and `HandleCreatedItemVisual` (the `VisualTemplate` path) both do. A row that removal discards while selected is reported through `HandleCollectionItemsRemoved`, which raises `SelectionChanged` with `RemovedItems`; `ComboBox` relies on that event to clear its text.
+Selection resolves rows through `ListBoxItem.DataObject`, which is the entry in `Items` the row shows; for a `ListBoxItem` added to `Items` that is the row itself. `ListBox.HandleCollectionNewItemCreated` sets it for every row that enters the panel for an item. A row that removal discards while selected is reported through `HandleCollectionItemsRemoved`, which raises `SelectionChanged` with `RemovedItems`; `ComboBox` relies on that event to clear its text.
 
 ## DisplayMemberPath
 

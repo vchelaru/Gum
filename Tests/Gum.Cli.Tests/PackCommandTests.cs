@@ -4,6 +4,7 @@ using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Localization;
 using Gum.ProjectServices;
+using Gum.Tests.Shared;
 using RenderingLibrary.Graphics.Fonts;
 using Shouldly;
 
@@ -680,8 +681,7 @@ public class PackCommandTests : BaseTestClass
             }
             """;
         string assemblyPath = Path.Combine(projectDir, "Game.dll");
-        using FileStream assemblyStream = File.Create(assemblyPath);
-        Microsoft.CodeAnalysis.Emit.EmitResult emit = Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create(
+        GeneratedCodeCompiler.Emit(Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create(
                 "Game",
                 new[] { Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(source) },
                 new[]
@@ -690,10 +690,9 @@ public class PackCommandTests : BaseTestClass
                     Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(Path.Combine(Path.GetDirectoryName(typeof(object).Assembly.Location)!, "System.Runtime.dll")),
                     Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(typeof(GumElementRootAttribute).Assembly.Location),
                 },
-                new Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions(Microsoft.CodeAnalysis.OutputKind.DynamicallyLinkedLibrary))
-            .Emit(assemblyStream);
-        emit.Success.ShouldBeTrue(string.Join(Environment.NewLine, emit.Diagnostics));
-        assemblyStream.Dispose();
+                new Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions(Microsoft.CodeAnalysis.OutputKind.DynamicallyLinkedLibrary)),
+            out byte[] assembly).ShouldBeEmpty();
+        File.WriteAllBytes(assemblyPath, assembly);
         string bundlePath = Path.Combine(projectDir, "out.gumpkg");
 
         CliTestHelper result = CliTestHelper.Run("pack", projectPath, "-o", bundlePath,

@@ -32,6 +32,7 @@ public class UndoManager : IUndoManager
     private readonly IFileCommands _fileCommands;
     private readonly IMessenger _messenger;
     private readonly IUndoPluginNotifier _pluginNotifier;
+    private readonly IAnimationUndoProvider _animationUndoProvider;
     private readonly ElementUndoStrategy _elementStrategy;
     private readonly BehaviorUndoStrategy _behaviorStrategy;
     private readonly UndoHistory _history = new UndoHistory();
@@ -90,6 +91,7 @@ public class UndoManager : IUndoManager
         _fileCommands = fileCommands;
         _messenger = messenger;
         _pluginNotifier = pluginNotifier;
+        _animationUndoProvider = animationUndoProvider;
         UndoLocks = new ObservableCollection<UndoLock>();
         UndoLocks.CollectionChanged += HandleUndoLockChanged;
 
@@ -367,7 +369,16 @@ public class UndoManager : IUndoManager
     {
         // An edit in progress holds a lock (a drop showing a message, whose modal loop leaves the macOS menu bar's
         // Edit > Undo clickable); applying a step then would mix it into that edit's step.
-        if (UndoLocks.Count > 0 || !step.SelfAndParts.All(part => _elementStrategy.CanApply(part, isUndo)))
+        if (UndoLocks.Count > 0)
+        {
+            return;
+        }
+        // A file changed on disk may not have been read yet.
+        foreach (ElementSave element in step.SelfAndParts.Select(part => part.Element).OfType<ElementSave>())
+        {
+            _animationUndoProvider.ReadAnimationsChangedOnDisk(element);
+        }
+        if (!step.SelfAndParts.All(part => _elementStrategy.CanApply(part, isUndo)))
         {
             return;
         }
@@ -665,6 +676,16 @@ public class UndoManager : IUndoManager
         {
             MoveSteps(element => element == old ? reloaded : element, behavior => behavior);
         }
+    }
+
+    /// <inheritdoc/>
+    public void HandleAnimationsChangedOnDisk(ElementSave element)
+    {
+        foreach ((int _, HistoryAction part) in _history.IndexedParts().Where(item => item.Part.Element == element))
+        {
+            part.AnimationsChangedOnDisk = true;
+        }
+        _elementStrategy.RefreshBaselineAnimations(element);
     }
 
     /// <inheritdoc/>
