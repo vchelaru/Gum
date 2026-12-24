@@ -1061,7 +1061,7 @@ public static class BehaviorToolOnlyReferencesApplier
         right.Contains(identifier, StringComparison.Ordinal) && ReadIdentifiers(right).Contains(identifier);
 
     /// <summary>
-    /// The bare identifiers <paramref name="right"/> reads, parsed with Roslyn so a name that only appears
+    /// The bare identifiers <paramref name="right"/> reads, each once, parsed with Roslyn so a name that only appears
     /// inside a string literal (e.g. <c>Foo == "Spacing"</c>) does not count as a read.
     /// </summary>
     private static IReadOnlyList<string> ReadIdentifiers(string right) =>
@@ -1069,6 +1069,7 @@ public static class BehaviorToolOnlyReferencesApplier
             .OfType<IdentifierNameSyntax>()
             .Where(id => !EvaluatedSyntax.IsFunctionName(id))
             .Select(id => id.Identifier.ValueText)
+            .Distinct()
             .ToList());
 
     /// <summary>
