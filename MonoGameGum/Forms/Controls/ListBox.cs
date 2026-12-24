@@ -838,6 +838,8 @@ public class ListBox : ItemsControl, IInputReceiver
     /// <inheritdoc/>
     protected override bool IsAuthoredRow(FrameworkElement control) => control is ListBoxItem;
 
+    internal override bool AdoptsRowsOfOtherElements => true;
+
     /// <inheritdoc/>
     protected override void AdoptAuthoredRow(FrameworkElement row, int rowIndex)
     {
@@ -1718,7 +1720,12 @@ public class ListBox : ItemsControl, IInputReceiver
                 newItem.UpdateState();
             }
 
-            if (!_isAddingFromItemsCollection && !Items.Contains(listBoxItem))
+            bool isReloadIntoAssignedItems = false;
+#if !FRB
+            // SyncAuthoredItemsAfterReload takes the row out again.
+            isReloadIntoAssignedItems = GraphicalUiElement.IsReapplyingStyles && !CanAdoptVisualAuthoredItems;
+#endif
+            if (!_isAddingFromItemsCollection && !isReloadIntoAssignedItems && !Items.Contains(listBoxItem))
             {
                 // Directly-added ListBoxItem is its own backing object in Items (issue #556).
                 listBoxItem.DataObject = listBoxItem;

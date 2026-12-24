@@ -370,9 +370,7 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
     private void FindContentPanel()
     {
         UnsubscribeFromContentPanel();
-        GraphicalUiElement? previous = _contentPanel;
-        _contentPanel = FindNamedChild(ContentPanelInstanceName, _contentPanel);
-        MoveContent(previous, _contentPanel);
+        _contentPanel = FindContentPanel(ContentPanelInstanceName, _contentPanel);
         if (_contentPanel != null)
         {
             _contentPanel.Children.CollectionChanged += HandleContentPanelCollectionChanged;
@@ -746,6 +744,10 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
         }
         ReorderPages();
     }
+
+    /// <inheritdoc/>
+    protected override void HandleInnerPanelChildMovedExternally(int newPanelIndex) =>
+        HandleCollectionItemMoved(newPanelIndex, newPanelIndex);
 
     private void ReorderPages()
     {

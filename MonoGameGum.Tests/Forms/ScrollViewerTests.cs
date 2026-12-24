@@ -228,6 +228,27 @@ public class ScrollViewerTests : BaseTestClass
 
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RemoveChild_WithoutAVisual_ShouldLeaveAChildWithNoParentAlone(bool isVisual)
+    {
+        ScrollViewer scrollViewer = new();
+        Button button = new();
+        scrollViewer.Visual = null!;
+
+        if (isVisual)
+        {
+            Should.NotThrow(() => scrollViewer.RemoveChild(button.Visual));
+        }
+        else
+        {
+            Should.NotThrow(() => scrollViewer.RemoveChild(button));
+        }
+
+        button.Visual.Parent.ShouldBeNull();
+    }
+
     [Fact]
     public void RemoveChild_ShouldRemoveChildFromScrollViewer()
     {
