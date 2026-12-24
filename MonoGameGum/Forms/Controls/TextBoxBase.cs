@@ -579,10 +579,6 @@ public abstract class TextBoxBase :
 #endif
         Visual.SizeChanged += HandleVisualSizeChanged;
 
-        if(textComponent != null)
-        {
-            this.textComponent.PropertyChanged += HandleTextComponentPropertyChanged;
-        }
         base.ReactToVisualChanged();
 
         // The box's text, not the visual's authored state, decides placeholder visibility.
@@ -662,48 +658,84 @@ public abstract class TextBoxBase :
         _textSetInCode.Clear();
         _placeholderSetInCode.Clear();
 
-        textComponent = base.Visual.GetGraphicalUiElementByName("TextInstance")
+        RefreshNamedChildren();
+    }
+
+    // Each part is set up only when its instance changed: the text and caret move while the user types and scrolls,
+    // so reading their resting positions again from the same instances would keep the scrolled ones.
+    internal override void RefreshNamedChildren()
+    {
+        GraphicalUiElement foundText = base.Visual.GetGraphicalUiElementByName("TextInstance")
             ?? throw new Exception("Gum object must have an object called \"TextInstance\"");
-        caretComponent = base.Visual.GetGraphicalUiElementByName("CaretInstance")
+        GraphicalUiElement foundCaret = base.Visual.GetGraphicalUiElementByName("CaretInstance")
             ?? throw new Exception("Gum object must have an object called \"CaretInstance\"");
+        IFormsText foundCoreText = foundText.RenderableComponent as IFormsText
+            ?? throw new Exception("The Text instance must be of type Text");
 
-        // optional:
-
-        if (_selectionInstances == null)
+        if (textComponent != null)
         {
-            _selectionInstances = new List<GraphicalUiElement>();
+            textComponent.PropertyChanged -= HandleTextComponentPropertyChanged;
         }
 
-        // The previous visual's selection instances do not belong to this one.
+        bool isTextNew = foundText != textComponent;
+        if (isTextNew)
+        {
+            textComponent = foundText;
+            coreTextObject = foundCoreText;
+            // A text-input control edits characters, so the text it holds is shown literally, never parsed as BBCode (#8329).
+            textComponent.SetProperty("IsBbCodeEnabled", false);
+            OnCoreTextObjectAssigned();
+
+            textComponent.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromSmall;
+            _textRestingX = textComponent.X;
+            _textRestingY = textComponent.Y;
+        }
+
+        if (foundCaret != caretComponent)
+        {
+            caretComponent = foundCaret;
+            caretComponent.X = 0;
+            _caretSingleLineY = caretComponent.Y;
+            _isCaretTurnedWithText = false;
+        }
+
+        // optional:
+        GraphicalUiElement? foundSelection = base.Visual.GetGraphicalUiElementByName("SelectionInstance");
+        if (foundSelection != selectionInstance)
+        {
+            RefreshSelectionInstance(foundSelection);
+        }
+
+        GraphicalUiElement? foundPlaceholder = base.Visual.GetGraphicalUiElementByName("PlaceholderTextInstance");
+        placeholderTextObject = foundPlaceholder?.RenderableComponent as IFormsText;
+        _placeholderSetInCode.MoveTo(ref placeholderComponent, foundPlaceholder);
+
+        if (isTextNew)
+        {
+            // Before subscribing, so showing the text again is not reported as a change of it.
+            ShowTextOnNewComponent();
+        }
+        textComponent!.PropertyChanged += HandleTextComponentPropertyChanged;
+    }
+
+    /// <summary>Puts the text the control holds on a text component it was not showing it on yet.</summary>
+    private protected virtual void ShowTextOnNewComponent() => _textSetInCode.Restore(textComponent);
+
+    private void RefreshSelectionInstance(GraphicalUiElement? found)
+    {
+        RemoveSelectionCopies();
         _selectionInstances.Clear();
         selectionTemplate = null;
-        _isCaretTurnedWithText = false;
         _isSelectionTurnedWithText = false;
 
-        selectionInstance = base.Visual.GetGraphicalUiElementByName("SelectionInstance");
+        selectionInstance = found;
         if (selectionInstance != null)
         {
             _selectionInstanceYOffset = selectionInstance.Y;
             _selectionAuthoredRotation = selectionInstance.Rotation;
             _selectionInstances.Add(selectionInstance);
+            RefreshTemplateFromSelectionInstance();
         }
-
-        RefreshTemplateFromSelectionInstance();
-
-        placeholderComponent = base.Visual.GetGraphicalUiElementByName("PlaceholderTextInstance");
-
-        coreTextObject = textComponent.RenderableComponent as IFormsText
-            ?? throw new Exception("The Text instance must be of type Text");
-        // A text-input control edits characters, so the text it holds is shown literally, never parsed as BBCode (#8329).
-        textComponent.SetProperty("IsBbCodeEnabled", false);
-        placeholderTextObject = placeholderComponent?.RenderableComponent as IFormsText;
-        OnCoreTextObjectAssigned();
-
-        this.textComponent.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromSmall;
-        _textRestingX = this.textComponent.X;
-        _textRestingY = this.textComponent.Y;
-        caretComponent.X = 0;
-        _caretSingleLineY = caretComponent.Y;
     }
 
     /// <summary>Called once the text renderable exists, for values set before it did.</summary>
@@ -716,6 +748,13 @@ public abstract class TextBoxBase :
         switch(e.PropertyName)
         {
             case "Text":
+#if !FRB
+                if (GraphicalUiElement.IsReapplyingStyles && _hasSavedCaret)
+                {
+                    // Authored text can show here until ApplyRuntimeProperties, which reports a text that stays changed.
+                    return;
+                }
+#endif
                 OnTextChanged(this.coreTextObject.RawText);
                 break;
             case "HorizontalAlignment":
@@ -741,18 +780,18 @@ public abstract class TextBoxBase :
                 selectionTemplate = selectionInstance.Clone();
             }
 
-            // Go to > 0 so that we don't delete the original
-            for (int i = _selectionInstances.Count - 1; i > 0; i--)
-            {
-                var toRemove = _selectionInstances[i];
-                var parent = toRemove.Parent;
-                parent?.Children.Remove(toRemove);
-            }
+            RemoveSelectionCopies();
+        }
+    }
 
-            if (_selectionInstances.Count > 1)
-            {
-                _selectionInstances.RemoveRange(1, _selectionInstances.Count - 1);
-            }
+    // The first is the SelectionInstance itself; the rest were added by this control for more lines.
+    private void RemoveSelectionCopies()
+    {
+        for (int i = _selectionInstances.Count - 1; i > 0; i--)
+        {
+            GraphicalUiElement toRemove = _selectionInstances[i];
+            toRemove.Parent?.Children.Remove(toRemove);
+            _selectionInstances.RemoveAt(i);
         }
     }
 
@@ -1500,6 +1539,7 @@ public abstract class TextBoxBase :
             : null;
 
     private bool _hasSavedCaret;
+    private string? _savedRawText;
     private int _savedCaretIndex;
     private int _savedSelectionLength;
 
@@ -1508,6 +1548,7 @@ public abstract class TextBoxBase :
     {
         _savedCaretIndex = caretIndex;
         _savedSelectionLength = selectionLength;
+        _savedRawText = coreTextObject?.RawText;
         _hasSavedCaret = true;
         base.SaveRuntimeProperties();
     }
@@ -1523,6 +1564,13 @@ public abstract class TextBoxBase :
             try
             {
                 _textSetInCode.Restore(textComponent);
+                _hasSavedCaret = false;
+#if !FRB
+                if (GraphicalUiElement.IsReapplyingStyles && coreTextObject.RawText != _savedRawText)
+                {
+                    OnTextChanged(coreTextObject.RawText);
+                }
+#endif
             }
             finally
             {

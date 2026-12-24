@@ -49,6 +49,7 @@ public class ToolDuringAnimationPreviewScenarioTests
     }
 
     [Fact]
+    [NeedsDisplay]
     public void ACanvasRebuildDuringAPreview_KeepsShowingThePreview()
     {
         Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);

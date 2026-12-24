@@ -157,10 +157,8 @@ public class PasswordBox : TextBoxBase
         base.ReactToVisualChanged();
     }
 
-    protected override void RefreshInternalVisualReferences()
+    private protected override void ShowTextOnNewComponent()
     {
-        base.RefreshInternalVisualReferences();
-
         if (selectionInstance != null)
         {
             selectionInstance.Visible = false;

@@ -18,6 +18,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// the Apply button), which is the one undoable, saved change. Runs where <see cref="CanvasHarness"/> can.
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class LiveTextPreviewCanvasScenarioTests
 {
     [Fact]

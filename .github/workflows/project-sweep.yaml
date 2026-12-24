@@ -37,7 +37,16 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Reads the PR's `manual-ci` label, which skips this workflow. Pull requests only.
+  Manual-CI:
+    if: github.event_name == 'pull_request'
+    permissions:
+      pull-requests: read
+    uses: ./.github/workflows/manual-ci.yaml
+
   Project-Sweep:
+    needs: Manual-CI
+    if: ${{ !cancelled() && needs.Manual-CI.outputs.skip != 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -83,7 +92,7 @@ jobs:
   # step passes on its own.
   Compare-OS-Results:
     needs: Project-Sweep
-    if: always()
+    if: ${{ !cancelled() && needs.Project-Sweep.result != 'skipped' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

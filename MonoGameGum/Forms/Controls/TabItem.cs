@@ -182,10 +182,10 @@ public class TabItem : FrameworkElement, ISelectableRow
         Visual.RemovedAsPushed -= HandleInteractionChanged;
     }
 
-    protected override void RefreshInternalVisualReferences()
-    {
-        _text = Visual.GetGraphicalUiElementByName("TextInstance");
-    }
+    protected override void RefreshInternalVisualReferences() => RefreshNamedChildren();
+
+    internal override void RefreshNamedChildren() =>
+        _codeText.MoveTo(ref _text, Visual.GetGraphicalUiElementByName("TextInstance"));
 
     private void HandlePush(object? sender, EventArgs args)
     {

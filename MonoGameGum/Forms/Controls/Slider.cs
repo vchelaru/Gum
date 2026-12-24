@@ -159,40 +159,44 @@ public class Slider : ThumbRangeBase, IInputReceiver
     {
         base.ReactToVisualChanged();
 
-        if (Track != null)
-        {
-            Track.Push += HandleTrackPush;
+        UpdateState();
 
+        RaiseValueChangeCompleted();
+    }
+
+    private protected override void HookParts(Button? thumb, InteractiveGue? track)
+    {
+        base.HookParts(thumb, track);
+
+        if (track != null)
+        {
+            track.Push += HandleTrackPush;
 #if FRB
-            Track.RemovedAsPushedWindow += _ => HandleTrackRemovedAsPushedWindow(this, EventArgs.Empty);
+            track.RemovedAsPushedWindow += _ => HandleTrackRemovedAsPushedWindow(this, EventArgs.Empty);
 #else
-            Track.RemovedAsPushed += HandleTrackRemovedAsPushedWindow;
+            track.RemovedAsPushed += HandleTrackRemovedAsPushedWindow;
 #endif
         }
 
         if (thumb != null)
         {
 #if FRB
-            base.thumb.Visual.RemovedAsPushedWindow += _ => HandleThumbRemovedAsPushedWindow(this, EventArgs.Empty);
+            thumb.Visual.RemovedAsPushedWindow += _ => HandleThumbRemovedAsPushedWindow(this, EventArgs.Empty);
 #else
-            base.thumb.Visual.RemovedAsPushed += HandleThumbRemovedAsPushedWindow;
+            thumb.Visual.RemovedAsPushed += HandleThumbRemovedAsPushedWindow;
 #endif
         }
-        UpdateState();
-
-        RaiseValueChangeCompleted();
     }
 
-    /// <inheritdoc/>
-    protected override void ReactToVisualRemoved()
+    private protected override void UnhookParts(Button? thumb, InteractiveGue? track)
     {
-        base.ReactToVisualRemoved();
+        base.UnhookParts(thumb, track);
 
-        if (Track != null)
+        if (track != null)
         {
-            Track.Push -= HandleTrackPush;
+            track.Push -= HandleTrackPush;
 #if !FRB
-            Track.RemovedAsPushed -= HandleTrackRemovedAsPushedWindow;
+            track.RemovedAsPushed -= HandleTrackRemovedAsPushedWindow;
 #endif
         }
 

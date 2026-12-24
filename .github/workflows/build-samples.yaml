@@ -25,7 +25,16 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+    # Reads the PR's `manual-ci` label, which skips this workflow. Pull requests only.
+    Manual-CI:
+        if: github.event_name == 'pull_request'
+        permissions:
+            pull-requests: read
+        uses: ./.github/workflows/manual-ci.yaml
+
     Build-Samples:
+        needs: Manual-CI
+        if: ${{ !cancelled() && needs.Manual-CI.outputs.skip != 'true' }}
         runs-on: windows-latest
         steps:
             # See build-and-test.yaml for why we init submodules manually

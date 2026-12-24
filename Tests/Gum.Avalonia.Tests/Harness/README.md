@@ -11,7 +11,7 @@ depend on the tab.
 | `ToolProjectFixture.cs` | A new project in a temp folder (`.gumx` or `.gumj`, optionally with a shared per-user folder), built through the tool's own commands (`AddComponent`, `AddInstance`, `AddCategory`, `AddState`), with every dialog answered by `Dialogs`. The editor tab and Texture Coordinates plugins sit out meanwhile: they need canvases the headless run never builds. Dispose restores the tool, including the plugin set, so a harness that swaps plugins in need not put them back itself. |
 | `ScriptedDialogService.cs` | Answers dialogs from a queue, file pickers included (`AnswerNextOpenFile`, `AnswerNextSaveFile`); an unanswered dialog fails the test instead of hanging. One raised while the harness closes is canceled, and `UnansweredDialogGuardAttribute` fails the test for it. |
 | `DialogWindowDriver.cs` | A dialog in the head's own `DialogWindow` and registered view, driven with clicks, typing, keys and the copy gesture. `ScriptedDialogService.AnswerNextInWindow<T>` and `AnswerNextMessageInWindow` answer the next dialog through one, so the view's bindings are tested too. |
-| `NewProjectDialogDriver.cs` | The New Project dialog's own controls in its `DialogWindowDriver`: type the name and location, tick check boxes by label, pick drop-down entries with the arrow keys, Browse, the Folders rows, the Command line text, OK (waits for the close) and Cancel. `ScriptedDialogService.AnswerNextFolder` answers the Browse picker; `SwitchableNewProjectService.Restore` stands in for `dotnet restore`. |
+| `NewProjectDialogDriver.cs` | The New Project dialog's own controls in its `DialogWindowDriver`: type the name and location, tick check boxes by label, pick drop-down entries with the arrow keys, Browse, the Folders rows, the Command line text, OK (waits for the close) and Cancel. `ScriptedDialogService.AnswerNextFolder` answers the Browse picker; `SwitchableNewProjectService.Restore` stands in for `dotnet restore`. Press OK through it, not with `AffirmativeCommand.Execute`: OK is off while a check of the old name is still shown, and the press is lost. `ToolProjectFixture.TakeDefaultNewProjectName` opens the dialog in that state. |
 | `HeadDialogScript.cs` | Routes dialogs to the head's real `AvaloniaDialogService` for its lifetime, so they open as owned windows with nested modal loops. `When(depth, interact)` drives the dialog open at that nesting depth (2 is a prompt the first dialog raises); `AssertFinished` fails on a step that never ran. |
 | `RecordingFilePickers.cs` | An `IFilePickers` for an `AvaloniaDialogService` built in a test: records which window each picker opens over and what it was asked to show; `Throw` makes every picker fail. |
 | `SwitchableDialogService.cs` | The test container's `IDialogService`. `ToolProjectFixture` points it at its scripted dialogs, so services built once for the whole run (grid manager, delete service) open scripted dialogs too. |
@@ -198,11 +198,12 @@ Gotchas in scenario setup:
 
 ### Canvas scenarios
 
-The canvas needs a display and a GL driver, so its scenarios are `[SkippableFact]`s that run on
+The canvas needs a display and a GL driver, so its scenarios are `[Fact]`s that run on
 the Avalonia UI thread through `CanvasHarness.OnUiThread` (an `[AvaloniaFact]` cannot skip). Off CI
 they run wherever there is a display, except macOS (a plain `dotnet test` runs them on Windows). On
-CI they run only in the Linux Xvfb step, which sets `GUM_RUN_CANVAS_DEVICE_TESTS=1` and names the
-class in its filter.
+CI they run only in the Linux Xvfb step, which sets `GUM_RUN_CANVAS_DEVICE_TESTS=1` and runs every
+test marked `[NeedsDisplay]`. Mark the class, or only the canvas tests of a class that has others;
+`CanvasHarness.CanRun` fails a test without the mark.
 
 - The canvas polls its input once per frame, and `CanvasHarness` draws one after each event. The
   editor tab plugin, its canvas and the shared device are built once and live for the rest of the

@@ -16,6 +16,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// canvas and the Variables tab. The release then saves nothing and adds no undo step, and the same drag made again works.
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class EscCancelsCanvasDragScenarioTests
 {
     [Fact]

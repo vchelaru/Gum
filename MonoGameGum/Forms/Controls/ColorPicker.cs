@@ -126,6 +126,12 @@ public class ColorPicker : FrameworkElement
     protected override void ReactToVisualChanged()
     {
         base.ReactToVisualChanged();
+        RefreshNamedChildren();
+    }
+
+    internal override void RefreshNamedChildren()
+    {
+        UnhookContainers();
 
         _saturationValueContainer = Visual.GetGraphicalUiElementByName("SaturationValueContainer") as InteractiveGue;
         _hueContainer = Visual.GetGraphicalUiElementByName("HueContainer") as InteractiveGue;
@@ -162,7 +168,11 @@ public class ColorPicker : FrameworkElement
     protected override void ReactToVisualRemoved()
     {
         base.ReactToVisualRemoved();
+        UnhookContainers();
+    }
 
+    private void UnhookContainers()
+    {
         if (_saturationValueContainer != null)
         {
             _saturationValueContainer.Push -= HandleSaturationValueInput;

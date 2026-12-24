@@ -549,7 +549,7 @@ public partial class ElementAnimationsViewModel : ViewModel
                 _nameValidator.IsAnimationNameValid(v, Element, Animations, out string? whyInvalid, SelectedAnimation) ? null : whyInvalid,
         };
 
-        if (_dialogService.GetUserString(message, null, options) is { } result)
+        if (_dialogService.GetUserString(message, null, options) is { } result && result != SelectedAnimation.Name)
         {
             using UndoLock undoLock = _undoManager.RequestLock();
             using (CoalesceSaves())

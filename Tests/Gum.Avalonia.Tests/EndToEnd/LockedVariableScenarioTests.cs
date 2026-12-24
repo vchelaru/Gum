@@ -17,6 +17,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// tab and a file drop, while the other selected objects and axes still change (#9534).
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class LockedVariableScenarioTests
 {
     [Fact]

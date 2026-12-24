@@ -13,6 +13,7 @@ on:
 permissions:
   actions: write
   contents: read
+  pull-requests: read   # the PR's head commit and label changes
 
 jobs:
   Rerun:
