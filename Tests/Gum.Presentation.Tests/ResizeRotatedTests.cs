@@ -421,6 +421,64 @@ public class ResizeRotatedTests : ResizeDragTestBase
         }
     }
 
+    public static TheoryData<float, float, bool, bool, int> NoRatioCases()
+    {
+        TheoryData<float, float, bool, bool, int> cases = new TheoryData<float, float, bool, bool, int>();
+        foreach ((float width, float height) in new[] { (0f, 60f), (100f, 0f), (0f, 0f) })
+        {
+            foreach (bool isFromCenter in new[] { false, true })
+            {
+                foreach (bool snapToGrid in new[] { false, true })
+                {
+                    // Alone, or with another object selected before or after it.
+                    foreach (int otherAt in new[] { -1, 0, 1 })
+                    {
+                        cases.Add(width, height, isFromCenter, snapToGrid, otherAt);
+                    }
+                }
+            }
+        }
+        return cases;
+    }
+
+    /// <summary>An object with no width or no height has no ratio to keep, so Shift makes no difference to it.</summary>
+    [Theory]
+    [MemberData(nameof(NoRatioCases))]
+    public void KeepingTheAspectRatio_OfAnObjectWithNoWidthOrHeight_ResizesItAsWithoutShift(
+        float width, float height, bool isFromCenter, bool snapToGrid, int otherAt)
+    {
+        _haveHandlesSize = true;
+        _isResizeFromCenterHeld = isFromCenter;
+        foreach (ResizeSide side in new[] { ResizeSide.TopLeft, ResizeSide.TopRight, ResizeSide.BottomRight, ResizeSide.BottomLeft })
+        {
+            List<float> without = DragOnce(keepsAspectRatio: false);
+            List<float> with = DragOnce(keepsAspectRatio: true);
+
+            with.ShouldAllBe(value => float.IsFinite(value));
+            with.Take(4).ShouldBe(without.Take(4), side.ToString());
+
+            // The object's own values first.
+            List<float> DragOnce(bool keepsAspectRatio)
+            {
+                Clear();
+                if (otherAt == 0)
+                {
+                    Add("Other", DimensionUnitType.Absolute, 170, 70, 60, 80, 5, 5);
+                }
+                Add("Box", DimensionUnitType.Absolute, 48, 48, width, height, 5, 5);
+                if (otherAt == 1)
+                {
+                    Add("Other", DimensionUnitType.Absolute, 170, 70, 60, 80, 5, 5);
+                }
+                _root.UpdateLayout();
+                _isKeepAspectRatioHeld = keepsAspectRatio;
+                Drag(snapToGrid, side, new[] { (20f, 14f), (-30, 25), (41, 33) }, () => { }, startX: 48, startY: 48);
+                return _instances.OrderBy(instance => instance.Name)
+                    .SelectMany(instance => new[] { "X", "Y", "Width", "Height" }.Select(name => Stored($"{instance.Name}.{name}"))).ToList();
+            }
+        }
+    }
+
     [Fact]
     public void ReleasingAlt_OnAnObjectWithARatioSize_AlsoTakesBackTheChangeOfTheRatiosNextToIt()
     {

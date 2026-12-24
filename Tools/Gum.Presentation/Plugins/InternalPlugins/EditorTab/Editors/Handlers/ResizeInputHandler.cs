@@ -337,6 +337,7 @@ public class ResizeInputHandler : InputHandlerBase
 
     private bool IsKeepingAspectRatio =>
         _sideGrabbed is ResizeSide.TopLeft or ResizeSide.TopRight or ResizeSide.BottomLeft or ResizeSide.BottomRight &&
+        Context.AspectRatioOnGrab != 0 &&
         Context.HotkeyManager.IsPressedInControl(Context.HotkeyManager.LockMovementToAxis);
 
     private IEnumerable<GraphicalUiElement> GetSelectedVisuals()
@@ -1406,7 +1407,8 @@ public class ResizeInputHandler : InputHandlerBase
         CalculateMultipliers(_sideGrabbed, instance, elementStack, out _, out _, out float dragWidthMultiplier, out float dragHeightMultiplier);
         Context.GrabbedState.AccumulateTrueSizeOffset(instance, change.X * dragWidthMultiplier, change.Y * dragHeightMultiplier);
 
-        Vector2 after = IsKeepingAspectRatio && instance != null && _boxesAtPush.TryGetValue(instance, out CanvasBox atPush)
+        Vector2 after = IsKeepingAspectRatio && instance != null && _boxesAtPush.TryGetValue(instance, out CanvasBox atPush) &&
+            atPush.Size.X != 0 && atPush.Size.Y != 0
             ? GetSizeWithAspectRatio(atPush, visual.GetCanvasToObjectRotation()) - atPush.Size
             : Context.GrabbedState.GetTrueSizeOffset(instance) * (IsResizeFromCenter ? 2 : 1);
         after = new Vector2(widthMultiplier == 0 ? 0 : after.X, heightMultiplier == 0 ? 0 : after.Y);
