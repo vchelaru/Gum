@@ -704,6 +704,76 @@ public class FileChangeReloadBehaviorTests : BaseTestClass
         }
     }
 
+    private const string LeafName = "Controls/LeafCheck";
+    private const string DerivedScreenName = "DerivedMenuScreen";
+
+    /// <summary>An element with one checked instance of <paramref name="type"/>, storing the state its line gives, and one the user gave another.</summary>
+    private static ElementSave FillWithChecks(ElementSave container, string type)
+    {
+        container.States.Add(new StateSave { Name = "Default", ParentContainer = container });
+        foreach ((string name, string stored) in new[] { ("Check", "EnabledOn"), ("Chosen", "Pushed") })
+        {
+            container.Instances.Add(new InstanceSave { Name = name, BaseType = type, ParentContainer = container });
+            container.DefaultState!.SetValue(name + ".IsChecked", true, "bool");
+            container.DefaultState.SetValue(name + ".ButtonCategoryState", stored, "string");
+        }
+        return container;
+    }
+
+    // Nothing but the derived components has an instance of, or inherits directly from, the changed one.
+    [Theory]
+    [InlineData(DerivedName, false)]
+    [InlineData(DerivedName, true)]
+    [InlineData(LeafName, false)]
+    [InlineData(LeafName, true)]
+    public void ReactToFileChanged_BaseComponentFile_ShouldUpdateAnElementThatOnlyUsesADerivedComponent(string usedType, bool isInComponent)
+    {
+        ElementSave container = isInComponent ? new ComponentSave { Name = HolderName, BaseType = "Container" } : new ScreenSave { Name = ScreenName };
+        Arrange(BuildCheck(ButtonName, "Container", true), BuildCheck(DerivedName, ButtonName, null), BuildCheck(LeafName, DerivedName, null),
+            FillWithChecks(container, usedType));
+        BuildCheckBehavior("Disabled").Save(BehaviorFile);
+        ReloadBehavior();
+        _fileCommands.Invocations.Clear();
+
+        foreach ((bool isEnabled, string expected) in new[] { (false, "DisabledOn"), (true, "EnabledOn") })
+        {
+            BuildCheck(ButtonName, "Container", isEnabled).Save(ElementFile(ButtonName));
+
+            _reaction.ReactToFileChanged(new FilePath(ElementFile(ButtonName)));
+
+            GetValue(container.Name, "Check.ButtonCategoryState").ShouldBe(expected);
+            GetValue(container.Name, "Chosen.ButtonCategoryState").ShouldBe("Pushed");
+        }
+        VerifySaved(container.Name, Times.AtLeast(2));
+    }
+
+    // The derived screen checks the instance itself and inherits whether it is enabled.
+    [Fact]
+    public void ReactToFileChanged_BaseScreenFile_ShouldUpdateTheStateALineWroteInADerivedScreen()
+    {
+        ScreenSave BuildBaseScreen(bool isEnabled)
+        {
+            ScreenSave screen = new ScreenSave { Name = ScreenName };
+            screen.States.Add(new StateSave { Name = "Default", ParentContainer = screen });
+            screen.Instances.Add(new InstanceSave { Name = "Check", BaseType = ButtonName, ParentContainer = screen });
+            screen.DefaultState!.SetValue("Check.IsEnabled", isEnabled, "bool");
+            return screen;
+        }
+        ScreenSave derived = new ScreenSave { Name = DerivedScreenName, BaseType = ScreenName };
+        derived.States.Add(new StateSave { Name = "Default", ParentContainer = derived });
+        derived.Instances.Add(new InstanceSave { Name = "Check", BaseType = ButtonName, ParentContainer = derived, DefinedByBase = true });
+        derived.DefaultState!.SetValue("Check.IsChecked", true, "bool");
+        derived.DefaultState.SetValue("Check.ButtonCategoryState", "EnabledOn", "string");
+        Arrange(BuildCheck(ButtonName, "Container", true), BuildBaseScreen(true), derived);
+        BuildCheckBehavior("Disabled").Save(BehaviorFile);
+        ReloadBehavior();
+        BuildBaseScreen(false).Save(ElementFile(ScreenName));
+
+        _reaction.ReactToFileChanged(new FilePath(ElementFile(ScreenName)));
+
+        GetValue(DerivedScreenName, "Check.ButtonCategoryState").ShouldBe("DisabledOn");
+    }
+
     // The watcher reports a file that is gone as deleted, or as changed when it goes away just after the event.
     [Theory]
     [InlineData(true)]

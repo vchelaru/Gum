@@ -101,8 +101,8 @@ public interface IVariableReferenceLogic
 
     /// <summary>
     /// After a batch of element and behavior files was reloaded from disk, re-applies the tool-only references of the
-    /// behaviors involved to the reloaded elements, the components implementing a reloaded behavior and every element
-    /// holding an instance of one, because an outside edit may have changed a line, a Forms value it reads or the
+    /// behaviors involved to the reloaded elements, the elements inheriting from them, the components implementing a
+    /// reloaded behavior and every element holding an instance of one, because an outside edit may have changed a line, a Forms value it reads or the
     /// behaviors a component implements. A line replaces only a value it gave in the project before the whole batch.
     /// </summary>
     /// <param name="previousElements">The copy the reload replaced, by the element as it is now loaded.</param>
