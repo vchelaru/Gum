@@ -264,6 +264,32 @@ public class KeyboardWindowKeyEventTests : WindowKeyboardTestBase
         textBox.Text.ShouldBe("aa");
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TextBox_ArrowPressedWhileTextStillWaitsForBackspace_MovesAfterTheText(bool isBackspaceReleasedFirst)
+    {
+        TextBox textBox = FocusedTextBox("abcd");
+
+        Window.Tap(Keys.LeftShift);
+        Window.Down(Keys.Back);
+        Window.Down(Keys.None, 'ö');
+        Frames(3, 200);
+        if (isBackspaceReleasedFirst)
+        {
+            Window.Up(Keys.Back);
+        }
+        Window.Up(Keys.None);
+        Window.Down(Keys.Left);
+        Frame(200);
+        Window.Up(Keys.Left);
+        Window.Up(Keys.Back);
+        Frames(6);
+
+        textBox.Text.ShouldBe("abcö");
+        textBox.CaretIndex.ShouldBe(3);
+    }
+
     [Fact]
     public void TextBox_AltGrCharacterTapped_ArrivesOnThatFrameAndHoldsNothingBack()
     {

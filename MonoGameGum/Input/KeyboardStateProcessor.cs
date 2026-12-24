@@ -110,10 +110,12 @@ public class KeyboardStateProcessor
             DropQueuedKeys();
         }
         _unseenKeyCount = 0;
-        _hasTextSinceLastChange = false;
         _lastEditingPressIndex = -1;
         _editingKeysPlayedBeforeThisUpdate = _editingKeysPlayed;
         mKeyboardState = ApplyKeyTransitions(IgnoreKeysPressedOutsideGame(GetKeyboardState()));
+        // Text still waiting for a key keeps the queue going, so a key pressed next plays after that text.
+        _hasTextSinceLastChange = _lastTextPosition > _editingKeysPlayedBeforeThisUpdate;
+        _isPlayingQueue = _keyTransitions.Count > 0 || _hasTextSinceLastChange;
     }
 
     /// <summary>
@@ -278,8 +280,11 @@ public class KeyboardStateProcessor
     long _editingKeysPlayed;
     long _editingKeysPlayedBeforeThisUpdate;
 
-    // Whether a character arrived after the latest queued change, since the last Update.
+    // Whether a character that is not delivered yet arrived after the latest queued change.
     bool _hasTextSinceLastChange;
+
+    // The position of the latest character that is not a control character.
+    long _lastTextPosition;
 
     // The editing press that was the latest window event, or -1.
     int _lastEditingPressIndex = -1;
@@ -293,19 +298,19 @@ public class KeyboardStateProcessor
     {
         int index = _lastEditingPressIndex;
         _lastEditingPressIndex = -1;
-        _hasTextSinceLastChange |= !char.IsControl(character);
-        if (index < 0)
-        {
-            return _editingKeysQueued;
-        }
         if (char.IsControl(character))
         {
-            return _editingKeysQueued - 1;
+            return index < 0 ? _editingKeysQueued : _editingKeysQueued - 1;
         }
 
-        _keyTransitions[index] = _keyTransitions[index] with { IsEditingPress = false, PlaysAfterText = false };
-        _editingKeysQueued--;
-        return _editingKeysQueued;
+        if (index >= 0)
+        {
+            _keyTransitions[index] = _keyTransitions[index] with { IsEditingPress = false, PlaysAfterText = false };
+            _editingKeysQueued--;
+        }
+        _hasTextSinceLastChange = true;
+        _lastTextPosition = _editingKeysQueued;
+        return _lastTextPosition;
     }
 
     /// <summary>
@@ -387,7 +392,6 @@ public class KeyboardStateProcessor
             return WithQueuedKeysUnchanged(polled, null);
         }
         _keyTransitions.RemoveAt(0);
-        _isPlayingQueue = _keyTransitions.Count > 0;
         if (played.IsEditingPress)
         {
             _editingKeysPlayed++;
