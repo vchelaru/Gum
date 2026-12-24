@@ -685,7 +685,8 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
     /// Flags a <c>VariableReferences</c> line whose right side reads from an element, instance or
     /// variable the project does not have. Such a line never resolves, so the value it should set
     /// silently stays at its default. The usual causes are external edits and partial imports,
-    /// since the tool's own renames keep references in sync.
+    /// since the tool's own renames keep references in sync. A line that sets a variable its object does not
+    /// have is GUM0055.
     /// </summary>
     private static List<ErrorResult> GetUnresolvableVariableReferenceErrorsFor(ElementSave element)
     {
@@ -728,6 +729,18 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                     string? problem = expandedLines
                         .Select(expanded => FindUnresolvableReference(element, variableList.SourceObject, expanded))
                         .FirstOrDefault(found => found != null);
+                    if (problem == null && FindMissingTarget(element, variableList.SourceObject, channelOwner, expandedLines, line) is { } missingTarget)
+                    {
+                        errors.Add(new ErrorResult
+                        {
+                            ElementName = element.Name,
+                            Code = "GUM0055",
+                            Severity = ErrorSeverity.Warning,
+                            Message = $"\"{state.Name}\": the {variableList.Name} line \"{line}\" sets \"{missingTarget}\", which \"{channelOwner!.Name}\" does not have.",
+                            Details = new VariableReferenceLineDetails { StateName = state.Name, VariableListName = variableList.Name, Line = line }
+                        });
+                        continue;
+                    }
                     if (problem == null)
                     {
                         // Every name exists, so Gum.Expressions gives no value only when it cannot evaluate the line.
@@ -759,6 +772,21 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
             }
         }
         return errors;
+    }
+
+    // The position of the = that assigns, or -1 for a line that assigns nothing.
+    private static int GetAssignmentIndex(string line)
+    {
+        int equalsIndex = line.IndexOf('=');
+        return equalsIndex <= 0 || equalsIndex + 1 >= line.Length || line[equalsIndex + 1] == '=' || "!<>".IndexOf(line[equalsIndex - 1]) >= 0
+            ? -1
+            : equalsIndex;
+    }
+
+    private static string GetLeftSide(string line)
+    {
+        int equalsIndex = GetAssignmentIndex(line);
+        return equalsIndex < 0 ? string.Empty : line.Substring(0, equalsIndex).Trim();
     }
 
     private static readonly HashSet<string> NumberTypes = new HashSet<string>(StringComparer.Ordinal)
@@ -904,8 +932,8 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
     // state that holds it, or null. The runtime reports the same failure when it applies the line.
     private static string? FindEvaluationProblem(ElementSave owner, StateSave state, string? ownerInstanceName, string line)
     {
-        int equalsIndex = line.IndexOf('=');
-        if (equalsIndex <= 0 || equalsIndex + 1 >= line.Length || line[equalsIndex + 1] == '=' || "!<>".IndexOf(line[equalsIndex - 1]) >= 0)
+        int equalsIndex = GetAssignmentIndex(line);
+        if (equalsIndex < 0)
         {
             return null;
         }
@@ -922,8 +950,8 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
     /// </summary>
     public static string? FindUnresolvableReference(ElementSave owner, string? ownerInstanceName, string line)
     {
-        int equalsIndex = line.IndexOf('=');
-        if (equalsIndex <= 0 || equalsIndex + 1 >= line.Length || line[equalsIndex + 1] == '=' || "!<>".IndexOf(line[equalsIndex - 1]) >= 0)
+        int equalsIndex = GetAssignmentIndex(line);
+        if (equalsIndex < 0)
         {
             // Not an assignment; the tool comments such lines out and there is nothing to resolve.
             return null;

@@ -50,7 +50,7 @@ internal static class ProjectOracles
 
     /// <summary>
     /// Loads the project at <paramref name="projectPath"/> from disk and runs the checks
-    /// <c>gumcli check</c> runs (load errors plus <see cref="HeadlessErrorChecker"/>); throws on any GUM0009 warning or any
+    /// <c>gumcli check</c> runs (load errors plus <see cref="HeadlessErrorChecker"/>); throws on any GUM0009 or GUM0055 warning or any
     /// error. The tool's own project stays loaded.
     /// </summary>
     public static void AssertCheckClean(string projectPath)
@@ -72,9 +72,9 @@ internal static class ProjectOracles
         {
             ObjectFinder.Self.GumProjectSave = toolProject;
         }
-        // GUM0009 (a reference to something the project lacks) is only a warning so it doesn't
+        // GUM0009 and GUM0055 (a reference that reads or sets something the project lacks) are only warnings so they don't
         // block codegen, but no scenario should leave one behind.
-        errors.Where(error => error.Severity == ErrorSeverity.Error || error.Code == "GUM0009")
+        errors.Where(error => error.Severity == ErrorSeverity.Error || error.Code is "GUM0009" or "GUM0055")
             .Select(error => $"{error.ElementName}: {error.Message}")
             .ShouldBeEmpty("gumcli check reports errors in the saved project");
     }

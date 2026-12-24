@@ -144,7 +144,7 @@ public class FontRangeDetails : ErrorDetails
     public IReadOnlyList<int> CodePoints { get; set; } = new List<int>();
 }
 
-/// <summary>GUM0009: a VariableReferences line reads something the project does not have.</summary>
+/// <summary>GUM0009 and GUM0055: a VariableReferences line reads something the project does not have, or sets a variable its object does not have.</summary>
 public class VariableReferenceLineDetails : ErrorDetails
 {
     /// <summary>The state that has the line.</summary>
