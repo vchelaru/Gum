@@ -1111,7 +1111,6 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
     {
         _wireframeObjectManager.RefreshAll(forceLayout: false);
         _editingManager.RefreshContextMenu();
-        _selectionManager.WireframeEditor?.UpdateAspectRatioForGrabbedIpso();
         _selectionManager.Refresh();
         _editorViewModel.RefreshGridSnapWarning();
     }

@@ -77,7 +77,6 @@ public class MoveInputHandler : InputHandlerBase
 
         if (_hasGrabbed)
         {
-            Context.UpdateAspectRatioForGrabbedIpso();
             foreach (InstanceSave instance in Context.SelectedState.SelectedInstances)
             {
                 if (Context.WireframeObjectManager.GetRepresentation(instance) is { } gue)
