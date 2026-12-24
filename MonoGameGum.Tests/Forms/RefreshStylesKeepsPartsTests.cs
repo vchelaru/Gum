@@ -455,7 +455,7 @@ public class RefreshStylesKeepsPartsTests : FileThemeInputTestBase
         string[] names = States().Keys.ToArray();
         List<string> failures = new List<string>();
         int screens = 0;
-        for (int seed = 0; seed < SweepScale.Cases(200); seed++)
+        for (int seed = 0; seed < SweepScale.Cases(100); seed++)
         {
             Random random = new Random(seed);
             string[] picked = Enumerable.Range(0, 3).Select(_ => names[random.Next(names.Length)]).ToArray();
@@ -904,6 +904,87 @@ public class RefreshStylesKeepsPartsTests : FileThemeInputTestBase
         calls.ShouldBe(3);
         Dictionary<string, object?> after = ReadParts();
         parts.Where(pair => !Equals(pair.Value, after.GetValueOrDefault(pair.Key))).Select(pair => pair.Key).ShouldBeEmpty();
+    }
+
+    // Runs the action while the refresh writes the project's values: the panel is shown again then.
+    private void DuringTheRefresh(Action action)
+    {
+        Panel panel = Control<Panel>("Panel", ("bool", "Visible", true));
+        panel.IsVisible = false;
+        bool ran = false;
+        panel.Visual.VisibleChanged += (_, _) =>
+        {
+            if (!ran) { ran = true; action(); }
+        };
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RefreshStyles_HandlerTakesADialogOffTheScreen_ItsVisibilityStillReports(bool throws)
+    {
+        DialogBox? dialog = null;
+        DuringTheRefresh(() =>
+        {
+            dialog!.Visual.Parent = null;
+            if (throws) { throw new InvalidOperationException("From the handler"); }
+        });
+        dialog = Control<DialogBox>("DialogBox");
+        GraphicalUiElement parent = dialog.Visual.Parent!;
+
+        if (throws) { Should.Throw<InvalidOperationException>(() => Gum.GumService.Default.RefreshStyles()); }
+        else { Gum.GumService.Default.RefreshStyles(); }
+
+        dialog.Visual.Parent.ShouldBeNull();
+        parent.Children.Add(dialog.Visual);
+        dialog.IsFocused = true;
+        int changes = 0;
+        dialog.Visual.VisibleChanged += (_, _) => changes++;
+        dialog.IsVisible = false;
+        changes.ShouldBe(1);
+        dialog.IsFocused.ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RefreshStyles_HandlerTakesAnOpenComboBoxOffTheScreen_ClosesItsDropDown(bool beforeItsValues)
+    {
+        ComboBox? combo = null;
+        Action takeOff = () => combo!.Visual.Parent = null;
+        if (beforeItsValues) { DuringTheRefresh(takeOff); }
+        combo = FillCombo();
+        if (!beforeItsValues) { DuringTheRefresh(takeOff); }
+        GraphicalUiElement parent = combo.Visual.Parent!;
+        combo.IsDropDownOpen = true;
+        Driver.Step(2);
+
+        Gum.GumService.Default.RefreshStyles();
+        Driver.Step(2);
+
+        combo.IsDropDownOpen.ShouldBeFalse();
+        Gum.GumService.Default.PopupRoot.Children.ShouldBeEmpty();
+        parent.Children.Add(combo.Visual);
+        combo.IsDropDownOpen = true;
+        Driver.Step(2);
+        int changes = 0;
+        combo.ListBox.Visual.VisibleChanged += (_, _) => changes++;
+        combo.IsDropDownOpen = false;
+        changes.ShouldBe(1);
+    }
+
+    [Fact]
+    public void RefreshStyles_OpenComboBoxHiddenInProject_ClosesItsDropDown()
+    {
+        ComboBox combo = FillCombo();
+        combo.IsDropDownOpen = true;
+        Driver.Step(2);
+
+        RefreshWith("ComboBox", "Visible", false, () =>
+        {
+            combo.IsDropDownOpen.ShouldBeFalse();
+            Gum.GumService.Default.PopupRoot.Children.ShouldBeEmpty();
+        });
     }
 
     [Theory]

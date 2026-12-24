@@ -1547,10 +1547,17 @@ public class ComboBox :
             LetDropDownTakeEventsOutside();
         }
 #if !FRB
-        if (_isOpenDuringRefresh)
+        // Without a parent it was closed while the project's values were written.
+        if (_isOpenDuringRefresh && listBox.Visual.Parent != null)
         {
             listBox.IsVisible = true;
-            ReleaseVisibility(listBox.Visual);
+            if (_watchedAncestors.Count == 0)
+            {
+                // Told to close meanwhile (this ComboBox was hidden or taken off the screen), while the project's
+                // values hid the drop-down and it did not count as open.
+                HideListBox(restoreFocus: false);
+                return;
+            }
             if (listBox.Visual.ElementGueContainingThis == Visual)
             {
                 SaveListBoxLayoutValues();
