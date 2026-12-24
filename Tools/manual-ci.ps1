@@ -188,7 +188,8 @@ if ($runAvalonia -and $os -eq 'macos') { $notRun.Add("The canvas device tests in
 $warnings = [System.Collections.Generic.List[string]]::new()
 $outOfScope = @($changed | Where-Object { $_ -like '.github/*' -or $_ -like 'Tool/Gum.Avalonia/Packaging/*' })
 if ($outOfScope.Count -gt 0) { $warnings.Add("Workflows or packaging changed, which ``manual-ci`` is not for: $($outOfScope -join ', ')") }
-if ($noProject.Count -gt 0) { $warnings.Add("In no project, so nothing here tests them: $($noProject -join ', ')") }
+$untested = @($noProject | Where-Object { $outOfScope -notcontains $_ })
+if ($untested.Count -gt 0) { $warnings.Add("In no project, so nothing here tests them: $($untested -join ', ')") }
 
 # The CI lists are balanced for 3 or 4 cores. A Mesa stream keeps its projects one after another but is
 # renamed, because test-concurrent.sh forces software rendering on streams named "mesa*". The others are
