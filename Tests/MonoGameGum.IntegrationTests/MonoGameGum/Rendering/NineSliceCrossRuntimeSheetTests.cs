@@ -15,7 +15,8 @@ namespace MonoGameGum.IntegrationTests.MonoGameGum.Rendering;
 /// MonoGame and checks the result against the checked-in contact sheets, which SkiaGum.Tests
 /// (<c>NineSliceCrossRuntimeTests</c>) reads. A MonoGame change that moves a pixel fails here, so the
 /// sheets cannot go stale (cells in <see cref="NineSliceKnownDifferences"/> marked rasterizer dependent are
-/// skipped, because the macOS and Mesa rasterizers disagree on them); regenerate them with <c>GUM_UPDATE_CROSS_RUNTIME_BASELINES=1</c> only for
+/// skipped, because the macOS and Mesa rasterizers disagree on them, and the lines in <see cref="NineSliceTexelTie"/>
+/// may show the neighboring texel); regenerate them with <c>GUM_UPDATE_CROSS_RUNTIME_BASELINES=1</c> only for
 /// an intended MonoGame change, and review the diff of the PNGs. <c>GUM_COMPARE_OUT=&lt;dir&gt;</c>
 /// also writes each sheet to <c>&lt;dir&gt;/monogame</c>.
 /// </summary>
@@ -77,16 +78,14 @@ public class NineSliceCrossRuntimeSheetTests : BaseTestClass
             }
 
             (int originX, int originY) = NineSliceCases.CellOrigin(index);
-            bool differs = false;
-            for (int y = 0; y < NineSliceCases.CellSize && !differs; y++)
+            (byte R, byte G, byte B) PixelOf(Color[] pixels, int x, int y)
             {
-                for (int x = 0; x < NineSliceCases.CellSize && !differs; x++)
-                {
-                    int i = ((originY + y) * sheetWidth) + originX + x;
-                    differs = (expected[i].R, expected[i].G, expected[i].B) != (sheetPixels[i].R, sheetPixels[i].G, sheetPixels[i].B);
-                }
+                Color color = pixels[((originY + y) * sheetWidth) + originX + x];
+                return (color.R, color.G, color.B);
             }
-            if (differs)
+            NineSliceTexelTie.All.TryGetValue($"{sheet.Name}/{sheet.Cases[index].Name}", out NineSliceTexelTie? tie);
+            if (!NineSliceTexelTie.Matches(tie, sheet.Cases[index], NineSliceCases.CellSize,
+                (x, y) => PixelOf(expected, x, y), (x, y) => PixelOf(sheetPixels, x, y)))
             {
                 differing.Add(sheet.Cases[index].Name);
             }

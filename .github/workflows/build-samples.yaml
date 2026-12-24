@@ -10,8 +10,9 @@ on:
     # 03:17 UTC is 9pm in Denver (8pm in winter). Scheduled runs have started up to ~6 hours late,
     # and this keeps a late run out of the morning. Off the hour because the top of the hour is busiest.
     - cron: '17 3 * * *'
-  # Not for a stacked PR; see build-and-test.yaml.
+  # A draft starts nothing and a stacked PR is left out; see build-and-test.yaml.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches: [main, 'release/**']
     paths:
       - 'Samples/**'
@@ -27,14 +28,14 @@ concurrency:
 jobs:
     # Reads the PR's `manual-ci` label, which skips this workflow. Pull requests only.
     Manual-CI:
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && !github.event.pull_request.draft
         permissions:
             pull-requests: read
         uses: ./.github/workflows/manual-ci.yaml
 
     Build-Samples:
         needs: Manual-CI
-        if: ${{ !cancelled() && needs.Manual-CI.outputs.skip != 'true' }}
+        if: ${{ !cancelled() && !github.event.pull_request.draft && needs.Manual-CI.outputs.skip != 'true' }}
         runs-on: windows-latest
         steps:
             # See build-and-test.yaml for why we init submodules manually
