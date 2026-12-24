@@ -1,6 +1,7 @@
 using Avalonia;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Plugins;
 using Gum.Wireframe;
 using Microsoft.Extensions.DependencyInjection;
 using RenderingLibrary;
@@ -42,7 +43,8 @@ public class ResizeRotatedCanvasScenarioTests
             canvas.Wireframe.RefreshAll(forceLayout: true);
             canvas.Frame();
             // Whole numbers for X, Y, Width and Height would put a turned object up to a pixel away.
-            TestAppBuilder.Services.GetRequiredService<SelectionManager>().RestrictToUnitValues = false;
+            canvas.Project.Project.RestrictToUnitValues = false;
+            TestAppBuilder.Services.GetRequiredService<IPluginManager>().ProjectPropertySet(nameof(GumProjectSave.RestrictToUnitValues));
 
             List<string> wrong = new List<string>();
             foreach ((int sideX, int sideY) in new[] { (1, 1), (-1, -1), (1, -1), (1, 0), (0, -1), (-1, 0) })
