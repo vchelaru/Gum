@@ -282,6 +282,14 @@ public class AvaloniaGraphicsDeviceControl : Grid, IDisposable, IRenderTargetFra
         base.OnPointerExited(e);
     }
 
+    /// <inheritdoc/>
+    /// <remarks>A direct event too; the next frame ends the drag in progress.</remarks>
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        _redrawScheduler.RequestRedraw();
+        base.OnPointerCaptureLost(e);
+    }
+
     /// <summary>
     /// Takes keyboard focus on a left or right click. The canvas only receives keys while focused,
     /// and clicking it is how the user hands focus over from the rest of the UI. Any other press (a

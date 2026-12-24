@@ -86,6 +86,13 @@ public sealed class WireframeCanvasControl : AvaloniaGraphicsDeviceControl
     }
 
     /// <inheritdoc/>
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        base.OnPointerCaptureLost(e);
+        Core.HandleMouseCaptureLost();
+    }
+
+    /// <inheritdoc/>
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
         base.OnPointerWheelChanged(e);

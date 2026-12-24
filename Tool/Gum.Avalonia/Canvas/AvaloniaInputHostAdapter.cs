@@ -32,6 +32,7 @@ public sealed class AvaloniaInputHostAdapter : IInputHostControl
     private bool _isLeftDown;
     private bool _isRightDown;
     private bool _isMiddleDown;
+    private bool _isIgnoringHeldButtons;
     private CursorKind _cursorKind;
     private WindowBase? _window;
 
@@ -50,9 +51,9 @@ public sealed class AvaloniaInputHostAdapter : IInputHostControl
         control.AddHandler(InputElement.PointerMovedEvent, HandlePointer, routes, handledEventsToo: true);
         control.AddHandler(InputElement.PointerPressedEvent, HandlePointer, routes, handledEventsToo: true);
         control.AddHandler(InputElement.PointerReleasedEvent, HandlePointer, routes, handledEventsToo: true);
-        // Exited is routed directly to the control, not tunneled or bubbled.
+        // Exited and capture lost are routed directly to the control, not tunneled or bubbled.
         control.AddHandler(InputElement.PointerExitedEvent, HandlePointerExited, RoutingStrategies.Direct, handledEventsToo: true);
-        control.AddHandler(InputElement.PointerCaptureLostEvent, HandleCaptureLost, routes, handledEventsToo: true);
+        control.AddHandler(InputElement.PointerCaptureLostEvent, HandleCaptureLost, RoutingStrategies.Direct, handledEventsToo: true);
         control.AddHandler(InputElement.KeyDownEvent, HandleKeyDown, routes, handledEventsToo: true);
         control.AddHandler(InputElement.KeyUpEvent, HandleKeyUp, routes, handledEventsToo: true);
         // A key released after either of these lands elsewhere, so nothing is held any more.
@@ -163,6 +164,15 @@ public sealed class AvaloniaInputHostAdapter : IInputHostControl
         // SecondaryClickHook raises a right press in place of a secondary click's left press, and this
         // control sees both, the left one as handled; the tracker makes both read as the right button.
         _secondaryClick.Track(properties.PointerUpdateKind, e.KeyModifiers);
+        if (_isIgnoringHeldButtons)
+        {
+            bool isAnyDown = properties.IsLeftButtonPressed || properties.IsRightButtonPressed || properties.IsMiddleButtonPressed;
+            if (isAnyDown && e is not PointerPressedEventArgs)
+            {
+                return;
+            }
+            _isIgnoringHeldButtons = false;
+        }
         bool isSecondary = _secondaryClick.IsActive;
         _isLeftDown = properties.IsLeftButtonPressed && !isSecondary;
         _isRightDown = properties.IsRightButtonPressed || (properties.IsLeftButtonPressed && isSecondary);
@@ -189,8 +199,11 @@ public sealed class AvaloniaInputHostAdapter : IInputHostControl
         _pointerPosition = new Point(-1, -1);
     }
 
+    // Raised after a normal release too. A button that is still held stays let go until the next press, or the next
+    // move over the canvas would read as a new press.
     private void HandleCaptureLost(object? sender, PointerCaptureLostEventArgs e)
     {
+        _isIgnoringHeldButtons = true;
         _isLeftDown = false;
         _isRightDown = false;
         _isMiddleDown = false;

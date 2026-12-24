@@ -375,6 +375,30 @@ public class TextureCoordinateTabScenarioTests
         });
     }
 
+    // While the camera pans, the canvas ignores its regions, so a pan that outlived its button would eat the next drag.
+    [Fact]
+    [Trait("Feature", "TEX-002")]
+    public void MiddleButtonPan_EndsWhenTheCanvasLosesThePointerCapture()
+    {
+        OnTab(tab =>
+        {
+            ComponentSave button = tab.Project.AddComponent("Button");
+            string atlas = tab.AddTextureFile("Atlas.png");
+            tab.Select(tab.AddSprite(button, "Icon", atlas, left: 32, top: 32, width: 64, height: 64));
+            Point point = tab.WindowPointOf(64, 64);
+            tab.MoveTo(point);
+            tab.Input.Window.MouseDown(point, MouseButton.Middle, RawInputModifiers.None);
+            tab.Frame();
+            tab.Canvas.IsCameraPanning.ShouldBeTrue();
+
+            tab.Input.LosePointerCapture();
+            tab.Frame();
+
+            tab.Canvas.IsCameraPanning.ShouldBeFalse();
+            tab.Input.Window.MouseUp(point, MouseButton.Middle, RawInputModifiers.None);
+        });
+    }
+
     // #5540: the double click that replaces the region with an auto-detected one follows the
     // canvas cursor's rules, where a release that ended a drag is not a click (#5286).
     [Fact]

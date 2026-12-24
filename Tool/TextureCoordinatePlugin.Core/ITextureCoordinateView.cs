@@ -42,6 +42,9 @@ public interface ITextureCoordinateView
     /// </summary>
     event Action? KeyboardFocusLost;
 
+    /// <summary>Raised when the canvas loses the mouse capture, after which no release arrives.</summary>
+    event Action? MouseCaptureLost;
+
     /// <summary>Raised for a mouse button pressed over the canvas, in the canvas's pixel coordinates.</summary>
     event Action<GumMouseEventArgs>? MouseDown;
 
