@@ -202,6 +202,9 @@ Finds the previous visible sibling and computes the offset to stack after it.
 A sibling the pass has not placed yet can hold the line number of an earlier order or another stack, so read line
 sizes through `GetStackedLineOffset`, never by indexing `StackedRowOrColumnDimensions` with it.
 
+Event handlers run inside these loops and can add, remove or move the children being walked. A loop that lays out
+children reads the live count and goes over them again when `_childrenChangeCount` moved.
+
 ### Children the stack or grid skips
 
 A child with `IgnoredByParentLayout` is laid out as in a Regular parent: `GetIfParentStacks`, `GetIfParentIsAutoGrid`
