@@ -3493,12 +3493,21 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
             }
             if (!AreEqual(refreshed, Own))
             {
-                _isWritten = AreEqual(refreshed, _before) || (_project is T project && AreEqual(refreshed, project));
+                _isWritten = !DidProjectValueChange(refreshed, _before, _project);
                 _before = refreshed;
                 _project = null;
             }
             return _isWritten;
         }
+
+        /// <summary>
+        /// Whether the project now gives another value than it did when a control or the player wrote over it. The
+        /// only place that decides this. <paramref name="refreshed"/> is what the project's values left on the visual,
+        /// <paramref name="writtenOver"/> what was there before the write, and <paramref name="project"/> what
+        /// <see cref="GraphicalUiElement.FindProjectValue"/> found then, null when it found nothing.
+        /// </summary>
+        private static bool DidProjectValueChange(T refreshed, T writtenOver, object? project) =>
+            !AreEqual(refreshed, writtenOver) && !(project is T value && AreEqual(refreshed, value));
 
         private static bool AreEqual(T first, T second) => EqualityComparer<T>.Default.Equals(first, second);
     }
