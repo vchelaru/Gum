@@ -12,6 +12,10 @@
 #
 # TEST_FILTER (environment, optional) is a `dotnet test` filter that narrows the tests first, e.g. "Category=Display".
 #
+# CLASS_TIMES (environment, optional) is a file with "<milliseconds> <class>" lines, the times of an earlier run.
+# With it the classes are dealt so the shards take about equally long; a class without a time goes where its
+# name puts it. Ignored with RUN_SHARDS: those jobs could hold different files, and then run a class twice or never.
+#
 # Every class the build lists lands in exactly one shard, so a new class needs no edit here.
 # Expects the project already built in Release (it passes --no-build).
 set -uo pipefail
@@ -30,14 +34,42 @@ if [ "$count" -eq 0 ]; then echo "No test classes were listed."; exit 1; fi
 run_shards="${RUN_SHARDS:-$(seq -s ' ' 0 $((shards - 1)))}"
 echo "Sharding $count test classes across $shards shards; running $run_shards."
 
+# Prints "<shard> <class>" for each class on stdin. The file only picks the shard, so whatever it holds, each class
+# gets one. Without a time: round-robin over the sorted names, which spreads a namespace's heavy classes.
+deal() {
+  LC_ALL=C TIMES="$1" awk -v n="$shards" '
+    BEGIN {
+      if (ENVIRON["TIMES"] != "")
+        while ((getline line < ENVIRON["TIMES"]) > 0)
+          if (split(line, part, " ") == 2 && part[1] ~ /^[0-9]+$/) times[part[2]] = part[1] + 1
+    }
+    { name[NR] = $0; if ($0 in times) { sum += times[$0]; known++ } else shard[NR] = NR % n }
+    END {
+      if (known) for (i = 1; i <= NR; i++) if (i in shard) load[shard[i]] += sum / known
+      # Longest class first, each to the shard with the least to do so far.
+      for (; known > 0; known--) {
+        next_class = 0
+        for (i = 1; i <= NR; i++)
+          if (!(i in shard) && (!next_class || times[name[i]] > times[name[next_class]])) next_class = i
+        least = 0
+        for (k = 1; k < n; k++) if (load[k] + 0 < load[least] + 0) least = k
+        shard[next_class] = least; load[least] += times[name[next_class]]
+      }
+      for (i = 1; i <= NR; i++) print shard[i], name[i]
+    }'
+}
+class_times="${CLASS_TIMES:-}"
+if [ -n "${RUN_SHARDS:-}" ] || [ ! -f "$class_times" ]; then class_times=""; fi
+[ -n "$class_times" ] && echo "Dealing the classes by the times in $class_times."
+dealt="$(echo "$classes" | deal "$class_times")" || { echo "Could not deal the classes."; exit 1; }
+
 results="TestResults"
 mkdir -p "$results"
 pids=(); logs=()
 
 for i in $run_shards; do
-  # Round-robin over the sorted names spreads a namespace's heavy classes across the shards.
   # The trailing dot makes each term match exactly one class, nested ("Outer+Inner.") included.
-  filter="$(echo "$classes" | awk -v n="$shards" -v k="$i" 'NR % n == k { printf "%sFullyQualifiedName~%s.", (c++ ? "|" : ""), $0 }')"
+  filter="$(echo "$dealt" | awk -v k="$i" '$1 == k { sub(/^[^ ]* /, ""); printf "%sFullyQualifiedName~%s.", (c++ ? "|" : ""), $0 }')"
   [ -z "$filter" ] && continue
   [ -n "${TEST_FILTER:-}" ] && filter="($TEST_FILTER)&($filter)"
 

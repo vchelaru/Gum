@@ -309,6 +309,10 @@ if ($IsWindows) {
     if (-not (Test-Path $bash)) { throw "Git Bash not found at $bash." }
 }
 
+# How long each Gum.Avalonia.Tests class took in the last run, so test-sharded.sh can deal them evenly. In the git
+# folder that all worktrees of this clone share: untracked, and still there when a worktree is cleaned or removed.
+$classTimes = "$(git rev-parse --path-format=absolute --git-common-dir)/manual-ci-avalonia-class-times.txt"
+
 $total = [System.Diagnostics.Stopwatch]::StartNew()
 $allSteps = [System.Collections.Generic.List[object]]::new()
 $quiet = @('--configuration', 'Release', '--verbosity', 'quiet', '-p:WarningLevel=0')
@@ -346,6 +350,7 @@ if ($buildsOk) {
             Start-Step 'test projects' (35 * $size.LimitFactor) $bash @('.github/scripts/test-concurrent.sh', $manifestFile, '-')
         }
         if ($runAvalonia) {
+            $env:CLASS_TIMES = $classTimes
             Start-Step 'Gum.Avalonia.Tests' (25 * $size.LimitFactor) $bash @('.github/scripts/test-sharded.sh', "$avalonia/Gum.Avalonia.Tests.csproj", "$($size.Shards)", 'avalonia-head', '--blame', '--blame-hang-timeout', '8m', '--blame-hang-dump-type', 'mini', '--logger', 'console;verbosity=normal')
         }
         if ($runSweep) {
@@ -364,6 +369,7 @@ if ($runAvalonia) { $expected[$avalonia] = 0 }
 $rows = Read-TestResults $results $expected
 $avaloniaStep = $testSteps | Where-Object Name -eq 'Gum.Avalonia.Tests'
 if ($avaloniaStep) { $rows[$avalonia].Seconds = $avaloniaStep.Seconds; if ($avaloniaStep.Status -ne 'ok') { $rows[$avalonia].Result = $avaloniaStep.Status } }
+if ($avaloniaStep.Status -eq 'ok') { Save-ClassTimes $results 'avalonia-head-*.trx' $classTimes }
 $failedTests = @($rows.Values | ForEach-Object { $_.FailedTests })
 
 $moved = (git rev-parse HEAD) -ne $sha -or @(Get-Dirty).Count -gt 0

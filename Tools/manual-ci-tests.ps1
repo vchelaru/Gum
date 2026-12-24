@@ -1,7 +1,8 @@
 <#
 .SYNOPSIS
 Tests which projects Tools/manual-ci.ps1 picks for a changed file, run against this repo's real projects
-and CI test lists through manual-ci.ps1 -ListOnly, and how it counts results and ends a step. Exits 1 on any failure.
+and CI test lists through manual-ci.ps1 -ListOnly, how it counts results and ends a step, and how
+test-sharded.sh deals the classes. Exits 1 on any failure.
 
 .EXAMPLE
 pwsh Tools/manual-ci-tests.ps1
@@ -189,9 +190,65 @@ Assert-Equal 'a group keeps its own limit, logger and filter' (Get-GroupArgument
 
 Assert-Equal 'a time limit grows, with and without its own number' "$((Get-GroupArguments '15 --x' 2) -split ' ' | Select-Object -First 1) $((Get-GroupArguments '' 2) -split ' ' | Select-Object -First 1)" '30 20'
 
+# Runs the real test-sharded.sh with a stand-in for dotnet that lists $Classes and writes down each process's filter.
+# Returns the classes of each process, as "A B | C". $Times: the lines of the times file, or $null for no file.
+$bash = if ($IsWindows) { [System.IO.Path]::GetFullPath((Join-Path (git --exec-path) '../../../bin/bash.exe')) } else { 'bash' }
+function Get-Deal([string[]]$Classes, $Times, [int]$Shards = 3, [string]$RunShards = '') {
+    $folder = New-Results @{
+        'list.txt' = @('The following Tests are available:') + @($Classes | ForEach-Object { "    N.$_.One"; "    N.$_.Two(x: 1.5)" })
+        'dotnet' = @('#!/usr/bin/env bash', 'case "$*" in *--list-tests*) cat list.txt; exit;; esac'
+            'while [ $# -gt 0 ]; do case "$1" in --logger) name="$2";; --filter) filter="$2";; esac; shift; done'
+            'echo "$filter" > "${name##*=}.filter"') -join "`n"
+    }
+    if ($null -ne $Times) { Set-Content (Join-Path $folder 'times.txt') ($Times -join "`n") -NoNewline }
+    Push-Location $folder
+    $env:CLASS_TIMES = 'times.txt'; $env:RUN_SHARDS = $RunShards
+    $output = & $bash -c 'chmod +x dotnet; PATH="$PWD:$PATH" bash "$0" x.csproj "$1" t' ("$PSScriptRoot/../.github/scripts/test-sharded.sh" -replace '\\', '/') $Shards 2>&1
+    $exit = $LASTEXITCODE
+    $env:CLASS_TIMES = $null; $env:RUN_SHARDS = $null
+    Pop-Location
+    $deal = foreach ($i in 0..($Shards - 1)) {
+        $file = Join-Path $folder "t-$i.trx.filter"
+        if (Test-Path $file) { ((Get-Content $file) -replace 'FullyQualifiedName~N\.' -replace '\.(?=\||$)' -replace '\|', ' ').Trim() } else { '-' }
+    }
+    Remove-Item -Recurse $folder
+    if ($exit -eq 0) { $deal -join ' | ' } else { "exit code ${exit}: $output" }
+}
+
+$classes = 'A', 'B', 'C', 'D', 'E', 'F', 'G'
+$byName = 'C F | A D G | B E'
+Assert-Equal 'without times the classes are dealt by name' (Get-Deal $classes $null) $byName
+Assert-Equal 'with times every process gets about the same time' `
+    (Get-Deal $classes @('900 N.A', '100 N.B', '100 N.C', '500 N.D', '300 N.E', '400 N.F', '400 N.G')) 'A | B D E | C F G'
+Assert-Equal 'a class without a time goes where its name puts it, the others around it' `
+    (Get-Deal $classes @('900 N.A', '100 N.B', '100 N.C', '500 N.D', '300 N.E', '400 N.F')) 'A | B F G | C D E'
+Assert-Equal 'jobs that split the processes ignore their times' (Get-Deal $classes @('900 N.A', '1 N.B', '1 N.C') -RunShards '0 1') 'C F | A D G | -'
+
+# Whatever the file holds, every class runs once.
+$badTimes = [ordered]@{
+    'empty' = @(''); 'only classes that are gone' = '5 N.Gone', '7 N.Old'; 'all zero' = @($classes | ForEach-Object { "0 N.$_" })
+    'a class twice' = '900 N.A', '5 N.A', '5 N.B'; 'half a line at the end' = '900 N.A', '40 N.'
+    'no numbers' = 'x N.A', '-5 N.B', 'nan N.C', '1e9 N.D', '5', 'N.E', '5 N.F more'; 'Windows line ends' = "900 N.A`r", "5 N.B`r"
+    'huge numbers' = "$('9' * 400) N.A", "$('9' * 400) N.B", '5 N.C'; 'bytes that are no text' = "$([char]0)$([char]0xFFFD)$([char]27) N.A", '5 N.B'
+}
+foreach ($case in $badTimes.Keys) {
+    $deal = Get-Deal $classes $badTimes[$case]
+    Assert-Equal "every class runs once with a times file that is wrong: $case" (($deal -split ' ' | Where-Object { $_ -notin '|', '-' } | Sort-Object) -join ' ') ($classes -join ' ')
+}
+
+$folder = New-Results @{
+    'head-0.trx' = '<UnitTestResult testName="N.A.One" duration="00:00:01.2500000" /><UnitTestResult testName="N.A.Two(x: 1.5, s: &quot;a.b(&quot;)" duration="00:01:00.0000000" />'
+    'head-1.trx' = '<UnitTestResult testName="N.Outer+Inner.One" duration="00:00:00.0020000" /><UnitTestResult testName="N.B.Skipped" outcome="NotExecuted" />'
+    'other.trx' = '<UnitTestResult testName="N.C.One" duration="00:00:01" />'
+}
+$timesFile = Join-Path $folder 'times.txt'
+Set-Content $timesFile 'old'
+Save-ClassTimes $folder 'head-*.trx' $timesFile
+Assert-Equal 'the times of a run are added up per class' ((Get-Content -Raw $timesFile) -replace "`n", ';') '61250 N.A;0 N.B;2 N.Outer+Inner;'
+Remove-Item -Recurse $folder
+
 if ($IsWindows) {
     # Both ways test-concurrent.sh and test-sharded.sh start a process: from a function in the background, and directly.
-    $bash = [System.IO.Path]::GetFullPath((Join-Path (git --exec-path) '../../../bin/bash.exe'))
     $count = 100 + $PID
     $info = [System.Diagnostics.ProcessStartInfo]::new($bash)
     $info.CreateNoWindow = $true

@@ -34,6 +34,23 @@ function Get-TestLogs([string]$Results) {
     Get-ChildItem $Results -File | Where-Object { $_.Name -like 'stream-*.log' -or $_.Name -like 'shard-*.log' } | Sort-Object Name
 }
 
+# Writes the time of each test class in the trx files as "<milliseconds> <class>" lines, for test-sharded.sh.
+function Save-ClassTimes([string]$Results, [string]$Filter, [string]$File) {
+    $times = @{}
+    foreach ($trx in Get-ChildItem $Results -Filter $Filter) {
+        foreach ($m in [regex]::Matches((Get-Content -Raw -LiteralPath $trx.FullName), '<UnitTestResult [^>]*>')) {
+            if ($m.Value -notmatch ' testName="([^"(]+)\.[^".(]+[("]') { continue }
+            $class = [System.Net.WebUtility]::HtmlDecode($Matches[1])
+            # A skipped test can have no duration.
+            $times[$class] += if ($m.Value -match ' duration="([^"]+)"') { [timespan]::Parse($Matches[1], [cultureinfo]::InvariantCulture).TotalMilliseconds } else { 0 }
+        }
+    }
+    # Moved into place whole, because a run in another worktree can read it at the same time.
+    $lines = foreach ($class in $times.Keys | Sort-Object) { "$([long]$times[$class]) $class`n" }
+    Set-Content "$File.$PID" ($lines -join '') -NoNewline
+    Move-Item -Force "$File.$PID" $File
+}
+
 # The failed tests in the logs that are not in $Seen yet; adds them to it.
 function Get-NewFailures([string]$Results, [System.Collections.Generic.HashSet[string]]$Seen) {
     foreach ($log in Get-TestLogs $Results) {
