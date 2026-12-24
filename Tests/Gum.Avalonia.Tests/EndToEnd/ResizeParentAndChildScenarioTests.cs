@@ -254,11 +254,13 @@ public class ResizeParentAndChildScenarioTests
                     "middle not selected" => new[] { "Panel", "Deep" },
                     _ => Names
                 });
-                // The handles sit just outside of the objects' boxes, turned about the top left corner when they are rotated.
-                float left = start.Min(box => box[0]);
-                float top = start.Min(box => box[1]);
-                float width = start.Max(box => box[0] + box[2]) - left;
-                float height = start.Max(box => box[1] + box[3]) - top;
+                // The handles sit just outside of the objects' boxes. When they are rotated, that is Panel's box, which the
+                // others are in, turned about its top left corner.
+                float[][] outer = kind == "rotated" ? start.Take(1).ToArray() : start;
+                float left = outer.Min(box => box[0]);
+                float top = outer.Min(box => box[1]);
+                float width = outer.Max(box => box[0] + box[2]) - left;
+                float height = outer.Max(box => box[1] + box[3]) - top;
                 float x = width / 2 + handleX * (width / 2 + 6);
                 float y = height / 2 + handleY * (height / 2 + 6);
                 Point from = kind == "rotated" ? canvas.WindowPointOf(left + y, top - x) : canvas.WindowPointOf(left + x, top + y);

@@ -170,12 +170,9 @@ public class PolygonScaleInputHandlerTests : BaseTestClass
     {
         float x = 100;
         _elementCommands.Setup(e => e.GetCurrentValueForVariable("X", _instance)).Returns(() => x);
-        _elementCommands.Setup(e => e.ModifyVariable("X", It.IsAny<float>(), _instance))
-            .Returns((string _, float amount, InstanceSave _) =>
-            {
-                x += amount;
-                return x;
-            });
+        Func<string, float, InstanceSave, float> add = (_, amount, _) => x += amount;
+        _elementCommands.Setup(e => e.ModifyVariable("X", It.IsAny<float>(), _instance)).Returns(add);
+        _elementCommands.Setup(e => e.AddToVariable("X", It.IsAny<float>(), _instance)).Returns(add);
         PolygonScaleInputHandler handler = Grab(ResizeSide.Left);
 
         // 7 gets past the dead zone, then 30 frames of a tenth of a pixel: 10 in all.

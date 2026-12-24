@@ -19,9 +19,8 @@ namespace Gum.Presentation.Tests;
 /// <summary>
 /// End-to-end coverage (real GraphicalUiElement, driven through HandlePush/HandleDrag) proving the
 /// #4385 anchor-flip logic composes correctly with a rotated object. Width/Height are resolved in
-/// LOCAL, pre-rotation space (see ResizeInputHandlerFlipTests) and only the resulting X/Y position
-/// delta is rotated - via the pre-existing, unchanged MathFunctions.RotateVector step - into world
-/// space.
+/// LOCAL, pre-rotation space (see ResizeInputHandlerFlipTests), which the drag is turned into, and the
+/// resulting X/Y position delta is turned back into the parent's space.
 /// </summary>
 public class ResizeInputHandlerFlipRotationTests
 {
@@ -130,11 +129,11 @@ public class ResizeInputHandlerFlipRotationTests
         var (sut, cursor, representation) = CreateGrabbedSut(
             x: 5, y: 0, width: 20, height: 10, rotation: 90, sideGrabbed: ResizeSide.Right);
 
-        // Act - drag the Right handle left by a total of 30 in one tick - 10 further than the Left
-        // anchor (at local X=5, Width=20 means the anchor is exactly at the drag origin's Left edge).
-        cursor.X = 70; // > 6px from the push position, satisfies HasMovedEnough
-        cursor.XChange = -30;
-        cursor.YChange = 0;
+        // Act - turned by 90, the object's right points up on the canvas, so dragging down by 30 takes the
+        // Right handle 30 toward the Left anchor and 10 past it.
+        cursor.Y = 130; // > 6px from the push position, satisfies HasMovedEnough
+        cursor.XChange = 0;
+        cursor.YChange = 30;
         sut.HandleDrag();
 
         // Assert - Width flips exactly as in the unrotated case (rotation never touches
@@ -143,10 +142,8 @@ public class ResizeInputHandlerFlipRotationTests
         representation.Height.ShouldBe(10); // untouched - Right handle doesn't affect Height
 
         // The pre-rotation local position delta is (-10, 0) (X: 5 -> -5, matching the unrotated
-        // flip case). Rotating that by the object's own 90-degree rotation through the SAME,
-        // unchanged MathFunctions.RotateVector pipeline this handler already used before #4385
-        // gives the expected world-space delta - computed here the same way the SUT computes it,
-        // to independently confirm composition rather than duplicating its flip math.
+        // flip case). Rotating that by the object's own 90-degree rotation gives the expected delta
+        // in the parent.
         var expectedRepositionLocal = new System.Numerics.Vector2(-10, 0);
         expectedRepositionLocal.Y *= -1;
         MathFunctions.RotateVector(ref expectedRepositionLocal, MathHelper.ToRadians(90));
@@ -188,17 +185,17 @@ public class ResizeInputHandlerFlipRotationTests
         var (sut, cursor, representation) = CreateGrabbedSut(
             x: 5, y: 0, width: 20, height: 10, rotation: 90, sideGrabbed: ResizeSide.Left);
 
-        // Two small ticks, same direction, moving the cursor right by 7 then 3 (shrinking the object
-        // from the Left, well short of crossing the anchor at local X=25). The first tick leaves the
+        // Two small ticks, same direction, moving the cursor up, the object's right, by 7 then 3 (shrinking
+        // the object from the Left, well short of crossing the anchor at local X=25). The first tick leaves the
         // 6px dead zone.
-        cursor.X = 107;
-        cursor.XChange = 7;
-        cursor.YChange = 0;
+        cursor.Y = 93;
+        cursor.XChange = 0;
+        cursor.YChange = -7;
         sut.HandleDrag();
 
-        cursor.X = 110;
-        cursor.XChange = 3;
-        cursor.YChange = 0;
+        cursor.Y = 90;
+        cursor.XChange = 0;
+        cursor.YChange = -3;
         sut.HandleDrag();
 
         // Local (pre-rotation) X should move by the full 10px total (Left-origin, Left handle keeps

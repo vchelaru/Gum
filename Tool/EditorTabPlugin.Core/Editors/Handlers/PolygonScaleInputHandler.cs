@@ -200,9 +200,20 @@ public class PolygonScaleInputHandler : InputHandlerBase
         if (currentAsObject is float current)
         {
             float cleaned = PolygonScaler.RemoveFloatNoise(current);
-            if (cleaned != current)
+            if (cleaned == current)
             {
-                ModifyPosition(variableName, cleaned - current);
+                return;
+            }
+
+            // A difference between stored values, which is no movement on the canvas: that would change its sign for
+            // a Y measured up or an X in a flipped parent.
+            if (Context.SelectedState.SelectedInstance is { } instance)
+            {
+                Context.ElementCommands.AddToVariable(variableName, cleaned - current, instance);
+            }
+            else if (Context.SelectedState.SelectedElement is { } element)
+            {
+                Context.ElementCommands.AddToVariable(variableName, cleaned - current, element);
             }
         }
     }
