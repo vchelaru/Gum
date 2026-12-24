@@ -334,6 +334,15 @@ public class ScrollViewer :
         }
     }
 
+    // Reports nothing when the value is still the same.
+    internal void ScrollBackTo(double verticalValue)
+    {
+        if (VerticalScrollBarValue != verticalValue)
+        {
+            VerticalScrollBarValue = verticalValue;
+        }
+    }
+
     public double HorizontalScrollBarValue
     {
         get => horizontalScrollBar?.Value ?? 0;

@@ -1913,7 +1913,7 @@ public class MenuItem : ItemsControl
                 FitPopupToCanvas();
             }
             PlacePopupAgain(itemsPopup.Visual, PlaceItemsPopup);
-            itemsPopup.VerticalScrollBarValue = _scrollBeforeRefresh;
+            itemsPopup.ScrollBackTo(_scrollBeforeRefresh);
         }
         _isOpenDuringRefresh = false;
     }

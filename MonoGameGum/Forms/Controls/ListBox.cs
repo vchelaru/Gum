@@ -1990,7 +1990,7 @@ public class ListBox : ItemsControl, IInputReceiver
                 }
             }
 
-            popup.VerticalScrollBarValue = _scroll;
+            popup.ScrollBackTo(_scroll);
         }
     }
 

@@ -1572,7 +1572,7 @@ public class ComboBox :
         if (_isOpenDuringRefresh && IsDropDownOpen)
         {
             PlacePopupAgain(listBox.Visual, PlaceListBoxRelativeToComboBox);
-            listBox.VerticalScrollBarValue = _scrollBeforeRefresh;
+            listBox.ScrollBackTo(_scrollBeforeRefresh);
         }
         _isOpenDuringRefresh = false;
     }
