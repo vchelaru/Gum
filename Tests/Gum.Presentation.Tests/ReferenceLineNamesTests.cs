@@ -40,7 +40,12 @@ public class ReferenceLineNamesTests : BaseTestClass
         "2 * N1",
         "N1 + N2",
         "N1 - N2",
+        "N1/N2",
+        "N1 /N2",
+        "N1/ N2",
         "N1 / N2",
+        "N1/N2 + N3",
+        "N1/N2/N3",
         "N1 % N2",
         "(N1 + N2) * N3",
         "(N1) - N2",
@@ -96,6 +101,8 @@ public class ReferenceLineNamesTests : BaseTestClass
     /// <summary>The names are also what is qualified for an instance: an unqualified one reads the element's own value.</summary>
     [Theory]
     [MemberData(nameof(Expressions))]
+    [InlineData("/* N2 */ N1")]
+    [InlineData("N1 /* N2 */ * N3")]
     public void BehaviorLine_OnAnInstance_ReadsTheValuesOfTheInstance(string right)
     {
         (ComponentSave component, StateSave componentState) = CreateComponent(right);

@@ -299,6 +299,7 @@ public class PlainReferenceConstantTests : BaseTestClass
     [InlineData("X = Source.X * 2 + 1")]
     [InlineData("X = Source.X / -2")]
     [InlineData("X = Source.X % 2")]
+    [InlineData("X = Source.X/Source.Y")]
     [InlineData("X = Source.X ** 2")]
     [InlineData("X = Source.X - 1e3")]
     [InlineData("X = Source.X - 50,5")]

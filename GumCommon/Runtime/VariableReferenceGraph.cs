@@ -2018,6 +2018,14 @@ public sealed class VariableReferenceGraph
             && (end >= expression.Length || !IsIdentifierChar(expression[end]));
     }
 
+    /// <summary>
+    /// The element part of a path such as <c>Components/Folder/Button.Width</c>, up to the dot after the element name. Only the
+    /// element folders start one: any other slash divides, with or without spaces around it.
+    /// </summary>
+    internal static readonly Regex ElementPath = new Regex(
+        @"(?<![\w.:])(?:global::(?<folder>Components|Screens|Standards)[./]|(?<folder>Components|Screens|Standards)/)(?<name>[\w/-]*)",
+        RegexOptions.Compiled);
+
     private static bool IsElementFolder(string path)
     {
         return path == "Components" || path == "Screens" || path == "Standards";

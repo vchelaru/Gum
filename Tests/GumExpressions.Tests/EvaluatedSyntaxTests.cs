@@ -651,6 +651,27 @@ public class EvaluatedSyntaxTests : BaseTestClass
         result.ShouldBe("SomeVar / AnotherVar");
     }
 
+    // Only Components/, Screens/ and Standards/ start an element path, which ends at the dot after the element name.
+    [Theory]
+    [InlineData("N1/N2")]
+    [InlineData("N1 /N2")]
+    [InlineData("N1/ N2")]
+    [InlineData("CustomVariable/OtherComponent.X")]
+    [InlineData("MyComponents/N2")]
+    public void ConvertToCSharpSyntax_SlashOutsideAnElementPath_IsADivision(string expression)
+    {
+        EvaluatedSyntax.ConvertToCSharpSyntax(expression).ShouldBe(expression);
+    }
+
+    [Theory]
+    [InlineData("Components/Button.Width/N2", "global::Components.Button.Width/N2")]
+    [InlineData("N1/Components/Folder/Button.Width", "N1/global::Components.Folder\u1234Button.Width")]
+    [InlineData("Components/Folder/2nd/Button.Width", "global::Components.Folder\u12342nd\u1234Button.Width")]
+    public void ConvertToCSharpSyntax_ElementPathNextToADivision_ConvertsOnlyThePath(string expression, string expected)
+    {
+        EvaluatedSyntax.ConvertToCSharpSyntax(expression).ShouldBe(expected);
+    }
+
     [Fact]
     public void ConvertToCSharpSyntax_MixedPathAndDivision_ConvertsBoth()
     {

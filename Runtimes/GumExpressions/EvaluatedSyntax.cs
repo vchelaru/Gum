@@ -2,6 +2,7 @@ using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.Wireframe;
+using GumRuntime;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using System;
@@ -743,41 +744,26 @@ public class EvaluatedSyntax
     public static ExpressionSyntax ParseRightSide(string rightSide) =>
         Microsoft.CodeAnalysis.CSharp.SyntaxFactory.ParseExpression(ConvertToCSharpSyntax(rightSide));
 
+    /// <summary>
+    /// Writes each element path (<see cref="VariableReferenceGraph.ElementPath"/>) as a C# name, with a placeholder letter for
+    /// the slashes between its folders. Every other slash is a division or a comment and stays.
+    /// </summary>
     public static string ConvertToCSharpSyntax(string lineOfText)
     {
-        // Anything inside a string or char literal is data, not syntax - an element path prefix or
-        // a slash there belongs to the value the user authored (e.g. "Fonts/Cjk.ttf") and has to
-        // survive untouched, so every rewrite below is applied to the code segments only.
-        var literalSpans = new List<(int Start, int Length)>();
+        // Anything inside a string or char literal is data, not syntax - an element path there
+        // belongs to the value the user authored (e.g. "Fonts/Cjk.ttf") and has to survive untouched.
         var builder = new System.Text.StringBuilder(lineOfText.Length);
 
         foreach (var segment in SplitOnLiterals(lineOfText))
         {
             var text = lineOfText.Substring(segment.Start, segment.Length);
-
-            if (segment.IsLiteral)
-            {
-                literalSpans.Add((builder.Length, text.Length));
-            }
-            else
-            {
-                foreach (var subfolder in ElementSubfolders)
-                {
-                    text = text.Replace(subfolder + "/", "global::" + subfolder + ".");
-                }
-            }
-
-            builder.Append(text);
+            builder.Append(segment.IsLiteral
+                ? text
+                : VariableReferenceGraph.ElementPath.Replace(text, match =>
+                    "global::" + match.Groups["folder"].Value + "." + match.Groups["name"].Value.Replace('/', '\u1234')));
         }
 
-        // Remaining slashes are either subfolder path separators (e.g. Folder/SubFolder/Button)
-        // or the division operator. We replace only path separators with a Unicode placeholder.
-        // Rules to identify division:
-        // 1. Either side is a numeric constant
-        // 2. Left side contains a dot (meaning it's a qualified property, not a path segment)
-        // 3. Either side is wrapped in parentheses
-        // 4. Spaces surround the slash (fallback for ambiguous cases)
-        return ReplacePathSlashes(builder.ToString(), literalSpans);
+        return builder.ToString();
     }
 
     /// <summary>
@@ -840,149 +826,6 @@ public class EvaluatedSyntax
         {
             yield return (codeStart, text.Length - codeStart, false);
         }
-    }
-
-    private static bool IsDivisionSlash(string text, int slashIndex)
-    {
-        // Find the token to the left and right of the slash
-        string leftToken = GetTokenBefore(text, slashIndex);
-        string rightToken = GetTokenAfter(text, slashIndex);
-
-        if (leftToken.Length == 0 || rightToken.Length == 0)
-        {
-            return false;
-        }
-
-        // Rule 1: Either side is a numeric constant
-        if (IsNumericConstant(leftToken) || IsNumericConstant(rightToken))
-        {
-            return true;
-        }
-
-        // Rule 2: Left side contains a dot (it's a qualified property like Instance.Width),
-        // but not if it's a global:: qualified path (those dots are from prefix replacement)
-        if (leftToken.Contains('.') && !leftToken.StartsWith("global::"))
-        {
-            return true;
-        }
-
-        // Rule 3: Either side is wrapped in parentheses
-        if (leftToken.EndsWith(")") || rightToken.StartsWith("("))
-        {
-            return true;
-        }
-
-        // Rule 4: Spaces surround the slash (fallback)
-        if (slashIndex > 0 && slashIndex < text.Length - 1 &&
-            text[slashIndex - 1] == ' ' && text[slashIndex + 1] == ' ')
-        {
-            return true;
-        }
-
-        return false;
-    }
-
-    private static string GetTokenBefore(string text, int index)
-    {
-        int end = index - 1;
-        // Skip whitespace
-        while (end >= 0 && text[end] == ' ')
-        {
-            end--;
-        }
-
-        if (end < 0)
-        {
-            return "";
-        }
-
-        int start = end;
-        // Walk back through word characters, dots, colons (for global::), and closing parens
-        while (start > 0 && (char.IsLetterOrDigit(text[start - 1]) || text[start - 1] == '.' || text[start - 1] == '_' || text[start - 1] == ')' || text[start - 1] == ':'))
-        {
-            start--;
-        }
-
-        return text.Substring(start, end - start + 1);
-    }
-
-    private static string GetTokenAfter(string text, int index)
-    {
-        int start = index + 1;
-        // Skip whitespace
-        while (start < text.Length && text[start] == ' ')
-        {
-            start++;
-        }
-
-        if (start >= text.Length)
-        {
-            return "";
-        }
-
-        int end = start;
-        // Walk forward through word characters, dots, and opening parens
-        while (end + 1 < text.Length && (char.IsLetterOrDigit(text[end + 1]) || text[end + 1] == '.' || text[end + 1] == '_' || text[end + 1] == '('))
-        {
-            end++;
-        }
-
-        return text.Substring(start, end - start + 1);
-    }
-
-    private static bool IsNumericConstant(string token)
-    {
-        if (token.Length == 0)
-        {
-            return false;
-        }
-
-        // Handle tokens that might have trailing/leading parens
-        string trimmed = token.TrimStart('(').TrimEnd(')');
-        if (trimmed.Length == 0)
-        {
-            return false;
-        }
-
-        return char.IsDigit(trimmed[0]) || (trimmed[0] == '.' && trimmed.Length > 1 && char.IsDigit(trimmed[1]));
-    }
-
-    private static string ReplacePathSlashes(string text, List<(int Start, int Length)> literalSpans)
-    {
-        var result = new System.Text.StringBuilder(text.Length);
-        for (int i = 0; i < text.Length; i++)
-        {
-            if (text[i] == '/' && !IsInsideLiteral(i, literalSpans))
-            {
-                if (IsDivisionSlash(text, i))
-                {
-                    result.Append('/');
-                }
-                else
-                {
-                    result.Append('\u1234');
-                }
-            }
-            else
-            {
-                result.Append(text[i]);
-            }
-        }
-
-        return result.ToString();
-    }
-
-    private static bool IsInsideLiteral(int index, List<(int Start, int Length)> literalSpans)
-    {
-        foreach (var span in literalSpans)
-        {
-            if (index >= span.Start && index < span.Start + span.Length)
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     public static string ConvertToSlashSyntax(string cSharp)
