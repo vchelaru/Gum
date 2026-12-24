@@ -40,6 +40,8 @@ public class CompactColorPicker : UserControl
     private readonly Border _currentSwatch;
     private HsvColor _hsv;
     private Color _color;
+    // While several objects with different colors are shown, the R, G and B they share, null where they differ. Null otherwise.
+    private byte?[]? _sharedChannels;
     private bool _isSyncing;
     private bool _isSettingHexText;
 
@@ -63,6 +65,15 @@ public class CompactColorPicker : UserControl
                 SetHsv(_spectrum.HsvColor, isUserEdit: true);
             }
         };
+        // Black is what the area already shows for different colors, so a press on it changes no color. It still picks black.
+        _spectrum.AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            if (_sharedChannels != null && e.GetCurrentPoint(_spectrum).Properties.IsLeftButtonPressed)
+            {
+                _sharedChannels = null;
+                SetHsv(_spectrum.HsvColor, isUserEdit: true);
+            }
+        }, RoutingStrategies.Bubble, handledEventsToo: true);
 
         _hueRing = new HueRing();
         _hueRing.HueEdited += (_, hue) =>
@@ -161,11 +172,31 @@ public class CompactColorPicker : UserControl
     /// <summary>Raised when the user changes the color, with the new color.</summary>
     public event EventHandler<Color>? ColorChanged;
 
+    /// <summary>
+    /// While <see cref="ColorChanged"/> is raised, the channel (0 to 2) whose slider or field was edited, or null when
+    /// the whole color was picked.
+    /// </summary>
+    internal int? EditedChannel { get; private set; }
+
     /// <summary>The picked color. Setting it updates the picker without raising <see cref="ColorChanged"/>.</summary>
     public Color Color
     {
         get => _color;
-        set => SetRgb(value, isUserEdit: false);
+        set
+        {
+            _sharedChannels = null;
+            SetRgb(value, isUserEdit: false);
+        }
+    }
+
+    /// <summary>
+    /// Shows several objects with different colors: black, with each channel's value where they all have the same one and a
+    /// blank field where they do not. The hex field is blank.
+    /// </summary>
+    internal void ShowDifferentColors(byte?[] sharedChannels)
+    {
+        _sharedChannels = sharedChannels;
+        SetRgb(Colors.Black, isUserEdit: false);
     }
 
     /// <summary>The color shown in the "old" half of the swatch, normally the color when the flyout opened.</summary>
@@ -194,26 +225,35 @@ public class CompactColorPicker : UserControl
     {
         if (int.TryParse(_channelTextBoxes[channel].Text, out int parsed))
         {
-            byte value = (byte)Math.Clamp(parsed, 0, 255);
-            Color newColor = channel switch
-            {
-                0 => Color.FromRgb(value, _color.G, _color.B),
-                1 => Color.FromRgb(_color.R, value, _color.B),
-                _ => Color.FromRgb(_color.R, _color.G, value),
-            };
-            if (newColor != _color)
-            {
-                SetRgb(newColor, isUserEdit: true);
-            }
+            EditChannel(channel, (byte)Math.Clamp(parsed, 0, 255));
         }
-        _channelTextBoxes[channel].Text = GetChannel(_color, channel).ToString();
+        _channelTextBoxes[channel].Text = GetChannelText(channel);
     }
 
-    /// <summary>Puts the color as #RRGGBB on the clipboard.</summary>
+    private void EditChannel(int channel, byte value)
+    {
+        if (_sharedChannels != null)
+        {
+            if (_sharedChannels[channel] != value)
+            {
+                _sharedChannels[channel] = value;
+                Apply(_hsv, _color, isUserEdit: true, channel);
+            }
+            return;
+        }
+
+        Color newColor = WithChannel(_color, channel, value);
+        if (newColor != _color)
+        {
+            SetRgb(newColor, isUserEdit: true, channel);
+        }
+    }
+
+    /// <summary>Puts the color as #RRGGBB on the clipboard, or nothing while different colors are shown.</summary>
     internal async Task CopyAsync()
     {
         IClipboard? clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
-        if (clipboard == null)
+        if (clipboard == null || _sharedChannels != null)
         {
             return;
         }
@@ -294,7 +334,7 @@ public class CompactColorPicker : UserControl
         }
         else
         {
-            SetHexText(HexColor.Format(_color.R, _color.G, _color.B));
+            SetHexText(GetHexText());
             ShowHexMessage(HexMessageKind.None, "");
         }
     }
@@ -310,8 +350,9 @@ public class CompactColorPicker : UserControl
         }
 
         Color newColor = Color.FromRgb(result.Red, result.Green, result.Blue);
-        if (newColor != _color)
+        if (newColor != _color || _sharedChannels != null)
         {
+            _sharedChannels = null;
             SetRgb(newColor, isUserEdit: true);
         }
 
@@ -402,7 +443,7 @@ public class CompactColorPicker : UserControl
         {
             if (!_isSyncing)
             {
-                SetRgb(e.NewColor, isUserEdit: true);
+                EditChannel(channel, GetChannel(e.NewColor, channel));
             }
         };
         AvaloniaTreeIcons.FollowBaseFontSize(slider, Layoutable.HeightProperty, 14);
@@ -441,14 +482,14 @@ public class CompactColorPicker : UserControl
         return row;
     }
 
-    private void SetRgb(Color color, bool isUserEdit)
+    private void SetRgb(Color color, bool isUserEdit, int? editedChannel = null)
     {
         HsvColor hsv = color.ToHsv();
         // Gray and black carry no hue (or saturation); keep the current ones so the square and hue
         // ring do not jump while the user drags through them.
         double hue = hsv.S == 0 || hsv.V == 0 ? _hsv.H : hsv.H;
         double saturation = hsv.V == 0 ? _hsv.S : hsv.S;
-        Apply(HsvColor.FromHsv(hue, saturation, hsv.V), Color.FromRgb(color.R, color.G, color.B), isUserEdit);
+        Apply(HsvColor.FromHsv(hue, saturation, hsv.V), Color.FromRgb(color.R, color.G, color.B), isUserEdit, editedChannel);
     }
 
     private void SetHsv(HsvColor hsv, bool isUserEdit)
@@ -457,9 +498,13 @@ public class CompactColorPicker : UserControl
         Apply(opaque, opaque.ToRgb(), isUserEdit);
     }
 
-    private void Apply(HsvColor hsv, Color color, bool isUserEdit)
+    private void Apply(HsvColor hsv, Color color, bool isUserEdit, int? editedChannel = null)
     {
         _hsv = hsv;
+        if (isUserEdit && editedChannel == null && color != _color)
+        {
+            _sharedChannels = null;
+        }
         _color = color;
 
         _isSyncing = true;
@@ -467,26 +512,44 @@ public class CompactColorPicker : UserControl
         _hueRing.Hue = hsv.H;
         for (int i = 0; i < 3; i++)
         {
-            _channelSliders[i].Color = color;
+            _channelSliders[i].Color = _sharedChannels == null ? color : WithChannel(color, i, _sharedChannels[i] ?? 0);
             if (!_channelTextBoxes[i].IsFocused)
             {
-                _channelTextBoxes[i].Text = GetChannel(color, i).ToString();
+                _channelTextBoxes[i].Text = GetChannelText(i);
             }
         }
         _currentSwatch.Background = new SolidColorBrush(color);
+        _copyButton.IsEnabled = _sharedChannels == null;
         if (!_hexTextBox.IsFocused)
         {
-            SetHexText(HexColor.Format(color.R, color.G, color.B));
+            SetHexText(GetHexText());
         }
         // Any change clears a stale note, warning or error; the hex handlers set theirs afterwards.
         ShowHexMessage(HexMessageKind.None, "");
         _isSyncing = false;
 
-        if (isUserEdit)
+        // Turning the hue of the black shown for different colors is no edit.
+        if (isUserEdit && (editedChannel != null || _sharedChannels == null))
         {
-            ColorChanged?.Invoke(this, color);
+            EditedChannel = editedChannel;
+            ColorChanged?.Invoke(this, editedChannel is { } channel && _sharedChannels != null
+                ? WithChannel(color, channel, _sharedChannels[channel] ?? 0)
+                : color);
+            EditedChannel = null;
         }
     }
+
+    private string GetHexText() => _sharedChannels == null ? HexColor.Format(_color.R, _color.G, _color.B) : "";
+
+    private string GetChannelText(int channel) =>
+        (_sharedChannels == null ? GetChannel(_color, channel) : _sharedChannels[channel])?.ToString() ?? "";
+
+    private static Color WithChannel(Color color, int channel, byte value) => channel switch
+    {
+        0 => Color.FromRgb(value, color.G, color.B),
+        1 => Color.FromRgb(color.R, value, color.B),
+        _ => Color.FromRgb(color.R, color.G, value),
+    };
 
     private static byte GetChannel(Color color, int channel) => channel switch
     {
