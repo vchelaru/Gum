@@ -306,6 +306,15 @@ public class ColorPicker : FrameworkElement
         }
     }
 
+    /// <inheritdoc/>
+    public override void ApplyRuntimeProperties()
+    {
+        // A style refresh puts the authored positions and source files back on the indicators and displays.
+        PaintHueBar();
+        RefreshVisuals();
+        base.ApplyRuntimeProperties();
+    }
+
     private void PlaceIndicators()
     {
         if (_saturationValueContainer != null && _saturationValueIndicator != null)

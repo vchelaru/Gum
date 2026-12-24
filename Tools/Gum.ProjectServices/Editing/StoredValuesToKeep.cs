@@ -12,7 +12,7 @@ namespace Gum.ProjectServices.Editing;
 public abstract class StoredValuesToKeep
 {
     /// <summary>
-    /// After a reload, a line replaces only a value it wrote itself: one it gave for <paramref name="element"/> in the project
+    /// After a reload, or an edit of a component the element has instances of, a line replaces only a value it wrote itself: one it gave for <paramref name="element"/> in the project
     /// <paramref name="before"/> the reload. In a reloaded element, a value the file changed is replaced too, if a Forms
     /// value set in the element decides it.
     /// </summary>

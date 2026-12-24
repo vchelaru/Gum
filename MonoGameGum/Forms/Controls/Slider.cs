@@ -252,16 +252,6 @@ public class Slider : ThumbRangeBase, IInputReceiver
         }
     }
 
-    protected override void OnMinimumChanged(double oldMinimum, double newMinimum)
-    {
-        base.OnMinimumChanged(oldMinimum, newMinimum);
-
-        if (Visual != null)
-        {
-            UpdateThumbPositionAccordingToValue();
-        }
-    }
-
     // Normally we'd just make this use the standard EventHandler signature
     // and handle it with a lambda wherever this is used. But for this case we
     // need to -= the event, so we can't wrap the call in a lambda to fix for the
@@ -326,20 +316,8 @@ public class Slider : ThumbRangeBase, IInputReceiver
         }
     }
 
-    protected override void OnMaximumChanged(double oldMaximum, double newMaximum)
+    private protected override void UpdateVisualToValue()
     {
-        base.OnMaximumChanged(oldMaximum, newMaximum);
-
-        if (Visual != null)
-        {
-            UpdateThumbPositionAccordingToValue();
-        }
-    }
-
-    protected override void OnValueChanged(double oldValue, double newValue)
-    {
-        base.OnValueChanged(oldValue, newValue);
-
         if (Visual != null)
         {
             UpdateThumbPositionAccordingToValue();
@@ -394,13 +372,6 @@ public class Slider : ThumbRangeBase, IInputReceiver
 
         var state = GetDesiredState();
         ApplyInteractionState(SliderCategoryName, SliderCategoryName + "State", state);
-    }
-
-    /// <inheritdoc/>
-    public override void ApplyRuntimeProperties()
-    {
-        UpdateThumbPositionAccordingToValue();
-        base.ApplyRuntimeProperties();
     }
 
     private void UpdateThumbPositionAccordingToValue()

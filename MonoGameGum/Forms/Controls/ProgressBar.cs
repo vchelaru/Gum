@@ -30,7 +30,7 @@ public class ProgressBar : RangeBase
     internal override void RefreshNamedChildren()
     {
         _indicator = Visual.GetGraphicalUiElementByName("IndicatorInstance");
-        UpdateIndicatorWidth();
+        UpdateVisualToValue();
     }
 
     protected override void ReactToVisualChanged()
@@ -38,32 +38,14 @@ public class ProgressBar : RangeBase
         base.ReactToVisualChanged();
 
         // The range defaults assigned in base may not change Value, so the new indicator is sized here.
-        UpdateIndicatorWidth();
+        UpdateVisualToValue();
     }
 
     #endregion
 
     #region Value Methods
 
-    protected override void OnValueChanged(double oldValue, double newValue)
-    {
-        base.OnValueChanged(oldValue, newValue);
-        UpdateIndicatorWidth();
-    }
-
-    protected override void OnMinimumChanged(double oldMinimum, double newMinimum)
-    {
-        base.OnMinimumChanged(oldMinimum, newMinimum);
-        UpdateIndicatorWidth();
-    }
-
-    protected override void OnMaximumChanged(double oldMaximum, double newMaximum)
-    {
-        base.OnMaximumChanged(oldMaximum, newMaximum);
-        UpdateIndicatorWidth();
-    }
-
-    private void UpdateIndicatorWidth()
+    private protected override void UpdateVisualToValue()
     {
         if (_indicator == null)
         {

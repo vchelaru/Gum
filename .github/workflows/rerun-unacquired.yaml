@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   Rerun:
-    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 3
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.conclusion != 'skipped' && github.event.workflow_run.run_attempt < 3
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

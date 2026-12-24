@@ -206,7 +206,6 @@ foreach ($folder in $affectedFolders) {
 if ($affected.Contains('Tests/NativeAotSmoke.Harness/NativeAotSmoke.Harness.csproj')) { $notRun.Add('CI job Native-AOT-Smoke') }
 if ($runSweep -or ($affected | Where-Object { $_ -like 'Tests/CodeGen_*' })) { $notRun.Add('CI job Build-Generated-Code') }
 if ($All -or ($changed | Where-Object { $_ -like 'Samples/*' })) { $notRun.Add('CI workflow Samples') }
-if ($runAvalonia -and $os -eq 'macos') { $notRun.Add("The canvas device tests in $avalonia (they skip themselves on macOS)") }
 
 $warnings = [System.Collections.Generic.List[string]]::new()
 $outOfScope = @($changed | Where-Object { $_ -like '.github/*' -or $_ -like 'Tool/Gum.Avalonia/Packaging/*' })
