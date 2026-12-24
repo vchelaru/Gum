@@ -2061,6 +2061,11 @@ public class ScrollViewer :
                 lines += .95f * System.Math.Min(1, lineWidth / (widerWidth + 1));
             }
             least = System.Math.Max(least, lines * lineHeight);
+            // Close to the limit only wrapping it again tells, which is still far less than a layout.
+            if (least <= limit && text is IRewrappableText rewrappable)
+            {
+                least = System.Math.Max(least, rewrappable.CountLinesAtWidth(widerWidth, formsText.WrappedText) * lineHeight);
+            }
         }
         return least;
     }

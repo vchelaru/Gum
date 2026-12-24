@@ -2334,6 +2334,7 @@ public class GraphicalUiElementTests : BaseTestClass
         "_appliedCategoryStates",
         "_settledDefaultPicks",
         "_buildTimeCategoryStates", "_pickedReferenceStates",
+        "_contentWatch",
         "<StackedRowOrColumnDimensions>k__BackingField",
         "_placementInputs",
         "_ratioSiblingTotals",
