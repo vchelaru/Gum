@@ -126,15 +126,25 @@ public record ProjectUndoChange(System.Action Undo, System.Action Redo, string? 
 /// </summary>
 public class ProjectChangeTargets
 {
-    public ProjectChangeTargets(IEnumerable<ElementSave> elements, IEnumerable<BehaviorSave> behaviors)
+    /// <param name="elements">The elements the change acts on.</param>
+    /// <param name="behaviors">The behaviors the change acts on.</param>
+    /// <param name="isDelete">Whether the change takes the targets out of the project; false when it adds them.</param>
+    public ProjectChangeTargets(IEnumerable<ElementSave> elements, IEnumerable<BehaviorSave> behaviors, bool isDelete)
     {
+        IsDelete = isDelete;
         Elements = elements.ToList();
         Behaviors = behaviors.ToList();
     }
 
+    /// <summary>Whether undo puts the targets back in the project; false when redo does.</summary>
+    public bool IsDelete { get; }
+
     public IReadOnlyList<ElementSave> Elements { get; private set; }
 
     public IReadOnlyList<BehaviorSave> Behaviors { get; private set; }
+
+    /// <summary>The elements, then the behaviors.</summary>
+    public IEnumerable<object> All => Elements.Concat<object>(Behaviors);
 
     /// <summary>Replaces each target with its match; one without a match stays.</summary>
     public void Move(System.Func<ElementSave, ElementSave?> elementMatch, System.Func<BehaviorSave, BehaviorSave?> behaviorMatch)

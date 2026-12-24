@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Gum.DataTypes;
+using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.Undo;
@@ -224,7 +225,33 @@ public class ElementDeleteUndoTests : DeleteUndoTestBase
     }
 
     [Fact]
-    public void Redo_ChangesNothing_WhenASameProjectReloadReplacedTheRestoredComponent()
+    public void Redo_DeletesTheReloadedObjects_WhenASameProjectReloadLeftThemAsTheyWere()
+    {
+        Project.FullFileName = "/game/Project.gumx";
+        UndoManager.HandleProjectLoaded(Project);
+        ComponentSave card = AddComponent("Card");
+        BehaviorSave clickable = AddBehavior("Clickable");
+        Select(card);
+        EditCommands.DeleteSelection();
+        Select(clickable);
+        EditCommands.DeleteSelection();
+        UndoManager.PerformUndo();
+        UndoManager.PerformUndo();
+
+        GumProjectSave reloaded = ReloadProject();
+        UndoManager.PerformRedo();
+        reloaded.Components.ShouldBeEmpty();
+        UndoManager.PerformRedo();
+        reloaded.Behaviors.ShouldBeEmpty();
+        UndoManager.PerformUndo();
+        UndoManager.PerformUndo();
+
+        reloaded.Components.ShouldHaveSingleItem().Name.ShouldBe("Card");
+        reloaded.Behaviors.ShouldHaveSingleItem().Name.ShouldBe("Clickable");
+    }
+
+    [Fact]
+    public void Redo_ChangesNothing_AndSaysWhy_WhenTheReloadedComponentHasOtherContents()
     {
         Project.FullFileName = "/game/Project.gumx";
         UndoManager.HandleProjectLoaded(Project);
@@ -233,17 +260,31 @@ public class ElementDeleteUndoTests : DeleteUndoTestBase
         EditCommands.DeleteSelection();
         UndoManager.PerformUndo();
 
-        GumProjectSave reloaded = new GumProjectSave { FullFileName = "/game/Project.gumx" };
-        ComponentSave reloadedCard = FileManager.CloneSaveObject(card);
-        reloaded.Components.Add(reloadedCard);
-        Mocker.GetMock<IDeleteProjectProvider>().Setup(x => x.GumProjectSave).Returns(reloaded);
-        ObjectFinder.Self.GumProjectSave = reloaded;
-        UndoManager.HandleProjectLoaded(reloaded);
+        GumProjectSave reloaded = ReloadProject(copy => copy.Components.Single().BaseType = "Sprite");
         UndoManager.PerformRedo();
 
-        reloaded.Components.ShouldBe(new[] { reloadedCard });
+        reloaded.Components.ShouldHaveSingleItem().BaseType.ShouldBe("Sprite");
         UndoManager.CanRedo().ShouldBeTrue();
-        Mocker.GetMock<Gum.Commands.IGuiCommands>().Verify(x => x.PrintOutput(It.Is<string>(line => line.StartsWith("Can't redo the delete: Card"))), Times.Once);
+        Mocker.GetMock<Gum.Commands.IGuiCommands>().Verify(x => x.PrintOutput(
+            "Can't redo the delete: Card is no longer the one in the project. Delete it again instead."), Times.Once);
+    }
+
+    [Fact]
+    public void Undo_AfterAReload_RestoresTheDeletedComponent_ThenUndoesItsOlderEdit()
+    {
+        Project.FullFileName = "/game/Project.gumx";
+        UndoManager.HandleProjectLoaded(Project);
+        ComponentSave card = AddComponent("Card");
+        Select(card);
+        SetX(card, 1);
+        EditCommands.DeleteSelection();
+
+        GumProjectSave reloaded = ReloadProject();
+        UndoManager.PerformUndo();
+        ValueOf(reloaded.Components.ShouldHaveSingleItem(), "X").ShouldBe(1f);
+        UndoManager.PerformUndo();
+
+        ValueOf(reloaded.Components.ShouldHaveSingleItem(), "X").ShouldBeNull();
     }
 
     [Fact]

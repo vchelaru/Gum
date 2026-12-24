@@ -107,6 +107,23 @@ public class BehaviorUndoStrategy
         }
     }
 
+    /// <summary>
+    /// Why <paramref name="step"/>'s behavior can't get its other name back, or null when it can: the file is named after
+    /// the behavior, so renaming to a name another behavior of <paramref name="project"/> has would overwrite its file.
+    /// </summary>
+    public static string? WhyCannotRestore(HistoryAction step, bool isUndo, GumProjectSave project)
+    {
+        string? name = (isUndo ? step.BehaviorUndoState : step.BehaviorRedoState)?.Name;
+        if (step.Behavior == null || name == step.Behavior.Name)
+        {
+            return null;
+        }
+        BehaviorSave? other = project.Behaviors.FirstOrDefault(behavior =>
+            behavior != step.Behavior && string.Equals(behavior.Name, name, StringComparison.OrdinalIgnoreCase));
+        string action = isUndo ? "undo" : "redo";
+        return other == null ? null : $"Can't {action} the rename: a behavior named {other.Name} exists. Rename or delete it, then {action} again.";
+    }
+
     // The restore replaced the behavior's categories and states with copies, so the selected one is stale.
     private void ReselectRestoredState(BehaviorSave behavior, HistoryAction step)
     {

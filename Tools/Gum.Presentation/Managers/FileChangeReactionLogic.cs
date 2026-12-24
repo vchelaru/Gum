@@ -186,6 +186,13 @@ namespace Gum.Managers
                             }
                         }
                     }
+                    foreach (string name in reloadedBehaviors?.Keys ?? Enumerable.Empty<string>())
+                    {
+                        if (_owner.FindBehavior(name) is { } behavior)
+                        {
+                            _owner._undoManager.HandleBehaviorReloaded(behavior);
+                        }
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -238,9 +245,6 @@ namespace Gum.Managers
         /// <returns>True when some stored value changed.</returns>
         private bool UpdateDependentsOf(IReadOnlyDictionary<string, ElementSave> reloaded, IReadOnlyDictionary<string, BehaviorSave> reloadedBehaviors)
         {
-            BehaviorSave? FindBehavior(string name) => _projectState.GumProjectSave?.Behaviors.FirstOrDefault(item =>
-                string.Equals(item?.Name, name, StringComparison.OrdinalIgnoreCase));
-
             // One changed file can reach the elements of the unchanged ones, so the batch is judged as a whole.
             bool isUnchanged =
                 reloadedBehaviors.All(pair => FindBehavior(pair.Key) is { } behavior && BehaviorUndoStrategy.AreEqual(pair.Value, behavior)) &&
@@ -274,6 +278,10 @@ namespace Gum.Managers
             _undoManager.RebaseStoredValues(changes);
             return changes.Count > 0;
         }
+
+        // It's somehow possible for behaviors with no name to make it in the project. Tolerate them.
+        private BehaviorSave? FindBehavior(string name) => _projectState.GumProjectSave?.Behaviors.FirstOrDefault(item =>
+            string.Equals(item?.Name, name, StringComparison.OrdinalIgnoreCase));
 
         private void RefreshCanvasAndVariables()
         {
@@ -1342,9 +1350,7 @@ namespace Gum.Managers
             ForgetReferencedFiles();
             // File changes are only watched while a project is open.
             var gumProject = _projectState.GetLoadedProject();
-            var behavior = gumProject.Behaviors.FirstOrDefault(item =>
-            // It's somehow possible for behaviors with no name to make it in the project. let's tolerate it
-                string.Equals(item?.Name, file.CaseSensitiveNoPathNoExtension, StringComparison.OrdinalIgnoreCase));
+            BehaviorSave? behavior = FindBehavior(file.CaseSensitiveNoPathNoExtension);
 
             var refreshingSelected = behavior == _selectedState.SelectedBehavior;
 
@@ -1376,10 +1382,9 @@ namespace Gum.Managers
                     _guiCommands.RefreshElementTreeView();
                 }
 
+                behavior = FindBehavior(file.CaseSensitiveNoPathNoExtension);
                 if (refreshingSelected)
                 {
-                    behavior = gumProject.Behaviors.FirstOrDefault(item =>
-                        string.Equals(item.Name, file.CaseSensitiveNoPathNoExtension, StringComparison.OrdinalIgnoreCase));
                     _selectedState.SelectedBehavior = behavior;
 
                     _guiCommands.RefreshVariables(force: true);
@@ -1391,11 +1396,18 @@ namespace Gum.Managers
                 {
                     _behaviorsReloadedWhileDeferring.TryAdd(file.CaseSensitiveNoPathNoExtension, previousBehavior);
                 }
-                else if (UpdateDependentsOf(
-                    new Dictionary<string, ElementSave>(),
-                    new Dictionary<string, BehaviorSave> { [file.CaseSensitiveNoPathNoExtension] = previousBehavior }))
+                else
                 {
-                    RefreshCanvasAndVariables();
+                    if (behavior != null)
+                    {
+                        _undoManager.HandleBehaviorReloaded(behavior);
+                    }
+                    if (UpdateDependentsOf(
+                        new Dictionary<string, ElementSave>(),
+                        new Dictionary<string, BehaviorSave> { [file.CaseSensitiveNoPathNoExtension] = previousBehavior }))
+                    {
+                        RefreshCanvasAndVariables();
+                    }
                 }
             }
             return whatHappened;

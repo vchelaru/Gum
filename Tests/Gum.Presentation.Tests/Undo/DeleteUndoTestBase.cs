@@ -13,6 +13,7 @@ using Gum.Services;
 using Gum.Undo;
 using Moq;
 using Moq.AutoMock;
+using ToolsUtilities;
 
 namespace Gum.Presentation.Tests.Undo;
 
@@ -149,6 +150,33 @@ public abstract class DeleteUndoTestBase : BaseTestClass
 
     protected static float? ValueOf(ElementSave element, string variableName) =>
         (float?)element.DefaultState.GetVariableSave(variableName)?.Value;
+
+    /// <summary>
+    /// Loads a copy of the project from the same file, as the tool does when the .gumx changes on disk.
+    /// <paramref name="changeOnDisk"/> makes the changes another program wrote before the reload.
+    /// </summary>
+    protected GumProjectSave ReloadProject(Action<GumProjectSave>? changeOnDisk = null)
+    {
+        GumProjectSave current = ObjectFinder.Self.GumProjectSave!;
+        GumProjectSave reloaded = new GumProjectSave { FullFileName = current.FullFileName };
+        reloaded.Screens.AddRange(current.Screens.Select(FileManager.CloneSaveObject));
+        reloaded.ScreenReferences.AddRange(current.ScreenReferences);
+        reloaded.Components.AddRange(current.Components.Select(FileManager.CloneSaveObject));
+        reloaded.ComponentReferences.AddRange(current.ComponentReferences);
+        reloaded.Behaviors.AddRange(current.Behaviors.Select(FileManager.CloneSaveObject));
+        reloaded.BehaviorReferences.AddRange(current.BehaviorReferences);
+        foreach (ElementSave element in reloaded.AllElements)
+        {
+            element.States.ForEach(state => state.ParentContainer = element);
+            element.Instances.ForEach(instance => instance.ParentContainer = element);
+        }
+        changeOnDisk?.Invoke(reloaded);
+        Mocker.GetMock<IDeleteProjectProvider>().Setup(x => x.GumProjectSave).Returns(reloaded);
+        Mocker.GetMock<IReferenceFinderProjectProvider>().Setup(x => x.GumProjectSave).Returns(reloaded);
+        ObjectFinder.Self.GumProjectSave = reloaded;
+        UndoManager.HandleProjectLoaded(reloaded);
+        return reloaded;
+    }
 
     protected int StepCount => UndoManager.History.Actions.Count;
 }
