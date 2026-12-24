@@ -28,12 +28,23 @@ public class ResizeInputHandler : InputHandlerBase
     private ResizeSide _sideGrabbed = ResizeSide.None;
     private ResizeSide _sideOver = ResizeSide.None;
 
-    // Where each selected instance inside another selected one was on the canvas at the push.
-    private readonly Dictionary<InstanceSave, CanvasBox> _carriedAtPush = new Dictionary<InstanceSave, CanvasBox>();
+    // Where each selected instance was on the canvas at the push.
+    private readonly Dictionary<InstanceSave, CanvasBox> _boxesAtPush = new Dictionary<InstanceSave, CanvasBox>();
 
-    // How much snap to grid has changed each object's size since the push, on top of the drag. The key is the instance,
-    // or the element when it is resized itself.
+    // The selected instances inside another selected one.
+    private readonly List<InstanceSave> _carried = new List<InstanceSave>();
+
+    // The value at the push of every variable the drag can change.
+    private readonly List<(InstanceSave? Instance, string Name, float Value)> _valuesAtPush = new List<(InstanceSave?, string, float)>();
+
+    // How much the drag has changed each object's size since the push, before any snap. For the keys, see GetKey.
+    private readonly Dictionary<object, Vector2> _sizeOffsets = new Dictionary<object, Vector2>();
+
+    // How much snap to grid has changed each object's size since the push, on top of the drag.
     private readonly Dictionary<object, Vector2> _sizeAddedBySnap = new Dictionary<object, Vector2>();
+
+    // The keys held in the last drag frame, or null before the first one.
+    private (bool IsFromCenter, bool KeepsAspectRatio)? _lastKeys;
 
     private readonly IResizeHandlesVisual _resizeHandlesVisual;
 
@@ -122,16 +133,98 @@ public class ResizeInputHandler : InputHandlerBase
     {
         _sideGrabbed = _sideOver;
         Context.UpdateAspectRatioForGrabbedIpso();
-        _carriedAtPush.Clear();
+        _boxesAtPush.Clear();
+        _carried.Clear();
+        _valuesAtPush.Clear();
+        _sizeOffsets.Clear();
         _sizeAddedBySnap.Clear();
+        _lastKeys = null;
         foreach (InstanceSave instance in Context.SelectedState.SelectedInstances)
         {
-            if (!instance.Locked && Context.WireframeObjectManager.GetRepresentation(instance) is { } visual && HasSelectedParent(visual))
+            if (!instance.Locked && Context.WireframeObjectManager.GetRepresentation(instance) is { } visual)
             {
-                _carriedAtPush[instance] = CanvasBox.Of(visual);
+                _boxesAtPush[instance] = CanvasBox.Of(visual);
+                if (HasSelectedParent(visual))
+                {
+                    _carried.Add(instance);
+                }
+            }
+        }
+        RecordValuesAtPush();
+    }
+
+    private void RecordValuesAtPush()
+    {
+        if (!Context.SelectedState.SelectedInstances.Any())
+        {
+            Record(null, "X", "Y", "Width", "Height");
+            return;
+        }
+        foreach (InstanceSave instance in _boxesAtPush.Keys)
+        {
+            Record(instance, "X", "Y", "Width", "Height");
+        }
+        // Resizing an object with a Ratio size changes the ratios next to it too.
+        foreach (GraphicalUiElement sibling in _boxesAtPush.Keys
+            .SelectMany(instance => Context.WireframeObjectManager.GetRepresentation(instance)?.Parent?.Children ?? Enumerable.Empty<IRenderableIpso>())
+            .OfType<GraphicalUiElement>().Distinct())
+        {
+            if (sibling.Tag is InstanceSave instance && !_boxesAtPush.ContainsKey(instance))
+            {
+                if (sibling.WidthUnits == DimensionUnitType.Ratio)
+                {
+                    Record(instance, "Width");
+                }
+                if (sibling.HeightUnits == DimensionUnitType.Ratio)
+                {
+                    Record(instance, "Height");
+                }
+            }
+        }
+
+        void Record(InstanceSave? instance, params string[] names)
+        {
+            foreach (string name in names)
+            {
+                if (Context.ElementCommands.GetCurrentValueForVariable(name, instance) is float value)
+                {
+                    _valuesAtPush.Add((instance, name, value));
+                }
             }
         }
     }
+
+    /// <summary>
+    /// Puts the objects back to where they were at the push, so that this frame gives them the whole drag so far the way
+    /// the keys held now shape it.
+    /// </summary>
+    private void StartOver()
+    {
+        foreach ((InstanceSave? instance, string name, float atPush) in _valuesAtPush)
+        {
+            if (Context.ElementCommands.GetCurrentValueForVariable(name, instance) is not float value || value == atPush)
+            {
+                continue;
+            }
+            if (instance != null)
+            {
+                Context.ElementCommands.AddToVariable(name, atPush - value, instance);
+            }
+            else if (Context.SelectedState.SelectedElement is { } element)
+            {
+                Context.ElementCommands.AddToVariable(name, atPush - value, element);
+            }
+        }
+        foreach (GraphicalUiElement visual in GetSelectedVisuals())
+        {
+            UpdateLayoutIfTurned(visual);
+        }
+        _sizeOffsets.Clear();
+        _sizeAddedBySnap.Clear();
+    }
+
+    // The instance, or this when the element is resized itself.
+    private object GetKey(InstanceSave? instance) => instance ?? (object)this;
 
     protected override void OnDrag()
     {
@@ -140,7 +233,17 @@ public class ResizeInputHandler : InputHandlerBase
         float cursorXChange = GetCursorXChange();
         float cursorYChange = GetCursorYChange();
 
-        if (cursorXChange == 0 && cursorYChange == 0) return;
+        (bool, bool) keys = (IsResizeFromCenter, IsKeepingAspectRatio);
+        bool haveKeysChanged = _lastKeys != null && _lastKeys != keys;
+        _lastKeys = keys;
+
+        if (cursorXChange == 0 && cursorYChange == 0 && !haveKeysChanged) return;
+
+        bool isStartingOver = haveKeysChanged && Context.HasChangedAnythingSinceLastPush;
+        if (isStartingOver)
+        {
+            StartOver();
+        }
 
         Context.GrabbedState.AccumulatedXOffset += cursorXChange;
         Context.GrabbedState.AccumulatedYOffset += cursorYChange;
@@ -181,7 +284,7 @@ public class ResizeInputHandler : InputHandlerBase
         // Their share is measured before any parent changes size.
         Vector2 change = Vector2.TransformNormal(new Vector2(effectiveXToMoveBy, effectiveYToMoveBy), canvasToHandles);
         List<CarriedResize> carried = StartCarriedResizes(change);
-        bool hasChange = ApplySizeChange(change);
+        bool hasChange = ApplySizeChange(change) || isStartingOver;
 
         // Snap to grid live, as the object is dragged - not deferred to release, so the user
         // sees exactly where it will land instead of having to guess and re-grab.
@@ -203,6 +306,10 @@ public class ResizeInputHandler : InputHandlerBase
     }
 
     private bool IsResizeFromCenter => Context.HotkeyManager.IsPressedInControl(Context.HotkeyManager.ResizeFromCenter);
+
+    private bool IsKeepingAspectRatio =>
+        _sideGrabbed is ResizeSide.TopLeft or ResizeSide.TopRight or ResizeSide.BottomLeft or ResizeSide.BottomRight &&
+        Context.HotkeyManager.IsPressedInControl(Context.HotkeyManager.LockMovementToAxis);
 
     private IEnumerable<GraphicalUiElement> GetSelectedVisuals()
     {
@@ -251,13 +358,12 @@ public class ResizeInputHandler : InputHandlerBase
             var gue = Context.WireframeObjectManager.GetRepresentation(elementStack.Last().Element) as GraphicalUiElement;
             SnapInstanceToGrid(gue, instanceSave: null, gridSize,
                 Context.GrabbedState.ComponentPosition, Context.GrabbedState.ComponentSize,
-                Context.GrabbedState.TrueComponentSizeOffset,
                 elementStack);
         }
 
         foreach (InstanceSave save in Context.SelectedState.SelectedInstances)
         {
-            if (save.Locked || _carriedAtPush.ContainsKey(save))
+            if (save.Locked || _carried.Contains(save))
             {
                 continue;
             }
@@ -274,7 +380,6 @@ public class ResizeInputHandler : InputHandlerBase
 
             SnapInstanceToGrid(gue, save, gridSize,
                 grabStartPosition, GetGrabStartSize(save, gue),
-                Context.GrabbedState.GetTrueSizeOffset(save),
                 elementStack);
         }
     }
@@ -285,7 +390,7 @@ public class ResizeInputHandler : InputHandlerBase
             : new Vector2(visual.Width, visual.Height);
 
     private void SnapInstanceToGrid(GraphicalUiElement? gue, InstanceSave? instanceSave, float gridSize,
-        Vector2 grabStartPosition, Vector2 grabStartSize, Vector2 trueSizeOffset,
+        Vector2 grabStartPosition, Vector2 grabStartSize,
         List<ElementWithState> elementStack)
     {
         // Resizing happens on an element's canvas; without an instance, the element itself is resized.
@@ -311,6 +416,8 @@ public class ResizeInputHandler : InputHandlerBase
         (bool isXInPixels, bool isYInPixels) = IsTrueForPositionAlong(toParent, gue.XUnits.GetIsPixelBased(), gue.YUnits.GetIsPixelBased());
 
         bool isFromCenter = IsResizeFromCenter;
+        object key = GetKey(instanceSave);
+        _sizeOffsets.TryGetValue(key, out Vector2 trueSizeOffset);
         Vector2? snappedCorner = null;
         if (!IsRightAngle(toObject))
         {
@@ -327,7 +434,6 @@ public class ResizeInputHandler : InputHandlerBase
                     liveTopLeft.Y, livePosition.Y, gue.AbsoluteHeight)), toObject, gridSize);
         }
 
-        object key = instanceSave ?? (object)selectedElement;
         _sizeAddedBySnap.TryGetValue(key, out Vector2 addedBySnap);
 
         GetDifferenceToGridForResizeAxis(gridSize,
@@ -644,7 +750,7 @@ public class ResizeInputHandler : InputHandlerBase
 
         foreach (InstanceSave save in Context.SelectedState.SelectedInstances)
         {
-            if (save.Locked || _carriedAtPush.ContainsKey(save))
+            if (save.Locked || _carried.Contains(save))
             {
                 continue;
             }
@@ -700,20 +806,16 @@ public class ResizeInputHandler : InputHandlerBase
     {
         List<CarriedResize> toReturn = new List<CarriedResize>();
         List<ElementWithState> elementStack = Context.SelectedState.GetTopLevelElementStack();
-        foreach (InstanceSave instance in _carriedAtPush.Keys)
+        foreach (InstanceSave instance in _carried)
         {
             if (Context.WireframeObjectManager.GetRepresentation(instance) is not { } visual)
             {
                 continue;
             }
             GetEditableMultipliers(_sideGrabbed, instance, elementStack, out _, out _, out float widthMultiplier, out float heightMultiplier);
-            float xChange = change.X;
-            float yChange = change.Y;
-            AdjustCursorChangeValuesForAxisLockedDrag(ref xChange, ref yChange, instance, elementStack);
-            Vector2 offsetBefore = Context.GrabbedState.GetTrueSizeOffset(instance);
-            Context.GrabbedState.AccumulateTrueSizeOffset(instance, xChange * widthMultiplier, yChange * heightMultiplier);
+            (Vector2 offsetBefore, Vector2 offsetAfter) = AdvanceSizeOffset(change, instance, visual, widthMultiplier, heightMultiplier, elementStack);
             toReturn.Add(new CarriedResize(instance, visual, new Vector2(visual.AbsoluteWidth, visual.AbsoluteHeight),
-                widthMultiplier, heightMultiplier, offsetBefore, Context.GrabbedState.GetTrueSizeOffset(instance),
+                widthMultiplier, heightMultiplier, offsetBefore, offsetAfter,
                 FollowsParentSize(visual, XOrY.X, elementStack), FollowsParentSize(visual, XOrY.Y, elementStack)));
         }
         return toReturn.OrderBy(resize => GetDepth(resize.Visual)).ToList();
@@ -752,7 +854,7 @@ public class ResizeInputHandler : InputHandlerBase
         List<(InstanceSave Instance, GraphicalUiElement Visual, Vector2 Size)> sized = new List<(InstanceSave, GraphicalUiElement, Vector2)>();
         foreach (InstanceSave instance in Context.SelectedState.SelectedInstances)
         {
-            if (!instance.Locked && !_carriedAtPush.ContainsKey(instance) &&
+            if (!instance.Locked && !_carried.Contains(instance) &&
                 Context.WireframeObjectManager.GetRepresentation(instance) is { } visual)
             {
                 sized.Add((instance, visual, new Vector2(visual.AbsoluteWidth, visual.AbsoluteHeight)));
@@ -812,7 +914,7 @@ public class ResizeInputHandler : InputHandlerBase
     private bool ApplyCarriedResize(CarriedResize resize, List<(InstanceSave Instance, GraphicalUiElement Visual, Vector2 Size)> parents)
     {
         (InstanceSave instance, GraphicalUiElement visual) = (resize.Instance, resize.Visual);
-        CanvasBox atPush = _carriedAtPush[instance];
+        CanvasBox atPush = _boxesAtPush[instance];
         bool isFromCenter = IsResizeFromCenter;
 
         Vector2 signedSize = SnapCarriedSize(resize, atPush, isFromCenter);
@@ -906,14 +1008,8 @@ public class ResizeInputHandler : InputHandlerBase
         InstanceSave? instanceSave,
         List<ElementWithState> elementStack)
     {
-        float cursorXChange = change.X;
-        float cursorYChange = change.Y;
         GetEditableMultipliers(_sideGrabbed, instanceSave, elementStack,
-            out float changeXMultiplier, out float changeYMultiplier,
-            out float widthMultiplier, out float heightMultiplier);
-
-        AdjustCursorChangeValuesForAxisLockedDrag(
-            ref cursorXChange, ref cursorYChange, instanceSave, elementStack);
+            out _, out _, out float widthMultiplier, out float heightMultiplier);
 
         bool hasChange = false;
 
@@ -933,17 +1029,8 @@ public class ResizeInputHandler : InputHandlerBase
             return false;
         }
 
-        // Track the raw, never-clamped size change since grab - unconditionally (not just for
-        // Snap To Grid, and toggled unconditionally so no discontinuity appears if the user toggles
-        // Snap To Grid mid-drag) - so a resize that overflows past zero can reflect the dragged edge
-        // to the opposite side (see ResolveResizeAxis) instead of getting stuck at Width/Height == 0.
-        // Captured before AND after this tick's accumulation - ResolveResizeAxis diffs those two
-        // grab-time-relative snapshots rather than the live representation, since the live X/Y gets
-        // overwritten with a ROTATED delta each tick (see ResolveResizeAxis's own doc comment).
-        Vector2 trueSizeOffsetBefore = Context.GrabbedState.GetTrueSizeOffset(instanceSave);
-        Context.GrabbedState.AccumulateTrueSizeOffset(instanceSave,
-            cursorXChange * widthMultiplier, cursorYChange * heightMultiplier);
-        Vector2 trueSizeOffsetAfter = Context.GrabbedState.GetTrueSizeOffset(instanceSave);
+        (Vector2 trueSizeOffsetBefore, Vector2 trueSizeOffsetAfter) =
+            AdvanceSizeOffset(change, instanceSave, representation, widthMultiplier, heightMultiplier, elementStack);
 
         bool isResizeFromCenter = IsResizeFromCenter;
 
@@ -1182,9 +1269,6 @@ public class ResizeInputHandler : InputHandlerBase
             {
                 changeYMultiplier = (changeYMultiplier - .5f) * 2;
             }
-
-            heightMultiplier *= 2;
-            widthMultiplier *= 2;
         }
     }
 
@@ -1287,125 +1371,47 @@ public class ResizeInputHandler : InputHandlerBase
         }
     }
 
-    // Works along the object's own axes, where it is upright.
-    private void AdjustCursorChangeValuesForAxisLockedDrag(
-        ref float cursorXChange,
-        ref float cursorYChange,
-        InstanceSave? instanceSave,
-        List<ElementWithState> elementStack)
+    /// <summary>
+    /// Adds this frame's cursor movement to the object's drag, and returns the change of its size since the push, never
+    /// clamped, as of the last frame and now. The one now comes from the whole drag and the keys held now alone, so it is
+    /// the same whatever was held earlier.
+    /// </summary>
+    private (Vector2 Before, Vector2 After) AdvanceSizeOffset(Vector2 change, InstanceSave? instance, GraphicalUiElement visual,
+        float widthMultiplier, float heightMultiplier, List<ElementWithState> elementStack)
     {
-        var isAxisLocked = Context.HotkeyManager.IsPressedInControl(Context.HotkeyManager.LockMovementToAxis);
-        if (!isAxisLocked) return;
+        // Without the locks, which can depend on the keys.
+        CalculateMultipliers(_sideGrabbed, instance, elementStack, out _, out _, out float dragWidthMultiplier, out float dragHeightMultiplier);
+        Context.GrabbedState.AccumulateTrueSizeOffset(instance, change.X * dragWidthMultiplier, change.Y * dragHeightMultiplier);
 
-        bool supportsLockedAxis =
-            _sideGrabbed == ResizeSide.TopLeft || _sideGrabbed == ResizeSide.TopRight ||
-            _sideGrabbed == ResizeSide.BottomLeft || _sideGrabbed == ResizeSide.BottomRight;
+        Vector2 after = IsKeepingAspectRatio && instance != null && _boxesAtPush.TryGetValue(instance, out CanvasBox atPush)
+            ? GetSizeWithAspectRatio(atPush, visual.GetCanvasToObjectRotation()) - atPush.Size
+            : Context.GrabbedState.GetTrueSizeOffset(instance) * (IsResizeFromCenter ? 2 : 1);
+        after = new Vector2(widthMultiplier == 0 ? 0 : after.X, heightMultiplier == 0 ? 0 : after.Y);
 
-        if (supportsLockedAxis && instanceSave != null)
-        {
-            IRenderableIpso? ipso = Context.WireframeObjectManager.GetRepresentation(instanceSave, elementStack);
-            if (ipso == null) return;
+        object key = GetKey(instance);
+        _sizeOffsets.TryGetValue(key, out Vector2 before);
+        _sizeOffsets[key] = after;
+        return (before, after);
+    }
 
-            var cursor = Context.Cursor;
-            Context.Camera.ScreenToWorld(cursor.X, cursor.Y, out float cursorX, out float cursorY);
-            Matrix3x2 toObject = ipso.GetCanvasToObjectRotation();
-            Vector2 cursorPosition = Vector2.TransformNormal(new Vector2(cursorX, cursorY), toObject);
-            (cursorX, cursorY) = (cursorPosition.X, cursorPosition.Y);
+    /// <summary>
+    /// The size, negative past the point that stays, that puts one of the two dragged edges on the cursor and the other
+    /// at or beyond it, with the width and height in the ratio they had at the push.
+    /// </summary>
+    private Vector2 GetSizeWithAspectRatio(CanvasBox atPush, Matrix3x2 canvasToObject)
+    {
+        Context.Camera.ScreenToWorld(Context.Cursor.X, Context.Cursor.Y, out float cursorX, out float cursorY);
+        bool isFromCenter = IsResizeFromCenter;
+        Vector2 direction = new Vector2(
+            _sideGrabbed is ResizeSide.TopLeft or ResizeSide.BottomLeft ? -1 : 1,
+            _sideGrabbed is ResizeSide.TopLeft or ResizeSide.TopRight ? -1 : 1);
+        Vector2 anchor = Vector2.TransformNormal(atPush.TopLeft, canvasToObject) +
+            atPush.Size * new Vector2(GetAnchorRatio(direction.X, isFromCenter), GetAnchorRatio(direction.Y, isFromCenter));
+        Vector2 toCursor = (Vector2.TransformNormal(new Vector2(cursorX, cursorY), canvasToObject) - anchor) * direction * (isFromCenter ? 2 : 1);
 
-            Vector2 topLeft = Vector2.TransformNormal(new Vector2(ipso.GetAbsoluteLeft(), ipso.GetAbsoluteTop()), toObject);
-            float top = topLeft.Y;
-            float bottom = top + ipso.Height;
-            float left = topLeft.X;
-            float right = left + ipso.Width;
-            if (Context.SnapToGrid && IsResizeFromCenter)
-            {
-                // The drag goes on from where it left the edges, which the snap has moved since.
-                Vector2 draggedSize = Vector2.Abs(GetGrabStartSize(instanceSave, ipso) + Context.GrabbedState.GetTrueSizeOffset(instanceSave));
-                (left, right) = ((left + right - draggedSize.X) / 2, (left + right + draggedSize.X) / 2);
-                (top, bottom) = ((top + bottom - draggedSize.Y) / 2, (top + bottom + draggedSize.Y) / 2);
-            }
-
-            float absoluteXDifference = 1;
-            float absoluteYDifference = 1;
-
-            switch (_sideGrabbed)
-            {
-                case ResizeSide.BottomRight:
-                    absoluteXDifference = Math.Abs(left - cursorX);
-                    absoluteYDifference = Math.Abs(top - cursorY);
-                    break;
-                case ResizeSide.BottomLeft:
-                    absoluteXDifference = Math.Abs(right - cursorX);
-                    absoluteYDifference = Math.Abs(top - cursorY);
-                    break;
-                case ResizeSide.TopLeft:
-                    absoluteXDifference = Math.Abs(right - cursorX);
-                    absoluteYDifference = Math.Abs(bottom - cursorY);
-                    break;
-                case ResizeSide.TopRight:
-                    absoluteXDifference = Math.Abs(left - cursorX);
-                    absoluteYDifference = Math.Abs(bottom - cursorY);
-                    break;
-            }
-
-            float aspectRatio = absoluteXDifference / absoluteYDifference;
-
-            if (aspectRatio > Context.AspectRatioOnGrab)
-            {
-                float yToUse = 0;
-                // We use the X, but adjust the Y
-                switch (_sideGrabbed)
-                {
-                    case ResizeSide.BottomRight:
-                        cursorXChange = cursorX - right;
-                        yToUse = top + absoluteXDifference / Context.AspectRatioOnGrab;
-                        cursorYChange = yToUse - bottom;
-                        break;
-                    case ResizeSide.BottomLeft:
-                        cursorXChange = cursorX - left;
-                        yToUse = top + absoluteXDifference / Context.AspectRatioOnGrab;
-                        cursorYChange = yToUse - bottom;
-                        break;
-                    case ResizeSide.TopRight:
-                        cursorXChange = cursorX - right;
-                        yToUse = bottom - absoluteXDifference / Context.AspectRatioOnGrab;
-                        cursorYChange = yToUse - top;
-                        break;
-                    case ResizeSide.TopLeft:
-                        cursorXChange = cursorX - left;
-                        yToUse = bottom - absoluteXDifference / Context.AspectRatioOnGrab;
-                        cursorYChange = yToUse - top;
-                        break;
-                }
-            }
-            else
-            {
-                float xToUse;
-                // We use the Y, but adjust the X
-                switch (_sideGrabbed)
-                {
-                    case ResizeSide.BottomRight:
-                        cursorYChange = cursorY - bottom;
-                        xToUse = left + absoluteYDifference * Context.AspectRatioOnGrab;
-                        cursorXChange = xToUse - right;
-                        break;
-                    case ResizeSide.BottomLeft:
-                        cursorYChange = cursorY - bottom;
-                        xToUse = right - absoluteYDifference * Context.AspectRatioOnGrab;
-                        cursorXChange = xToUse - left;
-                        break;
-                    case ResizeSide.TopRight:
-                        cursorYChange = cursorY - top;
-                        xToUse = left + absoluteYDifference * Context.AspectRatioOnGrab;
-                        cursorXChange = xToUse - right;
-                        break;
-                    case ResizeSide.TopLeft:
-                        cursorYChange = cursorY - top;
-                        xToUse = right - absoluteYDifference * Context.AspectRatioOnGrab;
-                        cursorXChange = xToUse - left;
-                        break;
-                }
-            }
-        }
+        float ratio = Context.AspectRatioOnGrab;
+        Vector2 size = Vector2.Abs(toCursor);
+        size = size.X / size.Y > ratio ? new Vector2(size.X, size.X / ratio) : new Vector2(size.Y * ratio, size.Y);
+        return new Vector2(toCursor.X < 0 ? -size.X : size.X, toCursor.Y < 0 ? -size.Y : size.Y);
     }
 }

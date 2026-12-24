@@ -155,8 +155,8 @@ public abstract class ResizeDragTestBase : BaseTestClass
         Mock<IHotkeyManager> hotkeys = new Mock<IHotkeyManager>();
         hotkeys.SetupGet(keys => keys.ResizeFromCenter).Returns(alt);
         hotkeys.SetupGet(keys => keys.LockMovementToAxis).Returns(shift);
-        hotkeys.Setup(keys => keys.IsPressedInControl(alt)).Returns(_isResizeFromCenterHeld);
-        hotkeys.Setup(keys => keys.IsPressedInControl(shift)).Returns(_isKeepAspectRatioHeld);
+        hotkeys.Setup(keys => keys.IsPressedInControl(alt)).Returns(() => _isResizeFromCenterHeld);
+        hotkeys.Setup(keys => keys.IsPressedInControl(shift)).Returns(() => _isKeepAspectRatioHeld);
 
         ElementCommands elementCommands = new ElementCommands(selectedState.Object, Mock.Of<IGuiCommands>(), Mock.Of<IFileCommands>(),
             Mock.Of<IVariableInCategoryPropagationLogic>(), _wireframe.Object, Mock.Of<IPluginManager>(),
