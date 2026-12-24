@@ -103,6 +103,7 @@
     <Compile Include="..\Shared\GraphicalUiElementStateAssert.cs" Link="Shared\GraphicalUiElementStateAssert.cs" />
     <Compile Include="..\Shared\CrossRuntime\NineSliceCases.cs" Link="Shared\CrossRuntime\NineSliceCases.cs" />
 		<Compile Include="..\Shared\CrossRuntime\NineSliceKnownDifferences.cs" Link="Shared\CrossRuntime\NineSliceKnownDifferences.cs" />
+		<Compile Include="..\Shared\CrossRuntime\NineSliceTexelTie.cs" Link="Shared\CrossRuntime\NineSliceTexelTie.cs" />
 		<Compile Include="..\Shared\CrossRuntime\NineSliceOutlineOracle.cs" Link="Shared\CrossRuntime\NineSliceOutlineOracle.cs" />
 		<Compile Include="..\Shared\CrossRuntime\NineSliceSeamSweep.cs" Link="Shared\CrossRuntime\NineSliceSeamSweep.cs" />
 		<Compile Include="..\Shared\CrossRuntime\OversampledTextBaselineTestsBase.cs" Link="Shared\CrossRuntime\OversampledTextBaselineTestsBase.cs" />

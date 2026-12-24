@@ -35,6 +35,15 @@ public class CameraController
     bool _isSpacePanning;
 
     public event Action? CameraChanged;
+
+    /// <summary>
+    /// Raised before anything here can move or zoom the camera, and before a pan starts or ends. A click still
+    /// waiting for a frame was made on the canvas as it looks now, and is ignored while <see cref="IsPanning"/>,
+    /// so a canvas handles it here. The press that starts a Space pan is part of the pan, so that start does not
+    /// raise this.
+    /// </summary>
+    public event Action? CameraChanging;
+
     IHotkeyManager _hotkeyManager = null!;
 
     /// <summary>Whether a middle-button or Space+left-button drag is currently panning the camera.</summary>
@@ -70,6 +79,11 @@ public class CameraController
     /// </summary>
     public void AdvanceZoomAnimation()
     {
+        if (!IsZoomAnimating)
+        {
+            return;
+        }
+        CameraChanging?.Invoke();
         if (StopZoomAnimationIfCameraMovedElsewhere())
         {
             return;
@@ -78,11 +92,19 @@ public class CameraController
     }
 
     /// <summary>Jumps an animating wheel zoom straight to its committed level, holding the point under the cursor.</summary>
-    public void FinishZoomAnimation() => _zoomAnimator?.Finish();
+    public void FinishZoomAnimation()
+    {
+        if (IsZoomAnimating)
+        {
+            CameraChanging?.Invoke();
+            _zoomAnimator?.Finish();
+        }
+    }
 
     public void HandleMouseWheel(GumMouseEventArgs e)
     {
         e.Handled = true;
+        CameraChanging?.Invoke();
 
         if (e.IsPanScroll)
         {
@@ -212,6 +234,10 @@ public class CameraController
     {
         if (e.Button == GumMouseButton.Middle || (e.Button == GumMouseButton.Left && _isSpaceDown))
         {
+            if (e.Button == GumMouseButton.Middle)
+            {
+                CameraChanging?.Invoke();
+            }
             _isPanning = true;
             _isSpacePanning = e.Button == GumMouseButton.Left;
             _lastMouseX = e.X;
@@ -232,8 +258,19 @@ public class CameraController
 
     private void EndPan()
     {
-        _isPanning = false;
-        _isSpacePanning = false;
+        try
+        {
+            if (_isPanning)
+            {
+                CameraChanging?.Invoke();
+            }
+        }
+        finally
+        {
+            // A click that fails to be handled must not leave the camera following the pointer.
+            _isPanning = false;
+            _isSpacePanning = false;
+        }
     }
 
     public void HandleMouseMove(GumMouseEventArgs e)
@@ -249,6 +286,7 @@ public class CameraController
         bool isPanningButtonHeld = e.Button == GumMouseButton.Middle || (e.Button == GumMouseButton.Left && _isSpacePanning);
         if (_isPanning && isPanningButtonHeld)
         {
+            CameraChanging?.Invoke();
             int xChange = e.X - _lastMouseX;
             int yChange = e.Y - _lastMouseY;
 
@@ -297,8 +335,10 @@ public class CameraController
         }
     }
 
+    /// <summary>Tracks Space for panning, and moves or zooms the camera for its hotkeys.</summary>
     public void HandleKeyPress(GumKeyEventArgs e)
     {
+        CameraChanging?.Invoke();
         if (e.Key == GumKey.Space)
         {
             _isSpaceDown = true;

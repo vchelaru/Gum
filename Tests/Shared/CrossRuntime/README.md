@@ -39,6 +39,9 @@ edges. So `NineSliceKnownDifferences` (shared, with the reasons) marks every tie
 rasterizer dependent and the MonoGame sheet test skips those cells; every other cell, including the odd-height
 ones, is compared exactly. Skia still compares all cells against the Mac baselines.
 
+Intel Arc resolves the tie the other way in 10 more cells, in one pixel line each. `NineSliceTexelTie` lists those
+lines: the cell passes if the whole line shows the neighboring texel and every other pixel matches the baseline.
+
 ## Automation
 
 `GumAutomationDriverTests.cs` is the same automation test (click, type, scroll, key edges) linked into each runtime's test project, which names its test base class `AutomationTestBase` with a global `<Using Alias>` and references that runtime's `Tests/Gum.Automation.<Runtime>` project.

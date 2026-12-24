@@ -128,6 +128,7 @@ public sealed class MainWindow : Window, IRecipient<CloseMainWindowMessage>
                 this.GetObservable(IsActiveProperty), action => MenuTrackingScheduler.InvokeAfterTracking(() =>
 #pragma warning restore CA1416
                 {
+                    modifierKeyState.NotifyCommandStarting();
                     action();
                     canvasRedrawScheduler.RequestRedraw();
                 })));
