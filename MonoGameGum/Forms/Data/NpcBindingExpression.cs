@@ -50,8 +50,8 @@ internal class NpcBindingExpression : UntypedBindingExpression
     private bool _hasDeferredTargetUpdate;
     // The source changed while the target was being written, by a handler of the target's changed event for example.
     private bool _hasSourceChangedDuringTargetWrite;
-    // Sets the target straight from a compiled getter; LastTargetValue is not kept, since only the LostFocus
-    // trigger reads it and that trigger never gets a direct writer.
+    // Sets the target straight from a compiled getter; LastTargetValue is not kept: the writer remembers
+    // its own last value, and the LostFocus trigger, which also reads it, never gets a direct writer.
     private readonly CompiledTargetWriter? _directTargetWriter;
 
     [UnconditionalSuppressMessage("Trimming", "IL2072",
@@ -309,9 +309,16 @@ internal class NpcBindingExpression : UntypedBindingExpression
 
         _hasSourceChangedDuringTargetWrite = false;
         WriteSourceToTarget(onlyIfChanged: false);
+        WriteSourceChangedDuringTargetWrite();
+    }
 
-        // The target shows the older value, so write again now that its setter has finished. A nested write leaves
-        // this to the outermost one, and a handler that changes the source every time stops at the limit.
+    /// <summary>
+    /// Shows a value the source took while the target was being written, now that the target's setter has finished.
+    /// A nested write leaves this to the outermost one, and a handler that changes the source every time stops at
+    /// the limit.
+    /// </summary>
+    private void WriteSourceChangedDuringTargetWrite()
+    {
         for (int i = 0; i < MaxNestedTargetWrites && _hasSourceChangedDuringTargetWrite && !IsInNestedTargetWrite &&
             CurrentRoot is not null; i++)
         {
@@ -417,7 +424,9 @@ internal class NpcBindingExpression : UntypedBindingExpression
         {
             value = IsBindingContextTarget ? null : UnboundTargetValue;
         }
+        _hasSourceChangedDuringTargetWrite = false;
         SetTargetValue(value);
+        WriteSourceChangedDuringTargetWrite();
     }
 
     private void SetTargetValue(object? value)

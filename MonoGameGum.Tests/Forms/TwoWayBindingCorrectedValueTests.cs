@@ -312,6 +312,27 @@ public class TwoWayBindingCorrectedValueTests : BaseTestClass
     }
 
     [Fact]
+    public void ResetReplacesTheContextAndItsHandlerCorrectsIt_ShouldShowTheCorrection()
+    {
+        CorrectingViewModel first = new CorrectingViewModel { Text = "first" };
+        CorrectingViewModel second = new CorrectingViewModel { Text = "bad" };
+        ProbeVisual sut = new ProbeVisual { BindingContext = first };
+        sut.SetBinding(nameof(ProbeVisual.Shown), nameof(CorrectingViewModel.Text));
+        sut.ShownChanged = () =>
+        {
+            sut.BindingContext = second;
+            if (sut.Shown == "bad")
+            {
+                second.Text = "good";
+            }
+        };
+
+        sut.BindingContext = null;
+
+        sut.Shown.ShouldBe("good");
+    }
+
+    [Fact]
     public void SetterAlwaysChangesTheValue_ShouldEndWithBothControlsShowingIt()
     {
         IncrementingViewModel viewModel = new IncrementingViewModel();
