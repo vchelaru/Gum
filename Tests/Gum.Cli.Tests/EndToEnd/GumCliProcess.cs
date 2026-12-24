@@ -46,19 +46,79 @@ internal sealed class GumCliProcess
             startInfo.ArgumentList.Add(arg);
         }
         startInfo.WorkingDirectory = workingDirectory;
+        return Run(startInfo, $"gumcli {string.Join(" ", args)}", Timeout);
+    }
+
+    /// <summary>
+    /// Runs a process to its end. One still running at <paramref name="limit"/> is killed, and the exception carries
+    /// what it had printed and, on macOS, its native stacks, so a slow or stuck run on CI explains itself.
+    /// </summary>
+    internal static GumCliProcess Run(ProcessStartInfo startInfo, string description, TimeSpan limit,
+        Func<int, string>? captureStacks = null)
+    {
         startInfo.CreateNoWindow = true;
         startInfo.UseShellExecute = false;
         startInfo.RedirectStandardOutput = true;
         startInfo.RedirectStandardError = true;
 
-        using Process process = Process.Start(startInfo) ?? throw new InvalidOperationException("gumcli did not start.");
+        using Process process = Process.Start(startInfo) ?? throw new InvalidOperationException($"{description} did not start.");
         Task<string> output = process.StandardOutput.ReadToEndAsync();
         Task<string> error = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(Timeout))
+        if (!process.WaitForExit(limit))
         {
+            string stacks;
+            try
+            {
+                stacks = (captureStacks ?? CaptureStacks)(process.Id);
+            }
+            catch (Exception exception)
+            {
+                stacks = $"not captured: {exception}";
+            }
             process.Kill(entireProcessTree: true);
-            throw new TimeoutException($"gumcli {string.Join(" ", args)} did not exit within {Timeout}.");
+            throw new TimeoutException($"{description} did not exit within {limit}.\nstdout:\n{ReadAfterKill(output)}\n"
+                + $"stderr:\n{ReadAfterKill(error)}\nstacks:\n{stacks}");
         }
         return new GumCliProcess(process.ExitCode, output.GetAwaiter().GetResult(), error.GetAwaiter().GetResult());
+    }
+
+    // A process that outlives the kill can hold the pipe open, so the read has its own limit.
+    private static string ReadAfterKill(Task<string> stream) =>
+        stream.Wait(TimeSpan.FromSeconds(5)) ? stream.Result : "(not available: another process still holds the pipe)";
+
+    private static string CaptureStacks(int processId)
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            return "only captured on macOS";
+        }
+
+        string reportPath = Path.GetTempFileName();
+        try
+        {
+            ProcessStartInfo startInfo = new ProcessStartInfo("/usr/bin/sample",
+                new[] { processId.ToString(), "2", "-mayDie", "-file", reportPath })
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            using Process sample = Process.Start(startInfo) ?? throw new InvalidOperationException("sample did not start.");
+            Task<string> output = sample.StandardOutput.ReadToEndAsync();
+            Task<string> error = sample.StandardError.ReadToEndAsync();
+            bool exited = sample.WaitForExit(TimeSpan.FromSeconds(60));
+            if (!exited)
+            {
+                sample.Kill(entireProcessTree: true);
+            }
+            string report = File.ReadAllText(reportPath);
+            return report.Length > 0
+                ? report
+                : $"sample wrote no report ({(exited ? $"exit {sample.ExitCode}" : "killed after 60 s")}).\n"
+                    + $"stdout:\n{ReadAfterKill(output)}\nstderr:\n{ReadAfterKill(error)}";
+        }
+        finally
+        {
+            File.Delete(reportPath);
+        }
     }
 }
