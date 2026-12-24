@@ -168,6 +168,64 @@ public class ReappliedAnimationChainFileTests : BaseTestClass
         element.TextureHeight.ShouldBe(8);
     }
 
+    public static TheoryData<string, TextureAddress, string, string?, bool> NoFrameCases()
+    {
+        TheoryData<string, TextureAddress, string, string?, bool> cases = new();
+        foreach (string kind in new[] { "Sprite", "NineSlice", "PlainNineSlice" })
+        {
+            foreach (TextureAddress address in new[] { TextureAddress.Custom, TextureAddress.EntireTexture })
+            {
+                foreach (string variable in new[] { "CurrentChainName", "SourceFile" })
+                {
+                    foreach (string? chainName in new[] { "Missing", null })
+                    {
+                        cases.Add(kind, address, variable, chainName, false);
+                        cases.Add(kind, address, variable, chainName, true);
+                    }
+                }
+            }
+        }
+        return cases;
+    }
+
+    // #9723: no layout has replaced the DimensionsBased region on the renderable yet while suspended.
+    [Theory]
+    [MemberData(nameof(NoFrameCases))]
+    public void SwitchFromDimensionsBased_KeepsTheTextureValues_WhenNoFrameIsApplied(
+        string kind, TextureAddress address, string variable, string? chainName, bool isSuspended)
+    {
+        CacheChain(NewFrame(NewTexture(64, 32), 0.25f));
+        GraphicalUiElement built = kind switch
+        {
+            "Sprite" => new SpriteRuntime(),
+            "NineSlice" => new NineSliceRuntime(),
+            _ => new GraphicalUiElement((IRenderable)new NineSliceRuntime().RenderableComponent!),
+        };
+        (GraphicalUiElement element, ContainerRuntime parent) = Build(built, TextureAddress.DimensionsBased, animate: false);
+        SetSourceFile(element, parent, setByState: false);
+        if (isSuspended)
+        {
+            element.SuspendLayout();
+        }
+        if (variable == "SourceFile")
+        {
+            element.SetProperty("CurrentChainName", chainName);
+        }
+
+        element.TextureAddress = address;
+        element.SetProperty(variable, variable == "SourceFile" ? ChainFile : chainName);
+        if (isSuspended)
+        {
+            element.ResumeLayout();
+        }
+
+        element.TextureAddress.ShouldBe(address);
+        element.TextureWidth.ShouldBe(16);
+        element.TextureHeight.ShouldBe(8);
+        System.Drawing.Rectangle? expected = address == TextureAddress.Custom ? new System.Drawing.Rectangle(16, 8, 16, 8) : null;
+        ((ITextureCoordinate)element.RenderableComponent!).SourceRectangle.ShouldBe(expected);
+    }
+
     private static (GraphicalUiElement element, ContainerRuntime parent) Build(bool isNineSlice, TextureAddress address, bool animate) =>
         Build(isNineSlice ? new NineSliceRuntime() : new SpriteRuntime(), address, animate);
 

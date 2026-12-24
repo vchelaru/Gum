@@ -66,29 +66,66 @@ public class TextRuntimeBbCodeWrapCostTests : BaseTestClass
         work.WrapPasses.ShouldBe(1);
     }
 
-    // Binary .fnt files are unsupported, so loading this one throws out of the assignment.
     [Fact]
     public void Text_ShowsTheNewLetters_WhenATagsFontThrows()
+    {
+        TextRuntime textRuntime = CreateWrapped("old", width: 250);
+
+        SetTextWhoseTagFontThrows(textRuntime, "[Color=Red]new[/Color] [FontSize=33]text[/FontSize]");
+
+        ((Text)textRuntime.RenderableComponent!).WrappedText.ShouldBe(new[] { "new text" });
+    }
+
+    // #9718: the new letters are shown, so the element and its parent have to take their size.
+    [Theory]
+    [InlineData(DimensionUnitType.Absolute)]
+    [InlineData(DimensionUnitType.RelativeToChildren)]
+    public void Text_LaysOutTheNewLetters_WhenATagsFontThrows(DimensionUnitType widthUnits)
+    {
+        ContainerRuntime parent = new();
+        parent.HeightUnits = DimensionUnitType.RelativeToChildren;
+        parent.Height = 0;
+        TextRuntime textRuntime = CreateWrapped("old", width: 250);
+        textRuntime.WidthUnits = widthUnits;
+        textRuntime.Width = widthUnits == DimensionUnitType.Absolute ? 250 : 0;
+        parent.AddChild(textRuntime);
+        TextRuntime expected = CreateWrapped("new text\nb", width: 250);
+        expected.WidthUnits = widthUnits;
+        expected.Width = textRuntime.Width;
+
+        SetTextWhoseTagFontThrows(textRuntime, "[Color=Red]new[/Color] text\n[FontSize=33]b[/FontSize]");
+
+        textRuntime.AbsoluteHeight.ShouldBe(42);
+        parent.AbsoluteHeight.ShouldBe(42);
+        textRuntime.AbsoluteWidth.ShouldBe(expected.AbsoluteWidth);
+
+        textRuntime.Text = "new text\nb";
+
+        textRuntime.AbsoluteHeight.ShouldBe(42);
+        parent.AbsoluteHeight.ShouldBe(42);
+        textRuntime.AbsoluteWidth.ShouldBe(expected.AbsoluteWidth);
+        ((Text)textRuntime.RenderableComponent!).Width.ShouldBe(((Text)expected.RenderableComponent!).Width);
+    }
+
+    // Binary .fnt files are unsupported, so loading this one throws out of the assignment.
+    private static void SetTextWhoseTagFontThrows(TextRuntime textRuntime, string text)
     {
         string fontFolder = Path.Combine(Path.GetTempPath(), "GumBbCodeWrap" + Guid.NewGuid().ToString("N")) + "/";
         Directory.CreateDirectory(fontFolder);
         File.WriteAllText(fontFolder + "Font33Arial.fnt", "BMF");
         Moq.Mock<IRuntimeFontService> fontService = new();
         fontService.Setup(x => x.AbsoluteFontCacheFolder).Returns(fontFolder);
-        TextRuntime textRuntime = CreateWrapped("old", width: 250);
         IRuntimeFontService? previousFontService = CustomSetPropertyOnRenderable.FontService;
         CustomSetPropertyOnRenderable.FontService = fontService.Object;
         try
         {
-            Should.Throw<Exception>(() => textRuntime.Text = "[Color=Red]new[/Color] [FontSize=33]text[/FontSize]");
+            Should.Throw<Exception>(() => textRuntime.Text = text);
         }
         finally
         {
             CustomSetPropertyOnRenderable.FontService = previousFontService;
             Directory.Delete(fontFolder, recursive: true);
         }
-
-        ((Text)textRuntime.RenderableComponent!).WrappedText.ShouldBe(new[] { "new text" });
     }
 
     [Fact]

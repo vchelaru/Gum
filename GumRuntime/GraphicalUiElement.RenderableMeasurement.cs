@@ -126,16 +126,16 @@ public partial class GraphicalUiElement
         {
             assign(state);
         }
-        catch
+        finally
         {
-            // The text did not change, so neither did its laid-out width.
-            if (measuresUnwrapped)
-            {
-                text.Width = renderableWidthBefore;
-            }
-            throw;
+            // Also when it throws: a tag whose font cannot be read leaves the new letters showing.
+            UpdateLayoutIfTextSizeChanged(text, widthBefore, heightBefore, renderableWidthBefore, measuresUnwrapped);
         }
+    }
 
+    private void UpdateLayoutIfTextSizeChanged(IText text, float widthBefore, float heightBefore,
+        float? renderableWidthBefore, bool measuresUnwrapped)
+    {
         // we want to update if the text's size actually changed (the letters it contains)
         if (widthBefore != text.WrappedTextWidth || heightBefore != text.WrappedTextHeight)
         {
