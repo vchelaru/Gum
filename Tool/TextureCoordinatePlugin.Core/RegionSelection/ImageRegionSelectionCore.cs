@@ -635,9 +635,20 @@ public class ImageRegionSelectionCore
 
         mTimeManager.Activity();
 
+        mInputHost.HandlePointerSamples(HandlePointerSample);
+    }
+
+    /// <summary>
+    /// Handles the presses and releases that wait for the next frame now. Called before the camera
+    /// moves or zooms, and before <see cref="IsCameraPanning"/> changes.
+    /// </summary>
+    public void HandleWaitingPointerSamples() => mInputHost.HandleWaitingPointerSamples();
+
+    // Runs once per frame, and once more for each press and release made since the last one.
+    private void HandlePointerSample()
+    {
         mCursor.Activity(mTimeManager.CurrentTime);
         mKeyboard.Activity();
-
 
         if (!IsCameraPanning)
         {

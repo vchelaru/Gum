@@ -39,4 +39,7 @@ public interface IAnimationSaveRepository
 
     /// <summary>Whether the element has an animation file that cannot be read.</summary>
     bool IsAnimationFileUnreadable(ElementSave element);
+
+    /// <summary>Whether that is because the file cannot be opened, as when another program holds it.</summary>
+    bool IsAnimationFileInUse(ElementSave element);
 }

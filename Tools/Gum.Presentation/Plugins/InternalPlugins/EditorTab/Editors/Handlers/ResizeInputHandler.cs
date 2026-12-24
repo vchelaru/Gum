@@ -136,7 +136,6 @@ public class ResizeInputHandler : InputHandlerBase
     protected override void OnPush(float worldX, float worldY)
     {
         _sideGrabbed = _sideOver;
-        Context.UpdateAspectRatioForGrabbedIpso();
         _boxesAtPush.Clear();
         _carried.Clear();
         _valuesAtPush.Clear();
@@ -177,7 +176,7 @@ public class ResizeInputHandler : InputHandlerBase
     /// How much of a drag the object takes: all of it when it is the only one, and otherwise its part of the width and
     /// height the handles go around.
     /// </summary>
-    private Vector2 GetShare(IPositionedSizedObject visual) => Context.SelectedState.SelectedInstances.Count() < 2 ? Vector2.One : new Vector2(
+    private Vector2 GetShare(IPositionedSizedObject visual) => !AreSeveralSelected ? Vector2.One : new Vector2(
         _resizeHandlesVisual.HandlesWidth != 0 ? visual.Width / _resizeHandlesVisual.HandlesWidth : 1,
         _resizeHandlesVisual.HandlesHeight != 0 ? visual.Height / _resizeHandlesVisual.HandlesHeight : 1);
 
@@ -333,11 +332,12 @@ public class ResizeInputHandler : InputHandlerBase
         }
     }
 
+    private bool AreSeveralSelected => Context.SelectedState.SelectedInstances.Skip(1).Any();
+
     private bool IsResizeFromCenter => Context.HotkeyManager.IsPressedInControl(Context.HotkeyManager.ResizeFromCenter);
 
     private bool IsKeepingAspectRatio =>
         _sideGrabbed is ResizeSide.TopLeft or ResizeSide.TopRight or ResizeSide.BottomLeft or ResizeSide.BottomRight &&
-        Context.AspectRatioOnGrab != 0 &&
         Context.HotkeyManager.IsPressedInControl(Context.HotkeyManager.LockMovementToAxis);
 
     private IEnumerable<GraphicalUiElement> GetSelectedVisuals()
@@ -1402,10 +1402,14 @@ public class ResizeInputHandler : InputHandlerBase
         CalculateMultipliers(_sideGrabbed, instance, elementStack, out _, out _, out float dragWidthMultiplier, out float dragHeightMultiplier);
         Context.GrabbedState.AccumulateTrueSizeOffset(instance, change.X * dragWidthMultiplier, change.Y * dragHeightMultiplier);
 
-        Vector2 after = IsKeepingAspectRatio && instance != null && _boxesAtPush.TryGetValue(instance, out CanvasBox atPush) &&
-            atPush.Size.X != 0 && atPush.Size.Y != 0
-            ? GetSizeWithAspectRatio(atPush, visual.GetCanvasToObjectRotation()) - atPush.Size
-            : Context.GrabbedState.GetTrueSizeOffset(instance) * (IsResizeFromCenter ? 2 : 1);
+        Vector2 after = Context.GrabbedState.GetTrueSizeOffset(instance) * (IsResizeFromCenter ? 2 : 1);
+        if (IsKeepingAspectRatio && instance != null && _boxesAtPush.TryGetValue(instance, out CanvasBox atPush) &&
+            atPush.Size.X != 0 && atPush.Size.Y != 0)
+        {
+            // The cursor is at the corner of the box around several objects, not at a corner of each one.
+            Vector2 dragged = AreSeveralSelected ? atPush.Size + after : GetSizeToCursor(atPush, visual.GetCanvasToObjectRotation());
+            after = GrowToAspectRatio(dragged, atPush.Size.X / atPush.Size.Y) - atPush.Size;
+        }
         after = new Vector2(widthMultiplier == 0 ? 0 : after.X, heightMultiplier == 0 ? 0 : after.Y);
 
         object key = GetKey(instance);
@@ -1415,10 +1419,9 @@ public class ResizeInputHandler : InputHandlerBase
     }
 
     /// <summary>
-    /// The size, negative past the point that stays, that puts one of the two dragged edges on the cursor and the other
-    /// at or beyond it, with the width and height in the ratio they had at the push.
+    /// The size, negative past the point that stays, that puts both dragged edges on the cursor.
     /// </summary>
-    private Vector2 GetSizeWithAspectRatio(CanvasBox atPush, Matrix3x2 canvasToObject)
+    private Vector2 GetSizeToCursor(CanvasBox atPush, Matrix3x2 canvasToObject)
     {
         Context.Camera.ScreenToWorld(Context.Cursor.X, Context.Cursor.Y, out float cursorX, out float cursorY);
         bool isFromCenter = IsResizeFromCenter;
@@ -1427,11 +1430,16 @@ public class ResizeInputHandler : InputHandlerBase
             _sideGrabbed is ResizeSide.TopLeft or ResizeSide.TopRight ? -1 : 1);
         Vector2 anchor = Vector2.TransformNormal(atPush.TopLeft, canvasToObject) +
             atPush.Size * new Vector2(GetAnchorRatio(direction.X, isFromCenter), GetAnchorRatio(direction.Y, isFromCenter));
-        Vector2 toCursor = (Vector2.TransformNormal(new Vector2(cursorX, cursorY), canvasToObject) - anchor) * direction * (isFromCenter ? 2 : 1);
+        return (Vector2.TransformNormal(new Vector2(cursorX, cursorY), canvasToObject) - anchor) * direction * (isFromCenter ? 2 : 1);
+    }
 
-        float ratio = Context.AspectRatioOnGrab;
-        Vector2 size = Vector2.Abs(toCursor);
+    /// <summary>
+    /// Grows the width or the height of <paramref name="signedSize"/> to give it the ratio, keeping both signs.
+    /// </summary>
+    private static Vector2 GrowToAspectRatio(Vector2 signedSize, float ratio)
+    {
+        Vector2 size = Vector2.Abs(signedSize);
         size = size.X / size.Y > ratio ? new Vector2(size.X, size.X / ratio) : new Vector2(size.Y * ratio, size.Y);
-        return new Vector2(toCursor.X < 0 ? -size.X : size.X, toCursor.Y < 0 ? -size.Y : size.Y);
+        return new Vector2(signedSize.X < 0 ? -size.X : size.X, signedSize.Y < 0 ? -size.Y : size.Y);
     }
 }

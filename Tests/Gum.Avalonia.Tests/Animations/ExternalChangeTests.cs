@@ -178,6 +178,87 @@ public class ExternalChangeTests
         File.ReadAllBytes(path).ShouldBe(readable);
     }
 
+    [AvaloniaTheory]
+    [InlineData("Same", false)]
+    [InlineData("Same", true)]
+    [InlineData("Renamed", false)]
+    [InlineData("Renamed", true)]
+    [InlineData("Copied", false)]
+    [InlineData("Copied", true)]
+    public void AFileUnreadableAtFirst_AndRepairedLater_KeepsItsAnimations_ThroughUndoAndRedo(string meanwhile, bool editsTheElement)
+    {
+        using AnimationEditorHarness editor = new AnimationEditorHarness();
+        ComponentSave menu = editor.AddComponent("Menu", Category, "Open");
+        editor.SaveAll();
+        File.WriteAllText(editor.AnimationFilePath(menu), Unreadable);
+        editor.Select(menu);
+        editor.StartScenario();
+        if (meanwhile == "Renamed")
+        {
+            menu.Name = "Primary";
+            TestAppBuilder.Services.GetRequiredService<IRenameLogic>().HandleRename(menu, null, "Menu", NameChangeAction.Rename, askAboutRename: false);
+        }
+        else if (meanwhile == "Copied")
+        {
+            editor.Dialogs.AnswerNextUserString("MenuCopy");
+            TestAppBuilder.Services.GetRequiredService<IEditCommands>().DuplicateSelectedElement();
+            menu = editor.SelectedState.SelectedElement.ShouldBeOfType<ComponentSave>();
+        }
+        editor.Layout();
+        string path = editor.AnimationFilePath(menu);
+        File.ReadAllText(path).ShouldBe(Unreadable);
+        new ElementAnimationsSave { Animations = { new AnimationSave { Name = "Walk" }, new AnimationSave { Name = "Jump" } } }.Save(path);
+        LoadFromDisk(editor, menu);
+
+        if (editsTheElement)
+        {
+            using (editor.UndoManager.RequestLock())
+            {
+                menu.GetDefaultStateOrThrow().SetValue("X", 5f, "float");
+            }
+        }
+        else
+        {
+            editor.AddAnimation("Run");
+        }
+        string edited = Describe(editor.ReadSavedAnimations(menu).ShouldNotBeNull());
+        edited.ShouldBe(editsTheElement ? "Walk:, Jump:" : "Walk:, Jump:, Run:");
+
+        editor.Undo();
+        Describe(editor.ReadSavedAnimations(menu).ShouldNotBeNull()).ShouldBe("Walk:, Jump:");
+        editor.Redo();
+        Describe(editor.ReadSavedAnimations(menu).ShouldNotBeNull()).ShouldBe(edited);
+    }
+
+    [AvaloniaFact]
+    public void AnEditWhileAnotherProgramHoldsTheFile_IsRefused_AndSaysToTryAgain()
+    {
+        using AnimationEditorHarness editor = new AnimationEditorHarness();
+        ComponentSave button = ShowAnimationsToEdit(editor);
+        SelectWalkAndItsKeyframe(editor);
+        string path = editor.AnimationFilePath(button);
+        byte[] before = File.ReadAllBytes(path);
+        int messages = editor.Dialogs.Messages.Count;
+
+        using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            MakeEdit(editor, button, "KeyframeTime", isRefused: true);
+        }
+
+        string message = editor.Dialogs.Messages.Skip(messages).ShouldHaveSingleItem();
+        message.ShouldContain(path);
+        message.ShouldContain("in use by another program");
+        message.ShouldContain("Try again");
+        message.ShouldNotContain("delete");
+        File.ReadAllBytes(path).ShouldBe(before);
+
+        SelectWalkAndItsKeyframe(editor);
+        MakeEdit(editor, button, "KeyframeTime", isRefused: false);
+        File.ReadAllBytes(path).ShouldNotBe(before);
+        editor.Undo();
+        File.ReadAllBytes(path).ShouldBe(before);
+    }
+
     [AvaloniaFact]
     public void DeletingAnUnreadableFile_LetsTheAnimationsBeEditedAgain()
     {

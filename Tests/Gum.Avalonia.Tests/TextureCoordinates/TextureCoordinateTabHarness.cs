@@ -69,6 +69,7 @@ internal sealed class TextureCoordinateTabHarness : IDisposable
             ViewModel.SelectedZoomLevel = 100;
             Frame();
             Canvas.TimeManager.SetTimeProvider(_clock);
+            CanvasControl.InputClockOverride = _clock;
             _driver.ClickUnusedCorner(CanvasControl, Frame);
         }
         catch
@@ -273,6 +274,7 @@ internal sealed class TextureCoordinateTabHarness : IDisposable
             if (CanvasControl != null)
             {
                 CanvasControl.ErrorOccurred -= HandleFrameError;
+                CanvasControl.InputClockOverride = null;
             }
             _driver?.Dispose();
         }

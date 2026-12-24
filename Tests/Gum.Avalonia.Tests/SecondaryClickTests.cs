@@ -97,7 +97,7 @@ public class SecondaryClickTests
         Window window = new Window { Width = 300, Height = 300, Content = new global::Avalonia.Controls.Canvas { Children = { control } } };
         window.Show();
         window.UpdateLayout();
-        AvaloniaInputHostAdapter adapter = new AvaloniaInputHostAdapter(control, operatingSystem);
+        AvaloniaInputHostAdapter adapter = new AvaloniaInputHostAdapter(control, operatingSystem: operatingSystem);
 
         window.MouseDown(new Point(10, 10), MouseButton.Left, RawInputModifiers.Control);
         HostPointerState pressed = adapter.GetPointerState();

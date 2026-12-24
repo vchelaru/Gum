@@ -386,9 +386,14 @@ public class AnimationTabController
         }
     }
 
-    private void TellFileIsUnreadable(ElementSave element) => _dialogService.ShowMessage(
-        $"The animations of \"{element.Name}\" were not changed because their file cannot be read:\n" +
-        $"{_animationFilePathService.GetAbsoluteAnimationFileNameFor(element)}\n\nRepair or delete the file to edit them again.");
+    private void TellFileIsUnreadable(ElementSave element)
+    {
+        (string reason, string advice) = _animationCollectionViewModelManager.IsAnimationFileInUse(element)
+            ? ("cannot be opened. It may be in use by another program", "Try again when it is free.")
+            : ("cannot be read", "Repair or delete the file to edit them again.");
+        _dialogService.ShowMessage($"The animations of \"{element.Name}\" were not changed because their file {reason}:\n" +
+            $"{_animationFilePathService.GetAbsoluteAnimationFileNameFor(element)}\n\n{advice}");
+    }
 
     /// <summary>Implements <c>IAnimationUndoProvider.CanRenameAnimation</c>.</summary>
     public bool CanRenameAnimation(ElementSave element, string toName)
