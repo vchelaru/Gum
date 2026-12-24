@@ -3,7 +3,6 @@ using Gum.Services;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Gum.Avalonia.Canvas;
 using Gum.Avalonia.Shell;
 using Gum.Avalonia.Tests.Harness;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,10 +30,7 @@ public class EditorToolbarZoomScreenshotTests
         window.Height = 500;
         window.RequestedThemeVariant = theme;
         window.Show();
-        foreach (AvaloniaGraphicsDeviceControl canvas in window.GetVisualDescendants().OfType<AvaloniaGraphicsDeviceControl>())
-        {
-            canvas.IsVisible = false;
-        }
+        HiddenCanvases.HideUntilDetached(window);
         Dispatcher.UIThread.RunJobs();
 
         PrScreenshot.SaveWindowAtZoomLevels(window, name);

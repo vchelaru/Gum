@@ -16,6 +16,7 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 using System.ComponentModel;
 using ToolsUtilitiesStandard.Helpers;
 using MathHelper = ToolsUtilitiesStandard.Helpers.MathHelper;
@@ -153,107 +154,108 @@ public partial class GraphicalUiElement
                     InvalidateSubtreeCaches();
                 }
 
-                var absoluteVisible = !this.IsHiddenWithinRenderTarget();
-                // See if this has a parent that stacks children. If so, update its layout:
-
-                var didUpdate = false;
-                if (absoluteVisible)
+                ExceptionDispatchInfo? eventException;
+                BeginLayoutWork();
+                try
                 {
-                    if (!mIsLayoutSuspended && !GraphicalUiElement.IsAllLayoutSuspended)
-                    {
-                        // resume layout:
-                        // This does need to be recursive because contained objects may have been 
-                        // updated while the parent was invisible, becoming dirty, and waiting for
-                        // the resume
-                        didUpdate = ResumeLayoutUpdateIfDirtyRecursive();
-
-                        //if (isFontDirty)
-                        //{
-                        //    if (!IsAllLayoutSuspended)
-                        //    {
-                        //        this.UpdateToFontValues();
-                        //        isFontDirty = false;
-                        //    }
-                        //}
-                        //if (currentDirtyState != null)
-                        //{
-                        //    UpdateLayout(currentDirtyState.ParentUpdateType,
-                        //        currentDirtyState.ChildrenUpdateDepth,
-                        //        currentDirtyState.XOrY);
-                        //}
-
-                        if (this.WidthUnits == DimensionUnitType.Ratio || this.HeightUnits == DimensionUnitType.Ratio)
-                        {
-                            // If this is a width or height ratio and we're made visible, then the parent needs to update if it stacks:
-                            this.UpdateLayout(ParentUpdateType.IfParentStacks | ParentUpdateType.IfParentIsAutoGrid |
-
-                                // if there are ratio sized children, then flipping visibility on this can update the widths of the ratio'ed children
-                                ParentUpdateType.IfParentHasRatioSizedChildren,
-                                // If something is made visible, that shouldn't update the children, right?
-                                // Update January 27, 2026: Yes, children should update if we are dealing with ratios:
-                                //0,
-                                ShouldUpdateChildren() ? int.MaxValue/2 : 0, 
-                                null);
-                            didUpdate = true;
-                        }
-                    }
-                    else
-                    {
-                        // The walk above gives descendants the layout they skipped while hidden. Suspension defers
-                        // it to this element's resume, which is not necessarily a recursive one (#6316).
-                        resumeDescendantsOnResume = true;
-                    }
+                    UpdateLayoutForVisibleChange();
                 }
-
-                if (!didUpdate)
+                finally
                 {
-                    // This will make this dirty:
-                    this.UpdateLayout(ParentUpdateType.IfParentStacks | ParentUpdateType.IfParentWidthHeightDependOnChildren | ParentUpdateType.IfParentIsAutoGrid |
-                        ParentUpdateType.IfParentHasRatioSizedChildren,
-                        // See call above on why we check if children should be updated
-                        //0,
-                        ShouldUpdateChildren() ? int.MaxValue / 2 : 0,
-                        null);
+                    eventException = EndLayoutWork();
                 }
+                eventException?.Throw();
 
-                // A hidden or suspended element skips its own layout, so its climb never reaches the parent,
-                // which still has to re-measure for the changed contribution (#6749). Update the parent directly.
-                // A visible element that is not suspended already reached Ratio siblings through the climb above.
-                // #3066: gate the climb on the parent's size delta so a toggle that doesn't change the item's
-                // size doesn't relayout every sibling in a stacking parent.
-                if ((!absoluteVisible || mIsLayoutSuspended) &&
-                    (GetIfParentStacks() || GetIfParentIsAutoGrid() || GetIfParentWidthHeightDependOnChildren() ||
-                        (mIsLayoutSuspended && GetIfParentHasRatioChildren())))
-                {
-                    Parent?.UpdateLayout(ParentUpdateType.IfParentStacks | ParentUpdateType.IfParentWidthHeightDependOnChildren | ParentUpdateType.IfParentIsAutoGrid, int.MaxValue / 2, null, gateClimbOnSizeChange: true);
-                }
                 if (_visibleChangeHold == VisibleChangeHold.None)
                 {
                     VisibleChanged?.Invoke(this, EventArgs.Empty);
                     ReportTypedPropertyChanged("Visible", value);
                 }
             }
+        }
+    }
 
-            bool ShouldUpdateChildren()
+    private void UpdateLayoutForVisibleChange()
+    {
+        var absoluteVisible = !this.IsHiddenWithinRenderTarget();
+        // See if this has a parent that stacks children. If so, update its layout:
+
+        var didUpdate = false;
+        if (absoluteVisible)
+        {
+            if (!mIsLayoutSuspended && !GraphicalUiElement.IsAllLayoutSuspended)
             {
-                // If this or siblings are ratio, then changing this width can result in changing the width of children, so we need to update recursively.
-                if (this.WidthUnits == DimensionUnitType.Ratio || this.HeightUnits == DimensionUnitType.Ratio) return true;
+                // resume layout:
+                // This does need to be recursive because contained objects may have been 
+                // updated while the parent was invisible, becoming dirty, and waiting for
+                // the resume
+                didUpdate = ResumeLayoutUpdateIfDirtyRecursive();
 
-                if(this.Parent != null)
+                if (this.WidthUnits == DimensionUnitType.Ratio || this.HeightUnits == DimensionUnitType.Ratio)
                 {
-                    // Indexed: foreach over the ObservableCollection boxes its enumerator (#8218).
-                    var siblings = this.Parent.Children;
-                    for (int i = 0; i < siblings.Count; i++)
+                    // If this is a width or height ratio and we're made visible, then the parent needs to update if it stacks:
+                    this.UpdateLayout(ParentUpdateType.IfParentStacks | ParentUpdateType.IfParentIsAutoGrid |
+
+                        // if there are ratio sized children, then flipping visibility on this can update the widths of the ratio'ed children
+                        ParentUpdateType.IfParentHasRatioSizedChildren,
+                        // If something is made visible, that shouldn't update the children, right?
+                        // Update January 27, 2026: Yes, children should update if we are dealing with ratios:
+                        //0,
+                        ShouldUpdateChildren() ? int.MaxValue/2 : 0, 
+                        null);
+                    didUpdate = true;
+                }
+            }
+            else
+            {
+                // The walk above gives descendants the layout they skipped while hidden. Suspension defers
+                // it to this element's resume, which is not necessarily a recursive one (#6316).
+                resumeDescendantsOnResume = true;
+            }
+        }
+
+        if (!didUpdate)
+        {
+            // This will make this dirty:
+            this.UpdateLayout(ParentUpdateType.IfParentStacks | ParentUpdateType.IfParentWidthHeightDependOnChildren | ParentUpdateType.IfParentIsAutoGrid |
+                ParentUpdateType.IfParentHasRatioSizedChildren,
+                // See call above on why we check if children should be updated
+                //0,
+                ShouldUpdateChildren() ? int.MaxValue / 2 : 0,
+                null);
+        }
+
+        // A hidden or suspended element skips its own layout, so its climb never reaches the parent,
+        // which still has to re-measure for the changed contribution (#6749). Update the parent directly.
+        // A visible element that is not suspended already reached Ratio siblings through the climb above.
+        // #3066: gate the climb on the parent's size delta so a toggle that doesn't change the item's
+        // size doesn't relayout every sibling in a stacking parent.
+        if ((!absoluteVisible || mIsLayoutSuspended) &&
+            (GetIfParentStacks() || GetIfParentIsAutoGrid() || GetIfParentWidthHeightDependOnChildren() ||
+                (mIsLayoutSuspended && GetIfParentHasRatioChildren())))
+        {
+            Parent?.UpdateLayout(ParentUpdateType.IfParentStacks | ParentUpdateType.IfParentWidthHeightDependOnChildren | ParentUpdateType.IfParentIsAutoGrid, int.MaxValue / 2, null, gateClimbOnSizeChange: true);
+        }
+
+        bool ShouldUpdateChildren()
+        {
+            // If this or siblings are ratio, then changing this width can result in changing the width of children, so we need to update recursively.
+            if (this.WidthUnits == DimensionUnitType.Ratio || this.HeightUnits == DimensionUnitType.Ratio) return true;
+
+            if(this.Parent != null)
+            {
+                // Indexed: foreach over the ObservableCollection boxes its enumerator (#8218).
+                var siblings = this.Parent.Children;
+                for (int i = 0; i < siblings.Count; i++)
+                {
+                    var child = siblings[i];
+                    if(child.WidthUnits == DimensionUnitType.Ratio || child.HeightUnits == DimensionUnitType.Ratio)
                     {
-                        var child = siblings[i];
-                        if(child.WidthUnits == DimensionUnitType.Ratio || child.HeightUnits == DimensionUnitType.Ratio)
-                        {
-                            return true;
-                        }
+                        return true;
                     }
                 }
-                return false;
             }
+            return false;
         }
     }
 
@@ -576,40 +578,66 @@ public partial class GraphicalUiElement
                 // that gets rendered without a parent:
                 mContainedObjectAsIpso?.SetParentDirect(value);
 
-                // Runs for every removal path (Parent = null, RemoveChild, Children.Remove/Clear).
-                // A suspended parent only records the layout as dirty.
-                oldParent?.MarkLayoutInputChanged();
-                oldParent?.UpdateLayoutAfterChildRemoved();
+                ExceptionDispatchInfo? eventException = LayOutAfterParentChanged(oldParent, value);
 
-                // An append to a stack cannot change the children before it (#6702).
-                var stackAppendedTo = value != null && value.CanSkipChildrenBeforeAppend() &&
-                    value.Children.Count > 1 && value.Children[value.Children.Count - 1] == this
-                    ? value : null;
-                if (stackAppendedTo != null)
-                {
-                    stackAppendedTo._firstAppendedIndex = stackAppendedTo.Children.Count - 1;
-                }
                 try
                 {
-                    UpdateLayout();
-                }
-                finally
-                {
-                    if (stackAppendedTo != null)
+                    // Called directly rather than through ParentChanged, so the event's args are allocated only
+                    // when something else subscribes. It runs before every ParentChanged subscriber.
+                    OnParentChangedForBinding(oldParent, value);
+                    ParentChanged?.Invoke(this, new ParentChangedEventArgs()
                     {
-                        stackAppendedTo._firstAppendedIndex = -1;
-                    }
+                        OldValue = oldParent,
+                        NewValue = value
+                    });
                 }
-                // Called directly rather than through ParentChanged, so the event's args are allocated only
-                // when something else subscribes. It runs before every ParentChanged subscriber.
-                OnParentChangedForBinding(oldParent, value);
-                ParentChanged?.Invoke(this, new ParentChangedEventArgs()
+                catch (Exception) when (eventException != null)
                 {
-                    OldValue = oldParent,
-                    NewValue = value
-                });
+                    // The first exception is the one thrown.
+                }
+                eventException?.Throw();
             }
         }
+    }
+
+    // One piece of layout work, so a handler that throws while the old parent is laid out does not keep
+    // this element from being laid out in the new one.
+    private ExceptionDispatchInfo? LayOutAfterParentChanged(GraphicalUiElement? oldParent, GraphicalUiElement? newParent)
+    {
+        ExceptionDispatchInfo? eventException;
+        BeginLayoutWork();
+        try
+        {
+            // Runs for every removal path (Parent = null, RemoveChild, Children.Remove/Clear).
+            // A suspended parent only records the layout as dirty.
+            oldParent?.MarkLayoutInputChanged();
+            oldParent?.UpdateLayoutAfterChildRemoved();
+
+            // An append to a stack cannot change the children before it (#6702).
+            var stackAppendedTo = newParent != null && newParent.CanSkipChildrenBeforeAppend() &&
+                newParent.Children.Count > 1 && newParent.Children[newParent.Children.Count - 1] == this
+                ? newParent : null;
+            if (stackAppendedTo != null)
+            {
+                stackAppendedTo._firstAppendedIndex = stackAppendedTo.Children.Count - 1;
+            }
+            try
+            {
+                UpdateLayout();
+            }
+            finally
+            {
+                if (stackAppendedTo != null)
+                {
+                    stackAppendedTo._firstAppendedIndex = -1;
+                }
+            }
+        }
+        finally
+        {
+            eventException = EndLayoutWork();
+        }
+        return eventException;
     }
 
     private struct WaitingParent

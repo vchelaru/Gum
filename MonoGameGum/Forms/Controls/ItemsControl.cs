@@ -397,6 +397,11 @@ public class ItemsControl : ScrollViewer
             {
                 int next = i == 0 ? rows.FindIndex(items.Contains) : -1;
                 AdoptVisualAuthoredItem(rows[i], i > 0 ? items.IndexOf(rows[i - 1]) + 1 : next > -1 ? items.IndexOf(rows[next]) : 0);
+                if (rows[i].Visual.ElementGueContainingThis != Visual)
+                {
+                    // A screen's row stays when this control's Visual is replaced.
+                    _visualAuthoredItems.Remove(rows[i]);
+                }
             }
             else if (rows[i].Visual.ElementGueContainingThis == Visual && !IsVisualAuthoredItem(rows[i]))
             {
@@ -1365,6 +1370,18 @@ public class ItemsControl : ScrollViewer
     /// </summary>
     /// <param name="newPanelIndex">The InnerPanel.Children index the child now occupies.</param>
     protected virtual void HandleInnerPanelChildMovedExternally(int newPanelIndex) { }
+
+    /// <summary>
+    /// Refills a derived control's row list from InnerPanel, which can also hold children that are not rows.
+    /// </summary>
+    private protected void RefreshRowsFromPanel<T>(List<T> rows) where T : FrameworkElement
+    {
+        rows.Clear();
+        if (InnerPanel != null)
+        {
+            rows.AddRange(InnerPanel.Children.Select(child => (child as InteractiveGue)?.FormsControlAsObject).OfType<T>());
+        }
+    }
 
     private void ClearVisualsInternal()
     {

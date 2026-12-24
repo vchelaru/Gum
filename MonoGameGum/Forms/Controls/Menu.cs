@@ -598,29 +598,16 @@ public class Menu : ItemsControl
     {
         if (newItem is MenuItem menuItem)
         {
-            RefreshMenuItemsFromPanel();
+            RefreshRowsFromPanel(MenuItemsInternal);
             SubscribeToItem(menuItem);
         }
     }
 
-    // The panel can also hold controls that are not MenuItems, so its indexes are not those of MenuItems.
-    private void RefreshMenuItemsFromPanel()
-    {
-        MenuItemsInternal.Clear();
-        foreach (GraphicalUiElement child in InnerPanel.Children)
-        {
-            if ((child as InteractiveGue)?.FormsControlAsObject is MenuItem menuItem)
-            {
-                MenuItemsInternal.Add(menuItem);
-            }
-        }
-    }
+    /// <inheritdoc/>
+    protected override void HandleCollectionItemMoved(int oldIndex, int newIndex) => RefreshRowsFromPanel(MenuItemsInternal);
 
     /// <inheritdoc/>
-    protected override void HandleCollectionItemMoved(int oldIndex, int newIndex) => RefreshMenuItemsFromPanel();
-
-    /// <inheritdoc/>
-    protected override void HandleInnerPanelChildMovedExternally(int newPanelIndex) => RefreshMenuItemsFromPanel();
+    protected override void HandleInnerPanelChildMovedExternally(int newPanelIndex) => RefreshRowsFromPanel(MenuItemsInternal);
 
     //private void HandleMenuItemHighlightChanged(object? sender, EventArgs e)
     //{

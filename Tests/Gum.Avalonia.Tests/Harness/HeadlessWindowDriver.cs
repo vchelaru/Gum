@@ -376,6 +376,24 @@ internal sealed class HeadlessWindowDriver : IDisposable
         return pixels;
     }
 
+    /// <summary>True when every rendered pixel of <paramref name="area"/> has the same color.</summary>
+    public bool IsOneColor(Rect area)
+    {
+        using WriteableBitmap frame = CaptureLatestFrame();
+        Color first = ReadPixel(frame, (int)area.X, (int)area.Y);
+        for (int y = (int)area.Y; y < Math.Min((int)area.Bottom, frame.PixelSize.Height); y++)
+        {
+            for (int x = (int)area.X; x < Math.Min((int)area.Right, frame.PixelSize.Width); x++)
+            {
+                if (ReadPixel(frame, x, y) != first)
+                {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     /// <summary>True when any pixel within <paramref name="radius"/> of <paramref name="center"/> satisfies <paramref name="matches"/>.</summary>
     public bool AnyPixelNear(Point center, int radius, Func<Color, bool> matches)
     {

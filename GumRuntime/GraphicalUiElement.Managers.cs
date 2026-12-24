@@ -16,6 +16,7 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 using System.ComponentModel;
 using ToolsUtilitiesStandard.Helpers;
 using MathHelper = ToolsUtilitiesStandard.Helpers.MathHelper;
@@ -170,6 +171,9 @@ public partial class GraphicalUiElement
         InvalidateSubtreeCaches();
         OnChildrenChangedForBinding();
 
+        // Thrown when every item has its parent, so a handler that throws does not leave the rest half done.
+        ExceptionDispatchInfo? firstException = null;
+
         if (e.Action != NotifyCollectionChangedAction.Add && _placementInputs != null)
         {
             // The children after the change have other children before them now. An added child needs no reset: it is
@@ -184,27 +188,20 @@ public partial class GraphicalUiElement
             var newItems = e.NewItems;
             if (newItems != null)
             {
+#if FULL_DIAGNOSTICS
                 for (int i = 0; i < newItems.Count; i++)
                 {
-                    var newItem = newItems[i];
-#if FULL_DIAGNOSTICS
-                    if (newItem == null)
+                    if (newItems[i] == null)
                     {
                         throw new InvalidOperationException($"Attempting to add a null child to {this}");
                     }
-                    if(newItem == this)
+                    if (newItems[i] == this)
                     {
                         throw new InvalidOperationException($"{this} cannot be added as a child of itself");
                     }
-#endif
-                    var ipso = (GraphicalUiElement)newItem!;
-
-                    if (ipso.Parent != this && !ipso._isSettingParent)
-                    {
-                        ipso.Parent = this;
-
-                    }
                 }
+#endif
+                SetParentOfItems(newItems, this, ref firstException);
 
                 // The children after the inserted ones moved down one Index each (#8890).
                 QueueSiblingIndexReaders(e.NewStartingIndex + newItems.Count);
@@ -230,30 +227,17 @@ public partial class GraphicalUiElement
                 {
                     SuspendLayout();
                 }
-                try
-                {
-                    for (int i = 0; i < oldItems.Count; i++)
-                    {
-                        var child = (GraphicalUiElement)oldItems[i]!;
-                        if (child.Parent == this && !child._isSettingParent)
-                        {
-                            child.Parent = null;
-                        }
-                    }
-                }
-                catch
-                {
-                    // Lift the suspension without flushing: this element must not stay suspended, and
-                    // a flush would run layout while the exception unwinds.
-                    if (shouldSuspend)
-                    {
-                        mIsLayoutSuspended = false;
-                    }
-                    throw;
-                }
+                SetParentOfItems(oldItems, null, ref firstException);
                 if (shouldSuspend)
                 {
-                    ResumeLayout();
+                    try
+                    {
+                        ResumeLayout();
+                    }
+                    catch (Exception exception)
+                    {
+                        firstException ??= ExceptionDispatchInfo.Capture(exception);
+                    }
                 }
 
                 QueueSiblingIndexReaders(e.OldStartingIndex);
@@ -264,14 +248,7 @@ public partial class GraphicalUiElement
             var oldItems = e.OldItems;
             if (oldItems != null)
             {
-                for (int i = 0; i < oldItems.Count; i++)
-                {
-                    var child = (GraphicalUiElement)oldItems[i]!;
-                    if (child.Parent == this && !child._isSettingParent)
-                    {
-                        child.Parent = null;
-                    }
-                }
+                SetParentOfItems(oldItems, null, ref firstException);
             }
             else
             {
@@ -289,27 +266,36 @@ public partial class GraphicalUiElement
             var oldItems = e.OldItems;
             if (oldItems != null)
             {
-                for (int i = 0; i < oldItems.Count; i++)
-                {
-                    var child = (GraphicalUiElement)oldItems[i]!;
-                    if (child.Parent == this && !child._isSettingParent)
-                    {
-                        child.Parent = null;
-                    }
-                }
+                SetParentOfItems(oldItems, null, ref firstException);
             }
             var newItems = e.NewItems;
             if (newItems != null)
             {
-                for (int i = 0; i < newItems.Count; i++)
-                {
-                    var ipso = (IRenderableIpso)newItems[i]!;
-                    if (ipso.Parent != this)
-                    {
-                        ipso.Parent = this;
+                SetParentOfItems(newItems, this, ref firstException);
+            }
+        }
 
-                    }
-                }
+        firstException?.Throw();
+    }
+
+    // Sets the parent of the items added to Children, or clears it for the items removed from it. An item whose
+    // Parent setter is running already gets its parent there.
+    private void SetParentOfItems(System.Collections.IList items, GraphicalUiElement? parent, ref ExceptionDispatchInfo? firstException)
+    {
+        for (int i = 0; i < items.Count; i++)
+        {
+            var item = (GraphicalUiElement)items[i]!;
+            if ((item.Parent == this) == (parent == this) || item._isSettingParent)
+            {
+                continue;
+            }
+            try
+            {
+                item.Parent = parent;
+            }
+            catch (Exception exception)
+            {
+                firstException ??= ExceptionDispatchInfo.Capture(exception);
             }
         }
     }

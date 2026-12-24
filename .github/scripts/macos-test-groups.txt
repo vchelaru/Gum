@@ -17,6 +17,9 @@ macos-3 Tests/Gum.ProjectServices.Tests 15
 macos-3 Tests/SkiaGum.Tests 15
 macos-3 Tests/Gum.Bundle.Tests
 macos-3 Tests/Gum.ImageDiff.Tests
+macos-3 Tests/Gum.Themes.Tests
+macos-3 Tests/MonoGameGum.Tests.V3
+macos-3 Tests/GumExpressions.Tests
 macos-3 Tests/Gum.AssemblyNameGuard.Tests
 macos-3 Tests/Gum.RepoHygiene.Tests
 macos-3 Tests/Gum.Analyzers.Tests

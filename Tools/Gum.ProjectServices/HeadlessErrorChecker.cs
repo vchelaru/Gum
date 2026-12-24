@@ -609,7 +609,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
             visited.Add(current);
             foreach (var next in rows)
             {
-                if (!current.Reads.Contains(next.WrittenName))
+                if (!current.Reads.Any(next.Writes))
                 {
                     continue;
                 }

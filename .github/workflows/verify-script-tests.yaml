@@ -1,10 +1,12 @@
 name: Verify Script Tests
 
 # Tests which projects Tools/verify.ps1 builds for a changed file, and which projects and filters
-# Tools/fast-test.ps1 and Tools/manual-ci.ps1 pick. No build, under a minute.
+# Tools/fast-test.ps1 and Tools/manual-ci.ps1 pick, and that every test project is on a CI list. No build,
+# under a minute.
 on:
-  # Not for a stacked PR; see build-and-test.yaml.
+  # A draft starts nothing and a stacked PR is left out; see build-and-test.yaml.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches: [main, 'release/**']
     paths:
       - 'Tools/verify*.ps1'
@@ -13,7 +15,10 @@ on:
       - 'Tools/IncludeIndex.ps1'
       - 'Tools/TestProjects.ps1'
       - 'Tools/Get-PublishablePackages*.ps1'
-      - '.github/workflows/verify-script-tests.yaml'
+      - 'Tools/ci-test-list-tests.ps1'
+      - '**/*.csproj'
+      - '.github/scripts/*-test-groups.txt'
+      - '.github/workflows/**'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -22,14 +27,14 @@ concurrency:
 jobs:
   # Reads the PR's `manual-ci` label, which skips this workflow. Pull requests only.
   Manual-CI:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
     permissions:
       pull-requests: read
     uses: ./.github/workflows/manual-ci.yaml
 
   Verify-Script-Tests:
     needs: Manual-CI
-    if: ${{ !cancelled() && needs.Manual-CI.outputs.skip != 'true' }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.Manual-CI.outputs.skip != 'true' }}
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
@@ -45,6 +50,9 @@ jobs:
       - name: Test manual-ci.ps1 project selection
         shell: pwsh
         run: ./Tools/manual-ci-tests.ps1
+      - name: Test that every test project is on a CI list
+        shell: pwsh
+        run: ./Tools/ci-test-list-tests.ps1
       - name: Test Get-PublishablePackages.ps1 hold
         shell: pwsh
         run: ./Tools/Get-PublishablePackages-tests.ps1
