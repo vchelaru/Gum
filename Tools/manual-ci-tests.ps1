@@ -273,6 +273,12 @@ $timesFile = Join-Path $folder 'times.txt'
 Set-Content $timesFile 'old'
 Save-ClassTimes $folder 'head-*.trx' $timesFile
 Assert-Equal 'the times of a run are added up per class' ((Get-Content -Raw $timesFile) -replace "`n", ';') '61250 N.A;0 N.B;2 N.Outer+Inner;'
+foreach ($case in @{ 'the file cannot be written' = 'gone/times.txt'; 'the file cannot be replaced' = 'taken' }.GetEnumerator()) {
+    New-Item -ItemType Directory -Force (Join-Path $folder 'taken') | Out-Null
+    $output = try { Save-ClassTimes $folder 'head-*.trx' (Join-Path $folder $case.Value) 6>&1 } catch { "threw: $_" }
+    $left = @(Get-ChildItem $folder -Recurse -Filter "*$PID*").Count
+    Assert-Equal "times that are not saved are a warning: $($case.Key)" "$("$output" -replace ':.*'), $left left" 'WARNING      The class times were not saved, 0 left'
+}
 Remove-Item -Recurse $folder
 
 $language = $env:DOTNET_CLI_UI_LANGUAGE
