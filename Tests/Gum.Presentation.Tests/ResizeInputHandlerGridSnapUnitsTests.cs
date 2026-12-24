@@ -27,43 +27,10 @@ namespace Gum.Presentation.Tests;
 /// Drags a resize handle through the real layout, mostly with snap to grid on, for size units whose stored value is not
 /// the size on the canvas (#9706).
 /// </summary>
-public class ResizeInputHandlerGridSnapUnitsTests : BaseTestClass
+public class ResizeInputHandlerGridSnapUnitsTests : ResizeDragTestBase
 {
     // Down, past the opposite edge, and back: every step writes the value again.
     private static readonly (float X, float Y)[] Steps = { (9, 7), (-31, -23), (190, 170), (-190, -170), (43, 37) };
-
-    private readonly float _fontScale = GraphicalUiElement.GlobalFontScale;
-    private readonly ISystemManagers? _systemManagers = ISystemManagers.Default;
-    private readonly Camera _camera = new Camera();
-    private readonly ScreenSave _screen = new ScreenSave { Name = "Screen" };
-    private readonly StateSave _state;
-    private readonly GraphicalUiElement _root = new GraphicalUiElement(new InvisibleRenderable()) { Width = 200, Height = 150 };
-    private readonly List<InstanceSave> _instances = new List<InstanceSave>();
-    private readonly List<GraphicalUiElement> _visuals = new List<GraphicalUiElement>();
-    private readonly Mock<IWireframeObjectManager> _wireframe = new Mock<IWireframeObjectManager>();
-    private readonly Mock<IGumCursorState> _cursor = new Mock<IGumCursorState>();
-
-    public ResizeInputHandlerGridSnapUnitsTests()
-    {
-        _state = new StateSave { Name = "Default", ParentContainer = _screen };
-        _screen.States.Add(_state);
-        StandardElementSave container = new StandardElementSave { Name = "Container" };
-        container.States.Add(new StateSave { Name = "Default", ParentContainer = container });
-        GumProjectSave project = new GumProjectSave();
-        project.StandardElements.Add(container);
-        project.Screens.Add(_screen);
-        ObjectFinder.Self.GumProjectSave = project;
-        _wireframe.SetupGet(wireframe => wireframe.RootGue).Returns(_root);
-        // The layout reads the zoom for ScreenPixel here.
-        ISystemManagers.Default = Mock.Of<ISystemManagers>(managers => managers.Renderer == Mock.Of<IRenderer>(renderer => renderer.Camera == _camera));
-    }
-
-    public override void Dispose()
-    {
-        GraphicalUiElement.GlobalFontScale = _fontScale;
-        ISystemManagers.Default = _systemManagers!;
-        base.Dispose();
-    }
 
     [Fact]
     public void ContentSized_RightHandle_ChangesThePaddingByTheSnappedDrag()
@@ -257,52 +224,6 @@ public class ResizeInputHandlerGridSnapUnitsTests : BaseTestClass
         lines[1].ShouldContain("Right, snap to grid off: Box X 0, Y 0, Width 56 RelativeToChildren");
     }
 
-    private float Stored(string name) => (float)_state.GetValue(name)!;
-
-    private void Clear()
-    {
-        _root.Children.Clear();
-        _instances.Clear();
-        _visuals.Clear();
-        _screen.Instances.Clear();
-        _state.Variables.Clear();
-    }
-
-    private void Add(string name, DimensionUnitType units, float x, float y, float width, float height, float contentWidth, float contentHeight,
-        HorizontalAlignment xOrigin = HorizontalAlignment.Left, VerticalAlignment yOrigin = VerticalAlignment.Top)
-    {
-        InstanceSave instance = new InstanceSave { Name = name, BaseType = "Container", ParentContainer = _screen };
-        _screen.Instances.Add(instance);
-        _instances.Add(instance);
-        foreach ((string variable, object value) in new (string, object)[]
-        {
-            ("X", x), ("Y", y), ("Width", width), ("Height", height),
-            ("WidthUnits", units), ("HeightUnits", units), ("XOrigin", xOrigin), ("YOrigin", yOrigin),
-        })
-        {
-            _state.Variables.Add(new VariableSave { Name = $"{name}.{variable}", Value = value, Type = value.GetType().Name, SetsValue = true });
-        }
-
-        GraphicalUiElement visual = new GraphicalUiElement(new InvisibleRenderable())
-        {
-            Name = name, Tag = instance, X = x, Y = y, Width = width, Height = height,
-            WidthUnits = units, HeightUnits = units, XOrigin = xOrigin, YOrigin = yOrigin,
-        };
-        visual.Children.Add(new GraphicalUiElement(new InvisibleRenderable()) { Width = contentWidth, Height = contentHeight });
-        _root.Children.Add(visual);
-        _visuals.Add(visual);
-        _wireframe.Setup(wireframe => wireframe.GetRepresentation(instance, It.IsAny<List<ElementWithState>?>())).Returns(visual);
-    }
-
-    private void SetPositionUnits(string name, PositionUnitType xUnits, PositionUnitType yUnits)
-    {
-        _state.SetValue($"{name}.XUnits", xUnits, nameof(PositionUnitType));
-        _state.SetValue($"{name}.YUnits", yUnits, nameof(PositionUnitType));
-        GraphicalUiElement visual = _visuals.Single(visual => visual.Name == name);
-        visual.XUnits = UnitConverter.ConvertToGeneralUnit(xUnits);
-        visual.YUnits = UnitConverter.ConvertToGeneralUnit(yUnits);
-    }
-
     /// <summary>Left, top, width and height after each of <see cref="Steps"/>.</summary>
     private float[][] DragAndGetBoxes(ResizeSide side, bool snapToGrid = true)
     {
@@ -312,57 +233,5 @@ public class ResizeInputHandlerGridSnapUnitsTests : BaseTestClass
             _visuals[0].AbsoluteLeft, _visuals[0].AbsoluteTop, _visuals[0].AbsoluteWidth, _visuals[0].AbsoluteHeight
         }));
         return boxes.ToArray();
-    }
-
-    private void Drag(ResizeSide side, params (float X, float Y)[] offsets) => Drag(snapToGrid: true, side, offsets);
-
-    private void Drag(bool snapToGrid, ResizeSide side, params (float X, float Y)[] offsets) => Drag(snapToGrid, side, offsets, () => { });
-
-    /// <summary>Drags the handle through <paramref name="offsets"/>, each relative to the push, and releases.</summary>
-    private void Drag(bool snapToGrid, ResizeSide side, (float X, float Y)[] offsets, Action afterStep)
-    {
-        Mock<ISelectedState> selectedState = new Mock<ISelectedState>();
-        selectedState.SetupGet(selected => selected.SelectedElement).Returns(_screen);
-        selectedState.SetupGet(selected => selected.SelectedStateSave).Returns(_state);
-        selectedState.SetupGet(selected => selected.CustomCurrentStateSave).Returns((StateSave?)null);
-        selectedState.SetupGet(selected => selected.SelectedInstances).Returns(_instances);
-        selectedState.SetupGet(selected => selected.SelectedInstance).Returns(_instances[0]);
-        selectedState.Setup(selected => selected.GetTopLevelElementStack())
-            .Returns(() => new List<ElementWithState> { new ElementWithState(_screen) });
-
-        Mock<IResizeHandlesVisual> handles = new Mock<IResizeHandlesVisual>();
-        handles.SetupGet(visual => visual.Visible).Returns(true);
-        handles.Setup(visual => visual.GetSideOver(It.IsAny<float>(), It.IsAny<float>())).Returns(side);
-        Mock<ISelectionManager> selection = new Mock<ISelectionManager>();
-        selection.SetupGet(manager => manager.HasSelection).Returns(true);
-        selection.SetupGet(manager => manager.SelectedGues).Returns(_visuals);
-
-        ElementCommands elementCommands = new ElementCommands(selectedState.Object, Mock.Of<IGuiCommands>(), Mock.Of<IFileCommands>(),
-            Mock.Of<IVariableInCategoryPropagationLogic>(), _wireframe.Object, Mock.Of<IPluginManager>(), Mock.Of<IProjectManager>(),
-            Mock.Of<IProjectState>(), new InstanceCreationLogic(), new StateCreationLogic(), new ExposedNameSync(), new CategoryVariablePropagator());
-        EditorContext context = EditorContextTestHelper.Create(selectedState: selectedState.Object, selectionManager: selection.Object,
-            wireframeObjectManager: _wireframe.Object, cursor: _cursor.Object, camera: _camera, elementCommands: elementCommands);
-        context.SnapToGrid = snapToGrid;
-        context.GridSize = 16;
-        ResizeInputHandler handler = new ResizeInputHandler(context, handles.Object);
-
-        (float x, float y) = (0, 0);
-        _cursor.SetupGet(cursor => cursor.X).Returns(() => x);
-        _cursor.SetupGet(cursor => cursor.Y).Returns(() => y);
-        _cursor.SetupGet(cursor => cursor.PrimaryDown).Returns(true);
-        _cursor.SetupGet(cursor => cursor.PrimaryPush).Returns(true);
-        handler.UpdateHover(0, 0);
-        context.GrabbedState.HandlePush();
-        handler.HandlePush(0, 0).ShouldBeTrue();
-        _cursor.SetupGet(cursor => cursor.PrimaryPush).Returns(false);
-        foreach ((float offsetX, float offsetY) in offsets)
-        {
-            _cursor.SetupGet(cursor => cursor.XChange).Returns(offsetX - x);
-            _cursor.SetupGet(cursor => cursor.YChange).Returns(offsetY - y);
-            (x, y) = (offsetX, offsetY);
-            handler.HandleDrag();
-            afterStep();
-        }
-        handler.HandleRelease();
     }
 }
