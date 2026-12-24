@@ -621,7 +621,7 @@ public static class BehaviorToolOnlyReferencesApplier
 
                     if (EvaluateLine(left, right, instance, ownerState, fallback, tabs, pass)?.Value is string stateName)
                     {
-                        if (stored != null && stateName == GetDeclaredDefault(component, right) &&
+                        if (stored != null && stateName == GetDeclaredDefault(component, right) as string &&
                             ReadIdentifiers(right).Any(name => ownerValues.IsUncertain($"{instance.Name}.{name}")))
                         {
                             continue;
@@ -1307,8 +1307,8 @@ public static class BehaviorToolOnlyReferencesApplier
         /// Whether a game gives <paramref name="property"/> a new value after it applies <paramref name="stored"/>. The Default
         /// states' properties come after everything those states store; within a later step the order is not known, and the
         /// stored value counts as the last. False when it cannot be known.
+        /// <paramref name="initial"/> is its value on the control's component.
         /// </summary>
-        /// <param name="initial">The value of the property on the control's component.</param>
         public bool IsChangedAfter(string stored, string property, object? initial)
         {
             if (IsSetTwiceByDefaults(property))
