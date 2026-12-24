@@ -266,6 +266,28 @@ public class MoveInputHandlerAxisLockGridSnapTests : BaseTestClass
         harness.StateY.ShouldBe(0f);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Drag_WithAxisLock_ShouldReturnWhatReadsTheAxisWhenTheDominantAxisSwitches(bool selectInstance)
+    {
+        Harness harness = CreateHarness(selectInstance, snapToGrid: false, gridSize: 16);
+        harness.State.VariableLists.Add(new VariableListSave<string>
+        {
+            Name = "VariableReferences",
+            Type = "string",
+            Value = new List<string> { $"Width = {harness.VariablePrefix}X" }
+        });
+        harness.Push();
+
+        harness.Drag(40, 0);
+        harness.State.GetValue("Width").ShouldBe(40f);
+
+        harness.Drag(0, 60);
+        harness.StateX.ShouldBe(0f);
+        harness.State.GetValue("Width").ShouldBe(0f);
+    }
+
     [Fact]
     public void Drag_WithAxisLockBackToAnUnsetAxis_ShouldLeaveThatAxisInheriting()
     {

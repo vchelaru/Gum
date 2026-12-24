@@ -543,9 +543,7 @@ public class ElementCommands : IElementCommands
             // tick's position rather than the previous one.
             graphicalUiElement?.SetProperty(baseVariableName, newValue);
 
-            ElementSaveExtensions.ApplyVariableReferences(element, stateSave, rootGue);
-
-            rootGue?.ApplyVariableReferences(stateSave);
+            ApplyReferencesAfterChange(element, stateSave, rootGue, new List<string> { nameWithInstance });
 
             PropagateInCategory(nameWithInstance, element);
 
@@ -583,6 +581,7 @@ public class ElementCommands : IElementCommands
 
         stateSave.SetValue(nameWithInstance, newValue, instanceSave, "float");
         graphicalUiElement.SetProperty(baseVariableName, newValue);
+        List<string> changedNames = new List<string> { nameWithInstance };
 
         for (int i = 0; i < ratioSiblings.Count; i++)
         {
@@ -595,11 +594,10 @@ public class ElementCommands : IElementCommands
 
             stateSave.SetValue(siblingNameWithInstance, siblingNewRatios[i], siblingInstance, "float");
             ratioSiblings[i].SetProperty(baseVariableName, siblingNewRatios[i]);
+            changedNames.Add(siblingNameWithInstance);
         }
 
-        ElementSaveExtensions.ApplyVariableReferences(element, stateSave, rootGue);
-
-        rootGue?.ApplyVariableReferences(stateSave);
+        ApplyReferencesAfterChange(element, stateSave, rootGue, changedNames);
 
         PropagateInCategory(nameWithInstance, element);
 
@@ -610,6 +608,43 @@ public class ElementCommands : IElementCommands
         }
 
         return newValue;
+    }
+
+    /// <inheritdoc/>
+    public void ApplyReferencesAfterChange(string baseVariableName, InstanceSave? instanceSave)
+    {
+        if (_selectedState.SelectedElement is { } element && _selectedState.SelectedStateSave is { } stateSave)
+        {
+            string name = instanceSave == null ? baseVariableName : instanceSave.Name + "." + baseVariableName;
+            ApplyReferencesAfterChange(element, stateSave, _wireframeObjectManager.RootGue, new List<string> { name });
+        }
+    }
+
+    private static void ApplyReferencesAfterChange(ElementSave element, StateSave stateSave, GraphicalUiElement? rootGue,
+        List<string> changedNames)
+    {
+        // Only the graph of the default state is cached.
+        VariableReferenceGraph graph = stateSave == element.DefaultState
+            ? VariableReferenceGraph.GetFor(element)
+            : VariableReferenceGraph.GetForState(element, stateSave);
+        if (!graph.HasRows || !HasReferenceInvolving(graph, element, changedNames))
+        {
+            return;
+        }
+        ElementSaveExtensions.ApplyVariableReferences(element, stateSave, rootGue);
+        rootGue?.ApplyVariableReferences(stateSave);
+    }
+
+    // This runs on every step of a drag, so the lines are evaluated only when one can give a new value: it reads a changed
+    // variable or the layout, or it writes a changed variable and so replaces the dragged value.
+    private static bool HasReferenceInvolving(VariableReferenceGraph graph, ElementSave element, List<string> changedNames)
+    {
+        HashSet<string> names = VariableReferenceCascade.WithExposedNames(element, changedNames);
+        List<ReferenceRow> affected = new List<ReferenceRow>();
+        graph.FindAffectedRows(names, affected);
+        string elementName = ElementReference.GetQualifiedName(element, element.Name);
+        return affected.Count > 0 ||
+            graph.OrderedRows.Any(row => names.Contains(row.WrittenName) || row.ElementReads.Contains(elementName));
     }
 
     // The selected category belongs to the selected element; another element is edited in its default state.
@@ -662,6 +697,8 @@ public class ElementCommands : IElementCommands
 
         var ipso = _wireframeObjectManager.GetRepresentation(elementSave);
         ipso?.SetProperty(baseVariableName, newValue);
+
+        ApplyReferencesAfterChange(elementSave, selectedStateSave, _wireframeObjectManager.RootGue, new List<string> { baseVariableName });
 
         _variableInCategoryPropagationLogic.PropagateVariablesInCategory(baseVariableName,
             elementSave,
