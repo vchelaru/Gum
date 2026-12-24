@@ -7,8 +7,8 @@ those by launching the packaged `Gum.app`, driving it with real input, and check
 looking at pixels. A green run costs a reader nothing; a screenshot is taken only for a failure.
 
 ```bash
-Tools/MacPass/build-app.sh                  # once per change under test, about 10 minutes
-python3 Tools/MacPass/macpass.py            # all scenarios, about 2 minutes
+Tools/MacPass/build-app.sh                  # once per change under test, 1 to 10 minutes
+python3 Tools/MacPass/macpass.py            # all scenarios, about 5 minutes
 python3 Tools/MacPass/macpass.py hotkeys    # scenarios whose name contains a word
 python3 Tools/MacPass/macpass.py --list
 ```
@@ -36,8 +36,8 @@ means a known bug no longer reproduces, so remove its `known_bug` argument.
 3. **Window titles and frames** (`Gum.title()`, `Gum.windows()`).
 4. **The clipboard** (`pbpaste`).
 
-Window content (tabs, buttons, tree rows) is in the Accessibility tree, nested about 20 levels deep, so dump it with
-`gumdrv tree <pid> 40` (the `window-content-in-ax-tree` scenario pins this). Scenarios still click points
+Window content (tabs, buttons, tree rows) is in the Accessibility tree. A Variables tab row is nested more than
+40 levels deep, so dump it with `gumdrv tree <pid> 100` (the `window-content-in-ax-tree` scenario pins this). Scenarios still click points
 relative to the main window in the default 1280x720 layout (`TREE_ROW_SELECTED`, `CHIP_CIRCLE`,
 `CANVAS_DROP`). A moved control means updating one constant.
 
@@ -76,7 +76,8 @@ mouse travel is that many canvas pixels, divided by the zoom, in world units).
   events the session sees, with the process that posted each.
 - Type with `gumdrv type` (real key codes); the unicode fallback is dropped by some focused text boxes.
 - One launch per scenario, on a fresh copy of the sample project and a fresh `--user-data` folder, so
-  the run never touches `Samples/` or the real settings. Use `Ctx.launch()` again in a scenario to
+  the run never touches `Samples/` or the real settings. The settings start with crash reports answered "don't send";
+  without that, Gum's first launch waits on the question and no project loads. Use `Ctx.launch()` again in a scenario to
   test what persists across a restart.
 - A scenario for a bug that is not fixed yet passes `known_bug=<issue>` to `@scenario`.
 
