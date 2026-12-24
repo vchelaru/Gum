@@ -1,4 +1,3 @@
-using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using System.Collections.Concurrent;
 
@@ -34,10 +33,7 @@ internal sealed class ParsedExpressionCache
             return cached;
         }
 
-        // Parse as an expression rather than a compilation unit so top-level constructs
-        // like ternaries (`a ? b : c`) are not mis-parsed as nullable variable declarations
-        // (Roslyn treats `Foo? bar` at statement scope as a NullableTypeSyntax + declarator).
-        ExpressionSyntax parsed = SyntaxFactory.ParseExpression(EvaluatedSyntax.ConvertToCSharpSyntax(expression));
+        ExpressionSyntax parsed = EvaluatedSyntax.ParseRightSide(expression);
 
         if (_parsedByText.Count >= _maxEntries)
         {
