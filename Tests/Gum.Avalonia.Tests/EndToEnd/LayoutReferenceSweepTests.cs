@@ -56,7 +56,8 @@ public class LayoutReferenceSweepTests
     // Returns how many undo steps the edit made.
     private static int EditUndoAndRedo(CanvasHarness canvas, List<string> results, System.Random random, string where, List<string> failures)
     {
-        string instance = DragReferenceSweepTests.Pick(random, _instances);
+        // Mostly one of the first, which more lines depend on.
+        string instance = _instances[Math.Min(random.Next(_instances.Length), random.Next(_instances.Length))];
         canvas.Tree.Click(canvas.Tree.NodeFor(Card.GetInstance(instance)!));
         canvas.Frame();
         ProjectFileSnapshot before = canvas.Tree.SnapshotFiles();
