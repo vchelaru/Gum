@@ -80,6 +80,11 @@ public interface IUndoManager
     /// </summary>
     void HandleElementReloaded(ElementSave reloaded);
 
+    /// <summary>
+    /// Reacts to a behavior's file having been read again, as <see cref="HandleElementReloaded"/> does for an element.
+    /// </summary>
+    void HandleBehaviorReloaded(BehaviorSave reloaded);
+
     /// <summary>Records the selected element's and behavior's baselines, which the next record compares against.</summary>
     void RecordState();
     /// <summary>

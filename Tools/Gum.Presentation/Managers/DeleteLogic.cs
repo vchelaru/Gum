@@ -982,13 +982,15 @@ public class DeleteLogic : IDeleteLogic
     private DeletedItems RecordUndoableDelete(IReadOnlyList<ElementSave> elements, IReadOnlyList<BehaviorSave> behaviors)
     {
         DeletedItems deleted = new DeletedItems();
+        ProjectChangeTargets targets = new ProjectChangeTargets(elements, behaviors);
         string description = string.Join("\n    ",
             elements.Select(element => $"Delete {GetKindName(element)}: {element.Name}")
                 .Concat(behaviors.Select(behavior => $"Delete behavior: {behavior.Name}")));
-        _undoManager.Value.RecordProjectChange(() => RestoreDeleted(deleted), () => DeleteAgain(deleted), description,
-            isUndo => isUndo
+        _undoManager.Value.RecordProjectChange(() => RestoreDeleted(deleted), () => DeleteAgain(deleted, targets), description,
+            (isUndo, _) => isUndo
                 ? WhyCannotRestore(deleted, "undo the delete", "undo")
-                : WhyCannotRemoveAgain(deleted.Elements.Select(removal => removal.Element), deleted.Behaviors.Select(removal => removal.Behavior), "redo the delete", "Delete it again instead."));
+                : WhyCannotRemoveAgain(targets.Elements, targets.Behaviors, "redo the delete", "Delete it again instead."),
+            targets);
         return deleted;
     }
 
@@ -1007,7 +1009,7 @@ public class DeleteLogic : IDeleteLogic
         return taken == null ? null : $"Can't {action}: {taken} exists. Rename or delete it, then {retry} again.";
     }
 
-    // Removing the items again needs the same objects; a reload since then replaced them.
+    // A reload that changed an item left the step with an object that is no longer in the project.
     private string? WhyCannotRemoveAgain(IEnumerable<ElementSave> elements, IEnumerable<BehaviorSave> behaviors, string action, string remedy)
     {
         GumProjectSave project = LoadedProject;
@@ -1057,14 +1059,13 @@ public class DeleteLogic : IDeleteLogic
         }
     }
 
-    // Redo removes the same objects as the command did, without its dialog. The files the command recycled are recycled
+    // Redo removes what the command did, without its dialog. The files the command recycled are recycled
     // again by their own project changes.
-    private void DeleteAgain(DeletedItems deleted)
+    private void DeleteAgain(DeletedItems deleted, ProjectChangeTargets targets)
     {
         using IDisposable saves = _deleteProjectProvider.ForceAutoSave();
-        List<ElementSave> elements = deleted.Elements.Select(removal => removal.Element).ToList();
-        RemoveInto(deleted, elements, deleted.Behaviors.Select(removal => removal.Behavior).ToList());
-        if (elements.Count > 0)
+        RemoveInto(deleted, targets.Elements, targets.Behaviors);
+        if (targets.Elements.Count > 0)
         {
             _selectedState.SelectedElement = null;
         }

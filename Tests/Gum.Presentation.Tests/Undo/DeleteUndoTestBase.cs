@@ -13,6 +13,7 @@ using Gum.Services;
 using Gum.Undo;
 using Moq;
 using Moq.AutoMock;
+using ToolsUtilities;
 
 namespace Gum.Presentation.Tests.Undo;
 
@@ -149,6 +150,25 @@ public abstract class DeleteUndoTestBase : BaseTestClass
 
     protected static float? ValueOf(ElementSave element, string variableName) =>
         (float?)element.DefaultState.GetVariableSave(variableName)?.Value;
+
+    /// <summary>
+    /// Loads a copy of the project from the same file, as the tool does when the .gumx changes on disk.
+    /// <paramref name="changeOnDisk"/> makes the changes another program wrote before the reload.
+    /// </summary>
+    protected GumProjectSave ReloadProject(Action<GumProjectSave>? changeOnDisk = null)
+    {
+        GumProjectSave reloaded = new GumProjectSave { FullFileName = Project.FullFileName };
+        reloaded.Components.AddRange(Project.Components.Select(FileManager.CloneSaveObject));
+        reloaded.ComponentReferences.AddRange(Project.ComponentReferences);
+        reloaded.Behaviors.AddRange(Project.Behaviors.Select(FileManager.CloneSaveObject));
+        reloaded.BehaviorReferences.AddRange(Project.BehaviorReferences);
+        changeOnDisk?.Invoke(reloaded);
+        Mocker.GetMock<IDeleteProjectProvider>().Setup(x => x.GumProjectSave).Returns(reloaded);
+        Mocker.GetMock<IReferenceFinderProjectProvider>().Setup(x => x.GumProjectSave).Returns(reloaded);
+        ObjectFinder.Self.GumProjectSave = reloaded;
+        UndoManager.HandleProjectLoaded(reloaded);
+        return reloaded;
+    }
 
     protected int StepCount => UndoManager.History.Actions.Count;
 }

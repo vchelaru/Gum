@@ -4,6 +4,7 @@ using System.Linq;
 using Gum.Commands;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
+using Gum.DataTypes.Variables;
 using Gum.Logic;
 using Gum.Managers;
 using Gum.ProjectServices.Editing;
@@ -396,19 +397,69 @@ public class ElementAddUndoTests : DeleteUndoTestBase
             "Can't undo the add: Card uses Clickable. Delete Clickable instead."), Times.Once);
     }
 
-    // Loads a copy of the project from the same file, as the tool does when the .gumx changes on disk.
-    private GumProjectSave ReloadProject(Action<GumProjectSave>? changeOnDisk = null)
+    [Fact]
+    public void Redo_BringsBackTheEditsAndTheName_WhenEverythingWasUndoneBeforeTheReload()
     {
-        GumProjectSave reloaded = new GumProjectSave { FullFileName = Project.FullFileName };
-        reloaded.Components.AddRange(Project.Components.Select(ToolsUtilities.FileManager.CloneSaveObject));
-        reloaded.ComponentReferences.AddRange(Project.ComponentReferences);
-        reloaded.Behaviors.AddRange(Project.Behaviors.Select(ToolsUtilities.FileManager.CloneSaveObject));
-        reloaded.BehaviorReferences.AddRange(Project.BehaviorReferences);
-        changeOnDisk?.Invoke(reloaded);
-        Mocker.GetMock<IDeleteProjectProvider>().Setup(x => x.GumProjectSave).Returns(reloaded);
-        Mocker.GetMock<IReferenceFinderProjectProvider>().Setup(x => x.GumProjectSave).Returns(reloaded);
-        ObjectFinder.Self.GumProjectSave = reloaded;
-        UndoManager.HandleProjectLoaded(reloaded);
-        return reloaded;
+        Project.FullFileName = "/game/Project.gumx";
+        UndoManager.HandleProjectLoaded(Project);
+        ComponentSave card = AddComponentThroughCommand("Card");
+        SetX(card, 1);
+        using (UndoManager.RequestLock(card))
+        {
+            card.Name = "Panel";
+        }
+        _nameTyped = "Clickable";
+        _editCommands.AddBehavior();
+        BehaviorSave clickable = Project.Behaviors.Single();
+        using (UndoManager.RequestLock())
+        {
+            UndoManager.RecordBehaviorState(clickable);
+            clickable.Categories.Add(new StateSaveCategory { Name = "Added" });
+        }
+        for (int i = 0; i < 5; i++)
+        {
+            UndoManager.PerformUndo();
+        }
+        UndoManager.CanUndo().ShouldBeFalse();
+
+        GumProjectSave reloaded = ReloadProject();
+        for (int i = 0; i < 5; i++)
+        {
+            UndoManager.PerformRedo();
+        }
+
+        ComponentSave panel = reloaded.Components.ShouldHaveSingleItem();
+        panel.Name.ShouldBe("Panel");
+        ValueOf(panel, "X").ShouldBe(1f);
+        reloaded.Behaviors.ShouldHaveSingleItem().Categories.ShouldHaveSingleItem().Name.ShouldBe("Added");
+        UndoManager.CanRedo().ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Redo_NeverTouchesAnUndoneAdd_WhoseStepAReloadDropped()
+    {
+        Project.FullFileName = "/game/Project.gumx";
+        UndoManager.HandleProjectLoaded(Project);
+        ComponentSave main = AddComponent("Main");
+        Select(main);
+        ComponentSave card;
+        // One step that changes Main and adds Card, as Create Component does.
+        using (UndoManager.RequestLock(main))
+        {
+            card = AddComponentThroughCommand("Card");
+            main.DefaultState.SetValue("Y", 2f, "float");
+        }
+        SetX(card, 1);
+        EditCommands.DeleteSelection();
+        for (int i = 0; i < 3; i++)
+        {
+            UndoManager.PerformUndo();
+        }
+
+        GumProjectSave reloaded = ReloadProject(copy => copy.Components.Single().DefaultState.SetValue("Y", 9f, "float"));
+
+        UndoManager.CanRedo().ShouldBeFalse("nothing can add Card again");
+        UndoManager.CanUndo().ShouldBeFalse();
+        ValueOf(reloaded.Components.ShouldHaveSingleItem(), "Y").ShouldBe(9f);
     }
 }
