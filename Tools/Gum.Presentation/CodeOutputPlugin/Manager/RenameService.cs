@@ -57,7 +57,10 @@ public class RenameService
                 return;
             }
 
-            var elementSettings = _elementSettingsManager.LoadOrCreateSettingsFor(element);
+            if (!CanMoveCodeFiles(element, "renamed", out CodeOutputElementSettings elementSettings))
+            {
+                return;
+            }
 
             var oldGeneratedFileName = _codeGenerationFileLocationsService.GetGeneratedFileName(element, elementSettings, codeOutputProjectSettings, visualApi, oldName);
             var oldCustomFileName = _codeGenerationFileLocationsService.GetCustomCodeFileName(element, elementSettings, codeOutputProjectSettings, visualApi, oldName);
@@ -75,6 +78,33 @@ public class RenameService
         catch (Exception e)
         {
             _dialogService.ShowMessage(e.ToString(), $"Error moving code for \"{element}\"");
+        }
+    }
+
+    // Moving code deletes and regenerates it, which needs the settings of the element and of every element its code
+    // uses. Checked before any file is touched.
+    private bool CanMoveCodeFiles(ElementSave element, string change, out CodeOutputElementSettings elementSettings)
+    {
+        elementSettings = new CodeOutputElementSettings();
+        try
+        {
+            elementSettings = _elementSettingsManager.LoadOrCreateSettingsFor(element);
+            foreach (ElementSave used in ObjectFinder.Self.GetElementsReferencedByThis(element).OfType<ElementSave>())
+            {
+                if (used is not StandardElementSave)
+                {
+                    _elementSettingsManager.LoadOrCreateSettingsFor(used);
+                }
+            }
+            return true;
+        }
+        catch (UnreadableCodeSettingsException exception)
+        {
+            _dialogService.ShowMessage(
+                $"\"{element.Name}\" was {change}, but its code files were left as they are. {exception.Message}\n\n" +
+                "Once the file is fixed, use Content > Migrate Code Files and generate the code again.",
+                $"Error moving code for \"{element}\"");
+            return false;
         }
     }
 
@@ -171,8 +201,10 @@ public class RenameService
 
         foreach (var referencingElement in referencingElements)
         {
-            var elementOutputSettings = _elementSettingsManager.LoadOrCreateSettingsFor(referencingElement);
-            _codeGenerationService.GenerateCodeForElement(referencingElement, elementOutputSettings, codeOutputProjectSettings, showPopups: false);
+            if (_codeGenerationService.LoadSettingsToGenerate(referencingElement) is { } referencingSettings)
+            {
+                _codeGenerationService.GenerateCodeForElement(referencingElement, referencingSettings, codeOutputProjectSettings, showPopups: false);
+            }
         }
 
         var thisElementOutputSettings = _elementSettingsManager.LoadOrCreateSettingsFor(element);
@@ -217,7 +249,12 @@ public class RenameService
         foreach (ElementSave derived in ObjectFinder.Self.GetElementsInheritingFrom(element)
             .Where(item => item.BaseType == element.Name))
         {
-            CodeOutputElementSettings settings = _elementSettingsManager.LoadOrCreateSettingsFor(derived);
+            CodeOutputElementSettings? settings = _elementSettingsManager.TryLoadSettingsFor(derived, out UnreadableCodeSettings? unreadable);
+            if (settings == null)
+            {
+                failures.Add($"The custom code of \"{derived.Name}\"\n\nDetails: {unreadable!.Message}");
+                continue;
+            }
             if (settings.GenerationBehavior == GenerationBehavior.NeverGenerate)
             {
                 ToolLog.Write("codegen.renameBase", detail: $"{derived.Name}: skipped, never generated");
@@ -317,9 +354,9 @@ public class RenameService
             return;
         }
 
-        var elementSettings = _elementSettingsManager.LoadOrCreateSettingsFor(element);
-
-        if (elementSettings.GenerationBehavior == GenerationBehavior.NeverGenerate)
+        if (string.IsNullOrEmpty(codeOutputProjectSettings.CodeProjectRoot) ||
+            _elementSettingsManager.TryLoadSettingsFor(element, out _)?.GenerationBehavior == GenerationBehavior.NeverGenerate ||
+            !CanMoveCodeFiles(element, "given another base type", out CodeOutputElementSettings elementSettings))
         {
             return;
         }

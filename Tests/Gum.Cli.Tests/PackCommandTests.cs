@@ -770,6 +770,22 @@ public class PackCommandTests : BaseTestClass
     }
 
     [Fact]
+    public void Pack_with_skip_debug_only_and_unreadable_code_settings_names_the_file_and_writes_no_bundle()
+    {
+        string projectPath = CreateDebugOnlyProject("DebugUnreadable");
+        string projectDirectory = Path.GetDirectoryName(projectPath)!;
+        File.WriteAllText(Path.Combine(projectDirectory, "Components", "DebugComp.codsj"), "");
+        string bundlePath = Path.Combine(projectDirectory, "out.gumpkg");
+
+        CliTestHelper result = CliTestHelper.Run("pack", projectPath, "-o", bundlePath, "--skip-debug-only");
+
+        result.ExitCode.ShouldBe(2);
+        result.StandardError.ShouldStartWith("error: ");
+        result.StandardError.ShouldContain("DebugComp.codsj");
+        File.Exists(bundlePath).ShouldBeFalse();
+    }
+
+    [Fact]
     public void Pack_without_skip_debug_only_keeps_debug_elements()
     {
         string projectPath = CreateDebugOnlyProject("DebugKept");

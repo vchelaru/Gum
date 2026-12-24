@@ -135,6 +135,62 @@ public class RenameServiceTests : BaseTestClass
         File.WriteAllText(fullPath, contents);
     }
 
+    /// <summary>Unreadable settings, its own or those of an element it uses, leave the code files alone (#9871).</summary>
+    [Theory]
+    [InlineData("OldName")]
+    [InlineData("Used")]
+    public void HandleRename_WhenCodeSettingsCannotBeRead_LeavesTheCodeFiles_AndSaysWhy(string unreadable)
+    {
+        ComponentSave element = GivenComponentUsingAnother("NewName");
+        GivenFile("Components/OldName.cs", "partial class OldName\r\n{\r\n}\r\n");
+        GivenFile("Components/OldName.Generated.cs", "//Code for OldName");
+        GivenFile($"Components/{unreadable}.codsj", "{");
+
+        _renameService.HandleRename(element, oldName: "OldName", GivenProjectSettings("MyGame", appendFolderToNamespace: true), VisualApi.Gum);
+
+        File.ReadAllText(Path.Combine(_codeProjectRoot, "Components", "OldName.cs")).ShouldBe("partial class OldName\r\n{\r\n}\r\n");
+        File.Exists(Path.Combine(_codeProjectRoot, "Components", "OldName.Generated.cs")).ShouldBeTrue();
+        File.Exists(Path.Combine(_codeProjectRoot, "Components", "NewName.cs")).ShouldBeFalse();
+        // The element's own settings file follows the element.
+        string settingsFile = unreadable == "OldName" ? "NewName.codsj" : "Used.codsj";
+        VerifyLeftAsTheyAre(settingsFile);
+    }
+
+    [Theory]
+    [InlineData("MyComponent")]
+    [InlineData("Used")]
+    public void HandleVariableSet_WhenBaseTypeChangedAndCodeSettingsCannotBeRead_LeavesTheCodeFiles_AndSaysWhy(string unreadable)
+    {
+        ComponentSave element = GivenComponentUsingAnother("MyComponent");
+        element.BaseType = "Rectangle";
+        const string customCode = "partial class MyComponent : Container\r\n{\r\n}\r\n";
+        GivenFile("Components/MyComponent.cs", customCode);
+        GivenFile($"Components/{unreadable}.codsj", "null");
+        CodeOutputProjectSettings projectSettings = GivenProjectSettings("MyGame", appendFolderToNamespace: true);
+        projectSettings.InheritanceLocation = InheritanceLocation.InCustomCode;
+
+        _renameService.HandleVariableSet(element, instance: null, "BaseType", oldValue: "Container", projectSettings);
+
+        File.ReadAllText(Path.Combine(_codeProjectRoot, "Components", "MyComponent.cs")).ShouldBe(customCode);
+        element.BaseType.ShouldBe("Rectangle");
+        VerifyLeftAsTheyAre(unreadable + ".codsj");
+    }
+
+    private ComponentSave GivenComponentUsingAnother(string name)
+    {
+        ComponentSave element = GivenComponentInProject(name);
+        ComponentSave used = new ComponentSave { Name = "Used", BaseType = "Container" };
+        used.States.Add(new StateSave { Name = "Default", ParentContainer = used });
+        ObjectFinder.Self.GumProjectSave!.Components.Add(used);
+        element.Instances.Add(new InstanceSave { Name = "Inner", BaseType = "Used", ParentContainer = element });
+        return element;
+    }
+
+    private void VerifyLeftAsTheyAre(string settingsFile) =>
+        _dialogService.Verify(x => x.ShowMessage(
+            It.Is<string>(message => message.Contains("its code files were left as they are") && message.Contains(settingsFile)),
+            It.IsAny<string>(), It.IsAny<MessageDialogStyle?>()), Times.Once);
+
     [Fact]
     public void HandleRename_WhenCollidingFileCannotBeRecycled_ShowsAnExplanatoryMessage()
     {

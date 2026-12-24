@@ -156,12 +156,18 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
 
     internal List<ErrorResult> GetOrphanCodeFileErrorsFor(GumProjectSave project) => GetOrphanCodeFileErrors(project);
 
-    // GUM0005: code files no element accounts for. Only when the caller supplied a provider, since finding
+    // GUM0005: code files no element accounts for. GUM0058: element settings files the scan could not read. Only when the caller supplied a provider, since finding
     // them walks the code output folder.
     private List<ErrorResult> GetOrphanCodeFileErrors(GumProjectSave project)
     {
         OrphanCodeFileScanResult? scan = _orphanCodeFileProvider?.GetOrphans(project);
-        return scan == null ? new List<ErrorResult>() : OrphanCodeFileErrors.Create(scan.Orphans);
+        if (scan == null)
+        {
+            return new List<ErrorResult>();
+        }
+        List<ErrorResult> errors = scan.UnreadableSettings.Select(unreadable => unreadable.ToError()).ToList();
+        errors.AddRange(OrphanCodeFileErrors.Create(scan.Orphans));
+        return errors;
     }
 
     /// <summary>

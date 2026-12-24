@@ -66,6 +66,23 @@ public class CodeFileMigratorTests : IDisposable
             "Migrate Code Files", null));
     }
 
+    // A settings edit that moved nothing is normally silent, but here files that may have to move were not looked for.
+    [Fact]
+    public void Migrate_AfterASettingsEdit_SaysThatUnreadableCodeSettingsKeptItFromLooking()
+    {
+        FilePath settingsFile = new FilePath(Path.Combine(_tempDirectory, "Game", "Components", "Button.codsj"));
+        OrphanCodeFileScanResult scan = new OrphanCodeFileScanResult(Array.Empty<OrphanCodeFile>(), truncatedRoot: null, _codeRoot)
+        {
+            UnreadableSettings = new[] { new UnreadableCodeSettings("Button", settingsFile, "The file holds no settings.") }
+        };
+        _planner.Setup(p => p.CreatePlan(_project, _settings, scan.Orphans)).Returns(new CodeFileMigrationPlan(Array.Empty<CodeFileMigrationStep>()));
+
+        CreateMigrator().Migrate(_project, _projectFile, _settings, scan, "Code Project Root");
+
+        _dialogService.Verify(d => d.ShowMessage(It.Is<string>(text => text.Contains(settingsFile.FullPath)),
+            "Migrate Code Files", It.IsAny<MessageDialogStyle?>()), Times.Once);
+    }
+
     // A Code Project Root not created yet has no code root; the previous root is the one that stopped (#9283).
     [Fact]
     public void Migrate_NamesTheRootTheScanStoppedIn()

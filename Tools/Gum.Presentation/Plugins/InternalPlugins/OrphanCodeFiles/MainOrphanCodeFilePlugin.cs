@@ -92,12 +92,12 @@ internal class MainOrphanCodeFilePlugin : PluginBase
             new CodeFileMigrationApplier(backupService, fileCommands,
                 new CustomCodeHeaderRewriter(codeGenerator, customCodeGenerator), elementSettingsManager),
             backupService,
-            new ElementCodeRegenerator(codeGenerationService, elementSettingsManager),
+            new ElementCodeRegenerator(codeGenerationService),
             dialogService);
 
         _headerUpdater = new CustomCodeHeaderUpdater(codeGenerator, fileLocationsService, elementSettingsManager,
             new CustomCodeHeaderRewriter(codeGenerator, customCodeGenerator), backupService,
-            new ElementCodeRegenerator(codeGenerationService, elementSettingsManager), dialogService);
+            new ElementCodeRegenerator(codeGenerationService), dialogService);
 
         _reporter = new OrphanCodeFileReporter(scanService, fileCommands, dialogService, dispatcher, outputManager);
         _reporter.OrphansChanged += () =>
@@ -215,6 +215,11 @@ internal class MainOrphanCodeFilePlugin : PluginBase
             : $"Found {count} orphaned code file(s). They are listed in the Errors tab, each with a " +
                 "Delete File action.\n\nNote that Gum only recognizes files it generated, so extra " +
                 "hand-written partial classes are never reported.";
+        if (result.UnreadableSettings.Count > 0)
+        {
+            string skipped = OrphanCodeFileScanService.GetUnreadableSettingsMessage(result.UnreadableSettings);
+            message = count == 0 ? skipped : message + "\n\n" + skipped;
+        }
         if (result.TruncatedRoot != null)
         {
             message += "\n\n" + OrphanCodeFileScanService.GetTruncatedMessage(result.TruncatedRoot);

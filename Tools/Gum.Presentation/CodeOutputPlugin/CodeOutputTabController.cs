@@ -76,16 +76,20 @@ public class CodeOutputTabController
     }
 
     /// <summary>
-    /// Pushes the on-disk (or default) element settings for <paramref name="element"/> onto the view.
+    /// Pushes the on-disk (or default) element settings for <paramref name="element"/> onto the view. For a file
+    /// that can't be read the view gets settings that never generate, and the view model the error.
     /// </summary>
     public void LoadCodeSettingsFile(ElementSave? element)
     {
         if (element != null && _projectState.GumProjectSave?.FullFileName != null)
         {
-            _view.CodeOutputElementSettings = _elementSettingsManager.LoadOrCreateSettingsFor(element);
+            CodeOutputElementSettings? settings = _elementSettingsManager.TryLoadSettingsFor(element, out UnreadableCodeSettings? unreadable);
+            _viewModel.ElementSettingsLoadError = unreadable?.Message;
+            _view.CodeOutputElementSettings = settings ?? new CodeOutputElementSettings();
         }
         else
         {
+            _viewModel.ElementSettingsLoadError = null;
             _view.CodeOutputElementSettings = new CodeOutputElementSettings();
         }
     }
@@ -132,6 +136,12 @@ public class CodeOutputTabController
         if (_viewModel.HasProjectSettingsLoadError)
         {
             _viewModel.Code = "// " + _viewModel.ProjectSettingsLoadErrorText.Replace("\n", "\n// ");
+            return;
+        }
+
+        if (_viewModel.ElementSettingsLoadError != null)
+        {
+            _viewModel.Code = "// " + _viewModel.ElementSettingsLoadError;
             return;
         }
         /////////////////////end early out/////////////////
@@ -207,6 +217,11 @@ public class CodeOutputTabController
                         }
                         break;
                 }
+            }
+            catch (UnreadableCodeSettingsException exception)
+            {
+                // The settings file of an element this code uses.
+                _viewModel.Code = $"// {exception.Message}";
             }
             finally
             {
@@ -301,8 +316,8 @@ public class CodeOutputTabController
 
         foreach (ElementSave element in elements)
         {
-            CodeOutputElementSettings elementSettings = _elementSettingsManager.LoadOrCreateSettingsFor(element);
-            if (elementSettings.AutoGenerateOnChange)
+            CodeOutputElementSettings? elementSettings = _codeGenerationService.LoadSettingsToGenerate(element);
+            if (elementSettings?.AutoGenerateOnChange == true)
             {
                 GenerateCodeForElement(showPopups: false, element, _pendingProjectSettings, elementSettings);
             }
@@ -345,9 +360,8 @@ public class CodeOutputTabController
     {
         RefreshCodeDisplay(codeOutputProjectSettings);
 
-        var elementSettings = _elementSettingsManager.LoadOrCreateSettingsFor(element);
-
-        if (elementSettings.AutoGenerateOnChange)
+        CodeOutputElementSettings? elementSettings = element == null ? null : _codeGenerationService.LoadSettingsToGenerate(element);
+        if (elementSettings?.AutoGenerateOnChange == true)
         {
             GenerateCodeForElement(showPopups: false, element, codeOutputProjectSettings, elementSettings);
         }
@@ -367,9 +381,21 @@ public class CodeOutputTabController
         var element = _selectedState.SelectedElement;
         string? namespaceChange = null;
         bool debugOnlyChanged = false;
+        CodeOutputElementSettings? saved = null;
         if (element != null && _view.CodeOutputElementSettings != null)
         {
-            CodeOutputElementSettings saved = _elementSettingsManager.LoadOrCreateSettingsFor(element);
+            saved = _elementSettingsManager.TryLoadSettingsFor(element, out _);
+            if (saved == null || _viewModel.HasElementSettingsLoadError)
+            {
+                // The file can't be read, or the view still holds the settings that stood in for it. Either way the
+                // view's settings must not be written over it.
+                saved = null;
+                LoadCodeSettingsFile(element);
+                RefreshCodeDisplay(codeOutputProjectSettings);
+            }
+        }
+        if (element != null && saved != null && _view.CodeOutputElementSettings != null)
+        {
             debugOnlyChanged = saved.DebugOnly != _view.CodeOutputElementSettings.DebugOnly;
             namespaceChange = DescribeNamespaceChange(element, saved, _view.CodeOutputElementSettings, codeOutputProjectSettings);
 
@@ -432,10 +458,10 @@ public class CodeOutputTabController
 
         foreach (ElementSave affected in new DebugOnlyElementLogic(_elementSettingsManager).GetElementsToRegenerate(toggled, project))
         {
-            CodeOutputElementSettings settings = affected == toggled
-                ? _view.CodeOutputElementSettings!
-                : _elementSettingsManager.LoadOrCreateSettingsFor(affected);
-            if (settings.AutoGenerateOnChange && !alreadyRegenerated.Contains(affected.Name))
+            CodeOutputElementSettings? settings = affected == toggled
+                ? _view.CodeOutputElementSettings
+                : _codeGenerationService.LoadSettingsToGenerate(affected);
+            if (settings?.AutoGenerateOnChange == true && !alreadyRegenerated.Contains(affected.Name))
             {
                 GenerateCodeForElement(showPopups: false, affected, codeOutputProjectSettings, settings);
             }

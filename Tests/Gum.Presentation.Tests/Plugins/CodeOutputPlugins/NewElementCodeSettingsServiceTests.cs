@@ -64,6 +64,21 @@ public class NewElementCodeSettingsServiceTests : IDisposable
     }
 
     [Fact]
+    public void HandleElementDuplicate_WhenTheSourceSettingsCannotBeRead_StartsTheCopyFromDefaults_AndSaysSo()
+    {
+        ComponentSave source = new ComponentSave { Name = "Card" };
+        ComponentSave copy = new ComponentSave { Name = "CardCopy" };
+        FilePath sourceFile = _settingsManager.GetCodeSettingsFilePath(source)!;
+        File.WriteAllText(sourceFile.FullPath, "{");
+
+        _service.HandleElementDuplicate(source, copy);
+        _service.HandleElementAdd(copy);
+
+        _outputManager.Verify(x => x.AddError(It.Is<string>(line => line.Contains("\"CardCopy\"") && line.Contains(sourceFile.FullPath))), Times.Once);
+        _settingsManager.GetCodeSettingsFilePath(copy)!.Exists().ShouldBeFalse();
+    }
+
+    [Fact]
     public void HandleElementAdd_KeepsSettingsCopiedFromTheDuplicateSource_AndReportsNothing()
     {
         ComponentSave source = new ComponentSave { Name = "Card" };

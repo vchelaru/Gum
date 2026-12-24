@@ -109,6 +109,25 @@ public class CodeFileDeleteServiceTests : BaseTestClass
         _fileCommands.Verify(x => x.MoveToRecycleBin(customFile), Times.Never);
     }
 
+    /// <summary>Which files belong to an element with unreadable settings is unknown, so none go (#9871).</summary>
+    [Fact]
+    public void Delete_WhenCodeSettingsCannotBeRead_RecyclesNothing_AndSaysWhyOnce()
+    {
+        ComponentSave component = GivenComponent("MyComponent");
+        GivenFile("Code/Components/MyComponent.cs", StubCustomCode);
+        GivenFile("Code/Components/MyComponent.Generated.cs", "// generated");
+        GivenFile("Components/MyComponent.codsj", "{");
+        CodeOutputProjectSettings projectSettings = GivenProjectSettings();
+
+        _service.HandleDeleteOptionsWindowShow(new object[] { component }, projectSettings).ShouldBeNull();
+        _service.HandleConfirmDelete(new object[] { component }, deleteEditedCustomCode: true, projectSettings);
+        _service.ReconcileFilesForDeletedElement(component, projectSettings);
+
+        _fileCommands.Verify(x => x.MoveToRecycleBin(It.IsAny<FilePath>()), Times.Never);
+        _dialogService.Verify(x => x.ShowMessage(
+            It.Is<string>(message => message.Contains("MyComponent.codsj")), It.IsAny<string?>(), It.IsAny<MessageDialogStyle?>()), Times.Once);
+    }
+
     [Fact]
     public void HandleConfirmDelete_NeverPrompts()
     {

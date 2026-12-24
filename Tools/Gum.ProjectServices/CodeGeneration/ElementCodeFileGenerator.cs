@@ -29,9 +29,28 @@ internal class ElementCodeFileGenerator
         _elementSettingsManager = elementSettingsManager;
     }
 
+    /// <summary>What is shown when <paramref name="element"/> was skipped because of <paramref name="unreadable"/>.</summary>
+    internal static string GetUnreadableSettingsMessage(ElementSave element, UnreadableCodeSettings unreadable) =>
+        $"Did not generate code for \"{element.Name}\". {unreadable.Message}";
+
     /// <param name="checkForMissing">True to also generate referenced elements that have no code file yet.</param>
     /// <returns>True if the element's code is in its files, written now or already there.</returns>
     public bool Generate(ElementSave element, CodeOutputElementSettings elementSettings,
+        CodeOutputProjectSettings projectSettings, bool checkForMissing, IElementCodeFileHost host)
+    {
+        try
+        {
+            return GenerateFiles(element, elementSettings, projectSettings, checkForMissing, host);
+        }
+        catch (UnreadableCodeSettingsException exception)
+        {
+            host.ReportUnreadableSettings(element, exception.Settings);
+            return false;
+        }
+    }
+
+    // The generated text reads the settings of every element it uses, so an unreadable one stops this before any file is written.
+    private bool GenerateFiles(ElementSave element, CodeOutputElementSettings elementSettings,
         CodeOutputProjectSettings projectSettings, bool checkForMissing, IElementCodeFileHost host)
     {
         // An element the engine profile does not support is dormant: it gets no code and needs no message.
@@ -101,11 +120,12 @@ internal class ElementCodeFileGenerator
         }
     }
 
-    // An element set to never generate has code written by hand, so no file of Gum's is missing.
+    // An element set to never generate has code written by hand, so no file of Gum's is missing. With unreadable
+    // settings it is unknown where its file belongs.
     private bool IsMissing(ElementSave element, CodeOutputProjectSettings projectSettings, VisualApi visualApi)
     {
-        CodeOutputElementSettings settings = _elementSettingsManager.LoadOrCreateSettingsFor(element);
-        return settings.GenerationBehavior != GenerationBehavior.NeverGenerate &&
+        CodeOutputElementSettings? settings = _elementSettingsManager.TryLoadSettingsFor(element, out _);
+        return settings != null && settings.GenerationBehavior != GenerationBehavior.NeverGenerate &&
             _fileLocationsService.GetGeneratedFileName(element, settings, projectSettings, visualApi)?.Exists() == false;
     }
 }

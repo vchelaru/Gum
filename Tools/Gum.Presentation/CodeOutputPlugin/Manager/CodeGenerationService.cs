@@ -14,6 +14,7 @@ public class CodeGenerationService
     private readonly ToolElementCodeFileHost _popupHost;
     private readonly ToolElementCodeFileHost _quietHost;
     private readonly HeadlessCodeGenerationService _headlessCodeGenerationService;
+    private readonly CodeOutputElementSettingsManager _elementSettingsManager;
     // What each element's derived classes were last generated from.
     private readonly ConditionalWeakTable<ElementSave, string> _lastDerivedInputs;
 
@@ -26,6 +27,7 @@ public class CodeGenerationService
     {
         CodeGenerationFileLocationsService fileLocationsService = new CodeGenerationFileLocationsService(codeGenerator, nameVerifier, projectDirectoryProvider);
         CodeOutputElementSettingsManager elementSettingsManager = new CodeOutputElementSettingsManager(projectDirectoryProvider);
+        _elementSettingsManager = elementSettingsManager;
         _lastDerivedInputs = new ConditionalWeakTable<ElementSave, string>();
 
         // The batch loop, the fallback file and the per-element step are the ones gumcli uses; the tool only
@@ -129,6 +131,20 @@ public class CodeGenerationService
                 ElementGenerator = (element, settings, check) =>
                     GenerateCodeForElement(element, settings, codeOutputProjectSettings, showPopups: false, checkForMissing: check)
             });
+    }
+
+    /// <summary>
+    /// The settings to generate <paramref name="element"/> with, or null after saying in the Output tab that its
+    /// settings file cannot be read.
+    /// </summary>
+    public CodeOutputElementSettings? LoadSettingsToGenerate(ElementSave element)
+    {
+        CodeOutputElementSettings? settings = _elementSettingsManager.TryLoadSettingsFor(element, out UnreadableCodeSettings? unreadable);
+        if (settings == null)
+        {
+            _quietHost.ReportUnreadableSettings(element, unreadable!);
+        }
+        return settings;
     }
 
     /// <returns>True if the element's code is in its file, written now or already there.</returns>

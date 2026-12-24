@@ -334,6 +334,16 @@ public class OrphanCodeFileDetails : ErrorDetails
     public bool ElementExists { get; set; }
 }
 
+/// <summary>GUM0058: an element's code settings file (.codsj) that cannot be read.</summary>
+public class UnreadableCodeSettingsDetails : ErrorDetails
+{
+    /// <summary>The full path of the file.</summary>
+    public string FilePath { get; set; } = "";
+
+    /// <summary>Why it could not be read.</summary>
+    public string Reason { get; set; } = "";
+}
+
 /// <summary>GUM0050: a visible Sprite or NineSlice that has no texture.</summary>
 public class MissingTextureDetails : ErrorDetails
 {

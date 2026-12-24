@@ -246,6 +246,7 @@ public class HeadlessCodegenRunner : IHeadlessCodegenRunner
 
         output.WriteLine($"Generated code for {runResult.GeneratedCount} element(s).");
 
+        bool isPruneSkipped = false;
         if (prune)
         {
             // Scan after generating so files written by this run are never mistaken for orphans.
@@ -256,7 +257,15 @@ public class HeadlessCodegenRunner : IHeadlessCodegenRunner
             {
                 error.WriteLine("warning: " + OrphanCodeFileScanService.GetTruncatedMessage(scanResult.TruncatedRoot));
             }
-            Prune(scanResult.Orphans, new CustomCodeStubDetector(), output, error);
+            isPruneSkipped = scanResult.UnreadableSettings.Count > 0;
+            if (isPruneSkipped)
+            {
+                error.WriteLine($"error: {OrphanCodeFileScanService.GetUnreadableSettingsMessage(scanResult.UnreadableSettings)}");
+            }
+            else
+            {
+                Prune(scanResult.Orphans, new CustomCodeStubDetector(), output, error);
+            }
         }
 
         if (runResult.BlockedCount > 0)
@@ -268,7 +277,7 @@ public class HeadlessCodegenRunner : IHeadlessCodegenRunner
             error.WriteLine($"{generationLogger.ErrorCount} code generation error(s).");
         }
 
-        return runResult.BlockedCount > 0 || generationLogger.ErrorCount > 0 ? 1 : 0;
+        return runResult.BlockedCount > 0 || generationLogger.ErrorCount > 0 || isPruneSkipped ? 1 : 0;
     }
 
     // Prints the element's warnings and errors; only errors stop it from being generated.

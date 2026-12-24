@@ -266,6 +266,16 @@ Some variables hold the name of a component, such as a ListBox's `FrameworkEleme
 
 A behavior's **Default Implementation** names the component that generated code uses for that control. When the project has no component with that name, for example after it was deleted, the control gets no default. The **Errors** tab and `gumcli check` report **GUM0054** as a warning naming the behavior and the component. To resolve it, select the behavior and pick another component or `<None>` in the Variables tab.
 
+## Unreadable Code Settings File (GUM0058)
+
+An element's `.codsj` file is empty or damaged, for example cut off or left with merge conflict markers. The **Errors** tab and `gumcli check` report **GUM0058** as an error naming the file. Until it is fixed:
+
+* Gum does not generate code for the element or for elements that use it.
+* Renaming or deleting the element leaves its code files as they are.
+* Gum does not look for [orphaned code files](../code-tab/orphaned-code-files.md).
+
+To resolve it, repair the file or restore it from version control. Deleting the file gives the element the default code settings. Then use **Content** > **Scan for Orphaned Code Files**.
+
 ## Visible Sprite or NineSlice With No Texture (GUM0050)
 
 A visible Sprite or NineSlice with an empty `Source File` draws nothing. Games often assign the texture in code, so this check runs only when asked: `gumcli check --warn-missing-textures` reports **GUM0050** as a warning naming the element and instance. A Sprite inside a component instance is reported as `Row1.Icon` on the element that clears its `Source File` or makes it visible, and only once, on the component, when the component itself has no `Source File`. The tool's Errors tab never shows it. A Sprite with a `Render Target Texture Source` is not reported. To resolve it, set `Source File` or hide the instance.

@@ -29,6 +29,7 @@ public class OrphanCodeFileReporter
     private readonly IDispatcher _dispatcher;
     private readonly IOutputManager _outputManager;
     private readonly List<OrphanCodeFile> _orphans;
+    private readonly List<UnreadableCodeSettings> _unreadableSettings;
     private CancellationTokenSource? _currentScan;
     private GumProjectSave? _scannedProject;
 
@@ -45,6 +46,7 @@ public class OrphanCodeFileReporter
         _dispatcher = dispatcher;
         _outputManager = outputManager;
         _orphans = new List<OrphanCodeFile>();
+        _unreadableSettings = new List<UnreadableCodeSettings>();
     }
 
     /// <summary>
@@ -78,9 +80,10 @@ public class OrphanCodeFileReporter
         _scannedProject = project;
         _currentScan?.Cancel();
         _currentScan = null;
-        if (_orphans.Count > 0)
+        if (_orphans.Count > 0 || _unreadableSettings.Count > 0)
         {
             _orphans.Clear();
+            _unreadableSettings.Clear();
             OrphansChanged?.Invoke();
         }
     }
@@ -158,6 +161,8 @@ public class OrphanCodeFileReporter
 
         _orphans.Clear();
         _orphans.AddRange(result.Orphans);
+        _unreadableSettings.Clear();
+        _unreadableSettings.AddRange(result.UnreadableSettings);
 
         if (result.TruncatedRoot != null)
         {
@@ -171,13 +176,21 @@ public class OrphanCodeFileReporter
     /// <summary>
     /// Builds one Errors tab entry per orphan, each carrying an action that resolves it. An orphan
     /// whose file has since vanished (deleted outside the tool) is left out, since the scan result
-    /// is only a snapshot (#6167).
+    /// is only a snapshot (#6167). An element settings file the scan could not read gets an entry too,
+    /// until it can be read.
     /// </summary>
     public IEnumerable<ErrorViewModel> CreateErrors()
     {
         List<OrphanCodeFile> existing = _orphans.ToList().Where(orphan => orphan.FilePath.Exists()).ToList();
         List<ErrorResult> results = OrphanCodeFileErrors.Create(existing);
-        List<ErrorViewModel> errors = new List<ErrorViewModel>();
+        List<ErrorViewModel> errors = _unreadableSettings.Where(CodeOutputElementSettingsManager.IsStillUnreadable)
+            .Select(unreadable => new ErrorViewModel
+            {
+                Code = UnreadableCodeSettings.ErrorCode,
+                ElementName = unreadable.ElementName,
+                Message = unreadable.Message
+            })
+            .ToList();
         for (int i = 0; i < existing.Count; i++)
         {
             OrphanCodeFile orphan = existing[i];

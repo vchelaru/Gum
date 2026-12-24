@@ -16,22 +16,19 @@ public interface IElementCodeRegenerator
 public class ElementCodeRegenerator : IElementCodeRegenerator
 {
     private readonly CodeGenerationService _codeGenerationService;
-    private readonly CodeOutputElementSettingsManager _elementSettingsManager;
 
-    public ElementCodeRegenerator(CodeGenerationService codeGenerationService, CodeOutputElementSettingsManager elementSettingsManager)
+    public ElementCodeRegenerator(CodeGenerationService codeGenerationService)
     {
         _codeGenerationService = codeGenerationService;
-        _elementSettingsManager = elementSettingsManager;
     }
 
     /// <inheritdoc/>
     public void Regenerate(string elementName, CodeOutputProjectSettings projectSettings)
     {
         ElementSave? element = ObjectFinder.Self.GetElementSave(elementName);
-        if (element != null)
+        if (element != null && _codeGenerationService.LoadSettingsToGenerate(element) is { } settings)
         {
-            _codeGenerationService.GenerateCodeForElement(element, _elementSettingsManager.LoadOrCreateSettingsFor(element),
-                projectSettings, showPopups: false);
+            _codeGenerationService.GenerateCodeForElement(element, settings, projectSettings, showPopups: false);
         }
     }
 }

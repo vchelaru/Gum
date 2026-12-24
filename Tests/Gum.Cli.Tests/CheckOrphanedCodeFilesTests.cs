@@ -93,6 +93,48 @@ public class CheckOrphanedCodeFilesTests : BaseTestClass
         result.StandardError.ShouldContain("ProjectCodeSettings.codsj");
     }
 
+    /// <summary>An element's unreadable .codsj is an error naming the file; the other checks still report (#9871).</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("null")]
+    [InlineData("{ \"Namespace\": ")]
+    public void Check_UnreadableElementCodeSettings_ReportsTheFile_AndLooksForNoLeftoverCode(string contents)
+    {
+        string gumxPath = CreateProjectWithCodeSettings();
+        AddMainScreen(gumxPath, "<Instance Name=\"Lost\" BaseType=\"NoSuchType\" />");
+        WriteGeneratedFile("DeletedScreen");
+        string settingsPath = Path.Combine(TempDirectory, "Screens", "MainScreen.codsj");
+        File.WriteAllText(settingsPath, contents);
+
+        CliTestHelper result = CliTestHelper.Run("check", gumxPath, "--json");
+
+        result.ExitCode.ShouldBe(1, customMessage: result.StandardError);
+        using JsonDocument document = JsonDocument.Parse(result.StandardOutput);
+        List<JsonElement> entries = document.RootElement.EnumerateArray().ToList();
+        JsonElement entry = entries.Single(item => item.GetProperty("code").GetString() == "GUM0058");
+        entry.GetProperty("severity").GetString().ShouldBe("Error");
+        entry.GetProperty("message").GetString()!.ShouldContain("MainScreen.codsj");
+        Path.GetFullPath(entry.GetProperty("details").GetProperty("filePath").GetString()!).ShouldBe(Path.GetFullPath(settingsPath));
+        entries.ShouldContain(item => item.GetProperty("code").GetString() == "GUM0035");
+        entries.ShouldNotContain(item => item.GetProperty("code").GetString() == "GUM0005");
+        File.ReadAllText(settingsPath).ShouldBe(contents);
+    }
+
+    private void AddMainScreen(string gumxPath, string instances)
+    {
+        File.WriteAllText(Path.Combine(TempDirectory, "Screens", "MainScreen.gusx"),
+            $"""
+            <?xml version="1.0" encoding="utf-8"?>
+            <ScreenSave xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+              <Name>MainScreen</Name>
+              <State><Name>Default</Name></State>
+              {instances}
+            </ScreenSave>
+            """);
+        File.WriteAllText(gumxPath, File.ReadAllText(gumxPath).Replace("</GumProjectSave>",
+            "  <ScreenReference Name=\"MainScreen\" />\n</GumProjectSave>"));
+    }
+
     private string CreateProjectWithCodeSettings()
     {
         string gumxPath = Path.Combine(TempDirectory, "MyProject.gumx");

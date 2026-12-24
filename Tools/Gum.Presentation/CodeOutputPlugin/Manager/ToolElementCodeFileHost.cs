@@ -47,6 +47,9 @@ internal class ToolElementCodeFileHost : IElementCodeFileHost
         }
     }
 
+    public void ReportUnreadableSettings(ElementSave element, UnreadableCodeSettings unreadable) =>
+        Report(ElementCodeFileGenerator.GetUnreadableSettingsMessage(element, unreadable));
+
     // Same checks gumcli codegen runs (FormsCodegenBaseTypeErrorSource, CategoryNameCollisionErrorSource):
     // without the first the error sentence is written into the file as the class's base type.
     public bool CanGenerate(ElementSave element, CodeOutputProjectSettings projectSettings)
