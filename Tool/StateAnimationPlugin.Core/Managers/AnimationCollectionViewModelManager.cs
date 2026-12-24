@@ -132,6 +132,9 @@ public class AnimationCollectionViewModelManager : IAnimationCollectionViewModel
     /// <inheritdoc/>
     public bool IsAnimationFileUnreadable(ElementSave element) => ReadFile(element).IsUnreadable;
 
+    /// <inheritdoc/>
+    public bool IsAnimationFileInUse(ElementSave element) => ReadFile(element).IsInUse;
+
     private KnownFile ReadFile(ElementSave element)
     {
         KnownFile known = _knownFiles.GetOrCreateValue(element);
@@ -156,11 +159,15 @@ public class AnimationCollectionViewModelManager : IAnimationCollectionViewModel
                     _outputManager.AddError($"Could not read {file.FullPath}: {exception.Message}");
                 }
                 known.IsUnreadable = true;
+                known.IsInUse = contents == null;
+                // The first contents that can be read then are a change on disk.
+                known.IsKnown = true;
                 return known;
             }
         }
 
         known.IsUnreadable = false;
+        known.IsInUse = false;
         known.HasChanged |= known.IsKnown && !AreSame(contents, known.Contents);
         known.IsKnown = true;
         known.Contents = contents;
@@ -184,10 +191,10 @@ public class AnimationCollectionViewModelManager : IAnimationCollectionViewModel
     /// <summary>What the element's animation file held when it could last be read.</summary>
     private sealed class KnownFile
     {
-        /// <summary>False before the file could be read or written.</summary>
+        /// <summary>False before Gum first looked at the file.</summary>
         public bool IsKnown;
 
-        /// <summary>Null when there was no file.</summary>
+        /// <summary>Null when there was no file, or none that could be read yet.</summary>
         public byte[]? Contents;
 
         public bool IsJson;
@@ -196,6 +203,9 @@ public class AnimationCollectionViewModelManager : IAnimationCollectionViewModel
         public bool HasChanged;
 
         public bool IsUnreadable;
+
+        /// <summary>Whether <see cref="IsUnreadable"/> is because the file could not be opened.</summary>
+        public bool IsInUse;
     }
 
     /// <inheritdoc/>
