@@ -107,7 +107,7 @@ Landmine: a row's editor kind can change without the row being replaced. `Prefer
 
 A step of a canvas drag calls `IGuiCommands.RefreshChangedVariableValues`, which compares the selected state with the values at the last refresh and updates only the rows whose variables differ. It sees no edit outside that state, so any other edit calls `RefreshVariableValues`. An unforced `RefreshVariables` with several instances selected rebuilds every row each time, so never call it per step.
 
-Landmine: a value refresh keeps the row's editor, so an editor's `Refresh` must show a null value (selected objects that differ) as blank. One that skips null keeps the old value on screen.
+Landmine: a value refresh keeps the row's editor, so an editor's `Refresh` must show a null value (selected objects that differ) as blank. One that skips null keeps the old value on screen. An editor that changes one part of a composite value commits a `MemberValueEdit`, so each selected object keeps the rest of its own value.
 
 ### Control Recycling (SingleDataUiContainer)
 

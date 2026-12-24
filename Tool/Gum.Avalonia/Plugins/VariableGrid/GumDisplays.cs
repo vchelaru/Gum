@@ -730,14 +730,15 @@ public abstract class LinkedOverridesDisplay : DataUiDisplayBase
         RefreshBackgrounds();
     }
 
-    // Several objects with different values: blank, whether the row is linked or not. A field someone types in keeps its text.
+    // Several objects with different values: blank, whether the row is linked or not. A field someone types in or drags
+    // the label of keeps its text.
     private void ClearFields(bool clearEvenIfFocused)
     {
         _isSyncing = true;
         _currentUniform = null;
         foreach (TextBox field in new[] { _uniformTextBox }.Concat(_cornerTextBoxes))
         {
-            if (clearEvenIfFocused || !field.IsFocused)
+            if (field != _draggingTextBox && (clearEvenIfFocused || !field.IsFocused))
             {
                 field.Text = string.Empty;
             }
