@@ -1883,6 +1883,7 @@ public class MenuItem : ItemsControl
     public override void ApplyRuntimeProperties()
     {
         _codeText.Restore(text);
+        RefreshSubmenuIndicatorVisibility();
 #if !FRB
         // Refreshing styles restyles the controls in the tree; a closed popup is not in it.
         DiscardClosedPopup();

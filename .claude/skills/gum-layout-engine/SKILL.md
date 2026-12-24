@@ -199,6 +199,9 @@ Finds the previous visible sibling and computes the offset to stack after it.
 4. **Compute offset** — for non-wrapping: previous sibling's position + size +
    `StackSpacing`. For wrapping: row/column dimension sum.
 
+A sibling the pass has not placed yet can hold the line number of an earlier order or another stack, so read line
+sizes through `GetStackedLineOffset`, never by indexing `StackedRowOrColumnDimensions` with it.
+
 ### Children the stack or grid skips
 
 A child with `IgnoredByParentLayout` is laid out as in a Regular parent: `GetIfParentStacks`, `GetIfParentIsAutoGrid`

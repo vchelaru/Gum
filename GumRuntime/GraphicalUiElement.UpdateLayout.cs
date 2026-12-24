@@ -535,6 +535,12 @@ public partial class GraphicalUiElement
             }
             queued.Clear();
         }
+        if (s_layoutWorkDepth > 0)
+        {
+            // Thrown when the layout work is done, like the exceptions of its events.
+            s_layoutEventException ??= firstException;
+            return;
+        }
         firstException?.Throw();
     }
 

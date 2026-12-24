@@ -1,10 +1,15 @@
 using Gum.Converters;
 using Gum.DataTypes;
+using Gum.DataTypes.Variables;
+using Gum.Forms.Controls;
 using Gum.GueDeriving;
 using Gum.Managers;
 using Gum.Wireframe;
+using GumRuntime;
 using Shouldly;
 using System;
+using System.Collections.ObjectModel;
+using System.Linq;
 using Xunit;
 
 namespace MonoGameGum.Tests.Runtimes;
@@ -24,6 +29,14 @@ public class LayoutEventExceptionTests : BaseTestClass
         _second = new ContainerRuntime { Width = 50, WidthUnits = DimensionUnitType.PercentageOfParent, Height = 10 };
         _parent.Children.Add(_first);
         _parent.Children.Add(_second);
+    }
+
+    public override void Dispose()
+    {
+        ElementSaveExtensions.CustomEvaluateExpression = null;
+        ElementSaveExtensions.CustomEvaluateExpressionAllBranches = null;
+        ObjectFinder.Self.GumProjectSave = null;
+        base.Dispose();
     }
 
     private static void Throw(object? sender, EventArgs args) => throw new InvalidOperationException("handler failed");
@@ -207,5 +220,123 @@ public class LayoutEventExceptionTests : BaseTestClass
         // Nothing is left to throw again.
         Should.NotThrow(() => _parent.UpdateLayout());
         Should.NotThrow(() => _parent.ResumeLayout(recursive: true));
+    }
+    [Fact]
+    public void Parent_ShouldLayOutInTheNewParent_WhenAHandlerInTheOldParentThrows()
+    {
+        _parent.ChildrenLayout = ChildrenLayout.TopToBottomStack;
+        ContainerRuntime newParent = new() { Width = 100, Height = 100, ChildrenLayout = ChildrenLayout.TopToBottomStack };
+        newParent.Children.Add(new ContainerRuntime { Width = 50, Height = 30 });
+        int parentChangedCount = 0;
+        _first.ParentChanged += (_, _) => parentChangedCount++;
+        _second.PositionChanged += Throw;
+
+        Should.Throw<InvalidOperationException>(() => _first.Parent = newParent).Message.ShouldBe("handler failed");
+
+        _first.AbsoluteTop.ShouldBe(30);
+        parentChangedCount.ShouldBe(1);
+    }
+
+    [Fact]
+    public void ChildrenIndexer_ShouldSetTheNewChildsParent_WhenAHandlerThrows()
+    {
+        _parent.ChildrenLayout = ChildrenLayout.TopToBottomStack;
+        ContainerRuntime replacement = new() { Width = 50, Height = 25 };
+        _second.PositionChanged += Throw;
+
+        Should.Throw<InvalidOperationException>(() => _parent.Children[0] = replacement);
+
+        _first.Parent.ShouldBeNull();
+        replacement.Parent.ShouldBe(_parent);
+        _second.AbsoluteTop.ShouldBe(25);
+    }
+
+    [Fact]
+    public void ChildrenClear_ShouldDetachEveryChildAndLayOut_WhenAParentChangedHandlerThrows()
+    {
+        _parent.HeightUnits = DimensionUnitType.RelativeToChildren;
+        _parent.Height = 0;
+        _first.ParentChanged += (_, _) => throw new InvalidOperationException("handler failed");
+
+        Should.Throw<InvalidOperationException>(() => _parent.Children.Clear());
+
+        _second.Parent.ShouldBeNull();
+        _parent.AbsoluteHeight.ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData("X")]
+    [InlineData("Y")]
+    public void ResumeAllLayout_ShouldLayOutOtherElements_WhenAReferenceRowMovesAnElementWhoseHandlerThrows(string variable)
+    {
+        GumProjectSave project = VariableReferenceLiveReadTests.NewProject(true);
+        ComponentSave save = VariableReferenceLiveReadTests.NewComponent(project, "Inner", "Container", true, variable + " = AbsoluteWidth");
+        StateSave state = save.DefaultState.ShouldNotBeNull();
+        state.Variables.Add(new VariableSave
+        {
+            Name = "WidthUnits",
+            Type = "DimensionUnitType",
+            Value = DimensionUnitType.RelativeToParent,
+            SetsValue = true,
+        });
+        VariableReferenceLiveReadTests.Store(state, "Width", 0f);
+        GraphicalUiElement inner = save.ToGraphicalUiElement();
+        _parent.Children.Add(inner);
+        inner.ReevaluateLiveLayoutReferences();
+        GraphicalUiElement target = inner.GetGraphicalUiElementByName("Target").ShouldNotBeNull();
+        ContainerRuntime other = new();
+        target.PositionChanged += Throw;
+        GraphicalUiElement.SuspendAllLayout();
+        _parent.Width = 250;
+        other.Width = 77;
+
+        Should.Throw<InvalidOperationException>(GraphicalUiElement.ResumeAllLayout);
+
+        (variable == "X" ? target.X : target.Y).ShouldBe(250);
+        other.AbsoluteWidth.ShouldBe(77);
+    }
+
+    [Fact]
+    public void ResumeLayout_ShouldLayOutLaterSiblings_WhenAContentCheckThrows()
+    {
+        ContainerRuntime content = new() { Width = 10, Height = 10 };
+        _first.Children.Add(content);
+        _first.HeightUnits = DimensionUnitType.RelativeToChildren;
+        _parent.SuspendLayout(recursive: true);
+        content.Height = 60;
+        _second.Height = 33;
+        _first.WatchContent(() => throw new InvalidOperationException("check failed"));
+
+        Should.Throw<InvalidOperationException>(() => _parent.ResumeLayout(recursive: true)).Message.ShouldBe("check failed");
+
+        _second.AbsoluteHeight.ShouldBe(33);
+    }
+
+    [Fact]
+    public void ScrollBarMaximum_ShouldFollowNewItems_AfterAnInnerPanelPositionChangedHandlerThrewOnce()
+    {
+        ListBox listBox = new() { Width = 200, Height = 100 };
+        ObservableCollection<string> items = new(Enumerable.Range(0, 30).Select(i => "row " + i));
+        listBox.Items = items;
+        listBox.VerticalScrollBarValue = 300;
+        listBox.InnerPanel.PositionChanged += Throw;
+        Should.Throw<InvalidOperationException>(() => GraphicalUiElement.RunWithAllLayoutSuspended(() =>
+        {
+            while (items.Count > 3)
+            {
+                items.RemoveAt(3);
+            }
+        }, flushRoot: listBox.Visual));
+        listBox.InnerPanel.PositionChanged -= Throw;
+
+        for (int i = 0; i < 30; i++)
+        {
+            items.Add("new row " + i);
+        }
+
+        InteractiveGue barVisual = (InteractiveGue)listBox.Visual.GetGraphicalUiElementByName("VerticalScrollBarInstance").ShouldNotBeNull();
+        ScrollBar bar = (ScrollBar)barVisual.FormsControlAsObject;
+        bar.Maximum.ShouldBe(listBox.InnerPanel.AbsoluteHeight - listBox.ClipContainer.AbsoluteHeight);
+        bar.Maximum.ShouldBeGreaterThan(0);
     }
 }
