@@ -15,6 +15,12 @@ public partial class HeadlessErrorChecker
     // Project-level codes that also stop codegen for the element they name (see CodegenCommand).
     public static readonly IReadOnlyList<string> CodegenGatingProjectCodes = new[] { "GUM0015", "GUM0023" };
 
+    internal const string ComponentBaseTypesCheck = "Component base types";
+    internal const string DuplicateReferencesCheck = "Duplicate references";
+
+    // The checks that give the codes above. When one fails, any element could be one it would have named.
+    internal static readonly IReadOnlyList<string> CodegenGatingProjectChecks = new[] { ComponentBaseTypesCheck, DuplicateReferencesCheck };
+
     private static readonly HashSet<string> NumericTypes = new HashSet<string>(StringComparer.Ordinal)
     {
         "int", "int?", "long", "long?", "float", "float?", "double", "double?", "decimal", "decimal?"

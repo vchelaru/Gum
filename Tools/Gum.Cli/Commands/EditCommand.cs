@@ -277,6 +277,9 @@ public static class EditCommand
     /// <summary>
     /// The errors in <paramref name="after"/> that <paramref name="before"/> did not have, compared by element,
     /// code, severity and message, and counted so a second copy of an existing error is new.
+    /// A check that already failed in <paramref name="before"/> cannot make an error new: neither when it fails again
+    /// (on any element, since the edit may rename or add one), nor when it now works and lists what it could not before. The rows of a project check name elements, so one that
+    /// failed is matched by the check alone.
     /// </summary>
     private static List<ErrorResult> GetNewErrors(IReadOnlyList<ErrorResult> before, IReadOnlyList<ErrorResult> after)
     {
@@ -284,9 +287,22 @@ public static class EditCommand
             .GroupBy(Key)
             .ToDictionary(group => group.Key, group => group.Count());
 
+        HashSet<(string?, string)> failedBefore = before
+            .Where(error => error.Details is FailedCheckDetails)
+            .Select(error => (error.CheckName, error.ElementName))
+            .ToHashSet();
+        HashSet<string?> failedBeforeAnywhere = failedBefore.Select(failure => failure.Item1).ToHashSet();
+
         List<ErrorResult> newErrors = new List<ErrorResult>();
         foreach (ErrorResult error in after)
         {
+            if (error.Details is FailedCheckDetails
+                ? failedBeforeAnywhere.Contains(error.CheckName)
+                : failedBefore.Contains((error.CheckName, error.ElementName)) ||
+                    failedBefore.Contains((error.CheckName, HeadlessErrorChecker.ProjectRowName)))
+            {
+                continue;
+            }
             (string, string?, ErrorSeverity, string) key = Key(error);
             if (remaining.TryGetValue(key, out int count) && count > 0)
             {
