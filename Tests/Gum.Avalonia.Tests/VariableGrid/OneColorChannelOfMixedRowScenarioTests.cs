@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using Gum.Avalonia.Plugins.VariableGrid;
 using Gum.DataTypes;
@@ -61,6 +62,97 @@ public class OneColorChannelOfMixedRowScenarioTests
         grid.UndoManager.History.Actions.Count.ShouldBe(historyCount + 1);
         grid.Undo();
         Stored(grid.SelectedState.SelectedElement!).ShouldBe(before);
+    }
+
+    /// <summary>A blank channel field takes 0 like any number, and the typed value stays visible.</summary>
+    [AvaloniaTheory]
+    [MemberData(nameof(Edits))]
+    public void ChannelFields_ShowWhatTheObjectsShare_AndTakeZero(string type, string row, string? toggle, int channel)
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave card = SelectDifferent(grid, type, row, toggle);
+        SortedDictionary<string, string> before = Stored(card);
+        int historyCount = grid.UndoManager.History.Actions.Count;
+        CompactColorPicker picker = OpenPicker(grid, row);
+        ShownChannels(picker).ShouldBe(new[] { "", "", "" });
+
+        foreach (string typed in new[] { "50", "0" })
+        {
+            TypeChannel(grid, picker, channel, typed);
+            string[] expected = { "", "", "" };
+            expected[channel] = typed;
+            ShownChannels(picker).ShouldBe(expected);
+            CloseFlyout(grid, row);
+
+            Stored(card)["First." + ChannelName(row, channel)].ShouldBe(typed);
+            Stored(card)["Second." + ChannelName(row, channel)].ShouldBe(typed);
+            ShownChannels(grid.Editor<ColorDisplay>(row).ColorPicker).ShouldBe(expected);
+            picker.Color.ShouldBe(Colors.Black);
+            grid.Editor<ColorDisplay>(row).HexTextBox.Text.ShouldBeNullOrEmpty();
+        }
+
+        grid.UndoManager.History.Actions.Count.ShouldBe(historyCount + 2);
+        grid.Undo();
+        grid.Undo();
+        Stored(grid.SelectedState.SelectedElement!).ShouldBe(before);
+    }
+
+    /// <summary>A 0 typed first, in a field that is blank.</summary>
+    [AvaloniaFact]
+    public void ZeroInABlankChannelField_WritesZero()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave card = SelectDifferent(grid, "Rectangle", "StrokeColor", null);
+        CompactColorPicker picker = OpenPicker(grid, "StrokeColor");
+
+        TypeChannel(grid, picker, 1, "0");
+        CloseFlyout(grid, "StrokeColor");
+
+        StoredColor(card, "First").ShouldBe((10, 0, 10));
+        StoredColor(card, "Second").ShouldBe((200, 0, 200));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(" ")]
+    [InlineData("zz")]
+    public void TextThatIsNoNumber_InABlankChannelField_WritesNothing(string text)
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave card = SelectDifferent(grid, "Rectangle", "StrokeColor", null);
+        SortedDictionary<string, string> before = Stored(card);
+        CompactColorPicker picker = OpenPicker(grid, "StrokeColor");
+
+        TypeChannel(grid, picker, 0, text);
+        grid.Input.TypeInto(picker.ChannelTextBoxes[1], text);
+        grid.Input.Press(Key.Tab, PhysicalKey.Tab);
+        CloseFlyout(grid, "StrokeColor");
+
+        Stored(card).ShouldBe(before);
+        ShownChannels(picker).ShouldBe(new[] { "", "", "" });
+    }
+
+    /// <summary>Turning the hue of the black area changes no color.</summary>
+    [AvaloniaFact]
+    public void HueOfTheBlackArea_WritesNothing_AndBlackInTheHexFieldWritesBlack()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave card = SelectDifferent(grid, "Rectangle", "StrokeColor", null);
+        SortedDictionary<string, string> before = Stored(card);
+        CompactColorPicker picker = OpenPicker(grid, "StrokeColor");
+
+        Point center = grid.Input.CenterOf(picker.HueRing);
+        double radius = picker.HueRing.Bounds.Width / 2 - 5;
+        grid.Input.Drag(center + new Point(radius, 0), center + new Point(0, radius));
+        CloseFlyout(grid, "StrokeColor");
+        Stored(card).ShouldBe(before);
+        ShownChannels(picker).ShouldBe(new[] { "", "", "" });
+
+        ColorDisplay display = grid.Editor<ColorDisplay>("StrokeColor");
+        display.HexTextBox.Text = "000000";
+        display.CommitHexText();
+        grid.Settle();
+        StoredColor(card, "First").ShouldBe((0, 0, 0));
+        StoredColor(card, "Second").ShouldBe((0, 0, 0));
     }
 
     /// <summary>The value on release is the dragged one, also when the row refreshes during the drag.</summary>
@@ -125,6 +217,9 @@ public class OneColorChannelOfMixedRowScenarioTests
         StoredColor(card, "First").ShouldBe((17, 34, 51));
         StoredColor(card, "Second").ShouldBe((17, 34, 51));
     }
+
+    private static string[] ShownChannels(CompactColorPicker picker) =>
+        picker.ChannelTextBoxes.Select(field => field.Text ?? "").ToArray();
 
     private static CompactColorPicker OpenPicker(VariableGridHarness grid, string row)
     {

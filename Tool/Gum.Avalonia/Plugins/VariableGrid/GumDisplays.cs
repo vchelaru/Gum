@@ -197,6 +197,9 @@ public class ColorDisplay : DataUiDisplayBase
     private bool _isSyncing;
     private bool _needsFullCommit;
 
+    // Several objects with different colors: the swatch and hex field are blank.
+    private bool _isShowingDifferentColors;
+
     // Which of R, G and B the pending edit changed.
     private readonly bool[] _editedChannels = new bool[3];
 
@@ -451,15 +454,26 @@ public class ColorDisplay : DataUiDisplayBase
     internal void HandleColorPicked(Color picked, int? channel = null)
     {
         // Only a change is a write, or the value would be written and an undo recorded for nothing.
-        if (picked.R == _current.R && picked.G == _current.G && picked.B == _current.B)
+        bool isChannelOfDifferentColors = channel != null && _isShowingDifferentColors;
+        if (!isChannelOfDifferentColors && picked.R == _current.R && picked.G == _current.G && picked.B == _current.B)
         {
             return;
         }
-        _current = DrawingColor.FromArgb(_current.A, picked.R, picked.G, picked.B);
-        SyncUiFromCurrent(updateHex: true, updatePicker: false);
         for (int i = 0; i < _editedChannels.Length; i++)
         {
             _editedChannels[i] |= channel == null || channel == i;
+        }
+        if (isChannelOfDifferentColors)
+        {
+            _current = DrawingColor.FromArgb(_current.A,
+                channel == 0 ? picked.R : _current.R,
+                channel == 1 ? picked.G : _current.G,
+                channel == 2 ? picked.B : _current.B);
+        }
+        else
+        {
+            _current = DrawingColor.FromArgb(_current.A, picked.R, picked.G, picked.B);
+            SyncUiFromCurrent(updateHex: true, updatePicker: false);
         }
         CommitEditedChannels(SetPropertyCommitType.Intermediate);
         _needsFullCommit = true;
@@ -502,7 +516,7 @@ public class ColorDisplay : DataUiDisplayBase
         if (HexColorParser.TryParse(_hexTextBox.Text, out byte r, out byte g, out byte b))
         {
             DrawingColor newColor = DrawingColor.FromArgb(_current.A, r, g, b);
-            if (newColor != _current)
+            if (newColor != _current || _isShowingDifferentColors)
             {
                 _current = newColor;
                 SyncUiFromCurrent(updateHex: false);
@@ -510,7 +524,7 @@ public class ColorDisplay : DataUiDisplayBase
             }
         }
 
-        SetHexText(HexColorParser.ToHexRgb(_current.R, _current.G, _current.B));
+        SetHexText(_isShowingDifferentColors ? string.Empty : HexColorParser.ToHexRgb(_current.R, _current.G, _current.B));
     }
 
     private void Commit(SetPropertyCommitType commitType, MemberValueEdit? edit = null)
@@ -531,6 +545,7 @@ public class ColorDisplay : DataUiDisplayBase
 
     private void SyncUiFromCurrent(bool updateHex, bool updatePicker = true)
     {
+        _isShowingDifferentColors = false;
         _swatch.Background = new SolidColorBrush(Color.FromRgb(_current.R, _current.G, _current.B));
         if (updatePicker)
         {
@@ -542,16 +557,27 @@ public class ColorDisplay : DataUiDisplayBase
         }
     }
 
-    // Several objects with different colors: blank, as a new row is.
+    // Several objects with different colors: blank, as a new row is. The picker shows the channels they share.
     private void ShowNoColor(bool updateHex)
     {
+        _isShowingDifferentColors = true;
         _current = default;
         _swatch.Background = null;
-        _colorPicker.Color = Colors.Black;
+        _colorPicker.ShowDifferentColors(GetSharedChannels());
         if (updateHex)
         {
             SetHexText(string.Empty);
         }
+    }
+
+    private byte?[] GetSharedChannels()
+    {
+        List<DrawingColor> colors = (InstanceMember as MultiSelectInstanceMember)?.InstanceMembers
+            .Select(member => member.Value).OfType<DrawingColor>().ToList() ?? new List<DrawingColor>();
+        return new[] { Shared(color => color.R), Shared(color => color.G), Shared(color => color.B) };
+
+        byte? Shared(Func<DrawingColor, byte> channel) =>
+            colors.Select(channel).Distinct().Count() == 1 ? channel(colors[0]) : null;
     }
 
     private void SetHexText(string text)
