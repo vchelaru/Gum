@@ -6,6 +6,7 @@ using Gum.DataTypes.Variables;
 using Gum.Localization;
 using Gum.Managers;
 using Gum.ProjectServices.CodeGeneration;
+using Gum.Tests.Shared;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Moq;
@@ -168,7 +169,7 @@ public class CodeGeneratorUnityCompatibilityTests : BaseTestClass
                 new[] { MetadataReference.CreateFromFile(typeof(object).Assembly.Location) },
                 new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
-            List<Diagnostic> languageVersionErrors = compilation.GetDiagnostics()
+            List<Diagnostic> languageVersionErrors = GeneratedCodeCompiler.Run(compilation, item => item.GetDiagnostics())
                 .Where(d => d.GetMessage().Contains("language version", StringComparison.OrdinalIgnoreCase))
                 .ToList();
 
@@ -204,6 +205,6 @@ public class CodeGeneratorUnityCompatibilityTests : BaseTestClass
             new[] { MetadataReference.CreateFromFile(typeof(object).Assembly.Location) },
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
-        return compilation.GetDiagnostics().Count(d => d.GetMessage().Contains("UnityEngine"));
+        return GeneratedCodeCompiler.Run(compilation, item => item.GetDiagnostics()).Count(d => d.GetMessage().Contains("UnityEngine"));
     }
 }
