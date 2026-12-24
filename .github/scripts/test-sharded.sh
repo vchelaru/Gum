@@ -7,6 +7,9 @@
 #
 # Usage: test-sharded.sh <csproj> <shards> <trx-name-prefix> [extra dotnet test args...]
 #
+# RUN_SHARDS (environment, optional) lists the shard numbers to run here, e.g. "0 1 2" of 6. The jobs
+# that split a project pass the same <shards> and cover every number between them. Default: all.
+#
 # Every class the build lists lands in exactly one shard, so a new class needs no edit here.
 # Expects the project already built in Release (it passes --no-build).
 set -uo pipefail
@@ -17,16 +20,18 @@ list="$(dotnet test "$project" --configuration Release --no-build --list-tests)"
   echo "$list"; echo "Could not list tests."; exit 1; }
 
 # Listed tests are indented lines "Ns.Class.Method" or "Ns.Class.Method(args)"; keep the class part.
-classes="$(echo "$list" | grep -E '^    [A-Za-z_]' | sed -E 's/^ +//; s/\(.*$//; s/\.[^.]+$//' | sort -u)"
+# LC_ALL=C on the sort only: jobs that split the shards must number the classes the same way.
+classes="$(echo "$list" | grep -E '^    [A-Za-z_]' | sed -E 's/^ +//; s/\(.*$//; s/\.[^.]+$//' | LC_ALL=C sort -u)"
 count="$(echo "$classes" | grep -c . || true)"
 if [ "$count" -eq 0 ]; then echo "No test classes were listed."; exit 1; fi
-echo "Sharding $count test classes across $shards processes."
+run_shards="${RUN_SHARDS:-$(seq -s ' ' 0 $((shards - 1)))}"
+echo "Sharding $count test classes across $shards shards; running $run_shards."
 
 results="TestResults"
 mkdir -p "$results"
 pids=(); logs=()
 
-for ((i = 0; i < shards; i++)); do
+for i in $run_shards; do
   # Round-robin over the sorted names spreads a namespace's heavy classes across the shards.
   # The trailing dot makes each term match exactly one class, nested ("Outer+Inner.") included.
   filter="$(echo "$classes" | awk -v n="$shards" -v k="$i" 'NR % n == k { printf "%sFullyQualifiedName~%s.", (c++ ? "|" : ""), $0 }')"
@@ -57,7 +62,7 @@ trap 'dump_logs; exit 143' INT TERM
 failed=0
 for idx in "${!pids[@]}"; do
   wait "${pids[$idx]}" || failed=1
-  echo "::group::Shard $idx"
+  echo "::group::${logs[$idx]}"
   cat "${logs[$idx]}"
   echo "::endgroup::"
 done
