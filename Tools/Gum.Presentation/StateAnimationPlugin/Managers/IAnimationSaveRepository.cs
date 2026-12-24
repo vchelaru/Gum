@@ -28,8 +28,7 @@ public interface IAnimationSaveRepository
     /// <param name="element">The element whose animations are saved.</param>
     /// <param name="save">The animations.</param>
     /// <param name="updateElement">False to leave the element's own file, which lists its animation file, as it is.</param>
-    /// <returns>False, with nothing written, when the element's animation file cannot be read.</returns>
-    bool SaveElementAnimations(ElementSave element, ElementAnimationsSave save, bool updateElement = true);
+    AnimationSaveResult SaveElementAnimations(ElementSave element, ElementAnimationsSave save, bool updateElement = true);
 
     /// <summary>
     /// Whether the element's animation file holds something else than the tool last read or wrote. Each change is
@@ -39,7 +38,19 @@ public interface IAnimationSaveRepository
 
     /// <summary>Whether the element has an animation file that cannot be read.</summary>
     bool IsAnimationFileUnreadable(ElementSave element);
+}
 
-    /// <summary>Whether that is because the file cannot be opened, as when another program holds it.</summary>
-    bool IsAnimationFileInUse(ElementSave element);
+/// <summary>Whether an animation file was written. Nothing was, for any result but <see cref="Saved"/>.</summary>
+public enum AnimationSaveResult
+{
+    Saved,
+
+    /// <summary>The file holds something that cannot be read, which is never written over.</summary>
+    CannotRead,
+
+    /// <summary>The file cannot be opened for reading or for writing, as when another program holds it.</summary>
+    CannotOpen,
+
+    /// <summary>The file could not be read when the tab loaded it and can be now, so the tab does not show what it holds.</summary>
+    ReadableSinceLoad,
 }

@@ -12,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 using StateAnimationPlugin.ViewModels;
 using ToolsUtilities;
+using System.Runtime.Versioning;
 
 namespace Gum.Avalonia.Tests.Animations;
 
@@ -256,6 +257,216 @@ public class ExternalChangeTests
         File.ReadAllBytes(path).ShouldNotBe(before);
         editor.Undo();
         File.ReadAllBytes(path).ShouldBe(before);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Add Animation")]
+    [InlineData("Rename Animation")]
+    [InlineData("Duplicate Animation")]
+    [InlineData("Delete Animation")]
+    [InlineData("Squash/Stretch Frame Times")]
+    [InlineData("DeleteSelectedAnimation")]
+    [InlineData("MoveSelectedAnimationDown")]
+    [InlineData("PasteAnimation")]
+    [InlineData("AddStateKeyframe")]
+    [InlineData("AddSubAnimation")]
+    [InlineData("AddNamedEvent")]
+    [InlineData("PasteKeyframe")]
+    [InlineData("DeleteSelectedKeyframe")]
+    [InlineData("KeyframeTime")]
+    [InlineData("Loops")]
+    [InlineData("RenameState")]
+    [InlineData("RenameCategory")]
+    [InlineData("RenameInstance")]
+    public void AnEditOnATabLoadedBeforeTheFileCouldBeRead_IsRefusedOnce_AndTheTabShowsTheFile(string edit)
+    {
+        using AnimationEditorHarness editor = new AnimationEditorHarness();
+        ComponentSave button = ShowAnimationsToEdit(editor);
+        ComponentSave menu = editor.AddComponent("Menu", Category, "Open");
+        editor.AddInstance(menu, "ButtonInstance", button);
+        editor.Select(menu);
+        editor.AddAnimation("Show");
+        ChangeOnDisk(editor, menu, animations => animations[0].Animations.Add(new AnimationReferenceSave { Name = "ButtonInstance.Walk" }));
+        LoadFromDisk(editor, menu);
+        editor.Select(button);
+        string path = editor.AnimationFilePath(button);
+        ElementAnimationsSave repaired = editor.ReadSavedAnimations(button).ShouldNotBeNull();
+        repaired.Animations.Add(new AnimationSave { Name = "FromDisk" });
+        File.WriteAllText(path, Unreadable);
+        LoadFromDisk(editor, button);
+        SelectWalkAndItsKeyframe(editor);
+        // No file event.
+        repaired.Save(path);
+        byte[] onDisk = File.ReadAllBytes(path);
+        byte[] menuOnDisk = File.ReadAllBytes(editor.AnimationFilePath(menu));
+        int messages = editor.Dialogs.Messages.Count;
+
+        MakeEdit(editor, button, edit, isRefused: true);
+
+        File.ReadAllBytes(path).ShouldBe(onDisk);
+        File.ReadAllBytes(editor.AnimationFilePath(menu)).ShouldBe(menuOnDisk);
+        Describe(editor.ViewModel.ToSave()).ShouldBe(Describe(repaired));
+        editor.Dialogs.Messages.Skip(messages).Count(message => message.Contains(path) && message.Contains("Make the change again")).ShouldBe(1);
+
+        if (edit is "RenameState" or "RenameCategory" or "RenameInstance")
+        {
+            editor.Undo();
+            File.ReadAllBytes(path).ShouldBe(onDisk);
+        }
+        SelectWalkAndItsKeyframe(editor);
+        MakeEdit(editor, button, edit, isRefused: false);
+        Describe(editor.ReadSavedAnimations(button).ShouldNotBeNull()).ShouldNotBe(Describe(repaired));
+        editor.Undo();
+        File.ReadAllBytes(path).ShouldBe(onDisk);
+    }
+
+    [AvaloniaFact]
+    public void AFileHeldWhenTheTabFirstLoadedIt_AndFreedWithoutAChange_KeepsItsAnimations()
+    {
+        using AnimationEditorHarness editor = new AnimationEditorHarness();
+        ComponentSave menu = editor.AddComponent("Menu", Category, "Open");
+        editor.Select(editor.AddComponent("Button", Category, "Pressed"));
+        editor.StartScenario();
+        string path = editor.AnimationFilePath(menu);
+        new ElementAnimationsSave { Animations = { new AnimationSave { Name = "Walk" }, new AnimationSave { Name = "Jump" } } }.Save(path);
+        byte[] onDisk = File.ReadAllBytes(path);
+        using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            editor.Select(menu);
+            AddRunRefusedWith("Try again");
+        }
+
+        AddRunRefusedWith("Make the change again");
+        Describe(editor.ViewModel.ToSave()).ShouldBe("Walk:, Jump:");
+        File.ReadAllBytes(path).ShouldBe(onDisk);
+
+        editor.AddAnimation("Run");
+        Describe(editor.ReadSavedAnimations(menu).ShouldNotBeNull()).ShouldBe("Walk:, Jump:, Run:");
+        editor.Undo();
+        Describe(editor.ReadSavedAnimations(menu).ShouldNotBeNull()).ShouldBe("Walk:, Jump:");
+
+        void AddRunRefusedWith(string advice)
+        {
+            editor.Dialogs.AnswerNext<AddAnimationDialogViewModel>(dialog =>
+            {
+                dialog.Name = "Run";
+                return true;
+            });
+            editor.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+            editor.ViewModel.AddAnimation();
+            editor.Layout();
+            editor.ThrowIfPluginFailed();
+            editor.Dialogs.Messages.Last().ShouldContain(advice);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Add Animation")]
+    [InlineData("Rename Animation")]
+    [InlineData("Duplicate Animation")]
+    [InlineData("Delete Animation")]
+    [InlineData("Squash/Stretch Frame Times")]
+    [InlineData("DeleteSelectedAnimation")]
+    [InlineData("MoveSelectedAnimationDown")]
+    [InlineData("PasteAnimation")]
+    [InlineData("AddStateKeyframe")]
+    [InlineData("AddSubAnimation")]
+    [InlineData("AddNamedEvent")]
+    [InlineData("PasteKeyframe")]
+    [InlineData("DeleteSelectedKeyframe")]
+    [InlineData("KeyframeTime")]
+    [InlineData("Loops")]
+    public void AnEditWhileTheFileCannotBeWritten_IsRefusedOnce_AndCanBeMadeAfterwards(string edit)
+    {
+        using AnimationEditorHarness editor = new AnimationEditorHarness();
+        ComponentSave button = ShowAnimationsToEdit(editor);
+        string path = editor.AnimationFilePath(button);
+        byte[] before = File.ReadAllBytes(path);
+        string shown = Describe(editor.ViewModel.ToSave());
+        SelectWalkAndItsKeyframe(editor);
+        int messages = editor.Dialogs.Messages.Count;
+        int steps = editor.UndoManager.History.Actions.Count();
+
+        using (BlockWrites(path))
+        {
+            MakeEdit(editor, button, edit, isRefused: true);
+        }
+
+        editor.Dialogs.Messages.Skip(messages).Count(message => message.Contains(path) && message.Contains("in use by another program")).ShouldBe(1);
+        Describe(editor.ViewModel.ToSave()).ShouldBe(shown);
+        File.ReadAllBytes(path).ShouldBe(before);
+        editor.UndoManager.History.Actions.Count().ShouldBe(steps);
+
+        SelectWalkAndItsKeyframe(editor);
+        MakeEdit(editor, button, edit, isRefused: false);
+        File.ReadAllBytes(path).ShouldNotBe(before);
+        editor.Undo();
+        File.ReadAllBytes(path).ShouldBe(before);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void UndoAndRedoWhileTheFileCannotBeWritten_SaySo_AndTheHistoryStillFitsTheFile(int undos)
+    {
+        using AnimationEditorHarness editor = new AnimationEditorHarness();
+        ComponentSave button = ShowButtonWithWalk(editor);
+        editor.AddAnimation("Jump");
+        string path = editor.AnimationFilePath(button);
+        byte[] before = File.ReadAllBytes(path);
+        string shown = Describe(editor.ViewModel.ToSave());
+        int undoIndex = editor.UndoManager.History.UndoIndex;
+        MainOutputViewModel output = TestAppBuilder.Services.GetRequiredService<MainOutputViewModel>();
+        int outputBefore = output.OutputText.Length;
+
+        using (BlockWrites(path))
+        {
+            for (int i = 0; i < undos; i++)
+            {
+                editor.Undo();
+            }
+            editor.UndoManager.History.UndoIndex.ShouldBe(undoIndex - undos);
+            output.OutputText.Substring(outputBefore).Split("Undo left the animations of \"Button\" alone because their file cannot be written")
+                .Length.ShouldBe(undos + 1);
+            Describe(editor.ViewModel.ToSave()).ShouldBe(shown);
+            editor.Redo();
+        }
+        File.ReadAllBytes(path).ShouldBe(before);
+
+        while (editor.UndoManager.CanUndo())
+        {
+            editor.Undo();
+        }
+        File.Exists(path).ShouldBeFalse();
+        while (editor.UndoManager.CanRedo())
+        {
+            editor.Redo();
+        }
+        File.ReadAllBytes(path).ShouldBe(before);
+        Describe(editor.ViewModel.ToSave()).ShouldBe(shown);
+    }
+
+    // Lets the file be read but not written. Windows refuses the write because of the open file; elsewhere a lock stops
+    // nobody from replacing a file, but a read-only folder does.
+    private static IDisposable BlockWrites(string path) => OperatingSystem.IsWindows()
+        ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read)
+        : new ReadOnlyFolder(Path.GetDirectoryName(path)!);
+
+    [UnsupportedOSPlatform("windows")]
+    private sealed class ReadOnlyFolder : IDisposable
+    {
+        private readonly string _path;
+        private readonly UnixFileMode _mode;
+
+        public ReadOnlyFolder(string path)
+        {
+            _path = path;
+            _mode = File.GetUnixFileMode(path);
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        }
+
+        public void Dispose() => File.SetUnixFileMode(_path, _mode);
     }
 
     [AvaloniaFact]
