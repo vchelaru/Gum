@@ -156,6 +156,7 @@ public class ExternalChangeTests
 
         File.ReadAllText(path).ShouldBe(Unreadable);
         Describe(editor.ViewModel.ToSave()).ShouldBe(shown);
+        editor.ViewModel.Animations.ShouldContain(editor.ViewModel.SelectedAnimation.ShouldNotBeNull());
         editor.Dialogs.Messages.Skip(messages).Count(message => message.Contains(path) && message.Contains("Repair or delete")).ShouldBe(1);
         // The element's own part of a state, category or instance rename is still made, and undoes alone.
         bool changesTheElement = edit is "RenameState" or "RenameCategory" or "RenameInstance";
@@ -1065,6 +1066,234 @@ public class ExternalChangeTests
         editor.Undo();
         editor.ReadSavedAnimations(button).ShouldNotBeNull().Animations.Single().States.Single().Time.ShouldBe(0);
     }
+
+    [AvaloniaTheory]
+    [InlineData("Add Animation", "Walk:Pressed, Run:Pressed, Jump:")]
+    [InlineData("Rename Animation", "Jump:Pressed, Run:Pressed")]
+    [InlineData("Squash/Stretch Frame Times", "Walk:Pressed, Run:Pressed")]
+    [InlineData("Delete Animation", "Run:Pressed")]
+    [InlineData("DeleteSelectedAnimation", "Run:Pressed")]
+    [InlineData("DeleteSelectedKeyframe", "Walk:, Run:Pressed")]
+    [InlineData("AddSubAnimation", "Walk:Pressed>Run, Run:Pressed")]
+    [InlineData("AddNamedEvent", "Walk:Pressed!Step, Run:Pressed")]
+    public void AnEditFromADialog_WhenTheTabReloadedMeanwhile_IsMadeAndSaved(string edit, string expected)
+    {
+        using AnimationEditorHarness editor = new AnimationEditorHarness();
+        ComponentSave button = ShowButtonWithWalk(editor);
+        AnimatedKeyframeViewModel pressed = editor.ViewModel.SelectedAnimation!.Keyframes.Single();
+        pressed.Time = 1;
+        editor.ViewModel.SelectedAnimation.SelectedKeyframe = pressed;
+        ElementAnimationsViewModel opened = editor.ViewModel;
+        void Reload()
+        {
+            AddRunOnDisk(editor, button);
+            LoadFromDisk(editor, button);
+            editor.ViewModel.ShouldNotBeSameAs(opened);
+        }
+
+        switch (edit)
+        {
+            case "Add Animation":
+                editor.Dialogs.AnswerNext<AddAnimationDialogViewModel>(dialog =>
+                {
+                    Reload();
+                    dialog.Name = "Run";
+                    dialog.Validator!("Run").ShouldNotBeNull("the reload brought a Run");
+                    dialog.Name = "Jump";
+                    return true;
+                });
+                opened.AddAnimation();
+                editor.ViewModel.SelectedAnimation.ShouldNotBeNull().Name.ShouldBe("Jump");
+                break;
+            case "Rename Animation":
+                editor.Dialogs.AnswerNextUserStringAfter(Reload, "Jump");
+                opened.AnimationRightClickItems.Single(item => item.Text == edit).Action!();
+                break;
+            case "Squash/Stretch Frame Times":
+                editor.Dialogs.AnswerNextUserStringAfter(Reload, "4");
+                opened.AnimationRightClickItems.Single(item => item.Text == edit).Action!();
+                editor.ViewModel.SelectedAnimation.ShouldNotBeNull().Keyframes.Single().Time.ShouldBe(4);
+                break;
+            case "AddNamedEvent":
+                editor.Dialogs.AnswerNextUserStringAfter(Reload, "Step");
+                opened.AddNamedEvent();
+                break;
+            case "AddSubAnimation":
+                editor.Dialogs.AnswerNext<SubAnimationSelectionDialogViewModel>(dialog =>
+                {
+                    Reload();
+                    dialog.SelectedAnimation = editor.ViewModel.Animations.Single(animation => animation.Name == "Run");
+                    return true;
+                });
+                opened.AddSubAnimation();
+                break;
+            default:
+                editor.Dialogs.AnswerNextMessageAfter(Reload, MessageDialogResult.Affirmative);
+                if (edit == "Delete Animation")
+                {
+                    opened.AnimationRightClickItems.Single(item => item.Text == edit).Action!();
+                }
+                else if (edit == "DeleteSelectedAnimation")
+                {
+                    opened.DeleteSelectedAnimation();
+                }
+                else
+                {
+                    opened.DeleteSelectedKeyframe();
+                }
+                break;
+        }
+        editor.Layout();
+        editor.ThrowIfPluginFailed();
+
+        DescribeNames(editor.ReadSavedAnimations(button).ShouldNotBeNull()).ShouldBe(expected);
+        DescribeNames(editor.ViewModel.ToSave()).ShouldBe(expected);
+        editor.Undo();
+        DescribeNames(editor.ReadSavedAnimations(button).ShouldNotBeNull()).ShouldBe("Walk:Pressed, Run:Pressed");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Rename Animation", "Replaced")]
+    [InlineData("Rename Animation", "Renamed")]
+    [InlineData("Rename Animation", "Twin removed")]
+    [InlineData("Squash/Stretch Frame Times", "Replaced")]
+    [InlineData("Delete Animation", "Replaced")]
+    [InlineData("DeleteSelectedAnimation", "Replaced")]
+    [InlineData("AddSubAnimation", "Replaced")]
+    [InlineData("AddSubAnimation", "Keyframe replaced")]
+    [InlineData("AddNamedEvent", "Replaced")]
+    [InlineData("AddNamedEvent", "Keyframe replaced")]
+    [InlineData("DeleteSelectedKeyframe", "Replaced")]
+    [InlineData("DeleteSelectedKeyframe", "Keyframe replaced")]
+    public void AnEditFromADialog_WhoseAnimationOrKeyframeLeftTheFileMeanwhile_IsDroppedWithOneMessage(string edit, string onDisk)
+    {
+        using AnimationEditorHarness editor = new AnimationEditorHarness();
+        ComponentSave button = ShowTwoWalks(editor, areTwins: onDisk == "Twin removed");
+        string path = editor.AnimationFilePath(button);
+        int steps = editor.UndoManager.History.Actions.Count();
+        string changed = "";
+
+        EditFromADialog(editor, edit, () =>
+        {
+            ChangeOnDisk(editor, button, animations =>
+            {
+                switch (onDisk)
+                {
+                    case "Replaced":
+                        animations[1] = StateAnimation("Other", "Released", 3);
+                        break;
+                    case "Renamed":
+                        animations[1].Name = "Swim";
+                        break;
+                    case "Twin removed":
+                        animations.RemoveAt(1);
+                        animations.Add(StateAnimation("Other", "Released", 3));
+                        break;
+                    default:
+                        animations[1].States[0] = new AnimatedStateSave { StateName = $"{Category}/Pressed", Time = 9 };
+                        break;
+                }
+            });
+            LoadFromDisk(editor, button);
+            changed = File.ReadAllText(path);
+        });
+
+        File.ReadAllText(path).ShouldBe(changed);
+        Describe(editor.ViewModel.ToSave()).ShouldBe(Describe(ElementAnimationsSave.Load(path)));
+        editor.UndoManager.History.Actions.Count().ShouldBe(steps);
+        editor.Dialogs.Messages.Count(message => message.Contains("Nothing was changed")).ShouldBe(1);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Rename Animation", "Jump:Pressed@1, Walk:Pressed@1, Jump2:Released@2")]
+    [InlineData("Squash/Stretch Frame Times", "Jump:Pressed@1, Walk:Pressed@1, Walk:Released@4")]
+    [InlineData("DeleteSelectedAnimation", "Jump:Pressed@1, Walk:Pressed@1")]
+    [InlineData("AddNamedEvent", "Jump:Pressed@1, Walk:Pressed@1, Walk:Released@2 Step@3")]
+    [InlineData("DeleteSelectedKeyframe", "Jump:Pressed@1, Walk:Pressed@1, Walk:")]
+    public void AnEditFromADialog_OfTheSecondOfTwoAnimationsWithOneName_EditsThatOneAfterAReload(string edit, string expected)
+    {
+        using AnimationEditorHarness editor = new AnimationEditorHarness();
+        ComponentSave button = ShowTwoWalks(editor, areTwins: true);
+
+        EditFromADialog(editor, edit, () =>
+        {
+            ChangeOnDisk(editor, button, animations => animations.Insert(0, StateAnimation("Jump", "Pressed", 1)));
+            LoadFromDisk(editor, button);
+        });
+
+        Describe(editor.ReadSavedAnimations(button).ShouldNotBeNull()).Replace($"{Category}/", "").ShouldBe(expected);
+        editor.Undo();
+        Describe(editor.ReadSavedAnimations(button).ShouldNotBeNull()).Replace($"{Category}/", "")
+            .ShouldBe("Jump:Pressed@1, Walk:Pressed@1, Walk:Released@2");
+    }
+
+    private static AnimationSave StateAnimation(string name, string state, float time) =>
+        new AnimationSave { Name = name, States = { new AnimatedStateSave { StateName = $"{Category}/{state}", Time = time } } };
+
+    // The second animation and its keyframe are selected; the first has the same name when they are twins.
+    private static ComponentSave ShowTwoWalks(AnimationEditorHarness editor, bool areTwins)
+    {
+        ComponentSave button = editor.AddComponent("Button", Category, "Pressed", "Released");
+        new ElementAnimationsSave
+        {
+            Animations = { StateAnimation(areTwins ? "Walk" : "Run", "Pressed", 1), StateAnimation("Walk", "Released", 2) },
+        }.Save(editor.AnimationFilePath(button));
+        editor.Select(button);
+        editor.StartScenario();
+        AnimationViewModel walk = editor.ViewModel.Animations[1];
+        editor.Click(editor.RowFor(editor.AnimationList, walk));
+        editor.Click(editor.RowFor(editor.KeyframeList, walk.Keyframes[0]));
+        return button;
+    }
+
+    private static void EditFromADialog(AnimationEditorHarness editor, string edit, Action whileOpen)
+    {
+        ElementAnimationsViewModel opened = editor.ViewModel;
+        string? text = edit switch { "Rename Animation" => "Jump2", "Squash/Stretch Frame Times" => "4", "AddNamedEvent" => "Step", _ => null };
+        if (text != null)
+        {
+            editor.Dialogs.AnswerNextUserStringAfter(whileOpen, text);
+        }
+        else if (edit == "AddSubAnimation")
+        {
+            editor.Dialogs.AnswerNext<SubAnimationSelectionDialogViewModel>(dialog =>
+            {
+                dialog.SelectedAnimation = opened.Animations[0];
+                whileOpen();
+                return true;
+            });
+        }
+        else
+        {
+            editor.Dialogs.AnswerNextMessageAfter(whileOpen, MessageDialogResult.Affirmative);
+        }
+        // For the message that nothing was changed.
+        editor.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+        switch (edit)
+        {
+            case "AddSubAnimation":
+                opened.AddSubAnimation();
+                break;
+            case "AddNamedEvent":
+                opened.AddNamedEvent();
+                break;
+            case "DeleteSelectedAnimation":
+                opened.DeleteSelectedAnimation();
+                break;
+            case "DeleteSelectedKeyframe":
+                opened.DeleteSelectedKeyframe();
+                break;
+            default:
+                opened.AnimationRightClickItems.Single(item => item.Text == edit).Action!();
+                break;
+        }
+        editor.Layout();
+        editor.ThrowIfPluginFailed();
+    }
+
+    private static string DescribeNames(ElementAnimationsSave save) => string.Join(", ", save.Animations.Select(animation =>
+        $"{animation.Name}:{string.Concat(animation.States.Select(state => state.StateName.Split('/').Last()))}" +
+        string.Concat(animation.Animations.Select(played => $">{played.Name}")) + string.Concat(animation.Events.Select(named => $"!{named.Name}"))));
 
     private static ComponentSave ShowButtonWithIcon(AnimationEditorHarness editor, AnimationSave animation)
     {

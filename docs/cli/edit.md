@@ -362,7 +362,7 @@ Removing a state that a keyframe uses fails the edit with the same error [check]
 
 ## All or Nothing
 
-`edit` writes nothing unless every operation applies and the edit adds no errors. It runs the same check as [check](check.md) before and after the operations. Errors the project already had do not block the edit, and only errors the edit adds are reported, in the same format as `check`.
+`edit` writes nothing unless every operation applies and the edit adds no errors. It runs the same check as [check](check.md) before and after the operations. Errors the project already had do not block the edit, and only errors the edit adds are reported, in the same format as `check`. A check that already [failed](../gum-tool/project-files/README.md#check-that-failed-gum0056) before the edit does not block it.
 
 ## Examples
 
