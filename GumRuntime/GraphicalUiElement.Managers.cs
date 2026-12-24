@@ -168,6 +168,7 @@ public partial class GraphicalUiElement
 
     private void HandleCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
+        _childrenChangeCount++;
         InvalidateSubtreeCaches();
         OnChildrenChangedForBinding();
 
