@@ -198,6 +198,8 @@ Some controls hold runtime values that *are* stored on the visual layer and woul
 * TextBox and PasswordBox caret position and selection
 * ComboBox displayed text
 * Slider and ScrollBar `Value` (thumb position)
+* ProgressBar `Value` (width of the fill)
+* ColorPicker `SelectedColor` (indicator positions and textures)
 * ScrollViewer scroll offset (both vertical and horizontal)
 
 ### Text After RefreshStyles
