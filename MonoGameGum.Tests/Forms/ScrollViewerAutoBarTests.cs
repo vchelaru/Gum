@@ -850,7 +850,7 @@ public class ScrollViewerAutoBarTests : BaseTestClass
         int passes = 0;
         foreach (StateSave state in visual.Categories[ScrollViewer.ScrollBarVisibilityCategoryName].States)
         {
-            Action applyBarState = state.Apply;
+            Action applyBarState = state.Apply!;
             bool isWithoutBars = state.Name == "NoScrollBar";
             state.Apply = () =>
             {
