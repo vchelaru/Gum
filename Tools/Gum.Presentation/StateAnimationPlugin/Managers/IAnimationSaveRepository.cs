@@ -25,8 +25,11 @@ public interface IAnimationSaveRepository
     /// no animations deletes the file instead: undo captures "no file" and "no animations" alike,
     /// and restores both as an empty save.
     /// </summary>
+    /// <param name="element">The element whose animations are saved.</param>
+    /// <param name="save">The animations.</param>
+    /// <param name="updateElement">False to leave the element's own file, which lists its animation file, as it is.</param>
     /// <returns>False, with nothing written, when the element's animation file cannot be read.</returns>
-    bool SaveElementAnimations(ElementSave element, ElementAnimationsSave save);
+    bool SaveElementAnimations(ElementSave element, ElementAnimationsSave save, bool updateElement = true);
 
     /// <summary>
     /// Whether the element's animation file holds something else than the tool last read or wrote. Each change is

@@ -94,11 +94,11 @@ public class AnimationCollectionViewModelManager : IAnimationCollectionViewModel
     }
 
     /// <inheritdoc/>
-    public bool SaveElementAnimations(ElementSave element, ElementAnimationsSave save) =>
-        Write(element, save, ElementAnimationFiles.WriteOrDelete);
+    public bool SaveElementAnimations(ElementSave element, ElementAnimationsSave save, bool updateElement = true) =>
+        Write(element, save, ElementAnimationFiles.WriteOrDelete, updateElement);
 
     // Every write goes through here, so a file that cannot be read is never written over.
-    private bool Write(ElementSave element, ElementAnimationsSave save, Action<string, ElementAnimationsSave> write)
+    private bool Write(ElementSave element, ElementAnimationsSave save, Action<string, ElementAnimationsSave> write, bool updateElement = true)
     {
         if (IsAnimationFileUnreadable(element))
         {
@@ -112,7 +112,10 @@ public class AnimationCollectionViewModelManager : IAnimationCollectionViewModel
             bool hadChanged = known.HasChanged;
             ReadFile(element);
             known.HasChanged = hadChanged;
-            UpdateAnimationFileReference(element, save);
+            if (updateElement)
+            {
+                UpdateAnimationFileReference(element, save);
+            }
         }
         return true;
     }

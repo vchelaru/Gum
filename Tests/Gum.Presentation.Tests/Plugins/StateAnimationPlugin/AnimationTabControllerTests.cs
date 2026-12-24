@@ -239,7 +239,7 @@ public class AnimationTabControllerTests
         controller.RemoveKeyframesPlaying(button, "Label");
 
         collectionManager.Verify(manager => manager.SaveElementAnimations(button,
-            It.Is<ElementAnimationsSave>(save => save.Animations.Single().Animations.Single().Name == "Caption.FadeIn")), Times.Once);
+            It.Is<ElementAnimationsSave>(save => save.Animations.Single().Animations.Single().Name == "Caption.FadeIn"), true), Times.Once);
     }
 
     [Theory]

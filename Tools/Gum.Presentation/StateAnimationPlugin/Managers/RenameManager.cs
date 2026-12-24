@@ -237,7 +237,7 @@ namespace StateAnimationPlugin.Managers
 
                         if(didChange)
                         {
-                            _animationCollectionViewModelManager.SaveElementAnimations(elementReferencing, animationSave);
+                            _animationCollectionViewModelManager.SaveElementAnimations(elementReferencing, animationSave, updateElement: false);
                         }
                     }
                     catch (Exception e)
