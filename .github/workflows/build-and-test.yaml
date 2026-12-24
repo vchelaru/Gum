@@ -45,15 +45,16 @@ jobs:
   # steps instead - see the Plan step there. Not a path filter on the trigger, for the reason
   # in the top-of-file comment. Outputs 'true' for every event other than pull_request.
   #
-  # It also outputs `scope`: 'fast' when the PR carries the `fast-ci` label, else 'full' (and always
-  # 'full' for any event other than pull_request) (#6282). The label is read
-  # live from the API, so re-running a job after adding or removing the label sees the new value
-  # rather than the stale event payload. Adding or removing the label reruns the PR's run through
+  # It also outputs `scope`: 'none' when the PR carries the `manual-ci` label, 'fast' when it carries
+  # `fast-ci`, else 'full' (and always 'full' for any event other than pull_request) (#6282). 'none'
+  # makes `non-docs` false, so the PR does exactly what a docs-only PR does. The labels are read
+  # live from the API, so re-running a job after adding or removing one sees the new value
+  # rather than the stale event payload. Adding or removing either label reruns the PR's run through
   # .github/workflows/fast-ci-label.yaml, so no extra pull_request run exists to mask the required contexts.
   Changes:
     runs-on: ubuntu-latest
     outputs:
-      non-docs: ${{ github.event_name != 'pull_request' || steps.paths.outputs.non-docs == 'true' }}
+      non-docs: ${{ github.event_name != 'pull_request' || (steps.paths.outputs.non-docs == 'true' && steps.scope.outputs.scope != 'none') }}
       scope: ${{ steps.scope.outputs.scope }}
       avalonia: ${{ steps.paths.outputs.avalonia }}
       aot: ${{ steps.paths.outputs.aot }}
@@ -223,7 +224,8 @@ jobs:
               - '.github/**'
         run: python3 .github/scripts/changed-paths.py
 
-      - name: Scope (fast-ci label)
+      # fast-ci-label.yaml finds this step by the start of its name, "Scope (".
+      - name: Scope (CI labels)
         id: scope
         shell: bash
         env:
@@ -235,11 +237,17 @@ jobs:
         run: |
           scope=full
           if [ "$EVENT" = "pull_request" ]; then
+            live=true
             if ! labels="$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq '.[].name')"; then
-              echo "Could not read the PR labels from the API; using the event payload."
+              live=false
+              echo "Could not read the PR labels from the API; using the event payload (for fast-ci only)."
               labels="$(echo "$PAYLOAD_LABELS" | tr ' ' '\n')"
             fi
-            if echo "$labels" | grep -qx 'fast-ci'; then
+            # Never from the payload: on a rerun it can still list a manual-ci label that was removed.
+            if [ "$live" = "true" ] && echo "$labels" | grep -qx 'manual-ci'; then
+              scope=none
+              echo "manual-ci label: this PR was tested by hand, so CI runs nothing." | tee -a "$GITHUB_STEP_SUMMARY"
+            elif echo "$labels" | grep -qx 'fast-ci'; then
               if [ "$FORCE_FULL" = "true" ]; then
                 echo "fast-ci label ignored: the diff touches paths the Mesa streams observe (#7589)."
                 echo "fast-ci ignored (diff touches Mesa-observable paths)" >> "$GITHUB_STEP_SUMMARY"
@@ -542,7 +550,7 @@ jobs:
         run: dotnet restore "Tests/CiTestProjects.slnf" --verbosity quiet
 
   # The required contexts are `Build-and-Test (windows-latest)` and `Build-and-Test (macos-15)`, so the
-  # name is pinned here and the legs always run; a leg with nothing to do (docs-only PR, the Windows
+  # name is pinned here and the legs always run; a leg with nothing to do (docs-only or `manual-ci` PR, the Windows
   # leg on any push or the nightly run, the macOS leg on every PR and every push to main) runs on
   # ubuntu-latest and goes green in seconds instead of waiting for a Windows or macOS runner (#6282).
   # macOS runs only on the nightly run, workflow_dispatch and a push to release/** (#8164): hosted macOS
