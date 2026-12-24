@@ -51,9 +51,10 @@ namespace StateAnimationPlugin.Managers
                 // to the new casing instead and skip the delete.
                 var isCasingOnly = oldFileName != null && newFileName != null &&
                     SidecarFileMover.IsSameFileWithDifferentCase(oldFileName, newFileName);
-                if (isCasingOnly && oldFileName!.Exists())
+                // Moved rather than written again, since a file that cannot be read is kept as it is.
+                if (oldFileName?.Exists() == true && newFileName != null && (isCasingOnly || !newFileName.Exists()))
                 {
-                    SidecarFileMover.Move(oldFileName, newFileName!);
+                    SidecarFileMover.Move(oldFileName, newFileName);
                 }
 
                 // save the new:
@@ -64,9 +65,8 @@ namespace StateAnimationPlugin.Managers
                     {
                         // Before the save, which lists the new sidecar, so the element keeps one reference, not two.
                         _animationCollectionViewModelManager.RetargetAnimationFileReference(elementSave, oldName);
-                        _animationCollectionViewModelManager.Save(viewModel);
+                        succeeded = _animationCollectionViewModelManager.Save(viewModel);
                     }
-                    succeeded = true;
                 }
                 catch
                 {
@@ -195,6 +195,12 @@ namespace StateAnimationPlugin.Managers
 
         public void RenameAnimationReferencesInOtherElements(ElementSave element, string oldAnimationName, string newAnimationName)
         {
+            // The rename itself is refused then.
+            if (_animationCollectionViewModelManager.IsAnimationFileUnreadable(element))
+            {
+                return;
+            }
+
             // Unfortunately we have to jump out of the view model and
             // look at any object where this is an instance, and see if
             // its animation is referenced.
@@ -203,17 +209,12 @@ namespace StateAnimationPlugin.Managers
 
             foreach (var elementReferencing in elementsReferencingThis)
             {
-                var fileName = _animationFilePathService.GetAbsoluteAnimationFileNameFor(elementReferencing);
-
                 bool didChange = false;
 
-                if (fileName?.Exists() == true)
+                if (_animationCollectionViewModelManager.GetElementAnimationsSave(elementReferencing) is { } animationSave)
                 {
                     try
                     {
-                        _animationCollectionViewModelManager.NoteFileRead(elementReferencing);
-                        var animationSave = ElementAnimationsSave.Load(fileName.FullPath);
-
                         var potentialAnimations = animationSave.Animations
                             .SelectMany(item => item.Animations)
                             .Where(item =>!string.IsNullOrEmpty(item.SourceObject)
@@ -236,8 +237,7 @@ namespace StateAnimationPlugin.Managers
 
                         if(didChange)
                         {
-                            animationSave.Save(fileName.FullPath);
-                            _animationCollectionViewModelManager.NoteFileWritten(elementReferencing);
+                            _animationCollectionViewModelManager.SaveElementAnimations(elementReferencing, animationSave);
                         }
                     }
                     catch (Exception e)

@@ -380,11 +380,15 @@ public class AnimationTabController
 
         ElementAnimationsSave? save = _animationCollectionViewModelManager.GetElementAnimationsSave(element);
         int removedCount = save?.Animations.Sum(animation => animation.Animations.RemoveAll(item => item.SourceObject == instanceName)) ?? 0;
-        if (removedCount > 0)
+        if (removedCount > 0 && !_animationCollectionViewModelManager.SaveElementAnimations(element, save!))
         {
-            _animationCollectionViewModelManager.SaveElementAnimations(element, save!);
+            TellFileIsUnreadable(element);
         }
     }
+
+    private void TellFileIsUnreadable(ElementSave element) => _dialogService.ShowMessage(
+        $"The animations of \"{element.Name}\" were not changed because their file cannot be read:\n" +
+        $"{_animationFilePathService.GetAbsoluteAnimationFileNameFor(element)}\n\nRepair or delete the file to edit them again.");
 
     /// <summary>Implements <c>IAnimationUndoProvider.CanRenameAnimation</c>.</summary>
     public bool CanRenameAnimation(ElementSave element, string toName)
@@ -686,7 +690,13 @@ public class AnimationTabController
         {
             try
             {
-                _animationCollectionViewModelManager.Save(ViewModel!);
+                if (!_animationCollectionViewModelManager.Save(ViewModel!))
+                {
+                    // The tab takes the edit back.
+                    ReloadTab();
+                    TellFileIsUnreadable(ViewModel!.Element);
+                    return;
+                }
             }
             catch (Exception exc)
             {

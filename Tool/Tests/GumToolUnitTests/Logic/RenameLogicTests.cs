@@ -95,7 +95,7 @@ public class RenameLogicTests : BaseTestClass
     }
 
     [Fact]
-    public void ReactToInstanceNameChange_UpdatesRenderTargetTextureSourceValue_WhenReferencedInstanceRenamed()
+    public void RenameInstanceInState_UpdatesRenderTargetTextureSourceValue_WhenReferencedInstanceRenamed()
     {
         // A Sprite's RenderTargetTextureSource stores the name of a sibling render-target Container.
         // Renaming that Container must rewrite the stored value, the same way Parent references are
@@ -117,10 +117,8 @@ public class RenameLogicTests : BaseTestClass
             Type = "string",
         });
 
-        // ReactToInstanceNameChange notifies plugins at the end; a stub plugin notifier makes that a no-op.
-        IRenamePluginNotifier pluginManager = new Mock<IRenamePluginNotifier>().Object;
         renderTargetContainer.Name = "RenamedContainer";
-        defaultState.ReactToInstanceNameChange(renderTargetContainer, "RenderTargetContainer", "RenamedContainer", pluginManager);
+        new Gum.ProjectServices.Editing.RenameReferenceApplier().RenameInstanceInState(defaultState, "RenderTargetContainer", "RenamedContainer");
 
         VariableSave variable = defaultState.GetVariableSave("SpriteInstance.RenderTargetTextureSource");
         (variable.Value as string).ShouldBe("RenamedContainer");

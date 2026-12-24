@@ -3,6 +3,7 @@ using Gum.Avalonia.Tests.EndToEnd;
 using Gum.Commands;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Logic;
 using Gum.Managers;
 using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.Services.Dialogs;
@@ -117,34 +118,288 @@ public class ExternalChangeTests
         editor.Timeline.Rows[0].Items.Count.ShouldBe(1);
     }
 
-    [AvaloniaFact]
-    public void ASidecarCorruptedOnDisk_EmptiesTheTab_WhichKeepsWorking_AndWritesAReadableFileAgain()
+    [AvaloniaTheory]
+    [InlineData("Add Animation")]
+    [InlineData("Rename Animation")]
+    [InlineData("Duplicate Animation")]
+    [InlineData("Delete Animation")]
+    [InlineData("Squash/Stretch Frame Times")]
+    [InlineData("DeleteSelectedAnimation")]
+    [InlineData("MoveSelectedAnimationDown")]
+    [InlineData("PasteAnimation")]
+    [InlineData("AddStateKeyframe")]
+    [InlineData("AddSubAnimation")]
+    [InlineData("AddNamedEvent")]
+    [InlineData("PasteKeyframe")]
+    [InlineData("DeleteSelectedKeyframe")]
+    [InlineData("KeyframeTime")]
+    [InlineData("Loops")]
+    [InlineData("RenameState")]
+    [InlineData("RenameCategory")]
+    [InlineData("RenameInstance")]
+    public void AnEditOverAnUnreadableFile_IsRefusedOnce_UntilTheFileIsRepaired(string edit)
     {
         using AnimationEditorHarness editor = new AnimationEditorHarness();
-        ComponentSave button = editor.AddComponent("Button", Category, "Pressed", "Released");
-        ComponentSave other = editor.AddComponent("Other", Category, "A");
-        editor.Select(button);
-        editor.AddAnimation("Walk");
-        editor.AddStateKeyframe($"{Category}/Pressed");
+        ComponentSave button = ShowAnimationsToEdit(editor);
         string path = editor.AnimationFilePath(button);
-        File.WriteAllText(path, "<ElementAnimationsSave><Animations><AnimationSave><Name>Walk");
+        byte[] readable = File.ReadAllBytes(path);
+        string shown = Describe(editor.ViewModel.ToSave());
+        int steps = editor.UndoManager.History.Actions.Count();
+        File.WriteAllText(path, Unreadable);
+        LoadFromDisk(editor, button);
+        Describe(editor.ViewModel.ToSave()).ShouldBe(shown, "the tab keeps what it had");
+        SelectWalkAndItsKeyframe(editor);
+        int messages = editor.Dialogs.Messages.Count;
 
-        editor.Plugin.CallReactToFileChanged(new FilePath(path));
-        editor.Layout();
+        MakeEdit(editor, button, edit, isRefused: true);
 
-        editor.ThrowIfPluginFailed();
-        editor.ViewModel.Element.ShouldBeSameAs(button);
-        editor.ViewModel.Animations.ShouldBeEmpty();
-        editor.ViewModel.AnimationColumnTitle.ShouldBe("Button Animations");
+        File.ReadAllText(path).ShouldBe(Unreadable);
+        Describe(editor.ViewModel.ToSave()).ShouldBe(shown);
+        editor.Dialogs.Messages.Skip(messages).Count(message => message.Contains(path) && message.Contains("Repair or delete")).ShouldBe(1);
+        // The element's own part of a state, category or instance rename is still made, and undoes alone.
+        bool changesTheElement = edit is "RenameState" or "RenameCategory" or "RenameInstance";
+        editor.UndoManager.History.Actions.Count().ShouldBe(steps + (changesTheElement ? 1 : 0));
+        if (changesTheElement)
+        {
+            editor.UndoManager.History.Actions.Last().UndoState.ShouldNotBeNull().Animations.ShouldBeNull();
+            editor.Undo();
+            File.ReadAllText(path).ShouldBe(Unreadable);
+        }
 
-        editor.Select(other);
-        editor.Select(button);
+        File.WriteAllBytes(path, readable);
+        LoadFromDisk(editor, button);
+        SelectWalkAndItsKeyframe(editor);
+        MakeEdit(editor, button, edit, isRefused: false);
+        string edited = Describe(editor.ReadSavedAnimations(button).ShouldNotBeNull());
+        edited.ShouldNotBe(shown);
+        Describe(editor.ViewModel.ToSave()).ShouldBe(edited);
+        editor.Undo();
+        File.ReadAllBytes(path).ShouldBe(readable);
+    }
+
+    [AvaloniaFact]
+    public void DeletingAnUnreadableFile_LetsTheAnimationsBeEditedAgain()
+    {
+        using AnimationEditorHarness editor = new AnimationEditorHarness();
+        ComponentSave button = ShowButtonWithWalk(editor);
+        string path = editor.AnimationFilePath(button);
+        File.WriteAllText(path, Unreadable);
+        LoadFromDisk(editor, button);
+
+        File.Delete(path);
+        LoadFromDisk(editor, button);
         editor.ViewModel.Animations.ShouldBeEmpty();
         editor.AddAnimation("Run");
-        editor.AddStateKeyframe($"{Category}/Released");
 
         editor.ReadSavedAnimations(button).ShouldNotBeNull().Animations.Single().Name.ShouldBe("Run");
     }
+
+    [AvaloniaFact]
+    public void AnAnimationRenameOverAnUnreadableFile_LeavesTheElementsThatPlayItAlone()
+    {
+        using AnimationEditorHarness editor = new AnimationEditorHarness();
+        ComponentSave button = ShowAnimationsToEdit(editor);
+        ComponentSave menu = editor.AddComponent("Menu", Category, "Open");
+        editor.AddInstance(menu, "ButtonInstance", button);
+        editor.Select(menu);
+        editor.AddAnimation("Show");
+        ChangeOnDisk(editor, menu, animations => animations[0].Animations.Add(new AnimationReferenceSave { Name = "ButtonInstance.Walk" }));
+        LoadFromDisk(editor, menu);
+        editor.Select(button);
+        File.WriteAllText(editor.AnimationFilePath(button), Unreadable);
+        LoadFromDisk(editor, button);
+        SelectWalkAndItsKeyframe(editor);
+        ProjectFileSnapshot before = editor.SnapshotFiles();
+
+        MakeEdit(editor, button, "Rename Animation", isRefused: true);
+
+        editor.SnapshotFiles().ShouldMatch(before, "a refused rename");
+    }
+
+    [AvaloniaFact]
+    public void AnElementRename_MovesItsUnreadableAnimationFile()
+    {
+        using AnimationEditorHarness editor = new AnimationEditorHarness();
+        ComponentSave button = ShowAnimationsToEdit(editor);
+        string shown = Describe(editor.ViewModel.ToSave());
+        string oldPath = editor.AnimationFilePath(button);
+        File.WriteAllText(oldPath, Unreadable);
+        LoadFromDisk(editor, button);
+
+        button.Name = "Primary";
+        TestAppBuilder.Services.GetRequiredService<IRenameLogic>().HandleRename(button, null, "Button", NameChangeAction.Rename, askAboutRename: false);
+        editor.Layout();
+        editor.ThrowIfPluginFailed();
+
+        File.Exists(oldPath).ShouldBeFalse();
+        File.ReadAllText(editor.AnimationFilePath(button)).ShouldBe(Unreadable);
+        editor.Select(editor.AddComponent("Other", Category, "Pressed"));
+        editor.Select(button);
+        Describe(editor.ViewModel.ToSave()).ShouldBe(shown);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnInstanceRename_InAnElementWithThreeStates_ReachesEveryReference_AsOneUndoStep(bool baseHasTheOldName)
+    {
+        using AnimationEditorHarness editor = new AnimationEditorHarness();
+        ComponentSave button = ShowAnimationsToEdit(editor);
+        ComponentSave icon = editor.Project.Components.Single(component => component.Name == "Icon");
+        if (baseHasTheOldName)
+        {
+            ComponentSave parent = editor.AddComponent("Parent", "ParentCategory", "On");
+            editor.AddInstance(parent, "IconInstance", icon);
+            button.BaseType = "Parent";
+        }
+        ComponentSave derived = editor.AddComponent("Derived", "DerivedCategory", "On");
+        derived.BaseType = "Button";
+        editor.AddInstance(derived, "IconInstance", icon).DefinedByBase = true;
+        editor.AddInstance(button, "Child", icon);
+        foreach (StateSave state in button.AllStates.Concat(derived.AllStates))
+        {
+            state.SetValue("IconInstance.X", 5f, "float");
+        }
+        foreach (StateSave state in button.AllStates)
+        {
+            state.SetValue("Child.Parent", "IconInstance", "string");
+        }
+        button.AllStates.Count().ShouldBe(3);
+        editor.Select(icon);
+        editor.Select(button);
+        ProjectFileSnapshot start = editor.StartScenario();
+        int steps = editor.UndoManager.History.Actions.Count();
+
+        Rename(editor, button, "instance");
+        editor.Layout();
+        ProjectFileSnapshot renamed = editor.SnapshotFiles();
+
+        foreach (StateSave state in button.AllStates)
+        {
+            state.GetValue("Badge.X").ShouldBe(5f, state.Name);
+            state.GetValue("Child.Parent").ShouldBe("Badge", state.Name);
+            state.GetVariableSave("IconInstance.X").ShouldBeNull(state.Name);
+        }
+        derived.AllStates.ShouldAllBe(state => state.GetVariableSave("Badge.X") != null && state.GetVariableSave("IconInstance.X") == null);
+        string[] inherited = baseHasTheOldName ? new[] { "Badge", "Child", "IconInstance" } : new[] { "Badge", "Child" };
+        button.Instances.Select(instance => instance.Name).Order().ShouldBe(inherited);
+        editor.ReadSavedAnimations(button).ShouldNotBeNull().Animations[0].Animations.Single().Name.ShouldBe("Badge.Blink");
+        editor.UndoManager.History.Actions.Count().ShouldBe(steps + 1);
+
+        editor.Undo();
+        editor.SnapshotFiles().ShouldMatch(start, "undo");
+        editor.Redo();
+        editor.SnapshotFiles().ShouldMatch(renamed, "redo");
+    }
+
+    private const string Unreadable = "<ElementAnimationsSave><Animations><AnimationSave><Name>Walk";
+
+    // Walk shows a state and plays the icon's animation; Jump is empty.
+    private static ComponentSave ShowAnimationsToEdit(AnimationEditorHarness editor)
+    {
+        ComponentSave button = ShowButtonWithIcon(editor, new AnimationSave
+        {
+            Name = "Walk",
+            States = { new AnimatedStateSave { StateName = $"{Category}/Pressed" } },
+            Animations = { new AnimationReferenceSave { Name = "IconInstance.Blink", Time = 1 } },
+        });
+        editor.AddAnimation("Jump");
+        return button;
+    }
+
+    private static void SelectWalkAndItsKeyframe(AnimationEditorHarness editor)
+    {
+        AnimationViewModel walk = editor.ViewModel.Animations.Single(animation => animation.Name == "Walk");
+        editor.Click(editor.RowFor(editor.AnimationList, walk));
+        editor.Click(editor.RowFor(editor.KeyframeList, walk.Keyframes[0]));
+    }
+
+    private static void MakeEdit(AnimationEditorHarness editor, ComponentSave button, string edit, bool isRefused)
+    {
+        ElementAnimationsViewModel tab = editor.ViewModel;
+        AnimationViewModel walk = tab.SelectedAnimation.ShouldNotBeNull();
+        if (edit.StartsWith("Delete", StringComparison.Ordinal))
+        {
+            editor.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+        }
+        if (isRefused)
+        {
+            editor.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+        }
+        switch (edit)
+        {
+            case "Add Animation":
+                editor.Dialogs.AnswerNext<AddAnimationDialogViewModel>(dialog =>
+                {
+                    dialog.Name = "Run";
+                    return true;
+                });
+                tab.AddAnimation();
+                break;
+            case "Rename Animation":
+                editor.Dialogs.AnswerNextUserString("Stride");
+                PickAnimationMenu();
+                break;
+            case "Squash/Stretch Frame Times":
+                editor.Dialogs.AnswerNextUserString("4");
+                PickAnimationMenu();
+                break;
+            case "Duplicate Animation":
+            case "Delete Animation":
+                PickAnimationMenu();
+                break;
+            case "DeleteSelectedAnimation":
+                tab.DeleteSelectedAnimation();
+                break;
+            case "MoveSelectedAnimationDown":
+                tab.MoveSelectedAnimationDown();
+                break;
+            case "PasteAnimation":
+                tab.AddCopy(walk.Clone(), "Walk");
+                break;
+            case "AddStateKeyframe":
+                editor.PickAddKeyframe("State", Category, "Released");
+                break;
+            case "AddSubAnimation":
+                editor.Dialogs.AnswerNext<SubAnimationSelectionDialogViewModel>(dialog =>
+                {
+                    dialog.SelectedAnimation = tab.Animations.Single(animation => animation.Name == "Jump");
+                    return true;
+                });
+                tab.AddSubAnimation();
+                break;
+            case "AddNamedEvent":
+                editor.Dialogs.AnswerNextUserString("Step");
+                tab.AddNamedEvent();
+                break;
+            case "PasteKeyframe":
+                tab.CopySelectedKeyframe();
+                tab.PasteKeyframe();
+                break;
+            case "DeleteSelectedKeyframe":
+                tab.DeleteSelectedKeyframe();
+                break;
+            case "KeyframeTime":
+                walk.Keyframes[0].Time = 0.5f;
+                break;
+            case "Loops":
+                walk.ToggleLoop();
+                break;
+            default:
+                Rename(editor, button, edit.Substring("Rename".Length).ToLowerInvariant());
+                break;
+        }
+        editor.Layout();
+        editor.ThrowIfPluginFailed();
+
+        void PickAnimationMenu() => tab.AnimationRightClickItems.Single(item => item.Text == edit).Action!();
+    }
+
+    private static string Describe(ElementAnimationsSave save) => string.Join(", ", save.Animations.Select(animation =>
+        $"{animation.Name}{(animation.Loops ? " loops" : "")}:" +
+        string.Join(" ", animation.States.Select(state => $"{state.StateName}@{state.Time}")
+            .Concat(animation.Animations.Select(played => $"{played.Name}@{played.Time}"))
+            .Concat(animation.Events.Select(named => $"{named.Name}@{named.Time}")))));
 
     [AvaloniaFact]
     public void Undo_AfterVisitingAnotherElement_RevertsTheFirstElementsAnimationEdit()
@@ -566,16 +821,16 @@ public class ExternalChangeTests
         return new[] { category.Name, category.States[0].Name, button.Instances.Single().Name };
     }
 
-    private static void Rename(AnimationEditorHarness editor, ComponentSave button, string what)
+    private static void Rename(AnimationEditorHarness editor, ComponentSave button, string what, string instanceName = "IconInstance")
     {
         IEditCommands edit = TestAppBuilder.Services.GetRequiredService<IEditCommands>();
         if (what == "instance")
         {
-            InstanceSave instance = button.Instances.Single();
+            InstanceSave instance = button.Instances.Single(item => item.Name == instanceName);
             editor.SelectedState.SelectedInstance = instance;
             instance.Name = "Badge";
             TestAppBuilder.Services.GetRequiredService<ISetVariableLogic>()
-                .PropertyValueChanged("Name", "IconInstance", instance, button.GetDefaultStateOrThrow());
+                .PropertyValueChanged("Name", instanceName, instance, button.GetDefaultStateOrThrow());
         }
         else
         {
