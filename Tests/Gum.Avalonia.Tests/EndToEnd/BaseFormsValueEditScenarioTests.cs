@@ -95,6 +95,26 @@ public class BaseFormsValueEditScenarioTests
         Stored(title).ShouldBe(new[] { "Checked=DisabledOn" });
     }
 
+    [AvaloniaTheory]
+    [InlineData("Width = IsChecked ? Height * 2 : 10", 60f)]
+    [InlineData("Width = Height * Rotation", 0f)]
+    [InlineData("Width = IsChecked ? Height : Rotation", 30f)]
+    public void EditingAValueALineReads_UpdatesTheLineOnTheInstanceAndTheComponent(string line, float width)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ScreenSave title = AddScreenWithCheckedBox(tree, line);
+        ComponentSave checkBox = tree.Project.Project.Components.Single(item => item.Name == "CheckBox");
+        tree.Click(tree.NodeFor(title.Instances.Single()));
+
+        tree.Grid.TypeAndEnter("Height", "30");
+        title.DefaultState!.GetValueRecursive("Checked.Width").ShouldBe(width);
+
+        tree.Grid.Select(checkBox);
+        Toggle(tree, "IsChecked");
+        tree.Grid.TypeAndEnter("Height", "30");
+        checkBox.DefaultState!.GetValueRecursive("Width").ShouldBe(width);
+    }
+
     private static ScreenSave AddScreenWithCheckedBox(ProjectTreeHarness tree, string line)
     {
         AddCheckBox(tree);

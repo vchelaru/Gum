@@ -44,7 +44,7 @@ A right side may hold `{Alias:path}` tokens from the DTCG files the `.gumx` list
 
 ### Roslyn Parsing
 
-The syntax is parsed as C# via Roslyn. Slashes in element paths are converted to `global::` qualified names before parsing (`Components/Foo` becomes `global::Components.Foo`) and converted back after. The `EvaluatedSyntax` class handles conversion (`ConvertToCSharpSyntax` / `ConvertToSlashSyntax`) and recursive evaluation of the right-side expression tree.
+The syntax is parsed as C# via Roslyn. Slashes in element paths are converted to `global::` qualified names before parsing (`Components/Foo` becomes `global::Components.Foo`) and converted back after. Only `Components/`, `Screens/` and `Standards/` start such a path (`VariableReferenceGraph.ElementPath`); any other slash divides, spaced or not. The `EvaluatedSyntax` class handles conversion (`ConvertToCSharpSyntax` / `ConvertToSlashSyntax`) and recursive evaluation of the right-side expression tree.
 
 ## Architecture
 
@@ -166,7 +166,7 @@ Invalid lines are auto-commented with `//` prefix and a message is shown to the 
 
 ## Behavior-Sourced Tool-Only References
 
-A separate variable-reference flavor lives on `BehaviorSave.ToolOnlyVariableReferences` (a `List<string>`, not a `VariableListSave`). Used by Forms property promotion (#2637 v2): a behavior declares e.g. `ButtonCategoryState = IsEnabled ? "Enabled" : "Disabled"` so the design-time wireframe reflects authored `FormsProperty` values. **Strictly tool-only** — applied by `BehaviorToolOnlyReferencesApplier` (`Tools/Gum.ProjectServices/Editing/`) invoked from `VariableReferenceLogic.DoVariableReferenceReaction` and `gumcli edit`'s `setVariableReferences`, immediately after the state-level apply. The runtime never traverses this list; the wrapped Forms control's setter (e.g. `FrameworkElement.IsEnabled` → `UpdateState()`) owns the visual at runtime, so applying the reference there would double-write. See `gum-forms-behaviors` for the property-promotion pipeline.
+A separate variable-reference flavor lives on `BehaviorSave.ToolOnlyVariableReferences` (a `List<string>`, not a `VariableListSave`). Used by Forms property promotion (#2637 v2): a behavior declares e.g. `ButtonCategoryState = IsEnabled ? "Enabled" : "Disabled"` so the design-time wireframe reflects authored `FormsProperty` values. **Strictly tool-only** — applied by `BehaviorToolOnlyReferencesApplier` (`Tools/Gum.ProjectServices/Editing/`) invoked from `VariableReferenceLogic.DoVariableReferenceReaction` and `gumcli edit`'s `setVariableReferences`, immediately after the state-level apply. The runtime never traverses this list; the wrapped Forms control's setter (e.g. `FrameworkElement.IsEnabled` → `UpdateState()`) owns the visual at runtime, so applying the reference there would double-write. See `gum-forms-behaviors` for the property-promotion pipeline. To read or rewrite the names in a right side, parse it with `EvaluatedSyntax.ParseRightSide`; `CSharpSyntaxTree.ParseText` reads `A * B` and `A ? B : C` as declarations and loses names.
 
 A user `VariableReferences` line that reads a Forms-behavior property (`Text = Slider.Minimum`) is a different case: see "Two Layers in One Variable List" in `gum-forms-behaviors`.
 

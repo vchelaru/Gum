@@ -197,6 +197,13 @@ public partial class GraphicalUiElement
     internal static Action<GraphicalUiElement, string>? ReflectionFallbackObserver;
 
     /// <summary>
+    /// Set only by the tool while it builds its canvas, which has no Forms controls: sees where in a build a game's controls
+    /// are created and get their properties. Per thread, so another build does not reach it.
+    /// </summary>
+    [ThreadStatic]
+    internal static IFormsPropertyObserver? FormsPropertyObserver;
+
+    /// <summary>
     /// Last-resort fallback for a variable name that neither TrySetValueOnThis nor the contained
     /// renderable's dispatch (SetPropertyOnRenderable) claims. Covers a Component's custom ("new")
     /// variable (issue #4891): CodeGenerator.FillWithNewVariables emits it as a bare auto-property
@@ -209,6 +216,7 @@ public partial class GraphicalUiElement
     private bool TrySetCustomVariableOnThis(string propertyName, object? value)
     {
         ReflectionFallbackObserver?.Invoke(this, propertyName);
+        FormsPropertyObserver?.HandlePropertySet(this, propertyName, value);
         var propertyInfo = this.GetType().GetProperty(propertyName);
         if (propertyInfo == null)
         {

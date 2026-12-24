@@ -330,15 +330,18 @@ public class CanvasScenarioTests
         Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);
         CanvasHarness.OnUiThread(() =>
         {
-            TimeManager.Self.SetTimeProvider(new ManualTimeProvider());
+            ManualTimeProvider stopped = new ManualTimeProvider();
+            TimeManager.Self.SetTimeProvider(stopped);
             try
             {
                 using (CanvasHarness earlier = new CanvasHarness())
                 {
+                    earlier.Canvas.InputClockOverride = stopped;
                     ClickBoxInANewComponent(earlier);
                 }
 
                 using CanvasHarness canvas = new CanvasHarness();
+                canvas.Canvas.InputClockOverride = stopped;
                 canvas.Canvas.IsFocused.ShouldBeFalse("a scenario starts before any press gave the canvas the keyboard");
                 InstanceSave box = ClickBoxInANewComponent(canvas);
 
@@ -729,17 +732,20 @@ public class CanvasScenarioTests
             canvas.Tree.Click(canvas.Tree.NodeFor(button));
             canvas.ResetCamera();
             canvas.Frame();
+            // The zoom moves only when the test moves this clock, however slow a frame is.
+            ManualTimeProvider zoomClock = new ManualTimeProvider();
+            canvas.Canvas.Core.SetZoomClock(zoomClock);
 
             Point cursor = canvas.WindowPointOf(130, 120);
             canvas.Wheel(cursor, 1, settle: false);
             canvas.Editor.PercentZoomLevel.Value.ShouldBe(125, "the toolbar shows where the zoom is going");
-            canvas.Camera.Zoom.ShouldBeInRange(1f, 1.25f);
+            canvas.Camera.Zoom.ShouldBe(1f, "no time has passed yet");
 
             int frames = 0;
             while (canvas.Canvas.Core.IsZoomAnimating)
             {
                 frames.ShouldBeLessThan(300, "the zoom never settled");
-                Thread.Sleep(10);
+                zoomClock.Advance(TimeSpan.FromMilliseconds(10));
                 canvas.Frame();
                 frames++;
                 Point held = canvas.WindowPointOf(130, 120);
@@ -747,11 +753,15 @@ public class CanvasScenarioTests
                 held.Y.ShouldBe(cursor.Y, tolerance: 1, canvas.Describe());
                 canvas.TopRuler.ZoomValue.ShouldBe(canvas.Camera.Zoom);
             }
+            frames.ShouldBeGreaterThan(5, "the zoom eases over several frames");
             canvas.Camera.Zoom.ShouldBe(1.25f);
             canvas.LeftRuler.ZoomValue.ShouldBe(1.25f);
 
             // The canvas keeps drawing while the zoom animates, past the settle period that input buys.
             canvas.Wheel(cursor, 1, settle: false);
+            zoomClock.Advance(TimeSpan.FromMilliseconds(50));
+            canvas.Frame();
+            canvas.Camera.Zoom.ShouldBeInRange(1.26f, 1.49f);
             Thread.Sleep(CanvasRedrawScheduler.SettleDuration + TimeSpan.FromMilliseconds(200));
             canvas.Canvas.Core.IsZoomAnimating.ShouldBeTrue();
             TestAppBuilder.Services.GetRequiredService<ICanvasRedrawScheduler>().IsRedrawNeeded.ShouldBeTrue();

@@ -46,6 +46,7 @@ public sealed class WireframeCanvasCore
     private IToolLayerService? _toolLayerService;
     private ICanvasDisplayScale? _displayScale;
     private CameraController? _cameraController;
+    private IAnimatedZoomController? _animatedZoomController;
 
     private LineRectangle? mCanvasBounds;
     private GridOverlayManager? _gridOverlayManager;
@@ -53,7 +54,7 @@ public sealed class WireframeCanvasCore
     public Color ScreenBoundsColor = Color.LightBlue;
 
     private bool mHasInitialized = false;
-    private bool isInActivity = false;
+    private bool _isHandlingPointerSample;
 
     public Ruler? TopRuler { get; private set; }
     public Ruler? LeftRuler { get; private set; }
@@ -219,6 +220,18 @@ public sealed class WireframeCanvasCore
     /// <summary>Jumps a wheel zoom in progress straight to its committed level.</summary>
     public void FinishZoomAnimation() => _cameraController?.FinishZoomAnimation();
 
+    /// <summary>
+    /// Sets the clock a wheel zoom eases by, dropping one in progress. Tests use it so the machine's speed does not
+    /// decide how far a zoom gets.
+    /// </summary>
+    internal void SetZoomClock(TimeProvider timeProvider)
+    {
+        if (_animatedZoomController != null)
+        {
+            _cameraController?.EnableWheelZoomAnimation(_animatedZoomController, timeProvider);
+        }
+    }
+
     #endregion
 
     #region Initialize Methods
@@ -308,11 +321,13 @@ public sealed class WireframeCanvasCore
             }
 
             _cameraController.Initialize(Camera, editorViewModel, hotkeyManager);
-            _cameraController.EnableWheelZoomAnimation(editorViewModel, TimeProvider.System);
+            _animatedZoomController = editorViewModel;
+            SetZoomClock(TimeProvider.System);
             // Start with a small margin so the canvas bounds' top-left edge is visible.
             Camera.X = -30;
             Camera.Y = -30;
             _cameraController.CameraChanged += () => CameraChanged?.Invoke();
+            _cameraController.CameraChanging += _host.InputHost.HandleWaitingPointerSamples;
 
             InputLibrary.Cursor.Self.Initialize(_host.InputHost, displayScale);
 
@@ -434,69 +449,84 @@ public sealed class WireframeCanvasCore
 
     private void Activity()
     {
-        if (!isInActivity)
+#if DEBUG
+        try
+#endif
         {
-            isInActivity = true;
-#if DEBUG
-            try
-#endif
-            {
-                InputLibrary.Cursor.Self.StartCursorSettingFrameStart();
-                TimeManager.Self.Activity();
-                // Before the grid, rulers and selection read the camera this frame.
-                _cameraController!.AdvanceZoomAnimation();
+            TimeManager.Self.Activity();
+            // Before the grid, rulers and selection read the camera this frame.
+            _cameraController!.AdvanceZoomAnimation();
 
-                // Read every frame so the overlay follows the window to a monitor with a different scale.
-                _displayScale!.DisplayScale = (float)_host.DisplayScale;
-                mCanvasBounds!.LinePixelWidth = _displayScale.DisplayScale;
+            // Read every frame so the overlay follows the window to a monitor with a different scale.
+            _displayScale!.DisplayScale = (float)_host.DisplayScale;
+            mCanvasBounds!.LinePixelWidth = _displayScale.DisplayScale;
 
-                // Camera.ClientWidth/Height come from the GraphicsDevice viewport, which isn't
-                // valid yet the first time a project loads (before the first XNA frame has run) -
-                // a one-shot Refresh() at load time can compute against a 0x0 viewport and leave
-                // the grid invisible even though IsGridOverlayVisible is true. Refreshing here
-                // every frame keeps it in sync once the viewport (and therefore the camera) is
-                // actually valid, with no extra event wiring needed.
-                _gridOverlayManager!.Refresh(Camera);
+            // Camera.ClientWidth/Height come from the GraphicsDevice viewport, which isn't
+            // valid yet the first time a project loads (before the first XNA frame has run) -
+            // a one-shot Refresh() at load time can compute against a 0x0 viewport and leave
+            // the grid invisible even though IsGridOverlayVisible is true. Refreshing here
+            // every frame keeps it in sync once the viewport (and therefore the camera) is
+            // actually valid, with no extra event wiring needed.
+            _gridOverlayManager!.Refresh(Camera);
 
-                SpriteManager.Self.Activity(TimeManager.Self.CurrentTime);
+            SpriteManager.Self.Activity(TimeManager.Self.CurrentTime);
 
-                InputLibrary.Cursor.Self.Activity(TimeManager.Self.CurrentTime);
-
-                // Both rulers update every frame (no short-circuit), so each sees every press and
-                // knows whether it owns the current one.
-                TopRuler!.HandleXnaUpdate(InputLibrary.Cursor.Self.IsInWindow);
-                LeftRuler!.HandleXnaUpdate(InputLibrary.Cursor.Self.IsInWindow);
-
-                // But we want the selection to update the handles to the selected object
-                // after editing is done.  SelectionManager.LateActivity lets us do that.  LateActivity must
-                // come after EditingManager.Activity.
-                // Update 1/15/2019
-                // When the user uses scroll bars we get selection to underlying objects.
-                // We don't want that, so we'll check if the mouse has entered the control.
-                // I may have to update this at some point to force deselection if the mouse
-                // has not entered so things don't stay highlighted when exiting the control
-                // Update 2 - yea, we def need to pass in mouseHasEntered == false to force no highlight
-                // A Space+left-button drag pans the camera the same way a middle-button drag does
-                // (issue #4779); while it's in progress, the same left-button-down that drives the
-                // pan must not also be read as a selection/move drag by the selection manager.
-                if (TopRuler.IsCursorOver == false && LeftRuler!.IsCursorOver == false && _cameraController?.IsPanning != true)
-                {
-                    var shouldForceNoHighlight = _host.IsPointerOver == false &&
-                        _pluginManager.GetIfShouldSuppressRemoveEditorHighlight() == false;
-                    _selectionManager!.Activity(shouldForceNoHighlight);
-                    _selectionManager.LateActivity();
-                }
-
-                InputLibrary.Cursor.Self.EndCursorSettingFrameStart();
-            }
-#if DEBUG
-            catch (Exception e)
-            {
-                _dialogService.ShowMessage(e.ToString());
-            }
-#endif
+            _host.InputHost.HandlePointerSamples(HandlePointerSample);
         }
-        isInActivity = false;
+#if DEBUG
+        catch (Exception e)
+        {
+            _dialogService.ShowMessage(e.ToString());
+        }
+#endif
+    }
+
+    // Runs once per frame, and once more for each press and release made since the last one. A dialog
+    // opened from here keeps drawing frames, which must not start another sample inside this one.
+    private void HandlePointerSample()
+    {
+        if (_isHandlingPointerSample)
+        {
+            return;
+        }
+        _isHandlingPointerSample = true;
+        try
+        {
+            InputLibrary.Cursor cursor = InputLibrary.Cursor.Self;
+            cursor.StartCursorSettingFrameStart();
+            cursor.Activity(TimeManager.Self.CurrentTime);
+
+            // Both rulers update every time (no short-circuit), so each sees every press and
+            // knows whether it owns the current one.
+            TopRuler!.HandleXnaUpdate(cursor.IsInWindow);
+            LeftRuler!.HandleXnaUpdate(cursor.IsInWindow);
+
+            // But we want the selection to update the handles to the selected object
+            // after editing is done.  SelectionManager.LateActivity lets us do that.  LateActivity must
+            // come after EditingManager.Activity.
+            // Update 1/15/2019
+            // When the user uses scroll bars we get selection to underlying objects.
+            // We don't want that, so we'll check if the mouse has entered the control.
+            // I may have to update this at some point to force deselection if the mouse
+            // has not entered so things don't stay highlighted when exiting the control
+            // Update 2 - yea, we def need to pass in mouseHasEntered == false to force no highlight
+            // A Space+left-button drag pans the camera the same way a middle-button drag does
+            // (issue #4779); while it's in progress, the same left-button-down that drives the
+            // pan must not also be read as a selection/move drag by the selection manager.
+            if (TopRuler.IsCursorOver == false && LeftRuler.IsCursorOver == false && _cameraController?.IsPanning != true)
+            {
+                var shouldForceNoHighlight = _host.IsPointerOver == false &&
+                    _pluginManager.GetIfShouldSuppressRemoveEditorHighlight() == false;
+                _selectionManager!.Activity(shouldForceNoHighlight);
+                _selectionManager.LateActivity();
+            }
+
+            cursor.EndCursorSettingFrameStart();
+        }
+        finally
+        {
+            _isHandlingPointerSample = false;
+        }
     }
 
     /// <summary>
