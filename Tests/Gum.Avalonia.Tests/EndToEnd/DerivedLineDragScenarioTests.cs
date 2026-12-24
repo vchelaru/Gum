@@ -1,0 +1,132 @@
+using Avalonia.Headless.XUnit;
+using Gum.DataTypes;
+using Gum.DataTypes.Variables;
+using Shouldly;
+
+namespace Gum.Avalonia.Tests.EndToEnd;
+
+/// <summary>
+/// #9849, #9850: a line of Derived follows a drag in Derived at every step, and a drag in the component its value comes from
+/// after the drop. The line reads the value by a name only Derived exposes, by a name BaseCard exposes from an instance of
+/// Label, or through a line that Derived inherits.
+/// </summary>
+[Trait("Category", "EndToEnd")]
+public class DerivedLineDragScenarioTests
+{
+    [AvaloniaFact]
+    public void NameOnlyDerivedExposes_Follows()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave baseCard = AddBaseCard(tree);
+        ComponentSave derived = AddDerived(tree, baseCard);
+        derived.DefaultState!.Variables.Add(new VariableSave { Name = "First.X", Type = "float", ExposedAsName = "OwnName" });
+        AddLine(derived, "Other", "Height = OwnName");
+        tree.SaveAll();
+
+        DragFirst(tree, baseCard, derived);
+        DragFirst(tree, derived, derived);
+    }
+
+    [AvaloniaFact]
+    public void LineThatReadsAnInheritedLine_Follows()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave baseCard = AddBaseCard(tree);
+        AddLine(baseCard, "End", "Height = Middle.Height");
+        ComponentSave derived = AddDerived(tree, baseCard);
+        AddLine(derived, "Middle", "Height = First.X");
+        AddLine(derived, "Other", "Height = End.Height");
+        tree.SaveAll();
+
+        DragFirst(tree, baseCard, derived);
+        DragFirst(tree, derived, derived);
+    }
+
+    [AvaloniaFact]
+    public void NameTheBaseExposesFromAnInstance_FollowsAResizeOfTheInstancesType()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave label = tree.Project.AddComponent("Label");
+        foreach (string name in new[] { "X", "Y", "Width", "Height" })
+        {
+            label.DefaultState!.SetValue(name, 50f, "float");
+        }
+        ComponentSave baseCard = AddBaseCard(tree);
+        tree.Project.AddInstance(baseCard, "Caption", "Label");
+        baseCard.DefaultState!.Variables.Add(new VariableSave { Name = "Caption.Width", Type = "float", ExposedAsName = "CaptionWidth" });
+        AddLine(baseCard, "Middle", "Height = Caption.Width");
+        ComponentSave derived = AddDerived(tree, baseCard);
+        AddLine(derived, "Other", "Height = CaptionWidth");
+        tree.SaveAll();
+        tree.Grid.Select(label);
+
+        using (HandlerDrag drag = new HandlerDrag())
+        {
+            drag.Resize(Gum.Wireframe.ResizeSide.BottomRight, (20, 10), (35, 20));
+        }
+
+        label.DefaultState!.GetValue("Width").ShouldNotBe(50f);
+        derived.DefaultState!.GetValue("Other.Height").ShouldBe(label.DefaultState.GetValue("Width"));
+    }
+
+    // Moves First in edited. Derived is only displayed, and so only follows each step, when it is the edited one.
+    private static void DragFirst(ProjectTreeHarness tree, ComponentSave edited, ComponentSave derived)
+    {
+        tree.Grid.Select(edited.Instances.Single(instance => instance.Name == "First"));
+        object? before = derived.DefaultState!.GetValue("Other.Height");
+        List<(object? Source, object? Other, float Drawn)> steps = new();
+
+        using (HandlerDrag drag = new HandlerDrag())
+        {
+            drag.AfterStep = () => steps.Add((edited.DefaultState!.GetValue("First.X"), derived.DefaultState.GetValue("Other.Height"),
+                drag.VisualOf("Other").Height));
+            drag.Move((20, 0), (35, 0));
+        }
+
+        steps.Count.ShouldBe(2);
+        steps[0].Source.ShouldNotBe(steps[1].Source);
+        if (edited == derived)
+        {
+            steps.ShouldAllBe(step => Equals(step.Other, step.Source) && Equals(step.Drawn, step.Source));
+        }
+        derived.DefaultState.GetValue("Other.Height").ShouldBe(steps[1].Source);
+        tree.Grid.Undo();
+        derived.DefaultState.GetValue("Other.Height").ShouldBe(before);
+    }
+
+    private static ComponentSave AddBaseCard(ProjectTreeHarness tree)
+    {
+        ComponentSave baseCard = tree.Project.AddComponent("BaseCard");
+        foreach (string name in new[] { "First", "Middle", "End", "Other" })
+        {
+            tree.Project.AddInstance(baseCard, name, "Rectangle");
+            foreach (string variable in new[] { "X", "Y", "Width", "Height" })
+            {
+                baseCard.DefaultState!.SetValue($"{name}.{variable}", 50f, "float");
+            }
+        }
+        return baseCard;
+    }
+
+    private static ComponentSave AddDerived(ProjectTreeHarness tree, ComponentSave baseCard)
+    {
+        ComponentSave derived = tree.Project.AddComponent("Derived");
+        derived.BaseType = baseCard.Name;
+        foreach (InstanceSave instance in baseCard.Instances)
+        {
+            derived.Instances.Add(new InstanceSave
+            {
+                Name = instance.Name, BaseType = instance.BaseType, ParentContainer = derived, DefinedByBase = true
+            });
+        }
+        // The results of the lines, which a typed line stores.
+        derived.DefaultState!.SetValue("Other.Height", 50f, "float");
+        return derived;
+    }
+
+    private static void AddLine(ComponentSave component, string owner, string line) =>
+        component.DefaultState!.VariableLists.Add(new VariableListSave<string>
+        {
+            Name = owner + ".VariableReferences", Type = "string", Value = new List<string> { line }
+        });
+}
