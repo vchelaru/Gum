@@ -118,6 +118,29 @@ public class InputUpdateAllocationTests : BaseTestClass
         InteractiveGue.CurrentInputReceiver.ShouldBe(button);
     }
 
+    // A keyboard fed by a game window's text and key events, which FixedKeyboard's overrides bypass.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Activity_WindowKeyboardIdleOrHoldingAKey_AllocatesNothing(bool isKeyHeld)
+    {
+        FakeGameWindowInput window = new FakeGameWindowInput();
+        Gum.Input.Keyboard keyboard = window.CreateKeyboard();
+        if (isKeyHeld)
+        {
+            window.Down(XnaKeys.Right);
+        }
+        KeyboardState held = isKeyHeld ? new KeyboardState(XnaKeys.Right) : default;
+        keyboard.KeyboardStateProcessor.ReadKeyboardState = () => held;
+        double time = 0;
+
+        AllocationResult result = AllocationMeasurer.Measure(() => keyboard.Activity(time += 1 / 60.0),
+            warmupIterations: 60, measuredIterations: 300);
+
+        result.TotalBytes.ShouldBe(0);
+        keyboard.KeyDown(XnaKeys.Right).ShouldBe(isKeyHeld);
+    }
+
     [Fact]
     public void Update_FocusedTextBoxWithCaret_AllocatesNothing()
     {
