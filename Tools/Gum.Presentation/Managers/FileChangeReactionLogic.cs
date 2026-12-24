@@ -1,4 +1,5 @@
-﻿using Gum.Services.Fonts;
+﻿using Gum.ProjectServices.Editing;
+using Gum.Services.Fonts;
 using RenderingLibrary.Graphics.Fonts;
 using Gum.Commands;
 using Gum.DataTypes;
@@ -16,6 +17,7 @@ using RenderingLibrary.Graphics;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using ToolsUtilities;
 
@@ -44,6 +46,9 @@ namespace Gum.Managers
         /// null when no scope is open.
         /// </summary>
         private Dictionary<string, ElementSave>? _reloadedWhileDeferring;
+
+        // A reload of a file that is gone gives an empty element: the last loaded copy, by that element.
+        private readonly ConditionalWeakTable<ElementSave, ElementSave> _copiesOfMissingElements = new();
 
         /// <summary>
         /// The behaviors reloaded in the same scope, by name, each with the copy it replaced (the first, when
@@ -254,23 +259,28 @@ namespace Gum.Managers
                 return false;
             }
 
-            List<StoredValueChange> changes = new List<StoredValueChange>();
+            Dictionary<BehaviorSave, BehaviorSave> previousBehaviors = new Dictionary<BehaviorSave, BehaviorSave>();
             foreach (KeyValuePair<string, BehaviorSave> pair in reloadedBehaviors)
             {
-                BehaviorSave? behavior = FindBehavior(pair.Key);
-                if (behavior != null)
+                if (FindBehavior(pair.Key) is { } behavior)
                 {
-                    changes.AddRange(_variableReferenceLogic.ReapplyToolOnlyReferences(behavior, pair.Value, trySave: true));
+                    previousBehaviors.TryAdd(behavior, pair.Value);
                 }
             }
+            Dictionary<ElementSave, ElementSave> previousElements = new Dictionary<ElementSave, ElementSave>();
             foreach (KeyValuePair<string, ElementSave> pair in reloaded)
             {
-                ElementSave? element = ObjectFinder.Self.GetElementSave(pair.Key);
-                if (element != null)
+                if (ObjectFinder.Self.GetElementSave(pair.Key) is { } element)
                 {
-                    changes.AddRange(_variableReferenceLogic.ReapplyToolOnlyReferences(element, pair.Value, trySave: true));
-                    changes.AddRange(_variableReferenceLogic.ApplyReferencesToElement(element, trySave: true));
+                    // The lines wrote their values with the copy from before the file went missing.
+                    previousElements.TryAdd(element, _copiesOfMissingElements.TryGetValue(pair.Value, out ElementSave? copy) ? copy : pair.Value);
                 }
+            }
+            List<StoredValueChange> changes = new List<StoredValueChange>(
+                _variableReferenceLogic.ReapplyToolOnlyReferences(previousElements, previousBehaviors, trySave: true));
+            foreach (ElementSave element in ElementOrder.SourcesFirst(previousElements.Keys))
+            {
+                changes.AddRange(_variableReferenceLogic.ApplyReferencesToElement(element, trySave: true));
             }
 
             // The readers keep their undo history, whose snapshots hold the values just replaced.
@@ -1189,6 +1199,11 @@ namespace Gum.Managers
                 {
                     _selectedState.SelectedElement = element;
                     ReselectInstancesByName(element, selectedInstanceNames);
+                }
+                if (element is { IsSourceFileMissing: true })
+                {
+                    _copiesOfMissingElements.AddOrUpdate(element,
+                        _copiesOfMissingElements.TryGetValue(previousElement, out ElementSave? copy) ? copy : previousElement);
                 }
                 // The reloaded file can hold an element under another name.
                 if (element != null)

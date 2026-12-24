@@ -19,7 +19,7 @@ namespace Gum.ProjectServices.Editing;
 public static class SiblingDependentReferences
 {
     private static readonly Regex PlaceInRow = new Regex(@"\b(Index|Parent)\b");
-    private static readonly Regex PlaceInBehaviorLine = new Regex(@"\bIndex\b|\bFindAncestor\s*<");
+    internal static readonly Regex PlaceInBehaviorLine = new Regex(@"\bIndex\b|\bFindAncestor\s*<");
 
     /// <summary>Whether <paramref name="element"/> has a row or a behavior line that depends on an instance's place.</summary>
     public static bool Any(ElementSave element) =>

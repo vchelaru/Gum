@@ -519,7 +519,11 @@ public class VariableReferenceLogic : IVariableReferenceLogic
             // A value the snapshot does not store and the element inherits stays unstored, as it was in the file.
             if (derivesBehaviorValues)
             {
-                BehaviorToolOnlyReferencesApplier.Apply(element, state, skipsInherited: true);
+                // The rows applied above can have changed a Forms value too.
+                HashSet<string> changedNames = RestoredChanges.Find(element, before).VariableNames;
+                changedNames.UnionWith(restored.VariableNames);
+                BehaviorToolOnlyReferencesApplier.Apply(element, state, skipsInherited: true,
+                    StoredValuesToKeep.AfterChangeOf(changedNames));
             }
         }
 
@@ -574,65 +578,50 @@ public class VariableReferenceLogic : IVariableReferenceLogic
     /// <inheritdoc/>
     public StoredValueChange[] ReapplyToolOnlyReferences(BehaviorSave behavior, BehaviorSave? previous, bool trySave)
     {
-        GumProjectSave? project = ObjectFinder.Self.GumProjectSave;
-        if (project == null)
-        {
-            return Array.Empty<StoredValueChange>();
-        }
-
-        ISet<string> previousNames = previous == null
-            ? new HashSet<string>()
-            : BehaviorToolOnlyReferencesApplier.GetDrivenVariableNames(previous);
-        Dictionary<ComponentSave, ISet<string>> stale = new Dictionary<ComponentSave, ISet<string>>();
-        foreach (ComponentSave component in project.Components)
-        {
-            if (FormsBehaviorChain.GetBehaviors(component).Any(item => item.Name == behavior.Name))
-            {
-                HashSet<string> removed = new HashSet<string>(previousNames);
-                removed.ExceptWith(BehaviorToolOnlyReferencesApplier.GetDrivenVariableNames(component));
-                stale[component] = removed;
-            }
-        }
-        return ReapplyToolOnlyReferencesAround(project, stale, trySave);
+        return previous == null
+            ? ReapplyToolOnlyReferences(Array.Empty<ElementSave>(), new[] { behavior }, _ => null, trySave)
+            : ReapplyToolOnlyReferences(new Dictionary<ElementSave, ElementSave>(),
+                new Dictionary<BehaviorSave, BehaviorSave> { [behavior] = previous }, trySave);
     }
 
     /// <inheritdoc/>
-    public StoredValueChange[] ReapplyToolOnlyReferences(ElementSave element, ElementSave? previous, bool trySave)
+    public StoredValueChange[] ReapplyToolOnlyReferences(IReadOnlyDictionary<ElementSave, ElementSave> previousElements,
+        IReadOnlyDictionary<BehaviorSave, BehaviorSave> previousBehaviors, bool trySave) =>
+        ReapplyToolOnlyReferences(previousElements.Keys, previousBehaviors.Keys,
+            project => new ProjectBeforeReload(project, previousElements, previousBehaviors), trySave);
+
+    /// <summary>
+    /// Re-applies the tool-only references to each reloaded element, each component implementing a reloaded behavior and
+    /// every element with an instance of one of those, which is where <see cref="BehaviorToolOnlyReferencesApplier.Apply"/>
+    /// materializes a component's references. First, the variables a component's removed references wrote are removed from
+    /// it and from those instances. Elements whose stored values changed are saved and their readers updated. A value the
+    /// lines did not write stays (<see cref="StoredValuesToKeep"/>), unless there is no project before the reload to tell.
+    /// </summary>
+    private StoredValueChange[] ReapplyToolOnlyReferences(IEnumerable<ElementSave> reloadedElements, IEnumerable<BehaviorSave> reloadedBehaviors,
+        Func<GumProjectSave, ProjectBeforeReload?> getProjectBefore, bool trySave)
     {
         GumProjectSave? project = ObjectFinder.Self.GumProjectSave;
         if (project == null)
         {
             return Array.Empty<StoredValueChange>();
         }
+        ProjectBeforeReload? projectBefore = getProjectBefore(project);
 
-        // Only a component carries behaviors, but a screen's own instances are re-applied the same way.
-        Dictionary<ComponentSave, ISet<string>> stale = new Dictionary<ComponentSave, ISet<string>>();
-        if (element is ComponentSave component)
+        HashSet<ElementSave> affected = new HashSet<ElementSave>(reloadedElements);
+        HashSet<string> behaviorNames = reloadedBehaviors.Select(behavior => behavior.Name).ToHashSet();
+        // For each component whose lines may have changed, the names no line of it writes any more.
+        Dictionary<ComponentSave, ISet<string>> staleNames = new Dictionary<ComponentSave, ISet<string>>();
+        foreach (ComponentSave component in project.Components)
         {
-            HashSet<string> removed = previous is ComponentSave previousComponent
-                ? new HashSet<string>(BehaviorToolOnlyReferencesApplier.GetDrivenVariableNames(previousComponent))
-                : new HashSet<string>();
-            removed.ExceptWith(BehaviorToolOnlyReferencesApplier.GetDrivenVariableNames(component));
-            stale[component] = removed;
+            if (affected.Contains(component) ||
+                (behaviorNames.Count > 0 && FormsBehaviorChain.GetBehaviors(component).Any(item => behaviorNames.Contains(item.Name))))
+            {
+                ISet<string> removed = projectBefore?.GetDrivenVariableNames(component) ?? new HashSet<string>();
+                removed.ExceptWith(BehaviorToolOnlyReferencesApplier.GetDrivenVariableNames(component));
+                staleNames[component] = removed;
+            }
         }
-        return ReapplyToolOnlyReferencesAround(project, stale, trySave, extraTargets: new[] { element });
-    }
-
-    /// <summary>
-    /// Re-applies the tool-only references to each component of <paramref name="staleNames"/> and to every
-    /// element with an instance of one, which is where <see cref="BehaviorToolOnlyReferencesApplier.Apply"/>
-    /// materializes a component's references. First, the variables a component's removed references wrote
-    /// (its value in <paramref name="staleNames"/>) are removed from it and from those instances. Elements
-    /// whose stored values changed are saved and their readers updated.
-    /// </summary>
-    private StoredValueChange[] ReapplyToolOnlyReferencesAround(GumProjectSave project, Dictionary<ComponentSave, ISet<string>> staleNames,
-        bool trySave, IEnumerable<ElementSave>? extraTargets = null)
-    {
-        HashSet<ElementSave> affected = new HashSet<ElementSave>(staleNames.Keys);
-        if (extraTargets != null)
-        {
-            affected.UnionWith(extraTargets);
-        }
+        affected.UnionWith(staleNames.Keys);
         if (staleNames.Count > 0)
         {
             foreach (ElementSave container in project.Components.Cast<ElementSave>().Concat(project.Screens))
@@ -646,7 +635,8 @@ public class VariableReferenceLogic : IVariableReferenceLogic
 
         List<StoredValueChange> changes = new List<StoredValueChange>();
         List<ElementSave> changedElements = new List<ElementSave>();
-        foreach (ElementSave element in affected)
+        // A value an element inherits is not stored again, so what it inherits has to be up to date first.
+        foreach (ElementSave element in ElementOrder.SourcesFirst(affected))
         {
             StateSave? state = element.DefaultState;
             if (state == null)
@@ -655,8 +645,9 @@ public class VariableReferenceLogic : IVariableReferenceLogic
             }
 
             Dictionary<string, object?> before = VariableReferenceCascade.SnapshotValues(state);
-            RemoveStaleValues(element, state, staleNames);
-            BehaviorToolOnlyReferencesApplier.Apply(element, state, skipsInherited: true);
+            StoredValuesToKeep? storedValues = projectBefore == null ? null : StoredValuesToKeep.AfterReload(projectBefore, element);
+            RemoveStaleValues(element, state, staleNames, storedValues);
+            BehaviorToolOnlyReferencesApplier.Apply(element, state, skipsInherited: true, storedValues);
 
             int countBefore = changes.Count;
             foreach (VariableSave variable in state.Variables)
@@ -693,18 +684,20 @@ public class VariableReferenceLogic : IVariableReferenceLogic
     /// Removes from <paramref name="state"/> the values a removed reference wrote: the component's own variable
     /// when <paramref name="element"/> is the component, and <c>Instance.Variable</c> for each of its instances.
     /// </summary>
-    private static void RemoveStaleValues(ElementSave element, StateSave state, Dictionary<ComponentSave, ISet<string>> staleNames)
+    private static void RemoveStaleValues(ElementSave element, StateSave state, Dictionary<ComponentSave, ISet<string>> staleNames,
+        StoredValuesToKeep? storedValues)
     {
+        bool IsStale(VariableSave variable) => storedValues == null || storedValues.IsWrittenByLine(variable.Name, variable.Value);
         if (element is ComponentSave self && staleNames.TryGetValue(self, out ISet<string>? own))
         {
-            state.Variables.RemoveAll(variable => own.Contains(variable.Name));
+            state.Variables.RemoveAll(variable => own.Contains(variable.Name) && IsStale(variable));
         }
         foreach (InstanceSave instance in element.Instances)
         {
             if (ObjectFinder.Self.GetElementSave(instance) is ComponentSave baseComponent &&
                 staleNames.TryGetValue(baseComponent, out ISet<string>? names) && names.Count > 0)
             {
-                state.Variables.RemoveAll(variable => names.Any(name => variable.Name == instance.Name + "." + name));
+                state.Variables.RemoveAll(variable => names.Any(name => variable.Name == instance.Name + "." + name) && IsStale(variable));
             }
         }
     }

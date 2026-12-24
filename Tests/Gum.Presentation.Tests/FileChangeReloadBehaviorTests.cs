@@ -474,6 +474,357 @@ public class FileChangeReloadBehaviorTests : BaseTestClass
         VerifySaved(ScreenName, Times.Once());
     }
 
+    // A screen's button of an enabled component. ownIsEnabled is what the screen sets for it, stored the state it stores (#9746).
+    [Theory]
+    [InlineData(null, "Enabled")]
+    [InlineData(null, "Disabled")]
+    [InlineData(null, "Pushed")]
+    [InlineData(true, "Pushed")]
+    [InlineData(false, "Pushed")]
+    [InlineData(false, "Disabled")]
+    public void ReactToFileChanged_ComponentFileDisabledAndEnabledAgain_ShouldNotTouchWhatItsInstancesStore(bool? ownIsEnabled, string stored)
+    {
+        Arrange(BuildButton(ButtonName, implementsBehavior: true, isEnabled: true), BuildScreenStoring(ownIsEnabled, stored));
+
+        foreach (bool to in new[] { false, true })
+        {
+            EditIsEnabledOnDisk(ButtonName, from: !to, to);
+            _reaction.ReactToFileChanged(new FilePath(ElementFile(ButtonName)));
+
+            GetValue(ButtonName, "IsEnabled").ShouldBe(to);
+            GetValue(ScreenName, "PlayButtonStandard.ButtonCategoryState").ShouldBe(stored);
+        }
+        VerifySaved(ScreenName, Times.Never());
+    }
+
+    // The screen's file was edited outside too, so both are reloaded. storedBefore is what it stored before that.
+    [Theory]
+    [InlineData(null, null, "Pushed")]
+    [InlineData(null, "Pushed", "Pushed")]
+    [InlineData(true, "Pushed", "Pushed")]
+    [InlineData(false, "Pushed", "Pushed")]
+    public void DeferDependentUpdates_ScreenAndComponentFiles_ShouldKeepTheStateTheScreenFileStores(bool? ownIsEnabled, string? storedBefore, string stored)
+    {
+        Arrange(BuildButton(ButtonName, implementsBehavior: true, isEnabled: true), BuildScreenStoring(ownIsEnabled, storedBefore));
+        ScreenSave edited = BuildScreenStoring(ownIsEnabled, stored);
+        edited.DefaultState!.SetValue("PlayButtonStandard.X", 5f, "float");
+        edited.Save(ElementFile(ScreenName));
+        EditIsEnabledOnDisk(ButtonName, from: true, to: false);
+
+        using (_reaction.DeferDependentUpdates())
+        {
+            _reaction.ReactToFileChanged(new FilePath(ElementFile(ScreenName)));
+            _reaction.ReactToFileChanged(new FilePath(ElementFile(ButtonName)));
+        }
+
+        GetValue(ScreenName, "PlayButtonStandard.ButtonCategoryState").ShouldBe(stored);
+        VerifySaved(ScreenName, Times.Never());
+    }
+
+    // The value a line wrote follows the component; one the user stored does not.
+    [Theory]
+    [InlineData("Disabled", "Loud")]
+    [InlineData("Pushed", "Pushed")]
+    public void ReactToFileChanged_ComponentFileThatChangesWhatALineGives_ShouldUpdateOnlyTheValueTheLineWrote(string stored, string expected)
+    {
+        ComponentSave button = BuildButton(ButtonName, implementsBehavior: true, isEnabled: true);
+        button.DefaultState!.SetValue("IsLoud", false, "bool");
+        Arrange(button, BuildScreenStoring(false, stored));
+        EditBehaviorOnDisk("ButtonCategoryState = IsEnabled ? \"Enabled\" : (IsLoud ? \"Loud\" : \"Disabled\")");
+        ReloadBehavior();
+        GetValue(ScreenName, "PlayButtonStandard.ButtonCategoryState").ShouldBe(stored);
+        ComponentSave loud = BuildButton(ButtonName, implementsBehavior: true, isEnabled: true);
+        loud.DefaultState!.SetValue("IsLoud", true, "bool");
+        loud.Save(ElementFile(ButtonName));
+
+        _reaction.ReactToFileChanged(new FilePath(ElementFile(ButtonName)));
+
+        GetValue(ScreenName, "PlayButtonStandard.ButtonCategoryState").ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ReactToFileChanged_LineRemoved_ShouldKeepAStateTheLineDidNotWrite(bool isBehaviorFile)
+    {
+        Arrange(BuildButton(ButtonName, implementsBehavior: true, isEnabled: true), BuildScreenStoring(null, "Pushed"));
+        if (isBehaviorFile)
+        {
+            EditBehaviorOnDisk("// no references left");
+            ReloadBehavior();
+        }
+        else
+        {
+            BuildButton(ButtonName, implementsBehavior: false, isEnabled: true).Save(ElementFile(ButtonName));
+            _reaction.ReactToFileChanged(new FilePath(ElementFile(ButtonName)));
+        }
+
+        GetValue(ButtonName, "ButtonCategoryState").ShouldBeNull();
+        GetValue(ScreenName, "PlayButtonStandard.ButtonCategoryState").ShouldBe("Pushed");
+        VerifySaved(ScreenName, Times.Never());
+    }
+
+    // The holder's own Width reads the button, so the reload changes the holder itself.
+    [Fact]
+    public void ReactToFileChanged_ComponentFileThatAHolderReads_ShouldKeepTheStateTheHoldersInstanceStores()
+    {
+        ComponentSave button = BuildButton(ButtonName, implementsBehavior: true, isEnabled: true);
+        button.DefaultState!.SetValue("Width", 10f, "float");
+        ComponentSave holder = new ComponentSave { Name = OtherButtonName, BaseType = "Container" };
+        StateSave holderDefault = new StateSave { Name = "Default", ParentContainer = holder };
+        holder.States.Add(holderDefault);
+        holder.Instances.Add(new InstanceSave { Name = "Play", BaseType = ButtonName, ParentContainer = holder });
+        holderDefault.SetValue("Width", 10f, "float");
+        holderDefault.SetValue("Play.ButtonCategoryState", "Pushed", "string");
+        holderDefault.VariableLists.Add(new VariableListSave<string>
+        {
+            Name = "VariableReferences", Type = "string",
+            Value = new List<string> { "Width = " + ElementReference.GetQualifiedName(button, button.Name) + ".Width" },
+        });
+        Arrange(button, holder);
+        ComponentSave edited = BuildButton(ButtonName, implementsBehavior: true, isEnabled: false);
+        edited.DefaultState!.SetValue("Width", 20f, "float");
+        edited.Save(ElementFile(ButtonName));
+
+        _reaction.ReactToFileChanged(new FilePath(ElementFile(ButtonName)));
+
+        GetValue(OtherButtonName, "Width").ShouldBe(20f);
+        GetValue(OtherButtonName, "Play.ButtonCategoryState").ShouldBe("Pushed");
+    }
+
+    private const string DerivedName = "Controls/DerivedCheck";
+    private const string CheckReference = "ButtonCategoryState = IsEnabled ? (IsChecked ? \"EnabledOn\" : \"EnabledOff\") : (IsChecked ? \"DisabledOn\" : \"DisabledOff\")";
+
+    private static BehaviorSave BuildCheckBehavior(string disabledPrefix)
+    {
+        BehaviorSave behavior = BuildBehavior(CheckReference.Replace("Disabled", disabledPrefix));
+        behavior.FormsProperties.Add(new VariableSave { Type = "bool", Name = "IsChecked", Value = false });
+        return behavior;
+    }
+
+    private static ComponentSave BuildCheck(string name, string baseType, bool? isEnabled)
+    {
+        ComponentSave check = new ComponentSave { Name = name, BaseType = baseType };
+        check.States.Add(new StateSave { Name = "Default", ParentContainer = check });
+        if (isEnabled != null)
+        {
+            check.DefaultState!.SetValue("IsEnabled", isEnabled.Value, "bool");
+        }
+        if (name == ButtonName)
+        {
+            check.DefaultState!.SetValue("ButtonCategoryState", isEnabled == false ? "DisabledOff" : "EnabledOff", "string");
+            check.Behaviors.Add(new ElementBehaviorReference { BehaviorName = BehaviorName });
+        }
+        return check;
+    }
+
+    /// <summary>Checked instances of the component and of one derived from it with the state their line gives, and one the user gave another.</summary>
+    private static ScreenSave BuildScreenOfChecks(string checkedState)
+    {
+        ScreenSave screen = new ScreenSave { Name = ScreenName };
+        screen.States.Add(new StateSave { Name = "Default", ParentContainer = screen });
+        foreach ((string name, string type) in new[] { ("Check", ButtonName), ("Derived", DerivedName), ("Chosen", DerivedName) })
+        {
+            screen.Instances.Add(new InstanceSave { Name = name, BaseType = type, ParentContainer = screen });
+            screen.DefaultState!.SetValue(name + ".IsChecked", true, "bool");
+            screen.DefaultState.SetValue(name + ".ButtonCategoryState", name == "Chosen" ? "Pushed" : checkedState, "string");
+        }
+        return screen;
+    }
+
+    private void VerifyChecks(string checkedState, string because)
+    {
+        GetValue(ScreenName, "Check.ButtonCategoryState").ShouldBe(checkedState, because);
+        GetValue(ScreenName, "Derived.ButtonCategoryState").ShouldBe(checkedState, because);
+        GetValue(ScreenName, "Chosen.ButtonCategoryState").ShouldBe("Pushed", because);
+        GetValue(DerivedName, "ButtonCategoryState").ShouldBeNull(because);
+    }
+
+    private void ReloadTogether(bool isReversed, params string[] files)
+    {
+        using (_reaction.DeferDependentUpdates())
+        {
+            foreach (string file in isReversed ? files.Reverse() : files)
+            {
+                _reaction.ReactToFileChanged(new FilePath(file));
+            }
+        }
+    }
+
+    // The screen's file no longer checks its instances and still stores the states the line gave checked ones.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DeferDependentUpdates_ComponentAndScreenFile_ShouldReplaceTheStatesALineWrote(bool isScreenFirst)
+    {
+        Arrange(BuildCheck(ButtonName, "Container", true), BuildCheck(DerivedName, ButtonName, null), BuildScreenOfChecks("EnabledOn"));
+        BuildCheckBehavior("Disabled").Save(BehaviorFile);
+        ReloadBehavior();
+        BuildCheck(ButtonName, "Container", false).Save(ElementFile(ButtonName));
+        ScreenSave screen = BuildScreenOfChecks("EnabledOn");
+        screen.DefaultState!.Variables.RemoveAll(item => item.Name.EndsWith(".IsChecked", StringComparison.Ordinal));
+        screen.Save(ElementFile(ScreenName));
+
+        ReloadTogether(isScreenFirst, ElementFile(ButtonName), ElementFile(ScreenName));
+
+        GetValue(ScreenName, "Check.ButtonCategoryState").ShouldBeNull();
+        GetValue(ScreenName, "Derived.ButtonCategoryState").ShouldBe("DisabledOff");
+        GetValue(ScreenName, "Chosen.ButtonCategoryState").ShouldBe("Pushed");
+    }
+
+    // Both files change in one batch, whichever comes first.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void DeferDependentUpdates_ComponentAndDerivedComponentOrBehaviorFile_ShouldUpdateTheStatesALineWrote(bool isBehavior, bool isOtherFirst)
+    {
+        Arrange(BuildCheck(ButtonName, "Container", true), BuildCheck(DerivedName, ButtonName, null), BuildScreenOfChecks("EnabledOn"));
+        BuildCheckBehavior("Disabled").Save(BehaviorFile);
+        ReloadBehavior();
+        VerifyChecks("EnabledOn", "before");
+
+        foreach (bool isEnabled in new[] { false, true, false })
+        {
+            BuildCheck(ButtonName, "Container", isEnabled).Save(ElementFile(ButtonName));
+            if (isBehavior)
+            {
+                BuildCheckBehavior(isEnabled ? "Faded" : "Greyed").Save(BehaviorFile);
+            }
+            else
+            {
+                BuildCheck(DerivedName, ButtonName, isEnabled).Save(ElementFile(DerivedName));
+            }
+
+            ReloadTogether(isOtherFirst, ElementFile(ButtonName), isBehavior ? BehaviorFile : ElementFile(DerivedName));
+
+            string after = isEnabled ? "EnabledOn" : isBehavior ? "GreyedOn" : "DisabledOn";
+            VerifyChecks(after, $"IsEnabled {isEnabled}");
+        }
+    }
+
+    // The watcher reports a file that is gone as deleted, or as changed when it goes away just after the event.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ReactToFileChanged_ComponentFileDeletedAndRestoredDisabled_ShouldUpdateTheStatesALineWrote(bool isReportedAsDeleted)
+    {
+        Arrange(BuildCheck(ButtonName, "Container", true), BuildCheck(DerivedName, ButtonName, null), BuildScreenOfChecks("EnabledOn"));
+        BuildCheckBehavior("Disabled").Save(BehaviorFile);
+        ReloadBehavior();
+        FilePath file = new FilePath(ElementFile(ButtonName));
+        _fileCommands.Invocations.Clear();
+        File.Delete(file.FullPath);
+
+        using (_reaction.DeferDependentUpdates())
+        {
+            if (isReportedAsDeleted)
+            {
+                _reaction.ReactToFileDeleted(file);
+            }
+            else
+            {
+                _reaction.ReactToFileChanged(file);
+            }
+        }
+
+        if (isReportedAsDeleted)
+        {
+            VerifyChecks("EnabledOn", "while the file is gone");
+            VerifySaved(ScreenName, Times.Never());
+        }
+        ObjectFinder.Self.GetElementSave(ButtonName)!.IsSourceFileMissing.ShouldBeTrue();
+
+        BuildCheck(ButtonName, "Container", false).Save(file.FullPath);
+        _reaction.ReactToFileChanged(file);
+
+        VerifyChecks("DisabledOn", "after the restore");
+    }
+
+    private const string HolderName = "Controls/Holder";
+    private const string DerivedHolderName = "Controls/DerivedHolder";
+
+    /// <summary>A holder of one enabled button storing <paramref name="stored"/>, and a holder derived from it that stores nothing but <paramref name="derivedIsEnabled"/>.</summary>
+    private static ElementSave[] BuildHolders(string stored, bool? derivedIsEnabled)
+    {
+        ComponentSave holder = BuildCheck(HolderName, "Container", null);
+        holder.Instances.Add(new InstanceSave { Name = "Play", BaseType = ButtonName, ParentContainer = holder });
+        holder.DefaultState!.SetValue("Play.IsEnabled", true, "bool");
+        holder.DefaultState.SetValue("Play.ButtonCategoryState", stored, "string");
+        ComponentSave derived = BuildCheck(DerivedHolderName, HolderName, null);
+        derived.Instances.Add(new InstanceSave { Name = "Play", BaseType = ButtonName, ParentContainer = derived, DefinedByBase = true });
+        if (derivedIsEnabled != null)
+        {
+            derived.DefaultState!.SetValue("Play.IsEnabled", derivedIsEnabled.Value, "bool");
+        }
+        return new ElementSave[] { holder, derived };
+    }
+
+    [Theory]
+    [InlineData("Highlighted")]
+    [InlineData("Enabled")]
+    [InlineData("Disabled")]
+    public void ReactToFileChanged_ComponentFileDisabledAndEnabledAgain_ShouldStoreNothingInAHolderThatInheritsTheState(string stored)
+    {
+        Arrange(BuildHolders(stored, derivedIsEnabled: null).Prepend(BuildButton(ButtonName, implementsBehavior: true, isEnabled: true)).ToArray());
+
+        foreach (bool to in new[] { false, true, false })
+        {
+            EditIsEnabledOnDisk(ButtonName, from: !to, to);
+            _reaction.ReactToFileChanged(new FilePath(ElementFile(ButtonName)));
+
+            GetValue(HolderName, "Play.ButtonCategoryState").ShouldBe(stored);
+            GetValue(DerivedHolderName, "Play.ButtonCategoryState").ShouldBeNull();
+        }
+        VerifySaved(DerivedHolderName, Times.Never());
+    }
+
+    // The holder's own IsEnabled decides over the state it inherits.
+    [Theory]
+    [InlineData("Highlighted")]
+    [InlineData("Enabled")]
+    public void ReactToFileChanged_ComponentFile_ShouldStoreTheStateOfAHolderThatSetsIsEnabledItself(string stored)
+    {
+        Arrange(BuildHolders(stored, derivedIsEnabled: false).Prepend(BuildButton(ButtonName, implementsBehavior: true, isEnabled: false)).ToArray());
+        EditIsEnabledOnDisk(ButtonName, from: false, to: true);
+
+        _reaction.ReactToFileChanged(new FilePath(ElementFile(ButtonName)));
+
+        GetValue(DerivedHolderName, "Play.ButtonCategoryState").ShouldBe("Disabled");
+    }
+
+    [Fact]
+    public void PerformUndo_InAHolderThatInheritsAStoredState_ShouldStoreNothing()
+    {
+        ArrangeWithRealUndo(BuildHolders("Highlighted", derivedIsEnabled: null)
+            .Prepend(BuildButton(ButtonName, implementsBehavior: true, isEnabled: false)).ToArray());
+        StateSave state = Select(DerivedHolderName).DefaultState!;
+        _undo.RecordState();
+        state.SetValue("Width", 80f, "float");
+        _undo.RecordUndo();
+
+        _undo.PerformUndo();
+
+        GetValue(DerivedHolderName, "Width").ShouldBeNull();
+        GetValue(DerivedHolderName, "Play.ButtonCategoryState").ShouldBeNull();
+    }
+
+    private static ScreenSave BuildScreenStoring(bool? ownIsEnabled, string? stored)
+    {
+        ScreenSave screen = BuildScreen(ButtonName);
+        screen.DefaultState!.Variables.Clear();
+        if (ownIsEnabled != null)
+        {
+            screen.DefaultState.SetValue("PlayButtonStandard.IsEnabled", ownIsEnabled.Value, "bool");
+        }
+        if (stored != null)
+        {
+            screen.DefaultState.SetValue("PlayButtonStandard.ButtonCategoryState", stored, "string");
+        }
+        return screen;
+    }
+
     /// <summary>A file saved before its behavior had the line stores no derived value.</summary>
     [Fact]
     public void ReactToFileChanged_UnchangedFileWithoutItsDerivedValue_ShouldSaveNothing_UntilAFileChanges()
@@ -635,6 +986,42 @@ public class FileChangeReloadBehaviorTests : BaseTestClass
         _undo.PerformRedo();
         GetValue(ScreenName, "PlayButtonStandard.IsEnabled").ShouldBe(true);
         GetValue(ScreenName, "PlayButtonStandard.ButtonCategoryState").ShouldBeNull();
+    }
+
+    // Undo gives back what the edit took away, and leaves the other button's state alone (#9746).
+    [Fact]
+    public void PerformUndo_OfAnInstancesStateSetToDefault_WithADisabledComponent_ShouldRestoreItAndKeepTheOthers()
+    {
+        ScreenSave screen = BuildScreenStoring(null, "Enabled");
+        screen.Instances.Add(new InstanceSave { Name = "Other", BaseType = ButtonName, ParentContainer = screen });
+        screen.DefaultState!.SetValue("Other.ButtonCategoryState", "Pushed", "string");
+        ArrangeWithRealUndo(BuildButton(ButtonName, implementsBehavior: true, isEnabled: false), screen);
+        StateSave state = Select(ScreenName).DefaultState!;
+        _undo.RecordState();
+        state.Variables.RemoveAll(item => item.Name == "PlayButtonStandard.ButtonCategoryState");
+        _undo.RecordUndo();
+
+        _undo.PerformUndo();
+
+        GetValue(ScreenName, "PlayButtonStandard.ButtonCategoryState").ShouldBe("Enabled");
+        GetValue(ScreenName, "Other.ButtonCategoryState").ShouldBe("Pushed");
+        _undo.PerformRedo();
+        GetValue(ScreenName, "PlayButtonStandard.ButtonCategoryState").ShouldBeNull();
+        GetValue(ScreenName, "Other.ButtonCategoryState").ShouldBe("Pushed");
+    }
+
+    [Fact]
+    public void PerformUndo_OfAnInstancesIsEnabled_ShouldRestoreTheStateItStoredBefore()
+    {
+        ArrangeWithRealUndo(BuildButton(ButtonName, implementsBehavior: true, isEnabled: true), BuildScreenStoring(null, "Pushed"));
+        Select(ScreenName);
+        Type("PlayButtonStandard.IsEnabled", "bool", false);
+        GetValue(ScreenName, "PlayButtonStandard.ButtonCategoryState").ShouldBe("Disabled");
+
+        _undo.PerformUndo();
+
+        GetValue(ScreenName, "PlayButtonStandard.IsEnabled").ShouldBeNull();
+        GetValue(ScreenName, "PlayButtonStandard.ButtonCategoryState").ShouldBe("Pushed");
     }
 
     [Fact]
