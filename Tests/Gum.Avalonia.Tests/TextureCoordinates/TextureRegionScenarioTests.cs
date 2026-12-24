@@ -299,7 +299,9 @@ public class TextureRegionScenarioTests
             using (TextureCoordinateTabHarness earlier = new TextureCoordinateTabHarness())
             {
                 SelectSheetSprite(earlier);
-                earlier.Canvas.TimeManager.SetTimeProvider(new ManualTimeProvider());
+                ManualTimeProvider stopped = new ManualTimeProvider();
+                earlier.Canvas.TimeManager.SetTimeProvider(stopped);
+                earlier.CanvasControl.InputClockOverride = stopped;
                 Click(earlier, 300, 170);
             }
 

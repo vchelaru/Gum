@@ -556,6 +556,7 @@ internal sealed class CanvasHarness : IDisposable
             if (Canvas != null)
             {
                 Canvas.ErrorOccurred -= HandleFrameError;
+                Canvas.InputClockOverride = null;
             }
             // The plugin and its menu outlive the test: a menu left open, or one still pending
             // from a right-click, would be open when the next test starts.

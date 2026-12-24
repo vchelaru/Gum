@@ -182,6 +182,8 @@ public class DisplayScaleCanvasScenarioTests
         }
 
         canvas.FramePresented += ObservePresentedFrame;
+        TimeProvider? previousClock = canvas.InputClockOverride;
+        canvas.InputClockOverride = time;
         try
         {
             window.MouseMove(first, RawInputModifiers.None);
@@ -203,6 +205,7 @@ public class DisplayScaleCanvasScenarioTests
         finally
         {
             canvas.FramePresented -= ObservePresentedFrame;
+            canvas.InputClockOverride = previousClock;
         }
         return sawDoubleClick;
     }

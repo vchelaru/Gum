@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Gum.Avalonia.Tests.Harness;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Avalonia.Tests.TextureCoordinates;
@@ -98,9 +99,11 @@ public class QuickClickCanvasScenarioTests
         InstanceSave top = world.Canvas.AddInstance(world.Card, "Top", "Container", x: 210, y: 50, width: 40, height: 40);
         world.Canvas.Tree.Click(world.Canvas.Tree.NodeFor(world.First));
         world.Canvas.Frame();
+        ManualTimeProvider clickClock = new ManualTimeProvider();
+        world.Canvas.Canvas.InputClockOverride = clickClock;
         world.QuickClick(230);
         world.Canvas.Frame();
-        Thread.Sleep(400);
+        clickClock.Advance(TimeSpan.FromMilliseconds(400));
         world.QuickClick(230);
 
         if (next == "Delete")
@@ -181,6 +184,8 @@ public class QuickClickCanvasScenarioTests
             int doubleClicks = 0;
             tab.Canvas.Click += (_, _) => clicks++;
             tab.Canvas.DoubleClick += (_, _) => doubleClicks++;
+            ManualTimeProvider clickClock = new ManualTimeProvider();
+            tab.CanvasControl.InputClockOverride = clickClock;
             Point point = tab.WindowPointOf(64, 64);
             tab.MoveTo(point);
 
@@ -197,7 +202,7 @@ public class QuickClickCanvasScenarioTests
             // Two slow clicks, the second handled before its frame by the start of a pan.
             for (int i = 0; i < 2; i++)
             {
-                Thread.Sleep(400);
+                clickClock.Advance(TimeSpan.FromMilliseconds(400));
                 tab.Input.Window.MouseDown(point, MouseButton.Left);
                 tab.Input.Window.MouseUp(point, MouseButton.Left);
                 if (i == 0)
@@ -243,8 +248,16 @@ public class QuickClickCanvasScenarioTests
             canvas.Tree.Click(canvas.Tree.NodeFor(first));
             canvas.Frame();
             // Only the frames a scenario asks for, not the canvas's own timer.
+            float framesPerSecond = canvas.Canvas.DesiredFramesPerSecond;
             canvas.Canvas.DesiredFramesPerSecond = .01f;
-            scenario(new World(canvas, card, first, second));
+            try
+            {
+                scenario(new World(canvas, card, first, second));
+            }
+            finally
+            {
+                canvas.Canvas.DesiredFramesPerSecond = framesPerSecond;
+            }
         });
     }
 }

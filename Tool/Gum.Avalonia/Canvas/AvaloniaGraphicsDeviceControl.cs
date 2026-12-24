@@ -162,6 +162,13 @@ public class AvaloniaGraphicsDeviceControl : Grid, IDisposable, IRenderTargetFra
     /// </summary>
     internal double? DisplayScaleOverride { get; set; }
 
+    /// <inheritdoc cref="AvaloniaInputHostAdapter.ClockOverride"/>
+    internal TimeProvider? InputClockOverride
+    {
+        get => InputAdapter.ClockOverride;
+        set => InputAdapter.ClockOverride = value;
+    }
+
     /// <summary>A provider holding the device service, for content managers.</summary>
     public IServiceProvider Services => DeviceHost.Services;
 

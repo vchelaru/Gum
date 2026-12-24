@@ -35,7 +35,8 @@ public sealed class AvaloniaInputHostAdapter : IInputHostControl
     private readonly Queue<WaitingSample> _waiting = new Queue<WaitingSample>();
     // Where the newest waiting or handled sample has the pointer.
     private Point _sampledPosition;
-    private ulong _newestTimestamp;
+    // When the newest pointer event happened, in seconds.
+    private double _newestTime;
     // The state being handled; null between samples.
     private HostPointerState? _handled;
     private bool _isHandlingSamples;
@@ -102,6 +103,12 @@ public sealed class AvaloniaInputHostAdapter : IInputHostControl
     /// so the input that called it still acts. Without a handler the exception goes to the caller.
     /// </summary>
     public event Action<Exception>? WaitingSampleFailed;
+
+    /// <summary>
+    /// Replaces the events' own timestamps when set. Tests use it so the machine's speed does not decide
+    /// whether two clicks are a double-click.
+    /// </summary>
+    internal TimeProvider? ClockOverride { get; set; }
 
     /// <inheritdoc/>
     public bool Focused
@@ -244,7 +251,7 @@ public sealed class AvaloniaInputHostAdapter : IInputHostControl
 
     private HostPointerState CurrentState() =>
         new HostPointerState((float)_pointerPosition.X, (float)_pointerPosition.Y, _isLeftDown, _isRightDown, _isMiddleDown,
-            time: _newestTimestamp / 1000.0);
+            time: _newestTime);
 
     private void AddSample(KeyModifiers modifiers)
     {
@@ -290,7 +297,9 @@ public sealed class AvaloniaInputHostAdapter : IInputHostControl
     private void HandlePointer(object? sender, PointerEventArgs e)
     {
         _pointerPosition = ToPhysicalPixels(e.GetPosition(_control));
-        _newestTimestamp = e.Timestamp;
+        _newestTime = ClockOverride is { } clock
+            ? clock.GetTimestamp() / (double)clock.TimestampFrequency
+            : e.Timestamp / 1000.0;
         PointerPointProperties properties = e.GetCurrentPoint(_control).Properties;
         // SecondaryClickHook raises a right press in place of a secondary click's left press, and this
         // control sees both, the left one as handled; the tracker makes both read as the right button.
