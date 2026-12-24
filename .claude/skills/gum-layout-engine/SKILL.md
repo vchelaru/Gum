@@ -130,7 +130,8 @@ A new texture, source file or font setter that writes the renderable directly sk
 `WatchContent` calls a control back once the outermost layout ends if anything inside an element changed, including
 an edit that leaves its size alone and so raises no `SizeChanged` (text re-wrapped to the same size). `ScrollViewer`
 uses it to decide whether an Auto bar is still needed. A path that changes content with no layout must call
-`NotifyContentWatches`.
+`NotifyContentWatches`. An edit behind an element whose own size does not come from its children is not reported,
+and queued checks run outermost first.
 
 ## Circular Input Is Undefined
 

@@ -430,7 +430,8 @@ public partial class GraphicalUiElement
     internal static bool IsLayoutRunning => s_layoutDepth > 0;
 
     /// <summary>
-    /// Calls <paramref name="check"/> when the outermost layout ends if anything inside this element changed.
+    /// Calls <paramref name="check"/> when the outermost layout ends if anything inside this element changed,
+    /// except behind an element whose own size does not come from its children.
     /// Replaces an earlier watch.
     /// </summary>
     internal ContentWatch WatchContent(System.Action check) => _contentWatch = new ContentWatch(this, check);
