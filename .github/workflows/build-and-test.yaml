@@ -11,6 +11,10 @@ name: Test Runtimes
 # does no work. Required contexts must always report.
 # push is safe to filter: pushes to main are not gated on required checks.
 #
+# A draft PR runs nothing: every job skips itself. Its required checks are then never reported, which
+# blocks nothing because a draft cannot be merged. Marking it ready (ready_for_review) starts a new run
+# on the same commit, and that run reports them.
+#
 # pull_request runs only for a PR into main or release/**. One stacked on another
 # PR's branch needs a new run anyway once that merges. Pointing it at main starts
 # nothing by itself; the push that merges main in does. A long-lived integration
@@ -23,6 +27,7 @@ on:
     branches: [main, 'release/**']
     paths-ignore: ['docs/**', '**/*.md', '.gitbook/**']
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches: [main, 'release/**']
   # The nightly run covers what pull requests skip to save runner time: the Avalonia head on
   # macOS (see Build-Avalonia-Head) and the macOS Build-and-Test leg, which never runs on a PR
@@ -32,10 +37,11 @@ on:
     - cron: '17 3 * * *'
   workflow_dispatch:
 
-# A new push to a PR cancels the run it supersedes. Pushes to main, the nightly run and manual
-# dispatches each get their own group so they are never cancelled.
+# A new push to a PR cancels the run it supersedes. Pushes to main share one group: the running one
+# finishes, and of those waiting only the newest is kept. A push to a release branch, the nightly run and
+# manual dispatches each get their own group so they are never cancelled.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  group: ${{ github.workflow }}-${{ (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -52,6 +58,7 @@ jobs:
   # rather than the stale event payload. Adding or removing either label reruns the PR's run through
   # .github/workflows/fast-ci-label.yaml, so no extra pull_request run exists to mask the required contexts.
   Changes:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     outputs:
       non-docs: ${{ github.event_name != 'pull_request' || (steps.paths.outputs.non-docs == 'true' && steps.scope.outputs.scope != 'none') }}
@@ -550,8 +557,8 @@ jobs:
         run: dotnet restore "Tests/CiTestProjects.slnf" --verbosity quiet
 
   # The required contexts are `Build-and-Test (windows-latest)` and `Build-and-Test (macos-15)`, so the
-  # name is pinned here and the legs always run; a leg with nothing to do (docs-only or `manual-ci` PR, the Windows
-  # leg on any push or the nightly run, the macOS leg on every PR and every push to main) runs on
+  # name is pinned here and the legs always run (except on a draft); a leg with nothing to do
+  # (docs-only or `manual-ci` PR, the Windows leg on any push or the nightly run, the macOS leg on every PR and every push to main) runs on
   # ubuntu-latest and goes green in seconds instead of waiting for a Windows or macOS runner (#6282).
   # macOS runs only on the nightly run, workflow_dispatch and a push to release/** (#8164): hosted macOS
   # runners took 15-30 minutes to acquire, holding up PRs, and a push to main went red when none came.
@@ -560,7 +567,7 @@ jobs:
   # `steps.plan.outputs.active`, never on runner.os alone.
   Build-and-Test:
     needs: Changes
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
     name: Build-and-Test (${{ matrix.leg }})
     strategy:
       # A red leg must not cancel the others: macOS results are lost whenever Windows fails (#8169).
@@ -569,15 +576,9 @@ jobs:
       # We used to have ubuntu-latest here, but it can't build iOS, and it's easier to just use macos.
       # Windows has two legs (#8169): the headless test stream, and the Mesa streams on a second runner,
       # because the three streams together saturate one 4-core runner. The `leg` values keep the
-      # required check names Build-and-Test (windows-latest) and (macos-15).
-        include:
-          - os: windows-latest
-            leg: windows-latest
-          - os: windows-latest
-            leg: windows-latest-mesa
-            mesa: true
-          - os: macos-15
-            leg: macos-15
+      # required check names Build-and-Test (windows-latest) and (macos-15). A docs-only or `manual-ci` PR
+      # gets just those two; the Mesa leg is not required and would only occupy a runner.
+        include: ${{ fromJSON(needs.Changes.outputs.non-docs == 'false' && '[{"os":"windows-latest","leg":"windows-latest"},{"os":"macos-15","leg":"macos-15"}]' || '[{"os":"windows-latest","leg":"windows-latest"},{"os":"windows-latest","leg":"windows-latest-mesa","mesa":true},{"os":"macos-15","leg":"macos-15"}]') }}
     runs-on: ${{ ((github.event_name == 'pull_request' && needs.Changes.outputs.non-docs == 'false') || (matrix.mesa && needs.Changes.outputs.scope == 'fast') || ((github.event_name == 'push' || github.event_name == 'schedule') && matrix.os == 'windows-latest') || ((github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && matrix.os == 'macos-15')) && 'ubuntu-latest' || matrix.os }}
     # Final net; slowest normal run is about 19.5 minutes.
     timeout-minutes: 60
