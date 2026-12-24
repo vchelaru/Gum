@@ -109,7 +109,7 @@ public class RenameService
     private void RegenerateAndMoveCode(ElementSave element,
         CodeOutputElementSettings? elementSettings,
         CodeOutputProjectSettings codeOutputProjectSettings, FilePath? oldGeneratedFileName,
-        FilePath? oldCustomFileName, FilePath? newCustomFileName, string? oldName = null)
+        FilePath? oldCustomFileName, FilePath? newCustomFileName, string? oldName = null, string? oldBaseClass = null)
     {
         // 1. Delete the old generated file. Generated code is derived data - step 5 recreates it
         // byte-identical at the new name - so deleting it outright is lossless.
@@ -163,7 +163,7 @@ public class RenameService
         // 3. Update the namespace and class name inside the custom code file
         if (newCustomFileName != null)
         {
-            UpdateCustomFileHeaders(newCustomFileName, element, elementSettings, codeOutputProjectSettings, oldName);
+            UpdateCustomFileHeaders(newCustomFileName, element, elementSettings, codeOutputProjectSettings, oldName, oldBaseClass);
         }
 
         // 4. Regenerate everything referencing this
@@ -185,7 +185,8 @@ public class RenameService
 
     // A file that can't be updated is reported and left alone, so the elements' code still regenerates.
     private void UpdateCustomFileHeaders(FilePath customFile, ElementSave element,
-        CodeOutputElementSettings? elementSettings, CodeOutputProjectSettings codeOutputProjectSettings, string? oldName = null)
+        CodeOutputElementSettings? elementSettings, CodeOutputProjectSettings codeOutputProjectSettings, string? oldName = null,
+        string? oldBaseClass = null)
     {
         if (!customFile.Exists())
         {
@@ -195,7 +196,8 @@ public class RenameService
         RewriteResult result = RewriteCustomFile(customFile,
             contents => _headerRewriter.Rewrite(contents, element, elementSettings, codeOutputProjectSettings,
                 oldClassNames: oldName == null ? null : new[] { _customCodeGenerator.GetClassName(element, oldName, codeOutputProjectSettings) },
-                oldNamespace: oldName == null ? null : _codeGenerator.GetElementNamespace(oldName, element.GetType(), elementSettings, codeOutputProjectSettings)));
+                oldNamespace: oldName == null ? null : _codeGenerator.GetElementNamespace(oldName, element.GetType(), elementSettings, codeOutputProjectSettings),
+                oldBaseClasses: oldBaseClass == null ? null : new[] { oldBaseClass }));
         ToolLog.Write("codegen.customHeader", detail: $"{element.Name}: " + result.Describe("the header already matches"));
         if (result.Failure != null)
         {
@@ -325,6 +327,7 @@ public class RenameService
 
         FilePath? oldGeneratedFileName = null;
         FilePath? oldCustomFileName = null;
+        string? oldBaseClass = null;
 
         var oldVisualApi = _codeGenerator.GetVisualApiForElement(element);
 
@@ -345,6 +348,7 @@ public class RenameService
 
             oldGeneratedFileName = _codeGenerationFileLocationsService.GetGeneratedFileName(element, elementSettings, codeOutputProjectSettings, oldVisualApi);
             oldCustomFileName = _codeGenerationFileLocationsService.GetCustomCodeFileName(element, elementSettings, codeOutputProjectSettings, oldVisualApi);
+            oldBaseClass = _customCodeGenerator.GetBaseClass(element, codeOutputProjectSettings);
         }
 
         element.BaseType = newValue;
@@ -355,11 +359,11 @@ public class RenameService
             {
                 if (newCustomFileName != oldCustomFileName)
                 {
-                    RegenerateAndMoveCode(element, elementSettings, codeOutputProjectSettings, oldGeneratedFileName, oldCustomFileName, newCustomFileName);
+                    RegenerateAndMoveCode(element, elementSettings, codeOutputProjectSettings, oldGeneratedFileName, oldCustomFileName, newCustomFileName, oldBaseClass: oldBaseClass);
                 }
                 else
                 {
-                    UpdateCustomFileHeaders(newCustomFileName, element, elementSettings, codeOutputProjectSettings);
+                    UpdateCustomFileHeaders(newCustomFileName, element, elementSettings, codeOutputProjectSettings, oldBaseClass: oldBaseClass);
                 }
             }
             catch (FileOperationException e)

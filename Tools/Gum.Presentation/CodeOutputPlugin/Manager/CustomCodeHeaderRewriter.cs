@@ -1,4 +1,5 @@
 using Gum.DataTypes;
+using Gum.Managers;
 using Gum.ProjectServices.CodeGeneration;
 using System;
 using System.Collections.Generic;
@@ -43,9 +44,11 @@ public class CustomCodeHeaderRewriter
     /// <param name="oldClassNames">The names the element's class may still have in the file, likeliest first, besides
     /// its current one.</param>
     /// <param name="oldNamespace">The namespace the class was generated in when the file was written, if it may have changed.</param>
+    /// <param name="oldBaseClasses">The qualified base classes the class may still have in the file, besides its current one.</param>
     public HeaderRewrite Rewrite(string contents, ElementSave element,
         CodeOutputElementSettings? elementSettings, CodeOutputProjectSettings codeOutputProjectSettings,
-        InheritanceLocation? previousInheritanceLocation = null, IReadOnlyList<string>? oldClassNames = null, string? oldNamespace = null)
+        InheritanceLocation? previousInheritanceLocation = null, IReadOnlyList<string>? oldClassNames = null, string? oldNamespace = null,
+        IReadOnlyList<string>? oldBaseClasses = null)
     {
         string className = _customCodeGenerator.GetClassName(element, element.Name, codeOutputProjectSettings);
         string classNamespace = _codeGenerator.GetElementNamespace(element, elementSettings, codeOutputProjectSettings);
@@ -73,30 +76,39 @@ public class CustomCodeHeaderRewriter
                 _codeGenerator.ResolveUseFileScopedNamespace(codeOutputProjectSettings), declaration);
         }
         updated = RewriteBases(updated, location.Declarations, element, codeOutputProjectSettings,
-            previousInheritanceLocation ?? codeOutputProjectSettings.InheritanceLocation, out string? byHand);
+            previousInheritanceLocation ?? codeOutputProjectSettings.InheritanceLocation,
+            oldBaseClasses ?? Array.Empty<string>(), out string? byHand, out string whyByHand);
         string nameDeclaration = _customCodeGenerator.GetClassNameDeclaration(element, codeOutputProjectSettings);
         foreach (int declaration in location.Declarations)
         {
             updated = CustomCodeClassHeader.At(updated, declaration).WithNameDeclaration(nameDeclaration);
         }
-        return CreateRewrite(contents, updated, location.Declarations, byHand);
+        return CreateRewrite(contents, updated, location.Declarations, byHand, whyByHand);
     }
 
     /// <summary>
     /// The names the class of <paramref name="element"/> may have in <paramref name="file"/>, which can have been
     /// generated for another output library. The one that file is named after comes first.
     /// </summary>
-    public IReadOnlyList<string> GetClassNamesInFile(ElementSave element, FilePath file)
+    public IReadOnlyList<string> GetClassNamesInFile(ElementSave element, FilePath file, CodeOutputProjectSettings codeOutputProjectSettings)
     {
         // A file name leaves out the _ or @ that makes a class name valid.
         string fileName = Path.GetFileNameWithoutExtension(file.FullPath);
-        return _customCodeGenerator.GetClassNamesInEveryLibrary(element)
+        return _customCodeGenerator.GetClassNamesInEveryLibrary(element, codeOutputProjectSettings)
             .OrderByDescending(name => name.EndsWith(fileName, StringComparison.OrdinalIgnoreCase)).ToList();
     }
 
+    /// <summary>The base classes of <paramref name="element"/> in a file generated for any output library.</summary>
+    public IReadOnlyList<string> GetBaseClassesInEveryLibrary(ElementSave element, CodeOutputProjectSettings codeOutputProjectSettings) =>
+        _customCodeGenerator.GetBaseClassesInEveryLibrary(element, codeOutputProjectSettings);
+
+    /// <summary>The base class <paramref name="element"/> has with these settings, or null.</summary>
+    public string? GetBaseClass(ElementSave element, CodeOutputProjectSettings codeOutputProjectSettings) =>
+        _customCodeGenerator.GetBaseClass(element, codeOutputProjectSettings);
+
     /// <param name="byHand">Not null when the user has to make the edits; holds one that <paramref name="updated"/> does
     /// not show, or is empty.</param>
-    private static HeaderRewrite CreateRewrite(string contents, string updated, IReadOnlyList<int> declarations, string? byHand)
+    private static HeaderRewrite CreateRewrite(string contents, string updated, IReadOnlyList<int> declarations, string? byHand, string whyByHand)
     {
         List<string> edits = new List<string>();
         foreach (int declaration in declarations)
@@ -121,7 +133,7 @@ public class CustomCodeHeaderRewriter
         }
         string allEdits = string.Concat(edits.Distinct()) + byHand;
         return new HeaderRewrite(byHand == null ? updated : contents, allEdits.Length == 0 ? "" : "\n" + allEdits,
-            byHand == null ? null : "The class is generic or has #if in its base list, which Gum does not edit.");
+            byHand == null ? null : whyByHand);
     }
 
     private static string NamespaceLine(string contents, int declaration)
@@ -131,18 +143,21 @@ public class CustomCodeHeaderRewriter
     }
 
     private string RewriteBases(string contents, IReadOnlyList<int> declarations, ElementSave element,
-        CodeOutputProjectSettings codeOutputProjectSettings, InheritanceLocation writtenIn, out string? byHand)
+        CodeOutputProjectSettings codeOutputProjectSettings, InheritanceLocation writtenIn,
+        IReadOnlyList<string> oldBaseClasses, out string? byHand, out string whyByHand)
     {
         string? baseClass = _customCodeGenerator.GetBaseClass(element, codeOutputProjectSettings);
         string? declaredBase = codeOutputProjectSettings.InheritanceLocation == InheritanceLocation.InCustomCode ? baseClass : null;
         bool declaresBase = false;
         bool isByHand = false;
+        whyByHand = NotEdited;
 
         // The custom half keeps only its own additions (interfaces) from the old list, or C# sees the base
         // class declared twice. The old list is read in the mode it was written in.
         if (writtenIn == InheritanceLocation.InCustomCode)
         {
-            foreach (int declaration in FindDeclarationsWithBase(contents, declarations, baseClass))
+            foreach (int declaration in FindDeclarationsWithBase(contents, declarations,
+                oldBaseClasses.Append(baseClass).Where(name => !string.IsNullOrEmpty(name)).ToList()!))
             {
                 CustomCodeClassHeader header = CustomCodeClassHeader.At(contents, declaration);
                 contents = string.IsNullOrEmpty(declaredBase)
@@ -151,6 +166,16 @@ public class CustomCodeHeaderRewriter
                 declaresBase = true;
                 // A removal can leave a list inside #if that starts with a comma.
                 isByHand |= (header.IsGeneric && header.Bases[0].Name != declaredBase) || (header.HasDirective && string.IsNullOrEmpty(declaredBase));
+            }
+
+            if (!declaresBase && declarations.Count > 1 &&
+                FindPossibleBase(contents, declarations, !string.IsNullOrEmpty(declaredBase), codeOutputProjectSettings) is { } possibleBase)
+            {
+                byHand = string.IsNullOrEmpty(declaredBase)
+                    ? $"\nRemove its base \"{possibleBase}\"."
+                    : $"\nMake \"{declaredBase}\" its base class, instead of \"{possibleBase}\" if that is its old one.";
+                whyByHand = "The class is declared more than once, and Gum can't tell which declaration names its old base class.";
+                return contents;
             }
         }
         else if (!string.IsNullOrEmpty(baseClass))
@@ -188,24 +213,43 @@ public class CustomCodeHeaderRewriter
 
     private static bool HasConditionalList(CustomCodeClassHeader header) => header.HasDirective && header.Bases.Count == 0;
 
-    // Gum writes the base first in a custom header, so a single declaration's first entry is the old base, even when the
-    // base element changed. Of several declarations, some can list only interfaces, told apart by the I that starts
-    // their name when none names the current base.
-    private static List<int> FindDeclarationsWithBase(string contents, IReadOnlyList<int> declarations, string? baseClass)
+    // Gum writes the base first in a custom header, so a single declaration's first entry is the old base, even when it is
+    // none of the known ones. Of several declarations, some can list only interfaces, so the entry has to name a known base;
+    // the class name alone is enough when no entry matches in full, since the base's namespace may have changed.
+    private static List<int> FindDeclarationsWithBase(string contents, IReadOnlyList<int> declarations, List<string> knownBases)
     {
-        List<(int Declaration, string Name)> firstEntries = declarations
-            .Select(declaration => (Declaration: declaration, CustomCodeClassHeader.At(contents, declaration).Bases))
-            .Where(item => item.Bases.Count > 0)
-            .Select(item => (item.Declaration, item.Bases[0].Name)).ToList();
+        List<(int Declaration, string Name)> firstEntries = GetFirstEntries(contents, declarations);
         if (declarations.Count > 1)
         {
-            List<(int Declaration, string Name)> current = firstEntries
-                .Where(item => !string.IsNullOrEmpty(baseClass) && NamesSameType(contents, item.Name, baseClass)).ToList();
-            firstEntries = current.Count > 0 ? current
-                : firstEntries.Where(item => !Regex.IsMatch(item.Name, @"^([\w:]+[.:])?I[A-Z]\w*(<|$)")).ToList();
+            List<(int Declaration, string Name)> known = firstEntries
+                .Where(item => knownBases.Any(name => NamesSameType(contents, item.Name, name))).ToList();
+            firstEntries = known.Count > 0 ? known
+                : firstEntries.Where(item => knownBases.Any(name => SimpleName(name) == SimpleName(item.Name))).ToList();
         }
         return firstEntries.Select(item => item.Declaration).ToList();
     }
+
+    // For a class with several declarations, none of which names a known base: an entry that may be a base class, so that
+    // adding another could declare two. An entry on the first declaration is where the base would go; one on another
+    // declaration counts only when it names an element's class.
+    private string? FindPossibleBase(string contents, IReadOnlyList<int> declarations, bool addsBase,
+        CodeOutputProjectSettings codeOutputProjectSettings)
+    {
+        GumProjectSave? project = ObjectFinder.Self.GumProjectSave;
+        HashSet<string> elementClasses = project == null ? new HashSet<string>()
+            : project.Screens.Cast<ElementSave>().Concat(project.Components)
+                .Select(item => SimpleName(_customCodeGenerator.GetClassName(item, item.Name, codeOutputProjectSettings))).ToHashSet();
+        return GetFirstEntries(contents, declarations)
+            .Where(item => (addsBase && item.Declaration == declarations[0]) || elementClasses.Contains(SimpleName(item.Name)))
+            .Select(item => item.Name).FirstOrDefault();
+    }
+
+    private static List<(int Declaration, string Name)> GetFirstEntries(string contents, IReadOnlyList<int> declarations) => declarations
+        .Select(declaration => (Declaration: declaration, CustomCodeClassHeader.At(contents, declaration).Bases))
+        .Where(item => item.Bases.Count > 0)
+        .Select(item => (item.Declaration, item.Bases[0].Name)).ToList();
+
+    private static string SimpleName(string name) => name.Substring(name.LastIndexOfAny(new[] { '.', ':' }) + 1).TrimStart('@');
 
     /// <summary>
     /// Points the custom code of <paramref name="derived"/> at its base element's current class after that element
@@ -255,7 +299,7 @@ public class CustomCodeHeaderRewriter
             updated = header.WithBaseReplaced(header.Bases[0], newBaseClass);
             byHand = header.IsGeneric ? byHand ?? "" : byHand;
         }
-        return CreateRewrite(contents, updated, location.Declarations, byHand);
+        return CreateRewrite(contents, updated, location.Declarations, byHand, NotEdited);
 
         // C# requires the base class to be first.
         string? FindOldBase(CustomCodeClassHeader header) =>
@@ -264,6 +308,8 @@ public class CustomCodeHeaderRewriter
                 : header.Bases.Take(1).Select(item => item.Name))
             .FirstOrDefault(name => NamesSameType(contents, name, oldBaseClass));
     }
+
+    private const string NotEdited = "The class is generic or has #if in its base list, which Gum does not edit.";
 
     private const string Ambiguous = "The file declares several partial classes, and Gum can't tell which one is this element's.";
 

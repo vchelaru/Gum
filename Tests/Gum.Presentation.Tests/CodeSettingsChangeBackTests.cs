@@ -189,6 +189,47 @@ public class CodeSettingsChangeBackTests : BaseTestClass
         ShouldHaveShown(Path.GetFullPath(customPath), "partial class Button\" in \"namespace OtherGame.Components.Controls\"");
     }
 
+    [Theory]
+    [InlineData("Card", "System.ComponentModel.INotifyPropertyChanged")]
+    [InlineData("Card", "System.Collections.Generic.IEnumerable<int>")]
+    [InlineData("Card", "Drawable")]
+    [InlineData("IDCard", "Drawable")]
+    public void ChangingASetting_KeepsTheInterfaceOfAnotherDeclaration(string baseElement, string interfaceName)
+    {
+        ComponentSave card = new ComponentSave { Name = baseElement, BaseType = "Container" };
+        card.States.Add(new StateSave { Name = "Default", ParentContainer = card });
+        _project.Components.Add(card);
+        _component.BaseType = baseElement;
+        string Code(string root, string className, string baseName, bool baseFirst) => $"namespace {root}.Components.Controls;\n" + string.Join("\n",
+            (baseFirst ? new[] { baseName, interfaceName } : new[] { interfaceName, baseName }).Select(name => $"partial class {className} : {name} {{ }}"));
+        CodeOutputProjectSettings before = Settings();
+        before.InheritanceLocation = InheritanceLocation.InCustomCode;
+        CodeOutputProjectSettings otherRoot = Settings();
+        otherRoot.InheritanceLocation = InheritanceLocation.InCustomCode;
+        otherRoot.RootNamespace = "OtherGame";
+        CodeOutputProjectSettings otherLibrary = Settings();
+        otherLibrary.InheritanceLocation = InheritanceLocation.InCustomCode;
+        otherLibrary.OutputLibrary = OutputLibrary.MonoGame;
+
+        foreach (bool baseFirst in new[] { true, false })
+        {
+            string customPath = WriteGeneratedAndCustomFiles(before);
+            File.WriteAllText(customPath, Code("MyGame", "Button", $"global::MyGame.Components.{baseElement}", baseFirst));
+
+            Edit(before, otherRoot);
+            File.ReadAllText(customPath).ShouldBe(Code("OtherGame", "Button", $"global::OtherGame.Components.{baseElement}", baseFirst));
+
+            // An element's own Namespace edit sends no previous settings.
+            _headerUpdater.Update(_project, _projectFile, before, "a namespace");
+            File.ReadAllText(customPath).ShouldBe(Code("MyGame", "Button", $"global::MyGame.Components.{baseElement}", baseFirst));
+
+            Edit(before, otherLibrary);
+            string moved = _locations.GetCustomCodeFileName(_component, ElementSettings(), otherLibrary, VisualApi.Gum)!.FullPath;
+            File.ReadAllText(moved).ShouldBe(Code("MyGame", "ButtonRuntime", $"global::MyGame.Components.{baseElement}Runtime", baseFirst));
+            File.Delete(moved);
+        }
+    }
+
     private void ShouldHaveShown(string file, string edit) => _dialogService.Verify(d => d.ShowMessage(
         It.Is<string>(text => text.Contains(file) && text.Contains(edit)), It.IsAny<string>(), It.IsAny<MessageDialogStyle?>()), Times.Once);
 

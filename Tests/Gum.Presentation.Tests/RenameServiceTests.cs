@@ -953,7 +953,7 @@ public class RenameServiceTests : BaseTestClass
     {
         string Code(string name, string baseList, string originalName) => template
             .Replace("{0}", $"{name} : {baseList}").Replace("{1}", name).Replace("{2}", originalName);
-        GivenFile("Components/Card.cs", Code("Card", "Old", "Card"));
+        GivenFile("Components/Card.cs", Code("Card", "FrameworkElement", "Card"));
         GivenFile("Components/Derived.cs", Code("Derived", "Card", "Derived"));
         ComponentSave card = GivenComponentInProject("Moved/Panel");
         AddDerived(new ComponentSave { Name = "Derived", BaseType = "Moved/Panel" });
@@ -970,13 +970,71 @@ public class RenameServiceTests : BaseTestClass
             Code("Derived", "global::MyGame.Components.Moved.Panel", "Derived"));
     }
 
+    // Only the declaration that names the old base changes, whatever the other one's interface is called.
+    [Theory]
+    [InlineData("Card", "System.ComponentModel.INotifyPropertyChanged")]
+    [InlineData("global::MyGame.Components.Card", "System.Collections.Generic.IEnumerable<int>")]
+    [InlineData("Components.Card", "@IFoo")]
+    [InlineData("Card", "Drawable")]
+    [InlineData("IDCard", "Drawable")]
+    [InlineData("IDCard", "IFoo")]
+    public void HandleVariableSet_WhenTheBaseTypeChanges_KeepsTheInterfaceOfAnotherDeclaration(string oldBase, string interfaceName)
+    {
+        string Code(string baseName, bool baseFirst) => "namespace MyGame.Components;\n" + string.Join("\n",
+            (baseFirst ? new[] { baseName, interfaceName } : new[] { interfaceName, baseName }).Select(name => $"partial class Derived : {name} {{ }}"));
+        ComponentSave derived = GivenComponentInProject("Derived");
+        derived.BaseType = "Second";
+        AddDerived(new ComponentSave { Name = "Card", BaseType = "Container" });
+        AddDerived(new ComponentSave { Name = "IDCard", BaseType = "Container" });
+        AddDerived(new ComponentSave { Name = "Second", BaseType = "Container" });
+        CodeOutputProjectSettings settings = GivenProjectSettings("MyGame", appendFolderToNamespace: true);
+        settings.InheritanceLocation = InheritanceLocation.InCustomCode;
+        List<string> messages = RecordMessages();
+
+        foreach (bool baseFirst in new[] { true, false })
+        {
+            GivenFile("Components/Derived.cs", Code(oldBase, baseFirst));
+
+            _renameService.HandleVariableSet(derived, instance: null, "BaseType", oldValue: oldBase.Split('.').Last(), settings);
+
+            File.ReadAllText(Path.Combine(_codeProjectRoot, "Components", "Derived.cs")).ShouldBe(Code("global::MyGame.Components.Second", baseFirst));
+        }
+        messages.ShouldBeEmpty();
+    }
+
+    // No declaration names the old base Card. The base is added to the first one, unless that could declare two.
+    [Theory]
+    [InlineData("", " : Drawable", true)]
+    [InlineData(" : Drawable", "", false)]
+    [InlineData("", " : IDCard", false)]
+    public void HandleVariableSet_WhenNoDeclarationNamesTheOldBase_NeverReplacesAnEntry(string first, string second, bool isAdded)
+    {
+        string Code(string firstList) => $"namespace MyGame.Components;\npartial class Derived{firstList} {{ }}\npartial class Derived{second} {{ }}";
+        ComponentSave derived = GivenComponentInProject("Derived");
+        derived.BaseType = "Second";
+        AddDerived(new ComponentSave { Name = "Card", BaseType = "Container" });
+        AddDerived(new ComponentSave { Name = "IDCard", BaseType = "Container" });
+        AddDerived(new ComponentSave { Name = "Second", BaseType = "Container" });
+        GivenFile("Components/Derived.cs", Code(first));
+        CodeOutputProjectSettings settings = GivenProjectSettings("MyGame", appendFolderToNamespace: true);
+        settings.InheritanceLocation = InheritanceLocation.InCustomCode;
+        List<string> messages = RecordMessages();
+
+        _renameService.HandleVariableSet(derived, instance: null, "BaseType", oldValue: "Card", settings);
+
+        File.ReadAllText(Path.Combine(_codeProjectRoot, "Components", "Derived.cs")).ShouldBe(
+            Code(isAdded ? " : global::MyGame.Components.Second" : first));
+        messages.Count.ShouldBe(isAdded ? 0 : 1);
+        messages.ShouldAllBe(message => message.Contains("Make \"global::MyGame.Components.Second\" its base class"));
+    }
+
     // The user renamed the class, or an earlier rename left it stale, so the file's only class is the element's.
     [Theory]
     [InlineData("Panel")]
     [InlineData("Moved/Card")]
     public void HandleRename_WhenTheOnlyClassHasAnotherName_UsesIt(string newName)
     {
-        GivenFile("Components/Card.cs", "namespace Stale;\npartial class HandRenamed : Old { }\npartial class HandRenamed { }");
+        GivenFile("Components/Card.cs", "namespace Stale;\npartial class HandRenamed : FrameworkElement { }\npartial class HandRenamed { }");
         GivenFile("Components/Derived.cs", "namespace MyGame.Components;\npartial class OtherName : Card { }");
         ComponentSave card = GivenComponentInProject(newName);
         AddDerived(new ComponentSave { Name = "Derived", BaseType = newName });

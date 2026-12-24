@@ -175,7 +175,8 @@ public class CodeFileMigrationApplier : ICodeFileMigrationApplier
         {
             // The migration may follow an output library change, which renames the class.
             HeaderRewrite rewrite = _headerRewriter.Rewrite(contents, element, _elementSettingsManager.LoadOrCreateSettingsFor(element),
-                projectSettings, oldClassNames: _headerRewriter.GetClassNamesInFile(element, move.Source));
+                projectSettings, oldClassNames: _headerRewriter.GetClassNamesInFile(element, move.Source, projectSettings),
+                oldBaseClasses: _headerRewriter.GetBaseClassesInEveryLibrary(element, projectSettings));
             contents = rewrite.Contents;
             if (rewrite.WhyByHand != null)
             {

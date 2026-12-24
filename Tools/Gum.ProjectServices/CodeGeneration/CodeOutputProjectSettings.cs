@@ -163,6 +163,14 @@ using System.Linq;
 
     public OutputLibrary OutputLibrary { get; set; } = OutputLibrary.GumForms;
 
+    /// <summary>A copy of these settings for another output library.</summary>
+    internal CodeOutputProjectSettings WithOutputLibrary(OutputLibrary outputLibrary)
+    {
+        CodeOutputProjectSettings copy = (CodeOutputProjectSettings)MemberwiseClone();
+        copy.OutputLibrary = outputLibrary;
+        return copy;
+    }
+
     public bool AdjustPixelValuesForDensity { get; set; } = false;
 
     public string BaseTypesNotCodeGenerated { get; set; } = string.Empty;

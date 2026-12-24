@@ -143,7 +143,9 @@ public class CustomCodeHeaderUpdater : ICustomCodeHeaderUpdater
             string fullPath = Path.GetFullPath(file.FullPath);
             HeaderRewrite rewrite = _headerRewriter.Rewrite(original.Contents, element, elementSettings, projectSettings,
                 previousSettings?.InheritanceLocation,
-                oldNamespace: previousSettings == null ? null : _codeGenerator.GetElementNamespace(element, elementSettings, previousSettings));
+                oldNamespace: previousSettings == null ? null : _codeGenerator.GetElementNamespace(element, elementSettings, previousSettings),
+                oldBaseClasses: previousSettings != null && _headerRewriter.GetBaseClass(element, previousSettings) is { } oldBase
+                    ? new[] { oldBase } : null);
             if (rewrite.WhyByHand != null)
             {
                 byHand.Add($"{fullPath}{rewrite.Edits}\n\nDetails: {rewrite.WhyByHand}");

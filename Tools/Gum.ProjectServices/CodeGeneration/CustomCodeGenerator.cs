@@ -145,15 +145,17 @@ namespace Gum.ProjectServices.CodeGeneration
         /// The class names <paramref name="element"/> has in each output library, for a caller that doesn't know which
         /// one a file was generated for.
         /// </summary>
-        public IReadOnlyList<string> GetClassNamesInEveryLibrary(ElementSave element) =>
-            Enum.GetValues(typeof(OutputLibrary)).Cast<OutputLibrary>()
-                .Select(library => _codeGenerator.GetClassNameForType(element.Name, element.GetType(),
-                    _codeGenerator.GetVisualApiForElement(element),
-                    new CodeGenerationContext(_nameVerifier, element)
-                    {
-                        CodeOutputProjectSettings = new CodeOutputProjectSettings { OutputLibrary = library }
-                    }, out _) ?? string.Empty)
-                .Distinct().ToList();
+        public IReadOnlyList<string> GetClassNamesInEveryLibrary(ElementSave element, CodeOutputProjectSettings projectSettings) =>
+            InEveryLibrary(projectSettings).Select(settings => GetClassName(element, element.Name, settings)).Distinct().ToList();
+
+        /// <summary>
+        /// What <see cref="GetBaseClass"/> returns in each output library, like <see cref="GetClassNamesInEveryLibrary"/>.
+        /// </summary>
+        public IReadOnlyList<string> GetBaseClassesInEveryLibrary(ElementSave element, CodeOutputProjectSettings projectSettings) =>
+            InEveryLibrary(projectSettings).Select(settings => GetBaseClass(element, settings) ?? string.Empty).Distinct().ToList();
+
+        private static IEnumerable<CodeOutputProjectSettings> InEveryLibrary(CodeOutputProjectSettings projectSettings) =>
+            Enum.GetValues(typeof(OutputLibrary)).Cast<OutputLibrary>().Distinct().Select(projectSettings.WithOutputLibrary);
 
         /// <summary>
         /// The qualified class name <paramref name="element"/> has, or had, when named <paramref name="elementName"/>
