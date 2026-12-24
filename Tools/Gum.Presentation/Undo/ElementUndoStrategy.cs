@@ -547,6 +547,7 @@ public class ElementUndoStrategy
             out bool shouldRefreshStateTreeView,
             out bool shouldRefreshBehaviorView);
 
+        RestoreAnimations(step, toApplyTo, isUndo);
         ReplayCrossElementVariableChanges(step.CrossElementVariableChanges, isUndo);
         ReplayAnimationRenames(step.AnimationRenames, toApplyTo, isUndo);
         ReplayProjectChanges(step.ProjectChanges, isUndo);
@@ -632,6 +633,24 @@ public class ElementUndoStrategy
         foreach (ProjectUndoChange change in isUndo ? Enumerable.Reverse(changes) : changes)
         {
             (isUndo ? change.Undo : change.Redo)();
+        }
+    }
+
+    private void RestoreAnimations(HistoryAction step, ElementSave element, bool isUndo)
+    {
+        AnimationStepReplay replay = new AnimationStepReplay(step, isUndo);
+        if (!replay.CanChangeAnimations)
+        {
+            return;
+        }
+        ElementAnimationsSave current = _animationUndoProvider.GetCurrentAnimations(element) ?? new ElementAnimationsSave();
+        if (replay.Apply(current, out List<string> keptFromDisk) is { } animations)
+        {
+            _animationUndoProvider.ApplyAnimations(element, animations);
+        }
+        if (keptFromDisk.Count > 0)
+        {
+            _guiCommands.PrintOutput($"{(isUndo ? "Undo" : "Redo")} left these animations of {element.Name} alone because they changed on disk: {string.Join(", ", keptFromDisk)}");
         }
     }
 
@@ -923,14 +942,6 @@ public class ElementUndoStrategy
             toApplyTo.Events.AddRange(elementInUndoSnapshot.Events);
         }
 
-        // Restore animations only on a real apply. The History tab calls this with
-        // propagateNameChanges == false to dry-run snapshots against a throwaway element clone; doing
-        // the .ganx write there would corrupt the on-disk animations just to build a description.
-        if (propagateNameChanges && undoSnapshot.Animations != null)
-        {
-            _animationUndoProvider.ApplyAnimations(toApplyTo, undoSnapshot.Animations);
-        }
-
         return addedAndRemovedInstances;
     }
 
@@ -1211,26 +1222,13 @@ public class ElementUndoStrategy
             .Select(item => item.Part.RedoState!.Animations).LastOrDefault(animations => animations != null)
             ?? parts.Where(item => item.Index > _history.UndoIndex)
             .Select(item => item.Part.UndoState!.Animations).FirstOrDefault(animations => animations != null);
-        return HasAnimations(reloaded, expected);
-    }
-
-    /// <summary>
-    /// Whether the element of <paramref name="part"/> has the animations the part left, which undoing (or redoing) it
-    /// replaces. True for a part that changed no animations.
-    /// </summary>
-    public bool AreAnimationsAsLeftBy(HistoryAction part, bool isUndo) =>
-        part.Element == null || HasAnimations(part.Element, (isUndo ? part.RedoState : part.UndoState)?.Animations);
-
-    // Whether element's animations are expected; true when expected is null, a snapshot's "unchanged".
-    private bool HasAnimations(ElementSave element, ElementAnimationsSave? expected)
-    {
         if (expected == null)
         {
             return true;
         }
 
         // A snapshot stores "no animations" as an empty save; the provider returns null for it.
-        ElementAnimationsSave current = _animationUndoProvider.GetCurrentAnimations(element) ?? new ElementAnimationsSave();
+        ElementAnimationsSave current = _animationUndoProvider.GetCurrentAnimations(reloaded) ?? new ElementAnimationsSave();
         return FileManager.AreSaveObjectsEqual(FileManager.CloneSaveObject(expected), FileManager.CloneSaveObject(current));
     }
 

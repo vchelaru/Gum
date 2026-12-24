@@ -7,6 +7,7 @@ using Gum.ToolStates;
 using Gum.StateAnimation.SaveClasses;
 using StateAnimationPlugin.ViewModels;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using ToolsUtilities;
 
@@ -26,6 +27,7 @@ public class AnimationCollectionViewModelManager : IAnimationCollectionViewModel
     private readonly IOutputManager _outputManager;
     private readonly IProjectManager _projectManager;
     private readonly IFileCommands _fileCommands;
+    private readonly HashSet<(string File, DateTime WrittenAt)> _reportedFiles = new HashSet<(string File, DateTime WrittenAt)>();
 
     public AnimationCollectionViewModelManager(
         ISelectedState selectedState,
@@ -79,7 +81,11 @@ public class AnimationCollectionViewModelManager : IAnimationCollectionViewModel
             }
             catch (Exception exception)
             {
-                _outputManager.AddError(exception.ToString());
+                // The file is read again for every name check, so each broken version is reported once.
+                if (_reportedFiles.Add((fileName.FullPath, File.GetLastWriteTimeUtc(fileName.FullPath))))
+                {
+                    _outputManager.AddError($"Could not read {fileName.FullPath}: {exception.Message}");
+                }
             }
         }
 

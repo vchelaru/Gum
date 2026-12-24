@@ -388,10 +388,8 @@ public class UndoManager : IUndoManager
         }
 
         _passedWhileReplaced.UnionWith(step.SelfAndParts.SelectMany(ObjectsHeldBy).Where(IsReplaced));
-        // A step whose own element, behavior or animations changed on disk has nothing left to restore: its snapshots
-        // predate the file.
-        if (step.SelfAndParts.FirstOrDefault(part =>
-            IsReplaced(TargetOf(part)) ? !part.FollowsBase : !_elementStrategy.AreAnimationsAsLeftBy(part, isUndo)) is { } outdated)
+        // A step whose own element or behavior changed on disk has nothing left to restore: its snapshots predate the file.
+        if (step.SelfAndParts.FirstOrDefault(part => !part.FollowsBase && IsReplaced(TargetOf(part))) is { } outdated)
         {
             _history.UndoIndex += isUndo ? -1 : 1;
             ToolLog.Write(isUndo ? "undo.skipped" : "redo.skipped", detail: $"{outdated.TargetName} changed on disk since: {step.Description}");
