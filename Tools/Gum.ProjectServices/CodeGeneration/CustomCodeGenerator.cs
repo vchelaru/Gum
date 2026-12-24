@@ -132,21 +132,24 @@ namespace Gum.ProjectServices.CodeGeneration
         // intentionally do not include "public" or "internal" so the user can customize this as desired
         // https://github.com/vchelaru/Gum/issues/581
         public string GetClassNameDeclaration(ElementSave element, CodeOutputProjectSettings projectSettings) =>
-            $"partial class {_codeGenerator.GetClassNameForType(element, _codeGenerator.GetVisualApiForElement(element), CreateContext(element, projectSettings))}";
+            $"partial class {GetClassName(element, element.Name, projectSettings)}";
+
+        /// <summary>
+        /// The class name <paramref name="element"/> has, or had, when named <paramref name="elementName"/> (folder included).
+        /// </summary>
+        public string GetClassName(ElementSave element, string elementName, CodeOutputProjectSettings projectSettings) =>
+            _codeGenerator.GetClassNameForType(elementName, element.GetType(),
+                _codeGenerator.GetVisualApiForElement(element), CreateContext(element, projectSettings), out _) ?? string.Empty;
 
         /// <summary>
         /// The qualified class name <paramref name="element"/> has, or had, when named <paramref name="elementName"/>
         /// (folder included), in the form <see cref="GetBaseClass"/> writes for the elements deriving from it.
         /// </summary>
         public string GetQualifiedClassName(ElementSave element, string elementName,
-            CodeOutputElementSettings? elementSettings, CodeOutputProjectSettings projectSettings)
-        {
-            string? className = _codeGenerator.GetClassNameForType(elementName, element.GetType(),
-                _codeGenerator.GetVisualApiForElement(element), CreateContext(element, projectSettings), out _);
-            return CodeGenerator.ToQualifiedElementName(
+            CodeOutputElementSettings? elementSettings, CodeOutputProjectSettings projectSettings) =>
+            CodeGenerator.ToQualifiedElementName(
                 _codeGenerator.GetElementNamespace(elementName, element.GetType(), elementSettings, projectSettings),
-                className ?? string.Empty);
-        }
+                GetClassName(element, elementName, projectSettings));
 
         private CodeGenerationContext CreateContext(ElementSave element, CodeOutputProjectSettings projectSettings) =>
             new CodeGenerationContext(_nameVerifier, element)

@@ -16,16 +16,17 @@ public static class CustomCodeNamespace
     private static readonly Regex NamespaceRegex = new Regex(
         @"^[ \t]*(?<keyword>namespace)[ \t]+(?<name>[@A-Za-z_][@\w.]*)", RegexOptions.Multiline);
 
-    private static readonly Regex PartialClassRegex = new Regex(@"\bpartial[ \t]+class[ \t]+");
+    private static readonly Regex PartialClassRegex = new Regex(@"\bpartial[ \t]+class[ \t]+(?<name>@?\w*)");
 
     /// <summary>
     /// The namespace the file's first partial class is declared in, nested namespaces joined with dots,
     /// or an empty string for the global namespace. Null when it cannot tell: no partial class, or a
     /// namespace declaration inside <c>#if</c>.
     /// </summary>
-    public static string? GetDeclaredNamespace(string contents)
+    /// <param name="className">Reads the partial class of this name instead of the first one.</param>
+    public static string? GetDeclaredNamespace(string contents, string? className = null)
     {
-        CodeFile file = new CodeFile(contents);
+        CodeFile file = new CodeFile(contents, className);
         if (file.ClassIndex < 0 || file.HasConditionalNamespace)
         {
             return null;
@@ -33,8 +34,18 @@ public static class CustomCodeNamespace
         return string.Join(".", file.Enclosing.Select(declaration => declaration.Name));
     }
 
-    /// <summary>The index of the first <c>partial class</c> outside comments and strings, or -1.</summary>
-    public static int FindPartialClass(string contents) => new CodeFile(contents).ClassIndex;
+    /// <summary>
+    /// The index of the first <c>partial class</c> outside comments and strings, or of the one named
+    /// <paramref name="className"/> when given; -1 when there is none.
+    /// </summary>
+    public static int FindPartialClass(string contents, string? className = null) => new CodeFile(contents, className).ClassIndex;
+
+    /// <summary>Whether the file has a <c>using Name = ...;</c> for <paramref name="name"/>.</summary>
+    public static bool HasUsingAlias(string contents, string name)
+    {
+        bool[] isCode = CSharpCodeMask.Create(contents);
+        return Regex.Matches(contents, @"\busing\s+@?" + Regex.Escape(name.TrimStart('@')) + @"\s*=").Any(match => isCode[match.Index]);
+    }
 
     /// <summary>
     /// Returns <paramref name="contents"/> with its partial class declared in <paramref name="newNamespace"/>.
@@ -43,9 +54,10 @@ public static class CustomCodeNamespace
     /// <paramref name="newNamespace"/> removes the declaration and unindents what it held. A class inside nested
     /// namespaces, or a file with a namespace declaration inside <c>#if</c>, is left as it is.
     /// </summary>
-    public static string SetNamespace(string contents, string newNamespace, bool useFileScopedWhenAdding)
+    /// <param name="className">Changes the namespace of the partial class of this name instead of the first one.</param>
+    public static string SetNamespace(string contents, string newNamespace, bool useFileScopedWhenAdding, string? className = null)
     {
-        CodeFile file = new CodeFile(contents);
+        CodeFile file = new CodeFile(contents, className);
 
         ///////////////////Early Out///////////////////
         if (file.ClassIndex < 0 || file.Enclosing.Count > 1 || file.HasConditionalNamespace)
@@ -349,7 +361,7 @@ public static class CustomCodeNamespace
         /// </summary>
         public bool HasConditionalNamespace { get; private set; }
 
-        public CodeFile(string contents)
+        public CodeFile(string contents, string? className = null)
         {
             Contents = contents;
             _isCode = CSharpCodeMask.Create(contents);
@@ -388,7 +400,8 @@ public static class CustomCodeNamespace
 
             foreach (Match match in PartialClassRegex.Matches(contents))
             {
-                if (IsCode(match.Index))
+                if (IsCode(match.Index) &&
+                    (className == null || match.Groups["name"].Value.TrimStart('@') == className.TrimStart('@')))
                 {
                     ClassIndex = match.Index;
                     break;

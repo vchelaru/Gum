@@ -914,6 +914,86 @@ public class RenameServiceTests : BaseTestClass
                 $"namespace MyGame.Components;\npartial class NewName {expectedHeader} // mine\n}}")).ToArray());
     }
 
+    // The class named like the element is rewritten wherever it is; one of another name never is.
+    [Theory]
+    [InlineData("partial class Helper { }\npartial class {0} { }", true)]
+    [InlineData("partial class Y : Card { }\npartial class {0} { }", true)]
+    [InlineData("partial class {0} { }\npartial class Y : Card { }", true)]
+    [InlineData("partial class Helper : Card { }", false)]
+    public void HandleRename_WhenAFileHasOtherPartialClasses_ChangesOnlyTheElementsOwn(string template, bool hasClass)
+    {
+        string Code(string declaration) => "namespace MyGame.Components;\n" + template.Replace("{0} ", declaration);
+        GivenFile("Components/Card.cs", Code("Card : Old "));
+        GivenFile("Components/Derived.cs", Code("Derived : Card "));
+        ComponentSave card = GivenComponentInProject("Panel");
+        AddDerived(new ComponentSave { Name = "Derived", BaseType = "Panel" });
+        CodeOutputProjectSettings settings = GivenProjectSettings("MyGame", appendFolderToNamespace: true);
+        settings.InheritanceLocation = InheritanceLocation.InCustomCode;
+        using CapturedToolLog log = new CapturedToolLog();
+
+        _renameService.HandleRename(card, oldName: "Card", settings, VisualApi.Gum);
+
+        File.ReadAllText(Path.Combine(_codeProjectRoot, "Components", "Panel.cs")).ShouldBe(Code("Panel : global::Gum.Forms.Controls.FrameworkElement "));
+        File.ReadAllText(Path.Combine(_codeProjectRoot, "Components", "Derived.cs")).ShouldBe(Code("Derived : global::MyGame.Components.Panel "));
+        string expectedLog = hasClass ? "updated" : "has no class of its name";
+        log.Lines("codegen.customHeader").ShouldHaveSingleItem().ShouldContain(expectedLog);
+        log.Lines("codegen.renameBase").ShouldHaveSingleItem().ShouldContain(expectedLog);
+    }
+
+    [Fact]
+    public void HandleRename_WhenAnotherClassIsInAnotherNamespace_ChangesTheElementsNamespaceOnly()
+    {
+        GivenFile("Components/Card.cs", "namespace Other { partial class Helper { } }\nnamespace MyGame.Components { partial class Card { } }");
+
+        _renameService.HandleRename(GivenComponentInProject("Moved/Panel"), oldName: "Card",
+            GivenProjectSettings("MyGame", appendFolderToNamespace: true), VisualApi.Gum);
+
+        File.ReadAllText(Path.Combine(_codeProjectRoot, "Components", "Moved", "Panel.cs")).ShouldBe(
+            "namespace Other { partial class Helper { } }\nnamespace MyGame.Components.Moved { partial class Panel { } }");
+    }
+
+    [Fact]
+    public void HandleRename_WithAPrimaryConstructor_KeepsItsParametersAndTheBaseArguments()
+    {
+        GivenFile("Components/Card.cs", "namespace MyGame.Components;\npartial class Card(int x) : Old(x), IMine { }");
+        CodeOutputProjectSettings settings = GivenProjectSettings("MyGame", appendFolderToNamespace: true);
+        settings.InheritanceLocation = InheritanceLocation.InCustomCode;
+
+        _renameService.HandleRename(GivenComponentInProject("Panel"), oldName: "Card", settings, VisualApi.Gum);
+
+        File.ReadAllText(Path.Combine(_codeProjectRoot, "Components", "Panel.cs")).ShouldBe(
+            "namespace MyGame.Components;\npartial class Panel(int x) : global::Gum.Forms.Controls.FrameworkElement(x), IMine { }");
+    }
+
+    [Theory]
+    [InlineData("<T> : Card", "Change \"partial class Card<T> : Card\" to \"partial class Panel<T> : global::Gum.Forms.Controls.FrameworkElement\".",
+        "Change \"partial class Derived<T> : Card\" to \"partial class Derived<T> : global::MyGame.Components.Panel\".")]
+    [InlineData("\n#if A\n : Card\n#endif\n", "Make \"global::Gum.Forms.Controls.FrameworkElement\" its base class.",
+        "Change its base \"Card\" to \"global::MyGame.Components.Panel\".")]
+    public void HandleRename_WhenAClassIsGenericOrHasAConditionalBase_LeavesTheFile_AndSaysWhatToChange(
+        string header, string ownEdit, string derivedEdit)
+    {
+        string own = $"namespace MyGame.Components;\npartial class Card{header} {{ }}";
+        string derived = $"namespace MyGame.Components;\npartial class Derived{header} {{ }}";
+        GivenFile("Components/Card.cs", own);
+        GivenFile("Components/Derived.cs", derived);
+        ComponentSave card = GivenComponentInProject("Panel");
+        AddDerived(new ComponentSave { Name = "Derived", BaseType = "Panel" });
+        CodeOutputProjectSettings settings = GivenProjectSettings("MyGame", appendFolderToNamespace: true);
+        settings.InheritanceLocation = InheritanceLocation.InCustomCode;
+        List<string> messages = RecordMessages();
+
+        _renameService.HandleRename(card, oldName: "Card", settings, VisualApi.Gum);
+
+        File.ReadAllText(Path.Combine(_codeProjectRoot, "Components", "Panel.cs")).ShouldBe(own);
+        File.ReadAllText(Path.Combine(_codeProjectRoot, "Components", "Derived.cs")).ShouldBe(derived);
+        messages.Count.ShouldBe(2);
+        messages[0].ShouldContain(ownEdit);
+        messages[0].ShouldContain("\"partial class Panel");
+        messages[0].ShouldNotContain("read-only");
+        messages[1].ShouldContain(derivedEdit);
+    }
+
     private void AddDerived(ElementSave element, GenerationBehavior generationBehavior = GenerationBehavior.GenerateManually)
     {
         element.States.Add(new StateSave { Name = "Default", ParentContainer = element });

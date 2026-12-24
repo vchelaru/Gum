@@ -168,7 +168,9 @@ public class CodeFileMigrationApplier : ICodeFileMigrationApplier
         ElementSave? element = ObjectFinder.Self.GetElementSave(move.ElementName);
         if (element != null)
         {
-            contents = _headerRewriter.Rewrite(contents, element, _elementSettingsManager.LoadOrCreateSettingsFor(element), projectSettings);
+            // A file is named after its class, which an output library change renames.
+            contents = _headerRewriter.Rewrite(contents, element, _elementSettingsManager.LoadOrCreateSettingsFor(element), projectSettings,
+                oldClassName: Path.GetFileNameWithoutExtension(move.Source.FullPath));
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(destination.FullPath)!);

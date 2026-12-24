@@ -53,18 +53,34 @@ public class CustomCodeHeaderRewriterBaseTests : BaseTestClass
     [InlineData(": BigTile", false)]
     [InlineData(": Tiles", false)]
     [InlineData(": Other.Tile", false)]
+    [InlineData(": global::Tile", false)]
+    [InlineData(": global::Components.Tile", false)]
+    [InlineData("(int x) : Tile(x)", true)]
     [InlineData(": IFoo<Tile>, IBar", false)]
     [InlineData("// : Tile", false)]
     public void RewriteRenamedBase_ReplacesOnlyTheOldBaseName(string baseList, bool replaced)
     {
         string contents = $"class Tile2 : Tile {{ }}\r\npartial class BigCard {baseList}\r\n{{\r\n    Tile tile;\r\n}}";
 
-        string result = CreateRewriter().RewriteRenamedBase(contents, _project.Components[1], "global::MyGame.Components.Tile", Settings(InheritanceLocation.InCustomCode));
+        string result = CreateRewriter().RewriteRenamedBase(contents, _project.Components[1], "global::MyGame.Components.Tile", Settings(InheritanceLocation.InCustomCode)).Contents;
 
         string expectedList = replaced
             ? new System.Text.RegularExpressions.Regex(@": \S*Tile").Replace(baseList, ": global::MyGame.Components.Cards.Card", 1)
             : baseList;
         result.ShouldBe(contents.Replace("BigCard " + baseList, "BigCard " + expectedList));
+    }
+
+    [Theory]
+    [InlineData("using Tile = Other.Thing;", ": Tile")]
+    [InlineData("using Components = Other;", ": Components.Tile")]
+    public void RewriteRenamedBase_KeepsABaseTheFileDefinesAsAnAlias(string alias, string baseList)
+    {
+        string contents = $"{alias}\npartial class BigCard {baseList} {{ }}";
+
+        CreateRewriter().RewriteRenamedBase(contents, _project.Components[1], "global::MyGame.Components.Tile", Settings(InheritanceLocation.InCustomCode))
+            .Contents.ShouldBe(contents);
+        CreateRewriter().RewriteRenamedBase("// " + contents, _project.Components[1], "global::MyGame.Components.Tile", Settings(InheritanceLocation.InCustomCode))
+            .Contents.ShouldNotBe("// " + contents);
     }
 
     [Theory]
