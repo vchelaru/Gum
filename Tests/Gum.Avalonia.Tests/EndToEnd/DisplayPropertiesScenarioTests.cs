@@ -442,13 +442,15 @@ public class DisplayPropertiesScenarioTests
     {
         OnCanvas(canvas =>
         {
+            bool originalLineRectangles = GraphicalUiElement.ShowLineRectangles;
+            // Loading a project turns the outlines on from its setting; the harness's project is never loaded.
+            GraphicalUiElement.ShowLineRectangles = canvas.Project.Project.ShowOutlines;
             ComponentSave button = canvas.Project.AddComponent("Button");
             canvas.AddInstance(button, "Panel", "Container", x: 300, y: 200, width: 100, height: 80);
             canvas.Tree.Click(canvas.Tree.NodeFor(button));
             using ProjectPropertiesTab properties = new ProjectPropertiesTab(canvas.Tree);
             ProjectPropertiesViewModel viewModel = properties.ViewModel;
             (bool Outlines, bool CanvasOutline, bool Checker) original = (viewModel.ShowOutlines, viewModel.ShowCanvasOutline, viewModel.ShowCheckerBackground);
-            bool originalLineRectangles = GraphicalUiElement.ShowLineRectangles;
             try
             {
                 // Each guide starts on, so the canvas shows it.
