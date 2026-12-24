@@ -12,8 +12,9 @@ on:
         required: true
   # A PR that touches packaging builds and smoke-tests every package (#5465) without releasing:
   # the build job, which tags and creates the release, runs on workflow_dispatch only.
-  # Not for a stacked PR; see build-and-test.yaml.
+  # A draft starts nothing and a stacked PR is left out; see build-and-test.yaml.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches: [main, 'release/**']
     paths:
       - .github/workflows/build-and-release.yml
@@ -38,7 +39,7 @@ concurrency:
 jobs:
   # Reads the PR's `manual-ci` label, which skips this workflow. Pull requests only.
   Manual-CI:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
     permissions:
       pull-requests: read
     uses: ./.github/workflows/manual-ci.yaml
@@ -50,7 +51,7 @@ jobs:
   # CI secrets that do not exist yet, so the packages are unsigned beyond that.
   publish-avalonia:
     needs: Manual-CI
-    if: ${{ !cancelled() && needs.Manual-CI.outputs.skip != 'true' }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.Manual-CI.outputs.skip != 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -345,7 +346,7 @@ jobs:
   # Windows because the package ships the win-x64 HarfBuzz native.
   pack-unity:
     needs: Manual-CI
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.Manual-CI.outputs.skip != 'true' }}
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && !github.event.pull_request.draft && needs.Manual-CI.outputs.skip != 'true' }}
     runs-on: windows-latest
     steps:
       - name: Checkout code
