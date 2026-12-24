@@ -145,6 +145,25 @@ public static System.Diagnostics.Process Start(System.Diagnostics.ProcessStartIn
 '@
 }
 
+function Set-StepEnvironment([System.Diagnostics.ProcessStartInfo]$Info) {
+    $Info.Environment['MSBUILDTERMINALLOGGER'] = 'off'
+    # Read-TestResults reads the English output.
+    $Info.Environment['DOTNET_CLI_UI_LANGUAGE'] = 'en'
+    # MSBuild nodes that stay alive would keep the output pipe open.
+    $Info.Environment['MSBUILDDISABLENODEREUSE'] = '1'
+    # As in CI: a GL test that finds no context fails instead of skipping, and allocation tests explain themselves.
+    $Info.Environment['GUM_REQUIRE_GL'] = '1'
+    $Info.Environment['GUM_ALLOCATION_EVENTS'] = '1'
+    foreach ($variable in 'GALLIUM_DRIVER', 'LIBGL_ALWAYS_SOFTWARE') { [void]$Info.Environment.Remove($variable) }
+}
+
+# Native AOT links with the C++ tools of Visual Studio, which the .NET SDK does not bring.
+function Test-NativeLinker {
+    if (-not $IsWindows) { return $false }
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+    return (Test-Path $vswhere) -and [bool](& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath)
+}
+
 # Starts a process whose descendants Stop-StepProcess can end. Job is zero on other systems, where killing the
 # process tree is enough.
 function Start-StepProcess([System.Diagnostics.ProcessStartInfo]$Info) {
