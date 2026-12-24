@@ -1,7 +1,8 @@
 name: Verify Script Tests
 
 # Tests which projects Tools/verify.ps1 builds for a changed file, and which projects and filters
-# Tools/fast-test.ps1 and Tools/manual-ci.ps1 pick, and that every test project is on a CI list. No build,
+# Tools/fast-test.ps1 and Tools/manual-ci.ps1 pick, how test-sharded.sh
+# deals the classes, and that every test project is on a CI list. No build,
 # under a minute.
 on:
   # A draft starts nothing and a stacked PR is left out; see build-and-test.yaml.
@@ -18,6 +19,7 @@ on:
       - 'Tools/ci-test-list-tests.ps1'
       - '**/*.csproj'
       - '.github/scripts/*-test-groups.txt'
+      - '.github/scripts/test-sharded.sh'
       - '.github/workflows/**'
 
 concurrency:

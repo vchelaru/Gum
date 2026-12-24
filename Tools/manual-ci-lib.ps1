@@ -34,6 +34,32 @@ function Get-TestLogs([string]$Results) {
     Get-ChildItem $Results -File | Where-Object { $_.Name -like 'stream-*.log' -or $_.Name -like 'shard-*.log' } | Sort-Object Name
 }
 
+# Writes the time of each test class in the trx files as "<milliseconds> <class>" lines, for test-sharded.sh.
+# A failure is only a warning: the times make the next run faster and say nothing about this one.
+function Save-ClassTimes([string]$Results, [string]$Filter, [string]$File) {
+    $new = "$File.$PID"
+    try {
+        $times = @{}
+        foreach ($trx in Get-ChildItem $Results -Filter $Filter) {
+            foreach ($m in [regex]::Matches((Get-Content -Raw -LiteralPath $trx.FullName), '<UnitTestResult [^>]*>')) {
+                if ($m.Value -notmatch ' testName="([^"(]+)\.[^".(]+[("]') { continue }
+                $class = [System.Net.WebUtility]::HtmlDecode($Matches[1])
+                # A skipped test can have no duration.
+                $times[$class] += if ($m.Value -match ' duration="([^"]+)"') { [timespan]::Parse($Matches[1], [cultureinfo]::InvariantCulture).TotalMilliseconds } else { 0 }
+            }
+        }
+        $lines = foreach ($class in $times.Keys | Sort-Object) { "$([long]$times[$class]) $class`n" }
+        # Moved into place whole, because a run in another worktree can read or save it at the same time. Not with
+        # Move-Item -Force, which deletes the old file first on macOS and fails when two runs do that together.
+        Set-Content $new ($lines -join '') -NoNewline -ErrorAction Stop
+        [System.IO.File]::Move($new, $File, $true)
+    }
+    catch {
+        Write-Host "WARNING      The class times were not saved: $($_.Exception.Message)"
+        Remove-Item $new -ErrorAction Ignore
+    }
+}
+
 # The failed tests in the logs that are not in $Seen yet; adds them to it.
 function Get-NewFailures([string]$Results, [System.Collections.Generic.HashSet[string]]$Seen) {
     foreach ($log in Get-TestLogs $Results) {
