@@ -745,7 +745,10 @@ public partial class GraphicalUiElement
         if (xBefore != mContainedObjectAsIpso.X || yBefore != mContainedObjectAsIpso.Y)
         {
             s_layoutChangeCount++;
-            PositionChanged?.Invoke(this, EventArgs.Empty);
+            if (PositionChanged != null)
+            {
+                RaiseLayoutEvent(PositionChanged);
+            }
         }
 
         PlaceOnlyVisitCount++;
@@ -765,7 +768,10 @@ public partial class GraphicalUiElement
         if (xBefore != mContainedObjectAsIpso.X || yBefore != mContainedObjectAsIpso.Y)
         {
             s_layoutChangeCount++;
-            PositionChanged?.Invoke(this, EventArgs.Empty);
+            if (PositionChanged != null)
+            {
+                RaiseLayoutEvent(PositionChanged);
+            }
         }
     }
 

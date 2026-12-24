@@ -16,7 +16,7 @@ using System.Threading.Tasks;
 [assembly: CollectionBehavior(DisableTestParallelization = true)]
 
 // The window must be created on the process main thread (GLFW/Cocoa refuses it anywhere else, and
-// hangs rather than failing). MainThreadTestHost.cs moves test execution onto the main thread, and
+// hangs rather than failing). MainThreadTestFramework.cs moves test execution onto the main thread, and
 // an assembly fixture is built inside that execution, so the fixture is where the bootstrap runs (#6987).
 [assembly: Xunit.AssemblyFixture(typeof(RaylibGum.Tests.TestAssemblyInitialize))]
 namespace RaylibGum.Tests;

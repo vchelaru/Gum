@@ -35,6 +35,80 @@ public class StateSaveExtensionMethodsTests : BaseTestClass
         found.ShouldBeNull();
     }
 
+    /// <summary>The names as they are written to the file, which must stay in one order whatever the edit was.</summary>
+    [Theory]
+    [InlineData("new variable")]
+    [InlineData("existing variable")]
+    [InlineData("renamed variable")]
+    [InlineData("variables out of order")]
+    public void SetValue_SavesVariablesInNameOrder(string edit)
+    {
+        ObjectFinder.Self.GumProjectSave = new GumProjectSave();
+        ComponentSave component = new ComponentSave { Name = "Container" };
+        StateSave state = new StateSave { Name = "Default", ParentContainer = component };
+        component.States.Add(state);
+        foreach (string name in new[] { "Alpha", "beta", "Delta", "gamma" })
+        {
+            state.Variables.Add(new VariableSave { Name = name, Type = "float", Value = 1f, SetsValue = true });
+        }
+        string[] expected = { "Alpha", "beta", "Delta", "gamma" };
+        switch (edit)
+        {
+            case "new variable":
+                StateSaveExtensionMethods.SetValue(state, "Charlie", 2f, instanceSave: null, "float");
+                expected = new[] { "Alpha", "beta", "Charlie", "Delta", "gamma" };
+                break;
+            case "existing variable":
+                StateSaveExtensionMethods.SetValue(state, "beta", 2f, instanceSave: null, "float");
+                break;
+            case "renamed variable":
+                state.Variables[0].Name = "Zeta";
+                StateSaveExtensionMethods.SetValue(state, "beta", 2f, instanceSave: null, "float");
+                expected = new[] { "beta", "Delta", "gamma", "Zeta" };
+                break;
+            case "variables out of order":
+                state.Variables.Reverse();
+                StateSaveExtensionMethods.SetValue(state, "beta", 2f, instanceSave: null, "float");
+                break;
+        }
+        string file = Path.Combine(Path.GetTempPath(), $"SetValueOrder{Guid.NewGuid():N}.gucx");
+
+        try
+        {
+            component.Save(file);
+
+            System.Xml.Linq.XDocument.Load(file).Descendants("Variable")
+                .Select(variable => variable.Element("Name")?.Value ?? variable.Attribute("Name")?.Value)
+                .ShouldBe(expected);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    /// <summary>List.Sort ends an enumeration of the list, so this one ending normally shows that nothing was sorted.</summary>
+    [Fact]
+    public void SetValue_ExistingVariableInAnOrderedState_DoesNotSortAgain()
+    {
+        ObjectFinder.Self.GumProjectSave = new GumProjectSave();
+        ComponentSave component = new ComponentSave { Name = "Container" };
+        StateSave state = new StateSave { Name = "Default", ParentContainer = component };
+        component.States.Add(state);
+        StateSaveExtensionMethods.SetValue(state, "Alpha", 1f, instanceSave: null, "float");
+        StateSaveExtensionMethods.SetValue(state, "Beta", 1f, instanceSave: null, "float");
+
+        Should.NotThrow(() =>
+        {
+            foreach (VariableSave variable in state.Variables)
+            {
+                StateSaveExtensionMethods.SetValue(state, "Alpha", 5f, instanceSave: null, "float");
+            }
+        });
+
+        state.GetValue("Alpha").ShouldBe(5f);
+    }
+
     [Fact]
     public void SetValue_InstanceWhoseBaseTypeIsMissing_AddsTheVariable()
     {

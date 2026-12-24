@@ -90,7 +90,7 @@ public class AngleSelectorDisplay : DataUiDisplayBase
         // were added in, and the logic would commit the old angle.
         field.AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (e.Key == Key.Enter && e.Source == _textBox)
+            if (e.Key == Key.Enter && e.Source == _textBox && !_textBox.IsUntouchedBlank)
             {
                 ApplyTextBoxText();
             }
@@ -157,7 +157,9 @@ public class AngleSelectorDisplay : DataUiDisplayBase
         }
 
         SuppressSettingProperty = true;
-        if (this.TryGetValueOnInstance(out object? valueOnInstance) && valueOnInstance != null)
+        // A mixed value blanks the field, but not under someone typing in it.
+        if (this.TryGetValueOnInstance(out object? valueOnInstance)
+            && (valueOnInstance != null || forceRefreshEvenIfFocused || !_textBox.IsFocused))
         {
             TrySetValueOnUi(valueOnInstance);
         }
@@ -178,14 +180,6 @@ public class AngleSelectorDisplay : DataUiDisplayBase
     /// <inheritdoc/>
     public override ApplyValueResult TrySetValueOnUi(object? value)
     {
-        if (value is null)
-        {
-            Angle = null;
-            _textBox.Text = null;
-            RefreshPlaceholderText();
-            return ApplyValueResult.Success;
-        }
-
         if (!_angleLogic.TryGetDisplayedDegrees(value, TypeToPushToInstance, out float? degrees))
         {
             return ApplyValueResult.NotSupported;

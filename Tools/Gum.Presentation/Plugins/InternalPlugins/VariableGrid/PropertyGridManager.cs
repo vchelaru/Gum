@@ -590,6 +590,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
             {
                 mVariablesDataGrid.Refresh();
             }
+            RememberShownValues();
         }
         finally
         {
@@ -790,6 +791,11 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
             _isValueRefreshDeferred = false;
             RefreshVariablesDataGridValues();
         }
+        if (_isChangedValueRefreshDeferred)
+        {
+            _isChangedValueRefreshDeferred = false;
+            RefreshChangedVariableValues();
+        }
     }
 
     public void RefreshVariablesDataGridValues()
@@ -806,12 +812,98 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
         try
         {
             mVariablesDataGrid.Refresh();
+            RememberShownValues();
         }
         finally
         {
             ObjectFinder.Self.DisableCache();
         }
     }
+
+    private bool _isChangedValueRefreshDeferred;
+
+    // The selected state's values, by variable name, when the grid last refreshed.
+    private StateSave? _shownState;
+    private Dictionary<string, object?> _shownValues = new Dictionary<string, object?>();
+
+    /// <inheritdoc cref="IGuiCommands.RefreshChangedVariableValues"/>
+    public void RefreshChangedVariableValues()
+    {
+        if (_pluginManager.IsInVariableSetBatch)
+        {
+            _isChangedValueRefreshDeferred = true;
+            return;
+        }
+
+        if (_selectedState.SelectedStateSave is not { } state || state != _shownState)
+        {
+            RefreshVariablesDataGridValues();
+            return;
+        }
+
+        Dictionary<string, object?> values = GetValues(state);
+        HashSet<string> changed = values.Keys.Union(_shownValues.Keys)
+            .Where(name => !Equals(values.GetValueOrDefault(name), _shownValues.GetValueOrDefault(name)))
+            .ToHashSet();
+        // A state or a base type also decides what other rows show.
+        if (changed.Any(name => (values.GetValueOrDefault(name) ?? _shownValues.GetValueOrDefault(name)) is string))
+        {
+            RefreshVariablesDataGridValues();
+            return;
+        }
+
+        _shownValues = values;
+        if (changed.Count == 0)
+        {
+            return;
+        }
+
+        ObjectFinder.Self.EnableCache();
+        try
+        {
+            foreach (InstanceMember member in mVariablesDataGrid.Categories.SelectMany(category => category.Members).ToList())
+            {
+                if (ShowsAny(member, changed))
+                {
+                    member.SimulateValueChanged();
+                }
+            }
+        }
+        finally
+        {
+            ObjectFinder.Self.DisableCache();
+        }
+    }
+
+    private void RememberShownValues()
+    {
+        _shownState = _selectedState.SelectedStateSave;
+        _shownValues = _shownState == null ? new Dictionary<string, object?>() : GetValues(_shownState);
+    }
+
+    // An exposed variable's row has either name.
+    private static Dictionary<string, object?> GetValues(StateSave state)
+    {
+        Dictionary<string, object?> values = new Dictionary<string, object?>();
+        foreach (VariableSave variable in state.Variables)
+        {
+            object? value = variable.SetsValue ? variable.Value : null;
+            values.TryAdd(variable.Name, value);
+            if (!string.IsNullOrEmpty(variable.ExposedAsName))
+            {
+                values.TryAdd(variable.ExposedAsName, value);
+            }
+        }
+        return values;
+    }
+
+    private static bool ShowsAny(InstanceMember member, HashSet<string> variableNames) => member switch
+    {
+        MultiSelectInstanceMember multiSelect => multiSelect.InstanceMembers.Any(inner => ShowsAny(inner, variableNames)),
+        CompositeInstanceMember composite => composite.ChannelMembers.Any(channel => ShowsAny(channel, variableNames)),
+        StateReferencingInstanceMember row => variableNames.Contains(row.Entry.Name),
+        _ => true
+    };
 
     private void RefreshBehaviorUi(BehaviorSave? behaviorSave, List<InstanceSave> instances, StateSave? state, StateSaveCategory? category)
     {

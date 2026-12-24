@@ -147,6 +147,7 @@ public class ResizeToWholeNumbersTests
 
     /// <summary>On the real canvas. Values in units other than pixels are left alone, as after a move.</summary>
     [Theory]
+    [NeedsDisplay]
     [InlineData(false, false)]
     [InlineData(true, false)]
     [InlineData(false, true)]

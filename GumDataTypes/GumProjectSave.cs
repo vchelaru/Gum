@@ -1335,7 +1335,7 @@ public class GumProjectSave
         SortByName(Behaviors, item => item?.Name);
     }
 
-    private static void SortByName<T>(List<T>? list, Func<T, string?> getName)
+    internal static void SortByName<T>(List<T>? list, Func<T, string?> getName)
     {
         if (list == null)
         {

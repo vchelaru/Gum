@@ -10,13 +10,16 @@
 # RUN_SHARDS (environment, optional) lists the shard numbers to run here, e.g. "0 1 2" of 6. The jobs
 # that split a project pass the same <shards> and cover every number between them. Default: all.
 #
+# TEST_FILTER (environment, optional) is a `dotnet test` filter that narrows the tests first, e.g. "Category=Display".
+#
 # Every class the build lists lands in exactly one shard, so a new class needs no edit here.
 # Expects the project already built in Release (it passes --no-build).
 set -uo pipefail
 
 project="$1"; shards="$2"; trx_prefix="$3"; shift 3
 
-list="$(dotnet test "$project" --configuration Release --no-build --list-tests)" || {
+narrow=(); [ -n "${TEST_FILTER:-}" ] && narrow=(--filter "$TEST_FILTER")
+list="$(dotnet test "$project" --configuration Release --no-build --list-tests ${narrow[@]+"${narrow[@]}"})" || {
   echo "$list"; echo "Could not list tests."; exit 1; }
 
 # Listed tests are indented lines "Ns.Class.Method" or "Ns.Class.Method(args)"; keep the class part.
@@ -36,10 +39,11 @@ for i in $run_shards; do
   # The trailing dot makes each term match exactly one class, nested ("Outer+Inner.") included.
   filter="$(echo "$classes" | awk -v n="$shards" -v k="$i" 'NR % n == k { printf "%sFullyQualifiedName~%s.", (c++ ? "|" : ""), $0 }')"
   [ -z "$filter" ] && continue
+  [ -n "${TEST_FILTER:-}" ] && filter="($TEST_FILTER)&($filter)"
 
   tmp="$(mktemp -d)"
   if command -v cygpath >/dev/null 2>&1; then tmp="$(cygpath -w "$tmp")"; fi
-  log="$results/shard-$i.log"
+  log="$results/shard-$trx_prefix-$i.log"
   logs+=("$log")
   TMPDIR="$tmp" TMP="$tmp" TEMP="$tmp" dotnet test "$project" --configuration Release --no-build \
     --logger "trx;LogFileName=$trx_prefix-$i.trx" --results-directory "$results" \

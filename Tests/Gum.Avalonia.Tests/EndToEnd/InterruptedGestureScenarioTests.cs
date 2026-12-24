@@ -15,6 +15,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// its own undo step, then the other action runs (#9613). Front sits at 100, 100 in Card, 80 by 40, and Back at 300, 100.
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class InterruptedGestureScenarioTests
 {
     [Fact]

@@ -18,6 +18,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// Deep is in Kid, which is in Panel.
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class ResizeParentAndChildScenarioTests
 {
     private static readonly string[] Names = { "Panel", "Kid", "Deep" };

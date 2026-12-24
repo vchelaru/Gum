@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using static Gum.Avalonia.Services.MacOS.ObjectiveC;
 
 namespace Gum.Avalonia.Services.MacOS;
 
@@ -15,7 +16,6 @@ namespace Gum.Avalonia.Services.MacOS;
 [SupportedOSPlatform("macos")]
 internal static class MacFileTrash
 {
-    private const string ObjCPath = "/usr/lib/libobjc.A.dylib";
     private const string FoundationPath = "/System/Library/Frameworks/Foundation.framework/Foundation";
 
     // The NSFileManager/NSURL/NSString classes live in Foundation, which the process may not have
@@ -26,29 +26,20 @@ internal static class MacFileTrash
     }
 
 #pragma warning disable RS0030 // Sanctioned per-OS P/Invoke file for the Avalonia head.
-    [DllImport(ObjCPath)]
-    private static extern IntPtr objc_getClass(string name);
-
-    [DllImport(ObjCPath)]
-    private static extern IntPtr sel_registerName(string name);
-
-    [DllImport(ObjCPath)]
+    [DllImport(LibraryPath)]
     private static extern IntPtr objc_autoreleasePoolPush();
 
-    [DllImport(ObjCPath)]
+    [DllImport(LibraryPath)]
     private static extern void objc_autoreleasePoolPop(IntPtr pool);
 
-    [DllImport(ObjCPath, EntryPoint = "objc_msgSend")]
-    private static extern IntPtr SendMessage(IntPtr receiver, IntPtr selector);
+    [DllImport(LibraryPath, EntryPoint = "objc_msgSend")]
+    private static extern IntPtr SendMessageWith(IntPtr receiver, IntPtr selector, IntPtr argument);
 
-    [DllImport(ObjCPath, EntryPoint = "objc_msgSend")]
-    private static extern IntPtr SendMessage(IntPtr receiver, IntPtr selector, IntPtr argument);
-
-    [DllImport(ObjCPath, EntryPoint = "objc_msgSend")]
-    private static extern IntPtr SendMessage(IntPtr receiver, IntPtr selector,
+    [DllImport(LibraryPath, EntryPoint = "objc_msgSend")]
+    private static extern IntPtr SendMessageWith(IntPtr receiver, IntPtr selector,
         [MarshalAs(UnmanagedType.LPUTF8Str)] string argument);
 
-    [DllImport(ObjCPath, EntryPoint = "objc_msgSend")]
+    [DllImport(LibraryPath, EntryPoint = "objc_msgSend")]
     [return: MarshalAs(UnmanagedType.U1)]
     private static extern bool SendTrashMessage(IntPtr receiver, IntPtr selector, IntPtr url,
         out IntPtr resultingUrl, out IntPtr error);
@@ -64,8 +55,8 @@ internal static class MacFileTrash
         IntPtr pool = objc_autoreleasePoolPush();
         try
         {
-            IntPtr path = SendMessage(objc_getClass("NSString"), sel_registerName("stringWithUTF8String:"), fullPath);
-            IntPtr url = SendMessage(objc_getClass("NSURL"), sel_registerName("fileURLWithPath:"), path);
+            IntPtr path = SendMessageWith(objc_getClass("NSString"), sel_registerName("stringWithUTF8String:"), fullPath);
+            IntPtr url = SendMessageWith(objc_getClass("NSURL"), sel_registerName("fileURLWithPath:"), path);
             IntPtr fileManager = SendMessage(objc_getClass("NSFileManager"), sel_registerName("defaultManager"));
 
             bool trashed = SendTrashMessage(fileManager, sel_registerName("trashItemAtURL:resultingItemURL:error:"),
