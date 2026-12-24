@@ -836,6 +836,9 @@ public partial class GraphicalUiElement
         return GetRequiredParentWidthFromEdges();
     }
 
+    /// <summary>Whether what is inside this element can change its width or height.</summary>
+    private bool IsSizedFromChildren => DependsOnChildren(mWidthUnit) || DependsOnChildren(mHeightUnit);
+
     private static bool DependsOnChildren(DimensionUnitType units) =>
         units.GetDependencyType() == HierarchyDependencyType.DependsOnChildren ||
         units == DimensionUnitType.RelativeToMaxParentOrChildren;
