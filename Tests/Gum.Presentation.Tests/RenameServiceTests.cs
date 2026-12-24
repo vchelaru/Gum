@@ -895,18 +895,23 @@ public class RenameServiceTests : BaseTestClass
         lines.ShouldContain(line => line.Contains("Manual: skipped"));
     }
 
-    [Fact]
-    public void HandleRename_WhenTheRenamedFileHasItsBraceOnTheClassLine_KeepsEverythingElse()
+    [Theory]
+    [InlineData(": Old {", ": global::Gum.Forms.Controls.FrameworkElement {")]
+    [InlineData("{", ": global::Gum.Forms.Controls.FrameworkElement {")]
+    [InlineData("\n    : Old, IMine\n{", "\n    : global::Gum.Forms.Controls.FrameworkElement, IMine\n{")]
+    public void HandleRename_WhenTheRenamedFileHasAnotherLayout_KeepsEverythingButTheHeaderNames(string header, string expectedHeader)
     {
-        GivenFile("Components/OldName.cs", "namespace MyGame.Components;\npartial class OldName : Old, IMine { // mine\n}");
+        File.WriteAllText(Directory.CreateDirectory(Path.Combine(_codeProjectRoot, "Components")).FullName + "/OldName.cs",
+            $"namespace MyGame.Components;\npartial class OldName {header} // mine\n}}", new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
         ComponentSave element = GivenComponentInProject("NewName");
         CodeOutputProjectSettings settings = GivenProjectSettings("MyGame", appendFolderToNamespace: true);
         settings.InheritanceLocation = InheritanceLocation.InCustomCode;
 
         _renameService.HandleRename(element, oldName: "OldName", settings, VisualApi.Gum);
 
-        File.ReadAllText(Path.Combine(_codeProjectRoot, "Components", "NewName.cs")).ShouldBe(
-            "namespace MyGame.Components;\npartial class NewName : global::Gum.Forms.Controls.FrameworkElement, IMine { // mine\n}");
+        File.ReadAllBytes(Path.Combine(_codeProjectRoot, "Components", "NewName.cs")).ShouldBe(
+            new byte[] { 0xEF, 0xBB, 0xBF }.Concat(System.Text.Encoding.UTF8.GetBytes(
+                $"namespace MyGame.Components;\npartial class NewName {expectedHeader} // mine\n}}")).ToArray());
     }
 
     private void AddDerived(ElementSave element, GenerationBehavior generationBehavior = GenerationBehavior.GenerateManually)
