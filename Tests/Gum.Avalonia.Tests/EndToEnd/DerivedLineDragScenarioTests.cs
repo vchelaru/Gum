@@ -1,6 +1,7 @@
 using Avalonia.Headless.XUnit;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Wireframe;
 using Shouldly;
 
 namespace Gum.Avalonia.Tests.EndToEnd;
@@ -25,6 +26,24 @@ public class DerivedLineDragScenarioTests
 
         DragFirst(tree, baseCard, derived);
         DragFirst(tree, derived, derived);
+    }
+
+    /// <summary>
+    /// Derived has no line of its own. <see cref="InheritedReferenceCanvasScenarioTests"/> checks what the canvas draws:
+    /// the stand-ins here do not run inherited lines.
+    /// </summary>
+    [AvaloniaFact]
+    public void LineOnlyTheBaseHas_Follows()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave baseCard = AddBaseCard(tree);
+        AddLine(baseCard, "Other", "Height = First.X");
+        ComponentSave derived = AddDerived(tree, baseCard);
+        tree.SaveAll();
+
+        DragFirst(tree, derived, derived, isDrawn: false);
+
+        baseCard.DefaultState!.GetValue("Other.Height").ShouldBe(50f);
     }
 
     [AvaloniaFact]
@@ -62,7 +81,8 @@ public class DerivedLineDragScenarioTests
 
         using (HandlerDrag drag = new HandlerDrag())
         {
-            drag.Resize(Gum.Wireframe.ResizeSide.BottomRight, (20, 10), (35, 20));
+            // Only the width changes. A second changed variable would have every line read again.
+            drag.Resize(ResizeSide.Right, (20, 0), (35, 0));
         }
 
         label.DefaultState!.GetValue("Width").ShouldNotBe(50f);
@@ -70,7 +90,7 @@ public class DerivedLineDragScenarioTests
     }
 
     // Moves First in edited. Derived is only displayed, and so only follows each step, when it is the edited one.
-    private static void DragFirst(ProjectTreeHarness tree, ComponentSave edited, ComponentSave derived)
+    private static void DragFirst(ProjectTreeHarness tree, ComponentSave edited, ComponentSave derived, bool isDrawn = true)
     {
         tree.Grid.Select(edited.Instances.Single(instance => instance.Name == "First"));
         object? before = derived.DefaultState!.GetValue("Other.Height");
@@ -87,7 +107,7 @@ public class DerivedLineDragScenarioTests
         steps[0].Source.ShouldNotBe(steps[1].Source);
         if (edited == derived)
         {
-            steps.ShouldAllBe(step => Equals(step.Other, step.Source) && Equals(step.Drawn, step.Source));
+            steps.ShouldAllBe(step => Equals(step.Other, step.Source) && (!isDrawn || Equals(step.Drawn, step.Source)));
         }
         derived.DefaultState.GetValue("Other.Height").ShouldBe(steps[1].Source);
         tree.Grid.Undo();
