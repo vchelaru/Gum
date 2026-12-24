@@ -604,6 +604,14 @@ public class DataUiGridModel
     /// <returns>The display names left out because the objects take different types or offer different choices.</returns>
     public IReadOnlyList<string> SetMultipleCategoryLists(List<List<MemberCategory>> listOfCategoryLists)
     {
+        SetCategories(BuildMultipleCategoryLists(listOfCategoryLists, out IReadOnlyList<string> leftOut));
+        return leftOut;
+    }
+
+    /// <summary>The categories <see cref="SetMultipleCategoryLists"/> shows, without showing them.</summary>
+    public static List<MemberCategory> BuildMultipleCategoryLists(List<List<MemberCategory>> listOfCategoryLists,
+        out IReadOnlyList<string> leftOutNames)
+    {
         Dictionary<string, InstanceMember> alreadyAddedMembers = new();
 
         List<MemberCategory> effectiveCategory = new();
@@ -643,11 +651,11 @@ public class DataUiGridModel
             }
         }
 
-        SetCategories(effectiveCategory);
-        return leftOut;
+        leftOutNames = leftOut;
+        return effectiveCategory;
     }
 
-    private MultiSelectInstanceMember? TryCreateMultiGroup(List<List<MemberCategory>> source, InstanceMember templateMember)
+    private static MultiSelectInstanceMember? TryCreateMultiGroup(List<List<MemberCategory>> source, InstanceMember templateMember)
     {
         List<InstanceMember> membersToAdd = new();
         foreach (var categoryList in source)
@@ -678,7 +686,7 @@ public class DataUiGridModel
     }
 
     // A value picked or typed in the row is stored on every member, so it must be one that all of them can have.
-    private bool GetIfShouldExclude(List<InstanceMember> membersToAdd)
+    private static bool GetIfShouldExclude(List<InstanceMember> membersToAdd)
     {
         InstanceMember first = membersToAdd[0];
         // Read once per member: a converter builds its list on every read.
@@ -703,7 +711,7 @@ public class DataUiGridModel
         return Nullable.GetUnderlyingType(type) ?? type;
     }
 
-    private bool Differ(IList<object>? first, IList<object>? second)
+    private static bool Differ(IList<object>? first, IList<object>? second)
     {
         if (first == null || second == null)
         {

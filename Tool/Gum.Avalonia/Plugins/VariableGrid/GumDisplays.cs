@@ -752,7 +752,7 @@ public abstract class LinkedOverridesDisplay : DataUiDisplayBase
             }
             else
             {
-                ClearFields(forceRefreshEvenIfFocused);
+                ShowDifferentValues(forceRefreshEvenIfFocused);
             }
         }
         _label.Text = InstanceMember.DisplayName;
@@ -761,20 +761,46 @@ public abstract class LinkedOverridesDisplay : DataUiDisplayBase
         RefreshBackgrounds();
     }
 
-    // Several objects with different values: blank, whether the row is linked or not. A field someone types in or drags
-    // the label of keeps its text.
-    private void ClearFields(bool clearEvenIfFocused)
+    // Several objects with different values: a corner they all set to the same value shows it, and the other fields are
+    // blank, whether the row is linked or not. A field someone types in or drags the label of keeps its text.
+    private void ShowDifferentValues(bool includeFocused)
     {
+        float?[] shared = GetSharedOverrides();
         _isSyncing = true;
         _currentUniform = null;
-        foreach (TextBox field in new[] { _uniformTextBox }.Concat(_cornerTextBoxes))
+        Show(_uniformTextBox, null);
+        for (int i = 0; i < 4; i++)
         {
-            if (field != _draggingTextBox && (clearEvenIfFocused || !field.IsFocused))
-            {
-                field.Text = string.Empty;
-            }
+            Show(_cornerTextBoxes[i], shared[i]);
         }
         _isSyncing = false;
+
+        void Show(TextBox field, float? value)
+        {
+            if (field != _draggingTextBox && (includeFocused || !field.IsFocused))
+            {
+                field.Text = _logic.FormatNullableFloat(value);
+            }
+        }
+    }
+
+    // The overrides that are the same on every selected object; null for the others.
+    private float?[] GetSharedOverrides()
+    {
+        float?[]? shared = null;
+        foreach (InstanceMember member in (InstanceMember as MultiSelectInstanceMember)?.InstanceMembers ?? Array.Empty<InstanceMember>())
+        {
+            TryReadComposite(member.Value, out _, out float?[] overrides, out _);
+            shared ??= overrides;
+            for (int i = 0; i < 4; i++)
+            {
+                if (shared[i] != overrides[i])
+                {
+                    shared[i] = null;
+                }
+            }
+        }
+        return shared ?? new float?[4];
     }
 
     /// <summary>Reads the composite a value holds into the uniform value, the four overrides and whether it is linked.</summary>
@@ -838,17 +864,17 @@ public abstract class LinkedOverridesDisplay : DataUiDisplayBase
             return;
         }
 
+        if (string.IsNullOrEmpty(_uniformTextBox.Text))
+        {
+            // The fields already show what the objects share. Seeding them with a blank uniform reads back as linked once
+            // committed, so stay unlinked without committing until a field is typed.
+            return;
+        }
+
         // Seeding keeps the visual radius until a corner is edited.
         foreach (TextBox corner in _cornerTextBoxes)
         {
             corner.Text = _uniformTextBox.Text;
-        }
-
-        if (string.IsNullOrEmpty(_uniformTextBox.Text))
-        {
-            // A blank uniform seeds blank fields, which reads back as linked once committed, so stay
-            // unlinked without committing until a field is typed.
-            return;
         }
 
         Commit(SetPropertyCommitType.Full);
@@ -857,6 +883,13 @@ public abstract class LinkedOverridesDisplay : DataUiDisplayBase
     /// <summary>Commits one field, as Enter or focus loss does; every selected object keeps its other values.</summary>
     private void CommitField(TextBox field, SetPropertyCommitType commitType = SetPropertyCommitType.Full)
     {
+        if (InstanceMember is MultiSelectInstanceMember && !string.IsNullOrEmpty(field.Text) && _logic.ParseFloat(field.Text) == null)
+        {
+            // Text that is no number would remove a value only some of the objects have.
+            Refresh(forceRefreshEvenIfFocused: true);
+            return;
+        }
+
         int corner = Array.IndexOf(_cornerTextBoxes, field);
         CommitEdit((uniform, overrides) =>
         {
