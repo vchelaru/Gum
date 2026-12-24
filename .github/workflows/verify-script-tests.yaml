@@ -14,6 +14,8 @@ on:
       - 'Tools/fast-test*.ps1'
       - 'Tools/manual-ci*.ps1'
       - 'Tools/IncludeIndex.ps1'
+      - 'Tools/Invoke-Dotnet.ps1'
+      - 'Tools/FailedStepLog.ps1'
       - 'Tools/TestProjects.ps1'
       - 'Tools/Get-PublishablePackages*.ps1'
       - 'Tools/ci-test-list-tests.ps1'
