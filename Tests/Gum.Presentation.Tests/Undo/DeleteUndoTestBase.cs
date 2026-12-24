@@ -157,11 +157,19 @@ public abstract class DeleteUndoTestBase : BaseTestClass
     /// </summary>
     protected GumProjectSave ReloadProject(Action<GumProjectSave>? changeOnDisk = null)
     {
-        GumProjectSave reloaded = new GumProjectSave { FullFileName = Project.FullFileName };
-        reloaded.Components.AddRange(Project.Components.Select(FileManager.CloneSaveObject));
-        reloaded.ComponentReferences.AddRange(Project.ComponentReferences);
-        reloaded.Behaviors.AddRange(Project.Behaviors.Select(FileManager.CloneSaveObject));
-        reloaded.BehaviorReferences.AddRange(Project.BehaviorReferences);
+        GumProjectSave current = ObjectFinder.Self.GumProjectSave!;
+        GumProjectSave reloaded = new GumProjectSave { FullFileName = current.FullFileName };
+        reloaded.Screens.AddRange(current.Screens.Select(FileManager.CloneSaveObject));
+        reloaded.ScreenReferences.AddRange(current.ScreenReferences);
+        reloaded.Components.AddRange(current.Components.Select(FileManager.CloneSaveObject));
+        reloaded.ComponentReferences.AddRange(current.ComponentReferences);
+        reloaded.Behaviors.AddRange(current.Behaviors.Select(FileManager.CloneSaveObject));
+        reloaded.BehaviorReferences.AddRange(current.BehaviorReferences);
+        foreach (ElementSave element in reloaded.AllElements)
+        {
+            element.States.ForEach(state => state.ParentContainer = element);
+            element.Instances.ForEach(instance => instance.ParentContainer = element);
+        }
         changeOnDisk?.Invoke(reloaded);
         Mocker.GetMock<IDeleteProjectProvider>().Setup(x => x.GumProjectSave).Returns(reloaded);
         Mocker.GetMock<IReferenceFinderProjectProvider>().Setup(x => x.GumProjectSave).Returns(reloaded);

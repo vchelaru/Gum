@@ -982,7 +982,7 @@ public class DeleteLogic : IDeleteLogic
     private DeletedItems RecordUndoableDelete(IReadOnlyList<ElementSave> elements, IReadOnlyList<BehaviorSave> behaviors)
     {
         DeletedItems deleted = new DeletedItems();
-        ProjectChangeTargets targets = new ProjectChangeTargets(elements, behaviors);
+        ProjectChangeTargets targets = new ProjectChangeTargets(elements, behaviors, isDelete: true);
         string description = string.Join("\n    ",
             elements.Select(element => $"Delete {GetKindName(element)}: {element.Name}")
                 .Concat(behaviors.Select(behavior => $"Delete behavior: {behavior.Name}")));
@@ -1087,12 +1087,12 @@ public class DeleteLogic : IDeleteLogic
 
     /// <inheritdoc/>
     public void RecordUndoableAdd(ElementSave element, string historyVerb) =>
-        RecordUndoableAdd(new AddedItems(new ProjectChangeTargets(new[] { element }, Array.Empty<BehaviorSave>())),
+        RecordUndoableAdd(new AddedItems(new ProjectChangeTargets(new[] { element }, Array.Empty<BehaviorSave>(), isDelete: false)),
             $"{historyVerb} {GetKindName(element)}: {element.Name}");
 
     /// <inheritdoc/>
     public void RecordUndoableAdd(BehaviorSave behavior) =>
-        RecordUndoableAdd(new AddedItems(new ProjectChangeTargets(Array.Empty<ElementSave>(), new[] { behavior })), $"Add behavior: {behavior.Name}");
+        RecordUndoableAdd(new AddedItems(new ProjectChangeTargets(Array.Empty<ElementSave>(), new[] { behavior }, isDelete: false)), $"Add behavior: {behavior.Name}");
 
     /// <summary>
     /// What one add put in the project. Undoing it is a confirmed delete of those items; redoing it is that delete's

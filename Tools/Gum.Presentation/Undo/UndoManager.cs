@@ -539,17 +539,16 @@ public class UndoManager : IUndoManager
     // over when the elements its cross-element changes touch are unchanged; a project change whose own target changed
     // stays and refuses itself (WhyCannotApply).
     // An undone add and a delete keep what they put back in the history alone, where no reload can change it, so its steps
-    // carry over as they are. They go once the step that would put it back is dropped.
+    // carry over as they are. They go when the one step that would put it back is dropped.
     private void CarryOverTo(GumProjectSave previous, GumProjectSave reloaded)
     {
-        HashSet<object> outOfProject = _history.IndexedParts().SelectMany(item => ProjectChangeTargetsOf(item.Part))
-            .Where(target => !IsInProject(previous, target) && !IsReplaced(target)).ToHashSet();
+        Dictionary<object, HistoryAction> putBackBy = FindStepsThatPutBack();
         Dictionary<ElementSave, ElementSave?> elementMatches = new Dictionary<ElementSave, ElementSave?>();
         ElementSave? ElementMatch(ElementSave old)
         {
             if (!elementMatches.TryGetValue(old, out ElementSave? match))
             {
-                match = outOfProject.Contains(old) ? old : ElementUndoStrategy.FindUnchangedMatch(old, previous, reloaded);
+                match = putBackBy.ContainsKey(old) ? old : ElementUndoStrategy.FindUnchangedMatch(old, previous, reloaded);
                 if (match != null && match != old && !_elementStrategy.DoAnimationsMatchHistory(old, match))
                 {
                     match = null;
@@ -563,7 +562,7 @@ public class UndoManager : IUndoManager
         {
             if (!behaviorMatches.TryGetValue(old, out BehaviorSave? match))
             {
-                match = outOfProject.Contains(old) ? old : BehaviorUndoStrategy.FindUnchangedMatch(old, previous, reloaded);
+                match = putBackBy.ContainsKey(old) ? old : BehaviorUndoStrategy.FindUnchangedMatch(old, previous, reloaded);
                 behaviorMatches[old] = match;
             }
             return match;
@@ -586,11 +585,13 @@ public class UndoManager : IUndoManager
         {
             neverPutBackCount = neverPutBack.Count;
             dropped = _history.Actions.Where(IsDropped).ToList();
-            neverPutBack.UnionWith(dropped.SelectMany(step => step.SelfAndParts).SelectMany(ProjectChangeTargetsOf).Where(outOfProject.Contains));
+            neverPutBack.UnionWith(putBackBy.Where(item => dropped.Contains(item.Value)).Select(item => item.Key));
         }
         while (neverPutBack.Count > neverPutBackCount);
         ToolLog.Write("undo.reload", count: _history.Actions.Count - dropped.Count,
-            detail: dropped.Count == 0 ? "every step kept" : $"dropped, their files changed: {string.Join("; ", dropped)}");
+            detail: dropped.Count == 0
+            ? "every step kept"
+            : $"dropped, a file they need changed: {string.Join("; ", failing)}; dropped with them: {string.Join("; ", dropped.Except(failing))}");
         _history.RemoveAll(dropped.Contains);
 
         MoveSteps(ElementMatch, BehaviorMatch);
@@ -598,6 +599,34 @@ public class UndoManager : IUndoManager
 
         _elementStrategy.Clear();
         _behaviorStrategy.Clear();
+    }
+
+    // The elements and behaviors that adds and deletes hold out of the project, each with the one step that puts it back:
+    // the last applied delete's undo, else the first undone add's redo.
+    private Dictionary<object, HistoryAction> FindStepsThatPutBack()
+    {
+        Dictionary<object, (HistoryAction Step, bool PutsBack)> nearest = new Dictionary<object, (HistoryAction, bool)>();
+        for (int i = 0; i < _history.Actions.Count; i++)
+        {
+            HistoryAction step = _history.Actions[i];
+            foreach (ProjectChangeTargets targets in step.SelfAndParts.SelectMany(TargetsOf))
+            {
+                foreach (object target in targets.All)
+                {
+                    if (i <= _history.UndoIndex)
+                    {
+                        nearest[target] = (step, targets.IsDelete);
+                    }
+                    else
+                    {
+                        nearest.TryAdd(target, (step, !targets.IsDelete));
+                    }
+                }
+            }
+        }
+        // A standard element stays in the project when a mixed selection with it is deleted.
+        return nearest.Where(item => item.Value.PutsBack && !(_loadedProject != null && IsInProject(_loadedProject, item.Key)))
+            .ToDictionary(item => item.Key, item => item.Value.Step);
     }
 
     // Points every step at the element and behavior that take over its own.
@@ -653,8 +682,10 @@ public class UndoManager : IUndoManager
     // back matches the object from before both reloads.
     private T? FindReplacedBy<T>(string name, Func<T, string> getName, Func<T, bool> isUnchanged) where T : class
     {
+        // One that a delete or an undone add holds was not in the project to be replaced.
+        Dictionary<object, HistoryAction> putBackBy = FindStepsThatPutBack();
         List<T> replaced = _history.IndexedParts().SelectMany(item => ObjectsHeldBy(item.Part)).OfType<T>()
-            .Where(item => getName(item) == name && IsReplaced(item)).Reverse().ToList();
+            .Where(item => getName(item) == name && IsReplaced(item) && !putBackBy.ContainsKey(item)).Reverse().ToList();
         T? old = replaced.FirstOrDefault(item => !_passedWhileReplaced.Contains(item) && isUnchanged(item));
         if (replaced.Count > 0)
         {
@@ -675,9 +706,10 @@ public class UndoManager : IUndoManager
         return TargetOf(part) is { } target ? others.Append(target) : others;
     }
 
-    private static IEnumerable<object> ProjectChangeTargetsOf(HistoryAction part) =>
-        (part.ProjectChanges ?? Enumerable.Empty<ProjectUndoChange>()).Select(change => change.Targets).OfType<ProjectChangeTargets>()
-        .SelectMany(targets => targets.Elements.Concat<object>(targets.Behaviors));
+    private static IEnumerable<ProjectChangeTargets> TargetsOf(HistoryAction part) =>
+        (part.ProjectChanges ?? Enumerable.Empty<ProjectUndoChange>()).Select(change => change.Targets).OfType<ProjectChangeTargets>();
+
+    private static IEnumerable<object> ProjectChangeTargetsOf(HistoryAction part) => TargetsOf(part).SelectMany(targets => targets.All);
 
     private static bool IsInProject(GumProjectSave project, object target) =>
         project.AllElements.Contains(target) || project.Behaviors.Contains(target);
