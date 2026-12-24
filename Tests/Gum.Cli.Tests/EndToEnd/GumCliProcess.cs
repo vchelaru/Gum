@@ -46,19 +46,46 @@ internal sealed class GumCliProcess
             startInfo.ArgumentList.Add(arg);
         }
         startInfo.WorkingDirectory = workingDirectory;
+        return Run(startInfo, $"gumcli {string.Join(" ", args)}", Timeout);
+    }
+
+    /// <summary>
+    /// Runs a process to its end. One still running at <paramref name="limit"/> is killed, and the exception carries
+    /// what it had printed and, on macOS, its native stacks, so a slow or stuck run on CI explains itself.
+    /// </summary>
+    internal static GumCliProcess Run(ProcessStartInfo startInfo, string description, TimeSpan limit)
+    {
         startInfo.CreateNoWindow = true;
         startInfo.UseShellExecute = false;
         startInfo.RedirectStandardOutput = true;
         startInfo.RedirectStandardError = true;
 
-        using Process process = Process.Start(startInfo) ?? throw new InvalidOperationException("gumcli did not start.");
+        using Process process = Process.Start(startInfo) ?? throw new InvalidOperationException($"{description} did not start.");
         Task<string> output = process.StandardOutput.ReadToEndAsync();
         Task<string> error = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(Timeout))
+        if (!process.WaitForExit(limit))
         {
+            string stacks = OperatingSystem.IsMacOS() ? SampleStacks(process.Id) : "only captured on macOS";
             process.Kill(entireProcessTree: true);
-            throw new TimeoutException($"gumcli {string.Join(" ", args)} did not exit within {Timeout}.");
+            throw new TimeoutException($"{description} did not exit within {limit}.\nstdout:\n{output.GetAwaiter().GetResult()}\n"
+                + $"stderr:\n{error.GetAwaiter().GetResult()}\nstacks:\n{stacks}");
         }
         return new GumCliProcess(process.ExitCode, output.GetAwaiter().GetResult(), error.GetAwaiter().GetResult());
+    }
+
+    private static string SampleStacks(int processId)
+    {
+        string reportPath = Path.GetTempFileName();
+        try
+        {
+            using Process sample = Process.Start("/usr/bin/sample",
+                new[] { processId.ToString(), "2", "-mayDie", "-file", reportPath });
+            sample.WaitForExit(TimeSpan.FromSeconds(60));
+            return File.ReadAllText(reportPath);
+        }
+        finally
+        {
+            File.Delete(reportPath);
+        }
     }
 }
