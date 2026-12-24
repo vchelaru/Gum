@@ -143,7 +143,7 @@ public class RefreshStylesKeepsPartsTests : FileThemeInputTestBase
             Menu menu = FillMenu();
             Driver.Click(menu.MenuItems[0].Visual);
             Driver.Step(2);
-            Driver.Click(menu.MenuItems[0].MenuItems[1].Visual);
+            Driver.Click(((MenuItem)menu.MenuItems[0].Items![1]!).Visual);
             Driver.Step(2);
             Gum.GumService.Default.PopupRoot.Children.Count.ShouldBe(2);
         },
@@ -193,6 +193,9 @@ public class RefreshStylesKeepsPartsTests : FileThemeInputTestBase
                     screen.DefaultState!.Variables.Add(new VariableSave { Type = "string", Name = name + ".Parent", Value = "Host", SetsValue = true });
                 }
             }
+            screen.DefaultState!.Variables.Add(new VariableSave { Type = "float", Name = "Host.Height", Value = 500f, SetsValue = true });
+            screen.DefaultState!.Variables.Add(new VariableSave { Type = "float", Name = "Bar.Width", Value = 100f, SetsValue = true });
+            screen.DefaultState!.Variables.Add(new VariableSave { Type = "DimensionUnitType", Name = "Bar.WidthUnits", Value = DimensionUnitType.Absolute, SetsValue = true });
             project.Screens.Add(screen);
             GraphicalUiElement visual = screen.ToGraphicalUiElement();
             visual.AddToRoot();
@@ -213,8 +216,10 @@ public class RefreshStylesKeepsPartsTests : FileThemeInputTestBase
             Button button = Control<Button>("Button");
             button.ToolTip = "Tip";
             Hover(button);
-            Driver.Clock = () => TimeSpan.FromSeconds(1);
-            Driver.Step(3);
+            // The driver's frames take no time; a tooltip opens after half a second.
+            ToolTipTestHarness.TickTo(100);
+            ToolTipTestHarness.TickTo(101);
+            Driver.Step(2);
             Gum.GumService.Default.PopupRoot.Children.Count.ShouldBe(1);
         },
         ["TreeView"] = () => PlaceComponent(LoadTheme(""), LoadTheme("").Components.Single(item => item.Name == "Controls/TreeView")),
@@ -276,6 +281,8 @@ public class RefreshStylesKeepsPartsTests : FileThemeInputTestBase
                 if (property.Name == "IsFontDirty") { continue; }
                 // A hidden part is laid out when it is shown, so only what layout computes for it can be old.
                 if (isHidden && IsLayoutResult(target, property.Name)) { continue; }
+                // The same goes for the thumb a hidden scroll bar sizes to its track.
+                if (isHidden && path.EndsWith("ScrollBarInstance/2:TrackInstance/1:ThumbInstance") && property.Name is ("Width" or "Height")) { continue; }
                 try { values[path + "." + property.Name] = property.GetValue(target); }
                 catch (TargetInvocationException) { }
             }
@@ -361,7 +368,7 @@ public class RefreshStylesKeepsPartsTests : FileThemeInputTestBase
         track.Height = 4;
         track.HeightUnits = DimensionUnitType.Absolute;
         Driver.Step(2);
-        int y = (int)thumb.AbsoluteBottom - 2;
+        int y = (int)slider.Visual.AbsoluteBottom - 3;
         y.ShouldBeGreaterThan((int)track.AbsoluteBottom);
         int x = (int)(thumb.AbsoluteLeft + thumb.AbsoluteWidth / 2);
 
