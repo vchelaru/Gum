@@ -3,7 +3,7 @@
 Focused pre-push check: runs only the test classes this branch added or changed (which also builds
 the projects they depend on), builds any changed source project no changed test covers (a changed .cs
 or .projitems also builds every csproj that links or imports it, directly or through a .props), and prints
-per-step status, errors, test summaries, and warnings on lines this branch changed (only projects
+per-step status, errors, test summaries, the log path and last lines of a failed step, and warnings on lines this branch changed (only projects
 that actually recompiled report warnings; an up-to-date project is skipped by MSBuild). CI runs the
 full matrix; this is the fast loop, not a copy of CI.
 
@@ -211,7 +211,16 @@ function Invoke-Step {
         }
     }
 
-    if ($exit -ne 0) { $script:failed = $true }
+    if ($exit -ne 0) {
+        $script:failed = $true
+        # A step can fail with no error line and no test summary, and a rerun may pass, so its output is kept.
+        $log = Join-Path ([System.IO.Path]::GetTempPath()) "gum-verify/$(Get-Date -Format 'yyyyMMdd-HHmmss-fff')-$PID.log"
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $log) | Out-Null
+        Set-Content -LiteralPath $log -Value (@("dotnet $($Command -join ' ')", "exit code $exit", '') + $output)
+        Write-Host '  last lines of the output:'
+        $output | Where-Object { $_.Trim() } | Select-Object -Last 20 | ForEach-Object { Write-Host "    $_" }
+        Write-Host "  exit code $exit, full log: $log"
+    }
 }
 
 if ($testFilters.Count -eq 0 -and $sourceProjects.Count -eq 0 -and $indirectProjects.Count -eq 0 -and $unbuilt.Count -eq 0) {
