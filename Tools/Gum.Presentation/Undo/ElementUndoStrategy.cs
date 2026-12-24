@@ -144,6 +144,15 @@ public class ElementUndoStrategy
         CaptureBaselineIfMissing(element);
     }
 
+    /// <summary>Reads the animations of the element's baseline again, after its animation file changed on disk.</summary>
+    public void RefreshBaselineAnimations(ElementSave element)
+    {
+        if (_baselines.TryGetValue(element, out UndoSnapshot? baseline))
+        {
+            baseline.Animations = _animationUndoProvider.GetCurrentAnimations(element);
+        }
+    }
+
     /// <summary>The element's baseline, or null when it has none.</summary>
     public ElementSave? GetBaseline(ElementSave element) =>
         _baselines.TryGetValue(element, out UndoSnapshot? snapshot) ? snapshot.Element : null;
@@ -500,7 +509,7 @@ public class ElementUndoStrategy
     /// </summary>
     public bool CanApply(HistoryAction step, bool isUndo)
     {
-        if (step.AnimationRenames == null || step.Element == null)
+        if (step.AnimationRenames == null || step.Element == null || WhyLeaveAnimationsAlone(step, step.Element, isUndo) != null)
         {
             return true;
         }
@@ -538,8 +547,12 @@ public class ElementUndoStrategy
             out bool shouldRefreshStateTreeView,
             out bool shouldRefreshBehaviorView);
 
+        bool leftAnimationsAlone = RestoreAnimations(step, toApplyTo, isUndo);
         ReplayCrossElementVariableChanges(step.CrossElementVariableChanges, isUndo);
-        ReplayAnimationRenames(step.AnimationRenames, toApplyTo, isUndo);
+        if (!leftAnimationsAlone)
+        {
+            ReplayAnimationRenames(step.AnimationRenames, toApplyTo, isUndo);
+        }
         ReplayProjectChanges(step.ProjectChanges, isUndo);
 
         if (toApplyTo == _selectedState.SelectedElement)
@@ -634,6 +647,71 @@ public class ElementUndoStrategy
         {
             (isUndo ? change.Undo : change.Redo)();
         }
+    }
+
+    // Returns whether the file was left alone although the step changed the animations.
+    private bool RestoreAnimations(HistoryAction step, ElementSave element, bool isUndo)
+    {
+        string? whyNot = WhyLeaveAnimationsAlone(step, element, isUndo);
+        string? nothingToRestore = null;
+        List<string> keptFromDisk = new List<string>();
+        bool isWritten = true;
+        if (whyNot == null && !step.AnimationsChangedOnDisk)
+        {
+            if ((isUndo ? step.UndoState : step.RedoState)!.Animations is { } recorded)
+            {
+                isWritten = _animationUndoProvider.ApplyAnimations(element, recorded);
+            }
+        }
+        // An element that only follows its base had no keyframes rewritten by the edit.
+        else if (whyNot == null && !step.FollowsBase)
+        {
+            ElementAnimationsSave current = _animationUndoProvider.GetCurrentAnimations(element) ?? new ElementAnimationsSave();
+            AnimationStepReplay replay = new AnimationStepReplay(step, isUndo);
+            if (replay.Apply(current, out keptFromDisk) is { } animations)
+            {
+                isWritten = _animationUndoProvider.ApplyAnimations(element, animations);
+            }
+            else if (keptFromDisk.Count == 0 && !replay.IsDone(current))
+            {
+                nothingToRestore = "their file changed on disk";
+            }
+        }
+
+        if (!isWritten)
+        {
+            whyNot = "their file cannot be written. It may be in use by another program";
+        }
+
+        string operation = isUndo ? "Undo" : "Redo";
+        if ((whyNot ?? nothingToRestore) is { } reason)
+        {
+            _guiCommands.PrintOutput($"{operation} left the animations of \"{element.Name}\" alone because {reason}");
+        }
+        else if (keptFromDisk.Count > 0)
+        {
+            string names = string.Join(", ", keptFromDisk.Select(name => $"\"{name}\""));
+            _guiCommands.PrintOutput($"{operation} left these animations of \"{element.Name}\" alone because they changed on disk: {names}");
+        }
+        return whyNot != null;
+    }
+
+    private string? WhyLeaveAnimationsAlone(HistoryAction step, ElementSave element, bool isUndo)
+    {
+        AnimationStepReplay replay = new AnimationStepReplay(step, isUndo);
+        bool changesAnimations = step.AnimationsChangedOnDisk ? replay.ChangesAnimations : step.UndoState!.Animations != null;
+        if (!changesAnimations)
+        {
+            return null;
+        }
+        if (_animationUndoProvider.IsAnimationFileUnreadable(element))
+        {
+            return "their file on disk cannot be read";
+        }
+        ElementAnimationsSave current = _animationUndoProvider.GetCurrentAnimations(element) ?? new ElementAnimationsSave();
+        return step.AnimationsChangedOnDisk && !replay.CanMatch(current)
+            ? "their file changed on disk and two of them share a name"
+            : null;
     }
 
     // Runs the rename (undo: backwards, redo: forwards) over the other elements that play the
@@ -922,14 +1000,6 @@ public class ElementUndoStrategy
         {
             toApplyTo.Events.Clear();
             toApplyTo.Events.AddRange(elementInUndoSnapshot.Events);
-        }
-
-        // Restore animations only on a real apply. The History tab calls this with
-        // propagateNameChanges == false to dry-run snapshots against a throwaway element clone; doing
-        // the .ganx write there would corrupt the on-disk animations just to build a description.
-        if (propagateNameChanges && undoSnapshot.Animations != null)
-        {
-            _animationUndoProvider.ApplyAnimations(toApplyTo, undoSnapshot.Animations);
         }
 
         return addedAndRemovedInstances;
