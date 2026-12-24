@@ -578,40 +578,66 @@ public partial class GraphicalUiElement
                 // that gets rendered without a parent:
                 mContainedObjectAsIpso?.SetParentDirect(value);
 
-                // Runs for every removal path (Parent = null, RemoveChild, Children.Remove/Clear).
-                // A suspended parent only records the layout as dirty.
-                oldParent?.MarkLayoutInputChanged();
-                oldParent?.UpdateLayoutAfterChildRemoved();
+                ExceptionDispatchInfo? eventException = LayOutAfterParentChanged(oldParent, value);
 
-                // An append to a stack cannot change the children before it (#6702).
-                var stackAppendedTo = value != null && value.CanSkipChildrenBeforeAppend() &&
-                    value.Children.Count > 1 && value.Children[value.Children.Count - 1] == this
-                    ? value : null;
-                if (stackAppendedTo != null)
-                {
-                    stackAppendedTo._firstAppendedIndex = stackAppendedTo.Children.Count - 1;
-                }
                 try
                 {
-                    UpdateLayout();
-                }
-                finally
-                {
-                    if (stackAppendedTo != null)
+                    // Called directly rather than through ParentChanged, so the event's args are allocated only
+                    // when something else subscribes. It runs before every ParentChanged subscriber.
+                    OnParentChangedForBinding(oldParent, value);
+                    ParentChanged?.Invoke(this, new ParentChangedEventArgs()
                     {
-                        stackAppendedTo._firstAppendedIndex = -1;
-                    }
+                        OldValue = oldParent,
+                        NewValue = value
+                    });
                 }
-                // Called directly rather than through ParentChanged, so the event's args are allocated only
-                // when something else subscribes. It runs before every ParentChanged subscriber.
-                OnParentChangedForBinding(oldParent, value);
-                ParentChanged?.Invoke(this, new ParentChangedEventArgs()
+                catch (Exception) when (eventException != null)
                 {
-                    OldValue = oldParent,
-                    NewValue = value
-                });
+                    // The first exception is the one thrown.
+                }
+                eventException?.Throw();
             }
         }
+    }
+
+    // One piece of layout work, so a handler that throws while the old parent is laid out does not keep
+    // this element from being laid out in the new one.
+    private ExceptionDispatchInfo? LayOutAfterParentChanged(GraphicalUiElement? oldParent, GraphicalUiElement? newParent)
+    {
+        ExceptionDispatchInfo? eventException;
+        BeginLayoutWork();
+        try
+        {
+            // Runs for every removal path (Parent = null, RemoveChild, Children.Remove/Clear).
+            // A suspended parent only records the layout as dirty.
+            oldParent?.MarkLayoutInputChanged();
+            oldParent?.UpdateLayoutAfterChildRemoved();
+
+            // An append to a stack cannot change the children before it (#6702).
+            var stackAppendedTo = newParent != null && newParent.CanSkipChildrenBeforeAppend() &&
+                newParent.Children.Count > 1 && newParent.Children[newParent.Children.Count - 1] == this
+                ? newParent : null;
+            if (stackAppendedTo != null)
+            {
+                stackAppendedTo._firstAppendedIndex = stackAppendedTo.Children.Count - 1;
+            }
+            try
+            {
+                UpdateLayout();
+            }
+            finally
+            {
+                if (stackAppendedTo != null)
+                {
+                    stackAppendedTo._firstAppendedIndex = -1;
+                }
+            }
+        }
+        finally
+        {
+            eventException = EndLayoutWork();
+        }
+        return eventException;
     }
 
     private struct WaitingParent
