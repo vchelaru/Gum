@@ -338,6 +338,7 @@ public class CanvasScenarioTests
                 }
 
                 using CanvasHarness canvas = new CanvasHarness();
+                canvas.Canvas.IsFocused.ShouldBeFalse("a scenario starts before any press gave the canvas the keyboard");
                 InstanceSave box = ClickBoxInANewComponent(canvas);
 
                 canvas.Project.SelectedState.SelectedInstance.ShouldBeSameAs(box, canvas.Describe());

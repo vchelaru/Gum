@@ -1,9 +1,7 @@
-using Gum.DataTypes;
 using Gum.Forms;
 using Gum.Forms.Controls;
 using ListBoxVisual = Gum.Forms.DefaultVisuals.V3.ListBoxVisual;
 using Gum.GueDeriving;
-using Gum.Managers;
 using Gum.Wireframe;
 using GumRuntime;
 using Microsoft.Xna.Framework;
@@ -167,11 +165,11 @@ public class BaseTestClassTests
     // Registering a loaded project's Forms defaults leaves templates and notifiers behind. A later test's ComboBox with
     // no ListBoxInstance would then take its drop-down from that project instead of throwing (#9714).
     [Fact]
-    public void Dispose_ClearsTheFromFileFormsDefaults_WhenATestRegisteredThem()
+    public void Dispose_ClearsTheFromFileFormsDefaults_WhenATestLeavesThemSet()
     {
         BaseTestClass test = new BaseTestClass();
-        ObjectFinder.Self.GumProjectSave = new GumProjectSave();
-        FormsUtilities.RegisterFromFileFormRuntimeDefaults();
+        ElementSaveExtensions.InitialStateAppliedNotifier = _ => { };
+        ElementSaveExtensions.InitialFormsPropertiesNotifier = (_, _) => { };
         ComboBox.FromFileDropDownTemplate = new VisualTemplate((_, _) => new ListBoxVisual(tryCreateFormsObject: false));
         MenuItem.FromFileSubmenuPopupTemplate = new VisualTemplate((_, _) => new ListBoxVisual(tryCreateFormsObject: false));
 

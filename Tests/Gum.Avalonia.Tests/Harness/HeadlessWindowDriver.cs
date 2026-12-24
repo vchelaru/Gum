@@ -126,7 +126,8 @@ internal sealed class HeadlessWindowDriver : IDisposable
     /// <summary>
     /// Clicks the bottom right corner of <paramref name="canvas"/>, where no scenario aims, with <paramref name="frame"/>
     /// after every event. A canvas's cursor outlives each test, so a harness does this first: an earlier test's last
-    /// click can then not pair with the new test's first one into a double click.
+    /// click can then not pair with the new test's first one into a double click. Leaves nothing focused, so a test can
+    /// still tell whether its own press gives the canvas the keyboard.
     /// </summary>
     public void ClickUnusedCorner(Control canvas, Action frame)
     {
@@ -138,6 +139,7 @@ internal sealed class HeadlessWindowDriver : IDisposable
         frame();
         Window.MouseUp(corner, MouseButton.Left, RawInputModifiers.None);
         frame();
+        Window.FocusManager!.Focus(null);
     }
 
     /// <summary>How long <see cref="RightClick"/> waits for a menu a context request claimed, or repeats a right-click that never became one.</summary>
