@@ -81,6 +81,12 @@ public interface IUndoManager
     void HandleElementReloaded(ElementSave reloaded);
 
     /// <summary>
+    /// Reacts to an animation file that changed on disk and was read again. The change is not an edit, so the next step
+    /// starts from the animations as they are now.
+    /// </summary>
+    void HandleAnimationsReloaded();
+
+    /// <summary>
     /// Reacts to a behavior's file having been read again, as <see cref="HandleElementReloaded"/> does for an element.
     /// </summary>
     void HandleBehaviorReloaded(BehaviorSave reloaded);

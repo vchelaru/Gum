@@ -1,6 +1,9 @@
 using Avalonia.Headless.XUnit;
+using Gum.Avalonia.Tests.EndToEnd;
 using Gum.DataTypes;
+using Gum.Managers;
 using Gum.StateAnimation.SaveClasses;
+using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 using StateAnimationPlugin.ViewModels;
 using ToolsUtilities;
@@ -186,5 +189,116 @@ public class ExternalChangeTests
             editor.Click(editor.RowFor(editor.AnimationList, blink));
             editor.Timeline.Rows.Single().Items.Single().StateName.ShouldBe($"{Category}/Dim");
         }
+    }
+
+    [AvaloniaFact]
+    public void UndoingAnEditMadeAfterAnExternalEdit_RevertsOnlyTheEdit()
+    {
+        using AnimationEditorHarness editor = new AnimationEditorHarness();
+        ComponentSave button = ShowButtonWithWalk(editor);
+        AddRunOnDisk(editor, button);
+        LoadFromDisk(editor, button);
+        ProjectFileSnapshot external = editor.SnapshotFiles();
+        editor.AddStateKeyframe($"{Category}/Released");
+        ProjectFileSnapshot edited = editor.SnapshotFiles();
+
+        editor.Undo();
+        editor.SnapshotFiles().ShouldMatch(external, "undo");
+        editor.ViewModel.Animations.Select(animation => animation.Name).ShouldBe(new[] { "Walk", "Run" });
+        editor.Redo();
+        editor.SnapshotFiles().ShouldMatch(edited, "redo");
+    }
+
+    [AvaloniaFact]
+    public void UndoingAnEditOfAnInstanceInAnotherElement_KeepsAnExternalEditOfThatElementsAnimations()
+    {
+        using AnimationEditorHarness editor = new AnimationEditorHarness();
+        ComponentSave button = ShowButtonWithWalk(editor);
+        ComponentSave menu = editor.AddComponent("Menu", Category, "Open");
+        InstanceSave inButton = editor.AddInstance(button, "IconInstance", editor.AddComponent("Icon", Category, "Dim"));
+        InstanceSave inMenu = editor.AddInstance(menu, "ButtonInstance", button);
+        editor.Select(menu);
+        editor.SelectedState.SelectedInstances = new[] { inMenu, inButton };
+        AddRunOnDisk(editor, button);
+        LoadFromDisk(editor, button);
+        using (editor.UndoManager.RequestLock())
+        {
+            button.GetDefaultStateOrThrow().SetValue("IconInstance.X", 5f, "float");
+        }
+        editor.UndoManager.History.Actions.Last().SelfAndParts.ShouldContain(part => part.Element == button);
+
+        editor.UndoManager.PerformUndo();
+
+        editor.ReadSavedAnimations(button).ShouldNotBeNull().Animations.Select(animation => animation.Name).ShouldBe(new[] { "Walk", "Run" });
+    }
+
+    [AvaloniaFact]
+    public void UndoingAnEditMadeBeforeAnExternalEdit_LeavesTheFileAlone()
+    {
+        using AnimationEditorHarness editor = new AnimationEditorHarness();
+        ComponentSave button = ShowButtonWithWalk(editor);
+        editor.AddStateKeyframe($"{Category}/Released");
+        ProjectFileSnapshot beforeExternal = editor.SnapshotFiles();
+        string path = editor.AnimationFilePath(button);
+        byte[] original = File.ReadAllBytes(path);
+        AddRunOnDisk(editor, button);
+        LoadFromDisk(editor, button);
+        ProjectFileSnapshot external = editor.SnapshotFiles();
+
+        editor.Undo();
+        editor.SnapshotFiles().ShouldMatch(external, "undo");
+        editor.Redo();
+        editor.SnapshotFiles().ShouldMatch(external, "redo");
+
+        // With the file put back, the step applies again.
+        File.WriteAllBytes(path, original);
+        LoadFromDisk(editor, button);
+        editor.Undo();
+        editor.ViewModel.Animations.Single().Keyframes.Count.ShouldBe(1);
+        editor.Redo();
+        editor.SnapshotFiles().ShouldMatch(beforeExternal, "redo with the file put back");
+    }
+
+    [AvaloniaFact]
+    public void AnAnimationAddedOnDisk_TakesItsName_BeforeTheTabLoadsIt()
+    {
+        using AnimationEditorHarness editor = new AnimationEditorHarness();
+        ComponentSave button = ShowButtonWithWalk(editor);
+        AddRunOnDisk(editor, button);
+        editor.Dialogs.AnswerNextUserString(null);
+
+        editor.ViewModel.AnimationRightClickItems.Single(item => item.Text == "Rename Animation").Action!();
+
+        Func<string?, string?> whyInvalid = editor.Dialogs.LastUserStringPrompt!.Value.Options!.Validator!;
+        whyInvalid("Run").ShouldNotBeNull().ShouldContain("Run");
+        whyInvalid("WALK").ShouldBeNull("the animation being renamed is in the file too");
+        whyInvalid("Jump").ShouldBeNull();
+        INameVerifier names = TestAppBuilder.Services.GetRequiredService<INameVerifier>();
+        names.IsNameValidTopLevel("Run", button, null, out _).ShouldBeFalse();
+    }
+
+    private static ComponentSave ShowButtonWithWalk(AnimationEditorHarness editor)
+    {
+        ComponentSave button = editor.AddComponent("Button", Category, "Pressed", "Released");
+        editor.Select(button);
+        editor.StartScenario();
+        editor.AddAnimation("Walk");
+        editor.AddStateKeyframe($"{Category}/Pressed");
+        return button;
+    }
+
+    private static void AddRunOnDisk(AnimationEditorHarness editor, ComponentSave component)
+    {
+        string path = editor.AnimationFilePath(component);
+        ElementAnimationsSave onDisk = ElementAnimationsSave.Load(path);
+        onDisk.Animations.Add(new AnimationSave { Name = "Run" });
+        onDisk.Save(path);
+    }
+
+    private static void LoadFromDisk(AnimationEditorHarness editor, ComponentSave component)
+    {
+        editor.Plugin.CallReactToFileChanged(new FilePath(editor.AnimationFilePath(component)));
+        editor.Layout();
+        editor.ThrowIfPluginFailed();
     }
 }

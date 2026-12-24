@@ -112,16 +112,18 @@ public class AnimationTabController
     /// <summary>
     /// Implements <c>PluginBase.FillTopLevelNames</c>: adds one <see cref="TopLevelName"/> per animation of
     /// <paramref name="element"/>. The tab's animations stand for themselves, so the name check can leave out
-    /// the one being renamed (#9774); another element's come from its file.
+    /// the one being renamed (#9774); another element's come from its file, as do those the file got since the
+    /// tab read it.
     /// </summary>
     public void FillTopLevelNames(ElementSave element, List<TopLevelName> names)
     {
+        ElementAnimationsSave? inFile = _animationCollectionViewModelManager.GetElementAnimationsSave(element);
         if (ViewModel is { } viewModel && viewModel.Element == element)
         {
             names.AddRange(viewModel.Animations.Select(animation => new TopLevelName(animation.Name, "Animation", animation)));
-            return;
+            inFile?.Animations.RemoveAll(animation => _recordedAnimations?.Animations.Any(known => known.Name == animation.Name) == true);
         }
-        AnimationTopLevelNames.Add(_animationCollectionViewModelManager.GetElementAnimationsSave(element), names);
+        AnimationTopLevelNames.Add(inFile, names);
     }
 
     /// <summary>
@@ -160,7 +162,8 @@ public class AnimationTabController
 
     /// <summary>
     /// Wired to <c>PluginBase.ReactToFileChanged</c>: live-reloads the tab when the selected element's
-    /// own .ganx sidecar is edited on disk (issue #3410), or that of an element whose animations it plays.
+    /// own .ganx sidecar is edited on disk (issue #3410), or that of an element whose animations it plays. Undo
+    /// hears of every animation file, since it can hold a baseline of an element the tab does not show.
     /// </summary>
     public void HandleFileChanged(FilePath filePath)
     {
@@ -186,6 +189,11 @@ public class AnimationTabController
             {
                 AnimationTabRefreshLogic.RestoreAnimationSelection(ViewModel, selection);
             }
+        }
+
+        if (AnimationTabRefreshLogic.IsAnimationFile(filePath))
+        {
+            _undoManager.HandleAnimationsReloaded();
         }
     }
 

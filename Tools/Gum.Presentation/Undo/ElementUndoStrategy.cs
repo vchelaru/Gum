@@ -144,6 +144,15 @@ public class ElementUndoStrategy
         CaptureBaselineIfMissing(element);
     }
 
+    /// <summary>Reads the animations of every baseline again, after an animation file changed on disk.</summary>
+    public void RefreshBaselineAnimations()
+    {
+        foreach ((ElementSave element, UndoSnapshot baseline) in _baselines)
+        {
+            baseline.Animations = _animationUndoProvider.GetCurrentAnimations(element);
+        }
+    }
+
     /// <summary>The element's baseline, or null when it has none.</summary>
     public ElementSave? GetBaseline(ElementSave element) =>
         _baselines.TryGetValue(element, out UndoSnapshot? snapshot) ? snapshot.Element : null;
@@ -1202,13 +1211,26 @@ public class ElementUndoStrategy
             .Select(item => item.Part.RedoState!.Animations).LastOrDefault(animations => animations != null)
             ?? parts.Where(item => item.Index > _history.UndoIndex)
             .Select(item => item.Part.UndoState!.Animations).FirstOrDefault(animations => animations != null);
+        return HasAnimations(reloaded, expected);
+    }
+
+    /// <summary>
+    /// Whether the element of <paramref name="part"/> has the animations the part left, which undoing (or redoing) it
+    /// replaces. True for a part that changed no animations.
+    /// </summary>
+    public bool AreAnimationsAsLeftBy(HistoryAction part, bool isUndo) =>
+        part.Element == null || HasAnimations(part.Element, (isUndo ? part.RedoState : part.UndoState)?.Animations);
+
+    // Whether element's animations are expected; true when expected is null, a snapshot's "unchanged".
+    private bool HasAnimations(ElementSave element, ElementAnimationsSave? expected)
+    {
         if (expected == null)
         {
             return true;
         }
 
         // A snapshot stores "no animations" as an empty save; the provider returns null for it.
-        ElementAnimationsSave current = _animationUndoProvider.GetCurrentAnimations(reloaded) ?? new ElementAnimationsSave();
+        ElementAnimationsSave current = _animationUndoProvider.GetCurrentAnimations(element) ?? new ElementAnimationsSave();
         return FileManager.AreSaveObjectsEqual(FileManager.CloneSaveObject(expected), FileManager.CloneSaveObject(current));
     }
 
