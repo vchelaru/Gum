@@ -7,7 +7,6 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using AvaloniaDataUi.Controls;
-using Gum.Avalonia.Canvas;
 using Gum.Avalonia.Plugins.VariableGrid;
 using Gum.Avalonia.Shell;
 using Gum.Avalonia.Tests.EndToEnd;
@@ -310,10 +309,7 @@ public class DesignTokenChipScreenshotTests
         window.Width = 1100;
         window.Height = 900;
         window.Show();
-        foreach (AvaloniaGraphicsDeviceControl canvas in window.GetVisualDescendants().OfType<AvaloniaGraphicsDeviceControl>())
-        {
-            canvas.IsVisible = false;
-        }
+        HiddenCanvases.HideUntilDetached(window);
         Dispatcher.UIThread.RunJobs();
         selected.SelectedInstance = null;
         Dispatcher.UIThread.RunJobs();
