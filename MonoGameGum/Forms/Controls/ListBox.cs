@@ -1672,10 +1672,12 @@ public class ListBox : ItemsControl, IInputReceiver
 #endif
         // Only a row that is itself in Items (issue #556) is synced. A row backed by other data
         // follows Items, which the caller owns, so a direct panel move leaves both collections as
-        // they were.
+        // they were. So does an Items that cannot change, such as an array.
         if ((InnerPanel?.Children[newPanelIndex] as InteractiveGue)?.FormsControlAsObject
                 is not ListBoxItem moved
-            || !Items.Contains(moved))
+            || !Items.Contains(moved)
+            || Items.IsReadOnly
+            || Items.IsFixedSize)
         {
             return;
         }

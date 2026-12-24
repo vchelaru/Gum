@@ -517,6 +517,21 @@ public class ListBoxTests : BaseTestClass
         listBox.Items.Cast<ListBoxItem>().ShouldBe(expected);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void InnerPanel_MoveListBoxItemVisual_ShouldLeaveItemsAndListBoxItems_WhenItemsCannotChange(bool isReadOnly)
+    {
+        ListBoxItem[] rows = new ListBoxItem[] { new(), new(), new() };
+        ListBox listBox = new() { Items = isReadOnly ? new ReadOnlyCollection<ListBoxItem>(rows) : rows };
+        ListBoxItem[] expected = rows.ToArray();
+
+        listBox.InnerPanel.Children.Move(0, 1);
+
+        listBox.Items.Cast<ListBoxItem>().ShouldBe(expected);
+        listBox.ListBoxItems.ShouldBe(expected);
+    }
+
     [Fact]
     public void Items_MoveSelfBackedListBoxItem_ShouldMoveEachCollectionOnce()
     {
