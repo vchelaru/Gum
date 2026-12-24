@@ -2263,6 +2263,25 @@ public class HeadlessErrorCheckerTests : BaseTestClass
     }
 
     [Fact]
+    public void GetErrorsFor_ShouldReportGum0013_WhenALoopGoesThroughAnExposedName()
+    {
+        ComponentSave component = AddComponentWithRowsOnInstances("Panel", ("A", "Width = BWidth + 1"), ("B", "Width = A.Width + 1"));
+        component.DefaultState!.Variables.Add(new VariableSave
+        {
+            Name = "B.Width",
+            Type = "float",
+            Value = 10f,
+            SetsValue = true,
+            ExposedAsName = "BWidth"
+        });
+
+        IReadOnlyList<ErrorResult> errors = _sut.GetErrorsFor(component, Project);
+
+        errors.Where(item => item.Code == "GUM0013").ShouldHaveSingleItem()
+            .Message.ShouldContain("Circular variable reference: Panel.A.Width -> Panel.B.Width -> Panel.A.Width");
+    }
+
+    [Fact]
     public void GetErrorsFor_ShouldReportGum0013_WhenARowReadsItsOwnResult()
     {
         ComponentSave component = AddComponentWithRowsOnInstances("Panel", ("A", "Width = A.Width + 1"));
