@@ -33,21 +33,9 @@ public class HideToolsScreenshotTests
         window.Show();
         HiddenCanvases.HideUntilDetached(window);
         Dispatcher.UIThread.RunJobs();
-        // Screenshot runs only; the singleton window cannot be closed and shown again, so hide it.
-        try
-        {
-            PrScreenshot.SaveWindowAtZoomLevels(window, "hide-tools-shown");
-            new HideShowToolsLogic(tabs).ToggleToolsVisibility();
-            Dispatcher.UIThread.RunJobs();
-            PrScreenshot.SaveWindowAtZoomLevels(window, "hide-tools-hidden");
-        }
-        finally
-        {
-            if (!tabs.IsToolsVisible)
-            {
-                new HideShowToolsLogic(tabs).ToggleToolsVisibility();
-            }
-            window.Hide();
-        }
+        PrScreenshot.SaveWindowAtZoomLevels(window, "hide-tools-shown");
+        new HideShowToolsLogic(tabs).ToggleToolsVisibility();
+        Dispatcher.UIThread.RunJobs();
+        PrScreenshot.SaveWindowAtZoomLevels(window, "hide-tools-hidden");
     });
 }

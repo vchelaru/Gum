@@ -34,7 +34,18 @@ internal static class PrScreenshot
     public static void Run(Action capture)
     {
         Assert.SkipWhen(OutputDirectory == null, $"screenshot test; set {DirectoryVariable} to an output folder to run it (Tools/pr-screenshots.ps1 does)");
-        DeviceTestThread.Run(capture);
+        DeviceTestThread.Run(() =>
+        {
+            SharedMainWindow.Release();
+            try
+            {
+                capture();
+            }
+            finally
+            {
+                SharedMainWindow.Release();
+            }
+        });
     }
 
     /// <summary>

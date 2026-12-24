@@ -23,6 +23,7 @@ public class ProjectUpgradeScreenshotTests
     [Fact]
     public void Menu() => PrScreenshot.Run(() =>
     {
+        Assert.SkipWhen(OperatingSystem.IsMacOS(), "on macOS the menu is in the system menu bar");
         using ProjectTreeHarness tree = new ProjectTreeHarness();
         LowerVersion(tree);
         // The save lines in the Output tab name the temp folder.
