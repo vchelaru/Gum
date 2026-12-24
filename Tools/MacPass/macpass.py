@@ -26,6 +26,7 @@ SAMPLE = REPO / "Samples/MonoGameGumFromFile/MonoGameGumFromFile/Content"
 APP = Path(os.environ.get("GUM_APP", REPO / "publish/app/Gum.app"))
 ARTIFACTS = Path(os.environ.get("MACPASS_OUT", REPO / "publish/macpass"))
 CACHE = Path.home() / "Library/Caches/gum-macpass"
+TREE_DEPTH = 100  # the controls in a Variables tab row are nested more than 40 levels deep
 
 
 def build_driver() -> Path:
@@ -83,12 +84,25 @@ class Gum:
             shutil.copytree(SAMPLE, self.dir)
         self.userdata = work / "userdata"
         self.userdata.mkdir(exist_ok=True)
+        settings = self.userdata / "appsettings.json"
+        if not settings.exists():
+            # Without an answer the first launch waits on the crash report question.
+            settings.write_text('{"CrashReportingSettings": {"SendCrashReports": false}}')
         self.log = open(work / f"gum{run}.log", "w")
         exe = os.environ.get("GUM_EXE") or str(APP / "Contents/MacOS/Gum")  # GUM_EXE: an unpackaged build
         cmd = [exe, "--user-data", str(self.userdata)]
         if project:
             cmd.append(str(self.dir / project))
         self.proc = subprocess.Popen(cmd + list(args), stdout=self.log, stderr=self.log)
+        try:
+            self.wait_for_startup(project, args)
+        except Exception as e:
+            code = self.proc.poll()
+            self.stop()  # nothing else holds this instance yet, so it would outlive the run
+            tail = " | ".join((work / f"gum{run}.log").read_text(errors="replace").splitlines()[-3:])
+            raise Failure(f"{e} ({'still running' if code is None else f'exited with {code}'}; log: {tail})")
+
+    def wait_for_startup(self, project, args):
         stem = Path(project).stem if project else "GumProject"  # a reopened last project
         if not wait_until(lambda: self.alive() and stem in self.title(), 45):
             raise Failure(f"main window titled '{stem}' never appeared (title='{self.title()}')")
@@ -184,7 +198,7 @@ class Gum:
         time.sleep(0.5)
 
     def tree(self):
-        return drv("tree", self.pid, 40, check=False).splitlines()
+        return drv("tree", self.pid, TREE_DEPTH, check=False).splitlines()
 
     def canvas(self):
         """Screen frame (x, y, w, h) in points of the canvas, the one large image in the editor tab."""
@@ -360,7 +374,7 @@ def window_content_in_ax_tree(c: Ctx):
 
     # The window nests its content more than 16 levels deep, so a shallower walk stops at empty groups.
     def walk():
-        return drv("tree", g.pid, 40, check=False).splitlines()
+        return drv("tree", g.pid, TREE_DEPTH, check=False).splitlines()
 
     # Both queries are kept in the artifacts so a failure shows whether the content never appears,
     # or appears only after the window changes (a stale cache in Avalonia's bridge).
@@ -601,6 +615,71 @@ def canvas_resize_handle(c: Ctx):
             (after["X"], after["Y"], after["Width"]) == (before["X"], before["Y"], before["Width"]), str(after))
 
 
+GRID = 16
+
+
+def snapped_resize(c, handle, mods, mode, dx, dy):
+    """Resizes the rectangle by a handle ('corner' or 'bottom') with snap to grid on, pressing `mods` halfway through
+    the drag and holding them ('until-release') or letting go at three quarters ('let-go'). dx, dy are in world units.
+    Returns the saved variables before and after."""
+    proj = c.work / "proj"
+    if proj.exists():
+        shutil.rmtree(proj)
+    shutil.copytree(SAMPLE, proj)
+    gumx = proj / "GumProject.gumx"
+    text = gumx.read_text(encoding="utf-8-sig")
+    gumx.write_text(text.replace("</GumProjectSave>",
+                                 f"  <SnapToGrid>true</SnapToGrid>\n  <GridSize>{GRID}</GridSize>\n</GumProjectSave>"), encoding="utf-8")
+    g = c.launch(args=["--select", RECT])
+    x, y, _ = frame_element(g)
+    drv("click", x, y)  # canvas focus, so the zoom keys move the camera
+    time.sleep(0.6)
+    for _ in range(12):  # Focus on Selection leaves the corner handles on the view's edge
+        if g.zoom() <= 100:
+            break
+        g.key("-", "cmd")
+    before = rect_vars(g)
+    box = g.find_color(RECT_RGB)
+    if box is None:
+        raise Failure("the selected rectangle is not visible on the canvas")
+    hx = box[2] + 5 if handle == "corner" else (box[0] + box[2]) / 2
+    hy = box[3] + 5
+    points = g.zoom() / 100 / g.scale()  # points of mouse travel for one world unit
+    drv("dragmods", hx, hy, hx + dx * points, hy + dy * points, mods, mode)
+    if not wait_until(lambda: rect_vars(g) != before, 8):
+        raise Failure(f"the drag changed nothing (zoom {g.zoom()}%, rectangle at {box})")
+    return before, rect_vars(g)
+
+
+@scenario("snapped-resize-option-mid-drag", known_bug=9782)
+def snapped_resize_option_mid_drag(c: Ctx):
+    # The modifier changes arrive as flagsChanged events while the mouse button is down, which only a real Mac sends.
+    before, after = snapped_resize(c, "bottom", "alt", "until-release", 0, 80)
+    center = before["Y"] + before["Height"] / 2
+    c.check("Option pressed during the drag resizes around the center", after["Y"] < before["Y"] - 8, f"{before} -> {after}")
+    c.check("the center stays", abs(after["Y"] + after["Height"] / 2 - center) <= 1, f"{before} -> {after}")
+    before, after = snapped_resize(c, "bottom", "alt", "let-go", 0, 80)
+    c.check("letting go of Option puts the top edge back", after["Y"] == before["Y"], f"{before} -> {after}")
+    bottom = after["Y"] + after["Height"]
+    c.check("the bottom edge is on the grid", bottom % GRID == 0, str(after))
+    pointer = before["Y"] + before["Height"] + 80
+    c.check("the bottom edge is on the grid line next to the pointer", abs(bottom - pointer) <= GRID / 2 + 2,
+            f"bottom {bottom}, pointer {pointer}")
+
+
+@scenario("snapped-resize-shift-mid-drag", known_bug=9782)
+def snapped_resize_shift_mid_drag(c: Ctx):
+    before, after = snapped_resize(c, "corner", "shift", "until-release", 80, 2)
+    c.check("Shift pressed during a sideways corner drag also grows the height", after["Height"] > before["Height"] + 16,
+            f"{before} -> {after}")
+    before, after = snapped_resize(c, "corner", "shift", "let-go", 80, 2)
+    right, bottom = after["X"] + after["Width"], after["Y"] + after["Height"]
+    pointer = before["X"] + before["Width"] + 80, before["Y"] + before["Height"] + 2
+    c.check("letting go of Shift puts both edges on the grid lines next to the pointer",
+            abs(right - pointer[0]) <= GRID / 2 + 2 and abs(bottom - pointer[1]) <= GRID / 2 + 2,
+            f"right {right}, bottom {bottom}, pointer {pointer}")
+
+
 @scenario("canvas-arrow-nudge")
 def canvas_arrow_nudge(c: Ctx):
     g = c.launch(args=["--select", RECT])
@@ -708,6 +787,49 @@ def alpha_slider_right_click_then_click(c: Ctx):
     c.check("a click at the right end commits a high Alpha",
             wait_until(lambda: isinstance(rect_vars(g, None).get("Alpha"), float) and rect_vars(g, None)["Alpha"] >= 240, 8),
             str(rect_vars(g, None).get("Alpha")))
+
+
+@scenario("animation-rename-undo-shortcuts")
+def animation_rename_undo_shortcuts(c: Ctx):
+    # Cmd+Z and Shift+Cmd+Z are the native menu's key equivalents here, right after a dialog's text box had focus.
+    shutil.copytree(SAMPLE, c.work / "proj")
+    file = c.work / "proj/Components/ComponentWithStateAnimations.ganx"
+    file.write_text("""<?xml version="1.0" encoding="utf-8"?>
+<ElementAnimationsSave xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Animations>
+    <AnimationSave>
+      <Loops>false</Loops>
+      <Name>Blink</Name>
+      <States>
+        <AnimatedStateSave>
+          <StateName>LeftSideCategory/Red</StateName>
+          <Time>0</Time>
+        </AnimatedStateSave>
+      </States>
+    </AnimationSave>
+  </Animations>
+</ElementAnimationsSave>
+""")
+
+    def name():
+        return ET.parse(file).getroot().findtext("Animations/AnimationSave/Name")
+
+    g = c.launch(args=["--select", "ComponentWithState"])
+    g.click_title("AXRadioButton", "Animations")  # the tab shows by itself for an element with animations
+    g.click_title("AXStaticText", "Blink")
+    g.click_title("AXStaticText", "Blink", "right")
+    g.click_title("AXMenuItem", "Rename Animation")
+    time.sleep(0.8)
+    g.key("a", "cmd")
+    g.type("Wink")
+    g.key("return")
+    if not c.check("the rename is saved", wait_until(lambda: name() == "Wink", 8), str(name())):
+        return
+    for round_ in ("first", "second"):
+        g.key("z", "cmd")
+        c.check(f"{round_} Cmd+Z restores the name", wait_until(lambda: name() == "Blink", 8), str(name()))
+        g.key("z", "cmd,shift")
+        c.check(f"{round_} Shift+Cmd+Z renames again", wait_until(lambda: name() == "Wink", 8), str(name()))
 
 
 def preview_pids():

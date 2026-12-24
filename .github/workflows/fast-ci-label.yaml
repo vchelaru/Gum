@@ -1,7 +1,8 @@
-name: Fast CI label
+name: CI labels
 
-# Adding or removing the `fast-ci` label re-runs the PR's Test Runtimes run so its Changes job picks up
-# the new scope (#6282). This is a separate workflow on purpose: a labeled/unlabeled trigger on
+# Adding or removing the `fast-ci` or `manual-ci` label re-runs the PR's Test Runtimes run so its Changes
+# job picks up the new scope (#6282). `manual-ci` does the same for the other pull-request workflows, which
+# read it through manual-ci.yaml. This is a separate workflow on purpose: a labeled/unlabeled trigger on
 # build-and-test.yaml itself would create a new run on the same commit for EVERY label, and that newest
 # run (with no Build-and-Test (windows-latest) / (macos-15) reports) makes the required checks "expected"
 # again, blocking merge. Here those events only start this workflow, which is not a required check.
@@ -15,19 +16,34 @@ permissions:
   issues: read
   pull-requests: read
 
+# One label change of a PR at a time, so two of them don't cancel and restart the same run together. A
+# waiting change may be replaced by a newer one; the script looks at every label change, not only its own.
+# Other labels get their own group, or they would replace a waiting change and then do nothing.
+concurrency:
+  group: ci-labels-${{ github.event.pull_request.number }}-${{ (github.event.label.name == 'fast-ci' || github.event.label.name == 'manual-ci') && 'change' || github.run_id }}
+  cancel-in-progress: false
+
 jobs:
   Rerun:
-    if: github.event.label.name == 'fast-ci'
+    if: github.event.label.name == 'fast-ci' || github.event.label.name == 'manual-ci'
     runs-on: ubuntu-latest
     steps:
-      - name: Re-run the PR's run on its head commit
+      - name: Re-run the PR's runs on its head commit
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           SHA: ${{ github.event.pull_request.head.sha }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
           PR: ${{ github.event.pull_request.number }}
+          LABEL: ${{ github.event.label.name }}
+          LABEL_AT: ${{ github.event.pull_request.updated_at }}
+          IS_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
+          if [ "$IS_FORK" = "true" ]; then
+            echo "::error::A fork's token is read-only, so this job cannot restart CI. Cancel the PR's runs and re-run all their jobs by hand; they read the labels again."
+            exit 1
+          fi
           # GitHub's API sometimes answers 5xx; retry each gh call a few times before failing the job.
           retry() {
             local attempt
@@ -38,26 +54,54 @@ jobs:
             done
             return 1
           }
-          id="$(retry gh run list --workflow build-and-test.yaml --event pull_request --commit "$SHA" --limit 1 --json databaseId --jq '.[0].databaseId')"
-          if [ -z "$id" ]; then echo "No run on $SHA yet; its Changes job will read the label itself."; exit 0; fi
-          status="$(retry gh run view "$id" --json status --jq .status)"
-          if [ "$status" != completed ]; then
-            # A run opened together with the label (gh pr create --label) reads the label live in its Scope
-            # step. If that step starts after the label was added (or has not started), it already sees the
-            # label and there is nothing to redo.
-            label_at="$(retry gh api "repos/$GH_REPO/issues/$PR/events" --jq '[.[] | select(.event == "labeled" and .label.name == "fast-ci")] | last | .created_at')"
-            started="$(retry gh run view "$id" --json jobs --jq '[.jobs[] | select(.name == "Changes") | .steps[] | select(.name | startswith("Scope")) | .startedAt] | first // empty')"
-            if [ -z "$started" ] || [[ "$started" == 0001* ]] || [[ "$started" > "$label_at" ]]; then
-              echo "Run $id reads the scope after the label was added ($started vs $label_at); nothing to redo."
-              exit 0
+          # A rerun shares the PR's concurrency group, so restarting an old commit would cancel the run of a
+          # newer one. The newer run reads the labels itself.
+          stop_if_outdated() {
+            local now
+            now="$(retry gh api "repos/$GH_REPO/pulls/$PR" --jq '"\(.state) \(.head.sha)"')"
+            if [ "$now" != "open $SHA" ]; then echo "The PR is now '$now', not open at $SHA; nothing to redo."; exit 0; fi
+          }
+          stop_if_outdated
+
+          manual="$(retry gh api "repos/$GH_REPO/issues/$PR/labels" --jq 'any(.[]; .name == "manual-ci")')"
+          changes="$(retry gh api "repos/$GH_REPO/issues/$PR/events?per_page=100" --paginate --jq '.[] | select(.event == "labeled" or .event == "unlabeled") | "\(.created_at) \(.label.name)"')"
+          # The event list can lag behind the change that started this job.
+          changes="$(printf '%s\n%s %s\n' "$changes" "$LABEL_AT" "$LABEL" | sort)"
+
+          todo=""
+          for workflow in build-and-test.yaml build-samples.yaml project-sweep.yaml verify-script-tests.yaml build-and-release.yml; do
+            # Only build-and-test.yaml reads fast-ci.
+            labels='manual-ci'; if [ "$workflow" = build-and-test.yaml ]; then labels='(manual-ci|fast-ci)'; fi
+            changed_at="$(echo "$changes" | { grep -E " $labels\$" || true; } | tail -1 | cut -d' ' -f1)"
+            if [ -z "$changed_at" ]; then continue; fi
+            run="$(retry gh run list --workflow "$workflow" --event pull_request --commit "$SHA" --branch "$BRANCH" --limit 1 --json databaseId,status,conclusion --jq '.[0] // empty | "\(.databaseId) \(.status) \(.conclusion)"')"
+            if [ -z "$run" ]; then echo "$workflow: no run on $SHA; a later one reads the labels itself."; continue; fi
+            read -r id status conclusion <<< "$run"
+            if [ "$manual" = "true" ] && [ "$conclusion" = "success" ]; then echo "$workflow: run $id already passed."; continue; fi
+            # The run reads the labels live in its Scope step. If that step started after the last change, or
+            # has yet to start, the run already has the current labels.
+            read_at="$(retry gh run view "$id" --json jobs --jq '[.jobs[].steps[] | select(.name | startswith("Scope (")) | .startedAt // "" | select(startswith("0001") | not)] | first // ""')"
+            if [[ "$read_at" > "$changed_at" ]] || { [ -z "$read_at" ] && [ "$status" != completed ]; }; then
+              echo "$workflow: run $id reads the labels after the change (${read_at:-not yet} vs $changed_at); nothing to redo."
+              continue
             fi
-            echo "Cancelling in-flight run $id so the new scope applies."
-            retry gh run cancel "$id"
-          fi
+            if [ "$status" != completed ]; then
+              echo "$workflow: cancelling run $id so the new labels apply."
+              retry gh run cancel "$id" || echo "Could not cancel run $id; it may have just finished."
+            fi
+            todo="$todo $id"
+          done
+
           # A cancelled run can take minutes to finish cancelling, and a rerun is refused until it has.
           for i in $(seq 1 40); do
-            if gh run rerun "$id"; then echo "Re-ran run $id."; exit 0; fi
-            sleep 15
+            if [ -z "$todo" ]; then exit 0; fi
+            stop_if_outdated
+            waiting=""
+            for id in $todo; do
+              if gh run rerun "$id"; then echo "Re-ran run $id."; else waiting="$waiting $id"; fi
+            done
+            todo="$waiting"
+            if [ -n "$todo" ]; then sleep 15; fi
           done
-          echo "::error::Run $id never became re-runnable; re-add the fast-ci label once it has completed."
+          echo "::error::Never became re-runnable:$todo. Re-run all their jobs by hand; they read the labels again."
           exit 1

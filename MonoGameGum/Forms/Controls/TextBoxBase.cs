@@ -748,6 +748,13 @@ public abstract class TextBoxBase :
         switch(e.PropertyName)
         {
             case "Text":
+#if !FRB
+                if (GraphicalUiElement.IsReapplyingStyles && _hasSavedCaret)
+                {
+                    // Authored text can show here until ApplyRuntimeProperties, which reports a text that stays changed.
+                    return;
+                }
+#endif
                 OnTextChanged(this.coreTextObject.RawText);
                 break;
             case "HorizontalAlignment":
@@ -1532,6 +1539,7 @@ public abstract class TextBoxBase :
             : null;
 
     private bool _hasSavedCaret;
+    private string? _savedRawText;
     private int _savedCaretIndex;
     private int _savedSelectionLength;
 
@@ -1540,6 +1548,7 @@ public abstract class TextBoxBase :
     {
         _savedCaretIndex = caretIndex;
         _savedSelectionLength = selectionLength;
+        _savedRawText = coreTextObject?.RawText;
         _hasSavedCaret = true;
         base.SaveRuntimeProperties();
     }
@@ -1555,6 +1564,13 @@ public abstract class TextBoxBase :
             try
             {
                 _textSetInCode.Restore(textComponent);
+                _hasSavedCaret = false;
+#if !FRB
+                if (GraphicalUiElement.IsReapplyingStyles && coreTextObject.RawText != _savedRawText)
+                {
+                    OnTextChanged(coreTextObject.RawText);
+                }
+#endif
             }
             finally
             {
