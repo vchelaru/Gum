@@ -1373,24 +1373,6 @@ public class ObjectFinder : IObjectFinder
         return references;
     }
 
-    /// <summary>
-    /// The <see cref="ReferenceType.VariableReference"/> entries of <see cref="GetElementReferencesToThis"/>, without
-    /// looking at every instance and variable in the project.
-    /// </summary>
-    public List<TypedElementReference> GetVariableReferencesToThis(ElementSave element)
-    {
-        List<TypedElementReference> references = new List<TypedElementReference>();
-        if (GumProjectSave is { } project)
-        {
-            string elementQualifiedName = GetQualifiedElementName(element);
-            foreach (ElementSave owner in project.Screens.Cast<ElementSave>().Concat(project.Components).Concat(project.StandardElements))
-            {
-                AddVariableReferences(references, owner, elementQualifiedName);
-            }
-        }
-        return references;
-    }
-
     private static void AddVariableReferences(List<TypedElementReference> references, ElementSave ownerElement, string elementQualifiedName)
     {
         foreach (var state in ownerElement.AllStates)

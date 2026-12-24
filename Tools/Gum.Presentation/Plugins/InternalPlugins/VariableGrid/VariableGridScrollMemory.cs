@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
@@ -99,7 +100,7 @@ public sealed class VariableGridScrollMemory : IVariableGridScrollMemory
         }
 
         string prefix = instance != null ? instance.Name + "." : "";
-        string name = prefix.Length > 0 && position.MemberName.StartsWith(prefix)
+        string name = prefix.Length > 0 && position.MemberName.StartsWith(prefix, StringComparison.Ordinal)
             ? position.MemberName.Substring(prefix.Length)
             : position.MemberName;
         _positions[CurrentKey] = position with { MemberName = name };

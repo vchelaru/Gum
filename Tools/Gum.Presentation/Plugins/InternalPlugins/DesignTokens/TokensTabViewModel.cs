@@ -976,7 +976,7 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
 
     // A plain message when newPath is a token or group already; AmberIndex's own text names spec sections.
     private string? TakenRefusal(string newPath) =>
-        _allRows.Any(item => item.IsToken && (item.Path == newPath || item.Path.StartsWith(newPath + ".")))
+        _allRows.Any(item => item.IsToken && (item.Path == newPath || item.Path.StartsWith(newPath + ".", StringComparison.Ordinal)))
             ? $"{ParentOf(newPath)} already has a token named {newPath.Substring(newPath.LastIndexOf('.') + 1)}."
             : null;
 

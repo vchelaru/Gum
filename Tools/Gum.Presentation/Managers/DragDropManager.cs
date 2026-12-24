@@ -693,7 +693,7 @@ public class DragDropManager : IDragDropManager
             }
             var parentValue = element.GetDefaultStateOrThrow().GetVariableRecursive(instance.Name + ".Parent")?.Value;
             if (parentValue is string parentString &&
-                (parentString == parentName || parentString.StartsWith(parentName + ".")))
+                (parentString == parentName || parentString.StartsWith(parentName + ".", StringComparison.Ordinal)))
             {
                 last = instance;
             }

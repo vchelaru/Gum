@@ -208,7 +208,7 @@ public class ComponentExtractionLogic : IComponentExtractionLogic
                 {
                     continue;
                 }
-                if (parentValue.StartsWith(instance.Name + "."))
+                if (parentValue.StartsWith(instance.Name + ".", StringComparison.Ordinal))
                 {
                     // Was attached to a default child container of the promoted instance.
                     clone.Value = parentValue.Substring(instance.Name.Length + 1);

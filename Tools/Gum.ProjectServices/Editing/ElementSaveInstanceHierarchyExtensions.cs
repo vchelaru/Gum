@@ -40,7 +40,7 @@ public static class ElementSaveInstanceHierarchyExtensions
     {
         foreach ((string? childName, string? parent) in parents)
         {
-            if (parent == null || (parent != instance.Name && !parent.StartsWith(instance.Name + ".")))
+            if (parent == null || (parent != instance.Name && !parent.StartsWith(instance.Name + ".", StringComparison.Ordinal)))
             {
                 continue;
             }
