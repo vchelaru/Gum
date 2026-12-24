@@ -2,8 +2,6 @@ using Gum.Avalonia.Tests.EndToEnd;
 using Gum.Avalonia.Tests.Harness;
 using Avalonia.Styling;
 using Avalonia.Threading;
-using Avalonia.VisualTree;
-using Gum.Avalonia.Canvas;
 using Gum.Avalonia.Shell;
 using Microsoft.Extensions.DependencyInjection;
 using Gum.DataTypes;
@@ -49,10 +47,7 @@ public class StandardsPaletteScreenshotTests
         window.Height = 700;
         window.Show();
         // A shown canvas creates the process-wide graphics device; this shot only needs the panel.
-        foreach (AvaloniaGraphicsDeviceControl canvas in window.GetVisualDescendants().OfType<AvaloniaGraphicsDeviceControl>())
-        {
-            canvas.IsVisible = false;
-        }
+        HiddenCanvases.HideUntilDetached(window);
         Dispatcher.UIThread.RunJobs();
         // One run for both themes: the main window is a singleton, and its Project tab presents the tree once.
         foreach (ThemeVariant theme in new[] { ThemeVariant.Dark, ThemeVariant.Light })

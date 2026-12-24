@@ -2,7 +2,6 @@ using Avalonia.Controls;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Gum.Avalonia.Canvas;
 using Gum.Services;
 using Gum.Avalonia.Shell;
 using Gum.Avalonia.Tests.EndToEnd;
@@ -43,10 +42,7 @@ public class DebugOnlyElementScreenshotTests
         window.Width = 1600;
         window.Height = 1500;
         window.Show();
-        foreach (AvaloniaGraphicsDeviceControl canvas in window.GetVisualDescendants().OfType<AvaloniaGraphicsDeviceControl>())
-        {
-            canvas.IsVisible = false;
-        }
+        HiddenCanvases.HideUntilDetached(window);
         foreach (Grid grid in window.GetVisualDescendants().OfType<Grid>())
         {
             if (grid.RowDefinitions.Count == 3 && grid.RowDefinitions[2].Height.IsAbsolute && grid.RowDefinitions[2].Height.Value == dockHeight)

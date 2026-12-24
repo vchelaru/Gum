@@ -394,41 +394,18 @@ public class ScrollBar : ThumbRangeBase
         UnhookButtons();
     }
 
-    protected override void OnMinimumChanged(double oldMinimum, double newMinimum)
-    {
-        base.OnMinimumChanged(oldMinimum, newMinimum);
+    private protected override void UpdateVisualToValue() => UpdateThumbPositionAccordingToValue();
 
+    // The size of the thumb depends on the range too, and a refresh re-applies the Orientation state over it.
+    private protected override void UpdateVisualToRange()
+    {
         UpdateThumbSize();
-        UpdateThumbPositionAccordingToValue();
-    }
-
-    protected override void OnMaximumChanged(double oldMaximum, double newMaximum)
-    {
-        base.OnMaximumChanged(oldMaximum, newMaximum);
-
-        UpdateThumbSize();
-        UpdateThumbPositionAccordingToValue();
-    }
-
-    protected override void OnValueChanged(double oldValue, double newValue)
-    {
-        base.OnValueChanged(oldValue, newValue);
-
         UpdateThumbPositionAccordingToValue();
     }
 
     #endregion
 
     #region UpdateTo Methods
-
-    /// <inheritdoc/>
-    public override void ApplyRuntimeProperties()
-    {
-        // A reload re-applies the Orientation state over the size the thumb was given from the viewport.
-        UpdateThumbSize();
-        UpdateThumbPositionAccordingToValue();
-        base.ApplyRuntimeProperties();
-    }
 
     private void UpdateThumbPositionAccordingToValue()
     {

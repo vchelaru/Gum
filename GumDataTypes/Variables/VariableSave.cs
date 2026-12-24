@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
+using System.Threading;
 using System.Xml.Serialization;
 
 namespace Gum.DataTypes.Variables;
@@ -120,9 +121,25 @@ public class VariableSave
     /// </summary>
     public string? ExposedAsName
     {
-        get;
-        set;
+        get => _exposedAsName;
+        set
+        {
+            if (_exposedAsName != value)
+            {
+                _exposedAsName = value;
+                Interlocked.Increment(ref _exposedNamesVersion);
+            }
+        }
     }
+    private string? _exposedAsName;
+
+    // Changes when any variable's ExposedAsName does, so data built from exposed names knows when to compare them again.
+    internal static int ExposedNamesVersion => Volatile.Read(ref _exposedNamesVersion);
+    private static int _exposedNamesVersion;
+
+    // For a variable that is rewritten every animation tick and is never part of an element's states: no graph reads its
+    // name, so the version stays.
+    internal void SetExposedNameOfScratch(string? exposedAsName) => _exposedAsName = exposedAsName;
 
     public string Category
     {
