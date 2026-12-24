@@ -376,7 +376,15 @@ public partial class GraphicalUiElement
                 if (element._contentWatch != null && !(isMoveOnly && element == this) && CanChangeSizeOf(element))
                 {
                     element._contentWatch.ContentVersion++;
-                    element._contentWatch.QueueCheck();
+                    if (s_layoutDepth > 0)
+                    {
+                        element._contentWatch.QueueCheck();
+                    }
+                    else
+                    {
+                        // The queue is per thread, and this thread may never lay this element out again.
+                        element._contentWatch.IsQueuedByNextLayout = true;
+                    }
                 }
             }
             if (flushPending && element._pendingSubtreeInvalidationDepth > 0)
@@ -560,9 +568,15 @@ public partial class GraphicalUiElement
 
         internal bool IsQueued { get; set; }
 
-        /// <summary>Runs the check when the layout running now ends, or when the next one does.</summary>
+        /// <summary>Whether the content changed while no layout was running, so the next layout of the element checks it.</summary>
+        internal bool IsQueuedByNextLayout { get; set; }
+
+        /// <summary>
+        /// Runs the check when the layout running now ends. When none is running, call <see cref="RunContentChecks"/> next.
+        /// </summary>
         public void QueueCheck()
         {
+            IsQueuedByNextLayout = false;
             if (!IsQueued)
             {
                 IsQueued = true;
@@ -740,6 +754,11 @@ public partial class GraphicalUiElement
         }
 
         #endregion
+
+        if (_contentWatch is { IsQueuedByNextLayout: true })
+        {
+            _contentWatch.QueueCheck();
+        }
 
         #region Originating-call parent climb (early-out; see #3066)
 

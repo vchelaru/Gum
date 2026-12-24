@@ -12,6 +12,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text;
+using System.Threading;
 using Xunit;
 
 namespace MonoGameGum.Tests.Forms;
@@ -955,6 +956,86 @@ public class ScrollViewerAutoBarTests : BaseTestClass
 
         clipChanges.ShouldBeGreaterThan(0);
         outerVisual.VerticalScrollBarInstance.Visible.ShouldBeTrue();
+    }
+
+    // The last thing the loading thread does marks the content without a layout to run the check.
+    [Fact]
+    public void Viewer_ShouldHideTheBar_WhenItWasBuiltOnAnotherThread()
+    {
+        ScrollViewerVisual visual = null!;
+        ContainerRuntime rows = null!;
+        RunOnAnotherThread(() =>
+        {
+            ScrollViewer viewer = CreateViewer(out visual);
+            rows = CreateWrappingBoxes(visual.ClipContainerInstance.AbsoluteWidth / 2, 10);
+            viewer.AddChild(rows);
+            rows.MarkLayoutInputChanged();
+        });
+        int fits = 2 * (int)(visual.ClipContainerInstance.AbsoluteHeight / 10);
+
+        SetBoxCount(rows, fits + 1);
+        visual.VerticalScrollBarInstance.Visible.ShouldBeTrue();
+        SetBoxCount(rows, fits);
+
+        visual.VerticalScrollBarInstance.Visible.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ContentCheck_ShouldNotRunOnTheLoadingThread_AfterTheContentWasHandedOver()
+    {
+        ContainerRuntime panel = new();
+        ContainerRuntime content = new();
+        panel.AddChild(content);
+        int checks = 0;
+        panel.WatchContent(() => checks++);
+
+        RunOnAnotherThread(() =>
+        {
+            content.MarkLayoutInputChanged();
+            // Stands for the next thing this pool thread loads.
+            new ContainerRuntime().UpdateLayout();
+        });
+
+        checks.ShouldBe(0);
+        content.Height += 1;
+        checks.ShouldBe(1);
+    }
+
+    [Fact]
+    public void ContentCheck_ShouldRunWithTheNextLayout_WhenTheChangeHadNone()
+    {
+        ContainerRuntime root = new();
+        ContainerRuntime panel = new();
+        ContainerRuntime content = new();
+        root.AddChild(panel);
+        panel.AddChild(content);
+        int checks = 0;
+        panel.WatchContent(() => checks++);
+        content.MarkLayoutInputChanged();
+        checks.ShouldBe(0);
+
+        root.UpdateLayout();
+
+        checks.ShouldBe(1);
+    }
+
+    private static void RunOnAnotherThread(Action action)
+    {
+        Exception? exception = null;
+        Thread thread = new(() =>
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception e)
+            {
+                exception = e;
+            }
+        });
+        thread.Start();
+        thread.Join();
+        exception.ShouldBeNull();
     }
 
     [Fact]
