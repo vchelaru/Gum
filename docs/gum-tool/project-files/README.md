@@ -306,6 +306,10 @@ An element's animations are saved in a file next to the element file. When that 
 
 An animation keyframe either applies a state of the element or plays another animation. When the state does not exist (**GUM0043**) or the animation does not exist (**GUM0044**), for example after it was renamed, the keyframe does nothing. `gumcli check` reports both as errors naming the animation, the keyframe time, and the missing name. To resolve it, change or delete the keyframe.
 
+## Animation Keyframe Without a Name (GUM0057)
+
+An animation keyframe names the state it applies, the animation it plays, or the event it raises. A keyframe whose name is missing or empty does nothing. This usually comes from an animation file that was edited by hand. `gumcli check` reports **GUM0057** as a warning naming the animation and the keyframe time. To resolve it, delete the keyframe or give it a name in the animation file.
+
 ## Category Name Collision in Generated Code (GUM0045)
 
 Code generation creates an enum and a state property for each category, named after it, plus a class for the element. When a category name produces a name that another category or the class already uses, such as categories named `Mode` and `ModeState`, the generated code does not compile. `gumcli codegen` reports **GUM0045** as an error naming the clash. To resolve it, rename a category.

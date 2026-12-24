@@ -885,9 +885,7 @@ public class GumxImportService : IGumxImportService
     }
 
     private static ElementAnimationsSave DeserializeAnimations(byte[] bytes, bool isJson) =>
-        isJson
-            ? GumAnimationJsonFileSerializer.DeserializeElementAnimations(System.Text.Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF'))
-            : FileManager.XmlDeserializeFromStream<ElementAnimationsSave>(new MemoryStream(bytes));
+        ElementAnimationsSave.Load(new MemoryStream(bytes), isJson);
 
     /// <summary>
     /// Loads {elementName}Animations from the source's .ganx or .ganj, whichever exists, or null

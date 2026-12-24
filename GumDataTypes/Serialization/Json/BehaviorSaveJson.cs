@@ -9,7 +9,8 @@ namespace Gum.DataTypes.Serialization.Json;
 internal sealed class BehaviorSaveJson
 {
     public string Name { get; set; } = "";
-    public StateSaveJson RequiredVariables { get; set; } = new StateSaveJson();
+    private StateSaveJson _requiredVariables = new StateSaveJson();
+    public StateSaveJson RequiredVariables { get => _requiredVariables; set => _requiredVariables = JsonNull.RequireProperty(value, nameof(RequiredVariables)); }
     private List<VariableSaveJson> _formsProperties = new List<VariableSaveJson>();
     public List<VariableSaveJson> FormsProperties { get => _formsProperties; set => _formsProperties = JsonNull.RequireListOfObjects(value, nameof(FormsProperties)); }
     private List<string> _toolOnlyVariableReferences = new List<string>();

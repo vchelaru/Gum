@@ -141,6 +141,9 @@ internal static class JsonNull
     public static T RequireObject<T>(T? root) where T : class =>
         root ?? throw new JsonException("The file holds null instead of a JSON object.");
 
+    public static T RequireProperty<T>(T? value, string propertyName) where T : class =>
+        value ?? throw new JsonException($"\"{propertyName}\" is null. Write an object ({{}}) or leave the property out.");
+
     /// <summary>Every list property of the JSON shapes calls this, or <see cref="RequireListOfObjects"/>, from its setter.</summary>
     public static List<T> RequireList<T>(List<T>? list, string propertyName) =>
         list ?? throw new JsonException($"\"{propertyName}\" is null. Write an empty list ([]) or leave the property out.");

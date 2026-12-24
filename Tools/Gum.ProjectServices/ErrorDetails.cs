@@ -318,6 +318,19 @@ public class KeyframeMissingAnimationDetails : ErrorDetails
     public string MissingAnimationName { get; set; } = "";
 }
 
+/// <summary>GUM0057: an animation keyframe names no state, animation or event.</summary>
+public class NamelessKeyframeDetails : ErrorDetails
+{
+    /// <summary>The animation that has the keyframe.</summary>
+    public string AnimationName { get; set; } = "";
+
+    /// <summary>The keyframe's time, in seconds.</summary>
+    public float Time { get; set; }
+
+    /// <summary>What the keyframe should name: <c>state</c>, <c>animation</c> or <c>event</c>.</summary>
+    public string Kind { get; set; } = "";
+}
+
 /// <summary>GUM0005: a code file on disk that no element accounts for.</summary>
 public class OrphanCodeFileDetails : ErrorDetails
 {

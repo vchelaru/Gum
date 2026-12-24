@@ -54,9 +54,13 @@ public class AnimationKeyframeErrorSource : IAdditionalErrorSource
 
     private IEnumerable<ErrorResult> GetKeyframeErrors(ElementSave element, ElementAnimationsSave animations, GumProjectSave project)
     {
-
         foreach (AnimationSave animation in animations.Animations)
         {
+            foreach (ErrorResult error in GetNamelessKeyframeErrors(element, animation))
+            {
+                yield return error;
+            }
+
             foreach (AnimatedStateSave keyframe in animation.States)
             {
                 if (!string.IsNullOrEmpty(keyframe.StateName) && !AnimationStateLookup.StateExists(keyframe.StateName, element))
@@ -99,6 +103,24 @@ public class AnimationKeyframeErrorSource : IAdditionalErrorSource
                 }
             }
         }
+    }
+
+    // A warning, since the keyframe does nothing at run time and an error would stop code generation for the element.
+    private static IEnumerable<ErrorResult> GetNamelessKeyframeErrors(ElementSave element, AnimationSave animation)
+    {
+        IEnumerable<(string Kind, float Time)> nameless = animation.States
+            .Where(keyframe => string.IsNullOrEmpty(keyframe.StateName)).Select(keyframe => ("state", keyframe.Time))
+            .Concat(animation.Animations.Where(keyframe => string.IsNullOrEmpty(keyframe.Name)).Select(keyframe => ("animation", keyframe.Time)))
+            .Concat(animation.Events.Where(keyframe => string.IsNullOrEmpty(keyframe.Name)).Select(keyframe => ("event", keyframe.Time)));
+
+        return nameless.Select(keyframe => new ErrorResult
+        {
+            ElementName = element.Name,
+            Message = $"Animation \"{animation.Name}\" keyframe at time {keyframe.Time} names no {keyframe.Kind}, so it does nothing.",
+            Severity = ErrorSeverity.Warning,
+            Code = "GUM0057",
+            Details = new NamelessKeyframeDetails { AnimationName = animation.Name, Time = keyframe.Time, Kind = keyframe.Kind }
+        });
     }
 
     /// <summary>

@@ -27,7 +27,7 @@ public class CheckJsonNullFileTests : CheckHandWrittenJsonFileHarness
     [InlineData("null", "holds null")]
     [InlineData("{\"Animations\":null}", "\"Animations\" is null")]
     [InlineData("{\"Animations\":[null]}", "\"Animations\" has a null entry")]
-    [InlineData("{\"Animations\":[{\"Name\":\"Walk\",\"States\":[null]}]}", "\"States\" has a null entry")]
+    [InlineData("{\"Animations\":[{\"Name\":\"Walk\",\"States\":[null]}]}", "\"States\" of animation \"Walk\" has a null entry")]
     public void Check_JsonAnimationFileWithNull_ShouldReportGum0042(string content, string expected)
     {
         string project = CreateJsonProject("NullAnimations");
@@ -38,6 +38,15 @@ public class CheckJsonNullFileTests : CheckHandWrittenJsonFileHarness
 
         run.ExitCode.ShouldBe(1);
         run.Entries.Single(entry => entry.Code == "GUM0042").Message.ShouldContain(expected);
+    }
+
+    [Fact]
+    public void Check_JsonBehaviorWithNullRequiredVariables_ShouldNameTheProperty()
+    {
+        string project = CreateJsonProject("NullRequiredVariables");
+        AddJsonElementFile(project, "Behaviors", "behj", "BehaviorReferences", "Holder", "{\"Name\":\"Holder\",\"RequiredVariables\":null}");
+
+        Check(project).Entries.Where(entry => entry.Element == "Holder").ShouldHaveSingleItem().Message.ShouldContain("\"RequiredVariables\" is null");
     }
 
     [Fact]

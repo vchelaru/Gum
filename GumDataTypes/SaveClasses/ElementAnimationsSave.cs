@@ -84,7 +84,55 @@ public class ElementAnimationsSave
     {
         return IsJsonFormat(fileName)
             ? GumAnimationJsonFileSerializer.DeserializeElementAnimations(FileManager.FromFileText(fileName))
-            : FileManager.XmlDeserialize<ElementAnimationsSave>(fileName);
+            : RequireNoNullEntries(FileManager.XmlDeserialize<ElementAnimationsSave>(fileName));
+    }
+
+    /// <summary>Reads an animation file's content from a stream, for a caller that has no file on disk.</summary>
+#if NET5_0_OR_GREATER
+    [UnconditionalSuppressMessage("Trimming", "IL2026",
+        Justification = "Deserializes ElementAnimationsSave, which GumCommon's ILLink.Descriptors.xml preserves in full (Gum.StateAnimation.SaveClasses.*, preserve=\"all\").")]
+    [UnconditionalSuppressMessage("AOT", "IL3050",
+        Justification = "XmlSerializer falls back to reflection-only serialization when dynamic code is unsupported (Native AOT), so no code is generated at runtime; the IL2026 suppression above covers the trimming side.")]
+#endif
+    public static ElementAnimationsSave Load(Stream stream, bool isJsonFormat)
+    {
+        if (isJsonFormat)
+        {
+            using StreamReader reader = new StreamReader(stream);
+            return GumAnimationJsonFileSerializer.DeserializeElementAnimations(reader.ReadToEnd());
+        }
+        return RequireNoNullEntries(FileManager.XmlDeserializeFromStream<ElementAnimationsSave>(stream));
+    }
+
+    /// <summary>
+    /// Refuses a file with an empty entry, which JSON writes as <c>null</c> and XML as <c>xsi:nil</c>, so nothing that
+    /// walks the lists meets a null. Every reader of either format returns through this.
+    /// </summary>
+    internal static ElementAnimationsSave RequireNoNullEntries(ElementAnimationsSave? animations)
+    {
+        if (animations == null)
+        {
+            throw new IOException("The file holds null instead of animations.");
+        }
+        foreach (AnimationSave? animation in animations.Animations)
+        {
+            if (animation == null)
+            {
+                throw new IOException($"\"{nameof(Animations)}\" has a null entry.");
+            }
+            RequireNoNull(animation.States, nameof(AnimationSave.States), animation);
+            RequireNoNull(animation.Animations, nameof(AnimationSave.Animations), animation);
+            RequireNoNull(animation.Events, nameof(AnimationSave.Events), animation);
+        }
+        return animations;
+    }
+
+    private static void RequireNoNull<T>(List<T> keyframes, string listName, AnimationSave animation) where T : class
+    {
+        if (keyframes.Any(keyframe => keyframe == null))
+        {
+            throw new IOException($"\"{listName}\" of animation \"{animation.Name}\" has a null entry.");
+        }
     }
 
     /// <summary>
