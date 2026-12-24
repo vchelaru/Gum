@@ -89,6 +89,111 @@ public partial class StateSelectionCanvasPrecedenceTests
         ButtonInstanceColor(Show(screen, screen.DefaultState!)).ShouldBe(ButtonColors["Disabled"]);
     }
 
+    // The game's side of these is StoredCategoryStateOnInstanceTests in MonoGameGum.Tests (#9717).
+    [Theory]
+    [InlineData(null)]
+    [InlineData("Enabled")]
+    [InlineData("Highlighted")]
+    public void RefreshAll_BaseButtonGetsIsEnabledFalse_InstanceShowsDisabledWhateverItStores(string? stored)
+    {
+        ScreenSave screen = BuildContainerWithButton(new ScreenSave { Name = "Menu" });
+        StateSave buttonDefault = ObjectFinder.Self.GetElementSave("Controls/ButtonStandard")!.DefaultState!;
+        if (stored != null)
+        {
+            screen.DefaultState!.Variables.Add(new VariableSave { Name = "Play.ButtonCategoryState", Value = stored, Type = "ButtonCategory", SetsValue = true });
+        }
+        CanvasSession session = new CanvasSession(screen, screen.DefaultState!);
+        ButtonInstanceColor(session.Root!).ShouldBe(ButtonColors[stored ?? "Enabled"]);
+        VariableSave isEnabled = new VariableSave { Name = "IsEnabled", Value = false, Type = "bool", SetsValue = true };
+
+        buttonDefault.Variables.Add(isEnabled);
+        session.Refresh();
+
+        ButtonInstanceColor(session.Root!).ShouldBe(ButtonColors["Disabled"]);
+        // The canvas decides, so the stored value stays for when the base is enabled again.
+        screen.DefaultState!.GetValue("Play.ButtonCategoryState").ShouldBe(stored);
+
+        buttonDefault.Variables.Remove(isEnabled);
+        session.Refresh();
+
+        ButtonInstanceColor(session.Root!).ShouldBe(ButtonColors[stored ?? "Enabled"]);
+    }
+
+    [Fact]
+    public void RefreshAll_NestedButtonStoringEnabled_BaseIsEnabledFalse_ShowsDisabled()
+    {
+        ScreenSave screen = BuildScreenWithRowOfButton(rowCategoryState: "Enabled");
+        DisableBaseButton();
+
+        NestedButtonColor(Show(screen, screen.DefaultState!)).ShouldBe(ButtonColors["Disabled"]);
+    }
+
+    [Fact]
+    public void RefreshAll_InstanceStoringEnabled_BaseOfItsBaseIsEnabledFalse_ShowsDisabled()
+    {
+        ScreenSave screen = BuildContainerWithButton(new ScreenSave { Name = "Menu" });
+        DisableBaseButton();
+        screen.Instances.Single().BaseType = AddFancyButton().Name;
+        screen.DefaultState!.Variables.Add(StoredState("Play.ButtonCategoryState", "Enabled"));
+
+        ButtonInstanceColor(Show(screen, screen.DefaultState!)).ShouldBe(ButtonColors["Disabled"]);
+    }
+
+    // A game applies the selected state after creating the control, so its stored state shows (#9717).
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RefreshAll_SelectedScreenStateStoresHighlighted_BaseIsEnabledFalse_ShowsHighlighted(bool isBaseOfBase)
+    {
+        ScreenSave screen = BuildContainerWithButton(new ScreenSave { Name = "Menu" });
+        DisableBaseButton();
+        if (isBaseOfBase)
+        {
+            screen.Instances.Single().BaseType = AddFancyButton().Name;
+        }
+        StateSave lit = AddCategoryState(screen, "ModeCategory", "Lit", s => s.Variables.Add(StoredState("Play.ButtonCategoryState", "Highlighted")));
+        StateSave moved = AddCategoryState(screen, "MoveCategory", "Moved", s =>
+            s.Variables.Add(new VariableSave { Name = "Play.X", Value = 25f, Type = "float", SetsValue = true }));
+        screen.DefaultState!.Variables.Add(StoredState("Play.ButtonCategoryState", "Enabled"));
+
+        ButtonInstanceColor(Show(screen, lit)).ShouldBe(ButtonColors["Highlighted"]);
+        ButtonInstanceColor(Show(screen, moved)).ShouldBe(ButtonColors["Disabled"]);
+        ButtonInstanceColor(Show(screen, screen.DefaultState!)).ShouldBe(ButtonColors["Disabled"]);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RefreshAll_SelectedScreenStateSetsNestedButtonState_BaseIsEnabledFalse_ShowsThatState(bool isThroughRowState)
+    {
+        ScreenSave screen = BuildScreenWithRowOfButton(rowCategoryState: "Enabled");
+        DisableBaseButton();
+        AddCategoryState(ObjectFinder.Self.GetElementSave("Row")!, "RowMode", "Busy", s =>
+            s.Variables.Add(StoredState("Play.ButtonCategoryState", "Pushed")));
+        StateSave lit = AddCategoryState(screen, "ModeCategory", "Lit", s => s.Variables.Add(isThroughRowState
+            ? new VariableSave { Name = "Row1.RowModeState", Value = "Busy", Type = "RowMode", SetsValue = true }
+            : StoredState("Row1.Play.ButtonCategoryState", "Pushed")));
+
+        NestedButtonColor(Show(screen, lit)).ShouldBe(ButtonColors["Pushed"]);
+        NestedButtonColor(Show(screen, screen.DefaultState!)).ShouldBe(ButtonColors["Disabled"]);
+    }
+
+    private static VariableSave StoredState(string name, string value) =>
+        new VariableSave { Name = name, Value = value, Type = "ButtonCategory", SetsValue = true };
+
+    private static void DisableBaseButton() => ObjectFinder.Self.GetElementSave("Controls/ButtonStandard")!.DefaultState!.Variables
+        .Add(new VariableSave { Name = "IsEnabled", Value = false, Type = "bool", SetsValue = true });
+
+    /// <summary>A component derived from the Button, setting nothing itself.</summary>
+    private static ComponentSave AddFancyButton()
+    {
+        ComponentSave fancy = new ComponentSave { Name = "Controls/Fancy", BaseType = "Controls/ButtonStandard" };
+        fancy.States.Add(new StateSave { Name = "Default", ParentContainer = fancy });
+        fancy.Instances.Add(new InstanceSave { Name = "Background", BaseType = "NineSlice", DefinedByBase = true, ParentContainer = fancy });
+        ObjectFinder.Self.GumProjectSave!.Components.Add(fancy);
+        return fancy;
+    }
+
     [Fact]
     public void GetFormsDefaultCategoryStates_CheckBoxInstanceWithNothingAuthored_GivesEnabledOff()
     {
