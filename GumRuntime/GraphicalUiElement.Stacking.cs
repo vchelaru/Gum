@@ -650,6 +650,28 @@ public partial class GraphicalUiElement
         return null;
     }
 
+    /// <summary>
+    /// The cross-axis offset of a row or column of this stack. The sibling a child is stacked after can be on one
+    /// this stack has not recorded: a pass over some of the children leaves the others with the line of an
+    /// earlier order, or of the stack they were in before, and moving a child within its line can start a new one.
+    /// Such a line counts as empty until its children are placed.
+    /// </summary>
+    private float GetStackedLineOffset(int lineIndex)
+    {
+        List<float> lines = StackedRowOrColumnDimensions ??= new List<float>();
+        while (lines.Count < lineIndex)
+        {
+            lines.Add(0);
+        }
+
+        float offset = 0;
+        for (int i = 0; i < lineIndex; i++)
+        {
+            offset += lines[i] + StackSpacing;
+        }
+        return offset;
+    }
+
     private GraphicalUiElement? GetWhatToStackAfter(bool canWrap, bool shouldWrap, out float whatToStackAfterX, out float whatToStackAfterY)
     {
         whatToStackAfterX = 0;
@@ -658,82 +680,39 @@ public partial class GraphicalUiElement
         // Only called for a child of a stacking parent, so there is always an effective parent.
         GraphicalUiElement parentGue = this.EffectiveParentGue!;
 
-        if (parentGue.StackedRowOrColumnDimensions == null)
-        {
-            parentGue.StackedRowOrColumnDimensions = new List<float>();
-        }
-
-        int thisRowOrColumnIndex = 0;
-
-        IPositionedSizedObject? whatToStackAfter = GetPreviousPlacedSibling(parentGue);
+        GraphicalUiElement? whatToStackAfter = GetPreviousPlacedSibling(parentGue);
 
         if (whatToStackAfter != null)
         {
-            if (shouldWrap)
+            bool isLeftToRight = parentGue.ChildrenLayout == ChildrenLayout.LeftToRightStack;
+
+            // Wrapping starts a new row/column, at its start.
+            StackedRowOrColumnIndex = shouldWrap ? whatToStackAfter.StackedRowOrColumnIndex + 1 : whatToStackAfter.StackedRowOrColumnIndex;
+            float crossAxisOffset = StackedRowOrColumnIndex > 0 ? parentGue.GetStackedLineOffset(StackedRowOrColumnIndex) : 0;
+
+            if (isLeftToRight)
             {
-                // This is going to be on a new row/column. That means the following are true:
-                // * It will have a previous sibling.
-                // * It will be positioned at the start/end of its row/column
-                this.StackedRowOrColumnIndex = ((GraphicalUiElement)whatToStackAfter).StackedRowOrColumnIndex + 1;
-
-
-                thisRowOrColumnIndex = ((GraphicalUiElement)whatToStackAfter).StackedRowOrColumnIndex + 1;
-                var previousRowOrColumnIndex = thisRowOrColumnIndex - 1;
-                if (parentGue.ChildrenLayout == Gum.Managers.ChildrenLayout.LeftToRightStack)
-                {
-                    whatToStackAfterX = 0;
-
-                    whatToStackAfterY = 0;
-                    for (int i = 0; i < thisRowOrColumnIndex; i++)
-                    {
-                        whatToStackAfterY += parentGue.StackedRowOrColumnDimensions[i] + parentGue.StackSpacing;
-                    }
-                }
-                else // top to bottom stack
-                {
-                    whatToStackAfterY = 0;
-                    whatToStackAfterX = 0;
-                    for (int i = 0; i < thisRowOrColumnIndex; i++)
-                    {
-                        whatToStackAfterX += parentGue.StackedRowOrColumnDimensions[i] + parentGue.StackSpacing;
-                    }
-                }
-
+                whatToStackAfterY = crossAxisOffset;
             }
             else
             {
+                whatToStackAfterX = crossAxisOffset;
+            }
 
-                if (whatToStackAfter != null)
+            if (!shouldWrap)
+            {
+                if (isLeftToRight)
                 {
-                    thisRowOrColumnIndex = ((GraphicalUiElement)whatToStackAfter).StackedRowOrColumnIndex;
-
-                    this.StackedRowOrColumnIndex = ((GraphicalUiElement)whatToStackAfter).StackedRowOrColumnIndex;
-                    if (parentGue.ChildrenLayout == Gum.Managers.ChildrenLayout.LeftToRightStack)
-                    {
-                        // Offsets are in unflipped space. Under a flipped parent the previous sibling's X is its
-                        // mirrored left edge, so its unflipped right edge is the parent width minus that X.
-                        var previousRight = parentGue.GetAbsoluteFlipHorizontal()
-                            ? parentGue.AbsoluteWidth - GetUnreversedX((GraphicalUiElement)whatToStackAfter)
-                            : GetStackedEnd((GraphicalUiElement)whatToStackAfter, XOrY.X);
-                        whatToStackAfterX = previousRight + parentGue.StackSpacing;
-
-                        whatToStackAfterY = 0;
-                        for (int i = 0; i < thisRowOrColumnIndex; i++)
-                        {
-                            whatToStackAfterY += parentGue.StackedRowOrColumnDimensions[i] + parentGue.StackSpacing;
-                        }
-                    }
-                    else
-                    {
-                        whatToStackAfterY = GetStackedEnd((GraphicalUiElement)whatToStackAfter, XOrY.Y) + parentGue.StackSpacing;
-                        whatToStackAfterX = 0;
-                        for (int i = 0; i < thisRowOrColumnIndex; i++)
-                        {
-                            whatToStackAfterX += parentGue.StackedRowOrColumnDimensions[i] + parentGue.StackSpacing;
-                        }
-                    }
-
-                    // This is on the same row/column as its previous sibling
+                    // Offsets are in unflipped space. Under a flipped parent the previous sibling's X is its
+                    // mirrored left edge, so its unflipped right edge is the parent width minus that X.
+                    var previousRight = parentGue.GetAbsoluteFlipHorizontal()
+                        ? parentGue.AbsoluteWidth - GetUnreversedX(whatToStackAfter)
+                        : GetStackedEnd(whatToStackAfter, XOrY.X);
+                    whatToStackAfterX = previousRight + parentGue.StackSpacing;
+                }
+                else
+                {
+                    whatToStackAfterY = GetStackedEnd(whatToStackAfter, XOrY.Y) + parentGue.StackSpacing;
                 }
             }
         }
@@ -742,6 +721,6 @@ public partial class GraphicalUiElement
             StackedRowOrColumnIndex = 0;
         }
 
-        return whatToStackAfter as GraphicalUiElement;
+        return whatToStackAfter;
     }
 }

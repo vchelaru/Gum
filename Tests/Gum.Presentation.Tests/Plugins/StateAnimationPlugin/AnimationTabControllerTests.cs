@@ -53,6 +53,7 @@ public class AnimationTabControllerTests
         projectState.SetupGet(state => state.GumProjectSave).Returns(new GumProjectSave { FullFileName = "/project/Project.gumx" });
         Dictionary<ElementSave, Mock<IUiTimer>> timers = new Dictionary<ElementSave, Mock<IUiTimer>>();
         Mock<IAnimationCollectionViewModelManager> collectionManager = new Mock<IAnimationCollectionViewModelManager>();
+        collectionManager.Setup(manager => manager.Save(It.IsAny<ElementAnimationsViewModel>())).Returns(true);
         collectionManager.Setup(manager => manager.GetAnimationCollectionViewModel(It.IsAny<ElementSave?>()))
             .Returns((ElementSave? element) =>
             {
@@ -106,6 +107,7 @@ public class AnimationTabControllerTests
         show.Keyframes.Add(new AnimatedKeyframeViewModel { StateName = "Hidden", Time = 2 });
         buttonTab.Animations.Add(show);
         Mock<IAnimationCollectionViewModelManager> collectionManager = new Mock<IAnimationCollectionViewModelManager>();
+        collectionManager.Setup(manager => manager.Save(It.IsAny<ElementAnimationsViewModel>())).Returns(true);
         collectionManager.Setup(manager => manager.GetAnimationCollectionViewModel(button)).Returns(buttonTab);
         AnimationTabController controller = new AnimationTabController(
             selectedState.Object,
@@ -146,6 +148,7 @@ public class AnimationTabControllerTests
         show.Keyframes.Add(new AnimatedKeyframeViewModel { StateName = "Default", Time = 0 });
         buttonTab.Animations.Add(show);
         Mock<IAnimationCollectionViewModelManager> collectionManager = new Mock<IAnimationCollectionViewModelManager>();
+        collectionManager.Setup(manager => manager.Save(It.IsAny<ElementAnimationsViewModel>())).Returns(true);
         collectionManager.Setup(manager => manager.GetAnimationCollectionViewModel(button)).Returns(buttonTab);
         AnimationTabController controller = new AnimationTabController(
             selectedState.Object,
@@ -184,6 +187,7 @@ public class AnimationTabControllerTests
     {
         Mock<ISelectedState> selectedState = new Mock<ISelectedState>();
         Mock<IAnimationCollectionViewModelManager> collectionManager = new Mock<IAnimationCollectionViewModelManager>();
+        collectionManager.Setup(manager => manager.Save(It.IsAny<ElementAnimationsViewModel>())).Returns(true);
         AnimationTabController controller = new AnimationTabController(
             selectedState.Object,
             Mock.Of<IUndoManager>(),
@@ -218,6 +222,7 @@ public class AnimationTabControllerTests
         show.Animations.Add(new AnimationReferenceSave { Name = "Caption.FadeIn" });
         animations.Animations.Add(show);
         Mock<IAnimationCollectionViewModelManager> collectionManager = new Mock<IAnimationCollectionViewModelManager>();
+        collectionManager.Setup(manager => manager.Save(It.IsAny<ElementAnimationsViewModel>())).Returns(true);
         collectionManager.Setup(manager => manager.GetElementAnimationsSave(button)).Returns(animations);
         AnimationTabController controller = new AnimationTabController(
             Mock.Of<ISelectedState>(),
@@ -234,7 +239,7 @@ public class AnimationTabControllerTests
         controller.RemoveKeyframesPlaying(button, "Label");
 
         collectionManager.Verify(manager => manager.SaveElementAnimations(button,
-            It.Is<ElementAnimationsSave>(save => save.Animations.Single().Animations.Single().Name == "Caption.FadeIn")), Times.Once);
+            It.Is<ElementAnimationsSave>(save => save.Animations.Single().Animations.Single().Name == "Caption.FadeIn"), true), Times.Once);
     }
 
     [Theory]

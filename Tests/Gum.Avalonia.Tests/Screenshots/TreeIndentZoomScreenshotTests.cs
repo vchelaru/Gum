@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Gum.Avalonia.Canvas;
 using Gum.Avalonia.Plugins.States;
 using Gum.Avalonia.Services;
 using Gum.Services;
@@ -46,10 +45,7 @@ public class TreeIndentZoomScreenshotTests
         window.Width = 1200;
         window.Height = 1000;
         window.Show();
-        foreach (AvaloniaGraphicsDeviceControl canvas in window.GetVisualDescendants().OfType<AvaloniaGraphicsDeviceControl>())
-        {
-            canvas.IsVisible = false;
-        }
+        HiddenCanvases.HideUntilDetached(window);
         Dispatcher.UIThread.RunJobs();
         IAppScaleProvider scale = TestAppBuilder.Services.GetRequiredService<IAppScaleProvider>();
         using IDisposable fontSizeFollower = AppWideWindowInput.FollowBaseFontSize(window, scale);

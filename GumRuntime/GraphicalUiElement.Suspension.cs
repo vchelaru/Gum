@@ -16,6 +16,7 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 using System.ComponentModel;
 using ToolsUtilitiesStandard.Helpers;
 using MathHelper = ToolsUtilitiesStandard.Helpers.MathHelper;
@@ -157,37 +158,61 @@ public partial class GraphicalUiElement
         }
         else
         {
-            if (isFontDirty)
+            ExceptionDispatchInfo? eventException;
+            BeginLayoutWork();
+            try
             {
-                if (!IsAllLayoutSuspended)
-                {
-                    // Cleared first so the layout the load may run doesn't load the font again.
-                    isFontDirty = false;
-                    this.UpdateToFontValues();
-                }
+                ResumeLayoutNonRecursive();
             }
-            bool resumeDescendants = resumeDescendantsOnResume && !IsAllLayoutSuspended;
-            if (resumeDescendants)
+            finally
             {
-                resumeDescendantsOnResume = false;
+                eventException = EndLayoutWork();
             }
-            if (currentDirtyState != null)
-            {
-                UpdateLayout(EffectiveDirtyStateParentUpdateType,
-                    currentDirtyState.ChildrenUpdateDepth,
-                    currentDirtyState.XOrY);
-            }
-            if (resumeDescendants)
-            {
-                // What the user suspended on a descendant stays suspended.
-                ResumeChildrenIfDirty(skipSuspendedChildren: true);
-            }
+            eventException?.Throw();
+        }
+    }
 
+    private void ResumeLayoutNonRecursive()
+    {
+        if (isFontDirty)
+        {
             if (!IsAllLayoutSuspended)
             {
-                LayoutResumedRaiseCount++;
-                LayoutResumed?.Invoke(this, EventArgs.Empty);
+                // Cleared first so the layout the load may run doesn't load the font again.
+                isFontDirty = false;
+                this.UpdateToFontValues();
             }
+        }
+        bool resumeDescendants = resumeDescendantsOnResume && !IsAllLayoutSuspended;
+        if (resumeDescendants)
+        {
+            resumeDescendantsOnResume = false;
+        }
+        if (currentDirtyState != null)
+        {
+            UpdateLayout(EffectiveDirtyStateParentUpdateType,
+                currentDirtyState.ChildrenUpdateDepth,
+                currentDirtyState.XOrY);
+        }
+        if (resumeDescendants)
+        {
+            // What the user suspended on a descendant stays suspended.
+            ResumeChildrenIfDirty(skipSuspendedChildren: true);
+        }
+
+        if (!IsAllLayoutSuspended)
+        {
+            RaiseLayoutResumed();
+        }
+    }
+
+    // Call only between BeginLayoutWork and EndLayoutWork.
+    private void RaiseLayoutResumed()
+    {
+        LayoutResumedRaiseCount++;
+        if (LayoutResumed != null)
+        {
+            RaiseLayoutEvent(LayoutResumed);
         }
     }
 
@@ -282,11 +307,21 @@ public partial class GraphicalUiElement
         IsAllLayoutSuspended = false;
 
         DeferredLayoutFlushCount++;
-        flushRoot?.ResumeDeferredLayoutKeepingSuspensions();
-        if (deferred != null)
+        ExceptionDispatchInfo? eventException;
+        BeginLayoutWork();
+        try
         {
-            RunRecordedDeferredLayout(deferred);
+            flushRoot?.ResumeDeferredLayoutKeepingSuspensions();
+            if (deferred != null)
+            {
+                RunRecordedDeferredLayout(deferred);
+            }
         }
+        finally
+        {
+            eventException = EndLayoutWork();
+        }
+        eventException?.Throw();
     }
 
     /// <summary>
@@ -428,8 +463,20 @@ public partial class GraphicalUiElement
         // mIsLayoutSuspended must be cleared BEFORE calling UpdateFontRecursive so that this
         // element's isFontDirty check inside UpdateFontRecursive passes.
         mIsLayoutSuspended = false;
-        UpdateFontRecursive();
-        return ResumeLayoutUpdateIfDirtyRecursiveCore(skipSuspendedChildren);
+        bool didCallUpdateLayout;
+        ExceptionDispatchInfo? eventException;
+        BeginLayoutWork();
+        try
+        {
+            UpdateFontRecursive();
+            didCallUpdateLayout = ResumeLayoutUpdateIfDirtyRecursiveCore(skipSuspendedChildren);
+        }
+        finally
+        {
+            eventException = EndLayoutWork();
+        }
+        eventException?.Throw();
+        return didCallUpdateLayout;
     }
 
     private bool ResumeLayoutUpdateIfDirtyRecursiveCore(bool skipSuspendedChildren)
@@ -465,8 +512,7 @@ public partial class GraphicalUiElement
 
         ResumeChildrenIfDirty(skipSuspendedChildren);
 
-        LayoutResumedRaiseCount++;
-        LayoutResumed?.Invoke(this, EventArgs.Empty);
+        RaiseLayoutResumed();
 
         return didCallUpdateLayout;
     }

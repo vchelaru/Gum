@@ -5,7 +5,6 @@ using Avalonia.Input;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Gum.Avalonia.Canvas;
 using Gum.Avalonia.Plugins.TreeView;
 using Gum.Avalonia.Shell;
 using Gum.Avalonia.Tests.EndToEnd;
@@ -48,10 +47,7 @@ public class ProjectContentMenuIconsScreenshotTests
         window.Width = 1200;
         window.Height = 800;
         window.Show();
-        foreach (AvaloniaGraphicsDeviceControl canvas in window.GetVisualDescendants().OfType<AvaloniaGraphicsDeviceControl>())
-        {
-            canvas.IsVisible = false;
-        }
+        HiddenCanvases.HideUntilDetached(window);
         Dispatcher.UIThread.RunJobs();
         tree.SelectedState.SelectedElement = button;
         tree.SelectedState.SelectedInstance = label;

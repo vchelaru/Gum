@@ -124,7 +124,7 @@ public static class BehaviorToolOnlyReferencesApplier
 
         foreach (InstanceSave instance in element.Instances)
         {
-            if (includeInstance(instance) && ObjectFinder.Self.GetElementSave(instance) is ComponentSave instanceComponent)
+            if (ObjectFinder.Self.GetElementSave(instance) is ComponentSave instanceComponent && includeInstance(instance))
             {
                 ApplyBehaviorsOf(instanceComponent, instance, stateSave, written, keptNames, skipsInherited, tabs,
                     getStoredValuesToKeep?.Invoke(instance));
@@ -180,6 +180,15 @@ public static class BehaviorToolOnlyReferencesApplier
     /// </summary>
     public static void ApplyToInstance(ElementSave element, InstanceSave instance, StateSave stateSave) =>
         ApplyTo(element, stateSave, includeElement: false, includeInstance: item => item == instance, written: null);
+
+    /// <summary>
+    /// <see cref="Apply"/> for the instances <paramref name="includeInstance"/> accepts, leaving the state as it is where it
+    /// already gives the value and where <paramref name="storedValues"/> keeps it.
+    /// </summary>
+    public static void ApplyToInstances(ElementSave element, StateSave stateSave, Func<InstanceSave, bool> includeInstance,
+        StoredValuesToKeep storedValues) =>
+        ApplyTo(element, stateSave, includeElement: false, includeInstance, written: null, skipsInherited: true,
+            getStoredValuesToKeep: _ => storedValues);
 
     /// <summary>Whether the instance or anything it is inside, by <c>Parent</c>, is in <paramref name="touched"/>.</summary>
     internal static bool IsOrIsInside(string instanceName, ISet<string> touched, StateSave stateSave)
@@ -471,15 +480,14 @@ public static class BehaviorToolOnlyReferencesApplier
     /// <summary>Copies each variable of <paramref name="variables"/> that sets a value onto <paramref name="target"/>, replacing one of the same name.</summary>
     private static void SetValuesOn(StateSave target, IEnumerable<VariableSave>? variables)
     {
-        foreach (VariableSave variable in variables ?? Enumerable.Empty<VariableSave>())
-        {
-            if (!variable.SetsValue || variable.Value == null)
-            {
-                continue;
-            }
-            target.Variables.RemoveAll(item => item.Name == variable.Name);
-            target.Variables.Add(variable.Clone());
-        }
+        List<VariableSave> setting = (variables ?? Enumerable.Empty<VariableSave>())
+            .Where(item => item.SetsValue && item.Value != null).ToList();
+        // The last one of a name wins, so the names are taken from the end.
+        HashSet<string> names = new HashSet<string>();
+        List<VariableSave> added = Enumerable.Reverse(setting).Where(item => names.Add(item.Name)).Select(item => item.Clone()).ToList();
+        added.Reverse();
+        target.Variables.RemoveAll(item => names.Contains(item.Name));
+        target.Variables.AddRange(added);
     }
 
     /// <summary>A copy of <paramref name="defaultState"/> with <paramref name="selectedState"/> (when it is another state) merged on top.</summary>
@@ -781,7 +789,7 @@ public static class BehaviorToolOnlyReferencesApplier
     /// appears inside a string literal (e.g. <c>Foo == "Spacing"</c>) does not count as a read.
     /// </summary>
     private static bool RightSideReadsIdentifier(string right, string identifier) =>
-        ReadIdentifiers(right).Contains(identifier);
+        right.Contains(identifier, StringComparison.Ordinal) && ReadIdentifiers(right).Contains(identifier);
 
     /// <summary>
     /// The bare identifiers <paramref name="right"/> reads, parsed with Roslyn so a name that only appears
@@ -899,6 +907,25 @@ public static class BehaviorToolOnlyReferencesApplier
         stored.Value = null;
         stored.SetsValue = false;
         return hadValue;
+    }
+
+    /// <summary>Whether a line of any behavior in the project reads <paramref name="name"/> on its right side.</summary>
+    internal static bool IsReadByAnyLine(string name) =>
+        ObjectFinder.Self.GumProjectSave?.Behaviors.Any(behavior =>
+            GetReferenceLines(behavior).Any(line => RightSideReadsIdentifier(line.Right, name))) == true;
+
+    /// <summary>
+    /// Whether the default state of <paramref name="element"/> stores a value that a line of <paramref name="instance"/> reads
+    /// or writes. Without one, the instance shows what its component gives.
+    /// </summary>
+    internal static bool StoresValueOfALine(ElementSave element, InstanceSave instance)
+    {
+        string prefix = instance.Name + ".";
+        List<string> stored = element.DefaultState?.Variables
+            .Where(item => item.Value != null && item.Name.StartsWith(prefix, StringComparison.Ordinal))
+            .Select(item => item.Name.Substring(prefix.Length)).ToList() ?? new List<string>();
+        return stored.Count > 0 && ObjectFinder.Self.GetElementSave(instance) is ComponentSave component &&
+            GetReferenceLines(component).Any(line => stored.Any(name => name == line.Left || RightSideReadsIdentifier(line.Right, name)));
     }
 
     private static bool HasLineMatching(InstanceSave instance, System.Text.RegularExpressions.Regex pattern) =>

@@ -1,8 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Styling;
 using Avalonia.Threading;
-using Avalonia.VisualTree;
-using Gum.Avalonia.Canvas;
 using Gum.Avalonia.Shell;
 using Gum.Avalonia.Tests.EndToEnd;
 using Gum.Avalonia.Tests.Harness;
@@ -45,10 +43,7 @@ public class BehaviorMarkersScreenshotTests
         window.Width = 1300;
         window.Height = 800;
         window.Show();
-        foreach (AvaloniaGraphicsDeviceControl canvas in window.GetVisualDescendants().OfType<AvaloniaGraphicsDeviceControl>())
-        {
-            canvas.IsVisible = false;
-        }
+        HiddenCanvases.HideUntilDetached(window);
         Dispatcher.UIThread.RunJobs();
         tree.SelectedState.SelectedElement = null;
         ScreenshotWindow.Pump(window);

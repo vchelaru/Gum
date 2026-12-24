@@ -99,6 +99,12 @@ but fails in a full run, it is usually state an earlier test left behind.
 modifiers and keys when a harness window closes. `Press(key, ..., RawInputModifiers.Alt)` still leaves
 Alt held for the rest of the same test, until the next key or pointer event.
 
+The canvases are singletons too. A test that shows a main window without needing them calls
+`HiddenCanvases.HideUntilDetached(window)`; never set `IsVisible = false` on one, which kills it for every
+later canvas test in the process. `CanvasHarness` checks its canvas before each scenario and fails with the
+reason and its state (hidden, detached, covered, no frame, one solid color, device status). Test classes run in a random order per run;
+`dotnet test ... --filter "<two classes>" -- xUnit.Seed=1` repeats one order.
+
 ## Hosting a singleton tab's view
 
 A tab whose view the head builds once (the Variables tab, the Project tree) outlives the test.
@@ -200,8 +206,9 @@ Gotchas in scenario setup:
 
 The canvas needs a display and a GL driver, so its scenarios are `[Fact]`s that run on
 the Avalonia UI thread through `CanvasHarness.OnUiThread` (an `[AvaloniaFact]` cannot skip). Off CI
-they run wherever there is a display, except macOS (a plain `dotnet test` runs them on Windows). On
-CI they run only in the Linux Xvfb step, which sets `GUM_RUN_CANVAS_DEVICE_TESTS=1` and runs every
+they run wherever there is a display: `pwsh Tools/fast-test.ps1 <Class>`, on macOS too, where
+`MainThreadHeadlessSession` makes the process main thread the UI thread. No window shows. On CI they
+run only in the Linux Xvfb step, which sets `GUM_RUN_CANVAS_DEVICE_TESTS=1` and runs every
 test marked `[NeedsDisplay]`. Mark the class, or only the canvas tests of a class that has others;
 `CanvasHarness.CanRun` fails a test without the mark.
 

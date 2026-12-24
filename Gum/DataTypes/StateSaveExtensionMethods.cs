@@ -625,7 +625,7 @@ public static class StateSaveExtensionMethods
                     variableSave.Name = exposedVariableSourceName;
                 }
 
-                stateSave.Variables.Sort((first, second) => GumProjectSave.CompareNames(first.Name, second.Name));
+                GumProjectSave.SortByName(stateSave.Variables, variable => variable.Name);
             }
         }
 

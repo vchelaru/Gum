@@ -178,7 +178,29 @@ public abstract class RangeBase :
     /// </summary>
     private protected virtual void OnValueChangeRaised() { }
 
-    protected virtual void OnValueChanged(double oldValue, double newValue) { }
+    protected virtual void OnValueChanged(double oldValue, double newValue)
+    {
+        UpdateVisualToValue();
+    }
+
+    /// <summary>
+    /// Draws Value on the parts of the Visual (moves the thumb, sizes the indicator). Runs when Value changes
+    /// and from <see cref="UpdateVisualToRange"/>.
+    /// </summary>
+    private protected virtual void UpdateVisualToValue() { }
+
+    /// <summary>
+    /// Draws everything that follows from Minimum, Maximum and Value. Runs when a bound changes, and after a style
+    /// refresh or hot reload put the authored values back on the parts.
+    /// </summary>
+    private protected virtual void UpdateVisualToRange() => UpdateVisualToValue();
+
+    /// <inheritdoc/>
+    public override void ApplyRuntimeProperties()
+    {
+        UpdateVisualToRange();
+        base.ApplyRuntimeProperties();
+    }
 
     // For a change made by the user, who cannot ask for a value outside the range.
     private protected void SetValueInRange(double newValue)
@@ -211,11 +233,13 @@ public abstract class RangeBase :
     protected virtual void OnMaximumChanged(double oldMaximum, double newMaximum)
     {
         ClampValueToRange(wasRangeValid: Minimum <= oldMaximum);
+        UpdateVisualToRange();
     }
 
     protected virtual void OnMinimumChanged(double oldMinimum, double newMinimum)
     {
         ClampValueToRange(wasRangeValid: oldMinimum <= Maximum);
+        UpdateVisualToRange();
     }
 
     #endregion

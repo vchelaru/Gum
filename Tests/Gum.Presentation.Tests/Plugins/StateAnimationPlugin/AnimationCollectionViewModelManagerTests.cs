@@ -178,6 +178,27 @@ public class AnimationCollectionViewModelManagerTests : BaseTestClass
     }
 
     [Fact]
+    public void SaveElementAnimations_leaves_a_file_that_was_never_readable_alone_until_it_is_deleted()
+    {
+        ComponentSave element = new ComponentSave { Name = "Foo" };
+        string path = Path.Combine(_tempDirectory, "FooAnimations.ganx");
+        File.WriteAllText(path, "broken");
+        _animationFilePathService
+            .Setup(x => x.GetAbsoluteAnimationFileNameFor(It.IsAny<ElementSave>()))
+            .Returns(new FilePath(path));
+        ElementAnimationsSave save = new ElementAnimationsSave { Animations = { new AnimationSave { Name = "Run" } } };
+
+        _manager.SaveElementAnimations(element, save).ShouldBeFalse();
+        _manager.SaveElementAnimations(element, new ElementAnimationsSave()).ShouldBeFalse("no animations would delete the file");
+        File.ReadAllText(path).ShouldBe("broken");
+        _manager.GetElementAnimationsSave(element).ShouldBeNull();
+
+        File.Delete(path);
+        _manager.SaveElementAnimations(element, save).ShouldBeTrue();
+        _manager.GetElementAnimationsSave(element).ShouldNotBeNull().Animations.Single().Name.ShouldBe("Run");
+    }
+
+    [Fact]
     public void GetElementAnimationsSave_returns_null_when_path_is_null()
     {
         ComponentSave element = new ComponentSave { Name = "Foo" };

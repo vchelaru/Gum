@@ -1,7 +1,6 @@
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Gum.Avalonia.Canvas;
 using Gum.Avalonia.Shell;
 using Gum.Avalonia.Tests.EndToEnd;
 using Gum.Avalonia.Tests.Harness;
@@ -494,10 +493,7 @@ public class TokensTabScreenshotTests
         global::Avalonia.Controls.Grid rightGrid = window.GetVisualDescendants().OfType<global::Avalonia.Controls.Grid>()
             .First(grid => grid.RowDefinitions.Count == 3 && grid.RowDefinitions[2].Height.IsAbsolute);
         rightGrid.RowDefinitions[2].Height = new global::Avalonia.Controls.GridLength(320);
-        foreach (AvaloniaGraphicsDeviceControl canvas in window.GetVisualDescendants().OfType<AvaloniaGraphicsDeviceControl>())
-        {
-            canvas.IsVisible = false;
-        }
+        HiddenCanvases.HideUntilDetached(window);
         AvaloniaTabManager tabs = TestAppBuilder.Services.GetRequiredService<AvaloniaTabManager>();
         tabs.Select(tabs.RightBottom.Single(tab => tab.Title == "Tokens"));
         Dispatcher.UIThread.RunJobs();

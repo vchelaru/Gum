@@ -4,7 +4,6 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using AvaloniaDataUi.Controls;
-using Gum.Avalonia.Canvas;
 using Gum.Avalonia.Shell;
 using Gum.Avalonia.Tests.EndToEnd;
 using Gum.Avalonia.Tests.Harness;
@@ -69,10 +68,7 @@ public class GradientUnitsScreenshotTests
         window.Width = 1000;
         window.Height = 800;
         window.Show();
-        foreach (AvaloniaGraphicsDeviceControl canvas in window.GetVisualDescendants().OfType<AvaloniaGraphicsDeviceControl>())
-        {
-            canvas.IsVisible = false;
-        }
+        HiddenCanvases.HideUntilDetached(window);
         ToolStartup.VariablesTab.IsSelected = true;
         Dispatcher.UIThread.RunJobs();
 
