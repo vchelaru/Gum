@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using EditorTabPlugin_XNA.Utilities;
 using Gum.Commands;
 using Gum.Converters;
 using Gum.DataTypes;
@@ -42,6 +43,8 @@ public abstract class ResizeDragTestBase : BaseTestClass
     private protected bool _restrictToUnitValues;
     private protected bool _isXMovementEnabled = true;
     private protected bool _isYMovementEnabled = true;
+    /// <summary>Whether the handles go around the objects, so that several objects share the drag by their sizes. Otherwise each takes all of it.</summary>
+    private protected bool _haveHandlesSize;
 
     protected ResizeDragTestBase()
     {
@@ -147,6 +150,11 @@ public abstract class ResizeDragTestBase : BaseTestClass
 
         Mock<IResizeHandlesVisual> handles = new Mock<IResizeHandlesVisual>();
         handles.SetupGet(visual => visual.Visible).Returns(true);
+        // The real ones are only measured when updated, not while the objects change one after another.
+        (float Width, float Height) handlesSize = GetHandlesSize();
+        handles.Setup(visual => visual.Update()).Callback(() => handlesSize = GetHandlesSize());
+        handles.SetupGet(visual => visual.HandlesWidth).Returns(() => handlesSize.Width);
+        handles.SetupGet(visual => visual.HandlesHeight).Returns(() => handlesSize.Height);
         handles.Setup(visual => visual.GetSideOver(It.IsAny<float>(), It.IsAny<float>())).Returns(side);
         _selection.SetupGet(manager => manager.HasSelection).Returns(true);
         _selection.SetupGet(manager => manager.SelectedGues).Returns(_visuals);
@@ -155,8 +163,8 @@ public abstract class ResizeDragTestBase : BaseTestClass
         Mock<IHotkeyManager> hotkeys = new Mock<IHotkeyManager>();
         hotkeys.SetupGet(keys => keys.ResizeFromCenter).Returns(alt);
         hotkeys.SetupGet(keys => keys.LockMovementToAxis).Returns(shift);
-        hotkeys.Setup(keys => keys.IsPressedInControl(alt)).Returns(_isResizeFromCenterHeld);
-        hotkeys.Setup(keys => keys.IsPressedInControl(shift)).Returns(_isKeepAspectRatioHeld);
+        hotkeys.Setup(keys => keys.IsPressedInControl(alt)).Returns(() => _isResizeFromCenterHeld);
+        hotkeys.Setup(keys => keys.IsPressedInControl(shift)).Returns(() => _isKeepAspectRatioHeld);
 
         ElementCommands elementCommands = new ElementCommands(selectedState.Object, Mock.Of<IGuiCommands>(), Mock.Of<IFileCommands>(),
             Mock.Of<IVariableInCategoryPropagationLogic>(), _wireframe.Object, Mock.Of<IPluginManager>(),
@@ -189,5 +197,20 @@ public abstract class ResizeDragTestBase : BaseTestClass
             afterStep();
         }
         handler.HandleRelease();
+    }
+    // As the real handles measure it.
+    private (float Width, float Height) GetHandlesSize()
+    {
+        if (!_haveHandlesSize)
+        {
+            return (0, 0);
+        }
+        if (_visuals.Count == 1)
+        {
+            (float left, float top, float right, float bottom) = ((IRenderableIpso)_visuals[0]).GetBounds();
+            return (right - left, bottom - top);
+        }
+        SelectionBox box = SelectionBox.Of(_visuals);
+        return (box.Width, box.Height);
     }
 }

@@ -1402,7 +1402,7 @@ namespace GumRuntime
                 {
                     for (int writer = 0; writer < group.Length; writer++)
                     {
-                        if (cyclic[writer].WrittenName == read)
+                        if (cyclic[writer].Writes(read))
                         {
                             int readerRoot = FindGroup(group, reader);
                             int writerRoot = FindGroup(group, writer);

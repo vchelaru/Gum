@@ -88,7 +88,7 @@ Adoption happens only while `Items` is the control's own default collection. Onc
 
 On a Visual swap, the old Visual's adopted items are dropped from `Items` and items added in code are re-added after the new Visual's own children. Rows for data objects are recreated, and a ListBox keeps its selection by data object.
 
-A direct `InnerPanel.Children.Move` (hot reload does this) reaches `HandleInnerPanelChildMovedExternally`. ListBox syncs `Items`/`ListBoxItems` only for self-backed rows (`DataObject == row`); a data-backed row's move leaves both collections untouched. Code that moves the panel and syncs itself sets `IsMovingInnerPanelChildInternally` around the move so the sync doesn't run twice.
+A direct `InnerPanel.Children.Move` reaches `HandleInnerPanelChildMovedExternally`. ListBox syncs `Items`/`ListBoxItems` for a row that is itself in `Items`, including an `Items` the caller assigned. A data-backed row's move, or an `Items` that is read-only or fixed-size (an array), leaves both collections untouched. During a hot reload a move only refreshes `ListBoxItems` from the panel; `ItemsControl.SyncAuthoredItemsAfterReload` orders `Items` afterwards. Code that moves the panel and syncs itself sets `IsMovingInnerPanelChildInternally` around the move so the sync doesn't run twice.
 
 ### 4. Index alignment assumption
 

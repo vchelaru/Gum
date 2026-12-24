@@ -731,17 +731,7 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
     protected override void HandleCollectionItemMoved(int oldIndex, int newIndex)
     {
         // Rebuild the tab order from the strip, then put the pages in the same order.
-        _tabItems.Clear();
-        if (InnerPanel != null)
-        {
-            foreach (GraphicalUiElement child in InnerPanel.Children)
-            {
-                if (child is InteractiveGue { FormsControlAsObject: TabItem tab })
-                {
-                    _tabItems.Add(tab);
-                }
-            }
-        }
+        RefreshRowsFromPanel(_tabItems);
         ReorderPages();
     }
 
