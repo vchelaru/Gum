@@ -42,7 +42,16 @@ public class ResizeRotatedTests : ResizeDragTestBase
         DimensionUnitType.RelativeToChildren, DimensionUnitType.AbsoluteMultipliedByFontScale, DimensionUnitType.ScreenPixel,
     };
 
-    public enum DragMode { Free, FromCenter, KeepAspectRatio, SnapToGrid, WholeNumbers }
+    [Flags]
+    public enum DragMode { Free = 0, FromCenter = 1, KeepAspectRatio = 2, SnapToGrid = 4, WholeNumbers = 8 }
+
+    private static readonly DragMode[] Modes =
+    {
+        DragMode.Free, DragMode.FromCenter, DragMode.KeepAspectRatio, DragMode.SnapToGrid, DragMode.WholeNumbers,
+        DragMode.FromCenter | DragMode.SnapToGrid,
+        DragMode.FromCenter | DragMode.SnapToGrid | DragMode.WholeNumbers,
+        DragMode.FromCenter | DragMode.SnapToGrid | DragMode.KeepAspectRatio,
+    };
 
     public static TheoryData<float, float, float, bool, DragMode> Cases()
     {
@@ -54,7 +63,7 @@ public class ResizeRotatedTests : ResizeDragTestBase
             (0, 0, 0, true), (0, 90, 0, true), (0, 0, 90, true), (0, 30, 20, true),
         })
         {
-            foreach (DragMode mode in Enum.GetValues<DragMode>())
+            foreach (DragMode mode in Modes)
             {
                 cases.Add(grandparent, parent, own, isFlipped, mode);
             }
@@ -86,20 +95,20 @@ public class ResizeRotatedTests : ResizeDragTestBase
             List<Box> before = _visuals.Select(Box.Of).ToList();
             // Whole canvas pixels, with a last step that goes past zero in some of them.
             Vector2 drag = new Vector2(random.Next(-140, 141), random.Next(-140, 141));
-            if (mode == DragMode.KeepAspectRatio)
+            if (mode.HasFlag(DragMode.KeepAspectRatio))
             {
                 drag = new Vector2(random.Next(-25, 26), random.Next(-25, 26));
             }
-            _isResizeFromCenterHeld = mode == DragMode.FromCenter;
-            _isKeepAspectRatioHeld = mode == DragMode.KeepAspectRatio;
-            _restrictToUnitValues = mode == DragMode.WholeNumbers;
+            _isResizeFromCenterHeld = mode.HasFlag(DragMode.FromCenter);
+            _isKeepAspectRatioHeld = mode.HasFlag(DragMode.KeepAspectRatio);
+            _restrictToUnitValues = mode.HasFlag(DragMode.WholeNumbers);
 
             (int sideX, int sideY) = GetDirection(side);
             Vector2 start = before[0].GetCorner(sideX, sideY);
             // A mouse position is a whole number.
             _camera.WorldToScreen(start.X, start.Y, out float startX, out float startY);
             Vector2 screenDrag = drag * _camera.Zoom;
-            Drag(mode == DragMode.SnapToGrid, side, new[] { (20f, 14f), (-34f, 26f), (screenDrag.X, screenDrag.Y) }, () => { }, MathF.Round(startX), MathF.Round(startY));
+            Drag(mode.HasFlag(DragMode.SnapToGrid), side, new[] { (20f, 14f), (-34f, 26f), (screenDrag.X, screenDrag.Y) }, () => { }, MathF.Round(startX), MathF.Round(startY));
 
             for (int box = 0; box < count; box++)
             {
@@ -136,10 +145,13 @@ public class ResizeRotatedTests : ResizeDragTestBase
     }
 
     [Theory]
-    [InlineData(0)]
-    [InlineData(90)]
-    [InlineData(30)]
-    public void ParentAndChildSelected_BothCornersFollowTheCursor_AndBothOppositeOnesStay(float rotation)
+    [InlineData(0, DragMode.Free)]
+    [InlineData(90, DragMode.Free)]
+    [InlineData(30, DragMode.Free)]
+    [InlineData(0, DragMode.FromCenter | DragMode.SnapToGrid)]
+    [InlineData(90, DragMode.FromCenter | DragMode.SnapToGrid)]
+    [InlineData(30, DragMode.FromCenter | DragMode.SnapToGrid)]
+    public void ParentAndChildSelected_BothCornersFollowTheCursor_AndBothOppositeOnesStay(float rotation, DragMode mode)
     {
         GraphicalUiElement outer = AddParent(_root, 100, 80, 400, 320, rotation);
         Add("Panel", DimensionUnitType.Absolute, 10, 10, 150, 140, 5, 5, parent: outer);
@@ -147,11 +159,12 @@ public class ResizeRotatedTests : ResizeDragTestBase
         _root.UpdateLayout();
         List<Box> before = _visuals.Select(Box.Of).ToList();
 
-        Drag(snapToGrid: false, ResizeSide.TopLeft, (-10, 4), (-24, 16));
+        _isResizeFromCenterHeld = mode.HasFlag(DragMode.FromCenter);
+        Drag(mode.HasFlag(DragMode.SnapToGrid), ResizeSide.TopLeft, (-10, 4), (-24, 16));
 
         foreach ((Box start, GraphicalUiElement visual) in before.Zip(_visuals))
         {
-            GetProblem(start, visual, -1, -1, new Vector2(-24, 16), DragMode.Free, isMainBox: true).ShouldBeNull(visual.Name);
+            GetProblem(start, visual, -1, -1, new Vector2(-24, 16), mode, isMainBox: true).ShouldBeNull(visual.Name);
         }
     }
 
@@ -174,6 +187,22 @@ public class ResizeRotatedTests : ResizeDragTestBase
         Box after = Box.Of(_visuals[0]);
         (after.Size != before.Size).ShouldBe(canResize);
         (after.GetCorner(1, 1) - before.GetCorner(1, 1)).Length().ShouldBeLessThan(.01f);
+    }
+
+    [Fact]
+    public void FromCenterOnTheGrid_KeepingTheAspectRatio_StaysPutWhileTheCursorRests()
+    {
+        Add("Box", DimensionUnitType.Absolute, 48, 48, 100, 60, 5, 5);
+        _isResizeFromCenterHeld = true;
+        _isKeepAspectRatioHeld = true;
+        List<float> widths = new List<float>();
+
+        // The cursor moves by one pixel at a time, far from where the snap changes to the next line.
+        Drag(snapToGrid: true, ResizeSide.BottomRight, new[] { (30f, 18f), (31, 18), (32, 18), (31, 18), (30, 18) },
+            () => widths.Add(_visuals[0].AbsoluteWidth), startX: 148, startY: 108);
+
+        // The center is at 98 and the edge at 176.
+        widths.ShouldAllBe(width => width == 156);
     }
 
     private string AddRandomBox(string name, GraphicalUiElement parent, float rotation, Random random)
@@ -204,8 +233,12 @@ public class ResizeRotatedTests : ResizeDragTestBase
         Vector2 opposite = before.GetCorner(-sideX, -sideY);
         Vector2 cursor = before.GetCorner(sideX, sideY) + drag;
 
-        if (mode == DragMode.KeepAspectRatio && isCorner)
+        if (mode.HasFlag(DragMode.KeepAspectRatio) && isCorner)
         {
+            if (mode.HasFlag(DragMode.FromCenter))
+            {
+                return GetProblemFromCenterWithAspectRatio(before, after, visual, sideX, sideY, cursor, isMainBox);
+            }
             // The cursor starts up to half a pixel off the corner on each axis.
             // Every object measures the cursor from its own corner, so only the first one's is known here.
             float ratioChange = MathF.Abs(after.Size.X / after.Size.Y - before.Size.X / before.Size.Y);
@@ -217,7 +250,7 @@ public class ResizeRotatedTests : ResizeDragTestBase
         }
 
         bool isRightAngle = MathF.Abs(before.Rotation % 90) < .001f;
-        bool isSnapped = mode == DragMode.SnapToGrid;
+        bool isSnapped = mode.HasFlag(DragMode.SnapToGrid);
         // The unsnapped corner, from the one that stays, along the object's axes.
         Vector2 fromOpposite = before.ToAxes(cursor - opposite) * new Vector2(MathF.Abs(sideX), MathF.Abs(sideY));
         if (isSnapped)
@@ -238,10 +271,10 @@ public class ResizeRotatedTests : ResizeDragTestBase
         Vector2 center = before.GetCorner(0, 0);
         Vector2 first = Vector2.Zero;
         Vector2 second = fromOpposite;
-        if (mode == DragMode.FromCenter)
+        if (mode.HasFlag(DragMode.FromCenter))
         {
             opposite = center;
-            second = before.ToAxes(cursor - center) * new Vector2(MathF.Abs(sideX), MathF.Abs(sideY));
+            second = fromOpposite - before.ToAxes(center - before.GetCorner(-sideX, -sideY));
             first = -second;
         }
         // The axis a side handle leaves alone keeps its extent.
@@ -252,9 +285,44 @@ public class ResizeRotatedTests : ResizeDragTestBase
         Vector2 expectedSize = Vector2.Abs(second - first);
 
         // Rounding X, Y, Width and Height to whole numbers moves a corner by up to half of each.
-        float tolerance = mode == DragMode.WholeNumbers ? 1.5f : .06f;
+        float tolerance = mode.HasFlag(DragMode.WholeNumbers) ? 1.5f : .06f;
         return (after.TopLeft - expectedTopLeft).Length() > tolerance || (after.Size - expectedSize).Length() > tolerance
             ? $"{after.TopLeft} {after.Size} instead of {expectedTopLeft} {expectedSize}" : null;
+    }
+
+    /// <summary>The center stays, and the dragged edges are where the ones with the same ratio, through the cursor on one axis, snap to.</summary>
+    private static string? GetProblemFromCenterWithAspectRatio(
+        Box before, Box after, GraphicalUiElement visual, int sideX, int sideY, Vector2 cursor, bool isMainBox)
+    {
+        if ((after.GetCorner(0, 0) - before.GetCorner(0, 0)).Length() > .06f)
+        {
+            return $"the center moved from {before.GetCorner(0, 0)} to {after.GetCorner(0, 0)}";
+        }
+        (bool canSnapX, bool canSnapY) = CanSnap(visual);
+        if (!isMainBox || !canSnapX || !canSnapY)
+        {
+            return null;
+        }
+        Vector2 corner = after.GetCorner(sideX, sideY);
+        Vector2 onGrid = RoundToGrid(corner);
+        // Past the center, the dragged corner is another one.
+        Vector2 fromCenter = before.ToAxes(cursor - before.GetCorner(0, 0)) * new Vector2(sideX, sideY);
+        if (fromCenter.X < 0 || fromCenter.Y < 0)
+        {
+            return null;
+        }
+        if ((corner - onGrid).Length() > .06f)
+        {
+            return $"the dragged corner {corner} is off the grid";
+        }
+        // The snap moves the corner by up to half a grid cell each way, on the canvas.
+        float ratio = before.Size.X / before.Size.Y;
+        float height = MathF.Max(fromCenter.X / ratio, fromCenter.Y);
+        float heightInstead = MathF.Min(fromCenter.X / ratio, fromCenter.Y);
+        return new[] { height, heightInstead }.Any(half =>
+                Vector2.Abs(corner - before.GetCorner(0, 0) - before.ToCanvas(new Vector2(sideX * half * ratio, sideY * half))) is { } distance &&
+                distance.X < Grid / 2 + 2 && distance.Y < Grid / 2 + 2)
+            ? null : $"the dragged corner {corner} is too far from the cursor {cursor}";
     }
 
     private static Vector2 RoundToGrid(Vector2 point) =>
