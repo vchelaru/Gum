@@ -10,7 +10,8 @@ namespace AvaloniaDataUi.Controls;
 /// <summary>
 /// A text field that knows whether the user edited it since the tool last put text in it. Leaving
 /// the field raises <see cref="EditCommitRequested"/> only then, so text the tool showed (a refresh,
-/// an undo, a scrub, a stale value under the caret) is never written back when focus moves on. Every
+/// an undo, a scrub, a stale value under the caret) is never written back when focus moves on. Enter in
+/// a blank field nobody typed in does nothing. Every
 /// editor field that commits on focus loss commits on that event, not on <see cref="InputElement.LostFocus"/>.
 /// </summary>
 public class EditTrackingTextBox : TextBox
@@ -43,6 +44,9 @@ public class EditTrackingTextBox : TextBox
 
     /// <summary>Whether the text differs from what the tool last showed or the user last committed.</summary>
     public bool HasPendingEdit => (Text ?? string.Empty) != _shownText;
+
+    /// <summary>Whether the field is blank and the user typed nothing in it, as it is for selected objects that differ.</summary>
+    public bool IsUntouchedBlank => string.IsNullOrEmpty(Text) && !HasPendingEdit;
 
     /// <summary>Treats the current text as committed, so leaving the field does not commit it again.</summary>
     public void AcceptText()
@@ -175,6 +179,12 @@ public class EditTrackingTextBox : TextBox
     {
         if (e.Key == Key.Enter && !AcceptsReturn)
         {
+            if (IsUntouchedBlank)
+            {
+                // Handled, so no editor commits the blank as a value.
+                e.Handled = true;
+                return;
+            }
             AcceptText();
         }
     }

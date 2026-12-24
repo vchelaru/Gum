@@ -151,9 +151,9 @@ stack.AddChild(list);
 The structure is the same: create controls, set properties, wire events, add to parent. If you can build WPF UI in C#, you can build Gum UI.
 
 {% hint style="info" %}
-Unlike WPF, Gum has no `Dispatcher` or UI thread requirement. Gum runs inside a game loop where all code executes on the main thread. You do not need `Dispatcher.Invoke` or `Dispatcher.BeginInvoke` -- just set properties directly.
+Unlike WPF, Gum has no `Dispatcher`. Your game loop runs Gum on the main thread, so event handlers can set properties directly.
 
-Async event handlers work naturally -- just like WPF, `await` resumes on the main thread thanks to an internal synchronization context. You can write `async void` event handlers (e.g., `button.Click += async (s, e) => { await LoadDataAsync(); myLabel.Text = "Done"; }`) and the UI update after the `await` runs on the game thread automatically.
+Code after an `await` may resume on another thread, where changing UI is unsafe. To resume on the main thread as in WPF, call `GumUI.UseSingleThreadedAsync()` once after `Initialize`. See [async Programming](../async-programming.md).
 {% endhint %}
 
 ### Key Syntax Differences

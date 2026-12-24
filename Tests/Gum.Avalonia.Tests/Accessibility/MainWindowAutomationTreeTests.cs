@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Gum.Avalonia.Canvas;
 using Gum.Avalonia.Shell;
+using Gum.Avalonia.Tests.Harness;
 using Gum.Menus;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
@@ -29,15 +30,21 @@ public class MainWindowAutomationTreeTests
         // own menu builder too: building the shared one again drops the items plugins added to it.
         StandardMenuModelBuilder menuBuilder = ActivatorUtilities.CreateInstance<StandardMenuModelBuilder>(TestAppBuilder.Services);
         MainWindow window = ActivatorUtilities.CreateInstance<MainWindow>(TestAppBuilder.Services, menuBuilder);
+        List<AvaloniaGraphicsDeviceControl> canvases;
         try
         {
             ShowAndWalkPeerTree(window);
+            canvases = window.GetVisualDescendants().OfType<AvaloniaGraphicsDeviceControl>().ToList();
         }
         finally
         {
             // A window left open after a failure would keep the tab content parented and fail the next test too.
             window.Close();
         }
+
+        // They are the shared head's: one left hidden is dead in every later canvas test (#9713).
+        canvases.ShouldNotBeEmpty();
+        canvases.ShouldAllBe(canvas => canvas.IsVisible);
     }
 
     private static void ShowAndWalkPeerTree(MainWindow window)
@@ -48,10 +55,7 @@ public class MainWindowAutomationTreeTests
         // A shown canvas creates the process-wide KNI/SDL device on its first frame, and SDL on the
         // headless UI thread aborts the whole test host on macOS ("setting the main menu on a
         // non-main thread"). A hidden canvas skips its frames, and this walk does not need it.
-        foreach (AvaloniaGraphicsDeviceControl canvas in window.GetVisualDescendants().OfType<AvaloniaGraphicsDeviceControl>())
-        {
-            canvas.IsVisible = false;
-        }
+        HiddenCanvases.HideUntilDetached(window);
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
 

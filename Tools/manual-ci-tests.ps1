@@ -22,7 +22,7 @@ function Assert-Plan([string]$Name, [string]$Os, [string]$File, [string[]]$Has, 
 }
 
 Assert-Plan 'a tool change runs the tool tests and not the runtime tests' macos 'Tool/Gum.Avalonia/HeadOptions.cs' `
-    @('test Tests/Gum.Avalonia.Tests *') @('test MonoGameGum.Tests *', 'test Tests/SkiaGum.Tests *', 'sweep *')
+    @('test Tests/Gum.Avalonia.Tests *') @('test MonoGameGum.Tests *', 'test Tests/SkiaGum.Tests *', 'sweep *', 'NOT RUN *')
 
 Assert-Plan 'a core change reaches the projects that reference it only through others' macos 'GumCommon/GumCommon.csproj' `
     @('test MonoGameGum.Tests *', 'test Tests/Gum.Cli.Tests *', 'test Tests/SilkNetGum.Tests *', 'test Tests/Gum.Avalonia.Tests *', 'sweep *')
@@ -30,8 +30,8 @@ Assert-Plan 'a core change reaches the projects that reference it only through o
 Assert-Plan 'an affected project on the other OS list is named' macos 'Runtimes/RaylibGum/RaylibGum.csproj' `
     @("NOT RUN Tests/RaylibGum.Tests (only on CI's Windows list)") @('test Tests/RaylibGum.Tests *')
 
-Assert-Plan 'an affected project on no CI list is named' macos 'Runtimes/GumExpressions/GumExpressions.csproj' `
-    @('NOT RUN Tests/GumExpressions.Tests (on no CI list)')
+Assert-Plan 'an affected project on no CI list is named' macos 'Tests/Gum.Layout.Benchmarks/LayoutBenchmarkRunner.cs' `
+    @('NOT RUN Tests/Gum.Layout.Benchmarks (on no CI list)')
 
 Assert-Plan 'GPU projects never get a stream name that forces software rendering' windows 'Runtimes/RaylibGum/RaylibGum.csproj' `
     @('test Tests/RaylibGum.Tests `[gpu-2`] *') @('*`[mesa*')

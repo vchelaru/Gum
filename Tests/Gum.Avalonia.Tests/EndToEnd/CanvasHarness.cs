@@ -43,6 +43,8 @@ internal sealed class CanvasHarness : IDisposable
     // and the shared device then live for the rest of the process, as in the tool.
     private static bool _isXnaInitialized;
 
+    private static string? _stateAtDispose;
+
     private readonly HeadlessWindowDriver _driver;
     private readonly List<Exception> _frameErrors = new List<Exception>();
     private Point _pointer;
@@ -55,7 +57,20 @@ internal sealed class CanvasHarness : IDisposable
     /// with <see cref="DeviceTestThread"/>'s bounded wait. An <c>[AvaloniaFact]</c> runs there too
     /// but cannot skip on a machine without GL.
     /// </summary>
-    public static void OnUiThread(Action action) => DeviceTestThread.Run(action);
+    /// <remarks>When a scenario fails, its output ends with the canvas's state as the scenario left it.</remarks>
+    public static void OnUiThread(Action action)
+    {
+        _stateAtDispose = null;
+        try
+        {
+            DeviceTestThread.Run(action);
+        }
+        catch when (_stateAtDispose != null)
+        {
+            TestContext.Current.TestOutputHelper?.WriteLine($"Canvas when the scenario ended: {_stateAtDispose}");
+            throw;
+        }
+    }
 
     public CanvasHarness()
     {
@@ -86,6 +101,7 @@ internal sealed class CanvasHarness : IDisposable
             ResetCamera();
             ClearGuides();
             Frame();
+            ThrowIfCanvasIsDead();
             _driver.ClickUnusedCorner(Canvas, Frame);
         }
         catch
@@ -485,7 +501,8 @@ internal sealed class CanvasHarness : IDisposable
         IEnumerable<string> shown = Wireframe.AllIpsos.Select(ipso =>
             $"{ipso.Name} ({ipso.AbsoluteX}, {ipso.AbsoluteY}, {ipso.AbsoluteWidth}x{ipso.AbsoluteHeight})");
         return $"cursor ({cursor.X}, {cursor.Y}), over the canvas {cursor.IsInWindow}, canvas focused {Canvas.IsFocused}, " +
-            $"pointer shape {Canvas.InputHost.Cursor}, camera ({Camera.X}, {Camera.Y}) zoom {Camera.Zoom}; shown: {string.Join("; ", shown)}";
+            $"pointer shape {Canvas.InputHost.Cursor}, camera ({Camera.X}, {Camera.Y}) zoom {Camera.Zoom}; " +
+            $"{DescribeCanvas()}; shown: {string.Join("; ", shown)}";
     }
 
     /// <summary>
@@ -526,6 +543,49 @@ internal sealed class CanvasHarness : IDisposable
         Frame();
     }
 
+    // A canvas that is already unusable (hidden, detached, covered, no device, blank) fails here with the reason
+    // and its state, instead of in whatever the scenario asserts first.
+    private void ThrowIfCanvasIsDead()
+    {
+        string? problem = FindCanvasProblem();
+        if (problem != null)
+        {
+            throw new InvalidOperationException(
+                $"The canvas was dead before the scenario started, so an earlier test or the graphics device is the cause: {problem}. {DescribeCanvas()}");
+        }
+    }
+
+    private string? FindCanvasProblem()
+    {
+        if (!Canvas.IsAttachedToVisualTree() || !ReferenceEquals(TopLevel.GetTopLevel(Canvas), _driver.Window))
+        {
+            return "it is not in the harness's window";
+        }
+        if (!Canvas.IsEffectivelyVisible)
+        {
+            return "it is hidden";
+        }
+        if (!Canvas.RenderFrameNow())
+        {
+            return "it drew no frame";
+        }
+        _driver.RenderFrame();
+        Rect bounds = CanvasBoundsInWindow();
+        object? hit = _driver.Window.InputHitTest(bounds.Center);
+        if (!ReferenceEquals(hit, Canvas))
+        {
+            return $"it takes no input, a hit test at {bounds.Center} finds {hit?.GetType().Name ?? "nothing"}";
+        }
+        return _driver.IsOneColor(bounds) ? "its frame is one solid color" : null;
+    }
+
+    // Reads the device only once a frame has created it: asking earlier would create it.
+    private string DescribeCanvas()
+    {
+        string device = _isXnaInitialized ? Canvas.GraphicsDevice.GraphicsDeviceStatus.ToString() : "not created";
+        return $"attached {Canvas.IsAttachedToVisualTree()}, device {device}, {Canvas.DescribeFrameState()}";
+    }
+
     private void HandleFrameError(Exception exception) => _frameErrors.Add(exception);
 
     // The rest of GumStartupSequence that ToolStartup leaves out: the wireframe's process-wide
@@ -557,6 +617,7 @@ internal sealed class CanvasHarness : IDisposable
             {
                 Canvas.ErrorOccurred -= HandleFrameError;
                 Canvas.InputClockOverride = null;
+                _stateAtDispose = DescribeCanvas();
             }
             // The plugin and its menu outlive the test: a menu left open, or one still pending
             // from a right-click, would be open when the next test starts.

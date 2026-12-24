@@ -9,7 +9,6 @@ using Shouldly;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Gum.Avalonia.Canvas;
 using Gum.Avalonia.Plugins.StateAnimation;
 using Gum.Avalonia.Plugins.States;
 using Gum.Avalonia.Shell;
@@ -45,10 +44,7 @@ public class CategoryColorScreenshotTests
         window.Width = 1500;
         window.Height = 1100;
         window.Show();
-        foreach (AvaloniaGraphicsDeviceControl canvas in window.GetVisualDescendants().OfType<AvaloniaGraphicsDeviceControl>())
-        {
-            canvas.IsVisible = false;
-        }
+        HiddenCanvases.HideUntilDetached(window);
         Dispatcher.UIThread.RunJobs();
 
         void Reselect()
@@ -177,10 +173,7 @@ public class CategoryColorScreenshotTests
         window.Width = 1500;
         window.Height = 1400;
         window.Show();
-        foreach (AvaloniaGraphicsDeviceControl canvas in window.GetVisualDescendants().OfType<AvaloniaGraphicsDeviceControl>())
-        {
-            canvas.IsVisible = false;
-        }
+        HiddenCanvases.HideUntilDetached(window);
         Dispatcher.UIThread.RunJobs();
         tree.SelectedState.SelectedElement = null;
         ScreenshotWindow.Pump(window);

@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Gum.Avalonia.Canvas;
 using Gum.Avalonia.Shell;
 using Gum.Services;
 using Gum.Avalonia.Tests.EndToEnd;
@@ -107,10 +106,7 @@ public class ShaderVectorRowScreenshotTests : IDisposable
         window.Width = 1000;
         window.Height = 900;
         window.Show();
-        foreach (AvaloniaGraphicsDeviceControl canvas in window.GetVisualDescendants().OfType<AvaloniaGraphicsDeviceControl>())
-        {
-            canvas.IsVisible = false;
-        }
+        HiddenCanvases.HideUntilDetached(window);
         ToolStartup.VariablesTab.IsSelected = true;
         Dispatcher.UIThread.RunJobs();
 

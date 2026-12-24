@@ -19,7 +19,9 @@ headless Tests/SkiaGum.Tests
 headless Tests/Gum.Presentation.Tests
 headless Tests/Gum.Bundle.Tests
 headless Tests/Gum.ImageDiff.Tests
+headless Tests/Gum.Themes.Tests
 headless Tests/Gum.AssemblyNameGuard.Tests
+headless Tests/MonoGameGum.Tests.V3
 headless Tests/Gum.RepoHygiene.Tests
 headless Tests/Gum.Analyzers.Tests
 headless Tests/Gum.NetStandard.Tests
@@ -34,6 +36,7 @@ headless Tests/StrideGum.GpuTests.D3D12
 headless Tests/Gum.ProjectServices.SkiaGum.Tests
 # Real DirectX 11 devices on a window that is never shown; skips itself where the runner has no DirectX 11 adapter.
 headless Tests/GumShadowDusk.Tests.MonoGameWindowsDX
+headless Tests/GumExpressions.Tests
 headless Tests/GumShadowDusk.Tests.KniWindowsDX
 
 # console;verbosity=normal streams every test's duration as it finishes, so a timeout still shows
