@@ -33,16 +33,6 @@ public class ScrollBar : ThumbRangeBase
     public Button? DownButton => downButton;
     public float MinimumThumbSize { get; set; } = 16;
 
-    // The Track whose SizeChanged we are currently subscribed to. Stored as a field rather than
-    // re-resolved through the Track property at unsubscribe time so that if Visual (and therefore
-    // Track) is swapped out, we unhook from the original Track instance rather than leaking the
-    // subscription. See issue #2781 — thumb size + position both read Track absolute dimensions,
-    // so any Track resize (parent resize, sibling resize, layout reflow, direct manipulation)
-    // must re-run UpdateThumbSize + UpdateThumbPositionAccordingToValue. The previous hook on
-    // Visual.SizeChanged missed any case where Track changed without the ScrollBar's own Visual
-    // also changing.
-    InteractiveGue? _subscribedTrack;
-
     double viewportSize = .1;
     public double ViewportSize
     {
@@ -137,59 +127,10 @@ public class ScrollBar : ThumbRangeBase
             // has not had the matching state applied yet.
             ApplyOrientationStateToVisual();
         }
-        RefreshInternalVisualReferences();
-        // Only disable here: an enabled ScrollBar must not re-enable buttons the Visual authored as disabled.
-        if (!IsEnabled)
-        {
-            ApplyIsEnabledToButtons();
-        }
-
         base.ReactToVisualChanged();
 
 
         var thumbHeight = thumb?.ActualHeight ?? 32;
-
-        if(upButton != null)
-        {
-            // Push gives mouse "press and hold to keep scrolling" behavior.
-            // Click is also wired specifically for keyboard activation
-            // (Enter / Space when the arrow button is focused). The filter has
-            // to discriminate keyboard from mouse — and the right test is
-            // narrow: "InputEventArgs *and* the input device is a keyboard."
-            // A bare `e is InputEventArgs` check looked correct on paper but
-            // didn't reliably exclude the mouse path, producing a double
-            // scroll per click. Pinning to the keyboard device type leaves
-            // the mouse path untouched.
-            _subscribedUpButton = upButton;
-            upButton.Push += HandleUpButtonPush;
-            upButton.Click += HandleUpButtonClick;
-        }
-
-        if(downButton != null)
-        {
-            _subscribedDownButton = downButton;
-            downButton.Push += HandleDownButtonPush;
-            downButton.Click += HandleDownButtonClick;
-        }
-
-        // Subscribe to Track.SizeChanged rather than Visual.SizeChanged because Track size is what
-        // UpdateThumbSize / UpdateThumbPositionAccordingToValue actually read. If Track fills Visual
-        // (the common case) a Visual resize propagates to Track and fires this anyway. If Track is
-        // sized independently of Visual (e.g. by sibling changes or absolute sizing) we still react.
-        // Hooking only Track is strictly more correct than hooking Visual. Field-tracked for clean
-        // unsubscribe on visual change/removal.
-        if (Track is { } track)
-        {
-            _subscribedTrack = track;
-            track.SizeChanged += HandleTrackSizeChanged;
-#if FRB
-            track.Push += HandleScrollBarTrackPushFrb;
-#else
-            track.Push += HandleTrackPush;
-#endif
-        }
-
-
 
         var visibleTrackSpace = Track != null && upButton != null && downButton != null
             ? Track.AbsoluteHeight - upButton.ActualHeight - downButton.ActualHeight
@@ -212,9 +153,97 @@ public class ScrollBar : ThumbRangeBase
         }
     }
 
+    internal override void RefreshNamedChildren()
+    {
+        base.RefreshNamedChildren();
+
+        UnhookButtons();
+        _subscribedUpButton = upButton;
+        _subscribedDownButton = downButton;
+
+        if(upButton != null)
+        {
+            // Push gives mouse "press and hold to keep scrolling" behavior.
+            // Click is also wired specifically for keyboard activation
+            // (Enter / Space when the arrow button is focused). The filter has
+            // to discriminate keyboard from mouse — and the right test is
+            // narrow: "InputEventArgs *and* the input device is a keyboard."
+            // A bare `e is InputEventArgs` check looked correct on paper but
+            // didn't reliably exclude the mouse path, producing a double
+            // scroll per click. Pinning to the keyboard device type leaves
+            // the mouse path untouched.
+            upButton.Push += HandleUpButtonPush;
+            upButton.Click += HandleUpButtonClick;
+        }
+
+        if(downButton != null)
+        {
+            downButton.Push += HandleDownButtonPush;
+            downButton.Click += HandleDownButtonClick;
+        }
+
+        // Only disable here: an enabled ScrollBar must not re-enable buttons the Visual authored as disabled.
+        if (!IsEnabled)
+        {
+            ApplyIsEnabledToButtons();
+        }
+
+        if (IsVisualHookedUp)
+        {
+            UpdateThumbSize();
+            UpdateThumbPositionAccordingToValue();
+        }
+    }
+
+    private void UnhookButtons()
+    {
+        if (_subscribedUpButton != null)
+        {
+            _subscribedUpButton.Push -= HandleUpButtonPush;
+            _subscribedUpButton.Click -= HandleUpButtonClick;
+            _subscribedUpButton = null;
+        }
+
+        if (_subscribedDownButton != null)
+        {
+            _subscribedDownButton.Push -= HandleDownButtonPush;
+            _subscribedDownButton.Click -= HandleDownButtonClick;
+            _subscribedDownButton = null;
+        }
+    }
+
+    // Track.SizeChanged rather than Visual.SizeChanged, because the Track's size is what UpdateThumbSize and
+    // UpdateThumbPositionAccordingToValue read, and it can change without the Visual's (#2781).
+    private protected override void HookParts(Button? thumb, InteractiveGue? track)
+    {
+        base.HookParts(thumb, track);
+        if (track != null)
+        {
+            track.SizeChanged += HandleTrackSizeChanged;
+#if FRB
+            track.Push += HandleScrollBarTrackPushFrb;
+#else
+            track.Push += HandleTrackPush;
+#endif
+        }
+    }
+
+    private protected override void UnhookParts(Button? thumb, InteractiveGue? track)
+    {
+        base.UnhookParts(thumb, track);
+        if (track != null)
+        {
+            track.SizeChanged -= HandleTrackSizeChanged;
+#if FRB
+            track.Push -= HandleScrollBarTrackPushFrb;
+#else
+            track.Push -= HandleTrackPush;
+#endif
+        }
+    }
+
     // NOTE: This overrides ThumbRangeBase's hiding `virtual`, NOT FrameworkElement's original `virtual`.
-    // This means ScrollBar.RefreshInternalVisualReferences runs twice — once from ScrollBar.ReactToVisualChanged
-    // and once from ThumbRangeBase's visual setup. The lookups are idempotent so this is harmless but wasteful.
+    // It runs from ThumbRangeBase.RefreshNamedChildren.
     // ThumbRangeBase.RefreshInternalVisualReferences (AssignExplicitTrack) never runs for ScrollBar because this
     // override doesn't call base. ScrollBar.Track works via its fallback path (thumb.Visual.EffectiveParentGue).
     // See the comment on ThumbRangeBase.RefreshInternalVisualReferences for why this isn't changed to a proper chain.
@@ -362,31 +391,7 @@ public class ScrollBar : ThumbRangeBase
     protected override void ReactToVisualRemoved()
     {
         base.ReactToVisualRemoved();
-
-        if (_subscribedUpButton != null)
-        {
-            _subscribedUpButton.Push -= HandleUpButtonPush;
-            _subscribedUpButton.Click -= HandleUpButtonClick;
-            _subscribedUpButton = null;
-        }
-
-        if (_subscribedDownButton != null)
-        {
-            _subscribedDownButton.Push -= HandleDownButtonPush;
-            _subscribedDownButton.Click -= HandleDownButtonClick;
-            _subscribedDownButton = null;
-        }
-
-        if (_subscribedTrack != null)
-        {
-            _subscribedTrack.SizeChanged -= HandleTrackSizeChanged;
-#if FRB
-            _subscribedTrack.Push -= HandleScrollBarTrackPushFrb;
-#else
-            _subscribedTrack.Push -= HandleTrackPush;
-#endif
-            _subscribedTrack = null;
-        }
+        UnhookButtons();
     }
 
     protected override void OnMinimumChanged(double oldMinimum, double newMinimum)

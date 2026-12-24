@@ -479,129 +479,7 @@ public class ScrollViewer :
 
     protected override void ReactToVisualChanged()
     {
-        var verticalScrollBarVisualAsGue = Visual.GetGraphicalUiElementByName(VerticalScrollBarInstanceName);
-        var horizontalScrollBarVisualAsGue = Visual.GetGraphicalUiElementByName(HorizontalScrollBarInstanceName);
-#if FULL_DIAGNOSTICS
-        // Since ScrollViewer is the base for ItemsControl, and since ItemsControl is the base for Menu, we have to make
-        // scrollbars optional
-        //if (scrollBarVisualAsGue == null)
-        //{
-        //    throw new InvalidOperationException($"Could not find a child with the name {VerticalScrollBarInstanceName}");
-        //}
-#endif
-
         RefreshInternalVisualReferences();
-
-        var vericalScrollBarVisual = verticalScrollBarVisualAsGue as InteractiveGue;
-        var horizontalScrollBarVisual = horizontalScrollBarVisualAsGue as InteractiveGue;
-#if FULL_DIAGNOSTICS
-        //if (scrollBarVisual == null)
-        //{
-        //    throw new InvalidOperationException($"The child with the name {VerticalScrollBarInstanceName} was found, but is not an InteractiveGue." +
-        //        $" Did you forget to set forms associations for this type?");
-        //}
-#endif
-
-        if (vericalScrollBarVisual != null)
-        {
-            if (vericalScrollBarVisual.FormsControlAsObject == null)
-            {
-                verticalScrollBar = new ScrollBar(vericalScrollBarVisual);
-            }
-            else
-            {
-                verticalScrollBar = vericalScrollBarVisual.FormsControlAsObject as ScrollBar;
-            }
-
-            if (verticalScrollBar != null)
-            {
-                verticalScrollBar.ValueChanged += HandleVerticalScrollBarValueChanged;
-                verticalScrollBar.ComputedChangeReported = _computedChangeHandler ??= HandleScrollBarComputedChange;
-
-                // Not sure if we want to set these here. This was moved out of 
-                // UpdateVerticalScrollBarValues so that it's only set once before
-                // CustomInitialize for UI, so usually this is okay. But eventually 
-                // the user may want to swap out controls and doing so might reset this
-                // value causing confusion? If so, we'd need to store off a temp value.
-                if (_isSmallChangeSet)
-                {
-                    verticalScrollBar.SmallChange = _smallChange;
-                }
-                else
-                {
-                    verticalScrollBar.SetComputedSmallChange(10);
-                }
-                if (_isLargeChangeSet)
-                {
-                    verticalScrollBar.LargeChange = _largeChange;
-                }
-                else if(verticalScrollBar.ViewportSize > 0)
-                {
-                    // May 14, 2025 - The ViewportSize can be negative or 0 if the
-                    // visual for the ScrollViewer hasn't yet been given a height value.
-                    // This may be given a valid height value after the visual is assigned,
-                    // but in the meantime the large change should not be set to a negative value.
-                    verticalScrollBar.SetComputedLargeChange(verticalScrollBar.ViewportSize);
-                }
-
-
-                // Depending on the height and width units, the scroll bar may get its update
-                // called before or after this. We can't bet on the order, so we have to handle
-                // both this and the scroll bar's height value changes, and adjust according to both:
-                verticalScrollBar.Visual.SizeChanged += HandleVerticalScrollBarThumbSizeChanged;
-            }
-        }
-
-        if (horizontalScrollBarVisual != null)
-        {
-            if (horizontalScrollBarVisual.FormsControlAsObject == null)
-            {
-                horizontalScrollBar = new ScrollBar(horizontalScrollBarVisual);
-            }
-            else
-            {
-                horizontalScrollBar = horizontalScrollBarVisual.FormsControlAsObject as ScrollBar;
-            }
-
-            if (horizontalScrollBar != null)
-            {
-                horizontalScrollBar.Orientation = Orientation.Horizontal;
-                horizontalScrollBar.ValueChanged += HandleHorizontalScrollBarValueChanged;
-                horizontalScrollBar.ComputedChangeReported = _computedChangeHandler ??= HandleScrollBarComputedChange;
-
-                if (_isSmallChangeSet)
-                {
-                    horizontalScrollBar.SmallChange = _smallChange;
-                }
-                else
-                {
-                    horizontalScrollBar.SetComputedSmallChange(10);
-                }
-                if (_isLargeChangeSet)
-                {
-                    horizontalScrollBar.LargeChange = _largeChange;
-                }
-                else if (horizontalScrollBar.ViewportSize > 0)
-                {
-                    horizontalScrollBar.SetComputedLargeChange(horizontalScrollBar.ViewportSize);
-                }
-
-                horizontalScrollBar.Visual.SizeChanged += HandleHorizontalScrollBarThumbSizeChanged;
-            }
-        }
-
-        if (innerPanel != null)
-        {
-            innerPanel.SizeChanged += HandleInnerPanelSizeChanged;
-            innerPanel.PositionChanged += HandleInnerPanelPositionChanged;
-            innerPanel.LayoutResumed += HandleContentLayoutResumed;
-            _contentWatch = innerPanel.WatchContent(SettleAutoBars);
-        }
-        if (clipContainer != null)
-        {
-            clipContainer.SizeChanged += HandleClipContainerSizeChanged;
-            clipContainer.LayoutResumed += HandleContentLayoutResumed;
-        }
 
         Visual.MouseWheelScroll += HandleMouseWheelScroll;
         Visual.RollOverBubbling += HandleRollOver;
@@ -624,11 +502,141 @@ public class ScrollViewer :
         UpdateState();
     }
 
-    protected override void RefreshInternalVisualReferences()
+    protected override void RefreshInternalVisualReferences() => RefreshNamedChildren();
+
+    // The panel and overlay the content was last in, kept while a hot reload leaves the Visual without one.
+    GraphicalUiElement? _contentPanelOwner;
+    GraphicalUiElement? _contentOverlayOwner;
+
+    internal override void RefreshNamedChildren()
     {
+        UnhookInnerPanel();
         innerPanel = Visual.GetGraphicalUiElementByName("InnerPanelInstance");
+        MoveContent(_contentPanelOwner, innerPanel);
+        _contentPanelOwner = innerPanel ?? _contentPanelOwner;
+        if (innerPanel != null)
+        {
+            innerPanel.SizeChanged += HandleInnerPanelSizeChanged;
+            innerPanel.PositionChanged += HandleInnerPanelPositionChanged;
+        }
+
         clipContainer = Visual.GetGraphicalUiElementByName("ClipContainerInstance");
+
         _stickyHeaderOverlay = Visual.GetGraphicalUiElementByName(StickyHeaderOverlayInstanceName);
+        MoveContent(_contentOverlayOwner, _stickyHeaderOverlay);
+        _contentOverlayOwner = _stickyHeaderOverlay ?? _contentOverlayOwner;
+
+        RefreshScrollBars();
+    }
+
+    private void UnhookInnerPanel()
+    {
+        if (innerPanel != null)
+        {
+            innerPanel.SizeChanged -= HandleInnerPanelSizeChanged;
+            innerPanel.PositionChanged -= HandleInnerPanelPositionChanged;
+        }
+    }
+
+    // Scroll bars are optional: ItemsControl and Menu derive from this class.
+    private protected void RefreshScrollBars()
+    {
+        bool hadVerticalBar = verticalScrollBar != null;
+        bool hadHorizontalBar = horizontalScrollBar != null;
+
+        RefreshScrollBar(ref verticalScrollBar, VerticalScrollBarInstanceName, isHorizontal: false,
+            HandleVerticalScrollBarValueChanged, HandleVerticalScrollBarThumbSizeChanged);
+        RefreshScrollBar(ref horizontalScrollBar, HorizontalScrollBarInstanceName, isHorizontal: true,
+            HandleHorizontalScrollBarValueChanged, HandleHorizontalScrollBarThumbSizeChanged);
+
+        if (!IsVisualHookedUp)
+        {
+            return;
+        }
+
+        // Without its bar the content could never be scrolled back.
+        if (hadVerticalBar && verticalScrollBar == null && innerPanel != null)
+        {
+            innerPanel.Y = 0;
+        }
+        if (hadHorizontalBar && horizontalScrollBar == null && innerPanel != null)
+        {
+            innerPanel.X = 0;
+        }
+        UpdateVerticalScrollBarValues();
+        UpdateHorizontalScrollBarValues();
+    }
+
+    private void RefreshScrollBar(ref ScrollBar? bar, string instanceName, bool isHorizontal,
+        EventHandler valueChanged, EventHandler sizeChanged)
+    {
+        InteractiveGue? barVisual = Visual.GetGraphicalUiElementByName(instanceName) as InteractiveGue;
+        if (barVisual != null && barVisual == bar?.Visual)
+        {
+            return;
+        }
+
+        ScrollBar? previous = bar;
+        UnhookScrollBar(previous, valueChanged, sizeChanged);
+        bar = barVisual == null ? null
+            : barVisual.FormsControlAsObject == null ? new ScrollBar(barVisual)
+            : barVisual.FormsControlAsObject as ScrollBar;
+        if (bar == null)
+        {
+            return;
+        }
+
+        if (isHorizontal)
+        {
+            bar.Orientation = Orientation.Horizontal;
+        }
+
+        if (previous != null)
+        {
+            // Before subscribing, so carrying the scroll position over is not reported as a scroll.
+            bar.Minimum = previous.Minimum;
+            bar.Maximum = previous.Maximum;
+            bar.Value = previous.Value;
+        }
+
+        bar.ValueChanged += valueChanged;
+        bar.ComputedChangeReported = _computedChangeHandler ??= HandleScrollBarComputedChange;
+
+        // Set once here, before CustomInitialize, rather than each time the bar's values are updated.
+        if (_isSmallChangeSet)
+        {
+            bar.SmallChange = _smallChange;
+        }
+        else
+        {
+            bar.SetComputedSmallChange(10);
+        }
+        if (_isLargeChangeSet)
+        {
+            bar.LargeChange = _largeChange;
+        }
+        else if (bar.ViewportSize > 0)
+        {
+            // The ViewportSize can be negative or 0 if the visual for the ScrollViewer hasn't yet been given a
+            // size. It may be given a valid one after the visual is assigned, but in the meantime the large
+            // change should not be set to a negative value.
+            bar.SetComputedLargeChange(bar.ViewportSize);
+        }
+
+        // Depending on the height and width units, the scroll bar may get its update
+        // called before or after this. We can't bet on the order, so we have to handle
+        // both this and the scroll bar's size changes, and adjust according to both:
+        bar.Visual.SizeChanged += sizeChanged;
+    }
+
+    private static void UnhookScrollBar(ScrollBar? bar, EventHandler valueChanged, EventHandler sizeChanged)
+    {
+        if (bar != null)
+        {
+            bar.Visual.SizeChanged -= sizeChanged;
+            bar.ValueChanged -= valueChanged;
+            bar.ComputedChangeReported = null;
+        }
     }
 
     /// <inheritdoc/>
@@ -640,42 +648,17 @@ public class ScrollViewer :
             Visual.RollOverBubbling -= HandleRollOver;
             Visual.SizeChanged -= HandleVisualSizeChanged;
 
-            if(innerPanel != null)
-            {
-                innerPanel.SizeChanged -= HandleInnerPanelSizeChanged;
-                innerPanel.PositionChanged -= HandleInnerPanelPositionChanged;
-                innerPanel.LayoutResumed -= HandleContentLayoutResumed;
-                innerPanel.StopWatchingContent();
-                _contentWatch = null;
-                _settledAutoBarInputs = null;
-            }
-            if (clipContainer != null)
-            {
-                clipContainer.SizeChanged -= HandleClipContainerSizeChanged;
-                clipContainer.LayoutResumed -= HandleContentLayoutResumed;
-                _clipWithoutAutoBars = null;
-            }
-
-            if(verticalScrollBar != null)
-            {
-                verticalScrollBar.Visual.SizeChanged -= HandleVerticalScrollBarThumbSizeChanged;
-                verticalScrollBar.ValueChanged -= HandleVerticalScrollBarValueChanged;
-                verticalScrollBar.ComputedChangeReported = null;
-            }
-
-            if(horizontalScrollBar != null)
-            {
-                horizontalScrollBar.Visual.SizeChanged -= HandleHorizontalScrollBarThumbSizeChanged;
-                horizontalScrollBar.ValueChanged -= HandleHorizontalScrollBarValueChanged;
-                horizontalScrollBar.ComputedChangeReported = null;
-            }
-
+            UnhookInnerPanel();
+            UnhookScrollBar(verticalScrollBar, HandleVerticalScrollBarValueChanged, HandleVerticalScrollBarThumbSizeChanged);
+            UnhookScrollBar(horizontalScrollBar, HandleHorizontalScrollBarValueChanged, HandleHorizontalScrollBarThumbSizeChanged);
         }
 
         // The removed Visual's bars no longer belong to this control. The next Visual assigns them
         // again only if it has bars of its own.
         verticalScrollBar = null;
         horizontalScrollBar = null;
+        _contentPanelOwner = null;
+        _contentOverlayOwner = null;
 
         base.ReactToVisualRemoved();
     }

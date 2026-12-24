@@ -125,12 +125,20 @@ public class Window : Gum.Forms.Controls.FrameworkElement
         base.ReactToVisualChanged();
     }
 
-    protected override void RefreshInternalVisualReferences()
-    {
+    protected override void RefreshInternalVisualReferences() => RefreshNamedChildren();
 
+    internal override void RefreshNamedChildren()
+    {
         if (Visual != null)
         {
-            innerPanel = Visual.GetGraphicalUiElementByName("InnerPanelInstance");
+            GraphicalUiElement foundPanel = Visual.GetGraphicalUiElementByName("InnerPanelInstance")
+                ?? throw new InvalidOperationException("Window Visual must contain a child named InnerPanelInstance");
+
+            UnhookChildren();
+
+            GraphicalUiElement? previousPanel = innerPanel;
+            innerPanel = foundPanel;
+            MoveContent(previousPanel, innerPanel);
 
             titleBar = Visual.GetGraphicalUiElementByName("TitleBarInstance") as InteractiveGue;
 
@@ -161,27 +169,23 @@ public class Window : Gum.Forms.Controls.FrameworkElement
 
             AssignCursorsOnBorders();
 
-#if FULL_DIAGNOSTICS
-            if (innerPanel == null)
-            {
-                throw new InvalidOperationException("Window Visual must contain a child named InnerPanelInstance");
-            }
-#endif
-
             Visual.ExposeChildrenEvents = true;
 
             InnerPanel.Children.CollectionChanged += HandleInnerPanelChildrenChanged;
             RefreshChildren();
         }
-
-        base.ReactToVisualChanged();
     }
 
     /// <inheritdoc/>
     protected override void ReactToVisualRemoved()
     {
         base.ReactToVisualRemoved();
+        UnhookChildren();
+        _children.Clear();
+    }
 
+    private void UnhookChildren()
+    {
         foreach (InteractiveGue? dragSource in GetDragSources())
         {
             if (dragSource != null)
@@ -195,8 +199,6 @@ public class Window : Gum.Forms.Controls.FrameworkElement
         {
             innerPanel.Children.CollectionChanged -= HandleInnerPanelChildrenChanged;
         }
-
-        _children.Clear();
     }
 
     private IEnumerable<InteractiveGue?> GetDragSources()

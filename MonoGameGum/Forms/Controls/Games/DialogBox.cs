@@ -89,6 +89,7 @@ public class DialogBox : FrameworkElement, IInputReceiver
     static global::Gum.DataTypes.Variables.StateSave NoTextShownState;
 
     string currentPageText = string.Empty;
+    bool _isCurrentPageTranslated;
 
 #if FRB
     Tweener showLetterTweener;
@@ -171,12 +172,7 @@ public class DialogBox : FrameworkElement, IInputReceiver
 
     protected override void ReactToVisualChanged()
     {
-        textComponent = base.Visual.GetGraphicalUiElementByName("TextInstance");
-
-        // it's okay if this is null
-        continueIndicatorInstance = base.Visual.GetGraphicalUiElementByName("ContinueIndicatorInstance");
-
-        coreTextObject = textComponent?.RenderableComponent as IFormsText;
+        RefreshNamedChildren();
 
 #if FRB
         Visual.Click += this.HandleClick(this, EventArgs.Empty);
@@ -185,6 +181,40 @@ public class DialogBox : FrameworkElement, IInputReceiver
 #endif
 
         base.ReactToVisualChanged();
+    }
+
+    internal override void RefreshNamedChildren()
+    {
+        GraphicalUiElement? previousText = textComponent;
+        int? lettersShown = coreTextObject?.MaxLettersToShow;
+        textComponent = base.Visual.GetGraphicalUiElementByName("TextInstance");
+        coreTextObject = textComponent?.RenderableComponent as IFormsText;
+
+        GraphicalUiElement? previousIndicator = continueIndicatorInstance;
+        // it's okay if this is null
+        continueIndicatorInstance = base.Visual.GetGraphicalUiElementByName("ContinueIndicatorInstance");
+
+        if (!IsVisualHookedUp)
+        {
+            return;
+        }
+
+        if (previousIndicator != null && continueIndicatorInstance != null && previousIndicator != continueIndicatorInstance)
+        {
+            continueIndicatorInstance.Visible = previousIndicator.Visible;
+        }
+
+        if (textComponent != previousText && textComponent != null && coreTextObject != null && currentPageText.Length > 0)
+        {
+            SetPageText();
+            coreTextObject.MaxLettersToShow = lettersShown ?? coreTextObject.DisplayedLetterCount;
+        }
+#if !FRB
+        if (coreTextObject == null)
+        {
+            isTyping = false;
+        }
+#endif
     }
 
     /// <inheritdoc/>
@@ -474,6 +504,10 @@ public class DialogBox : FrameworkElement, IInputReceiver
         }
     }
 
+    // Goes through the component instead of the core text object to force a layout refresh if necessary.
+    private void SetPageText() =>
+        TextComponent.SetProperty(_isCurrentPageTranslated ? "TextNoTranslate" : "Text", currentPageText);
+
     private void ShowInternal(string text, bool forceImmediatePrint, bool isTranslated)
     {
         // Every show path ends here, so Glyph tags become their character before letters are counted.
@@ -482,14 +516,14 @@ public class DialogBox : FrameworkElement, IInputReceiver
         IsVisible = true;
 
         currentPageText = text;
+        _isCurrentPageTranslated = isTranslated;
 
 #if FRB
         showLetterTweener?.Stop();
 #else
         isTyping = false;
 #endif
-        // go through the component instead of the core text object to force a layout refresh if necessary
-        TextComponent.SetProperty(isTranslated ? "TextNoTranslate" : "Text", text);
+        SetPageText();
 
         // The component translated the text and stripped its tags, so count what it holds rather than
         // the untranslated input: a translation can be longer or shorter than the key.

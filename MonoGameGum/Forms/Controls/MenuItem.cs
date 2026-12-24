@@ -274,8 +274,6 @@ public class MenuItem : ItemsControl
 #endif
         RefreshInternalVisualReferences();
 
-        UpdateMenuItems();   
-
         // Just in case it needs to set the state to "enabled"
         UpdateState();
         base.ReactToVisualChanged();
@@ -311,6 +309,20 @@ public class MenuItem : ItemsControl
         var containerInstance = Visual.GetGraphicalUiElementByName(
             "SubItemContainerInstance");
 
+        // Its container is taken out of the tree below, so a code-built Visual, which finds children through the
+        // tree, no longer has it when this runs again for the same Visual.
+        if (containerInstance == _subscribedSubItemContainer ||
+            (containerInstance == null && Visual.ElementSave == null))
+        {
+            return;
+        }
+
+        if (_subscribedSubItemContainer != null)
+        {
+            _subscribedSubItemContainer.Children.CollectionChanged -= HandleSubItemContainerChanged;
+            _subscribedSubItemContainer = null;
+        }
+
         if (containerInstance != null)
         {
             // Snapshot: detaching a child from the container modifies Children while it is enumerated.
@@ -320,7 +332,10 @@ public class MenuItem : ItemsControl
                     child is InteractiveGue interactiveGue && interactiveGue.FormsControlAsObject is MenuItem menuItem)
                 {
                     child.Parent = null;
-                    AdoptVisualAuthoredItem(menuItem);
+                    if (!Items.Contains(menuItem))
+                    {
+                        AdoptVisualAuthoredItem(menuItem);
+                    }
                 }
             }
 
@@ -412,9 +427,15 @@ public class MenuItem : ItemsControl
     {
         // The new visual's text is authoritative; text set on the previous visual does not carry over.
         _codeText.Clear();
+        RefreshNamedChildren();
+    }
 
+    // Does not call base: a MenuItem has never used an InnerPanelInstance, its rows go in a popup.
+    internal override void RefreshNamedChildren()
+    {
         // optional
-        text = Visual.GetGraphicalUiElementByName("TextInstance");
+        GraphicalUiElement? previousText = text;
+        _codeText.MoveTo(ref text, Visual.GetGraphicalUiElementByName("TextInstance"));
         coreText = text?.RenderableComponent as global::RenderingLibrary.Graphics.IText;
         SubmenuIndicatorInstance = Visual.GetGraphicalUiElementByName("SubmenuIndicatorInstance");
 
@@ -423,7 +444,16 @@ public class MenuItem : ItemsControl
         Visual.Children.CollectionChanged -= HandleVisualChildrenChanged;
         Visual.Children.CollectionChanged += HandleVisualChildrenChanged;
 
+        UpdateMenuItems();
         RefreshSubmenuIndicatorVisibility();
+        RefreshScrollBars();
+
+        if (IsVisualHookedUp && text != previousText && _hasShownObject)
+        {
+            UpdateToObject(_shownObject);
+            // A header set in code wins over the item's text.
+            _codeText.Restore(text);
+        }
     }
 
     private void HandleVisualChildrenChanged(object? sender, NotifyCollectionChangedEventArgs e)
@@ -1778,11 +1808,21 @@ public class MenuItem : ItemsControl
     /// </summary>
     public virtual void UpdateToObject(object? o)
     {
-        if (coreText != null && !IsDataBound(nameof(Header)) && !IsTextDataBound(text))
+        if (IsDataBound(nameof(Header)) || IsTextDataBound(text))
+        {
+            return;
+        }
+        _shownObject = o;
+        _hasShownObject = true;
+        if (coreText != null)
         {
             coreText.RawText = o?.ToString() ?? string.Empty;
         }
     }
+
+    // What the item shows, for a text component a hot reload adds or replaces.
+    object? _shownObject;
+    bool _hasShownObject;
 
     // Manual restore rather than RegisterRuntimeProperty because
     // ReactToVisualChanged can fire multiple times (visual reassignment),

@@ -49,6 +49,8 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
     private readonly List<TabPage> _replacedPlaceholders = new List<TabPage>();
 
     private GraphicalUiElement? _contentPanel;
+    // The panel the pages were last in, kept while a hot reload leaves the Visual without one.
+    private GraphicalUiElement? _pagesOwner;
     private bool _isSyncingSelection;
     private bool _isReactingToVisual;
     // True while this control edits the content panel itself, so its change event is not read as an outside edit.
@@ -298,8 +300,7 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
         object? selectedData = _selection.Count > 0 ? _selection.SelectedRows[0].DataObject : null;
         bool hadSelection = _selection.Count > 0;
 
-        UnsubscribeFromContentPanel();
-        _contentPanel = Visual.GetGraphicalUiElementByName(ContentPanelInstanceName);
+        FindContentPanel();
         _authoredPages.Clear();
         if (_contentPanel != null)
         {
@@ -334,10 +335,6 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
             }
         }
 
-        if (_contentPanel != null)
-        {
-            _contentPanel.Children.CollectionChanged += HandleContentPanelCollectionChanged;
-        }
         // Tabs added in code above may take pages the Visual authored.
         PairPagesFromContentPanel();
 
@@ -361,6 +358,29 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
         UpdatePageAreaState();
     }
 
+    internal override void RefreshNamedChildren()
+    {
+        base.RefreshNamedChildren();
+        GraphicalUiElement? previous = _contentPanel;
+        FindContentPanel();
+        if (IsVisualHookedUp && _contentPanel != previous)
+        {
+            PairPagesFromContentPanel();
+        }
+    }
+
+    private void FindContentPanel()
+    {
+        UnsubscribeFromContentPanel();
+        _contentPanel = Visual.GetGraphicalUiElementByName(ContentPanelInstanceName);
+        MoveContent(_pagesOwner, _contentPanel);
+        _pagesOwner = _contentPanel ?? _pagesOwner;
+        if (_contentPanel != null)
+        {
+            _contentPanel.Children.CollectionChanged += HandleContentPanelCollectionChanged;
+        }
+    }
+
     private void UpdatePageAreaState()
     {
         // A visual without the category (a project component made before it existed) is left as it is.
@@ -376,6 +396,7 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
     {
         base.ReactToVisualRemoved();
         UnsubscribeFromContentPanel();
+        _pagesOwner = null;
     }
 
     private void UnsubscribeFromContentPanel()

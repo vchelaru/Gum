@@ -92,19 +92,25 @@ public class Label :
     {
         // The new visual's text is authoritative; text set on the previous visual does not carry over.
         _codeText.Clear();
+        RefreshNamedChildren();
+    }
 
+    internal override void RefreshNamedChildren()
+    {
+        GraphicalUiElement? found;
         if (base.Visual?.Name == "TextInstance")
         {
-            textComponent = base.Visual;
+            found = base.Visual;
         }
         else if(base.Visual?.RenderableComponent is global::RenderingLibrary.Graphics.IText)
         {
-            textComponent = base.Visual;
+            found = base.Visual;
         }
         else
         {
-            textComponent = base.Visual?.GetGraphicalUiElementByName("TextInstance");
+            found = base.Visual?.GetGraphicalUiElementByName("TextInstance");
         }
+        _codeText.MoveTo(ref textComponent, found);
 
 #if FULL_DIAGNOSTICS
         // If we do this, we prevent Label controls from instantiating and later setting their visuals...

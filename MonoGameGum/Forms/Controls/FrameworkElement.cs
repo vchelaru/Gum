@@ -857,6 +857,7 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
                     StopWatchingVisibility();
                     ((IBindingTarget)visual).SetIsBindingContextBound(false);
 #endif
+                    IsVisualHookedUp = false;
                     ReactToVisualRemoved();
 
                     // The detached Visual no longer belongs to this control, so it can be assigned again later.
@@ -938,6 +939,7 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
                 if (visual != null)
                 {
                     ReactToVisualChanged();
+                    IsVisualHookedUp = true;
 
                     // The new Visual's authored values (such as text) now sit under bound properties,
                     // so show the view model's values instead.
@@ -1571,6 +1573,38 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
 #endif
 
     protected virtual void RefreshInternalVisualReferences() { }
+
+    /// <summary>
+    /// Looks up the children of <see cref="Visual"/> this control finds by name and moves its event
+    /// subscriptions to them. Runs for a new Visual, and again (<see cref="IsVisualHookedUp"/> is true) when a hot
+    /// reload added, removed or replaced children, so it must be safe to run twice on one Visual and must keep what
+    /// the control holds (text, value, items, focus). When a child the control cannot work without is missing it
+    /// throws before it changes anything.
+    /// </summary>
+    internal virtual void RefreshNamedChildren() { }
+
+    /// <summary>True once <see cref="ReactToVisualChanged"/> has run for the current Visual.</summary>
+    private protected bool IsVisualHookedUp { get; private set; }
+
+    /// <summary>
+    /// Moves what code or a screen put into a container that a hot reload replaced. The Visual's own instances are
+    /// left out, since the reload places those.
+    /// </summary>
+    private protected void MoveContent(GraphicalUiElement? from, GraphicalUiElement? to)
+    {
+        if (!IsVisualHookedUp || from == null || to == null || from == to)
+        {
+            return;
+        }
+
+        foreach (GraphicalUiElement child in from.Children.ToList())
+        {
+            if (child.ElementGueContainingThis != Visual)
+            {
+                child.Parent = to;
+            }
+        }
+    }
 
     /// <summary>
     /// Method raised when the current visual is changed or set to null. If the visual
@@ -3031,6 +3065,16 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
             return textComponent is ILocalizedTextTarget localizedText
                 ? localizedText.GetUnboundValue("Text", Read(textComponent))
                 : new NoTranslateText(Read(textComponent));
+        }
+
+        /// <summary>Points the control at the text component it has now, which gets the text set in code.</summary>
+        public void MoveTo(ref GraphicalUiElement? textComponent, GraphicalUiElement? found)
+        {
+            if (textComponent != found)
+            {
+                textComponent = found;
+                Restore(found);
+            }
         }
 
         public void Restore(GraphicalUiElement? textComponent)

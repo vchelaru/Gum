@@ -4,6 +4,7 @@
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
+using Gum.Forms.Controls;
 using Gum.Localization;
 using Gum.Managers;
 using Gum.Wireframe;
@@ -2042,6 +2043,12 @@ public class GumHotReloadManager : IGumHotReloadManager
             ReorderDesignTimeChildren(element, element.ElementSave!, context);
         }
 
+        // After the children have their values and places, and before the controls restore what they hold.
+        foreach (GraphicalUiElement element in context.ToReorder)
+        {
+            RefreshNamedChildrenOfControl(element, context);
+        }
+
         // A Forms property the reload edited or removed (Placeholder, AcceptsReturn) is a control property, not a
         // visual variable, so it is written to the control here; a stale code-assigned record would win otherwise.
         foreach (GraphicalUiElement root in rootList)
@@ -2055,6 +2062,38 @@ public class GumHotReloadManager : IGumHotReloadManager
         }
 
         PrintIssues(issues, printedProblems);
+    }
+
+    // A Forms control finds children by name when it gets its visual, so it has to look again when the reload changed
+    // them (#9739). A control that cannot work with what is there now keeps the children it had: a restart would throw,
+    // and the reload must not. It is tried again on every reload until it succeeds.
+    private static void RefreshNamedChildrenOfControl(GraphicalUiElement element, ReloadContext context)
+    {
+        if (!context.ChildrenChanged.Contains(element) && !context.Memory.IsControlStale(element))
+        {
+            return;
+        }
+        if ((element as InteractiveGue)?.FormsControlAsObject is not FrameworkElement control)
+        {
+            return;
+        }
+
+        try
+        {
+            control.RefreshNamedChildren();
+            context.Memory.SetControlStale(element, false);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            context.Memory.SetControlStale(element, true);
+            context.ReportOnce(
+                $"children:{element.ElementSave?.Name}",
+                new HotReloadIssue(
+                    HotReloadIssueKind.ReloadFailed,
+                    $"Hot reload: the {control.GetType().Name} '{element.ElementSave?.Name}' keeps using the instances it had. {exception.Message}",
+                    element.ElementSave?.Name,
+                    element.Name));
+        }
     }
 
     // Printing is the only place that remembers what was already said: a shown element that stays gone
@@ -2233,6 +2272,9 @@ public class GumHotReloadManager : IGumHotReloadManager
             new Dictionary<string, ElementSave>(StringComparer.OrdinalIgnoreCase);
 
         public HashSet<GraphicalUiElement> Recreated { get; } = new HashSet<GraphicalUiElement>();
+
+        // Visuals whose instances this walk added, removed or replaced.
+        public HashSet<GraphicalUiElement> ChildrenChanged { get; } = new HashSet<GraphicalUiElement>();
 
         // Visuals of a component or screen, whose instances are put in a restart's order when the walk is done.
         public List<GraphicalUiElement> ToReorder { get; } = new List<GraphicalUiElement>();
@@ -2555,6 +2597,21 @@ public class GumHotReloadManager : IGumHotReloadManager
             if (_builtShapes.TryGetValue(visual, out Dictionary<string, DefinitionShape>? shapes))
             {
                 shapes.Remove(elementName);
+            }
+        }
+
+        // Visuals whose Forms control still uses children the reload removed, because it needs one that is gone.
+        private readonly System.Runtime.CompilerServices.ConditionalWeakTable<GraphicalUiElement, object> _staleControls =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<GraphicalUiElement, object>();
+
+        public bool IsControlStale(GraphicalUiElement visual) => _staleControls.TryGetValue(visual, out _);
+
+        public void SetControlStale(GraphicalUiElement visual, bool isStale)
+        {
+            _staleControls.Remove(visual);
+            if (isStale)
+            {
+                _staleControls.Add(visual, visual.GetType());
             }
         }
 
@@ -3203,6 +3260,7 @@ public class GumHotReloadManager : IGumHotReloadManager
 
         void Forget(string name)
         {
+            context.ChildrenChanged.Add(parent);
             designTimeByName.Remove(name);
             anyByName.Remove(name);
         }
@@ -3212,6 +3270,7 @@ public class GumHotReloadManager : IGumHotReloadManager
             GraphicalUiElement? created = CreateAndAttach(parent, instance, systemManagers);
             if (created != null)
             {
+                context.ChildrenChanged.Add(parent);
                 context.Recreated.Add(created);
                 designTimeByName[instance.Name!] = created;
                 anyByName[instance.Name!] = created;
@@ -3272,6 +3331,12 @@ public class GumHotReloadManager : IGumHotReloadManager
                 else
                 {
                     existingChild.Tag = newInstance;
+                    if (existingChild.Name != newInstance.Name)
+                    {
+                        // Matched ignoring case; everything that finds the child by name is case sensitive.
+                        existingChild.Name = newInstance.Name;
+                        context.ChildrenChanged.Add(parent);
+                    }
                 }
             }
             else if (anyByName.ContainsKey(newInstance.Name))

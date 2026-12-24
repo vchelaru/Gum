@@ -91,10 +91,12 @@ public class Button : ButtonBase
     {
         // The new visual's text is authoritative; text set on the previous visual does not carry over.
         _codeText.Clear();
-
-        // text component is optional:
-        textComponent = base.Visual.GetGraphicalUiElementByName("TextInstance");
+        RefreshNamedChildren();
     }
+
+    // The text component is optional.
+    internal override void RefreshNamedChildren() =>
+        _codeText.MoveTo(ref textComponent, base.Visual.GetGraphicalUiElementByName("TextInstance"));
 
 
     #endregion
