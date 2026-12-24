@@ -48,6 +48,12 @@ public class AnimatedKeyframeViewModel : ViewModel, IComparable
         set => Set(value);
     }
 
+    /// <summary>
+    /// True when this keyframe plays an animation of the element that owns it, rather than an instance's
+    /// ("Instance.Animation").
+    /// </summary>
+    internal bool PlaysOwnElementsAnimation => !string.IsNullOrEmpty(AnimationName) && !AnimationName.Contains('.');
+
     public ObservableCollection<string>? AvailableStates
     {
         get => Get<ObservableCollection<string>?>();
@@ -66,12 +72,26 @@ public class AnimatedKeyframeViewModel : ViewModel, IComparable
         set => Set(value);
     }
 
+    /// <summary>
+    /// The animation this keyframe plays, or null. For an animation of the same element this is the one
+    /// in the tab's list, so an edit to it reaches every keyframe that plays it. The reference is saved
+    /// through <see cref="AnimationName"/>.
+    /// </summary>
     public AnimationViewModel? SubAnimationViewModel
     {
         get { return mSubAnimationViewModel; }
-        set { mSubAnimationViewModel = value; }
+        set
+        {
+            if (mSubAnimationViewModel != value)
+            {
+                mSubAnimationViewModel = value;
+                NotifyPropertyChanged();
+            }
+        }
     }
 
+    /// <summary>Tells the view that the played animation was edited, so its length may differ.</summary>
+    internal void NotifyPlayedAnimationEdited() => NotifyPropertyChanged(nameof(Length));
 
     public float Time
     {
@@ -94,6 +114,7 @@ public class AnimatedKeyframeViewModel : ViewModel, IComparable
         return false;
     }
 
+    [DependsOn(nameof(SubAnimationViewModel))]
     public float Length
     {
         get

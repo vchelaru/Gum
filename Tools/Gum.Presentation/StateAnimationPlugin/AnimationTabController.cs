@@ -150,7 +150,7 @@ public class AnimationTabController
 
     /// <summary>
     /// Wired to <c>PluginBase.ReactToFileChanged</c>: live-reloads the tab when the selected element's
-    /// own .ganx sidecar is edited on disk (issue #3410).
+    /// own .ganx sidecar is edited on disk (issue #3410), or that of an element whose animations it plays.
     /// </summary>
     public void HandleFileChanged(FilePath filePath)
     {
@@ -159,7 +159,8 @@ public class AnimationTabController
             ? _animationFilePathService.GetAbsoluteAnimationFileNameFor(selectedElement)
             : null;
 
-        if (AnimationTabRefreshLogic.ShouldReloadAnimationsForChangedFile(filePath, selectedElementAnimationFile))
+        if (AnimationTabRefreshLogic.ShouldReloadAnimationsForChangedFile(filePath, selectedElementAnimationFile) ||
+            PlaysAnimationFrom(filePath))
         {
             // Capture the selection before the rebuild replaces every animation/keyframe instance, then
             // reapply it so the external edit doesn't deselect the user's animation + keyframe (#3410).
@@ -175,6 +176,42 @@ public class AnimationTabController
             {
                 AnimationTabRefreshLogic.RestoreAnimationSelection(ViewModel, selection);
             }
+        }
+    }
+
+    /// <summary>
+    /// True when an animation in the tab plays, on an instance and at any depth, an animation stored in
+    /// <paramref name="animationFile"/>.
+    /// </summary>
+    private bool PlaysAnimationFrom(FilePath animationFile)
+    {
+        HashSet<AnimationViewModel> visited = new HashSet<AnimationViewModel>();
+        return ViewModel?.Element is { } element && ViewModel.Animations.Any(animation => Plays(animation, element));
+
+        bool Plays(AnimationViewModel animation, ElementSave owner)
+        {
+            if (!visited.Add(animation))
+            {
+                return false;
+            }
+            foreach (AnimatedKeyframeViewModel keyframe in animation.Keyframes)
+            {
+                ElementSave? playedOwner = owner;
+                if (!string.IsNullOrEmpty(keyframe.AnimationName) && !keyframe.PlaysOwnElementsAnimation)
+                {
+                    InstanceSave? instance = owner.GetInstance(keyframe.ToAnimationReferenceSave().SourceObject);
+                    playedOwner = instance == null ? null : ObjectFinder.Self.GetElementSave(instance);
+                    if (playedOwner != null && _animationFilePathService.GetAbsoluteAnimationFileNameFor(playedOwner) == animationFile)
+                    {
+                        return true;
+                    }
+                }
+                if (playedOwner != null && keyframe.SubAnimationViewModel is { } played && Plays(played, playedOwner))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
     }
 
@@ -572,8 +609,9 @@ public class AnimationTabController
             }
 
             // The end of a looping animation shows its start, so a shown preview can change.
-            if (variableName == nameof(AnimationViewModel.Loops) && sender == ViewModel?.SelectedAnimation &&
-                _selectedState.CustomCurrentStateSave != null)
+            if (variableName == nameof(AnimationViewModel.Loops) && _selectedState.CustomCurrentStateSave != null &&
+                ViewModel?.SelectedAnimation is { } shown &&
+                (sender == shown || ViewModel.GetAnimationsPlaying((AnimationViewModel)sender).Contains(shown)))
             {
                 SetWireframeStateFromDisplayedAnimTime();
             }
