@@ -590,6 +590,48 @@ public class HotReloadNamedChildTests : BaseTestClass
         (scrollViewer.VerticalScrollBarValue, scrollViewer.InnerPanel.Y).ShouldBe((50, -50));
     }
 
+    // A child added before the panel existed stays on the Visual when a reload adds the panel.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ScrollViewer_InnerPanelAddedToOneThatNeverHadIt_StillRemovesAnEarlierChild(bool isVisual)
+    {
+        string behavior = StandardFormsBehaviorNames.ScrollViewerBehaviorName;
+        (GraphicalUiElement screen, GraphicalUiElement visual, ScrollViewer scrollViewer) = Show<ScrollViewer>(behavior);
+        Button child = new Button();
+        scrollViewer.AddChild(child);
+        HotReloadFormsProjects.Reload(screen, Project(behavior, "InnerPanelInstance:Container"));
+        scrollViewer.InnerPanel.ShouldNotBeNull();
+
+        if (isVisual)
+        {
+            scrollViewer.RemoveChild(child.Visual);
+        }
+        else
+        {
+            scrollViewer.RemoveChild(child);
+        }
+
+        child.Visual.Parent.ShouldBeNull();
+        visual.Children.ShouldNotContain(child.Visual);
+    }
+
+    [Fact]
+    public void ScrollViewer_InnerPanelAddedToOneThatNeverHadIt_InsertChildMovesAnEarlierChildIntoIt()
+    {
+        string behavior = StandardFormsBehaviorNames.ScrollViewerBehaviorName;
+        (GraphicalUiElement screen, GraphicalUiElement visual, ScrollViewer scrollViewer) = Show<ScrollViewer>(behavior);
+        Button child = new Button();
+        scrollViewer.AddChild(child);
+        HotReloadFormsProjects.Reload(screen, Project(behavior, "InnerPanelInstance:Container"));
+
+        scrollViewer.InsertChild(0, child);
+
+        child.Visual.Parent.ShouldBe(scrollViewer.InnerPanel);
+        scrollViewer.InnerPanel.Children.ShouldBe(new GraphicalUiElement[] { child.Visual });
+        visual.Children.ShouldNotContain(child.Visual);
+    }
+
     [Fact]
     public void ScrollViewer_ClipAndPanelRemovedByAReload_KeepsBothForGameCodeUntilTheyAreBack()
     {

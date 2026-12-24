@@ -761,9 +761,10 @@ public class ScrollViewer :
 
     public override void RemoveChild(FrameworkElement child)
     {
-        if (InnerPanel != null)
+        // A child added before a hot reload brought the panel is still on the Visual.
+        if (InnerPanel != null && child.Visual?.Parent != Visual)
         {
-            RemoveChildVisual(child.Visual);
+            RemoveChildVisual(child.Visual!);
         }
         else
         {
@@ -785,9 +786,9 @@ public class ScrollViewer :
 
     public override void RemoveChild(GraphicalUiElement child)
     {
-        if (InnerPanel != null)
+        if (InnerPanel != null && child?.Parent != Visual)
         {
-            RemoveChildVisual(child);
+            RemoveChildVisual(child!);
         }
         else
         {
