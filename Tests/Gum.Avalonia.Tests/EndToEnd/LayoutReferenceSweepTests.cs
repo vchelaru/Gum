@@ -57,7 +57,7 @@ public class LayoutReferenceSweepTests
     private static int EditUndoAndRedo(CanvasHarness canvas, List<string> results, List<string> sources, System.Random random, string where,
         List<string> failures)
     {
-        string instance = DragReferenceSweepTests.Pick(random, random.Next(5) == 0 ? _instances : sources);
+        string instance = DragReferenceSweepTests.Pick<string>(random, random.Next(5) == 0 ? _instances : sources);
         canvas.Tree.Click(canvas.Tree.NodeFor(Card.GetInstance(instance)!));
         canvas.Frame();
         ProjectFileSnapshot before = canvas.Tree.SnapshotFiles();
