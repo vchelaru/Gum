@@ -362,12 +362,12 @@ public partial class GraphicalUiElement
 
     /// <summary>
     /// <see cref="UpdateTextureValuesFrom"/> after a chain or its file was assigned, which may have applied no frame
-    /// (a missing chain name). A DimensionsBased renderable then holds the region computed from this element's
-    /// size, which must not become its TextureWidth and TextureHeight.
+    /// (a missing chain name). The renderable then holds no frame's region, only the one its last layout gave it,
+    /// which can be the size computed for DimensionsBased, so there is nothing to copy.
     /// </summary>
     internal void UpdateTextureValuesAfterChainChange(ITextureCoordinate renderable, bool didApplyFrame)
     {
-        if (didApplyFrame || TextureAddress != TextureAddress.DimensionsBased)
+        if (didApplyFrame)
         {
             UpdateTextureValuesFrom(renderable);
         }
