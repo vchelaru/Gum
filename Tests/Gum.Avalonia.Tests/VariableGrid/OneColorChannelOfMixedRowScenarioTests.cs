@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Gum.Avalonia.Plugins.VariableGrid;
@@ -255,6 +256,180 @@ public class OneColorChannelOfMixedRowScenarioTests
         StoredColor(card, "Second").ShouldBe((17, 34, 51));
     }
 
+    /// <summary>Every edit that leaves the objects with one color shows it at once, and undo and redo follow.</summary>
+    [AvaloniaTheory]
+    [InlineData("the one differing field")]
+    [InlineData("the one differing slider")]
+    [InlineData("R, G and B fields")]
+    [InlineData("R, G and B sliders")]
+    [InlineData("color area")]
+    [InlineData("picker hex")]
+    [InlineData("paste")]
+    [InlineData("row hex")]
+    public async Task EditThatMakesTheColorsEqual_ShowsTheColor_AndUndoBlanksItAgain(string edit)
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave card = SelectDifferent(grid, "Rectangle", "StrokeColor", null, onlyRedDiffers: edit.StartsWith("the one"));
+        SortedDictionary<string, string> before = Stored(card);
+        int historyCount = grid.UndoManager.History.Actions.Count;
+        ShouldShowNoColor(grid);
+        CompactColorPicker picker = OpenPicker(grid, "StrokeColor");
+
+        switch (edit)
+        {
+            case "the one differing field":
+                TypeChannel(grid, picker, 0, "50");
+                break;
+            case "the one differing slider":
+                DragSlider(grid, picker, 0);
+                break;
+            case "R, G and B fields":
+                TypeChannel(grid, picker, 0, "50");
+                TypeChannel(grid, picker, 1, "60");
+                ShouldShowNoColor(grid);
+                TypeChannel(grid, picker, 2, "70");
+                break;
+            case "R, G and B sliders":
+                DragSlider(grid, picker, 0);
+                DragSlider(grid, picker, 1);
+                ShouldShowNoColor(grid);
+                DragSlider(grid, picker, 2);
+                break;
+            case "color area":
+                grid.Input.ClickAt(grid.Input.CenterOf(picker.Spectrum));
+                break;
+            case "picker hex":
+                grid.Input.TypeInto(picker.HexTextBox, "112233");
+                grid.Input.Press(Key.Enter, PhysicalKey.Enter);
+                break;
+            case "paste":
+                await TopLevel.GetTopLevel(picker)!.Clipboard!.SetTextAsync("#112233");
+                await picker.PasteAsync();
+                break;
+            case "row hex":
+                ColorDisplay display = grid.Editor<ColorDisplay>("StrokeColor");
+                display.HexTextBox.Text = "112233";
+                display.CommitHexText();
+                break;
+        }
+        grid.Settle();
+
+        ShouldShowTheStoredColor(grid, card);
+        // Closed for real, so a field of the picker has no focus during the undo.
+        grid.Editor<ColorDisplay>("StrokeColor").GetVisualDescendants().OfType<Button>().First().Flyout!.Hide();
+        grid.Settle();
+        ShouldShowTheStoredColor(grid, card);
+        SortedDictionary<string, string> after = Stored(card);
+
+        // Each slider commits on its release, so three of them are three steps.
+        int steps = grid.UndoManager.History.Actions.Count - historyCount;
+        for (int i = 0; i < steps; i++)
+        {
+            grid.Undo();
+        }
+        Stored(grid.SelectedState.SelectedElement!).ShouldBe(before);
+        ShouldShowNoColor(grid);
+        for (int i = 0; i < steps; i++)
+        {
+            grid.Redo();
+        }
+        Stored(grid.SelectedState.SelectedElement!).ShouldBe(after);
+        ShouldShowTheStoredColor(grid, grid.SelectedState.SelectedElement!);
+    }
+
+    /// <summary>The picker, still open, edits the color the objects have in common now.</summary>
+    [AvaloniaFact]
+    public void HueRing_AfterAFieldMadeTheColorsEqual_WritesTheTurnedColor()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave card = SelectDifferent(grid, "Rectangle", "StrokeColor", null, onlyRedDiffers: true);
+        CompactColorPicker picker = OpenPicker(grid, "StrokeColor");
+        TypeChannel(grid, picker, 0, "50");
+        StoredColor(card, "First").ShouldBe((50, 120, 220));
+
+        Point center = grid.Input.CenterOf(picker.HueRing);
+        double radius = picker.HueRing.Bounds.Width / 2 - 5;
+        grid.Input.Drag(center + new Point(radius, 0), center + new Point(0, radius));
+        CloseFlyout(grid, "StrokeColor");
+
+        StoredColor(card, "First").ShouldNotBe((50, 120, 220));
+        ShouldShowTheStoredColor(grid, card);
+    }
+
+    /// <summary>The row ignores a refresh while the picker's edit is pending, so it looks again when the edit ends.</summary>
+    [AvaloniaFact]
+    public void ColorsThatDifferOnceAPendingEditEnds_ShowNoColor()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave card = SelectDifferent(grid, "Rectangle", "StrokeColor", null, onlyRedDiffers: true);
+        CompactColorPicker picker = OpenPicker(grid, "StrokeColor");
+        TypeChannel(grid, picker, 0, "50");
+        ShouldShowTheStoredColor(grid, card);
+
+        card.DefaultState!.SetValue("Second.StrokeBlue", 7, "int");
+        CloseFlyout(grid, "StrokeColor");
+
+        StoredColor(card, "First").ShouldBe((50, 120, 220));
+        StoredColor(card, "Second").ShouldBe((50, 120, 7));
+        ShouldShowNoColor(grid);
+        ShownChannels(picker).ShouldBe(new[] { "50", "120", "" });
+    }
+
+    [AvaloniaTheory]
+    [InlineData(0.1)]
+    [InlineData(0.5)]
+    [InlineData(0.9)]
+    public void ClickOnBlackInTheColorArea_WritesBlackToAll_AsOneUndo(double across)
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave card = SelectDifferent(grid, "Rectangle", "StrokeColor", null);
+        SortedDictionary<string, string> before = Stored(card);
+        int historyCount = grid.UndoManager.History.Actions.Count;
+        CompactColorPicker picker = OpenPicker(grid, "StrokeColor");
+        Rect area = picker.Spectrum.Bounds;
+
+        grid.Input.ClickAt(grid.Input.CenterOf(picker.Spectrum) + new Point(area.Width * (across - 0.5), area.Height / 2 - 1));
+        CloseFlyout(grid, "StrokeColor");
+
+        StoredColor(card, "First").ShouldBe((0, 0, 0));
+        StoredColor(card, "Second").ShouldBe((0, 0, 0));
+        ShouldShowTheStoredColor(grid, card);
+        grid.UndoManager.History.Actions.Count.ShouldBe(historyCount + 1);
+        grid.Undo();
+        Stored(grid.SelectedState.SelectedElement!).ShouldBe(before);
+    }
+
+    private static void DragSlider(VariableGridHarness grid, CompactColorPicker picker, int channel)
+    {
+        Point center = grid.Input.CenterOf(picker.ChannelSliders[channel]);
+        grid.Input.Drag(center, center + new Point(20, 0));
+        grid.Settle();
+    }
+
+    private static void ShouldShowNoColor(VariableGridHarness grid)
+    {
+        ColorDisplay display = grid.Editor<ColorDisplay>("StrokeColor");
+        display.Swatch.Background.ShouldBeNull();
+        display.HexTextBox.Text.ShouldBeNullOrEmpty();
+        display.ColorPicker.HexTextBox.Text.ShouldBeNullOrEmpty();
+        display.ColorPicker.CopyButton.IsEnabled.ShouldBeFalse();
+    }
+
+    private static void ShouldShowTheStoredColor(VariableGridHarness grid, ElementSave card)
+    {
+        (object? red, object? green, object? blue) = StoredColor(card, "First");
+        StoredColor(card, "Second").ShouldBe((red, green, blue));
+        Color color = Color.FromRgb(Convert.ToByte(red), Convert.ToByte(green), Convert.ToByte(blue));
+        string hex = $"{color.R:X2}{color.G:X2}{color.B:X2}";
+        ColorDisplay display = grid.Editor<ColorDisplay>("StrokeColor");
+        display.Swatch.Background.ShouldBeOfType<SolidColorBrush>().Color.ShouldBe(color);
+        display.HexTextBox.Text.ShouldBe(hex);
+        display.ColorPicker.Color.ShouldBe(color);
+        (display.ColorPicker.HexTextBox.Text ?? "").TrimStart('#').ShouldBe(hex);
+        ShownChannels(display.ColorPicker).ShouldBe(new[] { $"{red}", $"{green}", $"{blue}" });
+        display.ColorPicker.CopyButton.IsEnabled.ShouldBeTrue();
+    }
+
     private static string[] ShownChannels(CompactColorPicker picker) =>
         picker.ChannelTextBoxes.Select(field => field.Text ?? "").ToArray();
 
@@ -280,7 +455,8 @@ public class OneColorChannelOfMixedRowScenarioTests
         grid.Settle();
     }
 
-    private static ComponentSave SelectDifferent(VariableGridHarness grid, string type, string row, string? toggle)
+    private static ComponentSave SelectDifferent(VariableGridHarness grid, string type, string row, string? toggle,
+        bool onlyRedDiffers = false)
     {
         ComponentSave card = grid.Project.AddComponent("Card");
         InstanceSave first = grid.Project.AddInstance(card, "First", type);
@@ -288,8 +464,9 @@ public class OneColorChannelOfMixedRowScenarioTests
         StateSave state = card.DefaultState!;
         for (int channel = 0; channel < 3; channel++)
         {
-            state.SetValue("First." + ChannelName(row, channel), 10, "int");
-            state.SetValue("Second." + ChannelName(row, channel), 200, "int");
+            bool isShared = onlyRedDiffers && channel > 0;
+            state.SetValue("First." + ChannelName(row, channel), isShared ? 20 + 100 * channel : 10, "int");
+            state.SetValue("Second." + ChannelName(row, channel), isShared ? 20 + 100 * channel : 200, "int");
         }
         if (toggle != null)
         {
@@ -304,7 +481,7 @@ public class OneColorChannelOfMixedRowScenarioTests
     private static string ChannelName(string row, int channel) =>
         row.Replace("Color", new[] { "Red", "Green", "Blue" }[channel]);
 
-    private static (object?, object?, object?) StoredColor(ComponentSave card, string instance) =>
+    private static (object?, object?, object?) StoredColor(ElementSave card, string instance) =>
         (card.DefaultState!.GetValue(instance + ".StrokeRed"), card.DefaultState.GetValue(instance + ".StrokeGreen"),
             card.DefaultState.GetValue(instance + ".StrokeBlue"));
 

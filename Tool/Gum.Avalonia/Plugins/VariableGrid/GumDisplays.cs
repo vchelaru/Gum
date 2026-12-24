@@ -541,6 +541,29 @@ public class ColorDisplay : DataUiDisplayBase
             SetIsEditable(false);
         }
         _isSetting = false;
+        ShowWhetherColorsDiffer(commitType);
+    }
+
+    // An edit can make the colors of the selected objects equal, and Refresh ignores what changes during a write.
+    private void ShowWhetherColorsDiffer(SetPropertyCommitType commitType)
+    {
+        if (!this.TryGetValueOnInstance(out object? value))
+        {
+            return;
+        }
+        if (value is DrawingColor color)
+        {
+            if (_isShowingDifferentColors)
+            {
+                _current = color;
+                SyncUiFromCurrent(updateHex: !_hexTextBox.IsFocused);
+            }
+        }
+        // As in Refresh, a pending edit keeps its color until the full commit.
+        else if (commitType == SetPropertyCommitType.Full && InstanceMember!.IsIndeterminate)
+        {
+            ShowNoColor(updateHex: !_hexTextBox.IsFocused);
+        }
     }
 
     private void SyncUiFromCurrent(bool updateHex, bool updatePicker = true)

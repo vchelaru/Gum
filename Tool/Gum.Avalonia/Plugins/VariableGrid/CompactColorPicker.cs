@@ -65,6 +65,15 @@ public class CompactColorPicker : UserControl
                 SetHsv(_spectrum.HsvColor, isUserEdit: true);
             }
         };
+        // Black is what the area already shows for different colors, so a press on it changes no color. It still picks black.
+        _spectrum.AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            if (_sharedChannels != null && e.GetCurrentPoint(_spectrum).Properties.IsLeftButtonPressed)
+            {
+                _sharedChannels = null;
+                SetHsv(_spectrum.HsvColor, isUserEdit: true);
+            }
+        }, RoutingStrategies.Bubble, handledEventsToo: true);
 
         _hueRing = new HueRing();
         _hueRing.HueEdited += (_, hue) =>
@@ -510,6 +519,7 @@ public class CompactColorPicker : UserControl
             }
         }
         _currentSwatch.Background = new SolidColorBrush(color);
+        _copyButton.IsEnabled = _sharedChannels == null;
         if (!_hexTextBox.IsFocused)
         {
             SetHexText(GetHexText());

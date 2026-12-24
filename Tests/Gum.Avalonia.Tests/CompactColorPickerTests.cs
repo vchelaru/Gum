@@ -241,12 +241,16 @@ public class CompactColorPickerTests
         window.Show();
         await picker.CopyAsync();
 
+        picker.CopyButton.IsEnabled.ShouldBeTrue();
         picker.ShowDifferentColors(new byte?[] { null, 120, null });
+        picker.CopyButton.IsEnabled.ShouldBeFalse();
         await picker.CopyAsync();
 
         string? copied = await TopLevel.GetTopLevel(picker)!.Clipboard!.TryGetTextAsync();
         copied.ShouldBe("#3D9BD6");
         picker.HexMessage.Text.ShouldBeNullOrEmpty();
+        picker.Color = Colors.Red;
+        picker.CopyButton.IsEnabled.ShouldBeTrue();
         window.Close();
     }
 
