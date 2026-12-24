@@ -215,7 +215,7 @@ public class AnimationRuntime
     /// <summary>
     /// The state the animation sets at the time. The reference rows of the keyframe states are
     /// evaluated against <paramref name="liveRoot"/>, the live element, before interpolating; null
-    /// leaves the stored values (the tool's preview, which re-evaluates references itself).
+    /// leaves the stored values.
     /// </summary>
     internal StateSave GetStateToSet(double animationTime, ElementSave element, GraphicalUiElement? liveRoot, bool defaultIfNull = false)
     {
@@ -233,7 +233,7 @@ public class AnimationRuntime
         GraphicalUiElement? liveRoot, bool defaultIfNull, TickScratch? scratch)
     {
         StateSave stateToSet = GetStateToSetFromStateKeyframes(animationTime, element, defaultIfNull, graphicalUiElement, liveRoot, scratch);
-        CombineStateFromAnimations(animationTime, element, graphicalUiElement, stateToSet, scratch);
+        CombineStateFromAnimations(animationTime, element, graphicalUiElement, liveRoot, stateToSet, scratch);
         return stateToSet;
     }
 
@@ -256,14 +256,30 @@ public class AnimationRuntime
 
     // A keyframe state's reference rows are evaluated against the live element, so the keyframe holds
     // what the element reads now (an OffsetX the game set) rather than a number stored when it was authored.
-    // A state without rows, or no live element to read (the tool previews without one), comes back as is.
-    private static StateSave? ResolveReferences(StateSave? state, ElementSave element, GraphicalUiElement? liveRoot)
+    // A state without rows, or no live element to read, comes back as is.
+    private static StateSave? ResolveReferences(StateSave? state, ElementSave? element, GraphicalUiElement? liveRoot)
     {
-        if (state == null || liveRoot == null || !HasReferenceRows(state))
+        if (state == null || element == null || liveRoot == null || !HasReferenceRows(state))
         {
             return state;
         }
         return liveRoot.ResolveKeyframeReferences(element, state);
+    }
+
+    // The keyframe's state, found on the element or, when there is none, on the visual.
+    private static StateSave? GetKeyframeState(KeyframeRuntime keyframe, ElementSave? element,
+        GraphicalUiElement? graphicalUiElement, GraphicalUiElement? liveRoot)
+    {
+        StateSave? state = null;
+        if (element != null)
+        {
+            state = GetStateFromCategorizedName(keyframe.StateName, element);
+        }
+        else if (graphicalUiElement != null)
+        {
+            state = GetStateFromCategorizedName(keyframe.StateName, graphicalUiElement);
+        }
+        return ResolveReferences(state, element ?? graphicalUiElement?.ElementSave, liveRoot);
     }
 
     private StateSave GetStateToSetFromStateKeyframes(double animationTime, ElementSave? element, bool defaultIfNull, GraphicalUiElement? graphicalUiElement, GraphicalUiElement? liveRoot, TickScratch? scratch)
@@ -294,55 +310,21 @@ public class AnimationRuntime
             KeyframeRuntime? keyframeBefore = GetLastKeyframeAtOrBefore(track.Value, animationTime);
             KeyframeRuntime? keyframeAfter = GetFirstKeyframeAtOrAfter(track.Value, animationTime);
 
-            if(element != null)
+            if (keyframeBefore != null && keyframeAfter != null)
             {
-                if (keyframeBefore == null && keyframeAfter != null)
-                {
-                    stateForTrack = ResolveReferences(GetStateFromCategorizedName(keyframeAfter.StateName, element), element, liveRoot);
-                }
-                else if (keyframeBefore != null && keyframeAfter == null)
-                {
-                    stateForTrack = ResolveReferences(GetStateFromCategorizedName(keyframeBefore.StateName, element), element, liveRoot);
-                }
-                else if (keyframeBefore != null && keyframeAfter != null)
-                {
-                    double linearRatio = GetLinearRatio(animationTime, keyframeBefore, keyframeAfter);
-                    var stateBefore = ResolveReferences(GetStateFromCategorizedName(keyframeBefore.StateName, element), element, liveRoot);
-                    var stateAfter = ResolveReferences(GetStateFromCategorizedName(keyframeAfter.StateName, element), element, liveRoot);
+                double linearRatio = GetLinearRatio(animationTime, keyframeBefore, keyframeAfter);
+                StateSave? stateBefore = GetKeyframeState(keyframeBefore, element, graphicalUiElement, liveRoot);
+                StateSave? stateAfter = GetKeyframeState(keyframeAfter, element, graphicalUiElement, liveRoot);
 
-                    if (stateBefore != null && stateAfter != null)
-                    {
-                        double processedRatio = ProcessRatio(keyframeBefore.InterpolationType, keyframeBefore.Easing, linearRatio);
-
-
-                        stateForTrack = Interpolate(stateBefore, stateAfter, (float)processedRatio, scratch);
-                    }
+                if (stateBefore != null && stateAfter != null)
+                {
+                    double processedRatio = ProcessRatio(keyframeBefore.InterpolationType, keyframeBefore.Easing, linearRatio);
+                    stateForTrack = Interpolate(stateBefore, stateAfter, (float)processedRatio, scratch);
                 }
             }
-            else if (graphicalUiElement != null)
+            else if ((keyframeBefore ?? keyframeAfter) is KeyframeRuntime onlyKeyframe)
             {
-                if (keyframeBefore == null && keyframeAfter != null)
-                {
-                    stateForTrack = GetStateFromCategorizedName(keyframeAfter.StateName, graphicalUiElement);
-                }
-                else if (keyframeBefore != null && keyframeAfter == null)
-                {
-                    stateForTrack = GetStateFromCategorizedName(keyframeBefore.StateName, graphicalUiElement);
-                }
-                else if (keyframeBefore != null && keyframeAfter != null)
-                {
-                    double linearRatio = GetLinearRatio(animationTime, keyframeBefore, keyframeAfter);
-                    var stateBefore = GetStateFromCategorizedName(keyframeBefore.StateName, graphicalUiElement);
-                    var stateAfter = GetStateFromCategorizedName(keyframeAfter.StateName, graphicalUiElement);
-
-                    if (stateBefore != null && stateAfter != null)
-                    {
-                        double processedRatio = ProcessRatio(keyframeBefore.InterpolationType, keyframeBefore.Easing, linearRatio);
-
-
-                        stateForTrack = Interpolate(stateBefore, stateAfter, (float)processedRatio, scratch);
-                    }
-                }
+                stateForTrack = GetKeyframeState(onlyKeyframe, element, graphicalUiElement, liveRoot);
             }
 
             if (stateForTrack != null)
@@ -382,7 +364,8 @@ public class AnimationRuntime
 
 
 
-    private void CombineStateFromAnimations(double animationTime, ElementSave? element, GraphicalUiElement? graphicalUiElement, StateSave stateToSet, TickScratch? scratch)
+    private void CombineStateFromAnimations(double animationTime, ElementSave? element, GraphicalUiElement? graphicalUiElement,
+        GraphicalUiElement? liveRoot, StateSave stateToSet, TickScratch? scratch)
     {
         // Iterate the keyframe list directly and guard inline rather than using a LINQ Where: this
         // runs every frame per playing animation, and the capturing lambda would allocate a closure,
@@ -397,6 +380,7 @@ public class AnimationRuntime
 
             ElementSave? subAnimationElement = element;
             GraphicalUiElement? subAnimationGue = graphicalUiElement;
+            GraphicalUiElement? subAnimationLiveRoot = liveRoot;
             string? instanceName = null;
 
             int indexOfDot = keyframe.AnimationName?.IndexOf('.') ?? -1;
@@ -410,11 +394,13 @@ public class AnimationRuntime
                     if (instance != null)
                     {
                         subAnimationElement = Gum.Managers.ObjectFinder.Self.GetElementSave(instance);
+                        subAnimationLiveRoot = liveRoot == null ? null : FindContained(liveRoot, instanceName, instanceName.Length);
                     }
                 }
                 else
                 {
                     subAnimationGue = graphicalUiElement?.FindByName(instanceName) ?? graphicalUiElement;
+                    subAnimationLiveRoot = liveRoot == null ? null : subAnimationGue;
                 }
             }
 
@@ -430,7 +416,7 @@ public class AnimationRuntime
             try
             {
                 StateSave stateFromAnimation = subAnimation.BuildStateToSet(
-                    animationTime - keyframe.Time, subAnimationElement, subAnimationGue, null, false, subScratch);
+                    animationTime - keyframe.Time, subAnimationElement, subAnimationGue, subAnimationLiveRoot, false, subScratch);
 
                 if (subAnimationElement != element || subAnimationGue != graphicalUiElement)
                 {
@@ -522,7 +508,7 @@ public class AnimationRuntime
         {
             StateSave state = graphicalUiElement.ElementSave != null
                 ? BuildStateToSet(secondsFromBeginning, graphicalUiElement.ElementSave, null, graphicalUiElement, shouldFirstKeyframeBeDefaultState, scratch)
-                : BuildStateToSet(secondsFromBeginning, null, graphicalUiElement, null, shouldFirstKeyframeBeDefaultState, scratch);
+                : BuildStateToSet(secondsFromBeginning, null, graphicalUiElement, graphicalUiElement, shouldFirstKeyframeBeDefaultState, scratch);
             EndAppliedStateLines(secondsFromBeginning, graphicalUiElement, state, graphicalUiElement);
             graphicalUiElement.ApplyState(state);
         }
