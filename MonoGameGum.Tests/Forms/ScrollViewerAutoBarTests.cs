@@ -332,6 +332,23 @@ public class ScrollViewerAutoBarTests : BaseTestClass
         text.AbsoluteHeight.ShouldBeLessThan(panelHeight);
     }
 
+    [Fact]
+    public void RemovedVisual_ShouldNotThrow_WhenItsContentChangesOrItIsShown()
+    {
+        ScrollViewer viewer = CreateViewer(out ScrollViewerVisual visual);
+        ContainerRuntime content = new() { Height = 1000 };
+        viewer.AddChild(content);
+
+        viewer.Visual = null!;
+
+        Should.NotThrow(() =>
+        {
+            visual.Visible = false;
+            content.Height = 10;
+            visual.Visible = true;
+        });
+    }
+
     // Each viewer's layouts change the other's size or content.
     [Fact]
     public void NestedViewers_ShouldBothHideTheirBars_WhenContentFitsWithoutThem()

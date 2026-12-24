@@ -1789,9 +1789,10 @@ public class ScrollViewer :
         verticalScrollBarVisibility, horizontalScrollBarVisibility,
         verticalScrollBar?.IsVisible == true, horizontalScrollBar?.IsVisible == true);
 
-    // Sizes measured with a bar hidden mean something only if hiding it lays out the content.
+    // Sizes measured with a bar hidden mean something only if hiding it lays out the content. There is no watch once
+    // the Visual is removed.
     private bool CanSettleAutoBars() =>
-        !GraphicalUiElement.IsAllLayoutSuspended && innerPanel is { IsLayoutSuspended: false } panel &&
+        _contentWatch != null && !GraphicalUiElement.IsAllLayoutSuspended && innerPanel is { IsLayoutSuspended: false } panel &&
         !Visual.IsLayoutSuspended && !panel.IsHiddenWithinRenderTarget();
 
     private void RequestSettleAutoBars()
