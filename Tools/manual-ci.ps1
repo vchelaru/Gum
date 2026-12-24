@@ -28,19 +28,28 @@ Print the plan without building or testing. Needs neither a clean tree nor a PR.
 .PARAMETER ListOs
 With -ListOnly: plan for 'windows' or 'macos' instead of this computer.
 
+.PARAMETER PullRequest
+The PR's number, to run in the checkout the current folder is in instead of the script's own. For a detached
+checkout, or a PR whose commit doesn't have this script.
+
 .EXAMPLE
 pwsh Tools/manual-ci.ps1
+
+.EXAMPLE
+cd <the PR's checkout>; pwsh <another checkout>/Tools/manual-ci.ps1 -PullRequest 1234
 #>
 [CmdletBinding()]
 param(
     [string]$Base,
     [string[]]$Files,
     [switch]$ListOnly,
-    [ValidateSet('windows', 'macos')][string]$ListOs
+    [ValidateSet('windows', 'macos')][string]$ListOs,
+    [int]$PullRequest
 )
 
 $ErrorActionPreference = 'Stop'
-$repo = Split-Path -Parent $PSScriptRoot
+$repo = if ($PullRequest) { git rev-parse --show-toplevel } else { Split-Path -Parent $PSScriptRoot }
+if (-not $repo) { throw 'The current folder is not in a git checkout.' }
 Set-Location $repo
 . (Join-Path $PSScriptRoot 'IncludeIndex.ps1')
 . (Join-Path $PSScriptRoot 'TestProjects.ps1')
@@ -56,8 +65,8 @@ $pr = $null
 if (-not $ListOnly) {
     $dirty = @(Get-Dirty)
     if ($dirty.Count -gt 0) { Write-Host "Refused: the working tree has changes that are not in the commit.`n$($dirty -join "`n")"; exit 1 }
-    $pr = gh pr view --json number,url,headRefOid,baseRefName,state 2>$null | ConvertFrom-Json
-    if (-not $pr -or $pr.state -ne 'OPEN') { Write-Host 'Refused: this branch has no open PR.'; exit 1 }
+    $pr = gh pr view @(if ($PullRequest) { $PullRequest }) --json number,url,headRefOid,baseRefName,state 2>$null | ConvertFrom-Json
+    if (-not $pr -or $pr.state -ne 'OPEN') { Write-Host 'Refused: no open PR for this branch or number.'; exit 1 }
     if ($pr.headRefOid -ne $sha) { Write-Host "Refused: this is $sha, but the PR's head is $($pr.headRefOid). Push or pull first."; exit 1 }
     if (-not $Base) {
         git fetch --quiet origin $pr.baseRefName
