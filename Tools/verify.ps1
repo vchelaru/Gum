@@ -175,6 +175,7 @@ $failed = $false
 $warningsOnChangedLines = [System.Collections.Generic.HashSet[string]]::new()
 
 . (Join-Path $PSScriptRoot 'Invoke-Dotnet.ps1')
+. (Join-Path $PSScriptRoot 'FailedStepLog.ps1')
 
 function Invoke-Step {
     param([string]$Name, [string[]]$Command, [int]$TimeoutSeconds = 600)
@@ -213,13 +214,7 @@ function Invoke-Step {
 
     if ($exit -ne 0) {
         $script:failed = $true
-        # A step can fail with no error line and no test summary, and a rerun may pass, so its output is kept.
-        $log = Join-Path ([System.IO.Path]::GetTempPath()) "gum-verify/$(Get-Date -Format 'yyyyMMdd-HHmmss-fff')-$PID.log"
-        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $log) | Out-Null
-        Set-Content -LiteralPath $log -Value (@("dotnet $($Command -join ' ')", "exit code $exit", '') + $output)
-        Write-Host '  last lines of the output:'
-        $output | Where-Object { $_.Trim() } | Select-Object -Last 20 | ForEach-Object { Write-Host "    $_" }
-        Write-Host "  exit code $exit, full log: $log"
+        Write-FailedStepLog -Command $Command -Output $output -Exit $exit
     }
 }
 
