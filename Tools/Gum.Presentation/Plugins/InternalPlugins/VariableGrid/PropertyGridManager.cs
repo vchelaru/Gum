@@ -431,6 +431,8 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
                 state != mLastState ||
                 stateCategory != mLastCategory ||
                 behaviorSave != mLastBehaviorSave ||
+                // The value refresh below reads one list of categories, so several instances always come from fresh ones.
+                newInstances.Count > 1 ||
                 force;
 
             (bool hasChangedObjectShowing, bool instanceIdentityChanged) =
@@ -439,7 +441,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
             // A forced refresh of what is already shown (a value that adds or hides rows, a reference
             // note to recompute, an undo's copy of the element) keeps each row that still exists, so an
             // editor open on it (a color picker, a focused field) stays open.
-            bool isSameTargetShowing = hasChangedObjectShowing && newInstances.Count <= 1 &&
+            bool isSameTargetShowing = hasChangedObjectShowing &&
                 IsSameTarget(element, state, stateCategory, behaviorSave, newInstances);
 
             var hasCustomState = _selectedState.CustomCurrentStateSave != null;
@@ -466,6 +468,15 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
 
 
                     listOfCategories.Add(categories);
+                }
+                if (newInstances.Count > 1)
+                {
+                    // Building each instance's rows recorded that instance alone.
+                    mLastElement = element;
+                    mLastState = state;
+                    mLastCategory = stateCategory;
+                    mLastInstanceSaves.Clear();
+                    mLastInstanceSaves.AddRange(newInstances);
                 }
             }
             else
@@ -500,7 +511,8 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
                 mVariablesDataGrid.Instance = (object?)behaviorSave ?? _selectedState.SelectedStateSave;
                 // The filter narrows each category's members; rows are matched against the full lists.
                 mVariablesDataGrid.ApplyMemberFilter(null);
-                KeepExistingRows(mVariablesDataGrid.Categories, listOfCategories[0]);
+                KeepExistingRows(mVariablesDataGrid.Categories,
+                    listOfCategories.Count == 1 ? listOfCategories[0] : BuildMultiSelectCategories(listOfCategories));
                 RefreshVariableFilter();
             }
             else if (hasChangedObjectShowing)
@@ -542,20 +554,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
                     }
                     else
                     {
-                        IReadOnlyList<string> leftOut = mVariablesDataGrid.SetMultipleCategoryLists(listOfCategories);
-                        if (ToolLog.IsEnabled && leftOut.Count > 0)
-                        {
-                            ToolLog.Write("variables.multiSelect", count: newInstances.Count,
-                                detail: "hidden, the instances offer different choices: " + string.Join(", ", leftOut));
-                        }
-
-                        foreach (var gridCategory in mVariablesDataGrid.Categories)
-                        {
-                            foreach (MultiSelectInstanceMember member in gridCategory.Members)
-                            {
-                                _multiSelectCommitLogic.Attach(member);
-                            }
-                        }
+                        mVariablesDataGrid.SetCategories(BuildMultiSelectCategories(listOfCategories));
                     }
 
                 }
@@ -597,6 +596,22 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
             ObjectFinder.Self.DisableCache();
             StartupTiming.MarkOnce("First RefreshDataGrid - end");
         }
+    }
+
+    private List<MemberCategory> BuildMultiSelectCategories(List<List<MemberCategory>> listOfCategories)
+    {
+        List<MemberCategory> categories = DataUiGridModel.BuildMultipleCategoryLists(listOfCategories, out IReadOnlyList<string> leftOut);
+        if (ToolLog.IsEnabled && leftOut.Count > 0)
+        {
+            ToolLog.Write("variables.multiSelect", count: listOfCategories.Count,
+                detail: "hidden, the instances offer different choices: " + string.Join(", ", leftOut));
+        }
+
+        foreach (MultiSelectInstanceMember member in categories.SelectMany(category => category.Members).Cast<MultiSelectInstanceMember>())
+        {
+            _multiSelectCommitLogic.Attach(member);
+        }
+        return categories;
     }
 
     // A kind of selection the user scrolled before goes back to the same row by name, so any two
@@ -1119,15 +1134,45 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
     private static InstanceMember? TryKeep(IList<InstanceMember> oldMembers, InstanceMember newMember)
     {
         InstanceMember? oldMember = oldMembers.FirstOrDefault(member => member.Name == newMember.Name);
-        if (oldMember is StateReferencingInstanceMember oldSrim && newMember is StateReferencingInstanceMember newSrim
-            && oldSrim.CanRetargetTo(newSrim))
+        if (oldMember == null || !CanKeep(oldMember, newMember))
         {
-            oldSrim.Retarget(newSrim.Entry);
-            return oldSrim;
+            return null;
         }
-        if (oldMember is CompositeInstanceMember oldComposite && newMember is CompositeInstanceMember newComposite
-            && CanRetargetComposite(oldComposite, newComposite))
+        Keep(oldMember, newMember);
+        return oldMember;
+    }
+
+    private static bool CanKeep(InstanceMember oldMember, InstanceMember newMember) => (oldMember, newMember) switch
+    {
+        (StateReferencingInstanceMember oldSrim, StateReferencingInstanceMember newSrim) => oldSrim.CanRetargetTo(newSrim),
+        (CompositeInstanceMember oldComposite, CompositeInstanceMember newComposite) => CanRetargetComposite(oldComposite, newComposite),
+        (MultiSelectInstanceMember oldMulti, MultiSelectInstanceMember newMulti) =>
+            oldMulti.InstanceMembers.Count == newMulti.InstanceMembers.Count &&
+            oldMulti.InstanceMembers.Zip(newMulti.InstanceMembers).All(pair =>
+                pair.First.Name == pair.Second.Name && CanKeep(pair.First, pair.Second)),
+        _ => false,
+    };
+
+    // Re-points a member CanKeep accepted.
+    private static void Keep(InstanceMember oldMember, InstanceMember newMember)
+    {
+        if (oldMember is StateReferencingInstanceMember oldSrim)
         {
+            oldSrim.Retarget(((StateReferencingInstanceMember)newMember).Entry);
+        }
+        else if (oldMember is MultiSelectInstanceMember oldMulti)
+        {
+            MultiSelectInstanceMember newMulti = (MultiSelectInstanceMember)newMember;
+            oldMulti.RaiseRetargeting();
+            for (int i = 0; i < oldMulti.InstanceMembers.Count; i++)
+            {
+                Keep(oldMulti.InstanceMembers[i], newMulti.InstanceMembers[i]);
+            }
+            oldMulti.CopyDisplayFrom(newMulti);
+        }
+        else if (oldMember is CompositeInstanceMember oldComposite)
+        {
+            CompositeInstanceMember newComposite = (CompositeInstanceMember)newMember;
             // The row's editor refreshes from the new data as a new editor would, focused fields included.
             oldComposite.RaiseRetargeting();
             for (int i = 0; i < oldComposite.ChannelMembers.Count; i++)
@@ -1136,9 +1181,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
                     .Retarget(((StateReferencingInstanceMember)newComposite.ChannelMembers[i]).Entry);
             }
             oldComposite.CopyDisplayFrom(newComposite);
-            return oldComposite;
         }
-        return null;
     }
 
     private static bool CanRetargetComposite(CompositeInstanceMember oldComposite, CompositeInstanceMember newComposite) =>

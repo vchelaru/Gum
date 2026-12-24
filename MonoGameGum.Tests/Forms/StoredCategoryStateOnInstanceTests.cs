@@ -1,5 +1,6 @@
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Tests.Shared;
 using Gum.Wireframe;
 using GumRuntime;
 using Shouldly;
@@ -100,6 +101,38 @@ public class StoredCategoryStateOnInstanceTests : FileThemeInputTestBase
         finally
         {
             componentDefault.Variables.Remove(authored);
+        }
+    }
+
+    // The canvas runs the same cases in StoredCategoryStateCanvasTests (#9747).
+    [Theory]
+    [MemberData(nameof(StoredCategoryStateCase.Indexes), MemberType = typeof(StoredCategoryStateCase))]
+    public void FreshLoad_FormsPropertyAndStoredStateDisagree_ShowsTheExpectedState(int caseIndex)
+    {
+        StoredCategoryStateCase stateCase = StoredCategoryStateCase.All[caseIndex];
+        GumProjectSave project = LoadTheme("");
+        ComponentSave control = project.Components.Single(item => item.Name == ComponentName(project, stateCase.Control));
+        // The project is shared between tests.
+        List<VariableSave> controlVariables = control.DefaultState!.Variables.ToList();
+        List<ComponentSave> components = project.Components.ToList();
+        try
+        {
+            ScreenSave screen = stateCase.AddTo(project, control);
+
+            GraphicalUiElement visual = screen.ToGraphicalUiElement();
+            if (stateCase.IsSelected)
+            {
+                visual.ApplyState(stateCase.GetShownState(screen));
+            }
+
+            stateCase.GetBox(visual).GetAppliedState(stateCase.Category).ShouldBe(stateCase.Expected, stateCase.ToString());
+        }
+        finally
+        {
+            control.DefaultState.Variables.Clear();
+            control.DefaultState.Variables.AddRange(controlVariables);
+            project.Components.Clear();
+            project.Components.AddRange(components);
         }
     }
 }
