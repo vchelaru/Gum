@@ -200,8 +200,9 @@ Gotchas in scenario setup:
 
 The canvas needs a display and a GL driver, so its scenarios are `[Fact]`s that run on
 the Avalonia UI thread through `CanvasHarness.OnUiThread` (an `[AvaloniaFact]` cannot skip). Off CI
-they run wherever there is a display, except macOS (a plain `dotnet test` runs them on Windows). On
-CI they run only in the Linux Xvfb step, which sets `GUM_RUN_CANVAS_DEVICE_TESTS=1` and runs every
+they run wherever there is a display: `pwsh Tools/fast-test.ps1 <Class>`, on macOS too, where
+`MainThreadHeadlessSession` makes the process main thread the UI thread. No window shows. On CI they
+run only in the Linux Xvfb step, which sets `GUM_RUN_CANVAS_DEVICE_TESTS=1` and runs every
 test marked `[NeedsDisplay]`. Mark the class, or only the canvas tests of a class that has others;
 `CanvasHarness.CanRun` fails a test without the mark.
 

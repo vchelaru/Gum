@@ -29,13 +29,13 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// The head's own Editor tab (toolbar, wireframe canvas, scroll bars) on a real graphics device, in
 /// a headless window next to the <see cref="ProjectTreeHarness"/> over a temp project. The canvas
 /// polls its input once per frame, so every pointer or key event is followed by one drawn frame.
-/// Needs a display and a GL driver (see <see cref="TestEnvironment.CanCreateDeviceInProcess"/>);
+/// Needs a display and a GL driver (see <see cref="TestEnvironment.CanUseDisplay"/>);
 /// scenarios are <c>[Fact]</c>s that skip where there is none and run on the Avalonia UI
 /// thread through <see cref="OnUiThread"/>.
 /// </summary>
 internal sealed class CanvasHarness : IDisposable
 {
-    public const string SkipReason = "needs a display and a GL driver, and not macOS; set GUM_RUN_CANVAS_DEVICE_TESTS=1 to run on CI";
+    public const string SkipReason = "needs a display and a GL driver; set GUM_RUN_CANVAS_DEVICE_TESTS=1 to run on CI";
 
     private static IServiceProvider Services => TestAppBuilder.Services;
 
@@ -48,7 +48,7 @@ internal sealed class CanvasHarness : IDisposable
     private Point _pointer;
 
     /// <summary>True when the canvas can be built here.</summary>
-    public static bool CanRun => TestEnvironment.CanCreateDeviceInProcess("GUM_RUN_CANVAS_DEVICE_TESTS");
+    public static bool CanRun => TestEnvironment.CanUseDisplay("GUM_RUN_CANVAS_DEVICE_TESTS");
 
     /// <summary>
     /// Runs <paramref name="action"/> on the Avalonia UI thread, which owns the shared GL device,
