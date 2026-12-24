@@ -11,7 +11,7 @@ namespace MonoGameGum.Tests.Forms;
 /// <summary>
 /// The state a game shows for an instance that stores a category state of its own while its base component sets the
 /// Forms property that drives it: the control applies its own state last, whatever is stored, except for a state only a
-/// property setter applies (#9717). The Gum tool's
+/// property setter applies (#9717). A state of the screen applied later shows the state it stores. The Gum tool's
 /// canvas follows this (StateSelectionCanvasPrecedenceTests in Gum.Presentation.Tests).
 /// </summary>
 public class StoredCategoryStateOnInstanceTests : FileThemeInputTestBase
@@ -35,6 +35,8 @@ public class StoredCategoryStateOnInstanceTests : FileThemeInputTestBase
     // Only the property's setter applies these two, before the instance's stored values, so the stored state stays.
     [InlineData("TextBox", "LineModeCategory", "AcceptsReturn", true, "Single", "Single")]
     [InlineData("ScrollBar", "OrientationCategory", "Orientation", "Horizontal", "Vertical", "Vertical")]
+    // No Forms control applies this one.
+    [InlineData("TreeView", "TreeViewCategory", "IsEnabled", false, "Focused", "Focused")]
     public void FreshLoad_BaseSetsTheFormsProperty_ShowsTheExpectedState(string control, string category,
         string property, object baseValue, string? stored, string expected)
     {
@@ -58,6 +60,42 @@ public class StoredCategoryStateOnInstanceTests : FileThemeInputTestBase
             GraphicalUiElement screenVisual = screen.ToGraphicalUiElement();
 
             screenVisual.GetGraphicalUiElementByName("Box")!.GetAppliedState(category).ShouldBe(expected);
+        }
+        finally
+        {
+            componentDefault.Variables.Remove(authored);
+        }
+    }
+
+    [Theory]
+    [InlineData("Button", "ButtonCategory", "IsEnabled", false, "Highlighted", "Disabled")]
+    [InlineData("CheckBox", "CheckBoxCategory", "IsChecked", true, "EnabledOff", "EnabledOn")]
+    public void ApplyingAScreenState_ThatStoresACategoryState_BaseSetsTheFormsProperty_ShowsTheStoredState(string control,
+        string category, string property, bool baseValue, string stored, string expectedBefore)
+    {
+        GumProjectSave project = LoadTheme("");
+        ComponentSave component = project.Components.Single(item => item.Name == ComponentName(project, control));
+        StateSave componentDefault = component.DefaultState!;
+        VariableSave authored = new VariableSave { Name = property, Type = "bool", Value = baseValue, SetsValue = true };
+        componentDefault.Variables.Add(authored);
+        try
+        {
+            ScreenSave screen = new ScreenSave { Name = "AloneScreen" };
+            screen.States.Add(new StateSave { Name = "Default", ParentContainer = screen });
+            screen.Instances.Add(new InstanceSave { Name = "Box", BaseType = component.Name, ParentContainer = screen });
+            StateSave lit = new StateSave { Name = "Lit", ParentContainer = screen };
+            lit.Variables.Add(new VariableSave { Name = $"Box.{category}State", Type = category, Value = stored, SetsValue = true });
+            StateSaveCategory mode = new StateSaveCategory { Name = "ModeCategory" };
+            mode.States.Add(lit);
+            screen.Categories.Add(mode);
+            project.Screens.Add(screen);
+            GraphicalUiElement screenVisual = screen.ToGraphicalUiElement();
+            GraphicalUiElement box = screenVisual.GetGraphicalUiElementByName("Box")!;
+            box.GetAppliedState(category).ShouldBe(expectedBefore);
+
+            screenVisual.ApplyState(lit);
+
+            box.GetAppliedState(category).ShouldBe(stored);
         }
         finally
         {

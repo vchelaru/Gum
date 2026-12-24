@@ -199,6 +199,7 @@ public class FormsPropertyCanvasPreviewTests : BaseTestClass
     [InlineData("ScrollViewer", "VerticalScrollBarVisibility", "ScrollBarVisibility", "Visible", "ScrollBarVisibility", "NoScrollBar", "VerticalScrollVisible")]
     [InlineData("TextBox", "AcceptsReturn", "bool", true, "LineModeCategory", "Single", null)]
     [InlineData("ScrollBar", "Orientation", "Orientation", "Horizontal", "OrientationCategory", "Vertical", null)]
+    [InlineData("TreeView", "IsEnabled", "bool", false, "TreeViewCategory", "Enabled", null)]
     public void Canvas_BaseSetsThePropertyAndInstanceStoresAnotherState_PicksWhatAGameShows(string component, string property,
         string type, object value, string category, string stored, string? expected)
     {
@@ -216,6 +217,34 @@ public class FormsPropertyCanvasPreviewTests : BaseTestClass
 
         picked.Variables.SingleOrDefault(item => item.Name == $"Ctrl.{category}State")?.Value.ShouldBe(expected);
         picked.Variables.Any(item => item.Name == $"Ctrl.{category}State").ShouldBe(expected != null);
+    }
+
+    /// <summary>
+    /// As above, but a selected state of the screen stores the state: a game applies it after creating the control, so it
+    /// shows.
+    /// </summary>
+    [Theory]
+    [InlineData("CheckBox", "IsChecked", "bool", true, "CheckBoxCategory", "EnabledOff")]
+    [InlineData("TextBox", "IsEnabled", "bool", false, "TextBoxCategory", "Enabled")]
+    public void Canvas_BaseSetsThePropertyAndSelectedStateStoresAnotherState_KeepsTheStoredState(string component, string property,
+        string type, object value, string category, string stored)
+    {
+        GumProjectSave project = LoadStandard();
+        project.Components.Single(item => item.Name == "Controls/" + component).DefaultState!.Variables
+            .Add(new VariableSave { Type = type, Name = property, Value = value, SetsValue = true });
+        ScreenSave screen = new ScreenSave { Name = "PreviewScreen" };
+        screen.States.Add(new StateSave { Name = "Default", ParentContainer = screen });
+        screen.Instances.Add(new InstanceSave { Name = "Ctrl", BaseType = "Controls/" + component, ParentContainer = screen });
+        StateSave lit = new StateSave { Name = "Lit", ParentContainer = screen };
+        lit.Variables.Add(new VariableSave { Type = category, Name = $"Ctrl.{category}State", Value = stored, SetsValue = true });
+        StateSaveCategory mode = new StateSaveCategory { Name = "ModeCategory" };
+        mode.States.Add(lit);
+        screen.Categories.Add(mode);
+        project.Screens.Add(screen);
+
+        StateSave picked = BehaviorToolOnlyReferencesApplier.GetFormsDefaultCategoryStates(screen, lit);
+
+        picked.Variables.ShouldNotContain(item => item.Name == $"Ctrl.{category}State");
     }
 
     /// <summary>

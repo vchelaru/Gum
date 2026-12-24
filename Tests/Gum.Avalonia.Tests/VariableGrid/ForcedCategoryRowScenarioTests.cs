@@ -4,6 +4,7 @@ using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Expressions;
+using Gum.ProjectServices.Editing;
 using Shouldly;
 using WpfDataUi.DataTypes;
 
@@ -61,6 +62,41 @@ public class ForcedCategoryRowScenarioTests
 
         grid.Member("RingVisible").IsReadOnly.ShouldBeTrue();
         grid.Member("X").IsReadOnly.ShouldBeFalse();
+    }
+
+    // The base is disabled, so Disabled shows whatever the instance's default stores; a state storing one shows its own (#9717).
+    [AvaloniaTheory]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, false)]
+    public void InstanceStoringACategoryState_ExposedVariableTheCategorySets_RowIsReadOnlyWhenTheBaseDecides(
+        bool isBaseDisabled, bool isStoredInSelectedState, bool isReadOnly)
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        (ComponentSave button, _) = AddButton(grid, ButtonLine);
+        StateSave buttonDefault = button.GetDefaultStateOrThrow();
+        buttonDefault.SetValue("Ring.Visible", true, "bool");
+        buttonDefault.GetVariableSave("Ring.Visible").ExposedAsName = "RingVisible";
+        if (isBaseDisabled)
+        {
+            buttonDefault.SetValue("IsEnabled", false, "bool");
+        }
+        ScreenSave screen = grid.Project.AddScreen("MenuScreen");
+        InstanceSave instance = grid.Project.AddInstance(screen, "ButtonInstance", "Button");
+        StateSave state = isStoredInSelectedState
+            ? grid.Project.AddState(screen, grid.Project.AddCategory(screen, "Mode"), "Lit")
+            : screen.GetDefaultStateOrThrow();
+        state.SetValue("ButtonInstance.ButtonCategoryState", "Enabled", "ButtonCategory");
+
+        grid.Select(screen);
+        grid.Select(instance);
+        if (isStoredInSelectedState)
+        {
+            grid.Select(state);
+        }
+
+        grid.Member("RingVisible").IsReadOnly.ShouldBe(isReadOnly);
+        new VariableLocks(screen, instance, state).IsLocked("RingVisible").ShouldBe(isReadOnly);
     }
 
     [AvaloniaFact]

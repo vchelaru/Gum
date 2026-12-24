@@ -331,7 +331,8 @@ public static class BehaviorToolOnlyReferencesApplier
     /// each component on the way down, the category states those select, and what an owner sets for a nested instance.
     /// There are two exceptions, where the canvas shows what a game does. A Forms value other than the declared default
     /// (<c>IsEnabled = false</c> on the base component) wins over the stored state, as the control applies its own state
-    /// last (#9717). For a tab or page, its tab control always decides; the tabs inside a tab control's own component are
+    /// last (#9717), unless a non-default <paramref name="selectedState"/> stores it: a game applies that one after
+    /// creating the control. For a tab or page, its tab control always decides; the tabs inside a tab control's own component are
     /// covered too.
     /// For the in-memory canvas only; the project data is not touched.
     /// </summary>
@@ -350,8 +351,8 @@ public static class BehaviorToolOnlyReferencesApplier
         IEnumerable<VariableSave> onTop = selectedState != null && selectedState != element.DefaultState
             ? selectedState.Variables
             : Enumerable.Empty<VariableSave>();
-        CollectFormsDefaultCategoryStates(instances, BuildStateInEffect(element, onTop), GetTabPlaces(element, selectedState),
-            outputPrefix: "", result, depth: 0, isDeep);
+        CollectFormsDefaultCategoryStates(instances, BuildStateInEffect(element, onTop), GetNamesSetBy(element, onTop),
+            GetTabPlaces(element, selectedState), outputPrefix: "", result, depth: 0, isDeep);
         return result;
     }
 
@@ -393,6 +394,23 @@ public static class BehaviorToolOnlyReferencesApplier
         return inEffect;
     }
 
+    /// <summary>The names <paramref name="variables"/> set in <paramref name="element"/>, with those set by the category states they select.</summary>
+    private static HashSet<string> GetNamesSetBy(ElementSave element, IEnumerable<VariableSave> variables)
+    {
+        StateSave set = new StateSave { Name = "Set", ParentContainer = element };
+        SetValuesOn(set, variables);
+        HashSet<string> names = new HashSet<string>(set.Variables.Select(item => item.Name));
+        foreach (StateSaveCategory category in InheritedCategories.GetCategories(element))
+        {
+            object? selected = set.Variables.FirstOrDefault(item => item.Name == category.Name + "State")?.Value;
+            if (selected is string stateName && category.States.FirstOrDefault(item => item.Name == stateName) is { } categoryState)
+            {
+                names.UnionWith(categoryState.Variables.Where(item => item.SetsValue && item.Value != null).Select(item => item.Name));
+            }
+        }
+        return names;
+    }
+
     /// <summary>Copies each variable of <paramref name="variables"/> that sets a value onto <paramref name="target"/>, replacing one of the same name.</summary>
     private static void SetValuesOn(StateSave target, IEnumerable<VariableSave>? variables)
     {
@@ -421,13 +439,14 @@ public static class BehaviorToolOnlyReferencesApplier
 
     /// <param name="instances">The instances to visit, all of one owner.</param>
     /// <param name="ownerState">Every value in effect inside the owner (<see cref="BuildStateInEffect"/>).</param>
+    /// <param name="setBySelectedState">The names in <paramref name="ownerState"/> that a selected non-default state sets.</param>
     /// <param name="tabs">Where the owner's tabs are.</param>
     /// <param name="outputPrefix">The owner's instance path from the top element, ending in a dot; empty for the top element.</param>
     /// <param name="result">Gets one value per instance category-state line.</param>
     /// <param name="depth">How deep the owner is nested; the walk stops past 16 so a component containing itself ends.</param>
     /// <param name="isDeep">Whether to visit the instances inside those too.</param>
-    private static void CollectFormsDefaultCategoryStates(IEnumerable<InstanceSave> instances, StateSave ownerState, TabPlaces tabs,
-        string outputPrefix, StateSave result, int depth, bool isDeep)
+    private static void CollectFormsDefaultCategoryStates(IEnumerable<InstanceSave> instances, StateSave ownerState,
+        HashSet<string> setBySelectedState, TabPlaces tabs, string outputPrefix, StateSave result, int depth, bool isDeep)
     {
         if (depth > 16)
         {
@@ -454,7 +473,8 @@ public static class BehaviorToolOnlyReferencesApplier
                     bool isStored = ownerState.Variables.Any(item => item.Name == ownerName)
                         && AncestorFinder.ReplaceTabIndexes(right, instance, tabs) == null;
                     StateSaveCategory? category = GetCategoryWrittenBy(component, left, componentDefault);
-                    if (category == null || category.States.Count == 0 || (isStored && CategoriesAppliedOnlyBySetter.Contains(category.Name)))
+                    if (category == null || category.States.Count == 0 ||
+                        (isStored && (setBySelectedState.Contains(ownerName) || !IsAppliedAfterStoredValues(component, left, category))))
                     {
                         continue;
                     }
@@ -490,11 +510,22 @@ public static class BehaviorToolOnlyReferencesApplier
                 StateSave onTop = new StateSave { Name = "SetByOwner", ParentContainer = component, Variables = setByOwner };
                 TabPlaces tabsInside = new TabPlaces(InstancePlaces.GetChainBaseFirst(component), onTop,
                     ShownTabs.IsTabControl(component) ? tabs.GetTabControl(instance.Name) : null, (tabs, instance.Name));
-                CollectFormsDefaultCategoryStates(component.Instances, BuildStateInEffect(component, setByOwner), tabsInside, instancePath + ".",
-                    result, depth + 1, isDeep);
+                HashSet<string> setInsideBySelectedState = GetNamesSetBy(component,
+                    setByOwner.Where(item => setBySelectedState.Contains(ownerPrefix + item.Name)));
+                CollectFormsDefaultCategoryStates(component.Instances, BuildStateInEffect(component, setByOwner), setInsideBySelectedState,
+                    tabsInside, instancePath + ".", result, depth + 1, isDeep);
             }
         }
     }
+
+    /// <summary>
+    /// Whether a game's control applies <paramref name="category"/> after an instance's stored values. False for a line of
+    /// a behavior no Forms control stands behind (TreeViewBehavior): nothing applies that category.
+    /// </summary>
+    private static bool IsAppliedAfterStoredValues(ComponentSave component, string left, StateSaveCategory category) =>
+        !CategoriesAppliedOnlyBySetter.Contains(category.Name) &&
+        FormsBehaviorChain.GetBehaviors(component).Any(behavior => StandardFormsBehaviorNames.All.Contains(behavior.Name) &&
+            GetReferenceLines(behavior).Any(line => line.Left == left));
 
     /// <summary>What <paramref name="right"/> gives with every Forms property at the default its behavior declares, ignoring what the component sets.</summary>
     private static object? GetDeclaredDefault(ComponentSave component, string right) =>
@@ -509,7 +540,6 @@ public static class BehaviorToolOnlyReferencesApplier
             ? null
             : InheritedCategories.GetCategories(component).FirstOrDefault(category => category.Name == categoryName);
     }
-
 
     /// <summary>
     /// The category states a running game has applied on top of <paramref name="element"/>'s Default values:
