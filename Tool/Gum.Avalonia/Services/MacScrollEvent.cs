@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using static Gum.Avalonia.Services.MacOS.ObjectiveC;
 
 namespace Gum.Avalonia.Services;
 
@@ -17,22 +18,11 @@ namespace Gum.Avalonia.Services;
 [SupportedOSPlatform("macos")]
 internal static class MacScrollEvent
 {
-    private const string ObjCPath = "/usr/lib/libobjc.A.dylib";
-
 #pragma warning disable RS0030 // Sanctioned per-OS P/Invoke file for the Avalonia head.
-    [DllImport(ObjCPath)]
-    private static extern IntPtr objc_getClass(string name);
-
-    [DllImport(ObjCPath)]
-    private static extern IntPtr sel_registerName(string name);
-
-    [DllImport(ObjCPath, EntryPoint = "objc_msgSend")]
-    private static extern IntPtr SendReturningPointer(IntPtr receiver, IntPtr selector);
-
-    [DllImport(ObjCPath, EntryPoint = "objc_msgSend")]
+    [DllImport(LibraryPath, EntryPoint = "objc_msgSend")]
     private static extern nuint SendReturningNUInt(IntPtr receiver, IntPtr selector);
 
-    [DllImport(ObjCPath, EntryPoint = "objc_msgSend")]
+    [DllImport(LibraryPath, EntryPoint = "objc_msgSend")]
     [return: MarshalAs(UnmanagedType.I1)]
     private static extern bool SendReturningBool(IntPtr receiver, IntPtr selector);
 #pragma warning restore RS0030
@@ -50,8 +40,8 @@ internal static class MacScrollEvent
     /// </summary>
     public static void ReadCurrentEvent(out bool isPrecise, out bool hasGesturePhase)
     {
-        IntPtr app = SendReturningPointer(NSApplicationClass, SharedApplication);
-        IntPtr currentEvent = app == IntPtr.Zero ? IntPtr.Zero : SendReturningPointer(app, CurrentEvent);
+        IntPtr app = SendMessage(NSApplicationClass, SharedApplication);
+        IntPtr currentEvent = app == IntPtr.Zero ? IntPtr.Zero : SendMessage(app, CurrentEvent);
         if (currentEvent == IntPtr.Zero)
         {
             isPrecise = false;

@@ -81,6 +81,61 @@ public class HeadProcessTests
         File.Exists(scratch.Screenshot).ShouldBeTrue();
     }
 
+    // macOS brings a launched app that shows a window to the front unless its activation policy forbids it (#9798).
+    // It was only seen doing so while the app that launched it was in front, so anything else in front skips the test.
+    [Fact]
+    public async Task UnattendedRun_NeverBecomesTheFrontApp()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "the front app is read with macOS's lsappinfo");
+        Assert.SkipUnless(CanRunTheHead, SkipReason);
+        int? frontBefore = await ReadFrontAppPid();
+        Assert.SkipUnless(await IsThisProcessOrAnAncestor(frontBefore), $"the app in front (pid {frontBefore}) is not the one running the tests");
+        using ScratchProject scratch = ScratchProject.Create();
+
+        using Process process = Process.Start(HeadStartInfo(scratch.Project, "--exit-after", "90", "--capture-delay", "1",
+            "--screenshot", scratch.Screenshot, "--user-data", scratch.UserData))!;
+        Task<string> output = process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
+        Task<string> errors = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
+        HashSet<int?> inFront = new HashSet<int?>();
+        while (!process.HasExited)
+        {
+            inFront.Add(await ReadFrontAppPid());
+            await Task.Delay(100, TestContext.Current.CancellationToken);
+        }
+
+        process.ExitCode.ShouldBe(0, await errors);
+        await output;
+        File.Exists(scratch.Screenshot).ShouldBeTrue();
+        inFront.ShouldNotContain(process.Id);
+        inFront.Remove(frontBefore);
+        Assert.SkipWhen(inFront.Count > 0, $"another app (pid {string.Join(", ", inFront)}) came to the front during the run");
+    }
+
+    // Null when no app is in front.
+    private static async Task<int?> ReadFrontAppPid()
+    {
+        string front = await ReadCommandOutput("lsappinfo", "front");
+        Match pid = Regex.Match(await ReadCommandOutput("lsappinfo", "info", "-only", "pid", front), @"\bpid\s*=\s*(\d+)");
+        return pid.Success ? int.Parse(pid.Groups[1].Value, CultureInfo.InvariantCulture) : null;
+    }
+
+    private static async Task<bool> IsThisProcessOrAnAncestor(int? pid)
+    {
+        int current = Environment.ProcessId;
+        while (current > 1 && current != pid)
+        {
+            string parent = await ReadCommandOutput("ps", "-o", "ppid=", "-p", current.ToString(CultureInfo.InvariantCulture));
+            current = int.Parse(parent, CultureInfo.InvariantCulture);
+        }
+        return current == pid;
+    }
+
+    private static async Task<string> ReadCommandOutput(string command, params string[] arguments)
+    {
+        using Process process = Process.Start(new ProcessStartInfo(command, arguments) { RedirectStandardOutput = true })!;
+        return (await process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken)).Trim();
+    }
+
     [Fact]
     public async Task UnattendedRun_NotReadyByExitAfter_FailsWithoutAScreenshot()
     {

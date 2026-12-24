@@ -226,8 +226,14 @@ public static class Program
             // Gum sets a NativeMenu only on macOS, so exporting one over DBus on Linux does nothing
             // except call a registrar many desktops (Cinnamon, GNOME) don't have.
             .With(new X11PlatformOptions { UseDBusMenu = false })
+            .With(CreateMacOSOptions(options))
             .WithInterFont()
             .LogToTrace();
+
+    // Avalonia's app delegate activates the Dock, then this app, at launch. It also carries Finder's opened files
+    // and the Quit prompt, which an unattended run has no use for.
+    internal static MacOSPlatformOptions CreateMacOSOptions(HeadOptions options) =>
+        new MacOSPlatformOptions { DisableAvaloniaAppDelegate = options.ExitAfterSeconds != null };
 
     /// <summary>
     /// The per-user Gum settings folder, <see cref="FileManager.UserApplicationDataForThisApplication"/>

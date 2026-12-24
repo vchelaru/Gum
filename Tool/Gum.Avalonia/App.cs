@@ -117,6 +117,10 @@ public sealed class App : Application
             if (_options.ExitAfterSeconds != null)
             {
                 window.ShowInBackground();
+                if (OperatingSystem.IsMacOS())
+                {
+                    BackgroundActivationPolicy.Apply();
+                }
             }
             desktop.MainWindow = window;
             StartupTiming.Mark("MainWindow resolved");
