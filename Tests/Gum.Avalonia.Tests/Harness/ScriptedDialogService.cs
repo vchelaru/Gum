@@ -15,7 +15,7 @@ internal sealed class ScriptedDialogService : IDialogService
     // A null answer means the dialog was answered in its own window, which already closed it.
     private readonly Queue<Func<DialogViewModel, bool?>> _dialogAnswers;
     private readonly Queue<Func<MessageDialogViewModel, MessageDialogResult>> _messageAnswers;
-    private readonly Queue<string?> _userStrings;
+    private readonly Queue<Func<string?>> _userStrings;
     private readonly List<string> _messages;
     private readonly Queue<List<string>?> _openFiles;
     private readonly Queue<string?> _saveFiles;
@@ -28,7 +28,7 @@ internal sealed class ScriptedDialogService : IDialogService
     {
         _dialogAnswers = new Queue<Func<DialogViewModel, bool?>>();
         _messageAnswers = new Queue<Func<MessageDialogViewModel, MessageDialogResult>>();
-        _userStrings = new Queue<string?>();
+        _userStrings = new Queue<Func<string?>>();
         _messages = new List<string>();
         _openFiles = new Queue<List<string>?>();
         _saveFiles = new Queue<string?>();
@@ -133,6 +133,13 @@ internal sealed class ScriptedDialogService : IDialogService
     /// <summary>Queues the button the user presses on the next message box.</summary>
     public void AnswerNextMessage(MessageDialogResult result) => _messageAnswers.Enqueue(_ => result);
 
+    /// <summary><see cref="AnswerNextMessage"/>, with something happening while the message box is open.</summary>
+    public void AnswerNextMessageAfter(Action whileOpen, MessageDialogResult result) => _messageAnswers.Enqueue(_ =>
+    {
+        whileOpen();
+        return result;
+    });
+
     /// <summary>
     /// Queues the answer to the next message box, given in the head's own message window: the
     /// window closes with what <paramref name="interact"/> presses in it.
@@ -157,7 +164,14 @@ internal sealed class ScriptedDialogService : IDialogService
     }
 
     /// <summary>Queues the text the user types into the next text prompt, or null for Cancel.</summary>
-    public void AnswerNextUserString(string? value) => _userStrings.Enqueue(value);
+    public void AnswerNextUserString(string? value) => _userStrings.Enqueue(() => value);
+
+    /// <summary><see cref="AnswerNextUserString"/>, with something happening while the prompt is open.</summary>
+    public void AnswerNextUserStringAfter(Action whileOpen, string? value) => _userStrings.Enqueue(() =>
+    {
+        whileOpen();
+        return value;
+    });
 
     /// <summary>The last text prompt asked, so a screenshot can show it in the head's prompt window with its own validator.</summary>
     public (string Message, string? Title, GetUserStringOptions? Options)? LastUserStringPrompt { get; private set; }
@@ -237,7 +251,7 @@ internal sealed class ScriptedDialogService : IDialogService
             throw new InvalidOperationException($"No answer was queued for the text prompt \"{message}\".");
         }
         LastUserStringPrompt = (message, title, options);
-        string? answer = _userStrings.Dequeue();
+        string? answer = _userStrings.Dequeue()();
         // The real prompt keeps OK disabled while the validator objects, so a script cannot get past it.
         if (answer != null && options?.Validator?.Invoke(answer) is { } objection)
         {
