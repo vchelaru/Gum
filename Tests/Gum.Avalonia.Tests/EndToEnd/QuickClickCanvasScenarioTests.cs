@@ -86,6 +86,53 @@ public class QuickClickCanvasScenarioTests
         world.Card.Instances.ShouldBe(new[] { world.First });
     });
 
+    /// <summary>
+    /// Two slow clicks on an object over another one are no double-click, which would select the one below, even
+    /// when what comes right after the second handles it before the next frame.
+    /// </summary>
+    [Theory]
+    [InlineData("Delete")]
+    [InlineData("middle press")]
+    public void TwoSlowClicks_ThenAnotherInputBeforeTheFrame_KeepTheTopObject(string next) => OnCard(world =>
+    {
+        InstanceSave top = world.Canvas.AddInstance(world.Card, "Top", "Container", x: 210, y: 50, width: 40, height: 40);
+        world.Canvas.Tree.Click(world.Canvas.Tree.NodeFor(world.First));
+        world.Canvas.Frame();
+        world.QuickClick(230);
+        world.Canvas.Frame();
+        Thread.Sleep(400);
+        world.QuickClick(230);
+
+        if (next == "Delete")
+        {
+            world.Canvas.Tree.Dialogs.AnswerNext<DeleteOptionsDialogViewModel>(_ => true);
+            world.Canvas.Press(Key.Delete, PhysicalKey.Delete);
+            world.Card.Instances.ShouldBe(new[] { world.First, world.Second });
+        }
+        else
+        {
+            Point point = world.Canvas.WindowPointOf(230, 70);
+            world.Window.MouseDown(point, MouseButton.Middle);
+            world.Window.MouseUp(point, MouseButton.Middle);
+            world.Canvas.Frame();
+            world.Canvas.Tree.SelectedState.SelectedInstances.ShouldBe(new[] { top });
+        }
+    });
+
+    [Theory]
+    [InlineData(RawInputModifiers.None)]
+    [InlineData(RawInputModifiers.Control)]
+    public void ClickThenWheel_SelectsWhatWasClicked(RawInputModifiers modifiers) => OnCard(world =>
+    {
+        world.QuickClick(205);
+        // The harness's own wheel draws a frame first.
+        world.Window.MouseWheel(world.Canvas.WindowPointOf(205, 70), new Vector(0, -8), modifiers);
+        world.Canvas.Canvas.Core.FinishZoomAnimation();
+        world.Canvas.Frame();
+
+        world.Canvas.Tree.SelectedState.SelectedInstances.ShouldBe(new[] { world.Second });
+    });
+
     [Fact]
     public void DragThenUndo_UndoesTheDrag() => OnCard(world =>
     {
@@ -145,6 +192,23 @@ public class QuickClickCanvasScenarioTests
             }
 
             clicks.ShouldBe(2);
+            doubleClicks.ShouldBe(1);
+
+            // Two slow clicks, the second handled before its frame by the start of a pan.
+            for (int i = 0; i < 2; i++)
+            {
+                Thread.Sleep(400);
+                tab.Input.Window.MouseDown(point, MouseButton.Left);
+                tab.Input.Window.MouseUp(point, MouseButton.Left);
+                if (i == 0)
+                {
+                    tab.Frame();
+                }
+            }
+            tab.Input.Window.MouseDown(point, MouseButton.Middle);
+            tab.Input.Window.MouseUp(point, MouseButton.Middle);
+            tab.Frame();
+            clicks.ShouldBe(4);
             doubleClicks.ShouldBe(1);
         });
     }

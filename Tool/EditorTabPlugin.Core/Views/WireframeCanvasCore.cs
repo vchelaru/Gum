@@ -313,7 +313,7 @@ public sealed class WireframeCanvasCore
             Camera.X = -30;
             Camera.Y = -30;
             _cameraController.CameraChanged += () => CameraChanged?.Invoke();
-            _cameraController.PanChanging += _host.InputHost.HandleWaitingPointerSamples;
+            _cameraController.CameraChanging += _host.InputHost.HandleWaitingPointerSamples;
 
             InputLibrary.Cursor.Self.Initialize(_host.InputHost, displayScale);
 

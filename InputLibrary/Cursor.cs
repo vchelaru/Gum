@@ -190,6 +190,10 @@ namespace InputLibrary
 
         #endregion
 
+        /// <summary>
+        /// Takes the host's next sample. <paramref name="currentTime"/>, in seconds, is when it happened if the
+        /// sample itself does not say.
+        /// </summary>
         public void Activity(double currentTime)
         {
             mLastFramePointerState = mPointerState;
@@ -220,7 +224,7 @@ namespace InputLibrary
             }
             else if (PrimaryClick)
             {
-                double clickTime = currentTime - mPointerState.SecondsAgo;
+                double clickTime = mPointerState.Time ?? currentTime;
                 double timeSinceLastClick = clickTime - mLastClickTime;
 
                 if (timeSinceLastClick < MaximumSecondsBetweenClickForDoubleClick &&

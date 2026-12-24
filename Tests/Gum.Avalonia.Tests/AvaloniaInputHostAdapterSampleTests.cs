@@ -1,8 +1,10 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Gum.Avalonia.Canvas;
 using Gum.Avalonia.Services;
@@ -148,31 +150,87 @@ public class AvaloniaInputHostAdapterSampleTests
         canvas.Frame().ShouldBe(new[] { "10 up" });
     });
 
+    [AvaloniaFact]
+    public void AKey_WhoseWaitingClickFails_StillActs_WithItsModifiers() => Run(canvas =>
+    {
+        canvas.Frame();
+        List<Exception> failures = new List<Exception>();
+        canvas.Adapter.WaitingSampleFailed += failures.Add;
+        canvas.DuringSample = () => throw new InvalidOperationException("a click failed");
+        canvas.Window.MouseDown(new Point(10, 10), MouseButton.Left);
+        canvas.Window.MouseUp(new Point(10, 10), MouseButton.Left);
+
+        canvas.Window.KeyPress(Key.LeftShift, RawInputModifiers.Shift, PhysicalKey.ShiftLeft, null);
+
+        failures.Single().Message.ShouldBe("a click failed");
+        canvas.Modifiers.Current.ShouldBe(KeyModifiers.Shift);
+        canvas.Hotkeys.Verify(h => h.PreviewKeyDownAppWide(It.IsAny<GumKeyEventArgs>(), It.IsAny<bool>(), It.IsAny<Gum.Undo.IUndoTarget?>()), Times.Once);
+    });
+
+    [AvaloniaFact]
+    public void APressInAnotherPanel_ActsAfterTheWaitingClick_WhichStillHasTheFocus() => Run(canvas =>
+    {
+        canvas.Frame();
+        List<string> atPress = new List<string>();
+        canvas.OtherPanel.AddHandler(InputElement.PointerPressedEvent, (_, _) => atPress.AddRange(canvas.Handled), RoutingStrategies.Tunnel);
+        List<bool> focused = new List<bool>();
+        canvas.DuringSample = () => focused.Add(canvas.Adapter.Focused);
+        canvas.Window.MouseDown(new Point(10, 10), MouseButton.Left);
+        canvas.Window.MouseUp(new Point(10, 10), MouseButton.Left);
+        canvas.Handled.Clear();
+
+        canvas.Window.MouseDown(new Point(350, 100), MouseButton.Left);
+
+        atPress.Take(3).ShouldBe(new[] { "10 up", "10 down", "10 up" });
+        focused.ShouldAllBe(isFocused => isFocused);
+        canvas.OtherPanel.IsFocused.ShouldBeTrue();
+    });
+
+    // C = click, w = wait longer than a double click allows, F = frame, K = key
     [AvaloniaTheory]
-    [InlineData(0, true)]
-    [InlineData(400, false)]
-    public void TwoClicksInOneSlowFrame_AreADoubleClickOnlyWhenTheyWereQuick(int millisecondsBetween, bool expected) => Run(canvas =>
+    [InlineData("F C C F", 1)]
+    [InlineData("F C w C F", 0)]
+    [InlineData("F C F w C K", 0)]
+    [InlineData("F C F C w F", 1)]
+    public void TwoClicks_AreADoubleClick_ByWhenTheyWereMade(string script, int expected) => Run(canvas =>
     {
         InputLibrary.Cursor cursor = new InputLibrary.Cursor();
         cursor.Initialize(canvas.Adapter, new CanvasDisplayScale());
-        canvas.Control.Focus();
-        canvas.Window.MouseDown(new Point(10, 10), MouseButton.Left);
-        canvas.Window.MouseUp(new Point(10, 10), MouseButton.Left);
-        Thread.Sleep(millisecondsBetween);
-        canvas.Window.MouseDown(new Point(10, 10), MouseButton.Left);
-        canvas.Window.MouseUp(new Point(10, 10), MouseButton.Left);
-
+        // Like the canvas, the clock only moves in a frame.
+        Stopwatch clock = Stopwatch.StartNew();
+        double frameTime = 0;
         int clicks = 0;
         int doubleClicks = 0;
-        canvas.Adapter.HandlePointerSamples(() =>
+        canvas.DuringSample = () =>
         {
-            cursor.Activity(currentTime: 5);
+            cursor.Activity(frameTime);
             clicks += cursor.PrimaryClick ? 1 : 0;
             doubleClicks += cursor.PrimaryDoubleClick ? 1 : 0;
-        });
+        };
+
+        foreach (string step in script.Split(' '))
+        {
+            switch (step)
+            {
+                case "C":
+                    canvas.Window.MouseDown(new Point(10, 10), MouseButton.Left);
+                    canvas.Window.MouseUp(new Point(10, 10), MouseButton.Left);
+                    break;
+                case "w":
+                    Thread.Sleep(400);
+                    break;
+                case "F":
+                    frameTime = clock.Elapsed.TotalSeconds;
+                    canvas.Frame();
+                    break;
+                case "K":
+                    canvas.Window.KeyPress(Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, null);
+                    break;
+            }
+        }
 
         clicks.ShouldBe(2);
-        doubleClicks.ShouldBe(expected ? 1 : 0);
+        doubleClicks.ShouldBe(expected);
     });
 
     private static void Run(Action<TestCanvas> test)
@@ -197,7 +255,9 @@ public class AvaloniaInputHostAdapterSampleTests
             Modifiers = new AvaloniaModifierKeyState();
             Hotkeys = new Mock<IHotkeyManager>();
             Control = new Border { Width = 300, Height = 200, Focusable = true, Background = global::Avalonia.Media.Brushes.Red };
-            Window = new Window { Width = 400, Height = 300, Content = new global::Avalonia.Controls.Canvas { Children = { Control } } };
+            OtherPanel = new Button { Width = 80, Height = 200 };
+            global::Avalonia.Controls.Canvas.SetLeft(OtherPanel, 310);
+            Window = new Window { Width = 400, Height = 300, Content = new global::Avalonia.Controls.Canvas { Children = { Control, OtherPanel } } };
             AppWideWindowInput.RouteHotkeys(Window, Hotkeys.Object, Modifiers);
             Window.Show();
             Window.UpdateLayout();
@@ -208,6 +268,8 @@ public class AvaloniaInputHostAdapterSampleTests
         public Window Window { get; }
 
         public Border Control { get; }
+
+        public Button OtherPanel { get; }
 
         public AvaloniaInputHostAdapter Adapter { get; }
 

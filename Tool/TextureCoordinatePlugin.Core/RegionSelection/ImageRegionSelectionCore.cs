@@ -639,8 +639,8 @@ public class ImageRegionSelectionCore
     }
 
     /// <summary>
-    /// Handles the presses and releases that wait for the next frame now. Called when a camera pan starts
-    /// or ends, before <see cref="IsCameraPanning"/> changes.
+    /// Handles the presses and releases that wait for the next frame now. Called before the camera
+    /// moves or zooms, and before <see cref="IsCameraPanning"/> changes.
     /// </summary>
     public void HandleWaitingPointerSamples() => mInputHost.HandleWaitingPointerSamples();
 

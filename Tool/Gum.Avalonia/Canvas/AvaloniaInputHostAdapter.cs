@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Gum.Avalonia.Services;
 using Gum.Diagnostics;
 using Gum.Services;
@@ -96,6 +97,12 @@ public sealed class AvaloniaInputHostAdapter : IInputHostControl
     /// </summary>
     public event Action? KeyboardInputLost;
 
+    /// <summary>
+    /// Raised with the exception a sample threw in <see cref="HandleWaitingPointerSamples"/>, which then returns,
+    /// so the input that called it still acts. Without a handler the exception goes to the caller.
+    /// </summary>
+    public event Action<Exception>? WaitingSampleFailed;
+
     /// <inheritdoc/>
     public bool Focused
     {
@@ -162,7 +169,7 @@ public sealed class AvaloniaInputHostAdapter : IInputHostControl
             bool handledAny = false;
             while (!_isInterrupted && _waiting.TryDequeue(out WaitingSample waiting))
             {
-                Handle(waiting.ToState(_newestTimestamp), waiting.Modifiers);
+                Handle(waiting.State, waiting.Modifiers);
                 handledAny = true;
             }
             if (!_isInterrupted && (!handledAny || _pointerPosition != _sampledPosition))
@@ -202,7 +209,14 @@ public sealed class AvaloniaInputHostAdapter : IInputHostControl
     {
         if (_waiting.Count > 0 && !_isHandlingSamples && _handleSample != null)
         {
-            HandlePointerSamples(_handleSample);
+            try
+            {
+                HandlePointerSamples(_handleSample);
+            }
+            catch (Exception exception) when (WaitingSampleFailed != null)
+            {
+                WaitingSampleFailed(exception);
+            }
         }
     }
 
@@ -229,11 +243,12 @@ public sealed class AvaloniaInputHostAdapter : IInputHostControl
     }
 
     private HostPointerState CurrentState() =>
-        new HostPointerState((float)_pointerPosition.X, (float)_pointerPosition.Y, _isLeftDown, _isRightDown, _isMiddleDown);
+        new HostPointerState((float)_pointerPosition.X, (float)_pointerPosition.Y, _isLeftDown, _isRightDown, _isMiddleDown,
+            time: _newestTimestamp / 1000.0);
 
     private void AddSample(KeyModifiers modifiers)
     {
-        _waiting.Enqueue(new WaitingSample(CurrentState(), modifiers, _newestTimestamp));
+        _waiting.Enqueue(new WaitingSample(CurrentState(), modifiers));
         _sampledPosition = _pointerPosition;
     }
 
@@ -360,6 +375,7 @@ public sealed class AvaloniaInputHostAdapter : IInputHostControl
         if (_window != null)
         {
             _window.Deactivated += HandleWindowDeactivated;
+            _window.AddHandler(InputElement.PointerPressedEvent, HandleWindowPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
         }
     }
 
@@ -368,7 +384,17 @@ public sealed class AvaloniaInputHostAdapter : IInputHostControl
         if (_window != null)
         {
             _window.Deactivated -= HandleWindowDeactivated;
+            _window.RemoveHandler(InputElement.PointerPressedEvent, HandleWindowPressed);
             _window = null;
+        }
+    }
+
+    // A press in another panel acts at once, and moves the focus the waiting clicks need.
+    private void HandleWindowPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.Source is not Visual source || (source != _control && !_control.IsVisualAncestorOf(source)))
+        {
+            HandleWaitingPointerSamples();
         }
     }
 
@@ -405,10 +431,5 @@ public sealed class AvaloniaInputHostAdapter : IInputHostControl
     }
 
     /// <summary>The pointer right after a press or release (or the move before one), until a frame handles it.</summary>
-    private readonly record struct WaitingSample(HostPointerState State, KeyModifiers Modifiers, ulong Timestamp)
-    {
-        public HostPointerState ToState(ulong newestTimestamp) =>
-            new HostPointerState(State.X, State.Y, State.IsLeftDown, State.IsRightDown, State.IsMiddleDown,
-                secondsAgo: (newestTimestamp - Timestamp) / 1000.0);
-    }
+    private readonly record struct WaitingSample(HostPointerState State, KeyModifiers Modifiers);
 }

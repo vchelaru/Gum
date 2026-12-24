@@ -168,7 +168,18 @@ public class AvaloniaGraphicsDeviceControl : Grid, IDisposable, IRenderTargetFra
     /// <inheritdoc/>
     public IInputHostControl InputHost => InputAdapter;
 
-    private AvaloniaInputHostAdapter InputAdapter => _inputHost ??= new AvaloniaInputHostAdapter(this, _modifierKeyState);
+    private AvaloniaInputHostAdapter InputAdapter
+    {
+        get
+        {
+            if (_inputHost == null)
+            {
+                _inputHost = new AvaloniaInputHostAdapter(this, _modifierKeyState);
+                _inputHost.WaitingSampleFailed += exception => ErrorOccurred?.Invoke(exception);
+            }
+            return _inputHost;
+        }
+    }
 
     /// <summary>
     /// Raised when the canvas loses keyboard focus or its window deactivates. A key released after
