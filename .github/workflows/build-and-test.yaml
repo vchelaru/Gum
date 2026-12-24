@@ -557,8 +557,8 @@ jobs:
         run: dotnet restore "Tests/CiTestProjects.slnf" --verbosity quiet
 
   # The required contexts are `Build-and-Test (windows-latest)` and `Build-and-Test (macos-15)`, so the
-  # name is pinned here and the legs always run (except on a draft); a leg with nothing to do (docs-only or `manual-ci` PR, the Windows
-  # leg on any push or the nightly run, the macOS leg on every PR and every push to main) runs on
+  # name is pinned here and the legs always run (except on a draft); a leg with nothing to do
+  # (docs-only or `manual-ci` PR, the Windows leg on any push or the nightly run, the macOS leg on every PR and every push to main) runs on
   # ubuntu-latest and goes green in seconds instead of waiting for a Windows or macOS runner (#6282).
   # macOS runs only on the nightly run, workflow_dispatch and a push to release/** (#8164): hosted macOS
   # runners took 15-30 minutes to acquire, holding up PRs, and a push to main went red when none came.
