@@ -33,9 +33,9 @@ namespace Gum.Avalonia.Tests;
 [NeedsDisplay]
 public class TextureCoordinateTabTests
 {
-    private const string SkipReason = "needs a display and a GL driver, and not macOS; set GUM_RUN_CANVAS_DEVICE_TESTS=1 to run on CI";
+    private const string SkipReason = "needs a display and a GL driver; set GUM_RUN_CANVAS_DEVICE_TESTS=1 to run on CI";
 
-    private static bool HasDisplay => TestEnvironment.CanCreateDeviceInProcess("GUM_RUN_CANVAS_DEVICE_TESTS");
+    private static bool HasDisplay => TestEnvironment.CanUseDisplay("GUM_RUN_CANVAS_DEVICE_TESTS");
 
     private static void OnUiThread(Action action) => DeviceTestThread.Run(action);
 

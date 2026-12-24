@@ -1,20 +1,12 @@
 using System.Collections.Concurrent;
-using System.Reflection;
-using GumTestSupport;
 using Xunit.Runner.InProc.SystemConsole;
-using Xunit.Sdk;
-using Xunit.v3;
-
-[assembly: TestFramework(typeof(MonoGameGum.IntegrationTests.MainThreadTestFramework))]
 
 namespace MonoGameGum.IntegrationTests;
 
-// Every test here creates a MonoGame window. macOS only allows that on the process main thread,
-// and xunit runs tests on pool threads. So Main runs the xunit runner on a background thread and
-// spends the main thread pumping MainThreadSynchronizationContext, and MainThreadTestFramework
-// moves test execution onto that context. xunit's execution pipeline keeps its continuations on
-// the current SynchronizationContext, so each test's constructor, body, and Dispose run on the
-// main thread. Harmless on Windows and Linux, so every OS takes the same path.
+// macOS only allows a window on the process main thread, and xunit runs tests on pool threads. So
+// Main runs the xunit runner on a background thread and spends the main thread pumping
+// MainThreadSynchronizationContext. What goes onto it is up to the project: MainThreadTestFramework
+// moves the tests there, Gum.Avalonia.Tests moves Avalonia's UI thread (MainThreadHeadlessSession).
 //
 // Main calls ConsoleRunner.EntryPoint rather than ConsoleRunner.Run. Run arms a watchdog when
 // EntryPoint returns that prints "Waiting 10 seconds for foreground threads to exit..." to stdout
@@ -54,52 +46,6 @@ public static class Program
         });
         watchdog.IsBackground = true;
         watchdog.Start();
-    }
-}
-
-public class MainThreadTestFramework : XunitTestFramework
-{
-    protected override ITestFrameworkExecutor CreateExecutor(Assembly assembly) =>
-        new MainThreadTestFrameworkExecutor(
-            new XunitTestAssembly(assembly, configFileName: null, assembly.GetName().Version));
-}
-
-public class MainThreadTestFrameworkExecutor : XunitTestFrameworkExecutor
-{
-    public MainThreadTestFrameworkExecutor(IXunitTestAssembly testAssembly) : base(testAssembly)
-    {
-    }
-
-    public override ValueTask RunTestCases(
-        IReadOnlyCollection<IXunitTestCase> testCases,
-        IMessageSink executionMessageSink,
-        ITestFrameworkExecutionOptions executionOptions,
-        CancellationToken cancellationToken)
-    {
-        // Every class is in the one SharedGame collection, so this is the only place the class order
-        // can change (#6106). The collection runner takes the classes in the order they first appear.
-        if (TestShuffle.TryReadSeed(out int seed))
-        {
-            testCases = TestShuffle.OrderByShuffledKey(testCases, testCase => testCase.TestClassName ?? "", seed, out List<string> classOrder);
-            TestShuffle.WriteOrderFile(classOrder);
-        }
-
-        TaskCompletionSource completion = new TaskCompletionSource();
-
-        MainThreadSynchronizationContext.Instance.Post(async _ =>
-        {
-            try
-            {
-                await base.RunTestCases(testCases, executionMessageSink, executionOptions, cancellationToken);
-                completion.SetResult();
-            }
-            catch (Exception exception)
-            {
-                completion.SetException(exception);
-            }
-        }, null);
-
-        return new ValueTask(completion.Task);
     }
 }
 
