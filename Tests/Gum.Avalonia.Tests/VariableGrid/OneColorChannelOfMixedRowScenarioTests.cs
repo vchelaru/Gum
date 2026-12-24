@@ -95,6 +95,7 @@ public class OneColorChannelOfMixedRowScenarioTests
         Stored(grid.SelectedState.SelectedElement!).ShouldBe(before);
     }
 
+    /// <summary>Both channels are typed before the write that ends the edit, as with the keyboard alone.</summary>
     [AvaloniaFact]
     public void TwoTypedChannels_LeaveTheThirdAlone()
     {
@@ -102,8 +103,10 @@ public class OneColorChannelOfMixedRowScenarioTests
         ComponentSave card = SelectDifferent(grid, "Rectangle", "StrokeColor", null);
         CompactColorPicker picker = OpenPicker(grid, "StrokeColor");
 
-        TypeChannel(grid, picker, 0, "50");
-        TypeChannel(grid, picker, 1, "60");
+        picker.ChannelTextBoxes[0].Text = "50";
+        picker.CommitChannelText(0);
+        picker.ChannelTextBoxes[1].Text = "60";
+        picker.CommitChannelText(1);
         CloseFlyout(grid, "StrokeColor");
 
         StoredColor(card, "First").ShouldBe((50, 60, 10));
