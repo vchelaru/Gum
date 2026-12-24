@@ -4,7 +4,8 @@ namespace Gum.Avalonia.Tests;
 
 /// <summary>
 /// Runs graphics device test code on the headless Avalonia UI thread, which is where the head
-/// creates the shared KNI GL device and the only thread that device may be used from. The wait
+/// creates the shared KNI GL device and the only thread that device may be used from (on macOS it is
+/// the process main thread, see <see cref="MainThreadHeadlessSession"/>). The wait
 /// is bounded: a native SDL or GL call that never returns fails the test with a message instead
 /// of hanging the whole run (#5259).
 /// </summary>

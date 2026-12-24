@@ -87,6 +87,7 @@
   <ItemGroup>
     <!-- Main-thread xunit v3 host shared with MonoGameGum.IntegrationTests (#6987). -->
     <Compile Include="..\MonoGameGum.IntegrationTests\MainThreadTestHost.cs" Link="MainThreadTestHost.cs" />
+    <Compile Include="..\MonoGameGum.IntegrationTests\MainThreadTestFramework.cs" Link="MainThreadTestFramework.cs" />
     <Compile Include="..\MonoGameGum.TestsCommon\AllocationMeasurer.cs" Link="Shared\AllocationMeasurer.cs" />
     <Compile Include="..\MonoGameGum.TestsCommon\BbCodeEffectParityCases.cs" Link="Shared\BbCodeEffectParityCases.cs" />
     <Compile Include="..\..\MonoGameGum.Tests\Forms\TextBoxBbCodeTests.cs" Link="Forms\Linked\TextBoxBbCodeTests.cs" />

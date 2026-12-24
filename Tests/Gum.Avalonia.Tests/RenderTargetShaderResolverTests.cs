@@ -411,8 +411,8 @@ public class RenderTargetShaderResolverTests
     public void KniLoadsTheHeadsBytecode_WithoutTheOlderVersionMessage()
     {
         Assert.SkipUnless(
-            TestEnvironment.CanCreateDeviceInProcess("GUM_RUN_CANVAS_DEVICE_TESTS"),
-            "needs a display and a GL driver, and not macOS; set GUM_RUN_CANVAS_DEVICE_TESTS=1 to run on CI");
+            TestEnvironment.CanUseDisplay("GUM_RUN_CANVAS_DEVICE_TESTS"),
+            "needs a display and a GL driver; set GUM_RUN_CANVAS_DEVICE_TESTS=1 to run on CI");
 
         string defaultOutput = "";
         string profileOutput = "";
