@@ -771,6 +771,9 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
             : new List<KeyValuePair<string, string>>(_pickedReferenceStates);
 #if !FRB
         newClone.Animations = Animations == null ? null : new List<AnimationRuntime>(Animations);
+        newClone.AnimationsFromProject = AnimationsFromProject == null
+            ? null
+            : new List<AnimationRuntime>(AnimationsFromProject);
 #endif
         // The copied handlers belong to whoever subscribed to the source (its binding handler, its
         // Forms control, user code), so raising them on the clone would act on the source. Re-run

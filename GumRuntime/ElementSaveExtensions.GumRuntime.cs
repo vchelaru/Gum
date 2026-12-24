@@ -632,19 +632,15 @@ namespace GumRuntime
 
 #if !FRB
         // Gives the visual the animations of the element and each of its bases (#9387), the element's own first so
-        // they keep their indexes, and the nearest element wins a name clash. Leaves the visual's animations alone
-        // when the project has none for the chain.
+        // they keep their indexes, and the nearest element wins a name clash. When the project has none for the chain,
+        // the ones an earlier project gave the visual are removed and the ones added in code stay.
         static void AssignAnimationsFromProject(GraphicalUiElement graphicalElement, ElementSave elementSave)
         {
             var elementAnimations = ObjectFinder.Self.GumProjectSave?.ElementAnimations;
-            if (elementAnimations == null || elementAnimations.Count == 0)
-            {
-                return;
-            }
             List<AnimationRuntime>? animations = null;
-            for (ElementSave? element = elementSave; element != null; element = ObjectFinder.Self.GetBaseElement(element))
+            for (ElementSave? element = elementAnimations?.Count > 0 ? elementSave : null; element != null; element = ObjectFinder.Self.GetBaseElement(element))
             {
-                var elementAnimationsSave = elementAnimations.FirstOrDefault(item => item.ElementName == element.Name);
+                var elementAnimationsSave = elementAnimations!.FirstOrDefault(item => item.ElementName == element.Name);
                 if (elementAnimationsSave == null)
                 {
                     continue;
@@ -661,6 +657,13 @@ namespace GumRuntime
             if (animations != null)
             {
                 graphicalElement.Animations = animations;
+                graphicalElement.AnimationsFromProject = new List<AnimationRuntime>(animations);
+            }
+            else if (graphicalElement.AnimationsFromProject is { } fromProject)
+            {
+                var addedInCode = graphicalElement.Animations?.Where(item => !fromProject.Contains(item)).ToList();
+                graphicalElement.Animations = addedInCode?.Count > 0 ? addedInCode : null;
+                graphicalElement.AnimationsFromProject = null;
             }
         }
 #endif

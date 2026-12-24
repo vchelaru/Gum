@@ -34,6 +34,7 @@ Hot reload monitors the following Gum file types:
 | `.gusj` / `.gusx` | Screen definitions |
 | `.gucj` / `.gucx` | Component definitions |
 | `.gutj` / `.gutx` | Standard element definitions |
+| `.ganj` / `.ganx` | State animation definitions |
 | `.fnt`    | Bitmap font definitions      |
 
 When any of these files change, Gum reloads the project in place: it diffs the new definitions against the live visual tree and updates only what changed. This covers variable edits (move, resize, color, state changes) as well as structural changes — instances added by copy/paste, instances deleted, instances whose `BaseType` was changed, and instance reorders.
@@ -66,7 +67,6 @@ Hot reload is focused on Gum element definitions. The following are **not** auto
 * **Images that changed size**: an image replaced with one of another size keeps showing the old art until the game restarts. So does a compressed image such as `.dds`, and any image when `LoaderManager.Self.CacheTextures` is `false`. Gum reports the file as a `ReloadFailed` issue, so `MatchesRestart` is `false`, and lists it in every later result until the game restarts.
 * **SVG and Lottie files (Skia)**: a changed `.svg` that an SvgRuntime shows, or a Lottie `.json` that a LottieAnimationRuntime plays, keeps showing the old document until the game restarts. Gum reports it as a `ReloadFailed` issue.
 * **Forms behaviors on existing visuals**: a visual already on screen keeps the Forms control it was built with when its component gains or loses a behavior such as `ButtonBehavior`. A visual created after the reload uses the saved behaviors. Gum reports a `BehaviorsChanged` issue.
-* **Animation files**: `.ganx` animation definitions are not reloaded.
 * **Runtime state on existing instances**: a reload applies the variables the project changed and leaves the rest alone, so a value your code set (e.g., `Text` or `Width`) stays unless the project changed that variable. See [Preserving Runtime State](#preserving-runtime-state) below.
 
 
@@ -176,7 +176,7 @@ Every reload's result lists every issue that reload had, including one an earlie
 | `InstanceRemoved`     | An instance of a deleted component was removed, as a restart would.                                 | `true`           |
 | `InstanceRebuilt`     | An instance's component changed or was renamed, so its visual was rebuilt. References and handlers on it are stale. | `true` |
 | `InstanceLoop`        | An instance is of a component that contains it, directly or through other components. It was not created, as a restart would not create it. | `true` |
-| `ComponentBaseTypeChanged` | A screen or component changed its base type. Visuals already on screen get the values of the new base, but keep the exposed variables and Forms control they were built with. | `false` |
+| `ComponentBaseTypeChanged` | A screen or component changed its base type. Visuals already on screen get the values the new base sets, but keep the visual type and its default values, the Forms control and the exposed variables they were built with. | `false` |
 | `BaseElementMissing` | A screen or component derives from an element that is not in the project. Visuals already on screen keep what they inherited from it. | `false` |
 | `ExposedVariableChanged` | A component changed which variables it exposes. Instances already on screen keep the exposure they were built with. | `false` |
 | `StandardElementChanged` | The default state of a standard element changed. Instances already on screen keep their old values. | `false` |

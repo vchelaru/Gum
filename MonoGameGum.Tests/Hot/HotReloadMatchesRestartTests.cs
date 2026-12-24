@@ -165,7 +165,7 @@ public class HotReloadMatchesRestartTests : BaseTestClass
         HotReloadIssue issue = ShouldHaveOneIssue(first, HotReloadIssueKind.ComponentBaseTypeChanged);
         issue.ElementName.ShouldBe("Widgets/Widget");
         issue.Message.ShouldBe(
-            "Hot reload: 'Widgets/Widget' changed its base type; edits to what it inherits do not reach the running UI until you restart.");
+            "Hot reload: 'Widgets/Widget' changed its base type; visuals already on screen keep the visual type and its default values, the Forms control and the exposed variables they were built with until you restart.");
         _printed.ShouldBe(new[] { issue.Message });
 
         SaveAndReload(new SweepSpec { WidgetBase = "Container", BoxX = 9 });
@@ -279,8 +279,8 @@ public class HotReloadMatchesRestartTests : BaseTestClass
         Edit(new SweepSpec { WidgetBehaviors = Button }, new SweepSpec { WidgetBehaviors = Button, BoxX = 33, WidgetRed = 31 })
             .IsClean.ShouldBeTrue();
 
-    // A base component's behaviors do not pick the derived component's Forms control, but the walk
-    // reports each layer of the shown visual, so the change is listed (one needless rebuild in Preview).
+    // A component with no Forms behavior of its own builds with its base's control, and the walk reports each
+    // layer of the shown visual.
     [Fact]
     public void BehaviorAddedToABaseComponent_IsListedForTheBase() =>
         ShouldHaveOneIssue(Edit(new SweepSpec(), new SweepSpec { BaseBehaviors = Button }), HotReloadIssueKind.BehaviorsChanged)

@@ -2631,8 +2631,9 @@ public class GumHotReloadManager : IGumHotReloadManager
         {
             context.ReportOnce("base:" + current.Name, new HotReloadIssue(
                 HotReloadIssueKind.ComponentBaseTypeChanged,
-                $"Hot reload: '{current.Name}' changed its base type; edits to what it inherits do not reach " +
-                "the running UI until you restart.",
+                $"Hot reload: '{current.Name}' changed its base type; visuals already on screen keep the " +
+                "visual type and its default values, the Forms control and the exposed variables they were built with " +
+                "until you restart.",
                 current.Name));
         }
         if (exposedChanged)

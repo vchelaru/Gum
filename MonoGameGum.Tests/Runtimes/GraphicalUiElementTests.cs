@@ -2338,6 +2338,7 @@ public class GraphicalUiElementTests : BaseTestClass
         "_placementInputs",
         "_ratioSiblingTotals",
         "<Animations>k__BackingField",
+        "<AnimationsFromProject>k__BackingField",
         "_animationController",
         "_invalidateSubtreeCachesAction",
         "_markLayoutInputChangedAction",
@@ -2428,6 +2429,7 @@ public class GraphicalUiElementTests : BaseTestClass
         source.AddCategory(new StateSaveCategory { Name = "Category" });
         source.AddExposedVariable("Exposed", "Child.Width");
         source.Animations = new List<AnimationRuntime>();
+        source.AnimationsFromProject = new List<AnimationRuntime>();
         source.SetProperty("NotAPropertyOfTheVisual", "pending");
         source.SetBinding(nameof(source.Width), nameof(CloneViewModel.Width));
         source.SizeChanged += (_, _) => { };
