@@ -631,11 +631,7 @@ public class ElementCommands : IElementCommands
         {
             return;
         }
-        int passes = 1 + CountRowsReadingLaterResult(graph, element);
-        for (int i = 0; i < passes; i++)
-        {
-            ElementSaveExtensions.ApplyVariableReferences(element, stateSave, rootGue);
-        }
+        ElementSaveExtensions.ApplyVariableReferences(element, stateSave, rootGue);
         rootGue?.ApplyVariableReferences(stateSave);
     }
 
@@ -649,28 +645,6 @@ public class ElementCommands : IElementCommands
         string elementName = ElementReference.GetQualifiedName(element, element.Name);
         return affected.Count > 0 ||
             graph.OrderedRows.Any(row => names.Contains(row.WrittenName) || row.ElementReads.Contains(elementName));
-    }
-
-    // The graph does not order a line that reads an exposed name (PicWidth) after the line that writes the variable behind
-    // it (Pic.Width). Each such line needs one more pass to see the new value.
-    private static int CountRowsReadingLaterResult(VariableReferenceGraph graph, ElementSave element)
-    {
-        if (graph.OrderedRows.Count < 2 || element.DefaultState?.Variables.Any(item => !string.IsNullOrEmpty(item.ExposedAsName)) != true)
-        {
-            return 0;
-        }
-
-        int count = 0;
-        HashSet<string> writtenLater = new HashSet<string>();
-        foreach (ReferenceRow row in graph.OrderedRows.Reverse())
-        {
-            if (row.Reads.Any(writtenLater.Contains))
-            {
-                count++;
-            }
-            writtenLater.UnionWith(VariableReferenceCascade.WithExposedNames(element, new[] { row.WrittenName }));
-        }
-        return count;
     }
 
     // The selected category belongs to the selected element; another element is edited in its default state.
