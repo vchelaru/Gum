@@ -230,14 +230,7 @@ public class ScrollViewerAutoBarTests : BaseTestClass
         }
         GraphicalUiElement oldPanel = control.InnerPanel;
         GraphicalUiElement oldBar = control.VerticalScrollBar!.Visual;
-        ContainerRuntime newPanel = new()
-        {
-            Width = oldPanel.Width,
-            WidthUnits = oldPanel.WidthUnits,
-            Height = oldPanel.Height,
-            HeightUnits = oldPanel.HeightUnits,
-            ChildrenLayout = oldPanel.ChildrenLayout,
-        };
+        ContainerRuntime newPanel = CopyContainer(oldPanel);
         ScrollBarVisual newBar = new();
         Replace(oldPanel, newPanel);
         Replace(oldBar, newBar);
@@ -255,6 +248,56 @@ public class ScrollViewerAutoBarTests : BaseTestClass
         SetBoxCount(boxes, fits + 1);
         newBar.Visible.ShouldBeTrue("the content no longer fits without the bar");
     }
+
+    // #9739: the viewer must also hear layout resuming on a panel and a clip that a hot reload put there.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void VerticalScrollBar_ShouldHide_WhenAReplacedPanelOrClipWasSuspendedForAnEditOfTheSameSize(bool isPanelSuspended)
+    {
+        ScrollViewer viewer = CreateViewer(out ScrollViewerVisual visual);
+        GraphicalUiElement oldPanel = viewer.InnerPanel;
+        GraphicalUiElement oldClip = viewer.ClipContainer;
+        ContainerRuntime newPanel = CopyContainer(oldPanel);
+        ContainerRuntime newClip = CopyContainer(oldClip);
+        Replace(oldPanel, newPanel);
+        newPanel.Parent = newClip;
+        Replace(oldClip, newClip);
+        viewer.RefreshNamedChildrenAfterReload();
+        viewer.InnerPanel.ShouldBe(newPanel);
+        viewer.ClipContainer.ShouldBe(newClip);
+
+        float halfWidth = newClip.AbsoluteWidth / 2;
+        ContainerRuntime boxes = CreateWrappingBoxes(halfWidth + 10, 10);
+        viewer.AddChild(boxes);
+        SetBoxCount(boxes, (int)(newClip.AbsoluteHeight / 10) + 1);
+        visual.VerticalScrollBarInstance.Visible.ShouldBeTrue();
+
+        GraphicalUiElement suspended = isPanelSuspended ? newPanel : newClip;
+        suspended.SuspendLayout();
+        foreach (GraphicalUiElement box in boxes.Children)
+        {
+            box.Width = halfWidth;
+        }
+        suspended.ResumeLayout();
+
+        visual.VerticalScrollBarInstance.Visible.ShouldBeFalse();
+    }
+
+    private static ContainerRuntime CopyContainer(GraphicalUiElement original) => new()
+    {
+        X = original.X,
+        XUnits = original.XUnits,
+        XOrigin = original.XOrigin,
+        Y = original.Y,
+        YUnits = original.YUnits,
+        YOrigin = original.YOrigin,
+        Width = original.Width,
+        WidthUnits = original.WidthUnits,
+        Height = original.Height,
+        HeightUnits = original.HeightUnits,
+        ChildrenLayout = original.ChildrenLayout,
+    };
 
     private static void Replace(GraphicalUiElement old, GraphicalUiElement replacement)
     {

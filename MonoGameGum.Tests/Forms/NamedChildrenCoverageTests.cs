@@ -124,7 +124,8 @@ public class NamedChildrenCoverageTests : BaseTestClass
 
     /// <summary>
     /// A child removed for good leaves the control as a restart would show it: the same as one whose Visual never had
-    /// the child, and with no input handler left on it.
+    /// the child, and with no input handler left on it. The panels that hold content are the exception: the control stays on
+    /// the one it had, so that game code keeps working until the next save.
     /// </summary>
     [Fact]
     public void Control_AfterAReloadRemovedAChild_IsLikeOneBuiltWithoutIt()
@@ -159,6 +160,11 @@ public class NamedChildrenCoverageTests : BaseTestClass
 
                 FrameworkElement reloaded = Create(type);
                 InteractiveGue reloadedVisual = reloaded.Visual!;
+                if (reloadedVisual.Descendants().OfType<GraphicalUiElement>().Where(child => child.Name == name)
+                    .Any(child => IsContentPanel(child) || child.Descendants().OfType<GraphicalUiElement>().Any(IsContentPanel)))
+                {
+                    continue;
+                }
                 reloaded.Visual = null;
                 reloaded.Visual = reloadedVisual;
                 List<GraphicalUiElement> removed = RemoveChildren(reloadedVisual, name);
@@ -185,6 +191,9 @@ public class NamedChildrenCoverageTests : BaseTestClass
         differences.ShouldBeEmpty();
         compared.ShouldBeGreaterThan(50);
     }
+
+    private static bool IsContentPanel(GraphicalUiElement visual) =>
+        visual.Name is "InnerPanelInstance" or "ContentPanelInstance" or "ContentContainer";
 
     private static List<GraphicalUiElement> RemoveChildren(InteractiveGue visual, string name)
     {

@@ -1603,8 +1603,9 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
 
     /// <summary>
     /// The Visual's child with this name. If a hot reload left the Visual without one, <paramref name="current"/> stays
-    /// in use until a later reload brings one back. For a child the control's members throw without, so game code that
-    /// runs while an edit is half done still works. Any other child is let go, as after a restart.
+    /// in use until a later reload brings one back. For a child the control's members throw without, and for the panel
+    /// that holds its content, so game code that runs while an edit is half done still works. Any other child is let go,
+    /// as after a restart.
     /// </summary>
     private protected GraphicalUiElement? FindNamedChild(string name, GraphicalUiElement? current) =>
         Visual?.GetGraphicalUiElementByName(name) ?? (IsRefreshingAfterReload ? current : null);

@@ -502,8 +502,300 @@ public class HotReloadNamedChildTests : BaseTestClass
         listBox.SelectedObject.ShouldBe("two");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ListBox_InnerPanelAddedToOneThatNeverHadIt_ShowsItsItems(bool isItemsAssigned)
+    {
+        string behavior = StandardFormsBehaviorNames.ListBoxBehaviorName;
+        (GraphicalUiElement screen, GraphicalUiElement visual, ListBox listBox) = Show<ListBox>(behavior);
+        if (isItemsAssigned)
+        {
+            listBox.Items = new System.Collections.ObjectModel.ObservableCollection<object>();
+        }
+        listBox.Items.Add("A");
+        listBox.Items.Add("B");
+
+        HotReloadFormsProjects.Reload(screen, Project(behavior, "InnerPanelInstance:Container"));
+        listBox.Items.Add("C");
+
+        listBox.Items.Cast<object>().ShouldBe(new object[] { "A", "B", "C" });
+        listBox.ListBoxItems.Select(row => row.DataObject).ShouldBe(new object[] { "A", "B", "C" });
+        HotReloadFormsProjects.Child(visual, "InnerPanelInstance").Children
+            .ShouldBe(listBox.ListBoxItems.Select(row => (GraphicalUiElement)row.Visual));
+    }
+
     [Fact]
-    public void ScrollViewer_InnerPanelRemovedThenAddedBack_ShowsAddedChildrenOnTheVisualThenInThePanel()
+    public void ListBox_ItemMovedWhileAReloadHasRemovedTheInnerPanel_HasItsRowThere()
+    {
+        string behavior = StandardFormsBehaviorNames.ListBoxBehaviorName;
+        (GraphicalUiElement screen, GraphicalUiElement visual, ListBox listBox) = Show<ListBox>(behavior, "InnerPanelInstance:Container");
+        listBox.Items.Add("A");
+        listBox.Items.Add("B");
+        ListBoxItem held = listBox.ListBoxItems[1];
+
+        HotReloadFormsProjects.Reload(screen, Project(behavior));
+        listBox.Items.Add("C");
+        ((System.Collections.ObjectModel.ObservableCollection<object>)listBox.Items).Move(2, 0);
+        held.IsSelected = true;
+        HotReloadFormsProjects.Reload(screen, Project(behavior, "InnerPanelInstance:Container"));
+
+        listBox.ListBoxItems.Select(row => row.DataObject).ShouldBe(new object[] { "C", "A", "B" });
+        HotReloadFormsProjects.Child(visual, "InnerPanelInstance").Children
+            .ShouldBe(listBox.ListBoxItems.Select(row => (GraphicalUiElement)row.Visual));
+        listBox.ListBoxItems[2].ShouldBe(held);
+        listBox.SelectedIndex.ShouldBe(2);
+    }
+
+    [Fact]
+    public void ListBox_SelectedRowAddedAsAnItem_StaysSelectedAfterAChangeWhileThePanelIsMissing()
+    {
+        string behavior = StandardFormsBehaviorNames.ListBoxBehaviorName;
+        (GraphicalUiElement screen, GraphicalUiElement _, ListBox listBox) = Show<ListBox>(behavior, "InnerPanelInstance:Container");
+        ListBoxItem selected = new ListBoxItem();
+        listBox.Items.Add(new ListBoxItem());
+        listBox.Items.Add(selected);
+        listBox.SelectedIndex = 1;
+
+        HotReloadFormsProjects.Reload(screen, Project(behavior));
+        listBox.Items.Add(new ListBoxItem());
+        HotReloadFormsProjects.Reload(screen, Project(behavior, "InnerPanelInstance:Container"));
+
+        listBox.SelectedIndex.ShouldBe(1);
+        listBox.ListBoxItems[1].ShouldBe(selected);
+        selected.IsSelected.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void ScrollViewer_InnerPanelRemovedThenAddedBack_KeepsTheScrollPosition()
+    {
+        string behavior = StandardFormsBehaviorNames.ScrollViewerBehaviorName;
+        string[] without = { "ClipContainerInstance:Container", "VerticalScrollBarInstance:Controls/Bar" };
+        string[] all = without.Append("InnerPanelInstance:Container@ClipContainerInstance").ToArray();
+        (GraphicalUiElement screen, GraphicalUiElement _, ScrollViewer scrollViewer) = Show<ScrollViewer>(behavior, all);
+        scrollViewer.AddChild(new Gum.GueDeriving.ContainerRuntime { Height = 1000 });
+        scrollViewer.InnerPanel.HeightUnits = DimensionUnitType.RelativeToChildren;
+        scrollViewer.InnerPanel.Height = 0;
+        scrollViewer.VerticalScrollBarValue = 50;
+        scrollViewer.InnerPanel.Y.ShouldBe(-50);
+
+        HotReloadFormsProjects.Reload(screen, Project(behavior, without));
+        (scrollViewer.VerticalScrollBarValue, scrollViewer.InnerPanel.Y).ShouldBe((50, -50));
+        GumProjectSave returned = Project(behavior, all);
+        ComponentSave tested = returned.Components.Single(component => component.Name == "Controls/Tested");
+        PreviewAccuracyWorld.Set(tested, "InnerPanelInstance.HeightUnits", "DimensionUnitType", DimensionUnitType.RelativeToChildren);
+        PreviewAccuracyWorld.Set(tested, "InnerPanelInstance.Height", "float", 0f);
+        HotReloadFormsProjects.Reload(screen, returned);
+
+        (scrollViewer.VerticalScrollBarValue, scrollViewer.InnerPanel.Y).ShouldBe((50, -50));
+    }
+
+    [Fact]
+    public void ScrollViewer_ClipAndPanelRemovedByAReload_KeepsBothForGameCodeUntilTheyAreBack()
+    {
+        string behavior = StandardFormsBehaviorNames.ScrollViewerBehaviorName;
+        string[] all = { "ClipContainerInstance:Container", "InnerPanelInstance:Container@ClipContainerInstance" };
+        (GraphicalUiElement screen, GraphicalUiElement visual, ScrollViewer scrollViewer) = Show<ScrollViewer>(behavior, all);
+        GraphicalUiElement oldClip = scrollViewer.ClipContainer;
+        GraphicalUiElement oldPanel = scrollViewer.InnerPanel;
+
+        HotReloadFormsProjects.Reload(screen, Project(behavior));
+        (scrollViewer.ClipContainer, scrollViewer.InnerPanel).ShouldBe((oldClip, oldPanel));
+
+        HotReloadFormsProjects.Reload(screen, Project(behavior, all));
+        scrollViewer.ClipContainer.ShouldBe(HotReloadFormsProjects.Child(visual, "ClipContainerInstance"));
+        scrollViewer.InnerPanel.ShouldBe(HotReloadFormsProjects.Child(visual, "InnerPanelInstance"));
+        (Subscriptions(oldClip, scrollViewer), Subscriptions(oldPanel, scrollViewer)).ShouldBe((0, 0));
+    }
+
+    [Theory]
+    [InlineData("ContentPanelInstance")]
+    [InlineData("InnerPanelInstance")]
+    [InlineData("InnerPanelInstance ContentPanelInstance")]
+    public void TabControl_TabAddedAndSelectedWhileAReloadHasRemovedAPanel_ShowsItsPageOnceItIsBack(string missing)
+    {
+        string behavior = StandardFormsBehaviorNames.TabControlBehaviorName;
+        string[] all = { "InnerPanelInstance:Container", "ContentPanelInstance:Container" };
+        (GraphicalUiElement screen, GraphicalUiElement visual, TabControl tabs) = Show<TabControl>(behavior, all);
+        tabs.AddTab("first", new Button());
+
+        HotReloadFormsProjects.Reload(screen, Project(behavior, all.Where(child => !missing.Contains(child.Split(':')[0])).ToArray()));
+        Button content = new Button();
+        TabItem added = tabs.AddTab("second", content);
+        tabs.SelectedIndex = 1;
+        HotReloadFormsProjects.Reload(screen, Project(behavior, all));
+
+        tabs.TabItems[1].ShouldBe(added);
+        added.IsSelected.ShouldBeTrue();
+        added.Visual.Parent.ShouldBe(HotReloadFormsProjects.Child(visual, "InnerPanelInstance"));
+        tabs.Pages.Select(page => page.Visual.Parent).ShouldAllBe(parent => parent == HotReloadFormsProjects.Child(visual, "ContentPanelInstance"));
+        tabs.Pages.Select(page => page.IsSelected).ShouldBe(new[] { false, true });
+        content.Visual.AbsoluteVisible.ShouldBeTrue();
+    }
+
+    /// <summary>
+    /// Game code that keeps changing a control while its panels go missing and come back, twice, sees what it would see
+    /// without any reload, after every single change.
+    /// </summary>
+    [Theory]
+    [InlineData(StandardFormsBehaviorNames.ScrollViewerBehaviorName, "InnerPanelInstance:Container", "VerticalScrollBarInstance:Controls/Bar")]
+    [InlineData(StandardFormsBehaviorNames.ScrollViewerBehaviorName, "InnerPanelInstance:Container", "StickyHeaderOverlayInstance:Container")]
+    [InlineData(StandardFormsBehaviorNames.ScrollViewerBehaviorName, "ClipContainerInstance:Container InnerPanelInstance:Container@ClipContainerInstance", "VerticalScrollBarInstance:Controls/Bar")]
+    [InlineData(StandardFormsBehaviorNames.ItemsControlBehaviorName, "InnerPanelInstance:Container", "")]
+    [InlineData(StandardFormsBehaviorNames.ListBoxBehaviorName, "InnerPanelInstance:Container", "VerticalScrollBarInstance:Controls/Bar")]
+    [InlineData(StandardFormsBehaviorNames.ListBoxBehaviorName, "ClipContainerInstance:Container InnerPanelInstance:Container@ClipContainerInstance", "VerticalScrollBarInstance:Controls/Bar")]
+    [InlineData(StandardFormsBehaviorNames.TabControlBehaviorName, "InnerPanelInstance:Container", "ContentPanelInstance:Container")]
+    [InlineData(StandardFormsBehaviorNames.TabControlBehaviorName, "ContentPanelInstance:Container", "InnerPanelInstance:Container")]
+    [InlineData(StandardFormsBehaviorNames.TabControlBehaviorName, "InnerPanelInstance:Container ContentPanelInstance:Container", "")]
+    [InlineData(StandardFormsBehaviorNames.ExpanderBehaviorName, "ContentContainer:Container", "")]
+    public void RandomChanges_WhilePanelsAreRemovedAndReturnedTwice_MatchAControlThatWasNeverReloaded(string behavior, string panels, string others)
+    {
+        string[] without = others.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        string[] all = panels.Split(' ').Concat(without).ToArray();
+        for (int seed = 0; seed < 4; seed++)
+        {
+            (GraphicalUiElement _, GraphicalUiElement _, FrameworkElement expected) = Show<FrameworkElement>(behavior, all);
+            (GraphicalUiElement screen, GraphicalUiElement visual, FrameworkElement actual) = Show<FrameworkElement>(behavior, all);
+            Random expectedRandom = new Random(seed);
+            Random actualRandom = new Random(seed);
+            List<string> history = new List<string>();
+            for (int phase = 0; phase < 5; phase++)
+            {
+                if (phase > 0)
+                {
+                    HotReloadFormsProjects.Reload(screen, Project(behavior, phase % 2 == 1 ? without : all));
+                    history.Add(phase % 2 == 1 ? "panels removed" : "panels returned");
+                    Contents(actual).ShouldBe(Contents(expected), $"seed {seed}: {string.Join(", ", history)}");
+                }
+                for (int step = 0; step < 8; step++)
+                {
+                    string name = $"{phase}.{step}";
+                    history.Add(ChangeRandomly(expected, expectedRandom, name));
+                    ChangeRandomly(actual, actualRandom, name).ShouldBe(history.Last(), $"seed {seed}: {string.Join(", ", history)}");
+                    Contents(actual).ShouldBe(Contents(expected), $"seed {seed}: {string.Join(", ", history)}");
+                }
+            }
+
+            history.ShouldAllBe(change => !change.Contains("threw"));
+            foreach (GraphicalUiElement panel in PanelsOf(actual))
+            {
+                panel.ShouldBe(HotReloadFormsProjects.Child(visual, panel.Name!));
+            }
+        }
+    }
+
+    private static IEnumerable<GraphicalUiElement> PanelsOf(FrameworkElement control)
+    {
+        if (control is ScrollViewer scrollViewer)
+        {
+            yield return scrollViewer.InnerPanel;
+        }
+        if (control is TabControl tabs)
+        {
+            yield return tabs.ContentPanel!;
+        }
+        if (control is Expander expander)
+        {
+            yield return (GraphicalUiElement)typeof(Expander)
+                .GetField("contentContainer", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(expander)!;
+        }
+    }
+
+    // Does one change, and returns what it did and what it threw.
+    private static string ChangeRandomly(FrameworkElement control, Random random, string name)
+    {
+        int kind = random.Next(8);
+        int first = random.Next(1000);
+        int second = random.Next(1000);
+        Button NewButton() => new Button { Name = name };
+        try
+        {
+            if (control is TabControl tabs && kind < 4)
+            {
+                tabs.AddTab(name, NewButton());
+            }
+            else if (control is ItemsControl { Items: System.Collections.ObjectModel.ObservableCollection<object> items } itemsControl)
+            {
+                int count = items.Count;
+                switch (kind)
+                {
+                    case 0: items.Add(name); break;
+                    case 1: items.Add(control is ListBox ? new ListBoxItem { Name = name } : name); break;
+                    case 2: items.Insert(first % (count + 1), name); break;
+                    case 3 when count > 0: items.Move(first % count, second % count); break;
+                    case 4 when count > 0: items.RemoveAt(first % count); break;
+                    case 5 when count > 0: items[first % count] = name; break;
+                    case 6 when itemsControl is ListBox listBox: listBox.SelectedIndex = first % (count + 1) - 1; break;
+                    case 6 when itemsControl is TabControl tabControl && count > 0: tabControl.SelectedIndex = first % count; break;
+                    case 7 when first % 5 == 0: items.Clear(); break;
+                }
+            }
+            else if (control is ScrollViewer scrollViewer)
+            {
+                List<Button> children = scrollViewer.InnerPanel.Children.OfType<InteractiveGue>()
+                    .Select(child => child.FormsControlAsObject).OfType<Button>().ToList();
+                switch (kind)
+                {
+                    case 0: case 1: scrollViewer.AddChild(NewButton()); break;
+                    case 2: case 3: scrollViewer.InsertChild(first % (scrollViewer.InnerPanel.Children.Count + 1), NewButton()); break;
+                    case 4 when children.Count > 0: scrollViewer.RemoveChild(children[first % children.Count]); break;
+                    case 5 when children.Count > 0: scrollViewer.RegisterStickyHeader(children[first % children.Count]); break;
+                    case 6: scrollViewer.ClearStickyHeaders(); break;
+                    case 7 when children.Count > 0: scrollViewer.InsertChild(first % children.Count, children[second % children.Count]); break;
+                }
+            }
+            else if (control is Expander expander)
+            {
+                IList<GraphicalUiElement> children = PanelsOf(expander).Single().Children;
+                if (kind < 5 || children.Count == 0)
+                {
+                    expander.AddChild(NewButton());
+                }
+                else
+                {
+                    children.RemoveAt(first % children.Count);
+                }
+            }
+        }
+        catch (Exception exception)
+        {
+            return $"{kind} {first} {second} threw {exception.GetType().Name}";
+        }
+        return $"{kind} {first} {second}";
+    }
+
+    private static string Contents(FrameworkElement control)
+    {
+        List<string> parts = PanelsOf(control).Select(panel => panel.Name + "=" + string.Join(",", panel.Children.Select(Describe))).ToList();
+        if (control is ItemsControl itemsControl)
+        {
+            parts.Add("items=" + string.Join(",", itemsControl.Items.Cast<object>().Select(Describe)));
+        }
+        if (control is ListBox listBox)
+        {
+            parts.Add("rows=" + string.Join(",", listBox.ListBoxItems.Select(Describe)) + $" selected={listBox.SelectedIndex}");
+        }
+        if (control is TabControl tabs)
+        {
+            parts.Add("tabs=" + string.Join(",", tabs.TabItems.Select(Describe)) + " pages=" + string.Join(",", tabs.Pages.Select(Describe))
+                + $" selected={tabs.SelectedIndex}");
+        }
+        return string.Join(" | ", parts);
+    }
+
+    private static string Describe(object item) => item switch
+    {
+        ListBoxItem row => $"{row.Name}/{(row.DataObject is FrameworkElement ? "itself" : row.DataObject)}/{row.IsSelected}",
+        TabItem tab => $"{tab.Header}/{tab.IsSelected}",
+        TabPage page => $"page({string.Join(",", page.Visual.Children.Select(Describe))})/{page.IsSelected}",
+        FrameworkElement control => $"{control.GetType().Name} {control.Name}",
+        InteractiveGue { FormsControlAsObject: FrameworkElement control } => Describe(control),
+        GraphicalUiElement visual => visual.GetType().Name,
+        _ => item.ToString()!
+    };
+
+    [Fact]
+    public void ScrollViewer_ChildrenChangedWhileAReloadHasRemovedTheInnerPanel_AreInThePanelOnceItIsBack()
     {
         string behavior = StandardFormsBehaviorNames.ScrollViewerBehaviorName;
         (GraphicalUiElement screen, GraphicalUiElement visual, ScrollViewer scrollViewer) =
@@ -515,15 +807,16 @@ public class HotReloadNamedChildTests : BaseTestClass
 
         HotReloadFormsProjects.Reload(screen, Project(behavior));
         Button added = new Button();
+        Button inserted = new Button();
         scrollViewer.AddChild(added);
+        scrollViewer.InsertChild(0, inserted);
         scrollViewer.RemoveChild(removed);
-
-        added.Visual.Parent.ShouldBe(visual);
-        removed.Visual.Parent.ShouldBeNull();
 
         HotReloadFormsProjects.Reload(screen, Project(behavior, "InnerPanelInstance:Container"));
 
-        HotReloadFormsProjects.Child(visual, "InnerPanelInstance").Children.ShouldBe(new GraphicalUiElement[] { kept.Visual, added.Visual });
+        HotReloadFormsProjects.Child(visual, "InnerPanelInstance").Children
+            .ShouldBe(new GraphicalUiElement[] { inserted.Visual, kept.Visual, added.Visual });
+        removed.Visual.Parent.ShouldBeNull();
     }
 
     [Fact]
@@ -540,10 +833,12 @@ public class HotReloadNamedChildTests : BaseTestClass
         HotReloadFormsProjects.Reload(screen, Project(behavior, overlay));
         Button headerAddedMeanwhile = new Button();
         scrollViewer.AddChild(headerAddedMeanwhile);
-        Should.NotThrow(() => scrollViewer.RegisterStickyHeader(headerAddedMeanwhile));
+        scrollViewer.RegisterStickyHeader(headerAddedMeanwhile);
         HotReloadFormsProjects.Reload(screen, Project(behavior, panel, overlay));
 
-        header.Visual.Parent.ShouldBe(HotReloadFormsProjects.Child(visual, "StickyHeaderOverlayInstance"));
+        GraphicalUiElement overlayVisual = HotReloadFormsProjects.Child(visual, "StickyHeaderOverlayInstance");
+        header.Visual.Parent.ShouldBe(overlayVisual);
+        headerAddedMeanwhile.Visual.Parent.ShouldBe(overlayVisual);
 
         HotReloadFormsProjects.Reload(screen, Project(behavior, panel));
 

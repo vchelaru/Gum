@@ -49,8 +49,6 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
     private readonly List<TabPage> _replacedPlaceholders = new List<TabPage>();
 
     private GraphicalUiElement? _contentPanel;
-    // The panel the pages were last in, kept while a hot reload leaves the Visual without one.
-    private GraphicalUiElement? _pagesOwner;
     private bool _isSyncingSelection;
     private bool _isReactingToVisual;
     // True while this control edits the content panel itself, so its change event is not read as an outside edit.
@@ -372,9 +370,9 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
     private void FindContentPanel()
     {
         UnsubscribeFromContentPanel();
-        _contentPanel = Visual.GetGraphicalUiElementByName(ContentPanelInstanceName);
-        MoveContent(_pagesOwner, _contentPanel);
-        _pagesOwner = _contentPanel ?? _pagesOwner;
+        GraphicalUiElement? previous = _contentPanel;
+        _contentPanel = FindNamedChild(ContentPanelInstanceName, _contentPanel);
+        MoveContent(previous, _contentPanel);
         if (_contentPanel != null)
         {
             _contentPanel.Children.CollectionChanged += HandleContentPanelCollectionChanged;
@@ -396,7 +394,6 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
     {
         base.ReactToVisualRemoved();
         UnsubscribeFromContentPanel();
-        _pagesOwner = null;
     }
 
     private void UnsubscribeFromContentPanel()
