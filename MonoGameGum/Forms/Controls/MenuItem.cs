@@ -1879,6 +1879,46 @@ public class MenuItem : ItemsControl
     private protected override LocalizedTextProperty? GetLocalizedTextProperty(string propertyName) =>
         propertyName == nameof(Header) ? new LocalizedTextProperty(_codeText, text, SetHeaderNoTranslate) : null;
 
+#if !FRB
+    // Set while a refresh runs with the submenu open.
+    private bool _isOpenDuringRefresh;
+    private double _scrollBeforeRefresh;
+
+    internal override void KeepOwnPartValues()
+    {
+        base.KeepOwnPartValues();
+        _isOpenDuringRefresh = IsPopupVisible;
+        if (_isOpenDuringRefresh)
+        {
+            _scrollBeforeRefresh = itemsPopup!.VerticalScrollBarValue;
+            if (isPopupSizedByItems)
+            {
+                // The values it had before it was sized, for the project's to go over.
+                RestorePopupPreSizingValues();
+                popupPreSizingValuesOwner = null;
+                isPopupShrunkToCanvas = false;
+            }
+        }
+    }
+
+    internal override void PlaceOwnPartsAgain()
+    {
+        base.PlaceOwnPartsAgain();
+        if (_isOpenDuringRefresh && itemsPopup != null)
+        {
+            itemsPopup.PlaceOwnPartsAgain();
+            if (isPopupSizedByItems)
+            {
+                SizePopupToItems();
+                FitPopupToCanvas();
+            }
+            PlaceItemsPopup();
+            itemsPopup.VerticalScrollBarValue = _scrollBeforeRefresh;
+        }
+        _isOpenDuringRefresh = false;
+    }
+#endif
+
     /// <inheritdoc/>
     public override void ApplyRuntimeProperties()
     {

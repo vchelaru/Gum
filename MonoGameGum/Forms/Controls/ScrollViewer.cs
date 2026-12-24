@@ -2219,6 +2219,14 @@ public class ScrollViewer :
         ApplyInteractionState(ScrollViewerCategoryName, ScrollViewerCategoryName + "State", state);
     }
 
+    internal override void PlaceOwnPartsAgain()
+    {
+        base.PlaceOwnPartsAgain();
+        // The project's values can show a bar this control hides.
+        UpdateVerticalScrollBarValues();
+        UpdateHorizontalScrollBarValues();
+    }
+
     /// <inheritdoc/>
     public override void ApplyRuntimeProperties()
     {

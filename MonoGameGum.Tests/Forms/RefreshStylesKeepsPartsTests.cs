@@ -1,0 +1,489 @@
+using Gum.DataTypes;
+using Gum.DataTypes.Variables;
+using Gum.Forms;
+using Gum.Forms.Controls;
+using Gum.Forms.Controls.Games;
+using Gum.Input;
+using Gum.Wireframe;
+using RenderingLibrary.Graphics;
+using Shouldly;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using Xunit;
+using Keys = Gum.Forms.Input.Keys;
+using MouseButton = Gum.Automation.MouseButton;
+
+namespace MonoGameGum.Tests.Forms;
+
+/// <summary>
+/// RefreshStyles without a change in the project leaves every part of a control as it was, whatever state the player
+/// brought the control in.
+/// </summary>
+public class RefreshStylesKeepsPartsTests : FileThemeInputTestBase
+{
+    // The variables are values the project sets on the control's instance.
+    private T Control<T>(string name, params (string Type, string Name, object Value)[] variables) where T : FrameworkElement =>
+        Place<T>(LoadTheme(""), name, (screen, instance) =>
+        {
+            foreach ((string type, string variable, object value) in variables)
+            {
+                screen.DefaultState!.Variables.Add(new VariableSave { Type = type, Name = instance.Name + "." + variable, Value = value, SetsValue = true });
+            }
+        });
+
+    private void Hover(FrameworkElement control) { Driver.MoveTo(control.Visual); Driver.Step(2); }
+
+    private void Hold(FrameworkElement control) { Hover(control); Driver.SetButton(MouseButton.Primary, held: true); Driver.Step(2); }
+
+    private void Focus(FrameworkElement control) { control.IsFocused = true; Driver.Step(2); }
+
+    private static GraphicalUiElement Part(FrameworkElement control, string name) => control.Visual.GetGraphicalUiElementByName(name)!;
+
+    // The states a player can reach, each brought about the way a game and its player do.
+    private Dictionary<string, Action> States() => new Dictionary<string, Action>
+    {
+        ["Button"] = () => Control<Button>("Button").Text = "From code",
+        ["Button hover"] = () => Hover(Control<Button>("Button")),
+        ["Button held"] = () => Hold(Control<Button>("Button")),
+        ["Button focus"] = () => Focus(Control<Button>("Button")),
+        ["CheckBox"] = () => Control<CheckBox>("CheckBox"),
+        ["CheckBox hover"] = () => Hover(Control<CheckBox>("CheckBox")),
+        ["RadioButton"] = () => Control<RadioButton>("RadioButton"),
+        ["RadioButton checked"] = () => Control<RadioButton>("RadioButton").IsChecked = true,
+        ["ToggleButton"] = () => Control<ToggleButton>("ToggleButton"),
+        ["ToggleButton checked"] = () => Control<ToggleButton>("ToggleButton").IsChecked = true,
+        ["Label"] = () => Control<Label>("Label").Text = "From code",
+        ["ProgressBar"] = () => Control<ProgressBar>("ProgressBar").Value = 40,
+        ["ColorPicker"] = () => Control<ColorPicker>("ColorPicker").SelectedColor = System.Drawing.Color.FromArgb(40, 90, 160),
+        ["Slider"] = () => Control<Slider>("Slider").Value = 40,
+        ["Slider at maximum, focus"] = () => { Slider slider = Control<Slider>("Slider"); slider.Value = 100; Focus(slider); },
+        ["Slider held"] = () => Hold(Control<Slider>("Slider")),
+        ["ScrollBar"] = () => Control<ScrollBar>("ScrollBar").Value = 40,
+        ["ScrollBar horizontal"] = () => { ScrollBar bar = Control<ScrollBar>("ScrollBar"); bar.Orientation = Orientation.Horizontal; bar.Value = 40; },
+        ["ScrollBar horizontal in the project"] = () => Control<ScrollBar>("ScrollBar", ("Orientation", "Orientation", Orientation.Horizontal), ("float", "Width", 300f), ("DimensionUnitType", "WidthUnits", DimensionUnitType.Absolute)).Value = 40,
+        ["TextBox empty"] = () => Control<TextBox>("TextBox"),
+        ["TextBox text"] = () => Control<TextBox>("TextBox").Text = "Hello",
+        ["TextBox placeholder"] = () => Control<TextBox>("TextBox").Placeholder = "Name",
+        ["TextBox typing"] = () => { Focus(Control<TextBox>("TextBox")); Driver.Type("Hello"); Driver.Step(2); },
+        ["TextBox scrolled"] = () => { Focus(Control<TextBox>("TextBox")); Driver.Type(string.Concat(Enumerable.Repeat("Hello world ", 10))); Driver.Step(2); },
+        ["TextBox selection"] = () =>
+        {
+            TextBox box = Control<TextBox>("TextBox");
+            Focus(box);
+            Driver.Type("Hello");
+            box.SelectionStart = 1;
+            box.SelectionLength = 3;
+            Driver.Step(2);
+        },
+        ["TextBox lines in the project"] = () =>
+            Control<TextBox>("TextBox", ("float", "Height", 60f), ("TextWrapping", "TextWrapping", TextWrapping.Wrap)).Text = "Two\nlines",
+        ["TextBox lines, scrolled"] = () =>
+        {
+            TextBox box = Control<TextBox>("TextBox", ("float", "Height", 60f));
+            box.AcceptsReturn = true;
+            box.TextWrapping = TextWrapping.Wrap;
+            Focus(box);
+            box.Text = string.Join("\n", Enumerable.Range(1, 12).Select(i => "Line " + i));
+            box.CaretIndex = box.Text.Length;
+            Driver.Step(2);
+        },
+        ["PasswordBox"] = () => Control<PasswordBox>("PasswordBox").Password = "secret",
+        ["PasswordBox typing"] = () => { Focus(Control<PasswordBox>("PasswordBox")); Driver.Type("secret"); Driver.Step(2); },
+        ["ComboBox"] = () => Control<ComboBox>("ComboBox"),
+        ["ComboBox selected"] = () => FillCombo(),
+        ["ComboBox open"] = () => { FillCombo().IsDropDownOpen = true; Driver.Step(2); },
+        ["ComboBox open, taller than the screen and scrolled"] = () =>
+        {
+            ComboBox combo = FillCombo(60);
+            combo.IsDropDownOpen = true;
+            Driver.Step(2);
+            combo.ListBox.VerticalScrollBarValue = 200;
+            Driver.Step(2);
+            combo.ListBox.VerticalScrollBarValue.ShouldBe(200);
+        },
+        ["ComboBox open in a modal"] = () =>
+        {
+            ComboBox combo = FillCombo();
+            GraphicalUiElement screen = combo.Visual.Parent!;
+            screen.Parent = null;
+            Gum.GumService.Default.ModalRoot.Children.Add(screen);
+            Driver.Step(2);
+            combo.IsDropDownOpen = true;
+            Driver.Step(2);
+            combo.ListBox.Visual.Parent.ShouldBe(Gum.GumService.Default.ModalRoot);
+        },
+        ["ComboBox closed again"] = () =>
+        {
+            ComboBox combo = FillCombo();
+            combo.IsDropDownOpen = true;
+            Driver.Step(2);
+            combo.IsDropDownOpen = false;
+            Driver.Step(2);
+        },
+        ["ListBox"] = () => FillList(),
+        ["ListBox scrolled"] = () => { ListBox list = FillList(); list.SelectedIndex = 25; list.ScrollIndexIntoView(25); Driver.Step(2); },
+        ["ListBox row hover"] = () => { ListBox list = FillList(); Hover(list.ListBoxItems[1]); },
+        ["ItemsControl"] = () => { ItemsControl items = Control<ItemsControl>("ItemsControl"); for (int i = 0; i < 30; i++) { items.Items!.Add("Item " + i); } Driver.Step(2); },
+        ["ScrollViewer scrolled"] = () =>
+        {
+            ScrollViewer viewer = Control<ScrollViewer>("ScrollViewer");
+            for (int i = 0; i < 30; i++) { viewer.AddChild(new Label { Text = "Row " + i }); }
+            Driver.Step(2);
+            Driver.Scroll(viewer.Visual, -3);
+            Driver.Step(2);
+        },
+        ["Expander open"] = () => { Expander expander = Control<Expander>("Expander"); expander.Header = "Head"; expander.IsExpanded = true; Driver.Step(2); },
+        ["Expander closed"] = () => { Expander expander = Control<Expander>("Expander"); expander.IsExpanded = false; Driver.Step(2); },
+        ["Menu"] = () => FillMenu(),
+        ["Menu open"] = () => { Menu menu = FillMenu(); Driver.Click(menu.MenuItems[0].Visual); Driver.Step(2); },
+        ["Submenu open"] = () =>
+        {
+            Menu menu = FillMenu();
+            Driver.Click(menu.MenuItems[0].Visual);
+            Driver.Step(2);
+            Driver.Click(menu.MenuItems[0].MenuItems[1].Visual);
+            Driver.Step(2);
+            Gum.GumService.Default.PopupRoot.Children.Count.ShouldBe(2);
+        },
+        ["TabControl"] = () =>
+        {
+            TabControl tabs = Control<TabControl>("TabControl");
+            tabs.Items.Add("One");
+            tabs.Items.Add("Two");
+            tabs.SelectedIndex = 1;
+            Driver.Step(2);
+        },
+        ["DialogBox"] = () => { DialogBox dialog = Control<DialogBox>("DialogBox"); dialog.LettersPerSecond = 0; dialog.Show("Hello there"); Driver.Step(2); },
+        ["DialogBox typing"] = () => { DialogBox dialog = Control<DialogBox>("DialogBox"); dialog.LettersPerSecond = 20; dialog.Show("Hello there, traveler"); Driver.Step(10); },
+        ["DialogBox dismissed"] = () => { DialogBox dialog = Control<DialogBox>("DialogBox"); dialog.LettersPerSecond = 0; dialog.Show("Hello there"); Driver.Step(2); dialog.Dismiss(); Driver.Step(2); },
+        ["Window"] = () => Control<Window>("Window"),
+        ["Window moved"] = () =>
+        {
+            Window window = Control<Window>("Window");
+            GraphicalUiElement title = Part(window, "TitleBarInstance");
+            (int X, int Y) center = Driver.CenterOf(title);
+            Driver.Drag(title, center.X + 40, center.Y + 30);
+            Driver.Step(2);
+            window.Visual.X.ShouldNotBe(0);
+        },
+        ["Window resized"] = () =>
+        {
+            Window window = Control<Window>("Window");
+            GraphicalUiElement border = Part(window, "BorderRightInstance");
+            (int X, int Y) center = Driver.CenterOf(border);
+            float width = window.Visual.Width;
+            Driver.Drag(border, center.X + 40, center.Y);
+            Driver.Step(2);
+            window.Visual.Width.ShouldNotBe(width);
+        },
+        ["Splitter"] = () => Control<Splitter>("Splitter"),
+        ["Splitter dragged"] = () =>
+        {
+            ScreenSave screen = new ScreenSave { Name = "SplitterScreen" };
+            screen.States.Add(new StateSave { Name = "Default", ParentContainer = screen });
+            GumProjectSave project = LoadTheme("");
+            foreach (string name in new[] { "Host", "First", "Bar", "Second" })
+            {
+                string component = name switch { "Host" => "StackPanel", "Bar" => "Splitter", _ => "Panel" };
+                screen.Instances.Add(new InstanceSave { Name = name, BaseType = ComponentName(project, component), ParentContainer = screen });
+                if (name != "Host")
+                {
+                    screen.DefaultState!.Variables.Add(new VariableSave { Type = "string", Name = name + ".Parent", Value = "Host", SetsValue = true });
+                }
+            }
+            project.Screens.Add(screen);
+            GraphicalUiElement visual = screen.ToGraphicalUiElement();
+            visual.AddToRoot();
+            Driver.Step(2);
+            GraphicalUiElement first = visual.GetGraphicalUiElementByName("First")!;
+            GraphicalUiElement bar = visual.GetGraphicalUiElementByName("Bar")!;
+            float height = first.Height;
+            (int X, int Y) center = Driver.CenterOf(bar);
+            Driver.Drag(bar, center.X, center.Y + 20);
+            Driver.Step(2);
+            first.Height.ShouldNotBe(height);
+        },
+        ["StackPanel horizontal"] = () => { StackPanel panel = Control<StackPanel>("StackPanel"); panel.Orientation = Orientation.Horizontal; panel.AddChild(new Button()); panel.AddChild(new Button()); Driver.Step(2); },
+        ["StackPanel horizontal in the project"] = () => { StackPanel panel = Control<StackPanel>("StackPanel", ("Orientation", "Orientation", Orientation.Horizontal), ("float", "Spacing", 5f)); panel.AddChild(new Button()); panel.AddChild(new Button()); Driver.Step(2); },
+        ["Panel"] = () => Control<Panel>("Panel"),
+        ["ToolTip"] = () =>
+        {
+            Button button = Control<Button>("Button");
+            button.ToolTip = "Tip";
+            Hover(button);
+            Driver.Clock = () => TimeSpan.FromSeconds(1);
+            Driver.Step(3);
+            Gum.GumService.Default.PopupRoot.Children.Count.ShouldBe(1);
+        },
+        ["TreeView"] = () => PlaceComponent(LoadTheme(""), LoadTheme("").Components.Single(item => item.Name == "Controls/TreeView")),
+        ["SettingsView"] = () => PlaceComponent(LoadTheme(""), LoadTheme("").Components.Single(item => item.Name == "Controls/SettingsView")),
+        ["Keyboard"] = () => PlaceComponent(LoadTheme(""), LoadTheme("").Components.Single(item => item.Name == "Controls/Keyboard")),
+    };
+
+    private ComboBox FillCombo(int count = 5)
+    {
+        ComboBox combo = Control<ComboBox>("ComboBox");
+        for (int i = 0; i < count; i++) { combo.Items!.Add("Item " + i); }
+        combo.SelectedIndex = 2;
+        Driver.Step(2);
+        return combo;
+    }
+
+    private ListBox FillList()
+    {
+        ListBox list = Control<ListBox>("ListBox");
+        for (int i = 0; i < 30; i++) { list.Items!.Add("Item " + i); }
+        list.SelectedIndex = 2;
+        Driver.Step(2);
+        return list;
+    }
+
+    private Menu FillMenu()
+    {
+        Menu menu = Control<Menu>("Menu");
+        for (int i = 0; i < 2; i++)
+        {
+            MenuItem item = new MenuItem { Header = "Menu " + i };
+            item.Items!.Add(new MenuItem { Header = "Sub 1" });
+            MenuItem nested = new MenuItem { Header = "Sub 2" };
+            nested.Items!.Add(new MenuItem { Header = "Deep" });
+            item.Items.Add(nested);
+            menu.Items!.Add(item);
+        }
+        Driver.Step(2);
+        return menu;
+    }
+
+    private static bool IsSimple(Type type) => type.IsPrimitive || type.IsEnum || type == typeof(string)
+        || type.IsValueType && type.Namespace is "Microsoft.Xna.Framework" or "System" or "System.Drawing" or "System.Numerics"
+        || typeof(Microsoft.Xna.Framework.Graphics.Texture2D).IsAssignableFrom(type) || type == typeof(BitmapFont);
+
+    private static bool IsLayoutResult(object target, string property) => target is GraphicalUiElement
+        ? property.StartsWith("Absolute")
+        : property is "X" or "Y" or "Width" or "Height" or "EffectiveWidth" or "EffectiveHeight";
+
+    private static Dictionary<string, object?> ReadParts()
+    {
+        Dictionary<string, object?> values = new Dictionary<string, object?>();
+        void ReadObject(string path, object target, bool isHidden)
+        {
+            foreach (PropertyInfo property in target.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            {
+                if (property.GetIndexParameters().Length > 0 || !property.CanRead || !IsSimple(property.PropertyType)) { continue; }
+                // Whether the text's font loads at its next draw; a hidden text waits with that.
+                if (property.Name == "IsFontDirty") { continue; }
+                // A hidden part is laid out when it is shown, so only what layout computes for it can be old.
+                if (isHidden && IsLayoutResult(target, property.Name)) { continue; }
+                try { values[path + "." + property.Name] = property.GetValue(target); }
+                catch (TargetInvocationException) { }
+            }
+        }
+        void Read(string path, GraphicalUiElement element)
+        {
+            bool isHidden = !element.AbsoluteVisible;
+            ReadObject(path, element, isHidden);
+            if (element.RenderableComponent != null) { ReadObject(path + "(" + element.RenderableComponent.GetType().Name + ")", element.RenderableComponent, isHidden); }
+            for (int i = 0; i < element.Children.Count; i++) { Read(path + "/" + i + ":" + element.Children[i].Name, element.Children[i]); }
+        }
+        Gum.GumService service = Gum.GumService.Default;
+        Read("Root", service.Root);
+        Read("Popup", service.PopupRoot);
+        Read("Modal", service.ModalRoot);
+        return values;
+    }
+
+    // Left out until issue #9792 is decided: values code set on the control or its visual, which a refresh takes back
+    // to the project's, and what is drawn from them. Each of these still changes, so an entry can't outlive its reason.
+    private Dictionary<string, Action> StatesLeftOut() => new Dictionary<string, Action>
+    {
+        // IsChecked; the ToggleButton and RadioButton of this template show no change.
+        ["CheckBox checked"] = () => Control<CheckBox>("CheckBox").IsChecked = true,
+        // Spacing is the visual's StackSpacing.
+        ["StackPanel Spacing"] = () => Control<StackPanel>("StackPanel").Spacing = 5,
+        // X and Height are the visual's own.
+        ["Window placed by code"] = () => Control<Window>("Window").X = 40,
+        ["TextBox Height"] = () => Control<TextBox>("TextBox").Height = 60,
+    };
+
+    public static IEnumerable<object[]> StateNames() => Names(test => test.States());
+
+    public static IEnumerable<object[]> StateNamesLeftOut() => Names(test => test.StatesLeftOut());
+
+    private static IEnumerable<object[]> Names(Func<RefreshStylesKeepsPartsTests, Dictionary<string, Action>> states)
+    {
+        using RefreshStylesKeepsPartsTests test = new RefreshStylesKeepsPartsTests();
+        return states(test).Keys.Select(name => new object[] { name }).ToList();
+    }
+
+    private static List<string> ChangesOfRefresh()
+    {
+        Dictionary<string, object?> before = ReadParts();
+        Gum.GumService.Default.RefreshStyles();
+        Dictionary<string, object?> after = ReadParts();
+        return before.Keys.Union(after.Keys)
+            .Where(key => !Equals(before.GetValueOrDefault(key), after.GetValueOrDefault(key)))
+            .Select(key => key + ": " + before.GetValueOrDefault(key) + " -> " + after.GetValueOrDefault(key))
+            .ToList();
+    }
+
+    [Theory]
+    [MemberData(nameof(StateNames))]
+    public void RefreshStyles_NothingChangedInTheProject_LeavesEveryPart(string state)
+    {
+        States()[state]();
+
+        ChangesOfRefresh().ShouldBeEmpty();
+    }
+
+    [Theory]
+    [MemberData(nameof(StateNamesLeftOut))]
+    public void RefreshStyles_StateLeftOut_StillChanges(string state)
+    {
+        StatesLeftOut()[state]();
+
+        ChangesOfRefresh().ShouldNotBeEmpty();
+    }
+
+    [Fact]
+    public void ClickOnThumbOutsideTrack_AfterRefresh_StillMovesTheSlider()
+    {
+        Slider slider = Control<Slider>("Slider");
+        slider.Value = 40;
+        // A thumb as tall as this one reaches below its track.
+        GraphicalUiElement thumb = Part(slider, "ThumbInstance");
+        GraphicalUiElement track = Part(slider, "TrackInstance");
+        track.Height = 4;
+        track.HeightUnits = DimensionUnitType.Absolute;
+        Driver.Step(2);
+        Gum.GumService.Default.RefreshStyles();
+        track.Height = 4;
+        track.HeightUnits = DimensionUnitType.Absolute;
+        Driver.Step(2);
+        int y = (int)thumb.AbsoluteBottom - 2;
+        y.ShouldBeGreaterThan((int)track.AbsoluteBottom);
+        int x = (int)(thumb.AbsoluteLeft + thumb.AbsoluteWidth / 2);
+
+        Driver.MoveTo(x, y);
+        Driver.SetButton(MouseButton.Primary, held: true);
+        Driver.MoveTo(x + 40, y);
+        Driver.MoveTo(x + 40, y);
+        Driver.SetButton(MouseButton.Primary, held: false);
+
+        slider.Value.ShouldBeGreaterThan(40);
+    }
+
+    // Sets the variable in the component's default state for one refresh, the way a theme switch does.
+    private static void RefreshWith(string component, string variable, object value, Action check)
+    {
+        StateSave state = LoadTheme("").Components.Single(item => item.Name == "Controls/" + component).DefaultState!;
+        VariableSave? existing = state.Variables.FirstOrDefault(item => item.Name == variable);
+        object? previous = existing?.Value;
+        VariableSave changed = existing ?? new VariableSave { Name = variable, Type = value.GetType().Name, SetsValue = true };
+        changed.Value = value;
+        if (existing == null) { state.Variables.Add(changed); }
+        try
+        {
+            Gum.GumService.Default.RefreshStyles();
+            check();
+        }
+        finally
+        {
+            changed.Value = previous;
+            if (existing == null) { state.Variables.Remove(changed); }
+        }
+    }
+
+    [Fact]
+    public void RefreshStyles_TextPlaceChangedInProject_ScrolledTextBoxFollows()
+    {
+        States()["TextBox scrolled"]();
+        GraphicalUiElement text = Gum.GumService.Default.Root.FindByName("TextInstance")!;
+        GraphicalUiElement caret = Gum.GumService.Default.Root.FindByName("CaretInstance")!;
+        float textX = text.X;
+        float caretX = caret.X;
+
+        RefreshWith("TextBox", "TextInstance.X", 14f, () =>
+        {
+            text.X.ShouldBe(textX + 10);
+            caret.X.ShouldBe(caretX + 10);
+        });
+    }
+
+    [Fact]
+    public void RefreshStyles_ColorChangedInProject_ReachesOpenAndClosedDropDown()
+    {
+        ComboBox combo = FillCombo();
+        combo.IsDropDownOpen = true;
+        Driver.Step(2);
+        GraphicalUiElement background = Part(combo.ListBox, "Background");
+
+        RefreshWith("ListBox", "Background.Alpha", 17, () => Driver.Read(background, "Alpha").ShouldBe(17));
+        combo.IsDropDownOpen = false;
+        Driver.Step(2);
+        RefreshWith("ListBox", "Background.Alpha", 18, () => Driver.Read(background, "Alpha").ShouldBe(18));
+    }
+
+    [Fact]
+    public void RefreshStyles_PlaceOfDropDownChangedInProject_OpenDropDownFollows()
+    {
+        ComboBox combo = FillCombo();
+        combo.IsDropDownOpen = true;
+        Driver.Step(2);
+        float top = combo.ListBox.Visual.AbsoluteTop;
+
+        RefreshWith("ComboBox", "ListBoxInstance.Y", 38f, () => combo.ListBox.Visual.AbsoluteTop.ShouldBe(top + 10));
+    }
+
+    [Fact]
+    public void RefreshStyles_ColorChangedInProject_ReachesDraggedWindowAndShownDialog()
+    {
+        States()["Window moved"]();
+        GraphicalUiElement background = Gum.GumService.Default.Root.FindByName("Background")!;
+        RefreshWith("Window", "Background.Alpha", 17, () => Driver.Read(background, "Alpha").ShouldBe(17));
+
+        Gum.GumService.Default.Root.Children.Clear();
+        States()["DialogBox"]();
+        GraphicalUiElement text = Gum.GumService.Default.Root.FindByName("TextInstance")!;
+        RefreshWith("DialogBox", "TextInstance.Alpha", 17, () => Driver.Read(text, "Alpha").ShouldBe(17));
+    }
+
+    [Fact]
+    public void RefreshStyles_WindowPlacedByCodeAfterDrag_GoesBackToTheProject()
+    {
+        States()["Window moved"]();
+        GraphicalUiElement window = Gum.GumService.Default.Root.FindByName("Box")!;
+        window.X = 77;
+
+        Gum.GumService.Default.RefreshStyles();
+
+        window.X.ShouldBe(0);
+    }
+
+    [Fact]
+    public void RefreshStyles_DialogHiddenByCode_GoesBackToTheProject()
+    {
+        States()["DialogBox"]();
+        GraphicalUiElement dialog = Gum.GumService.Default.Root.FindByName("Box")!;
+        dialog.Visible = false;
+
+        Gum.GumService.Default.RefreshStyles();
+
+        dialog.Visible.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void RefreshStyles_PartMovedOutOfAScreenThatIsNotShown_IsStillRefreshed()
+    {
+        GraphicalUiElement box = Control<Button>("Button").Visual;
+        box.Parent = null;
+        Gum.GumService.Default.Root.Children.Clear();
+        Gum.GumService.Default.Root.Children.Add(box);
+        box.X = 50;
+
+        Gum.GumService.Default.RefreshStyles();
+
+        box.X.ShouldBe(0);
+    }
+}

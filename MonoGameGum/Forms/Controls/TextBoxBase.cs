@@ -1538,6 +1538,39 @@ public abstract class TextBoxBase :
             ? new LocalizedTextProperty(_placeholderSetInCode, placeholderComponent, SetPlaceholderNoTranslate)
             : null;
 
+    private float _keptTextX;
+    private float _keptTextY;
+
+    internal override void KeepOwnPartValues()
+    {
+        base.KeepOwnPartValues();
+        _keptTextX = textComponent.X;
+        _keptTextY = textComponent.Y;
+    }
+
+    internal override void PutBackOwnPartValues()
+    {
+        // The project's resting place, unless this visual has none and still holds the scrolled one.
+        float restingX = textComponent.X == _keptTextX ? _textRestingX : textComponent.X;
+        float restingY = textComponent.Y == _keptTextY ? _textRestingY : textComponent.Y;
+
+        base.PutBackOwnPartValues();
+
+        // Scrolled as far from it as before.
+        textComponent.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromSmall;
+        textComponent.X = restingX + _keptTextX - _textRestingX;
+        textComponent.Y = restingY + _keptTextY - _textRestingY;
+        _textRestingX = restingX;
+        _textRestingY = restingY;
+    }
+
+    internal override void PlaceOwnPartsAgain()
+    {
+        base.PlaceOwnPartsAgain();
+        UpdateCaretPositionFromCaretIndex();
+        UpdateToSelection();
+    }
+
     private bool _hasSavedCaret;
     private string? _savedRawText;
     private int _savedCaretIndex;
@@ -2238,29 +2271,27 @@ public abstract class TextBoxBase :
         ResetScrollForLineModeChange();
     }
 
-    private void UpdateStateForSingleOrMultiLine()
+    private protected override (string Category, string State)? StateOfOwnValue
     {
-        if( Visual.Categories.TryGetValue("LineModeCategory", out StateSaveCategory? category))
+        get
         {
-            var stateToSet = "Single";
-
-
-            if (textWrapping == TextWrapping.Wrap || AcceptsReturn)
+            const string categoryName = "LineModeCategory";
+            const string multiNoWrap = "MultiNoWrap";
+            if (!Visual.TryGetCategory(categoryName, out StateSaveCategory? category))
             {
-                stateToSet = "Multi";
-
-                const string multiNoWrap = "MultiNoWrap";
-
-                if (textWrapping == TextWrapping.NoWrap && category.States.Any(item => item.Name == multiNoWrap))
-                {
-                    stateToSet = multiNoWrap;
-                }
+                return null;
             }
-
-
-            Visual.SetProperty("LineModeCategoryState", stateToSet);
+            if (IsSingleLineMode)
+            {
+                return (categoryName, "Single");
+            }
+            return (categoryName, textWrapping == TextWrapping.NoWrap && category.States.Any(item => item.Name == multiNoWrap)
+                ? multiNoWrap
+                : "Multi");
         }
     }
+
+    private void UpdateStateForSingleOrMultiLine() => ApplyStateOfOwnValue();
 
     /// <summary>
     /// After TextWrapping or AcceptsReturn changes the text is laid out differently, so the scroll

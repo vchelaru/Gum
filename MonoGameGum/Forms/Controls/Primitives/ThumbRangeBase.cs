@@ -336,10 +336,21 @@ public abstract class ThumbRangeBase : RangeBase
 #endif
 
         explicitTrack = trackLocal as InteractiveGue;
-        if (trackLocal is InteractiveGue trackAsInteractive)
+        LetThumbTakeEventsOutsideTrack();
+    }
+
+    private void LetThumbTakeEventsOutsideTrack()
+    {
+        if (explicitTrack != null)
         {
-            trackAsInteractive.RaiseChildrenEventsOutsideOfBounds = true;
+            explicitTrack.RaiseChildrenEventsOutsideOfBounds = true;
         }
+    }
+
+    internal override void PutBackOwnPartValues()
+    {
+        base.PutBackOwnPartValues();
+        LetThumbTakeEventsOutsideTrack();
     }
 
 #if FRB

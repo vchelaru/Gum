@@ -474,7 +474,7 @@ public class ComboBox :
         dropDownVisual.Y = 0;
         dropDownVisual.WidthUnits = DimensionUnitType.RelativeToParent;
         dropDownVisual.Width = 0;
-        Visual.RaiseChildrenEventsOutsideOfBounds = true;
+        LetDropDownTakeEventsOutside();
 
         built.IsVisible = false;
         HandPendingItemsTo(built);
@@ -802,7 +802,7 @@ public class ComboBox :
         }
         else
         {
-            Visual.RaiseChildrenEventsOutsideOfBounds = true;
+            LetDropDownTakeEventsOutside();
         }
 
         listBox.IsVisible = false;
@@ -894,15 +894,7 @@ public class ComboBox :
 
         // The values the list box has while attached to this ComboBox are only available now, before
         // it is detached into the popup layer:
-        listBoxWidthUnits = listBox.Visual.WidthUnits;
-        listBoxHeightUnits = listBox.Visual.HeightUnits;
-        listBoxXUnits = listBox.Visual.XUnits;
-        listBoxYUnits = listBox.Visual.YUnits;
-
-        listBoxX = listBox.Visual.X;
-        listBoxY = listBox.Visual.Y;
-        listBoxWidth = listBox.Visual.Width;
-        listBoxHeight = listBox.Visual.Height;
+        SaveListBoxLayoutValues();
 
         PlaceListBoxRelativeToComboBox();
 
@@ -1088,6 +1080,19 @@ public class ComboBox :
 #if !FRB
         _placedRowsHeight = listBox.InnerPanel.AbsoluteHeight;
 #endif
+    }
+
+    private void SaveListBoxLayoutValues()
+    {
+        listBoxWidthUnits = listBox.Visual.WidthUnits;
+        listBoxHeightUnits = listBox.Visual.HeightUnits;
+        listBoxXUnits = listBox.Visual.XUnits;
+        listBoxYUnits = listBox.Visual.YUnits;
+
+        listBoxX = listBox.Visual.X;
+        listBoxY = listBox.Visual.Y;
+        listBoxWidth = listBox.Visual.Width;
+        listBoxHeight = listBox.Visual.Height;
     }
 
     private void RestoreListBoxLayoutValues()
@@ -1505,6 +1510,63 @@ public class ComboBox :
     #endregion
 
     #region UpdateTo Methods
+
+    private void LetDropDownTakeEventsOutside() => Visual.RaiseChildrenEventsOutsideOfBounds = true;
+
+    private bool _letsDropDownTakeEventsOutside;
+#if !FRB
+    // Set while a refresh runs with the drop-down open.
+    private bool _isOpenDuringRefresh;
+    private ListBox.PopupFocusSnapshot _focusBeforeRefresh;
+    private double _scrollBeforeRefresh;
+#endif
+
+    internal override void KeepOwnPartValues()
+    {
+        base.KeepOwnPartValues();
+        _letsDropDownTakeEventsOutside = Visual.RaiseChildrenEventsOutsideOfBounds;
+#if !FRB
+        _isOpenDuringRefresh = IsDropDownOpen;
+        if (_isOpenDuringRefresh)
+        {
+            _focusBeforeRefresh = ListBox.PopupFocusSnapshot.Capture(listBox);
+            _scrollBeforeRefresh = listBox.VerticalScrollBarValue;
+            // The values it has while attached, for the project's to go over.
+            RestoreListBoxLayoutValues();
+            RestoreShrunkLevels();
+        }
+#endif
+    }
+
+    internal override void PutBackOwnPartValues()
+    {
+        base.PutBackOwnPartValues();
+        if (_letsDropDownTakeEventsOutside)
+        {
+            LetDropDownTakeEventsOutside();
+        }
+#if !FRB
+        if (_isOpenDuringRefresh)
+        {
+            listBox.IsVisible = true;
+            _focusBeforeRefresh.Restore(listBox);
+            SaveListBoxLayoutValues();
+        }
+#endif
+    }
+
+#if !FRB
+    internal override void PlaceOwnPartsAgain()
+    {
+        base.PlaceOwnPartsAgain();
+        if (_isOpenDuringRefresh && IsDropDownOpen)
+        {
+            PlaceListBoxRelativeToComboBox();
+            listBox.VerticalScrollBarValue = _scrollBeforeRefresh;
+        }
+        _isOpenDuringRefresh = false;
+    }
+#endif
 
     private string? _savedText;
     private bool _hasSavedText;

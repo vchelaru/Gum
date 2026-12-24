@@ -116,19 +116,10 @@ public class Tooltip : FrameworkElement
         }
 
 #if !FRB
-        Visual.Z = float.PositiveInfinity;
-        Visual.XUnits = Gum.Converters.GeneralUnitType.PixelsFromSmall;
-        Visual.YUnits = Gum.Converters.GeneralUnitType.PixelsFromSmall;
-        Visual.XOrigin = HorizontalAlignment.Left;
-        Visual.YOrigin = VerticalAlignment.Top;
-
         Visual.Parent = null;
-
-        // Place below-right of cursor, matching WPF default Bottom placement.
         _shownAtCursorX = cursorX;
         _shownAtCursorY = cursorY;
-        Visual.X = cursorX + ToolTipService.HorizontalOffset;
-        Visual.Y = cursorY + ToolTipService.VerticalOffset;
+        PlaceAtCursor();
 
         if (FrameworkElement.PopupRoot != null)
         {
@@ -141,6 +132,36 @@ public class Tooltip : FrameworkElement
         IsOpen = true;
         Opened?.Invoke(this, EventArgs.Empty);
     }
+
+#if !FRB
+    // Below-right of the cursor, matching WPF default Bottom placement.
+    private void PlaceAtCursor()
+    {
+        Visual.Z = float.PositiveInfinity;
+        Visual.XUnits = Gum.Converters.GeneralUnitType.PixelsFromSmall;
+        Visual.YUnits = Gum.Converters.GeneralUnitType.PixelsFromSmall;
+        Visual.XOrigin = HorizontalAlignment.Left;
+        Visual.YOrigin = VerticalAlignment.Top;
+        Visual.X = _shownAtCursorX + ToolTipService.HorizontalOffset;
+        Visual.Y = _shownAtCursorY + ToolTipService.VerticalOffset;
+    }
+
+    internal override void PutBackOwnPartValues()
+    {
+        base.PutBackOwnPartValues();
+        ApplyContentToText();
+    }
+
+    internal override void PlaceOwnPartsAgain()
+    {
+        base.PlaceOwnPartsAgain();
+        if (IsOpen)
+        {
+            PlaceAtCursor();
+            RepositionToKeepInScreen();
+        }
+    }
+#endif
 
     /// <summary>
     /// Replaces the text of an open tooltip and places it again from the cursor position it was shown at,
@@ -159,8 +180,7 @@ public class Tooltip : FrameworkElement
 #if !FRB
         if (IsOpen && Visual != null)
         {
-            Visual.X = _shownAtCursorX + ToolTipService.HorizontalOffset;
-            Visual.Y = _shownAtCursorY + ToolTipService.VerticalOffset;
+            PlaceAtCursor();
             RepositionToKeepInScreen();
         }
 #endif

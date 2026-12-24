@@ -3330,6 +3330,112 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
         AfterRefreshStyles?.Invoke(this, EventArgs.Empty);
     }
 
+    // RefreshStyles writes the project's values over everything, including what this control wrote on its own parts and
+    // what the player moved. A control that writes such values overrides these three. A hot reload doesn't call them.
+    // Values game code set on a visual are not kept (#8024, #9792).
+
+    /// <summary>Remembers the values this control wrote, before the project's values go over them.</summary>
+    internal virtual void KeepOwnPartValues()
+    {
+        _draggedLayout?.Keep();
+        _drawsStateOfOwnValue = StateOfOwnValue is { } own && Visual.GetAppliedState(own.Category) == own.State;
+    }
+
+    /// <summary>Writes the remembered values again, after the project's values and this control's state.</summary>
+    internal virtual void PutBackOwnPartValues()
+    {
+        // A state the project gave the visual itself stays. A visual with no element was not written to.
+        if (_drawsStateOfOwnValue && Visual.ElementSave != null && StateOfOwnValue is { } own)
+        {
+            ApplyStateOfOwnValue();
+            Visual.ReassertContainerOverrides(own.Category, own.State);
+        }
+        _draggedLayout?.PutBack();
+    }
+
+    /// <summary>
+    /// The state that draws a value this control holds, such as an orientation. Null for a control without one. The
+    /// states of <see cref="UpdateState"/> don't belong here.
+    /// </summary>
+    private protected virtual (string Category, string State)? StateOfOwnValue => null;
+
+    private bool _drawsStateOfOwnValue;
+
+    private protected void ApplyStateOfOwnValue()
+    {
+        if (StateOfOwnValue is { } own)
+        {
+            Visual.SetProperty(own.Category + "State", own.State);
+        }
+    }
+
+    /// <summary>Places again what this control measures from the layout, once that is up to date.</summary>
+    internal virtual void PlaceOwnPartsAgain() { }
+
+    private DraggedLayout? _draggedLayout;
+
+    /// <summary>Remembers what a drag by the player changed on a visual since <paramref name="before"/>.</summary>
+    private protected void RecordDrag(GraphicalUiElement? visual, VisualLayout before)
+    {
+        if (visual != null)
+        {
+            (_draggedLayout ??= new DraggedLayout()).Record(visual, before);
+        }
+    }
+
+    internal readonly record struct VisualLayout(float X, float Y, float Width, float Height)
+    {
+        public static VisualLayout Of(GraphicalUiElement? visual) => visual == null
+            ? default
+            : new VisualLayout(visual.X, visual.Y, visual.Width, visual.Height);
+    }
+
+    // The position and size values the player dragged. One that something else changed since is no longer the player's.
+    private sealed class DraggedLayout
+    {
+        private sealed class Entry
+        {
+            public float? X, Y, Width, Height;
+        }
+
+        private readonly Dictionary<GraphicalUiElement, Entry> _entries = new Dictionary<GraphicalUiElement, Entry>();
+
+        public void Record(GraphicalUiElement visual, VisualLayout before)
+        {
+            if (!_entries.TryGetValue(visual, out Entry? entry))
+            {
+                _entries[visual] = entry = new Entry();
+            }
+            if (visual.X != before.X) { entry.X = visual.X; }
+            if (visual.Y != before.Y) { entry.Y = visual.Y; }
+            if (visual.Width != before.Width) { entry.Width = visual.Width; }
+            if (visual.Height != before.Height) { entry.Height = visual.Height; }
+        }
+
+        public void Keep()
+        {
+            foreach (KeyValuePair<GraphicalUiElement, Entry> pair in _entries)
+            {
+                Entry entry = pair.Value;
+                if (entry.X != pair.Key.X) { entry.X = null; }
+                if (entry.Y != pair.Key.Y) { entry.Y = null; }
+                if (entry.Width != pair.Key.Width) { entry.Width = null; }
+                if (entry.Height != pair.Key.Height) { entry.Height = null; }
+            }
+        }
+
+        public void PutBack()
+        {
+            foreach (KeyValuePair<GraphicalUiElement, Entry> pair in _entries)
+            {
+                pair.Key.X = pair.Value.X ?? pair.Key.X;
+                pair.Key.Y = pair.Value.Y ?? pair.Key.Y;
+                pair.Key.Width = pair.Value.Width ?? pair.Key.Width;
+                pair.Key.Height = pair.Value.Height ?? pair.Key.Height;
+            }
+        }
+    }
+
     public void UpdateStateRecursively()
     {
         UpdateStateRecursively(this.Visual);

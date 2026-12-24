@@ -460,7 +460,7 @@ public class DialogBox : FrameworkElement, IInputReceiver
             Pages.RemoveAt(0);
             if(page.Task != null)
             {
-                this.IsVisible = false;
+                SetVisibleFromPages(false);
                 this.IsFocused = false;
                 await page.Task();
 
@@ -478,7 +478,7 @@ public class DialogBox : FrameworkElement, IInputReceiver
             }
             else
             {
-                this.IsVisible = true;
+                SetVisibleFromPages(true);
                 // todo - do we want to always focus it?
                 // Update August 9, 2023 - no, don't always 
                 // focus it. The user may have intentionally 
@@ -508,12 +508,57 @@ public class DialogBox : FrameworkElement, IInputReceiver
     private void SetPageText() =>
         TextComponent.SetProperty(_isCurrentPageTranslated ? "TextNoTranslate" : "Text", currentPageText);
 
+    // Whether the pages last showed or hid this dialog. Null until one did.
+    bool? _isVisibleFromPages;
+    bool _keepsVisible;
+    bool _keptFocus;
+    bool? _keptIndicatorVisible;
+    int? _keptLettersToShow;
+
+    private void SetVisibleFromPages(bool isVisible)
+    {
+        IsVisible = isVisible;
+        _isVisibleFromPages = isVisible;
+    }
+
+    internal override void KeepOwnPartValues()
+    {
+        base.KeepOwnPartValues();
+        _keepsVisible = _isVisibleFromPages == IsVisible;
+        _keptFocus = IsFocused;
+        _keptIndicatorVisible = _isVisibleFromPages == null ? null : continueIndicatorInstance?.Visible;
+        _keptLettersToShow = coreTextObject?.MaxLettersToShow;
+    }
+
+    internal override void PutBackOwnPartValues()
+    {
+        base.PutBackOwnPartValues();
+        if (_isVisibleFromPages != null && textComponent != null && coreTextObject != null)
+        {
+            SetPageText();
+            coreTextObject.MaxLettersToShow = _keptLettersToShow;
+        }
+        if (_keptIndicatorVisible is { } isIndicatorVisible && continueIndicatorInstance != null)
+        {
+            continueIndicatorInstance.Visible = isIndicatorVisible;
+        }
+        if (_keepsVisible)
+        {
+            IsVisible = _isVisibleFromPages == true;
+        }
+        // Lost when the project's values hid the dialog for a moment.
+        if (_keptFocus && !IsFocused && IsVisible)
+        {
+            IsFocused = true;
+        }
+    }
+
     private void ShowInternal(string text, bool forceImmediatePrint, bool isTranslated)
     {
         // Every show path ends here, so Glyph tags become their character before letters are counted.
         text = BbCodeParser.ReplaceGlyphTags(text);
 
-        IsVisible = true;
+        SetVisibleFromPages(true);
 
         currentPageText = text;
         _isCurrentPageTranslated = isTranslated;
@@ -887,7 +932,7 @@ public class DialogBox : FrameworkElement, IInputReceiver
     public void Dismiss()
     {
         StopTyping();
-        this.IsVisible = false;
+        SetVisibleFromPages(false);
 #if FRB
         LastTimeDismissed = TimeManager.CurrentTime;
 #else

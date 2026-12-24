@@ -264,9 +264,7 @@ namespace RenderingLibrary
         /// </summary>
         void RefreshStyles()
         {
-            Root?.RefreshStyles();
-            PopupRoot?.RefreshStyles();
-            ModalRoot?.RefreshStyles();
+            GraphicalUiElement.RefreshStylesOf(Root, PopupRoot, ModalRoot);
         }
 
         /// <summary>

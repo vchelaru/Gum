@@ -90,7 +90,7 @@ After calling `ApplyAllVariableReferences()` to propagate variable reference cha
 
 ### Three-pass architecture
 
-`RefreshStyles` uses a three-pass approach to preserve runtime state:
+`RefreshStyles` runs these passes, over all of its roots together, to preserve runtime state:
 
 1. **Save** — walks the tree calling `FrameworkElement.SaveRuntimeProperties()` on each
    Forms control. Controls save values that are stored on the visual layer and would be
@@ -100,6 +100,12 @@ After calling `ApplyAllVariableReferences()` to propagate variable reference cha
 3. **Restore** — walks the tree calling `UpdateState()` + `ApplyRuntimeProperties()` on
    each Forms control. This re-applies the current categorical state and restores any
    saved runtime values.
+4. **Place** — after the layout, places again what a control measures from it (caret, open popup).
+
+A control that writes values on its own parts, or lets the player drag something, overrides
+`KeepOwnPartValues`, `PutBackOwnPartValues` and `PlaceOwnPartsAgain` (`FrameworkElement`). Passes 1, 3 and 4 call them;
+a hot reload does not. `RefreshStylesKeepsPartsTests` compares every part before and after a refresh, so add a
+state there for a new control. A part moved out of its owner (a ComboBox's drop-down) is visited with its owner.
 
 The save must happen before ANY state re-application, and the restore must happen AFTER ALL
 state re-application. This prevents parent instance-qualified variables (e.g.,

@@ -281,6 +281,13 @@ public class Window : Gum.Forms.Controls.FrameworkElement
 
     private void HandleVisualDragging(object? sender, EventArgs e)
     {
+        VisualLayout before = VisualLayout.Of(Visual);
+        ApplyDrag();
+        RecordDrag(Visual, before);
+    }
+
+    private void ApplyDrag()
+    {
         bool shouldConsiderMove = true;
 
         var cursorX = FrameworkElement.MainCursor.XRespectingGumZoomAndBounds();

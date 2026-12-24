@@ -87,6 +87,12 @@ public partial class GraphicalUiElement
     public static Action<object>? UpdateFormsStateAction;
 
     /// <summary>
+    /// Optional delegate called by <see cref="RefreshStyles"/> after the layout, so a Forms control places
+    /// again what it measures from it (a caret, a scroll offset, an open drop-down).
+    /// </summary>
+    internal static Action<object>? PlaceFormsPartsAction;
+
+    /// <summary>
     /// Called by a hot reload after the diff and before <see cref="UpdateFormsStateAction"/>: lets a Forms
     /// control re-apply the Forms-property values (Placeholder, AcceptsReturn, ...) the reload changed or
     /// removed. The function maps an element name to the version the visuals were built from.
@@ -100,7 +106,13 @@ public partial class GraphicalUiElement
     /// <see cref="GumRuntime.ElementSaveExtensions.ApplyAllVariableReferences"/>)
     /// to push those changes to the live visual tree.
     /// </summary>
-    public void RefreshStyles()
+    public void RefreshStyles() => RefreshStylesOf(this);
+
+    /// <summary>
+    /// Runs <see cref="RefreshStyles"/> on all roots as one refresh, so a control and the drop-down it shows
+    /// in another root are saved, restyled and restored together.
+    /// </summary>
+    internal static void RefreshStylesOf(params GraphicalUiElement?[] roots)
     {
         bool didSuspend = false;
         if (!IsAllLayoutSuspended)
@@ -110,20 +122,23 @@ public partial class GraphicalUiElement
         }
 
         bool wasReapplyingStyles = IsReapplyingStyles;
+        bool wasRefreshingStyles = IsRefreshingStyles;
         IsReapplyingStyles = true;
+        IsRefreshingStyles = true;
         try
         {
             // Three-pass approach:
             // 1. Save runtime properties (text, caret, scroll position, etc.)
-            SaveFormsRuntimePropertiesRecursive();
+            ForEachRoot(roots, static (root, visited) => root.SaveFormsRuntimePropertiesRecursive(visited));
             // 2. Re-apply all states (default + categorical)
-            RefreshStylesRecursive();
+            ForEachRoot(roots, static (root, visited) => root.RefreshStylesRecursive(visited));
             // 3. Restore runtime properties on top
-            RestoreFormsRuntimePropertiesRecursive();
+            ForEachRoot(roots, static (root, visited) => root.RestoreFormsRuntimePropertiesRecursive(visited));
         }
         finally
         {
             IsReapplyingStyles = wasReapplyingStyles;
+            IsRefreshingStyles = wasRefreshingStyles;
             if (didSuspend)
             {
                 IsAllLayoutSuspended = false;
@@ -132,23 +147,111 @@ public partial class GraphicalUiElement
 
         if (didSuspend)
         {
-            this.UpdateLayout();
+            foreach (GraphicalUiElement? root in roots)
+            {
+                root?.UpdateLayout();
+            }
+            PlaceFormsParts(roots);
         }
     }
+
+    private static void ForEachRoot(GraphicalUiElement?[] roots, Action<GraphicalUiElement, HashSet<GraphicalUiElement>> pass)
+    {
+        // The parts already handled with the element that contains them, away from their place in the tree.
+        HashSet<GraphicalUiElement> visitedWithOwner = new HashSet<GraphicalUiElement>();
+        foreach (GraphicalUiElement? root in roots)
+        {
+            if (root != null)
+            {
+                pass(root, visitedWithOwner);
+            }
+        }
+    }
+
+    // Collected first, because placing a drop-down again moves it in its root.
+    private static void PlaceFormsParts(GraphicalUiElement?[] roots)
+    {
+        if (PlaceFormsPartsAction == null)
+        {
+            return;
+        }
+
+        List<object> controls = new List<object>();
+        foreach (GraphicalUiElement? root in roots)
+        {
+            root?.CollectFormsControls(controls);
+        }
+        foreach (object control in controls)
+        {
+            PlaceFormsPartsAction(control);
+        }
+    }
+
+    private void CollectFormsControls(List<object> controls)
+    {
+        if (this is InteractiveGue interactive && interactive.FormsControlAsObject is { } control)
+        {
+            controls.Add(control);
+        }
+        for (int i = 0; i < Children.Count; i++)
+        {
+            Children[i].CollectFormsControls(controls);
+        }
+    }
+
+    // What one pass of a refresh visits below this element: its children, and the parts it contains that were moved
+    // out of it (a ComboBox's drop-down). Such a part takes its values from this element, so it is visited here and
+    // skipped where it sits. Without visitedWithOwner (a hot reload) only the children are visited.
+    private void VisitForRefresh(HashSet<GraphicalUiElement>? visitedWithOwner, Action<GraphicalUiElement, HashSet<GraphicalUiElement>?> pass)
+    {
+        for (int i = 0; i < Children.Count; i++)
+        {
+            GraphicalUiElement child = Children[i];
+            if (visitedWithOwner?.Contains(child) != true)
+            {
+                pass(child, visitedWithOwner);
+            }
+        }
+
+        if (visitedWithOwner == null)
+        {
+            return;
+        }
+        for (int i = 0; i < mWhatThisContains.Count; i++)
+        {
+            GraphicalUiElement part = mWhatThisContains[i];
+            if (!part.IsBelow(this) && visitedWithOwner.Add(part))
+            {
+                pass(part, visitedWithOwner);
+            }
+        }
+    }
+
+    private bool IsBelow(GraphicalUiElement ancestor)
+    {
+        for (GraphicalUiElement? current = Parent; current != null; current = current.Parent)
+        {
+            if (current == ancestor)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // True during RefreshStyles only, not during a hot reload.
+    internal static bool IsRefreshingStyles;
 
     // True from saving what the Forms controls hold until it is restored, in RefreshStyles and in a hot reload.
     internal static bool IsReapplyingStyles;
 
-    internal void SaveFormsRuntimePropertiesRecursive()
+    internal void SaveFormsRuntimePropertiesRecursive(HashSet<GraphicalUiElement>? visitedWithOwner = null)
     {
         if (this is InteractiveGue interactive && interactive.FormsControlAsObject != null)
         {
             SaveFormsRuntimePropertiesAction?.Invoke(interactive.FormsControlAsObject);
         }
-        for (int i = 0; i < Children.Count; i++)
-        {
-            Children[i].SaveFormsRuntimePropertiesRecursive();
-        }
+        VisitForRefresh(visitedWithOwner, static (element, visited) => element.SaveFormsRuntimePropertiesRecursive(visited));
     }
 
     internal void ReapplyChangedFormsPropertiesRecursive(Func<string, ElementSave?> oldElement)
@@ -163,25 +266,19 @@ public partial class GraphicalUiElement
         }
     }
 
-    internal void RestoreFormsRuntimePropertiesRecursive()
+    internal void RestoreFormsRuntimePropertiesRecursive(HashSet<GraphicalUiElement>? visitedWithOwner = null)
     {
         if (this is InteractiveGue interactive && interactive.FormsControlAsObject != null)
         {
             UpdateFormsStateAction?.Invoke(interactive.FormsControlAsObject);
         }
-        for (int i = 0; i < Children.Count; i++)
-        {
-            Children[i].RestoreFormsRuntimePropertiesRecursive();
-        }
+        VisitForRefresh(visitedWithOwner, static (element, visited) => element.RestoreFormsRuntimePropertiesRecursive(visited));
     }
 
-    private void RefreshStylesRecursive()
+    private void RefreshStylesRecursive(HashSet<GraphicalUiElement>? visitedWithOwner)
     {
         // Children first — each child re-applies its own component defaults
-        for (int i = 0; i < Children.Count; i++)
-        {
-            Children[i].RefreshStylesRecursive();
-        }
+        VisitForRefresh(visitedWithOwner, static (element, visited) => element.RefreshStylesRecursive(visited));
 
         // Re-apply this element's default state (includes instance-qualified
         // variables that override child properties)
