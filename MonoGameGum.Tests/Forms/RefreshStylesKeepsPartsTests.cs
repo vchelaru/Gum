@@ -4,7 +4,9 @@ using Gum.Forms;
 using Gum.Forms.Controls;
 using Gum.Forms.Controls.Games;
 using Gum.Input;
+using Gum.Managers;
 using Gum.Wireframe;
+using GumRuntime;
 using RenderingLibrary.Graphics;
 using Shouldly;
 using System;
@@ -24,6 +26,14 @@ namespace MonoGameGum.Tests.Forms;
 public class RefreshStylesKeepsPartsTests : FileThemeInputTestBase
 {
     // The variables are values the project sets on the control's instance.
+    private const string ToolTipComponent = "ToolTipOfThisTest";
+
+    public override void Dispose()
+    {
+        ObjectFinder.Self.GumProjectSave?.Components.RemoveAll(item => item.Name == ToolTipComponent);
+        base.Dispose();
+    }
+
     private T Control<T>(string name, params (string Type, string Name, object Value)[] variables) where T : FrameworkElement =>
         Place<T>(LoadTheme(""), name, (screen, instance) =>
         {
@@ -36,6 +46,16 @@ public class RefreshStylesKeepsPartsTests : FileThemeInputTestBase
     private void Hover(FrameworkElement control) { Driver.MoveTo(control.Visual); Driver.Step(2); }
 
     private void Hold(FrameworkElement control) { Hover(control); Driver.SetButton(MouseButton.Primary, held: true); Driver.Step(2); }
+
+    private void HoldThumb(FrameworkElement control, int moveX, int moveY)
+    {
+        GraphicalUiElement thumb = Part(control, "ThumbInstance");
+        (int x, int y) = Driver.CenterOf(thumb);
+        Driver.MoveTo(thumb);
+        Driver.SetButton(MouseButton.Primary, held: true);
+        Driver.MoveTo(x + moveX, y + moveY);
+        Driver.Step(2);
+    }
 
     private void Focus(FrameworkElement control) { control.IsFocused = true; Driver.Step(2); }
 
@@ -60,6 +80,9 @@ public class RefreshStylesKeepsPartsTests : FileThemeInputTestBase
         ["Slider"] = () => Control<Slider>("Slider").Value = 40,
         ["Slider at maximum, focus"] = () => { Slider slider = Control<Slider>("Slider"); slider.Value = 100; Focus(slider); },
         ["Slider held"] = () => Hold(Control<Slider>("Slider")),
+        ["Slider thumb dragged"] = () => HoldThumb(Control<Slider>("Slider"), 20, 0),
+        ["ListBox thumb dragged"] = () => HoldThumb(ListScrollBar(), 0, 20),
+        ["ListBox thumb dragged, cursor beside"] = () => HoldThumb(ListScrollBar(), 300, 20),
         ["ScrollBar"] = () => Control<ScrollBar>("ScrollBar").Value = 40,
         ["ScrollBar horizontal"] = () => { ScrollBar bar = Control<ScrollBar>("ScrollBar"); bar.Orientation = Orientation.Horizontal; bar.Value = 40; },
         ["ScrollBar horizontal in the project"] = () => Control<ScrollBar>("ScrollBar", ("Orientation", "Orientation", Orientation.Horizontal), ("float", "Width", 300f), ("DimensionUnitType", "WidthUnits", DimensionUnitType.Absolute)).Value = 40,
@@ -222,6 +245,22 @@ public class RefreshStylesKeepsPartsTests : FileThemeInputTestBase
             Driver.Step(2);
             Gum.GumService.Default.PopupRoot.Children.Count.ShouldBe(1);
         },
+        ["ToolTip from the project"] = () =>
+        {
+            GumProjectSave project = LoadTheme("");
+            ComponentSave component = new ComponentSave { Name = ToolTipComponent, BaseType = "Container" };
+            component.States.Add(new StateSave { Name = "Default", ParentContainer = component });
+            component.Instances.Add(new InstanceSave { Name = "TextInstance", BaseType = "Text", ParentContainer = component });
+            component.DefaultState!.Variables.Add(new VariableSave { Type = "string", Name = "TextInstance.Text", Value = "From the project", SetsValue = true });
+            component.DefaultState!.Variables.Add(new VariableSave { Type = "float", Name = "X", Value = 7f, SetsValue = true });
+            project.Components.Add(component);
+            InteractiveGue visual = new InteractiveGue();
+            component.SetGraphicalUiElement(visual, RenderingLibrary.SystemManagers.Default);
+            Tooltip tooltip = new Tooltip(visual) { Content = "Tip" };
+            tooltip.Show(100, 100);
+            Driver.Step(2);
+            tooltip.IsOpen.ShouldBeTrue();
+        },
         ["TreeView"] = () => PlaceComponent(LoadTheme(""), LoadTheme("").Components.Single(item => item.Name == "Controls/TreeView")),
         ["SettingsView"] = () => PlaceComponent(LoadTheme(""), LoadTheme("").Components.Single(item => item.Name == "Controls/SettingsView")),
         ["Keyboard"] = () => PlaceComponent(LoadTheme(""), LoadTheme("").Components.Single(item => item.Name == "Controls/Keyboard")),
@@ -244,6 +283,9 @@ public class RefreshStylesKeepsPartsTests : FileThemeInputTestBase
         Driver.Step(2);
         return list;
     }
+
+    private FrameworkElement ListScrollBar() =>
+        (FrameworkElement)((InteractiveGue)Part(FillList(), "VerticalScrollBarInstance")).FormsControlAsObject!;
 
     private Menu FillMenu()
     {
@@ -301,8 +343,9 @@ public class RefreshStylesKeepsPartsTests : FileThemeInputTestBase
         return values;
     }
 
-    // Left out until issue #9792 is decided: values code set on the control or its visual, which a refresh takes back
-    // to the project's, and what is drawn from them. Each of these still changes, so an entry can't outlive its reason.
+    // All but the last are left out until issue #9792 is decided: values code set on the control or its visual, which a
+    // refresh takes back to the project's, and what is drawn from them. Each of these still changes, so an entry can't
+    // outlive its reason.
     private Dictionary<string, Action> StatesLeftOut() => new Dictionary<string, Action>
     {
         // IsChecked; the ToggleButton and RadioButton of this template show no change.
@@ -312,6 +355,9 @@ public class RefreshStylesKeepsPartsTests : FileThemeInputTestBase
         // X and Height are the visual's own.
         ["Window placed by code"] = () => Control<Window>("Window").X = 40,
         ["TextBox Height"] = () => Control<TextBox>("TextBox").Height = 60,
+        // The template's SliderCategory states set the thumb's state too. Off the slider, that Enabled covers the thumb's
+        // own Pushed until something updates the thumb, and a refresh does.
+        ["Slider thumb dragged, cursor below"] = () => HoldThumb(Control<Slider>("Slider"), 20, 200),
     };
 
     public static IEnumerable<object[]> StateNames() => Names(test => test.States());
