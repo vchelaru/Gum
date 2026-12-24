@@ -1122,9 +1122,15 @@ public class ScrollViewer :
         if (innerPanel != null && verticalScrollBar != null)
         {
             reactToInnerPanelPositionOrSizeChanged = false;
-            innerPanel.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromSmall;
-            innerPanel.Y = -(float)verticalScrollBar.Value;
-            reactToInnerPanelPositionOrSizeChanged = true;
+            try
+            {
+                innerPanel.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromSmall;
+                innerPanel.Y = -(float)verticalScrollBar.Value;
+            }
+            finally
+            {
+                reactToInnerPanelPositionOrSizeChanged = true;
+            }
         }
 
         ScrollChanged?.Invoke(this, EventArgs.Empty);
@@ -1137,9 +1143,15 @@ public class ScrollViewer :
         if(horizontalScrollBar != null && innerPanel != null)
         {
             reactToInnerPanelPositionOrSizeChanged = false;
-            innerPanel.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromSmall;
-            innerPanel.X = -(float)horizontalScrollBar.Value;
-            reactToInnerPanelPositionOrSizeChanged = true;
+            try
+            {
+                innerPanel.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromSmall;
+                innerPanel.X = -(float)horizontalScrollBar.Value;
+            }
+            finally
+            {
+                reactToInnerPanelPositionOrSizeChanged = true;
+            }
             ScrollChanged?.Invoke(this, EventArgs.Empty);
         }
     }
@@ -1746,9 +1758,14 @@ public class ScrollViewer :
 
         var oldReact = reactToInnerPanelPositionOrSizeChanged;
         reactToInnerPanelPositionOrSizeChanged = false;
-        UpdateToSizeMode();
-
-        reactToInnerPanelPositionOrSizeChanged = oldReact;
+        try
+        {
+            UpdateToSizeMode();
+        }
+        finally
+        {
+            reactToInnerPanelPositionOrSizeChanged = oldReact;
+        }
 
         RefreshStaleBars();
     }

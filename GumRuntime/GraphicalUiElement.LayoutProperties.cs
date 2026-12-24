@@ -388,7 +388,7 @@ public partial class GraphicalUiElement
                         : mX + originOffsetX;
                     if (oldX != this.mContainedObjectAsIpso.X)
                     {
-                        PositionChanged?.Invoke(this, EventArgs.Empty);
+                        RaisePositionChangedFromSetter();
                     }
                 }
                 else
@@ -440,7 +440,7 @@ public partial class GraphicalUiElement
                         : mY + originOffsetY;
                     if (oldY != this.mContainedObjectAsIpso.Y)
                     {
-                        PositionChanged?.Invoke(this, EventArgs.Empty);
+                        RaisePositionChangedFromSetter();
                     }
                 }
                 else
@@ -453,6 +453,23 @@ public partial class GraphicalUiElement
         }
     }
 
+
+    // A reference row can set X or Y during layout work, and that work must still finish if a handler throws.
+    private void RaisePositionChangedFromSetter()
+    {
+        if (PositionChanged == null)
+        {
+            return;
+        }
+        if (s_layoutWorkDepth > 0)
+        {
+            RaiseLayoutEvent(PositionChanged);
+        }
+        else
+        {
+            PositionChanged(this, EventArgs.Empty);
+        }
+    }
 
     // Whether a PixelsFromSmall position can be placed on the renderable (position plus the origin
     // offset layout would add) instead of running layout: true only when no parent logic (stacking,
