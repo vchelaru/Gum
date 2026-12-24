@@ -49,6 +49,7 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\FontContainerTestWriter.cs" Link="Shared\FontContainerTestWriter.cs" />
+    <Compile Include="..\..\MonoGameGum.Tests\SweepScale.cs" Link="SweepScale.cs" />
   </ItemGroup>
 
   <ItemGroup>
