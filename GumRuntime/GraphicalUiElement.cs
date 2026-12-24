@@ -779,6 +779,7 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
         newClone.PositionChanged = null;
         newClone.VisibleChanged = null;
         newClone.LayoutResumed = null;
+        newClone._contentWatch = null;
         newClone.ParentChanged = null;
         newClone.PropertyChanged = null;
         newClone.ResetBindingStateForClone();

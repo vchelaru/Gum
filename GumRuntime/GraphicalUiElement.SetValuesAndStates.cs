@@ -986,6 +986,10 @@ public partial class GraphicalUiElement
                 s_isReapplyingLiveLayout = false;
             }
         }
+        if (s_layoutDepth == 0 && !s_isReapplyingLiveLayout && s_queuedContentWatches is { Count: > 0 })
+        {
+            RunQueuedContentWatches();
+        }
     }
 
     // Called once per layout that got past its early outs.

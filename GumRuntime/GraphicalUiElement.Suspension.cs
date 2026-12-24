@@ -66,7 +66,7 @@ public partial class GraphicalUiElement
                 currentDirtyState.LastDeferredInvalidationSession != s_session - 1)
             {
                 // An interrupted layout can still visit these descendants before returning to its caller.
-                InvalidateLayoutPath(markInput: true, flushPending: nested);
+                InvalidateLayoutPath(markInput: true, flushPending: nested, isMoveOnly: childrenUpdateDepth <= 0);
             }
             currentDirtyState.LastDeferredInvalidationSession = nested ? 0 : s_session;
         }

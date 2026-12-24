@@ -357,7 +357,8 @@ public partial class GraphicalUiElement
     /// </summary>
     internal void MarkLayoutInputChanged() => InvalidateLayoutPath(markInput: true, flushPending: false);
 
-    private void InvalidateLayoutPath(bool markInput, bool flushPending)
+    // isMoveOnly: this element was asked to place itself without laying out its children, so what it holds is the same.
+    private void InvalidateLayoutPath(bool markInput, bool flushPending, bool isMoveOnly = false)
     {
         if (markInput)
         {
@@ -372,6 +373,11 @@ public partial class GraphicalUiElement
                 element._subtreeLayoutClean = false;
                 element._settledPlacementVersion = 0;
                 element._settledAppendWalk = AppendWalk.None;
+                if (element._contentWatch != null && !(isMoveOnly && element == this))
+                {
+                    element._contentWatch.ContentVersion++;
+                    element._contentWatch.QueueCheck();
+                }
             }
             if (flushPending && element._pendingSubtreeInvalidationDepth > 0)
             {
@@ -411,6 +417,90 @@ public partial class GraphicalUiElement
             }
         }
     }
+
+    #region Content watch
+
+    // Lets a control decide something from the content of an element once per outermost layout, including after an
+    // edit that leaves the element's own size as it was and so raises no SizeChanged. Null on almost every element.
+    private ContentWatch? _contentWatch;
+
+    [ThreadStatic] private static List<ContentWatch>? s_queuedContentWatches;
+
+    /// <summary>Whether a layout is running, so sizes read now may still change.</summary>
+    internal static bool IsLayoutRunning => s_layoutDepth > 0;
+
+    /// <summary>
+    /// Calls <paramref name="check"/> when the outermost layout ends if anything inside this element changed.
+    /// Replaces an earlier watch.
+    /// </summary>
+    internal ContentWatch WatchContent(System.Action check) => _contentWatch = new ContentWatch(check);
+
+    /// <summary>Ends <see cref="WatchContent"/>.</summary>
+    internal void StopWatchingContent() => _contentWatch = null;
+
+    // For a change that no layout follows, because what this element measures now is the same.
+    internal void NotifyContentWatches()
+    {
+        BeginOutermostLayoutIfNeeded();
+        try
+        {
+            for (GraphicalUiElement? element = this; element != null; element = element.EffectiveParentGue)
+            {
+                if (element._contentWatch != null)
+                {
+                    element._contentWatch.ContentVersion++;
+                    element._contentWatch.QueueCheck();
+                }
+            }
+        }
+        finally
+        {
+            EndLayout();
+        }
+    }
+
+    private static void RunQueuedContentWatches()
+    {
+        // A check can run layouts, which end here again and run the checks they queued.
+        while (s_queuedContentWatches is { Count: > 0 } queued)
+        {
+            ContentWatch watch = queued[0];
+            queued.RemoveAt(0);
+            watch.RunCheck();
+        }
+    }
+
+    internal sealed class ContentWatch
+    {
+        private readonly System.Action _check;
+        private bool _isQueued;
+
+        public ContentWatch(System.Action check)
+        {
+            _check = check;
+        }
+
+        /// <summary>Changes whenever something inside the watched element does.</summary>
+        public int ContentVersion { get; internal set; }
+
+        /// <summary>Runs the check when the layout running now ends, or when the next one does.</summary>
+        public void QueueCheck()
+        {
+            if (!_isQueued)
+            {
+                _isQueued = true;
+                (s_queuedContentWatches ??= new List<ContentWatch>()).Add(this);
+            }
+        }
+
+        internal void RunCheck()
+        {
+            _isQueued = false;
+            _check();
+        }
+    }
+
+    #endregion
 
     // Whether the parent's layout skips this child, so the parent's convergence does not depend on it. It is laid
     // out when shown.
@@ -565,7 +655,7 @@ public partial class GraphicalUiElement
         if (originatingRequest)
         {
             // A non-recursively suspended ancestor may still have children laying out independently.
-            InvalidateLayoutPath(markInput: invalidateLayout, flushPending: true);
+            InvalidateLayoutPath(markInput: invalidateLayout, flushPending: true, isMoveOnly: childrenUpdateDepth <= 0);
         }
         else if (_pendingSubtreeInvalidationDepth > 0)
         {
