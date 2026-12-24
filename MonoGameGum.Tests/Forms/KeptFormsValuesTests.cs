@@ -248,6 +248,62 @@ public class KeptFormsValuesTests : BaseTestClass
         return shown.ToArray();
     }
 
+    // The first control's handler runs while the layers are applied (Visible) or while the kept values are written
+    // (IsChecked). It throws or takes the second control off the screen.
+    [Theory]
+    [InlineData(true, "Visible", true)]
+    [InlineData(true, "Visible", false)]
+    [InlineData(true, "IsChecked", true)]
+    [InlineData(true, "IsChecked", false)]
+    [InlineData(false, "Visible", true)]
+    [InlineData(false, "Visible", false)]
+    [InlineData(false, "IsChecked", true)]
+    [InlineData(false, "IsChecked", false)]
+    public void HandlerThrowsOrRemovesAControl_NoValueStaysHeld(bool isHotReload, string changed, bool throws)
+    {
+        OpenScreen<CheckBox> open = new OpenScreen<CheckBox>(isHotReload, "CheckBox", (_, screen) =>
+        {
+            screen.ParentContainer!.Instances.Add(new InstanceSave
+                { Name = "Control2", BaseType = "Controls/Slider", ParentContainer = screen.ParentContainer });
+            Author(screen, "Control1.Visible", false);
+            Author(screen, "Control1.IsChecked", false);
+            Author(screen, "Control2.Value", 10.0);
+        });
+        GraphicalUiElement second = open.Screen.GetGraphicalUiElementByName("Control2")!;
+        Slider slider = (Slider)((InteractiveGue)second).FormsControlAsObject!;
+        GraphicalUiElement parent = second.Parent!;
+        int calls = 0;
+        void Handle()
+        {
+            calls++;
+            if (throws)
+            {
+                throw new InvalidOperationException("From the handler");
+            }
+            second.Parent = null;
+        }
+        open.Control.Visual.VisibleChanged += (_, _) => { if (changed == "Visible" && calls == 0) { Handle(); } };
+        open.Control.Checked += (_, _) => { if (changed == "IsChecked" && calls == 0) { Handle(); } };
+
+        Exception? caught = Xunit.Record.Exception(() => open.Edit((_, screen) =>
+        {
+            Author(screen, "Control1." + changed, true);
+            Author(screen, "Control2.Value", 40.0);
+        }));
+
+        calls.ShouldBe(1);
+        (caught != null).ShouldBe(throws);
+        second.SetProperty("Value", 33.0);
+        slider.Value.ShouldBe(33);
+
+        if (!throws)
+        {
+            parent.Children.Add(second);
+        }
+        open.Edit((_, screen) => Author(screen, "Control2.Value", 45.0));
+        slider.Value.ShouldBe(45);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
