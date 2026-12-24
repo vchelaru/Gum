@@ -45,11 +45,6 @@ public class RotationInputHandler : InputHandlerBase
         _isHighlighted = Context.IsRotationEnabled && _rotationHandleVisual.HandleVisible && _rotationHandleVisual.HandleHasCursorOver(worldX, worldY);
     }
 
-    protected override void OnPush(float worldX, float worldY)
-    {
-        Context.UpdateAspectRatioForGrabbedIpso();
-    }
-
     protected override void OnDrag()
     {
         if (Context.SelectedObjects.Count == 0) return;
