@@ -177,10 +177,14 @@ public class AnimationRenameUndoTests
     }
 
     [AvaloniaFact]
-    public void RenamingToTheSameName_TakesNoUndoStep()
+    public void RenamingToTheSameName_TakesNoUndoStep_AndWritesNoFile()
     {
         using AnimationEditorHarness editor = new AnimationEditorHarness();
         Scenario scenario = RenameBlinkToWink(editor);
+        PlayedAnimations(editor, scenario.Button).ShouldBe(new[] { "IconInstance.Wink" });
+        // A save drops comments, so they show whether a file was written with the same animations.
+        File.AppendAllText(editor.AnimationFilePath(scenario.Button), "<!-- by hand -->");
+        File.AppendAllText(editor.AnimationFilePath(scenario.IconType), "<!-- by hand -->");
         int steps = editor.UndoManager.History.Actions.Count();
         ProjectFileSnapshot before = editor.SnapshotFiles();
 
