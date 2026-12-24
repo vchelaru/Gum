@@ -14,8 +14,8 @@ namespace Gum.Undo;
 public interface IAnimationUndoProvider
 {
     /// <summary>
-    /// Returns the element's live animation edit state — the in-memory tab contents when that
-    /// element's Animations tab is loaded, otherwise the deserialized <c>.ganx</c>. Returns null
+    /// Returns the element's animations as last recorded for undo when its Animations tab is loaded,
+    /// which leaves out an edit still being made, otherwise the deserialized <c>.ganx</c>. Returns null
     /// when the element has no animations (so a null-vs-null diff compares equal and records nothing).
     /// </summary>
     ElementAnimationsSave? GetCurrentAnimations(ElementSave element);
